@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { NumbersHiddenContext } from '../base/numbersHidden';
-import { barHeights } from './valueBarHeights';
+import { barHeights, drawnValues } from './valueBarHeights';
 import { ValueBars } from './ValueBars';
 
 describe('ValueBars', () => {
@@ -13,6 +13,9 @@ describe('ValueBars', () => {
     { name: 'a zero among others', values: [0, 50, 100], heights: [0, 50, 100] },
     { name: 'all zero', values: [0, 0], heights: [0, 0] },
     { name: 'a drop', values: [100, 80], heights: [100, 50] },
+    { name: 'a smallest under half the tallest', values: [10, 100], heights: [10, 100] },
+    { name: 'a negative as zero', values: [-5, 50, 100], heights: [0, 50, 100] },
+    { name: 'no values', values: [], heights: [] },
   ])('stands $name', ({ values, heights }) => {
     expect(barHeights(values)).toEqual(heights);
   });
@@ -45,6 +48,35 @@ describe('ValueBars', () => {
     );
     expect(screen.getByRole('img', { name: 'Squat, last five' })).toBeVisible();
   });
+
+  it.each([
+    { name: 'NaN', values: [NaN, 240, 245], drawn: [240, 245] },
+    { name: 'an infinity', values: [240, Infinity], drawn: [240] },
+    { name: 'only NaN', values: [NaN], drawn: [] },
+  ])('leaves out $name', ({ values, drawn }) => {
+    expect(drawnValues(values)).toEqual(drawn);
+    const heights = barHeights(drawnValues(values));
+    expect(heights.every((height) => Number.isFinite(height))).toBe(true);
+  });
+
+  it('never says or draws a value that is not a number', () => {
+    const { container } = renderUi(
+      <ValueBars values={[NaN, 240, 245]} label="Squat, last five" unit="pounds" />,
+    );
+    expect(screen.getByRole('img', { name: 'Squat, last five: 240, 245 pounds' })).toBeVisible();
+    const styles = [...container.querySelectorAll('[style]')].map((node) =>
+      node.getAttribute('style'),
+    );
+    expect(styles.join(' ')).not.toContain('NaN');
+  });
+
+  it.each([{ values: [] as number[] }, { values: [NaN] }])(
+    'draws nothing for $values',
+    ({ values }) => {
+      renderUi(<ValueBars values={values} label="Squat, last five" unit="pounds" />);
+      expect(screen.queryByRole('img')).toBeNull();
+    },
+  );
 
   it('draws nothing for no values', () => {
     renderUi(<ValueBars values={[]} label="Squat, last five" unit="pounds" />);

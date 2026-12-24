@@ -2,11 +2,12 @@ import { Box } from '@mantine/core';
 import { useIsNumbersHidden } from '../base/numbersHidden';
 import { pick } from '../internal/pick';
 import classes from './ValueBars.module.css';
-import { barHeights } from './valueBarHeights';
+import { barHeights, drawnValues } from './valueBarHeights';
 
 interface ValueBarsProperties {
   /**
-  The values, oldest first. The last one is drawn as the one that matters now.
+  The values, oldest first, each zero or more. The last one is drawn as the one
+  that matters now. One that is not a finite number is left out.
   */
   values: readonly number[];
   /**
@@ -27,8 +28,9 @@ interface ValueBarsProperties {
 A short history as bars, oldest first, the latest in the active color: a
 lift's weight over its last sessions. Nothing is drawn for no values.
 */
-export function ValueBars({ values, label, unit, format = String }: ValueBarsProperties) {
+export function ValueBars({ values: given, label, unit, format = String }: ValueBarsProperties) {
   const isHidden = useIsNumbersHidden();
+  const values = drawnValues(given);
   if (values.length === 0) return null;
   const heights = barHeights(values);
   const said = isHidden

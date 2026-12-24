@@ -347,7 +347,7 @@ yet." Searching within a long list is not built.
 
 ## ValueBars
 
-`ValueBars` draws a short history of one number, oldest first. Past bars are outlines and the latest is filled, so the latest reads without its color. Heights are scaled from below the smallest value, not from zero: the smallest bar stands half as tall as the tallest, so a five-pound step on a 245-pound lift shows. That makes a change look bigger than it is, so the caller writes the numbers beside the bars itself (last, next, best). A zero is a line on the floor, equal values stand full height, and a single value is one bar. Screen readers hear one sentence: the label, the values and the unit; with numbers hidden, the label alone.
+`ValueBars` draws a short history of one number, oldest first. Past bars are outlines and the latest is filled, so the latest reads without its color. Heights are scaled from a floor below the smallest value, not from zero: the floor is the smallest value less the spread from it to the tallest, and never lower than zero, so [240, 245] stands 50 and 100 and a five-pound step shows; [10, 100] stands 10 and 100, and any zero puts the floor at zero. That makes a change look bigger than it is, so the caller writes the numbers beside the bars itself (last, next, best). A zero is a line on the floor, equal values stand full height, and a single value is one bar. The values are zero or more (a negative is drawn as zero); a value that is not a finite number is left out, and a missed session is not served at all: the caller leaves it out. The bars are 5em tall unless the caller sets `--value-bars-height`. Screen readers hear one sentence: the label, the values and the unit; with numbers hidden, the label alone.
 
 ## Goals
 
