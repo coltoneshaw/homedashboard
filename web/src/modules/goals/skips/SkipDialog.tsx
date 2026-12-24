@@ -6,6 +6,7 @@ import type { GoalDetail } from '@/lib/wire';
 import { useSkipGoal } from '../api/useSkipGoal';
 import { windowNoun } from '../oneGoal/goalFacts';
 import { skipWords } from './skipWords';
+import { skippedNow } from './skippedNow';
 
 interface SkipDraft {
   who: string;
@@ -26,6 +27,7 @@ export function SkipDialog({ goal, isOpen, onClose }: SkipDialogProperties) {
   const { today } = useNow();
   const { people } = useFamily();
   const [draft, setDraft] = useState<SkipDraft>({ who: '', reason: '' });
+  const covered = skippedNow(goal, today);
   const isPerPerson = goal.tracking === 'each' && goal.ownerIds.length > 1;
   const fields: FormField<SkipDraft>[] = [
     ...(isPerPerson
@@ -35,9 +37,12 @@ export function SkipDialog({ goal, isOpen, onClose }: SkipDialogProperties) {
             key: 'who' as const,
             label: 'For',
             options: [
-              { value: '', label: 'Everyone' },
+              ...(covered.personIds.length === 0 ? [{ value: '', label: 'Everyone' }] : []),
               ...people
-                .filter((person) => goal.ownerIds.includes(person.id))
+                .filter(
+                  (person) =>
+                    goal.ownerIds.includes(person.id) && !covered.personIds.includes(person.id),
+                )
                 .map((person) => ({ value: String(person.id), label: person.name })),
             ],
           },

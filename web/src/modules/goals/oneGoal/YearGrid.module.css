@@ -1,13 +1,16 @@
 .grid {
-  display: grid;
   --cell: var(--mantine-spacing-sm);
+  --cell-most: calc(var(--mantine-spacing-xl) * 1.5);
 
-  grid-template-columns: repeat(var(--weeks), var(--cell));
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), minmax(var(--cell), 1fr));
   gap: var(--wall-border-width);
-  inline-size: max-content;
+  inline-size: 100%;
+  min-inline-size: calc(var(--weeks) * (var(--cell) + var(--wall-border-width)));
+  max-inline-size: calc(var(--weeks) * (var(--cell-most) + var(--wall-border-width)));
 }
 
-/* The year keeps its cell size; a box too narrow for it scrolls inside itself. */
+/* The cells grow to fill the box, up to a size; one too narrow for the year scrolls inside itself. */
 .scroll {
   overflow-x: auto;
   padding-block: var(--mantine-spacing-xs);
@@ -22,8 +25,8 @@
 }
 
 .cell {
-  inline-size: var(--cell);
-  block-size: var(--cell);
+  aspect-ratio: 1;
+  min-inline-size: 0;
   border-radius: var(--mantine-radius-xs);
   border: var(--wall-border-width) solid var(--wall-border);
   background: var(--wall-surface);
@@ -84,7 +87,6 @@
 }
 
 .key .cell {
-  --cell: var(--mantine-spacing-md);
-
+  inline-size: var(--mantine-spacing-md);
   flex: none;
 }

@@ -118,6 +118,12 @@ describe('Skips on the goal sheet', () => {
     expect(await screen.findByText('Skipping this week')).toBeVisible();
   });
 
+  it('does not offer to skip a window that is skipped already', async () => {
+    show({ who: 'parent', skips: [goalSkip({ fromOn: '2026-12-14', toOn: '2026-12-20' })] });
+    expect(await screen.findByText('Skipping this week')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Skip (this|today)/ })).toBeNull();
+  });
+
   it('shows the reason a parent was sent', async () => {
     show({ who: 'parent', skips: [goalSkip()] });
     expect(await screen.findByText('We were away')).toBeVisible();

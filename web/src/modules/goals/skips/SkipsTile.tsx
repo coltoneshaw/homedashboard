@@ -6,6 +6,7 @@ import type { GoalDetail } from '@/lib/wire';
 import { useRemoveGoalSkip } from '../api/useRemoveGoalSkip';
 import { windowNoun } from '../oneGoal/goalFacts';
 import { SkipDialog } from './SkipDialog';
+import { skippedNow } from './skippedNow';
 import { skipLine, skipWords } from './skipWords';
 
 /**
@@ -17,7 +18,7 @@ export function SkipsTile({ goal, isManaged }: { goal: GoalDetail; isManaged: bo
   const remove = useRemoveGoalSkip();
   const { today } = useNow();
   const [isAsking, setIsAsking] = useState(false);
-  const canSkip = isManaged && goal.state !== 'closed';
+  const canSkip = isManaged && goal.state !== 'closed' && !skippedNow(goal, today).isAll;
   if (!canSkip && goal.skips.length === 0) return null;
   return (
     <Tile label="Skips">
