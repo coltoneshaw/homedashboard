@@ -1,3 +1,4 @@
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useState } from 'react';
 import { addDays, daySpan, weekOf } from '@/lib/dates';
 import { countOf } from '@/lib/words';
@@ -5,7 +6,6 @@ import type { MealPlanCopy } from '@/lib/wire';
 import { ApiError } from '@/lib/api';
 import { BoardPage, useShouldShowParentButtons } from '@/shared/board';
 import { Button, Dialog, IconButton, Text } from '@/shared/ds';
-import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { mealsBoard } from './mealsBoard';
 import { useCopyWeek } from './usePlan';
 import { useShownWeek } from './useShownWeek';

@@ -10,9 +10,9 @@ is this week; any day is taken as the Monday of its week.
 */
 export function useShownWeek() {
   const { today } = useNow();
-  const [params, setParams] = useSearchParams();
+  const [parameters, setParameters] = useSearchParams();
   const thisMonday = weekOf(today)[0] ?? today;
-  const asked = params.get('week');
+  const asked = parameters.get('week');
   const monday = (asked !== null && isDay(asked) ? weekOf(asked)[0] : undefined) ?? thisMonday;
   return {
     monday,
@@ -21,7 +21,7 @@ export function useShownWeek() {
     /** Shows the week of `day`. This week leaves the address bare. */
     show: (day: Day) => {
       const next = weekOf(day)[0] ?? thisMonday;
-      setParams(
+      setParameters(
         (was) => {
           const kept = new URLSearchParams(was);
           if (next === thisMonday) kept.delete('week');
