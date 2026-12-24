@@ -89,7 +89,7 @@ func TestMadeBoardNamesMigrationRenamesClashes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"Kitchen", "kitchen 3", "KITCHEN 4", "Kitchen 2", "Garage", long, strings.ToUpper(long)[:38] + " 2"}
-	var got []string
+	got := make([]string, 0, len(list))
 	for _, b := range list {
 		got = append(got, b.Name)
 	}
