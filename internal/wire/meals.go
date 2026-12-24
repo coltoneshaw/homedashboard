@@ -180,3 +180,24 @@ type AddMealGrocery struct {
 	Note     string  `json:"note,omitempty" maxLength:"200"`
 	ForDate  *string `json:"forDate,omitempty" format:"date"`
 }
+
+// AddMealRecipeToList is the body of POST /api/v1/meals/groceries/from-recipe.
+// IngredientIds left out means every ingredient; the ids are the ones the
+// recipe was last read with, and a recipe the source has replaced since no
+// longer has them.
+type AddMealRecipeToList struct {
+	RecipeID      int64   `json:"recipeId" minimum:"1"`
+	Date          *string `json:"date,omitempty" format:"date" doc:"The day the dinner is for. Set on each item this adds."`
+	Servings      *int    `json:"servings,omitempty" minimum:"1" maximum:"200" doc:"Scale the amounts to this many servings. Left out, the recipe's own."`
+	IngredientIDs []int64 `json:"ingredientIds,omitempty" minItems:"1" maxItems:"60" doc:"Which ingredients to add. Left out, all of them."`
+}
+
+// MealRecipeAdded is the answer from POST /api/v1/meals/groceries/from-recipe.
+// Items are the list items the add made or grew, as they are now, in the order
+// of the recipe's ingredients. Unscaled names the lines added as written because
+// they have no amount to scale; it is empty unless servings differ from the
+// recipe's own.
+type MealRecipeAdded struct {
+	Items    []MealGroceryItem `json:"items"`
+	Unscaled []string          `json:"unscaled"`
+}
