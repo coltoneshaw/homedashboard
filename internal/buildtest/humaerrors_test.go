@@ -23,8 +23,6 @@ var humaErrorName = regexp.MustCompile(`^(NewError|NewErrorWithContext|Error[0-9
 // then delete here. Keyed by the enclosing function, so an unrelated edit
 // does not move it, and counted, so a second one in it fails.
 var knownHumaErrors = map[string]int{
-	// Removed by the Meals copy-a-week pull request (task t355).
-	"internal/meals/prep.go:SetDone:Error403Forbidden": 1,
 }
 
 // Test files are walked too: nothing outside internal/kit and
