@@ -1,15 +1,19 @@
+import { Group } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useFamily, useNow } from '@/shared/board';
-import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
+import { Button, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { GoalDetail } from '@/lib/wire';
 import { useChangeGoal } from '../api/useChangeGoal';
 import { useDeleteGoal } from '../api/useDeleteGoal';
 import { useGoalContainers } from '../api/useGoalContainers';
 import { useGoalTypes } from '../api/useGoalTypes';
+import { useOfferCheck } from '../api/useOfferCheck';
+import { useOfferedChoices } from '../api/useOfferedChoices';
 import { useMakeGoal } from '../api/useMakeGoal';
 import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraft';
 import type { GoalDraft } from './goalDraft';
 import { settle } from './newGoal';
+import { isOffered, offeredFields, settlePicks, wholePick } from './offered';
 
 interface GoalFormDialogProperties {
   isOpen: boolean;
@@ -59,8 +63,18 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
   const containerList = containers.data?.containers ?? [];
   const [draft, setDraft] = useState<GoalDraft | undefined>(undefined);
   const shown = draft ?? (goal ? draftOf(goal) : blankDraft(typeList, containerList, owners));
+  const type = typeList.find((each) => each.key === shown.kind);
+  const choices = useOfferedChoices(
+    goal || !isOffered(type) ? '' : type.key,
+    goal || !isOffered(type) ? [] : (type.fields ?? []),
+  );
+  const suggested = useOfferCheck(
+    goal || !isOffered(type) ? '' : type.key,
+    goal || !isOffered(type) ? undefined : wholePick(shown, type),
+  ).data?.suggestedTargetMilli;
   const fields = goalFields({
     ...(goal && { goal }),
+    offered: offeredFields<GoalDraft>(goal ? undefined : type, choices),
     types: typeList,
     containers: containerList,
     people: people.map((person) => ({ id: person.id, name: person.name, color: person.color })),
@@ -79,7 +93,12 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
       fields={fields}
       value={shown}
       onChange={(next) => {
-        setDraft(settle(next, typeList));
+        setDraft(
+          settlePicks(
+            settle(next, typeList),
+            typeList.find((each) => each.key === next.kind),
+          ),
+        );
       }}
       isBusy={attempt.isPending}
       error={(remove.error ?? attempt.error)?.message}
@@ -121,6 +140,23 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
               This cannot be undone.
             </ConfirmDialog>
           </>
+        ) : undefined
+      }
+      pinned={
+        suggested !== undefined && shown.target === '' ? (
+          <Group gap="sm" align="center">
+            <Text size="sm" tone="quiet">
+              Suggested target
+            </Text>
+            <Button
+              kind="quiet"
+              onClick={() => {
+                setDraft({ ...shown, target: String(suggested / 1000) });
+              }}
+            >
+              {`Use ${String(suggested / 1000)}`}
+            </Button>
+          </Group>
         ) : undefined
       }
       onSubmit={(value) => {
