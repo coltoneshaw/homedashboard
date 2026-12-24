@@ -155,6 +155,7 @@ describe('a camera picture', () => {
       // What a change of reader does to an answer sent to the one before (`dropWhatTheyWereSent`).
       const pictures = rendered.client.getQueryCache().findAll({ queryKey: ['house', 'picture'] });
       for (const query of pictures) query.reset();
+      void rendered.client.refetchQueries({ queryKey: ['house', 'picture'], type: 'active' });
       await Promise.resolve();
     });
     await waitFor(() => {
