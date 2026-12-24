@@ -187,7 +187,7 @@ One chain, generated at each step and held current by a test, so the screen cann
 | The body | a struct in `internal/wire`, with its validation tags | written by hand; the handler converts the query's type to it |
 | The body, in TypeScript | `web/src/lib/wire.ts` | `make types` |
 | The operation: its path, parameters, body and answer | `api/openapi.json` | `make openapi`, from the routes as registered |
-| The operation, in TypeScript | `web/src/lib/routes.ts`: `'PUT /people/{id}': { path: { id: number }; body: PersonInput; response: PersonDetail }` | `make openapi` |
+| The operation, in TypeScript | `web/src/lib/routes.ts` (a route that answers bytes, such as a picture, has `response: Blob` and is listed in `BytesRoute`; `api()` takes `JsonRoute`, the rest): `'PUT /people/{id}': { path: { id: number }; body: PersonInput; response: PersonDetail }` | `make openapi` |
 | The call | `api('PUT /people/{id}', { path: { id }, body })` in a named hook | typed by the table |
 
 A route that does not exist, a missing path part, a body of the wrong shape and an answer read as the wrong type are compile errors. A body declared outside `internal/wire` cannot be typed, and the test that writes the table refuses it.
