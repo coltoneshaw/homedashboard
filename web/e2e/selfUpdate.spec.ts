@@ -94,12 +94,12 @@ const proxy = http.createServer((request, response) => {
       if (isVersioned || isPage) delete headers['content-length'];
       response.writeHead(answer.statusCode ?? 502, headers);
       answer.on('data', (chunk: Buffer) => {
-        let out: Buffer | string = chunk;
-        if (isVersioned) out = chunk.toString().replaceAll(/("version":"[^"]*)"/g, '$1-next"');
-        if (isPage) {
-          out = chunk.toString().replace(/(<meta name="app-version" content="[^"]*)"/, '$1-next"');
-        }
-        response.write(out);
+        const text = chunk.toString();
+        const versioned = isVersioned ? text.replaceAll(/("version":"[^"]*)"/g, '$1-next"') : text;
+        const out = isPage
+          ? versioned.replace(/(<meta name="app-version" content="[^"]*)"/, '$1-next"')
+          : versioned;
+        response.write(isVersioned || isPage ? out : chunk);
       });
       answer.on('close', () => response.end());
     },
