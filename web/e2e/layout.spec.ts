@@ -36,11 +36,16 @@ async function pagesOnTheSeed(page: Page): Promise<string[]> {
 
 // Settled: the page's main region is not busy (no read is on its first load)
 // and the fonts are in. No waiting on time.
-async function settled(page: Page) {
-  await page.locator('main:not([aria-busy])').waitFor();
+async function settled(page: Page): Promise<boolean> {
+  const isDone = await page
+    .locator('main:not([aria-busy])')
+    .waitFor({ timeout: 15_000 })
+    .then(() => true)
+    .catch(() => false);
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
+  return isDone;
 }
 
 // What the guard fails on: the page scrolls sideways, a tile's content is past
@@ -68,7 +73,10 @@ async function faultsOf(page: Page): Promise<LayoutFault[]> {
 test('no page scrolls sideways or overflows a tile at the seven sizes', async ({
   page,
   asParent,
-}) => {
+}, info) => {
+  // It sets its own sizes, so one project runs it, not three.
+  test.skip(info.project.name !== 'wall', 'it sets the sizes itself');
+  test.setTimeout(240_000);
   expect(asParent).toBeUndefined();
   const paths = await pagesOnTheSeed(page);
   const failures: string[] = [];
@@ -76,9 +84,10 @@ test('no page scrolls sideways or overflows a tile at the seven sizes', async ({
     await page.setViewportSize({ width, height });
     for (const path of paths) {
       await page.goto(path);
-      await settled(page);
+      const isSettled = await settled(page);
       const size = `${width}x${height}`;
       const faults = await faultsOf(page);
+      if (!isSettled) failures.push(`${path} at ${size}: still loading after 15 s`);
       const held = HELD.find((h) => h.path === path && h.size === size);
       if (held && faults.length === 0)
         failures.push(`${path} at ${size} passes: take it off the held list (#${held.issue})`);
