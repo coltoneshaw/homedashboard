@@ -25,7 +25,6 @@ import {
   scheduleOf,
   spansOf,
 } from './calendarViews';
-import { AddButtons } from './AddButtons';
 import { useAdding } from './useAdding';
 import { useHasSteps } from './useSteps';
 import { usePicked } from './usePicked';
@@ -142,7 +141,7 @@ export function WeekView({
   const events = useCalendarEvents(from, addDays(from, 6));
   const list = events.data?.events ?? [];
   const { onPick, details } = usePicked(list);
-  const { actions, adding } = useAdding();
+  const { adding } = useAdding();
   return (
     <>
       <WeekAhead
@@ -164,7 +163,6 @@ export function WeekView({
             />
           ),
         })}
-        {...(actions && { actions: <AddButtons actions={actions} /> })}
         {...(maxLines !== undefined && { maxLines })}
         {...(isOpenable && {
           onOpen: () => {
@@ -225,10 +223,10 @@ function CalendarMonth() {
   const { from, to } = monthAround(month);
   const events = useCalendarEvents(from, to);
   const { onPick, details } = usePicked(events.data?.events ?? []);
-  const { add, actions, adding } = useAdding();
+  const { add, adding } = useAdding();
   return (
     <>
-      <WidgetTile label="This month" query={events} {...(actions && { actions })}>
+      <WidgetTile label="This month" query={events}>
         {(list) => (
           <Stack gap="xs" flex={1} mih={0}>
             <Group justify="space-between" wrap="nowrap">
@@ -276,13 +274,12 @@ function RollingMonth() {
   const { from, to, weeks } = rollingOf(now.today, back);
   const events = useCalendarEvents(from, to);
   const { onPick, details } = usePicked(events.data?.events ?? []);
-  const { add, actions, adding } = useAdding();
+  const { add, adding } = useAdding();
   return (
     <>
       <WidgetTile
         label="Rolling month"
         query={events}
-        {...(actions && { actions })}
         status={<Text size="sm" kind="strong">{`${shortDay(from)} to ${shortDay(to)}`}</Text>}
       >
         {(list) => (

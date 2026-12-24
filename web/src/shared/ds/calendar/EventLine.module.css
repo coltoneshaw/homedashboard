@@ -8,8 +8,8 @@
   text-align: left;
 }
 
-/* A line that can be pressed is a touch's height, except in a month's day (xs). */
-.line[data-press]:not([data-size='xs']) {
+/* A pressed line in a list with room is a touch's height. */
+.line[data-press][data-tall] {
   min-height: var(--wall-touch);
 }
 
