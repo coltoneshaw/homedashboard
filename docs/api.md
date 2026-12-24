@@ -659,6 +659,10 @@ Replaces the person's plan whole with `{days: [{weekday, kind}]}` and answers `{
 
 `fitness.miles` (the miles of every run, in miles to two decimals) and `fitness.workouts` (the days with a run or a lift) are offered per person. Both are for the parents alone and locked there: Goals will not make a goal from them that anyone else sees.
 
+### Strava
+
+Each parent connects their own Strava under Admin, Integrations (`docs/integrations.md`, section 8) and the sync reads their runs and weight sessions into the same tables the routes above read, so a Strava workout is a workout: who sees it, the week, the history and the goals work as for one typed. A workout has no source on the wire. What Strava brings never replaces what a person typed: a typed run that is the same run (same day, within a tenth of a mile) keeps its place and takes Strava's id, so it counts once. A Strava lift has no exercises: `liftCount` is 0 and `tenthPoundsLifted` is 0. Removing a Strava workout with `DELETE /fitness/workouts/{id}` removes the row; the sync may read it again while it is within 90 days.
+
 ### Not here yet
 
-Strava (each parent connects their own, read by a sync) and the StrongLifts import come in a later change in this package.
+The import of a CSV by the household's own template comes in a later change in this package.

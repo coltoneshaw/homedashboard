@@ -100,6 +100,11 @@ type newWorkout struct {
 	Seconds        *int
 	Splits         []int
 	Lifts          []lift
+	// Source is where it came from: sourceHand or sourceStrava. A Strava
+	// workout has its StravaID. Seeded marks sample content.
+	Source   string
+	StravaID *int64
+	Seeded   bool
 }
 
 // lift is one exercise of a workout and its sets, in order.
@@ -117,9 +122,9 @@ func createWorkout(ctx context.Context, db *store.DB, n newWorkout, at time.Time
 	var out workout
 	err := db.InTx(ctx, func(tx store.Tx) error {
 		id, err := store.QueryOne(ctx, tx, "create fitness workout", store.Value[int64], `
-			INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-			n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at)
+			INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_id, seeded)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+			n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at, n.Source, n.StravaID, n.Seeded)
 		if err != nil {
 			return err
 		}
@@ -249,4 +254,87 @@ func listReadings(ctx context.Context, q store.Querier, people []int64, kind str
 func hasWorkouts(ctx context.Context, q store.Querier) (bool, error) {
 	n, err := store.QueryOne(ctx, q, "count fitness workouts", store.Value[int], `SELECT COUNT(*) FROM fitness_workouts`)
 	return n > 0, err
+}
+
+// The places a workout comes from.
+const (
+	sourceHand   = "hand"
+	sourceStrava = "strava"
+)
+
+// known is a workout as the sync finds it: where it came from and whether
+// it has its miles one by one.
+type known struct {
+	ID             int64
+	Source         string
+	HundredthMiles *int
+	Splits         int
+}
+
+func scanKnown(row store.Row) (known, error) {
+	var k known
+	err := row.Scan(&k.ID, &k.Source, &k.HundredthMiles, &k.Splits)
+	return k, err
+}
+
+const knownColumns = `w.id, w.source, w.hundredth_miles, (SELECT COUNT(*) FROM fitness_splits s WHERE s.workout_id = w.id)`
+
+// getByStrava returns the workout that has a Strava activity's id: its own
+// row, or a hand row that took the id. ErrNotFound when there is none.
+func getByStrava(ctx context.Context, q store.Querier, stravaID int64) (known, error) {
+	return store.QueryOne(ctx, q, "get fitness workout by strava id", scanKnown,
+		`SELECT `+knownColumns+` FROM fitness_workouts w WHERE w.strava_id = $1`, stravaID)
+}
+
+// handMatches returns the person's hand workouts of a kind on a day that
+// have no Strava id yet, oldest first.
+func handMatches(ctx context.Context, q store.Querier, personID int64, day dates.Date, kind string) ([]known, error) {
+	return store.QueryAll(ctx, q, "list fitness hand workouts", scanKnown, `
+		SELECT `+knownColumns+` FROM fitness_workouts w
+		WHERE w.person_id = $1 AND w.day = $2 AND w.kind = $3 AND w.source = 'hand' AND w.strava_id IS NULL AND NOT w.seeded
+		ORDER BY w.id`, personID, day, kind)
+}
+
+// claimWorkout gives a hand workout a Strava activity's id. ErrNotFound when
+// it is not a hand workout without one, as when another sync took it first.
+func claimWorkout(ctx context.Context, q store.Querier, id, stravaID int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("claim fitness workout %d", id), `
+		UPDATE fitness_workouts SET strava_id = $2
+		WHERE id = $1 AND source = 'hand' AND strava_id IS NULL`, id, stravaID)
+}
+
+// keepSplits keeps a run's miles one by one. A mile that is there is left as
+// it is: what a person typed is never replaced.
+func keepSplits(ctx context.Context, q store.Querier, id int64, splits []int) error {
+	for i, secs := range splits {
+		if err := store.Exec(ctx, q, "keep fitness split", `
+			INSERT INTO fitness_splits (workout_id, mile, seconds) VALUES ($1, $2, $3)
+			ON CONFLICT (workout_id, mile) DO NOTHING`,
+			id, i+1, secs); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// updateStrava makes a Strava workout say what Strava now says, and
+// ErrNotFound when it is not one.
+func updateStrava(ctx context.Context, q store.Querier, id int64, n newWorkout) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("update fitness workout %d", id), `
+		UPDATE fitness_workouts SET day = $2, title = $3, hundredth_miles = $4, seconds = $5
+		WHERE id = $1 AND source = 'strava'`, id, n.Day, n.Title, n.HundredthMiles, n.Seconds)
+}
+
+// deleteSeeded removes the sample workouts of one person, and says how many.
+func deleteSeeded(ctx context.Context, q store.Querier, personID int64) (int, error) {
+	return store.ExecCount(ctx, q, "delete seeded fitness workouts",
+		`DELETE FROM fitness_workouts WHERE person_id = $1 AND seeded`, personID)
+}
+
+// holdsSample says whether the module holds sample workouts and nothing read
+// from Strava.
+func holdsSample(ctx context.Context, q store.Querier) (bool, error) {
+	return store.QueryOne(ctx, q, "check fitness sample", store.Value[bool], `
+		SELECT EXISTS (SELECT 1 FROM fitness_workouts WHERE seeded)
+		   AND NOT EXISTS (SELECT 1 FROM fitness_workouts WHERE source = 'strava')`)
 }

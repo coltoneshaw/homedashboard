@@ -32,7 +32,10 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 		Unit:      home.GoalUnit{Kind: "distance", Label: "miles", Decimals: 2, Step: quantity.Quantity(10)},
 		For:       []string{home.GoalForPeople},
 		Hand:      home.GoalHandBeside,
-		Audience:  home.GoalAudienceParents, AudienceLocked: true,
+		// A run typed by hand and the same run from Strava are one run: within
+		// a tenth of a mile, as the sync takes them.
+		Match:    home.GoalMatch{Within: quantity.Quantity(100)},
+		Audience: home.GoalAudienceParents, AudienceLocked: true,
 		Read: s.readMiles,
 	}, {
 		Key:       offerWorkouts,

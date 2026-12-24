@@ -125,6 +125,7 @@ func seedWorkout(ctx context.Context, env *seed.Env, n newWorkout, at time.Time)
 	if n.Day.After(env.Today) {
 		return nil
 	}
+	n.Source, n.Seeded = sourceHand, true
 	if _, err := createWorkout(ctx, env.DB, n, at); err != nil {
 		return fmt.Errorf("fitness: seed workout: %w", err)
 	}

@@ -491,8 +491,8 @@ func TestDayJobPublishesOncePerLocalMidnight(t *testing.T) {
 func TestPlannedIntegrations(t *testing.T) {
 	t.Parallel()
 	list := home.PlannedIntegrations()
-	if len(list) != 10 {
-		t.Fatalf("%d planned integrations, want 10", len(list))
+	if len(list) != 9 {
+		t.Fatalf("%d planned integrations, want 9", len(list))
 	}
 	seen := map[string]bool{}
 	for _, i := range list {
