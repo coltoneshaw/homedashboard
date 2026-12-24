@@ -162,10 +162,10 @@ export function PeopleAdmin() {
             ) : null
           }
           onAdd={(profile) =>
-            people.onAdd({ id: profile.id, input: inputOf(profile), pin: profile.pin })
+            people.onAdd({ id: profile.id, input: inputOf(profile) }, profile.pin)
           }
           onSave={(profile) =>
-            people.onSave({ id: profile.id, input: inputOf(profile), pin: profile.pin })
+            people.onSave({ id: profile.id, input: inputOf(profile) }, profile.pin)
           }
           onRemove={people.onRemove}
         >

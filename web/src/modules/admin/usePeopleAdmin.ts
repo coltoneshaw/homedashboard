@@ -5,13 +5,12 @@ import { useChange } from '@/lib/useChange';
 import type { PersonDetailList, PersonInput } from '@/lib/wire';
 
 /**
-What the People section needs of a person to send them: the input for the
-record, and the PIN typed with it, if any.
+A person as the record takes them: the id they have, or none yet, and what
+is sent. The PIN typed with them is never part of it.
 */
 interface Sendable {
   id: string;
   input: PersonInput;
-  pin: string;
 }
 
 /**
@@ -20,7 +19,7 @@ Each is a change of its own route, so a refusal shows where it was sent.
 */
 export function usePeopleAdmin<Row>(rowsOf: (list: PersonDetailList) => readonly Row[]) {
   const rows = useQuery({
-    queryKey: qk.people.list(),
+    queryKey: qk.people.sub('details'),
     queryFn: () => api('GET /people/details'),
     select: rowsOf,
   });
@@ -30,7 +29,8 @@ export function usePeopleAdmin<Row>(rowsOf: (list: PersonDetailList) => readonly
     body: given.input,
   }));
   const remove = useChange('DELETE /people/{id}', (id: string) => ({ path: { id: Number(id) } }));
-  // A PIN has an endpoint of its own, and nothing of it is kept once sent.
+  // A PIN has an endpoint of its own. It is reset once the write has settled,
+  // so the PIN is not kept in the mutation's state.
   const pinChange = useChange(
     'PUT /people/{id}/pin',
     (given: { id: string; pin: string }) => ({
@@ -44,7 +44,12 @@ export function usePeopleAdmin<Row>(rowsOf: (list: PersonDetailList) => readonly
   }));
 
   const sendPin = async (id: string, pin: string) => {
-    if (pin !== '') await pinChange.mutateAsync({ id, pin });
+    if (pin === '') return;
+    try {
+      await pinChange.mutateAsync({ id, pin });
+    } finally {
+      pinChange.reset();
+    }
   };
   return {
     rows,
@@ -58,13 +63,13 @@ export function usePeopleAdmin<Row>(rowsOf: (list: PersonDetailList) => readonly
       remove.isPending ||
       pinChange.isPending ||
       clearPin.isPending,
-    onAdd: async (given: Sendable) => {
+    onAdd: async (given: Sendable, pin: string) => {
       const made = await create.mutateAsync(given);
-      await sendPin(String(made.id), given.pin);
+      await sendPin(String(made.id), pin);
     },
-    onSave: async (given: Sendable) => {
+    onSave: async (given: Sendable, pin: string) => {
       await update.mutateAsync(given);
-      await sendPin(given.id, given.pin);
+      await sendPin(given.id, pin);
     },
     onRemove: (id: string) => remove.mutateAsync(id),
     onClearPin: (id: string) => {

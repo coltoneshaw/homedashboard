@@ -354,9 +354,7 @@ The kinds are `text`, `textarea`, `secret`, `color`, `select`, `number` and `swi
 
 ### A list a parent edits in Admin
 
-A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the module's manifest. Where its rows live is one line:
-
-Its rows come from a named hook in the module: a `useQuery` for the list and one `useChange` for each of add, save and remove, handed to `onAdd`, `onSave` and `onRemove`. A refusal is thrown to the form or question that sent it.
+A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the module's manifest. Its rows come from a named hook in the module: a `useQuery` for the list and one `useChange` for each of add, save and remove, handed to `onAdd`, `onSave` and `onRemove`. A refusal is thrown to the form or question that sent it.
 
 `modules/admin/usePeopleAdmin.ts` is the worked example, with a PIN sent to its own route after the row is saved. A "Who" field takes its choices from `useAdminPeople()`, which is the real family.
 
