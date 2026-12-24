@@ -155,6 +155,13 @@ describe('WorkoutSheet', () => {
     });
   });
 
+  it('shows nothing of a session the reader is not sent', async () => {
+    draw(lift, { 'GET /fitness/workouts/{id}': () => refuse(404, 'Not found') }, 'kid');
+    expect(await screen.findByText('Not shown here')).toBeVisible();
+    expect(screen.queryByText('Not found')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
   it('gives a kid the session and no way to change it', async () => {
     draw(lift, {}, 'kid');
     expect(await screen.findByText('5 x 5 at 245 lb')).toBeVisible();

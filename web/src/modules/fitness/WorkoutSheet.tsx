@@ -1,10 +1,21 @@
 import { Group, SimpleGrid, Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { FitnessWorkoutDetail } from '@/lib/wire';
+import { ApiError } from '@/lib/api';
 import { weekdayShortDay } from '@/lib/dates';
 import { useShouldShowParentButtons } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Badge, Button, Callout, ConfirmDialog, Panel, Sheet, Text, Title } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  Callout,
+  ConfirmDialog,
+  Notice,
+  Panel,
+  Sheet,
+  Text,
+  Title,
+} from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { EditWorkoutDialog } from './EditWorkoutDialog';
 import { clockOfSeconds, milesText, poundsText, workoutName } from './fitnessWords';
@@ -12,9 +23,9 @@ import { liftSummary, setWords } from './workoutWords';
 import { useRemoveWorkout } from './useRemoveWorkout';
 import { useWorkout } from './useWorkout';
 
-function Figure({ label, value }: { label: string; value: string }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <Panel kind="fill" p="md">
+    <Panel kind="outlined" p="md">
       <Stack gap={0}>
         <Text kind="label">{label}</Text>
         <Title order={3}>{value}</Title>
@@ -32,13 +43,13 @@ function RunBody({ detail }: { detail: FitnessWorkoutDetail }) {
     <Stack gap="lg">
       <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="md">
         {workout.hundredthMiles === undefined ? null : (
-          <Figure label="Distance" value={`${milesText(workout.hundredthMiles)} mi`} />
+          <Stat label="Distance" value={`${milesText(workout.hundredthMiles)} mi`} />
         )}
         {workout.seconds === undefined ? null : (
-          <Figure label="Time" value={clockOfSeconds(workout.seconds)} />
+          <Stat label="Time" value={clockOfSeconds(workout.seconds)} />
         )}
         {workout.paceSeconds === undefined ? null : (
-          <Figure label="Pace" value={`${clockOfSeconds(workout.paceSeconds)} /mi`} />
+          <Stat label="Pace" value={`${clockOfSeconds(workout.paceSeconds)} /mi`} />
         )}
       </SimpleGrid>
       {splits.length === 0 ? null : (
@@ -139,6 +150,14 @@ function Actions({ detail, onRemoved }: { detail: FitnessWorkoutDetail; onRemove
 }
 
 /**
+The server answers 404 for a session this reader is not sent, as for one
+that is gone: either way there is nothing here to show.
+*/
+function isNotSent(error: Error | null): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
+/**
 One session full screen: a run's distance, time, pace and miles, or a
 lift's sets, and its note. A parent can change its name and note or remove it.
 */
@@ -152,27 +171,29 @@ export function WorkoutSheet({ subject, onClose }: SheetProperties) {
       isOpen={subject !== undefined}
       onClose={onClose}
       title={detail ? workoutName(detail.workout) : 'Workout'}
-      {...(detail && { aside: weekdayShortDay(detail.workout.day) })}
       {...(detail && canChange && { actions: <Actions detail={detail} onRemoved={onClose} /> })}
     >
-      <QueryState query={workout} errorTitle="Could not load the workout">
-        {(data) => (
-          <Stack gap="lg">
-            {data.workout.isFromStrava ? (
-              <Group>
-                <Badge tone="plain">From Strava</Badge>
+      {isNotSent(workout.error) ? (
+        <Notice kind="not-shown" title="Not shown here" />
+      ) : (
+        <QueryState query={workout} errorTitle="Could not load the workout">
+          {(data) => (
+            <Stack gap="lg">
+              <Group gap="sm">
+                <Text tone="quiet">{weekdayShortDay(data.workout.day)}</Text>
+                {data.workout.isFromStrava ? <Badge tone="plain">From Strava</Badge> : null}
               </Group>
-            ) : null}
-            {data.workout.kind === 'run' ? <RunBody detail={data} /> : <LiftBody detail={data} />}
-            {data.workout.note === '' ? null : (
-              <Stack gap="xs">
-                <Title order={3}>Note</Title>
-                <Text>{data.workout.note}</Text>
-              </Stack>
-            )}
-          </Stack>
-        )}
-      </QueryState>
+              {data.workout.kind === 'run' ? <RunBody detail={data} /> : <LiftBody detail={data} />}
+              {data.workout.note === '' ? null : (
+                <Stack gap="xs">
+                  <Title order={3}>Note</Title>
+                  <Text>{data.workout.note}</Text>
+                </Stack>
+              )}
+            </Stack>
+          )}
+        </QueryState>
+      )}
     </Sheet>
   );
 }
