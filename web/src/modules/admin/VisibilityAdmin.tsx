@@ -136,6 +136,9 @@ export function VisibilityAdmin() {
     const isOpen = open.includes(thing.id);
     const seen = thing.effective;
     const from = things.find((each) => each.id === thing.inheritedFrom);
+    // Kept for the parents for good, by its own rule or by what it is in: the server refuses anything else, so no control is drawn.
+    const lock =
+      thing.rule?.isLocked === true ? thing : from?.rule?.isLocked === true ? from : undefined;
     return (
       <Stack key={thing.id} gap={0} role="treeitem" aria-label={thing.name} aria-expanded={isOpen}>
         <Group justify="space-between" gap="sm" wrap="nowrap" pl={depth === 0 ? 0 : 'lg'}>
@@ -160,13 +163,17 @@ export function VisibilityAdmin() {
             ) : null}
           </Group>
           <Group gap="sm" wrap="nowrap">
-            {thing.inheritedFrom ? (
+            {lock ? (
+              <Text size="sm" tone="quiet">
+                {lock === thing ? 'Locked to parents' : `Locked by ${lock.name}`}
+              </Text>
+            ) : thing.inheritedFrom ? (
               <Text size="sm" tone="quiet">
                 {`From ${from?.name ?? thing.inheritedFrom}`}
               </Text>
             ) : null}
             <Mark seen={seen} kids={kids} />
-            {isPicking ? (
+            {lock ? null : isPicking ? (
               <Checkbox
                 aria-label={`Pick ${thing.name}`}
                 checked={picked.includes(thing.id)}
