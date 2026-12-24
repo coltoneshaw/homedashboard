@@ -157,17 +157,28 @@ describe('BoardPages', () => {
 
   // Rex is cut by the foot of page 1, so page 1 leaves it out; page 2 starts with it.
   it.each([
-    { page: 'Page 1 of 2', off: ['Rex'] },
-    { page: 'Page 2 of 2', off: ['Clock'] },
-  ])('draws only the whole tiles of $page', async ({ page, off }) => {
+    { page: 'Page 1 of 2', off: ['Rex'], tiles: undefined },
+    { page: 'Page 2 of 2', off: ['Clock'], tiles: undefined },
+    // Taller than the room (600px), Rex is never whole: it is drawn, not lost.
+    {
+      page: 'Page 1 of 2',
+      off: [],
+      tiles: [
+        { name: 'Clock', top: 0, tall: 290 },
+        { name: 'Rex', top: 300, tall: 700 },
+      ],
+    },
+  ])('draws only the whole tiles of $page: off $off', async ({ page, off, tiles }) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderUi(
       <Board
         starts={[0, 300]}
-        tiles={[
-          { name: 'Clock', top: 0, tall: 290 },
-          { name: 'Rex', top: 300, tall: 590 },
-        ]}
+        tiles={
+          tiles ?? [
+            { name: 'Clock', top: 0, tall: 290 },
+            { name: 'Rex', top: 300, tall: 590 },
+          ]
+        }
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: page }));

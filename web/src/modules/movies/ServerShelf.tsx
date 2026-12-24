@@ -86,7 +86,7 @@ function PosterShelf({
               keyOf={(film) => String(film.id)}
               isCards
               cardWidth={isPhone ? 'narrow' : 'poster'}
-              signature={`${films.map((film) => `${String(film.id)}:${film.state}`).join(',')} ${String(isFitted ? height : 0)}`}
+              signature={films.map((film) => `${String(film.id)}:${film.state}`).join(',')}
               onMore={() => {
                 open(SHELF, shelf);
               }}

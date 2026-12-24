@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  mostRows,
   pagesOf,
   FIT_QUERY,
   hasHoles,
@@ -291,5 +292,18 @@ describe('the pages of a board that does not fit', () => {
     { name: 'everything shows: one page', rests: [0], height: 205, total: 3, pages: [0] },
   ])('$name', ({ rests, height, total, pages }) => {
     expect(pagesOf(rests, height, room, total)).toEqual(pages);
+  });
+});
+
+describe('the most rows a room shows', () => {
+  const at = { columns: 4, gap: 12, unit: 188, cell: 300, least: 200 };
+  // Rows may go a fifth under the floor (160px here) before one fewer shows.
+  it.each([
+    { name: '1280x800: three rows of 160 and their gaps fit 640', space: 640, rows: 3 },
+    { name: 'four just fit at a fifth under', space: 4 * 160 + 3 * 12, rows: 4 },
+    { name: 'a pixel short of four is three', space: 4 * 160 + 3 * 12 - 1, rows: 3 },
+    { name: 'a room for less than one row still shows one', space: 100, rows: 1 },
+  ])('$name', ({ space, rows }) => {
+    expect(mostRows({ ...at, space })).toBe(rows);
   });
 });
