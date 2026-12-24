@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderAdmin } from '@/test/renderModule';
+import { refuse } from '@/test/stubApi';
 import { calendarFeed } from '@/test/wireFixtures';
 import { holdWrites } from '@/test/holdWrites';
 import { calendarModule } from './module';
@@ -97,4 +98,25 @@ describe('CalendarAdmin', () => {
       expect(sent.toSorted((a, b) => a.localeCompare(b))).toEqual(['feed', 'month']);
     });
   });
+
+  it.each([
+    { status: 403, sentence: 'This needs a parent.' },
+    { status: 422, sentence: 'That person is not in the family.' },
+  ])(
+    "shows the server's sentence when saving a calendar is refused ($status)",
+    async ({ status, sentence }) => {
+      renderAdmin(calendarModule, 'calendar', {
+        api: {
+          'GET /calendar/feeds': () => ({
+            feeds: [calendarFeed({ id: 2, name: 'Work', shows: 'hidden', personId: 1 })],
+          }),
+          'PUT /calendar/feeds/{id}': () => refuse(status, sentence),
+        },
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Work' }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'Edit Work' }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText(sentence)).toBeVisible();
+    },
+  );
 });

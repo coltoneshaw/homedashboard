@@ -44,6 +44,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/fitness"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/house"
 	"github.com/coltoneshaw/homedashboard/internal/idle"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
@@ -86,6 +87,11 @@ type Module struct {
 	// list equal to the manifests through docs/catalogue.json. A tile of a
 	// widget no module lists is shown to the parents alone.
 	Widgets []Widget
+	// OpenSettings are the keys of the module's settings (GET
+	// /modules/{id}/settings) that are for every reader, the wall included:
+	// a parent is sent the whole object, anyone else only these. None by
+	// default, so a setting is closed until it is listed here.
+	OpenSettings []string
 	// Services are the module's backend, in the order they seed and
 	// contribute. Empty for a module that is only screens so far.
 	Services []any
@@ -311,7 +317,7 @@ type Registry struct {
 // module's Integration carries, and a test holds the two lists equal. The
 // platform names no integration: it reads this.
 func StandIns() []home.StandIn {
-	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, idle.StandIn, movies.StandIn, meals.StandIn}
+	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, idle.StandIn, movies.StandIn, meals.StandIn, house.StandIn}
 }
 
 // New builds every module's services from deps and connects them: it fills
@@ -331,9 +337,10 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "calendar", Name: "Calendar", About: "Everyone's day and the week ahead.",
-			Pages:    []Page{{Path: "/calendar"}},
-			Services: []any{calendar.New(deps.For("calendar")), weather.New(deps.For("calendar"))},
-			Widgets:  open("calendar.day", "calendar.week", "calendar.month", "calendar.weather", "calendar.timer"),
+			Pages:        []Page{{Path: "/calendar"}},
+			OpenSettings: []string{"monthView"},
+			Services:     []any{calendar.New(deps.For("calendar")), weather.New(deps.For("calendar"))},
+			Widgets:      open("calendar.day", "calendar.week", "calendar.month", "calendar.weather", "calendar.timer"),
 		},
 		{
 			ID: "chores", Name: "Chores", About: "Jobs, stars and what is up for grabs.",
@@ -362,8 +369,9 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",
-			Pages:   []Page{{Path: "/house"}},
-			Widgets: open("house.lights", "house.scenes", "house.speakers", "house.cameras", "house.around"),
+			Pages:    []Page{{Path: "/house"}},
+			Services: []any{house.New(deps.For("house"))},
+			Widgets:  open("house.lights", "house.scenes", "house.speakers", "house.cameras", "house.around"),
 		},
 		{
 			ID: "movies", Name: "Movies", About: "What to watch on family night.",
@@ -544,7 +552,7 @@ func (r *Registry) connect() {
 	src := home.Sources{TodoModule: map[string]string{}}
 	for i := range r.list {
 		m := &r.list[i]
-		g := r.gateOf(*m)
+		g := r.gateOf(m)
 		for _, svc := range m.Services {
 			if v, ok := svc.(home.TodoSource); ok {
 				src.Todos = append(src.Todos, g.todos(v))
@@ -755,8 +763,9 @@ func (r *Registry) stop(ctx context.Context, m Module) error {
 // while the module is off, so switching one off or back on needs no restart.
 func (r *Registry) Jobs() []worker.Job {
 	jobs := []worker.Job{home.DayJob(r.deps), auth.SweepJob(r.deps.DB), kit.LogPurgeJob(r.deps)}
-	for i := range r.list {
-		m := &r.list[i]
+	all := r.list
+	for i := range all {
+		m := &all[i]
 		for _, svc := range m.Services {
 			v, ok := svc.(Jobber)
 			if !ok {
@@ -803,8 +812,9 @@ func (r *Registry) whileOn(id string, run func(context.Context) error) func(cont
 // list order. The order matters where one module's rows point at another's.
 func (r *Registry) SeedSteps() []seed.Step {
 	var steps []seed.Step
-	for i := range r.list {
-		m := &r.list[i]
+	all := r.list
+	for i := range all {
+		m := &all[i]
 		for _, svc := range m.Services {
 			if v, ok := svc.(Seeder); ok {
 				steps = append(steps, seed.Step{Name: fmt.Sprintf("%s (%T)", m.ID, svc), Seed: v.Seed})

@@ -312,7 +312,6 @@ export function DesignPage() {
   const preset = presets.find((candidate) => candidate.key === search.get('preset')) ?? presets[0];
   const [done, setDone] = useState<Record<string, boolean>>({ bed: true });
   const [view, setView] = useState('week');
-  const [isReading, setIsReading] = useState(false);
   const [openRow, setOpenRow] = useState<string>();
   const [narrowedTo, setNarrowedTo] = useState<Record<string, string | string[]>>({
     q: '',
@@ -1181,7 +1180,7 @@ export function DesignPage() {
 
         <Specimen
           name="Dock"
-          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces. A face opens that person's page; whoever is signed in sits apart in a pill beside Done; More holds what does not fit. Drawn here for nobody, for Fi, and for Alex acting for Fi."
+          use="Along the bottom of every wall screen: where to go, with More as the last tab, and the faces. A face opens that person's page; whoever is signed in sits apart in a pill beside Done; More holds what does not fit. Drawn here for nobody, for Fi, and for Alex acting for Fi."
         >
           <Stack gap="md">
             {dockHere.map((here) => (
@@ -1190,11 +1189,6 @@ export function DesignPage() {
                 items={nav}
                 active="/today"
                 people={dockFamily}
-                isReading={isReading}
-                onToggleReading={() => {
-                  setIsReading((previous) => !previous);
-                }}
-                onTalk={() => undefined}
                 here={{ ...here, onFace: () => undefined, onDone: () => undefined }}
               />
             ))}
