@@ -231,9 +231,10 @@ describe('the one way out on the wall', () => {
     );
     expect(await screen.findByText('The page')).toBeVisible();
     // The family's answer is in: the face of whoever is here, or the card that says it is lost.
-    if (family === 'read')
-      expect((await screen.findAllByLabelText(/Robin/)).length).toBeGreaterThan(0);
-    else expect(await screen.findByText(/could not/i)).toBeInTheDocument();
+    if (family === 'read') {
+      const faces = await screen.findAllByLabelText(/Robin/);
+      expect(faces.length).toBeGreaterThan(0);
+    } else expect(await screen.findByText(/could not/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "A parent's PIN" }) !== null).toBe(key);
     expect(screen.queryByRole('button', { name: 'A parent is signed in. Sign out' }) !== null).toBe(
       signOut,

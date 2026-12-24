@@ -158,8 +158,8 @@ async function planDinner() {
   await userEvent.click(within(picker).getByRole('button', { name: /Chicken fajitas/ }));
 }
 
-async function tap(pin: string, name = "Parent's PIN") {
-  const pad = within(await screen.findByRole('dialog', { name }));
+async function tap(pin: string) {
+  const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
   for (const digit of pin) await userEvent.click(await pad.findByRole('button', { name: digit }));
 }
 
@@ -220,7 +220,7 @@ describe("a parent's PIN on the pad", () => {
   it('on a kid-locked screen covers one write, and the next asks again', async () => {
     const { sent } = serve({ who: 'bare', isLocked: true });
     await planDinner();
-    await tap(PIN, "Parent's PIN");
+    await tap(PIN);
     await waitFor(() => {
       expect(sent.map((each) => each.pin)).toEqual([null, null]);
     });
