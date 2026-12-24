@@ -9385,6 +9385,9 @@
             ],
             "type": "string"
           },
+          "isLocked": {
+            "type": "boolean"
+          },
           "personIds": {
             "items": {
               "format": "int64",
@@ -20973,7 +20976,7 @@
     },
     "/visibility/{thing}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA thing its module locked to the parents answers 409.",
         "operationId": "delete-visibility",
         "parameters": [
           {
@@ -21036,7 +21039,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the rule the thing had.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the rule the thing had. A thing its module locked to the parents answers 409 to anything but parents.",
         "operationId": "put-visibility",
         "parameters": [
           {

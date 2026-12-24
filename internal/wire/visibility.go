@@ -11,6 +11,9 @@ type VisibilityRule struct {
 	Audience string `json:"audience" enum:"everyone,people,parents" tstype:"'everyone' | 'people' | 'parents'"`
 	// PersonIDs are who is named, for people; empty otherwise.
 	PersonIDs []int64 `json:"personIds"`
+	// IsLocked says the thing's module made it for the parents for good
+	// (kit.Show): a parent cannot open it to anyone else.
+	IsLocked bool `json:"isLocked,omitempty"`
 }
 
 // VisibleThing is something a module keeps that a parent can show to some of

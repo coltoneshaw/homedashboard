@@ -160,6 +160,19 @@ A list leaves out what the reader may not see and says only that something was l
 
 Whose a thing is is another question, with its own answer, `kit.ActFor` (section 8). `water` asks both: a kid sees the family's plants, and may water their own and the family's, never a sibling's. `kit.NeedsPIN` on `set-plant-owner` is for what only a parent's PIN may change, and `kit.Logs` in `water` puts "Watered Fern" in the owner's log once the write has answered. A source for the one to-do list (`Todos`, `SetDone`) reads and refuses by the same rules, with the viewer it is handed (`kit.SeesAs`). A key new to the to-do routes is added to their `source` list, which changes the OpenAPI document; the example's tick is driven through `home.SetTodoDone`.
 
+#### Who a new thing is for
+
+A thing that must start narrower than its place gives it, such as a goal kept in real money, is said so as it is made, with `kit.Show`, inside the transaction that writes its row: both commit or neither does, so it is never there for a moment for more people than asked. The example's `add` keeps a new plant for the parents when asked (`internal/example/example.go`):
+
+```go
+err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+    // ... insert the row ...
+    return kit.Show(ctx, tx, kit.ParentsOnly(), true, plantThing(name), plantsThing)
+})
+```
+
+`open` and the chain are what the module asks `Sight.Can` about the thing. The audience is `kit.ParentsOnly()`, `kit.LockedToParents()` (no parent can open it in Admin), `kit.OnlyPeople(ids...)` or `kit.Everyone()` (writes nothing). It only narrows and only at creation; after that the rule is a parent's. When the module removes the thing it calls `kit.Forget` in the same transaction. A module never writes a rule any other way (`docs/visibility.md`, "A thing's audience as it is made").
+
 ### An outside system
 
 A module that reads from Home Assistant, a calendar or anything else that is not the dashboard declares it and reaches it through the kit: the token comes from the environment, the address from Admin, and the work that reads it on a timer is the integration's `Sync`.

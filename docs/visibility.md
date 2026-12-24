@@ -41,7 +41,29 @@ So a rule on "Calendars" covers every calendar with none of its own, and a rule 
 
 3. **Test it.** Give the thing to one child and read it as the wall, as that child, as another child and as a parent (`internal/calendar/calendar_test.go`, `internal/money/read_test.go`).
 
-A module never reads `visibility_rules` and never writes this rule again.
+A module never reads `visibility_rules` and never writes this rule again. The one rule it may ask for is a new thing's audience, through `kit.Show` (below).
+
+## A thing's audience as it is made
+
+A module that makes a thing which must start narrower than where it is (a goal made from Money's offer is for the parents and nobody else) says so with `kit.Show`, inside the transaction that writes the thing's row. It is the one way a module writes a rule, and it writes it through the platform:
+
+```go
+err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+    row, err = createGoal(ctx, tx, made, now)
+    if err != nil {
+        return err
+    }
+    return kit.Show(ctx, tx, kit.LockedToParents(), true, goalThing(row.ID), containerThing(row.ContainerID))
+})
+```
+
+- **Same transaction.** The rule commits or rolls back with the row: a failed create leaves no rule, and the thing is never there for a moment for more people than asked. A reader whose `Sight` was read just before the create cannot be shown it by the rule above it either: `Can` reads the rules on a thing's chain again the first time it is asked about a thing it has no rule for, and the row it is asking about was read after that rule committed.
+- **Its own thing.** The thing's id must start with the id of the module whose write this is. The platform knows that, not the module; another module's thing, or a call outside a write, is `kit.ErrNotYours`, a 500 that names nothing. A test reads every call in the modules' source and checks the id where the source says it.
+- **Narrower, and only at creation.** `kit.ParentsOnly()`, `kit.LockedToParents()` and `kit.OnlyPeople(ids...)` write a rule; `kit.Everyone()` writes none, so the thing inherits. The people named must be in the family now and able to see what the thing is in (422 otherwise). A thing that already has a rule is refused: Show never replaces a parent's rule.
+- **Then a parent's.** After it is made, the thing's rule is a parent's to change in Admin like any other, with one exception: a **locked** rule (`kit.LockedToParents()`) is for the parents for good. `PUT /visibility/{thing}` with anything but `parents`, and `DELETE`, answer 409 "This is for the parents only and cannot be opened." `GET /visibility` marks it `isLocked`. A rule on something the thing is in never reaches it, because its own rule is nearer.
+- **Whoever may make it.** Any caller the operation lets make the thing may ask, a child included: keeping something for the parents as it is made shows nobody anything. Whether a child may make it at all is the module's own rule.
+- **Gone with the thing.** The module calls `kit.Forget` in the transaction that deletes the thing's row, which drops its rule, locked or not. A rule left on an id nothing uses shows nothing to anyone. If such an id were used again, `kit.Show` would refuse to make the new thing (the id already has a rule), so the create fails and nothing is shown to anyone.
+- **In the log.** What Show wrote is a fact on the write's own line in the log ("shown: goals.goal.12 to parents (locked)"), next to the answer the write got.
 
 ## Pages
 

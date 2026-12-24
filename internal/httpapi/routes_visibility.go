@@ -21,13 +21,18 @@ func (s *Server) registerVisibility(api huma.API) {
 			"with none, the thing's own isOpen.")),
 		s.getVisibility)
 	huma.Register(api, kit.Op("put-visibility", http.MethodPut, "/visibility/{thing}", "Say who may see a thing", "Visibility",
-		auth.CapParent, kit.Describe("Replaces the rule the thing had."), kit.Tells("visibility.updated", s.visibilityTopics()...)),
+		auth.CapParent, kit.Describe("Replaces the rule the thing had. A thing its module locked to the parents "+
+			"answers 409 to anything but parents."), kit.Tells("visibility.updated", s.visibilityTopics()...)),
 		s.putVisibility)
 	huma.Register(api, kit.Op("delete-visibility", http.MethodDelete, "/visibility/{thing}",
 		"Put a thing back to who sees it by default", "Visibility", auth.CapParent,
-		kit.Status(http.StatusNoContent), kit.Tells("visibility.updated", s.visibilityTopics()...)),
+		kit.Describe("A thing its module locked to the parents answers 409."), kit.Status(http.StatusNoContent), kit.Tells("visibility.updated", s.visibilityTopics()...)),
 		s.deleteVisibility)
 }
+
+// lockedSentence is the 409 for opening a thing its module locked to the
+// parents (kit.Show).
+const lockedSentence = "This is for the parents only and cannot be opened."
 
 type visibilityOutput struct {
 	Body wire.Visibility
@@ -96,7 +101,7 @@ func (s *Server) visibility(ctx context.Context) (*visibilityOutput, error) {
 	byID := make(map[string]store.VisibilityRule, len(rules))
 	for _, r := range rules {
 		byID[r.Thing] = r
-		out.Rules = append(out.Rules, wire.VisibilityRule{Thing: r.Thing, Audience: r.Audience, PersonIDs: r.PersonIDs})
+		out.Rules = append(out.Rules, wire.VisibilityRule{Thing: r.Thing, Audience: r.Audience, PersonIDs: r.PersonIDs, IsLocked: r.Locked})
 	}
 	parents := make(map[string]string, len(out.Things))
 	for i := range out.Things {
@@ -107,7 +112,7 @@ func (s *Server) visibility(ctx context.Context) (*visibilityOutput, error) {
 		e := kit.Resolve(byID, t.IsOpen, chainOf(parents, t.ID)...)
 		t.Effective = wire.VisibilityAudience{Audience: e.Audience, PersonIDs: nonNil(e.PersonIDs)}
 		if r, ok := byID[t.ID]; ok {
-			t.Rule = &wire.VisibilityRule{Thing: r.Thing, Audience: r.Audience, PersonIDs: nonNil(r.PersonIDs)}
+			t.Rule = &wire.VisibilityRule{Thing: r.Thing, Audience: r.Audience, PersonIDs: nonNil(r.PersonIDs), IsLocked: r.Locked}
 		} else {
 			t.InheritedFrom = e.From
 		}
@@ -142,6 +147,7 @@ func (s *Server) putVisibility(ctx context.Context, in *putVisibilityInput) (*vi
 		Thing: in.Thing, Audience: in.Body.Audience, PersonIDs: in.Body.PersonIDs,
 	})
 	if err != nil {
+		err = kit.When(err, store.ErrLocked, lockedSentence)
 		return nil, kit.Fail(ctx, s.log, kit.When(err, store.ErrReferenced, "One of those people is not in the family."))
 	}
 	return s.visibility(ctx)
@@ -149,7 +155,7 @@ func (s *Server) putVisibility(ctx context.Context, in *putVisibilityInput) (*vi
 
 func (s *Server) deleteVisibility(ctx context.Context, in *visibilityThing) (*struct{}, error) {
 	if err := s.db.VisibilityDelete(ctx, in.Thing); err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
+		return nil, kit.Fail(ctx, s.log, kit.When(err, store.ErrLocked, lockedSentence))
 	}
 	return nil, nil
 }

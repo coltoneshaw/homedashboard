@@ -4983,6 +4983,11 @@ export interface VisibilityRule {
    * PersonIDs are who is named, for people; empty otherwise.
    */
   personIds: number /* int64 */[];
+  /**
+   * IsLocked says the thing's module made it for the parents for good
+   * (kit.Show): a parent cannot open it to anyone else.
+   */
+  isLocked?: boolean;
 }
 /**
  * VisibleThing is something a module keeps that a parent can show to some of

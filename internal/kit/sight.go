@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"sync/atomic"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -34,13 +35,70 @@ type Sight struct {
 	all      bool
 	personID int64
 	// wall is an enrolled screen with nobody signed in.
-	wall  bool
-	rules map[string]store.VisibilityRule
-	// kept is set once any Can answers no. It is a pointer so that every
-	// copy of the Sight (it is passed by value) records into the same one,
-	// and atomic because one request may ask from more than one goroutine.
+	wall bool
+	// rules is shared by every copy of the Sight (it is passed by value).
 	// It is nil for a parent, who is never refused.
+	rules *sightRules
+	// kept is set once any Can answers no. It is a pointer so that every
+	// copy of the Sight records into the same one, and atomic because one
+	// request may ask from more than one goroutine. It is nil for a parent.
 	kept *atomic.Bool
+}
+
+// sightRules are the rules a Sight answers by. They are read once when the
+// Sight is made, and again for a thing the Sight finds no rule on, the first
+// time it is asked about it: a module reads its rows after kit.Sees, so a
+// thing made since (kit.Show) and its rule, which commit together, are both
+// there by the time Can is asked about the row. Asking again is what keeps
+// such a thing from being shown, for a moment, by the rule above it.
+type sightRules struct {
+	mu     sync.Mutex
+	byID   map[string]store.VisibilityRule
+	asked  map[string]bool
+	reread func(chain []string) ([]store.VisibilityRule, error)
+}
+
+// resolve answers who a thing is for, first reading its chain's rules again
+// when the thing has none and has not been asked about. A failed read
+// answers no: the parents only.
+func (r *sightRules) resolve(open bool, chain []string) Effective {
+	if r == nil {
+		return Resolve(nil, open, chain...)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(chain) > 0 && r.reread != nil {
+		head := chain[0]
+		if _, ok := r.byID[head]; !ok && !r.asked[head] {
+			fresh, err := r.reread(chain)
+			if err != nil {
+				return Effective{Audience: store.AudienceParents}
+			}
+			r.asked[head] = true
+			for _, id := range chain {
+				delete(r.byID, id)
+			}
+			for _, rule := range fresh {
+				r.byID[rule.Thing] = rule
+			}
+		}
+	}
+	return Resolve(r.byID, open, chain...)
+}
+
+// nearest is the nearest rule on the chain, as last read.
+func (r *sightRules) nearest(chain []string) (store.VisibilityRule, bool) {
+	if r == nil {
+		return store.VisibilityRule{}, false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, id := range chain {
+		if rule, ok := r.byID[id]; ok {
+			return rule, true
+		}
+	}
+	return store.VisibilityRule{}, false
 }
 
 // Sees reads what the caller of this request may see.
@@ -58,14 +116,23 @@ func SeesAs(ctx context.Context, db *store.DB, viewer auth.Principal) (Sight, er
 	if err != nil {
 		return Sight{}, fmt.Errorf("kit: sees: %w", err)
 	}
-	s := Sight{rules: make(map[string]store.VisibilityRule, len(rules)), kept: new(atomic.Bool)}
+	byID := make(map[string]store.VisibilityRule, len(rules))
+	for _, r := range rules {
+		byID[r.Thing] = r
+	}
+	s := Sight{
+		rules: &sightRules{
+			byID: byID, asked: map[string]bool{},
+			reread: func(chain []string) ([]store.VisibilityRule, error) {
+				return store.VisibilityRulesOf(ctx, db, chain)
+			},
+		},
+		kept: new(atomic.Bool),
+	}
 	if (viewer.Kind == auth.KindPIN || viewer.Kind == auth.KindSSO) && viewer.Role == auth.RoleKid {
 		s.personID = viewer.PersonID
 	}
 	s.wall = viewer.Kind == auth.KindDevice
-	for _, r := range rules {
-		s.rules[r.Thing] = r
-	}
 	return s, nil
 }
 
@@ -89,7 +156,7 @@ func (s Sight) Can(open bool, chain ...string) bool {
 	if s.all {
 		return true
 	}
-	return s.answer(Resolve(s.rules, open, chain...).Allows(s.personID))
+	return s.answer(s.rules.resolve(open, chain).Allows(s.personID))
 }
 
 // Names says whether the nearest rule on the chain gives the thing to people
@@ -100,12 +167,8 @@ func (s Sight) Names(chain ...string) bool {
 	if s.all || s.personID == 0 {
 		return false
 	}
-	for _, id := range chain {
-		if rule, ok := s.rules[id]; ok {
-			return rule.Audience == store.AudiencePeople && slices.Contains(rule.PersonIDs, s.personID)
-		}
-	}
-	return false
+	rule, ok := s.rules.nearest(chain)
+	return ok && rule.Audience == store.AudiencePeople && slices.Contains(rule.PersonIDs, s.personID)
 }
 
 // ForEveryone says whether the nearest rule on the chain gives the thing to
@@ -115,12 +178,8 @@ func (s Sight) ForEveryone(chain ...string) bool {
 	if s.all {
 		return false
 	}
-	for _, id := range chain {
-		if rule, ok := s.rules[id]; ok {
-			return rule.Audience == store.AudienceEveryone
-		}
-	}
-	return false
+	rule, ok := s.rules.nearest(chain)
+	return ok && rule.Audience == store.AudienceEveryone
 }
 
 // Kept says whether this viewer has been refused anything so far: true once
