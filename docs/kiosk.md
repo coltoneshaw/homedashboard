@@ -1,6 +1,6 @@
 # Running the wall on a screen
 
-The wall is a web app. Any screen that can run a current browser full screen can be a wall. This page is for the person setting one up: what the browser must do, a recipe for a Raspberry Pi, a recipe for a tablet, how to enroll the screen, and what to expect when the server restarts.
+The wall is a web app. Any screen that can run a current browser full screen can be a wall. This page is for the person setting one up: what the browser must do, a recipe for a Raspberry Pi, a recipe for a tablet, what sound needs, how to enroll the screen, and what to expect when the server restarts.
 
 Generic steps only. Panels, browsers and operating systems differ, and some flags change between versions. Where a command or flag may have moved, this page says to check your version. Test each step once on your own screen before you mount it.
 
@@ -53,7 +53,7 @@ If the browser asks to unlock a keyring on start, add `--password-store=basic` (
 
 ### Restarting the browser when it dies
 
-The page reloads itself after a fault, up to a limit (section 5). A dead browser process needs something outside it. A systemd user unit does that. Save as `~/.config/systemd/user/wall.service`:
+The page reloads itself after a fault, up to a limit (section 6). A dead browser process needs something outside it. A systemd user unit does that. Save as `~/.config/systemd/user/wall.service`:
 
 ```ini
 [Unit]
@@ -124,7 +124,20 @@ Menu names differ by iPadOS and iOS version: check yours.
   - Keep a long-running page forever: Safari may drop it in the background and reload it.
 - An iPad too old for the current iOS may not draw the wall at all (section 1).
 
-## 4. Enrolling a screen without typing the address
+## 4. Sound on a wall
+
+The wall plays its chimes through the browser (the Web Audio API), so the screen needs a sound output that works for the user the browser runs as, and the browser has to be allowed to play without a touch.
+
+**An output that works.**
+
+- **A Linux kiosk (a Pi or any board).** A sound server must be running for the user the browser runs as, with the output you want as its default: the screen's HDMI audio or a speaker. Current Raspberry Pi OS runs PipeWire (`wpctl status` lists the outputs and marks the default). A system with PulseAudio shows the same with `pactl info`. Test it as that user, in the desktop session: `speaker-test -c 2 -t wav -l 1` (from the `alsa-utils` package) says "Front Left" and "Front Right" through the speakers. If you hear nothing, fix that first: no setting in the wall helps a screen that has no sound.
+- **An iPad or an Android tablet.** Nothing to set up. Turn the volume up, and on an iPad make sure silent mode is off.
+
+**Playing without a touch.** Chromium plays no sound after a page loads until someone touches the page, unless the launch line has `--autoplay-policy=no-user-gesture-required`. It is in the launch line in section 2, with the other flags. Safari has no such setting, so a tap is needed after every reload. Android Chrome and a kiosk app need a tap too, unless the app has a setting that allows autoplay: check its options.
+
+**The chip.** While the browser is holding sound back, the wall shows a chip, "Tap anywhere to turn on sound" (only its speaker icon on a narrow window). It means no sound will play yet. One tap anywhere on the page clears it, and sound works until the next reload. With the flag above it does not appear.
+
+## 5. Enrolling a screen without typing the address
 
 The wall never asks you to type a long address on the screen.
 
@@ -136,7 +149,7 @@ The device is a `wall` (the shared screen, which goes back to Today by itself) o
 
 If a screen's cookie is cleared, it shows a claim code again and a parent enrolls it again. Nothing else is lost.
 
-## 5. What happens on a release, a restart or a lost network
+## 6. What happens on a release, a restart or a lost network
 
 The page looks after itself in these cases:
 
@@ -146,7 +159,7 @@ The page looks after itself in these cases:
 - **A fault in the page.** It shows "This did not load" and counts down 10 seconds, then asks `GET /health`. When the server answers, the page reloads. While the server does not answer, it says "Waiting for the server" and asks again every 10 seconds. A "Try again" button asks at once (`web/src/app/ErrorBoundary.tsx`). The page reloads itself at most 3 times in 5 minutes. After that it waits for a tap, so a fault that returns at once does not loop. The count is kept per tab, in the tab's session storage: a new tab starts again, and a closed tab forgets it.
 - **Browser too old.** A browser that cannot run the app shows "This browser is too old to show the wall." from `web/index.html`, with the versions to use. The message is chosen by `web/public/fallback.js`, which checks for what the app needs: module scripts, `Promise`, `fetch`, `ResizeObserver`. It also shows the message when the app's own script does not parse. It stays hidden while the app draws, so a slow network or a stopped server does not show it.
 
-## 6. Known gaps
+## 7. Known gaps
 
 - **A dead or frozen browser is not restarted on a tablet.** On a Pi the systemd unit restarts a browser that exits. Nothing restarts one that hangs.
 - **A page fault stops after 3 reloads in 5 minutes.** Then the "This did not load" screen waits for a tap. A fault that keeps coming back needs a person to look at the screen.
