@@ -14,10 +14,8 @@ const MOST_STEPS = 10;
 const slots = Array.from({ length: MOST_STEPS }, (_unused, index) => index);
 
 const dayChoices = Array.from({ length: 15 }, (_unused, days) => {
-  let label = `${days} days before`;
-  if (days === 0) label = 'The same day';
-  if (days === 1) label = '1 day before';
-  return { value: String(days), label };
+  const words = days === 1 ? '1 day before' : `${days} days before`;
+  return { value: String(days), label: days === 0 ? 'The same day' : words };
 });
 
 interface Step {
@@ -178,16 +176,15 @@ export function DinnerEditor({
   onClose: () => void;
 }) {
   const recipe = useRecipe(recipeId, undefined);
-  const data = recipe.data;
+  // Only the recipe asked for: never another dinner's.
+  const shown = recipe.data?.id === recipeId ? recipe.data : undefined;
   return (
     <Dialog opened={recipeId !== undefined} onClose={onClose} title={`Edit ${title}`}>
       {recipe.isError ? <Notice kind="error" title="Could not load the dinner" /> : null}
-      {recipe.isPending && recipeId !== undefined ? (
+      {recipeId !== undefined && recipe.isPending ? (
         <Notice kind="loading" title="Loading the dinner" />
       ) : null}
-      {data && recipeId === data.id ? (
-        <OursForm key={data.id} recipe={data} onClose={onClose} />
-      ) : null}
+      {shown ? <OursForm key={shown.id} recipe={shown} onClose={onClose} /> : null}
     </Dialog>
   );
 }
