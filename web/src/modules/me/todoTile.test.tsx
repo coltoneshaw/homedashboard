@@ -154,8 +154,8 @@ describe('the To do tile', () => {
 describe('what is done today', () => {
   it('is under Done in the sheet, outside the count, and unticks', async () => {
     const { unticks } = show({ at: OPEN });
-    const sheet = await screen.findByRole('dialog');
-    const group = await within(sheet).findByRole('region', { name: 'Done' });
+    // The sheet is drawn again once the family is named: take it once its rows are in.
+    const group = await screen.findByRole('region', { name: 'Done' });
     const box = within(group).getByRole('checkbox', { name: /Make my bed/ });
     expect(box).toBeChecked();
     await userEvent.click(box);
@@ -198,16 +198,15 @@ describe('the list sheet', () => {
 
   it('puts Add at the top, above the groups', async () => {
     show({ at: OPEN });
-    const sheet = await screen.findByRole('dialog');
-    const add = await within(sheet).findByRole('textbox', { name: 'New to-do' });
+    const add = await screen.findByRole('textbox', { name: 'New to-do' });
+    const sheet = screen.getByRole('dialog');
     const first = within(sheet).getByRole('heading', { name: 'Overdue' });
     expect(add.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('asks the server only once it is open, and ticks', async () => {
     const { ticks } = show({ at: OPEN });
-    const sheet = await screen.findByRole('dialog');
-    const box = await within(sheet).findByRole('checkbox', { name: /Pack for camp/ });
+    const box = await screen.findByRole('checkbox', { name: /Pack for camp/ });
     await userEvent.click(box);
     await waitFor(() => {
       expect(ticks).toEqual(['task:3']);

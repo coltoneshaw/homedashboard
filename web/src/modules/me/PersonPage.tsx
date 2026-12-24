@@ -91,9 +91,11 @@ modules as widgets that show whoever the board is for.
 export function PersonPage() {
   const navigate = useNavigate();
   const { personId } = useParams();
-  const { people } = useFamily();
-  const person = people.find((candidate) => String(candidate.id) === personId);
+  const { people, status } = useFamily();
 
+  // Until the family is named, nobody can be told they are not in it.
+  if (status === 'loading') return <Page>{null}</Page>;
+  const person = people.find((candidate) => String(candidate.id) === personId);
   if (!person) {
     return (
       <Page title="Nobody here by that name">

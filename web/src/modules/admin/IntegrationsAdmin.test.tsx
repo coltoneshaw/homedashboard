@@ -139,7 +139,7 @@ describe('IntegrationsAdmin', () => {
 
     // Another account is for whoever is picked, and only those without one
     // are offered.
-    await userEvent.click(screen.getByRole('button', { name: 'Connect another account' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect another account' }));
     const who = within(
       await screen.findByRole('dialog', { name: 'Whose Google Calendar account is it?' }),
     );

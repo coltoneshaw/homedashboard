@@ -149,6 +149,6 @@ describe('ResetPage', () => {
     const label = await screen.findByText('Then each of us:');
     const tile = label.parentElement;
     expect(tile).not.toBeNull();
-    if (tile) expect(within(tile).getAllByRole('button').length).toBeGreaterThan(0);
+    if (tile) expect(await within(tile).findAllByRole('button')).not.toHaveLength(0);
   });
 });

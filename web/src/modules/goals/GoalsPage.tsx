@@ -22,6 +22,14 @@ full screen. "Arrange" lets a parent drag tiles into a new order and drag a
 corner to resize.
 */
 export function GoalsPage() {
+  const family = useFamily();
+  const { personId } = useParams();
+  // One person's goals wait for the family to say who they are: until then
+  // the page would read as everyone's.
+  return personId !== undefined && family.status === 'loading' ? <Page>{null}</Page> : <GoalsBoard />;
+}
+
+function GoalsBoard() {
   const { people: family } = useFamily();
   const { personId } = useParams();
   const person = family.find((candidate) => String(candidate.id) === personId);
