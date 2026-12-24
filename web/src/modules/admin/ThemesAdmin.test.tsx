@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { ThemeRun, Themes } from '@/lib/wire';
+import type { ThemeCopyInput, ThemeCustomInput, ThemeRun, Themes } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { ThemesAdmin } from './ThemesAdmin';
 
@@ -45,6 +45,54 @@ function themesServer() {
     },
   });
   return { sent, run: () => run };
+}
+
+function customServer(options: { refusing?: { status: number; sentence: string } } = {}) {
+  const customs: Themes['themes'] = [];
+  const sent: { copy?: ThemeCopyInput; save?: ThemeCustomInput; removed?: string | undefined } = {};
+  const state = (): Themes => ({
+    active: 'everyday',
+    shown: '',
+    themes: [
+      { key: 'everyday', isCustom: false },
+      { key: 'christmas', isCustom: false },
+      ...customs,
+    ],
+  });
+  stubApi({
+    'GET /themes': () => state(),
+    'POST /themes': ({ body }) => {
+      if (options.refusing) return refuse(options.refusing.status, options.refusing.sentence);
+      sent.copy = body;
+      customs.push({
+        key: 'custom-1',
+        isCustom: true,
+        name: body.name,
+        copiedFrom: body.copiedFrom,
+        look: body.look,
+      });
+      return state();
+    },
+    'PUT /themes/{key}': ({ body }) => {
+      if (options.refusing) return refuse(options.refusing.status, options.refusing.sentence);
+      sent.save = body;
+      customs[0] = {
+        ...customs[0],
+        key: 'custom-1',
+        isCustom: true,
+        name: body.name,
+        look: body.look,
+      };
+      return state();
+    },
+    'DELETE /themes/{key}': ({ path }) => {
+      if (options.refusing) return refuse(options.refusing.status, options.refusing.sentence);
+      sent.removed = path['key'];
+      customs.length = 0;
+      return new Response(null, { status: 204 });
+    },
+  });
+  return sent;
 }
 
 const row = (name: string) => within(screen.getByRole('row', { name: new RegExp(`^${name}`) }));
@@ -112,5 +160,71 @@ describe('ThemesAdmin', () => {
     renderUi(<ThemesAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Show Christmas now' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This needs a parent.');
+  });
+
+  describe('custom themes', () => {
+    it('copies a preset with its colors, lists the copy, and draws a preview of both schemes', async () => {
+      const sent = customServer();
+      renderUi(<ThemesAdmin />, { surface: 'admin' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Copy Christmas' }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'Copy Christmas' }));
+      expect(dialog.getByLabelText('Name')).toHaveValue('Christmas copy');
+      expect(dialog.getByRole('group', { name: 'Preview' })).toBeVisible();
+      const dark = within(dialog.getByRole('radiogroup', { name: 'Dark color' }));
+      await userEvent.click(dark.getByRole('radio', { name: 'Navy' }));
+      expect(dark.getByRole('radio', { name: 'Navy' })).toBeChecked();
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      expect(
+        await row('Christmas copy').findByRole('button', { name: 'Edit Christmas copy' }),
+      ).toBeVisible();
+      expect(sent.copy?.copiedFrom).toBe('christmas');
+      expect(sent.copy?.name).toBe('Christmas copy');
+      expect(sent.copy?.look.primary).toHaveLength(10);
+      expect(sent.copy?.look.banner?.greeting).toBe('Merry Christmas');
+    });
+
+    it.each([
+      [422, 'The active color is too faint on the page.'],
+      [409, 'There are already twelve themes.'],
+    ])(
+      'shows the server sentence beside the editor when a copy is refused with %i',
+      async (status, sentence) => {
+        customServer({ refusing: { status, sentence } });
+        renderUi(<ThemesAdmin />, { surface: 'admin' });
+        await userEvent.click(await screen.findByRole('button', { name: 'Copy Christmas' }));
+        const dialog = within(await screen.findByRole('dialog', { name: 'Copy Christmas' }));
+        await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+        expect(await dialog.findByText(sentence)).toBeVisible();
+        expect(screen.getByRole('dialog', { name: 'Copy Christmas' })).toBeVisible();
+      },
+    );
+
+    it('changes a custom theme, and removes it after asking', async () => {
+      const sent = customServer();
+      renderUi(<ThemesAdmin />, { surface: 'admin' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Copy Christmas' }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }),
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Christmas copy' }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'Edit Christmas copy' }));
+      const name = dialog.getByLabelText('Name');
+      await userEvent.clear(name);
+      await userEvent.type(name, 'Ours');
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByRole('row', { name: /^Ours/ })).toBeVisible();
+      expect(sent.save?.name).toBe('Ours');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Remove Ours' }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog', { name: 'Remove Ours?' })).getByRole('button', {
+          name: 'Remove',
+        }),
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole('row', { name: /^Ours/ })).toBeNull();
+      });
+      expect(sent.removed).toBe('custom-1');
+    });
   });
 });
