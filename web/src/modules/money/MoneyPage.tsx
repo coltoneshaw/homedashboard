@@ -40,7 +40,6 @@ function OwnMoneyPage() {
     <BoardPage
       board="money"
       defaults={moneyDefaults}
-      fits
       title="Money"
       detail={monthName(today)}
       isParentsBoard
