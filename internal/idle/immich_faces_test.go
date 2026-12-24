@@ -147,7 +147,7 @@ func TestImmichRefusedFacesAreLoggedOnceAndRaiseNoNotice(t *testing.T) {
 	for range 3 {
 		immichPost(t, env, "sync", http.StatusOK)
 	}
-	resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?level=debug&limit=200", nil)
+	resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?limit=200", nil)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	said := 0
 	for _, e := range apitest.Decode[wire.LogList](t, resp).Entries {
