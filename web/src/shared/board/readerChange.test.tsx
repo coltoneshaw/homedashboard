@@ -94,7 +94,7 @@ function wallServer(afterwards: Afterwards, from: Who = 'parent') {
         sunset: '2026-12-14T16:35:00-06:00',
       };
     },
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /notices': () => {
       wall.noticeReads += 1;
       if (wall.who === 'parent') return { notices: [parentsOnly] };

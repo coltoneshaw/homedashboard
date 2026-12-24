@@ -69,7 +69,7 @@ const everything = [
 
 function stubLogs(asked: string[] = []) {
   stubApi({
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /people': () => personList(),
     'GET /logs': ({ query }) => {
       asked.push(query.toString());

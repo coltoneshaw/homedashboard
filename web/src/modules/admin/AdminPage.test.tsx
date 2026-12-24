@@ -111,7 +111,7 @@ describe('AdminPage', () => {
     stubApi({
       'GET /session': () => (isParent ? parent() : session({ kind: 'device', canAdmin: false })),
       'GET /people': () => personList(),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /integrations': () => {
         // The server is the first to know.
         isParent = false;

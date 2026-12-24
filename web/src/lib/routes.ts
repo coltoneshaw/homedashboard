@@ -52,6 +52,7 @@ import type {
   FitnessStrengthList,
   FitnessWeek,
   FitnessWorkoutDetail,
+  FitnessWorkoutEdit,
   FitnessWorkoutInput,
   FitnessWorkouts,
   Friday,
@@ -232,6 +233,7 @@ export interface Routes {
   'POST /fitness/workouts': { body: FitnessWorkoutInput; response: FitnessWorkoutDetail };
   'DELETE /fitness/workouts/{id}': { path: { id: number }; response: void };
   'GET /fitness/workouts/{id}': { path: { id: number }; response: FitnessWorkoutDetail };
+  'PUT /fitness/workouts/{id}': { path: { id: number }; body: FitnessWorkoutEdit; response: FitnessWorkoutDetail };
   'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
   'POST /goal-containers': { body: GoalContainerInput; response: GoalContainer };
   'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
@@ -446,6 +448,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /fitness/plan/{personId}': ['fitness'],
   'POST /fitness/workouts': ['fitness'],
   'DELETE /fitness/workouts/{id}': ['fitness'],
+  'PUT /fitness/workouts/{id}': ['fitness'],
   'POST /goal-containers': ['goals', 'todos', 'people'],
   'PUT /goal-containers/{id}': ['goals', 'todos', 'people'],
   'DELETE /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],

@@ -12,6 +12,7 @@ import (
 // distance in hundredths of a mile and its average pace in seconds a mile.
 type sampleRun struct {
 	weekday, miles, pace int
+	note                 string
 }
 
 // sampleLift is a lift day: its day and its exercises, each with the weight
@@ -32,33 +33,33 @@ type samplePerson struct {
 }
 
 func fives(weight int) []set {
-	return []set{{5, weight}, {5, weight}, {5, weight}, {5, weight}, {5, weight}}
+	return []set{{Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}}
 }
 
 var samplePeople = []samplePerson{{
 	name: "Alex",
 	plan: []planDay{{Weekday: 2, Kind: kindRun}, {Weekday: 4, Kind: kindRun}, {Weekday: 6, Kind: kindRun}, {Weekday: 1, Kind: kindLift}, {Weekday: 3, Kind: kindLift}},
 	runs: [3][]sampleRun{
-		{{2, 310, 545}, {4, 301, 552}, {6, 500, 561}},
-		{{2, 315, 538}, {4, 300, 547}, {6, 620, 556}},
-		{{2, 320, 534}, {4, 304, 543}},
+		{{2, 310, 545, ""}, {4, 301, 552, ""}, {6, 500, 561, ""}},
+		{{2, 315, 538, ""}, {4, 300, 547, ""}, {6, 620, 556, "Long one. Felt easy the whole way."}},
+		{{2, 320, 534, ""}, {4, 304, 543, ""}},
 	},
 	lifts: [3][]sampleLift{
-		{{1, "Workout A", []lift{{"Squat", fives(2250)}, {"Bench press", fives(1550)}}}, {3, "Workout B", []lift{{"Squat", fives(2300)}, {"Deadlift", []set{{5, 2950}}}}}},
-		{{1, "Workout A", []lift{{"Squat", fives(2350)}, {"Bench press", fives(1600)}}}, {3, "Workout B", []lift{{"Squat", fives(2400)}, {"Deadlift", []set{{5, 3050}}}}}},
+		{{1, "Workout A", []lift{{"Squat", fives(2250)}, {"Bench press", fives(1550)}}}, {3, "Workout B", []lift{{"Squat", fives(2300)}, {"Deadlift", []set{{Reps: 5, TenthLb: 2950}}}}}},
+		{{1, "Workout A", []lift{{"Squat", fives(2350)}, {"Bench press", fives(1600)}, {"Plank", []set{{Seconds: 45}, {Seconds: 45}, {Seconds: 40}}}}}, {3, "Workout B", []lift{{"Squat", fives(2400)}, {"Deadlift", []set{{Reps: 5, TenthLb: 3050}}}}}},
 		{{1, "Workout A", []lift{{"Squat", fives(2450)}, {"Bench press", fives(1650)}}}},
 	},
 }, {
 	name: "Jo",
 	plan: []planDay{{Weekday: 1, Kind: kindRun}, {Weekday: 4, Kind: kindRun}, {Weekday: 2, Kind: kindLift}, {Weekday: 5, Kind: kindLift}, {Weekday: 6, Kind: kindLift}},
 	runs: [3][]sampleRun{
-		{{1, 400, 566}, {4, 250, 574}},
-		{{1, 410, 562}},
-		{{1, 400, 558}},
+		{{1, 400, 566, ""}, {4, 250, 574, ""}},
+		{{1, 410, 562, ""}},
+		{{1, 400, 558, ""}},
 	},
 	lifts: [3][]sampleLift{
 		{{2, "Upper", []lift{{"Overhead press", fives(750)}, {"Row", fives(1100)}}}, {5, "Lower", []lift{{"Squat", fives(1650)}}}},
-		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1150)}}}, {5, "Lower", []lift{{"Squat", fives(1700)}}}, {6, "Arms", []lift{{"Curl", []set{{10, 300}, {10, 300}, {8, 350}}}}}},
+		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1150)}}}, {5, "Lower", []lift{{"Squat", fives(1700)}}}, {6, "Arms", []lift{{"Curl", []set{{Reps: 10, TenthLb: 300}, {Reps: 10, TenthLb: 300}, {Reps: 8, TenthLb: 350}}}}}},
 		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1200)}}}},
 	},
 }}
@@ -85,7 +86,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 				splits, seconds := splitsOf(r)
 				if err := seedWorkout(ctx, env, newWorkout{
 					PersonID: id, Day: monday.AddDays(r.weekday - 1), Kind: kindRun, HundredthMiles: &r.miles, Seconds: &seconds,
-					Splits: splits,
+					Splits: splits, Note: r.note,
 				}, at); err != nil {
 					return err
 				}

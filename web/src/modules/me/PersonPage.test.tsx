@@ -21,6 +21,7 @@ import { PersonPage } from './PersonPage';
 const noAdminTab = {
   'GET /people': () => personList(),
   'GET /modules': () => ({
+    widgets: [],
     modules: [{ id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages: [] }],
   }),
 };
