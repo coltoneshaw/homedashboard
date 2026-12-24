@@ -40,7 +40,7 @@ test.describe('Today on the seeded family', () => {
         page.getByRole('button', { name: new RegExp(person.name) }).first(),
       ).toBeVisible();
     }
-    // The sample family's fourth person is not on this household's board.
+    // The seeded household has three people; the fourth persona is not on its board.
     await expect(page.getByText('Wren', { exact: true })).toHaveCount(0);
   });
 
@@ -64,8 +64,8 @@ test.describe('Today on the seeded family', () => {
     await expect(page.getByText('Leave times')).toHaveCount(0);
   });
 
-  // The card still draws sample to-dos and goals, and opens the person's list over
-  // Today rather than their page at /me/:id; this is what it does today.
+  // The card shows the server's to-dos and opens the person's list over Today, not their
+  // page at /me/:id; this is what it does today.
   test('tapping a person’s card opens their list', async ({ page }) => {
     await page.goto('/today');
     await page.getByRole('button', { name: "Open Fi's list" }).click();
