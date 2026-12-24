@@ -1,12 +1,3 @@
-.days {
-  display: grid;
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(100%, calc(var(--mantine-spacing-xl) * 5)), 1fr)
-  );
-  gap: var(--mantine-spacing-sm);
-}
-
 .day {
   display: flex;
   flex-direction: column;

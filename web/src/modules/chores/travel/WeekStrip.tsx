@@ -1,5 +1,5 @@
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
-import { Box, Group, Stack } from '@mantine/core';
+import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useFamily, useNow } from '@/shared/board';
 import { Button, IconButton, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -127,11 +127,11 @@ export function WeekStrip() {
       <QueryState query={week} errorTitle="Could not load the week">
         {({ days, extra }) => (
           <Stack gap="md">
-            <Box className={classes['days']}>
+            <SimpleGrid cols={{ base: 1, xs: 2, md: 4, xl: 7 }} spacing="sm">
               {days.map((day) => (
                 <Day key={day.day} day={day} whoIs={whoIs} isToday={day.day === today} />
               ))}
-            </Box>
+            </SimpleGrid>
             {extra.length === 0 ? null : (
               <Stack gap="xs" role="list" aria-label="Picked up for someone away">
                 {extra.map((one) => (
