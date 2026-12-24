@@ -33,6 +33,8 @@ func Refuse(sentence string) error { return home.Refused{Msg: sentence} }
 // empty type, one that is not lowercase snake_case, or one the platform sends
 // itself (PlatformTypes) never reaches a client. Fail answers a plain 500 and
 // logs at ERROR with the caller named. A test walks every RefuseAs in the tree.
+// Fail checks the type of every home.Refused the same way, so one built by
+// hand with a bad type is the same 500, logged at ERROR without a caller.
 func RefuseAs(problemType, sentence string) error {
 	if why := badTypeReason(problemType); why != "" {
 		return badTypeError{Type: problemType, Why: why, Caller: callerOf(2)}
@@ -102,6 +104,15 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 			"type", bad.Type, "reason", bad.Why, "caller", bad.Caller)
 		return huma.Error500InternalServerError("internal error")
 	case errors.As(err, &refused):
+		if refused.Type != "" {
+			// RefuseAs checks its type, but a home.Refused built by hand
+			// does not pass through it. Every refusal passes here.
+			if why := badTypeReason(refused.Type); why != "" {
+				Log(ctx, log).Error("a refusal carries a type it may not use",
+					"type", refused.Type, "reason", why)
+				return huma.Error500InternalServerError("internal error")
+			}
+		}
 		return refusedError(refused)
 	case errors.As(err, &status):
 		// Already an HTTP answer, from a helper such as ParseDate.

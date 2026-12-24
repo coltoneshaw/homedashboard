@@ -291,3 +291,98 @@ func stringLit(values []ast.Expr, i int) (string, bool) {
 	s, err := strconv.Unquote(lit.Value)
 	return s, err == nil
 }
+
+func TestFailRefusesAHandBuiltRefusalWithATypeItMayNotSend(t *testing.T) {
+	t.Parallel()
+	rows := []struct{ name, typ string }{
+		{"capitals", "Recipe_changed"},
+		{"a dash", "recipe-changed"},
+		{"a space", "recipe changed"},
+	}
+	for _, typ := range kit.PlatformTypes {
+		rows = append(rows, struct{ name, typ string }{"the platform's " + typ, typ})
+	}
+	for _, tt := range rows {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var logs bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&logs, nil))
+			got := kit.Fail(t.Context(), log, home.Refused{Msg: "A sentence.", Type: tt.typ})
+			model, ok := errors.AsType[*huma.ErrorModel](got)
+			if !ok || model.Status != http.StatusInternalServerError || model.Detail != "internal error" {
+				t.Fatalf("got %#v, want a plain 500", got)
+			}
+			body, err := json.Marshal(model)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(body), tt.typ) || strings.Contains(string(body), "A sentence") {
+				t.Errorf("body = %s, want neither the type nor the sentence", body)
+			}
+			out := logs.String()
+			if !strings.Contains(out, "level=ERROR") || !strings.Contains(out, "type=") {
+				t.Errorf("log must be ERROR and name the type: %s", out)
+			}
+		})
+	}
+}
+
+// TestNoPackageBuildsARefusalWithATypeByHand reads every package outside kit:
+// a typed refusal is kit.RefuseAs, never a home.Refused literal with a Type.
+func TestNoPackageBuildsARefusalWithATypeByHand(t *testing.T) {
+	t.Parallel()
+	fset := token.NewFileSet()
+	literals := 0
+	for _, root := range []string{"..", filepath.Join("..", "..", "cmd")} {
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || !strings.HasSuffix(path, ".go") {
+				return err
+			}
+			if filepath.Base(filepath.Dir(path)) == "kit" {
+				return nil
+			}
+			f, perr := parser.ParseFile(fset, path, nil, 0)
+			if perr != nil {
+				return perr
+			}
+			inHome := f.Name.Name == "home"
+			ast.Inspect(f, func(n ast.Node) bool {
+				lit, ok := n.(*ast.CompositeLit)
+				if !ok || !isRefused(lit.Type, inHome) {
+					return true
+				}
+				literals++
+				for _, el := range lit.Elts {
+					kv, isKV := el.(*ast.KeyValueExpr)
+					if !isKV {
+						t.Errorf("%s: home.Refused without field names", fset.Position(lit.Pos()))
+						continue
+					}
+					if key, isIdent := kv.Key.(*ast.Ident); isIdent && key.Name == "Type" {
+						t.Errorf("%s: home.Refused built with a Type: use kit.RefuseAs", fset.Position(lit.Pos()))
+					}
+				}
+				return true
+			})
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if literals == 0 {
+		t.Error("found no home.Refused literal in the tree: the walk is broken")
+	}
+}
+
+// isRefused is whether a literal's type is home.Refused.
+func isRefused(e ast.Expr, inHome bool) bool {
+	switch e := e.(type) {
+	case *ast.SelectorExpr:
+		x, ok := e.X.(*ast.Ident)
+		return ok && x.Name == "home" && e.Sel.Name == "Refused"
+	case *ast.Ident:
+		return inHome && e.Name == "Refused"
+	}
+	return false
+}
