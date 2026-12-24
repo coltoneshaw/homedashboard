@@ -6,7 +6,11 @@ import { setLeaving } from './leaving';
 
 describe('api', () => {
   it.each([
-    { name: 'names the problem type the server sent', more: { type: 'recipe_changed' }, type: 'recipe_changed' },
+    {
+      name: 'names the problem type the server sent',
+      more: { type: 'recipe_changed' },
+      type: 'recipe_changed',
+    },
     { name: 'has no type when the server named none', more: {}, type: undefined },
   ])('a refusal $name', async ({ more, type }) => {
     stubApi({ 'POST /notices': () => refuse(409, 'This recipe changed.', more) });
