@@ -140,6 +140,9 @@ import type {
   ChoreTrip,
   ChoreTripJob,
   ChoreTrips,
+  ChoreTripWeek,
+  ChoreTripDay,
+  ChoreWeekJob,
   Reward,
   SeerrUser,
   RewardShop,
@@ -1147,6 +1150,41 @@ export function choreTrip(overrides: Partial<ChoreTrip> = {}): ChoreTrip {
 
 export function choreTrips(overrides: Partial<ChoreTrips> = {}): ChoreTrips {
   return { trips: [choreTrip()], ...overrides };
+}
+
+/**
+A job on a day. Passing `ownerId` or `doerId` as undefined leaves it off the wire, as the server does.
+*/
+export function choreWeekJob(
+  overrides: Partial<Omit<ChoreWeekJob, 'ownerId' | 'doerId'>> & {
+    ownerId?: number | undefined;
+    doerId?: number | undefined;
+  } = {},
+): ChoreWeekJob {
+  const { ownerId, doerId, ...rest } = { ownerId: 3, doerId: 3, ...overrides };
+  return {
+    jobId: 10,
+    title: 'Feed the cat',
+    isExcused: false,
+    isHandedOver: false,
+    ...rest,
+    ...(ownerId !== undefined && { ownerId }),
+    ...(doerId !== undefined && { doerId }),
+  };
+}
+
+export function choreTripDay(overrides: Partial<ChoreTripDay> = {}): ChoreTripDay {
+  return { day: '2026-12-14', away: [], jobs: [choreWeekJob()], ...overrides };
+}
+
+/**
+The week of Monday 14 December, seven plain days; a test changes the days it cares about.
+*/
+export function choreTripWeek(overrides: Partial<ChoreTripWeek> = {}): ChoreTripWeek {
+  const days = Array.from({ length: 7 }, (_, index) =>
+    choreTripDay({ day: `2026-12-${String(14 + index)}` }),
+  );
+  return { weekStart: '2026-12-14', days, extra: [], ...overrides };
 }
 
 export function reward(overrides: Partial<Reward> = {}): Reward {
