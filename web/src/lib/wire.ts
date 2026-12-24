@@ -599,7 +599,9 @@ export interface ChorePerson {
    * CanTick is whether this reader may tick this person's jobs, from the
    * rule the tick route enforces: a parent anyone's, a signed-in kid their
    * own, a screen with nobody signed in anyone's (it asks who first). False
-   * for a service token, a sign-in linked to no person and a locked screen.
+   * for a service token and a sign-in linked to no person. It is who may
+   * tick, not whether the screen is locked: a locked screen answers 423 and
+   * asks for a parent's PIN.
    */
   canTick: boolean;
   /**
