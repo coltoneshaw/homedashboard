@@ -6,7 +6,7 @@ Generic steps only. Panels, browsers and operating systems differ, and some flag
 
 ## 1. What the wall needs from a browser
 
-The repo does not state a minimum browser. There is no `browserslist` file, and `web/vite.config.ts` sets no build target, so the build uses Vite's default. Not stated, so this page names no version. Try the screen: if the wall draws and a touch works, it is fine.
+The repo does not state a minimum browser. There is no `browserslist` file, and `web/vite.config.ts` sets no build target, so the build uses Vite's default. Not stated, so this page names no version. The frontend lane is checking which old tablet browsers draw the build (task t553), and this page will name versions when that is done. Try the screen: if the wall draws and a touch works, it is fine.
 
 What the app uses, so you can judge an old browser:
 
