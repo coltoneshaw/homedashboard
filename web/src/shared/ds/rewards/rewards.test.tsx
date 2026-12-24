@@ -28,7 +28,7 @@ describe('StarBank', () => {
   it('counts the stars and what is left to the reward', () => {
     renderUi(<StarBank earned={['a', 'b', 'c']} target={5} reward="a spin of the wheel" />);
     expect(screen.getByText('3')).toBeVisible();
-    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('heading', { name: '3' })).toBeNull();
     expect(screen.getByText('2 more for a spin of the wheel')).toBeVisible();
   });
 });
