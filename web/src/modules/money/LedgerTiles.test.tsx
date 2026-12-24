@@ -7,6 +7,19 @@ import { ComingTile, WaitingTile } from './LedgerTiles';
 const parent = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
 
 describe('Waiting for a parent', () => {
+  it.each([
+    ['1x1', false],
+    ['2x1', true],
+  ] as const)('at %s says what nothing means: %s', async (size, isExplained) => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/review': () => moneyReview({ unapproved: 0, uncategorized: 0 }),
+    });
+    renderUi(<WaitingTile size={size} />);
+    expect(await screen.findByText('Nothing waiting')).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing to approve/) !== null).toBe(isExplained);
+  });
+
   it('draws the counts and the line when a category was left out', async () => {
     stubApi({
       'GET /session': parent,

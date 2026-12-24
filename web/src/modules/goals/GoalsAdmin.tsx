@@ -281,7 +281,6 @@ export function GoalsAdmin() {
           }}
           removeWord="Delete"
           onRemove={(id) => remove.mutateAsync(Number(id))}
-          isStacking
         />
       )}
     </QueryState>

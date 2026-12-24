@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyFlow } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, session } from '@/test/wireFixtures';
@@ -47,6 +47,40 @@ describe('Money in and out', () => {
     expect(screen.queryByText(/came in went out/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing here yet/)).not.toBeInTheDocument();
     expect(screen.queryByText(/More for parents/)).not.toBeInTheDocument();
+  });
+});
+
+const box = (scrollHeight: number) => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    // The months count toward the height only while they are in the layout.
+    const marks = this.querySelector<HTMLElement>('[aria-label*="spent less than came in"]');
+    const shown = marks && marks.parentElement?.style.display !== 'none';
+    return shown ? scrollHeight : scrollHeight - 100;
+  });
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(150);
+};
+
+describe('the months on a short box', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  it.each([
+    {
+      name: 'takes the months out when they do not fit, and keeps them out',
+      tall: 200,
+      gone: true,
+    },
+    { name: 'keeps the months when they fit', tall: 140, gone: false },
+  ])('$name', async ({ tall, gone }) => {
+    box(tall);
+    stubApi({ 'GET /session': parent, 'GET /money/budget': () => moneyBudget({ flow: share }) });
+    renderUi(<FlowTile />);
+    await screen.findByText('82%');
+    const marks = document.querySelector<HTMLElement>('[aria-label*="spent less than came in"]');
+    expect(marks).not.toBeNull();
+    expect(marks?.parentElement?.style.display === 'none').toBe(gone);
   });
 });
 
