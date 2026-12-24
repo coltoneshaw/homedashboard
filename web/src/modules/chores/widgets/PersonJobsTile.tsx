@@ -303,6 +303,7 @@ const made: ChorePerson = {
       sortOrder: 1,
       due: 'today',
       isDone: true,
+      canUntick: false,
     },
     {
       id: 2,
@@ -314,6 +315,7 @@ const made: ChorePerson = {
       sortOrder: 2,
       due: 'today',
       isDone: false,
+      canUntick: false,
     },
   ],
 };
