@@ -12,7 +12,7 @@
 
 .hit::after {
   position: absolute;
-  inset-block: min(0px, calc((100% - var(--wall-touch)) / 2));
+  inset-block: min(calc(var(--wall-border-width) * 0), calc((100% - var(--wall-touch)) / 2));
   inset-inline: 0;
   content: '';
 }
