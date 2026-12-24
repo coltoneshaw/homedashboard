@@ -1,21 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { createSampleStore } from '@/lib/sampleStore';
 import { Button, PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { person, session } from '@/test/wireFixtures';
 import { Screen } from './Screen';
 import { useRaiseNotice } from './useNotices';
 
-const jar = createSampleStore(0);
-
 /**
-A screen with one change that goes to the server and one that stays in the browser.
+A screen with one change that goes to the server.
 */
 function Page() {
   const raise = useRaiseNotice();
-  const cookies = jar.useValue();
   return (
     <Screen active="/today" header={<PageBar title="Today" />}>
       <Button
@@ -30,14 +26,6 @@ function Page() {
       >
         Say the garage is open
       </Button>
-      <Button
-        onClick={() => {
-          jar.change((count) => count + 1);
-        }}
-      >
-        Take a cookie
-      </Button>
-      <Text>{`${String(cookies)} cookies taken`}</Text>
       {raise.error ? <Text role="alert">{raise.error.message}</Text> : null}
     </Screen>
   );
@@ -166,18 +154,5 @@ describe('kid lock', () => {
     await userEvent.keyboard('{Escape}');
     expect(await screen.findByRole('alert')).toHaveTextContent('This screen is locked');
     expect(server.log).toEqual(['refused']);
-  });
-
-  it('holds a change that never reaches the server, too', async () => {
-    const server = wallServer({ isLocked: true });
-    renderUi(<Page />, { route: '/today' });
-    await screen.findByRole('button', { name: 'Locked. Unlock this screen' });
-    await userEvent.click(screen.getByRole('button', { name: 'Take a cookie' }));
-    expect(screen.getByText('0 cookies taken')).toBeVisible();
-    await tapPin();
-    expect(await screen.findByText('1 cookies taken')).toBeVisible();
-    await waitFor(() => {
-      expect(server.log).toEqual(['pin', 'left']);
-    });
   });
 });

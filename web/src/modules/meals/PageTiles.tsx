@@ -21,7 +21,7 @@ import {
 } from '@/shared/ds';
 import { GroceryAdder } from './GroceryAdder';
 import { groceryDetail } from './groceryWords';
-import { DINNER_SHEET } from './mealsBoard';
+import { DINNER_SHEET, WEEK_SHEET } from './mealsBoard';
 import { dinnerOf } from './planDays';
 import { PlanPicker } from './PlanPicker';
 import {
@@ -59,7 +59,13 @@ export function DinnerCardsTile() {
       <Tile tone="group" name="The week's dinners" isGrowing>
         <QueryState query={plan} errorTitle="Could not load the week's dinners">
           {(days) => (
-            <DayCards>
+            <DayCards
+              label="The week's dinners"
+              keep={days.findIndex((day) => day.date === today)}
+              onMore={() => {
+                open(WEEK_SHEET, today);
+              }}
+            >
               {days.map((day) => {
                 const words = weekdayShortDay(day.date);
                 const onChange = change(day.date);
