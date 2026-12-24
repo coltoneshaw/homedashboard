@@ -77,7 +77,7 @@ export function DinnerBlock({
 }: DinnerBlockProperties) {
   // The button under it all: the tile opens the recipe too, so when the tile is
   // too short for the cook line and the button, the button goes, whole.
-  const { ref: columnRef, isShown: isButtonShown } = useDropsWhenCut<HTMLDivElement>(
+  const { ref: columnReference, isShown: isButtonShown } = useDropsWhenCut<HTMLDivElement>(
     `${title ?? ''}${cook?.name ?? ''}${serveTime ?? ''}${String(prep?.length ?? 0)}${String(Boolean(onRecipe))}`,
   );
   // What there is room for beside the name: the sides, then the facts.
@@ -118,7 +118,7 @@ export function DinnerBlock({
             />
           </Box>
         ) : null}
-        <Stack gap="sm" flex={1} mih={0} miw={0} ref={columnRef}>
+        <Stack gap="sm" flex={1} mih={0} miw={0} ref={columnReference}>
           <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
             <Title
               order={2}

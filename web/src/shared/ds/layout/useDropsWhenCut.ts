@@ -14,7 +14,7 @@ always shows the part.
 export function useDropsWhenCut<Element extends HTMLElement>(signature: string) {
   const reference = useRef<Element>(null);
   const [state, setState] = useState({ signature, isShown: true });
-  const isShown = state.signature === signature ? state.isShown : true;
+  const isShown = state.signature !== signature || state.isShown;
   useLayoutEffect(() => {
     const column = reference.current;
     if (!column) return undefined;
