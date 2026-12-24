@@ -19,11 +19,23 @@ import {
 import { mealsModule } from './module';
 
 // The default clock is Monday, December 14, 2026.
-function server(prep: ReturnType<typeof mealPlanPrep>, cook: { cookPersonId?: number } = {}) {
+function dayFor(prep: ReturnType<typeof mealPlanPrep>, cook: { cookPersonId?: number } | 'nobody') {
+  const day = recipeDay({ title: 'Crock pot pulled pork', recipeId: 2, prep: [prep] });
+  if (cook === 'nobody') {
+    const { cookPersonId: _gone, ...rest } = day;
+    return rest;
+  }
+  return { ...day, ...cook };
+}
+
+function server(
+  prep: ReturnType<typeof mealPlanPrep>,
+  cook: { cookPersonId?: number } | 'nobody' = {},
+) {
   const sent: string[] = [];
   const api: Stubs = {
     'GET /meals/plan': planStub({
-      1: recipeDay({ title: 'Crock pot pulled pork', recipeId: 2, prep: [prep], ...cook }),
+      1: dayFor(prep, cook),
     }),
     'GET /meals/recipes/{id}': () => mealRecipe(),
     'PUT /todos/{source}/{id}/done': ({ path }) => {
@@ -116,7 +128,7 @@ describe('a get-ahead step this reader may not tick', () => {
 
 describe('a cook, or a person on the list, who is not in the family', () => {
   it.each([
-    { name: 'no cook', cook: {} },
+    { name: 'no cook', cook: 'nobody' as const },
     { name: 'a cook who is gone', cook: { cookPersonId: 999 } },
   ])('draws the dinner with $name and no face', async ({ cook }) => {
     const { api } = server(step(true), cook);
