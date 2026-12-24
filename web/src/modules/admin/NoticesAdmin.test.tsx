@@ -119,7 +119,7 @@ describe('NoticesAdmin', () => {
 
   it('shows whose a notice is, with faces of the family only', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /people': () => ({
         people: [
           person({ id: 3, name: 'Fi', color: '#9be7b8', role: 'kid' }),
