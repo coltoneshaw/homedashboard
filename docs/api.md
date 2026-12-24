@@ -1,6 +1,8 @@
 # The API scheme
 
-How the JSON API is shaped, and how to add to it. The machine-readable half is `api/openapi.json`, which is written from the routes and held current by a test; this is the half that says why and how. The boards endpoints (`internal/httpapi/routes_boards.go`) are the worked example throughout.
+How the JSON API is shaped, and how to add to it. The machine-readable half is `api/openapi.json`, which is written from the routes and held current by a test; this is the half that says why and how.
+
+**The list of routes is `api/openapi.json`, and `web/src/lib/routes.ts` is the same list as typed keys. This file is the scheme, not the list.** The routes it names are worked examples, and a module's own section names the ones it explains. To read the list: run `make openapi` to rewrite both from the code, then find an operation by its `operationId` (`list-people`, `get-board`), by its tag (the module's name: `Calendar`, `Chores`, `Boards`) or by its path. Each operation carries its summary, its inputs and the answers it can give. The boards endpoints (`internal/httpapi/routes_boards.go`) are the worked example throughout.
 
 ## 1. Where things live
 
@@ -37,7 +39,7 @@ An area's types are its own. A handler turns store types into wire types; a stor
 | `PUT` | replace the thing at this address, whole | 200 and the thing |
 | `DELETE` | remove it | 204 |
 
-There is no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant: a date or note left out is cleared.
+There is almost no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant: a date or note left out is cleared. The two exceptions are `PATCH /goals/{id}` and `PATCH /tasks/{id}`, which change only the fields they send.
 
 ## 3. Who may call
 
@@ -187,7 +189,7 @@ One chain, generated at each step and held current by a test, so the screen cann
 | The body | a struct in `internal/wire`, with its validation tags | written by hand; the handler converts the query's type to it |
 | The body, in TypeScript | `web/src/lib/wire.ts` | `make types` |
 | The operation: its path, parameters, body and answer | `api/openapi.json` | `make openapi`, from the routes as registered |
-| The operation, in TypeScript | `web/src/lib/routes.ts`: `'PUT /people/{id}': { path: { id: number }; body: PersonInput; response: PersonDetail }` | `make openapi` |
+| The operation, in TypeScript | `web/src/lib/routes.ts` (a route that answers bytes, such as a picture, has `response: Blob` and is listed in `BytesRoute`; `api()` takes `JsonRoute`, the rest): `'PUT /people/{id}': { path: { id: number }; body: PersonInput; response: PersonDetail }` | `make openapi` |
 | The call | `api('PUT /people/{id}', { path: { id }, body })` in a named hook | typed by the table |
 
 A route that does not exist, a missing path part, a body of the wrong shape and an answer read as the wrong type are compile errors. A body declared outside `internal/wire` cannot be typed, and the test that writes the table refuses it.
@@ -596,6 +598,22 @@ A module offers numbers as goals through `home.GoalOffer` (`docs/goals/architect
 
 **The job `goals.sources`** runs each minute. An event on the topic of a module that offers goals marks it, and a run reads that module's sources over the last 35 days. A module switched on or off marks every one, and every source is read over its whole range once an hour and after Goals starts, so an older change is copied within the hour. A read takes the source's row lock, asks the module in ranges of at most 400 days, refuses a whole answer that breaks the read contract (a day or person not asked for, a ref empty, too long or given twice, two readings of a level on one day, more than 5,000 readings, an unknown state, a detail over 512 bytes), and makes the goal's fed entries match it: written once per `(source, track, ref)`, changed in place, voided when gone; entries before the first day the module can answer are never voided. A run that changed an entry publishes `goals.sources.read` on `goals`, `todos` and `people`; a run that changed an entry or failed a read is logged (`goals`, kind `sources`) with counts by offer key and never a value or a pick. A failed read writes nothing and is tried again on the next run.
 
+### Skips, time away and the year grid
+
+A skipped window of a goal is neither a hit nor a miss: a streak runs through it and the pace leaves it out. There are two kinds, and both are rows of `goal_skips`.
+
+| Operation | Who | What |
+|---|---|---|
+| `POST /goal-skips` `{goalId, personId?, on, reason?}` | a parent | Skips the window of the goal that holds `on` (its day, week or month), past, today or to come; `personId` skips it for one owner of a goal tracked one each, left out for everyone on it. Answers 200 with the skip. 403 parent_needed for anyone else; 404 a goal the reader may not see; 409 "This goal is closed.", "That is skipped already." (a race of two answers one 200 and one 409, never a 500) and "That person is not here any more."; 422 "This goal has no week or month to skip.", "That is before this goal began.", "That person is not one this goal is for." and a reason over 80 characters once control and direction marks are dropped. Tells `goals.skip.added` on `goals`, `todos`, `people`. |
+| `DELETE /goal-skips/{id}` | a parent | Undo: a miss it covered is back on the next read. 404 a skip of a goal the reader may not see. Tells `goals.skip.removed`. |
+| `GET /goal-skips?goalId=` | anyone who may see the goal | The goal's skips by first day; the same list is `GoalDetail.skips`. |
+
+**What each reader is sent.** `reason` is sent to a parent only (empty to everyone else). A skip for a person who is not active is left out, and `createdById` is left out once its person is not active. `kind` is `skip` (a parent's) or `paused` (a gap Goals keeps when a module it reads could not answer; it has no person and no maker, and nothing writes one until the seam's lifecycle lands).
+
+**Time away is Chores' trips** (`home.ChoreSource.Travel`), read on each request and never stored or listed by Goals. A day counts as away for a track when everyone it waits on is away: the track's person on a goal tracked one each; every active owner on a shared number; every active person in the family on the household's. Away days widen to whole weeks for goals judged by the day or the week. Only days before today count: a trip from today on changes nothing any reader is sent, so no read says when the house will be empty. While Chores is off the platform calls none of its sources and nobody is away.
+
+**The year grid** is `GoalTrack.year`, sent with `span=year` or `span=all` to a goal judged by a day, week, month or longer. It has one mark per window, from the window that holds the day 52 weeks before this week's Monday to the last window that starts this week (a daily goal has 371). Weeks run Monday to Sunday and days are the household's. `mark` is `done`, `missed`, `streak_ended` (the miss that ended a run of two or more), `skipped`, `away` (a window wholly away and not skipped), `not_yet` (today's window and every later one, for every reader) or `before_start`. `inStreak` marks the done windows of the streak running now and `isToday` the window that holds today. `doneCount`, `missedCount` (with streak ends), `skippedCount` and `awayCount` count the marks, and `lostStreak` `{count, label}` is the newest streak a miss ended.
+
 ### Get-ahead steps are to-dos
 
 Planning a day with a recipe (`PUT /meals/plan/{date}`) copies the recipe's prep steps onto that day as rows of their own, each due its days before the dinner (`doOn`, with the time of day if the step has one). A step already past on the day it is planned is not copied. Only the text is copied: editing the recipe's prep or a sync that replaces the recipe leaves every planned day alone.
@@ -637,7 +655,7 @@ Each parent's training: a plan that repeats every week, the runs and lifts they 
 
 - **Only parents are kept.** Fitness has a person for each active parent and nobody else: a kid has no account here, a person who is no longer active is never named on a read, and a write for either is a 409 "Only a parent keeps workouts here."
 - **A person's training is theirs and the parents'.** Each parent is a thing in Admin, Visibility (`fitness.person.<id>`, "Alex's workouts") under a group (`fitness.people`, "Workouts"), both closed until a parent opens them. A reader who may not see a person is sent nothing of them: not in the week, the history or the strength list, not a goal made from it (the offers are parents only), and not the line in their log. One workout or one person asked for by id is a 404, the same as an id nobody has. A list says only `isKept: true` when something was left out for the parents.
-- **Writing is parent only.** `POST /fitness/workouts`, `DELETE /fitness/workouts/{id}` and `PUT /fitness/plan/{personId}` need `auth.CapParent`, and `kit.ActFor` says the signed-in parent may act for that person. Any parent may keep either parent's training (`kit.ActFor`), so a person logs their own by naming themselves while signed in as that parent; a parent at the wall taps their PIN first, as for any parent write. A bare wall, a kid and a read or write token get a 403 `parent_needed`; an admin token may write for anyone.
+- **Writing is parent only.** `POST /fitness/workouts`, `PUT /fitness/workouts/{id}`, `DELETE /fitness/workouts/{id}` and `PUT /fitness/plan/{personId}` need `auth.CapParent`, and `kit.ActFor` says the signed-in parent may act for that person. Any parent may keep either parent's training (`kit.ActFor`), so a person logs their own by naming themselves while signed in as that parent; a parent at the wall taps their PIN first, as for any parent write. A bare wall, a kid and a read or write token get a 403 `parent_needed`; an admin token may write for anyone.
 
 ### The week: `GET /fitness/week?day=`
 
@@ -652,8 +670,9 @@ Each parent's training: a plan that repeats every week, the runs and lifts they 
 ### Workouts
 
 - `GET /fitness/workouts?personId=&from=&to=` lists workouts newest first, `{workouts, isKept}`. With neither `from` nor `to` it is today and the 27 days before. A workout is `{id, personId, day, kind, title, hundredthMiles?, seconds?, paceSeconds?, liftCount?, tenthPoundsLifted?}`: the first three for a run, the last two for a lift (the weight of every set times its reps). 404 for a `personId` the reader may not see.
-- `GET /fitness/workouts/{id}` answers `{workout, splits, lifts}`: `splits` is the seconds for each whole mile of a run, `lifts` the exercises of a lift, each `{name, sets: [{reps, tenthPounds}]}`, in order. 404 when the reader may not see whose it is.
+- `GET /fitness/workouts/{id}` answers `{workout, splits, lifts}`: `splits` is the seconds for each whole mile of a run, `lifts` the exercises of a lift, each `{name, sets: [{reps?, seconds?, tenthPounds}]}`, in order. A set has `reps` or, for a timed move such as a plank, `seconds`: never both and never neither (422 "A set has reps or seconds, not both and not neither."). `tenthPounds` 0 is body weight. A set not finished is the reps actually done, so a missed set is a lower number of reps. A workout also has a `note` (what the person wrote, up to 500 characters, empty when none). 404 when the reader may not see whose it is.
 - `POST /fitness/workouts` answers 201 with the same. The body is `{personId, day, kind, title?, hundredthMiles?, seconds?, splits?, lifts?}`. A run needs `hundredthMiles` and `seconds` and may have `splits`, no more than one for each started mile, each 1 second to 2 hours. A lift needs `lifts` and nothing of a run. Each 422 has its own sentence: "That day has not come.", "That day is too long ago." (before 1 January 2000), "A run needs a distance and a time.", "A run has no lifts.", "There are more miles than the run went.", "A mile is between 1 second and 2 hours.", "A lift has no distance, time or miles.", "A lift needs at least one exercise.", "An exercise needs a name.", "An exercise is listed twice." (compared without case). A title and an exercise name are cleaned (control, bidi and zero-width characters and NUL are dropped, then trimmed) before they are checked or kept. It tells `fitness.logged` on `fitness`, and puts "Logged a run" or "Logged a lift" in the person's log with the person's thing set, so a reader who may not see the person is not sent it. No weight, pace or distance is ever logged.
+- `PUT /fitness/workouts/{id}` replaces a workout whole and answers `{workout, splits, lifts}` like logging one. The body is `{day, title?, note?, hundredthMiles?, seconds?, splits?, lifts?}`: the same fields as logging without `personId` and `kind`, which never change, and what is left out is taken away. The same 422 sentences as logging. It never changes whose a workout is, and where it came from is kept, a Strava link included. A workout read from Strava keeps its `day`, `title`, `hundredthMiles` and `seconds` (422 "Strava keeps the day, name, distance and time of a workout it read." for a change); its `note`, `splits` and `lifts` are the person's, and the sync never takes them back (a lift Strava read has no exercises, and a note alone is a valid edit of it). A typed run that took Strava's id is the person's whole. Needs `auth.CapParent` and `kit.ActFor` for the workout's person; 404 when there is none. Tells `fitness.changed` and puts "Changed a run" or "Changed a lift" in the person's log under the same thing, with no weight or pace in it.
 - `DELETE /fitness/workouts/{id}` is a 204 with its miles and sets, tells `fitness.removed`, and puts "Removed a run" or "Removed a lift" in the person's log under the same thing (the earlier "Logged" line stays: the log is what happened). 404 when there is none.
 
 ### The plan: `PUT /fitness/plan/{personId}`

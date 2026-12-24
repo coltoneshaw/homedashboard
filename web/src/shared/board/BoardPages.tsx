@@ -49,7 +49,12 @@ function markCut(room: HTMLElement, isMoving: boolean) {
     ':scope [data-fill]:not([hidden]) > [data-sized]',
   )) {
     const box = tile.getBoundingClientRect();
-    tile.toggleAttribute('data-off', !isShown && (box.top < top || box.bottom > bottom));
+    // A tile taller than the room is never whole: it is drawn rather than lost.
+    const isTooTall = box.height > bottom - top;
+    tile.toggleAttribute(
+      'data-off',
+      !isShown && !isTooTall && (box.top < top || box.bottom > bottom),
+    );
   }
 }
 
@@ -123,11 +128,30 @@ export function BoardPages({
       });
     };
     read();
-    settle();
-    const sized = new ResizeObserver(settle);
-    sized.observe(box);
-    const arranged = new MutationObserver(settle);
+    // The rows settle after the room does (a tile grows, a row's height is
+    // worked out again): the page showing and what is whole are read again
+    // whenever any of it moves. The first read can come before the rows are
+    // laid out, when every line is at the top.
+    const sized = new ResizeObserver(() => {
+      read();
+      settle();
+    });
+    const watch = () => {
+      sized.disconnect();
+      sized.observe(box);
+      for (const part of box.querySelectorAll(
+        ':scope [data-fill]:not([hidden]), :scope [data-fill] > [data-sized]',
+      )) {
+        sized.observe(part);
+      }
+      settle();
+    };
+    watch();
+    const arranged = new MutationObserver(watch);
     arranged.observe(box, { attributes: true, attributeFilter: ['data-arranging'] });
+    for (const grid of box.querySelectorAll(':scope [data-fill]:not([hidden])')) {
+      arranged.observe(grid, { childList: true });
+    }
     box.addEventListener('scroll', moved, { passive: true });
     box.addEventListener('wheel', wheel, { passive: false });
     return () => {

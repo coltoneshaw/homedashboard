@@ -562,6 +562,15 @@ export interface ChoreItem {
    */
   creditId?: number /* int64 */;
   /**
+   * CanUntick is whether this reader may take the tick back: the same rule
+   * the un-tick route enforces. False for a job that is not done. It is who
+   * and when only: a parent any tick, anyone else the tick's own person
+   * and only on the day it was made; a screen with nobody signed in is
+   * told yes, as it asks who first. Kid lock and spent stars are not part
+   * of it: a locked screen answers 423 and spent stars answer 409.
+   */
+  canUntick: boolean;
+  /**
    * HandedFrom is who the job belongs to, when a trip handed it to the person
    * it is shown under.
    */
@@ -1172,12 +1181,16 @@ export interface FitnessWorkout {
   paceSeconds?: number /* int */;
   liftCount?: number /* int */;
   tenthPoundsLifted?: number /* int64 */;
+  note: string;
 }
 /**
- * FitnessSet is one set of a lift: how many reps at what weight.
+ * FitnessSet is one set of a lift: how many reps at what weight, or for a
+ * timed move (a plank) how many seconds. A set has reps or seconds, never
+ * both and never neither. A set not finished is its reps as done.
  */
 export interface FitnessSet {
-  reps: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
   tenthPounds: number /* int */;
 }
 /**
@@ -1209,6 +1222,23 @@ export interface FitnessWorkoutInput {
   seconds?: number /* int */;
   splits?: number /* int */[];
   lifts?: FitnessLift[];
+  note?: string;
+}
+/**
+ * FitnessWorkoutEdit replaces a workout whole: the same fields as logging it
+ * without the person and the kind, which never change. Whatever is left out
+ * is taken away. A workout read from Strava keeps its day, title, miles and
+ * time (422 for a change): its note, its miles one by one and its lifts are
+ * the person's to edit.
+ */
+export interface FitnessWorkoutEdit {
+  day: string;
+  title?: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  splits?: number /* int */[];
+  lifts?: FitnessLift[];
+  note?: string;
 }
 /**
  * FitnessPlanInput replaces a person's plan whole.
@@ -1608,8 +1638,57 @@ export interface GoalTrack {
   ask?: GoalAsk;
   cells: GoalCell[];
   series: GoalPoint[];
+  /**
+   * Year is the year grid, sent with span year or all to a goal judged by
+   * a day, a week, a month or longer; left out otherwise.
+   */
+  year?: GoalYear;
   amounts?: GoalAmounts;
   can: GoalTrackCan;
+}
+/**
+ * GoalYear is a track's year, one mark per window of the goal: from the
+ * window that holds the day 52 weeks before the Monday of this week to the
+ * last window that starts this week. Its counts are of those marks.
+ */
+export interface GoalYear {
+  marks: GoalYearMark[];
+  doneCount: number /* int */;
+  missedCount: number /* int */;
+  skippedCount: number /* int */;
+  awayCount: number /* int */;
+  lostStreak?: GoalLostStreak;
+}
+/**
+ * GoalYearMark is one window of the year grid.
+ */
+export interface GoalYearMark {
+  from: string;
+  to: string;
+  /**
+   * Mark is how the window went: done, missed, streak_ended (the miss that
+   * ended a streak), skipped, away (everyone it waits on was away),
+   * not_yet (today's window and later, for every reader) or before_start.
+   */
+  mark: 'done' | 'missed' | 'streak_ended' | 'skipped' | 'away' | 'not_yet' | 'before_start';
+  /**
+   * InStreak is a done window of the streak running now.
+   */
+  inStreak: boolean;
+  /**
+   * IsToday is the window that holds today.
+   */
+  isToday: boolean;
+}
+/**
+ * GoalLostStreak is the newest streak in the year that a miss ended.
+ */
+export interface GoalLostStreak {
+  count: number /* int */;
+  /**
+   * Label is "A 5 week streak ended".
+   */
+  label: string;
 }
 /**
  * GoalCan is what the reader may do with a goal.
@@ -1771,6 +1850,11 @@ export interface GoalDetail extends Goal {
   why: string;
   steps: GoalStep[];
   people: GoalPerson[];
+  /**
+   * Skips are the goal's windows that are not time for it, by first day:
+   * a parent's skips and paused gaps. Time away is not listed.
+   */
+  skips: GoalSkip[];
   /**
    * Before is the goal this one repeats or replaced; left out for the
    * first of a series.
@@ -2138,6 +2222,59 @@ export interface GoalEntryList {
    * for this reader; always false on one goal's list.
    */
   isMoreForParents: boolean;
+}
+
+//////////
+// source: goals_skips.go
+
+/**
+ * GoalSkip is a window of a goal that is not time for it: a parent's skip,
+ * or a gap Goals left when a module it reads could not answer (paused).
+ */
+export interface GoalSkip {
+  id: number /* int64 */;
+  goalId: number /* int64 */;
+  /**
+   * PersonID is the one person on the goal it skips for; left out for
+   * everyone on the goal.
+   */
+  personId?: number /* int64 */;
+  fromOn: string;
+  toOn: string;
+  kind: 'skip' | 'paused';
+  /**
+   * Reason is why a parent skipped it; empty for anyone but a parent.
+   */
+  reason: string;
+  /**
+   * CreatedByID is who skipped it; left out for a paused gap and for
+   * someone no longer in the family.
+   */
+  createdById?: number /* int64 */;
+  createdAt: string;
+}
+/**
+ * GoalSkipList is a goal's skips, by first day.
+ */
+export interface GoalSkipList {
+  skips: GoalSkip[];
+}
+/**
+ * GoalSkipInput is "Skip this week": the window of the goal that holds a
+ * day, for one person on it or everyone.
+ */
+export interface GoalSkipInput {
+  goalId: number /* int64 */;
+  /**
+   * PersonID is one owner of a goal tracked one each; left out for
+   * everyone on the goal.
+   */
+  personId?: number /* int64 */;
+  /**
+   * On is any day in the window to skip: past, today or to come.
+   */
+  on: string;
+  reason?: string;
 }
 
 //////////
@@ -3265,12 +3402,12 @@ export interface ModuleList {
   /**
    * Widgets are the ids of every widget whoever asked may see a tile of,
    * in module order: the same test GET /boards/{key} leaves tiles out by.
-   * A screen builds a board it has no arrangement for, and offers tiles,
-   * from this list. Every reader sees some widgets, so the server always
-   * sends it; omitempty only keeps it optional in wire.ts until the web
-   * reads it, and the web then makes it required (t511).
+   * A reader who is not a parent is not sent those of a module that is
+   * off; a parent is. A screen builds a board it has no arrangement for,
+   * and offers tiles, from this list. Always sent: an empty list when the
+   * reader may see none, never null.
    */
-  widgets?: string[];
+  widgets: string[];
 }
 /**
  * ModuleInput is the request body for PUT /api/v1/modules/{id}.
