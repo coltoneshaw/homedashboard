@@ -18,7 +18,6 @@ export { defineModule } from './module';
 export type { AdminSection, Module } from './module';
 export { BoardMenu } from './BoardMenu';
 export { BoardPage } from './BoardPage';
-export { notFittingYet } from './notFittingYet';
 export { BoardSheet } from './BoardSheet';
 export { Page } from './Page';
 export { MoreForParentsLine } from './MoreForParentsLine';

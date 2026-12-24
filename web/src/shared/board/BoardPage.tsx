@@ -9,7 +9,6 @@ import type { BoardGrid } from './boardStore';
 import { subjectOf } from './frame';
 import type { BoardSubject } from './frame';
 import { Page } from './Page';
-import { notFittingYet } from './notFittingYet';
 import { isOn } from './schedule';
 import { useNow } from './useNow';
 import type { Placement } from './widget';
@@ -192,7 +191,7 @@ export function BoardPage({
       ) : (
         <Board
           layout={layout}
-          fits={fits && notFittingYet[board] === undefined}
+          fits={fits}
           isArranging={isArrangingNow}
           rows="fit"
           most={6}
