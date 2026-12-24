@@ -59,7 +59,9 @@ func (s *Service) buildPersonDay(ctx context.Context, personID int64) (wire.Pers
 		if e.Kind != eventKind || !e.End.After(dayStart) && !e.Start.Equal(e.End) || !e.Start.Before(dayEnd) {
 			continue
 		}
-		family := e.Family || len(e.PersonIDs) == 0
+		// Only the family's calendar is everyone's. One of a person who has
+		// left names nobody and is not the family's: it is on no one's day.
+		family := e.Family
 		if !family && !slices.Contains(e.PersonIDs, personID) {
 			continue
 		}

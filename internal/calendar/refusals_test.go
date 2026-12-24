@@ -65,3 +65,28 @@ func TestCalendarWritesRefuse(t *testing.T) {
 		})
 	}
 }
+
+// A child signed in as themselves may not add, change or remove an event:
+// each is a parent's write, refused before the event is looked for.
+func TestCalendarWritesNeedAParent(t *testing.T) {
+	t.Parallel()
+	start := apitest.Now
+	event := wire.CalendarEventInput{FeedID: 1, Title: "Picnic", Start: start, End: start.Add(3600e9)}
+	for _, tc := range []struct {
+		name, method, path string
+		body               any
+	}{
+		{"adding an event", http.MethodPost, "/api/v1/calendar/events", event},
+		{"changing an event", http.MethodPut, "/api/v1/calendar/events/1", event},
+		{"removing an event", http.MethodDelete, "/api/v1/calendar/events/1", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := moduletest.New(t)
+			resp := apitest.Do(t, env.AsPerson(t, env.Person(t, "Fi").ID), tc.method, tc.path, tc.body)
+			if got := apitest.WantProblem(t, resp, http.StatusForbidden); got != "This needs a parent." {
+				t.Errorf("said %q, want %q", got, "This needs a parent.")
+			}
+		})
+	}
+}
