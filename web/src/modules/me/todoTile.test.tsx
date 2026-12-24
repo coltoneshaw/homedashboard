@@ -238,7 +238,8 @@ describe('what the server says about a notice and a done to-do', () => {
       at: OPEN,
     });
     const sheet = await screen.findByRole('dialog');
-    const row = (await within(sheet).findByText(notice.title)).closest('div');
+    const title = await within(sheet).findByText(notice.title);
+    const row = title.closest('div');
     if (!row?.parentElement) throw new TypeError('no row');
     expect(within(row.parentElement).getByText(says)).toBeVisible();
   });
