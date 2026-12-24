@@ -294,11 +294,12 @@ func stringLit(values []ast.Expr, i int) (string, bool) {
 
 func TestFailRefusesAHandBuiltRefusalWithATypeItMayNotSend(t *testing.T) {
 	t.Parallel()
-	rows := []struct{ name, typ string }{
-		{"capitals", "Recipe_changed"},
-		{"a dash", "recipe-changed"},
-		{"a space", "recipe changed"},
-	}
+	rows := make([]struct{ name, typ string }, 0, 3+len(kit.PlatformTypes))
+	rows = append(rows,
+		struct{ name, typ string }{"capitals", "Recipe_changed"},
+		struct{ name, typ string }{"a dash", "recipe-changed"},
+		struct{ name, typ string }{"a space", "recipe changed"},
+	)
 	for _, typ := range kit.PlatformTypes {
 		rows = append(rows, struct{ name, typ string }{"the platform's " + typ, typ})
 	}
