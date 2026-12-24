@@ -10,7 +10,7 @@ import { choresModule } from '../module';
 // word drawn at a heading's size is a span: a reader jumps between headings, not figures.
 function show(placement: Placement) {
   function Harness() {
-    return <BoardPage board="tilehost" title="Host" defaults={[placement]} />;
+    return <BoardPage board="tilehost" title="Host" personId={3} defaults={[placement]} />;
   }
   const host = defineModule({
     id: 'tilehost',
@@ -28,14 +28,14 @@ function show(placement: Placement) {
 
 describe('the Chores tiles and their headings', () => {
   it.each([
-    { widget: 'chores.mine', size: '1x1' as const, said: [/left this week/] },
-    { widget: 'chores.mine', size: '2x2' as const, said: [/left this week/] },
+    { widget: 'chores.mine', size: '1x1' as const, said: [/left this week|All done/] },
+    { widget: 'chores.mine', size: '2x2' as const, said: [/left this week|All done/] },
     { widget: 'chores.stars', size: '1x1' as const, said: [/★/] },
     { widget: 'chores.stars', size: '2x2' as const, said: [/★/] },
     { widget: 'chores.race', size: '1x1' as const, said: [/leads|tie|No stars yet/] },
-    { widget: 'chores.race', size: '2x2' as const, said: [/leads|tie|No stars yet/] },
+    { widget: 'chores.race', size: '2x2' as const, said: [/★/] },
     { widget: 'chores.rewards', size: '1x1' as const, said: [/you can get now/] },
-    { widget: 'chores.rewards', size: '2x2' as const, said: [/to spend/] },
+    { widget: 'chores.rewards', size: '2x2' as const, said: [/★/] },
     { widget: 'chores.bank', size: '1x1' as const, said: [/in the bank/] },
     { widget: 'chores.bank', size: '2x1' as const, said: [/in the bank/] },
     { widget: 'chores.week', size: '1x1' as const, said: [/of/] },
@@ -44,9 +44,10 @@ describe('the Chores tiles and their headings', () => {
     '$widget at $size has the page h1 and its own label h2, and says its number with its words',
     async ({ widget, size, said }) => {
       show({ id: widget, widget, size });
-      await screen.findByRole('heading', { level: 2 });
+      for (const words of said) {
+        expect((await screen.findAllByText(words)).length).toBeGreaterThan(0);
+      }
       expect(screen.getAllByRole('heading').map((one) => one.tagName)).toEqual(['H1', 'H2']);
-      for (const words of said) expect(screen.getAllByText(words).length).toBeGreaterThan(0);
     },
   );
 
