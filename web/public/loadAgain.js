@@ -18,6 +18,8 @@
 // fast. A page that draws forgets the count.
 (function () {
   var TRIES_KEY = 'wall.loadAgainTries';
+  // Kept by the app (lib/drawn.ts) once it has drawn in this browser.
+  var DREW_KEY = 'wall.drew';
   var WAITS = [10, 30, 120, 300];
   var DRAWN_WITHIN = 30000;
   var ASK_AGAIN = 10000;
@@ -90,6 +92,14 @@
     return Boolean(tooOld && tooOld.parentNode && !tooOld.hidden);
   }
 
+  function hasDrawnBefore() {
+    try {
+      return localStorage.getItem(DREW_KEY) === '1';
+    } catch (error) {
+      return false;
+    }
+  }
+
   function askHealth(answer) {
     var isDone = false;
     function once(isUp) {
@@ -156,6 +166,19 @@
     },
     true,
   );
+
+  // The app's script did not parse, and fallback.js showed the too-old block
+  // for it. A script cut short looks just like that. A browser that has drawn
+  // the app before is not too old: it is a failed load, the whole ladder, for
+  // as long as it takes. One that never has gets one reload; if the script
+  // does not parse then either, the too-old block stays. Heard after
+  // fallback.js, which listens first.
+  window.addEventListener('error', function () {
+    if (isStarted || isDrawn() || !tooOld || tooOld.getAttribute('data-why') !== 'syntax') return;
+    if (!hasDrawnBefore() && tries() > 0) return;
+    tooOld.hidden = true;
+    start();
+  });
 
   later(start, DRAWN_WITHIN);
 
