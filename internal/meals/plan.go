@@ -336,7 +336,8 @@ func (s *Service) planWithPrep(ctx context.Context, w *planWrite) error {
 	return s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		before, err := store.QueryOne(ctx, tx, "planned recipe", func(r store.Row) (*int64, error) {
 			var id *int64
-			return id, r.Scan(&id)
+			err := r.Scan(&id)
+			return id, err
 		}, `SELECT recipe_id FROM meal_plan WHERE on_date = $1 FOR UPDATE`, w.On)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return err
