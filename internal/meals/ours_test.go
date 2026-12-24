@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -86,21 +87,83 @@ func TestOursIsAParentsWrite(t *testing.T) {
 	env := moduletest.New(t)
 	id := upsert(t, env, stew(nil))
 	body := wire.SetMealRecipeOurs{Prep: []wire.MealPrepStepIn{}}
+	fi := env.Person(t, "Fi")
+	// A parent signs in on a wall and locks it; the returned client is the
+	// bare wall, locked.
+	lockedWall := func() *apitest.Client {
+		wall := env.AsDevice(t)
+		token, _, err := env.Auth.OpenPinSession(t.Context(), wall.DeviceID, env.Person(t, "Alex").ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		by := wall.With("X-Signed-In", "yes")
+		by.SetCookie(auth.PinCookieName, token)
+		apitest.WantStatus(t, apitest.Do(t, by, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
+		return wall
+	}
 	cases := []struct {
 		name   string
-		client *apitest.Client
+		client func() *apitest.Client
 		status int
+		// problem is the answer's type when it is a refusal that can be stepped up.
+		problem string
 	}{
-		{"parent", env.AsParent(t), 200},
-		{"a bare wall", env.AsDevice(t), 403},
-		{"a kid", env.AsPerson(t, env.Person(t, "Fi").ID), 403},
+		{"a parent", func() *apitest.Client { return env.AsParent(t) }, 200, ""},
+		{"a bare wall", func() *apitest.Client { return env.AsDevice(t) }, 403, "parent_needed"},
+		{"a kid", func() *apitest.Client { return env.AsPerson(t, fi.ID) }, 403, "parent_needed"},
+		{"a read token", func() *apitest.Client { return env.AsService(t, "read") }, 403, ""},
+		{"a write token", func() *apitest.Client { return env.AsService(t, "write") }, 403, ""},
+		{"an admin token", func() *apitest.Client { return env.AsService(t, "admin") }, 200, ""},
+		{"a kid-locked screen", lockedWall, 423, ""},
+		{"a kid-locked screen with a parent's PIN", func() *apitest.Client {
+			env.AsParentWithPIN(t)
+			return lockedWall().With(auth.ParentPINHeader, apitest.ParentPIN)
+		}, 200, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := apitest.Do(t, tc.client, http.MethodPut, oursPath(id), body).StatusCode; got != tc.status {
-				t.Errorf("status = %d, want %d", got, tc.status)
+			resp := apitest.Do(t, tc.client(), http.MethodPut, oursPath(id), body)
+			if resp.StatusCode != tc.status {
+				t.Fatalf("status = %d, want %d", resp.StatusCode, tc.status)
+			}
+			if tc.problem == "" || resp.StatusCode == 200 {
+				return
+			}
+			if got := apitest.Decode[map[string]any](t, resp)["type"]; got != tc.problem {
+				t.Errorf("problem type = %v, want %s", got, tc.problem)
 			}
 		})
+	}
+}
+
+func TestRemovingTheCookLeavesTheRecipeWithNone(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	id := upsert(t, env, stew(nil))
+	fi := env.Person(t, "Fi")
+	body := wire.SetMealRecipeOurs{CookPersonID: &fi.ID, Prep: []wire.MealPrepStepIn{{Text: "Thaw", DaysBefore: 1}}}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, oursPath(id), body), http.StatusOK)
+	if err := store.Exec(t.Context(), env.DB, "remove person", `DELETE FROM people WHERE id = $1`, fi.ID); err != nil {
+		t.Fatal(err)
+	}
+	got := read(t, env, id, "")
+	if got.CookPersonID != nil || len(got.Prep) != 1 {
+		t.Errorf("after the cook was removed: cook %v prep %+v", got.CookPersonID, got.Prep)
+	}
+}
+
+func TestAnInactiveCookIsNotNamed(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	id := upsert(t, env, stew(nil))
+	fi := env.Person(t, "Fi")
+	body := wire.SetMealRecipeOurs{CookPersonID: &fi.ID, Prep: []wire.MealPrepStepIn{}}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, oursPath(id), body), http.StatusOK)
+	if err := store.Exec(t.Context(), env.DB, "away", `UPDATE people SET active = false WHERE id = $1`, fi.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, env, id, ""); got.CookPersonID != nil {
+		t.Errorf("the recipe names an inactive cook: %d", *got.CookPersonID)
 	}
 }
 
