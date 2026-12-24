@@ -65,8 +65,8 @@ is held while the save runs, because the server adds again for every request.
 export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: AddNeededProperties) {
   const add = useAddFromRecipe();
   // Asked for here; left alone, what the sheet behind shows.
-  const [asked, setAsked] = useState<number>();
-  const own = useRecipe(opened ? recipeId : undefined, asked ?? shownServings);
+  const [asked = shownServings, setAsked] = useState<number>();
+  const own = useRecipe(opened ? recipeId : undefined, asked);
   const recipe = own.data?.id === recipeId ? own.data : undefined;
   const [unticked, setUnticked] = useState<ReadonlySet<number>>(new Set());
   const [added, setAdded] = useState<MealRecipeAdded>();
