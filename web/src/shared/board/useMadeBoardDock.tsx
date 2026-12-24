@@ -19,7 +19,7 @@ a New board button at the end. `dialog` is the form it opens; draw it once.
 export function useMadeBoardDock(): { items: readonly DockItem[]; dialog: React.ReactNode } {
   const boards = useMadeBoards();
   const isParent = useShouldShowParentButtons();
-  const parent = useAskParent('make a board');
+  const parent = useAskParent();
   const [isOpen, setIsOpen] = useState(false);
   const items: DockItem[] = (boards.data ?? []).map((board, index) => ({
     to: `/boards/${board.key}`,

@@ -2,13 +2,15 @@ import type { FormField } from '@/shared/ds';
 import type { GoalChange, GoalContainer, GoalDetail, GoalNew, GoalType } from '@/lib/wire';
 import { pillarOptions } from './pillars';
 import { blankNewGoal, newGoalBody, newGoalFields, settle } from './newGoal';
+import { pickedOf, settlePicks, typesInOrder } from './offered';
+import type { OfferedPicks } from './offered';
 import type { NewGoalDraft } from './newGoal';
 
 /**
 What the goal form holds while it is being filled in. Numbers are typed as
 words and read when it is sent.
 */
-export interface GoalDraft extends NewGoalDraft {
+export interface GoalDraft extends NewGoalDraft, OfferedPicks {
   title: string;
   /**
   The pillar's container id, as the select holds it.
@@ -40,20 +42,23 @@ export function blankDraft(
   containers: readonly GoalContainer[],
   owners: readonly number[],
 ): GoalDraft {
-  return settle(
-    {
-      ...blankNewGoal,
-      title: '',
-      kind: types[0]?.key ?? '',
-      container: String(
-        (containers.find((each) => each.parentId !== undefined) ?? containers[0])?.id ?? '',
-      ),
-      why: '',
-      owners,
-      supporters: [],
-      tracking: 'shared',
-    },
-    types,
+  const first = typesInOrder(types)[0];
+  const firstContainer = containers.find((each) => each.parentId !== undefined) ?? containers[0];
+  return settlePicks(
+    settle(
+      {
+        ...blankNewGoal,
+        title: '',
+        kind: first?.key ?? '',
+        container: String(firstContainer?.id ?? ''),
+        why: '',
+        owners,
+        supporters: [],
+        tracking: 'shared',
+      },
+      types,
+    ),
+    first,
   );
 }
 
@@ -66,7 +71,8 @@ export function draftOf(goal: GoalDetail): GoalDraft {
     isNew: false,
     title: goal.title,
     kind: goal.typeKey,
-    container: String(goal.containerId),
+    // A reader who may not see the goal's pillar is sent none: the form keeps it as it is.
+    container: goal.containerId === undefined ? '' : String(goal.containerId),
     due: goal.dueOn ?? '',
     why: goal.why,
     owners: goal.ownerIds,
@@ -83,13 +89,23 @@ interface FieldsFor {
   types: readonly GoalType[];
   containers: readonly GoalContainer[];
   people: readonly Offered[];
+  /**
+  The fields of the offered type now chosen, with what each may be picked from.
+  */
+  offered?: readonly FormField<GoalDraft>[];
 }
 
 /**
 The fields of the goal form. Making a goal asks its kind, target and who it is
 for; changing one asks only what the server lets change.
 */
-export function goalFields({ goal, types, containers, people }: FieldsFor): FormField<GoalDraft>[] {
+export function goalFields({
+  goal,
+  types,
+  containers,
+  people,
+  offered = [],
+}: FieldsFor): FormField<GoalDraft>[] {
   const isNew = goal === undefined;
   const isForPeople = () => isNew || goal.audience === 'people';
   return [
@@ -105,9 +121,10 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       kind: 'select',
       key: 'kind',
       label: 'Kind',
-      options: types.map((type) => ({ value: type.key, label: type.label })),
+      options: typesInOrder(types).map((type) => ({ value: type.key, label: type.label })),
       isShown: () => isNew,
     },
+    ...(isNew ? offered : []),
     ...newGoalFields<GoalDraft>(types),
     {
       kind: 'select',
@@ -171,6 +188,10 @@ What making a goal says.
 export function newGoalOf(draft: GoalDraft, types: readonly GoalType[], today: string): GoalNew {
   const why = draft.why.trim();
   const isForPeople = draft.owners.length > 0;
+  const picked = pickedOf(
+    draft,
+    types.find((type) => type.key === draft.kind),
+  );
   return {
     containerId: Number(draft.container),
     title: draft.title.trim(),
@@ -181,6 +202,7 @@ export function newGoalOf(draft: GoalDraft, types: readonly GoalType[], today: s
     ownerIds: [...draft.owners],
     supportIds: [...draft.supporters],
     ...newGoalBody(draft, types),
+    ...(picked && { picked }),
     ...(why !== '' && { why }),
   };
 }
@@ -199,7 +221,8 @@ export function changeOf(draft: GoalDraft, goal: GoalDetail): GoalChange {
   const isForPeople = goal.audience === 'people';
   return {
     ...(title !== goal.title && { title }),
-    ...(Number(draft.container) !== goal.containerId && { containerId: Number(draft.container) }),
+    ...(draft.container !== '' &&
+      Number(draft.container) !== goal.containerId && { containerId: Number(draft.container) }),
     ...(due !== '' && due !== goal.dueOn && { dueOn: due }),
     ...(why !== goal.why && { why }),
     ...(isForPeople && !isSameList(draft.owners, goal.ownerIds) && { ownerIds: [...draft.owners] }),

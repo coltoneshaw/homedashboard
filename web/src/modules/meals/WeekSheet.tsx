@@ -2,7 +2,7 @@ import { Box, Group, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core
 import { useNow, useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { Panel, Sheet, Text, Title } from '@/shared/ds';
-import { weekdayShortDay } from '@/lib/dates';
+import { daySpan, weekOf, weekdayShortDay } from '@/lib/dates';
 import { QueryState } from '@/shared/ui/QueryState';
 import { DINNER_SHEET } from './mealsBoard';
 import { usePlan } from './usePlan';
@@ -14,9 +14,14 @@ Dinner tonight does.
 export function WeekSheet({ subject, onClose }: SheetProperties) {
   const { today } = useNow();
   const { open } = useOpenSheet();
-  const plan = usePlan(today);
+  // Its subject is a day of the week to show: the week the screen was on.
+  const plan = usePlan(subject ?? today);
+  const week = weekOf(subject ?? today);
+  const title = week.includes(today)
+    ? 'Dinners this week'
+    : `Dinners, ${daySpan(week[0] ?? '', week[6] ?? '')}`;
   return (
-    <Sheet isOpen={subject !== undefined} onClose={onClose} title="Dinners this week">
+    <Sheet isOpen={subject !== undefined} onClose={onClose} title={title}>
       <QueryState query={plan} errorTitle="Could not load the week's dinners">
         {(days) => (
           <Stack gap="sm">

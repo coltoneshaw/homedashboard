@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 /**
 `willAsk: false` takes the PIN pad away from a write: a 423 or a
 `parent_needed` 403 is thrown as it is. It is for a write nobody asked for,
-and it is one such write today: marking a log seen. A write a person did ask
+and it is two today: marking a log seen, and asking a goal type's module about a
+pick. A write a person did ask
 for must open the pad, so any other file that passes it fails here and has to
 be argued for in review, by adding itself to this list.
 
@@ -17,8 +18,12 @@ const ALLOWED = [
   // The option itself.
   'lib/api.ts',
   'lib/useChange.ts',
-  // The one write that uses it.
+  // The writes that use it.
   'modules/me/log/useLogSeen.ts',
+  // A POST that only asks: it changes nothing, and nobody pressed it (the form asks while it is
+  // filled in), so a locked screen gets no answer and no PIN pad. Saving the goal is the write
+  // a person asked for, and that one opens the pad.
+  'modules/goals/api/useOfferCheck.ts',
   // Its tests.
   'lib/parentPin.test.ts',
   'lib/willAsk.test.ts',
@@ -33,7 +38,7 @@ function sources(directory: string): string[] {
 }
 
 describe('willAsk: false', () => {
-  it('is named in the option, its one write and its tests, and nowhere else', () => {
+  it('is named in the option, the writes that use it and its tests, and nowhere else', () => {
     // Tests run from web/.
     const root = path.join(process.cwd(), 'src');
     const found = sources(root)
