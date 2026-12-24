@@ -258,3 +258,67 @@ func TestTwoCopiesNeverSpendARefreshTokenTwice(t *testing.T) {
 		t.Fatalf("stored token is %q, the system's newest is %q", got, want)
 	}
 }
+
+// A rotation that cannot be saved is saved again once, and when that fails
+// too it is held in memory: the next refresh trades the held token, so the
+// system is never shown a spent one. The save fails by trigger: in the
+// UPDATE, or only when the transaction commits.
+func TestARotationThatCannotBeSavedIsRetriedThenHeld(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		deferred bool
+		failures int
+		// savedAfterFirst: the row holds the rotation after the first refresh.
+		savedAfterFirst bool
+	}{
+		{"update fails once, the retry saves", false, 1, true},
+		{"commit fails once, the retry saves", true, 1, true},
+		{"update keeps failing, held", false, 2, false},
+		{"commit keeps failing, held", true, 2, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newRotateWorld(t)
+			ctx := t.Context()
+			trigger := `CREATE TRIGGER fail_save BEFORE UPDATE ON integration_accounts
+				FOR EACH ROW EXECUTE FUNCTION fail_save()`
+			if tt.deferred {
+				trigger = `CREATE CONSTRAINT TRIGGER fail_save AFTER UPDATE ON integration_accounts
+					DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fail_save()`
+			}
+			for _, sql := range []string{
+				`CREATE SEQUENCE fail_seq`,
+				fmt.Sprintf(`CREATE FUNCTION fail_save() RETURNS trigger LANGUAGE plpgsql AS $$
+					BEGIN
+						IF nextval('fail_seq') <= %d THEN RAISE EXCEPTION 'save refused'; END IF;
+						RETURN NEW;
+					END $$`, tt.failures),
+				trigger,
+			} {
+				if err := store.Exec(ctx, w.d.DB, "set up the failing save", sql); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := w.access(t); err != nil {
+				t.Fatalf("first refresh: %v", err)
+			}
+			if got, want := w.stored(t) == "refresh-1", tt.savedAfterFirst; got != want {
+				t.Fatalf("row holds the rotation: %v, want %v (stored %q)", got, want, w.stored(t))
+			}
+			if err := w.access(t); err != nil {
+				t.Fatalf("second refresh: %v", err)
+			}
+			w.system.mu.Lock()
+			refused, issued := w.system.refused, w.system.issued
+			w.system.mu.Unlock()
+			if refused != 0 || issued != 2 {
+				t.Fatalf("refused %d, issued %d: a spent token was shown, or a call was lost", refused, issued)
+			}
+			if got := w.stored(t); got != "refresh-2" {
+				t.Fatalf("stored token is %q, want refresh-2", got)
+			}
+		})
+	}
+}
