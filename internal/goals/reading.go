@@ -62,7 +62,7 @@ func givesTodosOn(g *scoredGoal, day dates.Date) bool {
 func scoreTracks(g *scoredGoal, asOf dates.Date) {
 	g.asOf = asOf
 	for _, t := range g.tracks {
-		t.kernel = score.Score(g.def, t.trk, g.kSteps, t.kEntries, nil, nil, asOf)
+		t.kernel = score.Score(g.def, t.trk, g.kSteps, t.kEntries, nil, t.allSkips(), asOf)
 	}
 }
 

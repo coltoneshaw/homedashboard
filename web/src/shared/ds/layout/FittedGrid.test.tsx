@@ -9,6 +9,7 @@ import { TileGrid } from './TileGrid';
 const room = { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 };
 
 beforeEach(() => {
+  room.space = 640;
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: true,
     media: query,
@@ -155,6 +156,17 @@ describe('a board that fits its window', () => {
     // A board that does not fit is pages, with its pager; one that fits has none.
     expect(queryByText(/pages$/)?.textContent ?? null).toBe(pages);
     if (scrolls) expect(grid?.style.getPropertyValue('--rows-end')).toBe(end);
+  });
+
+  // A room 300px tall shows one row (mostRows): two-row tiles take one row
+  // each and the board fits, rather than tiles no page could show whole.
+  it('caps a tile at the rows the room shows (--page-rows)', () => {
+    room.space = 300;
+    const { container, queryByText } = renderUi(<Board sizes={['2x2', '2x2']} />);
+    const grid = container.querySelector<HTMLElement>('[data-fitted]');
+    expect(grid?.style.getPropertyValue('--page-rows')).toBe('1');
+    expect(container.querySelector('[data-board]')?.hasAttribute('data-scrolls')).toBe(false);
+    expect(queryByText(/pages$/)).toBeNull();
   });
 
   it('takes more, narrower columns when a wide tile would leave a hole beside a tall one', () => {

@@ -203,12 +203,7 @@ func checkPick(ctx context.Context, offer home.GoalOffer, picked wire.GoalPicked
 func cleanValues(values []string) ([]string, error) {
 	out := make([]string, 0, len(values))
 	for _, v := range values {
-		v = strings.TrimSpace(strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || r == utf8.RuneError {
-				return -1
-			}
-			return r
-		}, v))
+		v = cleanText(v)
 		switch {
 		case v == "" || utf8.RuneCountInString(v) > pickValueMax:
 			return nil, kit.Invalid("A picked value is empty or too long.")
@@ -217,4 +212,15 @@ func cleanValues(values []string) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// cleanText is free text without control or direction marks, NUL or broken
+// bytes, trimmed: what a length or a uniqueness rule is then held to.
+func cleanText(v string) string {
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || r == utf8.RuneError {
+			return -1
+		}
+		return r
+	}, v))
 }
