@@ -13,7 +13,7 @@ How long a screen waits to hear who it is. A read that has not answered by
 then is called off and fails, so the shell says so and asks again, rather
 than staying blank.
 */
-export const SESSION_WAIT_MS = 15_000;
+const SESSION_WAIT_MS = 15_000;
 
 /**
 GET /session, called off and failed once it has waited `ms` (or when the

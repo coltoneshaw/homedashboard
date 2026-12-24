@@ -63,7 +63,7 @@ function ModuleRoutes() {
     (session.error instanceof ApiError && session.error.status === 401) ||
     session.data?.kind === 'none';
   // The server did not say who is here: a 5xx, no network, or no answer in
-  // time (the read gives up after SESSION_WAIT_MS).
+  // time (the read gives up after fifteen seconds, in useSession).
   if (!isNobody && !isOpenToAll && session.isError) {
     return (
       <Failed
