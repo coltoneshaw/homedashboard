@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 )
 
@@ -47,14 +48,31 @@ type held struct {
 	until time.Time
 }
 
+// Option adjusts a Runtime as it is built. Its only maker is for tests.
+type Option func(*Runtime)
+
+// ShortTimeout holds calls to d instead of the usual limit, so a test of a
+// system that never answers does not wait ten seconds. It takes the test's
+// own t so that only a test can ask for it.
+func ShortTimeout(t testing.TB, d time.Duration) Option {
+	t.Helper()
+	return func(r *Runtime) { r.client.http.Timeout = d }
+}
+
 // NewRuntime builds the runtime. version names the build to the systems it
 // calls. sealKey is the value of SealKeyEnv, and may be "": then nothing can
 // be sealed, and an integration that needs it says so in Admin.
-func NewRuntime(version, sealKey string) (*Runtime, error) {
+//
+// An option is only ever one a test makes (ShortTimeout): the server passes
+// none, so no module and no setting can change the client's limits.
+func NewRuntime(version, sealKey string, opts ...Option) (*Runtime, error) {
 	r := &Runtime{
 		client: NewClient(version),
 		access: map[int64]held{}, watched: map[string]time.Time{}, busy: map[string]bool{},
 		locks: map[int64]*sync.Mutex{}, rotated: map[int64]rotation{},
+	}
+	for _, opt := range opts {
+		opt(r)
 	}
 	if sealKey == "" {
 		return r, nil
@@ -84,13 +102,6 @@ func (r *Runtime) Reroute(from, to string) {
 		r.client.routes = map[string]string{}
 	}
 	r.client.routes[from] = to
-}
-
-// SetTimeout shortens how long a call is held to before it is cut off. It
-// is for tests, which cannot wait ten seconds for a system that never
-// answers; production never calls it.
-func (r *Runtime) SetTimeout(d time.Duration) {
-	r.client.http.Timeout = d
 }
 
 // RerouteBrowser gives the browser a different address from the one the app

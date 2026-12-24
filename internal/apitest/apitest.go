@@ -173,7 +173,11 @@ func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.
 	t.Helper()
 	bus := events.NewBus(clk, cfg.log)
 	src := &home.Sources{}
-	runtime, err := outside.NewRuntime("test", cfg.sealKey)
+	var opts []outside.Option
+	if cfg.timeout > 0 {
+		opts = append(opts, outside.ShortTimeout(t, cfg.timeout))
+	}
+	runtime, err := outside.NewRuntime("test", cfg.sealKey, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,9 +193,6 @@ func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.
 	}
 	for from, to := range cfg.routes {
 		runtime.Reroute(from, to)
-	}
-	if cfg.timeout > 0 {
-		runtime.SetTimeout(cfg.timeout)
 	}
 	deps := home.Deps{
 		DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: PublicURL, Version: "test",
