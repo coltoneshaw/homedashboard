@@ -31,7 +31,11 @@ describe('useIsFirstLoad', () => {
   it('is busy with a read that has not answered, and not once it has', async () => {
     const { client, result } = setup();
     const server = held();
-    expect(result.current).toBe(false);
+    // The first render is busy, and clears one notify tick after it.
+    expect(result.current).toBe(true);
+    await waitFor(() => {
+      expect(result.current).toBe(false);
+    });
     act(() => {
       void client.query({ queryKey: ['read'], queryFn: () => server.promise });
     });
@@ -50,6 +54,9 @@ describe('useIsFirstLoad', () => {
   it('is not busy while a read that has its answer asks again', async () => {
     const { client, result } = setup();
     client.setQueryData(['read'], 'first');
+    await waitFor(() => {
+      expect(result.current).toBe(false);
+    });
     const server = held();
     act(() => {
       void client.query({ queryKey: ['read'], queryFn: () => server.promise, staleTime: 0 });
