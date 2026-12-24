@@ -10417,6 +10417,9 @@
           "deviceName": {
             "type": "string"
           },
+          "householdName": {
+            "type": "string"
+          },
           "idleSeconds": {
             "format": "int64",
             "type": "integer"
@@ -10586,6 +10589,9 @@
           "dinnerTime": {
             "type": "string"
           },
+          "householdName": {
+            "type": "string"
+          },
           "idleSeconds": {
             "format": "int64",
             "type": "integer"
@@ -10617,6 +10623,7 @@
         },
         "required": [
           "timezone",
+          "householdName",
           "resetWeekday",
           "dinnerTime",
           "idleSeconds",
@@ -10634,6 +10641,10 @@
           },
           "dinnerTime": {
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "householdName": {
+            "maxLength": 200,
             "type": "string"
           },
           "idleSeconds": {

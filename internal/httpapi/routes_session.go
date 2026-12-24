@@ -106,6 +106,7 @@ func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Sess
 		ServerTime:     s.clock.Now(),
 		ClockFrozen:    clock.IsFixed(s.clock),
 		Timezone:       local.Settings.Timezone,
+		HouseholdName:  local.Settings.HouseholdName,
 		IdleSeconds:    local.Settings.IdleSeconds,
 		PinIdleSeconds: int(s.auth.PinIdleTimeout().Seconds()),
 		LayoutMode:     "auto",
