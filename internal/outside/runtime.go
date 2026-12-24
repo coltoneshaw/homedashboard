@@ -86,6 +86,13 @@ func (r *Runtime) Reroute(from, to string) {
 	r.client.routes[from] = to
 }
 
+// SetTimeout shortens how long a call is held to before it is cut off. It
+// is for tests, which cannot wait ten seconds for a system that never
+// answers; production never calls it.
+func (r *Runtime) SetTimeout(d time.Duration) {
+	r.client.http.Timeout = d
+}
+
 // RerouteBrowser gives the browser a different address from the one the app
 // calls: Routed answers with to for an address starting with from, where
 // Reroute alone would send the browser to the app's own, in-network address.

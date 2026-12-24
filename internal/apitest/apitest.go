@@ -85,6 +85,7 @@ type config struct {
 	secrets outside.Secrets
 	routes  map[string]string
 	sealKey string
+	timeout time.Duration
 }
 
 // Option adjusts an Env before its server is built.
@@ -119,6 +120,12 @@ func WithOutside(realAddress, fake string) Option {
 		}
 		c.routes[realAddress] = fake
 	}
+}
+
+// WithOutsideTimeout shortens how long a call to an outside system is held
+// to, so a test of a system that never answers does not wait the real limit.
+func WithOutsideTimeout(d time.Duration) Option {
+	return func(c *config) { c.timeout = d }
 }
 
 // realSystems are the outside addresses the server's own modules call. Each
@@ -182,6 +189,9 @@ func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.
 	}
 	for from, to := range cfg.routes {
 		runtime.Reroute(from, to)
+	}
+	if cfg.timeout > 0 {
+		runtime.SetTimeout(cfg.timeout)
 	}
 	deps := home.Deps{
 		DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: PublicURL, Version: "test",
