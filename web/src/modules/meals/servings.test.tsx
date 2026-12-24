@@ -38,8 +38,10 @@ async function openSheet({
         mealRecipe({ servings: Number(query.get('servings') ?? kept.servings) }),
       'PUT /meals/plan/{date}/servings': (request) => {
         sent.push({ date: request.path['date'] ?? '', servings: request.body.servings });
-        if (answer) return answer(request);
+        const given = answer?.(request);
+        if (given instanceof Response) return given;
         kept.servings = request.body.servings;
+        if (given) return given;
         return mealPlanDay({
           date: request.path['date'] ?? '',
           title: 'Pasta bake',
@@ -52,6 +54,28 @@ async function openSheet({
   await userEvent.click(await screen.findByRole('button', { name: 'Open Pasta bake' }));
   await screen.findByText('Serves 4');
   return { sent };
+}
+
+/**
+What the server says to a kid: a parent's PIN or nothing. The PIN 4821 is right.
+Answers 403 `parent_needed` to none, and keeps the number for the right one.
+*/
+const parentsOnly: Stubs['PUT /meals/plan/{date}/servings'] = ({ headers, path, body }) => {
+  const pin = headers.get('X-Parent-Pin');
+  if (pin === null) return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
+  if (pin !== '4821') return refuse(401, 'Wrong PIN. 3 tries left.');
+  return mealPlanDay({
+    date: path['date'] ?? '',
+    title: 'Pasta bake',
+    recipeId: 1,
+    servings: body.servings,
+  });
+};
+
+async function tap(pad: HTMLElement, pin: string) {
+  for (const digit of pin) {
+    await userEvent.click(within(pad).getByRole('button', { name: digit }));
+  }
 }
 
 const save = () => screen.queryByRole('button', { name: 'Save for this dinner' });
@@ -108,5 +132,36 @@ describe('keeping the servings for a dinner', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.getByText('Serves 5')).toBeVisible();
     expect(save()).toBeVisible();
+  });
+
+  it('a kid who closes the PIN pad changes nothing: the number stays local, the button stays, no error', async () => {
+    const { sent } = await openSheet({ who: 'kid', answer: parentsOnly });
+    await userEvent.click(more());
+    await userEvent.click(await screen.findByRole('button', { name: 'Save for this dinner' }));
+    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    // The pad's cross: Mantine draws it with no name of its own.
+    const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+    if (!cross) throw new Error('the pad has no cross');
+    await userEvent.click(cross);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+    });
+    expect(screen.queryByRole('dialog', { name: 'Not changed' })).toBeNull();
+    expect(screen.getByText('Serves 5')).toBeVisible();
+    expect(save()).toBeVisible();
+    // The one write was the one the pad stopped; no PIN, nothing kept.
+    expect(sent.map((put) => put.servings)).toEqual([5]);
+  });
+
+  it('a kid whose parent types the PIN saves it, and the button goes', async () => {
+    await openSheet({ who: 'kid', answer: parentsOnly });
+    await userEvent.click(more());
+    await userEvent.click(await screen.findByRole('button', { name: 'Save for this dinner' }));
+    await tap(await screen.findByRole('dialog', { name: "Parent's PIN" }), '4821');
+    await waitFor(() => {
+      expect(save()).toBeNull();
+    });
+    expect(screen.getByText('Serves 5')).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Not changed' })).toBeNull();
   });
 });

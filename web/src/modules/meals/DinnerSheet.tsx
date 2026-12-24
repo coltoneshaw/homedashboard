@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ApiError } from '@/lib/api';
 import { OffBoard, useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { Button, Dialog, MealSheet, Text } from '@/shared/ds';
@@ -64,6 +65,12 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
                             { date: day.date, servings: own },
                             {
                               onError: (failed: Error) => {
+                                // A parent's PIN asked for and not given is not a failure to show.
+                                if (
+                                  failed instanceof ApiError &&
+                                  failed.problemType === 'parent_needed'
+                                )
+                                  return;
                                 setSaveError(failed.message);
                               },
                             },
