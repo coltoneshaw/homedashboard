@@ -1,0 +1,74 @@
+import type { FitnessDay, FitnessPerson, FitnessWorkout } from '@/lib/wire';
+import { personColours } from '@/shared/ds';
+
+/**
+A made-up week for the gallery, so it never waits and never shows the
+family's own training: lifts Monday and Wednesday, runs Tuesday, Thursday
+and Saturday, Wednesday today.
+*/
+const lift: FitnessWorkout = {
+  id: 1,
+  personId: 1,
+  day: '2026-12-21',
+  kind: 'lift',
+  title: 'Workout A',
+  liftCount: 2,
+  tenthPoundsLifted: 102_500,
+  note: '',
+};
+
+const run: FitnessWorkout = {
+  id: 2,
+  personId: 1,
+  day: '2026-12-22',
+  kind: 'run',
+  title: 'Run',
+  hundredthMiles: 320,
+  seconds: 1716,
+  paceSeconds: 536,
+  note: '',
+};
+
+function day(
+  date: string,
+  planned: string[],
+  workouts: FitnessWorkout[],
+  isToday = false,
+): FitnessDay {
+  return { day: date, isToday, planned, workouts };
+}
+
+export const previewPerson: FitnessPerson = {
+  personId: 1,
+  plan: [
+    { weekday: 1, kind: 'lift' },
+    { weekday: 2, kind: 'run' },
+    { weekday: 3, kind: 'lift' },
+    { weekday: 4, kind: 'run' },
+    { weekday: 6, kind: 'run' },
+  ],
+  days: [
+    day('2026-12-21', ['lift'], [lift]),
+    day('2026-12-22', ['run'], [run]),
+    day('2026-12-23', ['lift'], [], true),
+    day('2026-12-24', ['run'], []),
+    day('2026-12-25', [], []),
+    day('2026-12-26', ['run'], []),
+    day('2026-12-27', [], []),
+  ],
+  planned: 5,
+  done: 2,
+  isRestWeek: false,
+  isOnPace: true,
+  hundredthMiles: 320,
+  lastWeek: { planned: 5, done: 5 },
+};
+
+export const previewPeople: readonly { person: FitnessPerson; name: string; color: string }[] = [
+  { person: previewPerson, name: 'Alex', color: personColours[0].value },
+  {
+    person: { ...previewPerson, personId: 2, done: 1, isOnPace: false },
+    name: 'Jo',
+    color: personColours[1].value,
+  },
+];

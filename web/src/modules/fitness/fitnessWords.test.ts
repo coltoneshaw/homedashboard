@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { clockOfSeconds, lastWeekText, milesText, poundsText, workoutDetail } from './fitnessWords';
+import { fitnessWorkout } from './fitnessFixtures';
+
+describe('fitness words', () => {
+  it.each([
+    [320, '3.20'],
+    [5, '0.05'],
+    [1000, '10.00'],
+  ])('writes %i hundredths as %s miles', (hundredths, words) => {
+    expect(milesText(hundredths)).toBe(words);
+  });
+
+  it.each([
+    [1716, '28:36'],
+    [536, '8:56'],
+    [3725, '1:02:05'],
+    [0, '0:00'],
+  ])('writes %i seconds as %s', (seconds, words) => {
+    expect(clockOfSeconds(seconds)).toBe(words);
+  });
+
+  it.each([
+    [2450, '245'],
+    [2425, '242.5'],
+    [102_500, '10,250'],
+  ])('writes %i tenths as %s pounds', (tenths, words) => {
+    expect(poundsText(tenths)).toBe(words);
+  });
+
+  it.each([
+    [{ planned: 5, done: 5 }, '5 of 5'],
+    [{ planned: 0, done: 2 }, '2 done'],
+    [{ planned: 0, done: 0 }, undefined],
+  ])('writes last week %o as %s', (last, words) => {
+    expect(lastWeekText(last)).toBe(words);
+  });
+
+  it.each([
+    ['a run', fitnessWorkout(), '3.20 mi · 28:36 · 8:56 /mi'],
+    [
+      'a lift',
+      {
+        id: 2,
+        personId: 1,
+        day: '2026-12-14',
+        kind: 'lift' as const,
+        title: '',
+        liftCount: 1,
+        tenthPoundsLifted: 2450,
+        note: '',
+      },
+      '1 lift · 245 lb',
+    ],
+    [
+      'a run with nothing sent',
+      { ...fitnessWorkout(), hundredthMiles: 100, seconds: 600 },
+      '1.00 mi · 10:00 · 8:56 /mi',
+    ],
+  ])('writes %s', (_name, workout, words) => {
+    expect(workoutDetail(workout)).toBe(words);
+  });
+});

@@ -1,0 +1,105 @@
+/* Seven days across: a letter over a circle, and a word under it when there is room. */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs);
+  align-items: start;
+  min-width: 0;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--mantine-spacing-xs) / 2);
+  min-width: 0;
+}
+
+.letter {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: var(--mantine-heading-font-weight);
+  font-size: var(--mantine-font-size-sm);
+
+  &[data-today] {
+    color: var(--wall-active);
+  }
+}
+
+.circle {
+  display: grid;
+  place-items: center;
+  width: min(2.25rem, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: var(--wall-border-width) dashed var(--wall-border);
+  color: var(--wall-text);
+
+  /* Done: filled in the theme's active color, a tick inside. */
+  &[data-state='done'] {
+    border-style: solid;
+    border-color: var(--wall-active);
+    background: var(--wall-active);
+    color: var(--wall-surface);
+  }
+
+  /* Planned and still to come: a solid ring with the kind's picture. */
+  &[data-state='planned'] {
+    border-style: solid;
+  }
+
+  /* Nothing planned: faint and dashed. */
+  &[data-state='rest'] {
+    opacity: 0.5;
+  }
+
+  /* Today: a ring around the circle. */
+  &[data-today] {
+    outline: var(--wall-border-width) solid var(--wall-active);
+    outline-offset: 2px;
+  }
+}
+
+.word {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The whole week, one column a day, for the big tile. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mantine-spacing-xs) / 2);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--mantine-spacing-xs);
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-md);
+
+  &[data-state='rest'] {
+    border-style: dashed;
+  }
+
+  &[data-today] {
+    border-color: var(--wall-active);
+    outline: var(--wall-border-width) solid var(--wall-active);
+  }
+}
+
+.line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
