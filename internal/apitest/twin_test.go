@@ -52,3 +52,26 @@ func TestTwinSharesRowsAndSessionsButNotTheBus(t *testing.T) {
 		t.Fatalf("B heard %v from A; the bridge is slice 4", got)
 	}
 }
+
+func TestTwinMakesClientsOnBothCopies(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		make func(t *testing.T, a, b *apitest.Env)
+	}{
+		{"a device on each", func(t *testing.T, a, b *apitest.Env) { a.AsDevice(t); b.AsDevice(t) }},
+		{"a token on each", func(t *testing.T, a, b *apitest.Env) {
+			a.AsService(t, "read")
+			b.AsService(t, "read")
+		}},
+		{"the family asked of the twin first", func(t *testing.T, a, b *apitest.Env) { b.AsParent(t); a.AsParent(t) }},
+		{"the family asked of each", func(t *testing.T, a, b *apitest.Env) { a.People(t); b.People(t) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			a, b := twinEnv(t)
+			tt.make(t, a, b)
+		})
+	}
+}

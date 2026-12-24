@@ -67,8 +67,8 @@ type Env struct {
 	family  []store.Person
 	cfg     config
 	serve   func(Parts) http.Handler
-	address string       // the database's, for a twin
-	devices atomic.Int64 // counts the devices and tokens made; tests may make them in parallel
+	address string        // the database's, for a twin
+	devices *atomic.Int64 // counts the devices and tokens made, shared with the twin (their names are rows in one database); tests may make them in parallel
 }
 
 // Parts is what a server is built from, handed to whoever builds it.
@@ -201,7 +201,7 @@ func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.
 	t.Cleanup(srv.Close)
 	return &Env{
 		URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src,
-		cfg: cfg, serve: serve, address: address,
+		cfg: cfg, serve: serve, address: address, devices: &atomic.Int64{},
 	}
 }
 
@@ -225,7 +225,7 @@ func (ts *Env) Twin(t *testing.T) *Env {
 	// Registered after the database's drop, so it runs before it.
 	t.Cleanup(db.Close)
 	twin := build(t, ts.serve, ts.cfg, ts.Clock, db, ts.address)
-	twin.family = ts.family
+	twin.devices = ts.devices
 	return twin
 }
 
@@ -235,9 +235,16 @@ func (ts *Env) Twin(t *testing.T) *Env {
 func (ts *Env) People(t *testing.T) []store.Person {
 	t.Helper()
 	if ts.family == nil {
-		family, err := seed.Family(t.Context(), ts.DB)
+		// A twin may have made them already: the family is the database's.
+		family, err := ts.DB.PeopleList(t.Context(), false)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if len(family) == 0 {
+			family, err = seed.Family(t.Context(), ts.DB)
+			if err != nil {
+				t.Fatal(err)
+			}
 		}
 		ts.family = family
 	}
