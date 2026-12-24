@@ -1,4 +1,4 @@
-import { AppShell, Group } from '@mantine/core';
+import { AppShell, Box, Group } from '@mantine/core';
 import { useState } from 'react';
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api';
@@ -9,7 +9,7 @@ import { EnrollPage } from '@/modules/system/EnrollPage';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
 import { readerOf, RegistryProvider, ShellRules, useRegistry, useSession } from '@/shared/board';
-import { ThemedMantine, Title } from '@/shared/ds';
+import { Notice, ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
 import { MadeBoardPage } from './MadeBoardPage';
 import { NotFound } from './NotFound';
@@ -52,6 +52,16 @@ function ModuleRoutes() {
   const isTakenAway = useIsTakenAway(pathname, registry.modules, reader);
   const drawing = useReaderCount(reader);
   const isOpenToAll = pathname === '/enroll' || pathname === '/status';
+  // Until the server says who is here, the screen is its background only: no
+  // dock, no title and no controls, so a browser nobody enrolled never shows
+  // the household's tabs before its claim code.
+  if (!isOpenToAll && session.isPending) {
+    return (
+      <Box mih="100vh" bg="var(--mantine-color-body)">
+        <Notice kind="waiting" title="Loading" />
+      </Box>
+    );
+  }
   const isNobody =
     (session.error instanceof ApiError && session.error.status === 401) ||
     session.data?.kind === 'none';

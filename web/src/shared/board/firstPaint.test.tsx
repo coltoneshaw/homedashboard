@@ -75,7 +75,7 @@ describe("a board's first paint", () => {
     for (const name of ['Clock tile', 'Money tile']) {
       expect(screen.queryByText(name) !== null).toBe(shows.includes(name));
     }
-    expect([...new Set(drawn)].toSorted()).toEqual(widgets.toSorted());
+    expect(new Set(drawn)).toEqual(new Set(widgets));
     expect(await screen.findByRole('button', { name: 'Arrange' })).toBeInTheDocument();
   });
 });

@@ -314,7 +314,9 @@ export function Board({
                 ),
               }),
               sizes: shown
-                .filter((placement) => !registry.isWidgetsKnown || registry.widget(placement.widget))
+                .filter(
+                  (placement) => !registry.isWidgetsKnown || registry.widget(placement.widget),
+                )
                 .map((placement) => placement.size),
             })}
       >

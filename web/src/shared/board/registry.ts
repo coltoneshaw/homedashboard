@@ -70,8 +70,15 @@ everywhere, and a board keeps its place (`needsModules`).
 */
 export function createRegistry(
   all: readonly Module[],
-  waiting: ReadonlyMap<string, readonly string[]> = new Map(),
-  { isWidgetsKnown = true, closed = [] }: { isWidgetsKnown?: boolean; closed?: readonly string[] } = {},
+  {
+    waiting = new Map(),
+    isWidgetsKnown = true,
+    closed = [],
+  }: {
+    waiting?: ReadonlyMap<string, readonly string[]> | undefined;
+    isWidgetsKnown?: boolean;
+    closed?: readonly string[];
+  } = {},
 ): Registry {
   const ids = new Set<string>();
   const everyWidget = all.flatMap((module) => module.widgets ?? []);

@@ -1,7 +1,7 @@
-import { moduleList } from '@/test/wireFixtures';
 import { IconRun } from '@tabler/icons-react';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { defineGoalOffer } from './goalOffer';
 import { defineGoalTemplate, templateProblems } from './goalTemplate';
@@ -195,21 +195,26 @@ function Widgets() {
   return <p>{registry.isWidgetsKnown ? `Widgets: ${names || 'none'}` : 'Widgets not known'}</p>;
 }
 
+const money = () =>
+  defineWidget({
+    id: 'a.money',
+    name: 'Money',
+    sizes: ['1x1'],
+    parse: noSettings,
+    Component: () => null,
+  });
+
 describe('the widgets the server sends a reader', () => {
-  const other = () =>
-    defineWidget({
-      id: 'a.money',
-      name: 'Money',
-      sizes: ['1x1'],
-      parse: noSettings,
-      Component: () => null,
-    });
-  const manifest = defineModule({ id: 'a', name: 'A', widgets: [clock(), other()] });
+  const manifest = defineModule({ id: 'a', name: 'A', widgets: [clock(), money()] });
   const listed = [{ id: 'a', name: 'A', about: '', isEnabled: true, isCore: false, pages: [] }];
 
   it.each([
     { name: 'only those it sends', widgets: ['a.clock'], says: 'Widgets: a.clock' },
-    { name: 'every one it sends', widgets: ['a.clock', 'a.money'], says: 'Widgets: a.clock, a.money' },
+    {
+      name: 'every one it sends',
+      widgets: ['a.clock', 'a.money'],
+      says: 'Widgets: a.clock, a.money',
+    },
     { name: 'none when it sends none', widgets: [], says: 'Widgets: none' },
     { name: 'none when an old server sends no list', widgets: undefined, says: 'Widgets: none' },
   ])('holds $name', async ({ widgets, says }) => {

@@ -99,6 +99,9 @@ function wallServer({
 }
 
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
+// The dock is drawn once the server has said who is here.
+const findInDock = async (...asked: Parameters<typeof screen.findByRole>) =>
+  within(await screen.findByRole('navigation', { name: 'Screens' })).findByRole(...asked);
 
 /**
 Today's own reads are in and every effect has run: a pass that is coming has
@@ -122,7 +125,7 @@ Today drawn and quiet: its own reads are in, and the pass is waiting for an
 idle moment.
 */
 async function todayDrawn() {
-  expect(await dock().findByRole('link', { name: 'Meals' })).toBeVisible();
+  expect(await findInDock('link', { name: 'Meals' })).toBeVisible();
   await waitFor(() => {
     expect(idle.asked.size).toBeGreaterThan(0);
   });
@@ -192,7 +195,7 @@ describe('the boards behind the dock', () => {
   it('never include a page the server did not give this reader', async () => {
     const wall = wallServer({ mealsFor: [] });
     renderUi(<App />, { route: '/today' });
-    expect(await dock().findByRole('link', { name: 'Calendar' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Calendar' })).toBeVisible();
     await waitFor(() => {
       expect(idle.asked.size).toBeGreaterThan(0);
     });
@@ -265,7 +268,7 @@ describe('the boards behind the dock', () => {
     );
     localStorage.setItem('wall.modules.reader', 'nobody');
     renderUi(<App />, { route: '/today' });
-    expect(await dock().findByRole('link', { name: 'Meals' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Meals' })).toBeVisible();
     await settled(wall);
     // No pass is waiting to start.
     expect(idle.asked.size).toBe(0);
@@ -292,7 +295,7 @@ describe('the boards behind the dock', () => {
     set();
     const wall = wallServer();
     renderUi(<App />, { route: '/today' });
-    expect(await dock().findByRole('link', { name: 'Meals' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Meals' })).toBeVisible();
     await settled(wall);
     // No pass is waiting to start.
     expect(idle.asked.size).toBe(0);

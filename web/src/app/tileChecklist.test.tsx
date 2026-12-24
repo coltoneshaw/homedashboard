@@ -1,10 +1,10 @@
-import { moduleList } from '@/test/wireFixtures';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import { modules } from '@/app/modules';
 import { everyday, ThemedMantine } from '@/shared/ds';
 import { RegistryProvider } from '@/shared/board';

@@ -32,7 +32,9 @@ out or of a module switched off. Known, so an address that is one of them is
 not found rather than drawn by an open route with a parameter.
 */
 function closedPaths(manifest: readonly Module[], listed: readonly Module[]): readonly string[] {
-  const open = new Set(listed.flatMap((module) => (module.routes ?? []).map((route) => route.path)));
+  const open = new Set(
+    listed.flatMap((module) => (module.routes ?? []).map((route) => route.path)),
+  );
   return manifest.flatMap((module) =>
     (module.routes ?? []).map((route) => route.path).filter((path) => !open.has(path)),
   );
@@ -116,7 +118,8 @@ export function RegistryProvider({
   // What was said to someone else, while this reader's answer is on its way:
   // the page on the screen stays, and the dock offers no page until the
   // server says which are theirs.
-  const docked = said?.isTheirs === false ? listed.map(({ nav: _nav, ...module }) => module) : listed;
+  const docked =
+    said?.isTheirs === false ? listed.map(({ nav: _nav, ...module }) => module) : listed;
   // With no server every widget is there; with one, only those it sent this reader.
   const isWidgetsKnown = said === undefined || said.widgets !== undefined;
   const on = said === undefined ? docked : seenOnly(docked, said.widgets);
@@ -125,7 +128,7 @@ export function RegistryProvider({
     : { modules: on, waiting: undefined };
   const closed = closedPaths(modules, listed);
   return (
-    <RegistryContext value={createRegistry(shown, waiting, { isWidgetsKnown, closed })}>
+    <RegistryContext value={createRegistry(shown, { waiting, isWidgetsKnown, closed })}>
       {children}
     </RegistryContext>
   );

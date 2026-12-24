@@ -1,7 +1,7 @@
-import { moduleList } from '@/test/wireFixtures';
 import { act, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import type { Notice } from '@/lib/wire';
 import { holdWrites } from '@/test/holdWrites';

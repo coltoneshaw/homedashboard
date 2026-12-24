@@ -1,7 +1,7 @@
-import { moduleList } from '@/test/wireFixtures';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { HousePage } from './HousePage';
 

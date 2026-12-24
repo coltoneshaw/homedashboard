@@ -1,8 +1,8 @@
-import { moduleList } from '@/test/wireFixtures';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import type { Module as Said } from '@/lib/wire';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';

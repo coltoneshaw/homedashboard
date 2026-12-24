@@ -1,7 +1,7 @@
-import { moduleList } from '@/test/wireFixtures';
 import { useMantineTheme } from '@mantine/core';
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { Screen } from './Screen';
 

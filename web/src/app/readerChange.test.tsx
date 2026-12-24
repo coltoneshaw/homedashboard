@@ -129,6 +129,9 @@ function Where() {
 }
 
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
+// The dock is drawn once the server has said who is here.
+const findInDock = async (...asked: Parameters<typeof screen.findByRole>) =>
+  within(await screen.findByRole('navigation', { name: 'Screens' })).findByRole(...asked);
 const notFound = () => screen.queryByRole('heading', { name: 'Page not found' });
 
 const signIns = [
@@ -136,7 +139,7 @@ const signIns = [
     name: 'a PIN',
     hasPin: true,
     signIn: async () => {
-      await userEvent.click(await dock().findByRole('button', { name: 'Fi' }));
+      await userEvent.click(await findInDock('button', { name: 'Fi' }));
       const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
       for (const digit of '2580')
         await userEvent.click(within(pad).getByRole('button', { name: digit }));
@@ -146,7 +149,7 @@ const signIns = [
     name: 'their face',
     hasPin: false,
     signIn: async () => {
-      await userEvent.click(await dock().findByRole('button', { name: 'Fi' }));
+      await userEvent.click(await findInDock('button', { name: 'Fi' }));
     },
   },
 ];
@@ -176,7 +179,7 @@ describe('the manifest follows the reader', () => {
         </>,
         { route: '/today' },
       );
-      await dock().findByRole('button', { name: 'Fi' });
+      await findInDock('button', { name: 'Fi' });
       await waitFor(() => {
         expect(wall.manifestReads).toBeGreaterThan(0);
       });
@@ -196,7 +199,7 @@ describe('the manifest follows the reader', () => {
 
       await userEvent.click(screen.getByRole('link', { name: 'Back to the start' }));
       reads = wall.manifestReads;
-      await userEvent.click(await dock().findByRole('button', { name: 'Done' }));
+      await userEvent.click(await findInDock('button', { name: 'Done' }));
       await waitFor(() => {
         expect(wall.manifestReads).toBeGreaterThan(reads);
       });
@@ -224,9 +227,9 @@ describe('the dock while a new reader’s pages are on their way', () => {
     });
     const wall = wallServer();
     renderUi(<App />, { route: '/today' });
-    expect(await dock().findByRole('link', { name: 'Admin' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Admin' })).toBeVisible();
     const signIn = async () => {
-      await userEvent.click(await dock().findByRole('button', { name: 'Fi' }));
+      await userEvent.click(await findInDock('button', { name: 'Fi' }));
       const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
       for (const digit of '2580')
         await userEvent.click(within(pad).getByRole('button', { name: digit }));
@@ -238,11 +241,11 @@ describe('the dock while a new reader’s pages are on their way', () => {
     expect(dock().queryByRole('link', { name: 'Admin' })).toBeNull();
     expect(dock().queryByRole('link', { name: 'Today' })).toBeNull();
     wall.release();
-    expect(await dock().findByRole('link', { name: 'Today' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Today' })).toBeVisible();
     expect(dock().queryByRole('link', { name: 'Admin' })).toBeNull();
 
     await userEvent.click(dock().getByRole('button', { name: 'Done' }));
-    expect(await dock().findByRole('link', { name: 'Admin' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Admin' })).toBeVisible();
 
     // The second time, what the server said to Fi is drawn while it is asked again.
     await signIn();
@@ -326,11 +329,11 @@ describe('a page the new reader may not open', () => {
       </>,
       { route: '/today' },
     );
-    await userEvent.click(await dock().findByRole('button', { name: 'Fi' }));
+    await userEvent.click(await findInDock('button', { name: 'Fi' }));
     const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
     for (const digit of '2580')
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
-    expect(await dock().findByRole('button', { name: 'Signed in: Fi' })).toBeVisible();
+    expect(await findInDock('button', { name: 'Signed in: Fi' })).toBeVisible();
     expect(screen.getByText('At /today')).toBeVisible();
   });
 });

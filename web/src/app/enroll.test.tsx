@@ -19,10 +19,11 @@ function Address() {
 
 /**
 A server that enrolls this browser for `TOKEN` and for nothing else, and
-says who the screen is: nobody before, the wall after.
+says who the screen is: nobody before, the wall after (or from the start,
+`isEnrolledAlready`).
 */
-function server() {
-  let isEnrolled = false;
+function server({ isEnrolledAlready = false } = {}) {
+  let isEnrolled = isEnrolledAlready;
   const sent: string[] = [];
   stubApi({
     'GET /session': () =>
@@ -126,7 +127,7 @@ describe('the enroll link', () => {
 
 describe('the start', () => {
   it('opens the wall', async () => {
-    server();
+    server({ isEnrolledAlready: true });
     open('/');
     await waitFor(() => {
       expect(address()).toHaveTextContent(/^\/today$/);

@@ -43,12 +43,21 @@ describe('a page the server keeps from a reader', () => {
   it.each(swallowed)(
     '$path closed is not found, though $param would match it',
     async ({ module, path, param }) => {
-      const pages = (module.routes ?? []).map((route) => route.path).filter((each) => each !== path);
+      const pages = (module.routes ?? [])
+        .map((route) => route.path)
+        .filter((each) => each !== path);
       stubApi({
         'GET /modules': () =>
           moduleList({
             modules: [
-              { id: module.id, name: module.name, about: '', isEnabled: true, isCore: false, pages },
+              {
+                id: module.id,
+                name: module.name,
+                about: '',
+                isEnabled: true,
+                isCore: false,
+                pages,
+              },
             ],
           }),
       });
