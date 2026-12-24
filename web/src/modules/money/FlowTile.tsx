@@ -1,6 +1,6 @@
 import { Box, Stack } from '@mantine/core';
 import { useElementSize, useMergedRef } from '@mantine/hooks';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { WidgetTile } from '@/shared/board';
 import { Figure, limitFill, MarkRow, Text } from '@/shared/ds';
 import type { MoneyFlow } from '@/lib/wire';
@@ -34,12 +34,16 @@ export function FlowTile() {
   const { ref: sizeReference, height, width } = useElementSize<HTMLDivElement>();
   const box = useRef<HTMLDivElement>(null);
   const reference = useMergedRef(sizeReference, box);
-  // The months are always laid out, hidden when they do not fit, so what the
-  // tile needs is the same whether they show or not.
-  const [isRoomy, setIsRoomy] = useState(true);
+  // The months are tried in the flow first and taken out of it (display none)
+  // when they do not fit, before the browser paints, so a tile never has
+  // content past its box and nothing flickers.
+  const months = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = box.current;
-    if (node) setIsRoomy(node.scrollHeight <= node.clientHeight + 1);
+    const marks = months.current;
+    if (!node || !marks) return;
+    marks.style.display = '';
+    if (node.scrollHeight > node.clientHeight + 1) marks.style.display = 'none';
   }, [height, width, budget.data]);
   return (
     <WidgetTile label="Money in and out" owner="family" query={budget}>
@@ -66,7 +70,7 @@ export function FlowTile() {
                 label={`${percent} percent of the money in has gone out`}
               />
               {flow.months.length > 1 ? (
-                <Box style={{ visibility: isRoomy ? 'visible' : 'hidden' }}>
+                <Box ref={months}>
                   <MarkRow marks={monthMarks(flow)} label="Months that spent less than came in" />
                 </Box>
               ) : null}
