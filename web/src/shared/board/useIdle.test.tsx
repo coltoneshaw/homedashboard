@@ -59,7 +59,7 @@ function wallServer(start: { personId?: number; deviceKind?: 'wall' | 'browser' 
     'GET /session': () => who(),
     'GET /people': () => ({ people: family }),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /notices': () => ({ notices: [] }),
     'POST /session/pin': ({ body }) => {
       log.push(`pin ${body.pin}`);
