@@ -12,12 +12,14 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 
 function markup(id: string): string {
-  const found = new RegExp(String.raw`<div id="${id}"[\s\S]*?</div>`).exec(page);
+  const found = new DOMParser().parseFromString(page, 'text/html').querySelector(`#${id}`);
   if (!found) throw new Error(`index.html has no ${id}`);
-  return found[0];
+  return found.outerHTML;
 }
 
 const reload = vi.fn();
+// Where the page is, kept before each test stands in its own location.
+const here = { host: location.host, origin: location.origin };
 const server: { health: 'ok' | 'down' | 'away' } = { health: 'ok' };
 const fetched = vi.fn();
 
@@ -52,6 +54,7 @@ function syntaxError() {
     new ErrorEvent('error', {
       error: new SyntaxError('Unexpected end of input'),
       message: 'Uncaught SyntaxError: Unexpected end of input',
+      filename: `${here.origin}/assets/index-NEW.js`,
     }),
   );
 }
@@ -101,7 +104,7 @@ describe('loading the wall again when the app never draws', () => {
     server.health = 'ok';
     reload.mockClear();
     fetched.mockClear();
-    vi.stubGlobal('location', { reload });
+    vi.stubGlobal('location', { reload, host: here.host });
     vi.stubGlobal('fetch', (url: string) => {
       fetched(url);
       if (server.health === 'away') return new Promise(() => undefined);
@@ -279,6 +282,53 @@ describe('loading the wall again when the app never draws', () => {
       expect(words()).toBe(`Loading again in ${String(wait)}`);
       await settle(wait * SECOND);
       expect(reload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('keeps the too-old block hidden when the script fails to parse again while the words are up', () => {
+    localStorage.setItem('wall.drew', '1');
+    openPage();
+    syntaxError();
+    syntaxError();
+    expect(isTooOldShown()).toBe(false);
+    expect(words()).toBe('Loading again in 10');
+  });
+
+  it.each([
+    {
+      what: 'a script that does not parse, at the longest wait',
+      fault: syntaxError,
+      tries: 3,
+      shows: true,
+    },
+    {
+      what: 'a script that does not parse, before the longest wait',
+      fault: syntaxError,
+      tries: 2,
+      shows: false,
+    },
+    {
+      what: 'a script that fails to load, at the longest wait',
+      fault: failScript,
+      tries: 3,
+      shows: false,
+    },
+  ])(
+    'on a browser that drew before, $what, says the browser may be the cause: $shows',
+    ({ fault, tries, shows }) => {
+      localStorage.setItem('wall.drew', '1');
+      sessionStorage.setItem(TRIES, String(tries));
+      openPage();
+      fault();
+      const old = document.querySelector<HTMLElement>('#load-again-old');
+      expect(old !== null && !old.hidden).toBe(shows);
+      if (shows) {
+        expect(old?.textContent.replaceAll(/\s+/g, ' ').trim()).toBe(
+          'Still not loading. If this browser is old, it may be the cause: use Safari 14.1 (iPadOS 14.5) or Chrome 85 or newer.',
+        );
+        expect(old?.textContent).not.toContain('too old to show the wall');
+      }
+      expect(isTooOldShown()).toBe(false);
     },
   );
 

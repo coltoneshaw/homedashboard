@@ -115,9 +115,28 @@ describe('the too-old page', () => {
   ])('when $what, shows: $says', ({ error, says }) => {
     const { block } = openPage();
     run();
-    dispatchEvent(new ErrorEvent('error', { error, message: String(error) }));
+    dispatchEvent(
+      new ErrorEvent('error', {
+        error,
+        message: String(error),
+        filename: `${location.origin}/assets/index-NEW.js`,
+      }),
+    );
     expect(isShown(block)).toBe(says);
     expect(block?.dataset['why']).toBe(says ? 'syntax' : undefined);
+  });
+
+  it.each([
+    { what: 'another site', filename: 'https://elsewhere.test/assets/index-NEW.js' },
+    { what: 'a script outside /assets/', filename: `${location.origin}/ground.js` },
+    { what: 'nowhere said', filename: '' },
+  ])('stays hidden for a SyntaxError from $what: only the app script counts', ({ filename }) => {
+    const { block } = openPage();
+    run();
+    dispatchEvent(
+      new ErrorEvent('error', { error: new SyntaxError('x'), message: 'SyntaxError', filename }),
+    );
+    expect(isShown(block)).toBe(false);
   });
 
   it('says why: a browser that lacks something stays lacking after a script error', () => {
@@ -125,7 +144,13 @@ describe('the too-old page', () => {
     vi.stubGlobal('ResizeObserver', undefined);
     run();
     expect(block?.dataset['why']).toBe('lacks');
-    dispatchEvent(new ErrorEvent('error', { error: new SyntaxError('x'), message: 'SyntaxError' }));
+    dispatchEvent(
+      new ErrorEvent('error', {
+        error: new SyntaxError('x'),
+        message: 'SyntaxError',
+        filename: `${location.origin}/assets/index-NEW.js`,
+      }),
+    );
     expect(block?.dataset['why']).toBe('lacks');
   });
 
@@ -146,7 +171,11 @@ describe('the too-old page', () => {
     run();
     root?.append(document.createElement('main'));
     dispatchEvent(
-      new ErrorEvent('error', { error: new SyntaxError('late'), message: 'SyntaxError' }),
+      new ErrorEvent('error', {
+        error: new SyntaxError('late'),
+        message: 'SyntaxError',
+        filename: `${location.origin}/assets/index-NEW.js`,
+      }),
     );
     expect(isShown(block)).toBe(false);
   });

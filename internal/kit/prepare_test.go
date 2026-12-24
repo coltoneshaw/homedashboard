@@ -120,3 +120,101 @@ func TestPrepareSeesAThingMadeSinceTheSight(t *testing.T) {
 		t.Fatalf("read %d times, want 1", n)
 	}
 }
+
+// A locked rule decides for everything beneath it, so a prepared Sight must
+// answer as a plain one does with the lock on the head, on the module root,
+// and mixed with nearer rules. Each row is a database of rules (nearer first,
+// so a lock can go on above them) and the chains asked about.
+func TestPrepareAnswersTheSameWithLockedRules(t *testing.T) {
+	t.Parallel()
+	chain := func(ids ...string) []string { return ids }
+	tests := []struct {
+		name   string
+		rules  []store.VisibilityRule
+		chains [][]string
+	}{
+		{"a lock on the head", []store.VisibilityRule{
+			{Thing: "goals.goal.1", Audience: store.AudienceParents, Locked: true},
+		}, [][]string{
+			chain("goals.goal.1", "goals.container.a", "goals.top"),
+			chain("goals.goal.2", "goals.container.a", "goals.top"),
+		}},
+		{"a lock on the module root", []store.VisibilityRule{
+			{Thing: "goals.top", Audience: store.AudienceParents, Locked: true},
+		}, [][]string{
+			chain("goals.goal.1", "goals.container.a", "goals.top"),
+			chain("goals.goal.2", "goals.container.b", "goals.top"),
+			chain("goals.top"),
+		}},
+		{"a lock with nearer rules of every kind", []store.VisibilityRule{
+			{Thing: "goals.goal.1", Audience: store.AudienceEveryone},
+			{Thing: "goals.container.a", Audience: store.AudienceEveryone},
+			{Thing: "goals.container.b", Audience: store.AudiencePeople, PersonIDs: []int64{1}},
+			{Thing: "goals.top", Audience: store.AudienceParents, Locked: true},
+		}, [][]string{
+			chain("goals.goal.1", "goals.container.a", "goals.top"),
+			chain("goals.goal.2", "goals.container.a", "goals.top"),
+			chain("goals.goal.3", "goals.container.b", "goals.top"),
+			chain("goals.goal.4", "goals.container.c", "goals.top"),
+		}},
+		{"a lock in the middle with rules on both sides", []store.VisibilityRule{
+			{Thing: "goals.goal.1", Audience: store.AudienceEveryone},
+			{Thing: "goals.container.a", Audience: store.AudienceParents, Locked: true},
+			{Thing: "goals.top", Audience: store.AudienceEveryone},
+		}, [][]string{
+			chain("goals.goal.1", "goals.container.a", "goals.top"),
+			chain("goals.goal.2", "goals.container.a", "goals.top"),
+			chain("goals.goal.3", "goals.container.b", "goals.top"),
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			db := storetest.Open(t)
+			wren := newPerson(t, db, "Wren", "#9ec9ff", auth.RoleKid, true)
+			for _, r := range tt.rules {
+				if len(r.PersonIDs) > 0 {
+					r.PersonIDs = []int64{wren}
+				}
+				if err := db.VisibilityPut(t.Context(), r); err != nil {
+					t.Fatal(err)
+				}
+			}
+			readers := map[string]auth.Principal{
+				"a parent": {Kind: auth.KindPIN, Role: auth.RoleParent, PersonID: 1},
+				"the wall": theWall,
+				"Wren":     {Kind: auth.KindPIN, Role: auth.RoleKid, PersonID: wren},
+				"a token":  {Kind: auth.KindService, Scope: auth.ScopeRead},
+			}
+			for name, viewer := range readers {
+				plain, err := kit.SeesAs(t.Context(), db, viewer)
+				if err != nil {
+					t.Fatal(err)
+				}
+				prepared, err := kit.SeesAs(t.Context(), db, viewer)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := prepared.Prepare(tt.chains...); err != nil {
+					t.Fatal(err)
+				}
+				for _, c := range tt.chains {
+					for _, open := range []bool{true, false} {
+						if got, want := prepared.Can(open, c...), plain.Can(open, c...); got != want {
+							t.Errorf("%s, %v open %v: prepared %v, plain %v", name, c, open, got, want)
+						}
+					}
+					if got, want := prepared.Names(c...), plain.Names(c...); got != want {
+						t.Errorf("%s, %v: Names prepared %v, plain %v", name, c, got, want)
+					}
+					if got, want := prepared.ForEveryone(c...), plain.ForEveryone(c...); got != want {
+						t.Errorf("%s, %v: ForEveryone prepared %v, plain %v", name, c, got, want)
+					}
+				}
+				if prepared.Kept() != plain.Kept() {
+					t.Errorf("%s: Kept prepared %v, plain %v", name, prepared.Kept(), plain.Kept())
+				}
+			}
+		})
+	}
+}

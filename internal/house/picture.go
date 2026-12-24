@@ -77,26 +77,34 @@ func (s *Service) picture(ctx context.Context, in *pictureInput) (*pictureOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	h, err := s.connect(ctx)
-	if err != nil {
-		// Not set up, or taken away: nothing kept of the house stays.
-		s.forgetPictures(nil)
-		return nil, kit.Fail(ctx, s.deps.Log, s.refusal(ctx, err))
-	}
-	p, err := s.pictureOf(ctx, h, d.Key)
-	if errors.Is(err, errPictureStale) {
-		// The house changed while the picture was fetched: ask again, of
-		// the house as it is now.
-		if h, err = s.connect(ctx); err != nil {
-			s.forgetPictures(nil)
-			return nil, kit.Fail(ctx, s.deps.Log, s.refusal(ctx, err))
-		}
-		p, err = s.pictureOf(ctx, h, d.Key)
-	}
+	p, err := s.servePicture(ctx, d.Key, s.connect)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return &pictureOutput{ContentType: p.kind, CacheControl: "no-store", NoSniff: "nosniff", Body: p.data}, nil
+}
+
+const changedNow = "Home Assistant changed just now. Try again."
+
+// servePicture is the camera's picture for a reader already checked. The
+// connection is asked before the picture is, and when the house changed while
+// the picture was fetched it is asked again, of the house as it is now; a
+// second change in a row is a plain refusal the screen can try again, not a
+// failure.
+func (s *Service) servePicture(ctx context.Context, key string, connect func(context.Context) (hub, error)) (kept, error) {
+	for range 2 {
+		h, err := connect(ctx)
+		if err != nil {
+			// Not set up, or taken away: nothing kept of the house stays.
+			s.forgetPictures(nil)
+			return kept{}, s.refusal(ctx, err)
+		}
+		p, err := s.pictureOf(ctx, h, key)
+		if !errors.Is(err, errPictureStale) {
+			return p, err
+		}
+	}
+	return kept{}, kit.Refuse(changedNow)
 }
 
 // flight is a fetch of one camera's picture that others may wait for.
@@ -104,6 +112,9 @@ type flight struct {
 	done chan struct{}
 	p    kept
 	err  error
+	// root is the address it asks: a reader joins it only when it asks the
+	// same one.
+	root string
 }
 
 var (
@@ -133,7 +144,7 @@ func (s *Service) pictureOf(ctx context.Context, h hub, key string) (p kept, err
 		}
 		delete(s.pictures, key)
 	}
-	if f, ok := s.fetching[key]; ok {
+	if f, ok := s.fetching[key]; ok && f.root == h.root {
 		s.mu.Unlock()
 		select {
 		case <-f.done:
@@ -142,7 +153,7 @@ func (s *Service) pictureOf(ctx context.Context, h hub, key string) (p kept, err
 			return kept{}, fmt.Errorf("house: camera picture: %w", ctx.Err())
 		}
 	}
-	f := &flight{done: make(chan struct{}), err: errFetchLost}
+	f := &flight{done: make(chan struct{}), err: errFetchLost, root: h.root}
 	s.fetching[key] = f
 	began := s.generation
 	s.mu.Unlock()
