@@ -41,9 +41,14 @@ const APIKey = idle.StandInAPIKey
 // and asset.view and without asset.read: the search is a 403 for it.
 const KeyWithoutAssetRead = "mock-immich-key-without-asset-read"
 
+// KeyWithoutFaceRead is a third key: everything the app needs and not the
+// optional face.read, so GET /faces is a 403 for it.
+const KeyWithoutFaceRead = "mock-immich-key-without-face-read"
+
 // keyPermissions are the permissions each key the stand-in accepts holds.
 var keyPermissions = map[string][]string{
-	APIKey:              {"album.read", "asset.read", "asset.view"},
+	APIKey:              {"album.read", "asset.read", "asset.view", "face.read"},
+	KeyWithoutFaceRead:  {"album.read", "asset.read", "asset.view"},
 	KeyWithoutAssetRead: {"album.read", "asset.view"},
 }
 
@@ -142,7 +147,42 @@ func New(_ func() time.Time) http.Handler {
 	s.mux.HandleFunc("GET /api/albums/{id}", s.keyed("album.read", s.album))
 	s.mux.HandleFunc("POST /api/search/metadata", s.keyed("asset.read", s.search))
 	s.mux.HandleFunc("GET /api/assets/{id}/thumbnail", s.keyed("asset.view", s.thumbnail))
+	s.mux.HandleFunc("GET /api/faces", s.keyed("face.read", s.faces))
 	return s.mux
+}
+
+// faces answers GET /faces?id= for one picture: its faces as boxes in pixels
+// with the picture's size, as Immich does. The sample pictures alternate:
+// every third has none, the rest have a small face and a larger one, placed
+// from the picture's number so the same picture always answers the same.
+func (s *server) faces(w http.ResponseWriter, r *http.Request) {
+	n := -1
+	for i := range 64 {
+		if assetID(i) == r.URL.Query().Get("id") {
+			n = i
+			break
+		}
+	}
+	if n < 0 {
+		failure(w, http.StatusBadRequest, "Not found or no asset.read access")
+		return
+	}
+	out := []map[string]any{}
+	if n%3 != 2 {
+		p := idle.Sample(n)
+		box := func(cx, cy, size float64) map[string]any {
+			half := size * float64(p.Width) / 2
+			return map[string]any{
+				"id": fmt.Sprintf("fa5e0000-0000-4000-8000-%012d", n*10+len(out)+1), "imageWidth": p.Width, "imageHeight": p.Height,
+				"boundingBoxX1": int(cx*float64(p.Width) - half), "boundingBoxX2": int(cx*float64(p.Width) + half),
+				"boundingBoxY1": int(cy*float64(p.Height) - half), "boundingBoxY2": int(cy*float64(p.Height) + half),
+				"sourceType": "machine-learning",
+			}
+		}
+		out = append(out, box(0.2, 0.3, 0.05))
+		out = append(out, box(0.25+0.05*float64(n%5), 0.35+0.05*float64(n%4), 0.12))
+	}
+	reply(w, out)
 }
 
 // keyed answers 401 for a key that is not one of ours, and 403 for one that

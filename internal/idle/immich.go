@@ -36,6 +36,14 @@ import (
 // against Immich 3.3.5 and 4.0.1, which answer alike. The key needs the
 // permissions album.read, asset.read and asset.view, and no more. Nothing is
 // ever written to Immich.
+//
+// One more is optional: face.read, for
+//
+//	GET  {url}/api/faces?id={assetId}          the faces of one picture: a box in pixels and the picture's size
+//
+// asked once for each picture the sync has not asked about at its checksum.
+// Only the center of the largest box is kept, as fractions of the picture.
+// A key without it is refused once and the pictures simply have no focus.
 const (
 	// ImmichKey names the integration in the environment, the database and
 	// the log: INTEGRATION_IMMICH_API_KEY is its key.
@@ -98,7 +106,7 @@ func (s *Service) Integrations() []home.Integration {
 		Detail: "The photos of one album, on the wall when nobody is touching it.",
 		Secrets: []home.Secret{{
 			Name: "API_KEY", Label: "API key",
-			Help: "Permissions to tick: album.read, asset.read, asset.view. No more.",
+			Help: "Permissions to tick: album.read, asset.read, asset.view. Optional: face.read, so photos crop toward a face. No more.",
 		}},
 		StandIn: &StandIn,
 		// Immich answers 403 for a key that lacks a permission, and 401 for
@@ -304,6 +312,11 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		return home.SyncReport{}, err
 	}
 	photos := keep(assets)
+	known, err := listKeptPhotos(ctx, s.deps.DB)
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("idle: read kept immich photos: %w", err)
+	}
+	s.findFocus(ctx, conn, root, photos, known)
 	report := home.SyncReport{Fetched: len(photos)}
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		before, err := listKeptPhotos(ctx, tx)
@@ -334,6 +347,78 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	}
 	report.Summary = fmt.Sprintf("%d photos in the album.", len(photos))
 	return report, nil
+}
+
+// maxFaceLooks is the most pictures asked about in one sync, so a first sync
+// of a big album is spread over several; the rest wait for the next.
+const maxFaceLooks = 1000
+
+// immichFace is the part of a face Immich sends that is read: its box and the
+// size of the picture it was found in.
+type immichFace struct {
+	X1          float64 `json:"boundingBoxX1"`
+	Y1          float64 `json:"boundingBoxY1"`
+	X2          float64 `json:"boundingBoxX2"`
+	Y2          float64 `json:"boundingBoxY2"`
+	ImageWidth  float64 `json:"imageWidth"`
+	ImageHeight float64 `json:"imageHeight"`
+}
+
+// focusOfFaces is the center of the largest box as fractions of its picture,
+// false when there is no face with a usable box.
+func focusOfFaces(faces []immichFace) (x, y float64, ok bool) {
+	best := 0.0
+	for _, f := range faces {
+		w, h := f.X2-f.X1, f.Y2-f.Y1
+		if f.ImageWidth <= 0 || f.ImageHeight <= 0 || w <= 0 || h <= 0 || w*h <= best {
+			continue
+		}
+		best = w * h
+		x = min(max((f.X1+f.X2)/2/f.ImageWidth, 0), 1)
+		y = min(max((f.Y1+f.Y2)/2/f.ImageHeight, 0), 1)
+		ok = true
+	}
+	return x, y, ok
+}
+
+// findFocus gives each photo its focus: what was kept for the same checksum,
+// or else one question to Immich about its faces. It never fails the sync:
+// when Immich says no (the key lacks face.read) or cannot be reached, it
+// stops asking, says so once in the log, and the rest stay without a focus
+// until the next sync.
+func (s *Service) findFocus(ctx context.Context, conn *outside.Conn, root string, photos, known []keptPhoto) {
+	old := make(map[string]keptPhoto, len(known))
+	for _, p := range known {
+		old[p.AssetID] = p
+	}
+	asked, stopped := 0, false
+	for i := range photos {
+		p := &photos[i]
+		if was, ok := old[p.AssetID]; ok && was.Version == p.Version && was.FocusRead {
+			p.Focused, p.FocusX, p.FocusY, p.FocusRead = was.Focused, was.FocusX, was.FocusY, true
+			continue
+		}
+		if stopped || asked >= maxFaceLooks {
+			continue
+		}
+		asked++
+		var faces []immichFace
+		c := call(conn, root, "/faces?id="+url.QueryEscape(p.AssetID))
+		if err := conn.JSON(ctx, c, &faces); err != nil {
+			stopped = true
+			title, detail := "Could not read faces from Immich", "Photos keep no focus until the next sync."
+			if errors.Is(err, outside.ErrRefused) {
+				title, detail = "Immich did not give faces", "The key lacks face.read, which is optional. Photos play without a focus."
+			}
+			refusal := errors.Is(err, outside.ErrRefused)
+			if rerr := kit.Record(ctx, s.deps, kit.Entry{Module: ID, Kind: "sync", Title: title, Detail: detail, Refused: refusal}); rerr != nil {
+				kit.Log(ctx, s.deps.Log).Warn("idle: record faces note failed", "err", rerr)
+			}
+			continue
+		}
+		p.FocusRead = true
+		p.FocusX, p.FocusY, p.Focused = focusOfFaces(faces)
+	}
 }
 
 // albumAssets reads an album's pictures through the search, a page at a time,
@@ -494,7 +579,7 @@ func (i immichSource) Album(ctx context.Context, name string) (Album, error) {
 	}
 	album := Album{State: StatePhotos, ID: kept.AlbumID, Name: kept.Name, Photos: make([]Photo, 0, len(rows))}
 	for _, r := range rows {
-		album.Photos = append(album.Photos, Photo{ID: r.AssetID, Width: r.Width, Height: r.Height, Color: r.Color, Version: r.Version})
+		album.Photos = append(album.Photos, Photo{ID: r.AssetID, Width: r.Width, Height: r.Height, Color: r.Color, Version: r.Version, Focused: r.Focused, FocusX: r.FocusX, FocusY: r.FocusY})
 	}
 	if len(album.Photos) == 0 {
 		album.State = StateEmpty

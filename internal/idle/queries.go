@@ -47,14 +47,26 @@ type keptPhoto struct {
 	Width, Height int
 	Color         string
 	Version       string
+	// Focused says FocusX and FocusY are set: the center of the largest face
+	// as fractions of the picture, 0 to 1. FocusRead says Immich was asked
+	// for this version of the picture, whatever it answered.
+	Focused        bool
+	FocusX, FocusY float64
+	FocusRead      bool
 }
 
-const keptPhotoColumns = `asset_id, sort_order, width, height, color, version`
+const keptPhotoColumns = `asset_id, sort_order, width, height, color, version, focus_x, focus_y, focus_read`
 
 func scanKeptPhoto(row store.Row) (keptPhoto, error) {
 	var p keptPhoto
-	err := row.Scan(&p.AssetID, &p.SortOrder, &p.Width, &p.Height, &p.Color, &p.Version)
-	return p, err
+	var x, y *float64
+	if err := row.Scan(&p.AssetID, &p.SortOrder, &p.Width, &p.Height, &p.Color, &p.Version, &x, &y, &p.FocusRead); err != nil {
+		return p, err
+	}
+	if x != nil && y != nil {
+		p.Focused, p.FocusX, p.FocusY = true, *x, *y
+	}
+	return p, nil
 }
 
 // listKeptPhotos returns the album's photos in its own order.
@@ -68,7 +80,11 @@ func deleteKeptPhotos(ctx context.Context, q store.Querier) error {
 }
 
 func addKeptPhoto(ctx context.Context, q store.Querier, p keptPhoto) error {
+	var x, y *float64
+	if p.Focused {
+		x, y = &p.FocusX, &p.FocusY
+	}
 	return store.Exec(ctx, q, "keep immich photo", `
-		INSERT INTO idle_immich_photos (`+keptPhotoColumns+`) VALUES ($1, $2, $3, $4, $5, $6)`,
-		p.AssetID, p.SortOrder, p.Width, p.Height, p.Color, p.Version)
+		INSERT INTO idle_immich_photos (`+keptPhotoColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		p.AssetID, p.SortOrder, p.Width, p.Height, p.Color, p.Version, x, y, p.FocusRead)
 }
