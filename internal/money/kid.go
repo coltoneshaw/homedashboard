@@ -104,6 +104,11 @@ func (s *Service) getKid(ctx context.Context, in *kidInput) (*kidOutput, error) 
 	return &kidOutput{Body: out}, nil
 }
 
+// DaysLeft is how many days of the month come after today: 0 on the last
+// day. The family's budget tile counts the same way, so the two never
+// differ by one.
+func DaysLeft(today dates.Date) int { return today.DaysInMonth() - today.Day }
+
 // kid reads the Money screen of the child who is asking.
 func (s *Service) kid(ctx context.Context, sight kit.Sight) (wire.MoneyKid, error) {
 	local, err := home.LocalNow(ctx, s.deps)
@@ -113,7 +118,7 @@ func (s *Service) kid(ctx context.Context, sight kit.Sight) (wire.MoneyKid, erro
 	today := local.Today
 	this := today.MonthStart()
 	days := today.DaysInMonth()
-	out := wire.MoneyKid{Family: []wire.MoneyKidFamilyGoal{}, Gone: today.Day * 100 / days, DaysLeft: days - today.Day + 1}
+	out := wire.MoneyKid{Family: []wire.MoneyKidFamilyGoal{}, Gone: today.Day * 100 / days, DaysLeft: DaysLeft(today)}
 	rows, err := listShownCategories(ctx, s.deps.DB, this.AddMonths(-monthsKept))
 	if err != nil {
 		return wire.MoneyKid{}, fmt.Errorf("money: kid: %w", err)
