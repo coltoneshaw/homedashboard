@@ -58,9 +58,15 @@ interface SheetMeal {
   */
   servings?: { value: number; onChange: (value: number) => void };
   /**
-  Things to do ahead of the dinner.
+  Things to do ahead of the dinner. `onToggle` ticks one; `who` says who does
+  it, with a button to change that for someone who may.
   */
-  ahead?: readonly { note: string; isDone: boolean }[];
+  ahead?: readonly {
+    note: string;
+    isDone: boolean;
+    onToggle?: (isDone: boolean) => void;
+    who?: { words: string; onChange?: () => void };
+  }[];
   /**
   The recipe is on its way or did not come: the tiles say so, not "nothing".
   */
@@ -169,10 +175,36 @@ export function MealSheet({ meal, onClose }: MealSheetProperties) {
                       {fact}
                     </Badge>
                   ))}
-                  {(meal.ahead ?? []).map((entry) => (
-                    <AheadPill key={entry.note} note={entry.note} isDone={entry.isDone} />
-                  ))}
                 </Group>
+                {(meal.ahead ?? []).length > 0 ? (
+                  <Stack gap="xs" align="flex-start">
+                    {(meal.ahead ?? []).map((entry) => (
+                      <Group key={entry.note} gap="xs" align="center">
+                        <AheadPill
+                          note={entry.note}
+                          isDone={entry.isDone}
+                          {...(entry.onToggle && { onToggle: entry.onToggle })}
+                        />
+                        {entry.who ? (
+                          entry.who.onChange ? (
+                            <Button
+                              kind="quiet"
+                              size="compact-sm"
+                              aria-label={`Who does ${entry.note}`}
+                              onClick={entry.who.onChange}
+                            >
+                              {entry.who.words}
+                            </Button>
+                          ) : (
+                            <Text size="sm" tone="quiet">
+                              {entry.who.words}
+                            </Text>
+                          )
+                        ) : null}
+                      </Group>
+                    ))}
+                  </Stack>
+                ) : null}
                 {meal.servings ? (
                   <Group gap="sm" wrap="nowrap">
                     <IconButton

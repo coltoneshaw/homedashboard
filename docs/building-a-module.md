@@ -36,6 +36,7 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 | Things a parent can show to some of the family | `Things(ctx) ([]home.Thing, error)` (`home.Visibles`), and `kit.Sees` on every read | `Things`, `list`, `seen` (`things.go`) |
 | Something for people to do on the one to-do list | `home.TodoSource`: `Key`, `Todos`, `SetDone` | `Todos`, `SetDone` (`things.go`) |
 | A screen, in the module's line in the list | `Pages` on the `modules.Module` | `Entry` |
+| A kind of tile, in the module's line in the list | `Widgets` on the `modules.Module`: each widget's id, and `Seen`: a page's path for one only that page's readers are sent, or `modules.ParentsAlone` for one whose route answers only a parent | (`internal/modules`, Money) |
 | A line in a person's log | `kit.Logs(ctx, kit.LogLine{...})` in a write | `water` |
 
 What the platform does for you, so do not do it yourself:
@@ -254,7 +255,7 @@ function PlantsTile() {
 - `actions`: data, not buttons. One or two are buttons, more go in a menu. `isForParents` asks for a parent's PIN on the wall first; the server is still what refuses anyone else, so the endpoint behind it needs `auth.CapParent`.
 - `owner` and `emphasis` (`lead`, `alarm`, `normal`, `quiet`): the theme turns them into color. A module never names a color or reads the theme, so it looks right in every theme and both schemes without knowing which is on (`docs/modules.md`, section 9). A page that is not a `Screen` draws with `useWallPreset()`.
 - A widget lists only the sizes drawn on its module's approved size sheet, and each size is its own designed view, not the same view with detail left out (`docs/tile-checklist.md` section 2, `docs/widgets.md` step 2).
-- A widget only parents should see is `isParentsOnly`. One that needs a person is `isPersonal`.
+- Every widget has a line in its module's `Widgets` in `internal/modules`, or the server sends its tiles to the parents alone. A widget only parents should see is `isParentsOnly` and is tied there to the page whose readers may see it (`docs/visibility.md`, Tiles). One that needs a person is `isPersonal`.
 - **Before a tile is done it passes `docs/tile-checklist.md`**: sizes, settings, every state (loading, error, empty, not connected, not shown, locked behind the PIN), the gallery, wall and phone, and its tests. The known gaps in the shared parts are tracked under the Platform track in `docs/plan.md`. The checkable part of it is a test, `web/src/app/tileChecklist.test.tsx`, that runs every widget listed in `app/modules.ts` at each of its sizes against a server that is slow, down, locked or has nothing to show, and checks its id, settings and gallery preview. For the empty case a tile that fetches declares `emptyState` on its `defineWidget` (the answer each route it asks gives when there is nothing, typed from the server); the test fails if the tile is blank, crashes or asks for a route it did not declare. It is part of `make check`, so a new tile must pass it before merge; a tile cannot opt out, and a failure is fixed in the tile, not in the test.
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.

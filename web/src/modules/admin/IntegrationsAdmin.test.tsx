@@ -133,13 +133,13 @@ describe('IntegrationsAdmin', () => {
       await screen.findByRole('list', { name: 'Connected to Google Calendar' }),
     );
     // Whose profile, and which account it turned out to be.
-    expect(accounts.getByText('Jo')).toBeVisible();
+    expect(await accounts.findByText('Jo')).toBeVisible();
     expect(accounts.getByText('jo@example.test')).toBeVisible();
     expect(accounts.getByText('It needs connecting again.')).toBeVisible();
 
     // Another account is for whoever is picked, and only those without one
     // are offered.
-    await userEvent.click(screen.getByRole('button', { name: 'Connect another account' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect another account' }));
     const who = within(
       await screen.findByRole('dialog', { name: 'Whose Google Calendar account is it?' }),
     );

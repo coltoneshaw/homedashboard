@@ -1,4 +1,4 @@
-import type { ChoresBoard } from '@/lib/wire';
+import type { ChoreAhead, ChoresBoard } from '@/lib/wire';
 
 /**
 One person in the race. Only people the server sent stars for are rows.
@@ -9,9 +9,24 @@ export interface RaceRow {
   color: string;
   stars: number;
   place?: number | undefined;
-  last?: number | undefined;
+  /**
+  This week's stars less last week's, as the server counts it.
+  */
+  change?: number | undefined;
+  /**
+  The person just above and how many stars up they are, when the server says.
+  */
+  behind?: { name: string; stars: number } | undefined;
   left: number;
   leftStars: number;
+}
+
+function aheadOf(
+  ahead: ChoreAhead | undefined,
+  people: readonly { id: number; name: string }[],
+): RaceRow['behind'] {
+  const who = people.find((one) => one.id === ahead?.personId);
+  return ahead && who ? { name: who.name, stars: ahead.stars } : undefined;
 }
 
 /**
@@ -31,7 +46,8 @@ export function raceRows(
       color: who.color,
       stars: each.starsThisWeek,
       place: each.place,
-      last: each.starsLastWeek,
+      change: each.starsChange,
+      behind: aheadOf(each.behindNext, people),
       left: each.leftThisWeek,
       leftStars: each.leftStars,
     });

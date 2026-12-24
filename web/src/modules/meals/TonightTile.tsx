@@ -12,6 +12,7 @@ import { DINNER_SHEET } from './mealsBoard';
 import { dinnerOf, minutesWords } from './planDays';
 import { PlanPicker } from './PlanPicker';
 import { usePlan } from './usePlan';
+import { usePrep } from './usePrep';
 
 /**
 Tonight's dinner on a board. A dinner with a recipe opens full screen.
@@ -22,6 +23,7 @@ export function TonightTile() {
   const { people } = useFamily();
   const plan = usePlan(today);
   const canPlan = useShouldShowParentButtons();
+  const prep = usePrep();
   const [isPlanning, setPlanning] = useState(false);
   const picker = (
     <OffBoard>
@@ -60,6 +62,10 @@ export function TonightTile() {
               {...(dinner.cook ? { cook: dinner.cook } : {})}
               {...(dinner.serveTime ? { serveTime: dinner.serveTime } : {})}
               prep={dinner.prep}
+              onPrepToggle={(index) => {
+                const step = dinner.prep[index];
+                if (step) prep.toggle(step);
+              }}
               {...(dinner.toBuy ? { toBuy: dinner.toBuy } : {})}
               {...(tonight.recipeId === undefined
                 ? {}
@@ -73,6 +79,7 @@ export function TonightTile() {
         }}
       </QueryState>
       {picker}
+      {prep.dialogs}
     </>
   );
 }
