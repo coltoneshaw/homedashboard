@@ -8897,6 +8897,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "subject": {
             "type": "string"
           },
@@ -21305,7 +21315,7 @@
     },
     "/notices": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error. A reader who is not a parent takes down only what is for everyone, and the answer is the same either way.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error. A reader takes down only what they may read, and the answer is the same either way.",
         "operationId": "clear-notices",
         "parameters": [
           {
@@ -21363,7 +21373,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. Notices only parents are told are in the list for a parent and nobody else. Urgent first.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. A notice for parents is in the list for a parent and nobody else; a notice for named people is in it for them and for a parent. Urgent first.",
         "operationId": "list-notices",
         "responses": {
           "200": {
@@ -21460,7 +21470,7 @@
     },
     "/notices/{id}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice only parents are told is not found for anyone else, the same as an id that is not there.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice a reader may not read is not found, the same as an id that is not there.",
         "operationId": "clear-notice",
         "parameters": [
           {
