@@ -13,21 +13,27 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
-// Lock order. A transaction that takes more than one of these rows takes
-// them in this order and never the other way round:
+// Lock order. A transaction that takes more than one of these takes them in
+// this order and never the other way round:
 //
+//  0. the PIN advisory lock (PinSetLockTx), taken first and only by setting a
+//     PIN or the setup that adds a parent. Nothing else takes it, so nothing
+//     waits for it while holding 1 to 4.
 //  1. the person row (PersonGetForUpdateTx, or an UPDATE of people),
 //  2. the device's throttle row (PinThrottleLockTx),
 //  3. the device row (DeviceSignInStateTx, DeviceLiveHoldTx, or an UPDATE of
-//     devices).
+//     devices),
+//  4. pin_sessions rows (an end or an insert).
 //
 // The pad (ActAsParent) and a PIN attempt (matchPIN) take 1 then 2, the pad
-// then 3. UnlockPIN takes 2 then 3. Setting or clearing a PIN takes 1, then
-// 2 through the throttle clear. Face sign-in takes 1, then the device only
-// through the key share of a pin_sessions insert. Sign-out, lock on and off,
-// revoke, rotate and enroll take 3 alone and no person or throttle row. A
-// role change takes 1 alone. Nothing takes 3 and then waits for 1 or 2.
-// TestUnlockRacingThePadMakesNoError holds UnlockPIN to it.
+// then 3, then 4. UnlockPIN takes 2 then 3. Setting a PIN takes 0, 1, then 2
+// through the throttle clear, then 4 as it ends the person's sessions;
+// clearing one takes the same without 0. Face sign-in takes 1, then the
+// device only through the key share of a pin_sessions insert. Sign-out, lock
+// on and off, revoke, rotate and enroll take 3 then 4 and no person or
+// throttle row. A role change takes 1 then 4. Nothing takes 3 or 4 and then
+// waits for 1 or 2. TestUnlockRacingThePadMakesNoError holds UnlockPIN to it
+// and TestPinChangeRacingSignInsMakesNoError holds the PIN change.
 
 const (
 	// pinTries is how many "that PIN is taken" answers in a row an asker

@@ -136,7 +136,7 @@ func TestServingsScaleOnlyWhatHasAQuantity(t *testing.T) {
 		{"as written", "", 4, []string{"2", "1.5", "0.333", ""}, http.StatusOK},
 		{"the same asked", "?servings=4", 4, []string{"2", "1.5", "0.333", ""}, http.StatusOK},
 		{"doubled", "?servings=8", 8, []string{"4", "3", "0.666", ""}, http.StatusOK},
-		{"halved", "?servings=2", 2, []string{"1", "0.75", "0.166", ""}, http.StatusOK},
+		{"halved", "?servings=2", 2, []string{"1", "0.75", "0.167", ""}, http.StatusOK},
 		{"for one", "?servings=1", 1, []string{"0.5", "0.375", "0.083", ""}, http.StatusOK},
 		{"for a crowd", "?servings=200", 200, []string{"100", "75", "16.65", ""}, http.StatusOK},
 		{"none", "?servings=0", 0, nil, http.StatusUnprocessableEntity},

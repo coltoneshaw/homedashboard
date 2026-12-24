@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"html"
 	"io"
-	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -62,17 +61,6 @@ func randHex(t *testing.T, n int) string {
 	return hex.EncodeToString(b)
 }
 
-func freePort(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	_, port, _ := net.SplitHostPort(l.Addr().String())
-	return port
-}
-
 func newStack(t *testing.T) *stack {
 	t.Helper()
 	root, err := filepath.Abs("../..")
@@ -87,11 +75,14 @@ func newStack(t *testing.T) *stack {
 		t.Fatalf("project %q does not start with %q: this test never runs in another stack's name", project, projectPrefix)
 	}
 	appPort, mockPort := os.Getenv("COMPOSE_SMOKE_PORT"), os.Getenv("COMPOSE_SMOKE_MOCK_PORT")
-	if appPort == "" {
-		appPort = freePort(t)
-	}
-	if mockPort == "" {
-		mockPort = freePort(t)
+	if appPort == "" || mockPort == "" {
+		picked := freePorts(t, 2)
+		if appPort == "" {
+			appPort = picked[0]
+		}
+		if mockPort == "" {
+			mockPort = picked[1]
+		}
 	}
 	if appPort == "8080" || mockPort == "8501" || appPort == mockPort {
 		t.Fatalf("ports %s and %s include a default of the deploy stack or clash", appPort, mockPort)

@@ -159,7 +159,7 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64, servings 
 		g := &ings[i]
 		w := wire.MealIngredient{ID: g.ID, Name: g.Name, Text: g.Text, Unit: g.Unit, Note: g.Note}
 		if g.Milli != nil {
-			scaled := quantity.MulDiv(quantity.Quantity(*g.Milli), int64(servings), int64(r.Servings))
+			scaled := scaleAmount(quantity.Quantity(*g.Milli), servings, r.Servings)
 			w.Quantity = kit.Ptr(amountText(scaled))
 		}
 		out.Ingredients = append(out.Ingredients, w)

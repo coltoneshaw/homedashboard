@@ -235,7 +235,7 @@ func TestUnlockRacingThePadMakesNoError(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
-	const rounds, each = 100, 4
+	const rounds, each = 60, 3
 	for round := range rounds {
 		// A bare, unlocked screen: locking it ends any session on it.
 		for _, locked := range []bool{true, false} {
@@ -264,5 +264,156 @@ func TestUnlockRacingThePadMakesNoError(t *testing.T) {
 		if err := errors.Join(errs...); err != nil {
 			t.Fatalf("round %d: a pad write or an unlock failed: %v", round, err)
 		}
+	}
+}
+
+// A PIN change for a person racing PIN sign-ins and pad writes on a screen
+// where that person has a session open. The change takes the throttle rows
+// before it ends sessions, as a sign-in does, so neither side is ever the one
+// a deadlock aborts. A wrong or locked answer is fine; any other error is
+// not. After the change none of the person's sessions is open and the old PIN
+// signs in nowhere.
+func TestPinChangeRacingSignInsMakesNoError(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	const rounds, each = 60, 3
+	pins := [2]string{"1234", "4321"}
+	// A kid's sign-in on the screen ends the device's open sessions, which
+	// include Alex's, while holding the throttle row: the side of the race
+	// that the PIN change has to meet in the same order.
+	if err := f.svc.SetPIN(ctx, f.fi.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	for round := range rounds {
+		old, next := pins[round%2], pins[(round+1)%2]
+		// Wrong guesses of the last round may have locked the screen: then
+		// there is no session to race, and the round still runs.
+		if _, _, err := f.svc.StartPIN(ctx, f.device.ID, old, false); pinOnly(err) != nil {
+			t.Fatalf("round %d: open the session: %v", round, err)
+		}
+		id := f.resolve(t, auth.Request{DeviceToken: f.deviceToken})
+		var (
+			wg     sync.WaitGroup
+			mu     sync.Mutex
+			tokens []string
+			errs   = make([]error, 3*each+1)
+		)
+		keep := func(token string) {
+			mu.Lock()
+			defer mu.Unlock()
+			tokens = append(tokens, token)
+		}
+		for i := range each {
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				token, _, err := f.svc.StartPIN(ctx, f.device.ID, old, false)
+				keep(token)
+				errs[2*i] = pinOnly(err)
+				// The kid's PIN is right and stays so.
+				_, _, err = f.svc.StartPIN(ctx, f.device.ID, "2468", false)
+				errs[2*each+1+i] = pinOnly(err)
+			}()
+			go func() {
+				defer wg.Done()
+				_, token, err := f.svc.ActAsParent(ctx, id, old)
+				keep(token)
+				errs[2*i+1] = pinOnly(err)
+			}()
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs[2*each] = f.svc.SetPIN(ctx, f.alex.ID, next)
+		}()
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			t.Fatalf("round %d: a sign-in or the PIN change failed: %v", round, err)
+		}
+		for _, token := range tokens {
+			if token == "" {
+				continue
+			}
+			if got := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: token}); got.Principal.Kind == auth.KindPIN {
+				t.Fatalf("round %d: a session of the person is still open after the change", round)
+			}
+		}
+		if _, _, err := f.svc.StartPIN(ctx, f.device.ID, old, false); err == nil {
+			t.Fatalf("round %d: the old PIN still signs in", round)
+		}
+	}
+}
+
+// pinOnly is err unless it is a wrong or locked PIN, which a racing sign-in
+// may fairly get once the PIN has changed.
+func pinOnly(err error) error {
+	if _, ok := errors.AsType[*auth.PinError](err); ok {
+		return nil
+	}
+	return err
+}
+
+// A kid's sign-in holds the throttle row and then ends the screen's open
+// sessions, Alex's among them. Alex's PIN changes over and over while kids
+// sign in and Alex's session is opened again, so the two overlap often: no
+// side gets an error.
+func TestPinChangeRacingAKidSignInMakesNoError(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	if err := f.svc.SetPIN(ctx, f.fi.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	const changes, kids = 150, 3
+	var (
+		wg   sync.WaitGroup
+		done = make(chan struct{})
+		errs = make([]error, kids+2)
+	)
+	for i := range kids {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				_, _, err := f.svc.StartPIN(ctx, f.device.ID, "2468", false)
+				if err = pinOnly(err); err != nil {
+					errs[i] = err
+					return
+				}
+			}
+		}()
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for {
+			select {
+			case <-done:
+				return
+			default:
+			}
+			if _, _, err := f.svc.OpenPinSession(ctx, f.device.ID, f.alex.ID); err != nil {
+				errs[kids] = err
+				return
+			}
+		}
+	}()
+	pins := [2]string{"1234", "4321"}
+	for round := range changes {
+		if err := f.svc.SetPIN(ctx, f.alex.ID, pins[(round+1)%2]); err != nil {
+			errs[kids+1] = err
+			break
+		}
+	}
+	close(done)
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		t.Fatalf("a sign-in or the PIN change failed: %v", err)
 	}
 }

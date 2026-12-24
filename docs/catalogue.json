@@ -879,7 +879,12 @@
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,
-      "admin": [],
+      "admin": [
+        {
+          "path": "seerr-users",
+          "label": "Seerr users"
+        }
+      ],
       "hasAttention": false
     },
     {
