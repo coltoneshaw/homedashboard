@@ -1,6 +1,6 @@
 # 05. Widgets and boards
 
-The Goals frontend is a catalogue of widgets and a set of boards that start with those widgets already placed. This document lists every widget, every starting board, the rules for the goal tile's drawings, the "Put away" list and the new-goal form.
+The Goals frontend is a catalog of widgets and a set of boards that start with those widgets already placed. This document lists every widget, every starting board, the rules for the goal tile's drawings, the "Put away" list and the new-goal form.
 
 Read with: [01-overview.md](01-overview.md) for vocabulary, [02-model.md](02-model.md) for shapes, tracks and series, [03-scoring.md](03-scoring.md) for status words and tones, [04-plugin-seam.md](04-plugin-seam.md) for offers and templates, [06-people-and-visibility.md](06-people-and-visibility.md) for who is here and who sees what, [07-backend-and-api.md](07-backend-and-api.md) for endpoint and wire names, and [08-shared-platform.md](08-shared-platform.md) for the platform parts cited here by id (B1 to B8, D1 to D5, S3, S5, R1). Repo schemes: `docs/widgets.md`, `docs/modules.md`, `docs/visibility.md`, `docs/testing.md`.
 
@@ -54,7 +54,7 @@ goals.everything                    "Goals"            parent: none
 
 [06-people-and-visibility.md](06-people-and-visibility.md) owns the detail (moves that widen who sees, the first rule written by `kit.Show`, the hint).
 
-## 4. The widget catalogue
+## 4. The widget catalog
 
 Each widget is declared with `defineWidget` in its own file `web/src/modules/goals/widgets/<name>.ts` (new folder); `web/src/modules/goals/widgets.ts` is the list, one import and one entry per widget. Each is in the module's `widgets`, recorded in `docs/catalogue.json` by `make catalogue`, and drawn as one `WidgetTile`.
 
@@ -76,7 +76,7 @@ Each widget is declared with `defineWidget` in its own file `web/src/modules/goa
 | Lists | Any list that can outgrow its tile is drawn on `ScrollList` (D1, new). No widget sets `overflow` itself. |
 | Opening | Tapping a goal opens the sheet `goals.goal` with the series id through `useOpenSheet`. Tapping a container navigates to its page. |
 
-### 4.2 The catalogue
+### 4.2 The catalog
 
 "Subject" is the board subject the widget needs (`none` means it works on any board and reads whatever subject there is). "Reads" names the working operation id.
 
@@ -321,7 +321,7 @@ Widgets publish nothing. The Goals module publishes numbers that any tile with a
 | A goal's track | `goals.goal.<seriesId>` for a goal with one track; `goals.goal.<seriesId>.<personId>` for one person's track of a goal with several | Progress as a number against a target with its unit; the server's status; history when the goal has one | `goals.goal` |
 | A container's count | `goals.container.<id>` | "7 of 18 on track" as a number against a target | `goals.container`, `goals.summary` |
 
-- The catalogue says only that Goals publishes (`hasMetrics`), as main's does for Money: which numbers is the server's answer for each reader.
+- The catalog says only that Goals publishes (`hasMetrics`), as main's does for Money: which numbers is the server's answer for each reader.
 - Nothing in the browser decides who is offered a number. The endpoint has already left out what the reader may not see, and whoever sees a goal sees its values. A tile linked to a goal its reader is not sent shows what was typed in, as any linked tile does (`docs/widgets.md`).
 - While the source is loading, a linked tile shows what was typed in; the numbers are read again when Goals tells of a change, because the key starts with the module's id.
 
@@ -380,7 +380,7 @@ Notes on each board:
 - **A person's page.** At `/goals/:personId` (the route exists on main, as `/goals/:personId?`). Its board key is `goals.person.<id>`, which the platform does not count as that person's own page, so a parent arranges it; a kid arranges their `me.<id>` page and may put Goals tiles there. For a parent who is here the page's `actions` hold "Time away": that person's ranges of days away, each with "Undo", and a form for a new one (`create-goal-away`); the same list for everyone, and for the whole household, is in Admin. The list is the kept tile, so no goal can be arranged away from its owner's page and a new goal shows with no arranging. Changing a goal's owner moves it between lists with no board write. Household goals are not in the list; a person adds a household goal's tile if they want it. The page is reached from "My page" or "Pages" in the dock, never by tapping a face ([06-people-and-visibility.md](06-people-and-visibility.md)).
 - **A container's page.** `ContainerPage.tsx` (new) at `/goals/in/:containerId` (new route, declared with `title` and `parent: '/goals'`). The page passes `Page` the container's name as `title` and the container above it as `parent`, so the trail and the way back are the shell's. Its `actions` hold "Add a goal", "Add a heading" and, for a parent, "Put away". A container the reader may not see answers 404 and the page says it is not there. A put-away container's page opens with `isFixed` (B3: no Arrange and no square, whatever the server says of who may arrange) and draws the arrangement the parent left.
 - **Today.** Today's `defaults` constant in `web/src/modules/today/TodayPage.tsx` names other modules' widgets by id; the goals pair is two lines there and no import (S5). A wall that has been arranged keeps what it has and gets the goal tiles only as suggestions. A goal tile and a `basics.progress` linked to a goal are not suggested there: they need a goal's id, which Today does not fetch. A parent adds them from the gallery's Goals group.
-- **Other boards.** `goals.mine` stays on each person's dashboard in Me by id. Money's board names `goals.all` with its own module id (section 4.4). Any board may place any widget in the catalogue by id.
+- **Other boards.** `goals.mine` stays on each person's dashboard in Me by id. Money's board names `goals.all` with its own module id (section 4.4). Any board may place any widget in the catalog by id.
 
 ### 7.4 The opened goal
 
@@ -509,7 +509,7 @@ After a save the form closes and the new goal's sheet opens on its own board.
 
 ### 11.2 Types and templates come from the registry
 
-- The types listed are the server's catalogue of types ([04-plugin-seam.md](04-plugin-seam.md), section 5): the five built-in types (count, habit, measure, checklist, countdown), then each offer whose module is on, grouped under the module's name.
+- The types listed are the server's catalog of types ([04-plugin-seam.md](04-plugin-seam.md), section 5): the five built-in types (count, habit, measure, checklist, countdown), then each offer whose module is on, grouped under the module's name.
 - **A module that is off offers nothing.** Its types are not in the list and its templates are not shown. The server builds the list from live offers, and `RegistryProvider` already drops a switched-off module's manifest, so the form checks no switch.
 - Templates are read from `useRegistry().goalTemplates` and shown above the types. A template whose `type` the server did not list is not shown; the server's list is the truth.
 - A type's icon comes from `registry.goalOffers` by type key; with no entry, the shape's own icon. The form holds no table keyed by type.
