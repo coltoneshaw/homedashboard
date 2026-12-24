@@ -171,6 +171,11 @@ export interface BoardLayout {
   for itself and saves nothing.
   */
   canArrange: boolean;
+  /**
+  A parent has locked this person's page, as the server says. Only that
+  page; every other board answers false.
+  */
+  isLocked: boolean;
   has: (id: string) => boolean;
   add: (placement: Placement) => void;
   remove: (id: string) => void;
@@ -333,6 +338,7 @@ export function useBoardLayout(
     isFollowing: follows !== undefined,
     isKept,
     canArrange: saved.data?.canArrange ?? false,
+    isLocked: saved.data?.isLocked ?? false,
     canArrangeTemplate: shared?.canArrange ?? false,
     ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),
