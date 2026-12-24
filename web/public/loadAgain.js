@@ -152,26 +152,19 @@
   }
 
   // A script that keeps failing to parse, on a browser that drew an older
-  // build, may be a browser this release made too old: at the longest wait,
-  // the too-old lines show under the words too, so the screen says why.
-  function showWhyToo() {
+  // build, may be a proxy that keeps cutting it, or a browser this release
+  // made too old: nobody can tell which. At the longest wait a line under the
+  // words says so, and what to use if it is the browser.
+  function showMaybeOld() {
     var old = document.getElementById('load-again-old');
-    if (!old || !tooOld) return;
-    var lines = tooOld.querySelectorAll('h1, p');
-    old.textContent = '';
-    for (var i = 0; i < lines.length; i++) {
-      var line = document.createElement('p');
-      line.textContent = lines[i].textContent.replace(/\s+/g, ' ');
-      old.appendChild(line);
-    }
-    old.hidden = false;
+    if (old) old.hidden = false;
   }
 
   function start() {
     if (isStarted || isDrawn() || isTooOld()) return;
     isStarted = true;
     var count = tries();
-    if (isSyntaxStart && count >= WAITS.length - 1) showWhyToo();
+    if (isSyntaxStart && count >= WAITS.length - 1) showMaybeOld();
     countDown(WAITS[Math.min(count, WAITS.length - 1)]);
   }
 

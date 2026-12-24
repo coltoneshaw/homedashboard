@@ -314,7 +314,7 @@ describe('loading the wall again when the app never draws', () => {
       shows: false,
     },
   ])(
-    'on a browser that drew before, $what, shows the too-old lines under the words: $shows',
+    'on a browser that drew before, $what, says the browser may be the cause: $shows',
     ({ fault, tries, shows }) => {
       localStorage.setItem('wall.drew', '1');
       sessionStorage.setItem(TRIES, String(tries));
@@ -323,8 +323,10 @@ describe('loading the wall again when the app never draws', () => {
       const old = document.querySelector<HTMLElement>('#load-again-old');
       expect(old !== null && !old.hidden).toBe(shows);
       if (shows) {
-        expect(old?.textContent).toContain('This browser is too old to show the wall.');
-        expect(old?.textContent).toContain('Use Safari 14.1 (iPadOS 14.5) or Chrome 85 or newer.');
+        expect(old?.textContent.replaceAll(/\s+/g, ' ').trim()).toBe(
+          'Still not loading. If this browser is old, it may be the cause: use Safari 14.1 (iPadOS 14.5) or Chrome 85 or newer.',
+        );
+        expect(old?.textContent).not.toContain('too old to show the wall');
       }
       expect(isTooOldShown()).toBe(false);
     },
