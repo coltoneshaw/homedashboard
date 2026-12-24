@@ -12,8 +12,14 @@ on:
 permissions:
   contents: read
 
+# Pull requests: one group per branch, a newer push cancels the older run.
+# Main: one group for all of main and nothing is cancelled, so pushes queue
+# one behind another instead of fanning out against the account's job limit.
+# GitHub keeps one waiting run per group, so a third push while one runs and
+# one waits drops the waiting commit untested: a red main can point to a few
+# merges, and the one at fault is found by rerunning per commit.
 concurrency:
-  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
