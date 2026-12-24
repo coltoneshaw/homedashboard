@@ -50,6 +50,9 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 	if settings.Timezone != "America/Chicago" || settings.ResetWeekday != 7 || settings.DinnerTime.String() != "18:00" || settings.IdleSeconds != 90 {
 		t.Errorf("settings: %+v", settings)
 	}
+	if settings.HouseholdName != "The Alder House" {
+		t.Errorf("household name %q", settings.HouseholdName)
+	}
 
 	people, err := f.db.PeopleList(ctx, false)
 	if err != nil {

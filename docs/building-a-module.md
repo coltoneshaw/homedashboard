@@ -456,7 +456,7 @@ What each job does if it runs twice for a few seconds:
 | `movies.purge` | deletes what is too old; the second finds nothing | none |
 | `auth.setup` | each copy keeps its own code in memory, so a second run prints a second code that works only on its own copy | the setup code in Postgres |
 
-A sync that cannot get its lock connection three runs in a row (the database refused one) puts up the integration's notice for the parents ("is not being read") and takes it down on the next run that reaches the database; that is never recorded as the outside system failing. Every job is harmless twice or guarded. What still stands in the way of several copies, each until its own slice of issue 266 lands: the setup code (each copy prints its own, and guesses are counted per copy) and the PIN gate (each copy lets through its own guesses in flight). A new job adds a row here.
+A sync that cannot get its lock connection three runs in a row (the database refused one) puts up the integration's notice for the parents ("is not being read") and takes it down on the next run that reaches the database; that is never recorded as the outside system failing. Every job is harmless twice or guarded. What still stands in the way of several copies, until its own slice of issue 266 lands: the setup code (each copy prints its own, and guesses are counted per copy). A new job adds a row here.
 
 ## 10. The order, and the gate
 

@@ -5,9 +5,9 @@ metadata:
 spec:
   # One pod. The timer jobs (one leader, by a Postgres lock) and the OAuth
   # refresh (under a row lock) are safe across copies, and live updates cross
-  # copies over Postgres. The setup code and the PIN gate's count of guesses in
-  # flight still live in the process, so a second pod would break them until
-  # they move to Postgres (issue 266). Recreate means two never overlap on a deploy.
+  # copies over Postgres, and so does the PIN gate. The setup code still lives in
+  # the process, so a second pod would break it until it moves to Postgres
+  # (issue 266). Recreate means two never overlap on a deploy.
   replicas: 1
   strategy:
     type: Recreate

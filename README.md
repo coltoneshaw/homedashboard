@@ -131,7 +131,7 @@ Environment only, read in `internal/config`:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | (required) | Postgres DSN. The server's pool holds as many connections as the machine has CPUs, at least 4, unless the DSN says otherwise: add `&pool_max_conns=10` (a household's box needs about that many; a server needs a few at once, so not below 4). The Makefile's dev servers and the browser tests already use 10. Several copies multiply it |
+| `DATABASE_URL` | (required) | Postgres DSN. The server's pool holds as many connections as the machine has CPUs, at least 4, unless the DSN says otherwise: add `&pool_max_conns=10` (a household's box needs about that many; a server needs a few at once, so not below 4). The Makefile's dev servers and the browser tests already use 10. Several copies multiply it, and a screen mid-guess holds one more connection outside the pool |
 | `LISTEN_ADDR` | `127.0.0.1:8080` (`0.0.0.0:8080` in the image) | HTTP bind address |
 | `PUBLIC_URL` | `http://` + the listen address | The address people type to reach the app. Enroll links and QR codes are built from it, and a browser's writes are accepted from it, so behind a proxy it must be the proxy's address |
 | `COOKIE_SECURE` | `false` | `true` once the app is served over HTTPS, so the cookies are `Secure` |
@@ -267,7 +267,7 @@ What sets the floor: the build's syntax (class fields and `??=`, Safari 14.1 and
 
 ## Deploying
 
-The deployment is Docker Compose: the app and Postgres on one host, from the published image. One replica, because the setup code and the PIN gate's count of guesses in flight live in the process. This path is the one `make compose-smoke` walks (see the end of this section), in the same order, so the two tell the same story. Only a published release is deployed, never a branch, `latest` or a checkout.
+The deployment is Docker Compose: the app and Postgres on one host, from the published image. One replica, because the setup code lives in the process. This path is the one `make compose-smoke` walks (see the end of this section), in the same order, so the two tell the same story. Only a published release is deployed, never a branch, `latest` or a checkout.
 
 ### What you need
 
@@ -467,6 +467,24 @@ Run it from the folder that holds `deploy/` (with the downloaded file, `-f compo
 
 A Mealie you already run elsewhere works the same way: leave the profile off and type its address.
 
+### Read to me (optional)
+
+Read to me reads a sentence aloud on the wall. The voice is [Piper](https://github.com/OHF-Voice/piper1-gpl), an open-source speech engine that runs in your own house, so no sentence leaves it. The stack carries it, off by default: with its profile unnamed nothing is built, fetched or run.
+
+```bash
+docker compose -f deploy/compose.yml --profile speech up -d
+```
+
+Run it from the folder that holds `deploy/` (with the downloaded file, `-f compose.yml`) and use the same `--profile speech` on every later `up` and `down`.
+
+**The first start builds it, which takes some minutes, and needs the network once.** There is no published image: Compose builds the service on your host from Piper's own Dockerfile, at one pinned release (v1.9.2, by its full commit), then a one-shot service fetches the voice into the `speech-data` volume. Plan on roughly 5 to 15 minutes and about 1.5 GB downloaded for the build and a 64 MB voice, depending on the host and its connection (an estimate, not a measurement). After that it starts at once and works with no network. To update Piper, change the pinned commit in `compose.yml` and run `up -d --build`.
+
+Then, in Admin, switch on Read to me under Modules (it is off until a parent does) and open it under Integrations. The address is already `http://speech:5000`, and the voice is the one below. When the check passes, screens may show Read. No port is published and the service has no secret.
+
+**The voice.** The default is `en_US-kristin-medium`, a single American English voice that is in the public domain (recorded for LibriVox; the voice card is at [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/kristin/medium/MODEL_CARD)). Check a voice's license on its card before using it: some Piper voices are not open (the popular `lessac` voice is not, and the `ryan` voice is non-commercial). To use another, set `SPEECH_VOICE` in `.env` beside `compose.yml` to its name (the list is at [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main)), type the same name in Read to me's settings in Admin, and run `docker compose -f deploy/compose.yml --profile speech up -d` again: the one-shot fetches the new voice and the service restarts on it.
+
+Piper is GPL-3.0. The app only talks to it over HTTP, in a container of its own. A wall needs a working sound output and, on some browsers, a tap: see `docs/kiosk.md`, "Sound on a wall".
+
 ### Trying it with the stand-ins
 
 `deploy/compose.staging.yml` is an overlay that runs the app beside the stand-in YNAB and Google Calendar (`cmd/mock`, made-up data), so a build can be tried with no account and no client id or secret. The stand-ins are the `mock` target of the repository's Dockerfile and are not in the published image, so this needs a checkout (of the tag you want to try):
@@ -497,7 +515,7 @@ For a long-lived try-out of a commit on a host, `deploy/tryout.sh PROJECT ENV_FI
 
 ### Kubernetes
 
-`deploy/k8s` holds reference manifests (a kustomize base and an example overlay), kept valid by `make k8s-check`, which checks them against the Kubernetes and CRD schemas. They are a starting point, not a supported path. A deploy is the owner's, and the app is still one pod: the setup code and the PIN gate's count of guesses in flight live in the process.
+`deploy/k8s` holds reference manifests (a kustomize base and an example overlay), kept valid by `make k8s-check`, which checks them against the Kubernetes and CRD schemas. They are a starting point, not a supported path. A deploy is the owner's, and the app is still one pod: the setup code lives in the process.
 
 ### More than one copy
 
@@ -509,8 +527,9 @@ Several copies of the server may share one database (docs/building-a-module.md, 
 | The job leader's session | 1 (`application_name` `homedashboard-leader`), on the copy running the jobs; a standby opens one briefly every 10 s |
 | The event bus's listener | 1 (`application_name` `homedashboard-bus`), on every copy, for as long as it runs; it hears the other copies' changes |
 | A sync's lock | 1 for each integration syncing at that moment on the copy (`homedashboard-lock`); there are 16 integrations, normally 0 to 2 at once |
+| A PIN guess's lock | 1 for each screen mid-guess on the copy (`homedashboard pin guess`), outside the pool, for under a second; normally 0 or 1 |
 
-So one copy needs at most pool + 2 + 16 (about 26 on an 8-core machine); for N copies, N times that, plus what Postgres keeps for itself and for backups. The default of 100 serves four copies. The leader's session, the lock connections and the bus's listener need a direct session to Postgres: not PgBouncer in transaction mode, where session-level advisory locks and LISTEN do not work (a listener behind one hears nothing, and the app says so in Admin). Through a transaction-mode pooler two copies could both run the jobs. The OAuth refresh runs under the account's row lock, so two copies cannot spend a rotating refresh token twice. What still stands in the way of several copies, each until its own slice of issue 266 lands: the setup code (each copy prints its own, and guesses are counted per copy) and the PIN gate (each copy lets through its own guesses in flight). The manifests stay at one replica until they land.
+So one copy needs at most pool + 2 + 16 + one for each screen guessing a PIN at that moment (about 26, and a few more, on an 8-core machine); for N copies, N times that, plus what Postgres keeps for itself and for backups. The default of 100 serves four copies. The leader's session, the lock connections, the PIN guess locks and the event bus's listener need a direct session to Postgres (with CloudNativePG, the `-rw` service, not the pooler's): not PgBouncer in transaction mode, where session-level advisory locks and LISTEN do not work (a listener behind one hears nothing, and the app says so in Admin). Through a transaction-mode pooler two copies could both run the jobs, and a PIN guess's lock can land on another client's backend, be taken again by the other copy and be left behind on close, so two copies could each let a guess past a screen's tries and a screen could stay stuck. The OAuth refresh runs under the account's row lock, so two copies cannot spend a rotating refresh token twice. What still stands in the way of several copies, until its own slice of issue 266 lands: the setup code (each copy prints its own, and guesses are counted per copy). The manifests stay at one replica until it does.
 
 ## Layout
 
