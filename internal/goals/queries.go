@@ -539,6 +539,13 @@ func updateGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (
 		g.ID, g.ContainerID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), at)
 }
 
+// moveGoals puts goals in a container.
+func moveGoals(ctx context.Context, q store.Querier, ids []int64, containerID int64, at time.Time) error {
+	return store.Exec(ctx, q, "move goals", `
+		UPDATE goals SET container_id = $2, updated_at = $3 WHERE id = ANY($1) AND container_id <> $2`,
+		ids, containerID, at)
+}
+
 // updateTrackTargets writes a track's target and floor.
 func updateTrackTargets(ctx context.Context, q store.Querier, tr trackRow, at time.Time) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("update goal track %d", tr.ID), `
