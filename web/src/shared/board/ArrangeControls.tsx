@@ -87,7 +87,7 @@ export function TileControls({
             {frame.onSchedule ? (
               <IconButton
                 kind="float"
-                label={`Settings for ${name}`}
+                label={`When ${name} shows`}
                 onClick={(event) => {
                   frame.onSchedule?.(boxOf(event.currentTarget));
                 }}
@@ -98,7 +98,9 @@ export function TileControls({
               <IconButton
                 kind="float-danger"
                 label={`Take ${name} off this page`}
-                onClick={frame.onRemove}
+                onClick={() => {
+                  frame.onRemove?.(name);
+                }}
                 icon={IconTrash}
               />
             ) : null}

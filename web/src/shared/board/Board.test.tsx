@@ -115,6 +115,7 @@ async function moveTile(name: string, way: 'earlier' | 'later') {
 async function takeOff(name: string) {
   await pickTile(name);
   await userEvent.click(screen.getByRole('button', { name: `Take ${name} off this page` }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Take it off' }));
 }
 
 async function openMore() {
@@ -313,7 +314,7 @@ describe('Board', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
 
     await pickTile('Clock');
-    await userEvent.click(screen.getByRole('button', { name: 'Settings for Clock' }));
+    await userEvent.click(screen.getByRole('button', { name: 'When Clock shows' }));
     await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Mon 6:00' }));
     fireEvent.pointerUp(screen.getByRole('button', { name: 'Mon 6:00' }));
@@ -376,7 +377,7 @@ describe('Board', () => {
     renderUi(<SampleBoard />);
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await pickTile('Clock');
-    await userEvent.click(screen.getByRole('button', { name: 'Settings for Clock' }));
+    await userEvent.click(screen.getByRole('button', { name: 'When Clock shows' }));
     // The tile with times is named for the pet, not for the widget that draws every pet.
     expect(await screen.findAllByText('Tom')).not.toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));

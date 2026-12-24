@@ -81,9 +81,10 @@ export interface Frame {
   */
   onSchedule?: (from?: TileBox) => void;
   /**
-  Takes it off the board. Left out on a board whose tiles follow its data.
+  Asks to take it off the board, by the name the tile shows: the board asks
+  before it does. Left out on a board whose tiles follow its data.
   */
-  onRemove?: () => void;
+  onRemove?: (name: string) => void;
 }
 
 export const FrameContext = createContext<Frame | undefined>(undefined);

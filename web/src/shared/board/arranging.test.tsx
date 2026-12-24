@@ -143,11 +143,23 @@ describe('Arranging a board', () => {
   it.each([
     { name: 'Clock', rest: ['Feed Rex', 'Feed Tom'] },
     { name: 'Tom', rest: ['Clock at 1x1', 'Feed Rex'] },
-  ])('takes $name off at once, as before', async ({ name, rest }) => {
+  ])('takes $name off once the parent says so', async ({ name, rest }) => {
     await arrange();
     await userEvent.click(press(name));
     await userEvent.click(screen.getByRole('button', { name: `Take ${name} off this page` }));
+    expect(screen.getByRole('dialog', { name: `Take ${name} off this page?` })).toBeVisible();
+    expect(order()).toHaveLength(3);
+    await userEvent.click(screen.getByRole('button', { name: 'Take it off' }));
     expect(order()).toEqual(rest);
+  });
+
+  it('keeps the tile when the parent says no', async () => {
+    await arrange();
+    await userEvent.click(press('Clock'));
+    await userEvent.click(screen.getByRole('button', { name: 'Take Clock off this page' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(order()).toHaveLength(3);
   });
 
   it.each([

@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import type { Day } from '@/lib/dates';
 import {
   Button,
+  ConfirmDialog,
   FittedSizeContext,
   Notice,
   Tile,
@@ -278,6 +279,7 @@ export function Board({
     box?: TileBox;
     isOnlyTimes?: boolean;
   }>();
+  const [removing, setRemoving] = useState<{ id: string; name: string }>();
   const [isPicking, setIsPicking] = useState(false);
   const about = subjectOf(subject, personId);
   const framed = framedSubject(about);
@@ -413,10 +415,8 @@ export function Board({
           }),
       ...(!layout.isFollowing &&
         !layout.isKept(placement.id) && {
-          onRemove: () => {
-            layout.remove(placement.id);
-            setPickedId(undefined);
-            setSaid('Taken off this page');
+          onRemove: (name: string) => {
+            setRemoving({ id: placement.id, name });
           },
         }),
     };
@@ -547,6 +547,23 @@ export function Board({
           {...(suggests && { suggests })}
         />
       ) : null}
+      <ConfirmDialog
+        opened={isArranging && removing !== undefined}
+        title={`Take ${removing?.name ?? 'this tile'} off this page?`}
+        confirmLabel="Take it off"
+        kind="danger"
+        onClose={() => {
+          setRemoving(undefined);
+        }}
+        onConfirm={() => {
+          if (removing) layout.remove(removing.id);
+          setRemoving(undefined);
+          setPickedId(undefined);
+          setSaid('Taken off this page');
+        }}
+      >
+        Its settings go with it.
+      </ConfirmDialog>
       {isArranging && edited && editedWidget ? (
         <TileNames items={items} widgets={registry.widget}>
           {(tiles) =>

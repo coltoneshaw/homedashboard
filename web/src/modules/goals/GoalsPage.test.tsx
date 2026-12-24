@@ -340,6 +340,7 @@ describe('GoalsPage on an arranged board', () => {
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
     await user.click(await screen.findByRole('button', { name: 'Alpha goal' }));
     await user.click(await screen.findByRole('button', { name: 'Take Alpha goal off this page' }));
+    await user.click(await screen.findByRole('button', { name: 'Take it off' }));
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
@@ -381,6 +382,7 @@ describe('GoalsPage on an arranged board', () => {
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
     await user.click(await screen.findByRole('button', { name: 'Beta goal' }));
     await user.click(await screen.findByRole('button', { name: 'Take Beta goal off this page' }));
+    await user.click(await screen.findByRole('button', { name: 'Take it off' }));
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
@@ -391,6 +393,7 @@ describe('GoalsPage on an arranged board', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Alpha goal' }));
     await user.click(await screen.findByRole('button', { name: 'Take Alpha goal off this page' }));
+    await user.click(await screen.findByRole('button', { name: 'Take it off' }));
     await waitFor(() => {
       expect(sent).toHaveLength(2);
     });

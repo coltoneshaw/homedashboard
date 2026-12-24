@@ -113,9 +113,7 @@ test('the held list names pages that exist', async ({ page }) => {
 const ARRANGED = ['/today', '/boards/kitchen'];
 
 // Held while arranging only: the page is fine plain. Like HELD, the test fails when one passes.
-const HELD_ARRANGED: readonly { path: string; size: string; issue: number }[] = [
-  { path: '/today', size: '390x844', issue: 805 },
-];
+const HELD_ARRANGED: readonly { path: string; size: string; issue: number }[] = [];
 
 test('arranging a board with a tile picked fits at the seven sizes', async ({
   page,
