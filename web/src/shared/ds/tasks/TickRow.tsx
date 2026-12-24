@@ -64,37 +64,42 @@ export function TickRow({
   lockedNote,
   says,
 }: TickRowProperties) {
+  // The speaker is a button, and a button cannot sit inside the row's own: it is beside the row.
   return (
-    <Checkbox.Card
-      className={pick(classes, 'row')}
-      checked={isDone}
-      onChange={isLocked ? () => undefined : onChange}
-      data-size={size}
-      {...(isLocked && { 'data-locked': true, 'aria-disabled': true, tabIndex: -1 })}
-      {...(isLocked && lockedNote && { 'aria-label': `${label}, ${lockedNote}` })}
-      {...(isChoice ? { 'data-choice': true } : {})}
-    >
-      {/* The tick sits on the label's first line, however many lines it wraps to. */}
-      <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
-        <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
-        <Stack gap={0} flex={1}>
-          <Text
-            className={`${pick(classes, 'label')} ${pick(scale, 'rowName')}`}
-            size={size === 'lg' ? 'xl' : 'md'}
-            kind="strong"
-          >
-            {label}
-          </Text>
-          {detail ? (
-            <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
-              {detail}
+    <Group gap="xs" wrap="nowrap" align="center">
+      <Checkbox.Card
+        className={pick(classes, 'row')}
+        flex={1}
+        miw={0}
+        checked={isDone}
+        onChange={isLocked ? () => undefined : onChange}
+        data-size={size}
+        {...(isLocked && { 'data-locked': true, 'aria-disabled': true, tabIndex: -1 })}
+        {...(isLocked && lockedNote && { 'aria-label': `${label}, ${lockedNote}` })}
+        {...(isChoice ? { 'data-choice': true } : {})}
+      >
+        {/* The tick sits on the label's first line, however many lines it wraps to. */}
+        <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
+          <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
+          <Stack gap={0} flex={1}>
+            <Text
+              className={`${pick(classes, 'label')} ${pick(scale, 'rowName')}`}
+              size={size === 'lg' ? 'xl' : 'md'}
+              kind="strong"
+            >
+              {label}
             </Text>
-          ) : null}
-        </Stack>
-        {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
-        <ReadHere says={says} name={label} pull="calc(var(--mantine-spacing-xs) * -1)" />
-        {aside}
-      </Group>
-    </Checkbox.Card>
+            {detail ? (
+              <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
+                {detail}
+              </Text>
+            ) : null}
+          </Stack>
+          {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
+          {aside}
+        </Group>
+      </Checkbox.Card>
+      <ReadHere says={says} name={label} />
+    </Group>
   );
 }

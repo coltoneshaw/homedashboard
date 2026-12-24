@@ -8,6 +8,7 @@ import { useFamily } from '@/shared/board';
 import {
   Callout,
   PersonAvatar,
+  ReadHere,
   Text,
   TextLink,
   Tile,
@@ -57,6 +58,7 @@ function Head({
   href,
   isAddable = false,
 }: Pick<PersonJobsProperties, 'name' | 'color' | 'person' | 'href' | 'isAddable'>) {
+  const says = jobsSaid(name, person);
   return (
     <Group justify="space-between" wrap="nowrap" gap="sm" miw={0}>
       <Group gap="sm" wrap="nowrap" miw={0}>
@@ -72,6 +74,7 @@ function Head({
         </Title>
       </Group>
       <Group gap="xs" wrap="nowrap">
+        <ReadHere says={says} name={`${name}'s jobs`} pull="calc(var(--mantine-spacing-sm) * -1)" />
         <PlaceBadge place={person.place} stars={person.starsThisWeek} />
         {isAddable ? <AddJobButton personId={person.personId} name={name} /> : null}
       </Group>
@@ -225,7 +228,7 @@ function PersonJobs({
       }
     : {};
   return (
-    <Tile color={color} name={`${name}'s jobs`} says={jobsSaid(name, person)}>
+    <Tile color={color} name={`${name}'s jobs`}>
       <Head name={name} color={color} person={person} href={href} isAddable={isAddable} />
       {error ? (
         <Callout kind="error" title="Could not tick it">

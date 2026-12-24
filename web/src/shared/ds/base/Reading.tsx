@@ -30,7 +30,7 @@ export function ReadHere({ says, name, pull }: ReadHereProperties) {
   const isNow = reading.current === says;
   return (
     <IconButton
-      kind="quiet"
+      kind="soft"
       isTouchSized
       icon={IconVolume}
       label={`Read ${name}`}

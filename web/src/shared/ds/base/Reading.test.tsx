@@ -76,3 +76,15 @@ describe('a row with a speaker', () => {
     expect(screen.getByRole('checkbox', { name: 'Feed the dogs' })).toBeInTheDocument();
   });
 });
+
+describe('the speaker beside a row', () => {
+  it("is never inside the row's own button", () => {
+    renderUi(
+      <ReadingContext value={{ isOn: true, current: undefined, read: vi.fn() }}>
+        <TickRow label="Feed the dogs" isDone={false} onChange={vi.fn()} says="Feed the dogs" />
+      </ReadingContext>,
+    );
+    const speaker = screen.getByRole('button', { name: 'Read Feed the dogs' });
+    expect(speaker.parentElement?.closest('button')).toBeNull();
+  });
+});
