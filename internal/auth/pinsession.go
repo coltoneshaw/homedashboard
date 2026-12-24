@@ -16,6 +16,10 @@ import (
 // Lock order. A transaction that takes more than one of these takes them in
 // this order and never the other way round:
 //
+//	-2. the device's guess lock (holdGuess, store.LockPinGuess), a session
+//	    advisory lock on a connection of its own, taken only by a PIN guess
+//	    (matchPIN) before any pool transaction or row, and given back after
+//	    the guess is recorded. Nothing takes it while holding a lower step.
 //	-1. the devices advisory lock (DeviceLockTx), taken first and only by
 //	    setup and by creating a device. Nothing that holds a lower step waits
 //	    for it.
@@ -248,6 +252,12 @@ func (s *Service) StartPIN(ctx context.Context, deviceID int64, pin string, pare
 // device under it: a PIN only counts against a device.
 var ErrNoDevice = errors.New("auth: a PIN needs an enrolled device")
 
+// ErrGuessBusy is returned by StartPIN, StartPINFor and ActAsParent when the
+// screen's guess lock could not be taken (no connection for it, or the
+// database did not answer). Nothing was looked at or counted, and nothing
+// opened: a person is told to try again in a moment.
+var ErrGuessBusy = errors.New("auth: the PIN check is busy")
+
 // ErrScreenGone is returned by StartPIN, StartPINFor and ActAsParent when the
 // screen was removed after the request's own read. The route answers it as it
 // answers a screen it does not know: 401, this screen is not set up.
@@ -388,6 +398,14 @@ func (g *pinGate) drop(deviceID int64, slot *gateSlot) {
 	}
 }
 
+// The lock's key is a 32 bit hash of "pin-guess:<device id>" inside the app's
+// own lock class (store.lockClass). Two screens whose names hash alike share
+// a lock, and all that costs is that their guesses queue behind each other;
+// the odds are about one in four billion for a pair. A screen whose name
+// hashed like another lock's name, the job leader's, would wait while that
+// lock is held: the same odds, per screen, and the wait ends with the
+// caller's request.
+//
 // pinLockPoll is how long a copy waits before it asks again for a device's
 // guess lock another copy holds.
 const pinLockPoll = 20 * time.Millisecond
@@ -403,17 +421,23 @@ func (s *Service) holdGuess(ctx context.Context, deviceID int64) (release func()
 	if err := s.gate.enter(ctx, deviceID); err != nil {
 		return nil, err
 	}
+	if s.guessLockFails != nil {
+		if err := s.guessLockFails(); err != nil {
+			s.gate.leave(deviceID)
+			return nil, busy(ctx, err)
+		}
+	}
 	sess, err := s.db.Session(ctx, "homedashboard pin guess")
 	if err != nil {
 		s.gate.leave(deviceID)
-		return nil, err
+		return nil, busy(ctx, err)
 	}
 	for {
 		got, err := sess.TryLock(ctx, store.LockPinGuess(deviceID))
 		if err != nil {
 			sess.Close(ctx)
 			s.gate.leave(deviceID)
-			return nil, err
+			return nil, busy(ctx, err)
 		}
 		if got {
 			break
@@ -430,6 +454,16 @@ func (s *Service) holdGuess(ctx context.Context, deviceID int64) (release func()
 		sess.Close(ctx)
 		s.gate.leave(deviceID)
 	}, nil
+}
+
+// busy is ErrGuessBusy around why the lock could not be taken, unless the
+// caller itself went away: then it is the caller's own cancel, which is no
+// one's refusal.
+func busy(ctx context.Context, why error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return fmt.Errorf("%w: %w", ErrGuessBusy, why)
 }
 
 // admit refuses a guess when the device has no room left, with the lock

@@ -222,3 +222,56 @@ func TestUnlockPINAndWrongPINsInParallelNeverFail(t *testing.T) {
 		}
 	}
 }
+
+// A guess whose lock cannot be taken is a refusal of its own, ErrGuessBusy:
+// nothing is looked at, counted or opened, a right PIN and a wrong one alike,
+// by every way a PIN is checked. Once the lock works again the same PIN does.
+func TestPinGuessLockThatCannotBeTakenOpensNothingAndCountsNothing(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		pin  string
+		do   func(f *fixture, pin string) error
+	}{
+		{"sign in, a wrong PIN", "0000", func(f *fixture, pin string) error {
+			_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, pin, false)
+			return err
+		}},
+		{"sign in, the right PIN", "1234", func(f *fixture, pin string) error {
+			_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, pin, false)
+			return err
+		}},
+		{"sign in as one person, the right PIN", "1234", func(f *fixture, pin string) error {
+			_, _, err := f.svc.StartPINFor(t.Context(), f.device.ID, f.alex.ID, pin)
+			return err
+		}},
+		{"the pad, the right PIN", "1234", func(f *fixture, pin string) error {
+			id := f.resolve(t, auth.Request{DeviceToken: f.deviceToken})
+			_, _, err := f.svc.ActAsParent(t.Context(), id, pin)
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, start)
+			auth.SetGuessLockFails(f.svc, func() error { return errors.New("no connection") })
+			err := tc.do(f, tc.pin)
+			if !errors.Is(err, auth.ErrGuessBusy) {
+				t.Fatalf("got %v, want ErrGuessBusy", err)
+			}
+			if _, isPin := errors.AsType[*auth.PinError](err); isPin {
+				t.Fatalf("a busy lock was answered as a wrong PIN: %v", err)
+			}
+			if got := missCount(t, f.db, f.clk.Now()); got != 0 {
+				t.Fatalf("%d misses were counted", got)
+			}
+			if after := f.resolve(t, auth.Request{DeviceToken: f.deviceToken}).Principal; after.Kind != auth.KindDevice {
+				t.Fatalf("a session opened: %+v", after)
+			}
+			auth.SetGuessLockFails(f.svc, nil)
+			if err := tc.do(f, "1234"); err != nil {
+				t.Fatalf("the right PIN once the lock works: %v", err)
+			}
+		})
+	}
+}

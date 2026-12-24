@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -68,10 +69,19 @@ func TestPinGuessesAcrossTwoCopiesNeverPassTheTries(t *testing.T) {
 		t.Fatalf("%d guesses counted and %d refused, want %d and %d",
 			counted, refused, auth.PinShortTries, 2*each-auth.PinShortTries)
 	}
-	// And the right PIN is refused on either copy while the screen is locked.
+	// The right PIN is refused on both copies while the screen is locked, as a
+	// lock and not as some other error, and the refusals are not counted.
 	for _, svc := range []*auth.Service{a.Auth, b.Auth} {
-		if _, _, err := svc.StartPIN(ctx, device, "1234", false); err == nil {
-			t.Fatal("a locked screen took a PIN")
+		_, _, err := svc.StartPIN(ctx, device, "1234", false)
+		if pinErr, ok := errors.AsType[*auth.PinError](err); !ok || !pinErr.Refused {
+			t.Fatalf("a locked screen answered %v, want a refusal", err)
+		}
+	}
+	// After the window the right PIN opens on both copies.
+	a.Clock.Advance(auth.PinShortWindow + time.Minute)
+	for _, svc := range []*auth.Service{a.Auth, b.Auth} {
+		if _, _, err := svc.StartPIN(ctx, device, "1234", false); err != nil {
+			t.Fatalf("the right PIN after the wait: %v", err)
 		}
 	}
 }

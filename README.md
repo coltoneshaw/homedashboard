@@ -131,7 +131,7 @@ Environment only, read in `internal/config`:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | (required) | Postgres DSN. The server's pool holds as many connections as the machine has CPUs, at least 4, unless the DSN says otherwise: add `&pool_max_conns=10` (a household's box needs about that many; a server needs a few at once, so not below 4). The Makefile's dev servers and the browser tests already use 10. Several copies multiply it |
+| `DATABASE_URL` | (required) | Postgres DSN. The server's pool holds as many connections as the machine has CPUs, at least 4, unless the DSN says otherwise: add `&pool_max_conns=10` (a household's box needs about that many; a server needs a few at once, so not below 4). The Makefile's dev servers and the browser tests already use 10. Several copies multiply it, and a screen mid-guess holds one more connection outside the pool |
 | `LISTEN_ADDR` | `127.0.0.1:8080` (`0.0.0.0:8080` in the image) | HTTP bind address |
 | `PUBLIC_URL` | `http://` + the listen address | The address people type to reach the app. Enroll links and QR codes are built from it, and a browser's writes are accepted from it, so behind a proxy it must be the proxy's address |
 | `COOKIE_SECURE` | `false` | `true` once the app is served over HTTPS, so the cookies are `Secure` |
@@ -501,7 +501,7 @@ For a long-lived try-out of a commit on a host, `deploy/tryout.sh PROJECT ENV_FI
 
 ### More than one copy
 
-Several copies of the server may share one database (docs/building-a-module.md, "Jobs, and more than one copy"): one runs the timer jobs, holding a Postgres advisory lock. That lock needs a direct session: `DATABASE_URL` must reach Postgres itself or a pooler in session mode, never PgBouncer in transaction mode (with CloudNativePG, the `-rw` service, not the pooler's). Through a transaction-mode pooler two copies could both run the jobs. Until the OAuth refresh runs under a row lock, run one copy if an integration uses OAuth (Google Calendar, Strava).
+Several copies of the server may share one database (docs/building-a-module.md, "Jobs, and more than one copy"): one runs the timer jobs, holding a Postgres advisory lock. That lock needs a direct session: `DATABASE_URL` must reach Postgres itself or a pooler in session mode, never PgBouncer in transaction mode (with CloudNativePG, the `-rw` service, not the pooler's). Through a transaction-mode pooler two copies could both run the jobs. The PIN gate needs the same direct session: a guess holds a session advisory lock on one connection outside the pool (one per screen mid-guess, so a household needs a few more connections than the pool), and through a transaction-mode pooler that lock can land on another client's backend, be taken again by the other copy and be left behind on close, so two copies could each let a guess past a screen's tries and a screen could stay stuck. Until the OAuth refresh runs under a row lock, run one copy if an integration uses OAuth (Google Calendar, Strava).
 
 ## Layout
 

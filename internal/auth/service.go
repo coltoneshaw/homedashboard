@@ -86,6 +86,9 @@ type Service struct {
 	// just before it hashes a guess (SetupFinish calls it with 0). Nil in the product; only export_test.go
 	// sets it.
 	beforeHash func(deviceID int64)
+	// guessLockFails is a test seam: when set and it returns an error, the
+	// PIN guess lock cannot be taken. Nil in the product.
+	guessLockFails func() error
 	// afterHash is the seam on the other side: called with the device once
 	// the PIN has been matched, before the result is recorded. Tests only.
 	afterHash func(deviceID int64)
