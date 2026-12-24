@@ -198,11 +198,11 @@ describe('a session read that goes wrong, in the app as main.tsx mounts it', () 
           : Promise.reject(new TypeError('Failed to fetch'));
       stubApi({
         'GET /session': () =>
-          server.isDown && read === 'session'
+          read === 'session' && server.isDown
             ? failed()
             : session({ kind: 'device', canAdmin: false }),
         'GET /health': () => health({ version: 'v0.0.0' }),
-        'GET /modules': () => (server.isDown && read === 'modules' ? failed() : moduleList()),
+        'GET /modules': () => (read === 'modules' && server.isDown ? failed() : moduleList()),
         'GET /people': () => personList(),
         'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
         'GET /notices': () => ({ notices: [] }),
