@@ -672,6 +672,12 @@ export interface ChoresBoard {
    * this reader.
    */
   isMoreForParents: boolean;
+  /**
+   * DefaultStars is what a new weekly job is worth by the star rules today:
+   * the value a form starts from. The rules themselves are for parents; this
+   * number is not private.
+   */
+  defaultStars: number /* int */;
 }
 /**
  * ChoreTickInput is the request body for ticking a job.
@@ -782,6 +788,68 @@ export interface TodoTickInput {
    * person's page. A signed-in person may name only themselves.
    */
   personId?: number /* int64 */;
+}
+/**
+ * ChoreTripWeek is one week of who does what, after trips: the Travel page's
+ * week strip and who picks up extra.
+ */
+export interface ChoreTripWeek {
+  /**
+   * WeekStart is the Monday of the week, the day asked for snapped to it.
+   */
+  weekStart: string;
+  /**
+   * Days is Monday to Sunday.
+   */
+  days: ChoreTripDay[];
+  /**
+   * Extra is what each stand-in picks up over the week.
+   */
+  extra: ChoreExtra[];
+}
+/**
+ * ChoreTripDay is one day of the week.
+ */
+export interface ChoreTripDay {
+  day: string;
+  /**
+   * Away is the active people away that day; a trip for everyone lists them all.
+   */
+  away: number /* int64 */[];
+  /**
+   * Jobs are the jobs that fall on the day, in job order.
+   */
+  jobs: ChoreWeekJob[];
+}
+/**
+ * ChoreWeekJob is one job on one day.
+ */
+export interface ChoreWeekJob {
+  jobId: number /* int64 */;
+  title: string;
+  /**
+   * OwnerID is the job's owner; left out for a job up for grabs.
+   */
+  ownerId?: number /* int64 */;
+  /**
+   * DoerID is who does it that day after trips; left out when it is excused
+   * or a grab nobody has taken.
+   */
+  doerId?: number /* int64 */;
+  isExcused: boolean;
+  /**
+   * IsHandedOver is true when a trip handed it to DoerID.
+   */
+  isHandedOver: boolean;
+}
+/**
+ * ChoreExtra is the jobs a person does for someone who is away over a week,
+ * and the stars they earn.
+ */
+export interface ChoreExtra {
+  personId: number /* int64 */;
+  jobs: number /* int */;
+  stars: number /* int */;
 }
 
 //////////

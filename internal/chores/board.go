@@ -61,8 +61,13 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 		return wire.ChoresBoard{}, err
 	}
 
+	defaultStars, err := s.defaultStars(ctx)
+	if err != nil {
+		return wire.ChoresBoard{}, err
+	}
 	out := wire.ChoresBoard{
-		Date: date.String(), WeekStart: monday.String(), WeekEnd: sunday.String(), MonthStart: date.MonthStart().String(),
+		DefaultStars: defaultStars,
+		Date:         date.String(), WeekStart: monday.String(), WeekEnd: sunday.String(), MonthStart: date.MonthStart().String(),
 		People: []wire.ChorePerson{}, Grabs: []wire.ChoreItem{}, Days: make([]wire.ChoreDay, 0, 7),
 	}
 	byPerson := map[int64]*wire.ChorePerson{}
@@ -134,6 +139,17 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 		out.Days = append(out.Days, d)
 	}
 	return out, nil
+}
+
+// defaultStars is what a new weekly job is worth by the star rules: the value
+// a job form starts from. A job's own stars are always sent with it; the rules
+// are a parent's to read, so the wall learns this one number here.
+func (s *Service) defaultStars(ctx context.Context) (int, error) {
+	rules, err := s.deps.DB.StarsRules(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("chores: %w", err)
+	}
+	return rules.StarsPerWeeklyJob, nil
 }
 
 // Key names the to-do source.

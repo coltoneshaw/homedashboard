@@ -751,6 +751,29 @@
         ],
         "type": "object"
       },
+      "ChoreExtra": {
+        "additionalProperties": false,
+        "properties": {
+          "jobs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "jobs",
+          "stars"
+        ],
+        "type": "object"
+      },
       "ChoreFamily": {
         "additionalProperties": false,
         "properties": {
@@ -1266,6 +1289,40 @@
         ],
         "type": "object"
       },
+      "ChoreTripDay": {
+        "additionalProperties": false,
+        "properties": {
+          "away": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreWeekJob"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "away",
+          "jobs"
+        ],
+        "type": "object"
+      },
       "ChoreTripInput": {
         "additionalProperties": false,
         "properties": {
@@ -1323,6 +1380,39 @@
         ],
         "type": "object"
       },
+      "ChoreTripWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreTripDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "extra": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreExtra"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "weekStart": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekStart",
+          "days",
+          "extra"
+        ],
+        "type": "object"
+      },
       "ChoreTrips": {
         "additionalProperties": false,
         "properties": {
@@ -1364,6 +1454,39 @@
         ],
         "type": "object"
       },
+      "ChoreWeekJob": {
+        "additionalProperties": false,
+        "properties": {
+          "doerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isExcused": {
+            "type": "boolean"
+          },
+          "isHandedOver": {
+            "type": "boolean"
+          },
+          "jobId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ownerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobId",
+          "title",
+          "isExcused",
+          "isHandedOver"
+        ],
+        "type": "object"
+      },
       "ChoreWinner": {
         "additionalProperties": false,
         "properties": {
@@ -1397,6 +1520,12 @@
               "array",
               "null"
             ]
+          },
+          "defaultStars": {
+            "format": "int64",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
           },
           "family": {
             "$ref": "#/components/schemas/ChoreFamily"
@@ -1444,7 +1573,8 @@
           "people",
           "grabs",
           "days",
-          "isMoreForParents"
+          "isMoreForParents",
+          "defaultStars"
         ],
         "type": "object"
       },
@@ -11117,6 +11247,63 @@
           "calendar",
           "people"
         ]
+      }
+    },
+    "/chores/trips/week": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEach day of a Monday to Sunday week: who is away and each job that falls on the day with who does it. A weekly job falls on its due weekday (Sunday with none), a monthly one on the month's last day, a one-off on its day. A day that is not a Monday is snapped to its Monday. Extra is what each stand-in picks up.",
+        "operationId": "get-chore-trips-week",
+        "parameters": [
+          {
+            "description": "Any day of the week. This week when left out; the answer's weekStart is its Monday.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "Any day of the week. This week when left out; the answer's weekStart is its Monday.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreTripWeek"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A week of who does what after trips",
+        "tags": [
+          "Chores"
+        ],
+        "x-module": "chores"
       }
     },
     "/chores/trips/{id}": {

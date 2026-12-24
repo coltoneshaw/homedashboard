@@ -88,11 +88,28 @@ func (a away) dutyOf(j *job, day dates.Date) duty {
 	return d
 }
 
-// awayIn loads the trips that touch from to to.
+// awayIn loads the trips that touch from to to. A job handed to a stand-in who
+// has left the family is excused: the one place that is decided, so the real
+// day, the board and the Travel week agree.
 func (s *Service) awayIn(ctx context.Context, q store.Querier, from, to dates.Date) (away, error) {
 	trips, err := listTrips(ctx, q, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("chores: %w", err)
+	}
+	family, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return nil, fmt.Errorf("chores: %w", err)
+	}
+	here := map[int64]bool{}
+	for i := range family {
+		here[family[i].ID] = true
+	}
+	for i := range trips {
+		for k := range trips[i].Jobs {
+			if id := trips[i].Jobs[k].StandInID; id != nil && !here[*id] {
+				trips[i].Jobs[k].StandInID = nil
+			}
+		}
 	}
 	return trips, nil
 }

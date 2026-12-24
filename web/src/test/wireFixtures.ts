@@ -1184,6 +1184,7 @@ export function choresBoard(overrides: Partial<ChoresBoard> = {}): ChoresBoard {
     grabs: [],
     days: [],
     isMoreForParents: false,
+    defaultStars: 1,
     ...overrides,
   };
 }
