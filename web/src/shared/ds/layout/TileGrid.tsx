@@ -188,22 +188,28 @@ function useWants(
   useLayoutEffect(() => {
     const inner = grid.current;
     if (!inner || row <= 0) return undefined;
+    // The need each list last said, once acted on: read again (another list
+    // wrote, the list has not measured at its new size yet), it asks for nothing.
+    const counted = new WeakMap<HTMLElement, string>();
     const read = () => {
       const granted = held.current;
+      const asks: Record<number, number> = {};
+      for (const [at, tile] of sizedTiles(inner).entries()) {
+        if (tile.dataset['grows'] !== undefined) continue;
+        let lack = 0;
+        for (const list of tile.querySelectorAll<HTMLElement>('[data-need]')) {
+          const need = list.dataset['need'] ?? '';
+          if (counted.get(list) === need) continue;
+          counted.set(list, need);
+          lack = Math.max(lack, Number(need) || 0);
+        }
+        if (lack > 0) asks[at] = (granted[at] ?? 0) + Math.ceil(lack / row - 0.01);
+      }
       setWants((before) => {
         const kept = before.key === key ? before.rows : {};
         const next: Record<number, number> = { ...kept };
-        for (const [at, tile] of sizedTiles(inner).entries()) {
-          if (tile.dataset['grows'] !== undefined) continue;
-          const lack = Math.max(
-            0,
-            ...[...tile.querySelectorAll<HTMLElement>('[data-need]')].map(
-              (list) => Number(list.dataset['need']) || 0,
-            ),
-          );
-          if (lack <= 0) continue;
-          const more = Math.ceil(lack / row - 0.01);
-          next[at] = Math.max(next[at] ?? 0, (granted[at] ?? 0) + more);
+        for (const [at, rows] of Object.entries(asks)) {
+          next[Number(at)] = Math.max(next[Number(at)] ?? 0, rows);
         }
         const isSame = before.key === key && JSON.stringify(next) === JSON.stringify(kept);
         return isSame ? before : { key, rows: next };

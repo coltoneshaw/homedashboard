@@ -18,7 +18,8 @@ export type Shape = TileSize | { cols: number; rows: number };
 const spanOf = (shape: Shape) => (typeof shape === 'string' ? tileSpan(shape) : shape);
 
 /**
-Where each tile lands, as the first row it is on and how many rows it takes,
+Where each tile lands, as the first row it is on, how many rows it takes and
+its first column,
 packed the way the grid packs them (row by row, each tile in the first place
 it fits, a gap filled by a later small tile). A tile wider than the grid
 takes the whole row.
@@ -26,7 +27,7 @@ takes the whole row.
 export function packPlaces(
   sizes: readonly Shape[],
   columns: number,
-): { row: number; rows: number }[] {
+): { row: number; rows: number; col: number }[] {
   const across = Math.max(1, Math.floor(columns));
   const taken: boolean[][] = [];
   const isFree = (row: number, col: number, wide: number, tall: number) => {
@@ -35,7 +36,7 @@ export function packPlaces(
     }
     return true;
   };
-  const places: { row: number; rows: number }[] = [];
+  const places: { row: number; rows: number; col: number }[] = [];
   for (const size of sizes) {
     const span = spanOf(size);
     const wide = Math.min(span.cols, across);
@@ -48,7 +49,7 @@ export function packPlaces(
           const line = (taken[r] ??= []);
           for (let c = col; c < col + wide; c++) line[c] = true;
         }
-        places.push({ row, rows: tall });
+        places.push({ row, rows: tall, col });
         isPlaced = true;
       }
     }
@@ -352,17 +353,16 @@ function layoutOf(room: Room, shapes: readonly Shape[], rows: 'content' | 'fixed
   const bottom = Math.max(0, ...places.map((place) => place.row + place.rows));
   const fitted = rowsFor(room, shapes, rows);
   const pages = fitted.scrolls ? pagesOf(fitted.rests, fitted.height, room, places).length : 1;
-  return { bottom, scrolls: fitted.scrolls, pages };
+  return { bottom, scrolls: fitted.scrolls, pages, places, height: fitted.height };
 }
 
 /**
 Rows a tile that left rows out takes past its shape, up to what it asks
-for (`wants`: rows by place), one at a time, only where the board has the room: a board on one page packs to
-no more rows than before (the tile takes a free cell under it), and a board
-of pages is no more pages than before (the tiles after it may move to a
-later page, whole, in their order). Never past the rows a page shows
-(`most`). So a list over an empty cell grows into it, and a board with no
-free cell keeps every tile as it was.
+for (`wants`: rows by place), one at a time, only into free cells under it:
+no other tile moves, the board packs to no more rows or pages, and no row is
+shorter than before. Never past the rows a page shows (`most`). Tiles ask in
+place order, so where two want the same room the earlier one takes it. A
+board with no free cell keeps every tile as it was.
 */
 export function claimRows({
   room,
@@ -380,14 +380,24 @@ export function claimRows({
   const before = layoutOf(room, shapes, rows);
   const hasRoom = (next: readonly Shape[]) => {
     const after = layoutOf(room, next, rows);
-    return before.scrolls
-      ? after.scrolls && after.pages <= before.pages
-      : !after.scrolls && after.bottom <= before.bottom;
+    return (
+      after.height >= before.height &&
+      after.scrolls === before.scrolls &&
+      after.pages <= before.pages &&
+      after.bottom <= before.bottom &&
+      after.places.every((place, at) => {
+        const was = before.places[at];
+        return at === claimant || (place.row === was?.row && place.col === was.col);
+      })
+    );
   };
   let current = shapes.map((shape) => spanOf(shape));
   const claims: Record<number, number> = {};
-  for (const [place, asked] of Object.entries(wants)) {
+  let claimant = -1;
+  const order = Object.entries(wants).toSorted(([a], [b]) => Number(a) - Number(b));
+  for (const [place, asked] of order) {
     const at = Number(place);
+    claimant = at;
     const taller = (from: typeof current) =>
       from.map((each, place) => (place === at ? { cols: each.cols, rows: each.rows + 1 } : each));
     let next = taller(current);

@@ -1,3 +1,5 @@
+import { act, waitFor } from '@testing-library/react';
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import type { TileSize } from './tileSize';
@@ -182,5 +184,88 @@ describe('a board that fits its window', () => {
     );
     expect(container.querySelector('[data-board]')?.hasAttribute('data-arranging')).toBe(true);
     expect(getByText('2 pages')).toBeInTheDocument();
+  });
+});
+
+/**
+A board whose tiles are sized, the second holding a list that says how many
+px it lacks (data-need), as useFitting writes it.
+*/
+function ListBoard({ sizes, need }: { sizes: readonly TileSize[]; need?: string | undefined }) {
+  return (
+    <TileGrid fits rows="fit" most={6} sizes={sizes}>
+      {sizes.map((size, at) => (
+        <div key={at} data-sized="" data-testid={`tile ${String(at + 1)}`}>
+          {at === 1 ? <div data-testid="list" {...(need && { 'data-need': need })} /> : null}
+        </div>
+      ))}
+    </TileGrid>
+  );
+}
+
+/**
+ListBoard with props the test changes in place, as a board's tiles change.
+*/
+const board: { set?: (shown: { sizes: readonly TileSize[]; need?: string }) => void } = {};
+function Changing({ start }: { start: { sizes: readonly TileSize[]; need?: string } }) {
+  const [shown, setShown] = useState(start);
+  useEffect(() => {
+    board.set = setShown;
+  }, []);
+  return <ListBoard sizes={shown.sizes} need={shown.need} />;
+}
+
+const claimOf = (tile: HTMLElement) => tile.style.getPropertyValue('--claim-rows') || undefined;
+
+describe('a tile whose list lacks room takes the free cell under it', () => {
+  // Four columns: a 1x3, then three 1x1s beside it, so each 1x1 has two free
+  // cells under it. Three rows share 640px: 205px a row, 217 with its gap.
+  const sizes: TileSize[] = ['1x3', '1x1', '1x1', '1x1'];
+
+  it('takes the rows that cover the lack, once, and keeps them while the room stays', async () => {
+    const { getByTestId } = renderUi(<Changing start={{ sizes, need: '150' }} />);
+    const tile = getByTestId('tile 2');
+    await waitFor(() => {
+      expect(claimOf(tile)).toBe('2');
+    });
+    // The list measures again at its new size: it lacks nothing now, and
+    // writes no need. The tile keeps its row; it is not raised again.
+    const list = getByTestId('list');
+    act(() => {
+      delete list.dataset['need'];
+    });
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done));
+    });
+    expect(claimOf(tile)).toBe('2');
+    // Fewer items: still kept while the room and the tiles stay the same.
+    act(() => {
+      board.set?.({ sizes });
+    });
+    expect(claimOf(getByTestId('tile 2'))).toBe('2');
+    // The tiles change: asked afresh, and nothing lacks.
+    act(() => {
+      board.set?.({ sizes: ['1x3', '1x1', '1x1'] });
+    });
+    await waitFor(() => {
+      expect(claimOf(getByTestId('tile 2'))).toBeUndefined();
+    });
+  });
+
+  it('never reads a need on top of the rows it was given', async () => {
+    const { getByTestId } = renderUi(<ListBoard sizes={sizes} need="150" />);
+    const tile = getByTestId('tile 2');
+    await waitFor(() => {
+      expect(claimOf(tile)).toBe('2');
+    });
+    // Another list writes its need: this tile's own need is read with the
+    // rows it holds, and asks for no more.
+    act(() => {
+      getByTestId('tile 3').dataset['need'] = '0';
+    });
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done));
+    });
+    expect(claimOf(tile)).toBe('2');
   });
 });

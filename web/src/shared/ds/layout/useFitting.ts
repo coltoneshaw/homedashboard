@@ -60,11 +60,15 @@ export function useFitting<Element extends HTMLElement>(
       const now = `${watched.clientWidth}x${watched.clientHeight} ${String(tile?.clientHeight ?? 0)}`;
       if (now === size.current) return;
       size.current = now;
+      // A lack measured at the old size is not this size's: TileGrid must not
+      // add it to rows the tile was just given. The pass writes it again.
+      delete box.dataset['need'];
       setFit({ signature, level: 0, shown: null });
     });
     observer.observe(watched);
     if (tile && tile !== watched) observer.observe(tile);
     const stop = afterFonts(() => {
+      delete box.dataset['need'];
       setFit({ signature, level: 0, shown: null });
     });
     return () => {
