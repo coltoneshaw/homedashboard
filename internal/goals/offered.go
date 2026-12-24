@@ -97,6 +97,8 @@ func typeOf(o home.GoalOffer) (types.Type, error) {
 		}
 	case score.ShapeLevel:
 		t.Fixed.Aggregate = kit.Ptr(score.Aggregate(orWord(o.Aggregate, home.GoalLatest)))
+	case score.ShapeSteps, score.ShapeDate:
+		// home.ValidGoalOffer allows only a total or a level.
 	}
 	if len(o.Frames) > 0 {
 		t.Frames = nil

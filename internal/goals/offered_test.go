@@ -55,8 +55,9 @@ func TestOfferedTypesAreListedWhileTheirModuleIsOn(t *testing.T) {
 	t.Parallel()
 	g := newGarden(t, march10)
 	keys := func() []string {
-		var out []string
-		for _, typ := range read[wire.GoalTypeList](t, g.wall(t), "/api/v1/goal-types").Types {
+		list := read[wire.GoalTypeList](t, g.wall(t), "/api/v1/goal-types").Types
+		out := make([]string, 0, len(list))
+		for _, typ := range list {
 			out = append(out, typ.Key)
 		}
 		return out
@@ -127,28 +128,46 @@ func TestMakeAGoalFromAnOfferRefusals(t *testing.T) {
 		sentence string
 	}{
 		{"its module is off", (*garden).asParent, nil, true, http.StatusConflict, "Switch that module on to make this goal."},
-		{"an offer only parents may see, until the platform can write its rule", (*garden).asParent,
+		{
+			"an offer only parents may see, until the platform can write its rule", (*garden).asParent,
 			func(b *wire.GoalNew) { b.TypeKey, b.Picked, b.Frame, b.Period = spend, nil, "repeating", "month" },
-			false, http.StatusConflict, "That goal is not ready yet."},
-		{"a required field left out", (*garden).asParent, func(b *wire.GoalNew) { b.Picked = nil }, false,
-			http.StatusUnprocessableEntity, "Pick Plant."},
-		{"a field it does not have", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["pot"] = []string{"big"} }, false,
-			http.StatusUnprocessableEntity, "That goal type has no such field."},
-		{"two of a field of one", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["plant"] = []string{"fern", "gone"} }, false,
-			http.StatusUnprocessableEntity, "Pick one Plant."},
-		{"a value that is not a choice", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["plant"] = []string{"rose"} }, false,
-			http.StatusUnprocessableEntity, "That is not one of the choices for Plant."},
-		{"a value of control marks only", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["plant"] = []string{"\u202e\x00"} }, false,
-			http.StatusUnprocessableEntity, "A picked value is empty or too long."},
-		{"too much picked", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["plant"] = slices.Repeat([]string{"fern"}, 700) }, false,
-			http.StatusUnprocessableEntity, "That is too much to pick."},
-		{"a pick the module cannot read", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["plant"] = []string{"gone"} }, false,
-			http.StatusUnprocessableEntity, "That plant is no longer here."},
+			false, http.StatusConflict, "That goal is not ready yet.",
+		},
+		{
+			"a required field left out", (*garden).asParent, func(b *wire.GoalNew) { b.Picked = nil }, false,
+			http.StatusUnprocessableEntity, "Pick Plant.",
+		},
+		{
+			"a field it does not have", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["pot"] = []string{"big"} }, false,
+			http.StatusUnprocessableEntity, "That goal type has no such field.",
+		},
+		{
+			"two of a field of one", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["plant"] = []string{"fern", "gone"} }, false,
+			http.StatusUnprocessableEntity, "Pick one Plant.",
+		},
+		{
+			"a value that is not a choice", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["plant"] = []string{"rose"} }, false,
+			http.StatusUnprocessableEntity, "That is not one of the choices for Plant.",
+		},
+		{
+			"a value of control marks only", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["plant"] = []string{"\u202e\x00"} }, false,
+			http.StatusUnprocessableEntity, "A picked value is empty or too long.",
+		},
+		{
+			"too much picked", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["plant"] = slices.Repeat([]string{"fern"}, 700) }, false,
+			http.StatusUnprocessableEntity, "That is too much to pick.",
+		},
+		{
+			"a pick the module cannot read", (*garden).asParent, func(b *wire.GoalNew) { b.Picked["plant"] = []string{"gone"} }, false,
+			http.StatusUnprocessableEntity, "That plant is no longer here.",
+		},
 		{"a number for people the offer does not keep", (*garden).asParent, func(b *wire.GoalNew) {
 			b.Audience, b.Tracking = "people", "each"
 		}, false, http.StatusUnprocessableEntity, "That goal type does not keep a number for that."},
-		{"a pick on a built-in type", (*garden).asParent, func(b *wire.GoalNew) { b.TypeKey = "count" }, false,
-			http.StatusUnprocessableEntity, "Only a goal that follows another screen takes a pick."},
+		{
+			"a pick on a built-in type", (*garden).asParent, func(b *wire.GoalNew) { b.TypeKey = "count" }, false,
+			http.StatusUnprocessableEntity, "Only a goal that follows another screen takes a pick.",
+		},
 		{"a kid", func(g *garden) *apitest.Client { return g.env.AsPerson(g.t, g.fi.ID) }, nil, false, http.StatusForbidden, ""},
 		{"the wall with nobody on it", func(g *garden) *apitest.Client { return g.wall(g.t) }, nil, false, http.StatusForbidden, ""},
 		{"a write token", func(g *garden) *apitest.Client { return g.env.AsService(g.t, "write") }, nil, false, http.StatusForbidden, ""},
@@ -209,7 +228,8 @@ func TestChoicesAndCheckReaders(t *testing.T) {
 			}
 			got := apitest.Decode[wire.GoalChoiceList](t, resp).Choices
 			want := []wire.GoalChoice{
-				{Value: "fern", Label: "Fern", Thing: "plants.plant.fern"}, {Value: "gone", Label: "Gone"},
+				{Value: "fern", Label: "Fern", Thing: "plants.plant.fern"},
+				{Value: "gone", Label: "Gone"},
 				{Value: "cactus", Label: "Secret cactus", Group: "Indoors", Thing: "plants.plant.cactus"},
 			}
 			if !slices.Equal(got, want) {
@@ -357,14 +377,30 @@ func TestTheJobCopiesWhatTheModuleAnswers(t *testing.T) {
 		want     map[string]int64
 		events   int
 	}{
-		{"two readings are written", []home.GoalReading{reading("a", march1, 2), reading("b", march2, 3)},
-			map[string]int64{"a 2027-03-01": 2000, "b 2027-03-02": 3000}, 1},
-		{"read again, nothing changes", []home.GoalReading{reading("a", march1, 2), reading("b", march2, 3)},
-			map[string]int64{"a 2027-03-01": 2000, "b 2027-03-02": 3000}, 0},
-		{"a changed reading is changed in place", []home.GoalReading{reading("a", march3, 5), reading("b", march2, 3)},
-			map[string]int64{"a 2027-03-03": 5000, "b 2027-03-02": 3000}, 1},
-		{"a vanished reading is voided", []home.GoalReading{reading("a", march3, 5)},
-			map[string]int64{"a 2027-03-03": 5000}, 1},
+		{
+			"two readings are written",
+			[]home.GoalReading{reading("a", march1, 2), reading("b", march2, 3)},
+			map[string]int64{"a 2027-03-01": 2000, "b 2027-03-02": 3000},
+			1,
+		},
+		{
+			"read again, nothing changes",
+			[]home.GoalReading{reading("a", march1, 2), reading("b", march2, 3)},
+			map[string]int64{"a 2027-03-01": 2000, "b 2027-03-02": 3000},
+			0,
+		},
+		{
+			"a changed reading is changed in place",
+			[]home.GoalReading{reading("a", march3, 5), reading("b", march2, 3)},
+			map[string]int64{"a 2027-03-03": 5000, "b 2027-03-02": 3000},
+			1,
+		},
+		{
+			"a vanished reading is voided",
+			[]home.GoalReading{reading("a", march3, 5)},
+			map[string]int64{"a 2027-03-03": 5000},
+			1,
+		},
 	} {
 		g.plants.set(liters, step.readings...)
 		poke()
@@ -488,7 +524,7 @@ func TestAFedEntrySupersedesTheClosestHandEntry(t *testing.T) {
 			g := newGarden(t, march10)
 			box := goals.AContainer(t, g.db)
 			made := g.makeFed(t, aFedGoal(box.ID, tc.key))
-			var hand []int64
+			hand := make([]int64, 0, len(tc.hand))
 			for _, v := range tc.hand {
 				body := wire.GoalEntryLog{TrackID: made.Tracks[0].TrackID, On: march2.String(), ValueMilli: v}
 				resp := send(t, g.parent(t), http.MethodPost, fmt.Sprintf("/api/v1/goals/%d/entries", made.ID), body)

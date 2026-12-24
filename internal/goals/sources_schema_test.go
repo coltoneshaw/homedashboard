@@ -17,19 +17,25 @@ func TestGoalSourceSchemaRefusesBadRows(t *testing.T) {
 	top := aContainer(t, db)
 	fed := aHabit(t, db, placedIn(top))
 	other := aHabit(t, db, placedIn(top))
-	src, err := insertSource(ctx, db, sourceRow{GoalID: fed.Goal.ID, OfferKey: "plants.waterings", Module: "plants",
-		Picked: []byte(`{"plant":["fern"]}`), ReadsFrom: fixtureDay}, at)
+	src, err := insertSource(ctx, db, sourceRow{
+		GoalID: fed.Goal.ID, OfferKey: "plants.waterings", Module: "plants",
+		Picked: []byte(`{"plant":["fern"]}`), ReadsFrom: fixtureDay,
+	}, at)
 	if err != nil {
 		t.Fatal(err)
 	}
-	otherSrc, err := insertSource(ctx, db, sourceRow{GoalID: other.Goal.ID, OfferKey: "plants.waterings", Module: "plants",
-		Picked: []byte(`{}`), ReadsFrom: fixtureDay}, at)
+	otherSrc, err := insertSource(ctx, db, sourceRow{
+		GoalID: other.Goal.ID, OfferKey: "plants.waterings", Module: "plants",
+		Picked: []byte(`{}`), ReadsFrom: fixtureDay,
+	}, at)
 	if err != nil {
 		t.Fatal(err)
 	}
 	track := fed.Tracks[0].ID
-	one, err := insertFedEntry(ctx, db, entryRow{GoalID: fed.Goal.ID, TrackID: track, OnDate: fixtureDay,
-		ValueMilli: quantity.Scale, Detail: []byte(`{}`), SourceID: &src.ID, SourceRef: "fern:1"}, at)
+	one, err := insertFedEntry(ctx, db, entryRow{
+		GoalID: fed.Goal.ID, TrackID: track, OnDate: fixtureDay,
+		ValueMilli: quantity.Scale, Detail: []byte(`{}`), SourceID: &src.ID, SourceRef: "fern:1",
+	}, at)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -254,7 +254,8 @@ func (c *copier) copy(ctx context.Context, readings []home.GoalReading, from, to
 			counts.Changed++
 		}
 	}
-	for key, old := range have {
+	for key := range have {
+		old := have[key]
 		if answered[key] || !old.OnDate.Between(from, to) {
 			continue
 		}
@@ -274,9 +275,10 @@ func (c *copier) copy(ctx context.Context, readings []home.GoalReading, from, to
 // trackFor is the live track a reading for a person goes on: the person's
 // own, or the goal's one shared or household number for the zero id.
 func (c *copier) trackFor(personID int64) (trackRow, bool) {
-	for _, t := range c.tracks {
+	for i := range c.tracks {
+		t := &c.tracks[i]
 		if (t.PersonID == nil && personID == 0) || (t.PersonID != nil && *t.PersonID == personID) {
-			return t, true
+			return *t, true
 		}
 	}
 	return trackRow{}, false

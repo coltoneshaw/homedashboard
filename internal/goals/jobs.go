@@ -111,8 +111,13 @@ func sourceFacts(byKey map[string]readCounts, failedBy map[string]int) []kit.Fac
 			word string
 			n    int
 		}{
-			{"written", c.Written}, {"changed", c.Changed}, {"voided", c.Voided}, {"superseded", c.Superseded},
-			{"restored", c.Restored}, {"skipped", c.Skipped}, {"failed", failedBy[k]},
+			{"written", c.Written},
+			{"changed", c.Changed},
+			{"voided", c.Voided},
+			{"superseded", c.Superseded},
+			{"restored", c.Restored},
+			{"skipped", c.Skipped},
+			{"failed", failedBy[k]},
 		} {
 			if f.n > 0 {
 				out = append(out, kit.Count(k+" "+f.word, f.n))
