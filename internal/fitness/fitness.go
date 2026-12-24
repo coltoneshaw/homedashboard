@@ -105,6 +105,16 @@ func canSee(people []store.Person, personID int64) bool {
 	return slices.ContainsFunc(people, func(p store.Person) bool { return p.ID == personID })
 }
 
+// peopleIDs are the ids of the people a reader may see: what a query is
+// bounded to, so it never reads anyone else's rows.
+func peopleIDs(people []store.Person) []int64 {
+	ids := make([]int64, 0, len(people))
+	for i := range people {
+		ids = append(ids, people[i].ID)
+	}
+	return ids
+}
+
 // plainText is a name or title as one line a person reads: control and
 // format characters (newline, tab, bidi overrides, zero width) and NUL are
 // dropped, then it is trimmed. The caller then checks its length.
