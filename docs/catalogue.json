@@ -768,6 +768,31 @@
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
+        },
+        {
+          "id": "fitness.next",
+          "name": "Next session",
+          "sizes": [
+            "2x2",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "fitness.lift",
+          "name": "One lift",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [

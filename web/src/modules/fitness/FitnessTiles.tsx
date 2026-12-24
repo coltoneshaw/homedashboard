@@ -47,7 +47,13 @@ interface PersonTileProperties {
 One parent's tile on the week the server sent. A parent the reader is not
 sent draws the quiet tile and nothing about them.
 */
-function PersonTile({ personId, label, emptyTitle, isEmpty, children }: PersonTileProperties) {
+export function PersonTile({
+  personId,
+  label,
+  emptyTitle,
+  isEmpty,
+  children,
+}: PersonTileProperties) {
   const week = useFitnessWeek();
   const who = useFamily().people.find((person) => person.id === personId);
   const find = (data: FitnessWeek) => data.people.find((person) => person.personId === personId);

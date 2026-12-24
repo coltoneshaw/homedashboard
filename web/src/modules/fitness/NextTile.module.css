@@ -1,0 +1,8 @@
+/* A lift in the Next table: its name takes the room, the two weights stand right. */
+.liftRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--mantine-spacing-md);
+  align-items: baseline;
+  padding-block: var(--mantine-spacing-xs);
+}
