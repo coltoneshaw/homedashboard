@@ -128,7 +128,7 @@ describe('MoneyAdmin', () => {
         api: { 'GET /money/categories': () => ({ categories: [moneyCategoryKind()] }) },
       });
       await screen.findByRole('rowheader', { name: 'Groceries' });
-      expect(screen.queryByText('Looks like a sinking fund')).not.toBeInTheDocument();
+      expect(screen.queryByText('Might be building up')).not.toBeInTheDocument();
     });
   });
 

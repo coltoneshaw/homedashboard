@@ -1,4 +1,5 @@
 import { Stack } from '@mantine/core';
+import { useElementSize } from '@mantine/hooks';
 import { WidgetTile } from '@/shared/board';
 import { Figure, limitFill, MarkRow, Text } from '@/shared/ds';
 import type { MoneyFlow } from '@/lib/wire';
@@ -23,12 +24,19 @@ function monthMarks(flow: MoneyFlow) {
 }
 
 /**
+The room the months need under the bar: below this the tile keeps its share
+and amounts whole and leaves the months out, so nothing is cut at the foot.
+*/
+const ROOM_FOR_MONTHS = 170;
+
+/**
 This month's money out against its money in, as the server worked it out:
 a share, the months kept, and for a parent the amounts. A reader the server
 sent no flow draws nothing here, not even an empty box.
 */
 export function FlowTile() {
   const budget = useBudget();
+  const { ref, height } = useElementSize<HTMLDivElement>();
   return (
     <WidgetTile label="Money in and out" owner="family" query={budget}>
       {(data) => {
@@ -37,7 +45,7 @@ export function FlowTile() {
         const percent = flow.inOutPercent;
         const { inCents, outCents } = flow;
         return (
-          <Stack gap="sm" flex={1} justify="space-between">
+          <Stack ref={ref} gap="sm" flex={1} mih={0} justify="space-between">
             <Big
               value={`${percent}%`}
               small={percent > 100 ? 'out against 100 in' : 'of what came in went out'}
@@ -53,7 +61,7 @@ export function FlowTile() {
                 color={limitFill(percent)}
                 label={`${percent} percent of the money in has gone out`}
               />
-              {flow.months.length > 1 ? (
+              {flow.months.length > 1 && height >= ROOM_FOR_MONTHS ? (
                 <MarkRow marks={monthMarks(flow)} label="Months that spent less than came in" />
               ) : null}
             </Stack>

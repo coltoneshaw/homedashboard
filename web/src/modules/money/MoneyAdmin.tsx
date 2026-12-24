@@ -37,7 +37,7 @@ function Suggestions({ categories }: { categories: readonly MoneyCategoryKind[] 
   if (quiet.length === 0) return null;
   return (
     <Stack gap="xs">
-      <Title order={3}>Looks like a sinking fund</Title>
+      <Title order={3}>Might be building up</Title>
       {quiet.map((category) => (
         <Panel key={category.id} kind="fill" p="md">
           <Group justify="space-between" wrap="wrap" gap="sm">
