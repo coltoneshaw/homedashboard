@@ -10,6 +10,7 @@ import type { Notice, NoticeList, Session } from '@/lib/wire';
 import { startLeaving } from './leaving';
 import { PinAsk } from './PinAsk';
 import { Screen } from './Screen';
+import { readHere } from './useHere';
 import { seenAs, useStartPin } from './useSession';
 
 /**
@@ -419,4 +420,50 @@ describe('the same person with another role', () => {
       isDropped ? undefined : ['for a parent'],
     );
   });
+});
+
+describe("a kid's PIN running out", () => {
+  it.each(times)(
+    'leaves nothing of theirs on the screen or for whoever is next, with $times',
+    async ({ client }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const wall = wallServer('held', 'wall');
+      const rendered = renderUi(
+        <Screen active="/today" header={<PageBar title="Today" />}>
+          <Text>Alex&apos;s page</Text>
+          <Pad name="Wren" personId={4} />
+        </Screen>,
+        { route: '/today', ...client() },
+      );
+      // Fi signs in by her face, so the screen holds that it opened her session.
+      const dock = within(await screen.findByRole('navigation', { name: 'Screens' }));
+      await userEvent.click(await dock.findByRole('button', { name: 'Fi' }));
+      const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
+      for (const digit of '2580')
+        await userEvent.click(within(pad).getByRole('button', { name: digit }));
+      expect(await screen.findByText(fiOnly.title)).toBeVisible();
+      expect(readHere().openedForId).toBe(3);
+      rendered.client.setQueryData(unseen, { for: 'fi' });
+      await pinRunsOut(wall);
+      // Her answers are gone, drawn or not, and the screen no longer holds her.
+      await waitFor(() => {
+        expect(screen.queryByText(fiOnly.title)).toBeNull();
+      });
+      expect(rendered.client.getQueryData(unseen)).toBeUndefined();
+      expect(readHere()).toMatchObject({
+        openedForId: undefined,
+        actingForId: undefined,
+        faceKidId: undefined,
+      });
+      expect(dock.queryByRole('button', { name: 'Signed in: Fi' })).toBeNull();
+      // Wren next, her own answer still on its way: nothing of Fi's shows meanwhile.
+      await tapPin('Wren', '1357');
+      await waitFor(() => {
+        expect(wall.who).toBe('wren');
+      });
+      expect(await dock.findByRole('button', { name: 'Signed in: Wren' })).toBeVisible();
+      expect(screen.queryByText(fiOnly.title)).toBeNull();
+      expect(rendered.client.getQueryData(unseen)).toBeUndefined();
+    },
+  );
 });
