@@ -1,5 +1,6 @@
 import { IconHome } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
+import { HouseAdmin } from './HouseAdmin';
 import { HousePage } from './HousePage';
 import {
   aroundWidget,
@@ -20,4 +21,12 @@ export const houseModule = defineModule({
   routes: [{ path: '/house', Component: HousePage }],
   widgets: [lightsWidget, scenesWidget, speakersWidget, camerasWidget, aroundWidget],
   sheets: [lightsSheet],
+  admin: [
+    {
+      path: 'things',
+      label: 'Needs a PIN',
+      about: 'Which things in the house ask for a parent’s PIN.',
+      Component: HouseAdmin,
+    },
+  ],
 });
