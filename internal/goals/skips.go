@@ -100,9 +100,10 @@ func waitsOn(g *scoredGoal, t *scoredTrack, v *view, day dates.Date) []int64 {
 	return out
 }
 
-// isAwayOn reports whether Chores says a person was away on a day.
+// isAwayOn reports whether Chores says a person was away on a day: a trip of
+// their own or the household's.
 func isAwayOn(travel []home.Travel, personID int64, day dates.Date) bool {
-	return slices.ContainsFunc(travel, func(tr home.Travel) bool { return tr.PersonID == personID && day.Between(tr.From, tr.To) })
+	return slices.ContainsFunc(travel, func(tr home.Travel) bool { return tr.Includes(personID, day) })
 }
 
 // allSkips is what the kernel is handed for a track: its skips and its time
