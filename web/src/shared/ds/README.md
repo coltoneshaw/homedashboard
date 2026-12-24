@@ -4,18 +4,18 @@ Everything a wall screen is drawn with. Screens import from `@/shared/ds` and
 nowhere deeper (lint-enforced), and every part is shown with its usage at
 `/design`.
 
-| Folder      | What is in it                                                                                                                                                                                                              |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                    |
-| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                       |
-| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                         |
-| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                  |
-| `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                 |
-| `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                           |
-| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                                                                                          |
-| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow` |
-| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                      |
-| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                              |
+| Folder      | What is in it                                                                                                                                                                                                                            |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                  |
+| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                     |
+| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                                       |
+| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                                |
+| `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                               |
+| `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                         |
+| `calendar/` | `DaySchedule` (a narrow column gets a taller hour and writes a title on two lines with its time), `WeekAgenda` (days wrap into as many columns as hold a whole word), `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar` |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow`               |
+| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                    |
+| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                            |
 
 ## Rules
 
@@ -208,7 +208,7 @@ screen follows.
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
 kinds are text, textarea, secret, color, date, time, select, number, switch,
-people and choices. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
+people, choices and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
 strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
@@ -233,6 +233,31 @@ Not built yet, and where it goes when a module needs it: a **person** (an id). A
 `isShown: (values) => boolean`, on every kind; a field not asked is not
 checked. A form too particular for fields (the PIN pad)
 is a part of its own, not a `Form`.
+
+**A repeated group** (`kind: 'group'`) is a list of rows, each row the same few
+fields: a heading (`label`), a quiet line (`description`), the row's `fields`
+(text, textarea, date, time or select, keyed within the row), a `rowName`
+("step"), `addLabel`, the `blank` row a new one starts as, and `max` with
+`maxNote` (said when the most is reached). The form's value holds the rows as
+an array of plain-word records (declare the row as
+`Record<'text' | 'days', string>`). The row is the list's element type, so a
+field's `key` and `blank` are checked against it. Each row is a
+group named "Step 2" with its fields side by side from 768 wide and stacked
+below, and a "Remove step 2" button; "Add a step" sits after the last row, a
+new row starts blank with the cursor in its first field, and each row's fields
+are checked by their own rules after the first try to send. There is no
+minimum: a group may be empty. A group is not a board setting.
+
+    {
+      kind: 'group', key: 'steps', label: 'Get-ahead steps',
+      description: 'Shown as to-dos on the days before.',
+      rowName: 'step', addLabel: 'Add a step', max: 10, maxNote: 'Ten steps at most',
+      blank: { text: '', days: '0' },
+      fields: [
+        { kind: 'text', key: 'text', label: 'What to do', isRequired: true },
+        { kind: 'select', key: 'days', label: 'Days before', options: ['0', '1', '2'] },
+      ],
+    }
 
 **Many choices** (`kind: 'choices'`) fills a list of strings from `options`
 (`{ value, label, group? }`): one pressable row per option, like the people

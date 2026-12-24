@@ -3,7 +3,6 @@ package meals
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -87,7 +86,7 @@ type stockOutput struct {
 
 func (s *Service) addStock(ctx context.Context, in *addStockInput) (*stockOutput, error) {
 	b := &in.Body
-	name := strings.TrimSpace(b.Name)
+	name := kit.PlainText(b.Name)
 	if name == "" {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("Give it a name."))
 	}

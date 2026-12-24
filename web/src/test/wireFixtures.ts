@@ -600,7 +600,14 @@ export function integrationList(overrides: Partial<IntegrationList> = {}): Integ
 A board nobody has arranged, as the server answers for whoever asked.
 */
 export function board(overrides: Partial<Board> = {}): Board {
-  return { key: 'today', isArranged: false, canArrange: false, items: [], ...overrides };
+  return {
+    key: 'today',
+    isArranged: false,
+    canArrange: false,
+    isLocked: false,
+    items: [],
+    ...overrides,
+  };
 }
 
 // ── Session and settings ────────────────────────────
@@ -1000,7 +1007,16 @@ export function todoList(overrides: Partial<TodoList> = {}): TodoList {
 }
 
 export function todoNotice(overrides: Partial<TodoNotice> = {}): TodoNotice {
-  return { id: 1, type: 'meals.toBuy', title: '2 to buy', count: 2, ...overrides };
+  return {
+    id: 1,
+    type: 'meals.toBuy',
+    module: 'meals',
+    title: '2 to buy',
+    detail: '',
+    level: 'attention',
+    count: 2,
+    ...overrides,
+  };
 }
 
 /**
@@ -1739,6 +1755,7 @@ export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
       },
       { day: 1, percent: 40, categories: [{ id: 'money.category.c-eating', name: 'Eating out' }] },
     ],
+    isMoreForParents: false,
     ...overrides,
   };
 }
