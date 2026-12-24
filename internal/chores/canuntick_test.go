@@ -2,6 +2,7 @@ package chores_test
 
 import (
 	"net/http"
+	"strconv"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -150,4 +151,64 @@ func TestCanUntickIgnoresKidLock(t *testing.T) {
 		t.Fatal("a locked screen with nobody signed in is told no")
 	}
 	apitest.WantStatus(t, apitest.Do(t, c, http.MethodDelete, donePath(k.today, ""), nil), http.StatusLocked)
+}
+
+// sameAsTheRoute holds canUntick to what the un-tick route does for each
+// reader, on a fresh world each: true is a 200, false is a refusal.
+func sameAsTheRoute(t *testing.T, build func(t *testing.T) (*world, int64), readers map[string]func(w *world) *apitest.Client, want map[string]bool) {
+	t.Helper()
+	for name, pick := range readers {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, job := build(t)
+			c := pick(w)
+			got := itemOn(t, w.board(t, c, ""), job).CanUntick
+			if got != want[name] {
+				t.Errorf("canUntick = %v, want %v", got, want[name])
+			}
+			resp := apitest.Do(t, c, http.MethodDelete, donePath(job, ""), nil)
+			if (resp.StatusCode == http.StatusOK) != got {
+				t.Errorf("canUntick %v but the route answered %d", got, resp.StatusCode)
+			}
+			_ = resp.Body.Close()
+		})
+	}
+}
+
+// A job handed to a stand-in, ticked by them, and then the trip is taken
+// away: the row is back in the owner's column but the tick is still the
+// stand-in's. The owner may not take it back; the stand-in and a parent may.
+func TestCanUntickWhenAHandedJobsTripHasEnded(t *testing.T) {
+	t.Parallel()
+	build := func(t *testing.T) (*world, int64) {
+		w := newWorld(t)
+		dogs := w.owned(t, w.fiID, "daily", 2)
+		made := w.trip(t, away(w.fiID, "2026-12-14", "2026-12-15", handTo(dogs, w.wrenID)), http.StatusCreated)
+		tick(t, w.wren, dogs, "", nil, http.StatusOK)
+		apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodDelete, tripsPath+"/"+strconv.FormatInt(made.ID, 10), nil), http.StatusNoContent)
+		return w, dogs
+	}
+	sameAsTheRoute(t, build, map[string]func(w *world) *apitest.Client{
+		"a parent":           func(w *world) *apitest.Client { return w.parent },
+		"the owner, Fi":      func(w *world) *apitest.Client { return w.fi },
+		"the stand-in, Wren": func(w *world) *apitest.Client { return w.wren },
+		"a read token":       func(w *world) *apitest.Client { return w.env.AsService(t, "read") },
+	}, map[string]bool{"a parent": true, "the owner, Fi": false, "the stand-in, Wren": true, "a read token": false})
+}
+
+// A tick whose person has left the family: a parent may still take it back
+// (the route and canUntick agree), a sibling may not.
+func TestCanUntickWhenTheTicksPersonIsGone(t *testing.T) {
+	t.Parallel()
+	build := func(t *testing.T) (*world, int64) {
+		w := newWorld(t)
+		grab := w.grab(t, "weekly", 2)
+		tick(t, w.wren, grab, "", nil, http.StatusOK)
+		w.deactivate(t, w.wrenID)
+		return w, grab
+	}
+	sameAsTheRoute(t, build, map[string]func(w *world) *apitest.Client{
+		"a parent": func(w *world) *apitest.Client { return w.parent },
+		"Fi":       func(w *world) *apitest.Client { return w.fi },
+	}, map[string]bool{"a parent": true, "Fi": false})
 }
