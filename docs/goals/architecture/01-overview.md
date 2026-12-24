@@ -9,7 +9,7 @@ Read this first. The other architecture documents are:
 | [02-model.md](02-model.md) | Shapes, period and rhythm, tracks, entries, revisions, editing rules, skips and time away, put away and do again, every table |
 | [03-scoring.md](03-scoring.md) | The two status rules, streaks, catch-up, skips and time away, thresholds, tone, the kernel |
 | [04-plugin-seam.md](04-plugin-seam.md) | How a module offers things that become goals, the read contract, templates, lifecycle |
-| [05-widgets-and-boards.md](05-widgets-and-boards.md) | Things, the widget catalogue, preseeded boards, "Add a widget", tile settings |
+| [05-widgets-and-boards.md](05-widgets-and-boards.md) | Things, the widget catalog, preseeded boards, "Add a widget", tile settings |
 | [06-people-and-visibility.md](06-people-and-visibility.md) | Who is here, PINs, acting for a kid, who sees what, hide numbers, "More for parents" |
 | [07-backend-and-api.md](07-backend-and-api.md) | Packages, endpoints, wire types, events, audit, migrations from `00029` |
 | [08-shared-platform.md](08-shared-platform.md) | Every platform-agnostic part Goals needs, built first |
