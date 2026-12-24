@@ -134,24 +134,30 @@ func TestAKidArrangingTheirPageKeepsWhatTheyCannotSee(t *testing.T) {
 		t.Errorf("the parent's tile came back as %+v", got.Items[1])
 	}
 
-	// A tile the kid sends under the hidden tile's id gets a fresh one: no
-	// refusal, nothing told.
+	// A tile the kid sends under the hidden tile's id keeps it: the hidden
+	// tile moves aside, which only a parent sees.
 	resp = apitest.Do(t, kid, http.MethodPut, "/api/v1/boards/"+key, wire.BoardInput{Items: []wire.BoardItem{tile("m", "chores.mine")}})
 	apitest.WantStatus(t, resp, http.StatusOK)
-	if got := boardIDs(apitest.Decode[wire.Board](t, resp)); !slices.Equal(got, []string{"m-2"}) {
+	if got := boardIDs(apitest.Decode[wire.Board](t, resp)); !slices.Equal(got, []string{"m"}) {
 		t.Errorf("the kid's tile is %v", got)
 	}
-	if got := boardIDs(readBoard(t, parent, key)); !slices.Equal(got, []string{"m-2", "m"}) {
-		t.Errorf("the parent reads %v", got)
+	got = readBoard(t, parent, key)
+	if !slices.Equal(boardIDs(got), []string{"m", "m-2"}) || got.Items[1].Widget != "money.used" || !bytes.Equal(got.Items[1].Settings, settings) {
+		t.Errorf("the parent reads %+v", got.Items)
 	}
 
-	// Putting it back.
+	// Putting it back keeps the parent's tile; a second time there is
+	// nothing of theirs to put back, as on a page nobody arranged.
 	apitest.WantStatus(t, apitest.Do(t, kid, http.MethodDelete, "/api/v1/boards/"+key, nil), http.StatusNoContent)
 	if got := readBoard(t, kid, key); got.IsArranged || len(got.Items) != 0 || !got.CanArrange {
 		t.Errorf("the kid reads %+v after putting it back, want their starting layout", got)
 	}
-	if got := readBoard(t, parent, key); !got.IsArranged || !slices.Equal(boardIDs(got), []string{"m"}) {
+	if got := readBoard(t, parent, key); !got.IsArranged || !slices.Equal(boardIDs(got), []string{"m-2"}) {
 		t.Errorf("the parent reads %v (arranged %v) after the kid put it back", boardIDs(got), got.IsArranged)
+	}
+	apitest.WantStatus(t, apitest.Do(t, kid, http.MethodDelete, "/api/v1/boards/"+key, nil), http.StatusNotFound)
+	if got := readBoard(t, parent, key); !slices.Equal(boardIDs(got), []string{"m-2"}) {
+		t.Errorf("the parent reads %v after the kid's second put back", boardIDs(got))
 	}
 
 	// A parent putting it back forgets it all.
@@ -311,12 +317,92 @@ func TestAPageBoardAnswersOnlyWhoMayOpenThePage(t *testing.T) {
 // them.
 func TestAKidsOwnMoneyBoardIsTheirsAndTheParentsIsNot(t *testing.T) {
 	t.Parallel()
-	ts := newTestServer(t)
-	fi := ts.Person(t, "Fi")
-	kid := ts.AsPerson(t, fi.ID)
-	apitest.WantStatus(t, apitest.Do(t, kid, http.MethodGet, fmt.Sprintf("/api/v1/boards/money.kid.%d", fi.ID), nil), http.StatusOK)
-	apitest.WantStatus(t, apitest.Do(t, kid, http.MethodGet, "/api/v1/boards/money", nil), http.StatusNotFound)
-	apitest.WantStatus(t, apitest.Do(t, ts.AsDevice(t), http.MethodGet, fmt.Sprintf("/api/v1/boards/money.kid.%d", fi.ID), nil), http.StatusNotFound)
+	for _, tc := range []struct {
+		name string
+		rule func(fi, wren int64) *store.VisibilityRule
+		// want is, by reader, the status for Fi's own board, Wren's own
+		// board and the parents' Money board.
+		want map[string][3]int
+	}{
+		{"no rule", nil, map[string][3]int{
+			"a parent": {200, 200, 200}, "an admin token": {200, 200, 200},
+			"Fi": {200, 404, 404}, "Wren": {404, 200, 404},
+			"the wall": {404, 404, 404}, "a read token": {404, 404, 404},
+		}},
+		{"Money for everyone", func(int64, int64) *store.VisibilityRule {
+			return &store.VisibilityRule{Thing: "money.page", Audience: store.AudienceEveryone}
+		}, map[string][3]int{
+			"a parent": {200, 200, 200}, "an admin token": {200, 200, 200},
+			"Fi": {200, 404, 200}, "Wren": {404, 200, 200},
+			"the wall": {200, 200, 200}, "a read token": {200, 200, 200},
+		}},
+		{"Money for the parents", func(int64, int64) *store.VisibilityRule {
+			return &store.VisibilityRule{Thing: "money.page", Audience: store.AudienceParents}
+		}, map[string][3]int{
+			"a parent": {200, 200, 200}, "an admin token": {200, 200, 200},
+			"Fi": {404, 404, 404}, "Wren": {404, 404, 404},
+			"the wall": {404, 404, 404}, "a read token": {404, 404, 404},
+		}},
+		{"the kid screen for Wren alone", func(_, wren int64) *store.VisibilityRule {
+			return &store.VisibilityRule{Thing: "money.page.kid", Audience: store.AudiencePeople, PersonIDs: []int64{wren}}
+		}, map[string][3]int{
+			"a parent": {200, 200, 200}, "an admin token": {200, 200, 200},
+			"Fi": {404, 404, 404}, "Wren": {404, 200, 404},
+			"the wall": {404, 404, 404}, "a read token": {404, 404, 404},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := newTestServer(t)
+			fi, wren := ts.Person(t, "Fi"), ts.Person(t, "Wren")
+			if tc.rule != nil {
+				if err := ts.DB.VisibilityPut(t.Context(), *tc.rule(fi.ID, wren.ID)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			parent := ts.AsParent(t)
+			keys := [3]string{fmt.Sprintf("money.kid.%d", fi.ID), fmt.Sprintf("money.kid.%d", wren.ID), "money"}
+			for _, key := range keys {
+				apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/"+key,
+					wire.BoardInput{Items: []wire.BoardItem{tile("k", "money.kidGoal")}}), http.StatusOK)
+			}
+			readers := map[string]*apitest.Client{
+				"a parent":       parent,
+				"an admin token": ts.AsService(t, auth.ScopeAdmin),
+				"Fi":             ts.AsPerson(t, fi.ID),
+				"Wren":           ts.AsPerson(t, wren.ID),
+				"the wall":       ts.AsDevice(t),
+				"a read token":   ts.AsService(t, auth.ScopeRead),
+			}
+			for name, c := range readers {
+				for i, key := range keys {
+					want := tc.want[name][i]
+					resp := apitest.Do(t, c, http.MethodGet, "/api/v1/boards/"+key, nil)
+					if resp.StatusCode != want {
+						t.Errorf("%s reading %s: status %d, want %d", name, key, resp.StatusCode, want)
+					}
+					if want != http.StatusNotFound || name == "a read token" {
+						continue
+					}
+					// A board they may not see is not there on any route.
+					for _, method := range []string{http.MethodPut, http.MethodDelete} {
+						var body any
+						if method == http.MethodPut {
+							body = wire.BoardInput{Items: []wire.BoardItem{}}
+						}
+						if resp := apitest.Do(t, c, method, "/api/v1/boards/"+key, body); resp.StatusCode != http.StatusNotFound {
+							t.Errorf("%s: %s %s: status %d, want 404", name, method, key, resp.StatusCode)
+						}
+					}
+				}
+			}
+			for _, key := range keys {
+				if got := boardIDs(readBoard(t, parent, key)); !slices.Equal(got, []string{"k"}) {
+					t.Errorf("%s: the parent reads %v", key, got)
+				}
+			}
+		})
+	}
 }
 
 // The page of someone a parent set inactive reads to anyone but a parent
@@ -346,5 +432,95 @@ func TestAnInactivePersonsPageReadsLikeAMissingOne(t *testing.T) {
 	}
 	if got := readBoard(t, parent, key); !slices.Equal(boardIDs(got), []string{"a"}) {
 		t.Errorf("a parent reads %v", boardIDs(got))
+	}
+}
+
+// A kid cannot tell whether a parent put tiles they may not see on their
+// page: for a page with hidden tiles and one without, every answer to every
+// read and write they can make is the same (status, body, ids, order), but
+// for the page's key and when it was saved. Fi's page has a hidden tile
+// between her two, and her first tile gives way to it on a schedule; Wren's
+// has the same two tiles and nothing else.
+func TestAKidCannotTellHiddenTilesAreThere(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	fi, wren := ts.Person(t, "Fi"), ts.Person(t, "Wren")
+	parent := ts.AsParent(t)
+	week := []int{1, 1, 1, 1, 1, 1, 1}
+	givesWay := tile("a", "chores.mine")
+	givesWay.Schedule = &wire.Schedule{Hours: week, WhileOff: "replace", ReplaceWith: "m"}
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, fmt.Sprintf("/api/v1/boards/me.%d", fi.ID),
+		wire.BoardInput{Items: []wire.BoardItem{givesWay, tile("m", "money.used"), tile("b", "chores.week")}}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, fmt.Sprintf("/api/v1/boards/me.%d", wren.ID),
+		wire.BoardInput{Items: []wire.BoardItem{tile("a", "chores.mine"), tile("b", "chores.week")}}), http.StatusOK)
+
+	type kid struct {
+		key string
+		c   *apitest.Client
+	}
+	kids := []kid{
+		{fmt.Sprintf("me.%d", fi.ID), ts.AsPerson(t, fi.ID)},
+		{fmt.Sprintf("me.%d", wren.ID), ts.AsPerson(t, wren.ID)},
+	}
+	// answer is what a kid can see of a response: its status and its body,
+	// without the board's key and when it was saved.
+	answer := func(k kid, method string, body any) string {
+		t.Helper()
+		resp := apitest.Do(t, k.c, method, "/api/v1/boards/"+k.key, body)
+		defer func() { _ = resp.Body.Close() }()
+		var got map[string]any
+		if resp.StatusCode != http.StatusNoContent {
+			if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+				t.Fatal(err)
+			}
+		}
+		delete(got, "savedAt")
+		if got["key"] == k.key {
+			delete(got, "key")
+		}
+		return fmt.Sprintf("%d %s", resp.StatusCode, mustJSON(t, got))
+	}
+	scheduled := func(id, with string) wire.BoardItem {
+		it := tile(id, "chores.stars")
+		it.Schedule = &wire.Schedule{Hours: week, WhileOff: "replace", ReplaceWith: with}
+		return it
+	}
+	for _, step := range []struct {
+		name   string
+		method string
+		body   any
+	}{
+		{"read", http.MethodGet, nil},
+		{"send it back", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("a", "chores.mine"), tile("b", "chores.week")}}},
+		{"read again", http.MethodGet, nil},
+		{"take the hidden tile's id", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{
+			tile("a", "chores.mine"), tile("m", "chores.stars"), tile("b", "chores.week"),
+		}}},
+		{"read after the id", http.MethodGet, nil},
+		{"give way to the hidden tile's id", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{
+			scheduled("a", "m-2"), tile("b", "chores.week"),
+		}}},
+		{"give way to the old hidden id", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{
+			tile("b", "chores.week"), scheduled("x", "m"),
+		}}},
+		{"give way to nothing", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{scheduled("a", "zzz")}}},
+		{"a hidden widget", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("u", "money.used")}}},
+		{"a widget nobody has", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("u", "gone.widget")}}},
+		{"read before putting back", http.MethodGet, nil},
+		{"put back", http.MethodDelete, nil},
+		{"read after putting back", http.MethodGet, nil},
+		{"put back again", http.MethodDelete, nil},
+		{"arrange to nothing", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{}}},
+		{"read the empty page", http.MethodGet, nil},
+	} {
+		with, without := answer(kids[0], step.method, step.body), answer(kids[1], step.method, step.body)
+		if with != without {
+			t.Errorf("%s: with hidden tiles %s, without %s", step.name, with, without)
+		}
+	}
+	// And the parent's tile is still on Fi's page.
+	got := readBoard(t, parent, kids[0].key)
+	if !slices.ContainsFunc(got.Items, func(it wire.BoardItem) bool { return it.Widget == "money.used" }) {
+		t.Errorf("the parent's tile is gone: %+v", got.Items)
 	}
 }

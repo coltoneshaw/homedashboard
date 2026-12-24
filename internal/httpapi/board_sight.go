@@ -1,7 +1,7 @@
 package httpapi
 
 import (
-	"reflect"
+	"cmp"
 	"strconv"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -19,14 +19,17 @@ const notHere = "a tile on this board is not one you can add"
 
 // boardView is a stored board as one reader sees it: the tiles of widgets
 // they may not see left out, the others where they were, and a tile set to
-// give way to a tile left out closing up instead. arranged is false when
-// every stored tile was left out: the reader is then sent no arrangement
-// and draws the board's starting layout, which is how a board a person put
-// back, keeping a parent's tiles they could not see, reads to them.
+// give way to a tile left out sent with no schedule at all, exactly as a
+// tile that never had one. arranged is false when the reader is sent no
+// tile, for every reader, a parent included: whether nobody saved the
+// board, it was saved with no tiles, or it holds only tiles they may not
+// see, it reads as a board nobody arranged and the screen draws its
+// starting layout. So a board arranged to nothing and one a person put back
+// read the same, with hidden tiles or without.
 func boardView(b store.Board, sees func(widget string) bool) (view store.Board, arranged bool) {
 	hidden := hiddenIDs(b.Items, sees)
 	if len(hidden) == 0 {
-		return b, true
+		return b, len(b.Items) > 0
 	}
 	view = b
 	view.Items = make([]store.BoardItem, 0, len(b.Items)-len(hidden))
@@ -34,7 +37,9 @@ func boardView(b store.Board, sees func(widget string) bool) (view store.Board, 
 		if hidden[it.ID] {
 			continue
 		}
-		it.Schedule = closedUp(it.Schedule, hidden)
+		if givesWayTo(it.Schedule, hidden) {
+			it.Schedule = nil
+		}
 		view.Items = append(view.Items, it)
 	}
 	return view, len(view.Items) > 0
@@ -51,29 +56,46 @@ func hiddenIDs(items []store.BoardItem, sees func(widget string) bool) map[strin
 	return hidden
 }
 
+// givesWayTo says whether a schedule replaces its tile with one of ids.
+func givesWayTo(s *store.Schedule, ids map[string]bool) bool {
+	return s != nil && s.WhileOff == store.WhileOffReplace && ids[s.ReplaceWith]
+}
+
 // closedUp is a tile's schedule with its replacement taken away when that
 // is one of gone: while off, the tile closes up. Any other schedule is
 // returned as it is.
 func closedUp(s *store.Schedule, gone map[string]bool) *store.Schedule {
-	if s == nil || s.WhileOff != store.WhileOffReplace || !gone[s.ReplaceWith] {
+	if !givesWayTo(s, gone) {
 		return s
 	}
 	return &store.Schedule{Hours: s.Hours, WhileOff: store.WhileOffCloseUp}
 }
 
+// renamedTo is a schedule with its replacement renamed by names, or itself
+// when names does not touch it.
+func renamedTo(s *store.Schedule, names map[string]string) *store.Schedule {
+	if s == nil || names[s.ReplaceWith] == "" {
+		return s
+	}
+	return &store.Schedule{Hours: s.Hours, WhileOff: s.WhileOff, ReplaceWith: names[s.ReplaceWith]}
+}
+
 // mergeHidden is the arrangement a reader's write keeps: the tiles they
-// sent, in their order, with every stored tile they were not sent put back
-// at the place it had, byte for byte. Three things keep a write from
-// telling a reader anything or losing a parent's work:
+// sent, exactly as they sent them and in their order, with every stored
+// tile they were not sent put back at the place it had. Nothing the writer
+// can see afterwards depends on what was hidden:
 //
-//   - A sent tile whose id is a hidden tile's is given a fresh id (and any
-//     sent tile that gives way to it follows), never refused.
-//   - A sent tile that comes back with the schedule it was sent keeps the
-//     schedule it had, so one that gives way to a hidden tile still does.
+//   - A sent tile whose id is a hidden tile's keeps its id; the hidden tile
+//     takes a fresh one (and a hidden tile, or a restored schedule, that
+//     gave way to it follows). Only a parent sees the hidden tile, so only
+//     a parent can see the change.
+//   - A sent tile that comes back as it was sent, with no schedule where
+//     its stored one gave way to a hidden tile, keeps the schedule it had.
 //   - A hidden tile that gave way to a tile the reader took off closes up
 //     instead, since the store refuses a replacement that is not there.
 //
-// stored nil is a board nobody had arranged: the sent tiles alone.
+// Otherwise each hidden tile comes back byte for byte. stored nil is a
+// board nobody had arranged: the sent tiles alone.
 func mergeHidden(stored *store.Board, sent []store.BoardItem, sees func(widget string) bool) []store.BoardItem {
 	if stored == nil {
 		return sent
@@ -82,39 +104,36 @@ func mergeHidden(stored *store.Board, sent []store.BoardItem, sees func(widget s
 	if len(hidden) == 0 {
 		return sent
 	}
+	taken := map[string]bool{}
+	for _, it := range stored.Items {
+		taken[it.ID] = true
+	}
+	sentIDs := map[string]bool{}
+	for _, it := range sent {
+		taken[it.ID] = true
+		sentIDs[it.ID] = true
+	}
+	// A hidden tile whose id the writer sent moves aside.
+	renamed := map[string]string{}
+	for _, it := range stored.Items {
+		if hidden[it.ID] && sentIDs[it.ID] {
+			fresh := freshID(it.ID, taken)
+			taken[fresh] = true
+			renamed[it.ID] = fresh
+		}
+	}
 	shown := map[string]store.BoardItem{}
 	for _, it := range stored.Items {
 		if !hidden[it.ID] {
 			shown[it.ID] = it
 		}
 	}
-	taken := map[string]bool{}
-	for _, it := range stored.Items {
-		taken[it.ID] = true
-	}
-	for _, it := range sent {
-		taken[it.ID] = true
-	}
-	renamed := map[string]string{}
 	out := make([]store.BoardItem, 0, len(sent)+len(hidden))
 	for _, it := range sent {
-		if hidden[it.ID] {
-			fresh := freshID(it.ID, taken)
-			taken[fresh] = true
-			renamed[it.ID] = fresh
-			it.ID = fresh
+		if was, ok := shown[it.ID]; ok && it.Schedule == nil && givesWayTo(was.Schedule, hidden) {
+			it.Schedule = renamedTo(was.Schedule, renamed)
 		}
 		out = append(out, it)
-	}
-	for i := range out {
-		it := &out[i]
-		if was, ok := shown[it.ID]; ok && reflect.DeepEqual(it.Schedule, closedUp(was.Schedule, hidden)) {
-			it.Schedule = was.Schedule
-			continue
-		}
-		if s := it.Schedule; s != nil && renamed[s.ReplaceWith] != "" {
-			it.Schedule = &store.Schedule{Hours: s.Hours, WhileOff: s.WhileOff, ReplaceWith: renamed[s.ReplaceWith]}
-		}
 	}
 	// What stays after the write, for a hidden tile's replacement.
 	stays := map[string]bool{}
@@ -122,13 +141,7 @@ func mergeHidden(stored *store.Board, sent []store.BoardItem, sees func(widget s
 		stays[it.ID] = true
 	}
 	for id := range hidden {
-		stays[id] = true
-	}
-	gone := map[string]bool{}
-	for _, it := range stored.Items {
-		if it.Schedule != nil && it.Schedule.ReplaceWith != "" && !stays[it.Schedule.ReplaceWith] {
-			gone[it.Schedule.ReplaceWith] = true
-		}
+		stays[cmp.Or(renamed[id], id)] = true
 	}
 	// Each hidden tile goes back at its stored place, in stored order, so
 	// the hidden tiles keep their order among themselves.
@@ -136,7 +149,17 @@ func mergeHidden(stored *store.Board, sent []store.BoardItem, sees func(widget s
 		if !hidden[it.ID] {
 			continue
 		}
-		it.Schedule = closedUp(it.Schedule, gone)
+		it.ID = cmp.Or(renamed[it.ID], it.ID)
+		s := it.Schedule
+		switch {
+		case s == nil || s.ReplaceWith == "":
+		case renamed[s.ReplaceWith] != "":
+			it.Schedule = renamedTo(s, renamed)
+		case hidden[s.ReplaceWith]:
+			// Another hidden tile, still there under its own id.
+		case !stays[s.ReplaceWith]:
+			it.Schedule = closedUp(s, map[string]bool{s.ReplaceWith: true})
+		}
 		at = min(at, len(out))
 		out = append(out[:at], append([]store.BoardItem{it}, out[at:]...)...)
 	}
@@ -159,14 +182,24 @@ func freshID(id string, taken map[string]bool) string {
 	}
 }
 
-// keptForDelete is what a reader's "put it back to how it starts" keeps:
-// nothing (the board is forgotten) when they were sent every tile, and
-// otherwise the tiles they were not sent, alone, which reads to them as no
-// arrangement and to a parent as just those tiles.
-func keptForDelete(stored store.Board, sees func(widget string) bool) *store.Board {
+// keptForDelete is what a "put it back to how it starts" keeps: nothing
+// (the board is forgotten) when the writer was sent every tile, and
+// otherwise the tiles they were not sent, alone, which read to them as no
+// arrangement and to a parent as just those tiles. A board that already
+// reads to a writer who is not a parent as no arrangement is
+// store.ErrNotFound, as one nobody saved is, and nothing is written, so
+// they cannot tell whether it holds tiles they may not see. A parent's put
+// back always forgets the board.
+func keptForDelete(stored store.Board, sees func(widget string) bool, parent bool) (*store.Board, error) {
+	if parent {
+		return nil, nil
+	}
+	if _, arranged := boardView(stored, sees); !arranged {
+		return nil, store.ErrNotFound
+	}
 	hidden := hiddenIDs(stored.Items, sees)
 	if len(hidden) == 0 {
-		return nil
+		return nil, nil
 	}
 	gone := map[string]bool{}
 	for _, it := range stored.Items {
@@ -181,7 +214,7 @@ func keptForDelete(stored store.Board, sees func(widget string) bool) *store.Boa
 			kept.Items = append(kept.Items, it)
 		}
 	}
-	return kept
+	return kept, nil
 }
 
 // seesWidgets is the widget test for one reader's sight.

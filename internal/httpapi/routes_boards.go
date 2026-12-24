@@ -114,6 +114,11 @@ func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, erro
 	return &boardOutput{Body: s.boardFor(sight, b, can, locked)}, nil
 }
 
+// badSchedule is a refused schedule as its plain sentence.
+func badSchedule(err error) error {
+	return huma.Error400BadRequest(strings.TrimPrefix(err.Error(), store.ErrBadSchedule.Error()+": "))
+}
+
 // boardGate is what every board route asks first, and the reader's sight.
 // A board whose reader may not see it at all is store.ErrNotFound, the same
 // as a key nothing answers: a made board they may not see, and the board
@@ -126,7 +131,11 @@ func (s *Server) boardGate(ctx context.Context, key string) (kit.Sight, error) {
 	if err != nil {
 		return kit.Sight{}, err
 	}
-	if !s.mods.SeesBoard(sight, key) {
+	var child int64
+	if sight.Child() {
+		child = auth.From(ctx).PersonID
+	}
+	if !s.mods.SeesBoard(sight, child, key) {
 		return kit.Sight{}, store.ErrNotFound
 	}
 	return sight, nil
@@ -217,13 +226,19 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 				return nil, kit.Fail(ctx, s.log, kit.Invalid(notHere))
 			}
 		}
+		// What they sent is checked as if it were the whole board, so a
+		// schedule naming a tile they were not sent is refused as one naming
+		// a tile that is not there.
+		if err := store.ValidateSchedules(fromWireSchedule(in.Body.Schedule), items); err != nil {
+			return nil, kit.Fail(ctx, s.log, badSchedule(err))
+		}
 	}
 	b, _, err := s.db.BoardChange(ctx, in.Key, func(stored *store.Board) (*store.Board, error) {
 		// What the writer was not sent, they cannot have meant to take off.
 		return &store.Board{Items: mergeHidden(stored, items, sees), Grid: grid, Schedule: fromWireSchedule(in.Body.Schedule)}, nil
 	})
 	if errors.Is(err, store.ErrBadSchedule) {
-		return nil, kit.Fail(ctx, s.log, huma.Error400BadRequest(strings.TrimPrefix(err.Error(), store.ErrBadSchedule.Error()+": ")))
+		return nil, kit.Fail(ctx, s.log, badSchedule(err))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -249,7 +264,7 @@ func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, erro
 		}
 		// The tiles a person was not sent stay; the rest of the board is put
 		// back, and reads to them as its starting layout.
-		return keptForDelete(*stored, s.seesWidgets(sight)), nil
+		return keptForDelete(*stored, s.seesWidgets(sight), sight.Parent())
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

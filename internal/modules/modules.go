@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -472,13 +473,21 @@ func (r *Registry) SeesWidget(sight kit.Sight, widget string) bool {
 }
 
 // SeesBoard says whether a viewer may read and write the board behind a
-// module's page. The board a page draws is keyed by its module's id
-// ("money"), or starts with it ("money.kid.3"): the first is the module's
-// first page's board, seen by whoever may open that page as it is; any
-// other is seen by whoever is sent one of the module's pages, a child's
-// own screen included. A board of a core module, of no module or of a
-// module with no pages is not a page's, and this says yes.
-func (r *Registry) SeesBoard(sight kit.Sight, key string) bool {
+// module's page. child is the viewer's own person id when they are a child
+// signed in as themselves (sight.Child), and 0 for anyone else. The board a
+// page draws is keyed by its module's id ("money"), or starts with it:
+//
+//   - "money": the module's first page's board, for whoever may open that
+//     page as it is.
+//   - "money.kid.<id>": that child's own screen at a page with a KidName.
+//     A child sees only their own, while the page or their own screen is
+//     open to them; anyone else who is not a parent sees it by the page's
+//     own rule.
+//   - any other key under the module: for whoever is sent one of its pages.
+//
+// A board of a core module, of no module or of a module with no pages is
+// not a page's, and this says yes. A parent sees every board.
+func (r *Registry) SeesBoard(sight kit.Sight, child int64, key string) bool {
 	id, rest, _ := strings.Cut(key, ".")
 	m, ok := r.Find(id)
 	if !ok || m.Core || sight.Parent() {
@@ -491,16 +500,30 @@ func (r *Registry) SeesBoard(sight kit.Sight, key string) bool {
 	if rest == "" {
 		return m.opens(sight, m.Pages[i])
 	}
+	if whose, ok := strings.CutPrefix(rest, "kid."); ok {
+		if k := slices.IndexFunc(m.Pages, func(p Page) bool { return p.KidName != "" }); k >= 0 {
+			p := m.Pages[k]
+			if child == 0 {
+				return m.opens(sight, p)
+			}
+			return whose == strconv.FormatInt(child, 10) && (m.opens(sight, p) || m.kidMaySee(sight, p))
+		}
+	}
 	return len(m.PagesFor(sight)) > 0
 }
 
 // WidgetsFor lists, in module order, every widget a viewer may see a tile
 // of: GET /modules sends it, so a screen builds a board it has no
 // arrangement for, and the gallery, from the server's answer. It is
-// SeesWidget over every widget a module lists, and nothing else.
-func (r *Registry) WidgetsFor(sight kit.Sight) []string {
+// SeesWidget over every widget a module lists, and nothing else, of the
+// modules listed says yes to (GET /modules leaves out a dev-only module in a
+// release build); nil lists every module.
+func (r *Registry) WidgetsFor(sight kit.Sight, listed func(*Module) bool) []string {
 	out := []string{}
 	for m := range r.list {
+		if listed != nil && !listed(&r.list[m]) {
+			continue
+		}
 		for _, w := range r.list[m].Widgets {
 			if r.SeesWidget(sight, w.ID) {
 				out = append(out, w.ID)

@@ -59,7 +59,7 @@ func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
 		return wire.ModuleList{}, err
 	}
 	all := s.mods.All()
-	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all)), Widgets: s.mods.WidgetsFor(sight)}
+	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all)), Widgets: s.mods.WidgetsFor(sight, s.listed)}
 	for i := range all {
 		m := &all[i]
 		if !s.listed(m) {

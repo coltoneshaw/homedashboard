@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -115,16 +116,21 @@ func TestAWriteKeepsWhatTheWriterWasNotSent(t *testing.T) {
 					t.Fatalf("the store would refuse it: %v", err)
 				}
 
-				// The hidden tiles, byte for byte and in their stored order.
-				// The one change allowed is a hidden tile that gave way to a
-				// tile the writer took off: it closes up.
+				// The hidden tiles, in their stored order. Each is byte for
+				// byte what was stored, but for two changes only a parent
+				// can see: a hidden tile whose id the writer sent takes a
+				// fresh one (and what gave way to it follows), and one that
+				// gave way to a tile the writer took off closes up.
+				sentIDs := map[string]bool{}
+				for _, it := range sent {
+					sentIDs[it.ID] = true
+				}
 				var wantHidden, gotHidden []store.BoardItem
+				hiddenStored := map[string]bool{}
 				for _, it := range stored {
 					if !seesTest(it.Widget) {
-						if s := it.Schedule; s != nil && s.ReplaceWith != "" && !ids[s.ReplaceWith] {
-							it.Schedule = closeUp()
-						}
 						wantHidden = append(wantHidden, it)
+						hiddenStored[it.ID] = true
 					}
 				}
 				for _, it := range got {
@@ -132,48 +138,54 @@ func TestAWriteKeepsWhatTheWriterWasNotSent(t *testing.T) {
 						gotHidden = append(gotHidden, it)
 					}
 				}
-				if !reflect.DeepEqual(gotHidden, wantHidden) {
-					t.Errorf("hidden tiles\n got  %+v\n want %+v", gotHidden, wantHidden)
+				if len(gotHidden) != len(wantHidden) {
+					t.Fatalf("hidden tiles\n got  %+v\n want %+v", gotHidden, wantHidden)
+				}
+				renamed := map[string]string{}
+				for i, it := range wantHidden {
+					switch got := gotHidden[i].ID; {
+					case !sentIDs[it.ID] && got != it.ID:
+						t.Errorf("hidden %s came back as %s", it.ID, got)
+					case sentIDs[it.ID] && (got == it.ID || sentIDs[got]):
+						t.Errorf("hidden %s kept the id the writer sent: %s", it.ID, got)
+					case sentIDs[it.ID]:
+						renamed[it.ID] = got
+					}
+				}
+				for i, it := range wantHidden {
+					it.ID = gotHidden[i].ID
+					if s := it.Schedule; s != nil && s.ReplaceWith != "" {
+						switch {
+						case renamed[s.ReplaceWith] != "":
+							it.Schedule = replaceBy(renamed[s.ReplaceWith])
+						case hiddenStored[s.ReplaceWith] || ids[s.ReplaceWith]:
+						default:
+							it.Schedule = closeUp()
+						}
+					}
+					if !reflect.DeepEqual(gotHidden[i], it) {
+						t.Errorf("hidden tile %d\n got  %+v\n want %+v", i, gotHidden[i], it)
+					}
 				}
 
-				// What the writer reads next is what they sent, with a tile
-				// that took a hidden tile's id under a fresh one.
+				// What the writer reads next is exactly what they sent.
 				next, _ := boardView(store.Board{Key: "me.1", Items: got}, seesTest)
-				if len(next.Items) != len(sent) {
-					t.Fatalf("they read %d tiles after sending %d", len(next.Items), len(sent))
-				}
-				for i, it := range next.Items {
-					want := sent[i]
-					if want.ID != it.ID && !strings.HasPrefix(it.ID, want.ID+"-") {
-						t.Errorf("tile %d is %s, sent as %s", i, it.ID, want.ID)
-					}
-					want.ID = it.ID
-					if want.Schedule != nil && it.Schedule != nil && want.Schedule.ReplaceWith != it.Schedule.ReplaceWith {
-						want.Schedule = it.Schedule
-					}
-					if !reflect.DeepEqual(it, want) {
-						t.Errorf("tile %d reads %+v, sent %+v", i, it, want)
-					}
-				}
-
-				// A parent reads every hidden tile afterwards.
-				for _, it := range wantHidden {
-					if !slices.ContainsFunc(got, func(each store.BoardItem) bool { return each.ID == it.ID }) {
-						t.Errorf("a parent no longer has %s", it.ID)
-					}
+				if !reflect.DeepEqual(next.Items, sent) && (len(next.Items) > 0 || len(sent) > 0) {
+					t.Errorf("they read\n %+v\nafter sending\n %+v", next.Items, sent)
 				}
 			})
 		}
 	}
 }
 
-// A shown tile set to give way to a hidden one is sent closing up, and when
-// the writer sends it back as it was sent it keeps giving way to that tile.
+// A shown tile set to give way to a hidden one is sent with no schedule, as
+// a tile that never had one, and when the writer sends it back as it was
+// sent it keeps giving way to that tile.
 func TestATileGivingWayToAHiddenOneKeepsDoingSo(t *testing.T) {
 	t.Parallel()
 	b := store.Board{Key: "me.1", Items: []store.BoardItem{shown("a", replaceBy("h1")), hidden("h1", nil)}}
 	view, arranged := boardView(b, seesTest)
-	if !arranged || len(view.Items) != 1 || !reflect.DeepEqual(view.Items[0].Schedule, closeUp()) {
+	if !arranged || len(view.Items) != 1 || view.Items[0].Schedule != nil {
 		t.Fatalf("view %+v", view)
 	}
 	got := mergeHidden(&b, cloneItems(view.Items), seesTest)
@@ -190,22 +202,39 @@ func TestPuttingBackKeepsWhatTheWriterWasNotSent(t *testing.T) {
 		name   string
 		stored []store.BoardItem
 		want   []store.BoardItem
+		// gone is a board that already reads to the writer as nobody's
+		// arrangement: not found, as one nobody arranged.
+		gone bool
 	}{
-		{"nothing hidden", []store.BoardItem{shown("a", nil)}, nil},
+		{name: "nothing hidden", stored: []store.BoardItem{shown("a", nil)}},
 		{
-			"hidden kept in order",
-			[]store.BoardItem{hidden("h1", nil), shown("a", nil), hidden("h2", replaceBy("h1"))},
-			[]store.BoardItem{hidden("h1", nil), hidden("h2", replaceBy("h1"))},
+			name:   "hidden kept in order",
+			stored: []store.BoardItem{hidden("h1", nil), shown("a", nil), hidden("h2", replaceBy("h1"))},
+			want:   []store.BoardItem{hidden("h1", nil), hidden("h2", replaceBy("h1"))},
 		},
 		{
-			"a replacement that goes closes up",
-			[]store.BoardItem{hidden("h1", replaceBy("a")), shown("a", nil)},
-			[]store.BoardItem{hidden("h1", closeUp())},
+			name:   "a replacement that goes closes up",
+			stored: []store.BoardItem{hidden("h1", replaceBy("a")), shown("a", nil)},
+			want:   []store.BoardItem{hidden("h1", closeUp())},
 		},
+		{name: "only hidden", stored: []store.BoardItem{hidden("h1", nil), hidden("h2", nil)}, gone: true},
+		{name: "no tiles at all", stored: []store.BoardItem{}, gone: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			kept := keptForDelete(store.Board{Items: tc.stored}, seesTest)
+			kept, err := keptForDelete(store.Board{Items: tc.stored}, seesTest, false)
+			if parentKept, err := keptForDelete(store.Board{Items: tc.stored}, seesTest, true); parentKept != nil || err != nil {
+				t.Errorf("a parent's put back kept %+v, %v", parentKept, err)
+			}
+			if tc.gone {
+				if !errors.Is(err, store.ErrNotFound) {
+					t.Errorf("kept %+v, %v; want not found", kept, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
 			if tc.want == nil {
 				if kept != nil {
 					t.Errorf("kept %+v, want the board forgotten", kept)

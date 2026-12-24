@@ -167,7 +167,7 @@ func TestATiedWidgetIsNoLooserThanItsPage(t *testing.T) {
 					t.Fatal(err)
 				}
 				want := slices.Contains(parents, name) || slices.Contains(tc.may, name)
-				listed := reg.WidgetsFor(sight)
+				listed := reg.WidgetsFor(sight, nil)
 				for _, id := range tied {
 					if got := reg.SeesWidget(sight, id); got != want {
 						t.Errorf("%s sees %s: %v, want %v", name, id, got, want)
@@ -226,7 +226,7 @@ func TestWidgetsForIsSeesWidget(t *testing.T) {
 					}
 				}
 			}
-			if got := reg.WidgetsFor(sight); !slices.Equal(got, want) {
+			if got := reg.WidgetsFor(sight, nil); !slices.Equal(got, want) {
 				t.Errorf("WidgetsFor = %v, want %v", got, want)
 			}
 		})
