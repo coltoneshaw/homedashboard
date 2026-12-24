@@ -96,8 +96,14 @@ function FridayBody({
   if (isOneRow) {
     return (
       <Group gap="md" wrap="nowrap" align="stretch" flex={1} mih={0}>
-        {/* As tall as the row, as wide as a 2 to 3 poster of that height. */}
-        <Box h="100%" maw="40%" miw={0} style={{ aspectRatio: '2 / 3', flex: 'none' }}>
+        {/* As tall as the row, as wide as a 2 to 3 poster of that height, and never
+        so wide that the words beside it lose room for Change the film. */}
+        <Box
+          h="100%"
+          maw="min(40%, calc(100% - 11rem))"
+          miw={0}
+          style={{ aspectRatio: '2 / 3', flex: 'none' }}
+        >
           {poster}
         </Box>
         <Stack gap="xs" justify="center" flex={1} miw={0}>
