@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -106,6 +107,7 @@ func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Sess
 		ServerTime:     s.clock.Now(),
 		ClockFrozen:    clock.IsFixed(s.clock),
 		Timezone:       local.Settings.Timezone,
+		HouseholdName:  local.Settings.HouseholdName,
 		IdleSeconds:    local.Settings.IdleSeconds,
 		PinIdleSeconds: int(s.auth.PinIdleTimeout().Seconds()),
 		LayoutMode:     "auto",
@@ -183,6 +185,10 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 		token, sess, err = s.auth.StartPINFor(ctx, id.Device.ID, in.Body.PersonID, in.Body.PIN)
 	} else {
 		token, sess, err = s.auth.StartPIN(ctx, id.Device.ID, in.Body.PIN, in.Body.ParentOnly)
+	}
+	if errors.Is(err, auth.ErrGuessBusy) {
+		kit.Log(ctx, s.log).Warn("a PIN guess could not take its lock", "error", err)
+		return nil, kit.Fail(ctx, s.log, kit.TryLaterAfter(guessBusy, time.Second))
 	}
 	if errors.Is(err, auth.ErrScreenGone) {
 		return nil, kit.Fail(ctx, s.log, kit.Unauthorized(screenGone))

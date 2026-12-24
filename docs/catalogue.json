@@ -898,7 +898,12 @@
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,
-      "admin": [],
+      "admin": [
+        {
+          "path": "things",
+          "label": "Needs a PIN"
+        }
+      ],
       "hasAttention": false
     },
     {
