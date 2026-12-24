@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -21,6 +23,42 @@ import (
 // person at the screen: "You already spun this week." Fail answers 409 with
 // it.
 func Refuse(sentence string) error { return home.Refused{Msg: sentence} }
+
+// RefuseAs is Refuse with a problem type, for a refusal a screen must tell
+// from another 409 of the same route without reading the sentence. The type is
+// a short lowercase snake_case code the module owns and docs/api.md lists. Fail
+// answers 409 with it as the body's `type`.
+//
+// A type is a fixed string in code, so a bad one is a bug and fails loudly: an
+// empty type, one that is not lowercase snake_case, or one the platform sends
+// itself (PlatformTypes) never reaches a client. Fail answers a plain 500 and
+// logs at ERROR with the caller named. A test walks every RefuseAs in the tree.
+// Fail checks the type of every home.Refused the same way, so one built by
+// hand with a bad type is the same 500, logged at ERROR without a caller.
+func RefuseAs(problemType, sentence string) error {
+	if why := badTypeReason(problemType); why != "" {
+		return badTypeError{Type: problemType, Why: why, Caller: callerOf(2)}
+	}
+	return home.Refused{Msg: sentence, Type: problemType}
+}
+
+// badTypeError is what RefuseAs returns for a type it refuses. Fail turns it
+// into a 500; the type never goes to a client.
+type badTypeError struct{ Type, Why, Caller string }
+
+// Error says what was wrong and where.
+func (b badTypeError) Error() string {
+	return "kit: RefuseAs(" + strconv.Quote(b.Type) + ") at " + b.Caller + ": " + b.Why
+}
+
+// callerOf is "file:line" of the code skip frames above its caller.
+func callerOf(skip int) string {
+	_, file, line, ok := runtime.Caller(skip)
+	if !ok {
+		return "unknown"
+	}
+	return filepath.Base(file) + ":" + strconv.Itoa(line)
+}
 
 // Invalid is a "no" to the request itself, for a rule the validation tags
 // cannot express: "The same tile is on the board twice." Fail answers 422
@@ -58,10 +96,24 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 		audit.Err = err
 	}
 	var refused home.Refused
+	var bad badTypeError
 	var status huma.StatusError
 	switch {
+	case errors.As(err, &bad):
+		Log(ctx, log).Error("a module refused with a type it may not use",
+			"type", bad.Type, "reason", bad.Why, "caller", bad.Caller)
+		return huma.Error500InternalServerError("internal error")
 	case errors.As(err, &refused):
-		return huma.Error409Conflict(refused.Msg)
+		if refused.Type != "" {
+			// RefuseAs checks its type, but a home.Refused built by hand
+			// does not pass through it. Every refusal passes here.
+			if why := badTypeReason(refused.Type); why != "" {
+				Log(ctx, log).Error("a refusal carries a type it may not use",
+					"type", refused.Type, "reason", why)
+				return huma.Error500InternalServerError("internal error")
+			}
+		}
+		return refusedError(refused)
 	case errors.As(err, &status):
 		// Already an HTTP answer, from a helper such as ParseDate.
 		return err
@@ -109,6 +161,18 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 // will do, with a sentence for the person at the screen. Fail answers 429
 // with it.
 func TryLater(sentence string) error { return huma.Error429TooManyRequests(sentence) }
+
+// refusedError is the 409 for a refusal, carrying its problem type if it has one.
+func refusedError(r home.Refused) error {
+	e, ok := huma.Error409Conflict(r.Msg).(*huma.ErrorModel)
+	if ok && r.Type != "" {
+		e.Type = r.Type
+	}
+	if !ok {
+		return huma.Error409Conflict(r.Msg)
+	}
+	return e
+}
 
 // Unauthorized is a "no" because the caller has not shown who they are, or
 // what they showed is wrong: a code that ran out, a wrong PIN. Fail answers

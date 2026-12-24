@@ -3,6 +3,7 @@ package money
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/money/source"
@@ -77,6 +78,32 @@ var sampleLimits = []sampleLimit{
 	},
 }
 
+// sampleBill is something set to come: who is paid (or pays), how many days
+// after the seed's today it next comes, how often, the amount (above zero
+// for money in) and the seeded category it comes out of, if any.
+type sampleBill struct {
+	ref, payee string
+	in         int
+	every      source.Frequency
+	amount     int64
+	category   string
+}
+
+// sampleBills are the month ahead: the bills a household pays and its two
+// pay days, every one after the seed's today.
+var sampleBills = []sampleBill{
+	{ref: "s-pay", payee: "Payroll", in: 2, every: source.FrequencyEveryOtherWeek, amount: 3_700_000},
+	{ref: "s-power", payee: "City Power and Light", in: 3, every: source.FrequencyMonthly, amount: -142_380},
+	{ref: "s-streaming", payee: "Streamline TV", in: 5, every: source.FrequencyMonthly, amount: -17_990, category: "s-fun"},
+	{ref: "s-internet", payee: "Lakeside Fiber", in: 8, every: source.FrequencyMonthly, amount: -79_000},
+	{ref: "s-water", payee: "Water and Sewer", in: 11, every: source.FrequencyEveryOtherMon, amount: -96_450},
+	{ref: "s-phone", payee: "Northline Mobile", in: 13, every: source.FrequencyMonthly, amount: -118_000},
+	{ref: "s-pay-2", payee: "Payroll", in: 16, every: source.FrequencyEveryOtherWeek, amount: 3_700_000},
+	{ref: "s-insurance", payee: "Harbor Auto Insurance", in: 19, every: source.FrequencyMonthly, amount: -163_200},
+	{ref: "s-mortgage", payee: "Hometown Mortgage", in: 24, every: source.FrequencyMonthly, amount: -2_150_000},
+	{ref: "s-allowance", payee: "Pocket money", in: 27, every: source.FrequencyWeekly, amount: -20_000, category: "s-pocket"},
+}
+
 var samplePots = []samplePot{
 	{
 		ref: "s-emergency", name: "Emergency fund", target: 10_000_000, due: 8,
@@ -91,9 +118,9 @@ var samplePots = []samplePot{
 
 // Seed writes a sample budget for the wall: six limits with a half year of
 // months and this month's spending day by day (one of them put by and not
-// touched, which Admin asks about), two savings pots with a year of growth,
-// and what came in each month, so every Money tile has something true to
-// draw. It also
+// touched, which Admin asks about), the month ahead of bills and pay days,
+// two savings pots with a year of growth, and what came in each month, so
+// every Money tile has something true to draw. It also
 // writes the visibility rows a parent would keep under Admin, Visibility, so
 // a seeded kid's Money page has a goal and spending money: Fi sees Pocket
 // money and Summer camp, Wren sees Fun, and the family shares the Emergency
@@ -166,6 +193,9 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			return fmt.Errorf("money: seed: %w", err)
 		}
 	}
+	if err := seedBills(ctx, env, now); err != nil {
+		return err
+	}
 	for _, p := range samplePots {
 		order++
 		for back := 0; back <= len(p.held); back++ {
@@ -186,6 +216,26 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			if err := save(&c); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// seedBills writes the month ahead of scheduled bills and pay days, each
+// first set up some months ago.
+func seedBills(ctx context.Context, env *seed.Env, now time.Time) error {
+	names := map[string]string{}
+	for i := range sampleLimits {
+		names[sampleLimits[i].ref] = sampleLimits[i].name
+	}
+	for _, b := range sampleBills {
+		next := env.Today.AddDays(b.in)
+		s := scheduled{
+			Ref: b.ref, AccountRef: "s-checking", FirstOn: next.AddMonths(-8), NextOn: next, Every: b.every,
+			AmountMilli: b.amount, PayeeName: b.payee, CategoryRef: b.category, CategoryName: names[b.category],
+		}
+		if err := saveScheduled(ctx, env.DB, &s, now); err != nil {
+			return fmt.Errorf("money: seed: %w", err)
 		}
 	}
 	return nil

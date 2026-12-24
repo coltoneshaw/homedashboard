@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
-	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/money"
@@ -60,20 +59,6 @@ func readBudget(t *testing.T, c *apitest.Client) (string, wire.MoneyBudget) {
 	return string(raw), got
 }
 
-// lockedWall is a wall a parent has locked and left, with nobody on it.
-func lockedWall(t *testing.T, env *apitest.Env) *apitest.Client {
-	t.Helper()
-	wall := env.AsDevice(t)
-	pin, _, err := env.Auth.OpenPinSession(context.WithoutCancel(t.Context()), wall.DeviceID, env.Person(t, "Alex").ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	by := wall.With("X-Signed-In", "yes")
-	by.SetCookie(auth.PinCookieName, pin)
-	apitest.WantStatus(t, apitest.Do(t, by, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
-	return wall
-}
-
 // flowCents finds an amount of money in and out in a raw answer.
 var flowCents = regexp.MustCompile(`inCents|outCents`)
 
@@ -92,12 +77,17 @@ func TestMoneyInAndOutIsSentToWhoMaySeeIt(t *testing.T) {
 		names []string
 		// sees are the readers sent a flow.
 		sees []string
+		// wholeBudget says every reader sees every category, so none is
+		// told there is more for the parents: a flow kept back says so by
+		// its absence alone.
+		wholeBudget bool
 	}{
 		{name: "no rule", sees: []string{"parent"}},
 		{
-			name:  "the whole budget for everyone",
-			rules: map[string]wire.VisibilityInput{"money.budget": {Audience: "everyone"}},
-			sees:  []string{"parent"},
+			name:        "the whole budget for everyone",
+			rules:       map[string]wire.VisibilityInput{"money.budget": {Audience: "everyone"}},
+			sees:        []string{"parent"},
+			wholeBudget: true,
 		},
 		{
 			name:  "money in and out for Fi",
@@ -139,6 +129,9 @@ func TestMoneyInAndOutIsSentToWhoMaySeeIt(t *testing.T) {
 			}
 			for _, reader := range readers {
 				raw, got := readBudget(t, clients[reader])
+				if tc.wholeBudget && got.IsMoreForParents {
+					t.Fatalf("%s, given the whole budget, is told there is more: %s", reader, raw)
+				}
 				switch {
 				case !slices.Contains(tc.sees, reader):
 					if got.Flow != nil || regexp.MustCompile(`"flow"`).MatchString(raw) {

@@ -307,7 +307,7 @@ func init() {
 			INSERT INTO money_category_kinds (outside_ref, kind, created_at, updated_at)
 			VALUES ('c-1', 'building', now(), now())`)
 	})
-	registerRoundTrip("79_money_income", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("85_money_income", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO money_income (month, income_milli, created_at, updated_at)
