@@ -2,13 +2,10 @@ package home
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/events"
-	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
@@ -21,10 +18,6 @@ const dayJobName = "day.changed"
 // module.
 type DayBound interface {
 	DayTopics() []string
-}
-
-type dayJobState struct {
-	Date string `json:"date"`
 }
 
 // DayJob returns the job that tells open screens the local day has changed.
@@ -46,25 +39,14 @@ func dayTick(ctx context.Context, d Deps) error {
 	}
 	today := local.Today.String()
 
-	state, err := d.DB.WorkerStateGet(ctx, dayJobName)
-	first := errors.Is(err, store.ErrNotFound)
-	if err != nil && !first {
-		return fmt.Errorf("home: day job: %w", err)
-	}
-	var seen dayJobState
-	if !first {
-		if err := json.Unmarshal(state.Data, &seen); err != nil {
-			return fmt.Errorf("home: day job: stored state: %w", err)
-		}
-		if seen.Date == today {
-			return nil
-		}
-	}
-	if err := d.DB.WorkerStateSet(ctx, dayJobName, local.Now, dayJobState{Date: today}); err != nil {
+	// One statement says whether this run is the one that moved the date, so
+	// two copies (or an old leader and a new one) publish it once.
+	changed, first, err := d.DB.WorkerStateAdvance(ctx, dayJobName, local.Now, "date", today)
+	if err != nil {
 		return fmt.Errorf("home: day job: %w", err)
 	}
 	// The first run has no earlier day to have changed from.
-	if !first {
+	if changed && !first {
 		d.Bus.Publish(ctx, events.Event{Type: dayJobName, Topics: d.dayTopics()})
 	}
 	return nil
