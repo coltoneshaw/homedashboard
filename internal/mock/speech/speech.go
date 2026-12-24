@@ -53,6 +53,8 @@ type Mock struct {
 	// streamed makes the answer's header say the lengths a streaming engine
 	// does: unknown.
 	streamed bool
+	// garbage makes the answer something that is not a WAV.
+	garbage bool
 }
 
 // New builds the stand-in as a handler, for cmd/mock. now is unused.
@@ -82,6 +84,9 @@ func NewMock() *Mock {
 		m.mu.Unlock()
 		w.Header().Set("Content-Type", "audio/wav")
 		out := WAV()
+		if m.isGarbage() {
+			out = []byte("this is not audio")
+		}
 		if m.isStreamed() {
 			binary.LittleEndian.PutUint32(out[4:], 0xFFFFFFFF)
 			binary.LittleEndian.PutUint32(out[40:], 0xFFFFFFFF)
@@ -107,6 +112,19 @@ func (m *Mock) SetStreamed(streamed bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.streamed = streamed
+}
+
+// SetGarbage makes the answer to a sentence something that is not a WAV.
+func (m *Mock) SetGarbage(garbage bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.garbage = garbage
+}
+
+func (m *Mock) isGarbage() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.garbage
 }
 
 func (m *Mock) isStreamed() bool {

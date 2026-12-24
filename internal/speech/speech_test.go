@@ -187,28 +187,44 @@ func TestWhoMayAskAndWhatIsAsked(t *testing.T) {
 	}
 }
 
+// TestTheServiceNotAnsweringIsASentenceAndNothingElse also holds that nothing
+// on the request path writes. The route is kit.Reads, so the store refuses
+// every write for the request (store.ReadOnly): a call through kit.Connect
+// that succeeds is a 200, and one that fails is a 503 speech_down and no
+// notice, never a 500 from a refused write (a state row, a log row, a notice).
 func TestTheServiceNotAnsweringIsASentenceAndNothingElse(t *testing.T) {
 	t.Parallel()
-	h := newHouse(t)
-	wall := h.env.AsDevice(t)
-	h.mock.SetDown(true)
-	resp := sayText(t, wall, said)
-	apitest.WantStatus(t, resp, http.StatusServiceUnavailable)
-	var body struct {
-		Type   string `json:"type"`
-		Detail string `json:"detail"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		t.Fatal(err)
-	}
-	if body.Type != "speech_down" || body.Detail != "Reading aloud is not working right now." {
-		t.Errorf("answer: %+v", body)
-	}
-	// It raises no notice.
-	for _, n := range apitest.Decode[wire.NoticeList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/notices", nil)).Notices {
-		if n.Module == "speech" {
-			t.Errorf("a notice: %+v", n)
-		}
+	for _, tc := range []struct {
+		name string
+		fail func(*mockspeech.Mock)
+	}{
+		{"it is down", func(m *mockspeech.Mock) { m.SetDown(true) }},
+		{"it answers something that is not audio", func(m *mockspeech.Mock) { m.SetGarbage(true) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			h := newHouse(t)
+			wall := h.env.AsDevice(t)
+			apitest.WantStatus(t, sayText(t, wall, "A sentence that works."), http.StatusOK)
+			tc.fail(h.mock)
+			resp := sayText(t, wall, said)
+			apitest.WantStatus(t, resp, http.StatusServiceUnavailable)
+			var body struct {
+				Type   string `json:"type"`
+				Detail string `json:"detail"`
+			}
+			if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			if body.Type != "speech_down" || body.Detail != "Reading aloud is not working right now." {
+				t.Errorf("answer: %+v", body)
+			}
+			for _, n := range apitest.Decode[wire.NoticeList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/notices", nil)).Notices {
+				if n.Module == "speech" {
+					t.Errorf("a notice: %+v", n)
+				}
+			}
+		})
 	}
 }
 
