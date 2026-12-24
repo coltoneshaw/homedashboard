@@ -15,6 +15,7 @@ const lift: FitnessWorkout = {
   liftCount: 2,
   tenthPoundsLifted: 102_500,
   note: '',
+  isFromStrava: false,
 };
 
 const run: FitnessWorkout = {
@@ -27,6 +28,7 @@ const run: FitnessWorkout = {
   seconds: 1716,
   paceSeconds: 536,
   note: '',
+  isFromStrava: false,
 };
 
 function day(
