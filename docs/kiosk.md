@@ -1,6 +1,6 @@
 # Running the wall on a screen
 
-The wall is a web app. Any screen that can run a current browser full screen can be a wall. This page is for the person setting one up: what the browser must do, a recipe for a Raspberry Pi, a recipe for a tablet, how to enroll the screen, and what to expect when the server restarts.
+The wall is a web app. Any screen that can run a current browser full screen can be a wall. This page is for the person setting one up: what the browser must do, a recipe for a Raspberry Pi, a recipe for a tablet, what sound needs, how to enroll the screen, and what to expect when the server restarts.
 
 Generic steps only. Panels, browsers and operating systems differ, and some flags change between versions. Where a command or flag may have moved, this page says to check your version. Test each step once on your own screen before you mount it.
 
@@ -46,14 +46,14 @@ What each one is for:
 | `--noerrdialogs` | Keeps browser error dialogs off the screen. This also hides browser warnings, certificate pages included, so use an address you trust. |
 | `--disable-infobars` | Hides notice bars such as "Chromium didn't shut down correctly". Check your Chromium version: some bars are no longer switched off by this. |
 | `--disable-session-crashed-bubble` | Skips the "Restore pages?" bubble after a crash or a power cut, which would otherwise wait for a tap. |
-| `--autoplay-policy=no-user-gesture-required` | Lets chimes play without a touch first. Without it the wall is silent after every reload until someone touches it. |
+| `--autoplay-policy=no-user-gesture-required` | Lets the browser play sound without a touch first. Keep it: it is what lets the wall sound once the app can use it. Today the wall still asks for one tap after every load (section 4). |
 | `--user-data-dir=...` | A fixed profile, so the `hd_device` cookie survives restarts. Do not clear this folder or the screen needs enrolling again. |
 
 If the browser asks to unlock a keyring on start, add `--password-store=basic` (check your Chromium version). Check your Chromium version for any flag that is rejected: run `chromium --version`, and read the browser's own `chrome://version` page for the command line it started with.
 
 ### Restarting the browser when it dies
 
-The page reloads itself after a fault, up to a limit (section 5). A dead browser process needs something outside it. A systemd user unit does that. Save as `~/.config/systemd/user/wall.service`:
+The page reloads itself after a fault, up to a limit (section 6). A dead browser process needs something outside it. A systemd user unit does that. Save as `~/.config/systemd/user/wall.service`:
 
 ```ini
 [Unit]
@@ -108,7 +108,7 @@ Touch wake is also panel-specific. Some panels wake on a touch by themselves, so
 - **Keep it awake while charging.** (Menu names differ by Android version: check yours.) In Developer options, turn on "Stay awake" (the screen never sleeps while charging). Developer options is hidden until you enable it in the tablet's settings. Turn this on only for a wall that stays on a charger.
 - **Lock it to one app.** Android's own screen pinning (Settings, Security, "App pinning" or "Pin app", the name varies) holds the screen on the browser until a gesture and the screen lock. A kiosk browser app does the same with more control. For example, Chrome with screen pinning is enough to start. Kiosk apps differ in price and features: read what they offer first.
 - **Bars.** The wall ships no web app manifest, so a home screen icon is not known to open it without the browser's bars. Do not count on it. Screen pinning is what holds the screen on the page.
-- **Sound.** Android Chrome plays sound only after a touch on the page, and a flag cannot be set on a tablet without a computer attached. Touch the screen once after each reload. A kiosk app may offer a setting that allows autoplay: check its options.
+- **Sound.** Touch the screen once after each reload: the wall unlocks its sound only on a tap, whatever the browser or a kiosk app allows. A flag cannot be set on a tablet without a computer attached, and a kiosk app's own autoplay setting does not change this yet.
 - **Cookies.** Do not use a private tab. Do not turn on "clear data on exit".
 
 ### An old iPad
@@ -119,12 +119,25 @@ Menu names differ by iPadOS and iOS version: check yours.
 - **Lock it to Safari.** Settings, Accessibility, Guided Access. Turn it on, open the wall in Safari, triple-click the side or home button, and Start. Set a passcode so a visitor cannot leave.
 - **Bars.** The wall ships no web app manifest and no iOS web app tags, so expect Safari's bars to stay (not tested; it depends on the version). Guided Access is what holds the screen on the page.
 - **What Safari will not do:**
-  - Play sound before a touch. There is no flag, and Guided Access does not change that. After every reload the wall is silent until someone touches it.
+  - Play sound before a touch. There is no flag, and Guided Access does not change that. After every reload the wall is silent until someone touches it (the same tap the wall asks for in every browser, section 4).
   - Run a kiosk flag, or restart itself when it dies.
   - Keep a long-running page forever: Safari may drop it in the background and reload it.
 - An iPad too old for the current iOS may not draw the wall at all (section 1).
 
-## 4. Enrolling a screen without typing the address
+## 4. Sound on a wall
+
+The wall plays its chimes through the browser (the Web Audio API), so the screen needs a sound output that works for the user the browser runs as, and the wall needs one tap after each load.
+
+**An output that works.**
+
+- **A Linux kiosk (a Pi or any board).** A sound server must be running for the user the browser runs as, with the output you want as its default: the screen's HDMI audio or a speaker. Current Raspberry Pi OS runs PipeWire (`wpctl status` lists the outputs and marks the default). A system with PulseAudio shows the same with `pactl info`. Test it as that user, in the desktop session: `speaker-test -c 2 -t wav -l 1` (from the `alsa-utils` package) says "Front Left" and "Front Right" through the speakers. If you hear nothing, fix that first: no setting in the wall helps a screen that has no sound.
+- **An iPad or an Android tablet.** Nothing to set up. Turn the volume up, and on an iPad check that it is not muted in Control Center.
+
+**One tap after each load.** The wall unlocks its sound only when someone taps or presses a key on the page, whatever the browser would allow, so every browser needs one tap after each load, and no chime plays before it. The Chromium flag `--autoplay-policy=no-user-gesture-required` lets the browser play without a touch, and it is in the launch line in section 2 with the other flags, but the wall does not use that yet: it still shows the chip and waits for the tap. Safari has no such setting. Android Chrome and a kiosk app need the tap too, whatever autoplay setting they offer.
+
+**The chip.** Until that tap, the wall shows a chip, "Tap anywhere to turn on sound". Only a wide desktop window shows the words; on anything narrower it is the speaker icon alone. It means no sound will play yet. One tap anywhere on the page clears it, and sound works until the next reload.
+
+## 5. Enrolling a screen without typing the address
 
 The wall never asks you to type a long address on the screen.
 
@@ -136,7 +149,7 @@ The device is a `wall` (the shared screen, which goes back to Today by itself) o
 
 If a screen's cookie is cleared, it shows a claim code again and a parent enrolls it again. Nothing else is lost.
 
-## 5. What happens on a release, a restart or a lost network
+## 6. What happens on a release, a restart or a lost network
 
 The page looks after itself in these cases:
 
@@ -146,11 +159,11 @@ The page looks after itself in these cases:
 - **A fault in the page.** It shows "This did not load" and counts down 10 seconds, then asks `GET /health`. When the server answers, the page reloads. While the server does not answer, it says "Waiting for the server" and asks again every 10 seconds. A "Try again" button asks at once (`web/src/app/ErrorBoundary.tsx`). The page reloads itself at most 3 times in 5 minutes. After that it waits for a tap, so a fault that returns at once does not loop. The count is kept per tab, in the tab's session storage: a new tab starts again, and a closed tab forgets it.
 - **Browser too old.** A browser that cannot run the app shows "This browser is too old to show the wall." from `web/index.html`, with the versions to use. The message is chosen by `web/public/fallback.js`, which checks for what the app needs: module scripts, `Promise`, `fetch`, `ResizeObserver`. It also shows the message when the app's own script does not parse. It stays hidden while the app draws, so a slow network or a stopped server does not show it.
 
-## 6. Known gaps
+## 7. Known gaps
 
 - **A dead or frozen browser is not restarted on a tablet.** On a Pi the systemd unit restarts a browser that exits. Nothing restarts one that hangs.
 - **A page fault stops after 3 reloads in 5 minutes.** Then the "This did not load" screen waits for a tap. A fault that keeps coming back needs a person to look at the screen.
-- **Sound after a reload.** Safari, and Chrome on a tablet without a kiosk app that allows it, are silent after each reload (a new release included) until someone touches the screen. On a Pi the autoplay flag fixes this.
+- **Sound after a reload.** Every browser, a Pi included, is silent after each reload (a new release included) until someone taps the screen: the wall unlocks its sound only on a tap or a key press, and the autoplay flag does not change that yet.
 - **Panel on and off.** The app has no sleep and wake of its own. It holds the screen on only while idle photos show. Use the outside commands in section 2, or the tablet's own screen timeout.
 - **A stale wall does not say so.** Without a network the wall shows old data and nothing marks it.
 - **Old browsers.** No minimum is stated, and old tablets are not tested.

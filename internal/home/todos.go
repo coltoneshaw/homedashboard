@@ -137,9 +137,9 @@ func TodoListsFrom(ctx context.Context, d Deps, todos []Todo, today dates.Date, 
 		return nil, fmt.Errorf("home: list notices for todos: %w", err)
 	}
 	if len(notices) > 0 {
-		switches, err := d.DB.ModuleSwitches(ctx)
+		switches, err := Switches(ctx, d)
 		if err != nil {
-			return nil, fmt.Errorf("home: read module switches: %w", err)
+			return nil, err
 		}
 		notices = slices.DeleteFunc(notices, func(n store.Notice) bool {
 			module, _, _ := strings.Cut(n.Type, ".")
