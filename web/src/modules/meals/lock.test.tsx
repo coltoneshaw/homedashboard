@@ -73,6 +73,9 @@ const tonightHost = defineModule({
   ],
 });
 
+const ticked = (canUntick: boolean) =>
+  mealPlanPrep({ id: 7, text: 'Start', canUntick, doneAt: '2026-12-14T15:00:00Z' });
+
 describe('a get-ahead step this reader may not tick', () => {
   it('is words on the week card, with nothing to tap, and the one they may tick is a checkbox', async () => {
     const locked = server(step(false));
@@ -96,9 +99,6 @@ describe('a get-ahead step this reader may not tick', () => {
     expect(within(sheet).getByRole('img', { name: 'Locked' })).toBeVisible();
     expect(locked.sent).toEqual([]);
   });
-
-  const ticked = (canUntick: boolean) =>
-    mealPlanPrep({ id: 7, text: 'Start', canUntick, doneAt: '2026-12-14T15:00:00Z' });
 
   it('a ticked step the reader may take back is pressable, and a refused untick (a race) shows the sentence and stays ticked', async () => {
     const done = server(ticked(true));
