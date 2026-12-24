@@ -42,6 +42,9 @@ A stub's answer, held back or not, as the response fetch gives.
 async function asResponse(pending: unknown): Promise<Response> {
   const answer: unknown = await pending;
   if (answer instanceof Response) return answer;
+  // A bytes route answers with a Blob: its own type is the content type.
+  if (answer instanceof Blob)
+    return new Response(answer, { headers: { 'Content-Type': answer.type } });
   return answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer);
 }
 

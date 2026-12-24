@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { renderModule, renderUi, refuse, stubApi } from '@/test/renderUi';
 import { house, houseDoor, houseLight, houseScene, houseSpeaker } from '@/test/wireFixtures';
 import type { House } from '@/lib/wire';
@@ -29,16 +29,33 @@ function deferred<Value>() {
   return { promise, held };
 }
 
+/**
+A picture as the server sends one.
+*/
+function aPicture(type = 'image/jpeg') {
+  return new Blob([new Uint8Array([1, 2, 3])], { type });
+}
+
 function drawWith(api: Stubs = {}) {
   return renderModule(houseModule, {
     at: '/house',
-    api: { 'GET /house': () => house(), ...api },
+    api: {
+      'GET /house': () => house(),
+      'GET /house/cameras/{id}/snapshot': () => aPicture(),
+      ...api,
+    },
   });
 }
 
 function draw(answer: () => House | Response) {
   return drawWith({ 'GET /house': answer });
 }
+
+// jsdom draws no pictures and has no object addresses for their bytes.
+beforeEach(() => {
+  URL.createObjectURL = () => 'blob:picture';
+  URL.revokeObjectURL = () => undefined;
+});
 
 describe('HousePage', () => {
   it('draws the house the server sent', async () => {

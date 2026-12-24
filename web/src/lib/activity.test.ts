@@ -187,7 +187,7 @@ helper in the same file (`...eventsQuery(from, to)`).
 */
 function routesOf(call: string, text: string): string[] {
   const asked = (part: string) =>
-    Array.from(part.matchAll(/api\('([A-Z]+ [^']+)'/g), (found) => found[1] ?? '');
+    Array.from(part.matchAll(/api(?:Blob)?\('([A-Z]+ [^']+)'/g), (found) => found[1] ?? '');
   const spread = Array.from(call.matchAll(/\.\.\.(\w+)\(/g), (found) => found[1] ?? '');
   return [
     ...asked(call),

@@ -9,27 +9,16 @@ import {
   IconPlus,
   IconTemperature,
   IconTrash,
-  IconVideoOff,
   IconWashMachine,
   IconWind,
 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { MoreForParentsLine, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import {
-  Button,
-  Callout,
-  Icon,
-  IconButton,
-  Notice,
-  Panel,
-  Sheet,
-  Text,
-  Tile,
-  Title,
-} from '@/shared/ds';
+import { Button, Callout, Icon, IconButton, Notice, Panel, Sheet, Tile, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { House } from '@/lib/wire';
+import { CameraFrame, CameraPlaceholder } from './CameraFrame';
 import { NeedsPin } from './NeedsPin';
 import { previewActions, previewHouse } from './previewHouse';
 import { RoomSwitch } from './RoomSwitch';
@@ -295,29 +284,27 @@ export function SpeakersPreview() {
   );
 }
 
-const camerasHint = (house: House) => (house.cameras.length > 0 ? 'No pictures yet' : undefined);
+const camerasHint = () => undefined;
 
-function CamerasBody({ house }: { house: House }) {
+function CamerasBody({ house, isLive }: { house: House; isLive: boolean }) {
   return (
-    <>
-      <SimpleGrid cols={2} spacing="sm" flex={1} style={evenRows}>
-        {house.cameras.map((camera) => (
-          <Panel key={camera.id} kind="contrast" p="sm" mih={0}>
-            <Stack gap="xs" h="100%" align="center" justify="center">
-              <Icon of={IconVideoOff} size="xl" />
-              <Text kind="strong">{camera.name}</Text>
-            </Stack>
-          </Panel>
-        ))}
-      </SimpleGrid>
-    </>
+    <SimpleGrid cols={2} spacing="sm" flex={1} style={evenRows}>
+      {house.cameras.map((camera) =>
+        isLive ? (
+          <CameraFrame key={camera.id} id={camera.id} name={camera.name} />
+        ) : (
+          <CameraPlaceholder key={camera.id} name={camera.name} />
+        ),
+      )}
+    </SimpleGrid>
   );
 }
 
 /**
-The cameras by name: no picture ever leaves the server.
+The cameras: a picture each, asked for only while the tile is on screen.
 */
 export function CamerasTile() {
+  const query = useHouse();
   return (
     <HouseTile
       label="Cameras"
@@ -325,7 +312,7 @@ export function CamerasTile() {
       isEmpty={(house) => house.cameras.length === 0}
       emptyTitle="No cameras"
     >
-      {(house) => <CamerasBody house={house} />}
+      {(house) => <CamerasBody house={house} isLive={query.isSuccess && house.isConnected} />}
     </HouseTile>
   );
 }
@@ -333,7 +320,7 @@ export function CamerasTile() {
 export function CamerasPreview() {
   return (
     <PreviewTile label="Cameras" hint={camerasHint}>
-      {(house) => <CamerasBody house={house} />}
+      {(house) => <CamerasBody house={house} isLive={false} />}
     </PreviewTile>
   );
 }

@@ -43,7 +43,7 @@ export { useNow } from './useNow';
 export { useIdle, useIdleSeconds } from './useIdle';
 export { ParentOnly } from './ParentOnly';
 export { ParentPlace, ShellRules } from './ParentPlace';
-export { resetIdle, setIdle } from './idle/idleState';
+export { resetIdle, setIdle, useIsIdle } from './idle/idleState';
 export { resetLeaving } from './leaving';
 export {
   readerOf,

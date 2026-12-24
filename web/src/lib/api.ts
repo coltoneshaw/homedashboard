@@ -8,7 +8,7 @@ import { isActive } from './activity';
 import { isOpenWhileLeaving } from './leaving';
 import { throughLock } from './lock';
 import { throughParent } from './parentPin';
-import type { Routes } from './routes';
+import type { BytesRoute, Routes } from './routes';
 import { noteAnswer } from './sameAnswer';
 
 export const API_PREFIX = '/api/v1';
@@ -170,10 +170,11 @@ async function send(
   body: unknown,
   isPersons: boolean,
   willAsk: boolean,
+  accept = 'application/json',
 ): Promise<Response> {
   // Each request gets headers of its own, so a PIN goes with one request only.
   const request = (pin?: string) => {
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = { Accept: accept };
     const init: RequestInit = { method, headers };
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -293,4 +294,36 @@ export async function call<R extends Route>(
   const answer: unknown = response.status === NO_CONTENT ? undefined : await response.json();
   noteAnswer(route, answer);
   return answer as Routes[R]['response'];
+}
+
+const PICTURE = /^(?:image\/[\w.+-]+|application\/octet-stream)$/i;
+
+/**
+Calls a route that answers with a picture, through the same request as `api`
+(credentials, the activity header, the kid lock and the parent's PIN pad,
+the server's own sentence on a refusal), and returns the bytes as a Blob.
+Anything that is not an image comes back as an error, so a page of HTML or
+JSON is never turned into a picture:
+
+    const picture = await apiBlob('GET /house/cameras/{id}/snapshot', { path: { id } });
+*/
+export async function apiBlob<R extends BytesRoute>(
+  route: R,
+  ...[input]: Arguments<R>
+): Promise<Blob> {
+  if (!isOpenWhileLeaving(route)) throw new ApiError(0, 'The server cannot be reached.');
+  const [method = 'GET', template = ''] = route.split(' ', 2);
+  const sent: Sent = input ?? {};
+  const response = await send(
+    method,
+    urlOf(template, sent),
+    undefined,
+    isActive(route),
+    true,
+    'image/*',
+  );
+  const type = response.headers.get('Content-Type')?.split(';')[0]?.trim() ?? '';
+  if (!PICTURE.test(type))
+    throw new ApiError(response.status, 'The server did not send a picture.');
+  return response.blob();
 }

@@ -260,6 +260,7 @@ export interface Routes {
   'POST /house/scenes/{id}/run': { path: { id: string }; response: House };
   'PUT /house/speakers/{id}': { path: { id: string }; body: HouseSpeakerInput; response: House };
   'PUT /house/thermostat': { body: HouseThermostatInput; response: House };
+  'GET /house/cameras/{id}/snapshot': { path: { id: string }; response: Blob };
   'GET /house/things': { response: HouseThingList };
   'PUT /house/things/{id}': { path: { id: string }; body: HouseThingInput; response: House };
   'GET /idle/photos': { response: IdlePhotos };
@@ -525,3 +526,6 @@ export const routesSameForEveryone: ReadonlySet<keyof Routes> = new Set<keyof Ro
   'GET /themes',
   'GET /weather',
 ]);
+
+/** (local until the generator writes it) */
+export type BytesRoute = 'GET /house/cameras/{id}/snapshot';
