@@ -70,7 +70,8 @@ describe('every board page fits its window', () => {
       'house',
       'meals',
     ]);
-    for (const why of Object.values(notFittingYet)) expect(why).toMatch(/follow-up after pull request \d+/);
+    for (const why of Object.values(notFittingYet))
+      expect(why).toMatch(/follow-up after pull request \d+/);
   });
 
   it('a board a parent made', () => {
