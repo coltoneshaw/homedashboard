@@ -61,7 +61,7 @@ function choicesFor(widget: string, what: string) {
 export const doneWidget = defineWidget({
   id: DONE_TILE,
   name: 'Done this week',
-  sizes: ['2x1', '1x1'],
+  sizes: ['1x1', '2x1'],
   parse: parsePerson,
   useChoices: choicesFor(DONE_TILE, 'score'),
   reads,
@@ -73,7 +73,7 @@ export const doneWidget = defineWidget({
 export const weekWidget = defineWidget({
   id: WEEK_TILE,
   name: 'Training week',
-  sizes: ['4x1', '2x1', '4x2'],
+  sizes: ['3x1', '4x1', '2x1', '4x2'],
   parse: parsePerson,
   useChoices: choicesFor(WEEK_TILE, 'week'),
   reads,
@@ -85,7 +85,7 @@ export const weekWidget = defineWidget({
 export const logWidget = defineWidget({
   id: LOG_TILE,
   name: 'Workouts this week',
-  sizes: ['2x2'],
+  sizes: ['2x1', '2x2'],
   parse: parsePerson,
   useChoices: choicesFor(LOG_TILE, 'workouts'),
   reads,

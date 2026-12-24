@@ -707,8 +707,8 @@
           "id": "fitness.done",
           "name": "Done this week",
           "sizes": [
-            "2x1",
-            "1x1"
+            "1x1",
+            "2x1"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -720,6 +720,7 @@
           "id": "fitness.week",
           "name": "Training week",
           "sizes": [
+            "3x1",
             "4x1",
             "2x1",
             "4x2"
@@ -734,6 +735,7 @@
           "id": "fitness.log",
           "name": "Workouts this week",
           "sizes": [
+            "2x1",
             "2x2"
           ],
           "isRepeatable": false,

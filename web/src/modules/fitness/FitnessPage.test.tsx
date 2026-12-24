@@ -27,7 +27,7 @@ describe('FitnessPage', () => {
     expect(screen.getAllByText('Jo').length).toBeGreaterThan(0);
     expect(screen.getAllByText('On pace').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Behind').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Last week').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Last week 5 of 5').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('listitem', { name: 'Tuesday: run done' }).length).toBeGreaterThan(
       0,
     );

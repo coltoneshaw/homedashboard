@@ -102,16 +102,21 @@ function DoneBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
   const last = lastWeekText(person.lastWeek);
   if (size === '1x1') {
     return (
-      <Stack gap="xs" flex={1}>
+      <Stack gap="xs" flex={1} miw={0}>
         <BigScore person={person} />
         <Group>
           <PaceBadge person={person} />
         </Group>
-        {last === undefined ? null : (
-          <Text tone="quiet" mt="auto">
-            Last week {last}
-          </Text>
-        )}
+        <Stack gap={0} mt="auto" miw={0}>
+          {person.hundredthMiles > 0 ? (
+            <Text truncate>{milesText(person.hundredthMiles)} mi run</Text>
+          ) : null}
+          {last === undefined ? null : (
+            <Text tone="quiet" truncate>
+              Last week {last}
+            </Text>
+          )}
+        </Stack>
       </Stack>
     );
   }
@@ -151,32 +156,15 @@ export function DoneTile({ settings, size }: WidgetProperties<PersonSettings>) {
 // ------------------------------------------------------------ the week
 
 function WeekBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
-  const last = lastWeekText(person.lastWeek);
-  if (size === '4x2') {
+  // The score is the Done tile's; the week shows the days and what was in them.
+  if (size === '2x1') {
     return (
-      <Stack gap="sm" flex={1} miw={0}>
-        <WeekColumns days={person.days} />
-        <Group gap="lg" wrap="wrap">
-          <ScoreLine person={person} />
-          {person.hundredthMiles > 0 ? (
-            <Text>{milesText(person.hundredthMiles)} mi run</Text>
-          ) : null}
-          {last === undefined ? null : <Text>Last week {last}</Text>}
-        </Group>
+      <Stack flex={1} justify="center" miw={0}>
+        <WeekStrip days={person.days} words />
       </Stack>
     );
   }
-  return (
-    <Stack gap="sm" flex={1} justify="space-between" miw={0}>
-      <WeekStrip days={person.days} words={size === '4x1'} />
-      <Group gap="lg" wrap="wrap">
-        <ScoreLine person={person} />
-        {size === '4x1' && person.hundredthMiles > 0 ? (
-          <Text>{milesText(person.hundredthMiles)} mi run</Text>
-        ) : null}
-      </Group>
-    </Stack>
-  );
+  return <WeekColumns days={person.days} />;
 }
 
 /**
@@ -221,8 +209,9 @@ function LogRow({ workout }: { workout: FitnessWorkout }) {
   );
 }
 
-function LogBody({ person }: { person: FitnessPerson }) {
-  const last = lastWeekText(person.lastWeek);
+function LogBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
+  // Last week is the Done tile's; the tall log has room to say it again.
+  const last = size === '2x2' ? lastWeekText(person.lastWeek) : undefined;
   return (
     <Stack gap="sm" flex={1} miw={0} mih={0}>
       <FitList
@@ -245,7 +234,7 @@ function LogBody({ person }: { person: FitnessPerson }) {
 /**
 One parent's sessions this week, newest first, as many as fit.
 */
-export function LogTile({ settings }: WidgetProperties<PersonSettings>) {
+export function LogTile({ settings, size }: WidgetProperties<PersonSettings>) {
   return (
     <PersonTile
       personId={settings.personId}
@@ -253,7 +242,7 @@ export function LogTile({ settings }: WidgetProperties<PersonSettings>) {
       emptyTitle="Nothing yet this week"
       isEmpty={(person) => workoutsOf(person).length === 0}
     >
-      {(person) => <LogBody person={person} />}
+      {(person) => <LogBody person={person} size={size} />}
     </PersonTile>
   );
 }
@@ -333,7 +322,7 @@ export function PeopleTile() {
 export function DonePreview() {
   return (
     <Tile label="Done" hint="this week">
-      <DoneBody person={previewPerson} size="2x1" />
+      <DoneBody person={previewPerson} size="1x1" />
     </Tile>
   );
 }
@@ -341,7 +330,7 @@ export function DonePreview() {
 export function WeekPreview() {
   return (
     <Tile label="This week">
-      <WeekBody person={previewPerson} size="4x1" />
+      <WeekBody person={previewPerson} size="3x1" />
     </Tile>
   );
 }
@@ -349,7 +338,7 @@ export function WeekPreview() {
 export function LogPreview() {
   return (
     <Tile label="Log" hint="this week">
-      <LogBody person={previewPerson} />
+      <LogBody person={previewPerson} size="2x1" />
     </Tile>
   );
 }

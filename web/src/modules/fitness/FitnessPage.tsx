@@ -6,8 +6,8 @@ import { useFitnessWeek } from './useFitnessWeek';
 import { DONE_TILE, LOG_TILE, PEOPLE_TILE, WEEK_TILE } from './widgets';
 
 /**
-How the Fitness screen starts: for each parent sent, their score beside their
-week, then each one's log. A reader sent nobody starts with the one tile
+How the Fitness screen starts: a row for each parent sent, their score, their
+week and what they did, so both parents fit on one page. A reader sent nobody starts with the one tile
 that says there is more for the parents.
 */
 function defaultsFor(week: FitnessWeek): readonly Placement[] {
@@ -19,10 +19,11 @@ function defaultsFor(week: FitnessWeek): readonly Placement[] {
     settings: { personId },
   });
   const ids = week.people.map((person) => person.personId);
-  return [
-    ...ids.flatMap((id) => [tile(DONE_TILE, '2x1', id), tile(WEEK_TILE, '4x1', id)]),
-    ...ids.map((id) => tile(LOG_TILE, '2x2', id)),
-  ];
+  return ids.flatMap((id) => [
+    tile(DONE_TILE, '1x1', id),
+    tile(WEEK_TILE, '3x1', id),
+    tile(LOG_TILE, '2x1', id),
+  ]);
 }
 
 /**
