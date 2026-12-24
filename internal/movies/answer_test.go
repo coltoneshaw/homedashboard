@@ -467,10 +467,49 @@ func TestTwoCopiesAnswerOneFilmWithOneCall(t *testing.T) {
 	}
 }
 
-// An answer leaves a note of its time on the film, for a Sync that began
-// before it; and a Sync that began after the answer's hour has passed
-// forgets it.
-func TestAnAnswerLeavesANoteThatASyncLaterForgets(t *testing.T) {
+// A Sync on one copy that read Seerr before an answer made on the other copy
+// does not put the film back to waiting. The order is a counter in Postgres,
+// so the clock plays no part: it is moved a week back and forth around the
+// answer, and the result is the same. (The twin shares the test clock, so two
+// copies' clocks cannot be set apart here; no code of this path reads one.)
+func TestASyncOnOneCopyKeepsAnAnswerMadeOnTheOther(t *testing.T) {
+	t.Parallel()
+	env, seer := waitingAsk(t)
+	twin := env.Twin(t)
+	read, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	seer.set(func(s *stand) {
+		s.mirrorEdit = func(path string, _ map[string]any) {
+			if !strings.HasSuffix(path, "/request") {
+				return
+			}
+			once.Do(func() {
+				close(read)
+				<-release
+			})
+		}
+	})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		syncSeerr(t, env)
+	}()
+	<-read
+	env.Clock.Advance(7 * 24 * time.Hour)
+	if got := answered(t, twin.AsParentWithPIN(t), askable, "yes"); got.State != "coming" {
+		t.Fatalf("answer: %q", got.State)
+	}
+	env.Clock.Advance(-7 * 24 * time.Hour)
+	close(release)
+	<-done
+	if got := readFilm(t, env.AsParent(t), askable); got.State != "coming" {
+		t.Errorf("after the Sync on the other copy the film is %q", got.State)
+	}
+}
+
+// An answer leaves a numbered note, kept through the Sync that was running,
+// and dropped only once a second later Sync has passed it.
+func TestAnAnswerNoteIsDroppedByASecondLaterSync(t *testing.T) {
 	t.Parallel()
 	env, _ := waitingAsk(t)
 	answered(t, env.AsParentWithPIN(t), askable, "yes")
@@ -481,11 +520,12 @@ func TestAnAnswerLeavesANoteThatASyncLaterForgets(t *testing.T) {
 		}
 		return n
 	}
-	if n := notes(); n != 1 {
-		t.Fatalf("%d notes after an answer", n)
-	}
-	syncSeerr(t, env)
-	if n := notes(); n != 1 {
-		t.Errorf("%d notes after a Sync that began at once (the answer may be newer than its read)", n)
+	for i, want := range []int{1, 1, 0} {
+		if i > 0 {
+			syncSeerr(t, env)
+		}
+		if n := notes(); n != want {
+			t.Errorf("after %d Syncs, %d notes, want %d", i, n, want)
+		}
 	}
 }

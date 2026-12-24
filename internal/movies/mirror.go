@@ -272,7 +272,10 @@ func (s *Service) readAvailable(ctx context.Context, conn *outside.Conn, root st
 func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root string, now time.Time) (home.SyncReport, error) {
 	// Before the first read: an answer made after this is newer than what the
 	// swap below holds.
-	began := s.deps.Clock.Now()
+	began, err := answersSoFar(ctx, s.deps.DB)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
 	reqs, asked, err := s.readRequests(ctx, conn, root)
 	if err != nil {
 		return home.SyncReport{}, err

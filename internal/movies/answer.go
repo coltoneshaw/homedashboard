@@ -23,14 +23,10 @@ const (
 	sentenceAnswerRefused = "Seerr would not take the answer. A parent checks the connection in Admin."
 )
 
-// answerLockKey is the advisory lock namespace of a film's answer: with the
-// film's id it is one lock across every copy of the server on the database.
 // answerFor bounds a film's turn and its call to Seerr together.
 const answerFor = 20 * time.Second
 
 const sentenceAnswerBusy = "Another answer for this film is still going. Try again in a moment."
-
-const answerLockKey = "movies.answer"
 
 // answering holds the film's turn for the length of fn: one call to Seerr per
 // film at a time, on any copy. Two parents answering together, or a second
@@ -47,8 +43,7 @@ func (s *Service) answering(ctx context.Context, film int64, fn func(context.Con
 	ctx, cancel := context.WithTimeout(ctx, answerFor)
 	defer cancel()
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		if err := store.Exec(ctx, tx, "lock a film's answer",
-			`SELECT pg_advisory_xact_lock(hashtext($1), $2::int)`, answerLockKey, film); err != nil {
+		if err := store.LockInTx(ctx, tx, store.LockMovieAnswer(film)); err != nil {
 			return fmt.Errorf("movies: lock the answer of film %d: %w", film, err)
 		}
 		return fn(ctx)
@@ -153,9 +148,11 @@ func (s *Service) answerLocked(ctx context.Context, f Film, verb string) (*askOu
 }
 
 // keepAnswer writes what Seerr said of a film's request, or drops the row
-// when the request is gone, and notes the time on the film in movie_answered,
-// in one transaction. A Sync that began reading Seerr before that time cannot
-// write its older read over the answer (see swapMirror).
+// when the request is gone, and numbers the answer from movie_answers_seq in
+// movie_answered, in one transaction. A Sync that took the sequence's value
+// before this number cannot write its older read over the answer (see
+// swapMirror). The order is a counter in Postgres, as the in-memory guard's
+// was, and no clock: two copies' clocks may differ, a sequence is one.
 func (s *Service) keepAnswer(ctx context.Context, film, request int64, state, status string, gone bool) error {
 	if !gone && state == "" {
 		return nil
@@ -173,9 +170,9 @@ func (s *Service) keepAnswer(ctx context.Context, film, request int64, state, st
 		if err != nil {
 			return err
 		}
-		return store.Exec(ctx, tx, "note when a movie was answered",
-			`INSERT INTO movie_answered (tmdb_key, answered_at) VALUES ($1, $2)
-			 ON CONFLICT (tmdb_key) DO UPDATE SET answered_at = EXCLUDED.answered_at`, film, tx.Now())
+		return store.Exec(ctx, tx, "number a movie answer",
+			`INSERT INTO movie_answered (tmdb_key, number) VALUES ($1, nextval('movie_answers_seq'))
+			 ON CONFLICT (tmdb_key) DO UPDATE SET number = EXCLUDED.number`, film)
 	})
 }
 

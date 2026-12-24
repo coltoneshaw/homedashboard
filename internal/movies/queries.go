@@ -348,7 +348,7 @@ WHERE m.tmdb_key = ANY($1::bigint[])`, ids)
 // inside it. answered are the films a parent answered after the read the
 // films come from began: their rows are kept as they are now, not replaced
 // by that older read.
-func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []unreadFilm, homeRead bool, at, began time.Time) (changed bool, err error) {
+func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time, began int64) (changed bool, err error) {
 	err = db.InTx(ctx, func(tx store.Tx) error {
 		var err error
 		answered, err := answeredSince(ctx, tx, began)
@@ -369,18 +369,39 @@ func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []un
 	return changed, err
 }
 
-// answeredSince lists the films answered at or after the time a Sync began
-// reading Seerr, and forgets the notes older than it: every Sync that is
-// still reading began later than those. The answer's time comes from the copy
-// that took it, so copies should keep the same time; a skew of a second can
-// only keep a row the Sync would have written the same.
-func answeredSince(ctx context.Context, q store.Querier, began time.Time) ([]int64, error) {
+// answersSoFar is the number of the last answer made, 0 before any: what a
+// Sync takes before it reads Seerr. Any answer numbered above it was made
+// after the Sync began. It reads the sequence without taking a number.
+func answersSoFar(ctx context.Context, q store.Querier) (int64, error) {
+	n, err := store.QueryOne(ctx, q, "read the last movie answer number", store.Value[int64],
+		`SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM movie_answers_seq`)
+	if err != nil {
+		return 0, fmt.Errorf("movies: read the answer counter: %w", err)
+	}
+	return n, nil
+}
+
+// answeredSince lists the films answered after the Sync's start number, and
+// forgets old notes. A note is dropped only when it is numbered at or below
+// the start of the swap before this one (movie_answer_swaps): that Sync read
+// Seerr after the note was written, and this Sync is a second later one, so
+// a Sync that began earlier would have to outlast two whole runs to still
+// need it. Once one Sync per integration runs at a time on every copy (the
+// sync lock), the second condition is needless but harmless.
+func answeredSince(ctx context.Context, q store.Querier, began int64) ([]int64, error) {
 	ids, err := store.QueryAll(ctx, q, "list movies answered since a Sync began", store.Value[int64],
-		`SELECT tmdb_key FROM movie_answered WHERE answered_at >= $1`, began)
+		`SELECT tmdb_key FROM movie_answered WHERE number > $1`, began)
 	if err != nil {
 		return nil, fmt.Errorf("movies: read the answers made during a Sync: %w", err)
 	}
-	if err := store.Exec(ctx, q, "forget old movie answers", `DELETE FROM movie_answered WHERE answered_at < $1`, began.Add(-time.Hour)); err != nil {
+	if err := store.Exec(ctx, q, "forget old movie answers", `
+WITH before AS (
+    SELECT began FROM movie_answer_swaps WHERE only_row
+), gone AS (
+    DELETE FROM movie_answered WHERE number <= coalesce((SELECT began FROM before), 0)
+)
+INSERT INTO movie_answer_swaps (only_row, began) VALUES (true, $1)
+ON CONFLICT (only_row) DO UPDATE SET began = GREATEST(movie_answer_swaps.began, EXCLUDED.began)`, began); err != nil {
 		return nil, fmt.Errorf("movies: forget old answers: %w", err)
 	}
 	return ids, nil
