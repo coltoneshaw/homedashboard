@@ -1,7 +1,7 @@
 import type { PersonDetailList, PersonInput } from '@/lib/wire';
 import { CrudAdmin, PersonCell } from '@/shared/admin';
 import { useSession } from '@/shared/board';
-import { Badge, Button, Callout, personColours, samplePeople } from '@/shared/ds';
+import { Badge, Button, Callout, personColours } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { roles } from './adminFixtures';
 import { usePeopleAdmin } from './usePeopleAdmin';
@@ -40,7 +40,7 @@ interface Profile {
 const blank: Profile = {
   id: '',
   name: '',
-  color: samplePeople[0].color,
+  color: personColours[0].value,
   role: 'Kid',
   birthday: '',
   pin: '',

@@ -95,12 +95,16 @@ async function fiTilesDrawn(page: Page) {
 }
 
 /**
-Her board is the one board read, and the budget never is. A fresh page has
-nothing cached, so her board was read here; whether once, or twice when a
-prefetch read it first, is not what this asks.
+Her board is the one Money board read, and the budget never is. A fresh page
+has nothing cached, so her board was read here; whether once, or twice when a
+prefetch read it first, is not what this asks. The boards behind her dock
+(Today, Calendar, Meals) are read ahead as her, which is hers to see.
 */
 function onlyHerBoard(asked: readonly string[], id: number) {
-  expect([...new Set(asked)]).toEqual([`/api/v1/boards/money.kid.${String(id)}`]);
+  expect(asked).not.toContain('/api/v1/money/budget');
+  expect([...new Set(asked)].filter((path) => path.startsWith('/api/v1/boards/money'))).toEqual([
+    `/api/v1/boards/money.kid.${String(id)}`,
+  ]);
 }
 
 test("Fi's own Money page at the wall asks only for her board, never the budget", async ({

@@ -1,5 +1,5 @@
 import { Stack } from '@mantine/core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api';
@@ -57,6 +57,7 @@ export function KidGate({
   const session = useSession();
   const { people } = useFamily();
   const start = useStartPin();
+  const [refusal, setRefusal] = useState<Error>();
   const leave = useLeave();
   const kid = people.find((person) => person.id === personId);
 
@@ -89,7 +90,7 @@ export function KidGate({
   if (isOpen) return <>{children}</>;
   if (session.isPending) return null;
 
-  const hasNoPin = start.error instanceof ApiError && start.error.status === NO_PIN_SET;
+  const hasNoPin = refusal instanceof ApiError && refusal.status === NO_PIN_SET;
   // The ask draws before any board does, so it brings its own Mantine provider.
   return (
     <ThemedMantine surface={everyday}>
@@ -99,6 +100,7 @@ export function KidGate({
         opened
         onClose={() => {
           start.reset();
+          setRefusal(undefined);
           onClose();
         }}
         title={kid ? `${kid.name}'s PIN` : 'Your PIN'}
@@ -111,7 +113,7 @@ export function KidGate({
           ) : (
             <>
               <Text kind="strong">{`Tap your PIN to open ${purpose}`}</Text>
-              <PinAsk start={start} who={{ personId }} />
+              <PinAsk start={start} who={{ personId }} onRefused={setRefusal} />
             </>
           )}
         </Stack>

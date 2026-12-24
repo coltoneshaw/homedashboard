@@ -12,5 +12,6 @@ export const noChores = {
     grabs: [],
     days: [],
     isMoreForParents: false,
+    defaultStars: 1,
   }),
 };
