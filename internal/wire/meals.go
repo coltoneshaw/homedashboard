@@ -180,3 +180,34 @@ type AddMealGrocery struct {
 	Note     string  `json:"note,omitempty" maxLength:"200"`
 	ForDate  *string `json:"forDate,omitempty" format:"date"`
 }
+
+// MealStockItem is one thing in the house. Count is above 0 on a read; the
+// answer to a count that reached zero is the row as it was, with count 0, and
+// the row is gone after.
+type MealStockItem struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Place  string `json:"place" enum:"Freezer,Fridge,Pantry"`
+	Count  int    `json:"count" minimum:"0" maximum:"999"`
+	IsMeal bool   `json:"isMeal"`
+}
+
+// MealStockList is the answer from GET /api/v1/meals/stock, by name.
+type MealStockList struct {
+	Items []MealStockItem `json:"items"`
+}
+
+// AddMealStock is the body of POST /api/v1/meals/stock. Place is Freezer when
+// left out, Count is 1, IsMeal false.
+type AddMealStock struct {
+	Name   string `json:"name" minLength:"1" maxLength:"80"`
+	Place  string `json:"place,omitempty" enum:"Freezer,Fridge,Pantry"`
+	Count  int    `json:"count,omitempty" minimum:"1" maximum:"999"`
+	IsMeal bool   `json:"isMeal,omitempty"`
+}
+
+// CountMealStock is the body of PUT /api/v1/meals/stock/{id}/count: how many
+// to add (above 0) or take (below 0). It is never 0.
+type CountMealStock struct {
+	By int `json:"by" minimum:"-999" maximum:"999"`
+}

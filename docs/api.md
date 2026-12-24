@@ -414,6 +414,15 @@ One dinner a day. `GET /meals/plan?from=YYYY-MM-DD&to=YYYY-MM-DD` (both required
 - **`toBuy` and `prep` are placeholders for now.** `toBuy` is `{count, firstName?}` and `prep` is a list of `{id, text, doOn, atTime?, personId?, doneAt?}`. The grocery list and the ahead steps are later jobs, so today every day answers `toBuy.count` 0 and `prep` `[]`. The shape is fixed so the wire does not change then. A later job adds stock to the day.
 - **Writes are a parent's.** `PUT /meals/plan/{date}` takes `{recipeId | title (exactly one), cookPersonId?, serveTime?, servings?, note?}`, sets or replaces the whole day (what the body leaves out is cleared) and answers the day. 422 for both or neither of `recipeId` and `title`, a recipe that is archived or unknown, a cook who is not a person, a date more than a year ahead or more than 60 days back. `DELETE /meals/plan/{date}` answers 204 whether or not the day was planned. Both tell `meals` and `today`, record who did it, and at a bare wall answer 403 `parent_needed`; `X-Parent-Pin` on the one write is accepted and the day is credited to that parent.
 
+### Stock
+
+What is in the house, ours and never Mealie's: the recipe sync does not read or write it. Any enrolled screen reads and counts it, a signed-in kid included.
+
+- `GET /meals/stock` answers `{items: [{id, name, place, count, isMeal}]}` by name. `place` is `Freezer`, `Fridge` or `Pantry`. A row is never at zero: it is deleted when it gets there.
+- `POST /meals/stock` takes `{name, place?, count?, isMeal?}` (Freezer, 1, false when left out) and answers 201 with the row. A name that is there already (case and the space around it ignored) gains the count, up to 999, and answers 200 with that row; its place and `isMeal` stay as they were.
+- `PUT /meals/stock/{id}/count` takes `{by}`, from -999 to 999 and never 0 (422), and answers 200 with the row. When the count reaches zero or below the row is deleted and the answer is the row with `count` 0; the next read does not have it. The row is locked for the change, so two "use one" taps at once on the last one give 200 with count 0 and then 404, never a negative count.
+- Writes tell `meals`. There is no route to change a name, place or flag after adding; a screen that needs one adds a PATCH.
+
 ## 12. Movies
 
 Films come from Seerr and are kept as a cache, never the family's own data (the purge clears anything older than 150 days). Any enrolled screen reads.

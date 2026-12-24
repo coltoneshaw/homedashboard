@@ -2469,6 +2469,41 @@ export interface AddMealGrocery {
   note?: string;
   forDate?: string;
 }
+/**
+ * MealStockItem is one thing in the house. Count is above 0 on a read; the
+ * answer to a count that reached zero is the row as it was, with count 0, and
+ * the row is gone after.
+ */
+export interface MealStockItem {
+  id: number /* int64 */;
+  name: string;
+  place: string;
+  count: number /* int */;
+  isMeal: boolean;
+}
+/**
+ * MealStockList is the answer from GET /api/v1/meals/stock, by name.
+ */
+export interface MealStockList {
+  items: MealStockItem[];
+}
+/**
+ * AddMealStock is the body of POST /api/v1/meals/stock. Place is Freezer when
+ * left out, Count is 1, IsMeal false.
+ */
+export interface AddMealStock {
+  name: string;
+  place?: string;
+  count?: number /* int */;
+  isMeal?: boolean;
+}
+/**
+ * CountMealStock is the body of PUT /api/v1/meals/stock/{id}/count: how many
+ * to add (above 0) or take (below 0). It is never 0.
+ */
+export interface CountMealStock {
+  by: number /* int */;
+}
 
 //////////
 // source: modules.go
