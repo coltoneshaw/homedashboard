@@ -22,6 +22,42 @@ const rows: Row[] = [
 ];
 
 describe('DataTable, stacking', () => {
+  it('stacks by its own width, keeping every column in order with its heading, as a list', () => {
+    renderUi(
+      <DataTable
+        columns={[
+          { header: 'Device', cell: (row: Row) => row.name },
+          { header: 'Kind', cell: (row: Row) => row.kind },
+          { header: 'Id', cell: (row: Row) => String(row.id) },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+        minWidth={520}
+      />,
+    );
+    expect(screen.getByRole('list')).toBeVisible();
+    const card = within(screen.getByRole('listitem', { name: 'Wall' }));
+    expect(card.getAllByRole('term').map((term) => term.textContent)).toEqual(['Kind', 'Id']);
+    expect(card.getAllByRole('definition').map((value) => value.textContent)).toEqual(['Big', '1']);
+  });
+
+  it('with isScrolling stays a table below minWidth and keeps its first column in view', () => {
+    renderUi(
+      <DataTable
+        columns={[
+          { header: 'Device', cell: (row: Row) => row.name },
+          { header: 'Kind', cell: (row: Row) => row.kind },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+        minWidth={520}
+        isScrolling
+      />,
+    );
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.getByRole('table').className).toContain('keepFirst');
+  });
+
   it('draws a named card per row with its headings and actions, and opens on a press', async () => {
     const open = vi.fn();
     renderUi(
@@ -33,7 +69,6 @@ describe('DataTable, stacking', () => {
         rows={rows}
         rowKey={(row) => row.id}
         minWidth={520}
-        isStacking
         onOpen={open}
         actions={(row) => <button type="button">Act on {row.name}</button>}
       />,
@@ -57,37 +92,33 @@ describe('DataTable, a row that opens', () => {
   it.each([
     {
       name: 'a card',
-      isStacking: true,
+      isNarrow: true,
       find: () => screen.getByRole('listitem', { name: 'Phone' }),
     },
     {
       name: 'a table row',
-      isStacking: false,
+      isNarrow: false,
       find: () => screen.getByRole('row', { name: /Phone/ }),
     },
-  ])(
-    '$name opens on Enter and on Space, and Space does not scroll',
-    async ({ isStacking, find }) => {
-      const open = vi.fn();
-      renderUi(
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey={(row) => row.id}
-          minWidth={isStacking ? 520 : 200}
-          isStacking={isStacking}
-          onOpen={open}
-          openKey={1}
-        />,
-      );
-      const row = find();
-      row.focus();
-      await userEvent.keyboard('{Enter}');
-      await userEvent.keyboard(' ');
-      expect(open).toHaveBeenCalledTimes(2);
-      expect(open).toHaveBeenLastCalledWith(rows[1]);
-    },
-  );
+  ])('$name opens on Enter and on Space, and Space does not scroll', async ({ isNarrow, find }) => {
+    const open = vi.fn();
+    renderUi(
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        minWidth={isNarrow ? 520 : 200}
+        onOpen={open}
+        openKey={1}
+      />,
+    );
+    const row = find();
+    row.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenLastCalledWith(rows[1]);
+  });
 
   it('marks the open row as current, never as selected, and a plain row as neither', () => {
     renderUi(

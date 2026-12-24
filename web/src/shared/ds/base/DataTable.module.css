@@ -1,0 +1,7 @@
+.keepFirst th:first-child,
+.keepFirst td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--mantine-color-body);
+}

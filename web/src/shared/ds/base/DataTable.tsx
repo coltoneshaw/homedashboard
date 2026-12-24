@@ -5,6 +5,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Button } from './Button';
 import { Panel } from './Panel';
 import { Text } from './Text';
+import classes from './DataTable.module.css';
 
 interface DataColumn<Row> {
   header: string;
@@ -24,16 +25,18 @@ interface DataTableProperties<Row> {
   rows: readonly Row[];
   rowKey: (row: Row) => string | number;
   /**
-  Narrower than this it scrolls sideways instead of squashing.
+  The width the columns need. Where the table itself (not the window) has
+  less room than this, each row is a card instead: the first column names
+  it, the others sit beneath with their headings, in column order, and the
+  actions run along the bottom, all inside the screen. A list of cards with
+  each row named, so a screen reader reads the same rows.
   */
   minWidth: number;
   /**
-  Where there is less room than `minWidth`, each row is a card instead of a
-  scrolling row: the first column names it, the others sit beneath with
-  their headings, and the actions run along the bottom, all inside the
-  screen. For a table whose actions must never be out of reach.
+  Scrolls inside its own panel instead of becoming cards, with the first
+  column kept in view: for a dense table read across its columns, a log.
   */
-  isStacking?: boolean;
+  isScrolling?: boolean;
   /**
   The buttons at the end of a row.
   */
@@ -96,7 +99,7 @@ export function DataTable<Row>({
   rows,
   rowKey,
   minWidth,
-  isStacking = false,
+  isScrolling = false,
   actions,
   empty,
   isPlain = false,
@@ -117,7 +120,7 @@ export function DataTable<Row>({
     name === undefined ? declared : declared.filter((column) => shown.includes(column.header));
   const { ref, width } = useElementSize();
   // Width is 0 until it is measured: draw the table then, never a flash of cards.
-  const isNarrow = isStacking && width > 0 && width < minWidth;
+  const isNarrow = !isScrolling && width > 0 && width < minWidth;
   const [first, ...rest] = columns;
   const uid = useId();
   const cards = (
@@ -174,6 +177,7 @@ export function DataTable<Row>({
   ) : (
     <Table.ScrollContainer minWidth={minWidth}>
       <Table
+        className={isScrolling ? classes['keepFirst'] : undefined}
         verticalSpacing={isDense ? 6 : 'sm'}
         striped={!isPlain}
         highlightOnHover={isHoverable || onOpen !== undefined}
@@ -231,14 +235,16 @@ export function DataTable<Row>({
       </Table>
     </Table.ScrollContainer>
   );
-  if (name === undefined) return isStacking ? <Box ref={ref}>{table}</Box> : table;
+  if (name === undefined) return <Box ref={ref}>{table}</Box>;
   return (
     <Stack gap="xs">
-      <Group justify="space-between" align="flex-end" wrap="nowrap">
+      <Group justify="space-between" align="flex-end" wrap="wrap">
         {toolbar ?? <span />}
         <Menu closeOnItemClick={false} position="bottom-end" shadow="md">
           <Menu.Target>
-            <Button kind="quiet">Columns</Button>
+            <Button kind="quiet" style={{ flex: 'none' }}>
+              Columns
+            </Button>
           </Menu.Target>
           <Menu.Dropdown>
             {declared.map(({ header }) => (
@@ -264,7 +270,7 @@ export function DataTable<Row>({
           </Menu.Dropdown>
         </Menu>
       </Group>
-      {isStacking ? <Box ref={ref}>{table}</Box> : table}
+      <Box ref={ref}>{table}</Box>
     </Stack>
   );
 }
