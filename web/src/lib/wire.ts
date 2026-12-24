@@ -299,6 +299,24 @@ export interface CalendarEventDetail {
    * and it stops after that many. Left out when it goes on or Repeats is left out.
    */
   repeatCount?: number /* int */;
+  /**
+   * SeenBy is who may see the event, from the rules a parent set on its
+   * calendar, so the screen never reads a rule.
+   */
+  seenBy: CalendarSeenBy;
+}
+/**
+ * CalendarSeenBy is who may see an event: everyone, the parents alone, or
+ * the parents and the people named. A parents' calendar a module locked
+ * reads as parents.
+ */
+export interface CalendarSeenBy {
+  audience: 'everyone' | 'parents' | 'people';
+  /**
+   * PersonIDs are who is named besides the parents, for people: only
+   * people in the family now, in the family's order. Empty otherwise.
+   */
+  personIds: number /* int64 */[];
 }
 /**
  * CalendarGuest is someone invited to an event.
@@ -2824,6 +2842,10 @@ export interface MealRecipeSummary {
    * the recipe has no picture.
    */
   photoUrl?: string;
+  /**
+   * PrepCount is how many get-ahead steps the recipe has.
+   */
+  prepCount: number /* int */;
 }
 /**
  * MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
@@ -2923,6 +2945,13 @@ export interface MealPlanPrep {
   atTime?: string;
   personId?: number /* int64 */;
   doneAt?: string;
+  /**
+   * CanTick is whether this reader may tick the step: the who rule alone, the
+   * one PUT /todos/mealPrep/{id}/done applies. A locked screen is not part of
+   * it (the platform answers 423 to a change there), and a bare wall is true,
+   * because the tick then asks which of you.
+   */
+  canTick: boolean;
 }
 /**
  * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is

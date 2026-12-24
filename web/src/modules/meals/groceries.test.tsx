@@ -133,6 +133,46 @@ describe('the grocery list', () => {
     });
     expect(server.writes).toEqual(['DELETE 1']);
   });
+
+  it.each([
+    { name: 'the same tap twice', second: 'checkbox' as const, name2: /Milk/ },
+    {
+      name: 'a remove while a tick is on its way',
+      second: 'button' as const,
+      name2: 'Remove Milk',
+    },
+  ])('sends one write for $name', async ({ second, name2 }) => {
+    const server = groceryServer();
+    const slow = server.api['PUT /meals/groceries/{id}/done'];
+    const list = server.api['GET /meals/groceries'];
+    if (!list) throw new Error('the server has no list');
+    let release: (() => void) | undefined;
+    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
+    const answer = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reads = 0;
+    show({
+      ...server.api,
+      'GET /meals/groceries': (given) => {
+        reads += 1;
+        return list(given);
+      },
+      'PUT /meals/groceries/{id}/done': async (given) => {
+        await answer;
+        return slow?.(given);
+      },
+    });
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Milk/ }));
+    const before = reads;
+    await userEvent.click(screen.getByRole(second, { name: name2 }));
+    release?.();
+    // The list is read again once the tick is answered: the second tap had its chance by then.
+    await waitFor(() => {
+      expect(reads).toBeGreaterThan(before);
+    });
+    expect(server.writes).toEqual(['PUT 1 done']);
+  });
 });
 
 describe('adding something', () => {

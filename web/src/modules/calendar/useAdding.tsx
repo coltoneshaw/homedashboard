@@ -1,11 +1,10 @@
 import { IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { Day } from '@/lib/dates';
-import { OffBoard, useNow } from '@/shared/board';
+import { OffBoard, useAskParent, useNow, useShouldShowParentButtons } from '@/shared/board';
 import { nextHour } from './eventDraft';
 import { EventForm } from './EventForm';
 import type { Opening } from './EventForm';
-import { useIsParent } from './useIsParent';
 
 /**
 Adding an event from a calendar tile: the + on its head and a tap on an
@@ -15,10 +14,14 @@ adds is drawn.
 */
 export function useAdding() {
   const now = useNow();
-  const isParent = useIsParent();
+  const isParent = useShouldShowParentButtons();
+  const parent = useAskParent('add an event');
   const [opening, setOpening] = useState<Opening>();
   const add = (day: Day, minutes = day === now.today ? nextHour(now.minutes) : 9 * 60) => {
-    setOpening({ kind: 'add', day, minutes });
+    // The bare wall asks for a parent's PIN first: the calendars the form lists are a parent's to read.
+    parent.ask(() => {
+      setOpening({ kind: 'add', day, minutes });
+    });
   };
   const action = {
     label: 'Add event',
@@ -31,6 +34,7 @@ export function useAdding() {
     ...(isParent && { add, actions: [action] }),
     adding: (
       <OffBoard>
+        {parent.gate}
         <EventForm
           opening={isParent ? opening : undefined}
           onClose={() => {

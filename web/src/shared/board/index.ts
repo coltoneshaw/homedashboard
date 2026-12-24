@@ -30,7 +30,7 @@ export { defineSheet } from './sheet';
 export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
 export { useFamily, usePeopleIds } from './useFamily';
-export { useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
+export { moduleSettingsQuery, useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
 export { useAskParent } from './useAskParent';
 export { useAskWho } from './useAskWho';
 export { resetHere, useHere } from './useHere';
@@ -44,7 +44,7 @@ export { useNow } from './useNow';
 export { useIdle, useIdleSeconds } from './useIdle';
 export { ParentOnly } from './ParentOnly';
 export { ParentPlace, ShellRules } from './ParentPlace';
-export { resetIdle } from './idle/idleState';
+export { resetIdle, setIdle } from './idle/idleState';
 export { resetLeaving } from './leaving';
 export {
   readerOf,
@@ -57,7 +57,7 @@ export { useMadeBoards } from './useMadeBoards';
 export { useShouldShowParentButtons } from './useShouldShowParentButtons';
 export { KidGate } from './KidGate';
 export { useThemes } from './useThemes';
-export { defineWidget, noSettings } from './widget';
+export { defineWidget, noSettings, tileRead } from './widget';
 export type { Placement, WidgetProperties } from './widget';
 export { WidgetSlot } from './WidgetSlot';
 export { WidgetTile } from './WidgetTile';

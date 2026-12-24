@@ -217,7 +217,7 @@ func (s *Service) planRange(ctx context.Context, from, to dates.Date) ([]wire.Me
 	if err != nil {
 		return nil, fmt.Errorf("meals: %w", err)
 	}
-	prep := prepByDay(prepRows)
+	prep := prepByDay(ctx, prepRows)
 	days := make([]wire.MealPlanDay, 0, to.Sub(from)+1)
 	for d := from; !d.After(to); d = d.AddDays(1) {
 		if p, ok := byDay[d]; ok {
@@ -294,7 +294,7 @@ func (s *Service) savePlan(ctx context.Context, on dates.Date, b *wire.SetMealPl
 		}
 	}
 	if b.CookPersonID != nil {
-		if _, err := s.deps.DB.PersonGet(ctx, *b.CookPersonID); err != nil {
+		if _, err := kit.ActivePerson(ctx, s.deps.DB, *b.CookPersonID); err != nil {
 			if errors.Is(err, store.ErrNotFound) {
 				return wire.MealPlanDay{}, kit.Invalid("That cook is not someone in the family.")
 			}
@@ -377,7 +377,7 @@ func (s *Service) dayOn(ctx context.Context, on dates.Date) (wire.MealPlanDay, e
 		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
 	}
 	day := toDay(&p, local.Settings.DinnerTime, toBuy[on])
-	if steps := prepByDay(rows)[on]; steps != nil {
+	if steps := prepByDay(ctx, rows)[on]; steps != nil {
 		day.Prep = steps
 	}
 	return day, nil

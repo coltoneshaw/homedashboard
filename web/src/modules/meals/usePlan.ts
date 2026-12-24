@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { weekOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
@@ -12,12 +12,19 @@ The household's week, Monday to Sunday, that holds `today`: one entry for every
 day, planned or not. Every Meals screen reads this one answer.
 */
 export function usePlan(today: Day) {
+  return useQuery({ ...planQuery(today), select: (plan) => plan.days });
+}
+
+/**
+The read of the week that holds `today`: what `usePlan` runs and what a board
+fetches before it is opened.
+*/
+export function planQuery(today: Day) {
   const days = weekOf(today);
   const query = { from: days[0] ?? today, to: days[6] ?? today };
-  return useQuery({
+  return queryOptions({
     queryKey: keys.sub('plan', query),
     queryFn: () => api('GET /meals/plan', { query }),
-    select: (plan) => plan.days,
   });
 }
 

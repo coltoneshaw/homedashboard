@@ -504,6 +504,7 @@ export function calendarEventDetail(
     notes: 'Bring water',
     link: 'https://calendar.example.test/event',
     guests: [{ name: 'Jo', response: 'yes' }],
+    seenBy: { audience: 'everyone', personIds: [] },
     ...overrides,
   };
 }
@@ -1859,7 +1860,7 @@ export function mealToBuy(overrides: Partial<MealToBuy> = {}): MealToBuy {
 One thing to do ahead of a dinner.
 */
 export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPrep {
-  return { id: 1, text: 'Start', doOn: '2026-12-14', ...overrides };
+  return { id: 1, text: 'Start', doOn: '2026-12-14', canTick: true, ...overrides };
 }
 
 /**
@@ -1910,6 +1911,7 @@ export function mealRecipeSummary(overrides: Partial<MealRecipeSummary> = {}): M
     servings: 4,
     note: '',
     description: '',
+    prepCount: 0,
     ...overrides,
   };
 }

@@ -91,7 +91,9 @@ type grocery struct {
 	TickedBy *int64
 }
 
-const groceryColumns = `id, name, quantity_milli, unit, store, note, recipe_id, for_date, added_by_id, ticked_at, ticked_by_id`
+// groceryColumns read an item with who added and ticked it only while that
+// person is active, so a person who is made inactive is never named.
+var groceryColumns = `id, name, quantity_milli, unit, store, note, recipe_id, for_date, ` + activePerson("added_by_id") + ` AS added_by_id, ticked_at, ` + activePerson("ticked_by_id") + ` AS ticked_by_id`
 
 func scanGrocery(row store.Row) (grocery, error) {
 	var g grocery

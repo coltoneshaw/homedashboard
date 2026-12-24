@@ -174,7 +174,7 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 		return home.TodoChange{}, err
 	}
 	if forID != 0 && forID != t.PersonID {
-		return home.TodoChange{}, kit.Invalid("That to-do is not theirs.")
+		return home.TodoChange{}, kit.Invalid(kit.NotYours)
 	}
 	event := "tasks.unticked"
 	if done {
