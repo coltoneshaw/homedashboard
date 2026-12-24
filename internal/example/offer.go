@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 )
@@ -128,17 +127,4 @@ func (s *Service) readWaterings(_ context.Context, ask home.GoalAsk) (home.GoalA
 		})
 	}
 	return answer, nil
-}
-
-// Unwater is for tests of the seam: it takes one watering back out, as a
-// module would when a row is deleted. It reports whether there was one.
-func (s *Service) Unwater(plant string, on dates.Date) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	i, found := slices.BinarySearchFunc(s.days[plant], on, dates.Date.Compare)
-	if !found {
-		return false
-	}
-	s.days[plant] = slices.Delete(s.days[plant], i, i+1)
-	return true
 }

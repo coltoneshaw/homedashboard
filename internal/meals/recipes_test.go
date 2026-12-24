@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
@@ -32,7 +33,7 @@ func recipePath(id int64) string { return fmt.Sprintf("%s/%d", recipesPath, id) 
 // stew is a recipe from the source that is valid until a row changes it.
 func stew(change func(*meals.SourceRecipe)) *meals.SourceRecipe {
 	in := &meals.SourceRecipe{
-		SourceID: "mealie-stew", Title: "Beef stew", Description: "A slow one.", Servings: ptr(4), PrepMin: 15, CookMin: 120,
+		SourceID: "mealie-stew", Title: "Beef stew", Description: "A slow one.", Servings: kit.Ptr(4), PrepMin: 15, CookMin: 120,
 		Note: "Better the next day.", URL: "https://mealie.example/r/stew",
 		Ingredients: []meals.SourceIngredient{
 			{Name: "Beef", Text: "2 lb beef", Quantity: qty("2"), Unit: "lb"},
@@ -183,7 +184,7 @@ func TestUpsertReplacesWhatTheSourceOwnsAndKeepsOurs(t *testing.T) {
 
 	later := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
 	second := upsert(t, env, stew(func(in *meals.SourceRecipe) {
-		in.Title, in.Description, in.Servings, in.UpdatedAt = "Lentil soup", "", ptr(6), &later
+		in.Title, in.Description, in.Servings, in.UpdatedAt = "Lentil soup", "", kit.Ptr(6), &later
 		in.Ingredients = []meals.SourceIngredient{{Name: "Lentils", Quantity: qty("2"), Unit: "cup"}}
 		in.Steps = []meals.SourceStep{{Text: "Simmer.", Uses: []int{0}}}
 	}))
@@ -239,7 +240,7 @@ func TestUpsertRefusesWhatTheTablesWouldNotHold(t *testing.T) {
 		{"no source id", func(in *meals.SourceRecipe) { in.SourceID = "" }, false},
 		{"no title", func(in *meals.SourceRecipe) { in.Title = "  " }, false},
 		{"a title over 120", func(in *meals.SourceRecipe) { in.Title = strings.Repeat("x", 121) }, false},
-		{"no servings", func(in *meals.SourceRecipe) { in.Servings = ptr(0) }, false},
+		{"no servings", func(in *meals.SourceRecipe) { in.Servings = kit.Ptr(0) }, false},
 		{"negative minutes", func(in *meals.SourceRecipe) { in.CookMin = -1 }, false},
 		{"a link that is not one", func(in *meals.SourceRecipe) { in.URL = "javascript:alert(1)" }, false},
 		{"an ingredient with no words at all", func(in *meals.SourceRecipe) { in.Ingredients[0] = meals.SourceIngredient{} }, false},

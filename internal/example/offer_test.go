@@ -178,37 +178,6 @@ func TestWateringTwiceInADayIsOneReading(t *testing.T) {
 	}
 }
 
-func TestAWateringTakenOutLeavesTheAnswer(t *testing.T) {
-	t.Parallel()
-	g := newGarden(t)
-	first := g.today(t)
-	for range 3 {
-		g.water(t, "Fern")
-		g.water(t, "Fig")
-		g.tomorrow()
-	}
-	last := g.today(t)
-	gone := first.AddDays(1)
-
-	before := g.refs(t, "Fern", first, last)
-	if !g.svc.Unwater("Fern", gone) {
-		t.Fatal("there was no watering to take out")
-	}
-	after := g.refs(t, "Fern", first, last)
-	want := slices.DeleteFunc(slices.Clone(before), func(ref string) bool { return ref == "Fern:"+gone.String() })
-	if len(before) != 3 || !slices.Equal(after, want) {
-		t.Errorf("after taking out %s: %v, was %v", gone, after, before)
-	}
-	// Another plant's day of the same date is untouched, and there is
-	// nothing to take out twice.
-	if got := g.refs(t, "Fig", first, last); len(got) != 3 {
-		t.Errorf("the fig's waterings after the fern lost one: %v", got)
-	}
-	if g.svc.Unwater("Fern", gone) || g.svc.Unwater("Cactus", gone) {
-		t.Error("a watering that is not there was taken out")
-	}
-}
-
 // A real module's rows outlive its switch, and a goal reads across one, so
 // the example's days do too.
 func TestSwitchingOffKeepsTheWaterings(t *testing.T) {

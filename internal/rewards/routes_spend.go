@@ -165,8 +165,8 @@ func (s *Service) chooser(ctx context.Context, named *int64) (who, doneBy *int64
 	if named == nil {
 		return nil, nil, nil
 	}
-	person, err := s.deps.DB.PersonGet(ctx, *named)
-	if errors.Is(err, store.ErrNotFound) || err == nil && !person.Active {
+	person, err := kit.ActivePerson(ctx, s.deps.DB, *named)
+	if errors.Is(err, store.ErrNotFound) {
 		return nil, nil, kit.Invalid(personGone)
 	}
 	if err != nil {
