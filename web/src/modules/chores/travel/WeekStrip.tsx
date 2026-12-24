@@ -1,7 +1,7 @@
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useFamily, useNow } from '@/shared/board';
-import { Button, IconButton, PersonAvatar, Text, Tile } from '@/shared/ds';
+import { Badge, Button, IconButton, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { addDays, monthDay, weekdayName } from '@/lib/dates';
 import type { ChoreTripDay, ChoreWeekJob } from '@/lib/wire';
@@ -14,23 +14,28 @@ type Face = { name: string; color: string } | undefined;
 function JobLine({ job, whoIs }: { job: ChoreWeekJob; whoIs: (id: number | undefined) => Face }) {
   const doer = whoIs(job.doerId);
   const owner = whoIs(job.ownerId);
-  let note: string | undefined;
-  if (job.isExcused) note = 'Excused';
-  else if (job.isHandedOver) note = owner ? `Handed over from ${owner.name}` : 'Handed over';
-  else if (doer === undefined) note = 'Not taken';
+  const forOwner = owner ? ` for ${owner.name}` : '';
+  let words: string;
+  if (job.isExcused) words = owner ? `Excused for ${owner.name}` : 'Excused';
+  else words = doer ? `${doer.name}${forOwner}` : 'Not taken';
   return (
     <Group gap="xs" wrap="nowrap" align="flex-start" role="listitem">
-      {doer ? <PersonAvatar name={doer.name} color={doer.color} size="sm" /> : null}
+      {doer && !job.isExcused ? (
+        <PersonAvatar name={doer.name} color={doer.color} size="sm" />
+      ) : null}
       <Stack gap={0} miw={0}>
-        <Text kind="strong">{doer ? `${job.title}, ${doer.name}` : job.title}</Text>
-        {note ? (
-          <Text size="sm" tone="quiet">
-            {note}
-          </Text>
-        ) : null}
+        <Text kind="strong">{job.title}</Text>
+        <Text size="sm">{words}</Text>
       </Stack>
     </Group>
   );
+}
+
+/**
+A day where nothing changed: its jobs are done by their owners, said as a count.
+*/
+function usualWords(count: number): string {
+  return `${String(count)} ${count === 1 ? 'job' : 'jobs'} as usual`;
 }
 
 function Day({
@@ -43,9 +48,13 @@ function Day({
   isToday: boolean;
 }) {
   const away = day.away.map((id) => whoIs(id)).filter((one): one is NonNullable<Face> => !!one);
+  const changed = day.jobs.filter((job) => job.isExcused || job.isHandedOver);
+  const usual = day.jobs.length - changed.length;
+  const isQuiet = away.length === 0 && changed.length === 0;
   return (
     <Box
       className={classes['day']}
+      data-quiet={isQuiet || undefined}
       role="group"
       aria-label={`${weekdayName(day.day)} ${monthDay(day.day)}`}
     >
@@ -53,24 +62,29 @@ function Day({
       {away.length > 0 ? (
         <Group gap="xs" wrap="wrap" role="list" aria-label="Away">
           {away.map((one) => (
-            <Group key={one.name} gap="xs" wrap="nowrap" role="listitem">
-              <PersonAvatar name={one.name} color={one.color} size="sm" />
-              <Text size="sm">{`${one.name} is away`}</Text>
-            </Group>
+            <Badge key={one.name} personColor={one.color} role="listitem">
+              {`${one.name} is away`}
+            </Badge>
           ))}
         </Group>
+      ) : null}
+      {changed.length > 0 ? (
+        <Stack gap="xs" role="list" aria-label="Changes">
+          {changed.map((job) => (
+            <JobLine key={job.jobId} job={job} whoIs={whoIs} />
+          ))}
+        </Stack>
+      ) : null}
+      {usual > 0 ? (
+        <Text size="sm" tone="quiet">
+          {usualWords(usual)}
+        </Text>
       ) : null}
       {day.jobs.length === 0 ? (
         <Text size="sm" tone="quiet">
           No jobs
         </Text>
-      ) : (
-        <Stack gap="xs" role="list" aria-label="Jobs">
-          {day.jobs.map((job) => (
-            <JobLine key={job.jobId} job={job} whoIs={whoIs} />
-          ))}
-        </Stack>
-      )}
+      ) : null}
     </Box>
   );
 }

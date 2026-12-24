@@ -52,10 +52,15 @@ describe('the Travel week strip', () => {
     show(monday);
     const day = await screen.findByRole('group', { name: /^Monday/ });
     expect(within(day).getByText('Alex is away')).toBeVisible();
-    expect(within(day).getByText('Bins out, Jo')).toBeVisible();
-    expect(within(day).getByText('Handed over from Alex')).toBeVisible();
+    expect(within(day).getByText('Bins out')).toBeVisible();
+    expect(within(day).getByText('Jo for Alex')).toBeVisible();
     expect(within(day).getByText('Vacuum')).toBeVisible();
-    expect(within(day).getByText('Excused')).toBeVisible();
+    expect(within(day).getByText('Excused for Alex')).toBeVisible();
+    expect(within(day).queryByText(/as usual/)).toBeNull();
+    // A day where nothing changed says only how many jobs go as usual.
+    const quiet = screen.getByRole('group', { name: /^Tuesday/ });
+    expect(within(quiet).getByText('1 job as usual')).toBeVisible();
+    expect(within(quiet).queryByRole('list')).toBeNull();
     expect(screen.getByText('Jo picks up 1 job, 2 ★')).toBeVisible();
     expect(
       screen.getAllByRole('group', { name: /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/ }),
@@ -64,19 +69,19 @@ describe('the Travel week strip', () => {
 
   it.each([
     {
-      what: 'a job with no doer that is not excused',
+      what: 'a plain job with no doer',
       job: { doerId: undefined, ownerId: undefined },
+      text: ['1 job as usual'],
+    },
+    {
+      what: 'a handed-over job to someone the family does not hold',
+      job: { doerId: 99, ownerId: 1, isHandedOver: true },
       text: ['Take the bins', 'Not taken'],
     },
     {
-      what: 'a doer the family does not hold',
-      job: { doerId: 99 },
-      text: ['Take the bins', 'Not taken'],
-    },
-    {
-      what: 'an owner the family does not hold, handed over',
+      what: 'a handed-over job from someone the family does not hold',
       job: { doerId: 2, ownerId: 99, isHandedOver: true },
-      text: ['Take the bins, Jo', 'Handed over'],
+      text: ['Take the bins', 'Jo'],
     },
   ])('draws $what without a face and never says undefined', async ({ job, text }) => {
     show(() =>

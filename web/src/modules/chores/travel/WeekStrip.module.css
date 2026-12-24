@@ -7,3 +7,8 @@
   border: var(--wall-border-width) solid var(--wall-border);
   border-radius: var(--mantine-radius-md);
 }
+
+.day[data-quiet] {
+  border-style: dashed;
+  opacity: 0.85;
+}
