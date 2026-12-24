@@ -57,7 +57,13 @@ interface SheetMeal {
   /**
   How many it is cooked for, and a way to change it.
   */
-  servings?: { value: number; onChange: (value: number) => void };
+  servings?: {
+    value: number;
+    onChange: (value: number) => void;
+    /** Given when the number differs from the day's: keeps it for this dinner. */
+    onSave?: () => void;
+    isSaving?: boolean;
+  };
   /**
   Things to do ahead of the dinner. `onToggle` ticks one; `who` says who does
   it, with a button to change that for someone who may.
@@ -235,6 +241,16 @@ export function MealSheet({ meal, onClose }: MealSheetProperties) {
                         meal.servings?.onChange(meal.servings.value + 1);
                       }}
                     />
+                    {meal.servings.onSave ? (
+                      <Button
+                        kind="quiet"
+                        size="compact-sm"
+                        disabled={meal.servings.isSaving === true}
+                        onClick={meal.servings.onSave}
+                      >
+                        Save for this dinner
+                      </Button>
+                    ) : null}
                   </Group>
                 ) : null}
                 {meal.editUrl ? (

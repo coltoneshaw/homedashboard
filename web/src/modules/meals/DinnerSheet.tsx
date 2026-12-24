@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
+import { OffBoard, useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { MealSheet } from '@/shared/ds';
+import { Button, Dialog, MealSheet, Text } from '@/shared/ds';
 import { AddNeeded } from './AddNeeded';
 import { ingredientRow } from './ingredientWords';
 import { dinnerOf, minutesWords, whenWords } from './planDays';
 import { PrepWho } from './PrepWho';
-import { usePlan } from './usePlan';
+import { usePlan, useSetServings } from './usePlan';
 import { usePrep } from './usePrep';
 import { useRecipe } from './useRecipe';
 
@@ -30,6 +30,8 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
   const [asked, setAsked] = useState<{ date: string | undefined; servings: number }>();
   const own = asked && asked.date === subject ? asked.servings : undefined;
   const recipe = useRecipe(day?.recipeId, own ?? day?.servings);
+  const save = useSetServings();
+  const [saveError, setSaveError] = useState<string>();
   const dinner = day?.planned ? dinnerOf(day, people) : undefined;
   const minutes = minutesWords(day?.totalMin);
   const full = recipe.data;
@@ -52,6 +54,23 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
                     onChange: (servings: number) => {
                       setAsked({ date: subject, servings });
                     },
+                    // Only when the number is not the day's already. Anyone steps it to read
+                    // the recipe scaled; keeping it is a parent's, and the server says so.
+                    ...(own !== undefined &&
+                      own !== day.servings && {
+                        onSave: () => {
+                          setSaveError(undefined);
+                          save.mutate(
+                            { date: day.date, servings: own },
+                            {
+                              onError: (failed: Error) => {
+                                setSaveError(failed.message);
+                              },
+                            },
+                          );
+                        },
+                        isSaving: save.isPending,
+                      }),
                   },
                 }),
                 ...(full?.editUrl && { editUrl: full.editUrl }),
@@ -109,6 +128,26 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
         }}
       />
       {prep.dialogs}
+      <OffBoard>
+        <Dialog
+          opened={saveError !== undefined}
+          onClose={() => {
+            setSaveError(undefined);
+          }}
+          title="Not changed"
+          centered
+        >
+          <Text>{saveError ?? ''}</Text>
+          <Button
+            kind="quiet"
+            onClick={() => {
+              setSaveError(undefined);
+            }}
+          >
+            Close
+          </Button>
+        </Dialog>
+      </OffBoard>
       {full && day?.recipeId !== undefined ? (
         <AddNeeded
           opened={isAdding}
