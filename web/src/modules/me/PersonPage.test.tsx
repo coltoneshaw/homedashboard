@@ -10,6 +10,7 @@ import {
   personDay,
   personList,
   personTodoList,
+  session,
   todo,
   todoList,
 } from '@/test/wireFixtures';
@@ -21,6 +22,10 @@ const noAdminTab = {
     modules: [{ id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages: [] }],
   }),
 };
+
+const parentHere = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+const kidHere = () => session({ kind: 'pin', canAdmin: false, personId: 3, role: 'kid' });
+const wallHere = () => session({ kind: 'device', canAdmin: false });
 
 const page = (
   <Routes>
@@ -95,6 +100,33 @@ describe('PersonPage', () => {
     expect(await screen.findByRole('checkbox', { name: /Book the dentist/ })).toBeVisible();
     expect(screen.queryByRole('textbox', { name: 'New to-do' })).not.toBeInTheDocument();
   });
+
+  it.each([
+    { name: "a grown-up's page, for a parent", at: '/me/1', reader: parentHere, sees: true },
+    { name: "a grown-up's page, for a kid", at: '/me/1', reader: kidHere, sees: true },
+    { name: "a grown-up's page, at the bare wall", at: '/me/1', reader: wallHere, sees: true },
+    { name: "a kid's page, for a parent", at: '/me/3', reader: parentHere, sees: false },
+  ])(
+    'on $name, the tile of what waits on a parent is drawn: $sees',
+    async ({ at, reader, sees }) => {
+      stubApi({
+        ...noAdminTab,
+        ...choresStubs(),
+        'GET /session': reader,
+        'GET /todos': () => todoList({ items: [], list: personTodoList() }),
+        'GET /movies/films': () => ({ films: [], kept: true }),
+      });
+      renderUi(page, { route: at });
+      expect(await screen.findByText('To do')).toBeVisible();
+      if (sees) {
+        // Whoever reads, the server answers with what they may see: here nothing, quietly.
+        expect(await screen.findByText('Waiting for a parent')).toBeVisible();
+        expect(await screen.findByText('Nobody is waiting.')).toBeVisible();
+      } else {
+        expect(screen.queryByText('Waiting for a parent')).not.toBeInTheDocument();
+      }
+    },
+  );
 
   it("shows the person's goals from the server", async () => {
     stubApi(goalsStubs());
