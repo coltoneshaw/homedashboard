@@ -24,7 +24,7 @@ export const BUSY_WAIT_MS = 60_000;
 /**
 Says nothing: the speaker a screen has until the server's speech is wired in.
 */
-export const silentSpeaker: Speaker = {
+const silentSpeaker: Speaker = {
   speak: (_sentence, onEnd) => {
     onEnd('refused');
   },

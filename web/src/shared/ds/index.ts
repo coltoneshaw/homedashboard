@@ -30,7 +30,7 @@ export { Icon } from './base/Icon';
 export type { IconPicture } from './base/Icon';
 export { IconButton } from './base/IconButton';
 export { ReadHere } from './base/Reading';
-export { MOST_SAID, ReadingContext, useReading } from './base/readingContext';
+export { ReadingContext } from './base/readingContext';
 export type { Reading } from './base/readingContext';
 export { TextLink } from './base/TextLink';
 export { Panel } from './base/Panel';
