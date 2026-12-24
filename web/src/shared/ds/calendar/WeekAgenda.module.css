@@ -3,7 +3,7 @@
   display: grid;
   grid-template-columns: minmax(calc(var(--mantine-spacing-xl) * 14), 1fr) 3fr;
   gap: var(--mantine-spacing-md);
-  align-items: stretch;
+  align-items: start;
 }
 
 @media (max-width: 48em) {
@@ -20,7 +20,7 @@
   align-items: center;
 }
 
-/* Narrow or long, the days scroll inside the sheet, never the page. */
+/* Long, the days scroll up and down inside the sheet, never sideways and never the page. */
 .scroll {
   flex: 1 1 0;
   min-width: 0;
@@ -30,9 +30,19 @@
 
 .days {
   display: grid;
-  grid-template-columns: repeat(7, minmax(calc(var(--mantine-spacing-xl) * 6), 1fr));
+  /* As many days across as are wide enough to hold a whole word; the rest wrap below. */
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--mantine-spacing-xl) * 7), 1fr));
   gap: var(--mantine-spacing-sm);
   min-height: 100%;
+  align-content: start;
+}
+
+/* Wide enough for the whole week in one row. */
+@media (min-width: 90em) {
+  .days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-content: stretch;
+  }
 }
 
 /* Today's name in the family's pill, as on the tile. */
@@ -49,8 +59,8 @@
 }
 
 .words {
-  overflow-wrap: break-word;
-  hyphens: auto;
+  overflow-wrap: normal;
+  hyphens: manual;
 }
 
 .label {
