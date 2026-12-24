@@ -171,13 +171,15 @@ function linesAt(label: HTMLElement, width: number): number {
 }
 
 /**
-Whether the label needs more than its two lines beside the controls. Then it
-has the row to itself and the controls go under it: a title is never cut.
-Measured at the width it would have beside them, so moving them does not
-change the answer.
+Whether the label needs more than its two lines beside the controls. Off a
+board it then has the row to itself and the controls go under it: a title is
+never cut. On a board a row is room a list needs, so the controls stay beside
+it and the label ends in an ellipsis after two lines (isClamped); its whole
+words stay its accessible name and show on hover. Measured at the width it
+would have beside them, so moving them does not change the answer.
 */
-function useIsLabelAlone(header: RefObject<HTMLDivElement | null>) {
-  const [isAlone, setIsAlone] = useState(false);
+function useLabelFit(header: RefObject<HTMLDivElement | null>) {
+  const [fit, setFit] = useState({ isAlone: false, isClamped: false });
   useLayoutEffect(() => {
     const box = header.current;
     if (!box) return undefined;
@@ -187,7 +189,13 @@ function useIsLabelAlone(header: RefObject<HTMLDivElement | null>) {
       if (!(label instanceof HTMLElement) || !(controls instanceof HTMLElement)) return;
       const gap = Number(getComputedStyle(box).columnGap.replace('px', '')) || 0;
       const beside = box.clientWidth - controls.offsetWidth - gap;
-      setIsAlone(controls.offsetWidth > 0 && linesAt(label, beside) > 2);
+      const isLong = controls.offsetWidth > 0 && linesAt(label, beside) > 2;
+      const isOnBoard = box.closest('[data-board]') !== null;
+      setFit((was) =>
+        was.isAlone === (isLong && !isOnBoard) && was.isClamped === (isLong && isOnBoard)
+          ? was
+          : { isAlone: isLong && !isOnBoard, isClamped: isLong && isOnBoard },
+      );
     };
     const observer = new ResizeObserver(read);
     observer.observe(box);
@@ -198,7 +206,7 @@ function useIsLabelAlone(header: RefObject<HTMLDivElement | null>) {
       stop();
     };
   }, [header]);
-  return isAlone;
+  return fit;
 }
 
 /**
@@ -277,7 +285,7 @@ export function Tile({
   const place = use(TilePlaceContext);
   const { body, isOver } = useOverflow(frame !== undefined);
   const { header, hint: roomyHint } = useHintRoom(hint);
-  const isLabelAlone = useIsLabelAlone(header);
+  const { isAlone: isLabelAlone, isClamped: isLabelClamped } = useLabelFit(header);
   if (frame?.isEmbedded) {
     return (
       <TileFrameContext value={undefined}>
@@ -326,7 +334,8 @@ export function Tile({
             // In a narrow tile the hint goes first, then the label wraps to a second
             // line. It is never cut inside a word: with less room than its longest
             // word, or than two lines need, the controls move under it and keep
-            // their size.
+            // their size. On a board they stay beside it and the label ends in an
+            // ellipsis (useLabelFit).
             <Group justify="space-between" wrap="wrap" miw={0} ref={header}>
               <Text
                 component="h2"
@@ -334,6 +343,8 @@ export function Tile({
                 phone="itemName"
                 flex={isLabelAlone ? '1 1 100%' : '1 1 0'}
                 lineClamp={2}
+                mod={{ clamped: isLabelClamped }}
+                {...(isLabelClamped && { title: label })}
                 className={[pick(classes, 'label'), pick(headingClasses, 'heading')].join(' ')}
               >
                 {label}

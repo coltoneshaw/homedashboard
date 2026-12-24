@@ -84,6 +84,22 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     expect(screen.getByRole('list', { name: 'The list' }).dataset['need']).toBe(need);
   });
 
+  // What it lacks to show even its first row, only when it shows none: a fitted
+  // board then draws the tile at a taller size it offers (planBoard's floors).
+  it.each([
+    { room: 0, first: '40' },
+    { room: line, first: '16' },
+    { room: twoRows, first: undefined },
+  ])('in $room says it lacks $first px for its first row', ({ room, first }) => {
+    layout(room);
+    renderUi(
+      <FitList label="The list" noun="rewards" items={lists.rewards} keyOf={(item) => item}>
+        {(item) => <Text>{item}</Text>}
+      </FitList>,
+    );
+    expect(screen.getByRole('list', { name: 'The list' }).dataset['first']).toBe(first);
+  });
+
   // Cards two across: a whole line of cards is kept, a line is given up for "+N more".
   it.each([
     { room: 2 * row + gap + line, shown: lists.jobs.slice(0, 4), words: '+1 more' },

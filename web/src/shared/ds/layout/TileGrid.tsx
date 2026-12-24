@@ -2,7 +2,7 @@ import { Box, SimpleGrid } from '@mantine/core';
 import type { SimpleGridProps } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { Children, isValidElement, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
 import { pick } from '../internal/pick';
 import {
   claimRows,
@@ -17,7 +17,7 @@ import {
   rowsFor,
   rowsShown,
 } from './boardFit';
-import type { Offer, Room, Shape } from './boardFit';
+import type { Offer, Plan, Room, Shape } from './boardFit';
 import { FittedSizeContext, TilePlaceContext } from './fittedSize';
 import { placedTiles } from './placedTiles';
 import classes from './TileGrid.module.css';
@@ -173,6 +173,87 @@ function sizedTiles(inner: HTMLElement): HTMLElement[] {
 }
 
 /**
+The rows a tile needs to show even its first thing, by its place among the
+board's own tiles, for the room in `key`.
+*/
+interface Floors {
+  key: string;
+  rows: Readonly<Record<number, number>>;
+}
+
+/**
+Reads what each list lacks to show its first thing (data-first, in px, set by
+useFitting when it shows none) into floors for planBoard: the tile's rows at
+the size it is drawn plus that lack, by its own place. A floor only rises
+while `key` stays the same, so a size the plan changes for it never takes
+the floor away and the plan cannot flip back.
+*/
+function useFloors({
+  grid,
+  key,
+  isOn,
+  plan,
+  row,
+  setFloors,
+}: {
+  grid: RefObject<HTMLDivElement | null>;
+  key: string;
+  isOn: boolean;
+  plan: Plan;
+  row: number;
+  setFloors: Dispatch<SetStateAction<Floors>>;
+}) {
+  const drawn = useRef(plan);
+  useLayoutEffect(() => {
+    drawn.current = plan;
+  }, [plan]);
+  const count = plan.order.length;
+  useLayoutEffect(() => {
+    const inner = grid.current;
+    if (!inner || !isOn || row <= 0) return undefined;
+    const counted = new WeakMap<HTMLElement, string>();
+    const read = () => {
+      const { order, sizes } = drawn.current;
+      const asks: Record<number, number> = {};
+      for (const [step, tile] of placedTiles(inner, count).entries()) {
+        const at = order[step];
+        const size = at === undefined ? undefined : sizes[at];
+        if (!tile || at === undefined || !size) continue;
+        for (const list of tile.querySelectorAll<HTMLElement>('[data-first]')) {
+          const lack = list.dataset['first'] ?? '';
+          if (counted.get(list) === lack) continue;
+          counted.set(list, lack);
+          const rows = tileSpan(size).rows + Math.ceil((Number(lack) || 0) / row - 0.01);
+          asks[at] = Math.max(asks[at] ?? 0, rows);
+        }
+      }
+      if (Object.keys(asks).length === 0) return;
+      setFloors((before) => {
+        const kept = before.key === key ? before.rows : {};
+        const next: Record<number, number> = { ...kept };
+        for (const [at, rows] of Object.entries(asks)) {
+          next[Number(at)] = Math.max(next[Number(at)] ?? 0, rows);
+        }
+        const isSame = before.key === key && JSON.stringify(next) === JSON.stringify(kept);
+        return isSame ? before : { key, rows: next };
+      });
+    };
+    let frame = 0;
+    const later = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(read);
+    };
+    later();
+    const watch = new MutationObserver(later);
+    watch.observe(inner, { subtree: true, childList: true, attributeFilter: ['data-first'] });
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  }, [grid, key, isOn, row, count, setFloors]);
+}
+
+/**
 The rows each tile asks for past its shape, by place: the rows that cover
 what its lists say they lack (data-need, in px, set by useFitting while it
 draws every row), on top of what it was given. Never for a tile that grows to
@@ -316,10 +397,14 @@ function FittedGrid({
   const { room, grid, probe, floor, counter, measured } = useRoom();
   // The tiles in the order and at the sizes they are drawn (planBoard): as
   // they are while the board is arranged, or with no sizes offered.
-  const plan =
-    !isArranging && measured && offers?.length === own.length
-      ? planBoard({ room: measured, sizes: own, offers, rows })
-      : { order: own.map((_, at) => at), sizes: [...own] };
+  const roomKey = measured ? `${measured.space} ${measured.columns} ${measured.cell}` : '';
+  const isPlanned = !isArranging && measured !== undefined && offers?.length === own.length;
+  const floorsKey = `${own.join(' ')}|${roomKey}|${rows}`;
+  const [floorState, setFloors] = useState<Floors>({ key: floorsKey, rows: {} });
+  const floors = floorState.key === floorsKey ? floorState.rows : {};
+  const plan = isPlanned
+    ? planBoard({ room: measured, sizes: own, offers, rows, floors })
+    : { order: own.map((_, at) => at), sizes: [...own] };
   const sizes = plan.order.map((at) => plan.sizes[at] ?? own[at] ?? '1x1');
   const tiles = Children.toArray(children);
   const drawn =
@@ -360,7 +445,6 @@ function FittedGrid({
     const tall = grown[at] ?? span.rows;
     return { cols: span.cols, rows: Math.min(tall, pageRows) };
   });
-  const roomKey = measured ? `${measured.space} ${measured.columns} ${measured.cell}` : '';
   // A tile whose list left rows out takes a free cell under it, where the
   // board has one (claimRows); asked again whenever the room or the tiles change.
   const wantsKey = `${sizes.join(' ')}|${roomKey}|${rows}`;
@@ -368,6 +452,7 @@ function FittedGrid({
   // A row and its gap, as the tiles stand before any claim: what a list's lack is counted in.
   const pitch = measured ? rowsFor(measured, asked, rows).height + measured.gap : 0;
   const wants = useWants(grid, wantsKey, given, pitch, sizes.length);
+  useFloors({ grid, key: floorsKey, isOn: isPlanned, plan, row: pitch, setFloors });
   const claims =
     measured && Object.keys(wants).length > 0
       ? claimRows({ room: measured, shapes: asked, wants, rows, most: pageRows })

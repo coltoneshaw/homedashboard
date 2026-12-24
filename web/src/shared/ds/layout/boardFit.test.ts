@@ -611,6 +611,47 @@ describe('planBoard', () => {
     );
   });
 
+  // A tile whose list shows nothing at its size has a floor: the rows it needs
+  // for its first thing. On a board that fits one page it takes the smallest
+  // size it offers that reaches it, where the board keeps its pages.
+  it.each([
+    {
+      name: 'reached by a taller size it offers',
+      floor: 2,
+      offer: ['1x1', '2x1', '1x2'],
+      at: '1x2',
+    },
+    { name: 'no taller size offered', floor: 2, offer: ['1x1', '2x1'], at: '1x1' },
+    {
+      name: 'the taller size is a last size',
+      floor: 2,
+      offer: ['1x1', '1x2'],
+      last: ['1x2'],
+      at: '1x1',
+    },
+    { name: 'met already', floor: 1, offer: ['1x1', '1x2'], at: '1x1' },
+    { name: 'only a size that adds a page', floor: 3, offer: ['1x1', '1x3'], at: '1x1' },
+  ])('a floor: $name', ({ floor, offer, last, at }) => {
+    // Three rows at five columns, one page; a 1x3 second tile makes it four, two pages.
+    const sizes: TileSize[] = ['2x2', '1x1', '1x1', '2x1', '6x1'];
+    const offers: Offer[] = [
+      { sizes: ['2x2'] },
+      { sizes: offer as TileSize[], ...(last && { lastSizes: last as TileSize[] }) },
+      { sizes: ['1x1'] },
+      { sizes: ['2x1'] },
+      { sizes: ['6x1'] },
+    ];
+    const plan = planBoard({
+      room: rooms.laptop,
+      sizes,
+      offers,
+      rows: 'fit',
+      floors: { 1: floor },
+    });
+    expect(plan.sizes[1]).toBe(at);
+    expect(plan.sizes.filter((_, each) => each !== 1)).toEqual(['2x2', '1x1', '2x1', '6x1']);
+  });
+
   it('a tile that would cross the page end never takes a larger size', () => {
     // On the wall the 1x3 would cross the page end; it offers 6x1, which fits
     // the row left but is larger than its own size: it is not taken.

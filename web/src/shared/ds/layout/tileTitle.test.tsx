@@ -77,4 +77,34 @@ describe('a tile title', () => {
       screen.getByRole('button', { name: 'Open Dinners this week full screen' }),
     ).toBeVisible();
   });
+
+  // On a board a row is room a list needs: the controls stay beside the label,
+  // which ends in an ellipsis and keeps its whole words as its name and on hover.
+  it.each([
+    { lines: 2, clamped: false },
+    { lines: 3, clamped: true },
+  ])('on a board, needing $lines lines, is clamped: $clamped', ({ lines, clamped }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.textContent === 'M' ? 20 : lines * 20;
+    });
+    renderUi(
+      <div data-board="">
+        <Tile label="Dinners this week" onOpen={() => undefined}>
+          <p>Inside</p>
+        </Tile>
+      </div>,
+    );
+    const title = screen.getByRole('heading', { name: 'Dinners this week' });
+    expect(title.style.flex).toBe('1 1 0px');
+    expect(title.dataset['clamped'] !== undefined).toBe(clamped);
+    if (clamped) expect(title).toHaveAttribute('title', 'Dinners this week');
+    else expect(title).not.toHaveAttribute('title');
+    expect(
+      screen.getByRole('button', { name: 'Open Dinners this week full screen' }),
+    ).toBeVisible();
+  });
 });
