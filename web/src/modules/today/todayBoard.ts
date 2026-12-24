@@ -43,3 +43,9 @@ export function startingBoard(personIds: readonly number[]): readonly Placement[
     { id: 'calendar.week', widget: 'calendar.week', size: '4x1' },
   ];
 }
+
+/**
+The Today page's board: its key, and what the platform fetches before it is
+opened, without the person cards, which wait for the family.
+*/
+export const todayBoard = { key: 'today', defaults: startingBoard([]) };

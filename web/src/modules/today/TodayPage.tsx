@@ -1,7 +1,7 @@
 import { BoardPage, useNow, usePeopleIds } from '@/shared/board';
 import { WallHeader } from '@/shared/ds';
 import { weekdayShortDay } from '@/lib/dates';
-import { startingBoard } from './todayBoard';
+import { startingBoard, todayBoard } from './todayBoard';
 
 /**
 The Today screen: a board that fills the wall without scrolling. Everything
@@ -15,7 +15,7 @@ export function TodayPage() {
   const defaults = startingBoard(personIds ?? []);
   return (
     <BoardPage
-      board="today"
+      board={todayBoard.key}
       defaults={defaults}
       header={(arrange, isArranging) => (
         <WallHeader

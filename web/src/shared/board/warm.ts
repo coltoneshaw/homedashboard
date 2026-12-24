@@ -8,10 +8,41 @@ import type { Now } from './useNow';
 import type { Placement, TileRead, Widget } from './widget';
 
 /**
-How many reads the warm pass has on their way at once: few, so the page on
-the screen and the server never wait behind it.
+How many reads the warm pass has on their way at once, per client, whatever
+asked for them (the pass, a tab's intent): few, so the page on the screen
+and the server never wait behind it.
 */
 const MOST_AT_ONCE = 2;
+
+/**
+The reads each client has on their way, and those waiting for a place.
+*/
+const places = new WeakMap<QueryClient, { taken: number; waiting: (() => void)[] }>();
+
+/**
+Runs `ask` once fewer than `MOST_AT_ONCE` warm reads are on their way for
+this client.
+*/
+async function inTurn(client: QueryClient, ask: () => Promise<void>): Promise<void> {
+  let held = places.get(client);
+  if (!held) {
+    held = { taken: 0, waiting: [] };
+    places.set(client, held);
+  }
+  const line = held;
+  if (line.taken >= MOST_AT_ONCE) {
+    await new Promise<void>((resolve) => {
+      line.waiting.push(resolve);
+    });
+  } else line.taken += 1;
+  try {
+    await ask();
+  } finally {
+    const next = line.waiting.shift();
+    if (next) next();
+    else line.taken -= 1;
+  }
+}
 
 /**
 A board a reader's dock offers: the page's address, its key and the tiles it
@@ -92,22 +123,35 @@ export async function warmBoard(
   for (const placement of placements) {
     const each = widget(placement.widget);
     if (!each || (!isParent && each.isParentsOnly)) continue;
-    for (const read of each.readsFor(placement, now)) {
+    for (const read of readsOf(each, placement, now)) {
       const name = hashKey(read.queryKey);
       if (named.has(name)) continue;
       named.add(name);
       waiting.push(read);
     }
   }
-  const next = async (): Promise<void> => {
-    const read = waiting.shift();
-    if (read === undefined || isOver()) return;
-    try {
-      await read.fetch(client);
-    } catch {
-      // A read that fails says so when its tile is drawn.
-    }
-    await next();
-  };
-  await Promise.all(Array.from({ length: MOST_AT_ONCE }, next));
+  await Promise.all(
+    waiting.map((read) =>
+      inTurn(client, async () => {
+        if (isOver()) return;
+        try {
+          await read.fetch(client);
+        } catch {
+          // A read that fails says so when its tile is drawn.
+        }
+      }),
+    ),
+  );
+}
+
+/**
+What one tile reads, or nothing when its `reads` fails: the tile says what
+went wrong when it is drawn.
+*/
+function readsOf(widget: Widget, placement: Placement, now: Now): readonly TileRead[] {
+  try {
+    return widget.readsFor(placement, now);
+  } catch {
+    return [];
+  }
 }

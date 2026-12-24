@@ -1,7 +1,7 @@
 import { IconSun } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { leaveTimesWidget, tomorrowsPlanWidget } from './widgets';
-import { startingBoard } from './todayBoard';
+import { todayBoard } from './todayBoard';
 import { TodayPage } from './TodayPage';
 
 /**
@@ -15,8 +15,7 @@ export const todayModule = defineModule({
     {
       path: '/today',
       Component: TodayPage,
-      // Fetched ahead without the person cards, which wait for the family.
-      board: { key: 'today', defaults: startingBoard([]) },
+      board: todayBoard,
     },
   ],
   widgets: [leaveTimesWidget, tomorrowsPlanWidget],

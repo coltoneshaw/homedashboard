@@ -29,7 +29,11 @@ A tile's read from the query options its hook runs: `tileRead(eventsQuery(from, 
 export function tileRead<Data, Key extends QueryKey>(
   options: QueryExecuteOptions<Data, Error, Data, Data, Key>,
 ): TileRead {
-  return { queryKey: options.queryKey, fetch: (client) => client.query(options) };
+  // Asked once: the client's own retry is for a tile on the screen.
+  return {
+    queryKey: options.queryKey,
+    fetch: (client) => client.query({ ...options, retry: false }),
+  };
 }
 
 /**
