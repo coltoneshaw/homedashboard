@@ -17,7 +17,7 @@ const body = goalContainer({
 });
 const inBody = goalContainer({ id: 4, parentId: 3, name: 'Run', depth: 3, isPutAway: true });
 
-function server(refusal?: string) {
+function server(refusal?: string, isSlow = false) {
   const calls: string[] = [];
   return {
     calls,
@@ -33,8 +33,13 @@ function server(refusal?: string) {
         calls.push(`put ${path['id']}`);
         return home;
       },
-      'DELETE /goal-containers/{id}/put-away': ({ path }: { path: Record<string, string> }) => {
+      'DELETE /goal-containers/{id}/put-away': async ({
+        path,
+      }: {
+        path: Record<string, string>;
+      }) => {
         calls.push(`back ${path['id']}`);
+        if (isSlow) await new Promise((resolve) => setTimeout(resolve, 150));
         return body;
       },
     },
@@ -68,6 +73,18 @@ describe('PutAwayParts', () => {
     expect(await screen.findByText('Put away Mar 2')).toBeVisible();
     expect(screen.getAllByRole('button', { name: 'Bring back' })).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Bring back' }));
+    await waitFor(() => {
+      expect(stub.calls).toEqual(['back 3']);
+    });
+  });
+
+  it('sends Bring back once while the first is on its way', async () => {
+    const stub = server(undefined, true);
+    renderAdmin(goalsModule, 'year', { api: stub.api });
+    const button = await screen.findByRole('button', { name: 'Bring back' });
+    await userEvent.click(button);
+    expect(button).toBeDisabled();
+    await userEvent.click(button);
     await waitFor(() => {
       expect(stub.calls).toEqual(['back 3']);
     });
