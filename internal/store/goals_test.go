@@ -40,10 +40,10 @@ func init() {
 			SELECT s.goal_id, tr.id, s.id, '2026-12-14', 1000, tr.person_id, tr.person_id, $1, $1
 			FROM goal_steps s JOIN goal_tracks tr ON tr.goal_id = s.goal_id`, at)
 	})
-	// 00080_goal_sources.sql: a count fed by an offer, with a live source,
+	// 00081_goal_sources.sql: a count fed by an offer, with a live source,
 	// one fed entry, and a hand entry the fed entry took the place of, so
 	// the Down runs with every new column in use.
-	registerRoundTrip("80_goal_sources", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("81_goal_sources", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		at := foundationAt
 		foundationExec(ctx, t, db, `
