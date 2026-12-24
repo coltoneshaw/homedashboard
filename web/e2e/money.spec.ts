@@ -55,7 +55,7 @@ for (const size of sizes) {
     await connectBudget(page);
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto('/money');
-    await expect(page.getByRole('heading', { name: /^Money/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Money( · .*)?$/ })).toBeVisible();
     for (const tile of tiles) {
       await expect(page.getByText(tile, { exact: true }).first()).toBeAttached();
     }
@@ -107,7 +107,7 @@ for (const size of sizes) {
     });
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto('/money');
-    await expect(page.getByRole('heading', { name: /^Money/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Money( · .*)?$/ })).toBeVisible();
     for (const tile of tiles) {
       await expect(page.getByText(tile, { exact: true }).first()).toBeAttached();
     }
