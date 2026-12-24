@@ -24,7 +24,7 @@ parent, never to a signed-in kid, and so does the Everyone's day tile.
 */
 function manifestFor(who: Who): ModuleList {
   const module = { about: '', isEnabled: true, isCore: false };
-  const every = moduleList().widgets;
+  const every = moduleList().widgets ?? [];
   return moduleList({
     widgets: who === 'wall' ? every : every.filter((id) => id !== 'calendar.day'),
     modules: [
