@@ -742,6 +742,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           required={field.isRequired === true}
           valueFormat="ddd, MMM D, YYYY"
           clearable={field.isRequired !== true}
+          clearButtonProps={{ 'aria-label': 'Clear the day' }}
           popoverProps={{ withinPortal: true }}
           value={words === '' ? null : words}
           error={error}
@@ -758,6 +759,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           description={field.description}
           required={field.isRequired === true}
           clearable={field.isRequired !== true}
+          clearButtonProps={{ 'aria-label': 'Clear the time' }}
           withDropdown
           // The household reads the clock as 9:00 AM, with no leading zero; the value stays 24 hour.
           format="12h"

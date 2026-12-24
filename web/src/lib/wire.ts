@@ -299,6 +299,24 @@ export interface CalendarEventDetail {
    * and it stops after that many. Left out when it goes on or Repeats is left out.
    */
   repeatCount?: number /* int */;
+  /**
+   * SeenBy is who may see the event, from the rules a parent set on its
+   * calendar, so the screen never reads a rule.
+   */
+  seenBy: CalendarSeenBy;
+}
+/**
+ * CalendarSeenBy is who may see an event: everyone, the parents alone, or
+ * the parents and the people named. A parents' calendar a module locked
+ * reads as parents.
+ */
+export interface CalendarSeenBy {
+  audience: 'everyone' | 'parents' | 'people';
+  /**
+   * PersonIDs are who is named besides the parents, for people: only
+   * people in the family now, in the family's order. Empty otherwise.
+   */
+  personIds: number /* int64 */[];
 }
 /**
  * CalendarGuest is someone invited to an event.
@@ -599,7 +617,9 @@ export interface ChorePerson {
    * CanTick is whether this reader may tick this person's jobs, from the
    * rule the tick route enforces: a parent anyone's, a signed-in kid their
    * own, a screen with nobody signed in anyone's (it asks who first). False
-   * for a service token, a sign-in linked to no person and a locked screen.
+   * for a service token and a sign-in linked to no person. It is who may
+   * tick, not whether the screen is locked: a locked screen answers 423 and
+   * asks for a parent's PIN.
    */
   canTick: boolean;
   /**
@@ -2294,6 +2314,195 @@ export interface GoalChange {
  */
 export interface GoalStepSet {
   isDone: boolean;
+}
+
+//////////
+// source: house.go
+
+/**
+ * HouseLight is one light, as Home Assistant last said it.
+ */
+export interface HouseLight {
+  /**
+   * ID is Home Assistant's name for it, such as light.kitchen_ceiling.
+   */
+  id: string;
+  name: string;
+  /**
+   * Room is the room's name; a light Home Assistant has put in no area is
+   * in "Other". RoomID is its address in PUT /house/rooms/{id}/lights.
+   */
+  room: string;
+  roomId: string;
+  isOn: boolean;
+  /**
+   * NeedsPin says changing it takes a parent's PIN. A parent chooses.
+   */
+  needsPin: boolean;
+}
+/**
+ * HouseScene is one tap that sets the house. The server cannot know what a
+ * Home Assistant scene does, so it carries only whether running it takes a
+ * parent's PIN, which a parent chooses and which starts on.
+ */
+export interface HouseScene {
+  id: string;
+  name: string;
+  needsPin: boolean;
+}
+/**
+ * HouseSpeaker is a speaker and what is on it. Track and artist are left
+ * out when nothing is loaded.
+ */
+export interface HouseSpeaker {
+  id: string;
+  name: string;
+  room: string;
+  isPlaying: boolean;
+  track?: string;
+  artist?: string;
+  volume: number /* int */;
+  needsPin: boolean;
+}
+/**
+ * HouseCamera is a camera. No picture is sent: the address of a camera never
+ * leaves the server.
+ */
+export interface HouseCamera {
+  id: string;
+  name: string;
+}
+/**
+ * HouseDoor is a door lock.
+ */
+export interface HouseDoor {
+  id: string;
+  name: string;
+  isLocked: boolean;
+  needsPin: boolean;
+}
+/**
+ * HouseGarage is the garage door.
+ */
+export interface HouseGarage {
+  id: string;
+  isOpen: boolean;
+  needsPin: boolean;
+}
+/**
+ * HouseThermostat is the heating: what it is inside and where it is set.
+ */
+export interface HouseThermostat {
+  id: string;
+  current: number /* int */;
+  target: number /* int */;
+  min: number /* int */;
+  max: number /* int */;
+  needsPin: boolean;
+}
+/**
+ * HouseLaundry is the washer and the dryer, read and never changed here.
+ */
+export interface HouseLaundry {
+  /**
+   * IsWasherWaiting says a wash is done and waits to be emptied.
+   */
+  isWasherWaiting: boolean;
+  isDryerRunning: boolean;
+  /**
+   * MinutesLeft is how long the dryer has to go; left out when it is not
+   * running or does not say.
+   */
+  minutesLeft?: number /* int */;
+}
+/**
+ * HouseBins says whether the bins are at the curb.
+ */
+export interface HouseBins {
+  areOut: boolean;
+}
+/**
+ * HouseSignals is what a family checks on the way out or up to bed.
+ */
+export interface HouseSignals {
+  doors: HouseDoor[];
+  /**
+   * Garage is left out when the house has none.
+   */
+  garage?: HouseGarage;
+  /**
+   * Thermostat is left out when the house has none.
+   */
+  thermostat?: HouseThermostat;
+  /**
+   * LightsLeftOn is how many lights are on.
+   */
+  lightsLeftOn: number /* int */;
+}
+/**
+ * House is the house as the screens draw it, from what Home Assistant last
+ * said, less any part a parent has not shown to the reader (lights, scenes,
+ * speakers, cameras or signals, or the whole). A house that has not been read yet has isConnected false and every
+ * list empty; that is an answer, not a refusal.
+ */
+export interface House {
+  isConnected: boolean;
+  lights: HouseLight[];
+  scenes: HouseScene[];
+  speakers: HouseSpeaker[];
+  cameras: HouseCamera[];
+  signals: HouseSignals;
+  /**
+   * Laundry and Bins are read from Home Assistant's sensors and never
+   * changed here.
+   * Each is left out when the house has no such sensor, or when the reader
+   * may not see the signals.
+   */
+  laundry?: HouseLaundry;
+  bins?: HouseBins;
+  /**
+   * IsMoreForParents says a part of the house was left out because a
+   * parent has not shown it to this reader.
+   */
+  isMoreForParents: boolean;
+}
+/**
+ * HouseSwitch turns a light, or every light in a room, on or off.
+ */
+export interface HouseSwitch {
+  isOn: boolean;
+}
+/**
+ * HouseSpeakerInput changes a speaker. Send what changes: play or pause, the
+ * volume, or both.
+ */
+export interface HouseSpeakerInput {
+  isPlaying?: boolean;
+  volume?: number /* int */;
+}
+/**
+ * HouseLockInput locks or unlocks a door.
+ */
+export interface HouseLockInput {
+  isLocked: boolean;
+}
+/**
+ * HouseGarageInput opens or closes the garage.
+ */
+export interface HouseGarageInput {
+  isOpen: boolean;
+}
+/**
+ * HouseThermostatInput sets the heating.
+ */
+export interface HouseThermostatInput {
+  target: number /* int */;
+}
+/**
+ * HouseThingInput says whether changing a thing asks for a parent's PIN.
+ */
+export interface HouseThingInput {
+  needsPin: boolean;
 }
 
 //////////

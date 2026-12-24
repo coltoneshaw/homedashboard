@@ -108,6 +108,11 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	names := map[string]string{}
 	// shown are all the categories this reader is sent, limits and pots.
 	shown := map[string]bool{}
+	// groups are the groups this reader may see, by the budget's id, of the
+	// categories they are sent. A category given on its own, in a group
+	// that is still the parents', is sent under the whole budget: no group
+	// name and no row for the group.
+	groups := map[string]bool{}
 	// The year of each category, by the budget's id for it: the rows come
 	// oldest month first.
 	year := map[string][]wire.MoneyMonth{}
@@ -131,8 +136,14 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 			continue
 		}
 		shown[c.Ref] = true
+		if _, asked := groups[c.GroupRef]; !asked && c.GroupRef != "" {
+			groups[c.GroupRef] = sight.Can(false, groupThing(c.GroupRef), budgetThing)
+		}
 		category := wire.MoneyCategory{
-			ID: categoryThing(c.Ref), Name: c.Name, Group: c.Group, Kind: c.kind(), Percent: percent, Months: year[c.Ref],
+			ID: categoryThing(c.Ref), Name: c.Name, Kind: c.kind(), Percent: percent, Months: year[c.Ref],
+		}
+		if groups[c.GroupRef] {
+			category.Group = c.Group
 		}
 		if amounts {
 			category.Amounts = c.amounts()
@@ -143,7 +154,7 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 			names[c.Ref] = c.Name
 		}
 	}
-	out.Groups, out.Total = together(rows, seen, this, amounts)
+	out.Groups, out.Total = together(rows, seen, groups, this, amounts)
 	// A pot is shown for every month it was kept, so its history is judged
 	// by this month's sight of it.
 	out.Savings = savingsOverTime(rows, shown, this, amounts)
@@ -213,8 +224,10 @@ func used(spent, balance int64) (int, bool) {
 // together takes the limits a reader sees (seen, by the budget's id) group by
 // group and all at once, for this month and each month kept before it.
 // Only those limits are added: a group a reader sees one category of is
-// that category, and nothing of the rest of the group reaches them.
-func together(rows []category, seen map[string]bool, this dates.Date, amounts bool) (groups []wire.MoneyGroup, total *wire.MoneyGroup) {
+// that category, and nothing of the rest of the group reaches them. A group
+// the reader may not see (shownGroups, by the budget's id) has no row: its
+// limits count only in the whole.
+func together(rows []category, seen, shownGroups map[string]bool, this dates.Date, amounts bool) (groups []wire.MoneyGroup, total *wire.MoneyGroup) {
 	type tally struct {
 		name   string
 		months map[dates.Date]*sum
@@ -266,8 +279,9 @@ func together(rows []category, seen map[string]bool, this dates.Date, amounts bo
 	}
 	groups = []wire.MoneyGroup{}
 	for _, ref := range order {
-		// A category the app keeps in no group counts only in the whole.
-		if ref == "" {
+		// A category the app keeps in no group, or in one the reader may
+		// not see, counts only in the whole.
+		if ref == "" || !shownGroups[ref] {
 			continue
 		}
 		if g, ok := shareOf(groupThing(ref), byGroup[ref]); ok {

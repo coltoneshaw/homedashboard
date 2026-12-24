@@ -175,6 +175,16 @@ func lockedWall(t *testing.T, env *apitest.Env) *apitest.Client {
 	return wall
 }
 
+// ids are the ids of people by name, in the order given.
+func (w *leaveWorld) ids(t *testing.T, names ...string) []int64 {
+	t.Helper()
+	out := make([]int64, 0, len(names))
+	for _, n := range names {
+		out = append(out, w.env.Person(t, n).ID)
+	}
+	return out
+}
+
 // as is a reader of the household by name.
 func (w *leaveWorld) as(t *testing.T, reader string) *apitest.Client {
 	t.Helper()
