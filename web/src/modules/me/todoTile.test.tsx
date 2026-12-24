@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import { personTodoList, todo, todoList, todoNotice, todoResult } from '@/test/wireFixtures';
+import { defineModule } from '@/shared/board';
+import type { Module } from '@/shared/board';
 import { meModule } from './module';
+
+// A module the reader's registry holds, for a notice that says where it came from by name.
+const chores = defineModule({ id: 'chores', name: 'Chores' });
 
 // The seed family is Alex 1, Jo 2, Fi 3 and Wren 4. The page is Fi's.
 const PAGE = 3;
@@ -50,13 +55,21 @@ function show(options: {
   who?: 'parent' | 'kid' | 'wall';
   at?: string;
   more?: Parameters<typeof renderModule>[1]['api'];
+  beside?: readonly Module[];
 }) {
-  const { list = full, who = 'parent', at = `/me/${String(PAGE)}`, more = {} } = options;
+  const {
+    list = full,
+    who = 'parent',
+    at = `/me/${String(PAGE)}`,
+    more = {},
+    beside = [],
+  } = options;
   const ticks: string[] = [];
   const unticks: string[] = [];
   renderModule(meModule, {
     at,
     who,
+    beside,
     api: {
       'GET /todos': () =>
         todoList({ items: [overdue, today, goal, later, done], ...(list && { list }) }),
@@ -218,22 +231,44 @@ describe('the list sheet', () => {
 describe('what the server says about a notice and a done to-do', () => {
   it.each([
     {
-      name: 'a notice with a detail says it after where it came from',
+      name: 'a notice from a module the registry does not hold says Notice, not its id, then its detail',
       notice: todoNotice({
         id: 6,
         title: 'Paper is low',
+        module: 'meals',
         detail: 'Ask at the store',
         level: 'urgent',
       }),
+      knows: false,
       says: 'Notice · Ask at the store',
     },
     {
-      name: 'a notice with no detail says only where it came from',
+      name: 'a notice from a known module says its name, then its detail',
+      notice: todoNotice({
+        id: 8,
+        title: 'Paper is low',
+        module: 'chores',
+        detail: 'Ask at the store',
+        level: 'urgent',
+      }),
+      knows: true,
+      says: 'Chores · Ask at the store',
+    },
+    {
+      name: 'a notice from a known module with no detail says only its name',
+      notice: todoNotice({ id: 9, title: 'Paper is low', module: 'chores', detail: '' }),
+      knows: true,
+      says: 'Chores',
+    },
+    {
+      name: 'a notice with no detail from an unknown module says only Notice',
       notice: todoNotice({ id: 7, title: 'Soap is low', detail: '' }),
+      knows: false,
       says: 'Notice',
     },
-  ])('$name', async ({ notice, says }) => {
+  ])('$name', async ({ notice, says, knows }) => {
     show({
+      beside: knows ? [chores] : [],
       list: personTodoList({ left: 2, notices: [notice] }),
       at: OPEN,
     });
