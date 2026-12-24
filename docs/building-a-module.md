@@ -402,6 +402,8 @@ The wall is the family's shared screen, so with nobody signed in it may act for 
 
 A rule that is not one of these four is the module's own (a chore only its helper may tick): write it as a function in the module that returns `home.ErrForbidden`, and use `auth.From(ctx)` for the principal (`.Parent()`, `.Is(personID)`, `.PersonID`). When a second module needs the same rule, it moves into `who.go` with a row in its test's table; do not copy it.
 
+A list that asks `Sight.Can` about many rows calls `sight.Prepare(chains...)` once after reading them, with one chain per row, so the rules are read once and not for each row (`docs/visibility.md`); the answers are the same without it.
+
 ## 9. Testing a module
 
 A module's backend test lives in its own package and drives the real server:
