@@ -25,7 +25,7 @@ A big number to look forward to, for "look forward" goals.
 export function Countdown({ count, unit, until }: CountdownProperties) {
   return (
     <Group gap="md" align="center" wrap="nowrap">
-      <Title order={1} className={pick(classes, 'count')}>
+      <Title order={1} isHeading={false} className={pick(classes, 'count')}>
         {count}
       </Title>
       <Stack gap={0}>

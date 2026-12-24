@@ -88,6 +88,9 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 			byPerson[d.who] = p
 		}
 		p.Jobs = append(p.Jobs, item)
+		if !item.IsDone && (item.Due == home.DueToday || item.Due == home.DueLate) {
+			p.LeftToday++
+		}
 		if !item.IsDone && (item.Cadence != "monthly" || item.Due != home.DueMonth) {
 			p.LeftThisWeek++
 			p.LeftStars += item.Stars
@@ -119,6 +122,7 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 				out.Family.DoneSoFar += c.done
 				out.Family.DueSoFar += c.due
 			}
+			p.CanTick = canTick(ctx, id)
 			out.People = append(out.People, *p)
 		}
 	}

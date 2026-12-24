@@ -1,6 +1,6 @@
-import { defineWidget, fieldSettings, noSettings } from '@/shared/board';
-import { BudgetTile } from './LimitsTile';
+import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
 import { ComingTile, WaitingTile } from './LedgerTiles';
+import { BUDGET_SHEET, BudgetSheet, BudgetTile } from './LimitsTile';
 import {
   BudgetPreview,
   BudgetUsedPreview,
@@ -100,6 +100,8 @@ export const budgetWidget = defineWidget({
   Preview: BudgetPreview,
   Component: BudgetTile,
 });
+
+export const budgetSheet = defineSheet({ id: BUDGET_SHEET, Component: BudgetSheet });
 
 export const yearSoFarWidget = defineWidget({
   id: 'money.year',

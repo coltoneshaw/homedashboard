@@ -173,7 +173,8 @@
       "name": "Chores",
       "dock": "/chores",
       "pages": [
-        "/chores"
+        "/chores",
+        "/chores/travel"
       ],
       "widgets": [
         {
@@ -286,6 +287,19 @@
           "settings": [],
           "isPersonal": false,
           "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "chores.travel",
+          "name": "Travel",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": true,
           "notices": []
         }
       ],
@@ -1150,7 +1164,9 @@
           "notices": []
         }
       ],
-      "sheets": [],
+      "sheets": [
+        "money.budget"
+      ],
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": true,
