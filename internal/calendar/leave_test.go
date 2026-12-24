@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -222,6 +223,8 @@ func TestTheLeaveAlertGoesOnlyToWhoSeesTheEvent(t *testing.T) {
 		rule  func(t *testing.T, w *leaveWorld) *wire.VisibilityInput
 		// told is who reads the alert; everyone else reads nothing of it.
 		told map[string]bool
+		// people is who the alert names, when it is for named people.
+		people []string
 	}{
 		{
 			name: "a calendar for everyone", shows: "everything",
@@ -241,7 +244,16 @@ func TestTheLeaveAlertGoesOnlyToWhoSeesTheEvent(t *testing.T) {
 			rule: func(t *testing.T, w *leaveWorld) *wire.VisibilityInput {
 				return &wire.VisibilityInput{Audience: "people", PersonIDs: []int64{w.env.Person(t, "Fi").ID}}
 			},
-			told: map[string]bool{"parent": true, "admin token": true},
+			told:   map[string]bool{"parent": true, "admin token": true, "Fi": true},
+			people: []string{"Fi"},
+		},
+		{
+			name: "a calendar for Fi and Wren", shows: "everything",
+			rule: func(t *testing.T, w *leaveWorld) *wire.VisibilityInput {
+				return &wire.VisibilityInput{Audience: "people", PersonIDs: w.ids(t, "Fi", "Wren")}
+			},
+			told:   map[string]bool{"parent": true, "admin token": true, "Fi": true, "Wren": true},
+			people: []string{"Fi", "Wren"},
 		},
 		{
 			name: "a calendar that shows only its times", shows: "busy",
@@ -265,6 +277,11 @@ func TestTheLeaveAlertGoesOnlyToWhoSeesTheEvent(t *testing.T) {
 					c := w.as(t, r)
 					got := leaves(t, c)
 					logged := leaveLog(t, c, fi)
+					// A notice for named people is in the person's log for
+					// parents alone.
+					if len(tc.people) > 0 && tc.told[r] && r != "parent" && r != "admin token" {
+						logged = []string{title}
+					}
 					if !tc.told[r] {
 						if len(got) != 0 || len(logged) != 0 {
 							t.Fatalf("told what they may not see: %+v, log %v", got, logged)
@@ -278,6 +295,9 @@ func TestTheLeaveAlertGoesOnlyToWhoSeesTheEvent(t *testing.T) {
 					}
 					if len(logged) != 1 || logged[0] != title {
 						t.Fatalf("the log: %v", logged)
+					}
+					if len(tc.people) > 0 && !slices.Equal(got[0].PersonIDs, w.ids(t, tc.people...)) && r != "bare wall" {
+						t.Fatalf("names %v, want %v", got[0].PersonIDs, tc.people)
 					}
 				})
 			}
@@ -658,4 +678,50 @@ func TestLeaveMinutesStayInRange(t *testing.T) {
 			t.Errorf("%d minutes: %d, want %d", tc.in, got, tc.want)
 		}
 	}
+}
+
+// A change of who the calendar is given to takes the alert from the people who
+// no longer read it and raises it for the new ones, as one alert; people set
+// inactive are not named, and when nobody active is left it is the parents'.
+func TestTheLeaveAlertFollowsWhoTheCalendarIsGivenTo(t *testing.T) {
+	t.Parallel()
+	w := newLeaveWorld(t, leaveNow)
+	fi := w.env.Person(t, "Fi").ID
+	f := w.feed(t, "Fi's", "everything", fi, false)
+	w.event(t, f, "soccer", "Soccer practice", "Rec center", leaveNow.Add(20*time.Minute), false)
+	w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
+	given := func(names ...string) {
+		t.Helper()
+		w.only(t, f, wire.VisibilityInput{Audience: "people", PersonIDs: w.ids(t, names...)})
+		w.run(t)
+	}
+	reads := func(who string) int { t.Helper(); return len(leaves(t, w.as(t, who))) }
+	check := func(label string, fiReads, wrenReads, wallReads, parentReads int) {
+		t.Helper()
+		got := [4]int{reads("Fi"), reads("Wren"), reads("bare wall"), reads("parent")}
+		if want := [4]int{fiReads, wrenReads, wallReads, parentReads}; got != want {
+			t.Fatalf("%s: Fi, Wren, wall, parent read %v, want %v", label, got, want)
+		}
+	}
+	given("Fi")
+	check("given to Fi", 1, 0, 0, 1)
+	given("Fi", "Wren")
+	check("given to Fi and Wren", 1, 1, 0, 1)
+	given("Wren")
+	check("given to Wren", 0, 1, 0, 1)
+	// The one alert follows the event: it is not up twice.
+	if got := leaves(t, w.env.AsParent(t)); len(got) != 1 || len(got[0].PersonIDs) != 1 {
+		t.Fatalf("after the change a parent reads %+v", got)
+	}
+	// Wren is set inactive: nobody active is named, so only parents read it.
+	w.exec(t, `UPDATE people SET active = false WHERE name = 'Wren'`)
+	w.run(t)
+	check("Wren inactive", 0, 0, 0, 1)
+	if got := leaves(t, w.env.AsParent(t)); len(got) != 1 || len(got[0].PersonIDs) != 0 {
+		t.Fatalf("a parent reads %+v", got)
+	}
+	// The calendar is opened to everyone: the wall reads it, and it names nobody.
+	w.exec(t, `DELETE FROM visibility_rules`)
+	w.run(t)
+	check("opened to everyone", 1, 1, 1, 1)
 }

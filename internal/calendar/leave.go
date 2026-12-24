@@ -80,6 +80,9 @@ type leaveAlert struct {
 	detail   string
 	personID *int64
 	parents  bool
+	// people is who the alert is for when its calendar is given to named
+	// people: sorted, active, and the parents as well. Empty otherwise.
+	people []int64
 }
 
 // said is what the alert says and to whom, as one hash: a notice that is up
@@ -89,16 +92,25 @@ func (a *leaveAlert) said() string {
 	if a.personID != nil {
 		person = *a.personID
 	}
-	sum := sha256.Sum256(fmt.Appendf(nil, "%q %q %d %t", a.title, a.detail, person, a.parents))
+	sum := sha256.Sum256(fmt.Appendf(nil, "%q %q %d %t %v", a.title, a.detail, person, a.parents, a.people))
 	return hex.EncodeToString(sum[:])
 }
 
 // audience is who the alert's notice is for, in the store's words.
 func (a *leaveAlert) audience() string {
-	if a.parents {
+	switch {
+	case a.parents:
 		return store.AudienceParents
+	case len(a.people) > 0:
+		return store.AudiencePeople
 	}
 	return store.AudienceEveryone
+}
+
+// isFor says whether a notice that is up is for the audience and people of
+// this alert, so a change of readers is a clear and a raise.
+func (a *leaveAlert) isFor(n *store.Notice) bool {
+	return n.Audience == a.audience() && slices.Equal(n.People, a.people)
 }
 
 // Leave raises the time-to-leave alerts that are due: for a timed event
@@ -112,7 +124,9 @@ func (a *leaveAlert) audience() string {
 // what the event now says when that changes.
 //
 // The notice goes to exactly who may see the event, or fewer: everyone when
-// the wall with nobody signed in may see it, else the parents. A calendar
+// the wall with nobody signed in may see it; else the people its calendar is
+// given to and the parents, when it is given to named people; else the
+// parents. A change of readers takes the old notice down and raises the new. A calendar
 // that shows only its times never alerts. Its words are as the wall shows
 // them: a health event is "Appointment", with no place.
 func (s *Service) Leave(ctx context.Context) error {
@@ -209,10 +223,24 @@ func (s *Service) dueLeaves(ctx context.Context, local home.Local, lead time.Dur
 		if everyone[keyOf(&forParents[i])] {
 			continue
 		}
-		if a, ok := leaveOf(&forParents[i], placed); ok {
-			a.parents = true
-			out = append(out, a)
+		a, ok := leaveOf(&forParents[i], placed)
+		if !ok {
+			continue
 		}
+		seen, err := s.seenBy(ctx, forParents[i].Sources)
+		if err != nil {
+			return nil, err
+		}
+		if seen.Audience == store.AudiencePeople {
+			a.people = slices.Sorted(slices.Values(seen.PersonIDs))
+			// The notice is about a person only when that person reads it.
+			if a.personID != nil && !slices.Contains(a.people, *a.personID) {
+				a.personID = nil
+			}
+		} else {
+			a.parents = true
+		}
+		out = append(out, a)
 	}
 	return out, nil
 }
@@ -274,8 +302,11 @@ func (s *Service) putUp(ctx context.Context, a *leaveAlert) error {
 		Title: a.title, Detail: a.detail, ExpiresAt: &a.start,
 	}
 	var opts []kit.RaiseOption
-	if a.parents {
+	switch {
+	case a.parents:
 		opts = append(opts, kit.ForParents())
+	case len(a.people) > 0:
+		opts = append(opts, kit.For(a.people...))
 	}
 	_, err := kit.Raise(ctx, s.deps, p, opts...)
 	return err
@@ -345,7 +376,7 @@ func (s *Service) settleLeaves(ctx context.Context, now time.Time, due []leaveAl
 		if !won || !isUp {
 			continue
 		}
-		if n.Audience != a.audience() {
+		if !a.isFor(&n) {
 			if err := kit.Clear(ctx, s.deps, LeaveNotice, row.Subject); err != nil {
 				return gone, changed, err
 			}
