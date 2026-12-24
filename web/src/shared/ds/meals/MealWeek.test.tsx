@@ -131,3 +131,23 @@ describe('MealWeek in a tile with little room', () => {
     else expect(screen.queryByText(/more$|dinners$/)).toBeNull();
   });
 });
+
+// The line says how many are left out; with a way to the rest it is a button.
+describe('MealWeek, the line for the dinners left out', () => {
+  const room = 2 * fitRow + fitGap + fitLine;
+
+  it('says how many are left even where there is nowhere to go', () => {
+    fitLayout(room);
+    renderUi(<MealWeek days={week} />);
+    expect(screen.getByText('+5 more')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+  });
+
+  it('opens what holds the rest from the line', async () => {
+    fitLayout(room);
+    const onOpen = vi.fn();
+    renderUi(<MealWeek days={week} onOpen={onOpen} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 7 dinners' }));
+    expect(onOpen).toHaveBeenCalled();
+  });
+});
