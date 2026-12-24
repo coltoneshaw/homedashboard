@@ -1,0 +1,75 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { refuse, renderAdmin } from '@/test/renderUi';
+import { goalContainer, goalContainerList } from '@/test/wireFixtures';
+import { goalsModule } from './module';
+
+const year = goalContainer({ id: 1, name: 'Steady', depth: 1, sortOrder: 0 });
+const home = goalContainer({ id: 2, parentId: 1, name: 'Home', sortOrder: 1 });
+const body = goalContainer({
+  id: 3,
+  parentId: 1,
+  name: 'Body',
+  sortOrder: 2,
+  isPutAway: true,
+  putAwayOn: '2027-03-02',
+});
+const inBody = goalContainer({ id: 4, parentId: 3, name: 'Run', depth: 3, isPutAway: true });
+
+function server(refusal?: string) {
+  const calls: string[] = [];
+  return {
+    calls,
+    api: {
+      'GET /goal-containers': ({ query }: { query: URLSearchParams }) => {
+        const { parentId: _above, ...top } = year;
+        return goalContainerList({
+          containers: query.get('state') === 'put_away' ? [body, inBody] : [top, home],
+        });
+      },
+      'PUT /goal-containers/{id}/put-away': ({ path }: { path: Record<string, string> }) => {
+        if (refusal !== undefined) return refuse(422, refusal);
+        calls.push(`put ${path['id']}`);
+        return home;
+      },
+      'DELETE /goal-containers/{id}/put-away': ({ path }: { path: Record<string, string> }) => {
+        calls.push(`back ${path['id']}`);
+        return body;
+      },
+    },
+  };
+}
+
+describe('PutAwayParts', () => {
+  it('puts a part away after asking', async () => {
+    const stub = server();
+    renderAdmin(goalsModule, 'year', { api: stub.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Put away' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Put away Home?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Put away' }));
+    await waitFor(() => {
+      expect(stub.calls).toEqual(['put 2']);
+    });
+  });
+
+  it('says why a part cannot be put away', async () => {
+    const stub = server('A goal is still running in it.');
+    renderAdmin(goalsModule, 'year', { api: stub.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Put away' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Put away Home?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Put away' }));
+    expect(await within(dialog).findByText('A goal is still running in it.')).toBeVisible();
+  });
+
+  it('lists what is put away and brings it back, only the part put away itself', async () => {
+    const stub = server();
+    renderAdmin(goalsModule, 'year', { api: stub.api });
+    expect(await screen.findByText('Put away Mar 2')).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Bring back' })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Bring back' }));
+    await waitFor(() => {
+      expect(stub.calls).toEqual(['back 3']);
+    });
+  });
+});

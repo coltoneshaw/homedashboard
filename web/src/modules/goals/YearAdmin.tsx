@@ -6,6 +6,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalContainerList } from '@/lib/wire';
 import { useGoalContainers } from './api/useGoalContainers';
 import { useSaveYear } from './api/useSaveYear';
+import { PutAwayParts } from './PutAwayParts';
 import { yearOf } from './yearContainers';
 
 interface Draft {
@@ -99,6 +100,7 @@ export function YearAdmin() {
       <QueryState query={containers} errorTitle="Could not load the year">
         {(list) => <YearForm list={list} />}
       </QueryState>
+      <PutAwayParts />
     </Stack>
   );
 }
