@@ -37,12 +37,12 @@ describe('DataTable, measuring its own box', () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
         constructor(callback: () => void) {
           watchers.push(callback);
         }
-        observe() {}
-        unobserve() {}
-        disconnect() {}
       },
     );
     renderUi(<DataTable columns={columns} rows={rows} rowKey={(row) => row.id} minWidth={520} />);

@@ -5,13 +5,13 @@ The width of a box, read before the first paint and kept up to date as the
 box is resized. Nothing waits on the observer: the first width is read in a
 layout effect, so there is never an unmeasured frame to hide.
 */
-export function useBoxWidth<Element extends HTMLElement>(): {
-  ref: (element: Element | null) => void;
+export function useBoxWidth(): {
+  ref: (element: HTMLDivElement | null) => void;
   width: number;
 } {
   const [width, setWidth] = useState(0);
-  const box = useRef<Element | null>(null);
-  const ref = useCallback((element: Element | null) => {
+  const box = useRef<HTMLDivElement | null>(null);
+  const reference = useCallback((element: HTMLDivElement | null) => {
     box.current = element;
   }, []);
   useLayoutEffect(() => {
@@ -27,5 +27,5 @@ export function useBoxWidth<Element extends HTMLElement>(): {
       observer.disconnect();
     };
   }, []);
-  return { ref, width };
+  return { ref: reference, width };
 }

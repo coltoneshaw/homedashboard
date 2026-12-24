@@ -125,7 +125,7 @@ export function DataTable<Row>({
     chosen ?? declared.filter((column) => !column.isHiddenAtFirst).map((column) => column.header);
   const columns =
     name === undefined ? declared : declared.filter((column) => shown.includes(column.header));
-  const { ref, width } = useBoxWidth<HTMLDivElement>();
+  const { ref, width } = useBoxWidth();
   // The width is read before the first paint; at 0 (not laid out) the table is drawn.
   const isNarrow = !isScrolling && width > 0 && width < minWidth;
   const [first] = columns;
