@@ -31,6 +31,7 @@ import type {
   Task,
   TaskList,
   Board,
+  ModuleList,
   Sounds,
   ApiToken,
   ApiTokenCreated,
@@ -182,6 +183,7 @@ import type {
   TodoNotice,
   TodoResult,
 } from '@/lib/wire';
+import { modules } from '@/app/modules';
 
 /**
 10:05 on Monday 14 December 2026 in America/Chicago, the instant the seed data
@@ -620,6 +622,20 @@ export function board(overrides: Partial<Board> = {}): Board {
     canArrange: false,
     isLocked: false,
     items: [],
+    ...overrides,
+  };
+}
+
+/**
+The answer to GET /modules: every module as the server lists it, and every
+widget whoever asked may see a tile of. Left out, `widgets` is every widget
+the app knows, as a parent is sent; a test about a reader who sees less names
+the ones they are sent.
+*/
+export function moduleList(overrides: Partial<ModuleList> = {}): ModuleList {
+  return {
+    modules: [],
+    widgets: modules.flatMap((module) => (module.widgets ?? []).map((widget) => widget.id)),
     ...overrides,
   };
 }

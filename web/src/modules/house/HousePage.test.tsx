@@ -2,7 +2,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule, renderUi, refuse, stubApi } from '@/test/renderUi';
-import { house, houseDoor, houseLight, houseScene, houseSpeaker } from '@/test/wireFixtures';
+import {
+  house,
+  houseDoor,
+  houseLight,
+  houseScene,
+  houseSpeaker,
+  moduleList,
+} from '@/test/wireFixtures';
 import type { House } from '@/lib/wire';
 import type { Stubs } from '@/test/stubApi';
 import { HousePage } from './HousePage';
@@ -284,7 +291,7 @@ describe('HousePage', () => {
     } as const;
     stubApi({
       'GET /house': () => house(),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /notices': () => ({
         notices: [
           { ...notice, id: 1, type: 'house.doorbell', module: 'house', title: 'Bell', count: 2 },

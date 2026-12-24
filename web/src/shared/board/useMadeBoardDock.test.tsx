@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { MadeBoard } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { moduleList, session } from '@/test/wireFixtures';
 import { Screen } from './Screen';
 
 const made = (count: number): MadeBoard[] =>
@@ -16,7 +16,7 @@ const made = (count: number): MadeBoard[] =>
 function draw(who: ReturnType<typeof session>, boards: MadeBoard[], sent: unknown[] = []) {
   stubApi({
     'GET /session': () => who,
-    'GET /modules': () => ({ modules: [], widgets: [] }),
+    'GET /modules': () => moduleList(),
     'GET /made-boards': () => ({ boards }),
     'POST /made-boards': ({ body }) => {
       sent.push(body);
@@ -93,7 +93,7 @@ describe('the dock and the boards a parent made', () => {
     const user = userEvent.setup();
     stubApi({
       'GET /session': () => parentSession,
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /made-boards': () => ({ boards: made(1) }),
       'POST /made-boards': () =>
         refuse(409, 'Too many boards have a name like that. Pick a different name.'),
