@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { person, session } from '@/test/wireFixtures';
+import { moduleList, person, session } from '@/test/wireFixtures';
 import { newQueryClient } from '@/lib/queryClient';
 import { api } from '@/lib/api';
 import type { Notice, NoticeList, Session } from '@/lib/wire';
@@ -94,7 +94,7 @@ function wallServer(afterwards: Afterwards, from: Who = 'parent') {
         sunset: '2026-12-14T16:35:00-06:00',
       };
     },
-    'GET /modules': () => ({ modules: [], widgets: [] }),
+    'GET /modules': () => moduleList(),
     'GET /notices': () => {
       wall.noticeReads += 1;
       if (wall.who === 'parent') return { notices: [parentsOnly] };

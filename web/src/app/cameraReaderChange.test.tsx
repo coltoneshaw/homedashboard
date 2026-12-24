@@ -13,7 +13,7 @@ const family = [
 ];
 
 const manifest: { modules: Module[]; widgets: string[] } = {
-  widgets: [],
+  widgets: ['house.lights', 'house.scenes', 'house.speakers', 'house.cameras', 'house.around'],
   modules: [
     {
       id: 'today',

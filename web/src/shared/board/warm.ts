@@ -82,7 +82,6 @@ export function isSavingData(): boolean {
 interface WarmOptions {
   widget: (id: string) => Widget | undefined;
   now: Now;
-  isParent: boolean;
   /**
   The reader turn the pass belongs to (`lib/readerTurn`). It stops, and
   starts nothing more, once the turn has changed.
@@ -105,7 +104,7 @@ off by the drop (`forget.ts`).
 export async function warmBoard(
   client: QueryClient,
   board: Warmable,
-  { widget, now, isParent, turn, isStopped = () => false }: WarmOptions,
+  { widget, now, turn, isStopped = () => false }: WarmOptions,
 ): Promise<void> {
   const isOver = () => isStopped() || readerTurn(client) !== turn;
   if (isOver()) return;
@@ -121,8 +120,10 @@ export async function warmBoard(
   const named = new Set<string>();
   const waiting: TileRead[] = [];
   for (const placement of placements) {
+    // The registry holds only the widgets the server sent this reader: one it
+    // left out is never asked for.
     const each = widget(placement.widget);
-    if (!each || (!isParent && each.isParentsOnly)) continue;
+    if (!each) continue;
     for (const read of readsOf(each, placement, now)) {
       const name = hashKey(read.queryKey);
       if (named.has(name)) continue;

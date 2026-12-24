@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  claimRows,
   mostRows,
   packPlaces,
   rowsShown,
@@ -16,6 +17,7 @@ import {
   restRows,
   rowsFor,
 } from './boardFit';
+import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
 
 // Today as it starts in the afternoon: the day, dinner, the week's dinners,
@@ -372,5 +374,140 @@ describe('every tile is whole on some page, in any arrangement', () => {
       pages.every((start) => !(start <= place.row && place.row + place.rows <= start + shown)),
     );
     expect(cut).toEqual([]);
+  });
+});
+
+describe('claimRows', () => {
+  // One column, two rows to a page.
+  const column = { space: 400, columns: 1, gap: 12, unit: 188, cell: 300, least: 190 };
+  // House as it ships: Lights, Speakers, Around, Scenes, Cameras.
+  const house = ['2x2', '2x2', '2x3', '2x1', '1x1'] as const;
+  const wall = { space: 1076, columns: 6, gap: 17, unit: 271, cell: 400, least: 288 };
+  const tablet = { space: 608, columns: 4, gap: 12, unit: 188, cell: 226, least: 200 };
+  it.each([
+    {
+      why: 'a board on one page with no free cell keeps every tile as it was',
+      room: wall,
+      wants: { 0: 3, 1: 3, 2: 3, 3: 3, 4: 3 },
+      most: 3,
+      claims: {},
+    },
+    {
+      why: "a board of pages keeps its tiles: the row under Lights is Around's, on the next page",
+      room: tablet,
+      wants: { 0: 3 },
+      most: 3,
+      claims: {},
+    },
+    {
+      why: 'a tile that wants nothing takes nothing',
+      room: tablet,
+      wants: {},
+      most: 3,
+      claims: {},
+    },
+  ])('$why', ({ room, wants, most, claims }) => {
+    expect(claimRows({ room, shapes: house, wants, rows: 'fit', most })).toEqual(claims);
+  });
+
+  it.each([
+    {
+      why: 'two tiles over free cells each take only the cells under them',
+      // Three columns: a 1x3, then two 1x1s beside it. Each 1x1 has two free
+      // cells under it. No tile moves for another, so no cell is under two
+      // tiles and no two claims ever want the same one.
+      shapes: ['1x3', '1x1', '1x1'] as const,
+      room: { space: 900, columns: 3, gap: 12, unit: 188, cell: 300, least: 200 },
+      wants: { 2: 2, 1: 2 },
+      claims: { 1: 2, 2: 2 },
+    },
+    {
+      why: 'a claim that would add a page is refused',
+      // One column, two rows to a page: four tiles fill two pages, and a row
+      // more for any is a third.
+      shapes: ['1x1', '1x1', '1x1', '1x1'] as const,
+      room: column,
+      wants: { 0: 1 },
+      claims: {},
+    },
+    {
+      why: 'never past the rows a page shows, free cell or not',
+      shapes: ['1x3', '1x1', '1x1'] as const,
+      room: { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 },
+      wants: { 2: 1 },
+      most: 1,
+      claims: {},
+    },
+    {
+      why: 'a tile takes the free cell under it',
+      shapes: ['1x3', '1x1', '1x1'] as const,
+      room: { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 },
+      wants: { 2: 1 },
+      claims: { 2: 1 },
+    },
+    {
+      why: "on one page no tile moves for another: the cell under the second is not the first one's",
+      shapes: ['1x3', '1x1', '1x1'] as const,
+      room: { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 },
+      wants: { 1: 1 },
+      claims: {},
+    },
+  ])('$why', ({ shapes, room, wants, most = 3, claims }) => {
+    expect(claimRows({ room, shapes, wants, rows: 'fit', most })).toEqual(claims);
+  });
+
+  // Today with a family of four at 1440x900, the laptop's window: five
+  // columns, two pages starting at rows 1 and 4. The person card in the last
+  // column (place 6) has a free cell under it, and taking it moves no tile,
+  // but page 2 would start a row later and every row would be shorter: refused.
+  it('Today at 1440x900 keeps its page starts: a claim that moves one is refused', () => {
+    const room = { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 };
+    const family: TileSize[] = [
+      '2x3',
+      '2x1',
+      '2x1',
+      '2x1',
+      ...Array.from({ length: 6 }, (): TileSize => '1x1'),
+      '4x1',
+    ];
+    expect(claimRows({ room, shapes: family, wants: { 6: 1 }, rows: 'fit', most: 3 })).toEqual({});
+  });
+
+  // Today as it ships, every tile asking for rows: the board packs as before,
+  // each tile where it was and every row as tall (the layout guard's /today).
+  it.each([
+    ['2560x1440', { space: 1076, columns: 6, gap: 17, unit: 271, cell: 400, least: 288 }],
+    ['1920x1080', { space: 800, columns: 6, gap: 13, unit: 203, cell: 300, least: 216 }],
+    ['1440x900', { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 }],
+  ])('Today at %s packs as before', (_, room) => {
+    const wants = Object.fromEntries(today.map((__, at) => [at, 3]));
+    const claims = claimRows({ room, shapes: today, wants, rows: 'fit', most: 3 });
+    const claimed = today.map((size, at) => {
+      const span = tileSpan(size);
+      return { cols: span.cols, rows: span.rows + (claims[at] ?? 0) };
+    });
+    const before = packPlaces(today, room.columns);
+    const after = packPlaces(claimed, room.columns);
+    for (const [at, place] of after.entries()) {
+      if (claims[at] === undefined) expect(place).toEqual(before[at]);
+    }
+    expect(rowsFor(room, claimed, 'fit').height).toBe(rowsFor(room, today, 'fit').height);
+  });
+
+  it('takes no more rows than it asks for', () => {
+    const room = { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 };
+    expect(
+      claimRows({ room, shapes: ['1x3', '1x1'], wants: { 1: 1 }, rows: 'fit', most: 3 }),
+    ).toEqual({ 1: 1 });
+  });
+
+  it('takes a free cell on a one-page board without adding a row', () => {
+    // Two columns: a 1x2 beside a 1x1 leaves the cell under the 1x1 free.
+    const room = { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 };
+    expect(
+      claimRows({ room, shapes: ['1x2', '1x1'], wants: { 1: 1 }, rows: 'fit', most: 3 }),
+    ).toEqual({
+      1: 1,
+    });
   });
 });

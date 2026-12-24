@@ -43,7 +43,7 @@ function firstKind(): 'wall' | 'browser' {
   return short > 0 && short < PHONE_SHORT_SIDE ? 'browser' : 'wall';
 }
 
-const colours = personColours.map((colour) => colour.value);
+const colors = personColours.map((color) => color.value);
 
 const kinds = [
   { value: 'wall', label: 'Wall' },
@@ -72,7 +72,7 @@ const newParentFields: readonly FormField<ParentDraft>[] = [
     key: 'color',
     label: 'Your color',
     isRequired: true,
-    swatches: colours,
+    swatches: colors,
     pattern: /^#[\da-f]{6}$/,
   },
   {

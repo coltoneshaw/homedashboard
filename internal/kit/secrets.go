@@ -232,6 +232,8 @@ func SetSecret(ctx context.Context, d home.Deps, i *home.Integration, name strin
 	if err := d.DB.IntegrationSecretSet(ctx, i.Key, name, sealed, by); err != nil {
 		return fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, err)
 	}
+	// The key is kept: the module hears of it whatever the record below does.
+	Changed(ctx, d, i.Key)
 	return secretChanged(ctx, d, i, name, "Set a key")
 }
 
@@ -250,6 +252,7 @@ func ClearSecret(ctx context.Context, d home.Deps, i *home.Integration, name str
 	if !found {
 		return nil
 	}
+	Changed(ctx, d, i.Key)
 	return secretChanged(ctx, d, i, name, "Cleared a key")
 }
 

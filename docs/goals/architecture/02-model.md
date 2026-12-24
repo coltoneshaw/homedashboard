@@ -358,7 +358,10 @@ For a goal that is one stretch of time by design: "read 12 books in 2027", then 
 | The streak | Counts on from the old goal's, unless "Start the streak again" is ticked, which sets `streak_from_on` |
 | A source | A new `goal_sources` row with the same offer and the same picks, reading from the new goal's first day |
 | The tile and who sees it | The same: both are keyed by the series |
+| The container | The series' container: a series lives in one container |
 | The old goal | Stays as it is and is closed by a parent with its real outcome |
+
+A series lives in one container. Its one thing in the visibility tree has one place, and the person log and Admin judge a series' lines by that place, so a move of any goal in a series moves the whole series, in the same transaction, and says so once in the log. A repeat is made in the series' container.
 
 It is refused when the goal already has a live repeat, and for a goal with no end date, which simply runs on. A repeat made by mistake is deleted while it has no entries.
 

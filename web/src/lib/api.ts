@@ -189,12 +189,13 @@ async function send(
   body: unknown,
   isPersons: boolean,
   willAsk: boolean,
+  signal?: AbortSignal,
   accept = 'application/json',
 ): Promise<Response> {
   // Each request gets headers of its own, so a PIN goes with one request only.
   const request = (pin?: string) => {
     const headers: Record<string, string> = { Accept: accept };
-    const init: RequestInit = { method, headers };
+    const init: RequestInit = { method, headers, ...(signal && { signal }) };
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(body);
@@ -289,15 +290,17 @@ export function api<R extends Route>(
 
 /**
 `api` for a caller that has already checked what the route takes, and holds
-it as one value: `useChange`. Anything else calls `api`.
+it as one value (`useChange`), or that needs `options` (the session read,
+with a `signal`). Anything else calls `api`.
 
 `willAsk: false` is for a write nobody asked for, such as marking a log seen:
 a 423 or a `parent_needed` 403 is thrown as it is and never brings up a PIN pad.
+`signal` calls the request off (a read that has waited too long).
 */
 export async function call<R extends Route>(
   route: R,
   input: RouteInput<R> | undefined,
-  options: { willAsk?: boolean } = {},
+  options: { willAsk?: boolean; signal?: AbortSignal } = {},
 ): Promise<Routes[R]['response']> {
   // A sign-out on its way: the screen is a bare wall and asks nothing else. A
   // screen sees this only after a touch found the server away (photos cover
@@ -311,6 +314,7 @@ export async function call<R extends Route>(
     sent.body,
     isActive(route),
     options.willAsk ?? true,
+    options.signal,
   );
   const answer: unknown = response.status === NO_CONTENT ? undefined : await response.json();
   noteAnswer(route, answer);
@@ -343,6 +347,7 @@ export async function apiBlob<R extends BytesRoute>(
     undefined,
     isActive(route),
     true,
+    undefined,
     'image/*',
   );
   const type = response.headers.get('Content-Type')?.split(';', 1)[0]?.trim() ?? '';

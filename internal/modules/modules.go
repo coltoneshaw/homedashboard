@@ -381,7 +381,11 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "fitness", Name: "Fitness", About: "Each parent's training week and whether they are on pace.",
+			// Open: each parent's training is a thing of its own, closed by default,
+			// so a reader not shown it gets the page and the quiet tile only.
+			Pages:    []Page{{Path: "/fitness"}},
 			Services: []any{fitness.New(deps.For("fitness"))},
+			Widgets:  open("fitness.done", "fitness.week", "fitness.log", "fitness.people"),
 		},
 		{
 			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",
@@ -625,6 +629,11 @@ func (r *Registry) connect() {
 					declared[i].Module = m.ID
 					src.Integrations = append(src.Integrations, declared[i])
 				}
+			}
+			if v, ok := svc.(home.IntegrationWatcher); ok {
+				// Not behind the module's switch: a disconnect must be heard
+				// whether the module is on or not.
+				src.Watchers = append(src.Watchers, home.ModuleWatcher{Module: m.ID, Watcher: v})
 			}
 			if v, ok := svc.(home.GoalOfferer); ok {
 				offered := v.GoalOffers()

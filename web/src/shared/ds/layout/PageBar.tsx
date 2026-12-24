@@ -5,6 +5,7 @@ import { IconButton } from '../base/IconButton';
 import { Title } from '../base/Title';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 import { HeaderRow } from './HeaderRow';
 import { useHeaderTools } from './headerTools';
 import classes from './PageBar.module.css';
@@ -96,7 +97,11 @@ export function PageBar({
             {crumbs.length > 0 ? (
               <Breadcrumbs component="nav" aria-label="You are in" separator="›">
                 {crumbs.map((crumb) => (
-                  <UnstyledButton key={crumb.label} onClick={crumb.onOpen}>
+                  <UnstyledButton
+                    key={crumb.label}
+                    className={pick(press, 'hit')}
+                    onClick={crumb.onOpen}
+                  >
                     <Text size="sm" tone="quiet" truncate="end">
                       {crumb.label}
                     </Text>

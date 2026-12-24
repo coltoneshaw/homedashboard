@@ -5,6 +5,7 @@
 }
 
 .step {
+  composes: press from '../internal/press.module.css';
   cursor: pointer;
 }
 

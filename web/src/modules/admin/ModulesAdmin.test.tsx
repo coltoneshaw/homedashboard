@@ -1,11 +1,11 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { AdminPage } from './AdminPage';
 
-const list = {
-  widgets: [],
+const list = moduleList({
   modules: [
     {
       id: 'today',
@@ -32,17 +32,17 @@ const list = {
       pages: ['/movies'],
     },
   ],
-};
+});
 
 describe('ModulesAdmin', () => {
   it('switches a module off, and its Admin sections go with it', async () => {
     let isChoresOn = true;
-    const kept = () => ({
-      widgets: [],
-      modules: list.modules.map((module) =>
-        module.id === 'chores' ? { ...module, isEnabled: isChoresOn } : module,
-      ),
-    });
+    const kept = () =>
+      moduleList({
+        modules: list.modules.map((module) =>
+          module.id === 'chores' ? { ...module, isEnabled: isChoresOn } : module,
+        ),
+      });
     stubApi({
       'GET /modules': kept,
       'PUT /modules/{id}': () => {

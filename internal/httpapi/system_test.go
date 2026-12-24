@@ -156,7 +156,12 @@ func TestEventStreamNeedsADevice(t *testing.T) {
 // The real server has a write timeout, and the stream has to outlive it: a
 // wall that lost its stream after a minute would only ever update by polling.
 func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
-	// Not parallel: it runs against real 200ms timeouts, which a busy machine would trip.
+	// This test measures real time (the exception to "no timing in tests"):
+	// the write deadline is the socket's own and no clock of ours reaches it.
+	// The timeouts are a full second, so a box under load that is slow to
+	// answer the first request still stays inside them, and each wait is
+	// half as long again as the write timeout. Not parallel for the same reason.
+	const timeout = time.Second
 	ts := newTestServer(t)
 
 	var lc net.ListenConfig
@@ -165,7 +170,7 @@ func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := httpserver.New(ln.Addr().String(), ts.Handler, httpserver.Timeouts{
-		ReadHeader: time.Second, Read: 200 * time.Millisecond, Write: 200 * time.Millisecond, Idle: time.Second,
+		ReadHeader: timeout, Read: timeout, Write: timeout, Idle: timeout,
 	})
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
@@ -187,7 +192,7 @@ func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
 
 	// Well past both timeouts, twice over.
 	for _, kind := range []string{"first.change", "second.change"} {
-		time.Sleep(500 * time.Millisecond)
+		time.Sleep(timeout + timeout/2)
 		ts.Bus.Publish(t.Context(), events.Event{Type: kind, Topics: []string{"todos"}})
 		msg := next(t, messages)
 		if msg.event != "change" || !strings.Contains(msg.data, kind) {

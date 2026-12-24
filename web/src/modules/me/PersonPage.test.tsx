@@ -7,6 +7,7 @@ import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import {
   dayItem,
+  moduleList,
   personDay,
   personList,
   personTodoList,
@@ -20,10 +21,12 @@ import { PersonPage } from './PersonPage';
 // It names the family too: a page draws nobody until it has.
 const noAdminTab = {
   'GET /people': () => personList(),
-  'GET /modules': () => ({
-    widgets: [],
-    modules: [{ id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages: [] }],
-  }),
+  'GET /modules': () =>
+    moduleList({
+      modules: [
+        { id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages: [] },
+      ],
+    }),
 };
 
 const parentHere = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
