@@ -139,7 +139,12 @@ func logNotice(ctx context.Context, d home.Deps, n *store.Notice) {
 	}
 	module, _, _ := strings.Cut(n.Type, ".")
 	e := entryOf(LogLine{PersonID: *n.PersonID, Kind: noticeKind, Title: n.Title}, module)
-	e.Audience = n.Audience
+	// A person's log has two audiences: a notice for named people is written
+	// for parents, never wider than the notice.
+	e.Audience = store.AudienceEveryone
+	if n.Audience != store.AudienceEveryone {
+		e.Audience = store.AudienceParents
+	}
 	if id, ok := Actor(ctx); ok {
 		e.ActorID = &id
 	}
@@ -149,7 +154,7 @@ func logNotice(ctx context.Context, d home.Deps, n *store.Notice) {
 		}
 		return
 	}
-	d.Bus.Publish(ctx, events.Event{Type: LogAdded, Topics: []string{LogTopic}, Parents: n.Audience == store.AudienceParents})
+	d.Bus.Publish(ctx, events.Event{Type: LogAdded, Topics: []string{LogTopic}, Parents: n.Audience != store.AudienceEveryone})
 }
 
 // LogKeep is how long a person's log keeps an entry: 30 days, the owner's

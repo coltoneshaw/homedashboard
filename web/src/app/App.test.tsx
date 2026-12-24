@@ -9,9 +9,10 @@ import { App } from './App';
 /**
 What the server says of two modules to a reader who may open Money's page, or may not.
 */
-function said(canSeeMoney: boolean): { modules: Module[] } {
+function said(canSeeMoney: boolean): { modules: Module[]; widgets: string[] } {
   const module = { about: '', isEnabled: true, isCore: false };
   return {
+    widgets: [],
     modules: [
       { ...module, id: 'today', name: 'Today', isCore: true, pages: ['/today'] },
       { ...module, id: 'money', name: 'Money', pages: canSeeMoney ? ['/money'] : [] },
@@ -34,6 +35,7 @@ function server(who: () => Session, canSeeMoney: () => boolean) {
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.'),
+    'GET /made-boards': () => ({ boards: [] }),
     'GET /money/budget': () => moneyBudget(),
     'POST /session/pin': () => parent(),
     'DELETE /session/pin': () => new Response(null, { status: 204 }),
@@ -75,6 +77,7 @@ describe('the shell and who sees a page', () => {
       server(who, () => false);
       stubApi({
         'GET /modules': () => ({
+          widgets: [],
           modules: [
             {
               id: 'today',
@@ -172,5 +175,37 @@ describe("a kid's own Money page in the whole app", () => {
     expect(await screen.findByText('A little behind')).toBeVisible();
     expect(asked.boards).toEqual(['money.kid.3']);
     expect(asked.budget).not.toHaveBeenCalled();
+  });
+});
+
+describe('one main landmark', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it.each([
+    ['a board page', '/today', { role: 'navigation', name: 'Screens' }],
+    ['Page not found', '/nowhere', { role: 'heading', name: 'Page not found' }],
+    ['a made board that is gone', '/boards/gone', { role: 'heading', name: 'Page not found' }],
+  ] as const)('is drawn once on %s', async (_name, route, drawn) => {
+    server(wall, () => false);
+    renderUi(<App />, { route });
+    expect(await screen.findByRole(drawn.role, { name: drawn.name })).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+    });
+    // The dock is a navigation of its own, never the main region itself.
+    expect(screen.queryByRole('main', { name: 'Screens' })).toBeNull();
+  });
+
+  it('is drawn once on the claim screen', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'none', authenticated: false }),
+      'POST /session/claim': () => refuse(429, 'Wait a moment.'),
+    });
+    renderUi(<App />, { route: '/today' });
+    await waitFor(() => {
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+    });
   });
 });

@@ -59,12 +59,19 @@ type Service struct {
 	// pictures is each camera's last picture and fetching the ones being
 	// fetched now; both are in memory only.
 	pictures map[string]kept
-	fetching map[string]*flight
+	// generation is bumped each time what is kept is dropped, so a fetch that
+	// began before cannot keep its picture after.
+	generation uint64
+	fetching   map[string]*flight
+	// fetch gets a camera's picture from Home Assistant; a test replaces it.
+	fetch func(ctx context.Context, h hub, key string) (kept, error)
 }
 
 // New builds the service.
 func New(deps home.Deps) *Service {
-	return &Service{deps: deps, pictures: map[string]kept{}, fetching: map[string]*flight{}}
+	s := &Service{deps: deps, pictures: map[string]kept{}, fetching: map[string]*flight{}}
+	s.fetch = s.fetchPicture
+	return s
 }
 
 // Integrations is the outside system the module reads and changes.

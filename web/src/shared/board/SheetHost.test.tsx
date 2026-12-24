@@ -79,7 +79,7 @@ function show(route: string, who: Parameters<typeof session>[0] = {}) {
   wheelGiven.length = 0;
   const asked = { dinner: 0, wheel: 0 };
   stubApi({
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /integrations/states': () => ({ states: [] }),
     'GET /session': () => session(who),
     'GET /people': () => {
