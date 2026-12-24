@@ -138,6 +138,12 @@ func attempt(
 		started := d.Clock.Now()
 		traced, calls := Traced(ctx)
 		report, runErr := work(traced, conn)
+		if runErr != nil && ctx.Err() != nil && errors.Is(runErr, context.Canceled) {
+			// Whoever asked has gone, or the server is stopping: the system
+			// was never heard, so it is neither failing nor recovered.
+			// Nothing is recorded and no notice is raised.
+			return fmt.Errorf("kit: sync %s: %w", key, runErr)
+		}
 		changed += report.Changed
 		if choice, ok := errors.AsType[home.NeedsChoice](runErr); ok {
 			// It answered and waits for a parent: a state, not a failure.

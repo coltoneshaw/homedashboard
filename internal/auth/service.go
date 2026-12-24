@@ -192,7 +192,7 @@ func (s *Service) resolveService(ctx context.Context, token string) (Identity, e
 	}
 	if s.stale(t.LastUsedAt) {
 		if err := s.db.APITokenTouch(ctx, t.ID); err != nil {
-			s.log.Warn("auth: could not record a token's use", "error", err)
+			s.warnUnlessLeft(ctx, "auth: could not record a token's use", err)
 		}
 	}
 	return Identity{Principal: Principal{Kind: KindService, Scope: t.Scope}}, nil
@@ -347,7 +347,7 @@ func (s *Service) resolveDevice(ctx context.Context, r Request) (Identity, error
 	}
 	if s.stale(device.LastSeenAt) {
 		if err := s.db.DeviceTouch(ctx, device.ID); err != nil {
-			s.log.Warn("auth: could not record a device was seen", "error", err)
+			s.warnUnlessLeft(ctx, "auth: could not record a device was seen", err)
 		}
 	}
 	id := Identity{Principal: Principal{Kind: KindDevice, DeviceID: device.ID}, Device: &device}
@@ -368,7 +368,7 @@ func (s *Service) resolveDevice(ctx context.Context, r Request) (Identity, error
 	}
 	if r.Active && now.Sub(sess.LastSeenAt) >= touchEvery {
 		if err := s.db.PinSessionTouch(ctx, sess.ID); err != nil {
-			s.log.Warn("auth: could not keep a pin session alive", "error", err)
+			s.warnUnlessLeft(ctx, "auth: could not keep a pin session alive", err)
 		} else {
 			sess.LastSeenAt = now
 		}
@@ -429,4 +429,14 @@ func (s *Service) ClearPinCookie() *http.Cookie {
 	c := s.PinCookie("") //nolint:gosec // G124: the attributes are PinCookie's
 	c.MaxAge = -1
 	return c
+}
+
+// warnUnlessLeft logs a bookkeeping write that failed, unless it failed
+// because the request it belongs to was canceled: a reader who navigated
+// away is no fault, and the write is only a convenience.
+func (s *Service) warnUnlessLeft(ctx context.Context, msg string, err error) {
+	if errors.Is(ctx.Err(), context.Canceled) && errors.Is(err, context.Canceled) {
+		return
+	}
+	s.log.Warn(msg, "error", err)
 }
