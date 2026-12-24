@@ -70,7 +70,7 @@ func init() {
 }
 
 func init() {
-	registerRoundTrip("96_fitness_other", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("97_fitness_other", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, counts_toward_plan)
