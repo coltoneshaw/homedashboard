@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	registerRoundTrip("79_calendar_leave_alerts", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("84_calendar_leave_alerts", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO calendar_leave_alerts (subject, said_hash, starts_at, raised_at)

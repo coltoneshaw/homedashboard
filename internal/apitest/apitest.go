@@ -476,6 +476,7 @@ func WantStatus(t *testing.T, resp *http.Response, want int) {
 // Problem is the body of an error answer.
 type Problem struct {
 	Status int    `json:"status"`
+	Type   string `json:"type"`
 	Detail string `json:"detail"`
 	Errors []struct {
 		Message  string `json:"message"`

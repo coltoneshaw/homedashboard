@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -15,12 +16,10 @@ import (
 
 const fromRecipePath = groceriesPath + "/from-recipe"
 
-func fromRecipe(t *testing.T, c *apitest.Client, body wire.AddMealRecipeToList) *http.Response {
+func fromRecipe(t *testing.T, c *apitest.Client, body any) *http.Response {
 	t.Helper()
 	return apitest.Do(t, c, http.MethodPost, fromRecipePath, body)
 }
-
-func ptr[T any](v T) *T { return &v }
 
 func TestAddingARecipeToTheList(t *testing.T) {
 	t.Parallel()
@@ -28,7 +27,7 @@ func TestAddingARecipeToTheList(t *testing.T) {
 	wall := env.AsDevice(t)
 	id := upsert(t, env, stew(nil))
 	got := apitest.Decode[wire.MealRecipeAdded](t, func() *http.Response {
-		r := fromRecipe(t, wall, wire.AddMealRecipeToList{RecipeID: id, Date: ptr("2027-01-05")})
+		r := fromRecipe(t, wall, wire.AddMealRecipeToList{RecipeID: id, Date: kit.Ptr("2027-01-05")})
 		apitest.WantStatus(t, r, http.StatusOK)
 		return r
 	}())
@@ -81,10 +80,10 @@ func TestServingsScaleOnlyAmountsAndNameTheRest(t *testing.T) {
 		qty      string
 		unscaled []string
 	}{
-		{"a third for four, at six, is a half", ptr(6), "0.5", []string{"Pinch of salt"}},
-		{"at twelve it is one", ptr(12), "1", []string{"Pinch of salt"}},
-		{"at two it is a sixth", ptr(2), "0.167", []string{"Pinch of salt"}},
-		{"the recipe's own servings change nothing and list none", ptr(4), "0.333", []string{}},
+		{"a third for four, at six, is a half", kit.Ptr(6), "0.5", []string{"Pinch of salt"}},
+		{"at twelve it is one", kit.Ptr(12), "1", []string{"Pinch of salt"}},
+		{"at two it is a sixth", kit.Ptr(2), "0.167", []string{"Pinch of salt"}},
+		{"the recipe's own servings change nothing and list none", kit.Ptr(4), "0.333", []string{}},
 		{"no servings change nothing", nil, "0.333", []string{}},
 	}
 	for _, c := range cases {
@@ -114,9 +113,9 @@ func TestARecipeAddJoinsWhatIsOnTheListByNameAndUnit(t *testing.T) {
 		items  int
 		beef   string
 	}{
-		{"same unit adds", wire.AddMealGrocery{Name: "beef", Unit: "LB", Quantity: ptr("1")}, 3, "3"},
-		{"another unit is its own item", wire.AddMealGrocery{Name: "Beef", Unit: "kg", Quantity: ptr("1")}, 4, "2"},
-		{"no unit is its own item", wire.AddMealGrocery{Name: "Beef", Quantity: ptr("1")}, 4, "2"},
+		{"same unit adds", wire.AddMealGrocery{Name: "beef", Unit: "LB", Quantity: kit.Ptr("1")}, 3, "3"},
+		{"another unit is its own item", wire.AddMealGrocery{Name: "Beef", Unit: "kg", Quantity: kit.Ptr("1")}, 4, "2"},
+		{"no unit is its own item", wire.AddMealGrocery{Name: "Beef", Quantity: kit.Ptr("1")}, 4, "2"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -183,30 +182,33 @@ func TestAddingARecipeIsRefusedWhole(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name  string
-		build func(t *testing.T, env *apitest.Env, id int64) wire.AddMealRecipeToList
+		build func(t *testing.T, env *apitest.Env, id int64) any
 		want  int
 	}{
-		{"a recipe that is not there", func(_ *testing.T, _ *apitest.Env, _ int64) wire.AddMealRecipeToList {
+		{"a recipe that is not there", func(_ *testing.T, _ *apitest.Env, _ int64) any {
 			return wire.AddMealRecipeToList{RecipeID: 999999}
 		}, http.StatusNotFound},
-		{"an ingredient the recipe does not have, beside one it does", func(t *testing.T, env *apitest.Env, id int64) wire.AddMealRecipeToList {
+		{"an ingredient the recipe does not have, beside one it does", func(t *testing.T, env *apitest.Env, id int64) any {
 			return wire.AddMealRecipeToList{RecipeID: id, IngredientIDs: []int64{read(t, env, id, "").Ingredients[0].ID, 999999}}
 		}, http.StatusConflict},
-		{"too many ids", func(_ *testing.T, _ *apitest.Env, id int64) wire.AddMealRecipeToList {
+		{"too many ids", func(_ *testing.T, _ *apitest.Env, id int64) any {
 			ids := make([]int64, 61)
 			for i := range ids {
 				ids[i] = int64(i + 1)
 			}
 			return wire.AddMealRecipeToList{RecipeID: id, IngredientIDs: ids}
 		}, http.StatusUnprocessableEntity},
-		{"servings of zero", func(_ *testing.T, _ *apitest.Env, id int64) wire.AddMealRecipeToList {
-			return wire.AddMealRecipeToList{RecipeID: id, Servings: ptr(0)}
+		{"servings of zero", func(_ *testing.T, _ *apitest.Env, id int64) any {
+			return wire.AddMealRecipeToList{RecipeID: id, Servings: kit.Ptr(0)}
 		}, http.StatusUnprocessableEntity},
-		{"servings of 201", func(_ *testing.T, _ *apitest.Env, id int64) wire.AddMealRecipeToList {
-			return wire.AddMealRecipeToList{RecipeID: id, Servings: ptr(201)}
+		{"servings of 201", func(_ *testing.T, _ *apitest.Env, id int64) any {
+			return wire.AddMealRecipeToList{RecipeID: id, Servings: kit.Ptr(201)}
 		}, http.StatusUnprocessableEntity},
-		{"a bad date", func(_ *testing.T, _ *apitest.Env, id int64) wire.AddMealRecipeToList {
-			return wire.AddMealRecipeToList{RecipeID: id, Date: ptr("next friday")}
+		{"an empty list of ingredients", func(_ *testing.T, _ *apitest.Env, id int64) any {
+			return map[string]any{"recipeId": id, "ingredientIds": []int64{}}
+		}, http.StatusUnprocessableEntity},
+		{"a bad date", func(_ *testing.T, _ *apitest.Env, id int64) any {
+			return wire.AddMealRecipeToList{RecipeID: id, Date: kit.Ptr("next friday")}
 		}, http.StatusUnprocessableEntity},
 	}
 	for _, c := range cases {
@@ -218,6 +220,11 @@ func TestAddingARecipeIsRefusedWhole(t *testing.T) {
 			body := c.build(t, env, id)
 			resp := fromRecipe(t, wall, body)
 			apitest.WantStatus(t, resp, c.want)
+			if c.want == http.StatusConflict {
+				if typ := apitest.Decode[apitest.Problem](t, resp).Type; typ != "recipe_changed" {
+					t.Errorf("type = %q, want recipe_changed", typ)
+				}
+			}
 			if c.want != http.StatusOK && len(groceryList(t, wall)) != 0 {
 				t.Errorf("a refused add left items on the list")
 			}
@@ -244,7 +251,11 @@ func TestARecipeThatNeedsMoreThanTheListHoldsAddsNothing(t *testing.T) {
 		added(t, wall, wire.AddMealGrocery{Name: "Thing " + strings.Repeat("x", i%5) + string(rune('a'+i/5%26)) + string(rune('a'+i/130))})
 	}
 	before := len(groceryList(t, wall))
-	apitest.WantStatus(t, fromRecipe(t, wall, wire.AddMealRecipeToList{RecipeID: id}), http.StatusConflict)
+	resp := fromRecipe(t, wall, wire.AddMealRecipeToList{RecipeID: id})
+	apitest.WantStatus(t, resp, http.StatusConflict)
+	if typ := apitest.Decode[apitest.Problem](t, resp).Type; typ != "" && typ != "about:blank" {
+		t.Errorf("a full list has type %q, want none", typ)
+	}
 	if n := len(groceryList(t, wall)); n != before {
 		t.Errorf("%d items after a refused add, want %d", n, before)
 	}
@@ -295,5 +306,31 @@ func TestTwoAddsOfOneRecipeAtOnceAreOneItemEachWithTheSum(t *testing.T) {
 	items := groceryList(t, wall)
 	if len(items) != 3 || items[0].Name != "Beef" || *items[0].Quantity != "16" {
 		t.Errorf("list = %+v, want three items and Beef 16", items)
+	}
+}
+
+func TestARecipeWithNoServingsAddsAsWrittenAndRefusesServings(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	wall := env.AsDevice(t)
+	id := upsert(t, env, stew(func(r *meals.SourceRecipe) { r.Servings = nil }))
+	resp := fromRecipe(t, wall, wire.AddMealRecipeToList{RecipeID: id, Servings: kit.Ptr(6)})
+	if sentence := apitest.WantProblem(t, resp, http.StatusUnprocessableEntity); sentence != "This recipe does not say how many it serves." || len(groceryList(t, wall)) != 0 {
+		t.Errorf("sentence %q, list %d; want the sentence and nothing added", sentence, len(groceryList(t, wall)))
+	}
+	got := apitest.Decode[wire.MealRecipeAdded](t, fromRecipe(t, wall, wire.AddMealRecipeToList{RecipeID: id}))
+	if len(got.Items) != 3 || got.Items[0].Quantity == nil || *got.Items[0].Quantity != "2" || len(got.Unscaled) != 0 {
+		t.Errorf("answer = %+v, want 3 items as written", got)
+	}
+}
+
+func TestARecipeWithNoIngredientsAddsNothing(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	id := upsert(t, env, stew(func(r *meals.SourceRecipe) { r.Ingredients, r.Steps = nil, nil }))
+	resp := fromRecipe(t, env.AsDevice(t), wire.AddMealRecipeToList{RecipeID: id})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if got := apitest.Decode[wire.MealRecipeAdded](t, resp); len(got.Items) != 0 {
+		t.Errorf("items = %+v, want none", got.Items)
 	}
 }

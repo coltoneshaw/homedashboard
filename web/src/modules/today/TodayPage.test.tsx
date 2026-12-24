@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { useLocation } from 'react-router';
+import { fitLayout as layout } from '@/test/fitLayout';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { choresStubs } from '@/test/choresHousehold';
 import { planStub, recipeDay } from '@/test/mealsPlan';
@@ -14,6 +16,13 @@ import {
   todoList,
 } from '@/test/wireFixtures';
 import { TodayPage } from './TodayPage';
+
+/**
+Where the router is, for a test that follows a link.
+*/
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
 
 /**
 What the server says is to do today: two open things for Jo, and for Wren five, the first done.
@@ -121,12 +130,31 @@ describe('TodayPage', () => {
     expect(within(sheet).queryByText('Start the rice.')).toBeNull();
   });
 
-  it('says how many a person has left, and opens the whole list from the name', async () => {
+  it('says how many a person has left, and opens their page from the face and name', async () => {
     stubApi({ 'GET /people': peopleToday, 'GET /todos': todosToday });
-    renderUi(<TodayPage />, { route: '/today' });
+    renderUi(
+      <>
+        <TodayPage />
+        <Where />
+      </>,
+      { route: '/today' },
+    );
     const left = await screen.findAllByText(/^4 of \d+ left$/);
     expect(left.length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole('button', { name: "Open Wren's list" }));
+    await userEvent.click(screen.getByRole('button', { name: "Open Wren's page" }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/me/4');
+  });
+
+  it('opens the whole list from "+N more", and the rows still tick in place', async () => {
+    layout(40 + 8 + 24);
+    stubApi({ 'GET /people': peopleToday, 'GET /todos': todosToday });
+    renderUi(<TodayPage />, { route: '/today' });
+    const list = await screen.findByRole('list', { name: "Wren's list" });
+    const tile = list.closest('[data-tile]');
+    if (!(tile instanceof HTMLElement)) throw new TypeError('no tile');
+    await userEvent.click(
+      await within(tile).findByRole('button', { name: /^Show all \d+ to-dos/ }),
+    );
     const dialog = await screen.findByRole('dialog', { name: 'Everything for Wren today' });
     expect(within(dialog).getByRole('checkbox', { name: 'Pack my school bag' })).toBeVisible();
   });
@@ -156,7 +184,7 @@ describe('TodayPage', () => {
     stubApi({ 'GET /people': () => kept, 'GET /todos': todosToday });
     renderUi(<TodayPage />, { route: '/today' });
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: /^Open .+'s list$/ })).toHaveLength(2);
+      expect(screen.getAllByRole('button', { name: /^Open .+'s page$/ })).toHaveLength(2);
     });
   });
 
@@ -164,6 +192,6 @@ describe('TodayPage', () => {
     stubApi({ ...dinner, 'GET /people': () => personList({ people: [] }) });
     renderUi(<TodayPage />, { route: '/today' });
     expect(await screen.findByRole('heading', { name: 'Chicken fajitas' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^Open .+'s list$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Open .+'s page$/ })).not.toBeInTheDocument();
   });
 });

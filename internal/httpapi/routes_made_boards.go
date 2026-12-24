@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -109,19 +108,16 @@ func (s *Server) listMadeBoards(ctx context.Context, _ *struct{}) (*madeBoardsOu
 	return &madeBoardsOutput{Body: out}, nil
 }
 
-// cleanBoardName trims a name and says why it will not do.
+// cleanBoardName makes a name one plain line and says why it will not do:
+// control and format characters (line breaks, NUL, bidi overrides, zero
+// width) are dropped before the name is trimmed and its length checked.
 func cleanBoardName(name string) (string, error) {
-	name = strings.TrimSpace(name)
+	name = kit.PlainText(name)
 	if name == "" {
 		return "", kit.Invalid("Give the board a name")
 	}
 	if utf8.RuneCountInString(name) > maxBoardName {
 		return "", kit.Invalid("A board's name can be at most " + strconv.Itoa(maxBoardName) + " characters")
-	}
-	for _, r := range name {
-		if unicode.IsControl(r) {
-			return "", kit.Invalid("A board's name cannot have line breaks or control characters in it")
-		}
 	}
 	return name, nil
 }

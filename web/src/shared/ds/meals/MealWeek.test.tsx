@@ -35,6 +35,31 @@ describe('MealWeek', () => {
   });
 });
 
+describe('MealWeek, a day pressed', () => {
+  it.each([
+    {
+      name: 'a planned day says what is on screen, then what a tap does',
+      dinner: { title: 'Pulled pork' },
+      press: /^Tue Pulled pork Change the dinner$/,
+    },
+    {
+      name: 'a free day says so, then what a tap does',
+      dinner: undefined,
+      press: /^Tue Not planned Plan a dinner$/,
+    },
+  ])('$name', async ({ dinner, press }) => {
+    const onPlanDay = vi.fn();
+    renderUi(
+      <MealWeek
+        days={[{ date: '2026-12-15', weekday: 'Tue', canChange: true, ...(dinner && { dinner }) }]}
+        onPlanDay={onPlanDay}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: press }));
+    expect(onPlanDay).toHaveBeenCalledWith('2026-12-15');
+  });
+});
+
 describe('DaySchedule', () => {
   it('gives each person a column with their events', () => {
     renderUi(

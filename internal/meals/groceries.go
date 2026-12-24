@@ -243,8 +243,8 @@ func (s *Service) addOnce(ctx context.Context, g *grocery, milli *int64, now tim
 // checkedGrocery reads a body into an item and its amount in thousandths.
 func (s *Service) checkedGrocery(b *wire.AddMealGrocery) (grocery, *int64, error) {
 	g := grocery{
-		Name: strings.TrimSpace(b.Name), Unit: strings.TrimSpace(b.Unit),
-		Store: strings.TrimSpace(b.Store), Note: strings.TrimSpace(b.Note),
+		Name: kit.PlainText(b.Name), Unit: kit.PlainText(b.Unit),
+		Store: kit.PlainText(b.Store), Note: kit.PlainText(b.Note),
 	}
 	if g.Name == "" {
 		return g, nil, kit.Invalid("Give the item a name.")

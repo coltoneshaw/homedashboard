@@ -66,7 +66,7 @@ var ErrForbidden = errors.New("home: forbidden")
 
 // Refused is a domain "no" with a sentence for the person at the screen.
 // Handlers answer 409 with Msg.
-type Refused struct{ Msg string } //nolint:errname // the build contract fixes the name: every feature returns home.Refused
+type Refused struct{ Msg, Type string } //nolint:errname // the build contract fixes the name: every feature returns home.Refused
 
 // Error is the sentence.
 func (r Refused) Error() string { return r.Msg }
@@ -159,6 +159,10 @@ type Todo struct {
 	// GivenBy is the person who gave it to PersonID, where the source records
 	// one and it was not the person themselves; zero otherwise.
 	GivenBy int64
+	// DoneAt and DoneBy are when a done to-do was ticked and by whom, where
+	// the source records them; nil and zero otherwise.
+	DoneAt *time.Time
+	DoneBy int64
 	// DayPart is DayPartMorning, DayPartAnytime or DayPartEvening.
 	DayPart int
 	// Order is the source's own order within a person and day part.
