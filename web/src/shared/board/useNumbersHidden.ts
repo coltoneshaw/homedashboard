@@ -73,7 +73,7 @@ export function useNumbersHidden(): {
   gate: ReactNode;
 } {
   const now = useSyncExternalStore(subscribe, showing);
-  const parent = useAskParent('show the numbers again');
+  const parent = useAskParent();
   const person = useSession().data?.personId;
   const was = useRef(person);
   useEffect(() => {

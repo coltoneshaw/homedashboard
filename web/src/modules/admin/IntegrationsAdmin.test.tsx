@@ -662,7 +662,7 @@ describe('IntegrationsAdmin', () => {
       await userEvent.click(row.getByRole('button', { name: 'Save' }));
       // Admin asks as the wall does: a parent's PIN, then the pick again.
       const gate = await screen.findByRole('dialog', {
-        name: "A parent's PIN, to change this on a locked screen",
+        name: "Parent's PIN",
       });
       if (walksAway) {
         await userEvent.keyboard('{Escape}');

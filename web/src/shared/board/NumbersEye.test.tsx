@@ -185,7 +185,7 @@ describe('the hide-numbers eye', () => {
     expectHidden();
     await press(user, screen.getByRole('button', { name: HELD }), 600);
     const gate = await screen.findByRole('dialog', {
-      name: "A parent's PIN, to show the numbers again",
+      name: "Parent's PIN",
     });
     expectHidden();
     for (const digit of '1234') {

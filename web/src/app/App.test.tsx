@@ -129,7 +129,7 @@ describe('the shell and who sees a page', () => {
     await userEvent.click(await screen.findByRole('button', { name: "A parent's PIN" }));
     expect(dock().queryByRole('link', { name: 'Money' })).toBeNull();
     const gate = await screen.findByRole('dialog', {
-      name: "A parent's PIN, to see what is for the parents",
+      name: "Parent's PIN",
     });
     who = parent;
     for (const digit of ['1', '2', '3', '4']) {
@@ -138,7 +138,7 @@ describe('the shell and who sees a page', () => {
     expect(await findInDock('link', { name: 'Money' })).toBeVisible();
 
     who = wall;
-    await userEvent.click(screen.getByRole('button', { name: 'A parent is signed in. Sign out' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(await screen.findByRole('button', { name: "A parent's PIN" })).toBeVisible();
     expect(dock().queryByRole('link', { name: 'Money' })).toBeNull();
   });

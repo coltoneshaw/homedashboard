@@ -220,14 +220,14 @@ describe("a parent's PIN on the pad", () => {
   it('on a kid-locked screen covers one write, and the next asks again', async () => {
     const { sent } = serve({ who: 'bare', isLocked: true });
     await planDinner();
-    await tap(PIN, "A parent's PIN, to change this on a locked screen");
+    await tap(PIN, "Parent's PIN");
     await waitFor(() => {
       expect(sent.map((each) => each.pin)).toEqual([null, null]);
     });
     await planDinner();
     expect(
       await screen.findByRole('dialog', {
-        name: "A parent's PIN, to change this on a locked screen",
+        name: "Parent's PIN",
       }),
     ).toBeVisible();
   });

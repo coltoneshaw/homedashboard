@@ -6,8 +6,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { useBudgetProbe } from '@/test/useBudgetProbe';
-import { session } from '@/test/wireFixtures';
+import { PageBar, Text } from '@/shared/ds';
+import { moduleList, person, session } from '@/test/wireFixtures';
 import { ParentButton } from './ParentButton';
+import { Screen } from './Screen';
 import { useSessionEnds } from './useSession';
 
 /*
@@ -176,5 +178,66 @@ describe('ParentButton', () => {
       expect(screen.getByText('"nothing"')).toBeVisible();
     });
     expect(screen.queryByText(/amounts/)).not.toBeInTheDocument();
+  });
+});
+
+const household = {
+  people: [
+    person({ id: 11, name: 'Morgan', color: '#9ec9ff', role: 'parent', leftCount: 0 }),
+    person({ id: 12, name: 'Robin', color: '#9be7b8', role: 'kid', leftCount: 0 }),
+  ],
+};
+
+describe('the one way out on the wall', () => {
+  it.each([
+    { who: 'nobody', here: session(), family: 'read', key: true, signOut: false, done: false },
+    {
+      who: 'a kid with their PIN',
+      here: session({ kind: 'pin', personId: 12, role: 'kid' }),
+      family: 'read',
+      key: true,
+      signOut: false,
+      done: true,
+    },
+    {
+      who: 'a parent with their PIN',
+      here: session({ kind: 'pin', canAdmin: true, personId: 11, role: 'parent' }),
+      family: 'read',
+      key: false,
+      signOut: false,
+      done: true,
+    },
+    {
+      who: 'a parent with their PIN, the family unread',
+      here: session({ kind: 'pin', canAdmin: true, personId: 11, role: 'parent' }),
+      family: 'failed',
+      key: false,
+      signOut: true,
+      done: false,
+    },
+  ] as const)('for $who', async ({ here, family, key, signOut, done }) => {
+    stubApi({
+      'GET /session': () => here,
+      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /modules': () => moduleList(),
+      'GET /notices': () => ({ notices: [] }),
+      'GET /people': () => (family === 'read' ? household : refuse(500, 'internal error')),
+    });
+    renderUi(
+      <Screen active="/today" header={<PageBar title="Today" />}>
+        <Text>The page</Text>
+      </Screen>,
+      { route: '/today' },
+    );
+    expect(await screen.findByText('The page')).toBeVisible();
+    // The family's answer is in: the face of whoever is here, or the card that says it is lost.
+    if (family === 'read')
+      expect((await screen.findAllByLabelText(/Robin/)).length).toBeGreaterThan(0);
+    else expect(await screen.findByText(/could not/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "A parent's PIN" }) !== null).toBe(key);
+    expect(screen.queryByRole('button', { name: 'A parent is signed in. Sign out' }) !== null).toBe(
+      signOut,
+    );
+    expect(screen.queryByRole('button', { name: 'Done' }) !== null).toBe(done);
   });
 });
