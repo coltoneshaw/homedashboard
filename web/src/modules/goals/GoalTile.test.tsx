@@ -104,6 +104,18 @@ describe('GoalTile', () => {
     expect(heading.dataset['wholeOnTap'] !== undefined).toBe(isShort);
   });
 
+  it('opens the goal from its title, which is a finger tall at the wall', async () => {
+    fitLayout(0);
+    stubApi({
+      ...goalsStubs(),
+      ...eachSeries(() => goalDetail(goal({ id: 7, seriesId: 7, title: 'Get ready to camp' }))),
+    });
+    renderUi(<GoalTile settings={{ seriesId: 7 }} size="2x2" />);
+    expect(await screen.findByRole('button', { name: 'Open Get ready to camp' })).toHaveClass(
+      /press/,
+    );
+  });
+
   it('opens the goal from the line that counts its steps', async () => {
     fitLayout(0);
     const items = [1, 2, 3].map((id) => step(id, `Step ${String(id)}`, false));

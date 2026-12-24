@@ -132,7 +132,7 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 		return wire.GoalEntry{}, fmt.Errorf("goals: log entry on goal %d: %w", g.row.ID, err)
 	}
 	if person != nil {
-		kit.Logs(ctx, checkinLine(g.row.ID, g.place.SeriesID, g.row.Title, *person))
+		kit.Logs(ctx, checkinLine(g.row.ID, g.row.SeriesID, g.row.Title, *person))
 	}
 	return presentEntry(made, g.row, readerOf(v), false), nil
 }
@@ -283,11 +283,8 @@ func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (w
 // checkinLine is what a check-in on a goal says in the person's log. It is
 // about the goal's thing, so a reader who may not see the goal, or a
 // container it is in, is not sent the entry, and its title, which names the
-// goal, goes nowhere the goal does not. seriesID 0 is the goal's own.
+// goal, goes nowhere the goal does not.
 func checkinLine(goalID, seriesID int64, title string, personID int64) kit.LogLine {
-	if seriesID == 0 {
-		seriesID = goalID
-	}
 	return kit.LogLine{
 		PersonID: personID, Kind: "checkin", Title: "Checked in: " + title, Thing: goalThing(seriesID),
 		Link: &kit.LogLink{Module: moduleID, Key: strconv.FormatInt(goalID, 10)},

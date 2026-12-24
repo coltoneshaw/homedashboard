@@ -129,7 +129,7 @@ func TestGoalTodoListLeavesOutWhatIsNotAskedOrSeen(t *testing.T) {
 	skipped := goals.AHabit(t, w.db, goals.ForEach(w.fi), goals.With(func(g *goals.GoalRow) { g.Weekdays, g.Rhythm = 1, "each" })) // Mondays; the 10th is a Wednesday
 	later := goals.AHabit(t, w.db, goals.ForEach(w.fi), goals.StartingOn(dates.New(2027, 3, 11)))
 	private := goals.AHabit(t, w.db, goals.ForEach(w.fi))
-	w.forParents(t, goals.GoalThing(private.Goal.ID))
+	w.forParents(t, goals.GoalThing(private.Goal.SeriesID))
 
 	listed := func(c *apitest.Client, g goals.MadeGoal) bool {
 		return slices.ContainsFunc(goalTodos(t, c, "2027-03-10"), func(td wire.Todo) bool { return td.ID == fmt.Sprint(g.Tracks[0].ID) })
@@ -354,7 +354,7 @@ func TestSharedGoalTodos(t *testing.T) {
 	})
 	t.Run("a kid reads a sibling's list", func(t *testing.T) {
 		hidden := goals.AChecklist(t, w.db, goals.SharedBy(w.fi))
-		w.forParents(t, goals.GoalThing(hidden.Goal.ID))
+		w.forParents(t, goals.GoalThing(hidden.Goal.SeriesID))
 		hiddenStep := fmt.Sprintf("%d-%d", hidden.Tracks[0].ID, hidden.Steps[0].ID)
 		for _, tc := range []struct {
 			name   string

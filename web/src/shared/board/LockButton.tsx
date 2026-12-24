@@ -11,7 +11,7 @@ tapped again. A screen that is not enrolled has no lock and no button.
 */
 export function LockButton() {
   const { isLocked, canLock, change } = useScreenLock();
-  const parent = useAskParent(isLocked ? 'unlock this screen' : 'lock this screen');
+  const parent = useAskParent();
   if (!canLock) return null;
   return (
     <>

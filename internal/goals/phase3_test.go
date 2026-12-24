@@ -299,7 +299,7 @@ func TestNoAmountInALogOrAnEvent(t *testing.T) {
 	note := goals.EntryOpt(func(e *goals.EntryRow) { e.Note = noteSentinel })
 	goals.Logged(t, w.db, big.Tracks[0], dates.New(2027, 3, 2), quantity.Whole(entrySentinel), note)
 	secret := goals.ACount(t, w.db, goals.PlacedIn(shelf), goals.Target(quantity.Whole(targetSentinel)))
-	w.forParents(t, goals.GoalThing(secret.Goal.ID))
+	w.forParents(t, goals.GoalThing(secret.Goal.SeriesID))
 	bigGoal := read[wire.Goal](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d", big.Goal.ID))
 
 	readers := []*apitest.Client{

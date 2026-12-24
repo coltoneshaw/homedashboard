@@ -44,12 +44,12 @@ func TestSeriesWalk(t *testing.T) {
 		{"the replacement", third, second.Goal.ID, 0},
 	} {
 		got := places[tc.goal.Goal.ID]
-		want := seriesPlace{SeriesID: first.Goal.ID, Before: tc.before, After: tc.after}
+		want := seriesPlace{SeriesID: first.Goal.SeriesID, Before: tc.before, After: tc.after}
 		if got != want {
 			t.Errorf("%s: place %+v, want %+v", tc.name, got, want)
 		}
 	}
-	if got := places[alone.Goal.ID]; got != (seriesPlace{SeriesID: alone.Goal.ID}) {
+	if got := places[alone.Goal.ID]; got != (seriesPlace{SeriesID: alone.Goal.SeriesID}) {
 		t.Errorf("a goal on its own is placed %+v, want a series of its own", got)
 	}
 }
