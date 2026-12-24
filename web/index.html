@@ -29,6 +29,13 @@
       #load-again[hidden] {
         display: none;
       }
+      #load-again-old[hidden] {
+        display: none;
+      }
+      #load-again #load-again-old p {
+        margin-top: 1em;
+        font-size: clamp(1rem, 2.2vw, 2.5rem);
+      }
       /* Read out by a screen reader, once per phase; never seen. */
       #load-again-said {
         position: absolute;
@@ -78,6 +85,12 @@
     </div>
     <div id="load-again" hidden>
       <p id="load-again-words" aria-hidden="true"></p>
+      <div id="load-again-old" hidden>
+        <p>
+          Still not loading. If this browser is old, it may be the cause: use Safari 14.1 (iPadOS
+          14.5) or Chrome 85 or newer.
+        </p>
+      </div>
       <span id="load-again-said" role="status"></span>
     </div>
     <script src="/fallback.js"></script>
