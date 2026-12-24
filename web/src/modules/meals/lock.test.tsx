@@ -97,28 +97,55 @@ describe('a get-ahead step this reader may not tick', () => {
     expect(locked.sent).toEqual([]);
   });
 
+  const ticked = (canUntick: boolean) =>
+    mealPlanPrep({ id: 7, text: 'Start', canUntick, doneAt: '2026-12-14T15:00:00Z' });
+
+  it('a ticked step the reader may take back is pressable, and a refused untick (a race) shows the sentence and stays ticked', async () => {
+    const done = server(ticked(true));
+    renderModule(mealsModule, {
+      at: '/meals',
+      who: 'kid',
+      api: {
+        ...done.api,
+        'DELETE /todos/{source}/{id}/done': () =>
+          refuse(403, 'Only who ticked it can take that back.'),
+      },
+    });
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Start' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Not changed' });
+    expect(within(dialog).getByText('Only who ticked it can take that back.')).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('checkbox', { name: 'Start' })).toBeChecked();
+  });
+
   it.each([
     { name: 'canTick true', canTick: true },
     { name: 'canTick false', canTick: false },
   ])(
-    'a ticked step with $name stays pressable, and a refused untick shows the sentence and stays ticked',
+    'a ticked step with canUntick false and $name is done and locked, on the week card and the sheet, and nothing is sent',
     async ({ canTick }) => {
       const done = server(
-        mealPlanPrep({ id: 7, text: 'Start', canTick, doneAt: '2026-12-14T15:00:00Z' }),
+        mealPlanPrep({
+          id: 7,
+          text: 'Start',
+          canTick,
+          canUntick: false,
+          doneAt: '2026-12-14T15:00:00Z',
+        }),
       );
-      renderModule(mealsModule, {
-        at: '/meals',
-        who: 'kid',
-        api: {
-          ...done.api,
-          'DELETE /todos/{source}/{id}/done': () => refuse(403, "That one is someone else's."),
-        },
-      });
-      await userEvent.click(await screen.findByRole('checkbox', { name: 'Start' }));
-      const dialog = await screen.findByRole('dialog', { name: 'Not changed' });
-      expect(within(dialog).getByText("That one is someone else's.")).toBeVisible();
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-      expect(screen.getByRole('checkbox', { name: 'Start' })).toBeChecked();
+      renderModule(mealsModule, { at: '/meals', api: done.api, who: 'kid' });
+      expect(await screen.findByText('Start')).toBeVisible();
+      expect(screen.queryByRole('checkbox', { name: 'Start' })).toBeNull();
+      expect(screen.getByRole('img', { name: 'Done' })).toBeVisible();
+      expect(screen.getByRole('img', { name: 'Locked' })).toBeVisible();
+      await userEvent.click(screen.getByText('Start'));
+      await userEvent.click(screen.getByRole('button', { name: 'Open Crock pot pulled pork' }));
+      const sheet = await screen.findByRole('dialog');
+      expect(within(sheet).queryByRole('checkbox', { name: /Start/ })).toBeNull();
+      expect(within(sheet).getByRole('img', { name: 'Done' })).toBeVisible();
+      expect(within(sheet).getByRole('img', { name: 'Locked' })).toBeVisible();
+      await userEvent.click(within(sheet).getByText('Start'));
+      expect(done.sent).toEqual([]);
     },
   );
 

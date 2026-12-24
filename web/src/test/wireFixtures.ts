@@ -1998,7 +1998,8 @@ export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPre
     text: 'Start',
     doOn: '2026-12-14',
     canTick: true,
-    canUntick: false,
+    // As the server sends it: only a ticked step can be taken back.
+    canUntick: overrides.doneAt !== undefined,
     ...overrides,
   };
 }

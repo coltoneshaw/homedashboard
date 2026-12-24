@@ -1,5 +1,5 @@
 import { Group, UnstyledButton } from '@mantine/core';
-import { IconLock } from '@tabler/icons-react';
+import { IconCheck, IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
 import { PersonAvatar } from '../people/PersonAvatar';
@@ -80,8 +80,9 @@ export function DinnerMarks({
         if (step.isLocked) {
           return (
             <Group key={index} gap="xs" wrap="nowrap" align="center">
+              {step.isDone ? <Icon of={IconCheck} size="sm" tone="quiet" label="Done" /> : null}
               <Icon of={IconLock} size="sm" tone="quiet" label="Locked" />
-              <Text size="sm" tone="quiet">
+              <Text size="sm" tone="quiet" className={step.isDone ? pick(classes, 'done') : ''}>
                 {words}
               </Text>
             </Group>
