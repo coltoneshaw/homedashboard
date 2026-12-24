@@ -232,3 +232,19 @@ type AddMealStock struct {
 type CountMealStock struct {
 	By int `json:"by" minimum:"-999" maximum:"999"`
 }
+
+// MealPrepStepIn is one get-ahead step in the body of PUT
+// /api/v1/meals/recipes/{id}/ours. AtTime is HH:MM; left out for no set time.
+type MealPrepStepIn struct {
+	Text       string  `json:"text" minLength:"1" maxLength:"200"`
+	DaysBefore int     `json:"daysBefore" minimum:"0" maximum:"14"`
+	AtTime     *string `json:"atTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+}
+
+// SetMealRecipeOurs is the body of PUT /api/v1/meals/recipes/{id}/ours: all of
+// what the household keeps on a recipe, replaced whole. No CookPersonID clears
+// the cook; an empty Prep clears the steps.
+type SetMealRecipeOurs struct {
+	CookPersonID *int64           `json:"cookPersonId,omitempty" minimum:"1"`
+	Prep         []MealPrepStepIn `json:"prep" maxItems:"10"`
+}
