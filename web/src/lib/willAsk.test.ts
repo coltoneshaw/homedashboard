@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -26,19 +26,21 @@ const ALLOWED = [
 
 function sources(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? sources(join(directory, entry.name)) : [join(directory, entry.name)],
+    entry.isDirectory()
+      ? sources(path.join(directory, entry.name))
+      : path.join(directory, entry.name),
   );
 }
 
 describe('willAsk: false', () => {
   it('is named in the option, its one write and its tests, and nowhere else', () => {
     // Tests run from web/.
-    const root = join(process.cwd(), 'src');
+    const root = path.join(process.cwd(), 'src');
     const found = sources(root)
       .filter((file) => /\.tsx?$/.test(file))
       .filter((file) => readFileSync(file, 'utf8').includes('willAsk'))
-      .map((file) => relative(root, file))
-      .toSorted();
-    expect(found).toEqual(ALLOWED.toSorted());
+      .map((file) => path.relative(root, file))
+      .toSorted((a, b) => a.localeCompare(b));
+    expect(found).toEqual(ALLOWED.toSorted((a, b) => a.localeCompare(b)));
   });
 });
