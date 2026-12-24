@@ -73,9 +73,10 @@ export function offeredFields<Draft extends OfferedPicks>(
   const fields = isOffered(type) ? (type.fields ?? []) : [];
   return fields.map((field): FormField<OfferedPicks> => {
     const list = choices[field.key] ?? [];
+    // The module's own words stay; a list of one with nothing in it says so (the several-of part says it itself).
     const description =
-      field.kind !== 'switch' && list.length === 0
-        ? `Nothing to pick yet. ${field.help}`.trim()
+      field.kind === 'one' && list.length === 0
+        ? [field.help, 'Nothing to pick yet.'].filter((words) => words !== '').join(' ')
         : field.help;
     const base = {
       label: field.label,
@@ -124,4 +125,17 @@ export function pickedOf(draft: OfferedPicks, type: GoalType | undefined): GoalP
       picked[field.key] = [held];
   }
   return picked;
+}
+
+/**
+What the draft's picks say once every required field of the type has an answer, and nothing before:
+the pick that is worth asking the module about.
+*/
+export function wholePick(draft: OfferedPicks, type: GoalType | undefined): GoalPicked | undefined {
+  const picked = pickedOf(draft, type);
+  if (!picked || !isOffered(type)) return undefined;
+  const fields = type.fields ?? [];
+  return fields.every((field) => !field.isRequired || picked[field.key] !== undefined)
+    ? picked
+    : undefined;
 }

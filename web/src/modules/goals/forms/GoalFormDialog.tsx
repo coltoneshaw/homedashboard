@@ -1,18 +1,20 @@
+import { Group } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useFamily, useNow } from '@/shared/board';
-import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
+import { Button, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { GoalDetail } from '@/lib/wire';
 import { useChangeGoal } from '../api/useChangeGoal';
 import { useDeleteGoal } from '../api/useDeleteGoal';
 import { useGoalContainers } from '../api/useGoalContainers';
 import { useCheckOffer } from '../api/useCheckOffer';
 import { useGoalTypes } from '../api/useGoalTypes';
+import { useOfferCheck } from '../api/useOfferCheck';
 import { useOfferedChoices } from '../api/useOfferedChoices';
 import { useMakeGoal } from '../api/useMakeGoal';
 import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraft';
 import type { GoalDraft } from './goalDraft';
 import { settle } from './newGoal';
-import { isOffered, offeredFields, pickedOf, settlePicks } from './offered';
+import { isOffered, offeredFields, pickedOf, settlePicks, wholePick } from './offered';
 
 interface GoalFormDialogProperties {
   isOpen: boolean;
@@ -69,6 +71,10 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
     goal || !isOffered(type) ? '' : type.key,
     goal || !isOffered(type) ? [] : (type.fields ?? []),
   );
+  const suggested = useOfferCheck(
+    goal || !isOffered(type) ? '' : type.key,
+    goal || !isOffered(type) ? undefined : wholePick(shown, type),
+  ).data?.suggestedTargetMilli;
   const fields = goalFields({
     ...(goal && { goal }),
     offered: offeredFields<GoalDraft>(goal ? undefined : type, choices),
@@ -168,6 +174,22 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
           make.mutate(newGoalOf(value, typeList, now.today), done);
         }
       }}
-    />
+    >
+      {suggested !== undefined && shown.target === '' ? (
+        <Group gap="sm" align="center">
+          <Text size="sm" tone="quiet">
+            Suggested target
+          </Text>
+          <Button
+            kind="quiet"
+            onClick={() => {
+              setDraft({ ...shown, target: String(suggested / 1000) });
+            }}
+          >
+            {`Use ${String(suggested / 1000)}`}
+          </Button>
+        </Group>
+      ) : null}
+    </Form>
   );
 }
