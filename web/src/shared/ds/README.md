@@ -44,7 +44,9 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   Cards (`isCards`) are wide by default, for a card of words. A picture
   with a title is `cardWidth="narrow"`, two across on a phone. A poster, a
   picture of a fixed shape, is `cardWidth="poster"`: 9 to 12em wide, packed from
-  the left, never stretched across the row. Never set a font size around a list to fit more cards.
+  the left, never stretched across the row. Cards of a short name and a state,
+  such as rooms, are `cardWidth="pair"`: two across while each has 10em, else
+  one. Never set a font size around a list to fit more cards.
 - **Words are whole, or one press from whole.** A name or title wraps; it is
   not cut. The one exception is a clamp inside something pressable that opens
   the thing (a poster, a card): clamp it with `lineClamp` and say

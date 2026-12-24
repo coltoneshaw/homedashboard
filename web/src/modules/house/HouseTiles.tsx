@@ -178,6 +178,7 @@ function LightsBody({
         items={roomsOf(house.lights)}
         keyOf={(room) => room.id}
         isCards
+        cardWidth="pair"
         {...(onMore && { onMore })}
       >
         {(room) => (
