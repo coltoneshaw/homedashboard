@@ -18,6 +18,8 @@ func TestSessionLocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Close is safe twice, so a step that fails early still frees it.
+	t.Cleanup(func() { a.Close(context.WithoutCancel(ctx)) })
 	b, err := db.Session(ctx, "test-b")
 	if err != nil {
 		t.Fatal(err)

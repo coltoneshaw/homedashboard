@@ -28,12 +28,10 @@ const (
 	LockJobsLeader LockName = "jobs-leader"
 )
 
-// lockSQL takes a lock without waiting, and gives it back. A name is hashed
-// by Postgres (hashtext), so the same name is the same lock for every copy.
-const (
-	tryLockSQL = `SELECT pg_try_advisory_lock($1::int4, hashtext($2))`
-	unlockSQL  = `SELECT pg_advisory_unlock($1::int4, hashtext($2))`
-)
+// tryLockSQL takes a lock without waiting. A name is hashed by Postgres
+// (hashtext), so the same name is the same lock for every copy. Nothing
+// gives one back by name: a lock goes with its connection (Session.Close).
+const tryLockSQL = `SELECT pg_try_advisory_lock($1::int4, hashtext($2))`
 
 // sessionConnectTimeout bounds the connect, so a database that does not answer
 // does not hold the caller.

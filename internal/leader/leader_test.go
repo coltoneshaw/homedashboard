@@ -43,7 +43,7 @@ func start(t *testing.T, db *store.DB, name string, tryEvery time.Duration) *cop
 		defer close(c.done)
 		leader.Run(ctx, db, []worker.Job{job}, leader.Options{
 			Name: name, TryEvery: tryEvery, PingEvery: step, PingTimeout: time.Second,
-			OnChange: func(_ context.Context, leading bool) { c.leading.Store(leading) },
+			OnChange: func(_ context.Context, state leader.State, _ error) { c.leading.Store(state == leader.Leading) },
 		})
 	}()
 	t.Cleanup(func() { cancel(); <-c.done })

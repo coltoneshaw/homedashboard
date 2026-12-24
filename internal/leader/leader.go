@@ -17,13 +17,32 @@
 //     That is up to PingEvery plus PingTimeout (8 s by default), and a run
 //     already started is not taken back: its context is canceled, and it
 //     stops where it next asks the database or the network for anything.
-//   - A job ignores its context for a while.
+//   - A job ignores its context. A canceled job is asked to stop, not made to:
+//     the leader waits StopTimeout (30 s) for the jobs to return, then logs
+//     that one did not and goes on without it, so one stuck job costs a
+//     leftover goroutine and a possible overlap with its own next run, never
+//     a copy that cannot stop or take its place back.
 //
 // So nothing may depend on "only one copy runs this". Whatever must not
 // happen twice has a guard of its own, in Postgres: a conditional write, a
 // unique key, a row lock or a lock by name (store.LockName). docs/building-a-
 // module.md lists every job and what makes a second run harmless or what
 // guards it.
+//
+// The lock needs a DIRECT session to Postgres. Through a pooler in
+// transaction mode (PgBouncer's default) a session lock stays on whatever
+// server connection the statement happened to use, after this copy is gone,
+// and a later try from another copy that lands on the same one is told yes
+// again: two copies would both lead, and nothing here would notice.
+// DATABASE_URL must reach Postgres itself or a pooler in session mode (with
+// CloudNativePG, the -rw service, not the pooler's).
+//
+// With one copy the leader is the only way jobs run, so when it cannot open
+// its connection (a connection limit, a pooler, a rule on the application
+// name) the household would be silently without syncs. After FailAfter tries
+// in a row it says so through OnChange (Trouble); the app writes it into
+// Admin's log and raises a notice for the parents, and clears it once the
+// copy leads.
 package leader
 
 import (
@@ -47,6 +66,30 @@ const (
 	// DefaultPingTimeout is how long a ping may take before the leader gives
 	// up its place.
 	DefaultPingTimeout = 3 * time.Second
+	// DefaultStopTimeout is how long the leader waits for canceled jobs to
+	// return before it goes on without them.
+	DefaultStopTimeout = 30 * time.Second
+	// DefaultFailAfter is how many tries in a row may fail before the copy
+	// says its jobs are not running.
+	DefaultFailAfter = 3
+)
+
+// State is what a copy says about itself.
+type State int
+
+// The states OnChange is told.
+const (
+	// Leading: this copy holds the lock and runs the jobs.
+	Leading State = iota + 1
+	// Standby: another copy holds the lock (the database answered no).
+	Standby
+	// Lost: this copy led, and lost its connection. Its jobs are stopped
+	// and it is trying again; with one copy there is no one else.
+	Lost
+	// Trouble: this copy could not open its connection or ask for the lock
+	// FailAfter times in a row, and has never or no longer led. The error is
+	// the last one.
+	Trouble
 )
 
 // Options are how a copy takes part. The zero value is production's.
@@ -54,14 +97,14 @@ type Options struct {
 	// Name is the connection's application_name. Two copies in one test
 	// give theirs different ones.
 	Name string
-	// TryEvery, PingEvery and PingTimeout are the times above; a test sets
-	// them to milliseconds.
-	TryEvery, PingEvery, PingTimeout time.Duration
-	// OnChange is told each time this copy becomes the leader (true) or stops
-	// being it (false), starting with the first answer the database gives.
-	// It is not called while the database cannot be reached and no answer
-	// has been had.
-	OnChange func(ctx context.Context, leading bool)
+	// TryEvery, PingEvery, PingTimeout and StopTimeout are the times above;
+	// a test sets them to milliseconds.
+	TryEvery, PingEvery, PingTimeout, StopTimeout time.Duration
+	// FailAfter is how many tries in a row may fail before Trouble is said.
+	FailAfter int
+	// OnChange is told each time the state changes, starting with the first
+	// answer. The error is set only with Trouble.
+	OnChange func(ctx context.Context, state State, err error)
 	// Log is where the copy says what it is doing; nil discards.
 	Log *slog.Logger
 }
@@ -79,19 +122,32 @@ func (o *Options) fill() {
 	if o.PingTimeout <= 0 {
 		o.PingTimeout = DefaultPingTimeout
 	}
+	if o.StopTimeout <= 0 {
+		o.StopTimeout = DefaultStopTimeout
+	}
+	if o.FailAfter <= 0 {
+		o.FailAfter = DefaultFailAfter
+	}
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
 }
 
+// opener opens the leader's connection; db.Session in production.
+type opener func(ctx context.Context, application string) (*store.Session, error)
+
 // Run keeps this copy's place in line and runs jobs while it holds the
-// lock. It blocks until ctx is done and the jobs have returned.
+// lock. It blocks until ctx is done and the jobs have returned (or have
+// been given StopTimeout to).
 func Run(ctx context.Context, db *store.DB, jobs []worker.Job, opt Options) {
+	run(ctx, db.Session, jobs, opt)
+}
+
+func run(ctx context.Context, open opener, jobs []worker.Job, opt Options) {
 	opt.fill()
-	r := runner{db: db, jobs: jobs, opt: opt}
+	r := runner{open: open, jobs: jobs, opt: opt}
 	for ctx.Err() == nil {
-		session, held := r.take(ctx)
-		if held {
+		if session, held := r.take(ctx); held {
 			r.lead(ctx, session)
 		}
 		if ctx.Err() != nil {
@@ -102,60 +158,77 @@ func Run(ctx context.Context, db *store.DB, jobs []worker.Job, opt Options) {
 }
 
 type runner struct {
-	db   *store.DB
+	open opener
 	jobs []worker.Job
 	opt  Options
 
-	known   bool // an answer has been had
-	leading bool
+	state State // zero until the first answer
+	fails int   // tries in a row that got no answer
 }
 
 // said tells OnChange when the state is not what it last was.
-func (r *runner) said(ctx context.Context, leading bool) {
-	if r.known && r.leading == leading {
+func (r *runner) said(ctx context.Context, state State, err error) {
+	if r.state == state {
 		return
 	}
-	r.known, r.leading = true, leading
-	if leading {
+	r.state = state
+	switch state {
+	case Leading:
 		r.opt.Log.Info("leader: this copy runs the jobs")
-	} else {
-		r.opt.Log.Info("leader: standby, another copy runs the jobs")
+	case Standby:
+		r.opt.Log.Info("leader: standby, another copy holds the lock")
+	case Lost:
+		r.opt.Log.Warn("leader: lost the connection, the jobs are stopped; trying again")
+	case Trouble:
+		r.opt.Log.Error("leader: the jobs are not running, no connection for the lock", "error", err)
 	}
 	if r.opt.OnChange != nil {
-		r.opt.OnChange(ctx, leading)
+		r.opt.OnChange(ctx, state, err)
+	}
+}
+
+// failed counts a try that got no answer from the database, and says
+// Trouble once there have been FailAfter in a row.
+func (r *runner) failed(ctx context.Context, what string, err error) {
+	if ctx.Err() != nil {
+		return
+	}
+	r.fails++
+	r.opt.Log.Warn("leader: "+what, "error", err, "tries", r.fails)
+	if r.fails >= r.opt.FailAfter {
+		r.said(ctx, Trouble, err)
 	}
 }
 
 // take opens the session and asks for the lock. held is false when another
 // copy has it, or when the database cannot be reached.
 func (r *runner) take(ctx context.Context) (session *store.Session, held bool) {
-	session, err := r.db.Session(ctx, r.opt.Name)
+	session, err := r.open(ctx, r.opt.Name)
 	if err != nil {
-		if ctx.Err() == nil {
-			r.opt.Log.Warn("leader: could not open a session", "error", err)
-		}
+		r.failed(ctx, "could not open a session", err)
 		return nil, false
 	}
 	got, err := session.TryLock(ctx, store.LockJobsLeader)
-	if err != nil || !got {
+	if err != nil {
 		session.Close(ctx)
-		if err != nil && ctx.Err() == nil {
-			r.opt.Log.Warn("leader: could not ask for the lock", "error", err)
-			return nil, false
-		}
-		if err == nil {
-			r.said(ctx, false)
-		}
+		r.failed(ctx, "could not ask for the lock", err)
+		return nil, false
+	}
+	r.fails = 0
+	if !got {
+		session.Close(ctx)
+		r.said(ctx, Standby, nil)
 		return nil, false
 	}
 	return session, true
 }
 
 // lead runs the jobs while the session answers, and returns when it stops
-// answering or ctx is done, with the jobs stopped and the session closed.
+// answering or ctx is done, with the jobs stopped (or given up on after
+// StopTimeout) and the session closed.
 func (r *runner) lead(ctx context.Context, session *store.Session) {
 	defer session.Close(ctx)
-	r.said(ctx, true)
+	r.said(ctx, Leading, nil)
 
 	jobCtx, stop := context.WithCancel(ctx)
 	defer stop()
@@ -172,8 +245,7 @@ func (r *runner) lead(ctx context.Context, session *store.Session) {
 		case <-ctx.Done():
 			lost = true
 		case <-done:
-			// No job to run: nothing to hold the place for, but the place is
-			// still ours to keep.
+			// No job to run: the place is still ours to keep.
 			done = nil
 		case <-tick.C:
 			pingCtx, cancel := context.WithTimeout(ctx, r.opt.PingTimeout)
@@ -187,10 +259,14 @@ func (r *runner) lead(ctx context.Context, session *store.Session) {
 	}
 	stop()
 	if done != nil {
-		<-done
+		select {
+		case <-done:
+		case <-time.After(r.opt.StopTimeout):
+			r.opt.Log.Error("leader: a job ignored its context and did not stop; going on without it", "waited", r.opt.StopTimeout)
+		}
 	}
 	if ctx.Err() == nil {
-		r.said(ctx, false)
+		r.said(ctx, Lost, nil)
 	}
 }
 

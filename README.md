@@ -499,6 +499,10 @@ For a long-lived try-out of a commit on a host, `deploy/tryout.sh PROJECT ENV_FI
 
 `deploy/k8s` holds reference manifests (a kustomize base and an example overlay), kept valid by `make k8s-check`, which checks them against the Kubernetes and CRD schemas. They are a starting point, not a supported path. A deploy is the owner's, and the app is still one pod: live updates, timer jobs and the OAuth refresh lock live in the process.
 
+### More than one copy
+
+Several copies of the server may share one database (docs/building-a-module.md, "Jobs, and more than one copy"): one runs the timer jobs, holding a Postgres advisory lock. That lock needs a direct session: `DATABASE_URL` must reach Postgres itself or a pooler in session mode, never PgBouncer in transaction mode (with CloudNativePG, the `-rw` service, not the pooler's). Through a transaction-mode pooler two copies could both run the jobs. Until the OAuth refresh runs under a row lock, run one copy if an integration uses OAuth (Google Calendar, Strava).
+
 ## Layout
 
 ```

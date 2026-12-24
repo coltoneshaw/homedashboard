@@ -439,7 +439,7 @@ A module's screens are tested the same way, from the module's own folder: `rende
 
 ### Jobs, and more than one copy
 
-Several copies of the server may share one database. Every copy serves requests, but the timer jobs run on one: the copy holding a Postgres advisory lock on a connection of its own (`internal/leader`). Another copy is on standby and takes over within about 10 seconds when the leader goes. Admin's log says which copy runs the jobs ("Running the jobs", "Standing by").
+Several copies of the server may share one database. Every copy serves requests, but the timer jobs run on one: the copy holding a Postgres advisory lock on a connection of its own (`internal/leader`). Another copy is on standby and takes over within about 10 seconds when the leader goes. Admin's log says which way a copy went ("Running the jobs", "Standing by" when another copy holds the lock, "Stopped the jobs" after a lost connection). A copy that cannot open its connection for the lock raises a notice for the parents ("Jobs are not running") after three tries, and takes it down when it leads. `DATABASE_URL` must reach Postgres directly, or through a pooler in session mode, never transaction mode.
 
 The leader is an economy, not a safety. When the leader's session dies, Postgres frees the lock at once, but the old leader finds out at its next ping, so for up to 8 seconds two copies may run jobs. So a job must be safe to run twice at once: a conditional write, a unique key, a row lock or a lock by name (`store.LockName`, all listed in `internal/store/session.go`). State another copy must agree on lives in Postgres; memory is for caches.
 
@@ -447,7 +447,7 @@ What each job does if it runs twice for a few seconds:
 
 | Job | Twice is harmless because | Guard still to come |
 |---|---|---|
-| `<key>.sync` (every integration's Sync) | a second read of the same system writes the same rows; costs a call and a log row | the sync lock by name; the refresh under the row lock |
+| `<key>.sync` (every integration's Sync) | for a system read with a token: a second read writes the same rows and costs a call. **Not harmless for an OAuth integration (Google Calendar, Strava)**: the refresh lock is still in this process, so a new leader's first run can trade a refresh token at the very moment the old leader does, and a rotating token (Strava) is then spent twice: the grant is revoked and a parent has to connect again. With one copy this cannot happen | the refresh under the account row's lock (the replicas-oauth slice) and the sync lock by name (slice 3b). The refresh slice must land before anyone runs two copies |
 | `day.changed` | it may publish the day twice; screens read again | a compare-and-set on the stored date |
 | `auth.sweep` | deletes what has lapsed; the second finds nothing | none |
 | `log.purge` | deletes old entries up to a limit; the second finds fewer | none |
@@ -456,7 +456,7 @@ What each job does if it runs twice for a few seconds:
 | `movies.purge` | deletes what is too old; the second finds nothing | none |
 | `auth.setup` | each copy keeps its own code in memory, so a second run prints a second code that works only on its own copy | the setup code in Postgres |
 
-No job is neither harmless nor guarded. A new job adds a row here.
+Until the refresh slice lands, an OAuth sync is the one job that is neither harmless twice nor guarded: run one copy. A new job adds a row here.
 
 ## 10. The order, and the gate
 
