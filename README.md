@@ -267,7 +267,7 @@ What sets the floor: the build's syntax (class fields and `??=`, Safari 14.1 and
 
 ## Deploying
 
-The deployment is Docker Compose: the app and Postgres on one host, from the published image. One replica, because live updates and timer jobs live in the process. This path is the one `make compose-smoke` walks (see the end of this section), in the same order, so the two tell the same story. Only a published release is deployed, never a branch, `latest` or a checkout.
+The deployment is Docker Compose: the app and Postgres on one host, from the published image. One replica, because the setup code and the PIN gate's count of guesses in flight live in the process. This path is the one `make compose-smoke` walks (see the end of this section), in the same order, so the two tell the same story. Only a published release is deployed, never a branch, `latest` or a checkout.
 
 ### What you need
 
@@ -521,7 +521,7 @@ internal/app/           wires config, store, the modules, the HTTP server and th
 internal/clock/         the only place time.Now is called; a fixed clock for tests and screenshots
 internal/dates/         local dates and times of day in the household's timezone
 internal/auth/          principals (device, PIN, SSO, service token), PIN hashing and lockout, capabilities
-internal/events/        the in-process event bus behind live updates and webhooks
+internal/events/        the event bus behind live updates and webhooks, bridged between copies over Postgres
 internal/worker/        periodic jobs
 internal/home/          the seams between modules: todos, events, dinners, goals, as interfaces
 internal/modules/       the one list of modules and their services; routes, jobs, seeds and what each
