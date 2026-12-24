@@ -134,6 +134,7 @@ function FridayPicker({ onClose }: { onClose: () => void }) {
                     <li key={film.id}>
                       <PickRow
                         film={film}
+                        isBusy={pick.isPending}
                         onPress={() => {
                           pick.reset();
                           who.ask((personId) => {
@@ -171,9 +172,15 @@ function FridayPicker({ onClose }: { onClose: () => void }) {
   );
 }
 
-function PickRow({ film, onPress }: { film: Film; onPress: () => void }) {
+function PickRow({ film, isBusy, onPress }: { film: Film; isBusy: boolean; onPress: () => void }) {
   return (
-    <UnstyledButton w="100%" mih="var(--wall-touch)" aria-label={film.title} onClick={onPress}>
+    <UnstyledButton
+      w="100%"
+      mih="var(--wall-touch)"
+      aria-label={film.title}
+      disabled={isBusy}
+      onClick={onPress}
+    >
       <Group gap="md" wrap="nowrap">
         <Box w="calc(var(--mantine-spacing-xl) * 2)" style={{ flex: 'none' }}>
           <FilmPoster id={film.id} title={film.title} version={film.posterVersion} isThumb />

@@ -125,6 +125,31 @@ describe('picking the film', () => {
     expect(screen.getByRole('dialog', { name: 'Pick a film for Friday' })).toBeVisible();
   });
 
+  it('sends nothing more while a pick is in flight', async () => {
+    const picks: FridayInput[] = [];
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mount(() => ({ on: '2026-12-25', isPicked: false }), {
+      'PUT /movies/friday': async ({ body }: { body: FridayInput }) => {
+        picks.push(body);
+        await held;
+        return { on: '2026-12-25', isPicked: true, film: filmDetail({ id: body.filmId }) };
+      },
+    });
+    const picker = await open();
+    await user.click(await within(picker).findByRole('button', { name: 'Home film 200' }));
+    await waitFor(() => {
+      expect(picks).toHaveLength(1);
+    });
+    expect(within(picker).getByRole('button', { name: 'Home film 201' })).toBeDisabled();
+    await user.click(within(picker).getByRole('button', { name: 'Home film 200' }));
+    await user.click(within(picker).getByRole('button', { name: 'Home film 201' }));
+    expect(picks).toHaveLength(1);
+    release();
+  });
+
   it('says so when nothing is ready', async () => {
     mount(() => ({ on: '2026-12-25', isPicked: false }), {
       'GET /movies/films': () => ({ films: [], kept: false }),
