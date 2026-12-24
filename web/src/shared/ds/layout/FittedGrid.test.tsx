@@ -269,3 +269,92 @@ describe('a tile whose list lacks room takes the free cell under it', () => {
     expect(claimOf(tile)).toBe('2');
   });
 });
+
+/**
+A board of the same four tiles, the last holding a list that lacks room; the
+second is drawn only once `isDrawn` (a person's card waits for the family).
+*/
+const late: { set?: (shown: { isDrawn: boolean; need?: string }) => void } = {};
+function LateBoard({ start }: { start: { isDrawn: boolean; need?: string } }) {
+  const [shown, setShown] = useState(start);
+  useEffect(() => {
+    late.set = setShown;
+  }, []);
+  const sizes: TileSize[] = ['1x3', '1x1', '1x1', '1x1'];
+  return (
+    <TileGrid
+      fits
+      rows="fit"
+      most={6}
+      sizes={sizes}
+      pager={(_room, count) => <div>{`${String(count)} pages`}</div>}
+    >
+      {sizes.map((_size, at) =>
+        at === 1 && !shown.isDrawn ? null : (
+          <div key={at} data-sized="" data-testid={`tile ${String(at + 1)}`}>
+            {at === 3 ? (
+              <div data-testid="list" {...(shown.need && { 'data-need': shown.need })} />
+            ) : null}
+          </div>
+        ),
+      )}
+    </TileGrid>
+  );
+}
+
+const settled = async () => {
+  await act(async () => {
+    await new Promise((done) => requestAnimationFrame(done));
+  });
+};
+
+// Where a board ends: each tile's claim, and whether it is pages.
+const endOf = (
+  getByTestId: (id: string) => HTMLElement,
+  queryByText: (text: RegExp) => unknown,
+) => ({
+  claims: [1, 2, 3, 4].map((at) => claimOf(getByTestId(`tile ${String(at)}`))),
+  paged: queryByText(/pages$/) !== null,
+});
+
+describe('the same tiles and needs pack the same way, whatever comes first', () => {
+  it('a tile drawn late puts no claim on the tile after it', async () => {
+    const first = renderUi(<LateBoard start={{ isDrawn: true, need: '150' }} />);
+    await waitFor(() => {
+      expect(claimOf(first.getByTestId('tile 4'))).toBe('2');
+    });
+    const atFirst = endOf(first.getByTestId, first.queryByText);
+    first.unmount();
+
+    const then = renderUi(<LateBoard start={{ isDrawn: false, need: '150' }} />);
+    await settled();
+    // Three tiles drawn of the four counted: no claim lands on the wrong one.
+    expect(claimOf(then.getByTestId('tile 3'))).toBeUndefined();
+    act(() => {
+      late.set?.({ isDrawn: true, need: '150' });
+    });
+    await waitFor(() => {
+      expect(claimOf(then.getByTestId('tile 4'))).toBe('2');
+    });
+    expect(endOf(then.getByTestId, then.queryByText)).toEqual(atFirst);
+  });
+
+  it('a need that arrives late ends as one that arrived first', async () => {
+    const first = renderUi(<LateBoard start={{ isDrawn: true, need: '150' }} />);
+    await waitFor(() => {
+      expect(claimOf(first.getByTestId('tile 4'))).toBe('2');
+    });
+    const atFirst = endOf(first.getByTestId, first.queryByText);
+    first.unmount();
+
+    const then = renderUi(<LateBoard start={{ isDrawn: true }} />);
+    await settled();
+    act(() => {
+      late.set?.({ isDrawn: true, need: '150' });
+    });
+    await waitFor(() => {
+      expect(claimOf(then.getByTestId('tile 4'))).toBe('2');
+    });
+    expect(endOf(then.getByTestId, then.queryByText)).toEqual(atFirst);
+  });
+});

@@ -35,6 +35,9 @@ function measureGrowing(
   );
   for (const tile of tiles) tile.style.removeProperty('--grow-rows');
   const next: Record<number, number> = {};
+  // A tile not drawn yet puts every place after it out of step: nothing grows
+  // until the tiles drawn are the tiles counted.
+  if (tiles.length !== sizes.length) return next;
   for (const [at, tile] of tiles.entries()) {
     const size = sizes[at];
     if (size === undefined || height <= 0 || tile.dataset['grows'] === undefined) continue;

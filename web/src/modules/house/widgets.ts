@@ -44,7 +44,7 @@ export const scenesWidget = defineWidget({
   id: 'house.scenes',
   name: 'Scenes',
   sizes: ['2x1', '1x1', '1x2', '2x2'],
-  // One scene and '+3 more' is worse than a second page: 1x1 only when nothing else fits.
+  // One scene and '+3 more' is worse than a second page: never stepped down to 1x1.
   lastSizes: ['1x1'],
   parse: noSettings,
   Component: ScenesTile,

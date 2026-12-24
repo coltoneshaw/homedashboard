@@ -434,8 +434,8 @@ export function claimRows({
 }
 
 /**
-The sizes a tile offers, as its widget lists them, and those it takes only
-when nothing else fits: never to make room for another tile.
+The sizes a tile offers, as its widget lists them, and those a fitted board
+never steps it down to on its own (a parent may still choose them).
 */
 export interface Offer {
   sizes: readonly TileSize[];
@@ -512,16 +512,13 @@ function packOnPages(
       continue;
     }
     // A smaller size of its own, whole on this page: the largest, then its
-    // own order. A size it keeps for when nothing else fits comes last.
+    // own order. Never a size it keeps for a parent to choose.
     const offer = offers[at];
-    const fits = (list: readonly TileSize[]) =>
-      list
-        .filter((each) => isWholeOn(firstFit(each), page))
-        .toSorted((a, b) => areaOf(b) - areaOf(a))[0];
     const smaller =
       offer && forced[at] === undefined
-        ? (fits(offer.sizes.filter((each) => !offer.lastSizes?.includes(each))) ??
-          fits(offer.lastSizes ?? []))
+        ? offer.sizes
+            .filter((each) => !offer.lastSizes?.includes(each) && isWholeOn(firstFit(each), page))
+            .toSorted((a, b) => areaOf(b) - areaOf(a))[0]
         : undefined;
     if (smaller) {
       take(firstFit(smaller));

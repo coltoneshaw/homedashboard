@@ -99,8 +99,8 @@ interface WidgetSpec<Settings> {
   */
   sizes: readonly [TileSize, ...TileSize[]];
   /**
-  Of `sizes`, those a fitted board draws it at only when nothing else fits
-  on the page: never to make room for another tile.
+  Of `sizes`, those a fitted board never steps it down to on its own: a
+  parent may still choose them.
   */
   lastSizes?: readonly TileSize[];
   /**

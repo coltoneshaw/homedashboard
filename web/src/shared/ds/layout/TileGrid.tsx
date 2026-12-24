@@ -183,6 +183,7 @@ function useWants(
   key: string,
   given: Readonly<Record<number, number>>,
   row: number,
+  count: number,
 ): Readonly<Record<number, number>> {
   const [wants, setWants] = useState<{ key: string; rows: Readonly<Record<number, number>> }>({
     key,
@@ -203,7 +204,11 @@ function useWants(
     const read = () => {
       const granted = held.current;
       const asks: Record<number, number> = {};
-      for (const [at, tile] of sizedTiles(inner).entries()) {
+      const tiles = sizedTiles(inner);
+      // A tile not drawn yet (or one too many) puts every place after it out
+      // of step: nothing is read until the tiles drawn are the tiles counted.
+      if (tiles.length !== count) return;
+      for (const [at, tile] of tiles.entries()) {
         if (tile.dataset['grows'] !== undefined) continue;
         let lack = 0;
         for (const list of tile.querySelectorAll<HTMLElement>('[data-need]')) {
@@ -232,11 +237,15 @@ function useWants(
     later();
     const watch = new MutationObserver(later);
     watch.observe(inner, { subtree: true, attributeFilter: ['data-need'] });
+    // A tile drawn late is read when it comes.
+    const drawn = new MutationObserver(later);
+    drawn.observe(inner, { childList: true });
     return () => {
       cancelAnimationFrame(frame);
       watch.disconnect();
+      drawn.disconnect();
     };
-  }, [grid, key, row]);
+  }, [grid, key, row, count]);
   return wants.key === key ? wants.rows : {};
 }
 
@@ -252,20 +261,33 @@ function useClaims(
   const shape = sizes.join(' ');
   useLayoutEffect(() => {
     const inner = grid.current;
-    if (!inner) return;
+    if (!inner) return undefined;
     const given = JSON.parse(said) as Record<string, number>;
     const kinds = shape.split(' ').filter(Boolean) as TileSize[];
-    for (const [at, tile] of sizedTiles(inner).entries()) {
-      const extra = given[String(at)];
-      const size = kinds[at];
-      if (extra === undefined || size === undefined) {
-        tile.style.removeProperty('--claim-rows');
-        delete tile.dataset['claims'];
-      } else {
-        tile.style.setProperty('--claim-rows', String(tileSpan(size).rows + extra));
-        tile.dataset['claims'] = '';
+    const apply = () => {
+      const tiles = sizedTiles(inner);
+      // Places count the tiles in order: with one not drawn, or one too many,
+      // a claim would land on the wrong tile, so none is drawn until they agree.
+      const isInStep = tiles.length === kinds.length;
+      for (const [at, tile] of tiles.entries()) {
+        const extra = isInStep ? given[String(at)] : undefined;
+        const size = kinds[at];
+        if (extra === undefined || size === undefined) {
+          tile.style.removeProperty('--claim-rows');
+          delete tile.dataset['claims'];
+        } else {
+          tile.style.setProperty('--claim-rows', String(tileSpan(size).rows + extra));
+          tile.dataset['claims'] = '';
+        }
       }
-    }
+    };
+    apply();
+    // A tile drawn late, or gone, is set again in its place.
+    const drawn = new MutationObserver(apply);
+    drawn.observe(inner, { childList: true });
+    return () => {
+      drawn.disconnect();
+    };
   }, [grid, shape, said]);
 }
 
@@ -346,7 +368,7 @@ function FittedGrid({
   const [given, setGiven] = useState<Readonly<Record<number, number>>>({});
   // A row and its gap, as the tiles stand before any claim: what a list's lack is counted in.
   const pitch = measured ? rowsFor(measured, asked, rows).height + measured.gap : 0;
-  const wants = useWants(grid, wantsKey, given, pitch);
+  const wants = useWants(grid, wantsKey, given, pitch, sizes.length);
   const claims =
     measured && Object.keys(wants).length > 0
       ? claimRows({ room: measured, shapes: asked, wants, rows, most: pageRows })
