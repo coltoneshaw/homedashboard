@@ -89,9 +89,7 @@ describe('the family before the server has named it', () => {
       expect(await screen.findByLabelText('Robin')).toBeInTheDocument();
       expect(screen.queryAllByLabelText(SAMPLE_FACE)).toEqual([]);
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'A parent is signed in. Sign out' }),
-      );
+      await userEvent.click(screen.getByRole('button', { name: 'Done' }));
       await waitFor(() => {
         expect(screen.queryByLabelText('Robin')).toBeNull();
       });

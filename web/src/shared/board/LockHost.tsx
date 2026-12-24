@@ -16,7 +16,6 @@ export function LockHost() {
   return (
     <>
       <ParentGate
-        purpose="change this on a locked screen"
         isOpen={isAsking}
         onClose={() => {
           answer(undefined);
