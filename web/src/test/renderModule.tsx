@@ -57,7 +57,7 @@ function quietServer(who: Who, personId?: number): Stubs {
     'GET /session': sessionOf(who, personId),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': ({ path }) => {
       const key = path['key'] ?? '';

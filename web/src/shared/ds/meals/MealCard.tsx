@@ -30,7 +30,7 @@ interface PlannedMeal {
   /**
   Things to do before dinner: "Start" at 09:00 reads "Start by 9:00 AM" (`atTime` is HH:MM).
   */
-  prep?: readonly { note: string; atTime?: string; isDone: boolean }[];
+  prep?: readonly { note: string; atTime?: string; isDone: boolean; isLocked?: boolean }[];
   /**
   What is still to buy: the count on the tile's corner, and "Buy buns" or "Buy 3" in the row.
   */

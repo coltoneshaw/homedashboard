@@ -51,6 +51,7 @@ function serve(start: { who: Who; isLocked?: boolean }) {
   stubApi({
     'GET /session': () => asWho(server.who, server.isLocked),
     'GET /modules': () => ({
+      widgets: [],
       modules: modules.map((module) => ({
         id: module.id,
         name: module.name,

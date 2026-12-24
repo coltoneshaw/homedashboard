@@ -562,6 +562,15 @@ export interface ChoreItem {
    */
   creditId?: number /* int64 */;
   /**
+   * CanUntick is whether this reader may take the tick back: the same rule
+   * the un-tick route enforces. False for a job that is not done. It is who
+   * and when only: a parent any tick, anyone else the tick's own person
+   * and only on the day it was made; a screen with nobody signed in is
+   * told yes, as it asks who first. Kid lock and spent stars are not part
+   * of it: a locked screen answers 423 and spent stars answer 409.
+   */
+  canUntick: boolean;
+  /**
    * HandedFrom is who the job belongs to, when a trip handed it to the person
    * it is shown under.
    */
@@ -1172,12 +1181,16 @@ export interface FitnessWorkout {
   paceSeconds?: number /* int */;
   liftCount?: number /* int */;
   tenthPoundsLifted?: number /* int64 */;
+  note: string;
 }
 /**
- * FitnessSet is one set of a lift: how many reps at what weight.
+ * FitnessSet is one set of a lift: how many reps at what weight, or for a
+ * timed move (a plank) how many seconds. A set has reps or seconds, never
+ * both and never neither. A set not finished is its reps as done.
  */
 export interface FitnessSet {
-  reps: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
   tenthPounds: number /* int */;
 }
 /**
@@ -1209,6 +1222,23 @@ export interface FitnessWorkoutInput {
   seconds?: number /* int */;
   splits?: number /* int */[];
   lifts?: FitnessLift[];
+  note?: string;
+}
+/**
+ * FitnessWorkoutEdit replaces a workout whole: the same fields as logging it
+ * without the person and the kind, which never change. Whatever is left out
+ * is taken away. A workout read from Strava keeps its day, title, miles and
+ * time (422 for a change): its note, its miles one by one and its lifts are
+ * the person's to edit.
+ */
+export interface FitnessWorkoutEdit {
+  day: string;
+  title?: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  splits?: number /* int */[];
+  lifts?: FitnessLift[];
+  note?: string;
 }
 /**
  * FitnessPlanInput replaces a person's plan whole.
@@ -3372,12 +3402,12 @@ export interface ModuleList {
   /**
    * Widgets are the ids of every widget whoever asked may see a tile of,
    * in module order: the same test GET /boards/{key} leaves tiles out by.
-   * A screen builds a board it has no arrangement for, and offers tiles,
-   * from this list. Every reader sees some widgets, so the server always
-   * sends it; omitempty only keeps it optional in wire.ts until the web
-   * reads it, and the web then makes it required (t511).
+   * A reader who is not a parent is not sent those of a module that is
+   * off; a parent is. A screen builds a board it has no arrangement for,
+   * and offers tiles, from this list. Always sent: an empty list when the
+   * reader may see none, never null.
    */
-  widgets?: string[];
+  widgets: string[];
 }
 /**
  * ModuleInput is the request body for PUT /api/v1/modules/{id}.

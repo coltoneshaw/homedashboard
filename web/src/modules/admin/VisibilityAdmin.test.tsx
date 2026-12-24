@@ -54,8 +54,19 @@ const seeds: Seed[] = [
 A server that works out who sees what the way the real one does: the nearest
 rule on the thing and what it is in, and with none, the thing's own isOpen.
 */
-function visibilityServer(options: { refusePut?: string } = {}) {
-  let rules: VisibilityRule[] = [];
+function visibilityServer(
+  options: {
+    refusePut?: string;
+    refuseWith?: { status: number; sentence: string };
+    locked?: string[];
+  } = {},
+) {
+  let rules: VisibilityRule[] = (options.locked ?? []).map((thing) => ({
+    thing,
+    audience: 'parents',
+    personIds: [],
+    isLocked: true,
+  }));
   const puts: string[] = [];
   const deletes: string[] = [];
   const decide = (
@@ -88,7 +99,13 @@ function visibilityServer(options: { refusePut?: string } = {}) {
     'PUT /visibility/{thing}': ({ path, body }) => {
       const thing = path['thing'] ?? '';
       puts.push(thing);
-      if (options.refusePut === thing) return refuse(403, 'Only a parent can do that.');
+      if (options.refusePut === thing) {
+        const { status, sentence } = options.refuseWith ?? {
+          status: 403,
+          sentence: 'Only a parent can do that.',
+        };
+        return refuse(status, sentence);
+      }
       rules = [
         ...rules.filter((rule) => rule.thing !== thing),
         { thing, audience: body.audience, personIds: body.personIds ?? [], isLocked: false },
@@ -277,5 +294,78 @@ describe('VisibilityAdmin', () => {
     ]);
     expect(server.rules().every((rule) => rule.personIds.includes(3))).toBe(true);
     expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('draws a locked rule as locked, with no control to change it, and what is under it as locked by it', async () => {
+    visibilityServer({ locked: ['money.group.kids'] });
+    show();
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Budget' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Kids' }));
+    expect(line('Kids').getByText('Locked to parents')).toBeVisible();
+    expect(line('Kids').queryByRole('button', { name: 'Change who sees Kids' })).toBeNull();
+    expect(line('Swimming').getByText('Locked by Kids')).toBeVisible();
+    expect(line('Swimming').queryByRole('button', { name: 'Change who sees Swimming' })).toBeNull();
+    // What is beside the lock is still the parent's to change.
+    expect(
+      line("A child's own Money").getByRole('button', {
+        name: "Change who sees A child's own Money",
+      }),
+    ).toBeVisible();
+  });
+
+  it('offers a locked line no tick when several are picked', async () => {
+    visibilityServer({ locked: ['money.group.kids'] });
+    show();
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Budget' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open Kids' }));
+    await click('Pick several');
+    expect(line('Kids').queryByRole('checkbox')).toBeNull();
+    expect(line('Swimming').queryByRole('checkbox')).toBeNull();
+    expect(line('Budget').getByRole('checkbox', { name: 'Pick Budget' })).toBeVisible();
+  });
+
+  it.each([
+    ['PUT', 'The lock cannot be opened.'],
+    ['DELETE', 'The lock cannot be removed.'],
+  ])("shows the server's 409 sentence when a %s is refused", async (verb, sentence) => {
+    const server = visibilityServer({
+      refusePut: 'calendar.feed.2',
+      refuseWith: { status: 409, sentence },
+    });
+    if (verb === 'DELETE') {
+      stubApi({
+        'GET /people': () => personList(),
+        'GET /visibility': () => ({
+          things: [
+            {
+              id: 'calendar.feed.2',
+              name: 'Work',
+              module: 'calendar',
+              isOpen: true,
+              effective: { audience: 'parents', personIds: [] },
+              rule: {
+                thing: 'calendar.feed.2',
+                audience: 'parents',
+                personIds: [],
+                isLocked: false,
+              },
+            },
+          ],
+          rules: [],
+        }),
+        'DELETE /visibility/{thing}': () => refuse(409, sentence),
+      });
+    }
+    show();
+    const dialog = await openEditor(verb === 'PUT' ? ['Calendars'] : [], 'Work');
+    if (verb === 'PUT') {
+      await userEvent.click(within(dialog).getByRole('switch', { name: /Everyone/ }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    } else {
+      await userEvent.click(within(dialog).getByRole('button', { name: "Use the page's setting" }));
+    }
+    expect(await within(dialog).findByText(sentence)).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Who else sees Work' })).toBeVisible();
+    expect(server.rules()).toEqual([]);
   });
 });
