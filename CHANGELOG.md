@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.9.0](https://github.com/coltoneshaw/homedashboard/compare/v0.8.0...v0.9.0) (2026-12-24)
+
+
+### Features
+
+* a log entry says whether it is new for its owner (isNew) ([#609](https://github.com/coltoneshaw/homedashboard/issues/609)) ([6fa50ea](https://github.com/coltoneshaw/homedashboard/commit/6fa50ea7f1ca039764622279f8d677cf1096ed6f))
+* a parent's PIN on the pad shows who is here at once (web) ([#601](https://github.com/coltoneshaw/homedashboard/issues/601)) ([4373dd5](https://github.com/coltoneshaw/homedashboard/commit/4373dd55702bdd2f06e1767d3ca66226ce29550c))
+* a parent's PIN typed on the pad signs them in; their session stands behind saves ([#587](https://github.com/coltoneshaw/homedashboard/issues/587)) ([dc384d4](https://github.com/coltoneshaw/homedashboard/commit/dc384d4ffd81b85c3f1c3baab0ae0d7e84d25a9c))
+* a person's Log sheet from the To do tile (My page) ([#603](https://github.com/coltoneshaw/homedashboard/issues/603)) ([cc10896](https://github.com/coltoneshaw/homedashboard/commit/cc1089698d34744f226aeacf30e79d604df762bb))
+* a person's log, written by the platform (My page) ([#582](https://github.com/coltoneshaw/homedashboard/issues/582)) ([acc51c5](https://github.com/coltoneshaw/homedashboard/commit/acc51c5b218cd3b903515ee178250671d3a38ad3))
+* a Seerr user maps to a person, so their requests show a face (Movies) ([#605](https://github.com/coltoneshaw/homedashboard/issues/605)) ([212b9c8](https://github.com/coltoneshaw/homedashboard/commit/212b9c8b7be22c803d63975f954755e3f13b5cf7))
+* a set key reads as saved with Replace, and a new key or address is checked at once ([#588](https://github.com/coltoneshaw/homedashboard/issues/588)) ([d8c8a04](https://github.com/coltoneshaw/homedashboard/commit/d8c8a049f93f685106e2b9e3275575059fa6d48e))
+* Admin, Meals lists the dinners from Mealie ([#617](https://github.com/coltoneshaw/homedashboard/issues/617)) ([526d3fe](https://github.com/coltoneshaw/homedashboard/commit/526d3fe6ce4b1b910e7f0d9d1951a5dd0194aa35))
+* Admin, Movies maps each Seerr user to a person (Movies) ([#619](https://github.com/coltoneshaw/homedashboard/issues/619)) ([0451e25](https://github.com/coltoneshaw/homedashboard/commit/0451e252d3a00ec21088460c76b2825263c4273c))
+* ingredient lines Mealie never parsed are read into amount, unit and name (Meals) ([#593](https://github.com/coltoneshaw/homedashboard/issues/593)) ([3710144](https://github.com/coltoneshaw/homedashboard/commit/3710144e28ee058a4ea8208f5acf74b19d5db49c))
+* Meals adds a recipe's ingredients to the list ([#624](https://github.com/coltoneshaw/homedashboard/issues/624)) ([418a960](https://github.com/coltoneshaw/homedashboard/commit/418a9601a953c27909b0cd724c00647eedf3e70f))
+* Meals stock routes ([#615](https://github.com/coltoneshaw/homedashboard/issues/615)) ([9c16a4b](https://github.com/coltoneshaw/homedashboard/commit/9c16a4ba565e73bfe053d9ebde63107502af852b))
+* Movies Friday pick ([#618](https://github.com/coltoneshaw/homedashboard/issues/618)) ([bb352ec](https://github.com/coltoneshaw/homedashboard/commit/bb352ec472f38de1c6aae135e0ad2be94dcfdf16))
+* Movies home, coming and waiting shelves read the server ([#597](https://github.com/coltoneshaw/homedashboard/issues/597)) ([411857c](https://github.com/coltoneshaw/homedashboard/commit/411857c211cc8b5b01506402fd6dc6cc4551e306))
+* Movies parents say Yes or Not this one to a waiting film ([#607](https://github.com/coltoneshaw/homedashboard/issues/607)) ([d1d7fa5](https://github.com/coltoneshaw/homedashboard/commit/d1d7fa5b084383837d32bfd219409c65af292a0f))
+* My day and What's next read the server's day ([#602](https://github.com/coltoneshaw/homedashboard/issues/602)) ([876bae3](https://github.com/coltoneshaw/homedashboard/commit/876bae3ff02e3a513bb1233f28bb87b4476382a2))
+* one person's day: today's events and dinner (My page) ([#594](https://github.com/coltoneshaw/homedashboard/issues/594)) ([a18e702](https://github.com/coltoneshaw/homedashboard/commit/a18e70294a2398406a0c99b029f11bf3f13c9b73))
+* signing in or out keeps the page and what is the same for everyone; no white wake ([#611](https://github.com/coltoneshaw/homedashboard/issues/611)) ([8934256](https://github.com/coltoneshaw/homedashboard/commit/89342561028b7c605a47db941369c158f1bae6b4))
+* the card draws the answer to a key or address save and asks for no test of its own ([#612](https://github.com/coltoneshaw/homedashboard/issues/612)) ([f375b7e](https://github.com/coltoneshaw/homedashboard/commit/f375b7e98fa771b90e6fc98f6a65390197ed5ee8))
+* the design gallery exists only on a dev build ([#596](https://github.com/coltoneshaw/homedashboard/issues/596)) ([fcdad91](https://github.com/coltoneshaw/homedashboard/commit/fcdad91345ae0eb328efa0f0d132a834e8202595)), refs [#240](https://github.com/coltoneshaw/homedashboard/issues/240)
+* the stock screens read the server (Meals) ([#625](https://github.com/coltoneshaw/homedashboard/issues/625)) ([917eedb](https://github.com/coltoneshaw/homedashboard/commit/917eedb847fee1dbb4836a40851753624bd320ba))
+
+
+### Fixes
+
+* a goal container's dates can be cleared (PUT replaces it whole) ([#606](https://github.com/coltoneshaw/homedashboard/issues/606)) ([f4e2d62](https://github.com/coltoneshaw/homedashboard/commit/f4e2d62a14cc031f55fa61cf003b6154cab4f81a))
+* a key or address save answers with the checked state (integrations follow-ups) ([#586](https://github.com/coltoneshaw/homedashboard/issues/586)) ([fba9f13](https://github.com/coltoneshaw/homedashboard/commit/fba9f130ba89ef2c59f1bb02c63e437c356e6edb))
+* a person's whole list groups rows by when they are due and says what its number counts (My page) ([#626](https://github.com/coltoneshaw/homedashboard/issues/626)) ([6199d0b](https://github.com/coltoneshaw/homedashboard/commit/6199d0b9b8ca83f941d7d932534116738191374a))
+* a request the browser cut off is not logged as a server error ([#613](https://github.com/coltoneshaw/homedashboard/issues/613)) ([e7f8d21](https://github.com/coltoneshaw/homedashboard/commit/e7f8d21e22d78523e698a1d00731fc411a3b1eb7))
+* a signed-in kid is sent what Money shows everyone (visibility) ([#590](https://github.com/coltoneshaw/homedashboard/issues/590)) ([5d8aed9](https://github.com/coltoneshaw/homedashboard/commit/5d8aed9d805e75dd9faea2fda6cf2e35bc594091))
+* calendar sounds lists only the calendars a reader may see ([#589](https://github.com/coltoneshaw/homedashboard/issues/589)) ([2937294](https://github.com/coltoneshaw/homedashboard/commit/2937294fe1687534d8a65897721f0cbca79575cb))
+* Calendar's made-up gallery previews live apart from its live tiles ([#620](https://github.com/coltoneshaw/homedashboard/issues/620)) ([bb6cf5a](https://github.com/coltoneshaw/homedashboard/commit/bb6cf5aee24f13013256a64ad5a55ca151bec15e))
+* changing a PIN takes its locks in the one order ([#622](https://github.com/coltoneshaw/homedashboard/issues/622)) ([073bedd](https://github.com/coltoneshaw/homedashboard/commit/073beddb477f5927d0d02bb7893a42decc7ea725))
+* films Seerr cannot give are parked after three tries (Movies) ([#592](https://github.com/coltoneshaw/homedashboard/issues/592)) ([7929948](https://github.com/coltoneshaw/homedashboard/commit/79299481af4918f96cc1a84b19831cd095aad22d))
+* the pad sign-in decides under the screen's lock; PIN side tests cover the film answers ([#604](https://github.com/coltoneshaw/homedashboard/issues/604)) ([9a14e2d](https://github.com/coltoneshaw/homedashboard/commit/9a14e2dd59bd8113153dc69a845d907b437e757e))
+* the What's next title fits or ends in an ellipsis on a whole line ([#608](https://github.com/coltoneshaw/homedashboard/issues/608)) ([71baab2](https://github.com/coltoneshaw/homedashboard/commit/71baab25e82d940ae8349c79886a2be86e388753))
+
+
+### Docs
+
+* the example module shows one of everything ([#623](https://github.com/coltoneshaw/homedashboard/issues/623)) ([60249e4](https://github.com/coltoneshaw/homedashboard/commit/60249e41004a4a379ceb7a47dc3162aa62d4f551))
+
 ## [0.8.0](https://github.com/coltoneshaw/homedashboard/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
