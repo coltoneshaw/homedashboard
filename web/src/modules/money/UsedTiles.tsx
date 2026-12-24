@@ -38,8 +38,14 @@ function Headline({ data, isBadged = true }: { data: MoneyBudget; isBadged?: boo
   const used = data.total?.percent ?? 0;
   const money = totalCents(data);
   const isAhead = used > data.gone;
+  // A short tile draws the number smaller, then drops the rest whole, the word first.
+  const { ref, shown, level } = useFitting<HTMLDivElement>(
+    2,
+    `${String(used)} ${String(data.gone)} ${String(isBadged)}`,
+    false,
+  );
   const parts = [
-    <Big key="big" value={`${used}%`} small="used" />,
+    <Big key="big" value={`${used}%`} small="used" isCompact={level > 0} />,
     <Stack key="bar" gap="xs">
       <Flex justify="space-between" wrap="wrap" columnGap="sm">
         <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
@@ -68,16 +74,10 @@ function Headline({ data, isBadged = true }: { data: MoneyBudget; isBadged?: boo
         ]
       : []),
   ];
-  // A short tile keeps the number and drops the rest whole, the word first.
-  const { ref, shown } = useFitting<HTMLDivElement>(
-    1,
-    `${String(used)} ${String(data.gone)} ${String(isBadged)}`,
-    false,
-  );
   return (
     <Stack
       ref={ref}
-      gap="sm"
+      gap={level > 0 ? 'xs' : 'sm'}
       justify="space-between"
       h="100%"
       mih={0}
@@ -295,12 +295,17 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
 }
 
 /**
-What the Days left tile draws. A short tile keeps the count and the strip and
-drops the sentences under them whole.
+What the Days left tile draws. A short tile draws the count smaller, then
+drops the sentences under the strip whole.
 */
 function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next: string }) {
+  const { ref, shown, level } = useFitting<HTMLDivElement>(
+    2,
+    `${String(data.day)} ${String(data.days)} ${String(over)}`,
+    false,
+  );
   const parts = [
-    <Big key="big" value={String(daysToGo(data))} small="days to go" />,
+    <Big key="big" value={String(daysToGo(data))} small="days to go" isCompact={level > 0} />,
     <Box
       key="days"
       className={pick(classes, 'days')}
@@ -325,11 +330,6 @@ function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next:
       </Text>
     </Stack>,
   ];
-  const { ref, shown } = useFitting<HTMLDivElement>(
-    1,
-    `${String(data.day)} ${String(data.days)} ${String(over)}`,
-    false,
-  );
   return (
     <Stack
       ref={ref}

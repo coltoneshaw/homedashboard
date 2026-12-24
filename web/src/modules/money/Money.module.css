@@ -83,6 +83,10 @@ The Money tiles at each size. Lengths come from the theme spacing.
   line-height: 1.2;
 }
 
+.big[data-compact] {
+  font-size: var(--mantine-h3-font-size);
+}
+
 .big[data-phone] {
   font-size: calc(var(--mantine-spacing-xl) * 1.1);
 }
