@@ -67,7 +67,10 @@ describe('the Rewards log when people are missing', () => {
           redemptionList({
             redemptions: [
               {
-                ...withoutPerson(redemption({ id: 7, title: 'Pick the movie', cost: 15 }), personId),
+                ...withoutPerson(
+                  redemption({ id: 7, title: 'Pick the movie', cost: 15 }),
+                  personId,
+                ),
                 ...(doneById !== undefined && { doneById }),
               },
             ],
