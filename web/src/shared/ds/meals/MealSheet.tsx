@@ -8,6 +8,7 @@ import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 import { Notice } from '../layout/Notice';
 import { Sheet } from '../layout/Sheet';
 import { Tile } from '../layout/Tile';
@@ -178,9 +179,15 @@ export function MealSheet({ meal, onClose }: MealSheetProperties) {
                   ))}
                 </Group>
                 {(meal.ahead ?? []).length > 0 ? (
-                  <Stack gap="xs" align="flex-start">
+                  <Stack gap={0} align="flex-start">
+                    {/* Each row is as tall as a finger, so a pill's hit area stays inside its own row. */}
                     {(meal.ahead ?? []).map((entry) => (
-                      <Group key={entry.note} gap="xs" align="center">
+                      <Group
+                        key={entry.note}
+                        gap="xs"
+                        align="center"
+                        className={pick(press, 'press')}
+                      >
                         <AheadPill
                           note={entry.note}
                           isDone={entry.isDone}
