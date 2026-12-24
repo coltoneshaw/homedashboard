@@ -2433,8 +2433,8 @@ export interface HouseSpeaker {
   needsPin: boolean;
 }
 /**
- * HouseCamera is a camera. No picture is sent: the address of a camera never
- * leaves the server.
+ * HouseCamera is a camera. The list carries no picture and no address: the
+ * picture is GET /house/cameras/{id}/snapshot, which the server fetches.
  */
 export interface HouseCamera {
   id: string;
@@ -2571,6 +2571,33 @@ export interface HouseThermostatInput {
  */
 export interface HouseThingInput {
   needsPin: boolean;
+}
+/**
+ * HouseThing is one thing a parent can choose the PIN for, as Admin lists it.
+ */
+export interface HouseThing {
+  id: string;
+  name: string;
+  /**
+   * Kind is what it is.
+   */
+  kind: 'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate';
+  /**
+   * Room is the room's name, for a light or a speaker that has one.
+   */
+  room?: string;
+  needsPin: boolean;
+  /**
+   * IsGone says Home Assistant no longer has it. Its choice is kept, and
+   * is back when it returns; it is not on any screen and cannot be changed.
+   */
+  isGone: boolean;
+}
+/**
+ * HouseThingList is every thing a parent can choose the PIN for.
+ */
+export interface HouseThingList {
+  things: HouseThing[];
 }
 
 //////////
