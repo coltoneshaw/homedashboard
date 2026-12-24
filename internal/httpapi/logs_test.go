@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -53,12 +55,33 @@ func logTitles(entries []wire.LogEntry) []string {
 }
 
 // The log is the parents' audit: every other reader is refused, on the list
-// and on the file, with the platform's own sentence.
+// and on the file, with the platform's own sentence and problem type. A
+// parent gets in by PIN at a screen or by the household's sign-in; a token
+// counts as a parent only with the admin scope.
 func TestLogsAreForParentsAlone(t *testing.T) {
 	t.Parallel()
-	ts := newTestServer(t)
+	const secret = "0123456789abcdef0123456789abcdef"
+	ts := newTestServer(t, func(cfg *auth.Config) {
+		cfg.SSOEnabled = true
+		cfg.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
+		cfg.SSOProxySecret = secret
+		cfg.SSOSecretHeader = "X-HD-Proxy-Secret"
+		cfg.SSOUserHeader = "X-authentik-username"
+		cfg.SSOGroupsHeader = "X-authentik-groups"
+		cfg.SSOParentGroup = "dashboard-parents"
+	})
 	logRows(t, ts, store.LogEntry{Title: "Ticked a chore"})
 	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
+	proxyKid := "pip"
+	if _, err := ts.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Pip", Initial: "P", Color: "#0c8599", Role: "kid", SSOSubject: &proxyKid, SortOrder: 9, Active: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	proxy := func(user, groups string) *apitest.Client {
+		return ts.Anonymous().With("X-HD-Proxy-Secret", secret).
+			With("X-authentik-username", user).With("X-authentik-groups", groups)
+	}
 	// locked is a wall a parent has kid locked and then left.
 	locked := func() *apitest.Client {
 		wall := ts.AsDevice(t)
@@ -71,20 +94,32 @@ func TestLogsAreForParentsAlone(t *testing.T) {
 		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
 		return wall
 	}
+	const needsParent = "This needs a parent."
 	readers := []struct {
 		name     string
 		as       func() *apitest.Client
 		status   int
+		typ      string // the problem type of a refusal; only a caller a parent could take over from gets parent_needed
 		sentence string
 	}{
-		{"a parent", func() *apitest.Client { return ts.AsParent(t) }, http.StatusOK, ""},
-		{"the other parent", func() *apitest.Client { return ts.AsPerson(t, ts.Person(t, "Jo").ID) }, http.StatusOK, ""},
-		{"an admin token", func() *apitest.Client { return ts.AsService(t, "admin") }, http.StatusOK, ""},
-		{"Fi", func() *apitest.Client { return ts.AsPerson(t, fi) }, http.StatusForbidden, "This needs a parent."},
-		{"Wren", func() *apitest.Client { return ts.AsPerson(t, wren) }, http.StatusForbidden, "This needs a parent."},
-		{"the wall with nobody signed in", func() *apitest.Client { return ts.AsDevice(t) }, http.StatusForbidden, "This needs a parent."},
-		{"a read token", func() *apitest.Client { return ts.AsService(t, "read") }, http.StatusForbidden, "This needs a parent."},
-		{"no credentials", func() *apitest.Client { return ts.Anonymous() }, http.StatusUnauthorized, ""},
+		{"a parent by PIN", func() *apitest.Client { return ts.AsParent(t) }, http.StatusOK, "", ""},
+		{"the other parent by PIN", func() *apitest.Client { return ts.AsPerson(t, ts.Person(t, "Jo").ID) }, http.StatusOK, "", ""},
+		{"a parent by the household sign-in", func() *apitest.Client { return proxy("alex", "family|dashboard-parents") }, http.StatusOK, "", ""},
+		{"an admin token", func() *apitest.Client { return ts.AsService(t, auth.ScopeAdmin) }, http.StatusOK, "", ""},
+		{"Fi", func() *apitest.Client { return ts.AsPerson(t, fi) }, http.StatusForbidden, kit.ParentNeeded, needsParent},
+		{"Wren", func() *apitest.Client { return ts.AsPerson(t, wren) }, http.StatusForbidden, kit.ParentNeeded, needsParent},
+		{"a kid by the household sign-in", func() *apitest.Client { return proxy(proxyKid, "family") }, http.StatusForbidden, "", needsParent},
+		{"the wall with nobody signed in", func() *apitest.Client { return ts.AsDevice(t) }, http.StatusForbidden, kit.ParentNeeded, needsParent},
+		{"a kid locked wall", locked, http.StatusForbidden, kit.ParentNeeded, needsParent},
+		{"a parent's PIN on a kid locked wall", func() *apitest.Client {
+			if err := ts.Auth.SetPIN(t.Context(), ts.Person(t, "Alex").ID, apitest.ParentPIN); err != nil {
+				t.Fatal(err)
+			}
+			return locked().With(auth.ParentPINHeader, apitest.ParentPIN)
+		}, http.StatusBadRequest, "", "A parent PIN only goes with a change."},
+		{"a read token", func() *apitest.Client { return ts.AsService(t, auth.ScopeRead) }, http.StatusForbidden, "", needsParent},
+		{"a write token", func() *apitest.Client { return ts.AsService(t, auth.ScopeWrite) }, http.StatusForbidden, "", needsParent},
+		{"no credentials", func() *apitest.Client { return ts.Anonymous() }, http.StatusUnauthorized, "", "This screen is not set up."},
 	}
 	for _, r := range readers {
 		for _, path := range []string{"/api/v1/logs", "/api/v1/logs/export"} {
@@ -95,23 +130,23 @@ func TestLogsAreForParentsAlone(t *testing.T) {
 					apitest.WantStatus(t, resp, http.StatusOK)
 					return
 				}
-				if r.sentence == "" {
-					apitest.WantStatus(t, resp, r.status)
-					return
+				apitest.WantStatus(t, resp, r.status)
+				var problem struct {
+					Type   string `json:"type"`
+					Detail string `json:"detail"`
 				}
-				if got := apitest.WantProblem(t, resp, r.status); got != r.sentence {
-					t.Errorf("sentence = %q, want %q", got, r.sentence)
+				if err := json.NewDecoder(resp.Body).Decode(&problem); err != nil {
+					t.Fatal(err)
+				}
+				if problem.Type != r.typ {
+					t.Errorf("type = %q, want %q", problem.Type, r.typ)
+				}
+				if problem.Detail != r.sentence {
+					t.Errorf("sentence = %q, want %q", problem.Detail, r.sentence)
 				}
 			})
 		}
 	}
-	t.Run("a kid locked wall", func(t *testing.T) {
-		t.Parallel()
-		got := apitest.WantProblem(t, apitest.Do(t, locked(), http.MethodGet, "/api/v1/logs", nil), http.StatusForbidden)
-		if got != "This needs a parent." {
-			t.Errorf("sentence = %q", got)
-		}
-	})
 }
 
 // Each filter narrows the list, and the page says whether there is more.
@@ -143,6 +178,8 @@ func TestLogsNarrowByEachFilter(t *testing.T) {
 		{"a percent finds itself", "?q=%25", []string{"100% done_ok"}},
 		{"an underscore finds itself", "?q=done_ok", []string{"100% done_ok"}},
 		{"nothing matches", "?q=zzz", []string{}},
+		{"words never reveal what the level hides", "?q=quiet", []string{}},
+		{"words within debug", "?level=debug&q=quiet", []string{"quiet"}},
 	}
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) {
@@ -165,6 +202,24 @@ func TestLogsNarrowByEachFilter(t *testing.T) {
 			t.Errorf("got %q, hasMore %v", logTitles(got.Entries), got.HasMore)
 		}
 	})
+	// The bounds of limit are themselves allowed.
+	for _, r := range []struct {
+		name, query string
+		want        []string
+		more        bool
+	}{
+		{"a limit of one", "?limit=1", []string{"100% done_ok"}, true},
+		{"the most, 500", "?limit=500", []string{"100% done_ok", "refused", "photos failed", "chore ticked"}, false},
+	} {
+		t.Run(r.name, func(t *testing.T) {
+			resp := apitest.Do(t, c, http.MethodGet, "/api/v1/logs"+r.query, nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			got := apitest.Decode[wire.LogList](t, resp)
+			if !slices.Equal(logTitles(got.Entries), r.want) || got.HasMore != r.more {
+				t.Errorf("got %q, hasMore %v", logTitles(got.Entries), got.HasMore)
+			}
+		})
+	}
 	refusals := []struct{ name, query string }{
 		{"a limit of none", "?limit=0"},
 		{"a limit too big", "?limit=501"},
@@ -228,16 +283,24 @@ func TestLogsExport(t *testing.T) {
 	ts := newTestServer(t)
 	logRows(t, ts,
 		store.LogEntry{Title: "first"},
-		store.LogEntry{Title: "second", Level: store.LogWarn, Code: "refused"},
-		store.LogEntry{Title: "third"},
+		store.LogEntry{Title: "second", Level: store.LogWarn, Code: "refused", Source: "api", Module: "goals", Kind: "add-goal"},
+		store.LogEntry{Title: "quiet", Level: store.LogDebug},
+		store.LogEntry{Title: "third", Subject: "immich"},
 	)
 	c := ts.AsParent(t)
 	rows := []struct {
 		name, query string
 		want        []string
 	}{
-		{"everything", "", []string{"first", "second", "third"}},
-		{"narrowed", "?code=refused", []string{"second"}},
+		{"everything but debug", "", []string{"first", "second", "third"}},
+		{"debug asked for", "?level=debug", []string{"quiet"}},
+		{"a code", "?code=refused", []string{"second"}},
+		{"a module", "?module=goals", []string{"second"}},
+		{"a source", "?source=api", []string{"second"}},
+		{"a caller", "?module=goals&kind=add-goal", []string{"second"}},
+		{"a subject", "?subject=immich", []string{"third"}},
+		{"words", "?q=thir", []string{"third"}},
+		{"words never reveal what the level hides", "?q=quiet", []string{}},
 	}
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) {
@@ -249,18 +312,51 @@ func TestLogsExport(t *testing.T) {
 			if got := resp.Header.Get("Content-Disposition"); !strings.HasPrefix(got, `attachment; filename="homedashboard-logs-`) {
 				t.Errorf("disposition = %q", got)
 			}
-			var got []string
-			lines := bufio.NewScanner(resp.Body)
-			for lines.Scan() {
-				var e wire.LogEntry
-				if err := json.Unmarshal(lines.Bytes(), &e); err != nil {
-					t.Fatalf("a line is not an entry: %v", err)
-				}
-				got = append(got, e.Message)
-			}
-			if !slices.Equal(got, r.want) {
+			if got := exportedTitles(t, resp); !slices.Equal(got, r.want) {
 				t.Errorf("got %q, want %q", got, r.want)
 			}
 		})
+	}
+}
+
+func exportedTitles(t *testing.T, resp *http.Response) []string {
+	t.Helper()
+	got := []string{}
+	lines := bufio.NewScanner(resp.Body)
+	lines.Buffer(nil, 1<<20)
+	for lines.Scan() {
+		var e wire.LogEntry
+		if err := json.Unmarshal(lines.Bytes(), &e); err != nil {
+			t.Fatalf("a line is not an entry: %v", err)
+		}
+		got = append(got, e.Message)
+	}
+	if err := lines.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// A file holds the newest maxExport entries and no more, oldest first.
+func TestLogsExportStopsAtItsCap(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	extra := 5
+	entries := make([]store.LogEntry, 0, maxExport+extra)
+	for i := range maxExport + extra {
+		entries = append(entries, store.LogEntry{Title: fmt.Sprintf("row %05d", i)})
+	}
+	logRows(t, ts, entries...)
+	resp := apitest.Do(t, ts.AsParent(t), http.MethodGet, "/api/v1/logs/export", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := exportedTitles(t, resp)
+	if len(got) != maxExport {
+		t.Fatalf("%d lines, want %d", len(got), maxExport)
+	}
+	if want := fmt.Sprintf("row %05d", extra); got[0] != want {
+		t.Errorf("first line %q, want %q: the oldest %d should be left out", got[0], want, extra)
+	}
+	if want := fmt.Sprintf("row %05d", maxExport+extra-1); got[len(got)-1] != want {
+		t.Errorf("last line %q, want %q", got[len(got)-1], want)
 	}
 }
