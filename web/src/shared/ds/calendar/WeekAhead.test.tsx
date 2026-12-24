@@ -178,6 +178,16 @@ describe('the week on a tile that cannot grow', () => {
   });
 });
 
+describe("a day's heading in seven narrow columns", () => {
+  // A column at 390 is about 48 wide: the name and the number may stack, never run past the tile.
+  it.each([{ day: 'Mon' }, { day: 'Tue' }])('lets $day and its number wrap', ({ day }) => {
+    layout(400);
+    renderUi(<WeekAhead days={days} />);
+    const heading = screen.getAllByText(day)[0];
+    expect(heading?.parentElement?.style.getPropertyValue('--group-wrap')).toBe('wrap');
+  });
+});
+
 describe('the week on a tile that grows', () => {
   it.each([{ width: 0 }, { width: 390 }])('$width wide shows every line', ({ width }) => {
     layout(40, width);

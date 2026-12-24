@@ -334,11 +334,11 @@ export function WeekAhead({
               key={day.date}
               kind={day.isToday ? 'accent' : 'lane'}
               radius="sm"
-              px="sm"
+              px="calc(var(--mantine-spacing-xs) / 2)"
               py="calc(var(--mantine-spacing-xs) / 2)"
             >
               <Stack gap={0}>
-                <Group gap="xs" wrap="nowrap" align="baseline">
+                <Group gap="0 xs" align="baseline">
                   <Title order={5}>{day.weekday}</Title>
                   <Text size="sm">{day.day}</Text>
                 </Group>
