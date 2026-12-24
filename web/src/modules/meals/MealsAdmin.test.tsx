@@ -53,6 +53,11 @@ describe('MealsAdmin', () => {
       stock: () => mealStockList([mealStockItem({ name: 'Lasagna', place: 'Freezer', count: 2 })]),
       expected: /Lasagna.*Freezer.*2/,
     },
+    {
+      name: 'a pantry item at one',
+      stock: () => mealStockList([mealStockItem({ name: 'Rice', place: 'Pantry', count: 1 })]),
+      expected: /Rice.*Pantry.*1/,
+    },
   ])('lists $name', async ({ stock, expected }) => {
     renderAdmin(mealsModule, 'meals', {
       api: {

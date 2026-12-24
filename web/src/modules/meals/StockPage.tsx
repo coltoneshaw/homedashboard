@@ -7,6 +7,7 @@ import {
   Stack,
   TextInput,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import { Page } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -21,6 +22,8 @@ place and how many, then count it up or down. Things marked as a ready
 dinner can be picked when planning a day.
 */
 export function StockPage() {
+  // The places stack in one column below this width, and the page scrolls.
+  const isPhone = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false });
   const stock = useStock();
   const { add, use, more, failure } = useStockActions();
   const [name, setName] = useState('');
@@ -107,7 +110,7 @@ export function StockPage() {
                   items={items
                     .filter((item) => item.place === where)
                     .map((item) => ({ id: String(item.id), name: item.name, count: item.count }))}
-                  isScrolling
+                  isGrowing={isPhone}
                   onUse={use}
                   onMore={more}
                 />

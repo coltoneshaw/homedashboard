@@ -48,6 +48,10 @@ interface StockListProperties {
   The list scrolls inside its tile and shows every row, for the screen that is the list's own.
   */
   isScrolling?: boolean;
+  /**
+  The tile grows with its rows and shows every one, for a screen that scrolls as a whole (a phone).
+  */
+  isGrowing?: boolean;
 }
 
 /**
@@ -64,18 +68,28 @@ export function StockList({
   onAdd,
   onOpen,
   isScrolling = false,
+  isGrowing = false,
 }: StockListProperties) {
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
     items.map((item) => `${item.id}${item.count}`).join('|'),
   );
-  const count = isScrolling ? items.length : (shown ?? items.length);
+  const count = isScrolling || isGrowing ? items.length : (shown ?? items.length);
   return (
-    <Tile label={label} {...(hint ? { hint } : {})} {...(onOpen ? { onOpen } : {})}>
+    <Tile
+      label={label}
+      isGrowing={isGrowing}
+      {...(hint ? { hint } : {})}
+      {...(onOpen ? { onOpen } : {})}
+    >
       {items.length === 0 ? (
         <Notice kind="empty" title="Nothing here" />
       ) : (
-        <Stack gap="xs" ref={ref} className={pick(classes, isScrolling ? 'scroll' : 'room')}>
+        <Stack
+          gap="xs"
+          ref={ref}
+          {...(isGrowing ? {} : { className: pick(classes, isScrolling ? 'scroll' : 'room') })}
+        >
           {items.slice(0, count).map((item) => (
             <Panel key={item.id} kind="lane" radius="sm" px="sm" py="xs">
               <Group gap="sm" wrap="nowrap">

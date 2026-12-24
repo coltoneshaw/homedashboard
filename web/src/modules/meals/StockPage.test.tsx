@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { MealStockItem } from '@/lib/wire';
@@ -113,5 +113,65 @@ describe('StockPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'One more Lasagna' }));
     expect(await screen.findByText('There can be at most 999 of one thing.')).toBeVisible();
     expect(within(document.body).getByText('999 left')).toBeVisible();
+  });
+
+  it('counts more of a name that is already there, in the same row', async () => {
+    let count = 2;
+    renderModule(mealsModule, {
+      at: '/stock',
+      api: {
+        'GET /meals/stock': () => mealStockList([mealStockItem({ count })]),
+        'POST /meals/stock': ({ body }) => {
+          count += body.count ?? 1;
+          return mealStockItem({ count });
+        },
+      },
+    });
+    await userEvent.type(await screen.findByRole('textbox', { name: 'What is it' }), 'Lasagna');
+    await userEvent.clear(screen.getByRole('textbox', { name: 'How many' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'How many' }), '3');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to stock' }));
+    expect(await screen.findByText('5 left')).toBeVisible();
+    expect(screen.getAllByText('Lasagna')).toHaveLength(1);
+  });
+
+  it('says so when the row is already gone, and drops it', async () => {
+    let rows = [mealStockItem()];
+    renderModule(mealsModule, {
+      at: '/stock',
+      api: {
+        'GET /meals/stock': () => mealStockList(rows),
+        'PUT /meals/stock/{id}/count': () => {
+          rows = [];
+          return refuse(404, 'That is not in the house any more.');
+        },
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Use one Lasagna' }));
+    expect(await screen.findByText('That is not in the house any more.')).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByText('Lasagna')).not.toBeInTheDocument();
+    });
+  });
+
+  it('sends each quick tap as its own change', async () => {
+    const sent: number[] = [];
+    let count = 3;
+    renderModule(mealsModule, {
+      at: '/stock',
+      api: {
+        'GET /meals/stock': () => mealStockList([mealStockItem({ count })]),
+        'PUT /meals/stock/{id}/count': ({ body }) => {
+          sent.push(body.by);
+          count += body.by;
+          return mealStockItem({ count });
+        },
+      },
+    });
+    const minus = await screen.findByRole('button', { name: 'Use one Lasagna' });
+    await userEvent.click(minus);
+    await userEvent.click(minus);
+    expect(await screen.findByText('1 left')).toBeVisible();
+    expect(sent).toEqual([-1, -1]);
   });
 });
