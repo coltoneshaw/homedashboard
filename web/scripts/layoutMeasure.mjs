@@ -482,3 +482,8 @@ export function measureEmptyPages() {
   }
   return faults.filter((f, at) => faults.findIndex((each) => each.tile === f.tile) === at);
 }
+
+// True once no animation or transition on the page is still running.
+export function isAtRest() {
+  return document.getAnimations().every((each) => each.playState !== 'running');
+}

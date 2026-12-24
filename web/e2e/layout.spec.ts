@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { measure, measureDock, measureEmptyPages } from '../scripts/layoutMeasure.mjs';
+import { isAtRest, measure, measureDock, measureEmptyPages } from '../scripts/layoutMeasure.mjs';
 import type { LayoutFault } from '../scripts/layoutMeasure.mjs';
 import { test } from './wall';
 
@@ -142,9 +142,7 @@ test('arranging a board with a tile picked fits at the seven sizes', async ({
       if ((await pick.count()) > 0) await pick.click();
       // Measured at rest: the pick's lift and the pill's arrival are transitions.
       await isSettledIn(page);
-      await page.waitForFunction(
-        "document.getAnimations().every((each) => each.playState !== 'running')",
-      );
+      await page.waitForFunction(isAtRest);
       const dock = await page.locator('[data-dock]').boundingBox();
       const box = await pill.boundingBox();
       if (box && dock) {
