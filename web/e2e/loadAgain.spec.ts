@@ -39,7 +39,10 @@ function forward(request: http.IncomingMessage, response: http.ServerResponse, p
 }
 
 // Half the script, then the connection closed (or held open, for a stall).
-// Clean: half the script sent as if it were all of it, a length to match.
+// Clean: that part sent as if it were all of it, a length to match. The part
+// ends just past an open parenthesis near the middle, so it can never parse: a
+// cut at the plain middle sometimes ends on a whole statement and parses, and
+// then only the 30 s drawn wait starts the words (#794's build).
 function half(request: http.IncomingMessage, response: http.ServerResponse, fault: Fault) {
   http.get({ host, port: mainPort, path: request.url }, (answer) => {
     const chunks: Buffer[] = [];
@@ -48,7 +51,7 @@ function half(request: http.IncomingMessage, response: http.ServerResponse, faul
     });
     answer.on('end', () => {
       const whole = Buffer.concat(chunks);
-      const part = whole.subarray(0, Math.floor(whole.length / 2));
+      const part = whole.subarray(0, whole.lastIndexOf('(', Math.floor(whole.length / 2)) + 1);
       response.writeHead(200, {
         'content-type': 'text/javascript',
         'content-length': String(fault === 'clean' ? part.length : whole.length),
