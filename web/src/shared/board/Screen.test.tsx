@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLocation } from 'react-router';
 import { IconHome } from '@tabler/icons-react';
 import { lockAudio } from '@/shared/sounds';
@@ -256,6 +256,11 @@ function Where() {
 }
 
 describe('Screen and Talk', () => {
+  // The last list said to a reader is kept in the browser: each row starts with nothing kept.
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   const voice = defineModule({
     id: 'voice',
     name: 'Talk',
@@ -286,6 +291,22 @@ describe('Screen and Talk', () => {
     const talks = await screen.findAllByRole('button', { name: 'Talk to me' });
     await userEvent.click(talks[0] ?? document.body);
     expect(await screen.findByText('at ?sheet=voice.talk&subject=')).toBeInTheDocument();
+  });
+
+  it("draws no Talk to me while the list of modules is not yet this reader's", async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /modules': () => new Promise<never>(() => undefined),
+      'GET /notices': () => ({ notices: [] }),
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <Where />
+      </Screen>,
+      { route: '/today', modules: [voice], isServerless: false },
+    );
+    await screen.findByText('at');
+    expect(screen.queryByRole('button', { name: 'Talk to me' })).toBeNull();
   });
 
   it('draws no Talk to me while the voice module is off', async () => {

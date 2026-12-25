@@ -129,7 +129,9 @@ export function RegistryProvider({
   // the page on the screen stays, and the dock offers no page until the
   // server says which are theirs.
   const docked =
-    said?.isTheirs === false ? listed.map(({ nav: _nav, ...module }) => module) : listed;
+    said?.isTheirs === false
+      ? listed.map(({ nav: _nav, talk: _talk, ...module }) => module)
+      : listed;
   // With no server every widget is there; with one, only those it sent this reader.
   const isWidgetsKnown = said === undefined || said.widgets !== undefined;
   const on = said === undefined ? docked : seenOnly(docked, said.widgets);

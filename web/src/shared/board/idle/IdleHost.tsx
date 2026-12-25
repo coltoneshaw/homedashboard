@@ -110,7 +110,8 @@ export function IdleHost() {
   // A wall draws nothing from a signed-in person's answer: the clock, until the wall's own album
   // (asked for once nobody is signed in) has come. Once the screen is up it stays the clock, never
   // blank, while that album is on its way.
-  const isHeldBack = session?.deviceKind === 'wall' && (session.kind === 'pin' || isSignOutOn);
+  const isHeldBack =
+    session?.deviceKind === 'wall' && (session.personId !== undefined || isSignOutOn);
   const asked = useIdleAlbum(isShown, isHeldBack);
   // Whether the idle screen has come on yet, or still waits unseen for its
   // pictures.

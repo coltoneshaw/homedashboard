@@ -15,8 +15,16 @@ import { everyPace } from './collage';
 import { motion } from './motion';
 import type { Photo, Shape } from './collage';
 
-const album = vi.hoisted((): { current: IdleAlbum } => ({ current: { kind: 'loading' } }));
-vi.mock('./useIdleAlbum', () => ({ useIdleAlbum: () => album.current }));
+const album = vi.hoisted((): { current: IdleAlbum; isHeldBack: boolean } => ({
+  current: { kind: 'loading' },
+  isHeldBack: false,
+}));
+vi.mock('./useIdleAlbum', () => ({
+  useIdleAlbum: (_isIdle: boolean, isHeldBack = false) => {
+    album.isHeldBack = isHeldBack;
+    return album.current;
+  },
+}));
 
 // A test about time: fake timers, moved by hand.
 const SECOND = 1000;
@@ -217,6 +225,24 @@ describe('the idle wall', () => {
     await wait(0);
     expect(idle()).toBeNull();
   });
+
+  it.each([
+    { kind: 'pin' as const, isHeld: true },
+    { kind: 'sso' as const, isHeld: true },
+    { kind: 'device' as const, isHeld: false },
+  ])(
+    'holds the album back on a wall when the session is $kind: $isHeld',
+    async ({ kind, isHeld }) => {
+      serve({
+        deviceKind: 'wall',
+        kind,
+        ...(kind !== 'device' && { personId: 1, role: 'parent' as const, canAdmin: true }),
+      });
+      renderUi(<Wall />);
+      await goIdle();
+      expect(album.isHeldBack).toBe(isHeld);
+    },
+  );
 
   it('never shows on a phone', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
