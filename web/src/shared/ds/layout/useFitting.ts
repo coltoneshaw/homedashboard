@@ -63,12 +63,14 @@ export function useFitting<Element extends HTMLElement>(
       // A lack measured at the old size is not this size's: TileGrid must not
       // add it to rows the tile was just given. The pass writes it again.
       delete box.dataset['need'];
+      delete box.dataset['first'];
       setFit({ signature, level: 0, shown: null });
     });
     observer.observe(watched);
     if (tile && tile !== watched) observer.observe(tile);
     const stop = afterFonts(() => {
       delete box.dataset['need'];
+      delete box.dataset['first'];
       setFit({ signature, level: 0, shown: null });
     });
     return () => {
@@ -97,6 +99,13 @@ export function useFitting<Element extends HTMLElement>(
     if (isBoxed && last && fitting < things.length && fit.level === levels - 1) {
       box.dataset['need'] = String(Math.ceil(last.getBoundingClientRect().bottom - top - room));
     } else if (fitting === things.length) delete box.dataset['need'];
+    // How much taller it must be to show even its first thing (data-first, in
+    // px), when it shows none: a fitted board then draws the tile at a taller
+    // size it offers, where one keeps the pages (planBoard's floors).
+    const first = things[0];
+    if (isBoxed && first && fitting === 0 && fit.level === levels - 1) {
+      box.dataset['first'] = String(Math.ceil(first.getBoundingClientRect().bottom - top - room));
+    } else if (fitting > 0) delete box.dataset['first'];
     if (fitting === things.length) setFit({ signature, level: fit.level, shown: things.length });
     else if (fit.level < levels - 1) setFit({ signature, level: fit.level + 1, shown: null });
     // The most that fit are shown, then the "+N more" line is drawn and checked below.

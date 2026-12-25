@@ -154,3 +154,8 @@ the layout report counts, not something to hide.
   overflow-wrap: normal;
   word-break: normal;
 }
+
+/* On a board a label that needs more than two lines beside its controls ends in an ellipsis instead of pushing them to a row of their own. */
+.label[data-clamped] {
+  min-width: 0;
+}
