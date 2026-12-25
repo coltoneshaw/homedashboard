@@ -349,7 +349,11 @@ describe('the idle wall', () => {
     let isHere = true;
     stubApi({
       'GET /session': () =>
-        session(isHere ? { kind: 'pin', personId: 1, idleSeconds: IDLE } : { kind: 'device', canAdmin: false, idleSeconds: IDLE }),
+        session(
+          isHere
+            ? { kind: 'pin', personId: 1, idleSeconds: IDLE }
+            : { kind: 'device', canAdmin: false, idleSeconds: IDLE },
+        ),
       'GET /notices': () => ({ notices: [] }),
     });
     album.current = { kind: 'loading' };
