@@ -2998,6 +2998,192 @@
         ],
         "type": "object"
       },
+      "FitnessSession": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lifts": {
+            "description": "The exercises, in order.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessSessionLift"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "regularId": {
+            "description": "The regular workout it was started from, while it is there.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "title",
+          "startedAt",
+          "lifts"
+        ],
+        "type": "object"
+      },
+      "FitnessSessionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "lifts": {
+            "description": "At least one exercise.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessLift"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "regularId": {
+            "description": "The person's regular lift this is. With no title, the title is its name.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "lifts"
+        ],
+        "type": "object"
+      },
+      "FitnessSessionLift": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessSessionSet"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "sets"
+        ],
+        "type": "object"
+      },
+      "FitnessSessionSet": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "n": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reps": {
+            "description": "Reps. Left out for a timed set.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "Seconds held, in place of reps.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tenths": {
+            "description": "The weight in tenths of the unit; 0 for body weight.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "tenths",
+          "done"
+        ],
+        "type": "object"
+      },
+      "FitnessSessionSetInput": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "reps": {
+            "description": "Reps. Left out for a timed set.",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "Seconds held, in place of reps.",
+            "format": "int64",
+            "maximum": 3600,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tenths": {
+            "description": "The weight in tenths of the unit; 0 for body weight.",
+            "format": "int64",
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tenths",
+          "done"
+        ],
+        "type": "object"
+      },
+      "FitnessSessions": {
+        "additionalProperties": false,
+        "properties": {
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessSession"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "type": "object"
+      },
       "FitnessSet": {
         "additionalProperties": false,
         "properties": {
@@ -15571,6 +15757,318 @@
           "Fitness"
         ],
         "x-event": "fitness.regulars",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/sessions": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe open sessions of everyone the reader may see, or one person's with `personId`. 404 for a person the reader may not see.",
+        "operationId": "list-fitness-sessions",
+        "parameters": [
+          {
+            "description": "Only this person's. Left out, everyone's.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Only this person's. Left out, everyone's.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessSessions"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Lifts going on now",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nStarts a live session for a parent with the sets they mean to do, none done yet. 409 when they have one open already.",
+        "operationId": "start-fitness-session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessSessionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessSession"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Start a lift",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.session",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/sessions/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nDrops a live session and its sets without logging anything. 404 when there is none.",
+        "operationId": "remove-fitness-session",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Drop a lift going on",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.session",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/sessions/{id}/finish": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nLogs the session as a lift for today with only the sets marked done, adds \"Logged a lift\" to the person's log and drops the session. 422 when no set is done.",
+        "operationId": "finish-fitness-session",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessWorkoutDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Finish a lift",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.logged",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/sessions/{id}/sets/{n}": {
+      "patch": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces one set's reps or seconds, weight and done mark. `n` counts the session's sets from 1. 404 for no such session or set.",
+        "operationId": "change-fitness-session-set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 400,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessSessionSetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessSession"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a set of a lift going on",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.session",
         "x-module": "fitness",
         "x-topics": [
           "fitness"

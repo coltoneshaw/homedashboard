@@ -1,0 +1,383 @@
+package fitness
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// A live session is a lift a parent starts and fills in set by set. Each
+// person has at most one open; finishing it makes a workout of the sets
+// marked done and drops it.
+
+// sessionRoutes registers the live session endpoints.
+func (s *Service) sessionRoutes(api huma.API) {
+	huma.Register(api, kit.Op("list-fitness-sessions", http.MethodGet, "/fitness/sessions", "Lifts going on now", "Fitness", auth.CapWall,
+		kit.Describe("The open sessions of everyone the reader may see, or one person's with `personId`. "+
+			"404 for a person the reader may not see.")), s.sessions)
+	huma.Register(api, kit.Op("start-fitness-session", http.MethodPost, "/fitness/sessions", "Start a lift", "Fitness", auth.CapParent,
+		kit.Status(http.StatusCreated), kit.Tells(eventSession, ID),
+		kit.Describe("Starts a live session for a parent with the sets they mean to do, none done yet. "+
+			"409 when they have one open already.")), s.startSession)
+	huma.Register(api, kit.Op("change-fitness-session-set", http.MethodPatch, "/fitness/sessions/{id}/sets/{n}", "Change a set of a lift going on", "Fitness", auth.CapParent,
+		kit.Tells(eventSession, ID),
+		kit.Describe("Replaces one set's reps or seconds, weight and done mark. `n` counts the session's sets from 1. "+
+			"404 for no such session or set.")), s.changeSessionSet)
+	huma.Register(api, kit.Op("finish-fitness-session", http.MethodPost, "/fitness/sessions/{id}/finish", "Finish a lift", "Fitness", auth.CapParent,
+		kit.Tells(eventLogged, ID),
+		kit.Describe("Logs the session as a lift for today with only the sets marked done, adds \"Logged a lift\" to the person's log "+
+			"and drops the session. 422 when no set is done.")), s.finishSession)
+	huma.Register(api, kit.Op("remove-fitness-session", http.MethodDelete, "/fitness/sessions/{id}", "Drop a lift going on", "Fitness", auth.CapParent,
+		kit.Status(http.StatusNoContent), kit.Tells(eventSession, ID),
+		kit.Describe("Drops a live session and its sets without logging anything. 404 when there is none.")), s.removeSession)
+}
+
+// session is one live session as kept.
+type session struct {
+	ID        int64
+	PersonID  int64
+	RegularID *int64
+	Title     string
+	StartedAt time.Time
+	Sets      []sessionSet
+}
+
+// sessionSet is one kept set of a live session.
+type sessionSet struct {
+	N       int
+	Lift    string
+	Reps    int
+	Seconds int
+	Tenths  int
+	Done    bool
+}
+
+type sessionsInput struct{ kit.ForPerson }
+
+type sessionsOutput struct{ Body wire.FitnessSessions }
+
+func (s *Service) sessions(ctx context.Context, in *sessionsInput) (*sessionsOutput, error) {
+	fail := func(err error) (*sessionsOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	people, _, err := s.visible(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	if id, ok := in.Person(); ok && !canSee(people, id) {
+		return fail(fmt.Errorf("fitness: sessions of %d: %w", id, store.ErrNotFound))
+	}
+	found, err := listSessions(ctx, s.deps.DB)
+	if err != nil {
+		return fail(fmt.Errorf("fitness: sessions: %w", err))
+	}
+	only, one := in.Person()
+	out := wire.FitnessSessions{Sessions: []wire.FitnessSession{}}
+	for _, ss := range found {
+		if !canSee(people, ss.PersonID) || (one && ss.PersonID != only) {
+			continue
+		}
+		out.Sessions = append(out.Sessions, sessionWire(ss))
+	}
+	return &sessionsOutput{Body: out}, nil
+}
+
+type startSessionInput struct{ Body wire.FitnessSessionInput }
+
+type sessionOutput struct{ Body wire.FitnessSession }
+
+func (s *Service) startSession(ctx context.Context, in *startSessionInput) (*sessionOutput, error) {
+	fail := func(err error) (*sessionOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	if err := s.keeper(ctx, in.Body.PersonID); err != nil {
+		return fail(err)
+	}
+	sets, err := sessionSetsOf(in.Body.Lifts)
+	if err != nil {
+		return fail(err)
+	}
+	title := plainText(in.Body.Title)
+	if in.Body.RegularID != nil {
+		r, err := s.regularFor(ctx, s.deps.DB, *in.Body.RegularID, in.Body.PersonID, kindLift)
+		if err != nil {
+			return fail(err)
+		}
+		if title == "" {
+			title = r.Name
+		}
+	}
+	var out session
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		now := s.deps.Clock.Now()
+		id, err := store.QueryOne(ctx, tx, "start fitness session", store.Value[int64], `
+			INSERT INTO fitness_sessions (person_id, regular_id, title, started_at, touched_at)
+			VALUES ($1, $2, $3, $4, $4) RETURNING id`, in.Body.PersonID, in.Body.RegularID, title, now)
+		if err != nil {
+			return err
+		}
+		for _, st := range sets {
+			if err := store.Exec(ctx, tx, "keep fitness session set", `
+				INSERT INTO fitness_session_sets (session_id, set_no, lift_order, lift, reps, seconds, tenths)
+				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7)`,
+				id, st.N, st.order, st.Lift, st.Reps, st.Seconds, st.Tenths); err != nil {
+				return err
+			}
+		}
+		out, err = getSession(ctx, tx, id, false)
+		return err
+	})
+	if errors.Is(err, store.ErrConflict) {
+		return fail(kit.Refuse(sentenceSessionOpen))
+	}
+	if err != nil {
+		return fail(regularGone(newWorkout{RegularID: in.Body.RegularID}, fmt.Errorf("fitness: start session: %w", err)))
+	}
+	return &sessionOutput{Body: sessionWire(out)}, nil
+}
+
+// plannedSet is a set to start a session with, and its exercise's place.
+type plannedSet struct {
+	sessionSet
+	order int
+}
+
+// sessionSetsOf checks the exercises a session starts with, as a logged lift
+// is checked, and numbers their sets from 1 across the session.
+func sessionSetsOf(lifts []wire.FitnessLift) ([]plannedSet, error) {
+	if len(lifts) == 0 {
+		return nil, kit.Invalid(sentenceLift)
+	}
+	var out []plannedSet
+	seen := map[string]bool{}
+	for i, l := range lifts {
+		name := plainText(l.Name)
+		if name == "" {
+			return nil, kit.Invalid(sentenceLiftName)
+		}
+		key := strings.ToLower(name)
+		if seen[key] {
+			return nil, kit.Invalid(sentenceLiftTwice)
+		}
+		seen[key] = true
+		for _, st := range l.Sets {
+			if (st.Reps > 0) == (st.Seconds > 0) {
+				return nil, kit.Invalid(sentenceSet)
+			}
+			out = append(out, plannedSet{
+				sessionSet: sessionSet{N: len(out) + 1, Lift: name, Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths},
+				order:      i + 1,
+			})
+		}
+	}
+	return out, nil
+}
+
+type changeSessionSetInput struct {
+	ID   int64 `path:"id" minimum:"1"`
+	N    int   `path:"n" minimum:"1" maximum:"400"`
+	Body wire.FitnessSessionSetInput
+}
+
+func (s *Service) changeSessionSet(ctx context.Context, in *changeSessionSetInput) (*sessionOutput, error) {
+	fail := func(err error) (*sessionOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	if err := s.sessionKeeper(ctx, in.ID); err != nil {
+		return fail(err)
+	}
+	if (in.Body.Reps > 0) == (in.Body.Seconds > 0) {
+		return fail(kit.Invalid(sentenceSet))
+	}
+	var out session
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := store.ExecOne(ctx, tx, fmt.Sprintf("change fitness session %d set %d", in.ID, in.N), `
+			UPDATE fitness_session_sets SET reps = NULLIF($3, 0), seconds = NULLIF($4, 0), tenths = $5, done = $6
+			WHERE session_id = $1 AND set_no = $2`,
+			in.ID, in.N, in.Body.Reps, in.Body.Seconds, in.Body.Tenths, in.Body.Done); err != nil {
+			return err
+		}
+		if err := store.ExecOne(ctx, tx, fmt.Sprintf("touch fitness session %d", in.ID),
+			`UPDATE fitness_sessions SET touched_at = $2 WHERE id = $1`, in.ID, s.deps.Clock.Now()); err != nil {
+			return err
+		}
+		var err error
+		out, err = getSession(ctx, tx, in.ID, false)
+		return err
+	})
+	if err != nil {
+		return fail(fmt.Errorf("fitness: change session set: %w", err))
+	}
+	return &sessionOutput{Body: sessionWire(out)}, nil
+}
+
+type finishSessionInput struct{ kit.IDPath }
+
+func (s *Service) finishSession(ctx context.Context, in *finishSessionInput) (*logOutput, error) {
+	fail := func(err error) (*logOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	if err := s.sessionKeeper(ctx, in.ID); err != nil {
+		return fail(err)
+	}
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return fail(err)
+	}
+	var (
+		w workout
+		n newWorkout
+	)
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		ss, err := getSession(ctx, tx, in.ID, true)
+		if err != nil {
+			return err
+		}
+		n = finishedWorkout(ss, local.Today)
+		if len(n.Lifts) == 0 {
+			return kit.Invalid(sentenceNothingDone)
+		}
+		id, err := insertWorkout(ctx, tx, n, s.deps.Clock.Now())
+		if err != nil {
+			return err
+		}
+		if err := store.ExecOne(ctx, tx, fmt.Sprintf("drop fitness session %d", in.ID),
+			`DELETE FROM fitness_sessions WHERE id = $1`, in.ID); err != nil {
+			return err
+		}
+		w, err = getWorkout(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		return fail(regularGone(n, fmt.Errorf("fitness: finish session: %w", err)))
+	}
+	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "logged", Title: "Logged a lift", Thing: personThing(w.PersonID)})
+	out, err := s.detail(ctx, w)
+	if err != nil {
+		return fail(err)
+	}
+	return &logOutput{Body: out}, nil
+}
+
+// finishedWorkout is the lift a session logs: its sets marked done, in
+// order, under their exercises. An exercise with no set done is left out.
+func finishedWorkout(ss session, day dates.Date) newWorkout {
+	n := newWorkout{PersonID: ss.PersonID, Day: day, Kind: kindLift, Title: ss.Title, RegularID: ss.RegularID, Source: sourceHand}
+	for _, st := range ss.Sets {
+		if !st.Done {
+			continue
+		}
+		if len(n.Lifts) == 0 || n.Lifts[len(n.Lifts)-1].Name != st.Lift {
+			n.Lifts = append(n.Lifts, lift{Name: st.Lift})
+		}
+		last := &n.Lifts[len(n.Lifts)-1]
+		last.Sets = append(last.Sets, set{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths})
+	}
+	return n
+}
+
+type removeSessionInput struct{ kit.IDPath }
+
+func (s *Service) removeSession(ctx context.Context, in *removeSessionInput) (*struct{}, error) {
+	fail := func(err error) (*struct{}, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	if err := s.sessionKeeper(ctx, in.ID); err != nil {
+		return fail(err)
+	}
+	if err := store.ExecOne(ctx, s.deps.DB, fmt.Sprintf("drop fitness session %d", in.ID),
+		`DELETE FROM fitness_sessions WHERE id = $1`, in.ID); err != nil {
+		return fail(fmt.Errorf("fitness: remove session: %w", err))
+	}
+	return nil, nil
+}
+
+// sessionKeeper checks that the signed-in parent may keep the person's
+// training whose session this is. 404 for no such session.
+func (s *Service) sessionKeeper(ctx context.Context, id int64) error {
+	personID, err := store.QueryOne(ctx, s.deps.DB, fmt.Sprintf("fitness session %d owner", id), store.Value[int64],
+		`SELECT person_id FROM fitness_sessions WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("fitness: session %d: %w", id, err)
+	}
+	return s.keeper(ctx, personID)
+}
+
+const sessionColumns = `s.id, s.person_id, s.regular_id, s.title, s.started_at`
+
+func scanSession(row store.Row) (session, error) {
+	var ss session
+	err := row.Scan(&ss.ID, &ss.PersonID, &ss.RegularID, &ss.Title, &ss.StartedAt)
+	return ss, err
+}
+
+func scanSessionSet(row store.Row) (sessionSet, error) {
+	var st sessionSet
+	err := row.Scan(&st.N, &st.Lift, &st.Reps, &st.Seconds, &st.Tenths, &st.Done)
+	return st, err
+}
+
+const sessionSetColumns = `set_no, lift, COALESCE(reps, 0), COALESCE(seconds, 0), tenths, done`
+
+// getSession reads one session and its sets; lock holds its row to the end
+// of the transaction, so two finishes cannot both log it.
+func getSession(ctx context.Context, q store.Querier, id int64, lock bool) (session, error) {
+	query := `SELECT ` + sessionColumns + ` FROM fitness_sessions s WHERE s.id = $1`
+	if lock {
+		query += ` FOR UPDATE`
+	}
+	ss, err := store.QueryOne(ctx, q, fmt.Sprintf("get fitness session %d", id), scanSession, query, id)
+	if err != nil {
+		return session{}, err
+	}
+	ss.Sets, err = store.QueryAll(ctx, q, fmt.Sprintf("fitness session %d sets", id), scanSessionSet,
+		`SELECT `+sessionSetColumns+` FROM fitness_session_sets WHERE session_id = $1 ORDER BY set_no`, id)
+	return ss, err
+}
+
+// listSessions reads every open session and its sets, oldest first.
+func listSessions(ctx context.Context, q store.Querier) ([]session, error) {
+	found, err := store.QueryAll(ctx, q, "list fitness sessions", scanSession,
+		`SELECT `+sessionColumns+` FROM fitness_sessions s ORDER BY s.started_at, s.id`)
+	if err != nil {
+		return nil, err
+	}
+	type owned struct {
+		sessionSet
+		SessionID int64
+	}
+	sets, err := store.QueryAll(ctx, q, "list fitness session sets", func(row store.Row) (owned, error) {
+		var o owned
+		err := row.Scan(&o.SessionID, &o.N, &o.Lift, &o.Reps, &o.Seconds, &o.Tenths, &o.Done)
+		return o, err
+	}, `SELECT session_id, `+sessionSetColumns+` FROM fitness_session_sets ORDER BY session_id, set_no`)
+	if err != nil {
+		return nil, err
+	}
+	for i := range found {
+		for _, o := range sets {
+			if o.SessionID == found[i].ID {
+				found[i].Sets = append(found[i].Sets, o.sessionSet)
+			}
+		}
+	}
+	return found, nil
+}
+
+// sessionWire is a session as the wire carries it, its sets under their
+// exercises in order.
+func sessionWire(ss session) wire.FitnessSession {
+	out := wire.FitnessSession{ID: ss.ID, PersonID: ss.PersonID, RegularID: ss.RegularID, Title: ss.Title, StartedAt: ss.StartedAt, Lifts: []wire.FitnessSessionLift{}}
+	for _, st := range ss.Sets {
+		i := slices.IndexFunc(out.Lifts, func(l wire.FitnessSessionLift) bool { return l.Name == st.Lift })
+		if i < 0 {
+			out.Lifts = append(out.Lifts, wire.FitnessSessionLift{Name: st.Lift, Sets: []wire.FitnessSessionSet{}})
+			i = len(out.Lifts) - 1
+		}
+		out.Lifts[i].Sets = append(out.Lifts[i].Sets, wire.FitnessSessionSet{N: st.N, Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Done: st.Done})
+	}
+	return out
+}

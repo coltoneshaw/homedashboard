@@ -24,6 +24,10 @@ const (
 	eventRemoved = ID + ".removed"
 	eventChanged = ID + ".changed"
 	eventPlanned = ID + ".planned"
+	eventSession = ID + ".session"
+
+	sentenceNothingDone = "Mark a set done first."
+	sentenceSessionOpen = "You already have a lift going."
 
 	sentenceNotParent = "Only a parent keeps workouts here."
 	sentenceFuture    = "That day has not come."
@@ -57,6 +61,7 @@ const historyDays = 28
 // Routes registers the module's endpoints.
 func (s *Service) Routes(api huma.API) {
 	s.regularRoutes(api)
+	s.sessionRoutes(api)
 	s.nextRoutes(api)
 	huma.Register(api, kit.Op("get-fitness-week", http.MethodGet, "/fitness/week", "Each parent's training week", "Fitness", auth.CapWall,
 		kit.Describe("The week that holds `day` (today when left out), Monday to Sunday, for each active parent the reader may see: "+
