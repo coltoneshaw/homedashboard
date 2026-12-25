@@ -90,7 +90,7 @@ export function EventLine({
           {line.text}
         </ReadWords>
       </Text>
-      {line.names === undefined || isShort ? null : (
+      {isShort || line.names === undefined ? null : (
         <Text size="xs" tone="quiet" lh="xs" className={pick(classes, 'wrap')}>
           {line.names}
         </Text>
