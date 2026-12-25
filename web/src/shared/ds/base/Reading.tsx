@@ -2,6 +2,7 @@ import { Tooltip, VisuallyHidden } from '@mantine/core';
 import { IconVolume } from '@tabler/icons-react';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { pick } from '../internal/pick';
+import { readingNoteWide } from '../theme/tokens';
 import { Icon } from './Icon';
 import classes from './Reading.module.css';
 import { isReadable, useReading } from './readingContext';
@@ -70,7 +71,7 @@ export function ReadWords({ says, name, children }: ReadWordsProperties) {
         label={<span aria-hidden>{words}</span>}
         position="bottom-start"
         multiline
-        maw="16rem"
+        maw={readingNoteWide}
       >
         {button}
       </Tooltip>
