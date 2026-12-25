@@ -123,6 +123,7 @@ import type {
   LiveHello,
   LivePing,
   MoneyBudget,
+  MoneyCheckin,
   MoneyKid,
   MoneyCategory,
   MoneyCategoryKind,
@@ -1814,6 +1815,22 @@ export function moneyCategory(overrides: Partial<MoneyCategory> = {}): MoneyCate
     kind: 'limit',
     percent: 52,
     months: [moneyMonth({ month: '2026-11-01', percent: 88 }), moneyMonth()],
+    ...overrides,
+  };
+}
+
+/**
+November's check-in, nothing written yet.
+*/
+export function moneyCheckin(overrides: Partial<MoneyCheckin> = {}): MoneyCheckin {
+  return {
+    month: '2026-11',
+    steps: ['goals', 'budget', 'savings', 'waiting'],
+    notes: [],
+    last: [],
+    finished: false,
+    readOnly: false,
+    due: true,
     ...overrides,
   };
 }

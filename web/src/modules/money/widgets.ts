@@ -1,9 +1,13 @@
 import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
+import { CheckinSheet } from './CheckinSheet';
+import { CHECKIN_SHEET } from './checkinNames';
+import { CheckinTile } from './CheckinTile';
 import { FlowTile } from './FlowTile';
 import { ComingTile, WAITING_SHEET, WaitingSheet, WaitingTile } from './LedgerTiles';
 import { BUDGET_SHEET, BudgetSheet, BudgetTile } from './LimitsTile';
 import {
   BudgetPreview,
+  CheckinPreview,
   BudgetUsedPreview,
   ComingPreview,
   DaysLeftPreview,
@@ -107,6 +111,8 @@ export const budgetWidget = defineWidget({
 
 export const budgetSheet = defineSheet({ id: BUDGET_SHEET, Component: BudgetSheet });
 
+export const checkinSheet = defineSheet({ id: CHECKIN_SHEET, Component: CheckinSheet });
+
 export const waitingSheet = defineSheet({ id: WAITING_SHEET, Component: WaitingSheet });
 
 export const yearSoFarWidget = defineWidget({
@@ -205,6 +211,29 @@ export const waitingWidget = defineWidget({
   },
   Preview: WaitingPreview,
   Component: WaitingTile,
+});
+
+export const checkinWidget = defineWidget({
+  id: 'money.checkin',
+  isParentsOnly: true,
+  needs: BUDGET,
+  name: 'Monthly check-in',
+  notices: ['money.checkin'],
+  sizes: ['1x1', '2x1'],
+  parse: noSettings,
+  emptyState: {
+    'GET /money/checkin': () => ({
+      month: '2026-11',
+      steps: ['goals', 'budget', 'savings', 'waiting'],
+      notes: [],
+      last: [],
+      finished: false,
+      readOnly: false,
+      due: true,
+    }),
+  },
+  Preview: CheckinPreview,
+  Component: CheckinTile,
 });
 
 export const comingWidget = defineWidget({
