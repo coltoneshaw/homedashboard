@@ -140,10 +140,11 @@ export function goalFields({
 }: FieldsFor): FormField<GoalDraft>[] {
   const isNew = goal === undefined;
   const isForPeople = () => isNew || goal.audience === 'people';
+  const rhythmNow = isNew ? undefined : goal.rhythm;
   // A goal that is paced may be paced another way, when its kind offers one.
   const hasHowOften =
     !isNew &&
-    goal.rhythm !== undefined &&
+    rhythmNow !== undefined &&
     rhythmsOf(
       types.find((type) => type.key === goal.typeKey),
       goal.frame,
@@ -204,7 +205,7 @@ export function goalFields({
         { value: 'keep', label: 'Keep the streak' },
         { value: 'again', label: 'Start again from today' },
       ],
-      isShown: (draft) => hasHowOften && draft.howOften !== goal?.rhythm,
+      isShown: (draft) => hasHowOften && draft.howOften !== rhythmNow,
     },
     {
       kind: 'select',

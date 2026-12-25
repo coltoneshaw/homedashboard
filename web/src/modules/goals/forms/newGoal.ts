@@ -250,9 +250,9 @@ than its period; an open one, each time or all at once. The server still decides
 */
 export function rhythmsOf(type: GoalType | undefined, frame: string, period: string): string[] {
   const own = type?.rhythms ?? [];
-  const order = ['day', 'week', 'month', 'quarter', 'year'];
   if (frame === 'open') return own.filter((rhythm) => rhythm === 'each' || rhythm === 'whole');
   if (frame !== 'repeating') return own;
+  const order = ['day', 'week', 'month', 'quarter', 'year'];
   return own.filter(
     (rhythm) =>
       rhythm === 'each' ||

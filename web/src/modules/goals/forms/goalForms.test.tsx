@@ -457,24 +457,24 @@ describe('the goal sheet', () => {
   });
 });
 
-describe('how often, in Edit goal', () => {
-  function pacedServer(change: Partial<ReturnType<typeof goal>>) {
-    const { changed, api } = writes();
-    const detail = goalDetail({
-      ...goal({ id: 1, seriesId: 1, state: 'active', ...change }),
-      can: { ...goal().can, canManage: true },
-    });
-    return {
-      changed,
-      api: {
-        ...goalsStubs(),
-        'GET /people': () => personList(),
-        ...eachSeries(() => detail),
-        ...api,
-      },
-    };
-  }
+function pacedServer(change: Partial<ReturnType<typeof goal>>) {
+  const { changed, api } = writes();
+  const detail = goalDetail({
+    ...goal({ id: 1, seriesId: 1, state: 'active', ...change }),
+    can: { ...goal().can, canManage: true },
+  });
+  return {
+    changed,
+    api: {
+      ...goalsStubs(),
+      'GET /people': () => personList(),
+      ...eachSeries(() => detail),
+      ...api,
+    },
+  };
+}
 
+describe('how often, in Edit goal', () => {
   it.each([
     { name: 'a goal paced by the month', change: { rhythm: 'month' as const }, isShown: true },
     { name: 'a goal that is not paced', change: { rhythm: undefined }, isShown: false },
