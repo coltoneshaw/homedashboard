@@ -101,17 +101,10 @@ next window, or today for a goal with no window.
 */
 function startsWith(goal: GoalDetail): string {
   const window = goal.frame === 'repeating' ? goal.period : goal.rhythm;
-  switch (window) {
-    case 'day':
-      return 'tomorrow';
-    case 'week':
-    case 'month':
-    case 'quarter':
-    case 'year':
-      return `next ${window}`;
-    default:
-      return 'today';
-  }
+  if (window === 'day') return 'tomorrow';
+  const isWindowed =
+    window === 'week' || window === 'month' || window === 'quarter' || window === 'year';
+  return isWindowed ? `next ${window}` : 'today';
 }
 
 /**
