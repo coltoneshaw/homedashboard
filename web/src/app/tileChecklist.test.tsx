@@ -6,9 +6,9 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moduleList } from '@/test/wireFixtures';
 import { modules } from '@/app/modules';
-import { everyday, ThemedMantine, TileFrameContext } from '@/shared/ds';
+import { everyday, ThemedMantine } from '@/shared/ds';
 import type { TileFrame } from '@/shared/ds';
-import { RegistryProvider } from '@/shared/board';
+import { PlacedTile, RegistryProvider } from '@/shared/board';
 import type { Module } from '@/shared/board';
 
 /*
@@ -50,96 +50,6 @@ building. Each needs its owner to add a Preview; remove the line when it
 lands. The check is not weakened for them: a tile not listed here fails.
 */
 const fetchWithoutPreviewTasks = new Set<string>(['today.leave', 'today.plan', 'goals.money']);
-
-/**
-Tiles that draw no Tile of their own until their answer is in (or when it is empty, refused or
-locked), so the board has no pick to draw on them yet. Each is a gap in the board, not in the
-tile: Board should draw the pick over a tile whatever it holds. Remove an id when that lands;
-an id here that is now pickable fails, so the list only shrinks.
-*/
-const notPickableWhile: Record<'waiting' | 'empty' | 'down' | 'locked', ReadonlySet<string>> = {
-  waiting: new Set([
-    'chores.grabs',
-    'chores.person',
-    'chores.race',
-    'chores.week',
-    'goals.about',
-    'goals.goal',
-    'goals.history',
-    'goals.mine',
-    'goals.pace',
-    'goals.people',
-    'goals.record',
-    'goals.steps',
-    'me.day',
-    'me.next',
-    'me.person',
-    'me.todos',
-    'meals.groceries',
-    'meals.stock',
-    'meals.tonight',
-    'meals.week',
-  ]),
-  empty: new Set([
-    'goals.about',
-    'goals.goal',
-    'goals.history',
-    'goals.kept',
-    'goals.mine',
-    'goals.pace',
-    'goals.people',
-    'goals.record',
-    'goals.steps',
-    'me.day',
-    'me.next',
-    'me.person',
-    'me.todos',
-  ]),
-  down: new Set([
-    'chores.grabs',
-    'chores.person',
-    'chores.race',
-    'chores.week',
-    'goals.about',
-    'goals.goal',
-    'goals.history',
-    'goals.mine',
-    'goals.pace',
-    'goals.people',
-    'goals.record',
-    'goals.steps',
-    'me.day',
-    'me.next',
-    'me.person',
-    'me.todos',
-    'meals.groceries',
-    'meals.stock',
-    'meals.tonight',
-    'meals.week',
-  ]),
-  locked: new Set([
-    'chores.grabs',
-    'chores.person',
-    'chores.race',
-    'chores.week',
-    'goals.about',
-    'goals.goal',
-    'goals.history',
-    'goals.mine',
-    'goals.pace',
-    'goals.people',
-    'goals.record',
-    'goals.steps',
-    'me.day',
-    'me.next',
-    'me.person',
-    'me.todos',
-    'meals.groceries',
-    'meals.stock',
-    'meals.tonight',
-    'meals.week',
-  ]),
-};
 
 function cells(size: string) {
   const [across = 0, down = 0] = size.split('x').map(Number);
@@ -305,14 +215,13 @@ function draw(
       <ThemedMantine surface={everyday}>
         <RegistryProvider modules={modules}>
           <MemoryRouter>
-            <TileFrameContext value={frame}>
-              {widget.render({
-                id: widget.id,
-                widget: widget.id,
-                size,
-                settings,
-              })}
-            </TileFrameContext>
+            {frame ? (
+              <PlacedTile isArranging place={frame} name={widget.name}>
+                {widget.render({ id: widget.id, widget: widget.id, size, settings })}
+              </PlacedTile>
+            ) : (
+              widget.render({ id: widget.id, widget: widget.id, size, settings })
+            )}
           </MemoryRouter>
         </RegistryProvider>
       </ThemedMantine>
@@ -466,11 +375,12 @@ describe('tile checklist', () => {
         }
         // The tile draws the pick over itself, and nothing in it presses the tile or
         // lifts a button above the pick (the press rules are off while arranging).
-        const isPickable = container.querySelectorAll('[data-pick]').length > 0;
         expect(
-          isPickable,
-          `${widget.id} while ${state}: ${isPickable ? 'is pickable: take it off the list' : 'has no pick'}`,
-        ).toBe(!notPickableWhile[state].has(widget.id));
+          container.querySelectorAll('[data-pick]').length,
+          `${widget.id} while ${state} has one pick`,
+        ).toBe(1);
+        // Never a Tile inside a Tile: the board's own goes when the widget draws one.
+        expect(container.querySelector('[data-tile] [data-tile]')).toBeNull();
         expect(container.querySelector('[class*="pressable"], [class*="press_"]')).toBeNull();
       },
     );
