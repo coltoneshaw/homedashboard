@@ -104,3 +104,32 @@ It is one set of parts moved about, so the same things show at every size.
   align-self: center;
   justify-content: center;
 }
+
+/*
+A roomy card stretched in a growing tile: the picture takes the height first,
+from its own shape up to square, then the words spread and the pills sit at
+the foot. Its natural height is the same as before, so the tile asks no more.
+*/
+@container week (min-width: 47.5em) {
+  [data-grows] [data-fits] .card:not(.empty) {
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+  }
+
+  [data-grows] [data-fits] .card:not(.empty) .picture {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100cqw;
+  }
+
+  [data-grows] [data-fits] .card:not(.empty) .picture > * {
+    height: 100%;
+    min-height: 75cqw;
+    aspect-ratio: auto;
+  }
+
+  [data-grows] [data-fits] .card:not(.empty) .meta {
+    margin-top: auto;
+  }
+}

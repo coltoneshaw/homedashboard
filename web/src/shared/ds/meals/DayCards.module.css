@@ -35,6 +35,16 @@ room for the count dot moves inside the clipped box so the dot is not cut.
   padding: var(--mantine-spacing-md) var(--mantine-spacing-md) 0 0;
 }
 
+/*
+In a growing tile the cards stretch to the rows the board gave it. The tile
+measures what is in it at its natural height (useGrowing), so the stretch is
+never counted as need and the tile does not grow from it.
+*/
+[data-grows] .week[data-fits] > .days {
+  flex-grow: 1;
+  align-content: stretch;
+}
+
 .days {
   display: grid;
   gap: var(--mantine-spacing-md);
