@@ -6,11 +6,6 @@
   overscroll-behavior: contain;
 }
 
-/* At the hours' floor they scroll, and fade at the foot while there is more below. */
-.root[data-more] {
-  mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
-}
-
 /* The names stay over the hours as they scroll. */
 .who {
   position: sticky;
@@ -100,4 +95,34 @@
 .moreEvent {
   min-height: var(--wall-touch);
   text-align: left;
+}
+
+/* "Earlier" hangs under the names, which stay over the hours, in the hours' own column. */
+.earlier {
+  position: absolute;
+  top: 100%;
+  left: calc(var(--mantine-spacing-xl) * 1.25);
+  right: var(--mantine-spacing-xs);
+  z-index: 4;
+}
+
+/* "Later" stays at the foot of what is in sight: a line with no height that the button hangs up from. */
+.later {
+  position: sticky;
+  bottom: 0;
+  height: 0;
+  z-index: 4;
+}
+
+.laterBox {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--mantine-spacing-xl) * 1.25);
+  right: var(--mantine-spacing-xs);
+}
+
+/* A finger's worth to press, on the wall and on a phone. */
+.edge {
+  min-height: var(--wall-touch);
+  box-shadow: var(--mantine-shadow-sm);
 }

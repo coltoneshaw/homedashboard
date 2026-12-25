@@ -1,4 +1,4 @@
-import { Group, Stack, UnstyledButton } from '@mantine/core';
+import { Group, Indicator, Stack, UnstyledButton } from '@mantine/core';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
@@ -78,6 +78,30 @@ const reads = (minutes: number): string => clockOfMinutes(minutes).time;
 */
 function span(event: PersonEvent): string {
   return `${clockText(event.start)} to ${clockText(event.end)}`;
+}
+
+/**
+A way to the hours out of sight: "Earlier" at the top, "Later" at the foot. The coral
+count, the tiles' own, says how many events wait there.
+*/
+function Edge({ word, events, onPress }: { word: string; events: number; onPress: () => void }) {
+  return (
+    <Indicator color="coral" label={events} disabled={events <= 0} size={20}>
+      <Button
+        kind="soft"
+        size="compact-sm"
+        fullWidth
+        className={pick(classes, 'edge')}
+        data-more
+        aria-label={
+          events > 0 ? `${word}, ${String(events)} ${events === 1 ? 'event' : 'events'}` : word
+        }
+        onClick={onPress}
+      >
+        {word}
+      </Button>
+    </Indicator>
+  );
 }
 
 /**
@@ -365,8 +389,10 @@ export function DaySchedule({
   const [hour, setHour] = useState<number>();
   // How many overlapping events a column holds side by side and still reads.
   const [room, setRoom] = useState(1);
-  // Whether the hours run past the box's foot from where they are scrolled to.
-  const [isMoreBelow, setIsMoreBelow] = useState(false);
+  // What is out of sight where the hours are scrolled to: hours, and events in them, above and below.
+  const [out, setOut] = useState({ isAbove: false, isBelow: false, above: 0, below: 0 });
+  // How far the hours start under the box's top (the names), measured with the hour.
+  const lead = useRef(0);
   // The person whose left-out events are open.
   const [opened, setOpened] = useState<number>();
   const size = useRef('');
@@ -375,8 +401,27 @@ export function DaySchedule({
   const hours = toHour - fromHour;
   const readBelow = () => {
     const box = root.current;
+    if (!box || hour === undefined) return;
+    // Out of sight is at least half an hour of the day, so a sliver says nothing.
+    const hidden = {
+      above: box.scrollTop,
+      below: box.scrollHeight - box.clientHeight - box.scrollTop,
+    };
+    const minutes = (pixels: number) => (pixels / hour) * 60;
+    const top = fromHour * 60 + minutes(box.scrollTop);
+    const foot = fromHour * 60 + minutes(box.scrollTop + box.clientHeight - lead.current);
+    const all = people.flatMap((person) => person.events);
+    setOut({
+      isAbove: hidden.above >= hour / 2,
+      isBelow: hidden.below >= hour / 2,
+      above: all.filter((event) => event.end <= top).length,
+      below: all.filter((event) => event.start >= foot).length,
+    });
+  };
+  const scrollTo = (place: 'top' | 'foot') => {
+    const box = root.current;
     if (!box) return;
-    setIsMoreBelow(box.scrollTop + box.clientHeight < box.scrollHeight - 1);
+    box.scrollTo({ top: place === 'top' ? 0 : box.scrollHeight, behavior: 'smooth' });
   };
   useLayoutEffect(() => {
     const box = root.current;
@@ -405,6 +450,7 @@ export function DaySchedule({
     const slot = day?.querySelector('.mantine-DayView-dayViewSlot');
     if (!box || !day || !slot || box.clientHeight === 0) return;
     const above = day.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    lead.current = above;
     const drawn = slot.getBoundingClientRect().height;
     const chrome = day.getBoundingClientRect().height - drawn * hours;
     const next = hourFor(box.clientHeight - above - chrome, hours, remOf(), day.clientWidth);
@@ -458,7 +504,6 @@ export function DaySchedule({
       align="flex-start"
       className={pick(classes, 'root')}
       ref={root}
-      mod={{ more: isMoreBelow }}
       onScroll={readBelow}
     >
       {columns.map(({ person, shown, left }, index) => {
@@ -483,6 +528,17 @@ export function DaySchedule({
             <Stack gap={0} align="center" className={pick(classes, 'who')}>
               <PersonAvatar name={person.name} color={person.color} size="lg" />
               <Title order={4}>{person.name}</Title>
+              {index === 0 && out.isAbove ? (
+                <div className={pick(classes, 'earlier')}>
+                  <Edge
+                    word="Earlier"
+                    events={out.above}
+                    onPress={() => {
+                      scrollTo('top');
+                    }}
+                  />
+                </div>
+              ) : null}
               {isCounting ? (
                 <div className={pick(classes, 'more')}>
                   {left > 0 ? (
@@ -567,6 +623,19 @@ export function DaySchedule({
                 );
               }}
             />
+            {index === 0 && out.isBelow ? (
+              <div className={pick(classes, 'later')}>
+                <div className={pick(classes, 'laterBox')}>
+                  <Edge
+                    word="Later"
+                    events={out.below}
+                    onPress={() => {
+                      scrollTo('foot');
+                    }}
+                  />
+                </div>
+              </div>
+            ) : null}
           </Stack>
         );
       })}
