@@ -179,10 +179,15 @@ server located the first one.
 async function fieldOf(response: Response): Promise<{ field?: string; sentence?: string }> {
   try {
     const body: unknown = await response.json();
-    const first = isProblem(body) ? body.errors?.[0] : undefined;
-    return first?.location === undefined || first.message === undefined
-      ? {}
-      : { field: first.location, sentence: first.message };
+    const errors: unknown = isProblem(body) ? body.errors : undefined;
+    const first: unknown = Array.isArray(errors) ? errors[0] : undefined;
+    // Only words reach a field or a sentence: a number, an object or null from
+    // the body is no location and no message.
+    if (typeof first !== 'object' || first === null) return {};
+    const { location, message } = first as Record<string, unknown>;
+    return typeof location === 'string' && typeof message === 'string'
+      ? { field: location, sentence: message }
+      : {};
   } catch {
     return {};
   }

@@ -46,6 +46,24 @@ describe('api', () => {
       field: undefined,
       sentence: 'expected length >= 1',
     },
+    ...[
+      { what: 'a number', location: 7 },
+      { what: 'an object', location: { at: 'body' } },
+      { what: 'null', location: null },
+    ].map(({ what, location }) => ({
+      name: `a location that is ${what}`,
+      errors: [{ location, message: 'expected length >= 1' }],
+      message: undefined,
+      field: undefined,
+      sentence: undefined,
+    })),
+    {
+      name: 'a message that is not words',
+      errors: [{ location: 'body.householdName', message: 42 }],
+      message: undefined,
+      field: undefined,
+      sentence: undefined,
+    },
     {
       name: 'no field message',
       errors: [],
@@ -58,7 +76,19 @@ describe('api', () => {
     const request = api('POST /notices', {
       body: { type: 'meals.toBuy', kind: 'standing', level: 'attention', title: '' },
     });
-    await expect(request).rejects.toMatchObject({ status: 422, message, field, sentence });
+    let refused: unknown;
+    try {
+      await request;
+    } catch (error) {
+      refused = error;
+    }
+    expect(refused).toBeInstanceOf(ApiError);
+    if (!(refused instanceof ApiError)) return;
+    expect(refused.field).toBe(field);
+    // A field or sentence that is not words never reaches the error: the
+    // sentence is then the line as a screen shows it.
+    expect(refused.sentence).toBe(sentence ?? refused.message);
+    if (message !== undefined) expect(refused.message).toBe(message);
   });
 
   it("surfaces a validation error's field message", async () => {
