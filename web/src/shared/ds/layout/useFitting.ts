@@ -48,6 +48,7 @@ export function useFitting<Element extends HTMLElement>(
   // What is drawn changed: start again, measuring everything.
   const fit: Fit = state.signature === signature ? state : { signature, level: 0, shown: null };
   const size = useRef('');
+  const firstEnd = useRef(0);
   useLayoutEffect(() => {
     const box = reference.current;
     if (!box) return undefined;
@@ -99,13 +100,10 @@ export function useFitting<Element extends HTMLElement>(
     if (isBoxed && last && fitting < things.length && fit.level === levels - 1) {
       box.dataset['need'] = String(Math.ceil(last.getBoundingClientRect().bottom - top - room));
     } else if (fitting === things.length) delete box.dataset['need'];
-    // How much taller it must be to show even its first thing (data-first, in
-    // px), when it shows none: a fitted board then draws the tile at a taller
-    // size it offers, where one keeps the pages (planBoard's floors).
+    // Where the first thing ends, for data-first once the line is checked below.
     const first = things[0];
-    if (isBoxed && first && fitting === 0 && fit.level === levels - 1) {
-      box.dataset['first'] = String(Math.ceil(first.getBoundingClientRect().bottom - top - room));
-    } else if (fitting > 0) delete box.dataset['first'];
+    firstEnd.current =
+      first && fit.level === levels - 1 ? first.getBoundingClientRect().bottom - top : 0;
     if (fitting === things.length) setFit({ signature, level: fit.level, shown: things.length });
     else if (fit.level < levels - 1) setFit({ signature, level: fit.level + 1, shown: null });
     // The most that fit are shown, then the "+N more" line is drawn and checked below.
@@ -141,8 +139,21 @@ export function useFitting<Element extends HTMLElement>(
     const isLastWhole = !last || isUnsized || last.getBoundingClientRect().bottom - top <= room + 1;
     const isRoomy =
       isLastWhole && (!line || isUnsized || line.getBoundingClientRect().bottom <= foot + 1);
+    const isSettled = isRoomy || shown <= least;
+    // How much taller the list must be to show its first thing and the line
+    // under it (data-first, in px), when it settles on none: a fitted board
+    // then draws the tile at a taller size it offers, where one keeps the
+    // pages (planBoard's floors). The line counts: a first row that fits only
+    // without it is still not shown.
+    if (isBoxed && isSettled && shown === 0 && line && firstEnd.current > 0) {
+      // The gap and the line are what sits under the rows box; the list's foot is the room.
+      const under = line.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+      const lack = Math.ceil(firstEnd.current + under - (foot - top));
+      if (lack > 0) box.dataset['first'] = String(lack);
+      else delete box.dataset['first'];
+    } else if (isSettled) delete box.dataset['first'];
     setFit(
-      isRoomy || shown <= least
+      isSettled
         ? { signature, level, shown, isChecked: true }
         : { signature, level, shown: shown - 1 },
     );

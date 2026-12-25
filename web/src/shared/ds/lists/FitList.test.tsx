@@ -124,11 +124,14 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     expect(screen.getByRole('list', { name: 'The list' }).dataset['need']).toBe(need);
   });
 
-  // What it lacks to show even its first row, only when it shows none: a fitted
-  // board then draws the tile at a taller size it offers (planBoard's floors).
+  // What it lacks to show even its first row and the line under it, only when
+  // it shows none: a fitted board then draws the tile at a taller size it
+  // offers (planBoard's floors). A first row that fits only without the line
+  // still asks.
   it.each([
-    { room: 0, first: '40' },
-    { room: line, first: '16' },
+    { room: 0, first: String(row + gap + line) },
+    { room: line, first: String(row + gap) },
+    { room: row + gap, first: String(line) },
     { room: twoRows, first: undefined },
   ])('in $room says it lacks $first px for its first row', ({ room, first }) => {
     layout(room);
