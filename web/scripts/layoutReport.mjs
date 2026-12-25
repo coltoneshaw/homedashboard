@@ -119,6 +119,23 @@ const outDir = opt('out', 'LAYOUT_OUT', 'layout-report');
 const strict = flags.get('strict') === 'true';
 
 /**
+Runs a script in the page, and gives up on it after a minute: a page that
+never answers is listed as not measured, and the run goes on to the next.
+*/
+const PAGE_WAIT_MS = 60_000;
+function inPage(page, script) {
+  let timer;
+  const late = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`no answer from the page after ${PAGE_WAIT_MS / 1000} s`));
+    }, PAGE_WAIT_MS);
+  });
+  return Promise.race([page.evaluate(script), late]).finally(() => {
+    clearTimeout(timer);
+  });
+}
+
+/**
 Throws when the page shows the app's error screen (ErrorBoundary) instead of
 itself, so the page is listed as not drawn rather than counted as clean.
 */
@@ -428,7 +445,7 @@ const browser = await chromium.launch();
       tile('unmarked', `<button><p ${clamp}>${words}</p></button>`),
     ].join(''),
   );
-  const { faults } = await page.evaluate(measure);
+  const { faults } = await inPage(page, measure);
   await page.close();
   const cut = (id) => faults.some((f) => f.tile.includes(id) && f.fault.startsWith('truncated'));
   const expected = { plain: true, button: false, pressable: false, unmarked: true };
@@ -469,7 +486,7 @@ const browser = await chromium.launch();
       ),
     ].join(''),
   );
-  const { faults } = await page.evaluate(measure);
+  const { faults } = await inPage(page, measure);
   await page.close();
   const has = (id, kind) => faults.some((f) => f.tile.includes(id) && f.fault.startsWith(kind));
   const expected = [
@@ -506,7 +523,7 @@ const browser = await chromium.launch();
       `<div class="t_tile_1" style="position:absolute;top:400px;height:280px;width:400px"><div><p>under</p></div></div>` +
       `</div><nav aria-label="Screens" style="position:fixed;left:0;right:0;bottom:0;height:100px"></nav></body>`,
   );
-  const { faults } = await page.evaluate(measureFold);
+  const { faults } = await inPage(page, measureFold);
   await page.close();
   const has = (id) =>
     faults.some((f) => f.tile.includes(id) && f.fault.startsWith('foot under the dock'));
@@ -556,15 +573,17 @@ try {
     const page = await context.newPage();
     for (const path of pages) {
       try {
+        console.error(`${String(width)} ${path}`);
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
         await page.waitForTimeout(1000);
         await mustRender(page);
         // Two frames more, so what is measured is what was laid out after the last change.
-        await page.evaluate(
+        await inPage(
+          page,
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
         );
-        const found = await page.evaluate(measure);
-        for (const f of await page.evaluate(measureDock)) found.faults.push(f);
+        const found = await inPage(page, measure);
+        for (const f of await inPage(page, measureDock)) found.faults.push(f);
         if (found.tiles === 0) {
           // A page with no tiles can still scroll sideways.
           const sideways = found.faults.filter((f) => f.tile === '(page)');
@@ -589,7 +608,7 @@ try {
           await shortPage.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
           await shortPage.waitForTimeout(300);
           await mustRender(shortPage);
-          for (const f of await shortPage.evaluate(measureDock)) {
+          for (const f of await inPage(shortPage, measureDock)) {
             rows.push({ page: path, width, ...f, fault: `${f.fault} (height ${height})` });
           }
         } catch (error) {
@@ -611,18 +630,20 @@ try {
     const page = await context.newPage();
     for (const path of pages) {
       try {
+        console.error(`${String(width)}x${String(height)} ${path}`);
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
         await page.waitForTimeout(1000);
         await mustRender(page);
         // Two frames more, so what is measured is what was laid out after the last change.
-        await page.evaluate(
+        await inPage(
+          page,
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
         );
         // A tile's own content cut by its edge at rest is a fault here too.
-        const found = await page.evaluate(measure);
-        for (const f of await page.evaluate(measureDock)) found.faults.push(f);
+        const found = await inPage(page, measure);
+        for (const f of await inPage(page, measureDock)) found.faults.push(f);
         if (fitsWindow(width, height)) {
-          const fold = await page.evaluate(measureFold);
+          const fold = await inPage(page, measureFold);
           for (const f of fold.faults) found.faults.push(f);
           for (const n of fold.notes ?? [])
             notes.push({ page: path, width: `${width}x${height}`, ...n });
