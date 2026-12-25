@@ -89,7 +89,12 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
           // Read on: the words read, so the row is not also a button that plans. It is drawn the
           // same, so nothing moves.
           if (onPlanDay && (!dinner || day.canChange) && isReadable(reading, says)) {
-            return <UnstyledButton component="div">{row}</UnstyledButton>;
+            // A button is as wide as its words; a div is as wide as the tile, so it is told to be a button's width.
+            return (
+              <UnstyledButton component="div" w="fit-content" maw="100%">
+                {row}
+              </UnstyledButton>
+            );
           }
           return onPlanDay && (!dinner || day.canChange) ? (
             <UnstyledButton
