@@ -112,6 +112,7 @@ answers.
 | Quiet (gray)         | there, and not in use; not yours to press     | the theme's dimmed text                      | `tone="quiet"`, a soft `IconButton` at rest, a locked `TickRow` (faded to 0.8, with a lock) |
 | Done (gray, lighter) | finished                                      | tokens, `surfaces.*.done`                    | a done `TickRow`                                                                            |
 | A person's           | theirs                                        | `personColours`, picked in Admin, People     | `personColor`, `PersonAvatar`                                                               |
+| Plate paint          | nothing: a plate's weight, as in a gym        | tokens, fixed on every theme                 | `Barbell` only                                                                              |
 
 - **A person's color is one of a list, and theirs alone.** `personColours`
   in `theme/tokens.ts` is every color a person can be. They are pale, and
@@ -366,7 +367,7 @@ shows where the flow is ("Step 2 of 5") and is not a tab list.
 
 ## Barbell
 
-`Barbell` draws a loaded bar from the front: the plates of one side, heaviest first, as thin discs seen edge on, mirrored on the other side, the heaviest by the collar, in the theme's active color. A plate is as tall as its share of `tallest` (45 for pounds, 20 for kilograms) and never shorter than a quarter. One line under the bar says what is on it ("45 · 10 · 5 · 2.5 each side · bar 45"); empty plates say the bar alone. The caller (the server) works out the plates; the part never adds them up. Screen readers hear one sentence; with numbers hidden the line goes and the drawing stays.
+`Barbell` draws one side of a loaded bar from the front: the shaft, the stop, the plates heaviest first by the collar, each the same thin width and a little shorter as they get lighter, and the sleeve end with the bar's weight on it. Each plate is painted by its weight with fixed colors from `platePaint` in `theme/tokens.ts`, the same on every theme because the plates in a gym are; a pale plate gets the theme's edge. Every plate prints its number at every size. `isFilling` makes it stand as tall as its parent. The caller (the server) works out the plates; the part never adds them up. Screen readers hear one sentence; with numbers hidden every number goes and the drawing stays.
 
 ## DotLine
 
