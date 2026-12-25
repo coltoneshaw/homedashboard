@@ -73,7 +73,7 @@ function FittedDays({
 }) {
   const cards = Children.toArray(children);
   const signature = cards.map((card) => (isValidElement(card) ? String(card.key) : '')).join('|');
-  const { ref, shown } = useFitting<HTMLDivElement>(1, signature, true, true);
+  const { ref, shown, isChecked } = useFitting<HTMLDivElement>(1, signature, true, true);
   useFloor(ref, shown === null, signature, DAYS_LEAST);
   const count = shown ?? cards.length;
   const from = Math.max(0, keep);
@@ -92,9 +92,9 @@ function FittedDays({
         role="list"
         aria-label={label}
         className={`${pick(fit, 'room')} ${pick(classes, 'days')}`}
-        // Once the fit is measured the cards may stretch to the tile's rows; never while
-        // they are measured, so the stretch is not counted as need.
-        data-fill={shown === null ? undefined : ''}
+        // Once the fit and its "+N more" line are checked the cards may stretch to the
+        // tile's rows; never while measured, so the stretch is not counted as need.
+        data-fill={isChecked ? '' : undefined}
       >
         {drawn.map((card, at) => (
           <Box
