@@ -3,6 +3,8 @@ import { ApiError } from '@/lib/api';
 import type { BoardItem, Schedule } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 import { useResetBoard, useSaveBoard, useSaveBoardAs, useSavedBoard } from './useSavedBoard';
+import { offeredSizes } from './nearestSize';
+import { useRegistry } from './registry';
 import type { Placement } from './widget';
 
 /**
@@ -296,6 +298,7 @@ export function useBoardLayout(
     grid: startingGrid,
   }: LayoutOptions,
 ): BoardLayout {
+  const registry = useRegistry();
   const here = useSyncExternalStore(subscribe, () => state.stored[key]);
   const saved = useSavedBoard(key);
   const template = useSavedBoard(startsFrom ?? key, { isWanted: startsFrom !== undefined });
@@ -323,8 +326,11 @@ export function useBoardLayout(
   const arranged = follows ? following(inForce.items, follows) : keeping(inForce.items, keeps);
   // While a change of this screen's is held, it is the whole board as drawn: nothing is added to it.
   const current = isGone ? arranged.filter((placement) => !isGone(placement)) : arranged;
-  const items =
+  const newest =
     there && here === undefined ? withNewer(current, added, saved.data?.savedAt) : current;
+  // What is drawn is what a write saves: a size its widget no longer offers is the nearest offered
+  // one (`offeredSizes`) in both, and the saved layout is only rewritten when a parent arranges.
+  const items = offeredSizes(newest, (widget) => registry.widget(widget)?.sizes);
   const isKept = (id: string) => !follows && keeps.some((placement) => placement.id === id);
   const { grid, schedule } = inForce;
   const failed = save.error ?? saveAs.error ?? reset.error;
