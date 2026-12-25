@@ -3,7 +3,6 @@ import { longDay, shortDay, weekdayShort } from '@/lib/dates';
 import { WidgetTile } from '@/shared/board';
 import { BigNumber, pick, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
-import { QueryState } from '@/shared/ui/QueryState';
 import { useGoalList } from './api/useGoalList';
 import classes from './DatesTile.module.css';
 import { Fit } from './Fit';
@@ -22,7 +21,7 @@ function weekdayDay(day: string): string {
 
 function DatesView({ items, size }: { items: readonly DateItem[]; size: TileSize }) {
   const [first, second, ...rest] = items;
-  if (!first) return <Text tone="quiet">Nothing coming up</Text>;
+  if (!first) return null;
   const head = (
     <Stack gap="xs" miw={0}>
       <BigNumber big={String(first.daysLeft)} small={first.daysLeft === 1 ? 'sleep' : 'sleeps'} />
@@ -108,10 +107,13 @@ What is coming up: the soonest date in sleeps, and when wide the next dates with
 export function DatesTile({ size }: { size: TileSize }) {
   const goals = useGoalList({ state: 'active' });
   return (
-    <WidgetTile label="Coming up">
-      <QueryState query={goals} errorTitle="Could not load the dates">
-        {(list) => <DatesView items={datesOf(list.goals)} size={size} />}
-      </QueryState>
+    <WidgetTile
+      label="Coming up"
+      query={goals}
+      isEmpty={(list) => datesOf(list.goals).length === 0}
+      emptyTitle="Nothing coming up"
+    >
+      {(list) => <DatesView items={datesOf(list.goals)} size={size} />}
     </WidgetTile>
   );
 }

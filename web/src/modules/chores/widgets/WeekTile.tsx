@@ -267,7 +267,7 @@ export function WeekTile({ size }: Pick<WidgetProperties<unknown>, 'size'>) {
       {(board) =>
         board.family.dueSoFar === 0 && board.people.length === 0 ? (
           <Tile label="Jobs this week">
-            <Text>No jobs this week</Text>
+            <Text tone="quiet">No jobs this week</Text>
           </Tile>
         ) : (
           <WeekView board={board} size={size} />

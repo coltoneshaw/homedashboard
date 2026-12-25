@@ -22,6 +22,7 @@ import {
   pick,
   Text,
   Title,
+  Notice,
 } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -294,7 +295,7 @@ export function VisibilityAdmin() {
         {() => (
           <>
             {things.length === 0 ? (
-              <Text tone="quiet">Nothing the dashboard keeps can be shown or hidden yet.</Text>
+              <Notice kind="empty" title="Nothing the dashboard keeps can be shown or hidden yet" />
             ) : null}
             {modules
               .filter((module) => things.some((thing) => thing.module === module.id))

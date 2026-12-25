@@ -3,7 +3,7 @@ import { useReducedMotion } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
 import type { SheetProperties } from '@/shared/board';
 import type { RewardShop } from '@/lib/wire';
-import { Sheet, SpinWheel, Text } from '@/shared/ds';
+import { Notice, Sheet, SpinWheel, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useRewardShop } from '../api/useRewardShop';
 import { BoughtLine } from './BoughtLine';
@@ -39,7 +39,7 @@ function Wheel({ shop }: { shop: RewardShop }) {
     };
   }, [turning]);
   if (prizes.length === 0) {
-    return <Text tone="quiet">Nothing is on the wheel yet.</Text>;
+    return <Notice kind="empty" title="Nothing is on the wheel yet" />;
   }
   const last = shop.lastRedemption;
   return (
