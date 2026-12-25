@@ -43,8 +43,8 @@
   flex: 1;
   box-sizing: border-box;
   height: var(--bar-height);
-  /* Past bars are a quiet fill; the latest is the active color and carries a cap in the text color, so it stands out without its color. */
-  background: var(--wall-dimmed);
+  /* Past bars are the quiet tone of an empty track (a share of the text color); the latest is the active color and carries a cap in the text color, so it stands out without its color. */
+  background: color-mix(in srgb, var(--wall-text) 18%, transparent);
   border: none;
   border-radius: var(--mantine-radius-xs) var(--mantine-radius-xs) 0 0;
 
