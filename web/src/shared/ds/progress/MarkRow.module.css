@@ -75,8 +75,8 @@
 /*
 A box whose letter would come out smaller than xs drops it and stays a plain
 filled or empty box. Em in a query is the box's own font, xs; the widths are
-where the word's size above reaches xs, by its letters (data-chars, 8 for
-any longer word).
+where the word's size above reaches xs, by its letters (data-chars, 16 for
+any longer word): about 0.78em a letter.
 */
 @container mark (width < 0.9em) {
   .word {
@@ -122,6 +122,54 @@ any longer word).
 
 @container mark (width < 6.35em) {
   .root[data-chars='8'] .word {
+    display: none;
+  }
+}
+
+@container mark (width < 7.1em) {
+  .root[data-chars='9'] .word {
+    display: none;
+  }
+}
+
+@container mark (width < 7.9em) {
+  .root[data-chars='10'] .word {
+    display: none;
+  }
+}
+
+@container mark (width < 8.7em) {
+  .root[data-chars='11'] .word {
+    display: none;
+  }
+}
+
+@container mark (width < 9.45em) {
+  .root[data-chars='12'] .word {
+    display: none;
+  }
+}
+
+@container mark (width < 10.25em) {
+  .root[data-chars='13'] .word {
+    display: none;
+  }
+}
+
+@container mark (width < 11em) {
+  .root[data-chars='14'] .word {
+    display: none;
+  }
+}
+
+@container mark (width < 11.8em) {
+  .root[data-chars='15'] .word {
+    display: none;
+  }
+}
+
+@container mark (width < 12.55em) {
+  .root[data-chars='16'] .word {
     display: none;
   }
 }
