@@ -41,8 +41,7 @@ export function offeredSizes(
   const out = items.map((placement) => {
     const offered = offeredBy(placement.widget);
     const size = offered ? nearestSize(placement.size, offered) : placement.size;
-    if (size === placement.size) return placement;
-    return { ...placement, size };
+    return size === placement.size ? placement : { ...placement, size };
   });
   return out.some((placement, at) => placement !== items[at]) ? out : items;
 }
