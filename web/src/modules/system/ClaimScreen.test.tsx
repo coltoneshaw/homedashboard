@@ -131,7 +131,7 @@ describe('the screen of a browser that is not enrolled', () => {
     renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'First time?' }));
     expect(screen.getByRole('textbox', { name: /Setup code/ })).toBeVisible();
-    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByText('Add this screen')).toBeVisible();
   });
 
@@ -143,7 +143,7 @@ describe('the screen of a browser that is not enrolled', () => {
     first.unmount();
     renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     expect(await screen.findByRole('textbox', { name: /Setup code/ })).toBeVisible();
-    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(sessionStorage.getItem('claim.firstTime')).toBeNull();
   });
 
