@@ -10,6 +10,7 @@ import { OnboardingFlow } from '@/modules/system/OnboardingFlow';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
 import {
+  IdleRoot,
   PagesKnown,
   readerOf,
   RegistryProvider,
@@ -154,7 +155,12 @@ function ModuleRoutes() {
   );
   // The enroll link's page and the status page are for a screen nobody has
   // enrolled too, which has no list of pages to wait for.
-  return isOpenToAll ? routes : <PagesKnown>{routes}</PagesKnown>;
+  return (
+    <>
+      {isOpenToAll ? routes : <PagesKnown>{routes}</PagesKnown>}
+      <IdleRoot />
+    </>
+  );
 }
 
 /**

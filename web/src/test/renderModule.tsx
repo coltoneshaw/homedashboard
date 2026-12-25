@@ -1,5 +1,5 @@
 import { Route, Routes } from 'react-router';
-import { SheetHost } from '@/shared/board';
+import { IdleRoot, SheetHost } from '@/shared/board';
 import type { Module } from '@/shared/board';
 import { renderUi } from './renderUi';
 import { refuse, stubApi } from './stubApi';
@@ -109,14 +109,17 @@ export function renderModule(
   stubApi({ ...quietServer(who, personId), ...api });
   const registered = [module, ...beside];
   return renderUi(
-    <Routes>
-      {registered.flatMap((each) =>
-        (each.routes ?? []).map((route) => (
-          <Route key={route.path} path={route.path} element={<route.Component />} />
-        )),
-      )}
-      <Route path="*" element={<p>No page of this module is at this address.</p>} />
-    </Routes>,
+    <>
+      <Routes>
+        {registered.flatMap((each) =>
+          (each.routes ?? []).map((route) => (
+            <Route key={route.path} path={route.path} element={<route.Component />} />
+          )),
+        )}
+        <Route path="*" element={<p>No page of this module is at this address.</p>} />
+      </Routes>
+      <IdleRoot />
+    </>,
     { route: at, modules: registered },
   );
 }

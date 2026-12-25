@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { NumbersHiddenContext, ReadingContext, SchemeToggle, WallScreen } from '@/shared/ds';
 import { AlertHost } from './AlertHost';
 import { HereHost } from './HereHost';
-import { IdleHost } from './idle/IdleHost';
+import { IdleSeat } from './idle/IdleSeat';
 import { LockButton } from './LockButton';
 import { UpdateButton } from './UpdateButton';
 import { LockHost } from './LockHost';
@@ -150,7 +150,7 @@ export function Screen({ children, people, ...frame }: Frame) {
           <SoundHost />
           {children}
           <SheetHost />
-          <IdleHost />
+          <IdleSeat />
           <AlertHost />
           <LockHost />
           <HereHost />
