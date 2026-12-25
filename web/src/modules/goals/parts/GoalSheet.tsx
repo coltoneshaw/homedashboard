@@ -119,6 +119,10 @@ interface GoalSheetBodyProperties {
   A goal's year, across the sheet under everything else.
   */
   year?: ReactNode;
+  /**
+  What a parent may do with a goal that follows another screen, under where its numbers stand.
+  */
+  sourceActions?: ReactNode;
 }
 
 /**
@@ -137,6 +141,7 @@ export function GoalSheetBody({
   isGateTickable = false,
   more,
   year,
+  sourceActions,
 }: GoalSheetBodyProperties) {
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
   const percent =
@@ -252,6 +257,7 @@ export function GoalSheetBody({
               ) : null}
               <Text>{about}</Text>
               <SourceLines source={goal.source} />
+              {sourceActions}
               {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
             </Stack>
             {onEdit || onEnd ? (
