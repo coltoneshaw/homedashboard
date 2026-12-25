@@ -84,7 +84,7 @@ func (s *Service) answering(ctx context.Context, film int64, fn func(context.Con
 // has it or lockWait is over. Not having it is the busy refusal; not being
 // able to ask is an error.
 func (s *Service) takeTurn(ctx context.Context, film int64) (*store.Session, error) {
-	waitCtx, cancel := context.WithTimeout(ctx, lockWait)
+	waitCtx, cancel := context.WithTimeout(ctx, s.turnWait)
 	defer cancel()
 	sess, err := s.deps.DB.Session(waitCtx, "homedashboard-movies-answer")
 	if err != nil {

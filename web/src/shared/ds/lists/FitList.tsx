@@ -18,9 +18,16 @@ interface FitListProperties<Item> {
   items: readonly Item[];
   keyOf: (item: Item) => string;
   /**
-  One row (or one card).
+  One row (or one card), drawn at `level`: 0 is the roomiest, each level after
+  it denser. With one level it is always 0.
   */
-  children: (item: Item) => ReactNode;
+  children: (item: Item, level: number) => ReactNode;
+  /**
+  How many ways a row can be drawn, roomiest first. A list that does not show
+  every row at one level is drawn at the next before a row is left out, so a
+  tile shows its rows compact (a title and a cost, no detail) rather than fewer.
+  */
+  levels?: number;
   /**
   Opens what holds every row: the tile's sheet or its full list. Without it
   "+N more" only says how many were left out.
@@ -130,6 +137,7 @@ export function FitList<Item>({
   children,
   onMore,
   isSpread = false,
+  levels = 1,
   noun,
   singular,
   isCards = false,
@@ -138,7 +146,12 @@ export function FitList<Item>({
   signature = '',
 }: FitListProperties<Item>) {
   const keys = items.map((item) => keyOf(item)).join('|');
-  const { ref, shown } = useFitting<HTMLDivElement>(1, `${keys}#${signature}`, true, true);
+  const { ref, level, shown } = useFitting<HTMLDivElement>(
+    levels,
+    `${keys}#${signature}`,
+    true,
+    true,
+  );
   const { shortBox, isShort } = useShortFirst(
     `${keys}#${signature}`,
     shown === 0 && items.length > 0,
@@ -165,7 +178,7 @@ export function FitList<Item>({
         {items.slice(0, count).map((item) => (
           <Box key={keyOf(item)} role="listitem" miw={0}>
             <InListItem value>
-              <IsRowShort value={isShort}>{children(item)}</IsRowShort>
+              <IsRowShort value={isShort}>{children(item, level)}</IsRowShort>
             </InListItem>
           </Box>
         ))}

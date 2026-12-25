@@ -67,6 +67,7 @@ export function MealsAdmin() {
               <>
                 <IconButton
                   kind="soft"
+                  isTouchSized
                   label={`Edit ${recipe.title}`}
                   onClick={() => {
                     setEditing({ id: recipe.id, title: recipe.title });
@@ -74,7 +75,7 @@ export function MealsAdmin() {
                   icon={IconPencil}
                 />
                 {recipe.editUrl ? (
-                  <TextLink href={recipe.editUrl} target="_blank" rel="noreferrer">
+                  <TextLink href={recipe.editUrl} target="_blank" rel="noreferrer" isStandalone>
                     Edit in Mealie
                   </TextLink>
                 ) : null}
@@ -109,6 +110,7 @@ export function MealsAdmin() {
               actions={(item) => (
                 <>
                   <IconButton
+                    isTouchSized
                     label={`One less ${item.name}`}
                     onClick={() => {
                       use(String(item.id));
@@ -116,6 +118,7 @@ export function MealsAdmin() {
                     icon={IconMinus}
                   />
                   <IconButton
+                    isTouchSized
                     label={`One more ${item.name}`}
                     onClick={() => {
                       more(String(item.id));

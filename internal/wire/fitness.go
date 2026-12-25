@@ -236,6 +236,13 @@ type FitnessNextLift struct {
 	IsAsPlanned    bool   `json:"isAsPlanned" doc:"Whether the last session went as planned: every planned set at its planned reps or seconds. False when never done."`
 }
 
+// FitnessComing is every session a person's plan has from today through 13
+// days on, in order, each filled for the form that logs it.
+type FitnessComing struct {
+	PersonID int64         `json:"personId"`
+	Sessions []FitnessNext `json:"sessions" doc:"In order of day; today's sessions already done are left out."`
+}
+
 // FitnessNext is the next session of a kind for a person on a day, filled
 // for the form that logs it.
 type FitnessNext struct {
