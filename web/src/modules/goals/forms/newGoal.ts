@@ -243,6 +243,30 @@ function fieldsOf(types: readonly GoalType[]): FormField<NewGoalDraft>[] {
   ];
 }
 
+/**
+The paces a goal already made may be changed to: the kind's own rhythms, narrowed
+as the server narrows them. A repeating goal takes each time or any rhythm no longer
+than its period; an open one, each time or all at once. The server still decides.
+*/
+export function rhythmsOf(type: GoalType | undefined, frame: string, period: string): string[] {
+  const own = type?.rhythms ?? [];
+  if (frame === 'open') return own.filter((rhythm) => rhythm === 'each' || rhythm === 'whole');
+  if (frame !== 'repeating') return own;
+  const order = ['day', 'week', 'month', 'quarter', 'year'];
+  return own.filter(
+    (rhythm) =>
+      rhythm === 'each' ||
+      (order.includes(rhythm) && order.indexOf(rhythm) <= order.indexOf(period)),
+  );
+}
+
+/**
+A pace as the choices of a select: each in the words the add form uses.
+*/
+export function paceChoices(allowed: readonly string[]) {
+  return choicesOf(paceLabels, allowed);
+}
+
 function choicesOf(labels: Record<string, string>, allowed: readonly string[] | undefined) {
   return Object.entries(labels)
     .filter(([value]) => allowed?.includes(value) ?? false)
