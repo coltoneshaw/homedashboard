@@ -16,6 +16,7 @@
 
   /* Each box measures itself: a tile short of height makes the boxes smaller than the row's width does. */
   container: mark / inline-size;
+  font-size: var(--mantine-font-size-xs);
   font-weight: var(--mantine-heading-font-weight);
   color: var(--mantine-color-text);
   background: var(--wall-mark-empty, var(--wall-surface));
@@ -66,27 +67,23 @@
 
 /* The letter steps down with its own box so it never touches the edge. */
 .word {
-  font-size: clamp(
-    var(--mantine-font-size-xs),
-    calc((100cqw - var(--mantine-spacing-xs)) / (var(--chars, 1) * 0.62 + 0.4)),
-    var(--mantine-font-size-sm)
-  );
+  font-size: min(var(--mantine-font-size-sm), calc(100cqw * 0.8 / (var(--chars, 1) * 0.62 + 0.1)));
   line-height: 1;
   white-space: nowrap;
 }
 
 /*
-A box too small for its letter at the smallest size drops it and stays a plain
-filled or empty box, so nothing runs out of it. A three-letter word needs a
-wider box.
+A box whose letter would be too small to read drops it and stays a plain filled
+or empty box. The box's own font is the smallest size (em in a query is the
+box's), and a three-letter word needs a wider box.
 */
-@container mark (width < 1.5em) {
+@container mark (width < 0.9em) {
   .word {
     display: none;
   }
 }
 
-@container mark (width < 1.75em) {
+@container mark (width < 1.6em) {
   .root[data-long] .word {
     display: none;
   }
