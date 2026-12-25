@@ -1,0 +1,8 @@
+/* Each card: a quiet edge, coral only when its start is close. */
+.item {
+  border-left: calc(var(--wall-border-width) * 3) solid var(--wall-border);
+}
+
+.item[data-soon] {
+  border-left-color: var(--mantine-color-coral-filled);
+}

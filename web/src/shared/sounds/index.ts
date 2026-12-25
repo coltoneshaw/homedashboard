@@ -4,7 +4,7 @@ that lets a browser play any of it. Import from here.
 */
 export { play, playBytes, unlockAudio, lockAudio, useIsUnlocked, watchAudio } from './audio';
 export type { Playing } from './audio';
-export { dueChimes, canSound } from './chimes';
+export { dueChimes, canSound, type Chime } from './chimes';
 export { useGotChimes } from './got';
 export { useTick } from './clock';
 export { CountdownRing } from './CountdownRing';

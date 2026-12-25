@@ -12,6 +12,7 @@ import { useMadeBoardDock } from './useMadeBoardDock';
 import { NumbersEye } from './NumbersEye';
 import { ParentButton } from './ParentButton';
 import { SoundChip, SoundHost } from './SoundHost';
+import { ComingUpBell } from './notifications/ComingUpBell';
 import { StaleChip } from './StaleChip';
 import type { Module } from './module';
 import { useRegistry } from './registry';
@@ -133,6 +134,7 @@ export function Screen({ children, people, ...frame }: Frame) {
           status={
             <>
               <StaleChip />
+              <ComingUpBell />
               <SoundChip />
               <ParentButton />
               <LockButton />
