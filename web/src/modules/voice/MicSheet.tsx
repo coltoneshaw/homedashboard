@@ -20,20 +20,24 @@ function sentence(error: unknown): string {
   return 'Talk could not listen.';
 }
 
-// What the reader's refusals say on the screen, by problem type.
-const READER_WORDS: Record<string, string> = {
-  voice_reader_down: 'The reader is off. Try again later.',
-  voice_reader_slow: 'The reader took too long.',
-  voice_reader_cut: 'The reader stopped partway.',
-  voice_not_understood: 'Nothing to add from that.',
-  voice_busy: 'The reader is busy. Try again in a moment.',
+// What the reader's refusals say on the screen, by problem type: the problem, then what to do.
+const READER_WORDS: Record<string, { title: string; body: string }> = {
+  voice_reader_down: { title: 'The reader is off', body: 'Try again later.' },
+  voice_reader_slow: { title: 'That took too long', body: 'Try again.' },
+  voice_reader_cut: { title: 'The reader stopped partway', body: 'Try again.' },
+  voice_not_understood: {
+    title: 'Nothing to add from that',
+    body: 'Say it another way.',
+  },
+  voice_busy: { title: 'The reader is busy', body: 'Try again in a moment.' },
 };
 
-function readerSentence(error: unknown): string {
-  if (error instanceof ApiError && error.problemType && error.problemType in READER_WORDS) {
-    return READER_WORDS[error.problemType] ?? error.message;
+function readerWords(error: unknown): { title: string; body: string } {
+  if (error instanceof ApiError && error.problemType) {
+    const words = READER_WORDS[error.problemType];
+    if (words) return words;
   }
-  return sentence(error);
+  return { title: 'Not understood', body: sentence(error) };
 }
 
 const LONGEST_SECONDS = 15;
@@ -80,7 +84,7 @@ function Mic({ onClose }: { onClose: () => void }) {
     | { name: 'working' }
     | { name: 'reading'; heard: string }
     | { name: 'heard'; heard: string; answer: VoiceProposal }
-    | { name: 'failed'; message: string; heard?: string };
+    | { name: 'failed'; title: string; message: string; heard?: string };
   const listen = useListen();
   const hear = useHear();
   const confirm = useConfirm();
@@ -130,10 +134,22 @@ function Mic({ onClose }: { onClose: () => void }) {
           setKept(placed.items.map((item) => item.isSure));
           setMoment({ name: 'heard', heard, answer: placed });
         } catch (error: unknown) {
-          if (!isStopped()) setMoment({ name: 'failed', message: readerSentence(error), heard });
+          const words = readerWords(error);
+          if (!isStopped())
+            setMoment({
+              name: 'failed',
+              title: words.title,
+              message: words.body,
+              heard,
+            });
         }
       } catch (error: unknown) {
-        if (!isStopped()) setMoment({ name: 'failed', message: sentence(error) });
+        if (!isStopped())
+          setMoment({
+            name: 'failed',
+            title: 'Not heard',
+            message: sentence(error),
+          });
       }
     };
     void run();
@@ -185,7 +201,7 @@ function Mic({ onClose }: { onClose: () => void }) {
             {`“${moment.heard}”`}
           </Text>
         ) : null}
-        <Callout kind="info" title={moment.heard ? 'Not understood' : 'Not heard'}>
+        <Callout kind="info" title={moment.title}>
           {moment.message}
         </Callout>
         <Group gap="sm" wrap="wrap">
@@ -252,7 +268,8 @@ function Mic({ onClose }: { onClose: () => void }) {
               return (
                 <TickRow
                   key={`${item.kind}-${item.summary}-${String(index)}`}
-                  label={item.summary}
+                  label={guess ? (item.fields.title ?? item.summary) : item.summary}
+                  size="lg"
                   isChoice
                   isDone={kept[index] ?? false}
                   onChange={(isOn) => {
@@ -301,9 +318,6 @@ function Mic({ onClose }: { onClose: () => void }) {
           ) : null}
           <Button size="lg" kind="quiet" onClick={again}>
             Try again
-          </Button>
-          <Button size="lg" kind="quiet" onClick={onClose}>
-            Close
           </Button>
         </Group>
       </Stack>

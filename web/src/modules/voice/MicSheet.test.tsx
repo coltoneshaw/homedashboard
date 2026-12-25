@@ -119,6 +119,8 @@ describe('Talk, the microphone', () => {
     expect(await screen.findByText('“add milk and remind Wren to feed the dog”')).toBeVisible();
     expect(screen.getByText('Wren?')).toBeVisible();
     expect(screen.getByRole('checkbox', { name: /Feed the dog/ })).not.toBeChecked();
+    expect(screen.queryByText(/for Wren/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Add 1' }));
     expect(await screen.findByText('Added grocery')).toBeVisible();
@@ -146,18 +148,20 @@ describe('Talk, the microphone', () => {
   });
 
   it.each([
-    ['voice_reader_down', 'The reader is off. Try again later.'],
-    ['voice_reader_slow', 'The reader took too long.'],
-    ['voice_reader_cut', 'The reader stopped partway.'],
-    ['voice_not_understood', 'Nothing to add from that.'],
-    ['voice_busy', 'The reader is busy. Try again in a moment.'],
-  ])('says %s in its own words, with the heard words kept', async (type, words) => {
+    ['voice_reader_down', 'The reader is off', 'Try again later.'],
+    ['voice_reader_slow', 'That took too long', 'Try again.'],
+    ['voice_reader_cut', 'The reader stopped partway', 'Try again.'],
+    ['voice_not_understood', 'Nothing to add from that', 'Say it another way.'],
+    ['voice_busy', 'The reader is busy', 'Try again in a moment.'],
+  ])('says %s as a title and what to do, with the heard words kept', async (type, title, body) => {
     show(
       () => listened,
       [],
       () => refuse(503, 'server words', { type }),
     );
-    expect(await screen.findByText(words)).toBeVisible();
+    expect(await screen.findByText(title)).toBeVisible();
+    expect(screen.getByText(body)).toBeVisible();
+    expect(screen.queryByText('Not understood')).toBeNull();
     expect(screen.getByText(`“${WORDS}”`)).toBeVisible();
   });
 
@@ -212,9 +216,7 @@ describe('Talk, the microphone', () => {
           .getAll()
           .some((write) => write.state.isPaused),
       ).toBe(false);
-      await user.click(
-        within(screen.getByRole('dialog')).getByText('Close', { selector: 'button *' }),
-      );
+      await user.click(screen.getByRole('button', { name: 'Close' }));
       const before = sent;
       onlineManager.setOnline(true);
       await waitFor(() => {
