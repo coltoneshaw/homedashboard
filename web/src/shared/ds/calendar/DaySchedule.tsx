@@ -100,7 +100,7 @@ function Edge({ word, events, onPress }: { word: string; events: number; onPress
         <Text size="sm" tone="quiet">
           {word}
         </Text>
-        <Indicator inline color="coral" label={events} disabled={events <= 0} size={20}>
+        <Indicator inline color="coral" label={events} disabled={events <= 0}>
           <span className={pick(classes, 'edgeEnd')} />
         </Indicator>
       </Panel>
