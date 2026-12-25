@@ -1,0 +1,4 @@
+/* A dinner name breaks anywhere rather than push the row wider. */
+.name {
+  overflow-wrap: anywhere;
+}

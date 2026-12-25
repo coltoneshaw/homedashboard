@@ -1,0 +1,20 @@
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The drawing's main shapes: the text color of whatever it sits on, at 8%. A group, so shapes that touch do not darken each other. */
+.rim {
+  fill: currentcolor;
+  opacity: 0.08;
+}
+
+/* The question mark's curl is a thick round line. */
+.curl {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

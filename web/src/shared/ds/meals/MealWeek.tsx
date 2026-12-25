@@ -10,6 +10,7 @@ import { pick } from '../internal/pick';
 import { FitList } from '../lists/FitList';
 import { Tile } from '../layout/Tile';
 import press from '../internal/press.module.css';
+import classes from './MealWeek.module.css';
 
 interface MealDay {
   date: string;
@@ -78,7 +79,7 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
                   kind="strong"
                   flex="1 1 9ch"
                   miw={0}
-                  style={{ overflowWrap: 'anywhere' }}
+                  className={pick(classes, 'name')}
                   {...(dinner ? {} : { c: 'dimmed' })}
                 >
                   {dinner ? (

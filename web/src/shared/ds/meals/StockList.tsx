@@ -1,4 +1,4 @@
-import { Box, Group, Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { IconMinus, IconPlus } from '@tabler/icons-react';
 import { Badge } from '../base/Badge';
 import { IconButton } from '../base/IconButton';
@@ -10,7 +10,6 @@ import { MoreLine } from '../layout/MoreLine';
 import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
 import classes from '../layout/fit.module.css';
-import { StockAdder } from './StockAdder';
 
 interface StockItem {
   id: string;
@@ -37,9 +36,9 @@ interface StockListProperties {
   */
   onMore?: (id: string) => void;
   /**
-  Adds something by name. With it, the list offers to add one.
+  Opens adding a meal we have. With it, the tile's head has a "+".
   */
-  onAdd?: (name: string) => void;
+  onAdd?: () => void;
   /**
   Opens the full inventory.
   */
@@ -81,6 +80,13 @@ export function StockList({
       isGrowing={isGrowing}
       {...(hint ? { hint } : {})}
       {...(onOpen ? { onOpen } : {})}
+      {...(onAdd
+        ? {
+            actions: (
+              <IconButton kind="soft" label="Add a meal we have" icon={IconPlus} onClick={onAdd} />
+            ),
+          }
+        : {})}
     >
       {items.length === 0 ? (
         <Notice kind="empty" title="Nothing here" />
@@ -125,11 +131,6 @@ export function StockList({
           ) : null}
         </Stack>
       )}
-      {onAdd ? (
-        <Box mt="auto">
-          <StockAdder onAdd={onAdd} />
-        </Box>
-      ) : null}
     </Tile>
   );
 }

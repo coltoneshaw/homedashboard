@@ -57,7 +57,7 @@ export const dinnerCardsWidget = defineWidget({
 export const groceriesWidget = defineWidget({
   id: 'meals.groceries',
   name: 'Grocery list',
-  sizes: ['4x2', '3x2', '2x2', '2x3', '6x2'],
+  sizes: ['4x2', '4x1', '3x2', '2x2', '2x3', '6x2'],
   parse: noSettings,
   reads: () => [tileRead(groceriesQuery())],
   Component: GroceriesTile,

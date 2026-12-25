@@ -54,21 +54,11 @@ It is one set of parts moved about, so the same things show at every size.
   align-self: end;
   min-width: 0;
   /* The same room above the last row on every card. */
-  padding-top: var(--mantine-spacing-xs);
-}
-
-/* A day with no dinner has no picture: its words, then the way to pick one. */
-.empty {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    'day'
-    'words'
-    'meta';
-  grid-template-rows: auto 1fr auto;
+  padding-top: calc(var(--mantine-spacing-xs) * 0.6);
 }
 
 @container week (max-width: 47.49em) {
-  .card:not(.empty) {
+  .card {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     grid-template-areas:
       'picture day'
@@ -79,7 +69,7 @@ It is one set of parts moved about, so the same things show at every size.
 }
 
 @container week (max-width: 35.99em) {
-  .card:not(.empty) {
+  .card {
     grid-template-columns: calc(var(--mantine-spacing-xl) * 2.7) minmax(0, 1fr);
     column-gap: var(--mantine-spacing-sm);
   }
@@ -90,17 +80,14 @@ It is one set of parts moved about, so the same things show at every size.
 }
 
 @container week (max-width: 47.49em) {
-  .card:not(.empty) .picture > * {
+  .card .picture > * {
     aspect-ratio: 1 / 1;
   }
 }
 
-/* In a tile of fixed height a day with no dinner is a card like the rest, its button in the middle. */
-[data-fits] .card.empty {
-  grid-template-rows: auto auto 1fr;
-}
-
-[data-fits] .card.empty .meta {
-  align-self: center;
-  justify-content: center;
+/* The roomy card's picture is 3:2, a little shorter, so the week fits two board rows. */
+@container week (min-width: 47.5em) {
+  .card .picture > * {
+    aspect-ratio: 3 / 2;
+  }
 }

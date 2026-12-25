@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderUi';
@@ -55,6 +55,23 @@ describe('MealsPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Use one Chicken soup' }));
     await waitFor(() => {
       expect(screen.queryByText('Chicken soup')).not.toBeInTheDocument();
+    });
+  });
+
+  it('adds a meal we have from the + in the stock tile', async () => {
+    const sent: unknown[] = [];
+    show({
+      'POST /meals/stock': ({ body }) => {
+        sent.push(body);
+        return mealStockItem({ id: 9, name: body.name, count: 1 });
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a meal we have' }));
+    const form = await screen.findByRole('dialog', { name: 'Add a meal we have' });
+    await userEvent.type(within(form).getByRole('textbox', { name: /Meal we have/ }), 'Lasagna');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ name: 'Lasagna', isMeal: true }]);
     });
   });
 });

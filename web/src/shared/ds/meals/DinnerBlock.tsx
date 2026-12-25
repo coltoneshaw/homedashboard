@@ -131,11 +131,7 @@ export function DinnerBlock({
       <Group gap="lg" wrap="nowrap" align="stretch" flex={1} mih={0}>
         {title ? (
           <Box className={pick(classes, 'photo')}>
-            <MealPicture
-              title={photo?.alt ?? title}
-              {...(photo ? { src: photo.src } : {})}
-              color="sun"
-            />
+            <MealPicture title={photo?.alt ?? title} {...(photo ? { src: photo.src } : {})} />
           </Box>
         ) : null}
         <Stack gap="sm" flex={1} mih={0} miw={0} ref={columnReference}>
