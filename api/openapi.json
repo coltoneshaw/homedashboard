@@ -8520,6 +8520,68 @@
         ],
         "type": "object"
       },
+      "MoneyAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "balanceCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isOwed": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "checking",
+              "savings",
+              "cash",
+              "credit_card",
+              "line_of_credit",
+              "mortgage",
+              "loan",
+              "investment",
+              "other_asset",
+              "other_liability"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "onBudget": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "isOwed",
+          "onBudget"
+        ],
+        "type": "object"
+      },
+      "MoneyAccounts": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyAccount"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isMoreForParents": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accounts",
+          "isMoreForParents"
+        ],
+        "type": "object"
+      },
       "MoneyAmounts": {
         "additionalProperties": false,
         "properties": {
@@ -21777,6 +21839,50 @@
         "x-topics": [
           "modules"
         ]
+      }
+    },
+    "/money/accounts": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach open account by name and kind, and whether it is money owed. A reader is sent only the accounts a parent has given them (Admin, Visibility; closed until then), with isMoreForParents when one was left out. The balance, in whole cents, only to a parent. An account number is never sent.",
+        "operationId": "get-money-accounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyAccounts"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The budget's open accounts",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
       }
     },
     "/money/budget": {
