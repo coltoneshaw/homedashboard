@@ -12,6 +12,7 @@ import {
   goalTrack,
   goalUnit,
 } from '@/test/wireFixtures';
+import type { TileSize } from '@/shared/ds';
 import { parseAllGoals } from '../widgets/allWidget';
 import { ActivityTile } from './ActivityTile';
 import { AllGoalsTile, AllGoalsView } from './AllGoalsTile';
@@ -50,10 +51,14 @@ const money = goal({
   ],
 });
 
+function EveryGoalTile({ size }: { settings: Record<string, never>; size: TileSize }) {
+  return <AllGoalsTile settings={{ module: '' }} size={size} />;
+}
+
 describe('the goal list tiles', () => {
   it.each([
-    ['Our goals', '2x1', AllGoalsTile, 'Read twelve books'],
-    ['Our goals', '2x2', AllGoalsTile, 'Walk three times a week'],
+    ['Our goals', '2x1', EveryGoalTile, 'Read twelve books'],
+    ['Our goals', '2x2', EveryGoalTile, 'Walk three times a week'],
     ['Still to do', '1x1', DueTile, 'still to do'],
     ['Still to do', '2x1', DueTile, 'Read twelve books'],
     ['Still to do', '2x2', DueTile, 'By Dec 31'],
