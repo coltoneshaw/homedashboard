@@ -69,6 +69,22 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     },
   );
 
+  // Spread over its room, it keeps the same whole rows and the same line: the
+  // spread only places the rows that were kept.
+  it.each(cases)(
+    'spread, $list in $room shows $shown.length rows and "$line"',
+    ({ list, items, room, shown, line: words }) => {
+      layout(room);
+      renderUi(
+        <FitList label="The list" noun={list} items={items} keyOf={(item) => item} isSpread>
+          {(item) => <Text>{item}</Text>}
+        </FitList>,
+      );
+      expectList(shown, words);
+      expect(screen.getByRole('list', { name: 'The list' })).toHaveAttribute('data-spread', 'true');
+    },
+  );
+
   // What it lacks to show every row, measured with every row drawn and no
   // line, so a tile on a fitted board can take the rows that cover it.
   it.each([
