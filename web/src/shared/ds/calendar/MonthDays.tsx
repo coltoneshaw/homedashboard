@@ -1,3 +1,4 @@
+import { useLayoutEffect, useState } from 'react';
 import { Box, Popover, Stack, UnstyledButton } from '@mantine/core';
 import { shortDay, WEEKDAYS } from '@/lib/dates';
 import { Text } from '../base/Text';
@@ -81,7 +82,25 @@ function Day({
     `${day.date}|${lines.map((line) => line.id).join('|')}`,
     false,
   );
-  const count = shown ?? lines.length;
+  // A second line whose words would be cut by an ellipsis is left to "+N more".
+  const [cap, setCap] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (shown === null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the cut is only known after the lines are drawn
+      setCap(null);
+      return;
+    }
+    const drawn = [...(ref.current?.children ?? [])];
+    const cut = drawn.findIndex(
+      (line, index) =>
+        index > 0 &&
+        [...line.querySelectorAll('*')].some(
+          (element) => element.scrollWidth > element.clientWidth,
+        ),
+    );
+    setCap(cut === -1 ? null : cut);
+  }, [shown, ref]);
+  const count = Math.min(shown ?? lines.length, cap ?? lines.length);
   const more = lines.length - count;
   const head = (
     <>

@@ -1,6 +1,6 @@
 /* The one line a kid reads from across the room: big, but a long title wraps whole lines and ends in an ellipsis. */
 .huge {
-  font-size: min(var(--mantine-h1-font-size), 8vw);
+  font-size: min(var(--mantine-h1-font-size), 8vw, 5vh);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
