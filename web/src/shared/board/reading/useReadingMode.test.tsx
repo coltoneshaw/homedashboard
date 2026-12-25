@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { qk } from '@/lib/queryKeys';
-import { ReadHere, ReadingContext } from '@/shared/ds';
+import { ReadWords, ReadingContext } from '@/shared/ds';
 import { renderUi } from '@/test/renderUi';
 import { stubApi } from '@/test/stubApi';
 import { session } from '@/test/wireFixtures';
@@ -43,8 +43,12 @@ function Screen() {
           Read to me
         </button>
       ) : null}
-      <ReadHere says="Two jobs left today." name="Chores" />
-      <ReadHere says="Pasta for dinner." name="Dinner" />
+      <ReadWords says="Two jobs left today." name="Chores">
+        Two jobs left
+      </ReadWords>
+      <ReadWords says="Pasta for dinner." name="Dinner">
+        Pasta
+      </ReadWords>
       <Link to="/elsewhere">Go</Link>
       <Link to="/?sheet=log">Sheet</Link>
     </ReadingContext>
@@ -132,12 +136,14 @@ describe('reading mode', () => {
     serve();
     draw(fakeSpeaker().speaker);
     await readButton();
-    expect(screen.queryByRole('button', { name: /^Read (Chores|Dinner)/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Read aloud: (Chores|Dinner)/ }),
+    ).not.toBeInTheDocument();
     await userEvent.click(await readButton());
-    expect(screen.getByRole('button', { name: 'Read Chores' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Read Dinner' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Read aloud: Dinner' })).toBeInTheDocument();
     await userEvent.click(await readButton());
-    expect(screen.queryByRole('button', { name: 'Read Chores' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Read aloud: Chores' })).not.toBeInTheDocument();
   });
 
   it('says nothing on Read, one sentence on a press, and stops the first for the next', async () => {
@@ -146,9 +152,9 @@ describe('reading mode', () => {
     draw(speaker);
     await userEvent.click(await readButton());
     expect(said).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: 'Read Chores' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Read aloud: Chores' }));
     const before = stops();
-    await userEvent.click(screen.getByRole('button', { name: 'Read Dinner' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Read aloud: Dinner' }));
     expect(said).toEqual(['Two jobs left today.', 'Pasta for dinner.']);
     expect(stops()).toBeGreaterThan(before);
   });
@@ -176,12 +182,12 @@ describe('reading mode', () => {
     serve();
     draw(speaker);
     await userEvent.click(await readButton());
-    await userEvent.click(screen.getByRole('button', { name: 'Read Chores' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Read aloud: Chores' }));
     const before = stops();
     await end();
     expect(said).toEqual(['Two jobs left today.']);
     expect(stops()).toBeGreaterThan(before);
-    expect(screen.queryByRole('button', { name: 'Read Chores' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Read aloud: Chores' })).not.toBeInTheDocument();
     expect(await readButton()).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -190,12 +196,12 @@ describe('reading mode', () => {
     const { speaker } = fakeSpeaker();
     const { client } = draw(speaker);
     await userEvent.click(await screen.findByRole('button', { name: 'Read to me' }));
-    expect(screen.getByRole('button', { name: 'Read Chores' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeInTheDocument();
     act(() => {
       client.setQueryData(qk.session.all(), session({ kind: 'pin', personId: 2, role: 'kid' }));
     });
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Read Chores' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Read aloud: Chores' })).not.toBeInTheDocument();
     });
   });
 
@@ -204,14 +210,17 @@ describe('reading mode', () => {
     serve();
     draw(speaker);
     await userEvent.click(await readButton());
-    await userEvent.click(screen.getByRole('button', { name: 'Read Chores' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Read aloud: Chores' }));
     expect(said).toEqual(['Two jobs left today.']);
-    expect(screen.getByRole('button', { name: 'Read Chores' })).not.toHaveAttribute('aria-pressed');
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     // Heard by a screen reader as a status, seen as a quiet label; never an alert or a dialog.
     expect(screen.getByRole('status')).toHaveTextContent('The voice is not answering.');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Read Chores' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeEnabled();
     // Only the speaker that was tapped says it.
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
@@ -219,7 +228,7 @@ describe('reading mode', () => {
   it.each([
     {
       what: 'the next tap',
-      go: async () => userEvent.click(screen.getByRole('button', { name: 'Read Dinner' })),
+      go: async () => userEvent.click(screen.getByRole('button', { name: 'Read aloud: Dinner' })),
     },
     {
       what: 'the page changing',
@@ -234,7 +243,7 @@ describe('reading mode', () => {
     serve();
     draw(speaker);
     await userEvent.click(await readButton());
-    await userEvent.click(screen.getByRole('button', { name: 'Read Chores' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Read aloud: Chores' }));
     expect(screen.getByRole('status')).toHaveTextContent('No: Two jobs left today.');
     await go();
     expect(screen.queryByText('No: Two jobs left today.')).not.toBeInTheDocument();
@@ -250,16 +259,16 @@ describe('reading mode', () => {
     draw(speaker);
     const user = userEvent.setup({ advanceTimers: (step) => vi.advanceTimersByTime(step) });
     await user.click(await readButton());
-    await user.click(screen.getByRole('button', { name: 'Read Chores' }));
-    expect(screen.getByRole('button', { name: 'Read Chores' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Read aloud: Chores' }));
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeDisabled();
     act(() => {
       vi.advanceTimersByTime(ms - 1000);
     });
-    expect(screen.getByRole('button', { name: 'Read Chores' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeDisabled();
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(screen.getByRole('button', { name: 'Read Chores' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeEnabled();
     expect(said).toEqual(['Two jobs left today.']);
   });
 });

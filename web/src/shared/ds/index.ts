@@ -29,7 +29,7 @@ export type { FormField } from './base/Form';
 export { Icon } from './base/Icon';
 export type { IconPicture } from './base/Icon';
 export { IconButton } from './base/IconButton';
-export { ReadHere } from './base/Reading';
+export { ReadWords } from './base/Reading';
 export { ReadingContext } from './base/readingContext';
 export type { Reading } from './base/readingContext';
 export { NumberField } from './base/NumberField';

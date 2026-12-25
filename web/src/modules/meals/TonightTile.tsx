@@ -44,7 +44,6 @@ export function TonightTile() {
           if (!tonight?.planned) {
             return (
               <DinnerBlock
-                says="Dinner is not planned yet."
                 {...(canPlan && {
                   onPlan: () => {
                     setPlanning(true);

@@ -1,6 +1,9 @@
 import { Box, Group, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { isDay, weekdayName } from '@/lib/dates';
 import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
+import { ReadWords } from '../base/Reading';
+import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
@@ -46,6 +49,7 @@ marked in yellow. Anything to do ahead of a dinner belongs in the calendar,
 not here. A day with nothing planned is a dashed row, and tapping it plans one.
 */
 export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties) {
+  const reading = useReading();
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
     days.map((day) => `${day.date}${day.dinner?.title ?? ''}`).join('|'),
@@ -56,6 +60,8 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
       <Stack gap="xs" ref={ref} className={pick(classes, 'room')}>
         {days.slice(0, count).map((day) => {
           const { dinner } = day;
+          const dayName = isDay(day.date) ? weekdayName(day.date) : day.weekday;
+          const says = dinner ? `On ${dayName}, dinner is ${dinner.title}.` : undefined;
           const row = (
             <Panel
               kind={dinner ? (day.isToday ? 'accent' : 'lane') : 'dashed'}
@@ -68,12 +74,19 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
                   {day.weekday}
                 </Title>
                 <Text kind="strong" flex={1} miw={0} {...(dinner ? {} : { c: 'dimmed' })}>
-                  {dinner?.title ?? 'Not planned'}
+                  {dinner ? (
+                    <ReadWords says={says} name={`${dayName}: ${dinner.title}`}>
+                      {dinner.title}
+                    </ReadWords>
+                  ) : (
+                    'Not planned'
+                  )}
                 </Text>
               </Group>
             </Panel>
           );
-          return onPlanDay && (!dinner || day.canChange) ? (
+          // Read on: the words read, so the row is not also a button that plans.
+          return onPlanDay && (!dinner || day.canChange) && !isReadable(reading, says) ? (
             <UnstyledButton
               key={day.date}
               onClick={() => {

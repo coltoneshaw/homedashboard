@@ -25,6 +25,11 @@ export interface Reading {
   speaker shows until the next tap or until the page changes.
   */
   failed?: { says: string; words: string };
+  /**
+  How the readable words are marked while Read is on: a quiet line under them (`words`), or a small
+  speaker after them (`glyph`). Only for looking at both; one of them stays.
+  */
+  mark?: 'words' | 'glyph';
 }
 
 /**
@@ -60,4 +65,12 @@ export function isTooLong(says: string): boolean {
     if (count > MOST_SAID) return true;
   }
   return false;
+}
+
+/**
+Whether a thing with this sentence can be read right now: Read is on and the sentence is one the
+server takes.
+*/
+export function isReadable(reading: Reading, says: string | undefined): says is string {
+  return says !== undefined && says !== '' && reading.isOn && !isTooLong(says);
 }

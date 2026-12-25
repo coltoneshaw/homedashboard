@@ -13,7 +13,6 @@ import { use, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { Badge } from '../base/Badge';
 import { Icon } from '../base/Icon';
-import { ReadHere } from '../base/Reading';
 import { Text } from '../base/Text';
 import { Panel } from '../base/Panel';
 import { IconButton } from '../base/IconButton';
@@ -95,11 +94,6 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   Small controls at the end of the label row, such as a settings button.
   */
   actions?: ReactNode;
-  /**
-  What reading mode says for the tile, in plain words a young child follows, from what the tile
-  shows. Left out, the tile has no speaker.
-  */
-  says?: string;
   /**
   The tile is as tall as what is in it, and a board's row grows to hold it, for
   a tile whose content folds with its width (the week's day cards).
@@ -272,7 +266,6 @@ export function Tile({
   size: ownSize,
   info,
   actions,
-  says,
   h = '100%',
   isGrowing = false,
   onPress,
@@ -329,13 +322,6 @@ export function Tile({
           className={pick(classes, 'body')}
           mod={{ over: isOver }}
         >
-          {label || says === undefined ? null : (
-            // A tile with no label row: its speaker sits at the top corner, out of the flow, so
-            // reading mode takes no room from the tile and holds none while off.
-            <Box pos="absolute" top={0} right={0} style={{ zIndex: 1 }}>
-              <ReadHere says={says} name={name} />
-            </Box>
-          )}
           {label ? (
             // In a narrow tile the hint goes first, then the label wraps to a second
             // line. It is never cut inside a word: with less room than its longest
@@ -358,7 +344,6 @@ export function Tile({
                     {roomyHint}
                   </Text>
                 ) : null}
-                <ReadHere says={says} name={name} pull="calc(var(--mantine-spacing-sm) * -1)" />
                 {info ? (
                   <Popover position="bottom-end" withArrow>
                     <Popover.Target>

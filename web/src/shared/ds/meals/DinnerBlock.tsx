@@ -1,5 +1,6 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { Button } from '../base/Button';
+import { ReadWords } from '../base/Reading';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
@@ -122,7 +123,6 @@ export function DinnerBlock({
       tone="dark"
       isRaised
       label="Dinner tonight"
-      {...(says !== undefined && { says })}
       count={title ? (toBuy?.count ?? 0) : 0}
       countLabel="to buy"
       {...(title && onRecipe && { onPress: onRecipe, pressLabel: `Open the recipe for ${title}` })}
@@ -145,7 +145,13 @@ export function DinnerBlock({
               lineClamp={2}
               className={`${pick(classes, 'title')} ${title && (isNameSmall || title.length > LONG_TITLE) ? pick(classes, 'long') : ''}`}
             >
-              {title ?? 'Not planned yet'}
+              {title ? (
+                <ReadWords says={says} name={title}>
+                  {title}
+                </ReadWords>
+              ) : (
+                'Not planned yet'
+              )}
             </Title>
           </Group>
           <Stack gap="sm" ref={ref} className={pick(fit, 'room')}>

@@ -1,6 +1,5 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
 import { Link, useNavigate } from 'react-router';
-import { sayThings } from '@/lib/sayNumber';
 import type { ChorePerson } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
 import type { WidgetProperties } from '@/shared/board';
@@ -8,7 +7,6 @@ import { useFamily } from '@/shared/board';
 import {
   Callout,
   PersonAvatar,
-  ReadHere,
   Text,
   TextLink,
   Tile,
@@ -58,7 +56,6 @@ function Head({
   href,
   isAddable = false,
 }: Pick<PersonJobsProperties, 'name' | 'color' | 'person' | 'href' | 'isAddable'>) {
-  const says = jobsSaid(name, person);
   return (
     <Group justify="space-between" wrap="nowrap" gap="sm" miw={0}>
       <Group gap="sm" wrap="nowrap" miw={0}>
@@ -74,7 +71,6 @@ function Head({
         </Title>
       </Group>
       <Group gap="xs" wrap="nowrap">
-        <ReadHere says={says} name={`${name}'s jobs`} pull="calc(var(--mantine-spacing-sm) * -1)" />
         <PlaceBadge place={person.place} stars={person.starsThisWeek} />
         {isAddable ? <AddJobButton personId={person.personId} name={name} /> : null}
       </Group>
@@ -196,14 +192,6 @@ function JobList({
       )}
     </FitList>
   );
-}
-
-/**
-What reading mode says for the tile: who, and how many jobs are left of those due so far.
-*/
-function jobsSaid(name: string, person: ChorePerson): string {
-  const left = Math.max(0, person.dueSoFar - person.doneSoFar);
-  return left === 0 ? `${name} is all done.` : `${name} has ${sayThings(left, 'job')} left.`;
 }
 
 function PersonJobs({

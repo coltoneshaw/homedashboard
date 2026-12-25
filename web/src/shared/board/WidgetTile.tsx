@@ -73,11 +73,6 @@ interface Frame {
   */
   status?: ReactNode;
   /**
-  What reading mode says for the tile, in plain words a young child follows ("Two jobs left today"),
-  worked out from the data the tile already shows. Left out or empty, the tile has no speaker.
-  */
-  says?: string;
-  /**
   What the tile can do. One or two are buttons; more go in a menu. Hidden while arranging.
   */
   actions?: readonly TileAction[];
@@ -376,7 +371,6 @@ export function WidgetTile<Data = never>({
   countLabel,
   onOpen,
   status,
-  says,
   actions = [],
   settings,
   notConnected,
@@ -394,7 +388,6 @@ export function WidgetTile<Data = never>({
       {...(count === undefined ? {} : { count })}
       {...(countLabel === undefined ? {} : { countLabel })}
       {...(onOpen ? { onOpen } : {})}
-      {...(says !== undefined && !isArranging && { says })}
       actions={
         <>
           {status}

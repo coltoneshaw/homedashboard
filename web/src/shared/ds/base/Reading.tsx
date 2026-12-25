@@ -1,61 +1,62 @@
 import { Tooltip, VisuallyHidden } from '@mantine/core';
 import { IconVolume } from '@tabler/icons-react';
-import type { MouseEvent } from 'react';
-import { IconButton } from './IconButton';
-import { isTooLong, useReading } from './readingContext';
+import type { MouseEvent, ReactNode } from 'react';
+import { pick } from '../internal/pick';
+import { Icon } from './Icon';
+import classes from './Reading.module.css';
+import { isReadable, useReading } from './readingContext';
 
-interface ReadHereProperties {
+interface ReadWordsProperties {
   /**
-  What is said when it is pressed: a short plain sentence from what the thing already shows.
-  Nothing to say, no speaker.
+  What is said when the words are pressed: a short plain sentence from what the thing already
+  shows. Nothing to say, the words stay plain.
   */
   says: string | undefined;
   /**
-  What the thing is called: the button is "Read Feed the dogs".
+  What the thing is called: the button is named "Read aloud: Feed the dogs".
   */
   name: string;
-  /**
-  Pulls the touch-size button back into a row it would make taller.
-  */
-  pull?: string;
+  children: ReactNode;
 }
 
 /**
-The small speaker beside a thing a kid can have read: no ring, quiet, the touch size to press.
-Drawn only while reading mode is on and the thing has something to say, and it holds no room
-otherwise. A press reads that one thing and is not a press on the row it sits in.
+The words of one thing a kid can have read: a chore's name, tonight's dinner, a dinner of the
+week, an event's title. With Read off they are just the words. With it on they are a button
+that reads that one thing, marked by one quiet line under them that takes no room; the thing
+around them (a row, a tile) does not move and does not act when the words are pressed. A failed
+press puts the server's own sentence beside the words and in a status line for a screen reader.
 */
-export function ReadHere({ says, name, pull }: ReadHereProperties) {
+export function ReadWords({ says, name, children }: ReadWordsProperties) {
   const reading = useReading();
-  if (says === undefined || says === '' || isTooLong(says) || !reading.isOn) return null;
+  if (!isReadable(reading, says)) return children;
   const isNow = reading.current === says;
+  const words = reading.failed?.says === says ? reading.failed.words : undefined;
   const button = (
-    <IconButton
-      kind="soft"
-      isTouchSized
-      icon={IconVolume}
-      label={`Read ${name}`}
-      isActive={isNow}
+    <button
+      type="button"
+      className={pick(classes, 'words')}
+      aria-label={`Read aloud: ${name}`}
+      aria-pressed={isNow}
+      data-now={isNow || undefined}
       disabled={reading.isPaused === true}
-      {...(pull && { my: pull })}
       onClick={(event: MouseEvent) => {
-        // Not also a tick or a tap on the row the speaker sits in.
+        // Not also a tick, an open or a plan on whatever the words sit in.
         event.stopPropagation();
         event.preventDefault();
         reading.read(says);
       }}
-    />
+    >
+      {children}
+      {reading.mark === 'glyph' ? <Icon of={IconVolume} size="sm" tone="quiet" /> : null}
+    </button>
   );
-  const words = reading.failed?.says === says ? reading.failed.words : undefined;
   if (words === undefined) return button;
-  // The server's own sentence at the speaker that failed: a quiet label that floats beside it (no
-  // room taken, no dialog), and the same words in a status line for a screen reader.
   return (
     <>
       <Tooltip
         opened
         label={<span aria-hidden>{words}</span>}
-        position="bottom-end"
+        position="bottom-start"
         multiline
         maw="16rem"
       >

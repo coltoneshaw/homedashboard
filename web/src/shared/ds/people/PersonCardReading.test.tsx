@@ -11,32 +11,21 @@ const todos = [
   { id: 'c', title: 'Read for twenty minutes', isDone: false },
 ];
 
-function draw(left?: number, rows = todos) {
+function draw() {
   const read = vi.fn();
   renderUi(
     <ReadingContext value={{ isOn: true, current: undefined, read }}>
-      <PersonCard
-        name="Fi"
-        color="blue"
-        todos={rows}
-        onToggle={vi.fn()}
-        {...(left === undefined ? {} : { left })}
-      />
+      <PersonCard name="Fi" color="blue" todos={todos} onToggle={vi.fn()} />
     </ReadingContext>,
   );
   return read;
 }
 
 describe('a person card in reading mode', () => {
-  it.each([
-    { name: 'some left', left: undefined, rows: todos, says: 'Fi has two things left today.' },
-    { name: 'one left', left: 1, rows: todos, says: 'Fi has one thing left today.' },
-    { name: 'none left', left: 0, rows: [], says: 'Fi is all done.' },
-  ])('says, with $name: $says', async ({ left, rows, says }) => {
-    const read = draw(left, rows);
-    await userEvent.click(screen.getByRole('button', { name: 'Read Fi' }));
-    expect(read).toHaveBeenCalledExactlyOnceWith(says);
-    expect(says.length).toBeLessThanOrEqual(MOST_SAID);
+  it('has no speaker on the card itself, only on the words of each row', () => {
+    draw();
+    expect(screen.queryByRole('button', { name: 'Read Fi' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Read aloud: / })).toHaveLength(todos.length);
   });
 
   it.each([
@@ -44,7 +33,8 @@ describe('a person card in reading mode', () => {
     { title: 'Make my bed', says: 'Make my bed. Done.' },
   ])('reads a row on its own: $says', async ({ title, says }) => {
     const read = draw();
-    await userEvent.click(screen.getByRole('button', { name: `Read ${title}` }));
+    await userEvent.click(screen.getByRole('button', { name: `Read aloud: ${title}` }));
     expect(read).toHaveBeenCalledExactlyOnceWith(says);
+    expect(says.length).toBeLessThanOrEqual(MOST_SAID);
   });
 });

@@ -1,8 +1,9 @@
-import { Checkbox, Group, Stack } from '@mantine/core';
+import { Box, Checkbox, Group, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
-import { ReadHere } from '../base/Reading';
+import { ReadWords } from '../base/Reading';
+import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import scale from '../layout/tileType.module.css';
@@ -64,42 +65,77 @@ export function TickRow({
   lockedNote,
   says,
 }: TickRowProperties) {
-  // The speaker is a button, and a button cannot sit inside the row's own: it is beside the row.
-  return (
-    <Group gap="xs" wrap="nowrap" align="center">
-      <Checkbox.Card
+  const reading = useReading();
+  const named = (words: ReactNode) => (
+    <Text
+      className={`${pick(classes, 'label')} ${pick(scale, 'rowName')}`}
+      size={size === 'lg' ? 'xl' : 'md'}
+      kind="strong"
+    >
+      {words}
+    </Text>
+  );
+  const detailLine = detail ? (
+    <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
+      {detail}
+    </Text>
+  ) : null;
+  if (isReadable(reading, says)) {
+    // Read is on: the row is not one big button. The tick circle ticks, the words read, and the row
+    // is drawn exactly as it was, so nothing moves.
+    return (
+      <Box
         className={pick(classes, 'row')}
-        flex={1}
-        miw={0}
-        checked={isDone}
-        onChange={isLocked ? () => undefined : onChange}
         data-size={size}
-        {...(isLocked && { 'data-locked': true, 'aria-disabled': true, tabIndex: -1 })}
-        {...(isLocked && lockedNote && { 'aria-label': `${label}, ${lockedNote}` })}
+        {...(isDone && { 'data-checked': true })}
         {...(isChoice ? { 'data-choice': true } : {})}
+        {...(isLocked && { 'data-locked': true })}
       >
-        {/* The tick sits on the label's first line, however many lines it wraps to. */}
         <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
-          <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
+          <Checkbox
+            size={size}
+            aria-label={label}
+            checked={isDone}
+            disabled={isLocked}
+            onChange={(event) => {
+              onChange(event.currentTarget.checked);
+            }}
+            {...(color ? { color } : {})}
+          />
           <Stack gap={0} flex={1}>
-            <Text
-              className={`${pick(classes, 'label')} ${pick(scale, 'rowName')}`}
-              size={size === 'lg' ? 'xl' : 'md'}
-              kind="strong"
-            >
-              {label}
-            </Text>
-            {detail ? (
-              <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
-                {detail}
-              </Text>
-            ) : null}
+            {named(
+              <ReadWords says={says} name={label}>
+                {label}
+              </ReadWords>,
+            )}
+            {detailLine}
           </Stack>
           {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
           {aside}
         </Group>
-      </Checkbox.Card>
-      <ReadHere says={says} name={label} />
-    </Group>
+      </Box>
+    );
+  }
+  return (
+    <Checkbox.Card
+      className={pick(classes, 'row')}
+      checked={isDone}
+      onChange={isLocked ? () => undefined : onChange}
+      data-size={size}
+      {...(isLocked && { 'data-locked': true, 'aria-disabled': true, tabIndex: -1 })}
+      {...(isLocked && lockedNote && { 'aria-label': `${label}, ${lockedNote}` })}
+      {...(isChoice ? { 'data-choice': true } : {})}
+    >
+      {/* The tick sits on the label's first line, however many lines it wraps to. */}
+      <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
+        <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
+        <Stack gap={0} flex={1}>
+          {named(label)}
+          {detailLine}
+        </Stack>
+        {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
+        {aside}
+      </Group>
+    </Checkbox.Card>
   );
 }
