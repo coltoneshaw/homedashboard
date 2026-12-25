@@ -69,6 +69,10 @@ interface NotificationPanelProperties {
   The count word, "things" for the panel's right side.
   */
   noun: { one: string; many: string };
+  /**
+  The number the header says, when it is not the number of rows (a row can stand for several).
+  */
+  total?: number | undefined;
   onGotIt: (key: string) => void;
 }
 
@@ -81,9 +85,10 @@ export function NotificationPanel({
   items,
   empty,
   noun,
+  total = items.length,
   onGotIt,
 }: NotificationPanelProperties) {
-  const count = items.length;
+  const count = total;
   return (
     <Stack gap="sm">
       <Group justify="space-between">

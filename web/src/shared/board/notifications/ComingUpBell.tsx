@@ -116,6 +116,7 @@ export function ComingUpBell() {
           items={all}
           empty="Nothing new"
           noun={{ one: 'thing', many: 'things' }}
+          total={count}
           onGotIt={(key) => {
             if (key.startsWith('notice-')) clear.mutate(Number(key.slice('notice-'.length)));
             else markGot(key);

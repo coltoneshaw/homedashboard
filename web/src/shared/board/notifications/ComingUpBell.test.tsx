@@ -79,6 +79,7 @@ describe('ComingUpBell', () => {
     const card = await screen.findByRole('listitem');
     expect(card).toHaveTextContent('Waiting on you');
     expect(card).toHaveTextContent('3');
+    expect(screen.getByText('3 things')).toBeVisible();
     expect(screen.queryByRole('button', { name: /Got it/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Open: Waiting on you' }));
     expect(screen.queryByRole('listitem')).toBeNull();
