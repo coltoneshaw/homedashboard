@@ -660,3 +660,28 @@ func TestANoChangeWritesNoRevision(t *testing.T) {
 		t.Errorf("%d revisions written for words alone", len(rows))
 	}
 }
+
+// What a revision keeps is the number the change found when it held the goal,
+// so two changes in turn keep the first target and then the second.
+func TestEachRevisionKeepsWhatItFound(t *testing.T) {
+	t.Parallel()
+	w := seededWorld(t)
+	walk := w.seededGoals(t)["Walk 15 miles a week"]
+	path := fmt.Sprintf("/api/v1/goals/%d", walk.ID)
+	first := read[wire.Goal](t, w.parent(t), path).Tracks[0].Amounts.TargetMilli
+	if first == nil {
+		t.Fatal("the seeded goal has no target")
+	}
+	for _, to := range []int64{20_000, 25_000} {
+		apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{TargetMilli: &to}), http.StatusOK)
+	}
+	var kept []int64
+	for _, r := range goals.RevisionsOf(t, w.db, walk.ID) {
+		if r.Field == "target_milli" && r.OldMilli != nil {
+			kept = append(kept, r.OldMilli.Reveal())
+		}
+	}
+	if want := []int64{*first, 20_000}; !reflect.DeepEqual(kept, want) {
+		t.Errorf("revisions kept %v, want %v", kept, want)
+	}
+}

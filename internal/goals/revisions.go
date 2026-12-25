@@ -39,9 +39,9 @@ func takesEffectOn(d score.Definition, today dates.Date) dates.Date {
 
 // reviseTargets writes what each track's target and floor were before a change
 // that sets new ones, for the days before it takes effect.
-func reviseTargets(ctx context.Context, q store.Querier, g *scoredGoal, changed []trackRow, on dates.Date, actor *int64, at time.Time) error {
+func reviseTargets(ctx context.Context, q store.Querier, goalID int64, was, changed []trackRow, on dates.Date, actor *int64, at time.Time) error {
 	for i := range changed {
-		old, now := g.tracks[i].row, changed[i]
+		old, now := was[i], changed[i]
 		for _, f := range []struct {
 			field    string
 			was, now *quantity.Quantity
@@ -53,7 +53,7 @@ func reviseTargets(ctx context.Context, q store.Querier, g *scoredGoal, changed 
 				continue
 			}
 			r := revisionRow{
-				GoalID: g.row.ID, TrackID: &old.ID, EffectiveOn: on, Field: f.field,
+				GoalID: goalID, TrackID: &old.ID, EffectiveOn: on, Field: f.field,
 				OldMilli: f.was, OldIsEmpty: f.was == nil, CreatedByID: actor,
 			}
 			if err := insertRevision(ctx, q, r, at); err != nil {
@@ -75,4 +75,13 @@ func sameMilli(a, b *quantity.Quantity) bool {
 		return a == b
 	}
 	return *a == *b
+}
+
+// liveTracksOf is the rows of a goal's live numbers, as read.
+func liveTracksOf(g *scoredGoal) []trackRow {
+	out := make([]trackRow, len(g.tracks))
+	for i, t := range g.tracks {
+		out[i] = t.row
+	}
+	return out
 }

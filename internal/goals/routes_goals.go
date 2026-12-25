@@ -561,8 +561,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	if !canManage(v.who) {
 		return wire.GoalDetail{}, kit.NeedsParent()
 	}
-	tracks, err := changeTargets(g, in)
-	if err != nil {
+	if _, err := changeTargets(g.row.Shape, liveTracksOf(g), in); err != nil {
 		return wire.GoalDetail{}, err
 	}
 	follow, err := s.followOf(ctx, g, in)
@@ -586,6 +585,18 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 			return err
 		}
 		row, err := lockGoal(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		// The numbers are read here, with the goal held, so what a revision keeps
+		// is what was there when this change took it and not what another
+		// parent had just replaced.
+		held, err := listTracks(ctx, tx, []int64{id})
+		if err != nil {
+			return err
+		}
+		held = slices.DeleteFunc(held, func(t trackRow) bool { return !t.EndedOn.IsZero() })
+		tracks, err := changeTargets(row.Shape, held, in)
 		if err != nil {
 			return err
 		}
@@ -633,7 +644,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 				return err
 			}
 		}
-		if err := reviseTargets(ctx, tx, g, tracks, effective, by, now); err != nil {
+		if err := reviseTargets(ctx, tx, id, held, tracks, effective, by, now); err != nil {
 			return err
 		}
 		if in.Rhythm != nil && *in.Rhythm != was {
@@ -807,18 +818,17 @@ func changeLife(row *goalRow, in wire.GoalChange, today dates.Date) error {
 // changeTargets answers the goal's live numbers with the new target and
 // floor, or nothing when none was sent. A measure's way is its start against
 // its target, so a new target may not cross the start.
-func changeTargets(g *scoredGoal, in wire.GoalChange) ([]trackRow, error) {
+func changeTargets(shape string, rows []trackRow, in wire.GoalChange) ([]trackRow, error) {
 	if in.TargetMilli == nil && in.FloorMilli == nil {
 		return nil, nil
 	}
-	if g.row.Shape != "total" && g.row.Shape != "level" {
+	if shape != "total" && shape != "level" {
 		return nil, kit.Invalid("This goal has no target to change.")
 	}
 	var out []trackRow
-	for _, t := range g.tracks {
-		tr := t.row
+	for _, tr := range rows {
 		if in.TargetMilli != nil {
-			if g.row.Shape == "level" && turnsAround(tr, *in.TargetMilli) {
+			if shape == "level" && turnsAround(tr, *in.TargetMilli) {
 				return nil, kit.Invalid("That would turn the goal around. Close it and add a new one.")
 			}
 			tr.TargetMilli = milli(in.TargetMilli)
