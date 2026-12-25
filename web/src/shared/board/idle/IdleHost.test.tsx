@@ -338,8 +338,24 @@ function SeatedPages() {
   return (
     <>
       <Routes>
-        <Route path="/today" element={<><IdleSeat /><p>Today page</p></>} />
-        <Route path="/elsewhere" element={<><IdleSeat /><p>Elsewhere page</p></>} />
+        <Route
+          path="/today"
+          element={
+            <>
+              <IdleSeat />
+              <p>Today page</p>
+            </>
+          }
+        />
+        <Route
+          path="/elsewhere"
+          element={
+            <>
+              <IdleSeat />
+              <p>Elsewhere page</p>
+            </>
+          }
+        />
       </Routes>
       <IdleRoot />
     </>
