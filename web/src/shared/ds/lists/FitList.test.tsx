@@ -611,7 +611,12 @@ describe('a card beside its words', () => {
   ];
 
   it.each([
-    { name: 'a wide row of few posters lays the words beside', width: 1800, height: 200, beside: true },
+    {
+      name: 'a wide row of few posters lays the words beside',
+      width: 1800,
+      height: 200,
+      beside: true,
+    },
     { name: 'a room of whole rows keeps the words under', width: 600, height: 500, beside: false },
   ])('$name', ({ width, height, beside }) => {
     posterLayout(width, height);
@@ -637,4 +642,3 @@ describe('a card beside its words', () => {
     expect(within(list).getByText('Moon Kite words')).toBeInTheDocument();
   });
 });
-

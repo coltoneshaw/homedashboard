@@ -58,9 +58,12 @@ describe('posters fill their room', () => {
     // Two rows of 4 in 600 px: cells of 150 px, pictures 127 px wide.
     { name: 'whole rows', width: 600, height: 500, count: 8, isBeside: false },
     { name: 'a room too short for a poster', width: 1800, height: 24, count: 8, isBeside: false },
-  ])('a card lays its words beside its picture in $name: $isBeside', ({ width, height, count, isBeside }) => {
-    expect(planPosters({ ...room, width, height }, count).isBeside).toBe(isBeside);
-  });
+  ])(
+    'a card lays its words beside its picture in $name: $isBeside',
+    ({ width, height, count, isBeside }) => {
+      expect(planPosters({ ...room, width, height }, count).isBeside).toBe(isBeside);
+    },
+  );
 
   it.each([
     { name: 'shorter than the least picture', height: 60 + 95 },

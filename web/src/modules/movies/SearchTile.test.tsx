@@ -365,25 +365,25 @@ describe('the search tile as a row (2x1)', () => {
 });
 
 describe('a search tile stored at a size it no longer offers', () => {
-  it.each([
-    { saved: '2x2' as const },
-    { saved: '3x2' as const },
-  ])('still draws the box and searches when saved at $saved', async ({ saved }) => {
-    renderModule(moviesModule, {
-      at: '/movies',
-      api: {
-        'GET /boards/{key}': () =>
-          board({
-            key: 'movies',
-            isArranged: true,
-            items: [{ id: 'movies.search', widget: 'movies.search', size: saved }],
-          }),
-        'GET /movies/films': ({ query }) =>
-          query.has('q') ? live(found(1)) : { films: [], kept: false },
-      },
-    });
-    await typer().type(await box(), 'found');
-    await pass(400);
-    expect(await screen.findByText(/Found film 1|1 film/)).toBeVisible();
-  });
+  it.each([{ saved: '2x2' as const }, { saved: '3x2' as const }])(
+    'still draws the box and searches when saved at $saved',
+    async ({ saved }) => {
+      renderModule(moviesModule, {
+        at: '/movies',
+        api: {
+          'GET /boards/{key}': () =>
+            board({
+              key: 'movies',
+              isArranged: true,
+              items: [{ id: 'movies.search', widget: 'movies.search', size: saved }],
+            }),
+          'GET /movies/films': ({ query }) =>
+            query.has('q') ? live(found(1)) : { films: [], kept: false },
+        },
+      });
+      await typer().type(await box(), 'found');
+      await pass(400);
+      expect(await screen.findByText(/Found film 1|1 film/)).toBeVisible();
+    },
+  );
 });
