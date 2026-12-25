@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Box, Group, Stack } from '@mantine/core';
+import { Box, Group, Loader, Stack } from '@mantine/core';
 import { IconCheck, IconMicrophone } from '@tabler/icons-react';
 import { ApiError } from '@/lib/api';
-import type { VoiceHeard } from '@/lib/wire';
+import type { VoiceProposal } from '@/lib/wire';
 import type { SheetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
 import { Badge, Button, Callout, Dialog, Icon, PersonAvatar, Text, TickRow } from '@/shared/ds';
@@ -10,7 +10,7 @@ import classes from './MicSheet.module.css';
 import { listenOnce } from './listenOnce';
 import { toWav } from './wav';
 import { useListen } from './useListen';
-import { useConfirm } from './useVoice';
+import { useConfirm, useHear } from './useVoice';
 
 function sentence(error: unknown): string {
   if (error instanceof ApiError) return error.message;
@@ -62,9 +62,11 @@ function Mic({ onClose }: { onClose: () => void }) {
   type Moment =
     | { name: 'listening' }
     | { name: 'working' }
-    | { name: 'heard'; answer: VoiceHeard }
-    | { name: 'failed'; message: string };
+    | { name: 'reading'; heard: string }
+    | { name: 'heard'; heard: string; answer: VoiceProposal }
+    | { name: 'failed'; message: string; heard?: string };
   const listen = useListen();
+  const hear = useHear();
   const confirm = useConfirm();
   const family = useFamily();
   const [attempt, setAttempt] = useState(0);
@@ -73,6 +75,7 @@ function Mic({ onClose }: { onClose: () => void }) {
   const [kept, setKept] = useState<readonly boolean[]>([]);
   const [results, setResults] = useState<readonly { message: string; isDone: boolean }[]>();
   const { mutateAsync, reset } = listen;
+  const { mutateAsync: hearAsync } = hear;
 
   useEffect(() => {
     const stopped = new AbortController();
@@ -102,8 +105,17 @@ function Mic({ onClose }: { onClose: () => void }) {
           reset();
         }
         if (isStopped()) return;
-        setKept(answer.items.map((item) => item.isSure));
-        setMoment({ name: 'heard', answer });
+        // The words show at once; the reader places them in a second step. Listen's own items are ignored.
+        const { heard } = answer;
+        setMoment({ name: 'reading', heard });
+        try {
+          const placed = await hearAsync(heard);
+          if (isStopped()) return;
+          setKept(placed.items.map((item) => item.isSure));
+          setMoment({ name: 'heard', heard, answer: placed });
+        } catch (error: unknown) {
+          if (!isStopped()) setMoment({ name: 'failed', message: sentence(error), heard });
+        }
       } catch (error: unknown) {
         if (!isStopped()) setMoment({ name: 'failed', message: sentence(error) });
       }
@@ -113,7 +125,7 @@ function Mic({ onClose }: { onClose: () => void }) {
       stopped.abort();
       cancel();
     };
-  }, [attempt, mutateAsync, reset]);
+  }, [attempt, mutateAsync, reset, hearAsync]);
 
   if (results) {
     return (
@@ -152,7 +164,12 @@ function Mic({ onClose }: { onClose: () => void }) {
   if (moment.name === 'failed') {
     return (
       <Stack gap="md" w="100%">
-        <Callout kind="info" title="Not heard">
+        {moment.heard ? (
+          <Text size="xl" kind="strong" lineClamp={3}>
+            {`“${moment.heard}”`}
+          </Text>
+        ) : null}
+        <Callout kind="info" title={moment.heard ? 'Not understood' : 'Not heard'}>
           {moment.message}
         </Callout>
         <Group gap="sm" wrap="wrap">
@@ -167,13 +184,32 @@ function Mic({ onClose }: { onClose: () => void }) {
     );
   }
 
+  if (moment.name === 'reading') {
+    return (
+      <Stack gap="md" w="100%">
+        <Text size="xl" kind="strong" lineClamp={3}>
+          {`“${moment.heard}”`}
+        </Text>
+        <Group gap="sm" wrap="nowrap">
+          <Loader size="sm" />
+          <Text role="status" size="lg" tone="quiet">
+            Working on it
+          </Text>
+        </Group>
+        <Button size="lg" kind="quiet" onClick={onClose}>
+          Close
+        </Button>
+      </Stack>
+    );
+  }
+
   if (moment.name === 'heard') {
     const { answer } = moment;
     const number = kept.filter(Boolean).length;
     return (
       <Stack gap="md" w="100%">
         <Text size="xl" kind="strong" lineClamp={3}>
-          {`“${answer.heard}”`}
+          {`“${moment.heard}”`}
         </Text>
         {answer.unclear.length > 0 ? (
           <Callout kind="info" title="Not understood">

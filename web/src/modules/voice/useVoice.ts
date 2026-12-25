@@ -7,6 +7,8 @@ Asks the server what a typed sentence means. Nothing is added by it, and a locke
 export function useHear() {
   return useChange('POST /voice/hear', (text: string) => ({ body: { text } }), {
     willAsk: false,
+    // The words of a spoken sentence are sent as text, never held for a network that comes back later.
+    networkMode: 'always',
     // The sentence and what was made of it are a person's words: the write is forgotten as it ends.
     gcTime: 0,
   });
