@@ -312,6 +312,39 @@ describe('the idle wall', () => {
     expect(document.querySelector('[data-ground="night"]')).not.toBeNull();
   });
 
+  it('takes a press on the dark ground as the wake, and the page under it is not pressed', async () => {
+    let isHere = true;
+    stubApi({
+      'GET /session': () =>
+        session(
+          isHere
+            ? { kind: 'pin', personId: 1, idleSeconds: IDLE }
+            : { kind: 'device', canAdmin: false, idleSeconds: IDLE },
+        ),
+      'GET /notices': () => ({ notices: [] }),
+    });
+    album.current = { kind: 'loading' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderUi(<Wall />, { client });
+    await screen.findByRole('button', { name: 'Under the idle screen' });
+    await wait((IDLE + 1) * SECOND);
+    isHere = false;
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: qk.session.all() });
+    });
+    await wait(SECOND);
+    const ground = document.querySelector<HTMLElement>('[data-ground="night"]');
+    expect(ground).not.toBeNull();
+    // The wake is there on the ground (not hidden with the rest of what it holds).
+    const wake = ground?.querySelector<HTMLButtonElement>('button[aria-label="Open the wall"]');
+    if (!wake) throw new Error('the dark ground has no wake button');
+    fireEvent.click(wake);
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-ground]')).toBeNull();
+    });
+    expect(screen.getByText('Pressed 0')).toBeInTheDocument();
+  });
+
   it('does not darken a bare wall that waits for its pictures', async () => {
     serve({ kind: 'device', canAdmin: false });
     album.current = { kind: 'loading' };
