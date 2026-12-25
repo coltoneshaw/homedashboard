@@ -94,6 +94,11 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 	if audit := AuditOf(ctx); audit != nil {
 		// The log keeps what really happened, whatever the client is told.
 		audit.Err = err
+		// The log keeps why a service was down, not only the sentence.
+		var down unavailableError
+		if errors.As(err, &down) && down.cause != nil {
+			audit.Err = down.cause
+		}
 	}
 	return answerOf(ctx, log, err)
 }
@@ -121,10 +126,7 @@ func answerOf(ctx context.Context, log *slog.Logger, err error) error {
 	var down unavailableError
 	switch {
 	case errors.As(err, &down):
-		// The log keeps why; the client is told the sentence only.
-		if audit := AuditOf(ctx); audit != nil && down.cause != nil {
-			audit.Err = down.cause
-		}
+		// The client is told the sentence only; Fail keeps why in the log.
 		return down.answer
 	case errors.As(err, &bad):
 		Log(ctx, log).Error("a module refused with a type it may not use",
