@@ -11,10 +11,13 @@ import {
   WeekTile,
 } from './FitnessTiles';
 import type { PersonSettings } from './FitnessTiles';
+import { LiftPreview, LiftTile } from './LiftTile';
+import type { LiftSettings } from './LiftTile';
 import { LiftsPreview, LiftsTile } from './LiftsTile';
+import { NextPreview, NextTile } from './NextTile';
 import { WORKOUT_SHEET } from './sheetIds';
 import { useFitnessWeek, weekQuery } from './useFitnessWeek';
-import { strengthQuery } from './useStrength';
+import { strengthQuery, useStrength } from './useStrength';
 import { WorkoutSheet } from './WorkoutSheet';
 
 export const DONE_TILE = 'fitness.done';
@@ -22,6 +25,8 @@ export const WEEK_TILE = 'fitness.week';
 export const LOG_TILE = 'fitness.log';
 export const PEOPLE_TILE = 'fitness.people';
 const LIFTS_TILE = 'fitness.lifts';
+const NEXT_TILE = 'fitness.next';
+const LIFT_TILE = 'fitness.lift';
 
 /**
 What GET /fitness/week answers when nobody keeps a plan.
@@ -119,6 +124,63 @@ export const liftsWidget = defineWidget({
   reads: () => [tileRead(weekQuery()), tileRead(strengthQuery())],
   Component: LiftsTile,
   Preview: LiftsPreview,
+  emptyState: {
+    ...emptyState,
+    'GET /fitness/strength': (): FitnessStrengthList => ({ lifts: [], isKept: false }),
+  },
+});
+
+export const nextWidget = defineWidget({
+  id: NEXT_TILE,
+  name: 'Next session',
+  sizes: ['2x2', '2x1'],
+  parse: parsePerson,
+  useChoices: choicesFor(NEXT_TILE, 'next session'),
+  reads,
+  Component: NextTile,
+  Preview: NextPreview,
+  emptyState,
+});
+
+function parseLift(raw: unknown): LiftSettings {
+  const lift =
+    typeof raw === 'object' && raw !== null && 'lift' in raw && typeof raw.lift === 'string'
+      ? raw.lift
+      : '';
+  return { ...parsePerson(raw), lift };
+}
+
+/**
+A tile for each lift of each parent the server sent this reader.
+*/
+function useLiftChoices() {
+  const week = useFitnessWeek();
+  const strength = useStrength();
+  const { people: family } = useFamily();
+  const sent = new Set((week.data?.people ?? []).map((person) => person.personId));
+  return (strength.data?.lifts ?? [])
+    .filter((lift) => sent.has(lift.personId))
+    .flatMap((lift) => {
+      const who = family.find((person) => person.id === lift.personId);
+      return who
+        ? {
+            id: `${LIFT_TILE}:${String(who.id)}:${lift.lift}`,
+            label: `${who.name}'s ${lift.lift.toLowerCase()}`,
+            settings: { personId: who.id, lift: lift.lift },
+          }
+        : [];
+    });
+}
+
+export const liftWidget = defineWidget({
+  id: LIFT_TILE,
+  name: 'One lift',
+  sizes: ['2x1'],
+  parse: parseLift,
+  useChoices: useLiftChoices,
+  reads: () => [tileRead(weekQuery()), tileRead(strengthQuery())],
+  Component: LiftTile,
+  Preview: LiftPreview,
   emptyState: {
     ...emptyState,
     'GET /fitness/strength': (): FitnessStrengthList => ({ lifts: [], isKept: false }),

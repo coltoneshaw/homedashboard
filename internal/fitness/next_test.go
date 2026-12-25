@@ -97,13 +97,19 @@ func TestTheNextLiftIsFilledFromThePlan(t *testing.T) {
 		t.Errorf("a missed rep: %+v", got.Lifts[1])
 	}
 
-	// Asked for an earlier day it is the session before that day; a day that
-	// has not come is refused; sessions of the day itself are not "last".
+	// Asked for an earlier day it is the session before that day; a day ahead
+	// is filled from the last session, up to 13 days on, and no further;
+	// sessions of the day itself are not "last".
 	if got := decodeNext(t, parent, q+"&regularId="+itoa(a.ID)+"&day="+day(0)); got.Lifts[0].TenthPound != 2250 || got.Lifts[0].LastTenthPound != nil {
 		t.Errorf("the day of the first session: %+v", got.Lifts[0])
 	}
-	if said := apitest.WantProblem(t, getNext(t, parent, q+"&day="+day(5)), http.StatusUnprocessableEntity); said != "That day has not come." {
-		t.Errorf("a future day: %q", said)
+	for _, ahead := range []int{5, 2 + 13} {
+		if got := decodeNext(t, parent, q+"&regularId="+itoa(a.ID)+"&day="+day(ahead)); got.Day != day(ahead) || got.Lifts[0].LastTenthPound == nil {
+			t.Errorf("%d days on: %+v", ahead-2, got)
+		}
+	}
+	if said := apitest.WantProblem(t, getNext(t, parent, q+"&day="+day(2+14)), http.StatusUnprocessableEntity); said != "That day is too far ahead." {
+		t.Errorf("14 days on: %q", said)
 	}
 }
 
