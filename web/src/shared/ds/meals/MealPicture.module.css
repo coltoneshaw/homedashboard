@@ -6,7 +6,12 @@
 }
 
 .icon {
-  width: 30%;
-  height: 30%;
+  width: min(30%, 3.5em);
+  height: min(30%, 3.5em);
   opacity: 0.5;
+}
+
+/* A stand-in for a missing picture: the theme's quiet tint for an empty track, so it is no white void on a white card and no yellow on Tonight's. */
+.quiet {
+  background: var(--wall-lane);
 }

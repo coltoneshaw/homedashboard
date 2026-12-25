@@ -79,3 +79,8 @@ room for the count dot moves inside the clipped box so the dot is not cut.
     grid-column: span 1;
   }
 }
+
+/* A day gone by with no dinner is a short card, not as tall as its row. */
+.day:has([data-past]) {
+  align-self: start;
+}

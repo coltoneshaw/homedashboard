@@ -79,4 +79,11 @@ describe('MealCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pick a dinner' }));
     expect(onPick).toHaveBeenCalled();
   });
+
+  it('a day gone by with nothing planned says so in words and offers nothing', () => {
+    renderUi(<MealCard day="Wed 23" isPast />);
+    expect(screen.getByText('Nothing was planned')).toBeVisible();
+    expect(screen.queryByText('Not planned yet')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });
