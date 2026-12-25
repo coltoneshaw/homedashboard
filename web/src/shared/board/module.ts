@@ -88,6 +88,11 @@ export interface Module {
   person id. The shell adds every module's together for the faces in the dock.
   */
   useAttention?: () => Readonly<Record<number, number>>;
+  /**
+  Where a tap on one of its notices in the bell leads: the notice type to the id of one of its
+  own sheets ("money.waiting" to "money.waiting"). A type left out opens nothing.
+  */
+  noticeSheets?: Readonly<Record<string, string>>;
 }
 
 /**

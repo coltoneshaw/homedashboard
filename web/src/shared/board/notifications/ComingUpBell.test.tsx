@@ -31,15 +31,15 @@ describe('ComingUpBell', () => {
   it('nothing due: the panel says so', async () => {
     serve([]);
     renderUi(<ComingUpBell />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Coming up: nothing' }));
-    expect(await screen.findByText('Nothing coming up')).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications: nothing' }));
+    expect(await screen.findByText('Nothing new')).toBeVisible();
   });
 
   it('lists soonest first, coral only under 5 minutes, and Got it takes one away', async () => {
     serve([8, 3]);
     renderUi(<ComingUpBell />);
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Coming up: 2' }, { timeout: 5000 }),
+      await screen.findByRole('button', { name: 'Notifications: 2' }, { timeout: 5000 }),
     );
     expect(await screen.findByText('2 things')).toBeVisible();
     const cards = screen.getAllByRole('listitem');
@@ -51,5 +51,37 @@ describe('ComingUpBell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Got it: Event 1' }));
     expect(screen.queryByText('Event 1')).toBeNull();
     expect(screen.getByText('1 thing')).toBeVisible();
+  });
+
+  it('lists a raised notice with its count, counts it on the bell and opens its sheet', async () => {
+    stubApi({
+      'GET /calendar/sounds': () => sounds({}),
+      'GET /calendar/events': () => ({ events: [] }),
+      'GET /notices': () => ({
+        notices: [
+          {
+            id: 7,
+            type: 'money.waiting',
+            module: 'money',
+            subject: '',
+            kind: 'standing',
+            level: 'attention',
+            title: 'Waiting on you',
+            detail: '3 to look at',
+            count: 3,
+            createdAt: '2026-12-25T10:00:00Z',
+          },
+        ],
+      }),
+    });
+    renderUi(<ComingUpBell />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications: 3' }));
+    const card = await screen.findByRole('listitem');
+    expect(card).toHaveTextContent('Waiting on you');
+    expect(card).toHaveTextContent('3');
+    expect(screen.getByText('3 things')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Got it/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Open: Waiting on you' }));
+    expect(screen.queryByRole('listitem')).toBeNull();
   });
 });

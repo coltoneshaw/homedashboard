@@ -20,6 +20,10 @@ export interface Registry {
   The sheet the dock's Talk to me opens: what the module that offers talk names, if one is on.
   */
   talk: string | undefined;
+  /**
+  The sheet each notice type opens from the bell, by type, from every module's manifest.
+  */
+  noticeSheets: ReadonlyMap<string, string>;
   metrics: readonly MetricSource[];
   goalOffers: readonly GoalOfferUi[];
   goalTemplates: readonly GoalTemplate[];
@@ -114,6 +118,21 @@ export function createRegistry(
   if (talk !== undefined && !talking[0]?.sheets?.some((sheet) => sheet.id === talk)) {
     throw new Error(`The talk sheet "${talk}" is not a sheet of its module`);
   }
+  const noticeSheets = new Map<string, string>();
+  for (const module of modules) {
+    const own = Object.entries(module.noticeSheets ?? {});
+    for (const [type, sheet] of own) {
+      if (!type.startsWith(`${module.id}.`)) {
+        throw new Error(`The notice "${type}" is not one of "${module.id}"`);
+      }
+      if (!module.sheets?.some((one) => one.id === sheet)) {
+        throw new Error(
+          `The notice "${type}" opens "${sheet}", which is not a sheet of its module`,
+        );
+      }
+      noticeSheets.set(type, sheet);
+    }
+  }
   const goalOffers = modules.flatMap((module) => module.goalOffers ?? []);
   const offerTypes = new Set<string>();
   for (const offer of goalOffers) {
@@ -135,6 +154,7 @@ export function createRegistry(
     widgets,
     sheets,
     talk,
+    noticeSheets,
     metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),
     goalOffers,
     goalTemplates,

@@ -1,5 +1,16 @@
 import { Group, Stack } from '@mantine/core';
-import { Badge, Button, PersonAvatar, Panel, pick, ReadWords, Text, Title } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  Icon,
+  type IconPicture,
+  PersonAvatar,
+  Panel,
+  pick,
+  ReadWords,
+  Text,
+  Title,
+} from '@/shared/ds';
 import classes from './NotificationPanel.module.css';
 
 /**
@@ -19,7 +30,23 @@ export interface NotificationItem {
   /**
   How far off it is, such as "In 12 min".
   */
-  when: string;
+  when?: string | undefined;
+  /**
+  The picture of the module it comes from, drawn where a person's face would be.
+  */
+  icon?: IconPicture | undefined;
+  /**
+  A count of things it stands for, beside the time.
+  */
+  count?: number | undefined;
+  /**
+  Tapping the card does this. Left out, the card is not a button.
+  */
+  onOpen?: (() => void) | undefined;
+  /**
+  False when it cannot be taken down here: a count stays until it is dealt with.
+  */
+  canGotIt?: boolean | undefined;
   /**
   Close enough to need the eye: a coral edge, a coral badge and the filled button.
   */
@@ -42,6 +69,10 @@ interface NotificationPanelProperties {
   The count word, "things" for the panel's right side.
   */
   noun: { one: string; many: string };
+  /**
+  The number the header says, when it is not the number of rows (a row can stand for several).
+  */
+  total?: number | undefined;
   onGotIt: (key: string) => void;
 }
 
@@ -54,9 +85,10 @@ export function NotificationPanel({
   items,
   empty,
   noun,
+  total = items.length,
   onGotIt,
 }: NotificationPanelProperties) {
-  const count = items.length;
+  const count = total;
   return (
     <Stack gap="sm">
       <Group justify="space-between">
@@ -79,6 +111,7 @@ export function NotificationPanel({
             data-soon={item.isSoon || undefined}
           >
             <Group wrap="nowrap" gap="sm" align="center">
+              {item.icon ? <Icon of={item.icon} size="lg" tone="active" /> : null}
               {item.person ? (
                 <PersonAvatar name={item.person.name} color={item.person.color} size="md" />
               ) : null}
@@ -96,27 +129,41 @@ export function NotificationPanel({
                 </ReadWords>
               </Stack>
               <Stack gap="xs" align="flex-end" flex="none">
-                {item.isSoon ? (
-                  <Badge tone="attention">{item.when}</Badge>
-                ) : (
-                  <Text size="sm" tone="quiet">
-                    {item.when}
-                  </Text>
+                {item.count === undefined ? null : (
+                  <Badge tone="attention">{String(item.count)}</Badge>
                 )}
-                <Button
-                  kind={item.isSoon ? 'primary' : 'quiet'}
-                  aria-label={`Got it: ${item.title}`}
-                  onClick={() => {
-                    onGotIt(item.key);
-                  }}
-                >
-                  Got it
-                </Button>
+                <When item={item} />
+                {item.onOpen ? (
+                  <Button kind="quiet" aria-label={`Open: ${item.title}`} onClick={item.onOpen}>
+                    Open
+                  </Button>
+                ) : null}
+                {item.canGotIt === false ? null : (
+                  <Button
+                    kind={item.isSoon ? 'primary' : 'quiet'}
+                    aria-label={`Got it: ${item.title}`}
+                    onClick={() => {
+                      onGotIt(item.key);
+                    }}
+                  >
+                    Got it
+                  </Button>
+                )}
               </Stack>
             </Group>
           </Panel>
         ))}
       </Stack>
     </Stack>
+  );
+}
+
+function When({ item }: { item: NotificationItem }) {
+  if (item.when === undefined) return null;
+  if (item.isSoon) return <Badge tone="attention">{item.when}</Badge>;
+  return (
+    <Text size="sm" tone="quiet">
+      {item.when}
+    </Text>
   );
 }
