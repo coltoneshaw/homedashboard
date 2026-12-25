@@ -41,6 +41,11 @@ type IdleSettings struct {
 // IdlePhotos is the response of GET /api/v1/idle/photos: what the idle wall
 // shows now.
 type IdlePhotos struct {
+	// IsSameForWall is true only when a wall with nobody signed in is answered
+	// the same state, photos, album name and pace as this reader. A screen may
+	// keep this answer across a sign-out only when it is true. False says the
+	// wall differs, and nothing about who hides what.
+	IsSameForWall bool `json:"isSameForWall"`
 	// State is what the wall draws: the sample set while no photo service is
 	// connected, the album's photos, an album with nothing in it, or no album
 	// the reader may see.

@@ -265,6 +265,7 @@ nine wide, six tall and nine square.
 export function idlePhotos(overrides: Partial<IdlePhotos> = {}): IdlePhotos {
   const cycle = ['wide', 'square', 'tall', 'square', 'wide', 'tall', 'square', 'wide'] as const;
   return {
+    isSameForWall: true,
     state: 'placeholder',
     photos: Array.from({ length: 24 }, (_, n) =>
       idlePhoto({
