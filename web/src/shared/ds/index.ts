@@ -98,6 +98,7 @@ export { PinPad } from './people/PinPad';
 
 // Tasks.
 export { TaskListBlock } from './tasks/TaskListBlock';
+export { taskSays } from './tasks/taskSays';
 export { TickRow } from './tasks/TickRow';
 
 // Calendar.

@@ -4,6 +4,7 @@ import { Callout } from '../base/Callout';
 import { Text } from '../base/Text';
 import { FitList } from '../lists/FitList';
 import { Tile } from '../layout/Tile';
+import { taskSays } from './taskSays';
 import { TickRow } from './TickRow';
 
 interface ListTask {
@@ -122,6 +123,7 @@ export function TaskListBlock({
         {(task) => (
           <TickRow
             label={task.title}
+            says={taskSays(task)}
             isDone={task.isDone}
             onChange={(isDone) => {
               onToggle(task.id, isDone);

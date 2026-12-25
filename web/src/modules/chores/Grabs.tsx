@@ -1,7 +1,7 @@
 import { Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useFamily, useFrame, useNow } from '@/shared/board';
-import { Badge, Callout, TaskListBlock, Text, TickRow } from '@/shared/ds';
+import { Badge, Callout, TaskListBlock, taskSays, Text, TickRow } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { ChoresBoard } from '@/lib/wire';
 import { useChoresBoard } from './api/useChoresBoard';
@@ -113,6 +113,7 @@ export function GrabsSheetBody() {
                 <TickRow
                   key={task.id}
                   label={task.title}
+                  says={taskSays(task)}
                   isDone={task.isDone}
                   {...(task.isLocked && { isLocked: true })}
                   onChange={(isDone) => {
