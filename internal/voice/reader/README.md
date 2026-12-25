@@ -36,6 +36,11 @@ The test checks only the recorded runs and the hashes:
 So a change to the instruction, the grammar or the model fails the test until it brings a new
 measured run and a new `score.txt` naming the same hashes and meeting the bar.
 
+The lock proves agreement, not where a run came from. It shows that `score.txt` names the
+same hashes as the files and that the recorded runs meet the bar. It cannot show that a run
+really came from the model: a made-up run that meets the bar passes it. Only review stops
+that, so a change to the reader is reviewed with the run's raw output attached.
+
 `scorer_test.go` is the scorer from the measuring run (`score.py`), in Go, with the same rules:
 the same stop words, stems, units, number words, server limits and matching.
 
@@ -63,3 +68,4 @@ reviewer: run on it once, record the run here, and add its score and its fresh-s
 3. Write `score.txt`: every file's sha256 (`sha256sum`), each run's score line, the times
    and the fresh-set line.
 4. `go test ./internal/voice/reader/` must pass.
+5. Attach the raw output of each run to the pull request, for review.
