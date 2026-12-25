@@ -315,4 +315,25 @@ describe('RaceTile', () => {
     show('2x1', { ...choresStubs(), 'GET /chores': () => refuse(500, 'Down') });
     expect(await screen.findByText('Could not load the race')).toBeVisible();
   });
+
+  // The closing line names last week's winner only when the server sent one.
+  it.each([
+    { name: 'places and no winner', placed: true, line: 'Spending stars does not lower a place.' },
+    { name: 'no places and no winner', placed: false, line: null },
+  ])('draws the closing line for $name at 4x1', async ({ placed, line }) => {
+    show('4x1', {
+      ...choresStubs(),
+      'GET /chores': () =>
+        choresBoard({
+          people: [
+            { ...start(2), starsThisWeek: 9, ...(placed && { place: 1 }) },
+            { ...start(3), starsThisWeek: 8, ...(placed && { place: 2 }) },
+          ],
+        }),
+    });
+    expect(await screen.findByText('9 ★')).toBeVisible();
+    expect(screen.queryByText(/Last week .* won/)).toBeNull();
+    if (line) expect(screen.getByText(line)).toBeVisible();
+    else expect(screen.queryByText(/does not lower a place/)).toBeNull();
+  });
 });
