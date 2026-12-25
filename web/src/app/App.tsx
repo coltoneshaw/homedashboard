@@ -6,6 +6,7 @@ import { useReloadOnNewVersion } from '@/lib/newVersion';
 import { useLiveUpdates } from '@/lib/useLiveUpdates';
 import { ClaimScreen } from '@/modules/system/ClaimScreen';
 import { EnrollPage } from '@/modules/system/EnrollPage';
+import { OnboardingFlow } from '@/modules/system/OnboardingFlow';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
 import {
@@ -17,7 +18,7 @@ import {
   useRegistry,
   useSession,
 } from '@/shared/board';
-import { Button, Callout, ThemedMantine, Title } from '@/shared/ds';
+import { Button, Callout, everyday, ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
 import { MadeBoardPage } from './MadeBoardPage';
 import { NotFound } from './NotFound';
@@ -55,6 +56,8 @@ function ModuleRoutes() {
   const reader = readerOf(session.data);
   const isTakenAway = useIsTakenAway(pathname, registry.modules, reader);
   const drawing = useReaderCount(reader);
+  // A parent who said Later sees the wall until the page is opened again.
+  const [isLater, setLater] = useState(false);
   const isOpenToAll = pathname === '/enroll' || pathname === '/status';
   const isNobody =
     (session.error instanceof ApiError && session.error.status === 401) ||
@@ -96,6 +99,20 @@ function ModuleRoutes() {
         }
       />
     );
+  // A parent whose household is not set up yet: the steps that are left, in place of the wall.
+  // The keys are on a parent's session only, so a kid and a bare screen never get here.
+  if (!isOpenToAll && !isLater && session.data?.onboardingPending === true) {
+    return (
+      <ThemedMantine surface={everyday}>
+        <OnboardingFlow
+          session={session.data}
+          onLater={() => {
+            setLater(true);
+          }}
+        />
+      </ThemedMantine>
+    );
+  }
   // The server's list of modules failed: nothing is drawn from a list it did not send.
   if (!isOpenToAll && registry.isFailed) return <ModulesFailed />;
   // The page on the screen went away under it (a kid signed in on Admin, a
