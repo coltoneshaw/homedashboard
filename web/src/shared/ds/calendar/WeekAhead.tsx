@@ -321,10 +321,9 @@ export function WeekAhead({
       const box = weekBox.current;
       if (!box) return;
       const over = box.scrollHeight - box.clientHeight;
-      if (over > 1) {
-        needs.current = { key, height: group.clientHeight + over };
-        setIsShort(true);
-      }
+      if (over <= 1) return;
+      needs.current = { key, height: group.clientHeight + over };
+      setIsShort(true);
     };
     check();
     // The lists settle their rows after a draw, so look again once they have.

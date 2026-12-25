@@ -189,7 +189,7 @@ describe('a tile too short for the week', () => {
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      return this.hasAttribute('data-fits') ? 100 + over : 0;
+      return this.dataset['fits'] !== undefined ? 100 + over : 0;
     });
     renderUi(<WeekAhead days={days} onOpen={vi.fn()} />);
     expect(screen.getByRole('list', { name: list })).toBeInTheDocument();
