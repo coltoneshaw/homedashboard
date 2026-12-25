@@ -336,4 +336,27 @@ describe('RaceTile', () => {
     if (line) expect(screen.getByText(line)).toBeVisible();
     else expect(screen.queryByText(/does not lower a place/)).toBeNull();
   });
+
+  // With no places sent, the person looking leads, so a short tile still shows their stars.
+  it.each([
+    { name: 'a kid leads their own race', who: 'kid' as const, first: /Fi.*2 ★.*Jo.*9 ★/ },
+    { name: 'a bare wall keeps the family order', who: undefined, first: /Jo.*9 ★.*Fi.*2 ★/ },
+  ])('$name', async ({ who, first }) => {
+    show(
+      '2x1',
+      {
+        ...choresStubs(),
+        'GET /chores': () =>
+          choresBoard({
+            people: [
+              { ...start(2), starsThisWeek: 9 },
+              { ...start(3), starsThisWeek: 2 },
+            ],
+          }),
+      },
+      who,
+    );
+    const rows = await screen.findByRole('list', { name: 'Places' });
+    expect(rows.textContent).toMatch(first);
+  });
 });

@@ -3,7 +3,7 @@ import { weekdayName } from '@/lib/dates';
 import type { ChoresBoard } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 import { FitList, PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
-import { MoreForParentsLine, useFamily } from '@/shared/board';
+import { MoreForParentsLine, useFamily, useSession } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
 import { ordinal } from '../parts/ordinal';
@@ -186,7 +186,7 @@ function Closing({ board, isRanked }: { board: ChoresBoard; isRanked: boolean })
 
 function View({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const { people } = useFamily();
-  const rows = raceRows(board, people);
+  const rows = raceRows(board, people, useSession().data?.personId);
   return (
     <Tile
       label="Star race"
