@@ -1,5 +1,5 @@
 import { Box } from '@mantine/core';
-import { Children, isValidElement } from 'react';
+import { Children, isValidElement, useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import fit from '../layout/fit.module.css';
@@ -85,6 +85,12 @@ function FittedDays({
   // week ends first, so the kept one is drawn whenever any card is.
   const start = Math.max(0, Math.min(from, cards.length - count));
   const drawn = shown === null ? measured : cards.slice(start, start + count);
+  const isEmpty = drawn.length === 0;
+  // No card fits: the floor asked for room the tile cannot give, and kept on
+  // the empty box it would push the count line past the tile's foot.
+  useLayoutEffect(() => {
+    if (isEmpty) ref.current?.style.removeProperty('min-height');
+  }, [ref, isEmpty, signature]);
   return (
     <Box className={pick(classes, 'week')} data-fits>
       <Box
@@ -93,8 +99,10 @@ function FittedDays({
         aria-label={label}
         className={`${pick(fit, 'room')} ${pick(classes, 'days')}`}
         // Once the fit and its "+N more" line are checked the cards may stretch to the
-        // tile's rows; never while measured, so the stretch is not counted as need.
-        data-fill={isChecked ? '' : undefined}
+        // tile's rows; never while measured, so the stretch is not counted as need,
+        // and never with no card drawn: an empty box would take the tile's whole
+        // height and push the "7 dinners" line past its foot.
+        data-fill={isChecked && drawn.length > 0 ? '' : undefined}
       >
         {drawn.map((card, at) => (
           <Box

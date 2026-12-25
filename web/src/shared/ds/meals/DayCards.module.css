@@ -97,3 +97,8 @@ Always, so the fit is measured with it.
     grid-column: span 1;
   }
 }
+
+/* No card drawn (the count line stands alone): no room kept above it. */
+.week[data-fits] > .days:empty {
+  padding: 0;
+}

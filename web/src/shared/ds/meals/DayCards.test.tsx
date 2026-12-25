@@ -133,7 +133,7 @@ describe('the week in a tile of fixed height', () => {
   // jsdom cannot grow the tile: the floor the cards ask it for is what shows
   // they are all drawn where it grows (seven cards two across, four rows).
   it('asks a tile that grows for every card', () => {
-    layout(0, { across: 2, canGrow: true });
+    layout(rows(4), { across: 2, canGrow: true });
     renderUi(<Week keep={2} onMore={() => undefined} />);
     const list = screen.getByRole('list', { name: "The week's dinners" });
     expect(list.style.minHeight).toBe(`${String(4 * row)}px`);
