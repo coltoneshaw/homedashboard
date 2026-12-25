@@ -459,6 +459,8 @@ first place it fits. A tile that would cross a page's end first takes the
 largest size it offers that is whole on that page; else the first later tile
 that fits whole there goes before it; else it goes where it is, and the page
 under it keeps its cells empty. `forced` holds a tile's size, by its place.
+A tile never steps down below its floor (the rows its list needs to show one
+whole row, by place): a blank tile with a count is worse than a later page.
 */
 function packOnPages(
   sizes: readonly TileSize[],
@@ -466,6 +468,7 @@ function packOnPages(
   columns: number,
   shown: number,
   forced: Readonly<Record<number, TileSize>>,
+  floors: Readonly<Record<number, number>> = {},
 ): Plan {
   const across = cellCount(columns);
   const taken: boolean[][] = [];
@@ -521,6 +524,7 @@ function packOnPages(
               (each) =>
                 areaOf(each) < areaOf(size) &&
                 !offer.lastSizes?.includes(each) &&
+                tileSpan(each).rows >= (floors[at] ?? 0) &&
                 isWholeOn(firstFit(each), page),
             )
             .toSorted((a, b) => areaOf(b) - areaOf(a))[0]
@@ -594,16 +598,31 @@ export function planBoard({
   rows: 'content' | 'fixed' | 'fit';
   floors?: Readonly<Record<number, number>>;
 }): Plan {
-  const plan = packedPlan(room, sizes, offers, rows);
-  return rows === 'fit' ? withFloors(room, plan, offers, floors) : plan;
+  if (rows !== 'fit') return packedPlan(room, sizes, offers, rows);
+  // Floors first: no tile steps down below one whole row of its list. Where
+  // that leaves a page of a single tile the plan without them stands.
+  const plain = packedPlan(room, sizes, offers, rows);
+  const floored = packedPlan(room, sizes, offers, rows, floors);
+  const plan = lonePages(room, floored) > lonePages(room, plain) ? plain : floored;
+  return withFloors(room, plan, offers, floors);
+}
+
+/**
+How many pages of a plan hold a single tile.
+*/
+function lonePages(room: Room, plan: Plan): number {
+  const { page, count } = pagesOfPlan(room, plan, 'fit');
+  const held = Array.from({ length: count }, (_, at) => page.filter((each) => each === at).length);
+  return held.filter((tiles) => tiles === 1).length;
 }
 
 /**
 A tile with a floor (the rows its list needs to show even its first thing,
 by place) that its size does not reach takes the smallest size it offers
-that does, never a last size, where no other tile changes page (so the
-board keeps as many pages, and a tile grown taller never pushes another off
-the screen it was on). Otherwise it stays, and its list shows its count.
+that does, never a last size: where no other tile changes page if one does
+(a tile grown taller never pushes another off the screen it was on), else
+where only it and the tiles after it move on, whole, and no page of a single
+tile results (one more page is better than a blank tile with a count).
 */
 function withFloors(
   room: Room,
@@ -618,17 +637,36 @@ function withFloors(
     const offer = offers[at];
     if (!size || !offer || tileSpan(size).rows >= floor) continue;
     const before = pagesOfPlan(room, plan, 'fit');
-    const taller = offer.sizes
+    const lone = lonePages(room, plan);
+    const step = plan.order.indexOf(at);
+    const tries = offer.sizes
       .filter((each) => tileSpan(each).rows >= floor && !offer.lastSizes?.includes(each))
       .toSorted((a, b) => areaOf(a) - areaOf(b))
-      .map((each): Plan => ({ order: plan.order, sizes: plan.sizes.with(at, each) }))
-      .find((tried) => {
-        const after = pagesOfPlan(room, tried, 'fit');
-        return (
-          after.count <= before.count &&
-          after.page.every((page, each) => each === at || page === before.page[each])
-        );
-      });
+      .map((each): Plan => ({ order: plan.order, sizes: plan.sizes.with(at, each) }));
+    const keeps = tries.find((tried) => {
+      const after = pagesOfPlan(room, tried, 'fit');
+      return (
+        after.count <= before.count &&
+        after.page.every((page, each) => each === at || page === before.page[each])
+      );
+    });
+    // Moving on, the tiles after it pack page by page again, so one that
+    // fits beside it on the next page goes there.
+    const shown = rowsShown(rowsFor(room, plan.sizes, 'fit').height, room);
+    const repacked = offer.sizes
+      .filter((each) => tileSpan(each).rows >= floor && !offer.lastSizes?.includes(each))
+      .toSorted((a, b) => areaOf(a) - areaOf(b))
+      .map((each) => packOnPages(plan.sizes, offers, room.columns, shown, { [at]: each }, floors));
+    const movesOn = [...tries, ...repacked].find((tried) => {
+      const after = pagesOfPlan(room, tried, 'fit');
+      return (
+        after.page.every(
+          (page, each) =>
+            page >= 0 && (plan.order.indexOf(each) >= step || page === before.page[each]),
+        ) && lonePages(room, tried) <= lone
+      );
+    });
+    const taller = keeps ?? movesOn;
     if (taller) plan = taller;
   }
   return plan;
@@ -643,13 +681,14 @@ function packedPlan(
   sizes: readonly TileSize[],
   offers: readonly Offer[],
   rows: 'content' | 'fixed' | 'fit',
+  floors: Readonly<Record<number, number>> = {},
 ): Plan {
   const asIs: Plan = { order: sizes.map((_, at) => at), sizes: [...sizes] };
   const before = rowsFor(room, sizes, rows);
   if (rows !== 'fit' || !before.scrolls) return asIs;
   const shown = rowsShown(before.height, room);
   const fewest = (plan: Plan) => pagesOfPlan(room, plan, rows);
-  let plan = packOnPages(sizes, offers, room.columns, shown, {});
+  let plan = packOnPages(sizes, offers, room.columns, shown, {}, floors);
   let pages = fewest(plan);
   if (pages.count > fewest(asIs).count) {
     plan = asIs;
@@ -664,13 +703,42 @@ function packedPlan(
     const size = plan.sizes[at] ?? '1x1';
     const offer = offers[at];
     const step = offer?.sizes
-      .filter((each) => !offer.lastSizes?.includes(each) && areaOf(each) < areaOf(size))
+      .filter(
+        (each) =>
+          !offer.lastSizes?.includes(each) &&
+          areaOf(each) < areaOf(size) &&
+          tileSpan(each).rows >= (floors[at] ?? 0),
+      )
       .toSorted((a, b) => areaOf(b) - areaOf(a))[0];
     if (!step) continue;
-    const tried = packOnPages(sizes, offers, room.columns, shown, { [at]: step });
+    const tried = packOnPages(sizes, offers, room.columns, shown, { [at]: step }, floors);
     const after = fewest(tried);
     const isKept = after.page.every((page, each) => each === lone || page === pages.page[each]);
     if (isKept && after.count < pages.count) return tried;
+  }
+  // Where a floor kept a tile from stepping down, steps then pile up, nearest
+  // the page's end first and the lone tile last: two tiles may each give a
+  // little where one alone cannot make room. It is taken when the board has
+  // a page fewer, every tile whole, and no page of a single tile.
+  const forced: Record<number, TileSize> = {};
+  const piled = Object.keys(floors).length > 0 ? [...nearest, lone] : [];
+  for (const at of piled) {
+    const size = plan.sizes[at] ?? '1x1';
+    const offer = offers[at];
+    const step = offer?.sizes
+      .filter(
+        (each) =>
+          !offer.lastSizes?.includes(each) &&
+          areaOf(each) < areaOf(size) &&
+          tileSpan(each).rows >= (floors[at] ?? 0),
+      )
+      .toSorted((a, b) => areaOf(b) - areaOf(a))[0];
+    if (!step) continue;
+    forced[at] = step;
+    const tried = packOnPages(sizes, offers, room.columns, shown, forced, floors);
+    const after = fewest(tried);
+    const isWhole = after.page.every((page) => page >= 0);
+    if (isWhole && after.count < pages.count && lonePages(room, tried) === 0) return tried;
   }
   // Left alone on the last page, it takes the largest size it offers that
   // keeps every tile on its page: a page of one small tile wastes the page.
@@ -681,7 +749,7 @@ function packedPlan(
         areaOf(size) > areaOf(plan.sizes[lone] ?? '1x1') && !loneOffer?.lastSizes?.includes(size),
     )
     .toSorted((a, b) => areaOf(b) - areaOf(a))
-    .map((size) => packOnPages(sizes, offers, room.columns, shown, { [lone]: size }))
+    .map((size) => packOnPages(sizes, offers, room.columns, shown, { [lone]: size }, floors))
     .find((tried) => {
       const after = fewest(tried);
       return after.count === pages.count && after.page.every((page, at) => page === pages.page[at]);
