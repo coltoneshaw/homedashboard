@@ -1,4 +1,3 @@
-import { useLayoutEffect, useState } from 'react';
 import { Box, Popover, Stack, UnstyledButton } from '@mantine/core';
 import { shortDay, WEEKDAYS } from '@/lib/dates';
 import { Text } from '../base/Text';
@@ -82,31 +81,7 @@ function Day({
     `${day.date}|${lines.map((line) => line.id).join('|')}`,
     false,
   );
-  // A second line whose words would be cut by an ellipsis is left to "+N more".
-  const [cap, setCap] = useState<number | null>(null);
-  const [isFirstCut, setIsFirstCut] = useState(false);
-  useLayoutEffect(() => {
-    if (shown === null) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the cut is only known after the lines are drawn
-      setCap(null);
-      return;
-    }
-    const drawn = [...(ref.current?.children ?? [])];
-    const cut = drawn.findIndex(
-      (line, index) =>
-        index > 0 &&
-        [...line.querySelectorAll('*')].some(
-          (element) => element.scrollWidth > element.clientWidth,
-        ),
-    );
-    setCap(cut === -1 ? null : cut);
-    setIsFirstCut(
-      [...(drawn[0]?.querySelectorAll('*') ?? [])].some(
-        (element) => element.scrollWidth > element.clientWidth,
-      ),
-    );
-  }, [shown, ref]);
-  const count = Math.min(shown ?? lines.length, cap ?? lines.length);
+  const count = shown ?? lines.length;
   const more = lines.length - count;
   const head = (
     <>
@@ -172,14 +147,8 @@ function Day({
         <div className={pick(classes, 'head')}>{head}</div>
       )}
       <div ref={ref} className={pick(classes, 'lines')}>
-        {lines.slice(0, count).map((line, index) => (
-          <EventLine
-            key={line.id}
-            line={line}
-            size="xs"
-            isOneLine={!(isFirstCut && index === 0)}
-            {...(onPick && { onPick })}
-          />
+        {lines.slice(0, count).map((line) => (
+          <EventLine key={line.id} line={line} size="xs" {...(onPick && { onPick })} />
         ))}
       </div>
     </Box>
