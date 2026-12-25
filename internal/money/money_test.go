@@ -367,6 +367,29 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		lines[0].PayeeName != "The market" || lines[0].On != paid[1].On || lines[0].AccountRef != "a-check" {
 		t.Fatalf("the transactions kept: %+v\nlines: %+v", paid, lines)
 	}
+	// One transaction waits for a parent: they are told, with a count and
+	// no amount, and a child and the bare wall are told nothing.
+	waiting := func(c *apitest.Client) []wire.Notice {
+		t.Helper()
+		resp := apitest.Do(t, c, http.MethodGet, "/api/v1/notices", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		var out []wire.Notice
+		for _, n := range apitest.Decode[wire.NoticeList](t, resp).Notices {
+			if n.Type == "money.waiting" {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	if got := waiting(env.AsParent(t)); len(got) != 1 || got[0].Count != 1 || strings.ContainsAny(got[0].Title+got[0].Detail, "$") {
+		t.Fatalf("the parent's notice: %+v", got)
+	}
+	if got := waiting(env.AsPerson(t, env.Person(t, "Fi").ID)); len(got) != 0 {
+		t.Fatalf("a child was told: %+v", got)
+	}
+	if got := waiting(env.AsDevice(t)); len(got) != 0 {
+		t.Fatalf("the bare wall was told: %+v", got)
+	}
 	// Since then the cafe was given another category, the shop is no longer
 	// split, and a transaction was deleted in YNAB.
 	fake.set(func(f *fakeYNAB) {
@@ -387,6 +410,10 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	if len(paid) != 2 || paid[0].CategoryName != "Fun" || !paid[0].Approved ||
 		paid[1].Cleared != "reconciled" || paid[1].CategoryName != "Groceries" || len(lines) != 0 {
 		t.Fatalf("the transactions after a change: %+v\nlines: %+v", paid, lines)
+	}
+	// Nothing waits any more, so the notice is gone.
+	if got := waiting(env.AsParent(t)); len(got) != 0 {
+		t.Fatalf("the notice stayed after nothing waits: %+v", got)
 	}
 	// YNAB keeps both halves of a matched pair and shows one. A read of
 	// changes brings the hidden half as if it were any transaction; a whole
@@ -484,7 +511,13 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// get one notice however often it is tried, and what was kept stays.
 	notices := func() []wire.Notice {
 		t.Helper()
-		return apitest.Decode[wire.NoticeList](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/notices", nil)).Notices
+		var out []wire.Notice
+		for _, n := range apitest.Decode[wire.NoticeList](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/notices", nil)).Notices {
+			if n.Type != "money.waiting" { // the waiting count has its own test above
+				out = append(out, n)
+			}
+		}
+		return out
 	}
 	fake.set(func(f *fakeYNAB) { f.status = http.StatusBadGateway })
 	for range 2 {
