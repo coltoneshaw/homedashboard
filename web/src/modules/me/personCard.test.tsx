@@ -129,6 +129,19 @@ describe("a person's card", () => {
     expect(await screen.findByText('Loading the family')).toBeInTheDocument();
   });
 
+  it('draws its waiting frame, never nothing, while the list is on its way', async () => {
+    renderModule(host, {
+      at: '/wide',
+      beside: [meModule],
+      who: 'wall',
+      api: {
+        'GET /people': () => household,
+        'GET /todos': () => new Promise<never>(() => undefined),
+      },
+    });
+    expect(await screen.findByText('Loading')).toBeInTheDocument();
+  });
+
   it('draws no card for someone the server does not list', async () => {
     render('/stranger', []);
     await screen.findByRole('heading', { name: 'Cards' });

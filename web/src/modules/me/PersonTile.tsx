@@ -109,6 +109,8 @@ export function PersonTile({ settings }: WidgetProperties<{ personId: number }>)
       />
     );
   }
+  // The list on its way: the same waiting frame every other tile draws, never an empty place.
+  if (list.isPending) return <Notice kind="waiting" title="Loading" />;
   // Someone the server does not list has no card (a family that failed shows the screen's own words).
   if (!person) return null;
   return (
