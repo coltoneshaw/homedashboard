@@ -52,7 +52,7 @@ describe('NumberField', () => {
     const field = screen.getByRole('textbox', { name: 'Servings' });
     expect(field).toHaveAttribute('placeholder', placeholder);
     const root = field.closest<HTMLElement>('[style*="min-width"]');
-    expect(root?.style.minWidth).toBe('calc(4ch + 2 * var(--wall-touch))');
+    expect(root?.style.minWidth).toBe('calc(3ch + 2 * var(--wall-touch))');
   });
 
   it('steps with two buttons beside the field at the wall', async () => {

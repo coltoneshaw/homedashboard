@@ -39,7 +39,7 @@ other word takes a line to itself. Where everything fits, all on one line.
 .numbers {
   display: grid;
   gap: var(--mantine-spacing-md);
-  grid-template-columns: repeat(auto-fit, minmax(calc(2 * var(--wall-touch) + 4ch), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(calc(2 * var(--wall-touch) + 3ch), 1fr));
 }
 
 @container (min-width: 40em) {

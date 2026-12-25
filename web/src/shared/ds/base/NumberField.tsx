@@ -64,7 +64,7 @@ export function NumberField(properties: NumberFieldProperties) {
       {...rest}
       {...(typeof w === 'string' || typeof w === 'number'
         ? { w: roomFor(w) }
-        : { miw: roomFor('4ch') })}
+        : { miw: roomFor('3ch') })}
       placeholder={properties.placeholder ?? '–'}
       handlersRef={handlers}
       hideControls
