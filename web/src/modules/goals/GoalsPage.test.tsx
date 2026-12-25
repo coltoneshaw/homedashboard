@@ -30,15 +30,6 @@ describe('GoalsPage', () => {
     expect(asked).toEqual(['state=active']);
   });
 
-  it("puts Our year on the main page, and not on a person's", async () => {
-    const { unmount } = renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
-    expect(await screen.findByText('Our year', { selector: 'h2' })).toBeVisible();
-    unmount();
-    renderModule(goalsModule, { at: '/goals/3', api: goalsStubs() });
-    expect(await screen.findByRole('heading', { name: "Fi's goals" })).toBeVisible();
-    expect(screen.queryByText('Our year', { selector: 'h2' })).not.toBeInTheDocument();
-  });
-
   it("asks for one person's goals on their page", async () => {
     const asked: string[] = [];
     renderModule(goalsModule, {
@@ -53,6 +44,7 @@ describe('GoalsPage', () => {
     });
     expect(await screen.findByRole('heading', { name: "Fi's goals" })).toBeVisible();
     expect(await screen.findByText('Fi has no goals')).toBeVisible();
+    expect(screen.queryByText('Our year', { selector: 'h2' })).not.toBeInTheDocument();
     expect(asked).toEqual(['personId=3&state=active']);
   });
 
@@ -64,18 +56,15 @@ describe('GoalsPage', () => {
     expect(await screen.findByText('Could not load the goals')).toBeVisible();
   });
 
-  it('keeps Our year and Sunday reset as buttons of the page; a narrow header folds them under More', async () => {
+  it('starts the main page with Our year and the goals of the family, one tile each; a narrow header folds the buttons under More', async () => {
     renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
+    expect(await screen.findByText('Our year', { selector: 'h2' })).toBeVisible();
     for (const name of ['Our year', 'Sunday reset']) {
       expect(await screen.findByRole('button', { name, hidden: true })).toBeInTheDocument();
     }
     expect(
       screen.queryByRole('menuitem', { name: 'Our year', hidden: true }),
     ).not.toBeInTheDocument();
-  });
-
-  it('starts the main page on the goals of the family, one tile each', async () => {
-    renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
     for (const title of [
       'Read twelve books',
       'Walk three times a week',
@@ -214,18 +203,18 @@ describe('GoalsPage on an arranged board', () => {
     expect(titlesOnBoard()).toEqual(['Alpha goal', 'Beta goal']);
   });
 
-  it.each([
-    { name: 'made long before the save', madeAt: '2026-02-01T14:00:00Z', shown: false },
-    { name: 'made at the very moment of the save (not after it)', madeAt: SAVED, shown: false },
-    { name: 'made a second after the save', madeAt: '2026-06-01T00:00:01Z', shown: true },
-  ])('a goal $name is shown: $shown', async ({ madeAt, shown }) => {
+  it('shows a goal made after the save and not one made before it or at the very moment of it', async () => {
     arrangedGoals({
       board: arrangedAt([tileOf(1)], SAVED),
-      goals: [alpha, made(5, 'Edge goal', madeAt)],
+      goals: [
+        alpha,
+        made(5, 'Long before goal', '2026-02-01T14:00:00Z'),
+        made(6, 'Moment goal', SAVED),
+        made(7, 'Second after goal', '2026-06-01T00:00:01Z'),
+      ],
     });
-    await screen.findByRole('heading', { name: 'Alpha goal' });
-    if (shown) expect(await screen.findByRole('heading', { name: 'Edge goal' })).toBeVisible();
-    else expect(screen.queryByRole('heading', { name: 'Edge goal' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Second after goal' })).toBeVisible();
+    expect(titlesOnBoard()).toEqual(['Alpha goal', 'Second after goal']);
   });
 
   it('keeps the order a parent arranged', async () => {
@@ -402,24 +391,29 @@ describe('GoalsPage on an arranged board', () => {
 });
 
 describe('GoalsPage on a board nobody has arranged', () => {
-  it.each([
-    { kind: 'Count', over: { shape: 'total' as const, typeKey: 'count' } },
-    { kind: 'Habit', over: { shape: 'level' as const, typeKey: 'habit' } },
-    { kind: 'Measure', over: { shape: 'level' as const, typeKey: 'measure' } },
-    { kind: 'Checklist', over: { shape: 'steps' as const, typeKey: 'checklist' } },
-    {
-      kind: 'Countdown',
-      over: {
-        shape: 'date' as const,
-        typeKey: 'countdown',
-        tracks: [],
-        daysLeft: 12,
-        drawings: ['countdown'],
+  it('gives a goal of every type a tile', async () => {
+    const kinds = [
+      { kind: 'Count', over: { shape: 'total' as const, typeKey: 'count' } },
+      { kind: 'Habit', over: { shape: 'level' as const, typeKey: 'habit' } },
+      { kind: 'Measure', over: { shape: 'level' as const, typeKey: 'measure' } },
+      { kind: 'Checklist', over: { shape: 'steps' as const, typeKey: 'checklist' } },
+      {
+        kind: 'Countdown',
+        over: {
+          shape: 'date' as const,
+          typeKey: 'countdown',
+          tracks: [],
+          daysLeft: 12,
+          drawings: ['countdown'],
+        },
       },
-    },
-  ])('gives a $kind goal a tile', async ({ kind, over }) => {
-    const one = goal({ id: 31, seriesId: 31, title: `A ${kind} goal`, ...over });
-    arrangedGoals({ board: { isArranged: false, items: [] }, goals: [one, alpha] });
-    expect(await screen.findByRole('button', { name: `Open A ${kind} goal` })).toBeVisible();
+    ];
+    const goals = kinds.map(({ kind, over }, index) =>
+      goal({ id: 31 + index, seriesId: 31 + index, title: `A ${kind} goal`, ...over }),
+    );
+    arrangedGoals({ board: { isArranged: false, items: [] }, goals: [...goals, alpha] });
+    for (const { kind } of kinds) {
+      expect(await screen.findByRole('button', { name: `Open A ${kind} goal` })).toBeVisible();
+    }
   });
 });
