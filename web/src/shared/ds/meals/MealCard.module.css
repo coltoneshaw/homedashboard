@@ -91,3 +91,31 @@ It is one set of parts moved about, so the same things show at every size.
     aspect-ratio: 3 / 2;
   }
 }
+
+/*
+A roomy card stretched in a growing tile: the picture takes the height first,
+from 3:2 up to square, then the words and the pills move apart. At its own
+height the card is the same as above, so the tile asks no more.
+*/
+@container week (min-width: 47.5em) {
+  [data-grows] [data-fill] .card {
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+  }
+
+  [data-grows] [data-fill] .card .picture {
+    flex: 1 1 auto;
+    min-height: calc(100cqw * 2 / 3);
+    max-height: 100cqw;
+  }
+
+  [data-grows] [data-fill] .card .picture > * {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  [data-grows] [data-fill] .card .meta {
+    margin-top: auto;
+  }
+}

@@ -92,6 +92,9 @@ function FittedDays({
         role="list"
         aria-label={label}
         className={`${pick(fit, 'room')} ${pick(classes, 'days')}`}
+        // Once the fit is measured the cards may stretch to the tile's rows; never while
+        // they are measured, so the stretch is not counted as need.
+        data-fill={shown === null ? undefined : ''}
       >
         {drawn.map((card, at) => (
           <Box

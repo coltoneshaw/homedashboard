@@ -135,9 +135,10 @@ describe('the week in a tile of fixed height', () => {
   it('asks a tile that grows for every card', () => {
     layout(0, { across: 2, canGrow: true });
     renderUi(<Week keep={2} onMore={() => undefined} />);
-    expect(screen.getByRole('list', { name: "The week's dinners" }).style.minHeight).toBe(
-      `${String(4 * row)}px`,
-    );
+    const list = screen.getByRole('list', { name: "The week's dinners" });
+    expect(list.style.minHeight).toBe(`${String(4 * row)}px`);
+    // Measured at their own height; only then may the cards stretch to the rows.
+    expect(list).toHaveAttribute('data-fill');
   });
 
   it('"+N more" is a button that opens the whole week', async () => {
