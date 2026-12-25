@@ -229,7 +229,7 @@ outer box and styles the grid inside it.
 /* The Waiting sheet: one centered column, a row as tall as a finger, a hairline between rows. */
 .waitingSheet {
   width: 100%;
-  max-width: calc(var(--mantine-spacing-xs) * 72);
+  max-width: calc(var(--mantine-spacing-xl) * 36);
   margin-inline: auto;
 }
 
