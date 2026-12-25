@@ -48,14 +48,14 @@ export function WaitingTile({ size }: { size?: TileSize }) {
   const review = useReview();
   const [isByAmount, setByAmount] = useState(false);
   const hasAmounts = review.data?.items?.some((item) => item.amountCents !== undefined) === true;
-  const sortable = hasAmounts && (review.data?.items?.length ?? 0) > 1 && size !== '1x1';
+  const isSortable = hasAmounts && (review.data?.items?.length ?? 0) > 1 && size !== '1x1';
   return (
     <WidgetTile
       label="Waiting for a parent"
       owner="family"
       isLight
       query={review}
-      {...(sortable
+      {...(isSortable
         ? {
             actions: [
               {
@@ -76,7 +76,7 @@ export function WaitingTile({ size }: { size?: TileSize }) {
         const waiting = data.unapproved + data.uncategorized;
         const more = <MoreForParentsLine isMore={data.isMoreForParents} />;
         const items = data.items;
-        if (items !== undefined && items.length > 0 && size !== '1x1') {
+        if (size !== '1x1' && items !== undefined && items.length > 0) {
           const ordered = isByAmount
             ? items.toSorted((a, b) => (b.amountCents ?? 0) - (a.amountCents ?? 0))
             : items;

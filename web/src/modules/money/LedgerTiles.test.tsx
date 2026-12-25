@@ -172,8 +172,7 @@ describe('Waiting for a parent, as a list', () => {
     });
     renderUi(<WaitingTile size="2x2" />);
     await screen.findByText('Fuel');
-    const payees = () =>
-      screen.getAllByRole('listitem').map((row) => row.textContent?.slice(0, 5) ?? '');
+    const payees = () => screen.getAllByRole('listitem').map((row) => row.textContent);
     expect(payees()[0]).toContain('Fuel');
     await userEvent.click(screen.getByRole('button', { name: 'Sort by amount' }));
     expect(payees()[0]).toContain('Power');
@@ -223,7 +222,7 @@ describe('Days left, for a parent', () => {
       id: 'money.budget',
       name: 'The whole budget',
       percent: 61,
-      amounts: { spentCents: 122000, limitCents: 200000 },
+      amounts: { spentCents: 122_000, limitCents: 200_000 },
     });
     stubApi({
       'GET /session': parent,
