@@ -165,3 +165,42 @@ test('a parent reads the budget with its amounts', async ({ page, asParent }) =>
   const after = await page.request.get('/api/v1/money/budget');
   expect(JSON.stringify(await after.json())).not.toMatch(/amounts|milli|cents/i);
 });
+
+// Two months whose left-over amounts are five figures: +$12,913 beside
+// -$1,022. The tile sets them short when they would touch; no two may.
+const bigMonths = [
+  { month: '2026-10-01', inOutPercent: 40, inCents: 3_200_000, outCents: 1_908_700 },
+  { month: '2026-11-01', inOutPercent: 110, inCents: 1_000_000, outCents: 1_102_200 },
+  { month: '2026-12-01', inOutPercent: 60, inCents: 3_200_000, outCents: 1_908_700 },
+];
+
+for (const width of [390, 320, 1920]) {
+  test(`Money in and out at ${width} px: no two left-over amounts touch`, async ({
+    page,
+    asParent,
+  }) => {
+    test.skip(test.info().project.name !== 'wall', 'the sizes are set in the test itself');
+    expect(asParent).toBeUndefined();
+    await connectBudget(page);
+    await page.route('**/api/v1/money/budget', async (route) => {
+      const response = await route.fetch();
+      const budget = (await response.json()) as MoneyBudget;
+      await route.fulfill({
+        response,
+        json: { ...budget, flow: { ...budget.flow, months: bigMonths } },
+      });
+    });
+    await page.setViewportSize({ width, height: width < 800 ? 844 : 1080 });
+    await page.goto('/money');
+    await expect(page.getByText('Money in and out', { exact: true }).first()).toBeAttached();
+    const rects = await page.evaluate<{ left: number; right: number }[]>(`(() => {
+      const nodes = [...document.querySelectorAll('[data-leftover]')].filter((n) => n.getClientRects().length > 0);
+      return nodes.map((n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right }; });
+    })()`);
+    expect(rects.length).toBeGreaterThan(1);
+    for (const [at, rect] of rects.entries()) {
+      const next = rects[at + 1];
+      if (next) expect(rect.right).toBeLessThanOrEqual(next.left);
+    }
+  });
+}
