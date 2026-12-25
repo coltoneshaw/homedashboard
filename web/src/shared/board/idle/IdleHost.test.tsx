@@ -46,8 +46,6 @@ vi.mock('./useIdleAlbum', () => ({
 // A test about time: fake timers, moved by hand.
 const SECOND = 1000;
 const IDLE = 90;
-// Two animation frames, with room.
-const FRAMES_MS = 40;
 const SLOW_ANSWER_MS = 3000;
 // The wake's own cap (WAKE_WAITS_MS), with room.
 const WAKE_CAP_MS = 4000;
@@ -257,18 +255,37 @@ describe('the idle wall', () => {
   });
 
   it('tells a due run the screen is covered only after two painted frames', async () => {
-    serve();
-    album.current = { kind: 'none' };
-    renderUi(<Wall />);
-    await screen.findByRole('button', { name: 'Under the idle screen' });
-    while (idle() === null) await wait(5);
-    const run = vi.fn();
-    whenCovered(run);
-    await wait(1);
-    expect(idle()).not.toBeNull();
-    expect(run).not.toHaveBeenCalled();
-    await wait(FRAMES_MS);
-    expect(run).toHaveBeenCalledTimes(1);
+    // Frames are the test's to give: each flush runs what was asked for since the last one.
+    const asked: FrameRequestCallback[] = [];
+    vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((frame) => {
+      asked.push(frame);
+      return asked.length;
+    });
+    vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    const flush = async () => {
+      act(() => {
+        for (const frame of asked.splice(0)) frame(0);
+      });
+      await wait(0);
+    };
+    try {
+      serve();
+      album.current = { kind: 'none' };
+      renderUi(<Wall />);
+      await screen.findByRole('button', { name: 'Under the idle screen' });
+      await wait((IDLE + 1) * SECOND);
+      expect(idle()).not.toBeNull();
+      const run = vi.fn();
+      whenCovered(run);
+      await wait(0);
+      expect(run).not.toHaveBeenCalled();
+      await flush();
+      expect(run).not.toHaveBeenCalled();
+      await flush();
+      expect(run).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('keeps the photos up after a touch until the page under them has its first answers', async () => {
