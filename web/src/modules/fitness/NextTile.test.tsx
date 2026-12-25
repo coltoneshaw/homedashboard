@@ -59,15 +59,23 @@ function draw({
   size = '2x2' as TileSize,
   person = fitnessPerson(),
 }) {
+  const asked: string[] = [];
   stubApi({
     'GET /session': () => session({ serverTime: '2026-12-16T16:00:00Z' }),
     'GET /people': () => personList(),
     'GET /fitness/week': () =>
       fitnessWeek({ people: sent.map((id) => ({ ...person, personId: id })), isKept }),
-    'GET /fitness/next': ({ query }) =>
-      query.get('kind') === 'lift' ? lift : { ...run, day: query.get('day') ?? run.day },
+    'GET /fitness/next': ({ query }) => {
+      asked.push('next');
+      return query.get('kind') === 'lift' ? lift : run;
+    },
+    'GET /fitness/coming': () => {
+      asked.push('coming');
+      return { personId, sessions: [lift, run, { ...run, day: '2026-12-21', name: 'Long run' }] };
+    },
   });
   renderUi(<NextTile settings={{ personId }} size={size} />);
+  return asked;
 }
 
 describe('NextTile', () => {
@@ -88,6 +96,15 @@ describe('NextTile', () => {
     expect(sessions[1]).toHaveTextContent(
       'Tomorrow: RunLast Thu, Dec 10: 3.04 mi · 27:25 · 9:01 /mi',
     );
+  });
+
+  it.each([
+    { size: '2x2' as const, heading: 'Today: Workout B', calls: ['coming'] },
+    { size: '2x1' as const, heading: 'Today: Workout B', calls: ['next'] },
+  ])('asks the server once at $size', async ({ size, heading, calls }) => {
+    const asked = draw({ size });
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
+    expect(asked).toEqual(calls);
   });
 
   it('leaves the later session off the short tile', async () => {
