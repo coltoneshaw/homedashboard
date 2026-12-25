@@ -174,10 +174,11 @@ func TestTheExampleModuleWorksEndToEnd(t *testing.T) {
 		t.Fatal("the module is still running after being switched off")
 	}
 
-	// On again: started afresh.
+	// On again: the rows were there all along and starting changes none, so
+	// the plants are as dry as a month without water left them.
 	switchTo(true)
-	if got := plants(); len(got) != 3 || got["Basil"] {
-		t.Fatalf("switched back on: %v, want three plants, none dry", got)
+	if got := plants(); len(got) != 3 || !got["Basil"] || !got["Fern"] || !got["Fig"] {
+		t.Fatalf("switched back on: %v, want the same three plants, still dry", got)
 	}
 }
 

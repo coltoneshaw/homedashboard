@@ -571,7 +571,6 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
 // What they answered stays on screen when the person signed in changes; every
 // other answer is dropped at once.
 export const routesSameForEveryone: ReadonlySet<keyof Routes> = new Set<keyof Routes>([
-  'GET /goal-types',
   'GET /health',
   'GET /news/headlines',
   'GET /stocks/quotes',

@@ -51,7 +51,7 @@ says how long to wait; `speech_quiet` (409), `speech_down` (503) and anything el
 sentence (`lib/api` gives one even when the server sent none).
 */
 export function outcomeOfRefusal(error: unknown): { outcome: SpeechOutcome } & SpeechEnd {
-  const words = error instanceof ApiError && error.message !== '' ? error.message : undefined;
+  const words = error instanceof ApiError && error.sentence !== '' ? error.sentence : undefined;
   const said = words === undefined ? {} : { words };
   if (error instanceof ApiError && error.problemType === 'speech_busy') {
     return error.retryAfterSeconds === undefined

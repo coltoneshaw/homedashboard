@@ -6,22 +6,22 @@ describe('how the speech route refuses', () => {
   it.each([
     {
       what: 'busy with a Retry-After',
-      error: new ApiError(429, 'Slow down.', 30, 'speech_busy'),
+      error: new ApiError(429, 'Slow down.', { retryAfterSeconds: 30, problemType: 'speech_busy' }),
       says: { outcome: 'busy', waitSeconds: 30, words: 'Slow down.' },
     },
     {
       what: 'busy with no Retry-After (or one that is not seconds)',
-      error: new ApiError(429, 'Slow down.', undefined, 'speech_busy'),
+      error: new ApiError(429, 'Slow down.', { problemType: 'speech_busy' }),
       says: { outcome: 'busy', words: 'Slow down.' },
     },
     {
       what: 'quiet hours',
-      error: new ApiError(409, 'Quiet.', undefined, 'speech_quiet'),
+      error: new ApiError(409, 'Quiet.', { problemType: 'speech_quiet' }),
       says: { outcome: 'refused', words: 'Quiet.' },
     },
     {
       what: 'the voice being down',
-      error: new ApiError(503, 'Down.', undefined, 'speech_down'),
+      error: new ApiError(503, 'Down.', { problemType: 'speech_down' }),
       says: { outcome: 'refused', words: 'Down.' },
     },
     {
@@ -36,7 +36,10 @@ describe('how the speech route refuses', () => {
     },
     {
       what: 'a busy that is not the speech one',
-      error: new ApiError(429, 'Slow down.', 10, 'rate_limited'),
+      error: new ApiError(429, 'Slow down.', {
+        retryAfterSeconds: 10,
+        problemType: 'rate_limited',
+      }),
       says: { outcome: 'refused', words: 'Slow down.' },
     },
     {

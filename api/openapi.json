@@ -1520,8 +1520,7 @@
         },
         "required": [
           "weekStart",
-          "stars",
-          "place"
+          "stars"
         ],
         "type": "object"
       },
@@ -6573,6 +6572,20 @@
           "color": {
             "pattern": "^#[0-9a-f]{6}$",
             "type": "string"
+          },
+          "focusX": {
+            "description": "Left to right, 0 to 1. Absent when no face was found.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "focusY": {
+            "description": "Top to bottom, 0 to 1. Absent when no face was found.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
           },
           "height": {
             "format": "int64",
@@ -16335,7 +16348,7 @@
     },
     "/goal-types": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them: the built-in types, then each type a module offers while that module is on, with what a parent picks for it. A type whose goals only parents may see is not listed yet.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them: the built-in types, then each type a module offers while that module is on, with what a parent picks for it. A type whose goals only parents may see is listed for a parent alone.",
         "operationId": "list-goal-types",
         "responses": {
           "200": {
@@ -16374,8 +16387,7 @@
         "tags": [
           "Goals"
         ],
-        "x-module": "goals",
-        "x-same-for-everyone": true
+        "x-module": "goals"
       }
     },
     "/goal-types/{key}/check": {
@@ -21907,7 +21919,7 @@
     },
     "/movies/films/{id}/no": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): declines the film's request in Seerr: the film is `declined` with `seerrStatus` `declined`, and may be asked for again. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin (403 `parent_needed` without either). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film or would not take the answer; 502 when it did not answer, with nothing changed. The log (Admin, Logs) says who answered.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): declines the film's request in Seerr: the film is `declined` with `seerrStatus` `declined`, and may be asked for again. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin (403 `parent_needed` without either). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film, would not take the answer, is busy with another answer for the film (try again), may or may not have taken it (it never answered the call: nothing is changed here, and the next read or Sync shows what Seerr has) or took it and it is not kept here yet; 502 when Seerr did not answer before the call. The log (Admin, Logs) says who answered.",
         "operationId": "say-no-to-movie-film",
         "parameters": [
           {
@@ -22086,7 +22098,7 @@
     },
     "/movies/films/{id}/yes": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): approves the film's request in Seerr, which starts the download: the film is `coming` with `seerrStatus` `approved`. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin (403 `parent_needed` without either). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film or would not take the answer; 502 when it did not answer, with nothing changed. The log (Admin, Logs) says who answered.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): approves the film's request in Seerr, which starts the download: the film is `coming` with `seerrStatus` `approved`. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin (403 `parent_needed` without either). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film, would not take the answer, is busy with another answer for the film (try again), may or may not have taken it (it never answered the call: nothing is changed here, and the next read or Sync shows what Seerr has) or took it and it is not kept here yet; 502 when Seerr did not answer before the call. The log (Admin, Logs) says who answered.",
         "operationId": "say-yes-to-movie-film",
         "parameters": [
           {

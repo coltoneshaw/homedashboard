@@ -79,8 +79,9 @@ type ChoreItem struct {
 type ChoreWeek struct {
 	WeekStart string `json:"weekStart" format:"date"`
 	Stars     int    `json:"stars"`
-	// Place is 1 for the most stars that week, 0 when nobody earned any.
-	Place int `json:"place"`
+	// Place is 1 for the most stars that week, 0 when nobody earned any. Left
+	// out for a reader who is not a parent: stars are sent, places are not.
+	Place *int `json:"place,omitempty"`
 }
 
 // ChorePerson is one person's jobs and week.
@@ -91,6 +92,12 @@ type ChoreWeek struct {
 // family's total and last week's winner. This hides the race only: the jobs,
 // each job's stars, what is done and leftStars are the family's and always
 // sent.
+//
+// Places are for parents. For any other reader (a kid, the screen with nobody
+// signed in, a token without the admin scope) the stars are sent and place,
+// placeLastWeek, starsChange, behindNext, each week's place and the family's
+// lastWeekWinner are not in the JSON at all; the people come in the family's
+// own order, never ordered by stars.
 type ChorePerson struct {
 	PersonID int64 `json:"personId"`
 	// StarsThisWeek is what the person's ticks earned this week, less any

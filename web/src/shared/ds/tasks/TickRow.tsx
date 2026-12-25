@@ -1,4 +1,5 @@
 import { Box, Checkbox, Group, Stack, UnstyledButton } from '@mantine/core';
+import { use } from 'react';
 import type { ReactNode } from 'react';
 import { IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
@@ -6,6 +7,7 @@ import { ReadWords } from '../base/Reading';
 import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { IsRowShort } from '../lists/inListItem';
 import scale from '../layout/tileType.module.css';
 import tickCard from '../theme/components/TickCard.module.css';
 import classes from './TickRow.module.css';
@@ -66,21 +68,26 @@ export function TickRow({
   lockedNote,
   says,
 }: TickRowProperties) {
+  const isShort = use(IsRowShort);
   const reading = useReading();
   const named = (words: ReactNode) => (
     <Text
       className={`${pick(classes, 'label')} ${pick(scale, 'rowName')}`}
       size={size === 'lg' ? 'xl' : 'md'}
       kind="strong"
+      mod={{ short: isShort }}
+      {...(isShort && { title: label })}
     >
       {words}
     </Text>
   );
-  const detailLine = detail ? (
-    <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
-      {detail}
-    </Text>
-  ) : null;
+  // A row shortened to fit a short tile keeps its label and what is beside it, not its detail.
+  const detailLine =
+    detail && !isShort ? (
+      <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
+        {detail}
+      </Text>
+    ) : null;
   if (isReadable(reading, says)) {
     // Read is on: the row is not one big button. The tick circle ticks, the words read, and the row
     // is drawn exactly as it was, so nothing moves.
