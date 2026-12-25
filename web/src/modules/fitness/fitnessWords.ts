@@ -33,9 +33,9 @@ export function clockOfSeconds(seconds: number): string {
 /**
 Pounds from tenths of a pound, whole when they are whole: 2450 is "245".
 */
-export function poundsText(tenthPounds: number): string {
-  const whole = String(Math.floor(tenthPounds / TENTHS)).replaceAll(/\B(?=(\d{3})+$)/g, ',');
-  const tenth = tenthPounds % TENTHS;
+export function poundsText(tenths: number): string {
+  const whole = String(Math.floor(tenths / TENTHS)).replaceAll(/\B(?=(\d{3})+$)/g, ',');
+  const tenth = tenths % TENTHS;
   return tenth === 0 ? whole : `${whole}.${String(tenth)}`;
 }
 
@@ -77,8 +77,8 @@ export function workoutDetail(workout: FitnessWorkout): string {
     if (workout.liftCount !== undefined) {
       parts.push(workout.liftCount === 1 ? '1 lift' : `${String(workout.liftCount)} lifts`);
     }
-    if (workout.tenthPoundsLifted !== undefined && workout.tenthPoundsLifted > 0) {
-      parts.push(`${poundsText(workout.tenthPoundsLifted)} lb`);
+    if (workout.tenthsLifted !== undefined && workout.tenthsLifted > 0) {
+      parts.push(`${poundsText(workout.tenthsLifted)} lb`);
     }
   }
   return parts.join(' · ');

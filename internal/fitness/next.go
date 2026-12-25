@@ -19,8 +19,8 @@ import (
 // recentSessions is how many sessions of a lift the strength answer sends.
 const recentSessions = 8
 
-// maxTenthPounds is the heaviest weight a set holds.
-const maxTenthPounds = 30000
+// mostTenths is the heaviest weight a set holds.
+const mostTenths = 30000
 
 // liftSession is what one workout did of one exercise: its sets, in order.
 type liftSession struct {
@@ -33,7 +33,7 @@ type liftSession struct {
 func topWeight(sets []set) int {
 	top := 0
 	for _, s := range sets {
-		top = max(top, s.TenthLb)
+		top = max(top, s.Tenths)
 	}
 	return top
 }
@@ -57,7 +57,7 @@ func doneAsPlanned(planned regularLift, sets []set) bool {
 	return true
 }
 
-// nextWeight is what to lift next, in tenths of a pound, and whether the
+// nextWeight is what to lift next, in tenths of the unit, and whether the
 // last session went as planned. Done as planned, it is the weight used plus
 // the step; otherwise the weight used again, however light: there is no
 // deload rule, and the plan's old weight plays no part. A lift never done
@@ -66,13 +66,13 @@ func doneAsPlanned(planned regularLift, sets []set) bool {
 func nextWeight(planned *regularLift, last *liftSession) (next int, asPlanned bool) {
 	if last == nil {
 		if planned != nil {
-			return planned.TenthLb, false
+			return planned.Tenths, false
 		}
 		return 0, false
 	}
 	used := topWeight(last.Sets)
 	if planned != nil && doneAsPlanned(*planned, last.Sets) {
-		return min(used+planned.StepLb, maxTenthPounds), true
+		return min(used+planned.StepTenths, mostTenths), true
 	}
 	return used, false
 }
@@ -103,7 +103,7 @@ func stepFor(exercise string) int {
 
 // lastSession is the last session of a lift, from sessions oldest first: the
 // latest workout that has it. It is the one definition of "the last session":
-// the next weight, lastTenthPounds and the strength answer all read it.
+// the next weight, lastTenths and the strength answer all read it.
 func lastSession(sessions []liftSession) *liftSession {
 	if len(sessions) == 0 {
 		return nil
@@ -117,7 +117,7 @@ func recentOf(sessions []liftSession) []wire.FitnessRecent {
 	from := max(0, len(sessions)-recentSessions)
 	out := make([]wire.FitnessRecent, 0, len(sessions)-from)
 	for i := from; i < len(sessions); i++ {
-		out = append(out, wire.FitnessRecent{Day: sessions[i].Day.String(), TenthPound: topWeight(sessions[i].Sets)})
+		out = append(out, wire.FitnessRecent{Day: sessions[i].Day.String(), Tenths: topWeight(sessions[i].Sets)})
 	}
 	return out
 }
@@ -145,7 +145,7 @@ func listLiftSessions(ctx context.Context, q store.Querier, people []int64, befo
 	rows, err := store.QueryAll(ctx, q, "list fitness lift sessions", func(row store.Row) (sessionRow, error) {
 		var r sessionRow
 		var reps, seconds *int
-		err := row.Scan(&r.PersonID, &r.Workout, &r.Day, &r.Lift, &reps, &seconds, &r.Set.TenthLb)
+		err := row.Scan(&r.PersonID, &r.Workout, &r.Day, &r.Lift, &reps, &seconds, &r.Set.Tenths)
 		r.Set.Reps, r.Set.Seconds = deref(reps), deref(seconds)
 		return r, err
 	}, `
@@ -170,7 +170,7 @@ func listLiftSessionsBetween(ctx context.Context, q store.Querier, personID int6
 	rows, err := store.QueryAll(ctx, q, "list fitness lift sessions between", func(row store.Row) (sessionRow, error) {
 		var r sessionRow
 		var reps, seconds *int
-		err := row.Scan(&r.PersonID, &r.Workout, &r.Day, &r.Lift, &reps, &seconds, &r.Set.TenthLb)
+		err := row.Scan(&r.PersonID, &r.Workout, &r.Day, &r.Lift, &reps, &seconds, &r.Set.Tenths)
 		r.Set.Reps, r.Set.Seconds = deref(reps), deref(seconds)
 		return r, err
 	}, `
@@ -414,11 +414,11 @@ func (h *history) fill(personID int64, day dates.Date, kind string, isPlanned bo
 			weight, asPlanned := nextWeight(&planned, last)
 			item := wire.FitnessNextLift{
 				Exercise: planned.Exercise, Sets: planned.Sets, Reps: planned.Reps, Seconds: planned.Seconds,
-				TenthPound: weight, StepTenthPound: planned.StepLb, IsAsPlanned: asPlanned,
+				Tenths: weight, StepTenths: planned.StepTenths, IsAsPlanned: asPlanned,
 			}
 			if last != nil {
 				top := topWeight(last.Sets)
-				item.LastTenthPound, item.LastDay = &top, last.Day.String()
+				item.LastTenths, item.LastDay = &top, last.Day.String()
 			}
 			out.Lifts = append(out.Lifts, item)
 		}
@@ -521,10 +521,10 @@ func (s *Service) nextAfter(ctx context.Context, in *nextAfterInput) (*nextAfter
 			if (st.Reps > 0) == (st.Seconds > 0) {
 				return fail(kit.Invalid(sentenceSet))
 			}
-			entered.Sets = append(entered.Sets, set{Reps: st.Reps, Seconds: st.Seconds, TenthLb: st.TenthPound})
+			entered.Sets = append(entered.Sets, set{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths})
 		}
 		next, asPlanned := nextWeight(plannedLift(regulars, b.PersonID, name), &entered)
-		out.Lifts = append(out.Lifts, wire.FitnessNextAfterLift{Exercise: name, IsAsPlanned: asPlanned, NextTenthPound: next})
+		out.Lifts = append(out.Lifts, wire.FitnessNextAfterLift{Exercise: name, IsAsPlanned: asPlanned, NextTenths: next})
 	}
 	return &nextAfterOutput{Body: out}, nil
 }

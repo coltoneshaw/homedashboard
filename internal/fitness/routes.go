@@ -107,7 +107,7 @@ func toWire(w workout) wire.FitnessWorkout {
 		return out
 	}
 	lifts, lifted := w.Lifts, w.TenthLifted
-	out.LiftCount, out.TenthPoundsLifted = &lifts, &lifted
+	out.LiftCount, out.TenthsLifted = &lifts, &lifted
 	return out
 }
 
@@ -279,7 +279,7 @@ func (s *Service) detail(ctx context.Context, w workout) (wire.FitnessWorkoutDet
 	for _, l := range lifts {
 		item := wire.FitnessLift{Name: l.Name, Sets: make([]wire.FitnessSet, 0, len(l.Sets))}
 		for _, st := range l.Sets {
-			item.Sets = append(item.Sets, wire.FitnessSet{Reps: st.Reps, Seconds: st.Seconds, TenthPound: st.TenthLb})
+			item.Sets = append(item.Sets, wire.FitnessSet{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths})
 		}
 		out.Lifts = append(out.Lifts, item)
 	}
@@ -332,11 +332,11 @@ func (s *Service) strength(ctx context.Context, in *strengthInput) (*strengthOut
 		next, _ := nextWeight(planned, last)
 		step := stepFor(r.Key)
 		if planned != nil {
-			step = planned.StepLb
+			step = planned.StepTenths
 		}
 		lift := wire.FitnessStrength{
-			PersonID: r.PersonID, Lift: last.Name, BestTenthPound: r.Best, LastTenthPound: topWeight(last.Sets), LastDay: last.Day.String(),
-			Recent: recentOf(mine), NextTenthPound: next, StepTenthPound: step,
+			PersonID: r.PersonID, Lift: last.Name, BestTenths: r.Best, LastTenths: topWeight(last.Sets), LastDay: last.Day.String(),
+			Recent: recentOf(mine), NextTenths: next, StepTenths: step,
 			Unit: set.WeightUnit, Equipment: equipmentOther, PlatesPerSide: []int{},
 		}
 		if planned != nil {
@@ -491,7 +491,7 @@ func checkedWorkout(in wire.FitnessWorkoutInput, today dates.Date, noLifts bool)
 				if (st.Reps > 0) == (st.Seconds > 0) {
 					return newWorkout{}, kit.Invalid(sentenceSet)
 				}
-				item.Sets = append(item.Sets, set{Reps: st.Reps, Seconds: st.Seconds, TenthLb: st.TenthPound})
+				item.Sets = append(item.Sets, set{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths})
 			}
 			n.Lifts = append(n.Lifts, item)
 		}

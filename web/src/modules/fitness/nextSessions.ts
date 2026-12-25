@@ -61,8 +61,8 @@ export function setsText(lift: FitnessNextLift): string {
 /**
 A weight in a table cell: "245", or "Body" for body weight.
 */
-export function weightText(tenthPounds: number): string {
-  return tenthPounds === 0 ? 'Body' : poundsText(tenthPounds);
+export function weightText(tenths: number): string {
+  return tenths === 0 ? 'Body' : poundsText(tenths);
 }
 
 /**
@@ -70,17 +70,15 @@ The server's step when its next weight is above the last: "+5". Nothing when
 it is the same weight again or there is no last.
 */
 export function stepText(lift: FitnessNextLift): string {
-  const last = lift.lastTenthPounds;
-  return last === undefined || lift.tenthPounds <= last
-    ? ''
-    : `+${poundsText(lift.stepTenthPounds)}`;
+  const last = lift.lastTenths;
+  return last === undefined || lift.tenths <= last ? '' : `+${poundsText(lift.stepTenths)}`;
 }
 
 /**
 What a screen reader hears for a weight cell: "last 245 pounds", "next body
 weight".
 */
-export function heardWeight(which: 'last' | 'next', tenthPounds: number | undefined): string {
-  if (tenthPounds === undefined) return `${which}: new`;
-  return tenthPounds === 0 ? `${which} body weight` : `${which} ${poundsText(tenthPounds)} pounds`;
+export function heardWeight(which: 'last' | 'next', tenths: number | undefined): string {
+  if (tenths === undefined) return `${which}: new`;
+  return tenths === 0 ? `${which} body weight` : `${which} ${poundsText(tenths)} pounds`;
 }

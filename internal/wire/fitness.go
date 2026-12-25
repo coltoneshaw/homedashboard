@@ -13,33 +13,33 @@ type FitnessPlanDay struct {
 
 // FitnessWorkout is one run or lift as a list and a day's cell show it.
 // hundredthMiles, seconds and paceSeconds are sent for a run;
-// liftCount and tenthPoundsLifted for a lift (the weight of every set times
+// liftCount and tenthsLifted for a lift (the weight of every set times
 // its reps).
 type FitnessWorkout struct {
-	ID                int64  `json:"id" minimum:"1"`
-	PersonID          int64  `json:"personId" minimum:"1"`
-	Day               string `json:"day" doc:"YYYY-MM-DD."`
-	Kind              string `json:"kind" enum:"run,lift,other" tstype:"'run' | 'lift' | 'other'"`
-	Title             string `json:"title" doc:"What the person called it. Empty when they did not. For an other session, its name."`
-	HundredthMiles    *int   `json:"hundredthMiles,omitempty"`
-	Seconds           *int   `json:"seconds,omitempty"`
-	PaceSeconds       *int   `json:"paceSeconds,omitempty" doc:"Seconds per mile, for a run."`
-	LiftCount         *int   `json:"liftCount,omitempty"`
-	TenthPoundsLifted *int64 `json:"tenthPoundsLifted,omitempty"`
-	Note              string `json:"note" doc:"What the person wrote about it. Empty when they wrote nothing."`
-	RegularID         *int64 `json:"regularId,omitempty" doc:"The regular workout it came from, when it came from one that is still there."`
-	Minutes           *int   `json:"minutes,omitempty" doc:"How long, for an other session."`
-	CountsTowardPlan  bool   `json:"countsTowardPlan" doc:"For an other session: whether it stands in for its day's planned session. Always false for a run or a lift."`
-	IsFromStrava      bool   `json:"isFromStrava" doc:"True only for a workout read from Strava: an edit must send its day, title, distance and time unchanged (422 otherwise). False for one typed, a typed run that took a Strava id included: it is fully editable."`
+	ID               int64  `json:"id" minimum:"1"`
+	PersonID         int64  `json:"personId" minimum:"1"`
+	Day              string `json:"day" doc:"YYYY-MM-DD."`
+	Kind             string `json:"kind" enum:"run,lift,other" tstype:"'run' | 'lift' | 'other'"`
+	Title            string `json:"title" doc:"What the person called it. Empty when they did not. For an other session, its name."`
+	HundredthMiles   *int   `json:"hundredthMiles,omitempty"`
+	Seconds          *int   `json:"seconds,omitempty"`
+	PaceSeconds      *int   `json:"paceSeconds,omitempty" doc:"Seconds per mile, for a run."`
+	LiftCount        *int   `json:"liftCount,omitempty"`
+	TenthsLifted     *int64 `json:"tenthsLifted,omitempty"`
+	Note             string `json:"note" doc:"What the person wrote about it. Empty when they wrote nothing."`
+	RegularID        *int64 `json:"regularId,omitempty" doc:"The regular workout it came from, when it came from one that is still there."`
+	Minutes          *int   `json:"minutes,omitempty" doc:"How long, for an other session."`
+	CountsTowardPlan bool   `json:"countsTowardPlan" doc:"For an other session: whether it stands in for its day's planned session. Always false for a run or a lift."`
+	IsFromStrava     bool   `json:"isFromStrava" doc:"True only for a workout read from Strava: an edit must send its day, title, distance and time unchanged (422 otherwise). False for one typed, a typed run that took a Strava id included: it is fully editable."`
 }
 
 // FitnessSet is one set of a lift: how many reps at what weight, or for a
 // timed move (a plank) how many seconds. A set has reps or seconds, never
 // both and never neither. A set not finished is its reps as done.
 type FitnessSet struct {
-	Reps       int `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps done. Left out for a timed set."`
-	Seconds    int `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds held, in place of reps. Left out for a set of reps."`
-	TenthPound int `json:"tenthPounds" minimum:"0" maximum:"30000" doc:"The weight in tenths of a pound; 0 for body weight."`
+	Reps    int `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps done. Left out for a timed set."`
+	Seconds int `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds held, in place of reps. Left out for a set of reps."`
+	Tenths  int `json:"tenths" minimum:"0" maximum:"30000" doc:"The weight in tenths of the unit (the household's Weight unit); 0 for body weight."`
 }
 
 // FitnessLift is one exercise of a lift workout and its sets, in order.
@@ -150,24 +150,24 @@ type FitnessWorkouts struct {
 
 // FitnessStrength is the best and the latest weight of one lift for a person.
 type FitnessStrength struct {
-	PersonID       int64           `json:"personId" minimum:"1"`
-	Lift           string          `json:"lift"`
-	BestTenthPound int             `json:"bestTenthPounds"`
-	LastTenthPound int             `json:"lastTenthPounds" doc:"The heaviest set of the latest day the lift was done."`
-	LastDay        string          `json:"lastDay" doc:"YYYY-MM-DD."`
-	Recent         []FitnessRecent `json:"recent" maxItems:"8" doc:"The last eight sessions of the lift, oldest first, each its day and its heaviest weight."`
-	NextTenthPound int             `json:"nextTenthPounds" doc:"What to lift next: the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), else the weight last used again. A lift no regular workout plans is the weight last used."`
-	StepTenthPound int             `json:"stepTenthPounds" doc:"The step added after a session as planned, from the person's regular workout that has the lift (5 lb, 10 lb for a deadlift when none has)."`
-	Unit           string          `json:"unit" enum:"lb,kg" tstype:"'lb' | 'kg'" doc:"The unit every weight here is in: the household's Weight unit in Fitness settings."`
-	Equipment      string          `json:"equipment" enum:"barbell,dumbbell,other" tstype:"'barbell' | 'dumbbell' | 'other'" doc:"What the lift is done with, from the person's regular workout that has it; other when none says."`
-	BarTenth       int             `json:"barTenth,omitempty" minimum:"0" maximum:"600" doc:"A barbell lift's bar, in tenths of the unit. Left out for any other lift."`
-	PlatesPerSide  []int           `json:"platesPerSideHundredths" maxItems:"20" doc:"What goes on each side of the bar for the next weight, in hundredths of the unit, heaviest first. Empty for a lift that is not a barbell lift, for the bar alone, under the bar, and for a weight the household's plates cannot make exactly."`
+	PersonID      int64           `json:"personId" minimum:"1"`
+	Lift          string          `json:"lift"`
+	BestTenths    int             `json:"bestTenths"`
+	LastTenths    int             `json:"lastTenths" doc:"The heaviest set of the latest day the lift was done."`
+	LastDay       string          `json:"lastDay" doc:"YYYY-MM-DD."`
+	Recent        []FitnessRecent `json:"recent" maxItems:"8" doc:"The last eight sessions of the lift, oldest first, each its day and its heaviest weight."`
+	NextTenths    int             `json:"nextTenths" doc:"What to lift next: the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), else the weight last used again. A lift no regular workout plans is the weight last used."`
+	StepTenths    int             `json:"stepTenths" doc:"The step added after a session as planned, from the person's regular workout that has the lift (5, and 10 for a deadlift, in the unit when none has)."`
+	Unit          string          `json:"unit" enum:"lb,kg" tstype:"'lb' | 'kg'" doc:"The unit every weight here is in: the household's Weight unit in Fitness settings."`
+	Equipment     string          `json:"equipment" enum:"barbell,dumbbell,other" tstype:"'barbell' | 'dumbbell' | 'other'" doc:"What the lift is done with, from the person's regular workout that has it; other when none says."`
+	BarTenth      int             `json:"barTenth,omitempty" minimum:"0" maximum:"600" doc:"A barbell lift's bar, in tenths of the unit. Left out for any other lift."`
+	PlatesPerSide []int           `json:"platesPerSideHundredths" maxItems:"20" doc:"What goes on each side of the bar for the next weight, in hundredths of the unit, heaviest first. Empty for a lift that is not a barbell lift, for the bar alone, under the bar, and for a weight the household's plates cannot make exactly."`
 }
 
 // FitnessRecent is one session of a lift: its day and the heaviest weight.
 type FitnessRecent struct {
-	Day        string `json:"day" doc:"YYYY-MM-DD."`
-	TenthPound int    `json:"topTenthPounds"`
+	Day    string `json:"day" doc:"YYYY-MM-DD."`
+	Tenths int    `json:"topTenths"`
 }
 
 // FitnessStrengthList is every lift a reader may see.
@@ -180,13 +180,13 @@ type FitnessStrengthList struct {
 // sets of how many reps (or seconds, for a timed move) at what starting
 // weight, and the step to add when the last session went as planned.
 type FitnessRegularLift struct {
-	Exercise       string `json:"exercise" minLength:"1" maxLength:"40"`
-	Sets           int    `json:"sets" minimum:"1" maximum:"20"`
-	Reps           int    `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps in each set. Left out for a timed move."`
-	Seconds        int    `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds in each set, in place of reps."`
-	TenthPound     int    `json:"tenthPounds" minimum:"0" maximum:"30000" doc:"The starting weight in tenths of a pound; 0 for body weight."`
-	StepTenthPound *int   `json:"stepTenthPounds,omitempty" minimum:"0" maximum:"1000" doc:"What is added when the last session went as planned. Always sent. On a write, left out is 5 lb, and 10 lb for a deadlift; 0 is no step."`
-	Equipment      string `json:"equipment,omitempty" enum:"barbell,dumbbell,other" tstype:"'barbell' | 'dumbbell' | 'other'" doc:"What it is done with. Always sent. On a write, left out is other: the tile draws plates only for a barbell."`
+	Exercise   string `json:"exercise" minLength:"1" maxLength:"40"`
+	Sets       int    `json:"sets" minimum:"1" maximum:"20"`
+	Reps       int    `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps in each set. Left out for a timed move."`
+	Seconds    int    `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds in each set, in place of reps."`
+	Tenths     int    `json:"tenths" minimum:"0" maximum:"30000" doc:"The starting weight in tenths of the unit; 0 for body weight."`
+	StepTenths *int   `json:"stepTenths,omitempty" minimum:"0" maximum:"1000" doc:"What is added when the last session went as planned. Always sent. On a write, left out is 5, and 10 for a deadlift, in tenths of the unit as 50 and 100; 0 is no step."`
+	Equipment  string `json:"equipment,omitempty" enum:"barbell,dumbbell,other" tstype:"'barbell' | 'dumbbell' | 'other'" doc:"What it is done with. Always sent. On a write, left out is other: the tile draws plates only for a barbell."`
 }
 
 // FitnessRegular is a regular workout of a person: a lift, or a run whose
@@ -230,15 +230,15 @@ type FitnessRegularEdit struct {
 // FitnessNextLift is one exercise of the next session, filled for a form:
 // what is planned and the weight to lift.
 type FitnessNextLift struct {
-	Exercise       string `json:"exercise"`
-	Sets           int    `json:"sets"`
-	Reps           int    `json:"reps,omitempty" doc:"Reps in each set. Left out for a timed move."`
-	Seconds        int    `json:"seconds,omitempty" doc:"Seconds in each set, in place of reps."`
-	TenthPound     int    `json:"tenthPounds" doc:"The weight to lift: the weight last used plus the step when the last session went as planned, else the weight last used again; the regular's starting weight when the lift was never done."`
-	StepTenthPound int    `json:"stepTenthPounds"`
-	LastTenthPound *int   `json:"lastTenthPounds,omitempty" doc:"The heaviest weight of the last session of this lift, before the day asked for. Left out when never done."`
-	LastDay        string `json:"lastDay,omitempty" doc:"YYYY-MM-DD of that session."`
-	IsAsPlanned    bool   `json:"isAsPlanned" doc:"Whether the last session went as planned: every planned set at its planned reps or seconds. False when never done."`
+	Exercise    string `json:"exercise"`
+	Sets        int    `json:"sets"`
+	Reps        int    `json:"reps,omitempty" doc:"Reps in each set. Left out for a timed move."`
+	Seconds     int    `json:"seconds,omitempty" doc:"Seconds in each set, in place of reps."`
+	Tenths      int    `json:"tenths" doc:"The weight to lift: the weight last used plus the step when the last session went as planned, else the weight last used again; the regular's starting weight when the lift was never done."`
+	StepTenths  int    `json:"stepTenths"`
+	LastTenths  *int   `json:"lastTenths,omitempty" doc:"The heaviest weight of the last session of this lift, before the day asked for. Left out when never done."`
+	LastDay     string `json:"lastDay,omitempty" doc:"YYYY-MM-DD of that session."`
+	IsAsPlanned bool   `json:"isAsPlanned" doc:"Whether the last session went as planned: every planned set at its planned reps or seconds. False when never done."`
 }
 
 // FitnessComing is every session a person's plan has from today through 13
@@ -272,9 +272,9 @@ type FitnessNextAfterInput struct {
 
 // FitnessNextAfterLift is what one entered exercise would mean next time.
 type FitnessNextAfterLift struct {
-	Exercise       string `json:"exercise"`
-	IsAsPlanned    bool   `json:"isAsPlanned" doc:"Whether every planned set was done at its planned reps or seconds. False for an exercise no regular workout plans."`
-	NextTenthPound int    `json:"nextTenthPounds" doc:"The weight used plus the step when as planned, else the weight used again."`
+	Exercise    string `json:"exercise"`
+	IsAsPlanned bool   `json:"isAsPlanned" doc:"Whether every planned set was done at its planned reps or seconds. False for an exercise no regular workout plans."`
+	NextTenths  int    `json:"nextTenths" doc:"The weight used plus the step when as planned, else the weight used again."`
 }
 
 // FitnessNextAfter is the answer for each entered exercise, in order.

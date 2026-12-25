@@ -47,7 +47,7 @@ describe('fitness words', () => {
         kind: 'lift' as const,
         title: '',
         liftCount: 1,
-        tenthPoundsLifted: 2450,
+        tenthsLifted: 2450,
         note: '',
         isFromStrava: false,
         countsTowardPlan: false,

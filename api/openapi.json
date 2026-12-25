@@ -2574,7 +2574,7 @@
             "description": "Whether every planned set was done at its planned reps or seconds. False for an exercise no regular workout plans.",
             "type": "boolean"
           },
-          "nextTenthPounds": {
+          "nextTenths": {
             "description": "The weight used plus the step when as planned, else the weight used again.",
             "format": "int64",
             "type": "integer"
@@ -2583,7 +2583,7 @@
         "required": [
           "exercise",
           "isAsPlanned",
-          "nextTenthPounds"
+          "nextTenths"
         ],
         "type": "object"
       },
@@ -2601,7 +2601,7 @@
             "description": "YYYY-MM-DD of that session.",
             "type": "string"
           },
-          "lastTenthPounds": {
+          "lastTenths": {
             "description": "The heaviest weight of the last session of this lift, before the day asked for. Left out when never done.",
             "format": "int64",
             "type": "integer"
@@ -2620,11 +2620,11 @@
             "format": "int64",
             "type": "integer"
           },
-          "stepTenthPounds": {
+          "stepTenths": {
             "format": "int64",
             "type": "integer"
           },
-          "tenthPounds": {
+          "tenths": {
             "description": "The weight to lift: the weight last used plus the step when the last session went as planned, else the weight last used again; the regular's starting weight when the lift was never done.",
             "format": "int64",
             "type": "integer"
@@ -2633,8 +2633,8 @@
         "required": [
           "exercise",
           "sets",
-          "tenthPounds",
-          "stepTenthPounds",
+          "tenths",
+          "stepTenths",
           "isAsPlanned"
         ],
         "type": "object"
@@ -2784,14 +2784,14 @@
             "description": "YYYY-MM-DD.",
             "type": "string"
           },
-          "topTenthPounds": {
+          "topTenths": {
             "format": "int64",
             "type": "integer"
           }
         },
         "required": [
           "day",
-          "topTenthPounds"
+          "topTenths"
         ],
         "type": "object"
       },
@@ -2954,15 +2954,15 @@
             "minimum": 1,
             "type": "integer"
           },
-          "stepTenthPounds": {
-            "description": "What is added when the last session went as planned. Always sent. On a write, left out is 5 lb, and 10 lb for a deadlift; 0 is no step.",
+          "stepTenths": {
+            "description": "What is added when the last session went as planned. Always sent. On a write, left out is 5, and 10 for a deadlift, in tenths of the unit as 50 and 100; 0 is no step.",
             "format": "int64",
             "maximum": 1000,
             "minimum": 0,
             "type": "integer"
           },
-          "tenthPounds": {
-            "description": "The starting weight in tenths of a pound; 0 for body weight.",
+          "tenths": {
+            "description": "The starting weight in tenths of the unit; 0 for body weight.",
             "format": "int64",
             "maximum": 30000,
             "minimum": 0,
@@ -2972,7 +2972,7 @@
         "required": [
           "exercise",
           "sets",
-          "tenthPounds"
+          "tenths"
         ],
         "type": "object"
       },
@@ -3015,8 +3015,8 @@
             "minimum": 0,
             "type": "integer"
           },
-          "tenthPounds": {
-            "description": "The weight in tenths of a pound; 0 for body weight.",
+          "tenths": {
+            "description": "The weight in tenths of the unit (the household's Weight unit); 0 for body weight.",
             "format": "int64",
             "maximum": 30000,
             "minimum": 0,
@@ -3024,7 +3024,7 @@
           }
         },
         "required": [
-          "tenthPounds"
+          "tenths"
         ],
         "type": "object"
       },
@@ -3038,7 +3038,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "bestTenthPounds": {
+          "bestTenths": {
             "format": "int64",
             "type": "integer"
           },
@@ -3055,7 +3055,7 @@
             "description": "YYYY-MM-DD.",
             "type": "string"
           },
-          "lastTenthPounds": {
+          "lastTenths": {
             "description": "The heaviest set of the latest day the lift was done.",
             "format": "int64",
             "type": "integer"
@@ -3063,7 +3063,7 @@
           "lift": {
             "type": "string"
           },
-          "nextTenthPounds": {
+          "nextTenths": {
             "description": "What to lift next: the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), else the weight last used again. A lift no regular workout plans is the weight last used.",
             "format": "int64",
             "type": "integer"
@@ -3096,8 +3096,8 @@
               "null"
             ]
           },
-          "stepTenthPounds": {
-            "description": "The step added after a session as planned, from the person's regular workout that has the lift (5 lb, 10 lb for a deadlift when none has).",
+          "stepTenths": {
+            "description": "The step added after a session as planned, from the person's regular workout that has the lift (5, and 10 for a deadlift, in the unit when none has).",
             "format": "int64",
             "type": "integer"
           },
@@ -3113,12 +3113,12 @@
         "required": [
           "personId",
           "lift",
-          "bestTenthPounds",
-          "lastTenthPounds",
+          "bestTenths",
+          "lastTenths",
           "lastDay",
           "recent",
-          "nextTenthPounds",
-          "stepTenthPounds",
+          "nextTenths",
+          "stepTenths",
           "unit",
           "equipment",
           "platesPerSideHundredths"
@@ -3238,7 +3238,7 @@
             "format": "int64",
             "type": "integer"
           },
-          "tenthPoundsLifted": {
+          "tenthsLifted": {
             "format": "int64",
             "type": "integer"
           },

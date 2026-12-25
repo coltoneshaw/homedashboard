@@ -9,9 +9,9 @@
 // Only parents keep a plan here, and only a parent logs a workout
 // (kit.ActFor lets either parent keep either's): a kid has no account.
 //
-// Distances are hundredths of a mile and weights tenths of a pound, whole
-// numbers, and a pace is seconds per mile. Every number in the module is the
-// household's own pounds and miles.
+// Distances are hundredths of a mile and weights tenths of the household's
+// weight unit (lb or kg, the Weight unit setting), whole numbers, and a pace
+// is seconds per mile. Every number in the module is the household's own.
 package fitness
 
 import (
