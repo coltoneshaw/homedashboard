@@ -27,7 +27,7 @@ const followed = (source: Partial<Source>, overrides: Partial<GoalDetail> = {}):
   ...overrides,
 });
 
-function show(goal: GoalDetail, isManaged = true, patch?: () => Response | object) {
+function show(goal: GoalDetail, isManaged = true, patch?: () => Response | GoalDetail) {
   const sent: { id: string | undefined; body: GoalChange }[] = [];
   stubApi({
     ...goalsStubs(),
