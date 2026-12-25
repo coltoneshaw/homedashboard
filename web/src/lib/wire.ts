@@ -2655,6 +2655,8 @@ export interface GoalChange {
    * Picked, for a goal that follows another module, is the whole new pick:
    * it is checked as when the goal was made, and read at once. It is how a
    * goal whose pick is gone (state missing) is pointed at something else.
+   * The new pick counts from the day it is sent: what the old one fed before
+   * that day stays, and on that day the new pick's numbers take the old one's.
    */
   picked?: GoalPicked;
   /**

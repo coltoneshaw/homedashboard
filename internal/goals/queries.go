@@ -700,11 +700,13 @@ func lockSource(ctx context.Context, q store.Querier, id int64) (sourceRow, erro
 }
 
 // setSourcePick keeps a new pick on a source and clears what the last read
-// said, until it is read again.
-func setSourcePick(ctx context.Context, q store.Querier, id int64, picked json.RawMessage, at time.Time) error {
+// said, until it is read again. The new pick counts from the day it was made
+// (never earlier than the source already read from): what the old pick fed
+// before that day stays as it was.
+func setSourcePick(ctx context.Context, q store.Querier, id int64, picked json.RawMessage, from dates.Date, at time.Time) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("set goal source %d pick", id), `
-		UPDATE goal_sources SET picked = $2, state = 'ok', state_detail = '', updated_at = $3 WHERE id = $1`,
-		id, []byte(picked), at)
+		UPDATE goal_sources SET picked = $2, state = 'ok', state_detail = '', reads_from = GREATEST(reads_from, $3), updated_at = $4
+		WHERE id = $1`, id, []byte(picked), from, at)
 }
 
 // setSourceHand lets entries logged by hand count beside the module's.
