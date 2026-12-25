@@ -1,5 +1,6 @@
 import { Group, NativeSelect, Stack, TextInput } from '@mantine/core';
 import { useState } from 'react';
+import { ApiError } from '@/lib/api';
 import { WEEKDAYS } from '@/lib/dates';
 import type { Settings } from '@/lib/wire';
 import { Button, Callout, NumberField, Text, Title } from '@/shared/ds';
@@ -22,12 +23,17 @@ function parsed(text: string): number | undefined {
   return Number.isFinite(value) ? value : undefined;
 }
 
+const NAME_LIMIT = 40;
+const NAME_COUNTER_FROM = 30;
+const UNPROCESSABLE = 422;
+
 interface HouseholdFormProperties {
   settings: Settings;
 }
 
 function HouseholdForm({ settings }: HouseholdFormProperties) {
   const save = useSaveHousehold();
+  const [householdName, setHouseholdName] = useState(settings.householdName);
   const [timezone, setTimezone] = useState(settings.timezone);
   const [resetWeekday, setResetWeekday] = useState(settings.resetWeekday);
   const [dinnerTime, setDinnerTime] = useState(settings.dinnerTime);
@@ -35,6 +41,13 @@ function HouseholdForm({ settings }: HouseholdFormProperties) {
   const [latitude, setLatitude] = useState(shown(settings.latitude));
   const [longitude, setLongitude] = useState(shown(settings.longitude));
 
+  // The server's sentence about the name sits under the name; anything else is the form's.
+  const refusedName =
+    save.error instanceof ApiError &&
+    save.error.status === UNPROCESSABLE &&
+    save.error.field === 'body.householdName'
+      ? save.error.sentence
+      : undefined;
   const lat = parsed(latitude);
   const lon = parsed(longitude);
   const hasLat = latitude.trim() !== '';
@@ -50,6 +63,7 @@ function HouseholdForm({ settings }: HouseholdFormProperties) {
   const submit = () => {
     if (problem !== undefined) return;
     save.mutate({
+      householdName: householdName.trim(),
       timezone,
       resetWeekday,
       dinnerTime,
@@ -70,6 +84,18 @@ function HouseholdForm({ settings }: HouseholdFormProperties) {
       }}
     >
       <Stack gap="md" maw={480}>
+        <TextInput
+          label="Name"
+          maxLength={NAME_LIMIT}
+          value={householdName}
+          error={refusedName}
+          {...(householdName.length >= NAME_COUNTER_FROM && {
+            description: `${String(householdName.length)} / ${String(NAME_LIMIT)}`,
+          })}
+          onChange={(event) => {
+            setHouseholdName(event.currentTarget.value);
+          }}
+        />
         <TextInput
           label="Time zone"
           description="An IANA name, such as America/Chicago."
@@ -133,7 +159,7 @@ function HouseholdForm({ settings }: HouseholdFormProperties) {
             {problem}
           </Callout>
         ) : null}
-        {save.error ? (
+        {refusedName === undefined && save.error ? (
           <Callout kind="error" title="That did not save">
             {save.error.message}
           </Callout>
@@ -159,7 +185,7 @@ export function HouseholdAdmin() {
       <Stack gap={0}>
         <Title order={2}>Household</Title>
         <Text tone="quiet">
-          Time zone, the weekly reset, dinner time and the household’s place.
+          The household’s name, time zone, the weekly reset, dinner time and place.
         </Text>
       </Stack>
       <QueryState query={household} errorTitle="Could not load the settings">

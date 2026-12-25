@@ -1,8 +1,21 @@
 import { Box, Center, Group, Stack, UnstyledButton } from '@mantine/core';
 import { Link, useNavigate, useParams } from 'react-router';
-import { BoardPage, Page, useFamily } from '@/shared/board';
+import { BoardPage, Page, useFamily, useSession } from '@/shared/board';
 import type { FamilyPerson, Placement } from '@/shared/board';
-import { Callout, FacePicker, PersonAvatar, Text, Tile } from '@/shared/ds';
+import { Callout, FacePicker, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
+
+/**
+The household's name, when the server has one, heading the faces to tap. Nothing is drawn without one.
+*/
+function HouseholdName() {
+  const name = useSession().data?.householdName ?? '';
+  if (name === '') return null;
+  return (
+    <Title order={2} ta="center" mb="lg">
+      {name}
+    </Title>
+  );
+}
 
 /**
 What a grown-up's dashboard shows until it is arranged: their day and quick
@@ -112,6 +125,7 @@ export function PersonPage() {
         <Stack flex={1} justify="center">
           <Tile label="Who are you?" hint="Tap your face" h="auto">
             <Box py="xl">
+              <HouseholdName />
               <FacePicker
                 people={people}
                 onPick={(id) => {

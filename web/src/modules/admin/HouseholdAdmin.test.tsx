@@ -29,6 +29,56 @@ function server(start: Partial<Settings>) {
   return sent;
 }
 
+describe('HouseholdAdmin, the name', () => {
+  it('shows the name and saves a new one with the rest', async () => {
+    const sent = server({ householdName: 'The Alder House' });
+    renderUi(<HouseholdAdmin />, { surface: 'admin' });
+    const name = await screen.findByLabelText('Name');
+    expect(name).toHaveValue('The Alder House');
+    await userEvent.clear(name);
+    await userEvent.type(name, ' Elm House ');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved.')).toBeVisible();
+    expect(sent[0]).toMatchObject({ householdName: 'Elm House', timezone: 'America/Chicago' });
+  });
+
+  it.each([
+    { typed: 'x'.repeat(29), counted: false },
+    { typed: 'x'.repeat(30), counted: true },
+    { typed: 'x'.repeat(40), counted: true },
+  ])('counts the name from 30 characters: $counted', async ({ typed, counted }) => {
+    server({ householdName: typed });
+    renderUi(<HouseholdAdmin />, { surface: 'admin' });
+    await screen.findByLabelText('Name');
+    const count = `${String(typed.length)} / 40`;
+    if (counted) expect(screen.getByText(count)).toBeVisible();
+    else expect(screen.queryByText(count)).not.toBeInTheDocument();
+  });
+
+  it("puts the server's sentence about the name under the name", async () => {
+    stubApi({
+      'GET /settings': () => settings(),
+      'PUT /settings': () =>
+        refuse(422, 'validation failed', {
+          errors: [
+            {
+              location: 'body.householdName',
+              message: 'The household name needs a letter or a number.',
+            },
+          ],
+        }),
+    });
+    renderUi(<HouseholdAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    const said = await screen.findByText('The household name needs a letter or a number.');
+    expect(said).toBeVisible();
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription(
+      'The household name needs a letter or a number.',
+    );
+    expect(screen.queryByText('That did not save')).not.toBeInTheDocument();
+  });
+});
+
 describe('HouseholdAdmin', () => {
   it('shows the saved place and saves a new one', async () => {
     const sent = server({ ...sample, placeSet: true });
