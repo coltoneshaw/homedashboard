@@ -97,7 +97,7 @@ export function IdleHost() {
     // that is due starts, and a sign-in settling begins), then whenever it changes.
     const check = () => {
       // 'now' is a touch that found the server away: nothing under the photos is coming.
-      if (isWoken === 'now' || (!isSigningOutNow() && !isSettlingNow(client) && !isLoading)) {
+      if (isWoken === 'now' || (!isLoading && !isSigningOutNow() && !isSettlingNow(client))) {
         setIdle(false);
       }
     };
