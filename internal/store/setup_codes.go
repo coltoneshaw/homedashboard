@@ -60,7 +60,7 @@ func (db *DB) SetupCodeGuess(ctx context.Context, hash []byte, now time.Time, tr
 // against, which SetupPINRefund and SetupPINFail take so that a settlement
 // never lands on a code that replaced it. False when the code is not live or
 // this try is past the cap.
-func (db *DB) SetupPINReserve(ctx context.Context, now time.Time, limit int) ([]byte, bool, error) {
+func (db *DB) SetupPINReserve(ctx context.Context, now time.Time, limit int) (code []byte, ok bool, err error) {
 	type reserved struct {
 		hash []byte
 		ok   bool

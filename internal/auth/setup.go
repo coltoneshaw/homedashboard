@@ -169,15 +169,15 @@ func (s *Service) setupLate(ctx context.Context, addr netip.Addr) error {
 // then dead. setupRefundPIN gives the try back when the PIN turns out right;
 // setupFailPIN settles a wrong one. Both go to the code that was counted
 // against, never to one that replaced it.
-func (s *Service) setupReservePIN(ctx context.Context, addr netip.Addr) ([]byte, bool, error) {
+func (s *Service) setupReservePIN(ctx context.Context, addr netip.Addr) (code []byte, ok bool, err error) {
 	if err := s.setupFail(ctx, addr); err != nil {
 		return nil, false, err
 	}
-	hash, ok, err := s.db.SetupPINReserve(ctx, s.clk.Now(), SetupPINTries)
+	code, ok, err = s.db.SetupPINReserve(ctx, s.clk.Now(), SetupPINTries)
 	if err != nil {
 		return nil, false, fmt.Errorf("auth: setup: %w", err)
 	}
-	return hash, ok, nil
+	return code, ok, nil
 }
 
 // setupRefundPIN takes back a reserved try whose PIN was right.
