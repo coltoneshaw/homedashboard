@@ -49,7 +49,7 @@ What the platform does for you, so do not do it yourself:
 
 ## 3. Keeping data
 
-The example holds its plants in memory so that it adds no table. A real module keeps rows, and the order is always the same. The notices are the worked example, end to end:
+The example keeps its plants in `example_plants` and `example_waterings`. A real module keeps rows, and the order is always the same. The notices are the worked example, end to end:
 
 | Step | Rule | Notices did it in |
 |---|---|---|
@@ -477,3 +477,20 @@ A sync that cannot get its lock connection three runs in a row (the database ref
 - Name a color in a widget, or keep a tile's shape or settings in the module: the board has them.
 - Fail on stored settings. Parse them, with defaults.
 - Import `internal/goals` or name a `goal_*` table. Offer the number as a goal instead (section 6, "Offering something as a goal").
+
+## 12. More than one copy of the server
+
+Several copies of the server may run on one database (a rolling deploy, a replacement pod, a second copy by choice), so a module is written as if it were always one of several. Every copy has its own memory and its own clock; they share Postgres. `env.Twin(t)` (`docs/testing.md`) starts a second copy in a test.
+
+- **State another copy must agree on lives in Postgres.** A row, a unique key, a sequence. Memory is for caches that may be stale (a picture, a feed, a name looked up) and for one-at-a-time calls to an outside system, where the worst a second copy does is call once more. A "what is in flight" map is a cache; an "is this done" flag is state.
+- **A limit that protects the household counts in Postgres.** PIN tries, a setup code's guesses, money: a copy that counts alone lets a burst through. A limit that only spares an outside system (a search allowance) may be per copy.
+- **A job may run on another copy than the one that took the write.** Hand work to a job through a row or an event, never through a field on the service. One copy runs the timer jobs at a time (the job leader, by a lock on Postgres), and a handoff can overlap one run for a moment, so a job must be safe when two runs overlap: conditional writes, unique keys, or a lock by name (`store.LockName`; a sync of an integration takes `store.LockSync`).
+- **Order by Postgres, not by a clock.** Two copies' clocks differ. "Done after this began" is a sequence's number, not a time; a time is for what a person reads.
+- **`Start` and `Stop` touch this process only.** A cache, a connection, a flag of this copy. The module's rows are not theirs to reset.
+- **A sink does no I/O** and hears events from every copy: the bus carries each event to the other copies over Postgres (`internal/events`), without the body a webhook would send.
+- **Rolling deploys run the old binary on the new schema for a while.** Rename or drop a column in two releases: add, then remove.
+- **A direct Postgres connection.** The server holds connections of its own outside the pool (locks, listening). A transaction-mode pooler between it and Postgres breaks them without an error. `DATABASE_URL` is a direct address.
+
+These are what new code does, not yet what all of main does. Still owed: the setup code and its guess windows are per process. The Movies answer guard moves to Postgres in its own pull request.
+
+The example module shows the first rule: its plants, their owners and the days they were watered on are the rows of `example_plants` and `example_waterings` (`queries.go`). Only the almanac's tip, a cache, and whether this copy has the module started stay in memory. `TestAPlantAddedOnOneCopyIsThereOnTheOther` holds it to that.
