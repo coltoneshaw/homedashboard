@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mantine/hooks';
 import { useLocation, useNavigate } from 'react-router';
 import { useState } from 'react';
 import {
@@ -152,6 +153,8 @@ export function GroceriesTile() {
   const [isClearing, setClearing] = useState(false);
   // On the Meals screen the list scrolls in its tile; elsewhere it leads there.
   const isHere = useLocation().pathname === '/meals';
+  // A phone scrolls the page as a whole: the list grows to show every row.
+  const isPhone = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false });
   // Only the latest tap's failure shows: starting one clears the others'.
   const change = (mutation: typeof tick | typeof untick | typeof remove, id: string) => {
     // A second tap before the first is answered sends nothing.
@@ -175,7 +178,8 @@ export function GroceriesTile() {
               isGot: item.isGot,
               canRemove: item.canRemove,
             }))}
-            isScrolling={isHere}
+            isScrolling={isHere && !isPhone}
+            isGrowing={isPhone}
             {...(canOpen && {
               onOpen: () => {
                 void navigate('/meals#groceries');
@@ -232,6 +236,7 @@ export function StockTile() {
   const navigate = useNavigate();
   const canOpen = useCanOpen('/stock');
   const [isAdding, setAdding] = useState(false);
+  const isPhone = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false });
   return (
     <>
       <QueryState query={stock} errorTitle="Could not load what is in the house">
@@ -241,6 +246,7 @@ export function StockTile() {
               .filter((item) => item.isMeal)
               .map((item) => ({ id: String(item.id), name: item.name, count: item.count }))}
             hint="Ready to heat"
+            isGrowing={isPhone}
             onUse={use}
             onAdd={() => {
               setAdding(true);

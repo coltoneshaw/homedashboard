@@ -54,6 +54,10 @@ interface GroceryListProperties {
   The list scrolls inside its tile and shows every row, for the screen that is the list's own.
   */
   isScrolling?: boolean;
+  /**
+  The tile grows with its rows and shows every one, for a screen that scrolls as a whole (a phone).
+  */
+  isGrowing?: boolean;
 }
 
 /**
@@ -68,6 +72,7 @@ export function GroceryList({
   onClear,
   onOpen,
   isScrolling = false,
+  isGrowing = false,
 }: GroceryListProperties) {
   const left = items.filter((item) => !item.isGot).length;
   const row = (item: GroceryItem) => {
@@ -137,12 +142,12 @@ export function GroceryList({
   );
   const list = () => {
     if (items.length === 0) return <Notice kind="empty" title="Nothing on the list" />;
-    if (isScrolling)
+    if (isScrolling || isGrowing)
       return (
         <SimpleGrid
           cols={{ base: 1, sm: 2, lg: 3 }}
           spacing="xs"
-          className={`${pick(classes, 'scroll')} ${pick(own, 'scroll')}`}
+          {...(isGrowing ? {} : { className: `${pick(classes, 'scroll')} ${pick(own, 'scroll')}` })}
         >
           {items.map((item) => (
             <Fragment key={item.id}>{row(item)}</Fragment>
@@ -169,6 +174,7 @@ export function GroceryList({
       hint={left === 0 ? 'All got' : `${left} to get`}
       count={left}
       countLabel="groceries to get"
+      isGrowing={isGrowing}
       {...(onAdd || onClear ? { actions } : {})}
     >
       {list()}
