@@ -63,6 +63,11 @@ export interface Module {
   widgets?: readonly Widget[];
   sheets?: readonly Sheet[];
   /**
+  The id of its own sheet that the dock's Talk to me opens. Only one module
+  offers it; the dock draws Talk to me only while a module on offers it.
+  */
+  talk?: string;
+  /**
   Its sections in Admin.
   */
   admin?: readonly AdminSection[];

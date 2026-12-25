@@ -64,6 +64,7 @@ const GUARDED = [
   'foot under the dock',
   'covered by the dock',
   'empty before the last page',
+  'a button is over the hours',
 ];
 
 async function faultsOf(page: Page): Promise<LayoutFault[]> {
@@ -190,5 +191,24 @@ for (const row of [
     const faults = await faultsOf(page);
     const isHidden = faults.some((f) => f.fault.startsWith('hidden:'));
     expect(isHidden).toBe(row.isFault);
+  });
+}
+
+// A button under a person's name is over the hours when it is taller than its place.
+for (const row of [
+  { name: 'a button inside its place', height: 30, isFault: false },
+  { name: 'a button over the hours', height: 70, isFault: true },
+]) {
+  test(`the guard on names with ${row.name}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'wall', 'it sets the sizes itself');
+    await page.setContent(`
+      <div class="_tile_x" style="width:240px;height:240px">
+        <div data-person="1">
+          <div style="height:40px"><button style="height:${String(row.height)}px;display:block">1 more</button></div>
+          <div style="height:100px">Hours</div>
+        </div>
+      </div>`);
+    const faults = await faultsOf(page);
+    expect(faults.some((f) => f.fault.startsWith('a button is over the hours'))).toBe(row.isFault);
   });
 }

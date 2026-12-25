@@ -1,9 +1,8 @@
-import { Fragment } from 'react';
 import { Box, Group, Stack } from '@mantine/core';
 import { IconCalendarEvent } from '@tabler/icons-react';
 import { clockText, minutesOf } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
-import { Badge, Icon, PersonAvatar, Text, Title } from '@/shared/ds';
+import { Badge, Icon, PersonAvatar, RowList, Text, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useLeaveTimes, useTomorrowPlan } from './useTimed';
 
@@ -97,32 +96,30 @@ export function TomorrowsPlan({ size }: { size?: TileSize } = {}) {
       emptyTitle="Nothing planned for tomorrow"
     >
       {(plan) => {
-        const more = plan.more + hidden(plan.items.length, size && PLAN_ROWS[size]);
+        const rows = plan.items.slice(0, (size && PLAN_ROWS[size]) ?? plan.items.length);
         return (
-          <Stack gap="sm">
-            <Box
-              display="grid"
-              style={{
-                gridTemplateColumns: 'auto auto 1fr',
-                columnGap: 'var(--mantine-spacing-sm)',
-                rowGap: 'var(--mantine-spacing-sm)',
-                alignItems: 'center',
-              }}
-            >
-              {plan.items.slice(0, (size && PLAN_ROWS[size]) ?? plan.items.length).map((item) => (
-                <Fragment key={`${item.start}|${item.title}`}>
-                  <Icon of={IconCalendarEvent} size="md" />
-                  <Text kind="strong">
-                    {item.isAllDay ? 'All day' : clockText(minutesOf(item.start, timezone))}
-                  </Text>
-                  <Text truncate miw={0}>
-                    {item.title}
-                  </Text>
-                </Fragment>
-              ))}
-            </Box>
-            {more > 0 ? <Text tone="quiet">{`+ ${more} more`}</Text> : null}
-          </Stack>
+          <RowList label="Tomorrow's plan" total={plan.items.length + plan.more} isSpread>
+            {rows.map((item) => (
+              <Box
+                key={`${item.start}|${item.title}`}
+                role="listitem"
+                display="grid"
+                style={{
+                  gridTemplateColumns: 'auto 6em 1fr',
+                  columnGap: 'var(--mantine-spacing-sm)',
+                  alignItems: 'center',
+                }}
+              >
+                <Icon of={IconCalendarEvent} size="md" />
+                <Text kind="strong">
+                  {item.isAllDay ? 'All day' : clockText(minutesOf(item.start, timezone))}
+                </Text>
+                <Text truncate miw={0}>
+                  {item.title}
+                </Text>
+              </Box>
+            ))}
+          </RowList>
         );
       }}
     </WidgetTile>

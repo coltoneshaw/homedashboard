@@ -388,6 +388,20 @@ export function measure() {
     if (scroller) scroller.scrollTop = 0;
     window.scrollTo(0, 0);
   }
+  // What is pressed under a column's names (the "2 more") stays inside the names, never over the hours.
+  for (const column of document.querySelectorAll('[data-person]')) {
+    const names = column.firstElementChild;
+    const day = column.lastElementChild;
+    if (!names || !day || names === day) continue;
+    const place = names.getBoundingClientRect();
+    for (const press of names.querySelectorAll('button')) {
+      const b = press.getBoundingClientRect();
+      const over = b.bottom - place.bottom;
+      const tile = column.closest('[class*="_tile_"]');
+      if (over > 1)
+        add(tile ? nameOf(tile) : 'a day', `a button is over the hours by ${px(over)}px`);
+    }
+  }
   return { faults, tiles: tiles.length };
 }
 

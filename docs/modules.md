@@ -354,3 +354,5 @@ This goes in as Step 4b, before any more modules get real endpoints: the kit and
 
 1. What "urgent" looks like, given that coral means "needs attention" and nothing else. Decide at Step 5.
 2. Parent-made boards: decided on 22 December, in for the 28th. They are the 13th module in the queue (`plan.md`).
+
+`talk` is the id of the module's own sheet that the dock's Talk to me opens (`talk: 'voice.talk'`). The dock draws Talk to me only while a module that is on names one, and the registry refuses two modules that do, or a `talk` that is not one of the module's sheets. The shell reads it from the registry and never names the module.
