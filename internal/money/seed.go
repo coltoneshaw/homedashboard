@@ -100,7 +100,6 @@ var sampleBills = []sampleBill{
 	{ref: "s-phone", payee: "Northline Mobile", in: 13, every: source.FrequencyMonthly, amount: -118_000},
 	{ref: "s-pay-2", payee: "Payroll", in: 16, every: source.FrequencyEveryOtherWeek, amount: 3_700_000},
 	{ref: "s-insurance", payee: "Harbor Auto Insurance", in: 19, every: source.FrequencyMonthly, amount: -163_200},
-	{ref: "s-mortgage", payee: "Hometown Mortgage", in: 24, every: source.FrequencyMonthly, amount: -2_150_000},
 	{ref: "s-allowance", payee: "Pocket money", in: 27, every: source.FrequencyWeekly, amount: -20_000, category: "s-pocket"},
 }
 
@@ -194,6 +193,9 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		}
 	}
 	if err := seedBills(ctx, env, now); err != nil {
+		return err
+	}
+	if err := seedAccounts(ctx, env, now); err != nil {
 		return err
 	}
 	for _, p := range samplePots {
@@ -294,6 +296,25 @@ func seedVisibility(ctx context.Context, db *store.DB) error {
 	for _, r := range rules {
 		if err := db.VisibilityPut(ctx, r); err != nil {
 			return fmt.Errorf("money: seed: %s: %w", r.Thing, err)
+		}
+	}
+	return nil
+}
+
+// sampleAccounts is what the household keeps in the budget app: money to
+// spend from, a savings account and a card that is owed.
+var sampleAccounts = []account{
+	{Ref: "s-checking", Name: "Checking", Kind: source.AccountChecking, OnBudget: true, BalanceMilli: 4_820_000},
+	{Ref: "s-savings", Name: "Savings", Kind: source.AccountSavings, OnBudget: true, BalanceMilli: 9_150_000},
+	{Ref: "s-cash", Name: "Cash", Kind: source.AccountCash, OnBudget: true, BalanceMilli: 240_000},
+	{Ref: "s-card", Name: "Credit card", Kind: source.AccountCreditCard, OnBudget: true, BalanceMilli: -1_462_000},
+}
+
+// seedAccounts writes the sample accounts.
+func seedAccounts(ctx context.Context, env *seed.Env, now time.Time) error {
+	for i := range sampleAccounts {
+		if err := saveAccount(ctx, env.DB, &sampleAccounts[i], now); err != nil {
+			return fmt.Errorf("money: seed: %w", err)
 		}
 	}
 	return nil

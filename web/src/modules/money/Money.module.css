@@ -300,21 +300,15 @@ outer box and styles the grid inside it.
   display: flex;
   flex: 1;
   align-items: flex-end;
-}
-
-/* A plot tall enough that the smaller bar is still a few pixels on a phone. */
-@media (max-width: 36em) {
-  .flowPair {
-    min-height: calc(var(--mantine-spacing-xs) * 12);
-  }
+  min-height: 0;
 }
 
 .flowBox {
   box-sizing: border-box;
   flex: 1;
   height: var(--box-height);
-  min-height: calc(var(--mantine-spacing-xs) * 0.6);
   background: var(--fill);
+  border: var(--wall-border-width) solid currentcolor;
   border-radius: var(--mantine-radius-xs) var(--mantine-radius-xs) 0 0;
 }
 
@@ -331,4 +325,30 @@ outer box and styles the grid inside it.
 .flowFrame:not([data-short]) [data-brief],
 .flowFrame[data-short] [data-full] {
   display: none;
+}
+
+/* Accounts: one slice per account, each as wide as its share. */
+.accountBar {
+  display: flex;
+  gap: calc(var(--mantine-spacing-xs) * 0.25);
+  height: calc(var(--mantine-spacing-xs) * 2.5);
+  border-radius: var(--mantine-spacing-xs);
+  overflow: hidden;
+  width: 100%;
+}
+
+.accountSlice {
+  flex-basis: 0;
+  min-width: calc(var(--mantine-spacing-xs) * 0.25);
+}
+
+.accountDot {
+  flex: none;
+  width: var(--mantine-spacing-md);
+  height: var(--mantine-spacing-md);
+  border-radius: 50%;
+}
+
+.accountRow {
+  min-width: 0;
 }

@@ -60,6 +60,7 @@ describe('modules', () => {
       'money.budget',
       'money.spending',
       'money.went',
+      'money.accounts',
       'money.savings',
       'money.flow',
       'money.waiting',

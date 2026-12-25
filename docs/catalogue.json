@@ -1097,6 +1097,19 @@
           "notices": []
         },
         {
+          "id": "money.accounts",
+          "name": "Accounts",
+          "sizes": [
+            "2x2",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        },
+        {
           "id": "money.savings",
           "name": "All savings",
           "sizes": [
