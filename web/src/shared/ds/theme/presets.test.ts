@@ -175,13 +175,22 @@ describe('the family dot', () => {
 });
 
 describe('money in and out', () => {
-  // flowColour: in is the theme's active green, out the coral. They sit far
-  // apart on the color wheel in every preset and scheme; each box keeps its
-  // outline, so they read without color too.
-  it.each(
-    checked.flatMap((preset) => (['light', 'dark'] as const).map((scheme) => ({ preset, scheme }))),
-  )('$preset.name: in and out say different things in $scheme', ({ preset, scheme }) => {
-    expect(apart(preset.active[ACTIVE_SHADE[scheme]], coral[6])).toBeGreaterThanOrEqual(APART);
+  // flowColour: in is the good green and out the coral on every theme. They
+  // sit far apart on the color wheel; each box keeps its outline, so they read
+  // without color too.
+  const flowIn = DEFAULT_THEME.colors.green[8];
+  const flowOut = coral[7];
+  it('in and out say different things', () => {
+    expect(apart(flowIn, flowOut)).toBeGreaterThanOrEqual(APART);
+  });
+  // A box is a mark, not words: 3:1 off the tile it sits on.
+  it.each([
+    ['in', 'light', flowIn],
+    ['out', 'light', flowOut],
+    ['in', 'dark', flowIn],
+    ['out', 'dark', flowOut],
+  ] as const)('money %s shows on a %s tile', (_what, scheme, color) => {
+    expect(contrast(color, surfaces[scheme].surface)).toBeGreaterThanOrEqual(3);
   });
 });
 

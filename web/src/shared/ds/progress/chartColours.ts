@@ -31,12 +31,14 @@ export const seriesColour = {
 } as const;
 
 /**
-Money in and money out, drawn side by side: names of their own for the wall's
-active green and the coral, the colors the family picked them from.
+Money in and money out, drawn side by side: green in and coral out on every
+theme, the pair the family picked. In is not the theme's active color, which
+is blue on Everyday. Both are a shade deeper than the dot colors so each box
+stands 3:1 off a light and a dark tile.
 */
 export const flowColour = {
-  in: active,
-  out: attention,
+  in: 'var(--mantine-color-green-8)',
+  out: 'var(--mantine-color-coral-7)',
 } as const;
 
 const HEAT = [
