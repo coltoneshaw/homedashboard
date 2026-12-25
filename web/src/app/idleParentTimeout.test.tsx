@@ -136,10 +136,14 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
         'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
         'GET /notices': () => ({ notices: [] }),
         'GET /boards/{key}': () => board(),
-        // Never ready: the clock is what is drawn, and the parent's album is never asked for.
+        // The parent's album is never asked for; the wall's own comes after the sign-out.
         'GET /idle/photos': () => {
           if (server.isParent) server.askedAsParent = true;
-          return new Promise<never>(() => undefined);
+          return new Promise<ReturnType<typeof idlePhotos>>((resolve) => {
+            setTimeout(() => {
+              resolve(idlePhotos({ state: 'notFound', photos: [] }));
+            }, STEP);
+          });
         },
         'GET /modules': () =>
           moduleList({
