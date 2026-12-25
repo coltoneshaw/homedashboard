@@ -31,14 +31,17 @@ function setup(answer: () => Promise<string>) {
 }
 
 function later() {
-  let release: (value: string) => void = () => undefined;
-  let fail: (error: Error) => void = () => undefined;
+  const handles: { release?: (value: string) => void; fail?: (error: Error) => void } = {};
   // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
   const promise = new Promise<string>((resolve, reject) => {
-    release = resolve;
-    fail = reject;
+    handles.release = resolve;
+    handles.fail = reject;
   });
-  return { promise, release, fail };
+  return {
+    promise,
+    release: (value: string) => handles.release?.(value),
+    fail: (error: Error) => handles.fail?.(error),
+  };
 }
 
 afterEach(() => {
