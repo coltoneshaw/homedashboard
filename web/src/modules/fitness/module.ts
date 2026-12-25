@@ -1,5 +1,6 @@
 import { IconBarbell } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
+import { FitnessAdmin } from './FitnessAdmin';
 import { FitnessPage } from './FitnessPage';
 import {
   doneWidget,
@@ -22,4 +23,12 @@ export const fitnessModule = defineModule({
   routes: [{ path: '/fitness', Component: FitnessPage }],
   widgets: [doneWidget, weekWidget, logWidget, peopleWidget, liftsWidget, nextWidget, liftWidget],
   sheets: [workoutSheet],
+  admin: [
+    {
+      path: 'fitness',
+      label: 'Fitness',
+      about: 'The weight unit and the bar.',
+      Component: FitnessAdmin,
+    },
+  ],
 });

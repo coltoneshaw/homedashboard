@@ -802,7 +802,12 @@
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,
-      "admin": [],
+      "admin": [
+        {
+          "path": "fitness",
+          "label": "Fitness"
+        }
+      ],
       "hasAttention": false
     },
     {
