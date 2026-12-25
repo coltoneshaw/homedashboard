@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -238,6 +239,50 @@ describe('Family', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     const said = await screen.findByText('Someone already has that name.');
     expect(screen.getByText('Name', { selector: 'label' }).closest('div')).toContainElement(said);
+  });
+
+  it.each([
+    {
+      case: 'a person added',
+      add: () => personDetail({ id: 2, name: 'Jo' }),
+      pin: () => undefined,
+    },
+    {
+      case: 'a refused add',
+      add: () => refuse(409, 'Someone already has that name.', { type: 'name_taken' }),
+      pin: () => undefined,
+    },
+    {
+      case: 'a refused PIN',
+      add: () => personDetail({ id: 2, name: 'Jo' }),
+      pin: () => refuse(422, 'A PIN is 4 to 8 digits.'),
+    },
+  ])('keeps the PIN out of memory after $case', async ({ add, pin }) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    stubApi({
+      'GET /people': () => ({ people: [alex] }),
+      'POST /people': add,
+      'PUT /people/{id}/pin': pin,
+    });
+    renderUi(<OnboardingFlow session={parent('family')} onLater={() => undefined} />, {
+      surface: 'admin',
+      client,
+    });
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Jo');
+    await userEvent.type(screen.getByLabelText(/PIN/), '4321');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await vi.waitFor(() => {
+      expect(client.isMutating()).toBe(0);
+      expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
+    });
+    // No mutation still holds the PIN, and the field is empty.
+    const kept = client
+      .getMutationCache()
+      .getAll()
+      .map((mutation) => JSON.stringify(mutation.state.variables));
+    expect(kept.join()).not.toContain('4321');
+    const field = screen.queryByLabelText(/PIN/);
+    if (field) expect(field).toHaveValue('');
   });
 
   it('ends a failed read in words and Try again', async () => {

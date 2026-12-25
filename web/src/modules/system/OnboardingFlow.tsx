@@ -222,6 +222,10 @@ function FamilyStep({ session }: { session: Session }) {
                   setFailure(failed);
                   setDraft(undefined);
                 },
+                // The PIN leaves the mutation's state the moment the request settles.
+                onSettled: () => {
+                  savePin.reset();
+                },
               },
             );
           } else {
@@ -229,7 +233,11 @@ function FamilyStep({ session }: { session: Session }) {
             setOpened(false);
           }
         },
-        onError: setFailure,
+        onError: (failed) => {
+          setFailure(failed);
+          // A refused add keeps what was typed, except the PIN.
+          setDraft({ ...given, pin: '' });
+        },
       },
     );
   };
