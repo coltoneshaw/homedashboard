@@ -1,4 +1,4 @@
-import { Box, Group } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { use } from 'react';
 import type { ReactNode } from 'react';
 import { PressRow } from '../base/PressRow';
@@ -10,6 +10,14 @@ interface ListRowProperties {
   The thing's name: "Groceries".
   */
   name: string;
+  /**
+  Drawn before the name: a face, a mark, a time.
+  */
+  lead?: ReactNode;
+  /**
+  Quiet words under the name: "by Friday".
+  */
+  secondLine?: string;
   /**
   Quiet words beside the value; hidden on the narrowest screens.
   */
@@ -32,21 +40,28 @@ interface ListRowProperties {
 One line in a list tile: a name, a detail, a value at the right-hand end.
 Put it inside a RowList or a FitList.
 */
-export function ListRow({ name, detail, value, children, onOpen }: ListRowProperties) {
+export function ListRow({
+  name,
+  lead,
+  secondLine,
+  detail,
+  value,
+  children,
+  onOpen,
+}: ListRowProperties) {
   const isMarked = use(InListItem);
   return (
     <Box {...(isMarked ? {} : { role: 'listitem' })} miw={0}>
       <Group justify="space-between" wrap="nowrap" gap="sm">
+        {lead}
         {onOpen ? (
           <PressRow onClick={onOpen} aria-label={`Open ${name}`} miw={0} flex="1 1 0" ta="left">
-            <Text kind="strong" phone="itemName" truncate="end">
-              {name}
-            </Text>
+            <Named name={name} secondLine={secondLine} />
           </PressRow>
         ) : (
-          <Text kind="strong" phone="itemName" truncate="end" miw={0} flex="1 1 0">
-            {name}
-          </Text>
+          <Box miw={0} flex="1 1 0">
+            <Named name={name} secondLine={secondLine} />
+          </Box>
         )}
         <Group gap="sm" wrap="nowrap" flex="0 0 auto" maw="60%">
           {detail ? (
@@ -59,5 +74,20 @@ export function ListRow({ name, detail, value, children, onOpen }: ListRowProper
       </Group>
       {children}
     </Box>
+  );
+}
+
+function Named({ name, secondLine }: { name: string; secondLine?: string | undefined }) {
+  return (
+    <Stack gap={0} miw={0}>
+      <Text kind="strong" phone="itemName" truncate="end" title={name}>
+        {name}
+      </Text>
+      {secondLine ? (
+        <Text size="sm" tone="quiet" truncate="end" title={secondLine}>
+          {secondLine}
+        </Text>
+      ) : null}
+    </Stack>
   );
 }
