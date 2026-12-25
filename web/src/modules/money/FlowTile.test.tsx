@@ -135,10 +135,9 @@ describe('Money in and out', () => {
     expect(screen.getByRole('img', { name: said })).toBeVisible();
     for (const words of shows) expect(screen.getByText(words)).toBeInTheDocument();
     if (hides) expect(document.body.textContent).not.toMatch(hides);
-    if (heights) {
-      const boxes = [...document.querySelectorAll<HTMLElement>('[style*="--box-height"]')];
-      expect(boxes.map((box) => box.style.getPropertyValue('--box-height'))).toEqual(heights);
-    }
+    if (!heights) return;
+    const boxes = [...document.querySelectorAll<HTMLElement>('[style*="--box-height"]')];
+    expect(boxes.map((box) => box.style.getPropertyValue('--box-height'))).toEqual(heights);
   });
 
   it('draws nothing at all when the server sent no flow', async () => {
