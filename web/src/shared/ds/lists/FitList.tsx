@@ -58,9 +58,10 @@ interface FitListProperties<Item> {
   */
   singular?: string;
   /**
-  A shorter noun for the words on the line, where the list is narrow; the button keeps `noun`.
+  The words the line always uses where the list is narrow, for one and for many; the button keeps
+  `noun`.
   */
-  short?: string;
+  short?: { one: string; many: string };
   /**
   Cards side by side, as many across as fit, instead of one row under another.
   */
