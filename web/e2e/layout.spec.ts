@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { measure, measureDock, measureEmptyPages } from '../scripts/layoutMeasure.mjs';
+import { isAtRest, measure, measureDock, measureEmptyPages } from '../scripts/layoutMeasure.mjs';
 import type { LayoutFault } from '../scripts/layoutMeasure.mjs';
 import { test } from './wall';
 
@@ -105,4 +105,62 @@ test('no page scrolls sideways or overflows a tile at the seven sizes', async ({
 test('the held list names pages that exist', async ({ page }) => {
   const paths = await pagesOnTheSeed(page);
   for (const held of HELD) expect(paths, `held ${held.path} (#${held.issue})`).toContain(held.path);
+});
+
+// The same measures with Arrange on and the first tile picked: the corner pill
+// sits above the dock inside the window, the picked tile's controls stay in
+// its box, and nothing scrolls sideways.
+const ARRANGED = ['/today', '/boards/kitchen'];
+
+// Held while arranging only: the page is fine plain. Like HELD, the test fails when one passes.
+const HELD_ARRANGED: readonly { path: string; size: string; issue: number }[] = [
+  { path: '/today', size: '390x844', issue: 805 },
+];
+
+test('arranging a board with a tile picked fits at the seven sizes', async ({
+  page,
+  asParent,
+}, info) => {
+  test.skip(info.project.name !== 'wall', 'it sets the sizes itself');
+  test.setTimeout(240_000);
+  expect(asParent).toBeUndefined();
+  const failures: string[] = [];
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const path of ARRANGED) {
+      await page.goto(path);
+      const size = `${width}x${height}`;
+      if (!(await isSettledIn(page))) {
+        failures.push(`${path} at ${size}: still loading after 15 s`);
+        continue;
+      }
+      // On a phone the Arrange button is under More controls.
+      const more = page.getByRole('button', { name: 'More controls' });
+      if (await more.isVisible()) await more.click();
+      await page.getByRole('button', { name: 'Arrange' }).click();
+      const pill = page.getByRole('toolbar', { name: 'Arranging' });
+      await pill.waitFor();
+      const pick = page.locator('[data-placement] [data-pick]').first();
+      if ((await pick.count()) > 0) await pick.click();
+      // Measured at rest: the pick's lift and the pill's arrival are transitions.
+      await isSettledIn(page);
+      await page.waitForFunction(isAtRest);
+      const dock = await page.locator('[data-dock]').boundingBox();
+      const box = await pill.boundingBox();
+      if (box && dock) {
+        if (box.x + box.width > width + 1 || box.x < 0)
+          failures.push(`${path} at ${size}: the pill is outside the window`);
+        if (box.y + box.height > dock.y + 1)
+          failures.push(`${path} at ${size}: the pill is over the dock`);
+      } else failures.push(`${path} at ${size}: no pill or no dock`);
+      const faults = await faultsOf(page);
+      const held = HELD_ARRANGED.find((h) => h.path === path && h.size === size);
+      if (held && faults.length === 0)
+        failures.push(
+          `${path} at ${size} passes while arranging: take it off the held list (#${held.issue})`,
+        );
+      if (!held) for (const f of faults) failures.push(`${path} at ${size}: ${f.tile}: ${f.fault}`);
+    }
+  }
+  expect(failures, failures.join('\n')).toEqual([]);
 });

@@ -54,8 +54,8 @@ export { ViewSwitcher } from './nav/ViewSwitcher';
 // Layout: the frame of a screen.
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';
-export { DayStrip } from './layout/DayStrip';
-export type { DayStripBar, DayStripTone } from './layout/DayStrip';
+export { holdArranging } from './layout/arranging';
+export type { DayStripTone } from './layout/DayStrip';
 export { ThemePreview } from './layout/ThemePreview';
 export { Tile } from './layout/Tile';
 export { TileFrameContext } from './layout/tileFrame';

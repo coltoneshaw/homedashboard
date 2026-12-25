@@ -121,7 +121,7 @@ set, err := kit.Settings(ctx, s.deps.DB, "example", defaults())
 
 `kit.Settings` never fails on what is stored: a missing field keeps its default, a value of the wrong type gives the defaults whole, and `Valid` has the last word. The only error is the database's. On the frontend the same object is `useModuleSettings(id, parse)` and `useSaveModuleSettings(id)` in `shared/board/useModuleSettings.ts`, with a `parse` that never throws; a parent edits it in the module's Admin section. A reader who is not a parent is sent only the keys the module lists in `OpenSettings` (none by default, `docs/visibility.md`), so a screen at the wall that reads a setting must list its key.
 
-**A tile's**: an answer that differs between two tiles of the same widget ("this shelf shows 2 rows"). Kept with the tile in the board's layout. Give the widget a `parse` and a `Settings` panel; a parent opens it from the tile's handle while arranging, and the board saves what it gives.
+**A tile's**: an answer that differs between two tiles of the same widget ("this shelf shows 2 rows"). Kept with the tile in the board's layout. Give the widget a `parse` and a `Settings` panel; a parent opens it from the picked tile's settings control while arranging, and the board saves what it gives.
 
 ```tsx
 defineWidget({

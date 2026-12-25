@@ -6,3 +6,5 @@ export interface LayoutFault {
 export function measure(): { faults: LayoutFault[]; tiles: number };
 export function measureDock(): LayoutFault[];
 export function measureEmptyPages(): LayoutFault[];
+
+export function isAtRest(): boolean;

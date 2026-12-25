@@ -1,43 +1,138 @@
+/*
+The picked tile's controls. A float icon button is drawn at --drawn and
+pressed across --hit (the theme's, as IconButton's float kind), and both grow
+with the wall. Neighbors sit --apart apart, so their hit areas meet and never
+overlap, and every group is inset far enough that its hit areas stay inside
+the tile.
+*/
+.pick,
+.topRight,
+.steps,
+.grip {
+  --drawn: var(--wall-float-drawn);
+  --hit: var(--wall-float-hit);
+  --apart: var(--wall-float-apart);
+  /* The hit area reaches past the drawn button by half the difference: keep it inside the tile. */
+  --inset: max(var(--mantine-spacing-xs), calc((var(--hit) - var(--drawn)) / 2));
+}
+
 /* Controls sit above a title button that is stretched over the whole tile, so they can be tapped. */
 .above {
   position: relative;
   z-index: 1;
 }
 
-/* The corner that is dragged to make a tile bigger or smaller while arranging. */
-.corner {
+/* The press that picks a tile: invisible, over the whole tile. */
+.pick {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  cursor: inherit;
+}
+
+.pick:focus-visible {
+  outline: var(--wall-pick-ring) solid var(--wall-active);
+  outline-offset: calc(var(--wall-pick-ring) * -1);
+}
+
+.topRight {
+  position: absolute;
+  top: var(--inset);
+  right: var(--inset);
+  z-index: 3;
+  display: flex;
+  gap: var(--apart);
+}
+
+/* The size steps: minus, the size, plus. */
+.steps {
+  position: absolute;
+  bottom: var(--inset);
+  left: var(--inset);
+  z-index: 3;
+  display: flex;
+  gap: calc(var(--apart) / 2);
+  align-items: center;
+}
+
+.size {
+  min-width: 3.2em;
+  padding: 0.125em 0.5em;
+  border-radius: var(--wall-round);
+  text-align: center;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--mantine-color-body) 74%, transparent);
+  backdrop-filter: blur(var(--wall-glass-blur));
+}
+
+/* The resize corner: drawn small, a large corner takes the drag. */
+.grip {
   position: absolute;
   right: 0;
   bottom: 0;
-  z-index: 1;
-  display: flex;
-  padding: var(--mantine-spacing-sm);
-  border-radius: var(--mantine-radius-lg);
-  background: var(--mantine-color-text);
-  color: var(--mantine-color-body);
+  z-index: 3;
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: 0 0 var(--mantine-radius-xl) 0;
   cursor: nwse-resize;
   touch-action: none;
 }
 
-/* The grip a tile is picked up by. It takes the touch, so a finger on it drags and does not scroll. */
-.grip {
-  display: flex;
-  align-items: center;
-  min-width: var(--wall-touch);
-  min-height: var(--wall-touch);
-  justify-content: center;
-  padding: var(--mantine-spacing-xs);
-  cursor: grab;
-  touch-action: none;
+.gripLines {
+  position: absolute;
+  right: calc(var(--inset) + var(--wall-lift));
+  bottom: calc(var(--inset) + var(--wall-lift));
+  width: calc(var(--drawn) * 0.5);
+  height: calc(var(--drawn) * 0.5);
+  fill: none;
+  stroke: color-mix(in srgb, var(--mantine-color-text) 55%, transparent);
+  stroke-width: 1.4;
+  stroke-linecap: round;
 }
 
-/* The handle floats in the middle of its tile: clear of the tile's own label and buttons, of the tiles around it, and of the page header. */
-.handle {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 2;
-  transform: translate(-50%, -50%);
-  padding-inline: var(--mantine-spacing-xs);
-  cursor: default;
+/* On a grid of squares a tile is zoomed to its cell; its controls keep their own size. */
+@media (min-width: 75em) {
+  .topRight,
+  .steps,
+  .grip {
+    zoom: calc(1 / var(--tile-zoom, 1));
+  }
+}
+
+/* A free place the picked tile can be moved to with a tap: a light tinted slot. */
+.slot {
+  grid-column: span min(var(--tile-cols), var(--sg-cols, 1));
+  grid-row: span var(--tile-rows);
+  min-height: calc(var(--wall-float-hit) * 2);
+  border-radius: var(--mantine-radius-xl);
+  background: color-mix(in srgb, var(--wall-active) 12%, transparent);
+}
+
+.slot:hover,
+.slot:focus-visible {
+  background: color-mix(in srgb, var(--wall-active) 20%, transparent);
+}
+
+.slot:focus-visible {
+  outline: var(--wall-pick-ring) solid var(--wall-active);
+  outline-offset: var(--wall-pick-ring);
+}
+
+/* The copy of a carried tile that follows the pointer, lifted softly. */
+.lifted {
+  position: fixed;
+  z-index: 1000;
+  margin: 0;
+  border-radius: var(--mantine-radius-xl);
+  box-shadow: var(--wall-soft-high);
+  opacity: 0.96;
+  pointer-events: none;
+  transform-origin: center;
+}
+
+/* Room under the board's last row, so the corner pill never covers a tile for good. */
+.room {
+  flex: none;
+  height: calc(var(--wall-float-hit) + 2 * var(--mantine-spacing-md));
 }
