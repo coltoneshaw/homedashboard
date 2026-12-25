@@ -255,10 +255,28 @@ function Where() {
   return <p>{`at ${useLocation().search}`}</p>;
 }
 
+/**
+A page that can (or cannot) open a microphone.
+*/
+function hasMicrophone(canOpen: boolean) {
+  vi.stubGlobal('isSecureContext', canOpen);
+  vi.stubGlobal('navigator', {
+    mediaDevices: canOpen ? { getUserMedia: () => Promise.resolve() } : undefined,
+  });
+}
+
+function hearing(state: 'ready' | 'connected' | 'needs_setup' | 'failing') {
+  return () => ({ states: [{ key: 'hear', name: 'Hearing', state, sample: false }] });
+}
+
 describe('Screen and Talk', () => {
   // The last list said to a reader is kept in the browser: each row starts with nothing kept.
   beforeEach(() => {
     localStorage.clear();
+    hasMicrophone(true);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   const voice = defineModule({
@@ -281,6 +299,7 @@ describe('Screen and Talk', () => {
       'GET /people': () => personList(),
       'GET /modules': () => moduleList({ modules: [listed] }),
       'GET /notices': () => ({ notices: [] }),
+      'GET /integrations/states': hearing('ready'),
     });
     renderUi(
       <Screen active="/today" header={<h1>Today</h1>}>
@@ -324,5 +343,30 @@ describe('Screen and Talk', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Talk to me' })).toBeNull();
     });
+  });
+
+  it.each([
+    ['hearing is not set up', 'needs_setup', true],
+    ['hearing is failing', 'failing', true],
+    ['the page cannot open a microphone', 'ready', false],
+  ] as const)('draws no Talk to me when %s', async (_name, state, canOpen) => {
+    hasMicrophone(canOpen);
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /modules': () => moduleList({ modules: [listed] }),
+      'GET /notices': () => ({ notices: [] }),
+      'GET /integrations/states': hearing(state),
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <Where />
+      </Screen>,
+      { route: '/today', modules: [voice], isServerless: false },
+    );
+    await screen.findByText('at');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    expect(screen.queryByRole('button', { name: 'Talk to me' })).toBeNull();
   });
 });

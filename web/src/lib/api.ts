@@ -274,8 +274,14 @@ async function send(
     const headers: Record<string, string> = { Accept: accept };
     const init: RequestInit = { method, headers, ...(signal && { signal }) };
     if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      init.body = JSON.stringify(body);
+      // A recording goes as the bytes it is, with its own type; anything else is JSON.
+      if (body instanceof Blob) {
+        headers['Content-Type'] = body.type;
+        init.body = body;
+      } else {
+        headers['Content-Type'] = 'application/json';
+        init.body = JSON.stringify(body);
+      }
     }
     if (pin !== undefined) headers[PARENT_PIN] = pin;
     // Sent just after a tap or key: the person is using the screen.

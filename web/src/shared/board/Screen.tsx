@@ -7,6 +7,7 @@ import { LockButton } from './LockButton';
 import { UpdateButton } from './UpdateButton';
 import { LockHost } from './LockHost';
 import { useReadingMode } from './reading/useReadingMode';
+import { useCanListen } from './useCanListen';
 import { useOpenSheet } from './useOpenSheet';
 import { useMadeBoardDock } from './useMadeBoardDock';
 import { NumbersEye } from './NumbersEye';
@@ -92,6 +93,7 @@ theme the server says is on.
 */
 export function Screen({ children, people, ...frame }: Frame) {
   const { nav, modules, talk } = useRegistry();
+  const canListen = useCanListen();
   const notices = useNotices();
   const family = useFamily();
   const preset = useWallPreset();
@@ -107,7 +109,7 @@ export function Screen({ children, people, ...frame }: Frame) {
   }
   const made = useMadeBoardDock();
   const { reading, dock: readingDock } = useReadingMode();
-  // Talk to me opens the sheet the module that offers talk names, and is there only while one is on.
+  // Talk to me opens the sheet the module that offers talk names, and is there only while one is on and this screen can listen.
   const { open } = useOpenSheet();
   const dock = nav.map((item) => {
     const owner = modules.find((module) => module.nav?.to === item.to);
@@ -150,11 +152,12 @@ export function Screen({ children, people, ...frame }: Frame) {
             },
           }}
           {...(readingDock && { reading: readingDock })}
-          {...(talk !== undefined && {
-            onTalk: () => {
-              open(talk);
-            },
-          })}
+          {...(talk !== undefined &&
+            canListen && {
+              onTalk: () => {
+                open(talk);
+              },
+            })}
           {...frame}
         >
           <SoundHost />
