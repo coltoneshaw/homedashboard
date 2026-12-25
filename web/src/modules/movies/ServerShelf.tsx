@@ -223,20 +223,20 @@ function QueueList({
 }) {
   const { open } = useOpenSheet();
   return (
-          <FitList
-            label={label}
-            noun="films"
-            items={films}
-            keyOf={(film) => String(film.id)}
-            signature={films
-              .map((film) => `${film.id}:${film.state}:${film.seerrStatus ?? ''}`)
-              .join(',')}
-            onMore={() => {
-              open(SHELF, shelf);
-            }}
-          >
-            {(film) => <QueueRow film={film} />}
-          </FitList>
+    <FitList
+      label={label}
+      noun="films"
+      items={films}
+      keyOf={(film) => String(film.id)}
+      signature={films
+        .map((film) => `${film.id}:${film.state}:${film.seerrStatus ?? ''}`)
+        .join(',')}
+      onMore={() => {
+        open(SHELF, shelf);
+      }}
+    >
+      {(film) => <QueueRow film={film} />}
+    </FitList>
   );
 }
 
