@@ -1,10 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import type { IdlePhotos } from '@/lib/wire';
+import type { IdlePhoto, IdlePhotos } from '@/lib/wire';
+import type { Photo } from './collage';
 import type { IdleAlbum } from './IdleScreen';
 
 const HOUR = 3_600_000;
+
+/**
+Where the server says the picture's face is, as fractions of its own width and
+height from the top left: both or neither, each from 0 to 1. Without it the
+crop stays in the middle.
+*/
+function focusOf({ focusX: x, focusY: y }: IdlePhoto): Photo['focus'] {
+  return x === undefined || y === undefined ? undefined : { x, y };
+}
 
 /**
 What the wall draws from what the server sent: the photos (the sample set
@@ -15,7 +25,16 @@ function albumOf(answer: IdlePhotos): IdleAlbum {
   if (answer.state === 'notFound' || answer.photos.length === 0) return { kind: 'none' };
   return {
     kind: 'photos',
-    photos: answer.photos.map(({ id, shape, url, color }) => ({ id, shape, url, color })),
+    photos: answer.photos.map((photo) => {
+      const focus = focusOf(photo);
+      return {
+        id: photo.id,
+        shape: photo.shape,
+        url: photo.url,
+        color: photo.color,
+        ...(focus && { focus }),
+      };
+    }),
     pace: {
       slotSeconds: answer.settings.slotSeconds,
       bigSlotMinutes: answer.settings.bigSlotMinutes,

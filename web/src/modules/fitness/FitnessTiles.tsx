@@ -6,6 +6,7 @@ import { MoreForParentsLine, useFamily, useOpenSheet, WidgetTile } from '@/share
 import type { WidgetProperties } from '@/shared/board';
 import { FitList, Icon, Notice, PersonAvatar, Text, Tile, pick } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
+import { AddButtons } from './AddButtons';
 import classes from './FitnessTiles.module.css';
 import { kindIcon } from './kinds';
 import { WORKOUT_SHEET } from './sheetIds';
@@ -253,18 +254,22 @@ function LogBody({
   person,
   size,
   onOpen,
+  canAdd = false,
 }: {
   person: FitnessPerson;
   size: TileSize;
   onOpen?: (id: number) => void;
+  canAdd?: boolean;
 }) {
   // Last week is the Done tile's; the tall log has room to say it again.
   const last = size === '2x2' ? lastWeekText(person.lastWeek) : undefined;
+  const workouts = workoutsOf(person);
   return (
     <Stack gap="sm" flex={1} miw={0} mih={0}>
+      {workouts.length === 0 ? <Text tone="quiet">Nothing yet this week</Text> : null}
       <FitList
         label="This week's workouts"
-        items={workoutsOf(person)}
+        items={workouts}
         keyOf={(workout) => String(workout.id)}
         noun="workouts"
       >
@@ -285,6 +290,7 @@ function LogBody({
           Last week {last}
         </Text>
       )}
+      {canAdd ? <AddButtons personId={person.personId} /> : null}
     </Stack>
   );
 }
@@ -299,12 +305,13 @@ export function LogTile({ settings, size }: WidgetProperties<PersonSettings>) {
       personId={settings.personId}
       label="Log"
       emptyTitle="Nothing yet this week"
-      isEmpty={(person) => workoutsOf(person).length === 0}
+      isEmpty={() => false}
     >
       {(person) => (
         <LogBody
           person={person}
           size={size}
+          canAdd
           onOpen={(id) => {
             open(WORKOUT_SHEET, String(id));
           }}

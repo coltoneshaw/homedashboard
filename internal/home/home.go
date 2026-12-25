@@ -81,6 +81,9 @@ type Sources struct {
 	// their module changes, each with the id of its module. They are not
 	// behind the module's switch.
 	Watchers []ModuleWatcher
+	// ModuleOn says whether a module is switched on. modules.New sets it to
+	// the registry's own answer, for the kit, which cannot import modules.
+	ModuleOn func(ctx context.Context, module string) (bool, error)
 	// GoalOffers are the things modules offer as goals, each with the id of
 	// its module.
 	GoalOffers []GoalOffer

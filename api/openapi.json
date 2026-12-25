@@ -3866,6 +3866,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "hand": {
+            "enum": [
+              "beside"
+            ],
+            "type": "string"
+          },
           "outcome": {
             "enum": [
               "reached",
@@ -3885,6 +3891,18 @@
               "null"
             ],
             "uniqueItems": true
+          },
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
           },
           "rhythm": {
             "enum": [
