@@ -371,38 +371,81 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     expect(onOpen).toHaveBeenCalledOnce();
   });
 
-  // A short Up for grabs tile draws its jobs on one line (no due line) before
-  // it leaves one out: a row with its due line is two rows tall here.
+  // A short Up for grabs tile draws its jobs on one line before it leaves one
+  // out: a row with its due line on screen is two rows tall here. The line it
+  // leaves off is still read by a screen reader; a late (coral) one stays.
+  // Get ahead keeps its due lines and leaves a job out instead.
+  const hidden = '.mantine-VisuallyHidden-root';
   it.each([
-    { name: 'roomy', room: 400, count: 3, isDue: true, words: null },
-    { name: 'one line each', room: 3 * row, count: 3, isDue: false, words: null },
-    { name: 'one line and more', room: twoRows, count: 2, isDue: false, words: '+1 more' },
-  ])('Up for grabs, $name: $count jobs', ({ room, count, isDue, words }) => {
-    layout(room);
-    const due = 'Due Friday';
-    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
-    const base = spy.getMockImplementation();
-    spy.mockImplementation(function (this: HTMLElement) {
-      const parent = this.parentElement;
-      if (parent && this.getAttribute('role') === 'listitem') {
-        const height = this.textContent.includes(due) ? 2 * row : row;
-        const top = [...parent.children].indexOf(this) * height;
-        return { top, bottom: top + height, height } as DOMRect;
-      }
-      return base ? base.call(this) : ({ top: 0, bottom: 0, height: 0 } as DOMRect);
-    });
-    renderUi(
-      <TaskListBlock
-        kind="grabs"
-        tasks={lists.grabs.map((title) => ({ id: title, title, isDone: false, stars: 1, due }))}
-        onToggle={vi.fn()}
-      />,
-    );
-    for (const title of lists.grabs.slice(0, count)) expect(screen.getByText(title)).toBeVisible();
-    expect(screen.queryAllByText(due)).toHaveLength(isDue ? count : 0);
-    if (words) expect(screen.getByText(words)).toBeVisible();
-    else expect(screen.queryByText(/more$/)).toBeNull();
-  });
+    { name: 'roomy', kind: 'grabs', room: 400, count: 3, isLate: false, shown: 3, words: null },
+    { name: 'one line each', kind: 'grabs', room: 3 * row, count: 3, isLate: false, shown: 0 },
+    {
+      name: 'one line and more',
+      kind: 'grabs',
+      room: twoRows,
+      count: 2,
+      isLate: false,
+      shown: 0,
+      words: '+1 more',
+    },
+    {
+      name: 'late',
+      kind: 'grabs',
+      room: 3 * row,
+      count: 1,
+      isLate: true,
+      shown: 1,
+      words: '+2 more',
+    },
+    {
+      name: 'Get ahead',
+      kind: 'get-ahead',
+      room: 3 * row,
+      count: 1,
+      isLate: false,
+      shown: 1,
+      words: '+2 more',
+    },
+  ] as const)(
+    '$kind, $name: $count jobs, $shown due lines on screen',
+    ({ kind, room, count, isLate, shown, words = null }) => {
+      layout(room);
+      const due = 'Due Friday';
+      const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+      const base = spy.getMockImplementation();
+      spy.mockImplementation(function (this: HTMLElement) {
+        const parent = this.parentElement;
+        if (parent && this.getAttribute('role') === 'listitem') {
+          const isTall = this.textContent.includes(due) && !this.querySelector(hidden);
+          const height = isTall ? 2 * row : row;
+          const top = [...parent.children].indexOf(this) * height;
+          return { top, bottom: top + height, height } as DOMRect;
+        }
+        return base ? base.call(this) : ({ top: 0, bottom: 0, height: 0 } as DOMRect);
+      });
+      renderUi(
+        <TaskListBlock
+          kind={kind}
+          tasks={lists.grabs.map((title) => ({
+            id: title,
+            title,
+            isDone: false,
+            stars: 1,
+            due,
+            isOverdue: isLate,
+          }))}
+          onToggle={vi.fn()}
+        />,
+      );
+      for (const title of lists.grabs.slice(0, count))
+        expect(screen.getByText(title)).toBeVisible();
+      const lines = screen.queryAllByText(due);
+      expect(lines).toHaveLength(count);
+      expect(lines.filter((line) => !line.closest(hidden))).toHaveLength(shown);
+      if (words) expect(screen.getByText(words)).toBeVisible();
+      else expect(screen.queryByText(/more$/)).toBeNull();
+    },
+  );
 });
 
 describe('a tile on a board fades out at its foot when what is in it is taller', () => {

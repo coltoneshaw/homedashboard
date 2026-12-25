@@ -1,4 +1,4 @@
-import { Box, Checkbox, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Checkbox, Group, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { use } from 'react';
 import type { ReactNode } from 'react';
 import { IconLock } from '@tabler/icons-react';
@@ -22,6 +22,10 @@ interface TickRowProperties {
   The second line needs attention (it is late), so it is drawn in coral.
   */
   isDetailUrgent?: boolean;
+  /**
+  The second line is left off the screen to fit a dense list, and is still read by a screen reader.
+  */
+  isDetailHidden?: boolean;
   isDone: boolean;
   onChange: (isDone: boolean) => void;
   /**
@@ -58,6 +62,7 @@ export function TickRow({
   label,
   detail,
   isDetailUrgent = false,
+  isDetailHidden = false,
   isDone,
   onChange,
   size = 'md',
@@ -82,16 +87,18 @@ export function TickRow({
     </Text>
   );
   // A row shortened to fit a short tile keeps its label and what is beside it, not its detail.
+  const detailText = detail && !isShort ? detail : null;
+  const shownLine = detailText ? (
+    <Text
+      size="sm"
+      {...(!isDetailUrgent && { className: pick(classes, 'detail') })}
+      {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}
+    >
+      {detailText}
+    </Text>
+  ) : null;
   const detailLine =
-    detail && !isShort ? (
-      <Text
-        size="sm"
-        {...(!isDetailUrgent && { className: pick(classes, 'detail') })}
-        {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}
-      >
-        {detail}
-      </Text>
-    ) : null;
+    detailText && isDetailHidden ? <VisuallyHidden>{detailText}</VisuallyHidden> : shownLine;
   if (isReadable(reading, says)) {
     // Read is on: the row is not one big button. The tick circle ticks, the words read, and the row
     // is drawn exactly as it was, so nothing moves.

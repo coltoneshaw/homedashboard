@@ -83,6 +83,19 @@ function detailOf(task: ListTask): { detail?: string; isDetailUrgent?: boolean }
 }
 
 /**
+The second line at a fit level. At the one-line level (1) a late due line stays in coral; any
+other second line leaves the screen and is still read by a screen reader.
+*/
+function detailAt(
+  task: ListTask,
+  level: number,
+): { detail?: string; isDetailUrgent?: boolean; isDetailHidden?: boolean } {
+  const line = detailOf(task);
+  if (level === 0 || line.isDetailUrgent) return line;
+  return line.detail ? { ...line, isDetailHidden: true } : line;
+}
+
+/**
 A short list of things for whoever gets to them. "Get ahead" is prep for a
 coming day. "Up for grabs" is jobs with no owner: ticking one asks who did
 it, and they take the credit. A short tile draws each row on one line (its
@@ -120,7 +133,7 @@ export function TaskListBlock({
           .map((task) => `${task.detail ?? task.due ?? ''}${task.isLocked ? ':locked' : ''}`)
           .join('|')}
         {...(onOpen ? { onMore: onOpen } : {})}
-        levels={2}
+        {...(kind === 'grabs' && { levels: 2 })}
       >
         {(task, level) => (
           <TickRow
@@ -131,7 +144,7 @@ export function TaskListBlock({
               onToggle(task.id, isDone);
             }}
             {...(task.isLocked && { isLocked: true })}
-            {...(level === 0 ? detailOf(task) : {})}
+            {...detailAt(task, level)}
             {...(task.stars
               ? {
                   aside: <Badge tone={task.isDone ? 'plain' : 'family'}>{`${task.stars} ★`}</Badge>,
