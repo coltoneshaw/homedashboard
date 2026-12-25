@@ -551,3 +551,49 @@ func TestAGoalSaysWhenItWasAdded(t *testing.T) {
 		}
 	}
 }
+
+// "Start the streak again" is isStreakKept, asked only when how often changes
+// (decision M1): false counts the streak from today and the record still reads
+// back, true keeps it, and on any other change it is refused.
+func TestTheStreakIsAskedAboutOnlyWhenHowOftenChanges(t *testing.T) {
+	t.Parallel()
+	w := seededWorld(t)
+	swim := w.seededGoals(t)["Swim once a week"]
+	parent := w.parent(t)
+	path := fmt.Sprintf("/api/v1/goals/%d", swim.ID)
+	streak := func() int {
+		s := read[wire.Goal](t, parent, path).Tracks[0].Streak
+		if s == nil {
+			return 0
+		}
+		return s.Count
+	}
+	kept := streak()
+	if kept < 3 {
+		t.Fatalf("the seeded streak is %d, too short to show a restart", kept)
+	}
+	no, yes := false, true
+	each, week := "each", "week"
+	for _, tc := range []struct {
+		name   string
+		change wire.GoalChange
+		status int
+		short  bool // the streak is shorter than the seeded one
+	}{
+		{"asked with no change of how often", wire.GoalChange{IsStreakKept: &no}, http.StatusUnprocessableEntity, false},
+		{"asked with the same pace", wire.GoalChange{Rhythm: &week, IsStreakKept: &no}, http.StatusUnprocessableEntity, false},
+		{"asked beside words only", wire.GoalChange{Why: new("Still here."), IsStreakKept: &yes}, http.StatusUnprocessableEntity, false},
+		{"left out when how often changes", wire.GoalChange{Rhythm: &each}, http.StatusOK, false},
+		{"start again when how often changes", wire.GoalChange{Rhythm: &week, IsStreakKept: &no}, http.StatusOK, true},
+		{"left out afterwards keeps the restart", wire.GoalChange{Why: new("Again.")}, http.StatusOK, true},
+		{"keep when how often changes", wire.GoalChange{Rhythm: &each, IsStreakKept: &yes}, http.StatusOK, false},
+	} {
+		apitest.WantStatus(t, send(t, parent, http.MethodPatch, path, tc.change), tc.status)
+		if got := streak(); (got < kept) != tc.short {
+			t.Errorf("%s: the streak is %d, seeded %d", tc.name, got, kept)
+		}
+	}
+	for _, client := range map[string]*apitest.Client{"a kid": w.env.AsPerson(t, w.fi.ID), "the wall": w.wall(t)} {
+		apitest.WantStatus(t, send(t, client, http.MethodPatch, path, wire.GoalChange{Rhythm: &week, IsStreakKept: &no}), http.StatusForbidden)
+	}
+}
