@@ -190,9 +190,10 @@ func TestPoolCapIsNotSetFromOutside(t *testing.T) {
 					if strings.Contains(out, "pool_max_conns=10&") || strings.Contains(out, "pool_max_conns=10;") {
 						t.Fatalf("something follows the cap in %v:\n%s", run, out)
 					}
+					// One cap for each URL: ui-e2e names two on one line.
 					for _, line := range strings.Split(out, "\n") {
 						if strings.Contains(line, "DATABASE_URL") && strings.Contains(line, "pool_max_conns") &&
-							strings.Count(line, "pool_max_conns=") != 1 {
+							strings.Count(line, "pool_max_conns=") != strings.Count(line, "postgres://") {
 							t.Fatalf("the cap is more than once or changed: %s", line)
 						}
 					}

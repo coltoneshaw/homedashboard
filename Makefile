@@ -165,6 +165,8 @@ MOCK_PORT := $(lastword $(subst :, ,$(MOCK_ADDR)))
 #   is-addr    host characters, a colon and a port, like 127.0.0.1:8402
 #   is-sha     a full commit sha: 40 lower-case hex digits
 #   is-shard   i/N, two numbers like is-port, as playwright --shard takes
+#   is-pages   paths joined by commas, like /today,/boards/kitchen
+override comma  := ,
 override DIGITS := 0 1 2 3 4 5 6 7 8 9
 override LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
 override UPPER  := A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
@@ -178,6 +180,7 @@ override port-of    = $(lastword $(subst :, ,$(1)))
 override HEX := $(DIGITS) a b c d e f
 override is-shard   = $(and $(call exact,$(1)),$(filter $(1),$(firstword $(subst /, ,$(1)))/$(lastword $(subst /, ,$(1)))),$(filter 2,$(words $(subst /, ,$(1)))),$(call is-port,$(firstword $(subst /, ,$(1)))),$(call is-port,$(lastword $(subst /, ,$(1)))))
 override is-sha     = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(HEX)),,yes),$(word 40,$(call spread,$(1),$(HEX)))),$(if $(word 41,$(call spread,$(1),$(HEX))),,yes))
+override is-pages   = $(if $(and $(call exact,$(1)),$(filter /%,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(DIGITS) / $(comma) . _ -),,yes)),yes)
 
 # With WORKER set, DATABASE_URL is always the one built here from DEV_DB, so
 # worker-guard's check of DEV_DB covers it. One supplied from outside that
@@ -227,6 +230,10 @@ E2E_ADDR ?= $(if $(call is-port,$(LISTEN_PORT)),127.0.0.1:$(shell echo $$(( $(LI
 override E2E_DB   := $(E2E_DB)
 override E2E_ADDR := $(E2E_ADDR)
 E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslmode=disable&pool_max_conns=$(DB_POOL_MAX)
+# The layout guard's other days (web/e2e/layoutDays.spec.ts) each seed a
+# server of their own at that day, on this database beside E2E_DB.
+E2E_DAY_DB := $(E2E_DB)_day
+E2E_DAY_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DAY_DB)?sslmode=disable&pool_max_conns=$(DB_POOL_MAX)
 
 # What the dev targets hand the Go server and Vite. Not exported to every
 # target: a test must not inherit a developer's listen address.
@@ -242,7 +249,18 @@ DEV_PUBLIC_URL ?= http://localhost:$(VITE_PORT)
 MOCK_STANDINS := YNAB GOOGLE IMMICH SEERR MEALIE HOME_ASSISTANT SPEECH HEAR STRAVA
 # DRAIN_DELAY=0: no one routes to a dev server, and air's kill_delay is shorter
 # than the default drain, so a restart would end in SIGKILL.
-DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR) DRAIN_DELAY=0 $(strip $(foreach s,$(MOCK_STANDINS),$(if $(filter yes,$(MOCK_$(s))),MOCK_$(s)_URL=http://$(MOCK_ADDR))))
+# The layout day: the moment the layout guard (web/e2e/clock.ts MORNING, a test
+# holds the two equal) and the layout report measure at. It is the seed's own
+# anchor, Monday 14 December 2026 at 07:30, a school morning: the seed lays its
+# week around the Monday of the clock's week, so on any other day the same
+# tiles hold other events and a result would mean something else each day.
+# LAYOUT_DAY=yes stops the dev server's and the seed's clock there
+# (`make dev LAYOUT_DAY=yes`); ui-layout-report seeds at it and refuses a
+# server that is not.
+override LAYOUT_NOW := 2026-12-14T07:30:00-06:00
+override LAYOUT_DAY := $(filter yes,$(LAYOUT_DAY))
+DEV_CLOCK_ENV := $(if $(LAYOUT_DAY),APP_ENV=dev CLOCK_FIXED=$(LAYOUT_NOW))
+DEV_SERVER_ENV := $(DEV_CLOCK_ENV) LISTEN_ADDR=$(LISTEN_ADDR) DRAIN_DELAY=0 $(strip $(foreach s,$(MOCK_STANDINS),$(if $(filter yes,$(MOCK_$(s))),MOCK_$(s)_URL=http://$(MOCK_ADDR))))
 DEV_LOOP_ENV   := $(DEV_SERVER_ENV) PUBLIC_URL=$(DEV_PUBLIC_URL) WAIT_FOR_MIGRATIONS=true
 DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 
@@ -559,6 +577,7 @@ ui-check: ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ## Every fronten
 # before the build. No value reaches a shell before it has passed them.
 e2e-check = $(strip \
   $(if $(call is-ident,$(E2E_DB)),,$(error E2E_DB must be a lower-case identifier of at most 63 characters, got '$(E2E_DB)')) \
+  $(if $(call is-ident,$(E2E_DAY_DB)),,$(error E2E_DB must leave room for '_day' within 63 characters, got '$(E2E_DB)')) \
   $(if $(filter $(HOUSEHOLD_DB),$(E2E_DB)),$(error E2E_DB is the household's database '$(HOUSEHOLD_DB)', which ui-e2e would drop. Unset E2E_DB: the browser test's own is $(DEV_DB)_e2e)) \
   $(if $(filter $(DEV_DB) postgres template0 template1,$(E2E_DB)),$(error E2E_DB cannot be '$(E2E_DB)', which ui-e2e would drop. Unset E2E_DB)) \
   $(if $(call is-addr,$(E2E_ADDR)),,$(error E2E_ADDR must be a host and a port, like 127.0.0.1:9402, got '$(E2E_ADDR)' (empty when LISTEN_ADDR does not end in a port). Unset E2E_ADDR, see make ports)) \
@@ -573,18 +592,29 @@ e2e-guard:
 # from playwright's environment as well.
 ui-e2e: worker-guard e2e-guard build-bundled ## Playwright against the real binary on a scratch database (needs `make db-up`; SHARD=i/N runs one shard, as CI does)
 	@$(worker-check)$(e2e-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
+	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DAY_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
-	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e $(if $(SHARD),--shard=$(SHARD)); \
-	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); exit $$status
+	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DAY_DB)
+	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_DAY_DATABASE_URL='$(E2E_DAY_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e $(if $(SHARD),--shard=$(SHARD)); \
+	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); \
+	  $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DAY_DB); exit $$status
 
 # A report of overlapping and cut tiles at 12 widths on every page a parent can
-# open (web/scripts/layoutReport.mjs). It needs `make dev` running on the same
-# WORKER. It reseeds that worker's database for the enroll code, then writes
-# web/layout-report/report.json and report.txt. It exits 0 unless LAYOUT_STRICT=1.
-ui-layout-report: worker-guard ## Measure overlapping and cut tiles at every width (needs make dev, WORKER set)
-	@$(worker-check)code=$$($(MAKE) --no-print-directory seed SEED_ARGS=--reset 2>&1 | grep -o 'hde_[A-Za-z0-9_-]*' | head -1); \
+# open (web/scripts/layoutReport.mjs), at the layout day (LAYOUT_NOW above). It
+# needs `make dev LAYOUT_DAY=yes` running on the same WORKER, and refuses a
+# server on another day. It reseeds that worker's database at the layout day
+# for the enroll code, then writes web/layout-report/report.json and
+# report.txt. LAYOUT_PAGES=/today,/money measures those pages alone. It exits 0
+# unless LAYOUT_STRICT=1.
+ui-layout-report: worker-guard ## Measure overlapping and cut tiles at every width (needs make dev LAYOUT_DAY=yes, WORKER set)
+	@$(worker-check)$(layout-pages-check)day=$$(curl -fsS http://$(LISTEN_ADDR)/api/v1/session | grep -o '"serverTime":"[0-9-]*' | cut -c15-24); \
+	  test "$$day" = "$(layout-date)" || { echo "!! the server on $(LISTEN_ADDR) stands at '$$day', not the layout day $(LAYOUT_NOW). Start it with make dev LAYOUT_DAY=yes"; exit 1; }; \
+	  code=$$(APP_ENV=dev CLOCK_FIXED=$(LAYOUT_NOW) $(DEV_LOOP_ENV) go run ./cmd/$(APP) seed --reset 2>&1 | grep -o "hde_[A-Za-z0-9_-]*" | head -1); \
 	  test -n "$$code" || { echo "the seed printed no enroll code"; exit 1; }; \
-	  cd $(WEB_DIR) && node scripts/layoutReport.mjs --url http://localhost:$(VITE_PORT) --code "$$code" $(if $(LAYOUT_STRICT),--strict)
+	  cd $(WEB_DIR) && node scripts/layoutReport.mjs --url http://localhost:$(VITE_PORT) --code "$$code" $(if $(LAYOUT_PAGES),--pages $(LAYOUT_PAGES)) $(if $(LAYOUT_STRICT),--strict)
+
+layout-date = $(firstword $(subst T, ,$(LAYOUT_NOW)))
+layout-pages-check = $(if $(LAYOUT_PAGES),$(if $(call is-pages,$(LAYOUT_PAGES)),,$(error LAYOUT_PAGES must be paths joined by commas like /today$(comma)/money: got '$(LAYOUT_PAGES)')))
 
 ui-build: ## Build the frontend into the Go embed directory (type check, then bundle)
 	@cd $(WEB_DIR) && $(YARN) build
