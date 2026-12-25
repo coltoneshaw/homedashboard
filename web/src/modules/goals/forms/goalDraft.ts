@@ -1,4 +1,3 @@
-import type { GoalTemplate } from '@/shared/board';
 import type { FormField } from '@/shared/ds';
 import type { GoalChange, GoalContainer, GoalDetail, GoalNew, GoalType } from '@/lib/wire';
 import { pillarOptions } from './pillars';
@@ -6,6 +5,7 @@ import { blankNewGoal, newGoalBody, newGoalFields, settle } from './newGoal';
 import { pickedOf, settlePicks, typesInOrder } from './offered';
 import type { OfferedPicks } from './offered';
 import type { NewGoalDraft } from './newGoal';
+import type { GoalTemplate } from './templates';
 
 /**
 What the goal form holds while it is being filled in. Numbers are typed as

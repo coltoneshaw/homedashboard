@@ -1,9 +1,14 @@
 import { addDays } from '@/lib/dates';
 import type { GoalType } from '@/lib/wire';
-import type { GoalTemplate } from '@/shared/board';
+import type { defineGoalTemplate } from '@/shared/board';
 import { draftKeyOf, isOffered, settlePicks } from './offered';
 import type { GoalDraft } from './goalDraft';
 import { settle } from './newGoal';
+
+/**
+A ready-made goal as a module declares it (`defineGoalTemplate`).
+*/
+export type GoalTemplate = ReturnType<typeof defineGoalTemplate>;
 
 /**
 The ready-made goals a new goal may start from: the ones whose type the server offers this reader,
