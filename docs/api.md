@@ -732,6 +732,10 @@ An other session always counts as a day worked out (`fitness.workouts` counts it
 
 `{weightUnit, tenths, barTenth, platesPerSideHundredths}`: what goes on each side of the household's bar for a weight, heaviest plate first, from the same function and settings as the strength answer. The plates are empty for the bar alone, under the bar and for a weight the plates cannot make exactly. A read, open to the wall; `tenths` is 0 to 20000.
 
+### History: `GET /fitness/history?personId=&exercise=`
+
+`{exercise, sessions: [{workoutId, day, sets}]}`: the last ten workouts of one person with that exercise, newest first, each with its sets in order (reps or seconds, weight, `isWarmup`). The exercise matches whatever its case. A workout keeps only the sets marked done, so every set here was done and there is no done mark. The reader rule is the same as workouts: a person the reader may not see is a 404.
+
 ### Goals
 
 `fitness.miles` (the miles of every run, in miles to two decimals) and `fitness.workouts` (the days with a run or a lift) are offered per person. Both are for the parents alone and locked there: Goals will not make a goal from them that anyone else sees.

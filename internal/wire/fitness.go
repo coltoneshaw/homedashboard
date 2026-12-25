@@ -344,3 +344,17 @@ type FitnessPlates struct {
 	BarTenth      int    `json:"barTenth" minimum:"0" doc:"What the household's bar weighs, in tenths of the unit."`
 	PlatesPerSide []int  `json:"platesPerSideHundredths" maxItems:"20" doc:"What goes on each side of the bar, in hundredths of the unit, heaviest first. Empty for the bar alone, under the bar, and for a weight the household's plates cannot make exactly."`
 }
+
+// FitnessHistory is the last sessions of one exercise of one person, newest
+// first, set by set.
+type FitnessHistory struct {
+	Exercise string                  `json:"exercise"`
+	Sessions []FitnessHistorySession `json:"sessions" maxItems:"10" doc:"Newest first. Only the sets marked done are kept, so every set here was done."`
+}
+
+// FitnessHistorySession is one workout's sets of the exercise, in order.
+type FitnessHistorySession struct {
+	WorkoutID int64        `json:"workoutId"`
+	Day       string       `json:"day" doc:"YYYY-MM-DD."`
+	Sets      []FitnessSet `json:"sets"`
+}

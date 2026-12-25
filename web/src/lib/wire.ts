@@ -1544,6 +1544,22 @@ export interface FitnessPlates {
   barTenth: number /* int */;
   platesPerSideHundredths: number /* int */[];
 }
+/**
+ * FitnessHistory is the last sessions of one exercise of one person, newest
+ * first, set by set.
+ */
+export interface FitnessHistory {
+  exercise: string;
+  sessions: FitnessHistorySession[];
+}
+/**
+ * FitnessHistorySession is one workout's sets of the exercise, in order.
+ */
+export interface FitnessHistorySession {
+  workoutId: number /* int64 */;
+  day: string;
+  sets: FitnessSet[];
+}
 
 //////////
 // source: goals.go
