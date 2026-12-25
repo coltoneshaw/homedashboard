@@ -482,7 +482,6 @@ func (s *Service) coming(ctx context.Context, in *comingInput) (*comingOutput, e
 	return &comingOutput{Body: out}, nil
 }
 
-// hasKind says whether one of workouts is of kind.
 type nextAfterInput struct{ Body wire.FitnessNextAfterInput }
 
 type nextAfterOutput struct{ Body wire.FitnessNextAfter }
