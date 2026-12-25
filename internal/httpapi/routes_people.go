@@ -144,12 +144,16 @@ type personPayload struct {
 	Role     string `json:"role"`
 }
 
-// colorTaken gives the clash over a color its own sentence: a color says
-// whose something is, so two people never share one. Any other error passes
-// through.
+// colorTaken gives the clash over a color or a name its own sentence and
+// problem type, so a screen puts it under the right field without reading the
+// words: a color says whose something is, so two people never share one, and a
+// name is how they are told apart. Any other error passes through.
 func colorTaken(err error) error {
-	if errors.Is(err, store.ErrColorTaken) {
-		return kit.Refuse("Someone else is already that color.")
+	switch {
+	case errors.Is(err, store.ErrColorTaken):
+		return kit.RefuseAs("color_taken", "Someone else is already that color.")
+	case errors.Is(err, store.ErrPersonNameTaken):
+		return kit.RefuseAs("name_taken", "Someone already has that name.")
 	}
 	return err
 }

@@ -555,6 +555,14 @@ func WantProblem(t *testing.T, resp *http.Response, status int) string {
 	return Decode[Problem](t, resp).Detail
 }
 
+// WantProblemOf checks an error answer's status and returns the whole problem:
+// its sentence, its type and the field it names.
+func WantProblemOf(t *testing.T, resp *http.Response, status int) Problem {
+	t.Helper()
+	WantStatus(t, resp, status)
+	return Decode[Problem](t, resp)
+}
+
 // Published subscribes to the bus and returns a function that reports the
 // events this copy published since it was last called, as "type:
 // topic,topic". An event another copy published and the bridge brought here
