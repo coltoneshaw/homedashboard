@@ -47,6 +47,7 @@ export function RoomSwitch({ name, on, total, needsPin, isBusy, onChange }: Room
       disabled={isBusy}
       h="100%"
       w="100%"
+      mih="calc(var(--wall-touch) * 1.2)"
       onClick={() => {
         onChange(!isOn);
       }}

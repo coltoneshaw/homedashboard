@@ -61,6 +61,12 @@ fit measures the same room. Room left over goes under the line.
   justify-content: space-between;
 }
 
+/* Spread cards: the rows of cards share the room above the line equally. */
+.list > .cards[data-spread] {
+  flex: 1 1 0;
+  grid-auto-rows: 1fr;
+}
+
 /*
 Posters that fill the room: the plan sets the columns, each row's height and the
 picture's height (PosterList). The list takes all the room the tile has left.

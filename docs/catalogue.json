@@ -824,8 +824,7 @@
           "sizes": [
             "2x2",
             "2x1",
-            "1x2",
-            "3x2"
+            "1x2"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -838,9 +837,7 @@
           "name": "Scenes",
           "sizes": [
             "2x1",
-            "1x1",
-            "1x2",
-            "2x2"
+            "1x1"
           ],
           "isRepeatable": false,
           "settings": [],
