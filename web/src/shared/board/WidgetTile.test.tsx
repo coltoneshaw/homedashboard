@@ -329,10 +329,10 @@ describe('a family tile is filled unless its widget asks to be light', () => {
       </WidgetTile>,
     );
     const variants = ['accent', 'contrast'].filter(
-      (each) => document.querySelector(`[data-variant="${each}"]`) !== null,
+      (each) => document.querySelector(`[data-variant="${CSS.escape(each)}"]`) !== null,
     );
     expect(variants).toEqual(variant === undefined ? [] : [variant]);
     const heading = screen.getByRole('heading', { name: 'Family tile' });
-    expect(heading.hasAttribute('data-dot')).toBe(hasDot);
+    expect(heading.dataset['dot'] !== undefined).toBe(hasDot);
   });
 });
