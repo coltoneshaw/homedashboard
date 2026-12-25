@@ -105,7 +105,7 @@ describe('a saved size its widget no longer offers', () => {
           ],
         }),
       'PUT /boards/{key}': ({ body }) => {
-        writes.push(body as (typeof writes)[number]);
+        writes.push(body);
         return board({ key: 'test', isArranged: true, canArrange: true });
       },
     });
