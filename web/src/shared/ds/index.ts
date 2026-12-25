@@ -26,7 +26,6 @@ export type { FilterField } from './base/Filters';
 export { SidePanel } from './base/SidePanel';
 export { Form } from './base/Form';
 export type { FormField } from './base/Form';
-export { EmptyArt } from './base/EmptyArt';
 export { Icon } from './base/Icon';
 export type { IconPicture } from './base/Icon';
 export { IconButton } from './base/IconButton';
