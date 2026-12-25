@@ -2,6 +2,8 @@
 
 The family's home dashboard: a wall screen in the living room, the same thing on phones and laptops, and an Admin for the parents. A Go API and a React UI shipped as one binary, with Postgres behind it.
 
+New household? `docs/onboarding.md` goes from install to a working wall, one picture per step.
+
 Product documents are under `docs/`: what it has to do (`requirements.md`), how the family uses it (`how-we-use-it.md`), the plan (`plan.md`) and the approved designs (`design/`). To run the wall on a screen (a Raspberry Pi, a tablet), see `docs/kiosk.md`.
 
 ## Stack
