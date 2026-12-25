@@ -15,3 +15,16 @@ export function useShelf(shelf: 'new' | 'home' | 'coming' | 'waiting') {
     select: (answer) => answer.films,
   });
 }
+
+/**
+A queue of films the reader may see, Waiting for a parent or On its way, with
+the films Seerr could not get apart, as the server answers them (on the coming
+shelf, and only for a parent).
+*/
+export function useQueue(shelf: 'coming' | 'waiting') {
+  return useQuery({
+    queryKey: keys.list({ shelf }),
+    queryFn: () => api('GET /movies/films', { query: { shelf } }),
+    select: (answer) => ({ films: answer.films, failed: answer.failed ?? [] }),
+  });
+}

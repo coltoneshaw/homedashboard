@@ -8,7 +8,7 @@ import { AnswerButtons } from './AnswerButtons';
 import { FilmPoster } from './FilmPoster';
 import { stateWord } from './filmState';
 import { ageWords } from './filmWords';
-import { useShelf } from './useShelf';
+import { useQueue, useShelf } from './useShelf';
 
 const FILM = 'movies.film';
 const SHELF = 'movies.shelf';
@@ -115,14 +115,6 @@ export function HomeShelf() {
 }
 
 /**
-Whether Seerr could not get a film: it is in the coming shelf but not on its
-way.
-*/
-function isNotComing(film: Film): boolean {
-  return film.seerrStatus === 'failed';
-}
-
-/**
 What a queue row says under the title: who asked and where it stands, in
 plain words, each a short phrase. A film the system could not get says so; a
 film a parent turned down says so too, wherever the server sent it.
@@ -131,7 +123,7 @@ function queueLine(film: Film, askedBy: string | undefined): string {
   const who = askedBy ? `${askedBy} asked` : undefined;
   let stands: string;
   if (film.state === 'declined') stands = 'a parent said no';
-  else if (isNotComing(film)) stands = 'could not get it';
+  else if (film.seerrStatus === 'failed') stands = 'could not get it';
   else if (film.state === 'coming') stands = 'a parent said yes';
   else stands = ageWords[film.age];
   return who ? `${who} · ${stands}` : stands.charAt(0).toUpperCase() + stands.slice(1);
@@ -185,14 +177,12 @@ export function Queue({
   label: string;
   empty: string;
 }) {
-  const query = useShelf(shelf);
+  const query = useQueue(shelf);
   return (
     <QueryState query={query} errorTitle={`Could not load ${label.toLowerCase()}`}>
-      {(sent) => {
-        // On its way lists only what is coming; what Seerr could not get is
-        // named on its own line under it.
-        const films = shelf === 'coming' ? sent.filter((film) => !isNotComing(film)) : sent;
-        const notComing = shelf === 'coming' ? sent.filter((film) => isNotComing(film)) : [];
+      {({ films, failed: notComing }) => {
+        // What Seerr could not get comes apart from the films on their way,
+        // and is named on its own line under them.
         return (
           <Stack gap="xs" flex={1} mih={0}>
             {films.length === 0 ? (

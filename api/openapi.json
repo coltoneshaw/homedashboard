@@ -2315,6 +2315,15 @@
       "FilmList": {
         "additionalProperties": false,
         "properties": {
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/Film"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "films": {
             "items": {
               "$ref": "#/components/schemas/Film"
@@ -21963,7 +21972,7 @@
     },
     "/movies/films": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA shelf as Seerr last said it. `new` (the default) is New releases, read every 6 hours: films just out by popularity, then films coming soon. `home` is what is ready to watch (by title, read every hour), `coming` what is approved or being fetched, and `waiting` what is asked for and waits for a yes in Seerr; those two are read every 5 minutes, newest change first. A film's `state` says which. Only films the reader may see are sent, cut before the limit, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered. With `q` it is a search of Seerr's films by title instead: at most 10 films, in Seerr's order, only those the reader may see, `syncedAt` is when Seerr answered, and when it cannot be asked the films already kept whose title contains `q` are answered. Search has its own allowance, shared by the house, and a short wait between one reader's searches: past it the answer is 429.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA shelf as Seerr last said it. `new` (the default) is New releases, read every 6 hours: films just out by popularity, then films coming soon. `home` is what is ready to watch (by title, read every hour), `coming` what is approved or being fetched, with what Seerr could not get answered apart in `failed`, and `waiting` what is asked for and waits for a yes in Seerr; those two are read every 5 minutes, newest change first. A film's `state` says which. Only films the reader may see are sent, cut before the limit, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered. With `q` it is a search of Seerr's films by title instead: at most 10 films, in Seerr's order, only those the reader may see, `syncedAt` is when Seerr answered, and when it cannot be asked the films already kept whose title contains `q` are answered. Search has its own allowance, shared by the house, and a short wait between one reader's searches: past it the answer is 429.",
         "operationId": "list-movie-films",
         "parameters": [
           {

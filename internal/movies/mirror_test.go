@@ -18,8 +18,10 @@ import (
 // 1001 to 1004, 1007 and 1011 to 1013 are available. Films at home are read by
 // title; the ones rated PG-13 are for grown-ups.
 var (
-	standHome    = []int64{1007, 1011, 1003, 1012, 1004, 1013, 1002, 1001}
-	standComing  = []int64{1010, 1009}
+	standHome   = []int64{1007, 1011, 1003, 1012, 1004, 1013, 1002, 1001}
+	standComing = []int64{1010}
+	// What Seerr could not get, answered apart on the coming shelf.
+	standFailed  = []int64{1009}
 	standWaiting = []int64{1008}
 	// What a kid may see of them: nothing rated PG-13 or R.
 	kidHome = []int64{1007, 1011, 1003, 1004, 1002, 1001}
@@ -69,7 +71,7 @@ func TestTheSyncKeepsWhatIsAtHomeOnItsWayAndWaiting(t *testing.T) {
 		names map[int64]string
 	}{
 		{"home", standHome, "home", map[int64]string{1011: "marlow"}},
-		{"coming", standComing, "coming", map[int64]string{1010: "heron", 1009: "heron"}},
+		{"coming", standComing, "coming", map[int64]string{1010: "heron"}},
 		{"waiting", standWaiting, "waiting", map[int64]string{1008: "tern"}},
 	} {
 		got := readSet(t, parent, tc.shelf, "&limit=100")
@@ -82,6 +84,24 @@ func TestTheSyncKeepsWhatIsAtHomeOnItsWayAndWaiting(t *testing.T) {
 				asked != (f.AskedByName != nil) || (asked && *f.AskedByName != name) {
 				t.Errorf("%s %d: %+v", tc.shelf, f.ID, f)
 			}
+		}
+	}
+	// What Seerr could not get is answered apart from what is on its way, and
+	// only on the coming shelf.
+	coming := readSet(t, parent, "coming", "&limit=100")
+	failed := make([]int64, 0, len(coming.Failed))
+	for _, f := range coming.Failed {
+		failed = append(failed, f.ID)
+		if f.SeerrStatus == nil || *f.SeerrStatus != "failed" || f.AskedByName == nil || *f.AskedByName != "heron" {
+			t.Errorf("failed %d: %+v", f.ID, f)
+		}
+	}
+	if !slices.Equal(failed, standFailed) {
+		t.Errorf("failed: %v, want %v", failed, standFailed)
+	}
+	for _, shelf := range []string{"home", "waiting", "new"} {
+		if got := readSet(t, parent, shelf, "&limit=100"); len(got.Failed) != 0 {
+			t.Errorf("%s answered failed films: %v", shelf, got.Failed)
 		}
 	}
 	// A declined request is neither at home nor on its way, and the film
@@ -114,7 +134,9 @@ func TestEachReaderSeesTheFilmsOfEachSetTheyMay(t *testing.T) {
 		keptKid     bool
 	}{
 		{"home", "home", "&limit=100", standHome, kidHome, true},
-		{"coming", "coming", "&limit=100", standComing, standComing, false},
+		// Only a parent is told which request failed: anyone else is told it
+		// was approved, so for them it stays among the films on their way.
+		{"coming", "coming", "&limit=100", standComing, []int64{1010, 1009}, false},
 		{"waiting", "waiting", "&limit=100", standWaiting, standWaiting, false},
 		// The cut is before the limit: a kid asking for four gets four.
 		{"home with a limit", "home", "&limit=4", standHome[:4], []int64{1007, 1011, 1003, 1004}, true},
@@ -321,7 +343,9 @@ CREATE TRIGGER refuse_mirror BEFORE INSERT ON movie_seerr_films FOR EACH ROW EXE
 			t.Errorf("%s is empty after a failed swap", shelf)
 		}
 	}
-	got := readSet(t, parent, "coming", "&limit=100")
+	// Read as a parent again: the clock has passed the first one's PIN, and
+	// only a parent is told which request failed.
+	got := readSet(t, env.AsParent(t), "coming", "&limit=100")
 	if !slices.Equal(shelfIDs(got), shelfIDs(first)) || !got.SyncedAt.Equal(*first.SyncedAt) {
 		t.Fatalf("coming after a failed swap: %v at %v, want %v at %v", shelfIDs(got), got.SyncedAt, shelfIDs(first), first.SyncedAt)
 	}
@@ -376,8 +400,9 @@ func TestAFailedRequestRaisesANoticeForParentsAndClearsWhenItRecovers(t *testing
 	if n := failedNotices(t, env.AsParent(t)); len(n) != 0 {
 		t.Fatalf("after it recovered: %+v", n)
 	}
-	if got := shelfIDs(readSet(t, env.AsParent(t), "coming", "")); !slices.Equal(got, standComing) {
-		t.Fatalf("coming %v, want %v", got, standComing)
+	// Seerr is getting it now, so it is on its way.
+	if got := shelfIDs(readSet(t, env.AsParent(t), "coming", "")); !slices.Equal(got, []int64{1010, 1009}) {
+		t.Fatalf("coming %v, want 1010 and 1009", got)
 	}
 }
 
