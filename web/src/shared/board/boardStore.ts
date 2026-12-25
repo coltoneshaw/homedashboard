@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { ApiError } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
@@ -7,6 +6,7 @@ import type { TileSize } from '@/shared/ds';
 import { useResetBoard, useSaveBoard, useSaveBoardAs, useSavedBoard } from './useSavedBoard';
 import { offeredSizes } from './nearestSize';
 import { useRegistry } from './registry';
+import { useAskAgain } from './useAskAgain';
 import type { Placement } from './widget';
 
 /**
@@ -305,7 +305,7 @@ export function useBoardLayout(
   }: LayoutOptions,
 ): BoardLayout {
   const registry = useRegistry();
-  const client = useQueryClient();
+  const askAgain = useAskAgain();
   const here = useSyncExternalStore(subscribe, () => state.stored[key]);
   const saved = useSavedBoard(key);
   const template = useSavedBoard(startsFrom ?? key, { isWanted: startsFrom !== undefined });
@@ -373,8 +373,7 @@ export function useBoardLayout(
     isNotFound: saved.error instanceof ApiError && saved.error.status === 404,
     isAnswered: saved.data !== undefined || saved.isError,
     retry: () => {
-      const queryKey = qk.dashboard.detail(key);
-      void client.cancelQueries({ queryKey }).then(() => client.refetchQueries({ queryKey }));
+      askAgain([qk.dashboard.detail(key)]);
     },
     isArranged: (here ?? there ?? started) !== undefined,
     canArrangeTemplate: shared?.canArrange ?? false,

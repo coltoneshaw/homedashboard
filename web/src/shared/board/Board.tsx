@@ -1,5 +1,4 @@
 import { UnstyledButton, VisuallyHidden } from '@mantine/core';
-import { useQueryClient } from '@tanstack/react-query';
 import { use, useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
@@ -26,6 +25,7 @@ import { isInOtherLayer } from './arrangeKeys';
 import type { BoardLayout } from './boardStore';
 import { FrameContext, framedSubject, subjectOf } from './frame';
 import { offeredOn } from './offers';
+import { useAskAgain } from './useAskAgain';
 import { useNotices } from './useNotices';
 import type { BoardSubject, Frame, TileBox } from './frame';
 import { fitOffers } from './fitOffers';
@@ -315,13 +315,9 @@ export function Board({
   const isHeld = !registry.isWidgetsKnown || !layout.isAnswered;
   // What a held board waits for: who is here, the widget list and its own answer. After a long
   // wait its tiles say so and ask for all three again.
-  const client = useQueryClient();
+  const askAgain = useAskAgain();
   const retryHeld = () => {
-    // A read that never answered is called off first: asked again while it runs, it would be
-    // handed the same stuck request.
-    for (const queryKey of [qk.session.all(), qk.modules.all()]) {
-      void client.cancelQueries({ queryKey }).then(() => client.refetchQueries({ queryKey }));
-    }
+    askAgain([qk.session.all(), qk.modules.all()]);
     layout.retry();
   };
   const canAdd = !isHeld && layout.canArrange && !isFixed && !layout.isFollowing && hasRoom;
@@ -517,7 +513,8 @@ export function Board({
                 <Notice
                   kind="waiting"
                   title="Loading"
-                  action={<TryHeldAgain onClick={retryHeld} />}
+                  // One way out for the board, on its first tile.
+                  {...(placement === shown[0] && { action: <TryHeldAgain onClick={retryHeld} /> })}
                 />
               </Tile>
             );
