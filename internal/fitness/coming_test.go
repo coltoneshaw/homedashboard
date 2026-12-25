@@ -73,3 +73,37 @@ func TestWhoSeesTheComingSessions(t *testing.T) {
 		})
 	}
 }
+
+// Each coming session's last is the latest before its own day, so what was
+// logged today is the last for every session after it.
+func TestTheComingSessionsReadTodayAsLast(t *testing.T) {
+	t.Parallel()
+	env := world(t, 3) // Wednesday 16 December
+	parent := env.AsParent(t)
+	alex := env.Person(t, "Alex").ID
+	a := makeRegular(t, parent, workoutA(alex))
+	easy := makeRegular(t, parent, wire.FitnessRegularInput{PersonID: alex, Name: "Easy run", Kind: "run", HundredthMiles: 300})
+	planAs(t, parent, alex,
+		wire.FitnessPlanDay{Weekday: 3, Kind: "run", RegularID: &easy.ID},
+		wire.FitnessPlanDay{Weekday: 5, Kind: "lift", RegularID: &a.ID},
+	)
+	logAs(t, parent, liftOf(alex, day(0), "Squat", 2250))
+	logAs(t, parent, runOf(alex, day(0), 250, 1500))
+	logAs(t, parent, liftOf(alex, day(2), "Squat", 2300))
+	logAs(t, parent, runOf(alex, day(2), 300, 1650))
+
+	resp := getComing(t, parent, alex)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := apitest.Decode[wire.FitnessComing](t, resp)
+	for _, s := range got.Sessions {
+		if s.Last == nil || s.Last.Day != day(2) {
+			t.Errorf("%s %s: last %+v, want today's", s.Day, s.Kind, s.Last)
+		}
+		if s.Kind == "lift" && (s.Lifts[0].LastTenthPound == nil || *s.Lifts[0].LastTenthPound != 2300 || s.Lifts[0].LastDay != day(2)) {
+			t.Errorf("%s: squat last %+v, want 230 pounds today", s.Day, s.Lifts[0])
+		}
+	}
+	if len(got.Sessions) != 3 {
+		t.Errorf("sessions: %d, want 3 (Friday's lift, next Wednesday's run, next Friday's lift)", len(got.Sessions))
+	}
+}
