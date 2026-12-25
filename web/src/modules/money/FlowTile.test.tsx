@@ -76,6 +76,7 @@ describe('Money in and out', () => {
     shows: readonly string[];
     said: RegExp;
     hides?: RegExp;
+    heights?: readonly string[];
   }>([
     {
       name: 'a parent sees what is left over under each month',
