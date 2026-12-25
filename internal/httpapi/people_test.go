@@ -53,8 +53,8 @@ func TestPeopleLifecycle(t *testing.T) {
 	twin := personInput("Bea")
 	twin.Color = ada.Color
 	resp = apitest.Do(t, parent, http.MethodPost, "/api/v1/people", twin)
-	if said := apitest.WantProblem(t, resp, http.StatusConflict); said != "Someone else is already that color." {
-		t.Fatalf("a taken color: %q", said)
+	if said := apitest.WantProblemOf(t, resp, http.StatusConflict); said.Detail != "Someone else is already that color." || said.Type != "color_taken" {
+		t.Fatalf("a taken color: %q, type %q", said.Detail, said.Type)
 	}
 
 	// Update: every field replaced, the optional ones cleared.
@@ -139,8 +139,8 @@ func TestPeopleValidation(t *testing.T) {
 
 	// A name someone already has.
 	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/people", personInput("Fi"))
-	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "That name is already taken" {
-		t.Fatalf("detail %q", got)
+	if got := apitest.WantProblemOf(t, resp, http.StatusConflict); got.Detail != "Someone already has that name." || got.Type != "name_taken" {
+		t.Fatalf("detail %q, type %q", got.Detail, got.Type)
 	}
 	if got := events(); len(got) != 0 {
 		t.Fatalf("refused writes published %v", got)

@@ -31,6 +31,16 @@ type Session struct {
 	ClockFrozen bool `json:"clockFrozen"`
 	// Timezone is the household's IANA zone.
 	Timezone string `json:"timezone"`
+	// HouseholdName is what the household is called. Sent to any enrolled
+	// screen or signed-in reader (empty until a parent sets it), and left out
+	// altogether for a browser nobody has set up.
+	HouseholdName string `json:"householdName,omitempty"`
+	// OnboardingStep is where first-time setup stands: household, family,
+	// screen or done. Sent to a parent's session only.
+	OnboardingStep string `json:"onboardingStep,omitempty" enum:"household,family,screen,done" tstype:"'household' | 'family' | 'screen' | 'done'"`
+	// OnboardingPending is true while the step is not done. A parent's
+	// session only.
+	OnboardingPending bool `json:"onboardingPending,omitempty"`
 	// IdleSeconds is how long this device waits before going home: its own
 	// value, or the household's.
 	IdleSeconds int `json:"idleSeconds"`
@@ -72,6 +82,8 @@ type StartFaceSession struct {
 // Settings is the household's settings.
 type Settings struct {
 	Timezone string `json:"timezone"`
+	// HouseholdName is what the household is called, empty until it is set.
+	HouseholdName string `json:"householdName"`
 	// ResetWeekday is the ISO weekday of the weekly reset: 1 is Monday, 7 is
 	// Sunday.
 	ResetWeekday int `json:"resetWeekday"`
@@ -101,6 +113,13 @@ type SettingsInput struct {
 	// stored place is kept.
 	Latitude  *float64 `json:"latitude,omitempty" nullable:"true" minimum:"-90" maximum:"90" tstype:"number | null"`
 	Longitude *float64 `json:"longitude,omitempty" nullable:"true" minimum:"-180" maximum:"180" tstype:"number | null"`
+	// HouseholdName is what the household is called: 1 to 40 characters after
+	// it is cleaned (outer spaces cut, inner runs of spaces made one), or ""
+	// to clear it. Left out, it is kept.
+	HouseholdName *string `json:"householdName,omitempty" maxLength:"200"`
+	// OnboardingStep moves first-time setup: among household, family and
+	// screen either way, and to done, which is final.
+	OnboardingStep *string `json:"onboardingStep,omitempty" enum:"household,family,screen,done" tstype:"'household' | 'family' | 'screen' | 'done'"`
 	// ClearPlace removes the stored place. It cannot be sent with a place.
 	ClearPlace bool `json:"clearPlace,omitempty"`
 }
@@ -142,6 +161,11 @@ type SetupInput struct {
 	// when firstParent is new, it is set with the first parent; left out, the
 	// default stays. Ignored when a parent already exists.
 	Timezone string `json:"timezone,omitempty" maxLength:"64"`
+	// HouseholdName is what the household is called, cleaned as for PUT
+	// /settings. Sent when firstParent is new; ignored otherwise, so a screen
+	// joining a household never renames it. Over 40 characters or with no
+	// letter or digit is a 422, answered before the code is looked at.
+	HouseholdName string `json:"householdName,omitempty" maxLength:"200"`
 	// PIN is the new parent's PIN when firstParent is new, or an existing
 	// parent's PIN when it is existing.
 	PIN string `json:"pin" pattern:"^[0-9]{4,8}$"`

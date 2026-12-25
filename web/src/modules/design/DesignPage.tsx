@@ -1,5 +1,13 @@
 import { Grid, Group, SimpleGrid, Stack, Box } from '@mantine/core';
-import { IconLock, IconPencil, IconPlus, IconSnowflake, IconTrash } from '@tabler/icons-react';
+import {
+  IconDeviceDesktop,
+  IconLock,
+  IconPencil,
+  IconDeviceMobile,
+  IconPlus,
+  IconSnowflake,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
@@ -25,7 +33,10 @@ import {
   PressRow,
   Ladder,
   MarkRow,
+  personColours,
   StepList,
+  Steps,
+  FlowBar,
   Trend,
   MealCard,
   MealWeek,
@@ -48,6 +59,7 @@ import {
   SchemeToggle,
   ScrollList,
   Segments,
+  ValueBars,
   SpinWheel,
   StarBank,
   StarRow,
@@ -180,6 +192,33 @@ interface PlantDraft {
 
 type SetDraft = Record<'reps' | 'weight', string>;
 type LiftDraft = Record<'lift' | 'sets' | 'reps' | 'weight', string> & { each: SetDraft[] };
+
+interface ScreenDraft {
+  color: string;
+  kind: string;
+}
+
+const screenFields: readonly FormField<ScreenDraft>[] = [
+  {
+    kind: 'color',
+    key: 'color',
+    label: 'Color',
+    swatches: personColours.slice(0, 4).map((one) => one.value),
+    taken: [{ color: personColours[0].value, name: 'Alex' }],
+  },
+  {
+    kind: 'select',
+    key: 'kind',
+    label: 'What it is',
+    isBig: true,
+    options: [
+      { value: 'wall', label: 'Wall or tablet', icon: IconDeviceDesktop },
+      { value: 'browser', label: 'Phone', icon: IconDeviceMobile },
+    ],
+  },
+];
+
+const setupSteps = ['Code', 'Household', 'You', 'Family', 'This screen'];
 
 const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true },
@@ -411,6 +450,11 @@ export function DesignPage() {
     q: '',
     aisle: ['Fridge'],
     shop: '',
+  });
+  const [isBarOn, setBarOn] = useState(false);
+  const [screen, setScreen] = useState<ScreenDraft>({
+    color: personColours[1].value,
+    kind: 'wall',
   });
   const [plant, setPlant] = useState<PlantDraft>({
     name: '',
@@ -714,6 +758,25 @@ export function DesignPage() {
             >
               <Segments total={20} filled={12} label="Read 20 books" />
               <Segments total={3} filled={1} label="Move 3 a week" color={alex.color} size="lg" />
+            </Specimen>
+            <Specimen
+              name="ValueBars"
+              use="A short history of one number, oldest first, the latest in the active color: a lift's weight over its last five sessions. A zero stands on the floor."
+            >
+              <ValueBars
+                values={[225, 230, 235, 240, 245]}
+                label="Squat, last five"
+                unit="pounds"
+              />
+              <ValueBars values={[245]} label="Deadlift, last one" unit="pounds" />
+              <ValueBars values={[0, 30, 45]} label="Plank, last three" unit="seconds" />
+              <NumbersHiddenContext value={true}>
+                <ValueBars
+                  values={[225, 230, 235, 240, 245]}
+                  label="Squat, last five"
+                  unit="pounds"
+                />
+              </NumbersHiddenContext>
             </Specimen>
             <Specimen
               name="CountStrip"
@@ -1115,6 +1178,8 @@ export function DesignPage() {
                 <IconButton kind="soft" icon={IconPencil} label="Edit Winnie" />
                 <IconButton kind="soft-danger" icon={IconTrash} label="Remove Winnie" />
                 <IconButton kind="ghost" icon={IconPlus} label="Settings for dinner" />
+                <IconButton kind="float" icon={IconPencil} label="Settings for the note" />
+                <IconButton kind="float-danger" icon={IconTrash} label="Remove the note" />
               </Group>
               <Group gap="lg">
                 <Group gap="xs">
@@ -1255,6 +1320,45 @@ export function DesignPage() {
                 onSubmit={setPlant}
                 submitLabel="Add the plant"
               />
+            </Specimen>
+            <Specimen
+              name="Form, colors and big choices"
+              use="A color field with taken colors dimmed, ringed and named for their owner so they cannot be picked, and a select with isBig: a few big presses with an icon each, one picked."
+            >
+              <Form
+                fields={screenFields}
+                value={screen}
+                onChange={setScreen}
+                onSubmit={setScreen}
+              />
+            </Specimen>
+            <Specimen
+              name="Steps and FlowBar"
+              use="Steps: where someone is in a short flow, read out as 'Step 2 of 5'. FlowBar: Back, Skip and Next fixed at the foot of the screen, Next the only strong button. It is fixed to the screen, so it shows only while you press Show the bar."
+            >
+              <Steps labels={setupSteps} at={1} />
+              <Button
+                kind="quiet"
+                onClick={() => {
+                  setBarOn((was) => !was);
+                }}
+              >
+                {isBarOn ? 'Hide the bar' : 'Show the bar'}
+              </Button>
+              {isBarOn ? (
+                <FlowBar
+                  next="Next"
+                  onBack={() => {
+                    setBarOn(false);
+                  }}
+                  onSkip={() => {
+                    setBarOn(false);
+                  }}
+                  onNext={() => {
+                    setBarOn(false);
+                  }}
+                />
+              ) : null}
             </Specimen>
             <Specimen
               name="WhoDialog"

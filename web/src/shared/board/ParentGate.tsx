@@ -4,10 +4,6 @@ import { PinAsk } from './PinAsk';
 import { useStartPin } from './useSession';
 
 interface ParentGateProperties {
-  /**
-  What the parent is being let in to do: "arrange this page".
-  */
-  purpose: string;
   isOpen: boolean;
   /**
   Called when it is dismissed without a PIN being accepted.
@@ -26,7 +22,7 @@ the PIN says it. A child's PIN is told it is not a parent's. The server is
 what refuses anyone else; this is how a parent gets past it without leaving
 the wall.
 */
-export function ParentGate({ purpose, isOpen, onClose, onUnlocked }: ParentGateProperties) {
+export function ParentGate({ isOpen, onClose, onUnlocked }: ParentGateProperties) {
   const start = useStartPin();
   return (
     <Dialog
@@ -36,7 +32,7 @@ export function ParentGate({ purpose, isOpen, onClose, onUnlocked }: ParentGateP
         onClose();
       }}
       isAbove
-      title={`A parent's PIN, to ${purpose}`}
+      title="Parent's PIN"
       centered
       size="lg"
     >

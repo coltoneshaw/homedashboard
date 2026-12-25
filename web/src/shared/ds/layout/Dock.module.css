@@ -61,7 +61,8 @@ tile's, small enough to sit well inside the band's room below it.
 
 .item {
   flex: none;
-  min-width: calc(var(--mantine-spacing-xl) * 2);
+  min-width: max(calc(var(--mantine-spacing-xl) * 2), var(--wall-touch));
+  min-height: var(--wall-touch);
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-sm);
   border-radius: var(--mantine-radius-lg);
   color: var(--mantine-color-text);

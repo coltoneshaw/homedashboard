@@ -1,7 +1,7 @@
 import { act, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { moduleList } from '@/test/wireFixtures';
+import { moduleList, person } from '@/test/wireFixtures';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import type { Notice } from '@/lib/wire';
 import { holdWrites } from '@/test/holdWrites';
@@ -115,5 +115,21 @@ describe('NoticesAdmin', () => {
     expect(await screen.findByText(sentence)).toBeVisible();
     expect(screen.getByText('The garage is open')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Take down: The garage is open' })).toBeEnabled();
+  });
+
+  it('shows whose a notice is, with faces of the family only', async () => {
+    stubApi({
+      'GET /modules': () => moduleList(),
+      'GET /people': () => ({
+        people: [
+          person({ id: 3, name: 'Fi', color: '#9be7b8', role: 'kid' }),
+          person({ id: 4, name: 'Wren', color: '#cbb8ff', role: 'kid' }),
+        ],
+      }),
+      'GET /notices': () => ({ notices: [{ ...garage, personIds: [3, 99, 4] }] }),
+    });
+    renderUi(<AdminPage />, { route: '/notices', surface: 'admin' });
+    const row = within(await screen.findByRole('list', { name: 'Notices that are up' }));
+    expect(await row.findByRole('group', { name: 'For Fi and Wren' })).toBeVisible();
   });
 });

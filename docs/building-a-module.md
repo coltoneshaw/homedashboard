@@ -447,16 +447,16 @@ What each job does if it runs twice for a few seconds:
 
 | Job | Twice is harmless because | Guard still to come |
 |---|---|---|
-| `<key>.sync` (every integration's Sync) | for a system read with a token: a second read writes the same rows and costs a call. **Not harmless for an OAuth integration (Google Calendar, Strava)**: the refresh lock is still in this process, so a new leader's first run can trade a refresh token at the very moment the old leader does, and a rotating token (Strava) is then spent twice: the grant is revoked and a parent has to connect again. With one copy this cannot happen | the refresh under the account row's lock (the replicas-oauth slice) and the sync lock by name (slice 3b). The refresh slice must land before anyone runs two copies |
-| `day.changed` | it may publish the day twice; screens read again | a compare-and-set on the stored date |
+| `<key>.sync` (every integration's Sync) | a second read writes the same rows and costs a call; an OAuth integration (Google Calendar, Strava) refreshes under the account's row lock, so a rotating refresh token cannot be spent twice, and a run of one system at a time is held across copies by the sync lock by name | in place: the refresh under the row lock and the sync lock by name |
+| `day.changed` | it may publish the day twice; screens read again | in place: only the run that moves the stored date publishes |
 | `auth.sweep` | deletes what has lapsed; the second finds nothing | none |
 | `log.purge` | deletes old entries up to a limit; the second finds fewer | none |
-| `goals.sources` | a source's read runs under that source's row lock and writes nothing the second time; the marks of what changed are in memory, so a copy reads only what it was told | the bus bridge, so marks reach the leader |
+| `goals.sources` | a source's read runs under that source's row lock and writes nothing the second time; the marks of what changed are in memory, and the bus bridge brings the other copies' events to its sink, so the leader's marks include what a write on another copy changed | nothing: the bridge landed (a missed notify is made up within about 30 s, and the hourly full pass covers the rest) |
 | `calendar.leave` | an alert is a notice, and a notice is an upsert | none |
 | `movies.purge` | deletes what is too old; the second finds nothing | none |
 | `auth.setup` | each copy keeps its own code in memory, so a second run prints a second code that works only on its own copy | the setup code in Postgres |
 
-Until the refresh slice lands, an OAuth sync is the one job that is neither harmless twice nor guarded: run one copy. A new job adds a row here.
+A sync that cannot get its lock connection three runs in a row (the database refused one) puts up the integration's notice for the parents ("is not being read") and takes it down on the next run that reaches the database; that is never recorded as the outside system failing. Every job is harmless twice or guarded. What still stands in the way of several copies, until its own slice of issue 266 lands: the setup code (each copy prints its own, and guesses are counted per copy). A new job adds a row here.
 
 ## 10. The order, and the gate
 

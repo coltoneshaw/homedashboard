@@ -4,6 +4,7 @@ import {
   ColorInput,
   ColorSwatch,
   Flex,
+  Checkbox,
   Group,
   Input,
   NativeSelect,
@@ -23,10 +24,13 @@ import { IconCheck, IconTrash } from '@tabler/icons-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { holdUnsaved } from '@/lib/unsaved';
-import { formRowWide, personColours, touchPx } from '../theme/tokens';
+import { formRowWide, personColours, surfaces, touchPx } from '../theme/tokens';
 import { PersonAvatar } from '../people/PersonAvatar';
+import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 import classes from './Swatch.module.css';
 import { Icon } from './Icon';
+import type { IconPicture } from './Icon';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { NumberField } from './NumberField';
@@ -80,6 +84,14 @@ interface WordsField<Values> extends Shown<Values> {
   swatches?:
     | readonly (string | { name: string; value: string })[]
     | ((draft: Values) => readonly (string | { name: string; value: string })[]);
+  /**
+  For a color with `swatches`: the ones someone else has, as a color and that
+  person's name. They are drawn dimmed with the person's initial, named "Teal, taken by Alex",
+  and cannot be picked.
+  */
+  taken?:
+    | readonly { color: string; name: string }[]
+    | ((draft: Values) => readonly { color: string; name: string }[]);
 }
 
 interface MomentField<Values> extends Shown<Values> {
@@ -107,11 +119,25 @@ interface ChoiceBase<Values> extends Shown<Values> {
   */
   isSearchable?: boolean;
   /**
+  A few things to pick between, each a big press with its icon beside its words, one
+  picked. Only for options with a `label`; each may have an `icon`.
+  */
+  isBig?: boolean;
+  /**
   A line under the label, and a choice that is shown and cannot be changed
   yet: the line says why.
   */
   description?: string;
   isDisabled?: boolean;
+}
+
+interface PickedOption {
+  value: string;
+  label: string;
+  /**
+  Drawn beside the words when the field is `isBig`.
+  */
+  icon?: IconPicture;
 }
 
 interface PickedChoice<Values> extends ChoiceBase<Values> {
@@ -120,8 +146,8 @@ interface PickedChoice<Values> extends ChoiceBase<Values> {
   stands: a choice that depends on an earlier answer.
   */
   options:
-    | readonly (string | { value: string; label: string })[]
-    | ((draft: Values) => readonly (string | { value: string; label: string })[]);
+    | readonly (string | PickedOption)[]
+    | ((draft: Values) => readonly (string | PickedOption)[]);
   isOpenEnded?: false;
 }
 
@@ -1178,16 +1204,18 @@ function ChoicesInput({ field, value, error, write }: ChoicesInputProperties) {
                       type="button"
                       kind={isPicked ? 'accent' : 'outlined'}
                       p="xs"
-                      aria-pressed={isPicked}
+                      className={pick(press, 'tall')}
+                      role="checkbox"
+                      aria-checked={isPicked}
                       onClick={() => {
                         toggle(option.value);
                       }}
                     >
                       <Group gap="sm" wrap="nowrap">
+                        <Checkbox.Indicator checked={isPicked} radius="xs" />
                         <Text kind={isPicked ? 'strong' : 'body'} flex={1} ta="start">
                           {option.label}
                         </Text>
-                        {isPicked ? <Icon of={IconCheck} /> : null}
                       </Group>
                     </Panel>
                   );
@@ -1320,6 +1348,11 @@ function FieldInput<Values>({
             }
           : swatch,
       );
+      const takenBy = new Map(
+        (typeof field.taken === 'function' ? field.taken(draft) : (field.taken ?? [])).map(
+          (one) => [one.color, one.name],
+        ),
+      );
       // A fixed set of colors is a row of round swatches to tap, never a code.
       if (offered) {
         return (
@@ -1341,30 +1374,44 @@ function FieldInput<Values>({
                 // With nothing picked, the first arrow goes to the first or the last swatch.
                 const at = offered.findIndex((swatch) => swatch.value === words);
                 const first = step > 0 ? 0 : offered.length - 1;
-                const next = at === -1 ? first : (at + step + offered.length) % offered.length;
+                const start = at === -1 ? first : (at + step + offered.length) % offered.length;
+                // A taken color is passed over: the first free one from there, in the arrow's way.
+                const next = offered
+                  .map(
+                    (_, away) =>
+                      (start + step * away + offered.length * offered.length) % offered.length,
+                  )
+                  .find((index) => !takenBy.has(offered[index]?.value ?? ''));
+                if (next === undefined) return;
                 const hex = offered[next]?.value;
-                if (hex === undefined) return;
+                if (hex === undefined || takenBy.has(hex)) return;
                 write(hex);
                 event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
               }}
             >
               {offered.map(({ value: hex, name }, index) => {
                 const isPicked = hex === words;
-                // One tab stop: the picked swatch, or the first when none is.
+                const owner = takenBy.get(hex);
+                const isTaken = owner !== undefined && !isPicked;
+                // One tab stop: the picked swatch, or the first free one when none is.
+                const firstFree = offered.findIndex((swatch) => !takenBy.has(swatch.value));
                 const isStop =
-                  isPicked || (index === 0 && offered.every((swatch) => swatch.value !== words));
+                  isPicked ||
+                  (index === firstFree && offered.every((swatch) => swatch.value !== words));
                 return (
                   <UnstyledButton
                     key={hex}
                     type="button"
                     role="radio"
                     aria-checked={isPicked}
+                    aria-disabled={isTaken || undefined}
+                    data-taken={isTaken || undefined}
                     tabIndex={isStop ? 0 : -1}
-                    aria-label={name}
+                    aria-label={isTaken ? `${name}, taken by ${owner}` : name}
                     className={classes['pick']}
                     style={{ width: touchPx, height: touchPx }}
                     onClick={() => {
-                      write(hex);
+                      if (!isTaken) write(hex);
                     }}
                   >
                     <ColorSwatch
@@ -1372,6 +1419,15 @@ function FieldInput<Values>({
                       size={touchPx - SWATCH_GAP}
                       className={classes['dot']}
                     />
+                    {isTaken ? (
+                      <span
+                        aria-hidden="true"
+                        className={classes['owner']}
+                        style={{ color: surfaces.light.text }}
+                      >
+                        {owner.slice(0, 1).toUpperCase()}
+                      </span>
+                    ) : null}
                   </UnstyledButton>
                 );
               })}
@@ -1429,6 +1485,69 @@ function FieldInput<Values>({
     }
     case 'select': {
       const offered = typeof field.options === 'function' ? field.options(draft) : field.options;
+      if (field.isBig === true && field.isOpenEnded !== true) {
+        const things = offered.map((one) =>
+          typeof one === 'string' ? { value: one, label: one } : one,
+        );
+        return (
+          <Input.Wrapper label={field.label} description={field.description} error={error}>
+            <Group
+              mt="xs"
+              gap="sm"
+              grow
+              wrap="wrap"
+              role="radiogroup"
+              aria-label={field.label}
+              aria-disabled={field.isDisabled === true || undefined}
+              onKeyDown={(event) => {
+                const step = ARROWS[event.key];
+                if (step === undefined || things.length === 0 || field.isDisabled === true) return;
+                event.preventDefault();
+                // With nothing picked, the first arrow goes to the first or the last choice.
+                const at = things.findIndex((one) => one.value === words);
+                const first = step > 0 ? 0 : things.length - 1;
+                const next = at === -1 ? first : (at + step + things.length) % things.length;
+                const value = things[next]?.value;
+                if (value === undefined) return;
+                write(value);
+                event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+              }}
+            >
+              {things.map((one, index) => {
+                const isPicked = one.value === words;
+                // One tab stop: the picked choice, or the first when none is.
+                const isStop =
+                  isPicked || (index === 0 && things.every((other) => other.value !== words));
+                return (
+                  <Panel
+                    key={one.value}
+                    component="button"
+                    type="button"
+                    role="radio"
+                    aria-checked={isPicked}
+                    disabled={field.isDisabled === true}
+                    tabIndex={isStop ? 0 : -1}
+                    kind={isPicked ? 'accent' : 'outlined'}
+                    p="sm"
+                    className={classes['big']}
+                    onClick={() => {
+                      write(one.value);
+                    }}
+                  >
+                    <Group gap="sm" wrap="nowrap" justify="center">
+                      {one.icon ? (
+                        <Icon of={one.icon} size="lg" tone={isPicked ? 'active' : 'inherit'} />
+                      ) : null}
+                      <Text kind={isPicked ? 'strong' : 'body'}>{one.label}</Text>
+                      {isPicked ? <Icon of={IconCheck} /> : null}
+                    </Group>
+                  </Panel>
+                );
+              })}
+            </Group>
+          </Input.Wrapper>
+        );
+      }
       if (field.isOpenEnded) {
         const names = typeof field.options === 'function' ? field.options(draft) : field.options;
         return (
@@ -1703,6 +1822,15 @@ interface FormProperties<Values> {
   of what the fields change.
   */
   pinned?: ReactNode;
+  /**
+  The form's id, so a button elsewhere can submit it with `form="..."`.
+  */
+  formId?: string;
+  /**
+  The submit is not drawn: a `FlowBar` fixed at the foot of the screen submits this form by its `formId`.
+  Cancel and `footStart` go with it. Not for a form in a dialog.
+  */
+  isSubmittedFromBar?: boolean;
 }
 
 /**
@@ -1730,6 +1858,8 @@ export function Form<Values>({
   footStart,
   children,
   pinned,
+  formId,
+  isSubmittedFromBar = false,
 }: FormProperties<Values>) {
   const [hasTried, setHasTried] = useState(false);
   // Typed into and not yet sent: the wall waits before it forgets who is here.
@@ -1861,10 +1991,10 @@ export function Form<Values>({
       {foot}
     </form>
   ) : (
-    <form noValidate onSubmit={submit}>
+    <form noValidate onSubmit={submit} {...(formId !== undefined && { id: formId })}>
       <Stack gap="md">
         {body}
-        {foot}
+        {isSubmittedFromBar ? null : foot}
       </Stack>
     </form>
   );

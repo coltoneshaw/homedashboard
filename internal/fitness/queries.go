@@ -1,9 +1,12 @@
 package fitness
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -67,19 +70,22 @@ type workout struct {
 	TenthLifted    int64
 	Note           string
 	RegularID      *int64
+	// CountsTowardPlan is true only for an other session that stands in for
+	// its day's planned session.
+	CountsTowardPlan bool
 	// FromStrava is true only for a row read from Strava, whose day, title,
 	// distance and time Strava keeps: the one rule the wire flag and an
 	// edit's refusal share.
 	FromStrava bool
 }
 
-const workoutColumns = `w.id, w.person_id, w.day, w.kind, w.title, w.hundredth_miles, w.seconds, w.note, w.regular_id, w.source = 'strava',
+const workoutColumns = `w.id, w.person_id, w.day, w.kind, w.title, w.hundredth_miles, w.seconds, w.note, w.regular_id, w.source = 'strava', w.counts_toward_plan,
 	(SELECT COUNT(DISTINCT s.lift_order) FROM fitness_sets s WHERE s.workout_id = w.id),
 	(SELECT COALESCE(SUM(s.reps::bigint * s.tenth_lb), 0) FROM fitness_sets s WHERE s.workout_id = w.id)`
 
 func scanWorkout(row store.Row) (workout, error) {
 	var w workout
-	err := row.Scan(&w.ID, &w.PersonID, &w.Day, &w.Kind, &w.Title, &w.HundredthMiles, &w.Seconds, &w.Note, &w.RegularID, &w.FromStrava, &w.Lifts, &w.TenthLifted)
+	err := row.Scan(&w.ID, &w.PersonID, &w.Day, &w.Kind, &w.Title, &w.HundredthMiles, &w.Seconds, &w.Note, &w.RegularID, &w.FromStrava, &w.CountsTowardPlan, &w.Lifts, &w.TenthLifted)
 	return w, err
 }
 
@@ -110,6 +116,8 @@ type newWorkout struct {
 	Lifts          []lift
 	Note           string
 	RegularID      *int64
+	// CountsTowardPlan is for an other session only.
+	CountsTowardPlan bool
 	// Source is where it came from: sourceHand or sourceStrava. A Strava
 	// workout has its StravaID. Seeded marks sample content.
 	Source   string
@@ -152,11 +160,11 @@ var errTaken = errors.New("fitness: strava activity already kept")
 // answers, so the transaction goes on.
 func insertWorkout(ctx context.Context, q store.Querier, n newWorkout, at time.Time) (int64, error) {
 	id, err := store.QueryOne(ctx, q, "create fitness workout", store.Value[int64], `
-		INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded, note, regular_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded, note, regular_id, counts_toward_plan)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		ON CONFLICT (strava_activity) WHERE strava_activity IS NOT NULL DO NOTHING
 		RETURNING id`,
-		n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at, n.Source, n.StravaID, n.Seeded, n.Note, n.RegularID)
+		n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at, n.Source, n.StravaID, n.Seeded, n.Note, n.RegularID, n.CountsTowardPlan)
 	if errors.Is(err, store.ErrNotFound) && n.StravaID != nil {
 		return 0, errTaken
 	}
@@ -209,8 +217,8 @@ func replaceWorkout(ctx context.Context, db *store.DB, id int64, n newWorkout, c
 			return err
 		}
 		if err := store.ExecOne(ctx, tx, fmt.Sprintf("edit fitness workout %d", id), `
-			UPDATE fitness_workouts SET day = $2, title = $3, note = $4, hundredth_miles = $5, seconds = $6, regular_id = $7 WHERE id = $1`,
-			id, n.Day, n.Title, n.Note, n.HundredthMiles, n.Seconds, n.RegularID); err != nil {
+			UPDATE fitness_workouts SET day = $2, title = $3, note = $4, hundredth_miles = $5, seconds = $6, regular_id = $7, counts_toward_plan = $8 WHERE id = $1`,
+			id, n.Day, n.Title, n.Note, n.HundredthMiles, n.Seconds, n.RegularID, n.CountsTowardPlan); err != nil {
 			return err
 		}
 		if err := store.Exec(ctx, tx, "clear fitness splits", `DELETE FROM fitness_splits WHERE workout_id = $1`, id); err != nil {
@@ -275,36 +283,52 @@ func listLifts(ctx context.Context, q store.Querier, id int64) ([]lift, error) {
 	return out, nil
 }
 
-// strength is the best weight a person has lifted in an exercise, and the
-// heaviest set of the latest day they did it.
+// strength is the heaviest set a person ever did of an exercise. The key is
+// the exercise folded by liftKey, the one folding every lookup uses; the
+// exercise is named from its last session.
 type strength struct {
 	PersonID int64
-	Lift     string
+	Key      string
 	Best     int
-	Last     int
-	LastDay  dates.Date
 }
 
-func scanStrength(row store.Row) (strength, error) {
-	var s strength
-	err := row.Scan(&s.PersonID, &s.Lift, &s.Best, &s.Last, &s.LastDay)
-	return s, err
-}
-
-// listStrength returns every exercise anyone has done, or one person's.
-func listStrength(ctx context.Context, q store.Querier, personID *int64) ([]strength, error) {
-	return store.QueryAll(ctx, q, "list fitness strength", scanStrength, `
-		SELECT g.person_id, g.lift, g.best, (
-			SELECT MAX(s2.tenth_lb) FROM fitness_sets s2 JOIN fitness_workouts w2 ON w2.id = s2.workout_id
-			WHERE w2.person_id = g.person_id AND s2.lift = g.lift AND w2.day = g.last_day
-		), g.last_day
-		FROM (
-			SELECT w.person_id, s.lift, MAX(s.tenth_lb) AS best, MAX(w.day) AS last_day
-			FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
-			WHERE ($1::bigint IS NULL OR w.person_id = $1)
-			GROUP BY w.person_id, s.lift
-		) g
-		ORDER BY g.person_id, g.lift`, personID)
+// listStrength returns the heaviest set of every exercise of the people asked
+// for, in one query bounded to them. The query groups by the exercise as it
+// was typed and the folding is Go's alone (liftKey), so a key is never one
+// the database made and one Go made.
+func listStrength(ctx context.Context, q store.Querier, people []int64) ([]strength, error) {
+	type typed struct {
+		PersonID int64
+		Lift     string
+		Best     int
+	}
+	rows, err := store.QueryAll(ctx, q, "list fitness strength", func(row store.Row) (typed, error) {
+		var t typed
+		err := row.Scan(&t.PersonID, &t.Lift, &t.Best)
+		return t, err
+	}, `
+		SELECT w.person_id, s.lift, MAX(s.tenth_lb)
+		FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
+		WHERE w.person_id = ANY($1)
+		GROUP BY w.person_id, s.lift`, people)
+	if err != nil {
+		return nil, err
+	}
+	at := map[string]int{}
+	out := make([]strength, 0, len(rows))
+	for _, r := range rows {
+		key := fmt.Sprintf("%d/%s", r.PersonID, liftKey(r.Lift))
+		if i, ok := at[key]; ok {
+			out[i].Best = max(out[i].Best, r.Best)
+			continue
+		}
+		at[key] = len(out)
+		out = append(out, strength{PersonID: r.PersonID, Key: liftKey(r.Lift), Best: r.Best})
+	}
+	slices.SortFunc(out, func(a, b strength) int {
+		return cmp.Or(cmp.Compare(a.PersonID, b.PersonID), strings.Compare(a.Key, b.Key))
+	})
+	return out, nil
 }
 
 // readings are the rows a goal offer reads: a day, a workout and a person.

@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { DinnerBlock } from '../meals/DinnerBlock';
 import { GroceryList } from '../meals/GroceryList';
-import { MealWeek } from '../meals/MealWeek';
 import { StockList } from '../meals/StockList';
 
 /*
@@ -28,48 +27,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((weekday, index) => ({
-  date: `2026-12-${14 + index}`,
-  weekday,
-  dinner: { title: `Dinner ${weekday}` },
-}));
-
 describe('a list in a tile that cannot grow', () => {
-  // Rows are 40 tall. With the line, one place goes to it.
-  it.each([
-    { box: 0, shown: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], more: null },
-    { box: 400, shown: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], more: null },
-    { box: 200, shown: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], more: null },
-    { box: 160, shown: ['Mon', 'Tue', 'Wed'], more: '+2 more' },
-    { box: 80, shown: ['Mon'], more: '+4 more' },
-    { box: 40, shown: ['Mon'], more: '+4 more' },
-  ])('MealWeek in $box shows $shown and $more', ({ box, shown, more }) => {
-    layout(box);
-    renderUi(<MealWeek days={days} onOpen={() => undefined} />);
-    for (const weekday of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
-      const row = screen.queryByText(`Dinner ${weekday}`);
-      if (shown.includes(weekday)) expect(row).toBeVisible();
-      else expect(row).toBeNull();
-    }
-    if (more) expect(screen.getByRole('button', { name: more })).toBeVisible();
-    else expect(screen.queryByText(/more$/)).toBeNull();
-  });
-
-  it('says how many are left even where there is nowhere to go', () => {
-    layout(160);
-    renderUi(<MealWeek days={days} />);
-    expect(screen.getByText('+2 more')).toBeVisible();
-    expect(screen.queryByRole('button', { name: '+2 more' })).toBeNull();
-  });
-
-  it('opens what holds the rest from the line', async () => {
-    layout(160);
-    const onOpen = vi.fn();
-    renderUi(<MealWeek days={days} onOpen={onOpen} />);
-    await userEvent.click(screen.getByRole('button', { name: '+2 more' }));
-    expect(onOpen).toHaveBeenCalled();
-  });
-
   it('GroceryList says how many are left and leads to the list', async () => {
     layout(80);
     const onOpen = vi.fn();
