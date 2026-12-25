@@ -231,6 +231,11 @@ export interface CalendarEvent {
    */
   timeLabel: string;
   /**
+   * StartLabel is when it starts, in words, in the household's zone: the
+   * first half of TimeLabel ("9:30"), or "All day" for an all-day event.
+   */
+  startLabel: string;
+  /**
    * EntryID is what to change or remove it by. Left out for a date
    * another feature contributes.
    */

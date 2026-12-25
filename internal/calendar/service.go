@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -165,11 +166,18 @@ func shown(e *event, local home.Local, active map[int64]bool) home.Event {
 		out.Title = "No title"
 	}
 	out.DayLabel = dates.Of(out.Start).Long()
-	out.TimeLabel = "All day"
-	if !e.AllDay {
-		out.TimeLabel = dates.ClockRange(out.Start, out.End)
-	}
+	out.TimeLabel, out.StartLabel = whenWords(out.Start, out.End, e.AllDay)
 	return out
+}
+
+// whenWords are an event's times in words, read in the zone start and end
+// carry: the whole span ("5:00 to 6:30") and the start alone ("5:00"). An
+// all-day event is "All day" for both.
+func whenWords(start, end time.Time, allDay bool) (span, from string) {
+	if allDay {
+		return "All day", "All day"
+	}
+	return dates.ClockRange(start, end), dates.ClockLabel(start)
 }
 
 // Routes are the module's endpoints.
@@ -293,7 +301,7 @@ func toWireEvent(e *home.Event) wire.CalendarEvent {
 	}
 	return wire.CalendarEvent{
 		ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
-		IsMasked: e.Masked, IsHealth: e.Health, Location: e.Location, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
+		IsMasked: e.Masked, IsHealth: e.Health, Location: e.Location, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel, StartLabel: e.StartLabel,
 		EntryID: e.EntryID, IsEditable: e.Editable, IsRepeating: e.Repeating,
 		Sources: sources,
 	}

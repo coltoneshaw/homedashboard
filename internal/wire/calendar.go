@@ -31,6 +31,9 @@ type CalendarEvent struct {
 	Kind string `json:"kind" enum:"event,travel,special_date,goal" tstype:"'event' | 'travel' | 'special_date' | 'goal'"`
 	// TimeLabel is when, in words: "9:30 to 10:15", or "All day".
 	TimeLabel string `json:"timeLabel"`
+	// StartLabel is when it starts, in words, in the household's zone: the
+	// first half of TimeLabel ("9:30"), or "All day" for an all-day event.
+	StartLabel string `json:"startLabel"`
 	// EntryID is what to change or remove it by. Left out for a date
 	// another feature contributes.
 	EntryID int64 `json:"entryId,omitempty"`

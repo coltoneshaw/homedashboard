@@ -384,6 +384,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "startLabel": {
+            "type": "string"
+          },
           "timeLabel": {
             "type": "string"
           },
@@ -404,6 +407,7 @@
           "personIds",
           "kind",
           "timeLabel",
+          "startLabel",
           "isEditable",
           "isRepeating",
           "sources"

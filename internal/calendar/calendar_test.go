@@ -431,14 +431,15 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	}
 	practice, busy, visit := events[0], events[1], events[2]
 	if !practice.Start.Equal(time.Date(2026, 12, 15, 17, 0, 0, 0, chicago)) || practice.IsAllDay || !practice.IsFamily ||
-		practice.IsMasked || len(practice.PersonIDs) != 0 || practice.Kind != "event" || practice.TimeLabel == "" {
+		practice.IsMasked || len(practice.PersonIDs) != 0 || practice.Kind != "event" || practice.TimeLabel == "" ||
+		practice.StartLabel != strings.SplitN(practice.TimeLabel, " to ", 2)[0] {
 		t.Fatalf("the practice: %+v", practice)
 	}
 	if !busy.IsMasked || busy.IsFamily || !slices.Equal(busy.PersonIDs, []int64{alexID}) ||
 		!busy.Start.Equal(time.Date(2026, 12, 16, 15, 30, 0, 0, time.UTC)) {
 		t.Fatalf("the busy time: %+v", busy)
 	}
-	if !visit.IsAllDay || visit.TimeLabel != "All day" || !visit.Start.Equal(time.Date(2026, 12, 18, 0, 0, 0, 0, chicago)) ||
+	if !visit.IsAllDay || visit.TimeLabel != "All day" || visit.StartLabel != "All day" || !visit.Start.Equal(time.Date(2026, 12, 18, 0, 0, 0, 0, chicago)) ||
 		!visit.End.Equal(time.Date(2026, 12, 20, 0, 0, 0, 0, chicago)) {
 		t.Fatalf("the visit: %+v", visit)
 	}
