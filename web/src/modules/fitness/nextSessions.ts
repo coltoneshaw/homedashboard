@@ -71,9 +71,7 @@ it is the same weight again or there is no last.
 */
 export function stepText(lift: FitnessNextLift): string {
   const last = lift.lastTenths;
-  return last === undefined || lift.tenths <= last
-    ? ''
-    : `+${poundsText(lift.stepTenths)}`;
+  return last === undefined || lift.tenths <= last ? '' : `+${poundsText(lift.stepTenths)}`;
 }
 
 /**
