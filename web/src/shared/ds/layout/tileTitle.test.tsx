@@ -111,4 +111,31 @@ describe('a tile title', () => {
       screen.getByRole('button', { name: 'Open Dinners this week full screen' }),
     ).toBeVisible();
   });
+
+  // A light family tile keeps its dot, and the label fits the same two lines
+  // beside the controls: the dot is the label's padding, not one of its words.
+  it('a light family tile on a board keeps its dot and its clamped label', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.textContent === 'M' || this.textContent === 'Dinners…' ? 20 : 60;
+    });
+    renderUi(
+      <div data-board="">
+        <Tile label="Dinners this week" hasFamilyDot onOpen={() => undefined}>
+          <p>Inside</p>
+        </Tile>
+      </div>,
+    );
+    const title = screen.getByRole('heading', { name: 'Dinners this week' });
+    expect(title).toHaveAttribute('data-dot');
+    expect(title).toHaveAttribute('data-clamped');
+    expect(title).toHaveTextContent('Dinners…');
+    expect(title.querySelector('span')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Open Dinners this week full screen' }),
+    ).toBeVisible();
+  });
 });

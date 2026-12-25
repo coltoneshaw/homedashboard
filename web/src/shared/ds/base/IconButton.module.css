@@ -46,7 +46,8 @@ sits on.
   min-height: var(--float-drawn);
   border: var(--wall-hairline) solid color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
   border-radius: var(--wall-round);
-  background: color-mix(in srgb, var(--mantine-color-body) 74%, transparent);
+  /* The glass and its mark are the theme's own pair (surface and text), whatever tile it lies on. */
+  background: color-mix(in srgb, var(--wall-surface) 90%, transparent);
   backdrop-filter: blur(var(--wall-glass-blur)) saturate(1.4);
   box-shadow: var(--wall-soft-float);
   overflow: visible;
@@ -61,7 +62,7 @@ sits on.
 }
 
 .float:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mantine-color-body) 92%, transparent);
+  background: color-mix(in srgb, var(--wall-surface) 96%, transparent);
 }
 
 .float:focus-visible {
@@ -69,8 +70,16 @@ sits on.
   outline-offset: var(--wall-pick-ring);
 }
 
-.float:disabled,
-.float[data-disabled] {
-  background: color-mix(in srgb, var(--mantine-color-body) 50%, transparent);
-  opacity: 0.5;
+/*
+A plain float's mark color is set here, never inline (a style prop would beat the off
+state below): the element in the selector wins over Mantine's own rule.
+*/
+button.float[data-plain] {
+  color: var(--wall-text);
+}
+
+/* Off, a float keeps its glass (what is under it never shows through); its mark is what fades. */
+button.float:disabled,
+button.float[data-disabled] {
+  color: color-mix(in srgb, var(--wall-text) 40%, transparent);
 }

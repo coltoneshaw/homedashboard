@@ -159,3 +159,28 @@ the layout report counts, not something to hide.
 .label[data-clamped] {
   min-width: 0;
 }
+
+/*
+The family's dot, before the label of a family tile drawn light. It is the
+label's own padding and pseudo-element, not a word in it, so the fit measures
+the room it takes and never cuts a word for it.
+*/
+.label[data-dot] {
+  position: relative;
+  padding-inline-start: calc(var(--mantine-spacing-sm) + var(--mantine-spacing-xs));
+}
+
+.label[data-dot]::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.35em;
+  inset-inline-start: 0;
+  width: var(--mantine-spacing-sm);
+  height: var(--mantine-spacing-sm);
+  box-sizing: border-box;
+  background: var(--mantine-color-sun-filled);
+
+  /* A ring in the text color, like a person's face: the yellow alone is too pale on a light tile. */
+  border: var(--wall-border-width) solid var(--wall-text);
+  border-radius: 50%;
+}

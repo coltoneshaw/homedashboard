@@ -114,13 +114,7 @@ export { WeekStrip } from './calendar/WeekStrip';
 
 // Progress: one drawing per kind of goal.
 export { BigNumber } from './progress/BigNumber';
-export {
-  heatColour,
-  limitFill,
-  limitMark,
-  seriesColour,
-  sliceColour,
-} from './progress/chartColours';
+export { heatColour, limitFill, limitMark, seriesColour } from './progress/chartColours';
 export { Countdown } from './progress/Countdown';
 export { CountStrip } from './progress/CountStrip';
 export { Ladder } from './progress/Ladder';
