@@ -245,24 +245,24 @@ describe('Family', () => {
     {
       case: 'a person added',
       add: () => personDetail({ id: 2, name: 'Jo' }),
-      pin: () => undefined,
+      savePin: () => undefined,
     },
     {
       case: 'a refused add',
       add: () => refuse(409, 'Someone already has that name.', { type: 'name_taken' }),
-      pin: () => undefined,
+      savePin: () => undefined,
     },
     {
       case: 'a refused PIN',
       add: () => personDetail({ id: 2, name: 'Jo' }),
-      pin: () => refuse(422, 'A PIN is 4 to 8 digits.'),
+      savePin: () => refuse(422, 'A PIN is 4 to 8 digits.'),
     },
-  ])('keeps the PIN out of memory after $case', async ({ add, pin }) => {
+  ])('keeps the PIN out of memory after $case', async ({ add, savePin }) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     stubApi({
       'GET /people': () => ({ people: [alex] }),
       'POST /people': add,
-      'PUT /people/{id}/pin': pin,
+      'PUT /people/{id}/pin': savePin,
     });
     renderUi(<OnboardingFlow session={parent('family')} onLater={() => undefined} />, {
       surface: 'admin',
