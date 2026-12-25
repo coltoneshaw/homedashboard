@@ -77,7 +77,8 @@ the words keep the width of the row and wrap whole.
   }
 
   /*
-  With a star or a lock under the words, the detail line steps out of sight
+  With a star or a lock under the words, a plain detail line steps out of sight
+  (an urgent one, in coral, stays: it is the word that needs attention)
   (it stays in the row's name for a screen reader: a box of one character, not
   zero, which VoiceOver skips), so the row is the label
   and the star: two rows then fit a short tile.

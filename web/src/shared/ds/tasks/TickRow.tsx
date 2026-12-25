@@ -86,7 +86,7 @@ export function TickRow({
     detail && !isShort ? (
       <Text
         size="sm"
-        className={pick(classes, 'detail')}
+        {...(!isDetailUrgent && { className: pick(classes, 'detail') })}
         {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}
       >
         {detail}
