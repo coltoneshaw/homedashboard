@@ -15,7 +15,8 @@ function serve(minutes: readonly number[]) {
           id: `e${String(index)}`,
           title: `Event ${String(index)}`,
           start: new Date(Date.now() + m * 60_000 + 20_000).toISOString(),
-          timeLabel: '3:30',
+          timeLabel: '3:30 to 4:30',
+          startLabel: '3:30',
         }),
       ),
     }),
@@ -45,6 +46,8 @@ describe('ComingUpBell', () => {
     const cards = screen.getAllByRole('listitem');
     expect(cards[0]).toHaveTextContent('Event 1');
     expect(cards[0]).toHaveTextContent('In 4 min');
+    expect(cards[0]).toHaveTextContent('3:30');
+    expect(cards[0]).not.toHaveTextContent('4:30');
     expect(cards[0]).toHaveAttribute('data-soon', 'true');
     expect(cards[1]).toHaveTextContent('In 9 min');
     expect(cards[1]).not.toHaveAttribute('data-soon');

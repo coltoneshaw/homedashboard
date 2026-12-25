@@ -89,6 +89,7 @@ describe('dueChimes leave time', () => {
         title: 'Dentist',
         start: '2026-12-14T23:00:00Z',
         timeLabel: '3:30',
+        startLabel: '3:30',
       }),
       calendarEvent({
         id: 't1',
@@ -96,6 +97,7 @@ describe('dueChimes leave time', () => {
         start: '2026-12-14T22:50:00Z',
         end: '2026-12-14T23:00:00Z',
         timeLabel: '3:20 to 3:30',
+        startLabel: '3:20',
       }),
     ];
     const due = dueChimes(events, sounds(), at('2026-12-14T22:55:00Z'));

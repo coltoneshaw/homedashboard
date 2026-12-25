@@ -17,10 +17,6 @@ How close a start is before its card turns coral.
 */
 const SOON_MS = 5 * 60_000;
 
-function startOf(chime: Chime) {
-  return chime.timeLabel.split(' to ', 1)[0] ?? chime.timeLabel;
-}
-
 function personOf(chime: Chime, people: readonly FamilyPerson[]) {
   return chime.personIds
     .map((id) => people.find((person) => person.id === id))
@@ -49,7 +45,7 @@ export function ComingUpBell() {
   const isSoon = chimes.some((chime) => chime.startsAt - now <= SOON_MS);
   const items: NotificationItem[] = chimes.map((chime) => {
     const person = personOf(chime, people);
-    const start = startOf(chime);
+    const start = chime.startLabel;
     const detail = [person?.name, start, isAllowed ? undefined : 'No sound']
       .filter((part) => part !== undefined)
       .join(' · ');
