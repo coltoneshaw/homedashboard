@@ -306,7 +306,8 @@ export function Tile({
       className={[
         pick(classes, 'surface'),
         frame ? pick(classes, 'placed') : undefined,
-        onPress ? pick(classes, 'pressable') : undefined,
+        // While arranging the whole tile is the pick: the press and its rules (a button above it) are off.
+        onPress && !arranging ? pick(classes, 'pressable') : undefined,
       ]
         .filter(Boolean)
         .join(' ')}
