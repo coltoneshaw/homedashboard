@@ -9376,9 +9376,14 @@
           "payee": {
             "type": "string"
           },
+          "previousAmountCents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "reason": {
             "enum": [
               "uncategorized",
+              "amountChanged",
               "unapproved"
             ],
             "type": "string"

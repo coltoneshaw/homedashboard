@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -122,6 +123,17 @@ func (s *Service) review(ctx context.Context) (wire.MoneyReview, error) {
 	for i := range waits {
 		w := &waits[i]
 		item := wire.MoneyWaitingItem{ID: w.Ref, Payee: w.Payee, On: kit.Date(w.On), Reason: w.Reason}
+		was, err := s.priorAmount(ctx, w)
+		if err != nil {
+			return wire.MoneyReview{}, fmt.Errorf("money: review: %w", err)
+		}
+		if was != 0 {
+			// The reason is said to every reader; the old amount only to a parent.
+			item.Reason = "amountChanged"
+			if parent {
+				item.PreviousAmountCents = kit.Ptr(cents(was))
+			}
+		}
 		if parent {
 			item.AmountCents = kit.Ptr(cents(abs64(w.AmountMilli)))
 		}
@@ -167,4 +179,40 @@ func abs64(n int64) int64 {
 		return -n
 	}
 	return n
+}
+
+// A bill repeats when the payee's last two payments out were between
+// billGapMin and billGapMax days apart, and this one comes as far after the
+// last: a grocery shop, paid every few days, never says it went up.
+const (
+	billGapMin = 20
+	billGapMax = 45
+)
+
+// priorAmount is what the payee's last payment out was, in milli and
+// positive, when the payee is a bill whose amount this one changes: it waits
+// only for approval, goes out, and differs by a cent or more from the last.
+// Otherwise it is 0.
+func (s *Service) priorAmount(ctx context.Context, w *waits) (int64, error) {
+	if w.Reason != "unapproved" || w.AmountMilli >= 0 || w.PayeeRef == "" {
+		return 0, nil
+	}
+	before, err := listEarlierPayments(ctx, s.deps.DB, w.PayeeRef, w.On)
+	if err != nil {
+		return 0, err
+	}
+	if len(before) < 2 {
+		return 0, nil
+	}
+	gap := func(later, sooner dates.Date) bool {
+		days := later.Sub(sooner)
+		return days >= billGapMin && days <= billGapMax
+	}
+	if !gap(w.On, before[0].On) || !gap(before[0].On, before[1].On) {
+		return 0, nil
+	}
+	if cents(before[0].AmountMilli) == cents(w.AmountMilli) {
+		return 0, nil
+	}
+	return abs64(before[0].AmountMilli), nil
 }

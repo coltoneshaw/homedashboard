@@ -4143,9 +4143,15 @@ export interface MoneyWaitingItem {
    */
   on: string;
   /**
-   * Reason is why it waits: it has no category, or nobody has approved it.
+   * Reason is why it waits: it has no category, it is a bill that came to a
+   * different amount from the last (amountChanged), or nobody has approved it.
    */
-  reason: 'uncategorized' | 'unapproved';
+  reason: 'uncategorized' | 'amountChanged' | 'unapproved';
+  /**
+   * PreviousAmountCents is what the bill was the time before, for
+   * amountChanged. Only a parent is sent it.
+   */
+  previousAmountCents?: number /* int64 */;
   /**
    * AmountCents is how much, in whole cents and never negative. Only a
    * parent is sent it, for anyone else it is not in the answer.

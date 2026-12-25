@@ -333,8 +333,12 @@ type MoneyWaitingItem struct {
 	Payee string `json:"payee"`
 	// On is the day it happened, YYYY-MM-DD.
 	On string `json:"on" format:"date"`
-	// Reason is why it waits: it has no category, or nobody has approved it.
-	Reason string `json:"reason" enum:"uncategorized,unapproved" tstype:"'uncategorized' | 'unapproved'"`
+	// Reason is why it waits: it has no category, it is a bill that came to a
+	// different amount from the last (amountChanged), or nobody has approved it.
+	Reason string `json:"reason" enum:"uncategorized,amountChanged,unapproved" tstype:"'uncategorized' | 'amountChanged' | 'unapproved'"`
+	// PreviousAmountCents is what the bill was the time before, for
+	// amountChanged. Only a parent is sent it.
+	PreviousAmountCents *int64 `json:"previousAmountCents,omitempty"`
 	// AmountCents is how much, in whole cents and never negative. Only a
 	// parent is sent it, for anyone else it is not in the answer.
 	AmountCents *int64 `json:"amountCents,omitempty"`
