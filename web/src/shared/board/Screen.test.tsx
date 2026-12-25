@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useLocation } from 'react-router';
 import { IconHome } from '@tabler/icons-react';
 import { lockAudio } from '@/shared/sounds';
 import { PageBar } from '@/shared/ds';
@@ -246,5 +247,55 @@ describe('Screen and its header', () => {
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label') ?? button.textContent);
     expect(names.length).toBe(new Set(names).size);
+  });
+});
+
+function Where() {
+  return <p>{`at ${useLocation().search}`}</p>;
+}
+
+describe('Screen and Talk', () => {
+  const voice = defineModule({ id: 'voice', name: 'Talk' });
+  const listing = (id: string) => ({
+    id,
+    name: id,
+    about: '',
+    isEnabled: true,
+    isCore: false,
+    pages: [],
+  });
+
+  it('draws Talk to me when the server lists the voice module, and it opens the Talk sheet', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /modules': () => moduleList({ modules: [listing('voice')] }),
+      'GET /notices': () => ({ notices: [] }),
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <Where />
+      </Screen>,
+      { route: '/today', modules: [voice], isServerless: false },
+    );
+    const [talk] = await screen.findAllByRole('button', { name: 'Talk to me' });
+    await userEvent.click(talk!);
+    expect(await screen.findByText('at ?sheet=voice.talk&subject=')).toBeInTheDocument();
+  });
+
+  it('draws no Talk to me while the voice module is off', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /modules': () => moduleList({ modules: [{ ...listing('voice'), isEnabled: false }] }),
+      'GET /notices': () => ({ notices: [] }),
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <Where />
+      </Screen>,
+      { route: '/today', modules: [voice], isServerless: false },
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Talk to me' })).toBeNull();
+    });
   });
 });

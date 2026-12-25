@@ -7,6 +7,7 @@ import { LockButton } from './LockButton';
 import { UpdateButton } from './UpdateButton';
 import { LockHost } from './LockHost';
 import { useReadingMode } from './reading/useReadingMode';
+import { useOpenSheet } from './useOpenSheet';
 import { useMadeBoardDock } from './useMadeBoardDock';
 import { NumbersEye } from './NumbersEye';
 import { ParentButton } from './ParentButton';
@@ -105,6 +106,10 @@ export function Screen({ children, people, ...frame }: Frame) {
   }
   const made = useMadeBoardDock();
   const { reading, dock: readingDock } = useReadingMode();
+  // Talk is the voice module's: its button is there only while the server lists that module for this
+  // reader, and opens its sheet by name.
+  const { open } = useOpenSheet();
+  const hasTalk = modules.some((module) => module.id === 'voice');
   const dock = nav.map((item) => {
     const owner = modules.find((module) => module.nav?.to === item.to);
     const count = owner ? forModule[owner.id] : undefined;
@@ -145,6 +150,11 @@ export function Screen({ children, people, ...frame }: Frame) {
             },
           }}
           {...(readingDock && { reading: readingDock })}
+          {...(hasTalk && {
+            onTalk: () => {
+              open('voice.talk');
+            },
+          })}
           {...frame}
         >
           <SoundHost />
