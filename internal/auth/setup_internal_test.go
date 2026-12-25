@@ -209,11 +209,11 @@ func TestSetupPINReservations(t *testing.T) {
 	c, code := issued(t)
 	ctx := t.Context()
 	for i := range SetupPINTries {
-		ok, err := c.svc.setupReservePIN(ctx, netip.AddrFrom4([4]byte{10, 0, 0, byte(i)}))
+		code, ok, err := c.svc.setupReservePIN(ctx, netip.AddrFrom4([4]byte{10, 0, 0, byte(i)}))
 		if err != nil || !ok {
 			t.Fatalf("try %d was refused before the cap: %v", i, err)
 		}
-		if err := c.svc.setupFailPIN(ctx); err != nil {
+		if err := c.svc.setupFailPIN(ctx, code); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -221,28 +221,70 @@ func TestSetupPINReservations(t *testing.T) {
 	if right, _ := try(t, c.svc, a.String(), code); right {
 		t.Fatal("a code with five wrong PINs still works")
 	}
-	if ok, _ := c.svc.setupReservePIN(ctx, a); ok {
+	if _, ok, _ := c.svc.setupReservePIN(ctx, a); ok {
 		t.Fatal("a try was allowed on a dead code")
 	}
 
 	// A right PIN is given back, so it does not count toward the cap.
 	c, _ = issued(t)
 	for range 3 * SetupPINTries {
-		if ok, err := c.svc.setupReservePIN(ctx, a); err != nil || !ok {
+		code, ok, err := c.svc.setupReservePIN(ctx, a)
+		if err != nil || !ok {
 			t.Fatalf("a right PIN used up the cap: %v", err)
 		}
-		if err := c.svc.setupRefundPIN(ctx, a); err != nil {
+		if err := c.svc.setupRefundPIN(ctx, a, code); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// Nothing was left counted: the whole cap is still there.
 	for i := range SetupPINTries {
-		ok, err := c.svc.setupReservePIN(ctx, netip.AddrFrom4([4]byte{10, 0, 1, byte(i)}))
+		code, ok, err := c.svc.setupReservePIN(ctx, netip.AddrFrom4([4]byte{10, 0, 1, byte(i)}))
 		if err != nil || !ok {
 			t.Fatalf("try %d was refused after right PINs were given back: %v", i, err)
 		}
-		if err := c.svc.setupFailPIN(ctx); err != nil {
+		if err := c.svc.setupFailPIN(ctx, code); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// A try reserved against a code that was replaced since is not settled on the
+// new one: neither the refund nor the failure reaches it.
+func TestSetupPINSettlementsStayWithTheirCode(t *testing.T) {
+	t.Parallel()
+	a := netip.MustParseAddr("203.0.113.1")
+	ctx := t.Context()
+	c, _ := issued(t)
+	old, ok, err := c.svc.setupReservePIN(ctx, a)
+	if err != nil || !ok {
+		t.Fatalf("reserve: %v %v", ok, err)
+	}
+	// A new leader replaces the code; the new code has taken no tries.
+	c.svc.setupTicked.Store(false)
+	if tick(t, c.svc) == "" {
+		t.Fatal("no fresh code")
+	}
+	// The old try is refunded and failed against a code that is gone: the new
+	// code keeps all of its tries.
+	if err := c.svc.setupRefundPIN(ctx, a, old); err != nil {
+		t.Fatal(err)
+	}
+	for range SetupPINTries - 1 {
+		if err := c.svc.setupFailPIN(ctx, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range SetupPINTries {
+		code, ok, err := c.svc.setupReservePIN(ctx, netip.AddrFrom4([4]byte{10, 0, 2, byte(i)}))
+		if err != nil || !ok {
+			t.Fatalf("try %d on the new code was refused: %v", i, err)
+		}
+		// Five tries is the cap, so only the last settlement kills it.
+		if err := c.svc.setupFailPIN(ctx, code); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, ok, _ := c.svc.setupReservePIN(ctx, a); ok {
+		t.Fatal("the new code took more than its five tries")
 	}
 }

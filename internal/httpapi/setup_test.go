@@ -435,7 +435,7 @@ func TestSetupAnswersAreUniform(t *testing.T) {
 			if f1.status != http.StatusNotFound || f1.body != want.body {
 				t.Fatalf("finish answered %+v, want the same 404 as a check %+v", f1, want)
 			}
-			if !strings.Contains(c1.body, "That code does not work. Look for the new one.") {
+			if !strings.Contains(c1.body, "That code does not work. Use the newest one the server printed.") {
 				t.Fatalf("body %q", c1.body)
 			}
 			if devices, _ := w.DB.DeviceList(t.Context()); strings.Contains(tc.name, "device was added") && len(devices) != 1 {

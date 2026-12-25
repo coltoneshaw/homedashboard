@@ -56,34 +56,46 @@ func (db *DB) SetupCodeGuess(ctx context.Context, hash []byte, now time.Time, tr
 
 // SetupPINReserve counts a PIN tried against the live code before the PIN is
 // looked at, so tries made at once on any copy cannot all slip under the cap:
-// past limit the code is dead. False when the code is not live or this try is
-// past the cap. SetupPINRefund gives the try back when the PIN was right.
-func (db *DB) SetupPINReserve(ctx context.Context, now time.Time, limit int) (bool, error) {
-	ok, err := QueryOne(ctx, db, "reserve setup PIN try", Value[bool], `
+// past limit the code is dead. It returns the hash of the code it counted
+// against, which SetupPINRefund and SetupPINFail take so that a settlement
+// never lands on a code that replaced it. False when the code is not live or
+// this try is past the cap.
+func (db *DB) SetupPINReserve(ctx context.Context, now time.Time, limit int) ([]byte, bool, error) {
+	type reserved struct {
+		hash []byte
+		ok   bool
+	}
+	r, err := QueryOne(ctx, db, "reserve setup PIN try", func(row Row) (reserved, error) {
+		var r reserved
+		err := row.Scan(&r.hash, &r.ok)
+		return r, err
+	}, `
 		UPDATE setup_codes
 		SET wrong_pins = wrong_pins + 1, dead = wrong_pins + 1 > $2
 		WHERE NOT dead AND expires_at > $1
-		RETURNING NOT dead`, now, limit)
+		RETURNING code_hash, NOT dead`, now, limit)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
-			return false, nil
+			return nil, false, nil
 		}
-		return false, err
+		return nil, false, err
 	}
-	return ok, nil
+	return r.hash, r.ok, nil
 }
 
-// SetupPINRefund takes back a reserved try whose PIN was right.
-func (db *DB) SetupPINRefund(ctx context.Context) error {
+// SetupPINRefund takes back a reserved try whose PIN was right, from the code
+// it was reserved against: a code that has been replaced since is left alone.
+func (db *DB) SetupPINRefund(ctx context.Context, hash []byte) error {
 	return Exec(ctx, db, "refund setup PIN try",
-		`UPDATE setup_codes SET wrong_pins = GREATEST(wrong_pins - 1, 0)`)
+		`UPDATE setup_codes SET wrong_pins = GREATEST(wrong_pins - 1, 0) WHERE code_hash = $1`, hash)
 }
 
 // SetupPINFail settles a reserved try as wrong: the code dies once the tries
-// have reached limit.
-func (db *DB) SetupPINFail(ctx context.Context, limit int) error {
+// have reached limit. Like the refund, it touches only the code it was
+// reserved against.
+func (db *DB) SetupPINFail(ctx context.Context, hash []byte, limit int) error {
 	return Exec(ctx, db, "settle setup PIN try",
-		`UPDATE setup_codes SET dead = TRUE WHERE wrong_pins >= $1`, limit)
+		`UPDATE setup_codes SET dead = TRUE WHERE code_hash = $1 AND wrong_pins >= $2`, hash, limit)
 }
 
 // SetupAddressMiss counts one more wrong try for an address and returns how

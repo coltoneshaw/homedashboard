@@ -164,23 +164,25 @@ func (s *Service) setupLate(ctx context.Context, addr netip.Addr) error {
 }
 
 // setupReservePIN counts a PIN try before the PIN is looked at, against the
-// address and the live code. False when the code is not live or this try is
-// past the cap: the code is then dead. setupRefundPIN gives the try back when
-// the PIN turns out right; setupFailPIN settles a wrong one.
-func (s *Service) setupReservePIN(ctx context.Context, addr netip.Addr) (bool, error) {
+// address and the live code. It returns the code's hash for the settlement,
+// and false when the code is not live or this try is past the cap: the code is
+// then dead. setupRefundPIN gives the try back when the PIN turns out right;
+// setupFailPIN settles a wrong one. Both go to the code that was counted
+// against, never to one that replaced it.
+func (s *Service) setupReservePIN(ctx context.Context, addr netip.Addr) ([]byte, bool, error) {
 	if err := s.setupFail(ctx, addr); err != nil {
-		return false, err
+		return nil, false, err
 	}
-	ok, err := s.db.SetupPINReserve(ctx, s.clk.Now(), SetupPINTries)
+	hash, ok, err := s.db.SetupPINReserve(ctx, s.clk.Now(), SetupPINTries)
 	if err != nil {
-		return false, fmt.Errorf("auth: setup: %w", err)
+		return nil, false, fmt.Errorf("auth: setup: %w", err)
 	}
-	return ok, nil
+	return hash, ok, nil
 }
 
 // setupRefundPIN takes back a reserved try whose PIN was right.
-func (s *Service) setupRefundPIN(ctx context.Context, addr netip.Addr) error {
-	if err := s.db.SetupPINRefund(ctx); err != nil {
+func (s *Service) setupRefundPIN(ctx context.Context, addr netip.Addr, code []byte) error {
+	if err := s.db.SetupPINRefund(ctx, code); err != nil {
 		return fmt.Errorf("auth: setup: %w", err)
 	}
 	if err := s.db.SetupAddressRefund(ctx, setupKey(addr), setupSince(s.clk.Now())); err != nil {
@@ -190,8 +192,8 @@ func (s *Service) setupRefundPIN(ctx context.Context, addr netip.Addr) error {
 }
 
 // setupFailPIN settles a reserved try as wrong: the code dies at SetupPINTries.
-func (s *Service) setupFailPIN(ctx context.Context) error {
-	if err := s.db.SetupPINFail(ctx, SetupPINTries); err != nil {
+func (s *Service) setupFailPIN(ctx context.Context, code []byte) error {
+	if err := s.db.SetupPINFail(ctx, code, SetupPINTries); err != nil {
 		return fmt.Errorf("auth: setup: %w", err)
 	}
 	return nil
@@ -370,7 +372,7 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 	)
 	switch mode {
 	case SetupExistingParent:
-		reserved, err := s.setupReservePIN(ctx, addr)
+		code, reserved, err := s.setupReservePIN(ctx, addr)
 		if err != nil {
 			return SetupResult{}, err
 		}
@@ -396,12 +398,12 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 			if n > 0 {
 				return SetupResult{}, s.setupLate(ctx, addr)
 			}
-			if err := s.setupFailPIN(ctx); err != nil {
+			if err := s.setupFailPIN(ctx, code); err != nil {
 				return SetupResult{}, err
 			}
 			return SetupResult{}, ErrSetupWrongPIN
 		}
-		if err := s.setupRefundPIN(ctx, addr); err != nil {
+		if err := s.setupRefundPIN(ctx, addr, code); err != nil {
 			return SetupResult{}, err
 		}
 		existing = whose
