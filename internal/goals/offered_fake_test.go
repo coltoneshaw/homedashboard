@@ -107,6 +107,7 @@ func (p *plants) GoalOffers() []home.GoalOffer {
 			Unit: home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: quantity.Quantity(10)},
 			For:  []string{home.GoalForHousehold}, Hand: home.GoalHandNone,
 			Audience: home.GoalAudienceParents, AudienceLocked: true, Read: p.reader(spend),
+			Fields: []home.GoalField{{Key: "plant", Label: "Plant", Help: "Which plant.", Kind: home.GoalFieldOne, Choices: p.choices}},
 		},
 	}
 }

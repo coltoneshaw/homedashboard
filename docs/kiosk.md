@@ -148,6 +148,8 @@ If the sound later goes back to being held (the browser suspends it), the chip r
 
 **Reading aloud.** Read to me is off until a parent turns it on in Admin, under Modules.
 
+**Reading aloud.** Read to me is off until a parent turns it on in Admin, under Modules.
+
 ## 5. Enrolling a screen without typing the address
 
 The wall never asks you to type a long address on the screen.

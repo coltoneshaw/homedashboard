@@ -6,6 +6,7 @@ itself in a `WidgetTile`. Import from here and nowhere deeper.
 */
 export { ArrangeButton } from './ArrangeButton';
 export { Board } from './Board';
+export { PlacedTile } from './PlacedTile';
 export { resetBoards, useBoardLayout } from './boardStore';
 export { catalogueOf } from './catalogue';
 export { fieldSettings } from './fieldSettings';

@@ -1,12 +1,18 @@
 import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { idlePhotos } from '@/test/wireFixtures';
+import { idlePhoto, idlePhotos } from '@/test/wireFixtures';
 import { useIdleAlbum } from './useIdleAlbum';
 
 function Probe({ isIdle }: { isIdle: boolean }) {
   const album = useIdleAlbum(isIdle);
-  return <p>{album.kind === 'photos' ? `photos ${String(album.photos.length)}` : album.kind}</p>;
+  if (album.kind !== 'photos') return <p>{album.kind}</p>;
+  return (
+    <>
+      <p>{`photos ${String(album.photos.length)}`}</p>
+      <p data-testid="focus">{JSON.stringify(album.photos[0]?.focus ?? null)}</p>
+    </>
+  );
 }
 
 afterEach(() => {
@@ -63,5 +69,19 @@ describe('the idle album', () => {
     renderUi(<Probe isIdle={false} />);
     expect(await screen.findByText('loading')).toBeInTheDocument();
     expect(asked).toBe(0);
+  });
+
+  it.each([
+    ['a face at the top left', { focusX: 0.1, focusY: 0.2 }, { x: 0.1, y: 0.2 }],
+    ['a face at the bottom right', { focusX: 0.9, focusY: 0.85 }, { x: 0.9, y: 0.85 }],
+    ['no face', {}, null],
+    ['only one of the two', { focusX: 0.5 }, null],
+    ['a face in the middle', { focusX: 0.5, focusY: 0.5 }, { x: 0.5, y: 0.5 }],
+  ])('keeps the focus for %s', async (_name, extra, focus) => {
+    const photo = idlePhoto({ id: 'p-1', ...extra });
+    stubApi({ 'GET /idle/photos': () => idlePhotos({ state: 'photos', photos: [photo] }) });
+    renderUi(<Probe isIdle />);
+    expect(await screen.findByText('photos 1')).toBeInTheDocument();
+    expect(screen.getByTestId('focus')).toHaveTextContent(JSON.stringify(focus));
   });
 });
