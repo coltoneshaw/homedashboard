@@ -6,7 +6,7 @@ import { useSession } from '../useSession';
 import { useIsPhone } from '../useIsPhone';
 import { leaveOnTouch, useIsLeaving } from '../leaving';
 import { IdleScreen } from './IdleScreen';
-import { setIdle, useIsIdle } from './idleState';
+import { setCovered, setIdle, useIsIdle } from './idleState';
 import { motion } from './motion';
 import { useIdleAlbum } from './useIdleAlbum';
 import { useWakeLock } from './useWakeLock';
@@ -82,6 +82,13 @@ export function IdleHost() {
   // under them is Today, drawn and ready, when they lift, and it never changes under a
   // screen that still shows the wall.
   const isWall = session?.deviceKind === 'wall';
+  // What has to wait for the photos (a sign-out) hears when they cover the screen.
+  useEffect(() => {
+    setCovered(isShown && isRevealed);
+    return () => {
+      setCovered(false);
+    };
+  }, [isShown, isRevealed]);
   useEffect(() => {
     if (isShown && isRevealed && isWall && pathname !== '/today') void navigate('/today');
   }, [isShown, isRevealed, isWall, pathname, navigate]);

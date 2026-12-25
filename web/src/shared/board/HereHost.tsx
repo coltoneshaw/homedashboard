@@ -1,11 +1,12 @@
 import { Box } from '@mantine/core';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { qk } from '@/lib/queryKeys';
 import type { Session } from '@/lib/wire';
 import { PersonGate } from './PersonGate';
 import { useFamily } from './useFamily';
 import { changeHere, readHere, useHereState } from './useHere';
+import { whenCovered } from './idle/idleState';
 import { useIdle, useIdleSeconds } from './useIdle';
 import { endLeaving } from './leaving';
 import { useLeaveForSure } from './useScreenLock';
@@ -63,7 +64,8 @@ export function HereHost() {
 
   const seconds = useIdleSeconds();
   const idleSeconds = session?.personId === undefined ? 0 : seconds;
-  useIdle(idleSeconds, () => {
+  // What leaving does is told by the session as it is when the photos cover the screen.
+  const forgetWhoIsHere = useEffectEvent(() => {
     const held = readHere();
     changeHere({ actingForId: undefined });
     if (session?.kind !== 'pin') return;
@@ -73,6 +75,20 @@ export function HereHost() {
     if (!isOpenedHere && session.deviceKind !== 'wall') return;
     changeHere({ openedForId: undefined, faceKidId: undefined });
     void leaveForSure();
+  });
+  const cancelLeave = useRef<() => void>(undefined);
+  useEffect(
+    () => () => {
+      cancelLeave.current?.();
+    },
+    [],
+  );
+  useIdle(idleSeconds, () => {
+    // The photos come over the page first; who was here leaves underneath them.
+    cancelLeave.current?.();
+    cancelLeave.current = whenCovered(() => {
+      forgetWhoIsHere();
+    });
   });
 
   useEffect(() => {

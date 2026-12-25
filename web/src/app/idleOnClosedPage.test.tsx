@@ -30,7 +30,14 @@ describe('a wall left on a page the server keeps from it', () => {
       'GET /modules': () =>
         moduleList({
           modules: [
-            { id: module.id, name: module.name, about: '', isEnabled: true, isCore: false, pages: [] },
+            {
+              id: module.id,
+              name: module.name,
+              about: '',
+              isEnabled: true,
+              isCore: false,
+              pages: [],
+            },
           ],
         }),
     });
