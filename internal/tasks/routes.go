@@ -22,6 +22,7 @@ const (
 	tooMany     = "That person has 50 to-dos open. Finish some first."
 	untickIt    = "Un-tick it first."
 	whoSentence = "Pick who it is for."
+	parentsOnly = "Only a parent can give a to-do to someone else."
 )
 
 // Routes are the tasks' own endpoints.
@@ -144,6 +145,9 @@ func (s *Service) create(ctx context.Context, b *wire.TaskInput) (task, error) {
 		return task{}, err
 	}
 	if err := kit.ActFor(ctx, b.PersonID); err != nil {
+		if errors.Is(err, home.ErrForbidden) {
+			return task{}, kit.Forbidden(parentsOnly)
+		}
 		return task{}, err
 	}
 	_, by, err := kit.DoneBy(ctx, s.deps.DB, 0)

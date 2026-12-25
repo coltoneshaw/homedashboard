@@ -10,6 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -120,5 +121,41 @@ func TestSayingAddsForTheAskerAndSaysWho(t *testing.T) {
 	}
 	if made == nil || made.PersonID != w.fi || made.Note != "Twice" || made.Due == nil || *made.Due != "2026-12-30" {
 		t.Fatalf("task %+v: want it for Fi, due 30 December, with the note", made)
+	}
+}
+
+// A kid giving a to-do to someone else is told so in the house's own words, on the
+// endpoint and when Talk says it: the same sentence, not the general "not allowed".
+func TestAKidGivingAToDoToSomeoneElseIsToldWhy(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	s := todoSaying(t, w)
+	kid := auth.Principal{Kind: auth.KindPIN, PersonID: w.fi, Role: auth.RoleKid}
+	const want = "Only a parent can give a to-do to someone else."
+	tests := []struct {
+		name string
+		got  func(t *testing.T) string
+	}{
+		{name: "on the endpoint", got: func(t *testing.T) string {
+			resp := apitest.Do(t, w.kidFi, http.MethodPost, "/api/v1/tasks", wire.TaskInput{Title: "Find my shoes", PersonID: w.wren})
+			return apitest.WantProblem(t, resp, http.StatusForbidden)
+		}},
+		{name: "when Talk says it", got: func(t *testing.T) string {
+			ctx := auth.With(context.Background(), auth.Identity{Principal: kid})
+			_, err := s.Add(ctx, map[string]string{"title": "Find my shoes", "personId": strconv.FormatInt(w.wren, 10)})
+			var he huma.StatusError
+			if err = kit.Fail(ctx, slog.New(slog.DiscardHandler), err); !errors.As(err, &he) || he.GetStatus() != http.StatusForbidden {
+				t.Fatalf("Add answered %v, want a 403", err)
+			}
+			return he.Error()
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tt.got(t); got != want {
+				t.Fatalf("the sentence is %q, want %q", got, want)
+			}
+		})
 	}
 }
