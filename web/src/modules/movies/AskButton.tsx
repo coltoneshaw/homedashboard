@@ -1,7 +1,7 @@
 import { Stack, VisuallyHidden } from '@mantine/core';
 import { useState } from 'react';
 import type { Film } from '@/lib/wire';
-import { Button, Callout } from '@/shared/ds';
+import { Button, FailCallout } from '@/shared/ds';
 import { canAsk } from './filmState';
 import { useAskFilm } from './useAskFilm';
 
@@ -50,11 +50,7 @@ export function AskButton({
       >
         Ask for this
       </Button>
-      {ask.error ? (
-        <Callout kind="error" title="Could not ask">
-          {ask.error.message}
-        </Callout>
-      ) : null}
+      <FailCallout error={ask.error} />
     </Stack>
   );
 }

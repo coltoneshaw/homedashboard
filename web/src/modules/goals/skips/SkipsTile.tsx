@@ -1,7 +1,7 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useNow } from '@/shared/board';
-import { Button, Callout, Text, Tile } from '@/shared/ds';
+import { Button, FailCallout, Text, Tile } from '@/shared/ds';
 import type { GoalDetail } from '@/lib/wire';
 import { useRemoveGoalSkip } from '../api/useRemoveGoalSkip';
 import { windowNoun } from '../oneGoal/goalFacts';
@@ -47,7 +47,7 @@ export function SkipsTile({ goal, isManaged }: { goal: GoalDetail; isManaged: bo
             ) : null}
           </Group>
         ))}
-        {remove.error ? <Callout kind="error" title={remove.error.message} /> : null}
+        <FailCallout error={remove.error} />
         {canSkip ? (
           <Group>
             <Button

@@ -1,7 +1,7 @@
 import { Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useFamily, useFrame, useNow } from '@/shared/board';
-import { Badge, Callout, TaskListBlock, taskSays, Text, TickRow } from '@/shared/ds';
+import { Badge, FailCallout, TaskListBlock, taskSays, Text, TickRow } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { ChoresBoard } from '@/lib/wire';
 import { useChoresBoard } from './api/useChoresBoard';
@@ -103,11 +103,7 @@ export function GrabsSheetBody() {
           const tasks = grabs.tasksOf(board);
           return (
             <Stack gap="xs">
-              {grabs.error ? (
-                <Callout kind="error" title="Could not tick it">
-                  {grabs.error.message}
-                </Callout>
-              ) : null}
+              <FailCallout error={grabs.error} />
               {tasks.length === 0 ? <Text tone="quiet">Nothing up for grabs</Text> : null}
               {tasks.map((task) => (
                 <TickRow

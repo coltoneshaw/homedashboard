@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import type { ModalProps as ModalProperties } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
-import { Callout } from './Callout';
+import { FailCallout } from './FailCallout';
 import { useIsAboveDialogOpen, useAnnounceAbove } from './aboveDialogs';
 import { InDialogProvider } from './inDialog';
 import { Text } from './Text';
@@ -146,11 +146,7 @@ export function ConfirmDialog({
     <Modal opened={opened} onClose={close} title={title}>
       <Stack gap="md">
         <Text>{children}</Text>
-        {refusal ? (
-          <Callout kind="error" title="That did not work">
-            {refusal}
-          </Callout>
-        ) : null}
+        <FailCallout error={refusal} />
         <Group justify="flex-end">
           <Button kind="quiet" onClick={close}>
             {cancelLabel}

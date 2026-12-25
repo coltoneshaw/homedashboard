@@ -3,7 +3,7 @@ import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 import { useRef } from 'react';
 import { CrudAdmin, PersonCell } from '@/shared/admin';
 import { useFamily } from '@/shared/board';
-import { Button, Callout, DataTable, IconButton, Title } from '@/shared/ds';
+import { Button, FailCallout, DataTable, IconButton, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
 import type { ChoreJob, ChoreTick } from '@/lib/wire';
@@ -115,11 +115,7 @@ export function ChoresAdmin() {
           onSave={(row) => change.mutateAsync({ id: Number(row.id), job: inputOf(row) })}
           onRemove={(id) => remove.mutateAsync(Number(id))}
         >
-          {refusal ? (
-            <Callout kind="error" title="That did not save">
-              {refusal.message}
-            </Callout>
-          ) : null}
+          <FailCallout error={refusal} />
           <DoneList
             ticks={ticks}
             people={people}

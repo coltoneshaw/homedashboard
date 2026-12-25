@@ -1,7 +1,7 @@
 import type { PersonDetailList, PersonInput } from '@/lib/wire';
 import { CrudAdmin, PersonCell } from '@/shared/admin';
 import { useSession } from '@/shared/board';
-import { Badge, Button, Callout, personColours } from '@/shared/ds';
+import { Badge, Button, Callout, FailCallout, personColours } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { roles } from './adminFixtures';
 import { usePeopleAdmin } from './usePeopleAdmin';
@@ -197,11 +197,7 @@ export function PeopleAdmin() {
               {people.pinLeft}
             </Callout>
           ) : null}
-          {people.error ? (
-            <Callout kind="error" title="That did not save">
-              {people.error.message}
-            </Callout>
-          ) : null}
+          <FailCallout error={people.error} />
         </CrudAdmin>
       )}
     </QueryState>

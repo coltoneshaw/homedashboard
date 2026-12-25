@@ -2,7 +2,16 @@ import { Group, Stack } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { PersonCell } from '@/shared/admin';
 import { useFamily, useSession } from '@/shared/board';
-import { Badge, Button, Callout, ConfirmDialog, DataTable, Form, Text, Title } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  FailCallout,
+  ConfirmDialog,
+  DataTable,
+  Form,
+  Text,
+  Title,
+} from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { countOf } from '@/lib/words';
@@ -260,11 +269,7 @@ export function Choices() {
   return (
     <Stack gap="xs">
       <Title order={3}>Choices</Title>
-      {refund.error ? (
-        <Callout kind="error" title="That was not given back">
-          {refund.error.message}
-        </Callout>
-      ) : null}
+      <FailCallout error={refund.error} />
       <QueryState query={redemptions} errorTitle="Could not load the choices">
         {({ redemptions: chosen }) => (
           <DataTable

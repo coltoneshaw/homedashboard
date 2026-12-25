@@ -1,7 +1,7 @@
 import { Group, Stack, VisuallyHidden } from '@mantine/core';
 import { useState } from 'react';
 import type { Film } from '@/lib/wire';
-import { Button, Callout } from '@/shared/ds';
+import { Button, FailCallout } from '@/shared/ds';
 import { useAnswerFilm } from './useAnswerFilm';
 
 /**
@@ -65,11 +65,7 @@ export function AnswerButtons({ film }: { film: Pick<Film, 'id' | 'title' | 'can
         </Button>
       </Group>
       {isBusy ? <VisuallyHidden role="status">Sending.</VisuallyHidden> : null}
-      {failure ? (
-        <Callout kind="error" title="Could not answer">
-          {failure.message}
-        </Callout>
-      ) : null}
+      <FailCallout error={failure} />
     </Stack>
   );
 }

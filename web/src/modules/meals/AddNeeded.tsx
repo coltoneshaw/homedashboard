@@ -1,7 +1,7 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { IconMinus, IconPlus } from '@tabler/icons-react';
-import { Button, Callout, Dialog, IconButton, Notice, Text, TickRow } from '@/shared/ds';
+import { Button, FailCallout, Dialog, IconButton, Notice, Text, TickRow } from '@/shared/ds';
 import { ApiError } from '@/lib/api';
 import type { MealRecipeAdded } from '@/lib/wire';
 import { ingredientRow } from './ingredientWords';
@@ -158,7 +158,7 @@ export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: Ad
               />
             ))}
           </Stack>
-          {add.error ? <Callout kind="error" title={add.error.message} /> : null}
+          <FailCallout error={add.error} />
           {add.error instanceof ApiError && add.error.problemType === RECIPE_CHANGED ? (
             <Button kind="quiet" onClick={reload}>
               Reload

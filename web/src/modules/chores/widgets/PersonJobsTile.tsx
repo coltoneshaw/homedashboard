@@ -5,7 +5,7 @@ import { shortDay } from '@/lib/dates';
 import type { WidgetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
 import {
-  Callout,
+  FailCallout,
   Notice,
   PersonAvatar,
   Text,
@@ -223,11 +223,7 @@ function PersonJobs({
   return (
     <Tile color={color} name={`${name}'s jobs`}>
       <Head name={name} color={color} person={person} href={href} isAddable={isAddable} />
-      {error ? (
-        <Callout kind="error" title="Could not tick it">
-          {error}
-        </Callout>
-      ) : null}
+      <FailCallout error={error} />
       {isGlance ? (
         <Glance person={person} {...more} />
       ) : (

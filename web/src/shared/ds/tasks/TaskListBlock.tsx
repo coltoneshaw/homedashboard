@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Badge } from '../base/Badge';
-import { Callout } from '../base/Callout';
+import { FailCallout } from '../base/FailCallout';
 import { Text } from '../base/Text';
 import { FitList } from '../lists/FitList';
 import { Tile } from '../layout/Tile';
@@ -104,11 +104,7 @@ export function TaskListBlock({
       {...(onOpen ? { onOpen } : {})}
       {...(actions ? { actions } : {})}
     >
-      {error ? (
-        <Callout kind="error" title="Could not tick it">
-          {error}
-        </Callout>
-      ) : null}
+      <FailCallout error={error} />
       {tasks.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
       <FitList
         label={label}

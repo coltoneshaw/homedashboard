@@ -202,7 +202,7 @@ describe('RewardsAdmin', () => {
         );
         await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
       } else {
-        expect(await screen.findByText('That did not save')).toBeVisible();
+        expect(await screen.findByText('That did not work')).toBeVisible();
         expect(screen.getByText(sentence)).toBeVisible();
       }
       const rows = screen.getAllByRole('row').slice(1);

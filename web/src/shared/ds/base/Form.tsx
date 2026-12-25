@@ -34,7 +34,7 @@ import type { IconPicture } from './Icon';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { NumberField } from './NumberField';
-import { Callout } from './Callout';
+import { FailCallout } from './FailCallout';
 import { Panel } from './Panel';
 import { useIsInDialog } from './inDialog';
 import { Text } from './Text';
@@ -2011,11 +2011,7 @@ export function Form<Values>({
       </Button>
     </Flex>
   );
-  const refusal = error ? (
-    <Callout kind="error" title="That did not work">
-      {error}
-    </Callout>
-  ) : null;
+  const refusal = error ? <FailCallout error={error} /> : null;
   const body = (
     <Stack gap="md">
       {asked.map((field, index) => {

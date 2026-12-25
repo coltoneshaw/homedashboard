@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SheetProperties } from '@/shared/board';
 import { useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
-import { Callout, Notice } from '@/shared/ds';
+import { FailCallout, Notice } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalDetail, GoalEntry, GoalStep, GoalType } from '@/lib/wire';
 import { addDays, shortDay } from '@/lib/dates';
@@ -192,11 +192,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
           )}
         </QueryState>
       )}
-      {reopen.error ? (
-        <Callout kind="error" title="Could not open the goal again">
-          {reopen.error.message}
-        </Callout>
-      ) : null}
+      <FailCallout error={reopen.error} />
       {shown ? (
         <>
           <GoalFormDialog
