@@ -8,6 +8,7 @@ import { useIsPhone } from '../useIsPhone';
 import { leaveOnTouch, useIsLeaving } from '../leaving';
 import { isSettlingNow, useIsSettling } from '../settling';
 import { IdleScreen } from './IdleScreen';
+import type { IdleAlbum } from './IdleScreen';
 import { setCovered, setIdle, useIsIdle } from './idleState';
 import { motion } from './motion';
 import { useIdleAlbum } from './useIdleAlbum';
@@ -106,11 +107,16 @@ export function IdleHost() {
     // isSignOutOn and isSettling: told a turn after they change, they run it again.
   }, [isWoken, isSignOutOn, isSettling, client]);
   if (!isShown && isSigningOut) setIsSigningOut(false);
-  const album = useIdleAlbum(isShown);
+  // A wall draws nothing from a signed-in person's answer: the clock, until the wall's own album
+  // (asked for once nobody is signed in) has come. Once the screen is up it stays the clock, never
+  // blank, while that album is on its way.
+  const isHeldBack = session?.deviceKind === 'wall' && (session.kind === 'pin' || isSignOutOn);
+  const asked = useIdleAlbum(isShown, isHeldBack);
   // Whether the idle screen has come on yet, or still waits unseen for its
   // pictures.
   const [isRevealed, setIsRevealed] = useState(false);
   if (!isShown && isRevealed) setIsRevealed(false);
+  const album: IdleAlbum = isRevealed && asked.kind === 'loading' ? { kind: 'clock' } : asked;
   // A wall wakes on Today: it goes there once the photos cover the screen, so the page
   // under them is Today, drawn and ready, when they lift, and it never changes under a
   // screen that still shows the wall.

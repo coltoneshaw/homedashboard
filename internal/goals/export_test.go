@@ -115,3 +115,16 @@ func AllEntries(t *testing.T, db *store.DB, goalID int64) []EntryRow {
 	}
 	return rows
 }
+
+// RevisionRow is a goal_revisions row, for the tests of package goals_test.
+type RevisionRow = revisionRow
+
+// RevisionsOf is the revisions kept for a goal, oldest first.
+func RevisionsOf(t *testing.T, db *store.DB, goalID int64) []RevisionRow {
+	t.Helper()
+	rows, err := listRevisions(t.Context(), db, []int64{goalID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rows
+}

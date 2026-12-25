@@ -229,6 +229,7 @@ export function Dock({
   const panelReference = useRef<HTMLDivElement>(null);
   const rowReference = useRef<HTMLDivElement>(null);
   const controlsReference = useRef<HTMLDivElement>(null);
+  const voiceReference = useRef<HTMLDivElement>(null);
   const measureReference = useRef<HTMLDivElement>(null);
   const facesReference = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
@@ -284,7 +285,10 @@ export function Dock({
     const moreWidth = all[items.length] ?? 0;
     const quietWidths = all.slice(items.length + 1);
     const widths = step >= DOCK_LAST_STEP ? quietWidths : fullWidths;
-    const room = widthOf(row) - widthOf(controlsReference.current) - gapOf(row);
+    // The voice icons sit at the end of the page list, after More: their room is not the links'.
+    const voice = voiceReference.current;
+    const voiceRoom = voice ? widthOf(voice) + gapOf(row) : 0;
+    const room = widthOf(row) - widthOf(controlsReference.current) - gapOf(row) - voiceRoom;
     const needs = widths[Math.max(activeIndex, 0)] ?? 0;
     const gap = gapOf(measure);
     // More is there for the boards that are always under it and for the voice buttons once they fold; otherwise only if a link has to go under it.
@@ -576,14 +580,14 @@ export function Dock({
               </Popover.Dropdown>
             </Popover>
           )}
-        </Group>
-        <Group ref={controlsReference} gap="sm" wrap="nowrap" className={pick(classes, 'controls')}>
-          {hasFolded(DOCK_STEPS.voiceInMore) ? null : (
-            <>
+          {!hasVoice || hasFolded(DOCK_STEPS.voiceInMore) ? null : (
+            <Group ref={voiceReference} gap="xs" wrap="nowrap">
               {talk}
               {read}
-            </>
+            </Group>
           )}
+        </Group>
+        <Group ref={controlsReference} gap="sm" wrap="nowrap" className={pick(classes, 'controls')}>
           {me || hasFolded(DOCK_STEPS.quietHint) ? null : (
             <Text size="sm" kind="strong" className={pick(classes, 'words')}>
               {words}

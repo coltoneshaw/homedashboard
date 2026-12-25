@@ -660,7 +660,7 @@ func longRecord(g *scoredGoal, t *scoredTrack, n int) []score.Mark {
 		return nil
 	}
 	var marks []score.Mark
-	for _, st := range score.Within(g.def, t.trk, g.kSteps, t.kEntries, nil, t.allSkips(), g.row.StartOn, last) {
+	for _, st := range score.Within(g.def, t.trk, g.kSteps, t.kEntries, t.kRevs, t.allSkips(), g.row.StartOn, last) {
 		marks = append(marks, st.Marks...)
 	}
 	if len(marks) > n {
@@ -760,7 +760,12 @@ func amountsOf(g *scoredGoal, t *scoredTrack, f score.Facts, w wording) *wire.Go
 	case score.ShapeTotal:
 		out := &wire.GoalAmounts{CurrentMilli: f.Done.Reveal(), Beside: w.beside(f.Done, f.Of, f.HasTarget, false)}
 		if f.HasTarget {
+			// The target as it is set now, which a change that has not yet
+			// taken effect leaves ahead of what the window under way is judged by.
 			out.TargetMilli = kit.Ptr(f.Of.Reveal())
+			if t.row.TargetMilli != nil {
+				out.TargetMilli = kit.Ptr(t.row.TargetMilli.Reveal())
+			}
 			out.RemainingMilli = kit.Ptr(max(f.Of-f.Done, 0).Reveal())
 		}
 		return out
@@ -870,7 +875,7 @@ func pointsOf(g *scoredGoal, t *scoredTrack, from, to dates.Date, withDue bool) 
 				p.Fraction = fraction(pointPerMille(g, t, value))
 			}
 			if withDue {
-				due := score.Score(g.def, t.trk, g.kSteps, t.kEntries, nil, t.allSkips(), day).Due
+				due := score.Score(g.def, t.trk, g.kSteps, t.kEntries, t.kRevs, t.allSkips(), day).Due
 				p.DueMilli = kit.Ptr(due.Reveal())
 			}
 			out = append(out, p)

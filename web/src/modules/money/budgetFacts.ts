@@ -1,5 +1,5 @@
 import { addDays, weekdayOf, WEEKDAYS as NAMES } from '@/lib/dates';
-import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
+import type { MoneyBudget, MoneyCategory, MoneyFlow } from '@/lib/wire';
 import { byAttention } from './budgetWords';
 
 /**
@@ -195,4 +195,15 @@ The line that heads where the money went: the biggest share in words.
 export function wentSentence(went: MoneyBudget['went']): string {
   const top = went[0];
   return top === undefined ? '' : `${top.name} took the most: ${top.percent}% of what was spent.`;
+}
+
+/**
+Whether nothing has come in this month: a parent's own amount says so; for
+anyone else it is the top of the scale, which the server gives only to money
+out with nothing in, so a share of 999 is never drawn as a number.
+*/
+export function isNothingIn(flow: MoneyFlow): boolean {
+  return flow.inCents === undefined
+    ? (flow.inOutPercent ?? 0) >= 999
+    : flow.inCents === 0 && (flow.outCents ?? 0) > 0;
 }

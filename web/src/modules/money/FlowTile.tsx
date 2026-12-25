@@ -6,6 +6,7 @@ import { Figure, limitFill, MarkRow, Text } from '@/shared/ds';
 import type { MoneyFlow } from '@/lib/wire';
 import { formatCents } from './amounts';
 import { monthShort } from './budgetWords';
+import { isNothingIn } from './budgetFacts';
 import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
@@ -52,6 +53,20 @@ export function FlowTile() {
         if (flow?.inOutPercent === undefined) return null;
         const percent = flow.inOutPercent;
         const { inCents, outCents } = flow;
+        if (isNothingIn(flow)) {
+          return (
+            <Stack gap="xs" flex={1}>
+              <Text size="md" kind="strong">
+                Nothing in yet this month.
+              </Text>
+              {outCents === undefined ? null : (
+                <Text size="sm">
+                  <Figure value={`${formatCents(outCents)} out so far`} />
+                </Text>
+              )}
+            </Stack>
+          );
+        }
         return (
           <Stack ref={reference} gap="sm" flex={1} mih={0} justify="space-between">
             <Big

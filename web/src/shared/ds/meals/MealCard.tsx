@@ -44,6 +44,10 @@ interface MealCardProperties {
   day: string;
   isToday?: boolean;
   /**
+  A day gone by with no dinner: it says so in words, offers nothing and is a short card.
+  */
+  isPast?: boolean;
+  /**
   Leave out when nothing is planned for the day.
   */
   meal?: PlannedMeal;
@@ -72,6 +76,7 @@ picture beside the words, compact with a small thumbnail beside them.
 export function MealCard({
   day,
   isToday = false,
+  isPast = false,
   meal,
   onOpen,
   onPick,
@@ -81,12 +86,15 @@ export function MealCard({
   if (!meal) {
     return (
       <Tile tone="plain">
-        <Box className={`${pick(classes, 'card')} ${pick(classes, 'empty')}`}>
+        <Box
+          className={`${pick(classes, 'card')} ${pick(classes, 'empty')}`}
+          {...(isPast && { 'data-past': true })}
+        >
           <Title order={5} className={pick(classes, 'day')}>
             {day}
           </Title>
           <Text tone="quiet" className={pick(classes, 'words')}>
-            Not planned yet
+            {isPast ? 'Nothing was planned' : 'Not planned yet'}
           </Text>
           {onPick ? (
             <Group className={pick(classes, 'meta')}>
@@ -126,7 +134,11 @@ export function MealCard({
           {isToday ? `${day} · Tonight` : day}
         </Title>
         <Box className={pick(classes, 'picture')}>
-          <MealPicture title={meal.title} {...(meal.photo ? { src: meal.photo } : {})} />
+          <MealPicture
+            title={meal.title}
+            color="quiet"
+            {...(meal.photo ? { src: meal.photo } : {})}
+          />
         </Box>
         <Box className={pick(classes, 'words')}>
           {onOpen ? (
