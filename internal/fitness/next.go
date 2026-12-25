@@ -17,7 +17,7 @@ import (
 )
 
 // recentSessions is how many sessions of a lift the strength answer sends.
-const recentSessions = 5
+const recentSessions = 8
 
 // maxTenthPounds is the heaviest weight a set holds.
 const maxTenthPounds = 30000

@@ -75,13 +75,13 @@ var samplePeople = []samplePerson{{
 		{name: "Easy run", kind: kindRun, miles: 300},
 		{name: "Long run", kind: kindRun, miles: 600},
 		{name: "Workout A", kind: kindLift, lifts: []regularLift{
-			{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 2450, StepLb: 50},
-			{Exercise: "Bench press", Sets: 5, Reps: 5, TenthLb: 1650, StepLb: 50},
+			{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 2450, StepLb: 50, Equipment: equipmentBarbell},
+			{Exercise: "Bench press", Sets: 5, Reps: 5, TenthLb: 1650, StepLb: 50, Equipment: equipmentBarbell},
 			{Exercise: "Plank", Sets: 3, Seconds: 45},
 		}},
 		{name: "Workout B", kind: kindLift, lifts: []regularLift{
-			{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 2400, StepLb: 50},
-			{Exercise: "Deadlift", Sets: 1, Reps: 5, TenthLb: 3050, StepLb: 100},
+			{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 2400, StepLb: 50, Equipment: equipmentBarbell},
+			{Exercise: "Deadlift", Sets: 1, Reps: 5, TenthLb: 3050, StepLb: 100, Equipment: equipmentBarbell},
 		}},
 	},
 	named: []sampleNamed{{2, kindRun, "Easy run"}, {4, kindRun, "Easy run"}, {6, kindRun, "Long run"}, {1, kindLift, "Workout A"}, {3, kindLift, "Workout B"}},
@@ -102,10 +102,10 @@ var samplePeople = []samplePerson{{
 		{name: "Lunch run", kind: kindRun, miles: 400},
 		{name: "Short run", kind: kindRun, miles: 250},
 		{name: "Upper", kind: kindLift, lifts: []regularLift{
-			{Exercise: "Overhead press", Sets: 5, Reps: 5, TenthLb: 800, StepLb: 25},
-			{Exercise: "Row", Sets: 5, Reps: 5, TenthLb: 1200, StepLb: 50},
+			{Exercise: "Overhead press", Sets: 5, Reps: 5, TenthLb: 800, StepLb: 25, Equipment: equipmentBarbell},
+			{Exercise: "Row", Sets: 5, Reps: 5, TenthLb: 1200, StepLb: 50, Equipment: equipmentDumbbell},
 		}},
-		{name: "Lower", kind: kindLift, lifts: []regularLift{{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 1700, StepLb: 50}}},
+		{name: "Lower", kind: kindLift, lifts: []regularLift{{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 1700, StepLb: 50, Equipment: equipmentBarbell}}},
 	},
 	named: []sampleNamed{{1, kindRun, "Lunch run"}, {4, kindRun, "Short run"}, {2, kindLift, "Upper"}, {5, kindLift, "Lower"}},
 	runs: [3][]sampleRun{

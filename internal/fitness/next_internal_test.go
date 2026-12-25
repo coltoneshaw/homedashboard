@@ -89,13 +89,13 @@ func TestNextWeight(t *testing.T) {
 	}
 }
 
-func TestTheLastSessionAndTheRecentFive(t *testing.T) {
+func TestTheLastSessionAndTheRecentEight(t *testing.T) {
 	t.Parallel()
 	sessions := make([]liftSession, 0, 7)
-	for i := range 7 {
+	for i := range 10 {
 		sessions = append(sessions, liftSession{Day: dates.MustParse("2026-12-01").AddDays(i * 2), Sets: fivesAt(2000+i*50, 5)})
 	}
-	if last := lastSession(sessions); last == nil || last.Day.String() != "2026-12-13" {
+	if last := lastSession(sessions); last == nil || last.Day.String() != "2026-12-19" {
 		t.Errorf("last %+v", last)
 	}
 	if last := lastSession(nil); last != nil {
@@ -106,7 +106,9 @@ func TestTheLastSessionAndTheRecentFive(t *testing.T) {
 	for _, r := range recent {
 		days = append(days, r.Day)
 	}
-	if !slices.Equal(days, []string{"2026-12-05", "2026-12-07", "2026-12-09", "2026-12-11", "2026-12-13"}) || recent[4].TenthPound != 2300 {
+	if !slices.Equal(days, []string{
+		"2026-12-05", "2026-12-07", "2026-12-09", "2026-12-11", "2026-12-13", "2026-12-15", "2026-12-17", "2026-12-19",
+	}) || recent[7].TenthPound != 2450 {
 		t.Errorf("recent %+v", recent)
 	}
 	if got := recentOf(sessions[:2]); len(got) != 2 {

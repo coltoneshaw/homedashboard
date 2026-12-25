@@ -105,6 +105,9 @@ function previewLift(
     })),
     nextTenthPounds: lastTenthPounds + stepTenthPounds,
     stepTenthPounds,
+    unit: 'lb',
+    equipment: 'other',
+    platesPerSideHundredths: [],
   };
 }
 

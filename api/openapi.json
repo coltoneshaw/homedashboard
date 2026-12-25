@@ -2920,6 +2920,15 @@
       "FitnessRegularLift": {
         "additionalProperties": false,
         "properties": {
+          "equipment": {
+            "description": "What it is done with. Always sent. On a write, left out is other: the tile draws plates only for a barbell.",
+            "enum": [
+              "barbell",
+              "dumbbell",
+              "other"
+            ],
+            "type": "string"
+          },
           "exercise": {
             "maxLength": 40,
             "minLength": 1,
@@ -3022,9 +3031,25 @@
       "FitnessStrength": {
         "additionalProperties": false,
         "properties": {
+          "barTenth": {
+            "description": "A barbell lift's bar, in tenths of the unit. Left out for any other lift.",
+            "format": "int64",
+            "maximum": 600,
+            "minimum": 0,
+            "type": "integer"
+          },
           "bestTenthPounds": {
             "format": "int64",
             "type": "integer"
+          },
+          "equipment": {
+            "description": "What the lift is done with, from the person's regular workout that has it; other when none says.",
+            "enum": [
+              "barbell",
+              "dumbbell",
+              "other"
+            ],
+            "type": "string"
           },
           "lastDay": {
             "description": "YYYY-MM-DD.",
@@ -3048,11 +3073,24 @@
             "minimum": 1,
             "type": "integer"
           },
+          "platesPerSideHundredths": {
+            "description": "What goes on each side of the bar for the next weight, in hundredths of the unit, heaviest first. Empty for a lift that is not a barbell lift, for the bar alone, under the bar, and for a weight the household's plates cannot make exactly.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "recent": {
-            "description": "The last five sessions of the lift, oldest first, each its day and its heaviest weight.",
+            "description": "The last eight sessions of the lift, oldest first, each its day and its heaviest weight.",
             "items": {
               "$ref": "#/components/schemas/FitnessRecent"
             },
+            "maxItems": 8,
             "type": [
               "array",
               "null"
@@ -3062,6 +3100,14 @@
             "description": "The step added after a session as planned, from the person's regular workout that has the lift (5 lb, 10 lb for a deadlift when none has).",
             "format": "int64",
             "type": "integer"
+          },
+          "unit": {
+            "description": "The unit every weight here is in: the household's Weight unit in Fitness settings.",
+            "enum": [
+              "lb",
+              "kg"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -3072,7 +3118,10 @@
           "lastDay",
           "recent",
           "nextTenthPounds",
-          "stepTenthPounds"
+          "stepTenthPounds",
+          "unit",
+          "equipment",
+          "platesPerSideHundredths"
         ],
         "type": "object"
       },

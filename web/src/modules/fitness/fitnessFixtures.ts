@@ -124,6 +124,10 @@ export function fitnessStrength(overrides: Partial<FitnessStrength> = {}): Fitne
     recent: [{ day: '2026-12-16', topTenthPounds: 2450 }],
     nextTenthPounds: 2500,
     stepTenthPounds: 50,
+    unit: 'lb',
+    equipment: 'barbell',
+    barTenth: 450,
+    platesPerSideHundredths: [4500, 4500, 1000, 250],
     ...overrides,
   };
 }

@@ -317,6 +317,10 @@ func (s *Service) strength(ctx context.Context, in *strengthInput) (*strengthOut
 	if err != nil {
 		return fail(fmt.Errorf("fitness: strength: %w", err))
 	}
+	set, err := kit.Settings(ctx, s.deps.DB, moduleID, defaults())
+	if err != nil {
+		return fail(fmt.Errorf("fitness: strength: %w", err))
+	}
 	out := wire.FitnessStrengthList{Lifts: []wire.FitnessStrength{}, IsKept: sight.Kept()}
 	for _, r := range bests {
 		mine := sessions[r.PersonID][r.Key]
@@ -330,10 +334,19 @@ func (s *Service) strength(ctx context.Context, in *strengthInput) (*strengthOut
 		if planned != nil {
 			step = planned.StepLb
 		}
-		out.Lifts = append(out.Lifts, wire.FitnessStrength{
+		lift := wire.FitnessStrength{
 			PersonID: r.PersonID, Lift: last.Name, BestTenthPound: r.Best, LastTenthPound: topWeight(last.Sets), LastDay: last.Day.String(),
 			Recent: recentOf(mine), NextTenthPound: next, StepTenthPound: step,
-		})
+			Unit: set.WeightUnit, Equipment: equipmentOther, PlatesPerSide: []int{},
+		}
+		if planned != nil {
+			lift.Equipment = equipmentOf(planned.Equipment)
+		}
+		if lift.Equipment == equipmentBarbell {
+			lift.BarTenth = set.bar()
+			lift.PlatesPerSide = platesPerSide(set.WeightUnit, next, lift.BarTenth)
+		}
+		out.Lifts = append(out.Lifts, lift)
 	}
 	return &strengthOutput{Body: out}, nil
 }

@@ -1335,6 +1335,10 @@ export interface FitnessStrength {
   recent: FitnessRecent[];
   nextTenthPounds: number /* int */;
   stepTenthPounds: number /* int */;
+  unit: string;
+  equipment: string;
+  barTenth?: number /* int */;
+  platesPerSideHundredths: number /* int */[];
 }
 /**
  * FitnessRecent is one session of a lift: its day and the heaviest weight.
@@ -1362,6 +1366,7 @@ export interface FitnessRegularLift {
   seconds?: number /* int */;
   tenthPounds: number /* int */;
   stepTenthPounds?: number /* int */;
+  equipment?: string;
 }
 /**
  * FitnessRegular is a regular workout of a person: a lift, or a run whose
