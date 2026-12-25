@@ -85,7 +85,7 @@ describe('the week on a tile that cannot grow', () => {
     { width: 0, room: 400, shown: all, more: null },
     { width: 0, room: 112, shown: ['Soccer', 'Piano', 'Dentist'], more: '+2 more' },
     { width: 0, room: 72, shown: ['Soccer', 'Dentist'], more: '+3 more' },
-    { width: 0, room: 48, shown: ['Dentist'], more: '4 events on Mon 14' },
+    { width: 0, room: 48, shown: ['Dentist'], more: '4 events' },
     { width: 390, room: 400, shown: all, more: null },
     { width: 390, room: 112, shown: ['Soccer', 'Piano'], more: '+3 more' },
     { width: 390, room: 0, shown: [], more: '5 entries this week' },

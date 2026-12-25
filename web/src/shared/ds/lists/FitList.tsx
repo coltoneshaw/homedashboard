@@ -58,6 +58,11 @@ interface FitListProperties<Item> {
   */
   singular?: string;
   /**
+  The words the line always uses where the list is narrow, for one and for many; the button keeps
+  `noun`.
+  */
+  short?: { one: string; many: string };
+  /**
   Cards side by side, as many across as fit, instead of one row under another.
   */
   isCards?: boolean;
@@ -148,6 +153,7 @@ function RowsOrCards<Item>({
   levels = 1,
   noun,
   singular,
+  short,
   isCards = false,
   cardWidth = 'wide',
   isTight = false,
@@ -196,6 +202,7 @@ function RowsOrCards<Item>({
           noun={noun}
           total={items.length + unlisted}
           {...(singular ? { singular } : {})}
+          {...(short ? { short } : {})}
           {...(onMore ? { onOpen: onMore } : {})}
         />
       ) : null}

@@ -25,6 +25,12 @@ interface MoreLineProperties {
   */
   singular?: string;
   /**
+  The words the line always uses where the column is narrow, for one and for many: "event" and
+  "events" for the noun "events on Mon 14". They replace `noun` and `singular` on the line; the
+  button still names all of it.
+  */
+  short?: { one: string; many: string };
+  /**
   How many there are in all, with `noun`.
   */
   total?: number;
@@ -40,10 +46,12 @@ export function MoreLine({
   onOpen,
   noun,
   singular,
+  short,
   total: all = count,
 }: MoreLineProperties) {
   const named = all === 1 && singular ? singular : noun;
-  const words = noun && count >= all ? `${String(all)} ${named ?? noun}` : `+${String(count)} more`;
+  const said = short ? (all === 1 ? short.one : short.many) : (named ?? noun);
+  const words = noun && count >= all ? `${String(all)} ${said ?? noun}` : `+${String(count)} more`;
   const line = (
     <Panel kind="lane" radius="sm" px="sm" py="calc(var(--mantine-spacing-xs) / 4)">
       <Text size="sm" tone="quiet">
