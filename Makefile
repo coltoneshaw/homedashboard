@@ -234,6 +234,10 @@ E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslm
 # server of their own at that day, on this database beside E2E_DB.
 E2E_DAY_DB := $(E2E_DB)_day
 E2E_DAY_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DAY_DB)?sslmode=disable&pool_max_conns=$(DB_POOL_MAX)
+# The browser test's other servers listen at E2E_ADDR's port plus these:
+# the evening clock (clock.ts), the restart server and its proxy
+# (restart.ts) and the layout days (dayServer.ts). Read only after is-addr.
+override e2e-ports = $(foreach o,100 200 300 400,$(shell echo $$(( $(call port-of,$(E2E_ADDR)) + $(o) ))))
 
 # What the dev targets hand the Go server and Vite. Not exported to every
 # target: a test must not inherit a developer's listen address.
@@ -580,7 +584,10 @@ e2e-check = $(strip \
   $(if $(call is-ident,$(E2E_DAY_DB)),,$(error E2E_DB must leave room for '_day' within 63 characters, got '$(E2E_DB)')) \
   $(if $(filter $(HOUSEHOLD_DB),$(E2E_DB)),$(error E2E_DB is the household's database '$(HOUSEHOLD_DB)', which ui-e2e would drop. Unset E2E_DB: the browser test's own is $(DEV_DB)_e2e)) \
   $(if $(filter $(DEV_DB) postgres template0 template1,$(E2E_DB)),$(error E2E_DB cannot be '$(E2E_DB)', which ui-e2e would drop. Unset E2E_DB)) \
+  $(if $(filter $(HOUSEHOLD_DB),$(E2E_DAY_DB)),$(error E2E_DB's day database is the household's database '$(HOUSEHOLD_DB)', which ui-e2e would drop. Unset E2E_DB)) \
+  $(if $(filter $(DEV_DB) postgres template0 template1,$(E2E_DAY_DB)),$(error E2E_DB's day database cannot be '$(E2E_DAY_DB)', which ui-e2e would drop. Unset E2E_DB)) \
   $(if $(call is-addr,$(E2E_ADDR)),,$(error E2E_ADDR must be a host and a port, like 127.0.0.1:9402, got '$(E2E_ADDR)' (empty when LISTEN_ADDR does not end in a port). Unset E2E_ADDR, see make ports)) \
+  $(if $(filter 8080 5173,$(e2e-ports)),$(error E2E_ADDR puts a browser test server (its port plus 100, 200, 300 or 400) on a household port, got '$(E2E_ADDR)'. Unset E2E_ADDR, see make ports)) \
   $(if $(filter-out undefined,$(origin E2E_BASE_URL)),$(error E2E_BASE_URL is set, which would run the browser test against that server, not its own. Unset it)) \
   $(if $(SHARD),$(if $(call is-shard,$(SHARD)),,$(error SHARD must be i/N, like 2/$(E2E_SHARDS), got '$(SHARD)'))))
 

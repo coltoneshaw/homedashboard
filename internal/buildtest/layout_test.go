@@ -103,6 +103,8 @@ func TestLayoutReportIsAWorkersAlone(t *testing.T) {
 		{"run at the layout day without WORKER", nil, []string{"run", "LAYOUT_DAY=yes"}, "LAYOUT_DAY=yes needs WORKER=N"},
 		{"seed at the layout day without WORKER", nil, []string{"seed", "LAYOUT_DAY=yes"}, "LAYOUT_DAY=yes needs WORKER=N"},
 		{"seed at the layout day with the owner's opt-in", nil, []string{"seed", "LAYOUT_DAY=yes", "HOUSEHOLD_OK=yes"}, "LAYOUT_DAY=yes needs WORKER=N"},
+		{"ui-e2e whose day database is the dev database", nil, []string{"ui-e2e", "E2E_DB=wt", "DEV_DB=wt_day"}, "E2E_DB's day database cannot be 'wt_day'"},
+		{"ui-e2e with the day server on the household's", nil, []string{"ui-e2e", "E2E_ADDR=127.0.0.1:7680"}, "on a household port"},
 	}
 	for _, c := range cases {
 		for _, mode := range []string{"", "-k", "-j4", "-o worker-guard", "-i"} {
