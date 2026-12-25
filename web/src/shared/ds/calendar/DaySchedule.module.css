@@ -10,7 +10,7 @@
 .who {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 6;
   background: var(--wall-surface);
 }
 
@@ -103,7 +103,6 @@
   top: 100%;
   left: calc(var(--mantine-spacing-xl) * 1.25);
   right: var(--mantine-spacing-xs);
-  z-index: 4;
 }
 
 /* "Later" stays at the foot of what is in sight: a line with no height that the button hangs up from. */
@@ -111,7 +110,7 @@
   position: sticky;
   bottom: 0;
   height: 0;
-  z-index: 4;
+  z-index: 7;
 }
 
 .laterBox {
@@ -124,5 +123,4 @@
 /* A finger's worth to press, on the wall and on a phone. */
 .edge {
   min-height: var(--wall-touch);
-  box-shadow: var(--mantine-shadow-sm);
 }
