@@ -94,7 +94,9 @@ function Edge({
 }: {
   word: string;
   events: number;
-  /** The id of the box of hours it scrolls. */
+  /**
+  The id of the box of hours it scrolls.
+  */
   controls: string;
   onPress: () => void;
 }) {

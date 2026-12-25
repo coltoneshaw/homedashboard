@@ -187,7 +187,8 @@ for (const row of [
   test(`the guard on a clipped box with ${row.name}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'wall', 'it sets the sizes itself');
     await page.setContent(clipped(row.control));
-    const found = (await faultsOf(page)).some((f) => f.fault.startsWith('hidden:'));
-    expect(found).toBe(row.isFault);
+    const faults = await faultsOf(page);
+    const isHidden = faults.some((f) => f.fault.startsWith('hidden:'));
+    expect(isHidden).toBe(row.isFault);
   });
 }
