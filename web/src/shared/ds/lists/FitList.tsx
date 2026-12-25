@@ -27,6 +27,11 @@ interface FitListProperties<Item> {
   */
   onMore?: () => void;
   /**
+  Spreads the rows shown over the room the list has, so the last one ends where
+  the room does and no band is left under it.
+  */
+  isSpread?: boolean;
+  /**
   What the rows are, in the plural: "rewards". "+N more" then says what it
   opens, and with no row shown the line reads "6 rewards".
   */
@@ -124,6 +129,7 @@ export function FitList<Item>({
   keyOf,
   children,
   onMore,
+  isSpread = false,
   noun,
   singular,
   isCards = false,
@@ -153,6 +159,7 @@ export function FitList<Item>({
           narrow: isCards && cardWidth === 'narrow',
           poster: isCards && cardWidth === 'poster',
           pair: isCards && cardWidth === 'pair',
+          spread: isSpread,
         }}
       >
         {items.slice(0, count).map((item) => (

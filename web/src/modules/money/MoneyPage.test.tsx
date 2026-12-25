@@ -211,7 +211,9 @@ describe('MoneyPage', () => {
       })),
     });
     expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
-    expect(screen.getByText('$300 of $250')).toBeVisible();
+    // A limit's amount and its limit are columns of their own.
+    expect(screen.getAllByText('$300').length).toBeGreaterThan(0);
+    expect(screen.getByText('$250')).toBeVisible();
   });
 
   it('hides every amount a parent is sent when the numbers are hidden', async () => {
@@ -240,7 +242,8 @@ describe('MoneyPage', () => {
     expect(wordsOnScreen()).toMatch(currency);
     await userEvent.click(screen.getByRole('button', { name: 'Hide the numbers' }));
     expect(screen.queryByText('$1,246 of $1,600')).toBeNull();
-    expect(screen.queryByText('$300 of $250')).toBeNull();
+    expect(screen.queryByText('$300')).toBeNull();
+    expect(screen.queryByText('$250')).toBeNull();
     expect(wordsOnScreen()).not.toMatch(currency);
     expect(screen.getAllByRole('img', { name: 'Hidden' }).length).toBeGreaterThan(0);
   });

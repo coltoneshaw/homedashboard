@@ -245,6 +245,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
             items={data.went}
             keyOf={(share) => share.id}
             noun="categories"
+            isSpread
             signature={String(rows)}
           >
             {(share) => <RankedRow share={share} cents={spentOf(share.id)} />}

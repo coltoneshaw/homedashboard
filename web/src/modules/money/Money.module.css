@@ -171,3 +171,48 @@ outer box and styles the grid inside it.
     display: flex;
   }
 }
+
+/* One limit: its name, how it is doing in words and what it spent, each in a column every row of
+   the tile shares, then its bar across the whole width. The amount's "of" lines up down the tile. */
+.limit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 11);
+  align-items: baseline;
+  column-gap: var(--mantine-spacing-sm);
+}
+
+.limit[data-words] {
+  grid-template-columns: minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 22) calc(
+      var(--mantine-spacing-xs) * 11
+    );
+}
+
+.limit[data-amounts] {
+  grid-template-columns: minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 14) calc(
+      var(--mantine-spacing-xs) * 18
+    );
+}
+
+.limit[data-words][data-amounts] {
+  grid-template-columns:
+    minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 22) calc(var(--mantine-spacing-xs) * 14)
+    calc(var(--mantine-spacing-xs) * 18);
+}
+
+.state {
+  text-align: right;
+}
+
+.spent {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.of {
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.limitBar {
+  grid-column: 1 / -1;
+}
