@@ -139,6 +139,7 @@ function DayLines({
         <FitList
           label={`Events on ${name}`}
           noun={`events on ${name}`}
+          short="events"
           items={lines}
           keyOf={(line) => line.id}
           onMore={onOpen}

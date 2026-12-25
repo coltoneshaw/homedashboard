@@ -25,6 +25,11 @@ interface MoreLineProperties {
   */
   singular?: string;
   /**
+  What the line says when the words must be short (a narrow column): "4 events" for the noun
+  "events on Mon 14". The button still names all of it.
+  */
+  short?: string;
+  /**
   How many there are in all, with `noun`.
   */
   total?: number;
@@ -40,10 +45,12 @@ export function MoreLine({
   onOpen,
   noun,
   singular,
+  short,
   total: all = count,
 }: MoreLineProperties) {
   const named = all === 1 && singular ? singular : noun;
-  const words = noun && count >= all ? `${String(all)} ${named ?? noun}` : `+${String(count)} more`;
+  const words =
+    noun && count >= all ? `${String(all)} ${short ?? named ?? noun}` : `+${String(count)} more`;
   const line = (
     <Panel kind="lane" radius="sm" px="sm" py="calc(var(--mantine-spacing-xs) / 4)">
       <Text size="sm" tone="quiet">
