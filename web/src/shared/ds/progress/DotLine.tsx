@@ -38,10 +38,14 @@ interface DotLineProperties {
   label: string;
 }
 
-/** The most dots drawn. */
+/**
+The most dots drawn.
+*/
 const MOST = 8;
 
-/** Room kept above the highest and under the lowest, as a share of the span. */
+/**
+Room kept above the highest and under the lowest, as a share of the span.
+*/
 const PAD = 0.15;
 
 function sentence(label: string, shown: readonly DotValue[], next: string, format: (value: number) => string) {
