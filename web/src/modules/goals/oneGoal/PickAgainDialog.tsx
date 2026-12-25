@@ -33,9 +33,6 @@ export function PickAgainDialog({ goal, type, isOpen, onClose }: PickAgainDialog
         isBusy={change.isPending}
         error={change.error?.message}
         onCancel={onClose}
-        pinned={
-          <Text tone="quiet">What is logged so far stays. The new pick counts from today.</Text>
-        }
         onSubmit={(value) => {
           change.mutate(
             { id: goal.id, change: { picked: pickedOf(value, type) ?? {} } },
@@ -47,7 +44,9 @@ export function PickAgainDialog({ goal, type, isOpen, onClose }: PickAgainDialog
             },
           );
         }}
-      />
+      >
+        <Text tone="quiet">What is logged so far stays. The new pick counts from today.</Text>
+      </Form>
     </Dialog>
   );
 }
