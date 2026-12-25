@@ -146,3 +146,33 @@ export function SearchTile({ size }: WidgetProperties<Record<string, never>>) {
     </Tile>
   );
 }
+
+/**
+A search box for a tile's head: type a film's name and press Enter, and the
+results open in the shelf sheet.
+*/
+export function HeadSearch() {
+  const [typed, setTyped] = useState('');
+  const { open } = useOpenSheet();
+  const search = () => {
+    const text = typed.trim();
+    if (text !== '') open('movies.shelf', `q:${text}`);
+  };
+  return (
+    <TextInput
+      size="sm"
+      w="16em"
+      aria-label="Search for a film"
+      placeholder="Search for a film"
+      maxLength={MOST_LETTERS}
+      leftSection={<Icon of={IconSearch} />}
+      value={typed}
+      onChange={(event) => {
+        setTyped(event.currentTarget.value);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') search();
+      }}
+    />
+  );
+}
