@@ -209,6 +209,16 @@ func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc 
 	if err != nil {
 		return nil, Result{}, fmt.Errorf("seed: settings: %w", err)
 	}
+	// The sample household is set up already.
+	_, err = db.SettingsChange(ctx, func(cur store.Settings) (store.SettingsParams, error) {
+		return store.SettingsParams{
+			Timezone: cur.Timezone, ResetWeekday: cur.ResetWeekday, DinnerTime: cur.DinnerTime, IdleSeconds: cur.IdleSeconds,
+			Latitude: cur.Latitude, Longitude: cur.Longitude, HouseholdName: cur.HouseholdName, OnboardingStep: store.OnboardingDone,
+		}, nil
+	})
+	if err != nil {
+		return nil, Result{}, fmt.Errorf("seed: onboarding: %w", err)
+	}
 	loc := settings.Location()
 	today := dates.In(clk.Now(), loc)
 	env := &Env{
