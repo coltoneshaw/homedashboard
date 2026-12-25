@@ -40,8 +40,9 @@ export interface PosterRoom {
 /**
 Plans a list of `count` posters in `room`. Every row count that keeps each
 picture at least `least` tall is tried; the one that shows the most posters
-wins, and on a tie the fewest rows (the biggest posters). With posters left
-out the last cell says how many, so a plan never shows a bare count: one row
+wins, and on a tie the fewest rows (the biggest posters). With cells to spare
+the posters spread over the rows evenly. With posters left out the last cell
+says how many, so a plan never shows a bare count: one row
 always shows at least one poster.
 */
 export function planPosters(room: PosterRoom, count: number): PosterPlan {
@@ -67,9 +68,11 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
     const cells = rows * columns;
     const hasMore = count > cells && cells > 1;
     const shown = hasMore ? cells - 1 : Math.min(count, cells);
-    if (!best || shown > best.shown) {
-      best = { rows, columns, posterHeight, rowHeight, shown, hasMore };
-    }
+    if (best && shown <= best.shown) continue;
+    // With cells to spare, the posters spread over every row evenly, not
+    // packed into the first: a two-row tile shows two rows.
+    const spread = hasMore ? columns : Math.max(1, Math.ceil(shown / rows));
+    best = { rows, columns: spread, posterHeight, rowHeight, shown, hasMore };
   }
   return (
     best ?? { rows: 1, columns: 1, posterHeight: 0, rowHeight: height, shown: 0, hasMore: false }

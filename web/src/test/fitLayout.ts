@@ -111,7 +111,7 @@ export function posterLayout(width: number, height: number, caption = 60) {
   ) {
     return isRows(this) ? height : 0;
   });
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
     this: HTMLElement,
   ) {
     if (this.dataset['posterCard'] === undefined) return 0;

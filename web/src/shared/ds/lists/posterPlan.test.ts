@@ -21,6 +21,13 @@ describe('posters fill their room', () => {
       want: { rows: 2, columns: 4, posterHeight: 190, shown: 8, hasMore: false },
     },
     {
+      name: 'posters with cells to spare spread over both rows',
+      width: 600,
+      height: 500,
+      count: 6,
+      want: { rows: 2, columns: 3, posterHeight: 190, shown: 6, hasMore: false },
+    },
+    {
       name: 'a few posters take one row at the biggest size',
       width: 600,
       height: 500,

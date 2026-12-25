@@ -234,7 +234,8 @@ function usePosterPlan(signature: string, count: number) {
     const list = box.current;
     if (!list) return;
     const cards = [...list.querySelectorAll<HTMLElement>(':scope > [data-poster-card]')];
-    const tallest = Math.max(0, ...cards.map((card) => card.offsetHeight));
+    // What a card draws, not the cell it is stretched to: a caption that wrapped spills past it.
+    const tallest = Math.max(0, ...cards.map((card) => card.scrollHeight));
     // Drawn: a card taller than its row has a caption that wrapped, so plan again with it.
     if (plan && tallest <= plan.rowHeight + 1) return;
     const caption = plan ? Math.max(known ?? 0, tallest - plan.posterHeight) : tallest;
