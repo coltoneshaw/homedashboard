@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { ClockTile } from './ClockTile';
+import { NewsTile } from './NewsTile';
 import { StocksTile } from './StocksTile';
 
 /*
@@ -60,10 +61,10 @@ describe('a tile with less height than its face', () => {
   });
 
   it.each([
-    { room: 1000, rows: 4 },
-    { room: 130, rows: 3 },
-    { room: 10, rows: 1 },
-  ])('stocks at room $room draw $rows whole rows', async ({ room, rows }) => {
+    { room: 1000, rows: 4, more: null },
+    { room: 130, rows: 3, more: '+1 more' },
+    { room: 10, rows: 1, more: '+3 more' },
+  ])('stocks at room $room draw $rows whole rows and say $more', async ({ room, rows, more }) => {
     stubApi({
       'GET /stocks/quotes': () => ({
         connected: true,
@@ -77,5 +78,31 @@ describe('a tile with less height than its face', () => {
     );
     expect(await screen.findByText('AAPL')).toBeVisible();
     expect(screen.getAllByRole('row')).toHaveLength(rows);
+    if (more) expect(screen.getByText(more)).toBeVisible();
+    else expect(screen.queryByText(/more$/)).toBeNull();
   });
+
+  it.each([
+    { room: 1000, rows: 4, more: 'And 2 more' },
+    { room: 100, rows: 2, more: 'And 4 more' },
+    { room: 10, rows: 1, more: 'And 5 more' },
+  ])(
+    'news at room $room draws $rows whole headlines and says $more',
+    async ({ room, rows, more }) => {
+      const line = (title: string) => ({ title, topic: 'Town' });
+      stubApi({
+        'GET /news/headlines': () => ({
+          connected: true,
+          source: 'local',
+          headlines: ['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map((title) => line(title)),
+          stale: false,
+        }),
+      });
+      layout(room, (column) => column.querySelectorAll('[role="listitem"]').length * 40);
+      renderUi(<NewsTile settings={{ source: 'local', count: 5, showAge: false }} size="2x2" />);
+      expect(await screen.findByText('One')).toBeVisible();
+      expect(screen.getAllByRole('listitem')).toHaveLength(rows);
+      expect(screen.getByText(more)).toBeVisible();
+    },
+  );
 });

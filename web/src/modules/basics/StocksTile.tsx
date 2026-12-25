@@ -3,7 +3,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconArrowDownRight, IconArrowUpRight } from '@tabler/icons-react';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Figure, Icon, Text, tileSpan, useDropsWhenCut } from '@/shared/ds';
+import { Figure, Icon, MoreLine, Text, tileSpan, useDropsWhenCut } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { formatDollars } from '@/lib/money';
 import type { StockQuote } from '@/lib/wire';
@@ -184,6 +184,14 @@ function StocksFace({
           </Box>
         );
       })}
+      {quotes.length > shown.length ? (
+        <MoreLine
+          count={quotes.length - shown.length}
+          total={quotes.length}
+          noun="stocks"
+          singular="stock"
+        />
+      ) : null}
       {isRich ? (
         <Text size="xs" tone="quiet" mt="auto" pt="xs">
           Prices can be a few minutes behind. Closed markets show the last close.

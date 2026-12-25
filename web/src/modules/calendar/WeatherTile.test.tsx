@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import type { TileSize } from '@/shared/ds';
 import { sampleWeather } from './weatherReading';
@@ -84,5 +84,42 @@ describe('WeatherTile', () => {
     expect(await screen.findByText('This did not load')).toBeVisible();
     expect(screen.getByText('Weather is down')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+});
+
+/*
+jsdom has no layout: a column is `room` tall and what it holds is as tall as
+the parts drawn in it (the hours, the details, the advice), 30 each over 40.
+A column that holds more than its room is cut and gives a part up.
+*/
+describe('WeatherTile on a tile with less height than its face', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { room: 200, hours: true, details: true, advice: true },
+    { room: 100, hours: false, details: true, advice: true },
+    { room: 70, hours: false, details: false, advice: true },
+    { room: 40, hours: false, details: false, advice: false },
+  ])('at room $room keeps hours $hours, details $details, advice $advice', async (expected) => {
+    stubApi({ 'GET /weather': () => sampleWeather });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(expected.room);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const words = this.textContent;
+      return (
+        40 +
+        (this.querySelector('[aria-label="Next hours"]') ? 30 : 0) +
+        (words.includes('Feels like') ? 30 : 0) +
+        (words.includes('Coats and boots') ? 30 : 0)
+      );
+    });
+    renderUi(<WeatherTile settings={settings} size="1x2" />);
+    expect((await screen.findAllByText('34°')).length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('Next hours') !== null).toBe(expected.hours);
+    expect(screen.queryByText('Feels like') !== null).toBe(expected.details);
+    expect(screen.queryByText(/Coats and boots/) !== null).toBe(expected.advice);
   });
 });
