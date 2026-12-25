@@ -659,6 +659,30 @@ describe('Dock voice buttons and More', () => {
     expect(screen.getByRole('button', { name: 'Read to me' })).toHaveTextContent('');
   });
 
+  it('puts Talk to me and Read to me last in the page list, after the tabs and before the faces', () => {
+    renderUi(
+      <Dock
+        active="/today"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/chores', label: 'Chores', icon: IconSun },
+        ]}
+        people={family}
+        onTalk={vi.fn()}
+        onToggleReading={vi.fn()}
+      />,
+    );
+    const talk = screen.getByRole('button', { name: 'Talk to me' });
+    const read = screen.getByRole('button', { name: 'Read to me' });
+    const lastTab = screen.getByRole('link', { name: /Chores/ });
+    const face = screen.getByRole('button', { name: family[0]?.name ?? '' });
+    const follows = (first: Element, second: Element) =>
+      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(lastTab, talk)).toBe(true);
+    expect(follows(talk, read)).toBe(true);
+    expect(follows(read, face)).toBe(true);
+  });
+
   it('puts More after the last tab and before the faces', () => {
     renderUi(
       <Dock
