@@ -6329,6 +6329,95 @@ export interface VisibilityInput {
 }
 
 //////////
+// source: voice.go
+
+/**
+ * VoiceHear is what a person typed for Talk to place. It is kept nowhere.
+ */
+export interface VoiceHear {
+  /**
+   * Text is the sentence, plain text, cleaned of control characters.
+   */
+  text: string;
+}
+/**
+ * VoiceItem is one thing a sentence asked for, before anyone has agreed to it.
+ */
+export interface VoiceItem {
+  /**
+   * Kind is what it is: a grocery or a to-do.
+   */
+  kind: string;
+  /**
+   * Summary is a sentence the sheet shows: what will be done and for whom.
+   */
+  summary: string;
+  /**
+   * Fields are what the kind's own endpoint takes, as text. They go back in
+   * the confirm, edited or not.
+   */
+  fields: { [key: string]: string};
+}
+/**
+ * VoiceProposal is what Talk made of a sentence. Nothing has been added.
+ */
+export interface VoiceProposal {
+  /**
+   * Items are the things to add, in the order said.
+   */
+  items: VoiceItem[];
+  /**
+   * Unclear are parts of the sentence it could not place, cut short, shown
+   * as text with nothing to tick.
+   */
+  unclear: string[];
+}
+/**
+ * VoiceSaid is one item a person kept.
+ */
+export interface VoiceSaid {
+  /**
+   * Kind is what it is.
+   */
+  kind: string;
+  /**
+   * Fields are the kind's own endpoint's body, as text.
+   */
+  fields: { [key: string]: string};
+}
+/**
+ * VoiceConfirm is the items a person kept. The server trusts nothing from
+ * the proposal: each is checked as its own endpoint checks it.
+ */
+export interface VoiceConfirm {
+  items: VoiceSaid[];
+}
+/**
+ * VoiceResult is what became of one kept item.
+ */
+export interface VoiceResult {
+  /**
+   * Kind is what it was.
+   */
+  kind: string;
+  /**
+   * IsDone says it was added.
+   */
+  isDone: boolean;
+  /**
+   * Message is a sentence: what was added, or why not.
+   */
+  message: string;
+}
+/**
+ * VoiceConfirmed is what became of each item, in order. One that was refused
+ * does not undo the others.
+ */
+export interface VoiceConfirmed {
+  results: VoiceResult[];
+}
+
+//////////
 // source: weather.go
 
 /**

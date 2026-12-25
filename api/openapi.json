@@ -12110,6 +12110,158 @@
         ],
         "type": "object"
       },
+      "VoiceConfirm": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceSaid"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "VoiceConfirmed": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceResult"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "VoiceHear": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "VoiceItem": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 8,
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "grocery",
+              "todo"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "summary",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "VoiceProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "unclear": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "unclear"
+        ],
+        "type": "object"
+      },
+      "VoiceResult": {
+        "additionalProperties": false,
+        "properties": {
+          "isDone": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "isDone",
+          "message"
+        ],
+        "type": "object"
+      },
+      "VoiceSaid": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 8,
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "grocery",
+              "todo"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "fields"
+        ],
+        "type": "object"
+      },
       "Weather": {
         "additionalProperties": false,
         "properties": {
@@ -26394,6 +26546,120 @@
           "me",
           "idle"
         ]
+      }
+    },
+    "/voice/confirm": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nEach kept item is added by the module that owns its kind, as the person signed in, with the same checks as that module's own endpoint: a kid cannot add a to-do for a sibling. Answers 200 with a result for each, in order: one refused does not undo the others. A locked screen answers 423 first, as for any change.",
+        "operationId": "confirm-voice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceConfirmed"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add what was kept",
+        "tags": [
+          "Voice"
+        ],
+        "x-module": "voice",
+        "x-topics": [
+          "meals",
+          "today",
+          "todos",
+          "people"
+        ]
+      }
+    },
+    "/voice/hear": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the things the sentence asked for (groceries and to-dos) and the parts it could not place. Nothing is added. For an enrolled screen only, a locked one too. 429 `voice_busy` (six a minute for a screen) with `Retry-After`. A kind whose module is off is not proposed. The sentence is never logged or stored.",
+        "operationId": "hear-voice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceHear"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceProposal"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Place a typed sentence",
+        "tags": [
+          "Voice"
+        ],
+        "x-module": "voice"
       }
     },
     "/weather": {

@@ -86,7 +86,7 @@ A parent can lock a screen (`PUT /api/v1/session/lock`, `{ "isLocked": true }`).
 
 - Locking a screen ends any PIN session on it: whoever locks it leaves it to the kids, and a parent signs in again or sends the pad's PIN for a write.
 - A locked screen answers every read as before, and **423** to any write that does not come from a parent, whatever the operation's capability. This is checked once, in front of every operation; an endpoint does nothing for it.
-- The writes it still takes from anyone are signing in, with a PIN or a face, signing out, and enrolling a device with a link (`POST /session/device`), marked `kit.EvenLocked()`, and one that is not a change at all: `POST /speech/say`, which answers audio and writes nothing (the owner's word, 24 Dec; `kit.Reads`, held by a test that it writes, tells and records nothing). Nothing else should be. A locked screen that takes a link for another device stays locked: the lock goes with the screen. A kid signed in by their face on a locked screen is still answered 423.
+- The writes it still takes from anyone are signing in, with a PIN or a face, signing out, and enrolling a device with a link (`POST /session/device`), marked `kit.EvenLocked()`, and two that are not changes at all: `POST /speech/say`, which answers audio and writes nothing (the owner's word, 24 Dec), and `POST /voice/hear`, which answers the things a typed sentence asked for and writes nothing (the owner's word, 25 Dec); both are `kit.Reads`, held by a test that it writes, tells and records nothing. Adding what was placed, `POST /voice/confirm`, is an ordinary write: 423 and the PIN prompt on a locked screen. Nothing else should be. A locked screen that takes a link for another device stays locked: the lock goes with the screen. A kid signed in by their face on a locked screen is still answered 423.
 - The app turns a 423 into a question: `lib/api.ts` asks for a parent's PIN, sends the same request again as them, and signs them out, so each change asks again. No hook, tile or module handles a 423 itself.
 
 ### A parent's PIN on the pad
@@ -728,3 +728,11 @@ Each parent connects their own Strava under Admin, Integrations (`docs/integrati
 ### Not here yet
 
 The import of a CSV by the household's own template comes in a later change in this package.
+
+
+## Talk (voice)
+
+Talk turns a typed sentence into things to add, shown once and added when the person agrees. The module starts off.
+
+- `POST /voice/hear` `{text}` (600 characters at most) answers `{items, unclear}`: each item is `{kind, summary, fields}` for a grocery or a to-do, and `unclear` is the parts the small grammar could not place, cut short. It keeps nothing, tells nothing and logs nothing (`kit.Reads`, `kit.EvenLocked`: a child on a locked wall may use it). For an enrolled screen only; six a minute for a screen, in memory per copy, then 429 `voice_busy` with `Retry-After`. A kind whose module is off is said back as unclear. The sentence is never written to the database, a log, an audit note or an error.
+- `POST /voice/confirm` `{items: [{kind, fields}]}` (one to twelve) is an ordinary write. The server trusts nothing from `hear`: each item goes to the module that owns its kind (`home.Sayable`), which adds it as the person signed in, with the checks of its own endpoint (a kid cannot add a to-do for a sibling). It answers 200 with `{results: [{kind, isDone, message}]}` in order; one refused item does not undo the others. The line in the person's log names the module that added it. An event is told only for an item that was added.

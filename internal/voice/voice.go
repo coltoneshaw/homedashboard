@@ -1,0 +1,232 @@
+// Package voice is Talk: a typed sentence becomes things to add, shown to the
+// person once, and added when they agree. It places groceries and to-dos
+// with a small grammar (grammar.go); a later slice hears the microphone.
+//
+// What it never does: it never writes the sentence to the database, the
+// disk, a log, an audit note or an error. POST /voice/hear is kit.Reads and
+// kit.EvenLocked, as reading aloud is: it keeps nothing, tells nothing and
+// records nothing, so a child on a locked wall may use it (the owner's word,
+// q464). POST /voice/confirm is an ordinary write: a locked screen gets 423
+// and the PIN prompt, and each kept item is added by the module that owns
+// its kind (home.Sayable), in that module's own context, so who may add it,
+// its row, its line in the person's log and the module named on that line are
+// the owner's. What the sentence said is trusted by nobody: the confirm
+// carries the items themselves and each is checked again.
+//
+// The module starts off (modules.Module.StartsOff).
+package voice
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// ID is the module's key and its topic.
+const ID = "voice"
+
+const (
+	// perMinute is how many sentences one screen may have placed in a minute.
+	// It is in memory per copy, as reading aloud's is: a guard, not a count.
+	perMinute = 6
+	// maxText is the longest sentence, in characters.
+	maxText = 600
+	// maxValue is the longest field value a confirm may carry.
+	maxValue = 200
+
+	sayNoScreen = "Talk is for the wall and the screens in the house."
+	sayBusy     = "That is a lot of talking. Try again in a minute."
+	sayEmpty    = "There is nothing to place."
+	sayOff      = "That is switched off."
+	sayFailed   = "That did not work."
+	typeBusy    = "voice_busy"
+)
+
+// Service is the Talk module.
+type Service struct {
+	deps home.Deps
+
+	mu    sync.Mutex
+	asked map[int64][]time.Time // by enrolled screen, within the last minute
+}
+
+// New builds the service.
+func New(deps home.Deps) *Service {
+	return &Service{deps: deps, asked: map[int64][]time.Time{}}
+}
+
+// Routes are the module's two endpoints.
+func (s *Service) Routes(api huma.API) {
+	huma.Register(api, kit.Op("hear-voice", http.MethodPost, "/voice/hear", "Place a typed sentence", "Voice", auth.CapWall,
+		kit.EvenLocked(),
+		kit.Reads("placing a sentence changes nothing: the sentence and what was made of it are kept nowhere, so it is not in the log either"),
+		kit.Describe("Answers the things the sentence asked for (groceries and to-dos) and the parts it could not place. Nothing is "+
+			"added. For an enrolled screen only, a locked one too. 429 `voice_busy` (six a minute for a screen) with `Retry-After`. "+
+			"A kind whose module is off is not proposed. The sentence is never logged or stored.")), s.hear)
+	huma.Register(api, kit.Op("confirm-voice", http.MethodPost, "/voice/confirm", "Add what was kept", "Voice", auth.CapWall,
+		kit.Touches("meals", "today", "todos", "people"),
+		kit.Describe("Each kept item is added by the module that owns its kind, as the person signed in, with the same checks "+
+			"as that module's own endpoint: a kid cannot add a to-do for a sibling. Answers 200 with a result for each, in order: "+
+			"one refused does not undo the others. A locked screen answers 423 first, as for any change.")), s.confirm)
+}
+
+type hearInput struct{ Body wire.VoiceHear }
+
+type hearOutput struct{ Body wire.VoiceProposal }
+
+func (s *Service) hear(ctx context.Context, in *hearInput) (*hearOutput, error) {
+	p := auth.From(ctx)
+	if p.DeviceID == 0 || p.Kind == auth.KindService || p.Kind == auth.KindSSO {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Forbidden(sayNoScreen))
+	}
+	text := kit.PlainTextMax(spaced(in.Body.Text), maxText)
+	if text == "" {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid(sayEmpty))
+	}
+	if wait, ok := s.take(p.DeviceID); !ok {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.TryLaterAs(typeBusy, sayBusy, wait))
+	}
+	people, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	family := make([]person, 0, len(people))
+	for i := range people {
+		family = append(family, person{ID: people[i].ID, Name: people[i].Name})
+	}
+	live, err := home.LiveSayings(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	on := map[string]bool{}
+	for i := range live {
+		on[live[i].Kind] = true
+	}
+	items, unclear := parse(text, p.PersonID, family)
+	out := wire.VoiceProposal{Items: make([]wire.VoiceItem, 0, len(items)), Unclear: unclear}
+	if out.Unclear == nil {
+		out.Unclear = []string{}
+	}
+	for _, it := range items {
+		if !on[it.Kind] {
+			out.Unclear = append(out.Unclear, sayOff+" "+it.Summary)
+			continue
+		}
+		out.Items = append(out.Items, wire.VoiceItem{Kind: it.Kind, Summary: it.Summary, Fields: it.Fields})
+	}
+	return &hearOutput{Body: out}, nil
+}
+
+type confirmInput struct{ Body wire.VoiceConfirm }
+
+type confirmOutput struct{ Body wire.VoiceConfirmed }
+
+func (s *Service) confirm(ctx context.Context, in *confirmInput) (*confirmOutput, error) {
+	if len(in.Body.Items) == 0 {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("Keep at least one."))
+	}
+	live, err := home.LiveSayings(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	byKind := map[string]home.Saying{}
+	for i := range live {
+		byKind[live[i].Kind] = live[i]
+	}
+	out := wire.VoiceConfirmed{Results: make([]wire.VoiceResult, 0, len(in.Body.Items))}
+	for _, item := range in.Body.Items {
+		out.Results = append(out.Results, s.addOne(ctx, byKind, item))
+	}
+	return &confirmOutput{Body: out}, nil
+}
+
+// addOne adds one kept item through its module's own saying, in that module's
+// log context, and tells the screens only if it succeeded.
+func (s *Service) addOne(ctx context.Context, byKind map[string]home.Saying, item wire.VoiceSaid) wire.VoiceResult {
+	res := wire.VoiceResult{Kind: item.Kind}
+	say, ok := byKind[item.Kind]
+	if !ok {
+		res.Message = sayOff
+		return res
+	}
+	fields := make(map[string]string, len(item.Fields))
+	for k, v := range item.Fields {
+		if len([]rune(v)) > maxValue {
+			res.Message = "That is too long."
+			return res
+		}
+		fields[k] = v
+	}
+	summary, err := say.Add(kit.InModule(ctx, say.Module), fields)
+	if err != nil {
+		res.Message = refusal(err)
+		if res.Message == sayFailed {
+			// What failed, never the words: the error is the module's and a
+			// sentence is a person's.
+			kit.Log(ctx, s.deps.Log).Error("voice: an add failed", "kind", item.Kind, "module", say.Module)
+		}
+		return res
+	}
+	if s.deps.Bus != nil {
+		s.deps.Bus.Publish(ctx, events.Event{Type: say.Event, Topics: say.Topics})
+	}
+	res.IsDone = true
+	res.Message = summary
+	return res
+}
+
+// refusal is the sentence for a refused add: the module's own words when it
+// said no on purpose, otherwise a plain failure with no detail.
+func refusal(err error) string {
+	var refused home.Refused
+	if errors.As(err, &refused) {
+		return refused.Msg
+	}
+	var status huma.StatusError
+	if errors.As(err, &status) && status.GetStatus() < 500 {
+		return status.Error()
+	}
+	return sayFailed
+}
+
+// take lets one sentence be placed for a screen, or says how long to wait.
+func (s *Service) take(screen int64) (time.Duration, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.deps.Clock.Now()
+	for id, times := range s.asked {
+		if len(times) == 0 || now.Sub(times[len(times)-1]) >= time.Minute {
+			delete(s.asked, id)
+		}
+	}
+	recent := s.asked[screen]
+	for len(recent) > 0 && now.Sub(recent[0]) >= time.Minute {
+		recent = recent[1:]
+	}
+	if len(recent) >= perMinute {
+		s.asked[screen] = recent
+		return time.Minute - now.Sub(recent[0]), false
+	}
+	s.asked[screen] = append(recent, now)
+	return 0, true
+}
+
+// spaced turns a line break or a tab into a space and collapses a run of
+// spaces to one.
+func spaced(s string) string {
+	return strings.Join(strings.FieldsFunc(s, func(r rune) bool {
+		return unicode.IsSpace(r) || r == '\u2028' || r == '\u2029'
+	}), " ")
+}

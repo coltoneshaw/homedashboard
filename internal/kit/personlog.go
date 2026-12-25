@@ -54,6 +54,9 @@ type logLines struct {
 	mu      sync.Mutex
 	module  string
 	entries []store.PersonLogEntry
+	// root is the write's own lines when this is InModule's copy: what a copy
+	// logs is kept there, under the module the copy names.
+	root *logLines
 }
 
 type logLinesKey struct{}
@@ -68,6 +71,23 @@ func WithLogLines(ctx context.Context, module string) (with context.Context, lin
 		defer l.mu.Unlock()
 		return l.entries
 	}
+}
+
+// InModule returns a context in which what is logged is the module's: the
+// entries it adds belong to this module and not to the one whose operation is
+// running. Talk uses it to run another module's own add, so the person's log
+// says the module that did the adding. What is logged still waits for the
+// write to succeed, with the rest of its lines.
+func InModule(ctx context.Context, module string) context.Context {
+	l, ok := ctx.Value(logLinesKey{}).(*logLines)
+	if !ok {
+		return ctx
+	}
+	root := l
+	if l.root != nil {
+		root = l.root
+	}
+	return context.WithValue(ctx, logLinesKey{}, &logLines{module: module, root: root})
 }
 
 // Logs adds an entry to a person's log for this write. The platform writes
@@ -85,6 +105,9 @@ func Logs(ctx context.Context, line LogLine) {
 		return
 	}
 	e := entryOf(line, l.module)
+	if l.root != nil {
+		l = l.root
+	}
 	if id, ok := Actor(ctx); ok {
 		e.ActorID = &id
 	}

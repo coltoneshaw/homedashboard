@@ -58,6 +58,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/tasks"
 	"github.com/coltoneshaw/homedashboard/internal/themes"
 	"github.com/coltoneshaw/homedashboard/internal/today"
+	"github.com/coltoneshaw/homedashboard/internal/voice"
 	"github.com/coltoneshaw/homedashboard/internal/weather"
 	"github.com/coltoneshaw/homedashboard/internal/webhook"
 	"github.com/coltoneshaw/homedashboard/internal/worker"
@@ -376,6 +377,10 @@ func New(deps home.Deps) *Registry {
 		{
 			ID: "speech", Name: "Read to me", About: "Reads a sentence aloud through the wall's speakers, in a voice that runs in the house.",
 			StartsOff: true, Services: []any{speech.New(deps.For("speech"))},
+		},
+		{
+			ID: "voice", Name: "Talk", About: "Type a sentence and it becomes the groceries and to-dos it names, added once you agree.",
+			StartsOff: true, Services: []any{voice.New(deps.For("voice"))},
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",
