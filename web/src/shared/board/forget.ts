@@ -16,7 +16,7 @@ way holds null too (`refetch: false`), but the server still honors the
 parent's cookie then, so what answers in between is answered as the parent:
 that is no bare wall, and nothing in the cache is the wall's own.
 */
-const isBareWall = new WeakMap<QueryClient, boolean>();
+const bareWallOf = new WeakMap<QueryClient, boolean>();
 
 const sessionRoot = qk.session.all()[0];
 
@@ -53,9 +53,9 @@ export function dropWhatTheyWereSent(
 ) {
   const before = heldFor.get(client);
   if (!again && before === reader) return;
-  const wasBare = isBareWall.get(client) === true;
+  const wasBare = bareWallOf.get(client) === true;
   heldFor.set(client, reader);
-  isBareWall.set(client, reader === null && refetch);
+  bareWallOf.set(client, reader === null && refetch);
   nextReaderTurn(client);
   const theirs = client.getQueryCache().findAll({ predicate: isTheirs });
   // Someone signs in at the bare wall: what is drawn is what the wall itself
@@ -92,5 +92,5 @@ the screen learns who it is, everything it fetched was fetched as them.
 export function holdFor(client: QueryClient, reader: string | null) {
   if (heldFor.has(client)) return;
   heldFor.set(client, reader);
-  isBareWall.set(client, reader === null);
+  bareWallOf.set(client, reader === null);
 }

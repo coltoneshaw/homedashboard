@@ -68,7 +68,7 @@ describe('a screen settling on a new reader', () => {
     holdFor(client, null);
     // A page nobody is drawing holds a wall answer in the cache too.
     client.setQueryData(['money', 'budget'], { for: 'wall' });
-    await act(async () => {
+    act(() => {
       dropWhatTheyWereSent(client, '3:kid', { refetch: true });
     });
     await tick();
@@ -96,7 +96,7 @@ describe('a screen settling on a new reader', () => {
     asks[0]?.release("the last reader's numbers");
     expect(await screen.findByText("the last reader's numbers")).toBeVisible();
     holdFor(client, from);
-    await act(async () => {
+    act(() => {
       dropWhatTheyWereSent(client, to, { refetch: true });
     });
     await tick();
@@ -121,7 +121,7 @@ describe('a screen settling on a new reader', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     holdFor(client, '1:parent');
-    await act(async () => {
+    act(() => {
       dropWhatTheyWereSent(client, '3:kid', { refetch: true });
     });
     await act(async () => {
@@ -146,7 +146,7 @@ describe('a screen settling on a new reader', () => {
     asks[0]?.release('parent numbers');
     expect(await screen.findByText('parent numbers')).toBeVisible();
     holdFor(client, '1:parent');
-    await act(async () => {
+    act(() => {
       dropWhatTheyWereSent(client, '3:kid', { refetch: true });
     });
     await tick();

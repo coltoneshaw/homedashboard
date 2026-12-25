@@ -425,11 +425,13 @@ describe('a kid signing in before a sign-out is confirmed', () => {
     const rendered = renderUi(
       <Screen active="/today" header={<PageBar title="Today" />}>
         <Text>Alex&apos;s page</Text>
+        <Numbers wall={wall} />
         <Pad name="Fi" personId={3} />
       </Screen>,
       { route: '/today', ...client() },
     );
     expect(await screen.findByText(parentsOnly.title)).toBeVisible();
+    expect(await screen.findByText("the parent's numbers")).toBeVisible();
     act(() => {
       void startLeaving(rendered.client);
     });
@@ -442,11 +444,18 @@ describe('a kid signing in before a sign-out is confirmed', () => {
     act(() => {
       rendered.client.setQueryData(photos, { album: 'For the parents' });
     });
+    // A tile asks again while the sign-out waits: answered as the parent.
+    await act(async () => {
+      await rendered.client.refetchQueries({ queryKey: ['chores', 'today'] });
+    });
+    expect(await screen.findByText("the parent's numbers")).toBeVisible();
     // Fi signs in before the sign-out settles. That null is no bare wall:
     // nothing of the parent's stays drawn, not for one frame.
     await tapPin('Fi', '2580');
     expect(rendered.client.getQueryData(photos)).toBeUndefined();
     expect(screen.queryByText(parentsOnly.title)).toBeNull();
+    // A tile that is drawn held the parent's answer: it is gone too.
+    expect(screen.queryByText("the parent's numbers")).toBeNull();
   });
 });
 
