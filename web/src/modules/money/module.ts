@@ -7,6 +7,7 @@ import { MoneyPage } from './MoneyPage';
 import {
   budgetUsedWidget,
   budgetSheet,
+  waitingSheet,
   budgetWidget,
   comingWidget,
   daysLeftWidget,
@@ -58,7 +59,7 @@ export const moneyModule = defineModule({
     kidBuysWidget,
     kidLastWidget,
   ],
-  sheets: [budgetSheet],
+  sheets: [budgetSheet, waitingSheet],
   goalOffers: moneyGoalOffers,
   goalTemplates: moneyGoalTemplates,
   metrics: moneyMetrics,

@@ -1,8 +1,10 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
+import type { SheetProperties } from '@/shared/board';
 import { MoreForParentsLine, WidgetTile } from '@/shared/board';
+import { QueryState } from '@/shared/ui/QueryState';
 import type { TileSize } from '@/shared/ds';
-import { FitList, Notice, pick, Text, TextLink } from '@/shared/ds';
+import { FitList, Notice, pick, Sheet, Text, TextLink } from '@/shared/ds';
 import { weekdayShortDay } from '@/lib/dates';
 import type { MoneyComing, MoneyComingItem, MoneyWaitingItem } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
@@ -206,5 +208,45 @@ export function ComingTile() {
         );
       }}
     </WidgetTile>
+  );
+}
+
+/**
+The sheet a parent's notice opens.
+*/
+export const WAITING_SHEET = 'money.waiting';
+
+/**
+Every transaction that waits for a parent, in the order the server sent them, and the way into the budget app.
+*/
+export function WaitingSheet({ subject, onClose }: SheetProperties) {
+  const review = useReview();
+  return (
+    <Sheet isOpen={subject !== undefined} onClose={onClose} title="Waiting for a parent">
+      <QueryState query={review} errorTitle="Could not load what waits">
+        {(data) => {
+          const items = data.items ?? [];
+          if (items.length === 0) {
+            return <Notice kind="empty" title="Nothing waiting" />;
+          }
+          return (
+            <Stack gap="sm">
+              <Stack gap="xs" role="list" aria-label="Waiting for a parent">
+                {items.map((item) => (
+                  <Box key={item.id} role="listitem">
+                    <WaitingRow item={item} />
+                  </Box>
+                ))}
+              </Stack>
+              {data.link === undefined || data.link === '' ? null : (
+                <TextLink href={data.link} target="_blank" rel="noreferrer" size="sm">
+                  {data.linkLabel}
+                </TextLink>
+              )}
+            </Stack>
+          );
+        }}
+      </QueryState>
+    </Sheet>
   );
 }

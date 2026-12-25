@@ -1299,7 +1299,8 @@
         }
       ],
       "sheets": [
-        "money.budget"
+        "money.budget",
+        "money.waiting"
       ],
       "goalOffers": [
         {

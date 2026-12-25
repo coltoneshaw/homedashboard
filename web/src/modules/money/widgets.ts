@@ -1,6 +1,6 @@
 import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
 import { FlowTile } from './FlowTile';
-import { ComingTile, WaitingTile } from './LedgerTiles';
+import { ComingTile, WAITING_SHEET, WaitingSheet, WaitingTile } from './LedgerTiles';
 import { BUDGET_SHEET, BudgetSheet, BudgetTile } from './LimitsTile';
 import {
   BudgetPreview,
@@ -104,6 +104,8 @@ export const budgetWidget = defineWidget({
 });
 
 export const budgetSheet = defineSheet({ id: BUDGET_SHEET, Component: BudgetSheet });
+
+export const waitingSheet = defineSheet({ id: WAITING_SHEET, Component: WaitingSheet });
 
 export const yearSoFarWidget = defineWidget({
   id: 'money.year',
