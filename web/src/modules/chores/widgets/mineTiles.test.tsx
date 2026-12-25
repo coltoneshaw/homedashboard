@@ -79,7 +79,7 @@ describe('My jobs', () => {
       '2x2',
       '2x2',
       2,
-      [/\d+ of \d+ done/, 'Return the library books', 'Up to 4 more stars from my jobs this week.'],
+      ['3 of 4 done', 'Return the library books', 'Up to 4 more stars from my jobs this week.'],
       [],
     ],
     ['2x2 for Fi, with the week and month', '2x2', 3, ['Tidy the shed', 'Clean the car'], []],
@@ -174,6 +174,8 @@ describe('My jobs', () => {
 /**
 A person as a kid's reader gets them: stars and jobs, no place, change or weeks.
 */
+const withoutLastWeek = ({ starsLastWeek: _last, ...rest }: ChorePerson): ChorePerson => rest;
+
 const unplaced = (personId: number): ChorePerson => ({
   personId,
   starsThisWeek: 0,
@@ -229,6 +231,22 @@ describe('My stars', () => {
     },
   );
 
+  it('says it is the first week when there is no last week', async () => {
+    show(STARS, '2x1', 2, {
+      api: {
+        ...choresStubs(),
+        'GET /chores': () =>
+          choresBoard({
+            people: [
+              { ...withoutLastWeek(unplaced(2)), starsThisWeek: 4 },
+              { ...unplaced(3), starsThisWeek: 6 },
+            ],
+          }),
+      },
+    });
+    expect(await screen.findByText('First week of stars')).toBeVisible();
+  });
+
   it('never guesses a place for someone hidden from the race', async () => {
     const { container } = show(STARS, '2x1', 4, {
       api: choresStubs(),
@@ -236,6 +254,31 @@ describe('My stars', () => {
     expect(await screen.findByText('job left this week')).toBeVisible();
     expect(container).not.toHaveTextContent(/1st|2nd|3rd|4th|behind|last week/);
     expect(choresHousehold().board.people[2]?.starsThisWeek).toBeUndefined();
+  });
+});
+
+describe('the done bar of My jobs', () => {
+  it('draws the bar and the count in the head of the 2x2', async () => {
+    show(JOBS, '2x2', 2, { api: choresStubs() });
+    const bar = await screen.findByRole('progressbar', { name: '3 of 4 jobs done' });
+    expect(bar).toHaveAttribute('aria-valuenow', '75');
+  });
+
+  it.each<[TileSize, number, string | null]>([
+    ['2x2', 0, '2 left this week'],
+    ['2x1', 4, '2 left this week'],
+  ])('draws no bar at %s with dueSoFar %i', async (size, dueSoFar, words) => {
+    show(JOBS, size, 2, {
+      api: {
+        ...choresStubs(),
+        'GET /chores': () =>
+          choresBoard({
+            people: [chorePerson({ personId: 2, dueSoFar, doneSoFar: 0, leftThisWeek: 2 })],
+          }),
+      },
+    });
+    expect(await screen.findByText(words ?? '')).toBeVisible();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 });
 

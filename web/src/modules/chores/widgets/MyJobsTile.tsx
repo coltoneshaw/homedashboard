@@ -182,13 +182,11 @@ function Whole({ person, color, taps, grabs }: ViewProperties) {
   return (
     <>
       <Fitted entries={entries} />
-      <Stack gap="xs" mt="auto">
-        {person.leftStars > 0 ? (
-          <Text size="sm" tone="quiet">
-            {`Up to ${person.leftStars} more stars from my jobs this week.`}
-          </Text>
-        ) : null}
-      </Stack>
+      {person.leftStars > 0 ? (
+        <Text size="sm" tone="quiet" mt="auto">
+          {`Up to ${person.leftStars} more stars from my jobs this week.`}
+        </Text>
+      ) : null}
     </>
   );
 }

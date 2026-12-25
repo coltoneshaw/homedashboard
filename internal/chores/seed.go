@@ -5,10 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/coltoneshaw/homedashboard/internal/store"
-
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // seedJobs are the family's jobs: each person's own, then three that
@@ -95,7 +94,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 
 // seedDone is what the family got done: a few jobs this week, so far, and a
 // fuller week behind, with Alex ahead in the star race. Days count from the
-// seed's Monday, so this week's are never in the future.
+// seed's Monday; a row for today is stamped no later than the clock.
 func seedDone(ctx context.Context, env *seed.Env, made map[string]int64) error {
 	type done struct {
 		who, title string
@@ -126,10 +125,14 @@ func seedDone(ctx context.Context, env *seed.Env, made map[string]int64) error {
 		}
 		day := env.Day(d.day)
 		period := periodStart(&j, day)
+		stamp := env.At(day, 18, 0)
+		if stamp.After(at) {
+			stamp = at
+		}
 		err = env.DB.InTx(ctx, func(tx store.Tx) error {
 			entry, err := env.DB.StarsApplyTx(ctx, tx, store.StarEntry{
 				Kind: "earn", Amount: j.Stars, PersonID: j.PersonID, Source: starSource,
-				SourceRef: fmt.Sprintf("%d-%s", j.ID, period), CreatedAt: env.At(day, 18, 0),
+				SourceRef: fmt.Sprintf("%d-%s", j.ID, period), CreatedAt: stamp,
 			})
 			if err != nil {
 				return err
