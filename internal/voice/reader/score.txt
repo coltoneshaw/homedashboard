@@ -14,3 +14,21 @@ Median 2.80 s, worst 7.14 s, ready 5.93 s, peak memory 3.58 GB.
 Holdout 3, seen once: 16 of 16, against 16 of 16 for the setting it replaced.
 Re-prime after each answer: median 0.445 s, max 0.47 s; cache_n 817 on every call.
 Sample people only.
+
+Files, each as measured:
+model.txt sha256 4e918f3a6c4ebf2bb28a52e715a3c458c14086856de4bf4563d855480f5f406c
+sets/holdout1/expected.json sha256 a296bdc902dd66216a224aea636b2333e94ea6a1ef69cd52f9fbbe68293be1a1
+sets/holdout1/sentences.tsv sha256 e857413d3d31ccd214b835784c374910e99012014bc2571306eeafcbae3e0ac0
+sets/holdout2/expected.json sha256 24093f05c3508c93d7090df083e10fafa0efbdfac47762c49e4bd3aefc3c774f
+sets/holdout2/sentences.tsv sha256 e87c5f4a680fca37be8b3fdbd5cb7a5de716f1c074de923d473378faf07b94a7
+sets/holdout3/expected.json sha256 7b9d3f9b6c52149b78c3b3cc1dcf53ad064d8ac8dc6ae8516caa7ac607bcc27e
+sets/holdout3/sentences.tsv sha256 eae95a7d0a9d998bc1e7a744a3d4e4316b685e662fb8b281ee84cf4e93c7548e
+sets/set58/expected.json sha256 e9e179c020b2242bfcbf170b986dc589cc185a448ac520941d6700a00d451ffb
+sets/set58/sentences.tsv sha256 ce062bbf991bc36d4c9b410801cd915cd4ce72c23d0e8a78fd689ba62bc78213
+runs/holdout3.jsonl sha256 e28da7a4b9ede14ae866697c4c1da3b32b1c371508e6632da255a58cbf17857b
+runs/set58.jsonl sha256 f6c5a2ec188d61811b2a3f311de60316ed4f0877b5c7d9602d581b2aada445f5
+
+Recorded runs, scored again by the test:
+runs/set58.jsonl on sets/set58: 55 right, 2 not understood, 1 wrong
+runs/holdout3.jsonl on sets/holdout3: 16 right, 0 not understood, 0 wrong
+Fresh set: sets/holdout3, against 16 right for the setting it replaced

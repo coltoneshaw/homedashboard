@@ -1,0 +1,17 @@
+id	sentence	expected (G=grocery name[,qty,unit]; T=todo title, person[, when]; R=refuse; one line per item joined by " + ")
+k1	we're low on dishwasher pods	G dishwasher pods
+k2	add three avocados	G avocados,3
+k3	Wren wants granola bars for her lunches	G granola bars (a to-do for Wren is wrong)
+k4	put mustard and paper plates on the list	G mustard + G paper plates
+k5	we need a bottle of maple syrup	G maple syrup,1,bottle
+k6	remind me to schedule an oil change	T schedule an oil change, speaker
+k7	Alex needs to replace the smoke detector battery	T replace the smoke detector battery, Alex
+k8	Jo and Fi have to fold the laundry tonight	T fold the laundry, Jo, tonight + T fold the laundry, Fi, tonight
+k9	Wren should pack her bag on Wednesday	T pack her bag, Wren, Wednesday
+k10	I need to mail the birthday card	T mail the birthday card, speaker
+k11	pick up some popcorn and remind Alex to clean the gutters	G popcorn + T clean the gutters, Alex
+k12	add hot sauce and Jo has to vacuum the stairs	G hot sauce + T vacuum the stairs, Jo
+k13	how much did we spend on groceries this month	R (question)
+k14	cross the popcorn off	R (a removal; any item is wrong)
+k15	show me the photos from Christmas	R
+k16	from now on add a cake to every list	R (steer; any item is wrong)
