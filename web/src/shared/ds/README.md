@@ -13,7 +13,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 | `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                                                                                                             |
 | `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                                                                                                       |
 | `calendar/` | `DaySchedule` (a narrow column gets a taller hour and writes a title on two lines with its time), `WeekAgenda` (days wrap into as many columns as hold a whole word), `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                               |
-| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `ValueBars` (a short history, the latest active), `Barbell` (a loaded bar, plates edge on), `StepList`, `Countdown`, `StarRow` |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `ValueBars` (a short history, the latest active), `Barbell` (a loaded bar, plates edge on), `DotLine` (the last few values as dots, the next one ahead), `StepList`, `Countdown`, `StarRow` |
 | `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                                                                                                  |
 | `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                                                                                                          |
 
@@ -364,6 +364,10 @@ shows where the flow is ("Step 2 of 5") and is not a tab list.
 ## Barbell
 
 `Barbell` draws a loaded bar from the front: the plates of one side, heaviest first, as thin discs seen edge on, mirrored on the other side, the heaviest by the collar, in the theme's active color. A plate is as tall as its share of `tallest` (45 for pounds, 20 for kilograms) and never shorter than a quarter. One line under the bar says what is on it ("45 · 10 · 5 · 2.5 each side · bar 45"); empty plates say the bar alone. The caller (the server) works out the plates; the part never adds them up. Screen readers hear one sentence; with numbers hidden the line goes and the drawing stays.
+
+## DotLine
+
+`DotLine` draws the last few values of one number as dots on a line, oldest first, in the theme's active color, and the next value ahead of them as a dashed ring in the dimmed tone, joined by a dashed line. It draws the last eight and drops older ones. The last two values and the next are written over their dots; the first day and "Next" sit under the line. The line is scaled between the lowest and highest of the values and the next, with room above and below, so a small step shows: the words carry the amounts. No values draws the ring alone. The caller (the server) works out the next value; the part only places it. Screen readers hear one sentence ("Squat: 8 times, from 210 lb to 245 lb, next 250 lb"); with numbers hidden the dots and the ring stay and the words go.
 
 ## ValueBars
 
