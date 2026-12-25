@@ -219,13 +219,7 @@ the real font.
 */
 function usePosterPlan(signature: string, count: number) {
   const box = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<{
-    signature: string;
-    caption?: number;
-    plan?: PosterPlan;
-    width?: number;
-    gap?: number;
-  }>({
+  const [state, setState] = useState<{ signature: string; caption?: number; plan?: PosterPlan }>({
     signature,
   });
   const isCurrent = state.signature === signature;
@@ -269,14 +263,9 @@ function usePosterPlan(signature: string, count: number) {
       caption,
       least: 6 * em,
     };
-    setState({ signature, caption, plan: planPosters(room, count), width: room.width, gap: room.gap });
+    setState({ signature, caption, plan: planPosters(room, count) });
   }, [count, plan, known, signature]);
-  // A cell twice a picture wide or more lays the words beside the picture.
-  const width = isCurrent ? (state.width ?? 0) : 0;
-  const gap = isCurrent ? (state.gap ?? 0) : 0;
-  const cell = plan ? (width - (plan.columns - 1) * gap) / plan.columns : 0;
-  const isBeside = plan !== undefined && plan.posterHeight > 0 && cell >= (plan.posterHeight * 4) / 3;
-  return { box, plan, isBeside };
+  return { box, plan, isBeside: plan?.isBeside ?? false };
 }
 
 /**
