@@ -28,10 +28,42 @@
   aspect-ratio: auto;
 }
 
+/* With something beside it: that on the left, the drawing as tall as the room, the line under both. */
+.root[data-beside] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'lead drawing'
+    'words words';
+  column-gap: var(--mantine-spacing-md);
+  align-items: start;
+}
+
+.lead {
+  grid-area: lead;
+}
+
+.root[data-beside] .drawing {
+  grid-area: drawing;
+  align-self: stretch;
+}
+
+.root[data-beside] .words {
+  grid-area: words;
+}
+
 .svg {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* A pale plate or the sleeve: the theme's border, so it reads on a light theme. */
+.edge {
+  stroke: var(--wall-border);
+  stroke-width: var(--wall-border-width);
+  vector-effect: non-scaling-stroke;
 }
 
 .number {

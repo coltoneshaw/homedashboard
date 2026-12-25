@@ -377,14 +377,15 @@ export const soundBasis = { text: '1 1 200px', action: '1 1 160px' } as const;
 
 /**
 A barbell plate's paint, the same on every theme because the plates in a gym
-are: the face, the number on it and, for the white plate, an outline. Keyed by
+are: the face, the number on it and, for a pale plate, an edge in the theme's
+border color so it reads on a light theme. Keyed by
 unit, then by the plate's weight in hundredths. `height` is its share of the
 tallest plate of that unit, gentle steps so a small plate still reads.
 */
 export interface PlatePaint {
   face: string;
   number: string;
-  outline?: string;
+  isPale?: true;
   height: number;
 }
 
@@ -396,7 +397,7 @@ export const platePaint: Record<'lb' | 'kg', Readonly<Record<number, PlatePaint>
     4500: { face: '#2f6fde', number: plateWhite, height: 1 },
     3500: { face: '#f2c230', number: plateInk, height: 0.88 },
     2500: { face: '#2f9e5a', number: plateWhite, height: 0.77 },
-    1000: { face: '#f7f7fa', number: plateInk, outline: plateInk, height: 0.66 },
+    1000: { face: '#f7f7fa', number: plateInk, isPale: true, height: 0.66 },
     500: { face: '#e0443a', number: plateWhite, height: 0.55 },
     250: { face: '#5c5a6b', number: plateWhite, height: 0.5 },
   },
@@ -405,9 +406,9 @@ export const platePaint: Record<'lb' | 'kg', Readonly<Record<number, PlatePaint>
     2000: { face: '#2f6fde', number: plateWhite, height: 0.94 },
     1500: { face: '#f2c230', number: plateInk, height: 0.86 },
     1000: { face: '#2f9e5a', number: plateWhite, height: 0.77 },
-    500: { face: '#f7f7fa', number: plateInk, outline: plateInk, height: 0.66 },
+    500: { face: '#f7f7fa', number: plateInk, isPale: true, height: 0.66 },
     250: { face: '#5c5a6b', number: plateWhite, height: 0.55 },
-    125: { face: '#c9c7d4', number: plateInk, height: 0.5 },
+    125: { face: '#c9c7d4', number: plateInk, isPale: true, height: 0.5 },
   },
 };
 

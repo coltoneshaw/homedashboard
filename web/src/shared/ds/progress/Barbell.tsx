@@ -1,4 +1,5 @@
 import { Box } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { useElementSize } from '@mantine/hooks';
 import { useIsNumbersHidden } from '../base/numbersHidden';
 import { Text } from '../base/Text';
@@ -25,6 +26,11 @@ interface BarbellProperties {
   standing at its own height.
   */
   isFilling?: boolean;
+  /**
+  Drawn to the left of the drawing, above the line of plates: a tile's big
+  number, so the drawing can stand as tall as the number and the line under it.
+  */
+  beside?: ReactNode;
 }
 
 // The drawing in its own units: the tallest plate is HEIGHT tall.
@@ -80,7 +86,7 @@ it says what is on the bar. The weights are worked out by the caller (the
 server); this only draws them. With numbers hidden every number goes and the
 drawing stays.
 */
-export function Barbell({ plates, bar, unit, isFilling = false }: BarbellProperties) {
+export function Barbell({ plates, bar, unit, isFilling = false, beside }: BarbellProperties) {
   const isHidden = useIsNumbersHidden();
   const { ref, width, height } = useElementSize();
   const { placed, sleeve } = place(plates, unit);
@@ -100,12 +106,14 @@ export function Barbell({ plates, bar, unit, isFilling = false }: BarbellPropert
     <Box
       className={pick(classes, 'root')}
       data-filling={isFilling || undefined}
-      role="img"
-      aria-label={isHidden ? 'A loaded bar' : spoken}
+      data-beside={beside === undefined ? undefined : true}
     >
+      {beside === undefined ? null : <Box className={pick(classes, 'lead')}>{beside}</Box>}
       <Box
         ref={ref}
         className={pick(classes, 'drawing')}
+        role="img"
+        aria-label={isHidden ? 'A loaded bar' : spoken}
         style={{ '--barbell-ratio': `${String(wide)} / ${String(HEIGHT)}` }}
       >
         <svg
@@ -125,8 +133,7 @@ export function Barbell({ plates, bar, unit, isFilling = false }: BarbellPropert
                 height={tall}
                 rx={7}
                 fill={paint.face}
-                stroke={paint.outline}
-                strokeWidth={paint.outline === undefined ? undefined : 2}
+                className={paint.isPale ? pick(classes, 'edge') : undefined}
               />
               {isLegible ? (
                 <text
@@ -155,6 +162,7 @@ export function Barbell({ plates, bar, unit, isFilling = false }: BarbellPropert
             height={44}
             rx={6}
             fill={barPaint.sleeve}
+            className={pick(classes, 'edge')}
           />
           {isLegible ? (
             <text

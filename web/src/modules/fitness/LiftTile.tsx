@@ -1,9 +1,10 @@
-import { Group, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
+import type { ReactNode } from 'react';
 import type { FitnessStrength } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
 import { useFamily, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Barbell, DotLine, Figure, Text, Tile } from '@/shared/ds';
+import { Barbell, DotLine, Figure, Text, Tile, Title } from '@/shared/ds';
 import { Kept } from './FitnessTiles';
 import { platesOf, tenthsText, weightOf } from './fitnessWords';
 import { previewLifts } from './previewWeek';
@@ -19,31 +20,38 @@ export interface LiftSettings {
 }
 
 /**
-Under the load, what it is lifted with: the bar with its plates the server
+The load, and what it is lifted with: the bar with its plates the server
 loaded, or the bar alone; for a dumbbell lift, the weight in each hand; and
 for a barbell lift under the bar, that it is lighter than the bar. Nothing
 when the plates cannot make the weight.
 */
-function LoadedBar({ lift }: { lift: FitnessStrength }) {
+function LoadedBar({ lift, next }: { lift: FitnessStrength; next: ReactNode }) {
   if (lift.equipment === 'dumbbell') {
     return (
-      <Text size="sm" kind="strong">
-        {`Each dumbbell ${tenthsText(lift.nextTenths)} ${lift.unit}`}
-      </Text>
+      <>
+        {next}
+        <Text size="sm" kind="strong">
+          {`Each dumbbell ${tenthsText(lift.nextTenths)} ${lift.unit}`}
+        </Text>
+      </>
     );
   }
-  if (lift.equipment !== 'barbell' || lift.barTenth === undefined) return null;
+  if (lift.equipment !== 'barbell' || lift.barTenth === undefined) return next;
   if (lift.nextTenths < lift.barTenth) {
     return (
-      <Text size="sm" kind="strong">
-        Lighter than the bar
-      </Text>
+      <>
+        {next}
+        <Text size="sm" kind="strong">
+          Lighter than the bar
+        </Text>
+      </>
     );
   }
   const isBarAlone = lift.nextTenths === lift.barTenth;
-  if (!isBarAlone && lift.platesPerSideHundredths.length === 0) return null;
+  if (!isBarAlone && lift.platesPerSideHundredths.length === 0) return next;
   return (
     <Barbell
+      beside={next}
       plates={platesOf(lift.platesPerSideHundredths)}
       bar={weightOf(lift.barTenth)}
       unit={lift.unit}
@@ -52,29 +60,37 @@ function LoadedBar({ lift }: { lift: FitnessStrength }) {
   );
 }
 
-function LiftBody({ lift }: { lift: FitnessStrength }) {
+function Next({ lift }: { lift: FitnessStrength }) {
   const isUp = lift.nextTenths > lift.lastTenths;
   return (
-    <Group gap="lg" wrap="nowrap" align="stretch" miw={0} mih={0} style={{ flex: 1 }}>
-      <Stack gap={0} justify="center" miw={0} mih={0} style={{ flex: '1 1 0' }}>
-        <Text kind="label">Load today</Text>
-        <Text kind="strong" size="xl">
-          <Figure value={`${tenthsText(lift.nextTenths)} ${lift.unit}`} />
-          {isUp ? (
-            <Text span size="sm" kind="strong">
-              {' '}
-              <Figure value={`+${tenthsText(lift.stepTenths)}`} />
-            </Text>
-          ) : null}
+    <Group gap="xs" wrap="nowrap" align="baseline">
+      <Title order={1} isHeading={false} lh={1}>
+        <Figure value={tenthsText(lift.nextTenths)} />
+      </Title>
+      <Text kind="strong">{lift.unit}</Text>
+      {isUp ? (
+        <Text size="sm" kind="strong">
+          <Figure value={`+${tenthsText(lift.stepTenths)}`} />
         </Text>
-        <LoadedBar lift={lift} />
+      ) : null}
+    </Group>
+  );
+}
+
+function LiftBody({ lift }: { lift: FitnessStrength }) {
+  return (
+    <Group gap="md" wrap="nowrap" align="stretch" miw={0} mih={0} style={{ flex: 1 }}>
+      <Stack gap={0} align="flex-start" miw={0} mih={0} style={{ flex: '1 1 auto' }}>
+        <LoadedBar lift={lift} next={<Next lift={lift} />} />
       </Stack>
-      <DotLine
-        values={lift.recent.map((session) => ({ on: session.day, value: session.topTenths }))}
-        next={lift.nextTenths}
-        format={(tenths) => `${tenthsText(tenths)} ${lift.unit}`}
-        label={lift.lift}
-      />
+      <Box miw="8em" style={{ flex: '1 1 0', display: 'flex' }}>
+        <DotLine
+          values={lift.recent.map((session) => ({ on: session.day, value: session.topTenths }))}
+          next={lift.nextTenths}
+          format={(tenths) => `${tenthsText(tenths)} ${lift.unit}`}
+          label={lift.lift}
+        />
+      </Box>
     </Group>
   );
 }

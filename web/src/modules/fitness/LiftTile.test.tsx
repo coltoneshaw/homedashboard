@@ -33,7 +33,7 @@ function draw({ personId = 1, lift = 'Squat', sent = [1], isKept = false, lifts 
 describe('LiftTile', () => {
   it('draws the load today with its step, the bar and the line of sessions', async () => {
     draw({});
-    expect(await screen.findByText('Load today')).toBeVisible();
+    expect(await screen.findByText('250')).toBeVisible();
     expect(screen.getByText('+5')).toBeVisible();
     expect(
       screen.getByRole('img', { name: 'Each side 45, 45, 10 and 2.5 lb on a 45 lb bar' }),
@@ -48,7 +48,7 @@ describe('LiftTile', () => {
     { name: 'a step', next: 2500, step: true },
   ])('writes a step only when the next weight is more ($name)', async ({ next, step }) => {
     draw({ lifts: [{ ...squat, nextTenths: next }] });
-    expect(await screen.findByText('Load today')).toBeVisible();
+    expect(await screen.findByText(String(next / 10))).toBeVisible();
     expect(screen.queryByText('+5') !== null).toBe(step);
   });
 
@@ -94,7 +94,7 @@ describe('LiftTile', () => {
   ])('draws the bar only when the server loaded one: $name', async ({ lift, bar, words }) => {
     const { barTenth, ...rest } = { barTenth: 450 as number | undefined, ...lift };
     draw({ lifts: [{ ...squat, ...rest, ...(barTenth !== undefined && { barTenth }) }] });
-    expect(await screen.findByText('Load today')).toBeVisible();
+    expect(await screen.findByText(String({ ...squat, ...rest }.nextTenths / 10))).toBeVisible();
     if (bar) expect(screen.getByRole('img', { name: bar })).toBeVisible();
     else expect(screen.queryByRole('img', { name: /bar/ })).toBeNull();
     if (words) expect(screen.getByText(words)).toBeVisible();
