@@ -37,8 +37,7 @@
 .sleeve,
 .shaft {
   height: 0.3em;
-  background: currentColor;
-  opacity: 0.55;
+  background: color-mix(in srgb, currentcolor 55%, transparent);
 }
 
 .sleeve {
@@ -51,6 +50,7 @@
 }
 
 .words {
-  white-space: nowrap;
+  text-align: center;
+  text-wrap: balance;
   font-variant-numeric: tabular-nums;
 }
