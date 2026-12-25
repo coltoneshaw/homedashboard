@@ -630,6 +630,18 @@ describe('the photos across the wall going to Today', () => {
     await wait(10);
     expect(idle()).toBe(shown);
   });
+
+  it('a wall with no photos coming goes to Today at once, with nothing to wait for', async () => {
+    serve({ deviceKind: 'wall' });
+    album.current = { kind: 'none' };
+    renderUi(<SeatedPages />, { route: '/elsewhere' });
+    await screen.findByText('Elsewhere page');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync((IDLE + 1) * SECOND);
+    });
+    expect(screen.getByText('Today page')).toBeInTheDocument();
+    expect(screen.queryByText('Elsewhere page')).toBeNull();
+  });
 });
 
 describe('waking', () => {
