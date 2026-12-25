@@ -53,7 +53,7 @@ async function asResponse(pending: unknown): Promise<Response> {
   return answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer);
 }
 
-let seen: string[] = [];
+const seen: string[] = [];
 
 /**
 Every request the stub server has been asked since `stubApi` last ran, as
@@ -71,7 +71,7 @@ not compile. A request no stub answers fails the test by name, so a screen
 cannot quietly call something the test did not expect.
 */
 export function stubApi(stubs: Stubs) {
-  seen = [];
+  seen.length = 0;
   // The most specific route first (fewest {} parts), so "PUT /jobs/order"
   // is tried before "PUT /jobs/{id}" however the stubs were listed.
   const routes = Object.entries(stubs)
