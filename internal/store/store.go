@@ -52,6 +52,12 @@ var (
 	// ErrColorTaken is returned when a person is given a color another person
 	// has. It is also an ErrConflict.
 	ErrColorTaken = errors.New("store: color taken")
+	// ErrPersonNameTaken is returned when a person is given a name another
+	// person has. It is also an ErrConflict.
+	ErrPersonNameTaken = errors.New("store: person name taken")
+	// ErrDeviceNameTaken is returned when a screen is given a name another
+	// live screen has. It is also an ErrConflict.
+	ErrDeviceNameTaken = errors.New("store: screen name taken")
 	// ErrLocked is returned when a parent would open, or put back to its
 	// default, a thing whose rule its module locked to the parents
 	// (kit.Show). It is also an ErrConflict.
@@ -63,6 +69,12 @@ const starBankCheck = "star_bank_balance_check"
 
 // peopleColorKey is the name Postgres gives the UNIQUE on people.color.
 const peopleColorKey = "people_color_key"
+
+// peopleNameKey is the name Postgres gives the UNIQUE on people.name.
+const peopleNameKey = "people_name_key"
+
+// devicesNameKey is the unique index on the name of a screen not revoked.
+const devicesNameKey = "devices_name_live_key"
 
 // pgErr maps pgx.ErrNoRows and the Postgres constraint codes to the errors
 // above. Any other Postgres error, a NOT NULL included, becomes an opaque one
@@ -109,6 +121,12 @@ func mapPgErr(err error) error {
 		case "23505": // unique_violation
 			if pg.ConstraintName == peopleColorKey {
 				return fmt.Errorf("%w: %w (%s)", ErrColorTaken, ErrConflict, pg.ConstraintName)
+			}
+			if pg.ConstraintName == peopleNameKey {
+				return fmt.Errorf("%w: %w (%s)", ErrPersonNameTaken, ErrConflict, pg.ConstraintName)
+			}
+			if pg.ConstraintName == devicesNameKey {
+				return fmt.Errorf("%w: %w (%s)", ErrDeviceNameTaken, ErrConflict, pg.ConstraintName)
 			}
 			return fmt.Errorf("%w (%s)", ErrConflict, pg.ConstraintName)
 		case "23P01": // exclusion_violation: two rows that may not overlap
