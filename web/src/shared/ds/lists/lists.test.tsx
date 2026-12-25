@@ -48,3 +48,20 @@ describe('RowList', () => {
     expect(screen.queryByText(/more/)).toBeNull();
   });
 });
+
+describe('ListRow', () => {
+  it.each([
+    { secondLine: 'by Fri 2', shown: ['Taxes', 'by Fri 2', 'A'] },
+    { secondLine: undefined, shown: ['Taxes', 'A'] },
+  ])('draws the lead, the name and a second line of $secondLine', ({ secondLine, shown }) => {
+    renderUi(
+      <RowList label="Due">
+        <ListRow lead={<span>A</span>} name="Taxes" {...(secondLine ? { secondLine } : {})} />
+      </RowList>,
+    );
+    const row = screen.getByRole('listitem');
+    for (const words of shown) expect(within(row).getByText(words)).toBeVisible();
+    if (secondLine) expect(within(row).getByText(secondLine)).toHaveAttribute('title', secondLine);
+    else expect(within(row).queryByText(/^by /)).toBeNull();
+  });
+});

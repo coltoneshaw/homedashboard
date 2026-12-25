@@ -39,6 +39,8 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   never clips itself with overflow hidden or scrolls inside a tile on a
   board. A `ListRow` goes in a `RowList`, where it marks itself as a list
   item, or in a `FitList`, which marks each row itself, so the row does not.
+  A row's `lead` is drawn before the name (a face, a mark, a time) and its
+  `secondLine` is quiet words under the name, one line, cut with a title.
   A tile whose content still runs past its foot fades there, except
   on a board that fits its window (`fits`), where no tile ends under a fade.
   Cards (`isCards`) are wide by default, for a card of words. A picture

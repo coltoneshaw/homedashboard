@@ -36,18 +36,12 @@ function AskRow({
       : people.find((who) => who.id === item.track.personId);
   const owners = person ? [person] : ownersOf(item.goal, people);
   return (
-    <Group gap="sm" wrap="nowrap" role="listitem">
-      <WhoMark owners={owners} />
-      <Stack gap={0} miw={0} flex="1 1 0">
-        <Text kind="strong" phone="itemName" truncate="end">
-          {item.goal.title}
-        </Text>
-        <Text size="sm" tone="quiet" truncate="end">
-          {askOf(item.goal, item.ask)}
-        </Text>
-      </Stack>
-      {isLoggable ? <LogButton goal={item.goal} track={item.track} /> : null}
-    </Group>
+    <ListRow
+      lead={<WhoMark owners={owners} />}
+      name={item.goal.title}
+      secondLine={askOf(item.goal, item.ask)}
+      value={isLoggable ? <LogButton goal={item.goal} track={item.track} /> : null}
+    />
   );
 }
 
