@@ -58,7 +58,7 @@ export function MarkRow({ marks, label, color, variant = 'boxes' }: MarkRowPrope
       className={pick(classes, 'root')}
       role="img"
       aria-label={said}
-      mod={{ long: marks.some((mark) => mark.label.length > 2) }}
+      mod={{ chars: Math.min(4, Math.max(1, ...marks.map((mark) => mark.label.length))) }}
       __vars={{
         ...(color && { '--mark-fill': color }),
         '--marks': String(Math.max(1, marks.length)),

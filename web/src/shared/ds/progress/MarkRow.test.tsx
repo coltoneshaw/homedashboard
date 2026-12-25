@@ -41,22 +41,31 @@ describe('MarkRow', () => {
   });
 
   it.each([
-    { name: 'two-letter days', labels: ['Mo', 'Tu', 'We'], isLong: false },
-    { name: 'three-letter days', labels: ['Mon', 'Tue', 'Wed'], isLong: true },
-  ])(
-    'marks a row of $name as long or not, for the wider box a word needs',
-    ({ labels, isLong }) => {
-      renderUi(
-        <MarkRow
-          marks={labels.map((label) => ({ label, state: 'open' as const }))}
-          label="A week"
-        />,
-      );
-      const row = screen.getByRole('img', { name: 'A week: 0 of 3' });
-      expect(row.dataset['long'] !== undefined).toBe(isLong);
-      expect(row.querySelectorAll('[data-part="word"]')).toHaveLength(3);
-    },
-  );
+    { name: 'month letters', labels: ['J', 'F', 'M'], chars: '1' },
+    { name: 'two-letter days', labels: ['Mo', 'Tu', 'We'], chars: '2' },
+    { name: 'three-letter days', labels: ['Mon', 'Tue', 'Wed'], chars: '3' },
+    { name: 'longer words', labels: ['Week 1', 'Week 2', 'Week 3'], chars: '4' },
+  ])('says how long its words are, for the box a word needs: $name', ({ labels, chars }) => {
+    renderUi(
+      <MarkRow marks={labels.map((label) => ({ label, state: 'open' as const }))} label="A week" />,
+    );
+    const row = screen.getByRole('img', { name: 'A week: 0 of 3' });
+    expect(row.dataset['chars']).toBe(chars);
+    expect(row.querySelectorAll('[data-part="word"]')).toHaveLength(3);
+  });
+
+  // Where each word's size reaches xs, by its letters: below it the box draws no word.
+  it.each([
+    ['', '0.9em'],
+    [".root[data-chars='2'] ", '1.7em'],
+    [".root[data-chars='3'] ", '2.45em'],
+    [".root[data-chars='4'] ", '3.25em'],
+  ])('drops a word %s below %s', (scope, width) => {
+    const sheet = readFileSync(`${import.meta.dirname}/MarkRow.module.css`, 'utf8');
+    expect(sheet).toContain(
+      `@container mark (width < ${width}) {\n  ${scope}.word {\n    display: none;`,
+    );
+  });
 
   it('counts a done mark', () => {
     renderUi(
