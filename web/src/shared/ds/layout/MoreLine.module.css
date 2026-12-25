@@ -14,7 +14,8 @@ tick) and takes the rest below, over the tile's padding.
     content: '';
     position: absolute;
     inset-inline: 0;
-    top: calc(-1 * var(--mantine-spacing-xs));
+    /* A tenth of an em short of the gap: the row's edge falls between pixels. */
+    top: calc(0.1em - var(--mantine-spacing-xs));
     height: var(--wall-touch);
   }
 }

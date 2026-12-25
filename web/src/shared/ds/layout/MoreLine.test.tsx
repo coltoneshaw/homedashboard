@@ -33,6 +33,6 @@ describe('MoreLine', () => {
       readFileSync(`${import.meta.dirname}/../lists/FitList.module.css`, 'utf8'),
     )?.[1];
     expect(listGap).toBe('--mantine-spacing-xs');
-    expect(sheet).toMatch(/&::before\s*\{[^}]*top:\s*calc\(-1 \* var\(--mantine-spacing-xs\)\)/);
+    expect(sheet).toMatch(/&::before\s*\{[^}]*top:\s*calc\(0\.1em - var\(--mantine-spacing-xs\)\)/);
   });
 });
