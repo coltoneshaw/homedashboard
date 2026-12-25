@@ -70,3 +70,10 @@
     min-height: 5rem;
   }
 }
+
+/* Narrow: the tile is as tall as the three rows, so the board gives it the room. */
+@container tile (max-width: 28em) {
+  .body {
+    flex: 1 0 auto;
+  }
+}
