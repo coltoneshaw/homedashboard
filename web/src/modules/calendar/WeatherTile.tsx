@@ -3,7 +3,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconCloud, IconCloudRain, IconSun } from '@tabler/icons-react';
 import { useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Icon, Text, tileSpan, Title } from '@/shared/ds';
+import { Icon, Text, tileSpan, Title, useDropsWhenCut } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useWeather } from './useWeather';
 import { readingFrom, sampleWeather } from './weatherReading';
@@ -59,11 +59,17 @@ function WeatherFace({
   const { cols, rows, asked } = useSpan(size);
   const { units } = settings;
   const isTall = rows >= 2;
+  // A tile with less height than its face gives up whole things, last first: the days, the hours, the details, the advice, the note.
+  const { ref, level } = useDropsWhenCut<HTMLDivElement>(
+    `${size}/${settings.units}/${String(settings.showForecast)}/${reading.summary}`,
+    5,
+  );
   const isStrip = rows === 1 && cols >= 4;
   const temperaturePx = (isTall ? [80, 100, 130] : [68, 88, 88])[Math.min(cols, 3) - 1] ?? 68;
   const hourCount = [4, 5, 6][Math.min(cols, 3) - 1] ?? 4;
   const adviceSize = (['md', 'lg', 'xl'] as const)[Math.min(cols, 3) - 1] ?? 'md';
-  const days = isTall && asked >= 3 && settings.showForecast ? reading.days.slice(0, 5) : [];
+  const days =
+    isTall && asked >= 3 && settings.showForecast && level < 1 ? reading.days.slice(0, 5) : [];
   const details = [
     { name: 'Feels like', value: degrees(reading.feels, units) },
     { name: 'Wind', value: reading.wind },
@@ -71,7 +77,7 @@ function WeatherFace({
     { name: 'Rain', value: reading.rain },
   ];
   return (
-    <Stack gap="md" h="100%" justify="space-between">
+    <Stack ref={ref} gap="md" flex={1} mih={0} justify="space-between">
       <Group
         gap="md"
         align={cols < 2 ? 'flex-start' : 'center'}
@@ -125,13 +131,13 @@ function WeatherFace({
           )}
         </Stack>
       ) : null}
-      {isTall ? (
+      {isTall && level < 4 ? (
         <Text size={adviceSize} kind="strong">
           {reading.advice}
         </Text>
       ) : null}
-      {!isTall && !isStrip && cols >= 2 ? <Text size="lg">{reading.note}</Text> : null}
-      {isTall && cols < 3 ? (
+      {!isTall && !isStrip && cols >= 2 && level < 5 ? <Text size="lg">{reading.note}</Text> : null}
+      {isTall && cols < 3 && level < 3 ? (
         <SimpleGrid cols={cols >= 2 ? 4 : 2} spacing="xs">
           {details.slice(0, cols >= 2 ? 4 : 2).map((detail) => (
             <Stack key={detail.name} gap={0}>
@@ -144,7 +150,7 @@ function WeatherFace({
         </SimpleGrid>
       ) : null}
       <Flex direction={cols >= 3 ? 'row' : 'column'} gap="xl" align="flex-start">
-        {isTall ? (
+        {isTall && level < 2 ? (
           <Group
             gap="md"
             wrap="nowrap"

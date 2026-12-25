@@ -4,7 +4,7 @@ import { IconSunrise, IconSunset } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Icon, Text, tileSpan, Title } from '@/shared/ds';
+import { Icon, Text, tileSpan, Title, useDropsWhenCut } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { clampPercent } from '@/lib/math';
 import { addDays, clockOfMinutes, daysBetween, longDay, weekdayName, weekdayOf } from '@/lib/dates';
@@ -128,9 +128,15 @@ function ClockFace({
   const { rows } = span;
   const seconds = useSeconds(settings.showSeconds && cols >= 2);
   const isRow = rows === 1 && cols >= 3;
-  const big = ([52, 84, 112, 140][Math.min(cols, 4) - 1] ?? 52) * (isRow ? 0.65 : 1);
+  // A tile with less height than its face gives up whole things: the daylight, then the date, then a size of the time.
+  const { ref, level } = useDropsWhenCut<HTMLDivElement>(
+    `${size}/${String(settings.showDate)}/${String(settings.showSeconds)}/${String(daylight !== null)}`,
+    3,
+  );
+  const big =
+    ([52, 84, 112, 140][Math.min(cols, 4) - 1] ?? 52) * (isRow ? 0.65 : 1) * (level >= 3 ? 0.7 : 1);
   const { time, period } = clockWords(now.minutes, settings.hours);
-  const hasDay = settings.showDate && (cols >= 2 || rows >= 2);
+  const hasDay = settings.showDate && (cols >= 2 || rows >= 2) && level < 2;
   const hasMonth = cols >= 3 && rows >= 2 && settings.showDate;
   const year = now.today.slice(0, 4);
   const monthStart = `${now.today.slice(0, 8)}01`;
@@ -144,7 +150,7 @@ function ClockFace({
   const dayOfYear = daysBetween(`${year}-01-01`, now.today) + 1;
   const shortMonthDay = monthAndDay;
   return (
-    <Flex gap="xl" h="100%" wrap="nowrap" align="stretch">
+    <Flex ref={ref} gap="xl" flex={1} mih={0} wrap="nowrap" align="stretch">
       <Flex
         direction={isRow ? 'row' : 'column'}
         gap={isRow ? 'xl' : 'xs'}
@@ -174,17 +180,17 @@ function ClockFace({
             </Text>
           </Stack>
         ) : null}
-        {!hasDay && settings.showDate ? (
+        {!hasDay && settings.showDate && level < 2 ? (
           <Text size="sm" tone="quiet">
             {weekdayName(now.today).slice(0, 3)} {shortMonthDay}
           </Text>
         ) : null}
-        {daylight && isRow ? (
+        {daylight && isRow && level < 1 ? (
           <Box style={{ flex: 1 }}>
             <DaylightBar daylight={daylight} now={now.minutes} hours={settings.hours} />
           </Box>
         ) : null}
-        {daylight && rows >= 2 ? (
+        {daylight && rows >= 2 && level < 1 ? (
           <Box mt="sm" w="100%">
             <DaylightBar daylight={daylight} now={now.minutes} hours={settings.hours} />
           </Box>
