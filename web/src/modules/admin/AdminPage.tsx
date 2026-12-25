@@ -16,6 +16,7 @@ import { ScreensAdmin } from './ScreensAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
 import { VersionLine } from './VersionLine';
 import { VisibilityAdmin } from './VisibilityAdmin';
+import classes from './AdminPage.module.css';
 
 /**
 The household and the family come first: every other section asks "who".
@@ -150,6 +151,7 @@ export function AdminPage() {
                 onClick={menu.toggle}
                 hiddenFrom="sm"
                 size="sm"
+                className={classes['burger']}
                 aria-label="Menu"
               />
               <Title order={1} fz={{ base: 'md', sm: 'lg' }} textWrap="nowrap">
@@ -172,6 +174,7 @@ export function AdminPage() {
                 to={`/admin/${section.path}`}
                 label={section.label}
                 active={pathname === `/admin/${section.path}`}
+                className={classes['navLink']}
                 onClick={menu.close}
               />
             ))}

@@ -1,0 +1,11 @@
+/* A section link and the menu button are a finger's height on a touch screen, compact under a mouse. */
+@media (pointer: coarse) {
+  .navLink {
+    min-height: var(--wall-touch);
+  }
+
+  .burger {
+    min-width: var(--wall-touch);
+    min-height: var(--wall-touch);
+  }
+}
