@@ -3,7 +3,7 @@ import { useConnectionsSaid } from './useConnections';
 /**
 Whether this browser can open a microphone: a secure page with `getUserMedia`.
 */
-export function canOpenMicrophone(): boolean {
+function canOpenMicrophone(): boolean {
   return (
     typeof window !== 'undefined' &&
     globalThis.isSecureContext &&

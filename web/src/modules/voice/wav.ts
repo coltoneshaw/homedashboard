@@ -72,7 +72,7 @@ export const QUIET_MS = 1200;
 /**
 The level (RMS, 0 to 1) under which the microphone counts as quiet.
 */
-export const QUIET_LEVEL = 0.015;
+const QUIET_LEVEL = 0.015;
 
 /**
 Decides, level by level, when the speaker has stopped: after a level above `QUIET_LEVEL` has been
