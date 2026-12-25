@@ -2,163 +2,169 @@ package example_test
 
 import (
 	"net/http"
-	"slices"
+	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
-	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/example"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// twins is two copies of the server over one database, each with its example
-// service, which have not started yet.
-func twins(t *testing.T) (a, b *apitest.Env, sa, sb *example.Service) {
-	t.Helper()
-	var svcs []*example.Service
-	a = moduletest.New(t, apitest.WithModules(func(deps home.Deps) []modules.Module {
-		svc := example.New(deps)
-		svcs = append(svcs, svc)
-		return []modules.Module{{ID: example.ID, Name: "Plants", About: "Which plants want water.", Services: []any{svc}}}
-	}))
-	b = a.Twin(t)
-	if len(svcs) != 2 {
-		t.Fatalf("%d services built for two copies", len(svcs))
-	}
-	return a, b, svcs[0], svcs[1]
-}
+// Two copies of the server over one database: what the shared database makes
+// exact, whichever copy asks.
 
-func plantNames(t *testing.T, env *apitest.Env) map[string]bool {
-	t.Helper()
-	resp := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/plants", nil)
-	apitest.WantStatus(t, resp, http.StatusOK)
-	got := map[string]bool{}
-	for _, p := range apitest.Decode[example.PlantList](t, resp).Plants {
-		got[p.Name] = true
-	}
-	return got
-}
-
-// The plants are rows, not memory: a plant added on one copy of the server is
-// on the other, a watering and an owner too, and a name is added once however
-// many copies are asked at the same time.
-func TestAPlantAddedOnOneCopyIsThereOnTheOther(t *testing.T) {
+func TestTwoCopiesDoNotReadTheSameSystemAtOnce(t *testing.T) {
 	t.Parallel()
-	a, b, _, _ := twins(t)
-	for _, env := range []*apitest.Env{a, b} {
-		if err := env.Modules.Start(t.Context()); err != nil {
-			t.Fatal(err)
+	var asked atomic.Int64
+	var armed atomic.Bool
+	arrived, release := make(chan struct{}), make(chan struct{})
+	almanac := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		if armed.CompareAndSwap(true, false) {
+			close(arrived)
+			<-release
 		}
-	}
-	apitest.WantStatus(t, apitest.Do(t, a.AsDevice(t), http.MethodPost, "/api/v1/plants",
-		map[string]any{"name": "Cactus", "isParentsOnly": false}), http.StatusCreated)
-	if got := plantNames(t, b); !got["Cactus"] || len(got) != 4 {
-		t.Fatalf("the other copy lists %v after a plant was added here", got)
-	}
-	// The same name asked of the other copy is refused, not added twice.
-	apitest.WantStatus(t, apitest.Do(t, b.AsDevice(t), http.MethodPost, "/api/v1/plants",
-		map[string]any{"name": "Cactus", "isParentsOnly": false}), http.StatusConflict)
+		_, _ = w.Write([]byte(`{"tip":"Water in the morning."}`))
+	}))
+	t.Cleanup(almanac.Close)
 
-	// An owner set on one copy is read on the other (a kid's own plant is not
-	// the family's to water).
-	wren := a.Person(t, "Wren").ID
-	apitest.WantStatus(t, apitest.Do(t, a.AsParentWithPIN(t), http.MethodPut, "/api/v1/plants/Cactus/owner",
-		map[string]int64{"ownerId": wren}), http.StatusOK)
-	apitest.WantStatus(t, apitest.Do(t, b.AsPerson(t, a.Person(t, "Fi").ID), http.MethodPut, "/api/v1/plants/Cactus/watered", nil),
-		http.StatusForbidden)
-	apitest.WantStatus(t, apitest.Do(t, b.AsPerson(t, wren), http.MethodPut, "/api/v1/plants/Cactus/watered", nil), http.StatusOK)
+	a := moduletest.New(t,
+		apitest.WithModules(func(deps home.Deps) []modules.Module {
+			return []modules.Module{{ID: example.ID, Name: "Plants", About: "Which plants want water.", Services: []any{example.New(deps)}}}
+		}),
+		apitest.WithSecrets(map[string]map[string]string{example.Almanac: {"TOKEN": "sesame"}}))
+	b := a.Twin(t)
+	apitest.WantStatus(t, apitest.Do(t, a.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
+		wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}}), http.StatusOK)
+
+	before := asked.Load()
+	armed.Store(true)
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		resp := apitest.Do(t, a.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+	})
+	<-arrived // A is inside the almanac's answer, holding the system.
+
+	// B is asked to read the same system now. It does not reach it.
+	// Its answer is 200 with the integration as stored: the running copy's
+	// result shows when the list is read again. (The same skip happens to the
+	// resync after a parent changes an address and to the first sync after
+	// authorizing, when another copy's timer run holds the lock.)
+	apitest.WantStatus(t, apitest.Do(t, b.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil), http.StatusOK)
+	if got := asked.Load() - before; got != 1 {
+		t.Fatalf("the almanac was asked %d times while A held it, want 1", got)
+	}
+	close(release)
+	wg.Wait()
+
+	// Once A is done, B may read it. Postgres frees the lock a moment after
+	// A's connection closes, so B asks again until it gets through.
+	deadline := time.Now().Add(10 * time.Second)
+	for asked.Load()-before < 2 {
+		if time.Now().After(deadline) {
+			t.Fatalf("after A finished the almanac was asked %d times, want 2", asked.Load()-before)
+		}
+		apitest.Do(t, b.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil)
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
-// A copy starting changes none of the rows that are there: not the time a
-// plant was watered, not who looks after it, not the days it was watered on.
-// A watering made on one copy is read on the other, and two copies starting
-// at the same moment add each starting plant once.
-func TestAStartOnOneCopyUndoesNothingDoneOnTheOther(t *testing.T) {
+func TestTwoCopiesSayTheDayChangedOnce(t *testing.T) {
 	t.Parallel()
-	a, b, sa, sb := twins(t)
-	ctx := t.Context()
-	if err := sa.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	// Water Fern a day on, on copy A, and give it an owner.
-	a.Clock.Advance(24 * time.Hour)
-	wren := a.Person(t, "Wren").ID
-	apitest.WantStatus(t, apitest.Do(t, a.AsParentWithPIN(t), http.MethodPut, "/api/v1/plants/Fern/owner",
-		map[string]int64{"ownerId": wren}), http.StatusOK)
-	apitest.WantStatus(t, apitest.Do(t, a.AsPerson(t, wren), http.MethodPut, "/api/v1/plants/Fern/watered", nil), http.StatusOK)
-	today := a.Clock.Now()
-
-	// Copy B starts after that, and A starts again.
-	if err := sb.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := sa.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	for name, env := range map[string]*apitest.Env{"A": a, "B": b} {
-		resp := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/plants", nil)
-		apitest.WantStatus(t, resp, http.StatusOK)
-		var fern *example.Plant
-		list := apitest.Decode[example.PlantList](t, resp).Plants
-		for i := range list {
-			if list[i].Name == "Fern" {
-				fern = &list[i]
+	a := moduletest.New(t)
+	b := a.Twin(t)
+	day := func(env *apitest.Env) func() error {
+		for _, job := range env.Modules.Jobs() {
+			if job.Name == "day.changed" {
+				return func() error { return job.Run(t.Context()) }
 			}
 		}
-		if len(list) != 3 || fern == nil || !fern.WateredAt.Equal(today) || fern.OwnerID != wren {
-			t.Errorf("copy %s after both started again: %+v, want three plants and Fern watered at %v for Wren", name, list, today)
-		}
+		t.Fatal("no day job")
+		return nil
 	}
+	runA, runB := day(a), day(b)
+	heardA, heardB := a.Published(t), b.Published(t)
 
-	// The watering is a day B can read as well (the offer reads the rows).
-	local, err := home.LocalNow(ctx, b.Modules.Deps())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, svc := range map[string]*example.Service{"A": sa, "B": sb} {
-		offers := svc.GoalOffers()
-		got, err := offers[0].Read(ctx, home.GoalAsk{
-			Picked: home.GoalPicked{"plant": {"Fern"}}, People: []int64{0}, From: local.Today.AddDays(-3), To: local.Today,
-		})
-		if err != nil {
+	// The first runs only remember the date.
+	for _, run := range []func() error{runA, runB} {
+		if err := run(); err != nil {
 			t.Fatal(err)
 		}
-		days := make([]dates.Date, 0, len(got.Readings))
-		for _, r := range got.Readings {
-			days = append(days, r.On)
-		}
-		if !slices.Equal(days, []dates.Date{local.Today}) {
-			t.Errorf("copy %s reads the waterings %v, want %v", name, days, local.Today)
-		}
+	}
+	if got := len(heardA()) + len(heardB()); got != 0 {
+		t.Fatalf("the first runs published %d times", got)
+	}
+
+	// Midnight: both copies' jobs run at the same moment (an old leader and
+	// a new one), and exactly one says so.
+	a.Clock.Advance(24 * time.Hour)
+	var wg sync.WaitGroup
+	for _, run := range []func() error{runA, runB} {
+		wg.Go(func() {
+			if err := run(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if got := len(heardA()) + len(heardB()); got != 1 {
+		t.Fatalf("the day changing was published %d times, want 1", got)
 	}
 }
 
-// Two copies starting at the same moment, on an empty database, add each of
-// the starting plants once and neither fails.
-func TestTwoCopiesStartingAtOnceAddThePlantsOnce(t *testing.T) {
+// A screen on either copy hears the day change once: the copy that said it
+// hears its own, the other hears the one the bridge brought, and nothing is
+// said again. Heard counts both kinds, so this holds what a household sees.
+func TestEachCopyHearsTheDayChangeExactlyOnce(t *testing.T) {
 	t.Parallel()
-	a, _, sa, sb := twins(t)
-	var wg sync.WaitGroup
-	errs := make([]error, 2)
-	for i, svc := range []*example.Service{sa, sb} {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			errs[i] = svc.Start(t.Context())
-		}()
+	a := moduletest.New(t)
+	b := a.Twin(t)
+	run := func(env *apitest.Env) func() error {
+		for _, job := range env.Modules.Jobs() {
+			if job.Name == "day.changed" {
+				return func() error { return job.Run(t.Context()) }
+			}
+		}
+		t.Fatal("no day job")
+		return nil
 	}
-	wg.Wait()
-	for i, err := range errs {
-		if err != nil {
-			t.Errorf("copy %d: %v", i, err)
+	runA, runB := run(a), run(b)
+	onA, onB := a.Heard(t), b.Heard(t)
+	for _, r := range []func() error{runA, runB} {
+		if err := r(); err != nil {
+			t.Fatal(err)
 		}
 	}
-	if got := plantNames(t, a); len(got) != 3 || !got["Fern"] || !got["Basil"] || !got["Fig"] {
-		t.Errorf("after two starts at once: %v, want Fern, Basil and Fig once each", got)
+	a.Clock.Advance(24 * time.Hour)
+	var wg sync.WaitGroup
+	for _, r := range []func() error{runA, runB} {
+		wg.Go(func() {
+			if err := r(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+
+	// Collect for long enough for a wrong second delivery to land.
+	var gotA, gotB []string
+	deadline := time.Now().Add(5 * time.Second)
+	for (len(gotA) == 0 || len(gotB) == 0) && time.Now().Before(deadline) {
+		gotA = append(gotA, onA()...)
+		gotB = append(gotB, onB()...)
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(500 * time.Millisecond)
+	gotA = append(gotA, onA()...)
+	gotB = append(gotB, onB()...)
+	if len(gotA) != 1 || len(gotB) != 1 {
+		t.Fatalf("the day change reached a screen on A %d times (%v) and on B %d times (%v), want once each", len(gotA), gotA, len(gotB), gotB)
 	}
 }

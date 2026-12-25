@@ -69,6 +69,17 @@ func init() {
 	})
 }
 
+func init() {
+	registerRoundTrip("97_fitness_other", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, counts_toward_plan)
+			OVERRIDING SYSTEM VALUE
+			VALUES (9007, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-21', 'other', 'Yoga', NULL, 2700, $1, TRUE),
+			       (9008, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-22', 'other', 'Swim', NULL, 1800, $1, FALSE)`, foundationAt)
+	})
+}
+
 func TestFitnessSchemaRefusesBadRows(t *testing.T) {
 	t.Parallel()
 	db := storetest.Open(t)
@@ -114,6 +125,12 @@ func TestFitnessSchemaRefusesBadRows(t *testing.T) {
 		{"a regular exercise of 21 sets", `INSERT INTO fitness_regular_lifts (regular_id, position, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb) VALUES (11, 1, 'Squat', 21, 5, NULL, 100, 50)`},
 		{"a plan day naming another person's regular", `INSERT INTO fitness_plan_days (person_id, weekday, kind, regular_id) VALUES ((SELECT id FROM people ORDER BY id DESC LIMIT 1), 3, 'run', 10)`},
 		{"a workout naming another person's regular", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, regular_id) VALUES ((SELECT id FROM people ORDER BY id DESC LIMIT 1), '2026-12-15', 'run', '', 100, 600, now(), 10)`},
+		{"an other with no minutes", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'other', 'Yoga', NULL, NULL, now())`},
+		{"an other with miles", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'other', 'Yoga', 100, 600, now())`},
+		{"an other with no name", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'other', '', NULL, 600, now())`},
+		{"an other naming a regular", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, regular_id) VALUES (` + person + `, '2026-12-15', 'other', 'Yoga', NULL, 600, now(), 10)`},
+		{"a run that counts toward the plan", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, counts_toward_plan) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), TRUE)`},
+		{"a lift that counts toward the plan", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, counts_toward_plan) VALUES (` + person + `, '2026-12-15', 'lift', '', NULL, NULL, now(), TRUE)`},
 		{"a split of mile 0", `INSERT INTO fitness_splits (workout_id, mile, seconds) VALUES (1, 0, 600)`},
 		{"a set of no reps", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, 'Squat', 1, 0, 100)`},
 		{"a set of a negative weight", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, 'Squat', 1, 5, -1)`},

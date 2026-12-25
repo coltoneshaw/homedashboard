@@ -1,8 +1,18 @@
-import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { MoreForParentsLine, useFamily, useFrame, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import type { Goal, GoalRollup } from '@/lib/wire';
-import { Badge, countOf, Figure, MoreLine, Text, Title, pick, useFitting } from '@/shared/ds';
+import {
+  Badge,
+  countOf,
+  Figure,
+  MoreLine,
+  PressRow,
+  Text,
+  Title,
+  pick,
+  useFitting,
+} from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useGoalList } from './api/useGoalList';
 import { GOAL_SHEET } from './goalsBoard';
@@ -68,7 +78,8 @@ function GoalRow({
     </Stack>
   );
   const row = onOpen ? (
-    <UnstyledButton
+    <PressRow
+      isTall
       className={pick(classes, 'row')}
       aria-label={`Open ${goal.title}`}
       onClick={() => {
@@ -76,7 +87,7 @@ function GoalRow({
       }}
     >
       {text}
-    </UnstyledButton>
+    </PressRow>
   ) : (
     <Box className={pick(classes, 'row')}>{text}</Box>
   );

@@ -660,7 +660,7 @@ func TestDeleteGoal(t *testing.T) {
 		},
 		{"a goal kept for the parents is not there for a kid", func(t *testing.T) goals.MadeGoal {
 			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
-			w.forParents(t, goals.GoalThing(g.Goal.ID))
+			w.forParents(t, goals.GoalThing(g.Goal.SeriesID))
 			return g
 		}, func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, http.StatusNotFound, "", true},
 		{
@@ -686,7 +686,7 @@ func TestDeleteGoal(t *testing.T) {
 		{"a hidden goal with an entry is 404, not 409", func(t *testing.T) goals.MadeGoal {
 			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
 			entryOn(t, g)
-			w.forParents(t, goals.GoalThing(g.Goal.ID))
+			w.forParents(t, goals.GoalThing(g.Goal.SeriesID))
 			return g
 		}, func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, http.StatusNotFound, "", true},
 	} {
@@ -718,7 +718,7 @@ func TestDeleteGoal(t *testing.T) {
 	}
 	t.Run("an unknown goal and a hidden one answer the same", func(t *testing.T) {
 		hidden := goals.AHabit(t, w.db, goals.PlacedIn(box))
-		w.forParents(t, goals.GoalThing(hidden.Goal.ID))
+		w.forParents(t, goals.GoalThing(hidden.Goal.SeriesID))
 		kid := w.env.AsPerson(t, w.fi.ID)
 		unknown := apitest.Decode[apitest.Problem](t, send(t, kid, http.MethodDelete, path(999999), nil))
 		seen := apitest.Decode[apitest.Problem](t, send(t, kid, http.MethodDelete, path(hidden.Goal.ID), nil))

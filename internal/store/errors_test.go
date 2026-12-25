@@ -32,7 +32,9 @@ func TestSchemaRefusalsBecomeStoreErrors(t *testing.T) {
 	}{
 		{"check", `INSERT INTO people (name, initial, color, role) VALUES ('X', 'X', $1, 'parent')`, []any{"red"}, store.ErrInvalid, "", ""},
 		{"not null", `INSERT INTO people (name, initial, color, role) VALUES ('Y', 'Y', NULL, 'parent')`, nil, nil, "SQLSTATE 23502", ""},
-		{"unique", `INSERT INTO people (name, initial, color, role) VALUES ('Ada', 'A', '#000001', 'parent')`, nil, store.ErrConflict, "", ""},
+		{"name taken", `INSERT INTO people (name, initial, color, role) VALUES ('Ada', 'A', '#000001', 'parent')`, nil, store.ErrPersonNameTaken, "", ""},
+		{"unique", `INSERT INTO people (name, initial, color, role, sso_subject) VALUES ('Bea', 'B', '#000003', 'parent', 'sub-1'), ('Cy', 'C', '#000004', 'parent', 'sub-1')`, nil, store.ErrConflict, "", ""},
+		{"screen name taken", `INSERT INTO devices (name, kind, token_hash) VALUES ('Hall', 'wall', 'h1'), ('Hall', 'wall', 'h2')`, nil, store.ErrDeviceNameTaken, "", ""},
 		{"color taken", `INSERT INTO people (name, initial, color, role) VALUES ('Zed', 'Z', $1, 'parent')`, []any{colorOf("Ada")}, store.ErrColorTaken, "", ""},
 		{"data exception", `SELECT 1/0`, nil, nil, "SQLSTATE 22012", "division by zero"},
 		{"invalid input quotes no value", `SELECT $1::text::int`, []any{"hunter2-secret"}, nil, "SQLSTATE 22P02", "hunter2-secret"},

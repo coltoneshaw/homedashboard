@@ -116,6 +116,7 @@ func listContainers(ctx context.Context, q store.Querier) ([]containerRow, error
 type goalRow struct {
 	ID          int64
 	ContainerID int64
+	SeriesID    int64 // set when the goal is read; insertGoal makes or finds it
 	Title       string
 	ShortTitle  string
 	Why         string
@@ -153,7 +154,7 @@ type goalRow struct {
 	UpdatedAt       time.Time
 }
 
-const goalColumns = `id, container_id, title, short_title, why,
+const goalColumns = `id, container_id, series_id, title, short_title, why,
 	type_key, shape, direction, aggregate, counting, steps_ordered, unit_kind, unit_label, decimals, step_milli,
 	frame, start_on, due_on, period, weekdays, rhythm, audience, tracking, is_catch_up,
 	closed_on, outcome, continues_goal_id, continues_kind, streak_from_on, archived_at, created_by_id,
@@ -165,7 +166,7 @@ func scanGoal(row store.Row) (goalRow, error) {
 		direction, aggregate, counting, period, rhythm, outcome, continues *string
 		weekdays                                                           *int
 	)
-	err := row.Scan(&g.ID, &g.ContainerID, &g.Title, &g.ShortTitle, &g.Why,
+	err := row.Scan(&g.ID, &g.ContainerID, &g.SeriesID, &g.Title, &g.ShortTitle, &g.Why,
 		&g.TypeKey, &g.Shape, &direction, &aggregate, &counting, &g.StepsOrdered, &g.UnitKind, &g.UnitLabel,
 		&g.Decimals, &g.StepMilli,
 		&g.Frame, &g.StartOn, &g.DueOn, &period, &weekdays, &rhythm, &g.Audience, &g.Tracking, &g.IsCatchUp,
@@ -183,13 +184,18 @@ func scanGoal(row store.Row) (goalRow, error) {
 // included (the seed and the tests make both). The rules that span its
 // people, tracks and steps are createGoal's (rules.go).
 func insertGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (goalRow, error) {
+	seriesID, containerID, err := seriesFor(ctx, q, g)
+	if err != nil {
+		return goalRow{}, err
+	}
+	g.ContainerID = containerID
 	return store.QueryOne(ctx, q, "insert goal", scanGoal, `
-		INSERT INTO goals (container_id, title, short_title, why,
+		INSERT INTO goals (container_id, series_id, title, short_title, why,
 			type_key, shape, direction, aggregate, counting, steps_ordered, unit_kind, unit_label, decimals, step_milli,
 			frame, start_on, due_on, period, weekdays, rhythm, audience, tracking, is_catch_up,
 			closed_on, outcome, continues_goal_id, continues_kind, streak_from_on, archived_at, created_by_id,
 			created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+		VALUES ($1, $32, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
 			$21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $31)
 		RETURNING `+goalColumns,
 		g.ContainerID, g.Title, g.ShortTitle, g.Why,
@@ -198,7 +204,31 @@ func insertGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (
 		g.Frame, g.StartOn, g.DueOn, orNull(g.Period), maskOrNull(g.Weekdays), orNull(g.Rhythm),
 		g.Audience, g.Tracking, g.IsCatchUp,
 		g.ClosedOn, orNull(g.Outcome), g.ContinuesGoalID, orNull(g.ContinuesKind), g.StreakFromOn, g.ArchivedAt,
-		g.CreatedByID, at)
+		g.CreatedByID, at, seriesID)
+}
+
+// scanID reads a row of one id.
+func scanID(row store.Row) (int64, error) {
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+// seriesFor answers the series a goal about to be written belongs to, and
+// the container it stands in. A goal that continues another is in that
+// goal's series, in the series' container whatever the goal asked for; a
+// goal that continues nothing starts a series of its own in its container.
+func seriesFor(ctx context.Context, q store.Querier, g goalRow) (seriesID, containerID int64, err error) {
+	if g.ContinuesGoalID == nil {
+		seriesID, err = store.QueryOne(ctx, q, "insert goal series", scanID,
+			`INSERT INTO goal_series (container_id) VALUES ($1) RETURNING id`, g.ContainerID)
+		return seriesID, g.ContainerID, err
+	}
+	type place struct{ series, container int64 }
+	p, err := store.QueryOne(ctx, q, "get the series of the goal continued",
+		func(r store.Row) (place, error) { var p place; return p, r.Scan(&p.series, &p.container) },
+		`SELECT series_id, container_id FROM goals WHERE id = $1`, *g.ContinuesGoalID)
+	return p.series, p.container, err
 }
 
 // getGoal reads one goal, closed or archived included. store.ErrNotFound
@@ -264,18 +294,19 @@ type goalLink struct {
 	ContinuesGoalID *int64
 	ContinuesKind   string // "repeat" or "replacement"; "" when it continues nothing
 	ContainerID     int64
+	SeriesID        int64
 	Title           string
 	ArchivedAt      *time.Time
 }
 
-const goalLinkColumns = `id, continues_goal_id, continues_kind, container_id, title, archived_at`
+const goalLinkColumns = `id, continues_goal_id, continues_kind, container_id, series_id, title, archived_at`
 
 func scanGoalLink(row store.Row) (goalLink, error) {
 	var (
 		l    goalLink
 		kind *string
 	)
-	err := row.Scan(&l.ID, &l.ContinuesGoalID, &kind, &l.ContainerID, &l.Title, &l.ArchivedAt)
+	err := row.Scan(&l.ID, &l.ContinuesGoalID, &kind, &l.ContainerID, &l.SeriesID, &l.Title, &l.ArchivedAt)
 	l.ContinuesKind = text(kind)
 	return l, err
 }
@@ -532,18 +563,11 @@ func maskOrNull(mask int) *int {
 // people. store.ErrNotFound when there is no such goal.
 func updateGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (goalRow, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("update goal %d", g.ID), scanGoal, `
-		UPDATE goals SET container_id = $2, title = $3, short_title = $4, why = $5, due_on = $6, rhythm = $7,
-			closed_on = $8, outcome = $9, updated_at = $10
+		UPDATE goals SET title = $2, short_title = $3, why = $4, due_on = $5, rhythm = $6,
+			closed_on = $7, outcome = $8, updated_at = $9
 		WHERE id = $1
 		RETURNING `+goalColumns,
-		g.ID, g.ContainerID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), at)
-}
-
-// moveGoals puts goals in a container.
-func moveGoals(ctx context.Context, q store.Querier, ids []int64, containerID int64, at time.Time) error {
-	return store.Exec(ctx, q, "move goals", `
-		UPDATE goals SET container_id = $2, updated_at = $3 WHERE id = ANY($1) AND container_id <> $2`,
-		ids, containerID, at)
+		g.ID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), at)
 }
 
 // updateTrackTargets writes a track's target and floor.
@@ -573,6 +597,16 @@ func lockGoal(ctx context.Context, q store.Querier, id int64) (goalRow, error) {
 		`SELECT `+goalColumns+` FROM goals WHERE id = $1 FOR UPDATE`, id)
 }
 
+// lockSeries holds a series' row until the transaction ends. A move updates
+// that row and its goals follow, so a write to a goal takes it before the
+// goal's own row: two writes to goals of one series then queue on it, and
+// neither holds a goal the other's move needs.
+func lockSeries(ctx context.Context, q store.Querier, seriesID int64) error {
+	_, err := store.QueryOne(ctx, q, fmt.Sprintf("lock goal series %d", seriesID), scanID,
+		`SELECT id FROM goal_series WHERE id = $1 FOR UPDATE`, seriesID)
+	return err
+}
+
 // lockContainerRead holds the containers against a put away until the
 // transaction ends, and says whether any of them is put away now. Putting
 // one away takes the same locks the other way, so a goal is never made in a
@@ -596,8 +630,22 @@ func lockContainerWrite(ctx context.Context, q store.Querier, id int64) (contain
 // deleteGoal removes a goal and, with it, its tracks, steps and people.
 // store.ErrReferenced when an entry or a goal that continues it holds on to
 // it, store.ErrNotFound when there is none.
+// The series goes with its last goal.
 func deleteGoal(ctx context.Context, q store.Querier, id int64) error {
-	return store.ExecOne(ctx, q, fmt.Sprintf("delete goal %d", id), `DELETE FROM goals WHERE id = $1`, id)
+	seriesID, err := store.QueryOne(ctx, q, fmt.Sprintf("delete goal %d", id), scanID,
+		`DELETE FROM goals WHERE id = $1 RETURNING series_id`, id)
+	if err != nil {
+		return err
+	}
+	return store.Exec(ctx, q, "delete an empty goal series", `
+		DELETE FROM goal_series WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM goals WHERE series_id = $1)`, seriesID)
+}
+
+// moveSeries puts a series in a container. Its goals follow: the foreign key
+// from goals to the series row carries the container to each of them.
+func moveSeries(ctx context.Context, q store.Querier, seriesID, containerID int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("move goal series %d", seriesID), `
+		UPDATE goal_series SET container_id = $2 WHERE id = $1`, seriesID, containerID)
 }
 
 // sourceRow is one goal_sources row: one module's offer bound to one goal.

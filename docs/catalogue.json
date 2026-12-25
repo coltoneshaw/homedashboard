@@ -854,7 +854,8 @@
             "2x3",
             "2x2",
             "1x3",
-            "1x2"
+            "1x2",
+            "2x1"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -872,7 +873,12 @@
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,
-      "admin": [],
+      "admin": [
+        {
+          "path": "things",
+          "label": "Needs a PIN"
+        }
+      ],
       "hasAttention": false
     },
     {
@@ -1650,6 +1656,18 @@
     {
       "id": "idle",
       "name": "Idle photos",
+      "pages": [],
+      "widgets": [],
+      "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
+      "hasMetrics": false,
+      "admin": [],
+      "hasAttention": false
+    },
+    {
+      "id": "speech",
+      "name": "Read to me",
       "pages": [],
       "widgets": [],
       "sheets": [],

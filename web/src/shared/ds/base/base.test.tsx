@@ -103,6 +103,28 @@ describe('the bases', () => {
     expect(screen.getByRole('button', { name: 'One more milk' })).toBeEnabled();
   });
 
+  it.each([
+    { kind: 'float', label: 'Settings for Dinner' },
+    { kind: 'float-danger', label: 'Remove Dinner' },
+  ] as const)(
+    'draws a $kind icon button as a button named by its label',
+    async ({ kind, label }) => {
+      const pressed: string[] = [];
+      renderUi(
+        <IconButton
+          kind={kind}
+          icon={IconLock}
+          label={label}
+          onClick={() => {
+            pressed.push(label);
+          }}
+        />,
+      );
+      await userEvent.click(screen.getByRole('button', { name: label }));
+      expect(pressed).toEqual([label]);
+    },
+  );
+
   it('passes over an icon that is decoration and names one that stands alone', () => {
     renderUi(
       <>
@@ -570,13 +592,13 @@ describe('the bases', () => {
       const kitchen = screen.getByRole('group', { name: 'Kitchen' });
       expect(
         within(kitchen)
-          .getAllByRole('button')
+          .getAllByRole('checkbox')
           .map((each) => each.textContent),
       ).toEqual(['Fig', 'Basil']);
       expect(screen.getByRole('group', { name: 'Porch' })).toHaveTextContent('Fern');
-      await userEvent.click(screen.getByRole('button', { name: 'Fern' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Fig' }));
-      expect(screen.getByRole('button', { name: 'Fig' })).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Fern' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Fig' }));
+      expect(screen.getByRole('checkbox', { name: 'Fig' })).toHaveAttribute('aria-checked', 'true');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(onSubmit).toHaveBeenCalledWith({ picks: ['fig', 'fern'] });
     });
@@ -594,10 +616,10 @@ describe('the bases', () => {
       renderUi(<Sample start={[]} onSubmit={onSubmit} />);
       for (const option of ['Loose one', 'Fig', 'Basil', 'Fern']) {
         await userEvent.tab();
-        expect(screen.getByRole('button', { name: option })).toHaveFocus();
+        expect(screen.getByRole('checkbox', { name: option })).toHaveFocus();
         await userEvent.keyboard(' ');
-        expect(screen.getByRole('button', { name: option })).toHaveAttribute(
-          'aria-pressed',
+        expect(screen.getByRole('checkbox', { name: option })).toHaveAttribute(
+          'aria-checked',
           'true',
         );
       }
@@ -606,7 +628,7 @@ describe('the bases', () => {
     it('drops a value that is no longer offered', async () => {
       const onSubmit = vi.fn();
       renderUi(<Sample start={['gone', 'fig']} onSubmit={onSubmit} />);
-      await userEvent.click(screen.getByRole('button', { name: 'Fern' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Fern' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(onSubmit).toHaveBeenCalledWith({ picks: ['fig', 'fern'] });
     });
@@ -708,14 +730,14 @@ describe('Form busy', () => {
     { isBusy: true, isEnabled: false },
     { isBusy: false, isEnabled: true },
   ])('has Save and Cancel enabled: $isEnabled when busy is $isBusy', ({ isBusy, isEnabled }) => {
-    const cancelled = vi.fn();
+    const canceled = vi.fn();
     renderUi(
       <Form
         fields={[{ kind: 'text', key: 'name', label: 'Name' }]}
         value={{ name: 'a' }}
         onChange={vi.fn()}
         onSubmit={vi.fn()}
-        onCancel={cancelled}
+        onCancel={canceled}
         isBusy={isBusy}
       />,
     );

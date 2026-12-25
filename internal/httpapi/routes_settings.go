@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
+	"unicode"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -31,11 +33,12 @@ type settingsOutput struct {
 // the household's exact place is not for every signed-in screen.
 func toWireSettings(st store.Settings, withPlace bool) wire.Settings {
 	w := wire.Settings{
-		Timezone:     st.Timezone,
-		ResetWeekday: st.ResetWeekday,
-		DinnerTime:   st.DinnerTime.String(),
-		IdleSeconds:  st.IdleSeconds,
-		PlaceSet:     st.Latitude != nil && st.Longitude != nil,
+		Timezone:      st.Timezone,
+		HouseholdName: st.HouseholdName,
+		ResetWeekday:  st.ResetWeekday,
+		DinnerTime:    st.DinnerTime.String(),
+		IdleSeconds:   st.IdleSeconds,
+		PlaceSet:      st.Latitude != nil && st.Longitude != nil,
 	}
 	if withPlace {
 		w.Latitude, w.Longitude = st.Latitude, st.Longitude
@@ -65,6 +68,15 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 	if in.Body.ClearPlace && in.Body.Latitude != nil {
 		return nil, kit.Fail(ctx, s.log, kit.Invalid("clearPlace cannot be sent with a latitude and longitude"))
 	}
+	var name *string
+	if in.Body.HouseholdName != nil {
+		cleaned, err := cleanHouseholdName(*in.Body.HouseholdName)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		name = &cleaned
+	}
+	var renamed bool
 	st, err := s.db.SettingsChange(ctx, func(cur store.Settings) (store.SettingsParams, error) {
 		// A field left out is kept as it is.
 		p := store.SettingsParams{
@@ -74,6 +86,20 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 			IdleSeconds:  cur.IdleSeconds,
 			Latitude:     cur.Latitude,
 			Longitude:    cur.Longitude,
+
+			HouseholdName:  cur.HouseholdName,
+			OnboardingStep: cur.OnboardingStep,
+		}
+		if in.Body.OnboardingStep != nil {
+			next := *in.Body.OnboardingStep
+			if cur.OnboardingStep == store.OnboardingDone && next != store.OnboardingDone {
+				return store.SettingsParams{}, kit.RefuseAs("onboarding_done", "Setup is finished and stays finished.")
+			}
+			p.OnboardingStep = next
+		}
+		if name != nil {
+			p.HouseholdName = *name
+			renamed = *name != cur.HouseholdName
 		}
 		if in.Body.Timezone != nil {
 			p.Timezone = *in.Body.Timezone
@@ -106,7 +132,57 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 		}
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	if renamed {
+		s.recordHouseholdName(ctx, st.HouseholdName)
+	}
 	return &settingsOutput{Body: toWireSettings(st, true)}, nil
+}
+
+// householdNameMax is the longest household name, in characters.
+const householdNameMax = 40
+
+// cleanHouseholdName is a name as a person reads it: one line, outer spaces
+// cut, runs of spaces made one. A tab or a line break is a space; hidden marks
+// are dropped, and the spaces are squeezed again after, so a lone hidden mark
+// between two spaces leaves one. Nothing (or only spaces) clears the name. A
+// name with no letter or digit in it, such as "---", is refused, and so is
+// one longer than 40 characters after cleaning.
+func cleanHouseholdName(raw string) (string, error) {
+	name := strings.Join(strings.Fields(kit.PlainText(strings.Join(strings.Fields(raw), " "))), " ")
+	if name == "" {
+		return "", nil
+	}
+	if !strings.ContainsFunc(name, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
+		return "", householdNameInvalid("The household name needs a letter or a number.", name)
+	}
+	if len([]rune(name)) > householdNameMax {
+		return "", householdNameInvalid("The household name is 40 characters at most.", name)
+	}
+	return name, nil
+}
+
+// householdNameInvalid is the 422 for a household name, with the field named
+// (errors[].location is body.householdName) so a screen can mark the field
+// without reading the sentence. The same answer from every route that takes
+// the name.
+func householdNameInvalid(sentence, value string) error {
+	return huma.Error422UnprocessableEntity(sentence, &huma.ErrorDetail{
+		Message: sentence, Location: "body.householdName", Value: value,
+	})
+}
+
+// recordHouseholdName writes one line into Admin's log when the name changed.
+func (s *Server) recordHouseholdName(ctx context.Context, name string) {
+	title := "Household name set to " + name
+	if name == "" {
+		title = "Household name cleared"
+	}
+	err := kit.Record(context.WithoutCancel(ctx), s.home, kit.Entry{
+		Source: kit.SourceAPI, Module: platformModule, Kind: "household_name", Title: title,
+	})
+	if err != nil {
+		kit.Log(ctx, s.log).Error("could not write the household name into the log", "error", err)
+	}
 }
 
 // settingsTopics are what a change to the place or the zone tells: the

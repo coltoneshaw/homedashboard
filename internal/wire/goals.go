@@ -264,8 +264,9 @@ type GoalContainerRef struct {
 // Goal is one goal as its reader may see it, scored for today.
 type Goal struct {
 	ID int64 `json:"id"`
-	// SeriesID is the first goal of the run of goals this one repeats or
-	// replaced: what a tile is keyed by, and the goal's thing in Admin,
+	// SeriesID is the run of goals this one repeats or replaced, which has
+	// an id of its own (for a series that began before it did, the first
+	// goal's id): what a tile is keyed by, and the goal's thing in Admin,
 	// Visibility.
 	SeriesID int64 `json:"seriesId"`
 	// ContainerID is left out when the reader may not see the goal's

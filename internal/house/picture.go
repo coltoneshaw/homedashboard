@@ -233,9 +233,8 @@ func (s *Service) Stop(context.Context) error {
 // Assistant in any way: its address, its token, or taking the connection
 // away. A fetch that was running does not keep its picture either. It is
 // told the key and nothing more, and clears whatever the module's switch.
-// It does so in this process only: another copy of the server keeps what it
-// has until it expires (10 seconds). That is work for the several-copies
-// goal (issue 266).
+// Every copy of the server is told (kit.Changed carries it over the bus), so
+// each drops its own pictures.
 func (s *Service) IntegrationChanged(_ context.Context, key string) {
 	if key == Key {
 		s.forgetPictures(nil)

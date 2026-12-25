@@ -68,6 +68,7 @@ func TestTheSeedLooksLikeRealTraining(t *testing.T) {
 	}
 	now := apitest.Now.Format("2006-01-02")
 	withRegular := 0
+	others, counting := 0, 0
 	notes, timed := 0, 0
 	for _, w := range history.Workouts {
 		if w.Note != "" {
@@ -76,6 +77,15 @@ func TestTheSeedLooksLikeRealTraining(t *testing.T) {
 		if w.RegularID != nil {
 			withRegular++
 		}
+		if w.Kind == "other" {
+			others++
+			if w.CountsTowardPlan {
+				counting++
+			}
+			if w.Title == "" || w.Minutes == nil || *w.Minutes < 1 || w.HundredthMiles != nil {
+				t.Errorf("a seeded other session that is not whole: %+v", w)
+			}
+		}
 		for _, l := range detailOf(t, parent, w.ID).Lifts {
 			for _, st := range l.Sets {
 				if st.Seconds > 0 {
@@ -83,6 +93,9 @@ func TestTheSeedLooksLikeRealTraining(t *testing.T) {
 				}
 			}
 		}
+	}
+	if others < 2 || counting != 1 {
+		t.Errorf("the seed has %d other sessions, %d counting toward the plan, want two, one of them counting", others, counting)
 	}
 	if withRegular == 0 {
 		t.Error("no seeded workout says which regular it came from")

@@ -31,6 +31,11 @@ const (
 	sentenceRun       = "A run needs a distance and a time."
 	sentenceSplit     = "A mile is between 1 second and 2 hours."
 	sentenceSplits    = "There are more miles than the run went."
+	sentenceMinutes   = "Only an other session has minutes."
+	sentenceOther     = "An other session is a name and minutes."
+	sentenceOtherName = "An other session needs a name."
+	sentenceOtherMins = "An other session needs its minutes."
+	sentenceCounts    = "Only an other session can count toward the plan."
 	sentenceRunLifts  = "A run has no lifts."
 	sentenceLift      = "A lift needs at least one exercise."
 	sentenceLiftRun   = "A lift has no distance, time or miles."
@@ -87,7 +92,14 @@ func (s *Service) Routes(api huma.API) {
 
 // toWire is a workout as a list shows it.
 func toWire(w workout) wire.FitnessWorkout {
-	out := wire.FitnessWorkout{ID: w.ID, PersonID: w.PersonID, Day: w.Day.String(), Kind: w.Kind, Title: w.Title, Note: w.Note, RegularID: w.RegularID, IsFromStrava: w.FromStrava}
+	out := wire.FitnessWorkout{ID: w.ID, PersonID: w.PersonID, Day: w.Day.String(), Kind: w.Kind, Title: w.Title, Note: w.Note, RegularID: w.RegularID, IsFromStrava: w.FromStrava, CountsTowardPlan: w.CountsTowardPlan}
+	if w.Kind == kindOther {
+		if w.Seconds != nil {
+			minutes := *w.Seconds / 60
+			out.Minutes = &minutes
+		}
+		return out
+	}
 	if w.Kind == kindRun && w.HundredthMiles != nil && w.Seconds != nil {
 		pace := paceSeconds(*w.HundredthMiles, *w.Seconds)
 		out.HundredthMiles, out.Seconds, out.PaceSeconds = w.HundredthMiles, w.Seconds, &pace
@@ -285,43 +297,40 @@ func (s *Service) strength(ctx context.Context, in *strengthInput) (*strengthOut
 	if err != nil {
 		return fail(err)
 	}
-	var only *int64
+	ids := peopleIDs(people)
 	if id, ok := in.Person(); ok {
 		if !canSee(people, id) {
 			return fail(fmt.Errorf("fitness: strength of %d: %w", id, store.ErrNotFound))
 		}
-		only = &id
+		ids = []int64{id}
 	}
-	rows, err := listStrength(ctx, s.deps.DB, only)
+	bests, err := listStrength(ctx, s.deps.DB, ids)
 	if err != nil {
 		return fail(fmt.Errorf("fitness: strength: %w", err))
 	}
-	sessions, err := listLiftSessions(ctx, s.deps.DB, only)
+	sessions, err := listLiftSessions(ctx, s.deps.DB, ids, nil, recentSessions)
 	if err != nil {
 		return fail(fmt.Errorf("fitness: strength: %w", err))
 	}
-	regulars, err := listRegulars(ctx, s.deps.DB, only)
+	regulars, err := listRegulars(ctx, s.deps.DB, ids)
 	if err != nil {
 		return fail(fmt.Errorf("fitness: strength: %w", err))
 	}
 	out := wire.FitnessStrengthList{Lifts: []wire.FitnessStrength{}, IsKept: sight.Kept()}
-	for _, r := range rows {
-		if !canSee(people, r.PersonID) {
+	for _, r := range bests {
+		mine := sessions[r.PersonID][r.Key]
+		last := lastSession(mine)
+		if last == nil {
 			continue
 		}
-		mine := sessions[r.PersonID][liftKey(r.Lift)]
-		planned := plannedLift(regulars, r.PersonID, r.Lift)
-		var last *liftSession
-		if len(mine) > 0 {
-			last = &mine[len(mine)-1]
-		}
+		planned := plannedLift(regulars, r.PersonID, r.Key)
 		next, _ := nextWeight(planned, last)
-		step := stepFor(r.Lift)
+		step := stepFor(r.Key)
 		if planned != nil {
 			step = planned.StepLb
 		}
 		out.Lifts = append(out.Lifts, wire.FitnessStrength{
-			PersonID: r.PersonID, Lift: r.Lift, BestTenthPound: r.Best, LastTenthPound: r.Last, LastDay: r.LastDay.String(),
+			PersonID: r.PersonID, Lift: last.Name, BestTenthPound: r.Best, LastTenthPound: topWeight(last.Sets), LastDay: last.Day.String(),
 			Recent: recentOf(mine), NextTenthPound: next, StepTenthPound: step,
 		})
 	}
@@ -372,8 +381,11 @@ func (s *Service) log(ctx context.Context, in *logInput) (*logOutput, error) {
 		return fail(regularGone(n, fmt.Errorf("fitness: log: %w", err)))
 	}
 	title := "Logged a lift"
-	if w.Kind == kindRun {
+	switch w.Kind {
+	case kindRun:
 		title = "Logged a run"
+	case kindOther:
+		title = "Logged an other session, " + w.Title
 	}
 	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "logged", Title: title, Thing: personThing(w.PersonID)})
 	out, err := s.detail(ctx, w)
@@ -407,7 +419,25 @@ func checkedWorkout(in wire.FitnessWorkoutInput, today dates.Date, noLifts bool)
 	// The wire holds the length of what was typed, and cleaning only takes
 	// characters away, so a cleaned title and name never grow past it.
 	n := newWorkout{PersonID: in.PersonID, Day: day, Kind: in.Kind, Title: plainText(in.Title), Note: plainText(in.Note), Source: sourceHand}
+	if in.CountsTowardPlan && in.Kind != kindOther {
+		return newWorkout{}, kit.Invalid(sentenceCounts)
+	}
+	if in.Minutes != 0 && in.Kind != kindOther {
+		return newWorkout{}, kit.Invalid(sentenceMinutes)
+	}
 	switch in.Kind {
+	case kindOther:
+		if in.HundredthMiles != 0 || in.Seconds != 0 || len(in.Splits) > 0 || len(in.Lifts) > 0 || in.RegularID != nil {
+			return newWorkout{}, kit.Invalid(sentenceOther)
+		}
+		if n.Title == "" {
+			return newWorkout{}, kit.Invalid(sentenceOtherName)
+		}
+		if in.Minutes < 1 {
+			return newWorkout{}, kit.Invalid(sentenceOtherMins)
+		}
+		secs := in.Minutes * 60
+		n.Seconds, n.CountsTowardPlan = &secs, in.CountsTowardPlan
 	case kindRun:
 		if in.HundredthMiles < 1 || in.Seconds < 1 {
 			return newWorkout{}, kit.Invalid(sentenceRun)
@@ -476,7 +506,7 @@ func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
 	b := in.Body
 	n, err := checkedWorkout(wire.FitnessWorkoutInput{
 		PersonID: w.PersonID, Day: b.Day, Kind: w.Kind, Title: b.Title, HundredthMiles: b.HundredthMiles,
-		Seconds: b.Seconds, Splits: b.Splits, Lifts: b.Lifts, Note: b.Note,
+		Seconds: b.Seconds, Splits: b.Splits, Lifts: b.Lifts, Note: b.Note, Minutes: b.Minutes, CountsTowardPlan: b.CountsTowardPlan, RegularID: b.RegularID,
 	}, local.Today, w.FromStrava)
 	if err != nil {
 		return fail(err)
@@ -497,8 +527,11 @@ func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
 		return fail(regularGone(n, fmt.Errorf("fitness: edit: %w", err)))
 	}
 	title := "Changed a lift"
-	if w.Kind == kindRun {
+	switch w.Kind {
+	case kindRun:
 		title = "Changed a run"
+	case kindOther:
+		title = "Changed an other session, " + w.Title
 	}
 	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "changed", Title: title, Thing: personThing(w.PersonID)})
 	out, err := s.detail(ctx, w)
@@ -551,8 +584,11 @@ func (s *Service) remove(ctx context.Context, in *removeInput) (*struct{}, error
 		return fail(fmt.Errorf("fitness: remove: %w", err))
 	}
 	title := "Removed a lift"
-	if w.Kind == kindRun {
+	switch w.Kind {
+	case kindRun:
 		title = "Removed a run"
+	case kindOther:
+		title = "Removed an other session, " + w.Title
 	}
 	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "removed", Title: title, Thing: personThing(w.PersonID)})
 	return nil, nil

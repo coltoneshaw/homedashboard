@@ -16,6 +16,10 @@ import (
 // Lock order. A transaction that takes more than one of these takes them in
 // this order and never the other way round:
 //
+//	-2. the device's guess lock (holdGuess, store.LockPinGuess), a session
+//	    advisory lock on a connection of its own, taken only by a PIN guess
+//	    (matchPIN) before any pool transaction or row, and given back after
+//	    the guess is recorded. Nothing takes it while holding a lower step.
 //	-1. the devices advisory lock (DeviceLockTx), taken first and only by
 //	    setup and by creating a device. Nothing that holds a lower step waits
 //	    for it.
@@ -233,9 +237,10 @@ func (s *Service) whose(ctx context.Context, pin string) (*store.Person, error) 
 // for them, returning its token. Nobody says who they are first: the PIN
 // does. A PIN that is nobody's counts against the device, and the device
 // takes no PIN at all while PinShortTries of them fall in PinShortWindow or
-// PinDayTries in PinDayWindow. A guess takes a place before it is hashed, and
-// places plus counted wrong guesses never pass the room left, so parallel
-// guesses cannot slip under it; the hash itself runs with no row locked.
+// PinDayTries in PinDayWindow. A guess takes the device's guess lock before it
+// is looked at, in whatever copy of the server it lands on, so one guess per
+// device is in flight in the household and parallel guesses cannot slip under
+// the room left; the hash itself runs with no row locked.
 //
 // With parentOnly a PIN that is right but not a parent's opens nothing and
 // is ErrNotParent. A wrong PIN or a lock is a *PinError.
@@ -246,6 +251,12 @@ func (s *Service) StartPIN(ctx context.Context, deviceID int64, pin string, pare
 // ErrNoDevice is returned by ActAsParent for an identity with no enrolled
 // device under it: a PIN only counts against a device.
 var ErrNoDevice = errors.New("auth: a PIN needs an enrolled device")
+
+// ErrGuessBusy is returned by StartPIN, StartPINFor and ActAsParent when the
+// screen's guess lock could not be taken (no connection for it, or the
+// database did not answer). Nothing was looked at or counted, and nothing
+// opened: a person is told to try again in a moment.
+var ErrGuessBusy = errors.New("auth: the PIN check is busy")
 
 // ErrScreenGone is returned by StartPIN, StartPINFor and ActAsParent when the
 // screen was removed after the request's own read. The route answers it as it
@@ -332,77 +343,151 @@ func (s *Service) StartPINFor(ctx context.Context, deviceID, personID int64, pin
 	return s.startPIN(ctx, deviceID, pin, false, personID)
 }
 
-// pinGate holds how many guesses are being hashed for each device. It lives
-// in this process, which is right only while one replica runs (README,
-// Containers): a second replica would multiply the limit.
-// A guess
-// is counted here before it is hashed, so the slow hash runs with no row
-// locked and still no more guesses are in flight than the device has tries
-// left.
+// pinGate holds the one guess in flight on each device in this copy, so that
+// the guesses of one copy queue here, in memory, and only the one at the head
+// asks the database for the cross-copy lock (holdGuess). Without it a burst
+// would open one connection per guess.
 type pinGate struct {
-	mu      sync.Mutex
-	pending map[int64]int
-	// changed is closed, and replaced, whenever a guess finishes.
-	changed chan struct{}
+	mu    sync.Mutex
+	slots map[int64]*gateSlot
 }
 
-func newPinGate() *pinGate {
-	return &pinGate{pending: map[int64]int{}, changed: make(chan struct{})}
+// gateSlot is one device's place: a channel of one, and how many callers
+// hold or wait for it.
+type gateSlot struct {
+	free chan struct{}
+	refs int
 }
 
-// done ends one in-flight guess and wakes the ones waiting for room.
-func (g *pinGate) done(deviceID int64) {
+func newPinGate() *pinGate { return &pinGate{slots: map[int64]*gateSlot{}} }
+
+// enter waits for the device's place in this copy, or for ctx to end.
+func (g *pinGate) enter(ctx context.Context, deviceID int64) error {
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.pending[deviceID]--
-	if g.pending[deviceID] <= 0 {
-		delete(g.pending, deviceID)
+	slot := g.slots[deviceID]
+	if slot == nil {
+		slot = &gateSlot{free: make(chan struct{}, 1)}
+		g.slots[deviceID] = slot
 	}
-	close(g.changed)
-	g.changed = make(chan struct{})
+	slot.refs++
+	g.mu.Unlock()
+	select {
+	case slot.free <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		g.drop(deviceID, slot)
+		return ctx.Err()
+	}
 }
 
-// admit takes a place for one guess on the device. It returns the lock
-// refusal when the device has no room, and a nil release with nil error when
-// its room is all taken by guesses in flight: the caller waits for wait and
-// asks again. Counted wrong guesses plus guesses in flight never pass the
-// room in either window, so parallel guesses cannot get past the limit.
-func (s *Service) admit(ctx context.Context, deviceID int64) (release func(), wait <-chan struct{}, pinErr *PinError, err error) {
-	g := s.gate
+// leave gives the place back.
+func (g *pinGate) leave(deviceID int64) {
+	g.mu.Lock()
+	slot := g.slots[deviceID]
+	g.mu.Unlock()
+	<-slot.free
+	g.drop(deviceID, slot)
+}
+
+func (g *pinGate) drop(deviceID int64, slot *gateSlot) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	slot.refs--
+	if slot.refs == 0 {
+		delete(g.slots, deviceID)
+	}
+}
+
+// The lock's key is a 32 bit hash of "pin-guess:<device id>" inside the app's
+// own lock class (store.lockClass). Two screens whose names hash alike share
+// a lock, and all that costs is that their guesses queue behind each other;
+// the odds are about one in four billion for a pair. A screen whose name
+// hashed like another lock's name, the job leader's, would wait while that
+// lock is held: the same odds, per screen, and the wait ends with the
+// caller's request.
+//
+// pinLockPoll is how long a copy waits before it asks again for a device's
+// guess lock another copy holds.
+const pinLockPoll = 20 * time.Millisecond
+
+// holdGuess takes the device's place for one guess: first in this copy, then
+// the database's session lock for the device (store.LockPinGuess), which
+// holds across copies and goes away with its connection, so a copy that dies
+// mid-guess frees it. It returns what ends the hold. Across the whole of
+// matchPIN at most one guess per device is in flight in the household: the
+// counted wrong guesses plus the one in flight never pass the room left, with
+// no copy's memory in it.
+func (s *Service) holdGuess(ctx context.Context, deviceID int64) (release func(), err error) {
+	if err := s.gate.enter(ctx, deviceID); err != nil {
+		return nil, err
+	}
+	if s.guessLockFails != nil {
+		if err := s.guessLockFails(); err != nil {
+			s.gate.leave(deviceID)
+			return nil, busy(ctx, err)
+		}
+	}
+	sess, err := s.db.Session(ctx, "homedashboard pin guess")
+	if err != nil {
+		s.gate.leave(deviceID)
+		return nil, busy(ctx, err)
+	}
+	for {
+		got, err := sess.TryLock(ctx, store.LockPinGuess(deviceID))
+		if err != nil {
+			sess.Close(ctx)
+			s.gate.leave(deviceID)
+			return nil, busy(ctx, err)
+		}
+		if got {
+			break
+		}
+		select {
+		case <-time.After(pinLockPoll):
+		case <-ctx.Done():
+			sess.Close(ctx)
+			s.gate.leave(deviceID)
+			return nil, ctx.Err()
+		}
+	}
+	return func() {
+		sess.Close(ctx)
+		s.gate.leave(deviceID)
+	}, nil
+}
+
+// busy is ErrGuessBusy around why the lock could not be taken, unless the
+// caller itself went away: then it is the caller's own cancel, which is no
+// one's refusal.
+func busy(ctx context.Context, why error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return fmt.Errorf("%w: %w", ErrGuessBusy, why)
+}
+
+// admit refuses a guess when the device has no room left, with the lock
+// refusal; nil otherwise. The caller holds the device's guess lock
+// (holdGuess), so nothing else is guessing on the device while this reads.
+func (s *Service) admit(ctx context.Context, deviceID int64) (*PinError, error) {
 	var (
-		full bool
 		room pinRoom
 		now  time.Time
 	)
-	// The gate is held across this short transaction, so a guess finishing
-	// (it commits first, then calls done) is seen either as pending or as
-	// counted, never as neither.
-	err = s.db.InTx(ctx, func(tx store.Tx) error {
+	err := s.db.InTx(ctx, func(tx store.Tx) error {
 		now = s.clk.Now()
 		th, err := s.db.PinThrottleLockTx(ctx, tx, deviceID, now.Add(-PinDayWindow))
 		if err != nil {
 			return err
 		}
 		room = roomAt(now, th.Misses, th.ClearedThrough)
-		if room.left == 0 {
-			// Locked: the PIN is not looked at and nothing moves.
-			full = true
-			return nil
-		}
-		if g.pending[deviceID] >= room.left {
-			wait = g.changed
-			return nil
-		}
-		g.pending[deviceID]++
-		release = func() { g.done(deviceID) }
 		return nil
 	})
-	if err == nil && full {
-		pinErr, err = s.lockedError(ctx, now, room, true)
+	if err != nil || room.left > 0 {
+		return nil, err
 	}
-	return release, wait, pinErr, err
+	// Locked: the PIN is not looked at and nothing moves.
+	return s.lockedError(ctx, now, room, true)
 }
 
 // startPIN is StartPIN and StartPINFor: matchPIN, then a session for whoever
@@ -435,34 +520,30 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 // that records the right PIN, after the role check, and its error undoes
 // that record as ErrNotParent does.
 //
-// The throttle row is locked only for the two short steps around the hash:
-// one to take a place (admit) and one to record the result. The hash, which
-// is one argon2 run per person, runs between them with nothing locked, so
-// sign-ins on one device do not queue behind each other's hashing.
+// The device's guess lock (holdGuess, a session advisory lock that is no
+// part of the order above: it is taken before any row and nothing takes it
+// while holding one) is held from the room check to the record, so guesses
+// on one device queue, in this copy and across copies. The throttle row is
+// locked only for the two short steps around the hash: one to read the room
+// (admit) and one to record the result; the hash, which is one argon2 run
+// per person, runs between them with no row locked, and guesses on other
+// devices do not wait for it.
 func (s *Service) matchPIN(
 	ctx context.Context, deviceID int64, pin string, parentOnly bool, forPerson int64,
 	then func(tx store.Tx, person store.Person) error,
 ) (store.Person, error) {
-	var release func()
-	for {
-		rel, wait, pinErr, err := s.admit(ctx, deviceID)
-		if err != nil {
-			return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
-		}
-		if pinErr != nil {
-			return store.Person{}, pinErr
-		}
-		if rel != nil {
-			release = rel
-			break
-		}
-		select {
-		case <-wait:
-		case <-ctx.Done():
-			return store.Person{}, fmt.Errorf("auth: check pin: %w", ctx.Err())
-		}
+	release, err := s.holdGuess(ctx, deviceID)
+	if err != nil {
+		return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
 	}
 	defer release()
+	refused, err := s.admit(ctx, deviceID)
+	if err != nil {
+		return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
+	}
+	if refused != nil {
+		return store.Person{}, refused
+	}
 
 	if forPerson != 0 {
 		named, err := s.db.PersonGet(ctx, forPerson)

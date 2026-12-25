@@ -8,6 +8,7 @@ import type { TileSize } from '@/shared/ds';
 import { useGoalTypes } from '../api/useGoalTypes';
 import { Facts } from './Facts';
 import { OneGoal } from './OneGoal';
+import { SourceLines } from './SourceLines';
 import type { OneGoalSettings } from './oneGoalSettings';
 import classes from './oneGoal.module.css';
 
@@ -75,6 +76,7 @@ export function AboutView({ goal, size, type, whose }: AboutViewProperties) {
         </Box>
         <Stack gap={0}>
           <Text size="sm">{countedBy(goal, type)}</Text>
+          <SourceLines source={goal.source} />
           <Text size="sm">{whose}</Text>
         </Stack>
       </Box>

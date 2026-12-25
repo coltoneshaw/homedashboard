@@ -147,7 +147,7 @@ describe('the Money tiles at each size on the size sheet', () => {
   it('is one number at 1x1 for the budget used, with no amount of left', async () => {
     stubApi({ 'GET /money/budget': () => moneyBudget({ day: 20, gone: 65 }) });
     draw(budgetUsedWidget, '1x1');
-    expect(await screen.findByText('Behind the month')).toBeVisible();
+    expect(await screen.findByText('Spending slowly')).toBeVisible();
     expect(screen.queryByText(/left for/)).toBeNull();
   });
 
@@ -211,11 +211,11 @@ describe('the Money tiles at each size on the size sheet', () => {
   });
 
   it.each([
-    ['a parent', parentBudget, 'Ahead of the month', ['$354', '$32']],
+    ['a parent', parentBudget, 'Spending fast', ['$354', '$32']],
     [
       'a reader sent no amounts',
       () => moneyBudget({ day: 20, gone: 65 }),
-      'Behind the month',
+      'Spending slowly',
       ['39%', '3.5%'],
     ],
   ] as const)(

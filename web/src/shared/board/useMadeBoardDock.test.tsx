@@ -85,7 +85,7 @@ describe('the dock and the boards a parent made', () => {
     draw(session({ kind: 'device', canAdmin: false }), made(1));
     await openMore();
     await user.click(await screen.findByRole('button', { name: /New board/ }));
-    expect(await screen.findByRole('dialog', { name: /PIN, to make a board/ })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: "Parent's PIN" })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Make the board' })).not.toBeInTheDocument();
   });
 

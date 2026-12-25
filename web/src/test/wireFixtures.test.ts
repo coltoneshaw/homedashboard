@@ -241,18 +241,7 @@ function byName(a: string, b: string): number {
   return a.localeCompare(b);
 }
 
-// These tests build plain data and touch no screen. The shared afterEach in setup.ts resets the
-// board's and the sounds' stores by importing them, which loads the whole screen graph (seconds,
-// more on a busy box) inside the first test's hook and timed it out. Stand-ins make that reset free.
-vi.mock('@/shared/board', () => ({
-  resetBoards: vi.fn(),
-  resetHere: vi.fn(),
-  resetIdle: vi.fn(),
-  resetLeaving: vi.fn(),
-  resetNumbersHidden: vi.fn(),
-}));
-vi.mock('@/shared/sounds', () => ({ resetTimers: vi.fn() }));
-// moduleList names every widget the app's modules bring; the app is not loaded here either.
+// moduleList names every widget the app's modules bring; the app is not loaded here.
 vi.mock('@/app/modules', () => ({ modules: [] }));
 
 describe('wire fixtures', () => {

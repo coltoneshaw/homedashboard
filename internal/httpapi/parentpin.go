@@ -36,6 +36,9 @@ type parentPIN struct {
 // own read finds the screen not set up.
 const screenGone = "This screen is not set up."
 
+// guessBusy is what a person is told when a guess could not take its lock.
+const guessBusy = "Try again in a moment."
+
 const redacted = "[parent PIN]"
 
 // String hides the PIN.
@@ -155,6 +158,12 @@ func (s *Server) asParent(api huma.API, ctx huma.Context, id auth.Identity) (aut
 			s.bus.Publish(ctx.Context(), events.Event{Type: SignedInEvent, Topics: []string{"session"}})
 		}
 		return parent, true
+	}
+	if errors.Is(err, auth.ErrGuessBusy) {
+		kit.Log(ctx.Context(), s.log).Warn("a parent PIN guess could not take its lock", "error", err)
+		ctx.SetHeader("Retry-After", "1")
+		_ = huma.WriteErr(api, ctx, http.StatusTooManyRequests, guessBusy)
+		return auth.Identity{}, false
 	}
 	if errors.Is(err, auth.ErrScreenGone) {
 		_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, screenGone)
