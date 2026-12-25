@@ -25,17 +25,23 @@ describe('FitnessAdmin', () => {
       bar: '15',
     },
     {
-      name: 'a bar out of range',
+      name: 'a bar too heavy comes down to the most, as the server reads it',
       saved: { weightUnit: 'lb', barTenth: 9000 },
       unit: 'lb',
-      bar: '',
+      bar: '60',
+    },
+    {
+      name: 'a bar too light comes up to the least',
+      saved: { weightUnit: 'lb', barTenth: 10 },
+      unit: 'lb',
+      bar: '5',
     },
   ])('shows what is saved: $name', async ({ saved, unit, bar }) => {
     renderAdmin(fitnessModule, 'fitness', { api: server(saved, []) });
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: 'Weight unit' })).toHaveValue(unit);
+      expect(screen.getByRole('textbox', { name: 'Bar' })).toHaveValue(bar);
     });
-    expect(screen.getByRole('textbox', { name: 'Bar' })).toHaveValue(bar);
   });
 
   it.each([
