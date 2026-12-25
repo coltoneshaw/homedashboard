@@ -144,7 +144,15 @@ export function newGoalFields<Draft extends NewGoalDraft>(
   return fieldsOf(types) as FormField<Draft>[];
 }
 
-type TextField = Extract<FormField<NewGoalDraft>, { kind: 'text' }>;
+interface TextField {
+  kind: 'text';
+  key: 'target' | 'start';
+  isRequired?: boolean;
+  description?: string;
+  pattern: RegExp;
+  patternError: string;
+  isShown: (draft: NewGoalDraft) => boolean;
+}
 
 /**
 A number's field named with the unit its type counts in ("Target (miles)", "Target ($)"): one
@@ -154,7 +162,7 @@ leaves the unit to the parent. Only one of them is ever shown, and they all writ
 function inItsUnit(
   types: readonly GoalType[],
   label: string,
-  field: (isShown: (draft: NewGoalDraft) => boolean) => Omit<TextField, 'label'>,
+  field: (isShown: (draft: NewGoalDraft) => boolean) => TextField,
 ): FormField<NewGoalDraft>[] {
   const unitOf = (draft: NewGoalDraft) =>
     types.find((each) => each.key === draft.kind)?.unit.label ?? '';
