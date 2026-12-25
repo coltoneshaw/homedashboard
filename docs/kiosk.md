@@ -51,6 +51,22 @@ What each one is for:
 
 If the browser asks to unlock a keyring on start, add `--password-store=basic` (check your Chromium version). Check your Chromium version for any flag that is rejected: run `chromium --version`, and read the browser's own `chrome://version` page for the command line it started with.
 
+### The microphone (Talk)
+
+Talk listens through the browser's microphone, which a browser gives only to an `https://` page or to `http://localhost`. On a wall reached over plain `http://`, Talk has no microphone. Two ways to give it one:
+
+- **https.** Serve the stack over https (the README's "https (optional)") and point the kiosk at the `https://` address. With Caddy's own certificate authority, the Pi's browser has to trust its root: import it into the wall's profile once (Chromium: Settings, Privacy and security, Security, Manage certificates, Authorities, Import; check your Chromium version), or run the kiosk with a public certificate. This is the way that also serves phones.
+- **One address treated as secure.** For the wall's own browser only, Chromium can treat one plain address as secure. Add both flags to the command above, naming the wall's own address and nothing else:
+
+  ```
+  --unsafely-treat-insecure-origin-as-secure=http://YOUR-WALL-ADDRESS:8080
+  --user-data-dir="$HOME/wall-profile"
+  ```
+
+  It needs its own `--user-data-dir` (the wall already has one) and is not tested on every Chromium version: check that the microphone prompt appears, and the browser's `chrome://version` page for the flag. The traffic is still plain http on the home network. A phone cannot do this; it needs https.
+
+The microphone is switched on in Admin. The sound stays on the home server: see the README's "Talk's hearing (optional)".
+
 ### Restarting the browser when it dies
 
 The page reloads itself after a fault, up to a limit (section 6). A dead browser process needs something outside it. A systemd user unit does that. Save as `~/.config/systemd/user/wall.service`:

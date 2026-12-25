@@ -247,6 +247,41 @@ services:
     # kept. The app's integration check also calls GET /health every 5
     # minutes.
 
+  # Optional: the https front door (profile https). Caddy ends TLS on 443
+  # and passes every request to the app; 80 only redirects (and answers
+  # Let's Encrypt). A phone's browser gives the microphone (Talk) only to an
+  # https page. Set HTTPS_SITE to the address the screens use; HTTPS_TLS is
+  # "internal" (Caddy's own authority, whose root each phone trusts once) or
+  # an email for a public certificate. Set PUBLIC_URL to https://HTTPS_SITE,
+  # COOKIE_SECURE=true and AUTH_TRUSTED_PROXIES to this network's range. The
+  # certificates are in the https-data volume. See the README's "https
+  # (optional)".
+  https:
+    profiles: ["https"]
+    image: caddy:2.11.2@sha256:25cdc846626b62d05f6b633b9b40c2c9f6ef89b515dc76133cefd920f7dbe562
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_started
+    environment:
+      HTTPS_SITE: ${HTTPS_SITE:-localhost}
+      HTTPS_TLS: ${HTTPS_TLS:-internal}
+    ports:
+      - "${HTTPS_PORT:-443}:8443"
+      - "${HTTPS_HTTP_PORT:-80}:8080"
+    volumes:
+      - ./https/Caddyfile:/etc/caddy/Caddyfile:ro
+      - https-data:/data
+      - https-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 256m
+
 networks:
   hear:
     internal: true
@@ -257,3 +292,5 @@ volumes:
   pgdata:
   mealie-data:
   speech-data:
+  https-data:
+  https-config:

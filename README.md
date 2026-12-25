@@ -276,7 +276,7 @@ The deployment is Docker Compose: the app and Postgres on one host, from the pub
 
 - A host with Docker and the Compose plugin (`docker compose version` prints a version).
 - `openssl`, to make the seal key.
-- A way to type `https://` addresses: a reverse proxy that ends TLS, if the app is reached by name. On the home network alone, plain `http://` and `COOKIE_SECURE=false` work.
+- A way to type `https://` addresses: a reverse proxy that ends TLS, if the app is reached by name, or the stack's own `https` profile ("https (optional)" below). On the home network alone, plain `http://` and `COOKIE_SECURE=false` work, except Talk's microphone on a phone, which needs https.
 
 Nothing else is installed. The image is distroless and has no shell, so everything it needs to do is a subcommand of its binary.
 
@@ -412,6 +412,40 @@ The proxy must set or append `X-Forwarded-For` (Traefik, nginx's `proxy_add_x_fo
 The proxy has to keep the real client address for any of this to work. If it sends its own or an internal address in `X-Forwarded-For`, the app cannot tell where a screen is, so the "another network" warning on a screen claim cannot be relied on: a claim from outside can read as the same network, and the per-address limits are shared by every client the proxy hides. The parent's confirm and the screen's description are what protect a claim. To get real addresses the proxy must keep them (for Kubernetes: `externalTrafficPolicy: Local` or PROXY protocol). This is advice, not a requirement.
 
 A screen and a parent are on the same network, for the claim warning, when both addresses share a /24, or both are inside the same private block (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), or share a /64 for IPv6.
+
+### https (optional)
+
+A browser gives the microphone, which Talk listens with, only to an `https://` page or to `http://localhost`. A phone or tablet needs https for Talk; everything else works on plain http. The `https` profile is a front door for that: Caddy on the same host ends TLS on port 443 and passes every request to the app over the compose network. Port 80 only redirects to https (and answers Let's Encrypt).
+
+Set these in `.env`, then start with the profile:
+
+```bash
+HTTPS_SITE=dashboard.home.arpa   # the address the screens type: a name, or the host's LAN address
+HTTPS_TLS=internal               # or an email address for a public certificate
+PUBLIC_URL=https://dashboard.home.arpa
+COOKIE_SECURE=true
+APP_PORT=127.0.0.1:8080          # the app's own port stays on the host, past the front door only
+```
+
+```bash
+docker compose -f deploy/compose.yml --profile https up -d
+```
+
+`PUBLIC_URL` must be exactly the https address, or the app refuses writes from it. Keep the app's own port off the network (`APP_PORT` on `127.0.0.1`, as above): a request that reaches it directly is not on https and skips the proxy.
+
+**Which certificate.** `HTTPS_TLS=internal`, the default, is Caddy's own certificate authority. It works for a name only the house knows and for a bare LAN address (`HTTPS_SITE=192.168.1.20`), with nothing reaching the internet. Each phone, tablet and wall browser has to trust its root once. Copy it out of the stack:
+
+```bash
+docker compose -f deploy/compose.yml cp https:/data/caddy/pki/authorities/local/root.crt ./home-root.crt
+```
+
+Open that file on the phone and install it as a trusted certificate (on iOS, also switch it on under Settings, General, About, Certificate Trust Settings; on Android, install it as a CA certificate). Check your OS version for the exact place. The root lasts ten years and stays in the `https-data` volume; deleting that volume makes a new root, and every device then trusts it again. An email address in `HTTPS_TLS` asks Let's Encrypt instead, which needs a public name pointing at the host and port 80 reachable from the internet; no device needs a root then.
+
+**The client's address.** Every request now comes from Caddy. Set `AUTH_TRUSTED_PROXIES` to the compose network's range (the command in "Behind a reverse proxy", with the project `homedashboard-deploy`), so each phone keeps its own address for the rate limits and the screen-claim warning. Left empty, every client shares Caddy's address.
+
+**Other ports.** `HTTPS_PORT` and `HTTPS_HTTP_PORT` change the published ports (443 and 80). With a port other than 443, `HTTPS_SITE` and `PUBLIC_URL` name it (`dashboard.home.arpa:8443`). Let's Encrypt needs 80 and 443.
+
+What stays in the house: with `internal`, nothing leaves it; Caddy makes and renews its certificates itself. The wall's own browser can use the same address once it trusts the root, or the kiosk note in [docs/kiosk.md](docs/kiosk.md) section 2.
 
 ### Sign-in through Authentik (forward-auth)
 
