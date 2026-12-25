@@ -27,8 +27,10 @@ jobs:
         run: |
           docker compose -f deploy/compose.yml --profile https up -d --build --wait db app
           docker compose -f deploy/compose.yml --profile https up -d https
+          docker compose -f deploy/compose.yml --profile https ps
+          for i in $(seq 1 30); do curl -sk -o /dev/null https://localhost/ && break; sleep 2; done
           for i in $(seq 1 30); do
-            docker compose -f deploy/compose.yml cp https:/data/caddy/pki/authorities/local/root.crt ./root.crt 2>/dev/null && break; sleep 2
+            docker compose -f deploy/compose.yml --profile https cp https:/data/caddy/pki/authorities/local/root.crt ./root.crt && break; sleep 2
           done
           openssl x509 -in root.crt -noout -subject -enddate
       - name: https through Caddy, trusted by the copied root
@@ -55,10 +57,10 @@ jobs:
         run: curl -s --cacert root.crt -D - -o /dev/null https://localhost/ | grep -i set-cookie || echo "no cookie on /"
       - name: Ran as configured
         run: |
-          c=$(docker compose -f deploy/compose.yml ps -q https)
+          c=$(docker compose -f deploy/compose.yml --profile https ps -q https)
           docker inspect -f 'user={{.Config.User}} ro={{.HostConfig.ReadonlyRootfs}} caps={{.HostConfig.CapDrop}} add={{.HostConfig.CapAdd}} pids={{.HostConfig.PidsLimit}} mem={{.HostConfig.Memory}} ports={{.NetworkSettings.Ports}}' "$c"
           docker compose -f deploy/compose.yml port app 8080
-          docker compose -f deploy/compose.yml logs https | tail -20
+          docker compose -f deploy/compose.yml --profile https logs https | tail -20
       - name: Restart keeps the same root
         run: |
           docker compose -f deploy/compose.yml --profile https restart https
@@ -66,7 +68,10 @@ jobs:
           curl -sf --cacert root.crt https://localhost/api/v1/health -o /dev/null
       - name: Why
         if: failure()
-        run: docker compose -f deploy/compose.yml --profile https logs | tail -80
+        run: |
+          docker compose -f deploy/compose.yml --profile https ps -a
+          docker compose -f deploy/compose.yml --profile https logs https | tail -40
+          docker compose -f deploy/compose.yml --profile https logs app | tail -20
       - name: Stop
         if: always()
         run: docker compose -f deploy/compose.yml --profile https down -v
