@@ -63,6 +63,7 @@ func (s *Service) Routes(api huma.API) {
 	s.regularRoutes(api)
 	s.sessionRoutes(api)
 	s.nextRoutes(api)
+	s.plateRoutes(api)
 	huma.Register(api, kit.Op("get-fitness-week", http.MethodGet, "/fitness/week", "Each parent's training week", "Fitness", auth.CapWall,
 		kit.Describe("The week that holds `day` (today when left out), Monday to Sunday, for each active parent the reader may see: "+
 			"their plan, each day with what is planned and what was done, how many planned sessions were met, whether they are on pace, "+

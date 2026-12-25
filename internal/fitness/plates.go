@@ -1,5 +1,16 @@
 package fitness
 
+import (
+	"context"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
 // mostPlates is the most plates a side may hold, the wire's maxItems: a
 // weight that needs more is no bar anyone loads, and answers empty.
 const mostPlates = 20
@@ -37,4 +48,32 @@ func platesPerSide(unit string, weightTenth, barTenth int) []int {
 		return []int{}
 	}
 	return out
+}
+
+func (s *Service) plateRoutes(api huma.API) {
+	huma.Register(api, kit.Op("get-fitness-plates", http.MethodGet, "/fitness/plates", "The plates for a weight", "Fitness", auth.CapWall,
+		kit.Describe("What goes on each side of the household's bar for `tenths`, heaviest plate first, with the bar's weight and the unit from the household's settings. "+
+			"The plates per side are empty for the bar alone, under the bar, and for a weight the household's plates cannot make exactly.")), s.plates)
+}
+
+type platesInput struct {
+	Tenths int `query:"tenths" minimum:"0" maximum:"20000" required:"true" doc:"The weight, in tenths of the household's unit."`
+}
+
+type platesOutput struct {
+	Body wire.FitnessPlates
+}
+
+func (s *Service) plates(ctx context.Context, in *platesInput) (*platesOutput, error) {
+	set, err := kit.Settings(ctx, s.deps.DB, moduleID, defaults())
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	bar := set.bar()
+	return &platesOutput{Body: wire.FitnessPlates{
+		WeightUnit:    set.WeightUnit,
+		Tenths:        in.Tenths,
+		BarTenth:      bar,
+		PlatesPerSide: platesPerSide(set.WeightUnit, in.Tenths, bar),
+	}}, nil
 }

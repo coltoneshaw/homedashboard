@@ -1530,6 +1530,15 @@ export interface FitnessNextAfterLift {
 export interface FitnessNextAfter {
   lifts: FitnessNextAfterLift[];
 }
+/**
+ * FitnessPlates is how a weight is loaded on the household's bar.
+ */
+export interface FitnessPlates {
+  weightUnit: 'lb' | 'kg';
+  tenths: number /* int */;
+  barTenth: number /* int */;
+  platesPerSideHundredths: number /* int */[];
+}
 
 //////////
 // source: goals.go

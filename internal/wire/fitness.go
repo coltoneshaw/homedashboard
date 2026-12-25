@@ -336,3 +336,11 @@ type FitnessNextAfterLift struct {
 type FitnessNextAfter struct {
 	Lifts []FitnessNextAfterLift `json:"lifts"`
 }
+
+// FitnessPlates is how a weight is loaded on the household's bar.
+type FitnessPlates struct {
+	WeightUnit    string `json:"weightUnit" enum:"lb,kg" tstype:"'lb' | 'kg'" doc:"The household's unit."`
+	Tenths        int    `json:"tenths" minimum:"0" doc:"The weight asked for, in tenths of the unit."`
+	BarTenth      int    `json:"barTenth" minimum:"0" doc:"What the household's bar weighs, in tenths of the unit."`
+	PlatesPerSide []int  `json:"platesPerSideHundredths" maxItems:"20" doc:"What goes on each side of the bar, in hundredths of the unit, heaviest first. Empty for the bar alone, under the bar, and for a weight the household's plates cannot make exactly."`
+}

@@ -2777,6 +2777,50 @@
         ],
         "type": "object"
       },
+      "FitnessPlates": {
+        "additionalProperties": false,
+        "properties": {
+          "barTenth": {
+            "description": "What the household's bar weighs, in tenths of the unit.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "platesPerSideHundredths": {
+            "description": "What goes on each side of the bar, in hundredths of the unit, heaviest first. Empty for the bar alone, under the bar, and for a weight the household's plates cannot make exactly.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "tenths": {
+            "description": "The weight asked for, in tenths of the unit.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "weightUnit": {
+            "description": "The household's unit.",
+            "enum": [
+              "lb",
+              "kg"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "weightUnit",
+          "tenths",
+          "barTenth",
+          "platesPerSideHundredths"
+        ],
+        "type": "object"
+      },
       "FitnessRecent": {
         "additionalProperties": false,
         "properties": {
@@ -15542,6 +15586,66 @@
         "x-topics": [
           "fitness"
         ]
+      }
+    },
+    "/fitness/plates": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWhat goes on each side of the household's bar for `tenths`, heaviest plate first, with the bar's weight and the unit from the household's settings. The plates per side are empty for the bar alone, under the bar, and for a weight the household's plates cannot make exactly.",
+        "operationId": "get-fitness-plates",
+        "parameters": [
+          {
+            "description": "The weight, in tenths of the household's unit.",
+            "explode": false,
+            "in": "query",
+            "name": "tenths",
+            "required": true,
+            "schema": {
+              "description": "The weight, in tenths of the household's unit.",
+              "format": "int64",
+              "maximum": 20000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessPlates"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The plates for a weight",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
       }
     },
     "/fitness/regulars": {
