@@ -79,8 +79,14 @@ func (s *Server) finishSetup(ctx context.Context, in *struct{ Body wire.SetupInp
 		return nil, kit.Fail(ctx, s.log, kit.Refuse("This screen is already set up."))
 	}
 	b := in.Body
+	// The name is checked before the code is looked at, so a bad one spends
+	// nothing and counts as no guess.
+	name, err := cleanHouseholdName(b.HouseholdName)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	res, err := s.auth.SetupFinish(ctx, clientAddr(ctx), auth.SetupInput{
-		Code: b.SetupCode, Name: b.Name, Color: b.Color, Timezone: b.Timezone, PIN: b.PIN, DeviceName: b.DeviceName, DeviceKind: b.Kind,
+		Code: b.SetupCode, Name: b.Name, Color: b.Color, Timezone: b.Timezone, HouseholdName: name, PIN: b.PIN, DeviceName: b.DeviceName, DeviceKind: b.Kind,
 	})
 	if told := setupFailed(err); told != nil {
 		return nil, told
