@@ -1,6 +1,9 @@
 import { Box, Group, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { isDay, weekdayName } from '@/lib/dates';
 import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
+import { ReadWords } from '../base/Reading';
+import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
@@ -44,6 +47,7 @@ marked in yellow. Anything to do ahead of a dinner belongs in the calendar,
 not here. A day with nothing planned is a dashed row, and tapping it plans one.
 */
 export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties) {
+  const reading = useReading();
   return (
     <Tile label="Dinners this week" {...(onOpen ? { onOpen } : {})}>
       <FitList
@@ -57,6 +61,8 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
       >
         {(day) => {
           const { dinner } = day;
+          const dayName = isDay(day.date) ? weekdayName(day.date) : day.weekday;
+          const says = dinner ? `On ${dayName}, dinner is ${dinner.title}.` : undefined;
           const row = (
             <Panel
               kind={dinner ? (day.isToday ? 'accent' : 'lane') : 'dashed'}
@@ -69,11 +75,27 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
                   {day.weekday}
                 </Title>
                 <Text kind="strong" flex={1} miw={0} {...(dinner ? {} : { c: 'dimmed' })}>
-                  {dinner?.title ?? 'Not planned'}
+                  {dinner ? (
+                    <ReadWords says={says} name={`${dayName}: ${dinner.title}`}>
+                      {dinner.title}
+                    </ReadWords>
+                  ) : (
+                    'Not planned'
+                  )}
                 </Text>
               </Group>
             </Panel>
           );
+          // Read on: the words read, so the row is not also a button that plans. It is drawn the
+          // same, so nothing moves.
+          if (onPlanDay && (!dinner || day.canChange) && isReadable(reading, says)) {
+            // A button is as wide as its words; a div is as wide as the tile, so it is told to be a button's width.
+            return (
+              <UnstyledButton component="div" w="fit-content" maw="100%">
+                {row}
+              </UnstyledButton>
+            );
+          }
           return onPlanDay && (!dinner || day.canChange) ? (
             <UnstyledButton
               onClick={() => {

@@ -1,6 +1,8 @@
 import { UnstyledButton } from '@mantine/core';
 import { IconCalendarEvent, IconPlane, IconStar } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
+import { ReadWords } from '../base/Reading';
+import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { PersonDots } from '../people/PersonDots';
@@ -69,6 +71,7 @@ export function EventLine({
   isTall = false,
   onPick,
 }: EventLineProperties) {
+  const reading = useReading();
   const words = (
     <span className={pick(classes, 'words')}>
       <Text
@@ -77,7 +80,9 @@ export function EventLine({
         lh="xs"
         className={pick(classes, isOneLine ? 'oneLine' : 'wrap')}
       >
-        {line.text}
+        <ReadWords says={line.text} name={line.text}>
+          {line.text}
+        </ReadWords>
       </Text>
       {line.names === undefined ? null : (
         <Text size="xs" tone="quiet" lh="xs" className={pick(classes, 'wrap')}>
@@ -104,7 +109,8 @@ export function EventLine({
     'data-size': size,
   };
   const press = { ...look, 'data-press': true, 'data-tall': isTall || undefined };
-  return onPick ? (
+  // Read on: the title reads, so the line is not also a button that opens the event.
+  return onPick && !isReadable(reading, line.text) ? (
     <UnstyledButton
       {...press}
       onClick={() => {

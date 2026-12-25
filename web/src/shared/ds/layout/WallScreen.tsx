@@ -51,6 +51,10 @@ interface WallScreenProperties {
   */
   here?: DockHere;
   /**
+  Read to me in the dock, and whether it is on. Left out, the dock has none.
+  */
+  reading?: { onToggleReading: () => void; isReading: boolean };
+  /**
   Controls for the far end of the header, whichever header the screen uses.
   They fold under More when the header is narrow.
   */
@@ -80,6 +84,7 @@ export function WallScreen({
   header,
   faces,
   here,
+  reading,
   tools,
   status,
   preset = everyday,
@@ -112,6 +117,7 @@ export function WallScreen({
             people={people}
             {...(faces ? { faces } : {})}
             {...(here ? { here } : {})}
+            {...(reading ?? {})}
           />
         </Box>
       </Stack>
