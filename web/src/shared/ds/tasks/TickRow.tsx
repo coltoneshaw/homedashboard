@@ -122,7 +122,7 @@ export function TickRow({
           >
             <Checkbox.Indicator size={size} checked={isDone} {...(color ? { color } : {})} />
           </UnstyledButton>
-          <Stack gap={0} flex={1} className={pick(classes, 'words')}>
+          <Stack gap={0} className={pick(classes, 'words')}>
             {named(
               <ReadWords says={says} name={label}>
                 {label}
@@ -154,7 +154,7 @@ export function TickRow({
         className={pick(classes, 'inner')}
       >
         <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
-        <Stack gap={0} flex={1} className={pick(classes, 'words')}>
+        <Stack gap={0} className={pick(classes, 'words')}>
           {named(label)}
           {detailLine}
         </Stack>
