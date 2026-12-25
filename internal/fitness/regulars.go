@@ -97,7 +97,7 @@ func listRegulars(ctx context.Context, q store.Querier, people []int64) ([]regul
 		r.lift.Reps, r.lift.Seconds = deref(reps), deref(seconds)
 		return r, err
 	}, `
-		SELECT regular_id, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb, equipment FROM fitness_regular_lifts
+		SELECT regular_id, exercise, sets, reps, seconds, tenths, step_tenths, equipment FROM fitness_regular_lifts
 		WHERE regular_id = ANY($1) ORDER BY regular_id, position`, ids)
 	if err != nil {
 		return nil, err
@@ -130,7 +130,7 @@ func scanRegularLift(row store.Row) (regularLift, error) {
 
 func listRegularLifts(ctx context.Context, q store.Querier, id int64) ([]regularLift, error) {
 	return store.QueryAll(ctx, q, "list fitness regular lifts", scanRegularLift, `
-		SELECT exercise, sets, reps, seconds, tenth_lb, step_tenth_lb, equipment FROM fitness_regular_lifts
+		SELECT exercise, sets, reps, seconds, tenths, step_tenths, equipment FROM fitness_regular_lifts
 		WHERE regular_id = $1 ORDER BY position`, id)
 }
 
@@ -138,7 +138,7 @@ func listRegularLifts(ctx context.Context, q store.Querier, id int64) ([]regular
 func writeRegularLifts(ctx context.Context, q store.Querier, id int64, lifts []regularLift) error {
 	for i, l := range lifts {
 		if err := store.Exec(ctx, q, "keep fitness regular lift", `
-			INSERT INTO fitness_regular_lifts (regular_id, position, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb, equipment)
+			INSERT INTO fitness_regular_lifts (regular_id, position, exercise, sets, reps, seconds, tenths, step_tenths, equipment)
 			VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7, $8, $9)`,
 			id, i+1, l.Exercise, l.Sets, l.Reps, l.Seconds, l.Tenths, l.StepTenths, equipmentOf(l.Equipment)); err != nil {
 			return err
