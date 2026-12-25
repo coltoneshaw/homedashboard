@@ -49,9 +49,13 @@ Add everyone else: a name, a color, Parent or Kid, and a PIN for each parent. No
 
 Name this screen and say what it is: a wall or tablet, or a phone.
 
-![This screen: Living room, Wall or tablet](onboarding/05-screen.png)
+![This screen: Kitchen wall, Wall or tablet](onboarding/05-screen.png)
 
 ## 7. Done
+
+The last screen says the household is set up.
+
+![Done: the household is set up](onboarding/06-done.png)
 
 "Open the wall" shows the wall with your family's faces. Tap your face to sign in.
 
