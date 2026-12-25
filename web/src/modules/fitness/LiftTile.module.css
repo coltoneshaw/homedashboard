@@ -36,14 +36,28 @@
   flex: none;
 }
 
-/* The line takes every bit of room the bar leaves and never sets the width. */
+/* The line takes every bit of room the bar leaves and never sets the size. */
 .trend {
   display: flex;
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
   overflow-x: clip;
-  contain: inline-size;
+  container: trend / size;
+}
+
+.line {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Too short for the line and its days: the number stands alone. */
+@container trend (max-height: 4em) {
+  .line {
+    display: none;
+  }
 }
 
 /* Narrow: the number, then the bar on its own row, then the line. */
@@ -63,13 +77,13 @@
 
   .bar {
     justify-content: center;
-    flex: 1 1 11.25rem;
+    flex: 1 1 11.25em;
     min-height: 0;
   }
 
   .trend {
     flex: none;
-    min-height: 5rem;
+    height: 5.5em;
   }
 }
 

@@ -84,12 +84,17 @@ function LiftBody({ lift }: { lift: FitnessStrength }) {
             )}
           </Box>
           <Box className={pick(classes, 'trend')}>
-            <DotLine
-              values={lift.recent.map((session) => ({ on: session.day, value: session.topTenths }))}
-              next={lift.nextTenths}
-              format={(tenths) => `${tenthsText(tenths)} ${lift.unit}`}
-              label={lift.lift}
-            />
+            <Box className={pick(classes, 'line')}>
+              <DotLine
+                values={lift.recent.map((session) => ({
+                  on: session.day,
+                  value: session.topTenths,
+                }))}
+                next={lift.nextTenths}
+                format={(tenths) => `${tenthsText(tenths)} ${lift.unit}`}
+                label={lift.lift}
+              />
+            </Box>
           </Box>
         </Box>
       </Box>
