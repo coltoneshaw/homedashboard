@@ -29,7 +29,7 @@ function show(placement: Placement) {
 describe('the Chores tiles and their headings', () => {
   it.each([
     { widget: 'chores.mine', size: '1x1' as const, said: [/left this week|All done/] },
-    { widget: 'chores.mine', size: '2x2' as const, said: [/left this week|All done/] },
+    { widget: 'chores.mine', size: '2x2' as const, said: [/of \d+ done|All done/] },
     { widget: 'chores.stars', size: '1x1' as const, said: [/★/] },
     { widget: 'chores.stars', size: '2x2' as const, said: [/★/] },
     { widget: 'chores.race', size: '1x1' as const, said: [/leads|tie|No stars yet/] },

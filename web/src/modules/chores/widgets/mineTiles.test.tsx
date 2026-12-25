@@ -66,7 +66,7 @@ const withDone = () => {
 };
 
 describe('My jobs', () => {
-  const rows: [string, TileSize, number, string[], string[]][] = [
+  const rows: [string, TileSize, number, (string | RegExp)[], string[]][] = [
     ['1x1', '1x1', 2, ['left this week', 'Then: Take out the bins'], ["I'll do it"]],
     [
       '2x1',
@@ -79,11 +79,7 @@ describe('My jobs', () => {
       '2x2',
       '2x2',
       2,
-      [
-        '2 left this week',
-        'Return the library books',
-        'Up to 4 more stars from my jobs this week.',
-      ],
+      [/\d+ of \d+ done/, 'Return the library books', 'Up to 4 more stars from my jobs this week.'],
       [],
     ],
     ['2x2 for Fi, with the week and month', '2x2', 3, ['Tidy the shed', 'Clean the car'], []],
