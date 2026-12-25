@@ -258,6 +258,7 @@ outer box and styles the grid inside it.
 .flowMonths {
   display: flex;
   flex: 1;
+  min-width: 0;
 
   /* About a bar's width between months on a wide tile, closing up on a narrow one. */
   gap: clamp(var(--mantine-spacing-xs), 6cqw, calc(var(--mantine-spacing-lg) * 2));
