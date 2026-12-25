@@ -16,6 +16,30 @@ describe('TickRow', () => {
     );
   });
 
+  // jsdom cannot run the container query, so what it can see is which detail carries the class
+  // the narrow rule hides: a plain one does, an urgent one (late, in coral) does not.
+  it.each([
+    { detail: 'This week', isDetailUrgent: false, isHideable: true },
+    { detail: 'Late', isDetailUrgent: true, isHideable: false },
+  ])(
+    'a "$detail" detail beside a star is hideable in a narrow row: $isHideable',
+    ({ detail, isDetailUrgent, isHideable }) => {
+      renderUi(
+        <TickRow
+          label="Wash the car"
+          detail={detail}
+          isDetailUrgent={isDetailUrgent}
+          aside={<span>3 stars</span>}
+          isDone={false}
+          onChange={() => undefined}
+        />,
+      );
+      const line = screen.getByText(detail);
+      expect(line).toBeInTheDocument();
+      expect(line.className.includes('detail')).toBe(isHideable);
+    },
+  );
+
   it.each([
     { size: 'md' as const, label: 'Feed the dogs' },
     { size: 'lg' as const, label: 'Make my bed' },
