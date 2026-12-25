@@ -485,6 +485,22 @@ It holds the model in memory, under 300 MB, and is limited to 768 MB. It uses 4 
 
 Then, in Admin, open Hearing under Integrations and type `http://hear:8080` as the address. When the check passes, Talk can hear.
 
+### Talk's reading (optional)
+
+Talk reads a heard sentence as things to add with a small language model on the home server: [llama.cpp](https://github.com/ggml-org/llama.cpp)'s server (MIT) with Qwen2.5 7B Instruct (Apache 2.0, Q4_K_M), run in your own house, so the sentence never leaves it. Without it Talk places a sentence by its own rules. The stack carries it, off by default: with its profile unnamed nothing is built, fetched or run.
+
+```bash
+docker compose -f deploy/compose.yml --profile read up -d
+```
+
+Use the same `--profile read` on every later `up` and `down` (with `hear` or `speech` too, name each).
+
+**The first start builds it and needs the network once, to fetch about 4.7 GB.** Compose builds `deploy/read/Dockerfile` on your host: llama.cpp's own image, pinned by digest (build b13709, the one it was measured on), and the model's two files from Qwen's repository at a fixed commit, each checked by its sha256, so a changed file fails the build. The model is kept in the image. After that it starts with no network, and the app never fetches anything for it.
+
+It needs about 4 GB of memory (the measured peak was 3.6 GB) and is limited to 5 GB. It uses 8 threads and reads a sentence in about 3 seconds; set `READ_THREADS` in `.env` beside `compose.yml` to change that (it is also its CPU limit; fewer threads read slower). It runs read-only, as a non-root user, with no capabilities, on a network of its own that only the app joins, with no published port. Its logs are dropped and it keeps no prompt on disk or in a cache, so no sentence is written anywhere.
+
+Then, in Admin, open Reading under Integrations and type `http://read:8080` as the address. When the check passes, Talk reads with it.
+
 ### Trying it with the stand-ins
 
 `deploy/compose.staging.yml` is an overlay that runs the app beside the stand-in YNAB and Google Calendar (`cmd/mock`, made-up data), so a build can be tried with no account and no client id or secret. The stand-ins are the `mock` target of the repository's Dockerfile and are not in the published image, so this needs a checkout (of the tag you want to try):
