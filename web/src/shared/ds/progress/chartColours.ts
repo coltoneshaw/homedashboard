@@ -44,20 +44,3 @@ How much was spent on a day, as a cell of a calendar: 0 is nothing, 4 the most.
 export function heatColour(level: number): string {
   return HEAT[level] ?? HEAT[0];
 }
-
-const SLICES = [
-  'var(--mantine-color-blue-5)',
-  'var(--mantine-color-cyan-5)',
-  'var(--mantine-color-teal-5)',
-  'var(--mantine-color-grape-5)',
-  'var(--mantine-color-lime-6)',
-  'var(--mantine-color-gray-5)',
-] as const;
-
-/**
-One category among several in a chart, by its place in the list. They repeat
-after six.
-*/
-export function sliceColour(index: number): string {
-  return SLICES[index % SLICES.length] ?? SLICES[0];
-}
