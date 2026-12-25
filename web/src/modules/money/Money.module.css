@@ -275,15 +275,17 @@ outer box and styles the grid inside it.
   display: flex;
   flex: 1;
   align-items: flex-end;
-  min-height: 0;
+
+  /* A plot tall enough that the smaller bar is still a few pixels on a phone. */
+  min-height: calc(var(--mantine-spacing-xs) * 12);
 }
 
 .flowBox {
   box-sizing: border-box;
   flex: 1;
   height: var(--box-height);
+  min-height: calc(var(--mantine-spacing-xs) * 0.6);
   background: var(--fill);
-  border: var(--wall-border-width) solid currentcolor;
   border-radius: var(--mantine-radius-xs) var(--mantine-radius-xs) 0 0;
 }
 
