@@ -8,9 +8,13 @@ export interface Chime {
   title: string;
   startsAt: number;
   /**
-  "3:30" as the calendar words it.
+  "3:30 to 4:30" as the calendar words it.
   */
   timeLabel: string;
+  /**
+  "3:30": when it starts, as the calendar words it.
+  */
+  startLabel: string;
   /**
   "3:20": when to leave, from a travel block that ends as the event starts. Left out when there is none.
   */
@@ -32,7 +36,7 @@ function leaveFor(event: CalendarEvent, events: readonly CalendarEvent[]): strin
         each.personIds.length === 0 ||
         each.personIds.some((id) => event.personIds.includes(id))),
   );
-  const label = drive?.timeLabel.split(' to ', 1)[0]?.trim();
+  const label = drive?.startLabel.trim();
   return label === undefined || label === '' ? undefined : label;
 }
 
@@ -66,6 +70,7 @@ export function dueChimes(
       title: event.title,
       startsAt,
       timeLabel: event.timeLabel,
+      startLabel: event.startLabel,
       ...(leave !== undefined && { leaveLabel: leave }),
       minutesBefore: before,
       personIds: event.personIds,
