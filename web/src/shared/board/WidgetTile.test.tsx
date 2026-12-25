@@ -2,7 +2,6 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { WAITING_SAYS_LONG_MS } from '@/shared/ds/layout/Notice';
 import type { BoardItem } from '@/lib/wire';
 import { Button, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
@@ -33,6 +32,9 @@ function DinnerTile() {
   );
 }
 
+// Past the eight seconds after which a waiting tile says it is taking long.
+const LONG_WAIT_MS = 9000;
+
 function HeldTile({ isHeld }: { isHeld: boolean }) {
   const query = useHeldQuery(isHeld);
   return (
@@ -52,7 +54,7 @@ describe('a waiting WidgetTile after a long wait', () => {
       stubApi({});
       renderUi(<HeldTile isHeld={isHeld} />);
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(WAITING_SAYS_LONG_MS + 1);
+        await vi.advanceTimersByTimeAsync(LONG_WAIT_MS);
       });
       expect(screen.getByText('Still loading')).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(hasTryAgain);
