@@ -97,7 +97,7 @@ export { MoreForParents } from './people/MoreForParents';
 export { PinPad } from './people/PinPad';
 
 // Tasks.
-export { TaskListBlock } from './tasks/TaskListBlock';
+export { TaskListBlock, taskSays } from './tasks/TaskListBlock';
 export { TickRow } from './tasks/TickRow';
 
 // Calendar.

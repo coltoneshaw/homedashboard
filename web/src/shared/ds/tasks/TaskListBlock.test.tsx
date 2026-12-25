@@ -5,7 +5,40 @@ import { renderUi } from '@/test/renderUi';
 import { DinnerBlock } from '../meals/DinnerBlock';
 import { FacePicker } from '../people/FacePicker';
 import { samplePeople } from '../fixtures/peopleFixtures';
-import { TaskListBlock } from './TaskListBlock';
+import { MOST_SAID, ReadingContext } from '../base/readingContext';
+import { TaskListBlock, taskSays } from './TaskListBlock';
+
+describe('Read to me on the job rows', () => {
+  it.each([
+    {
+      task: { title: 'Take out the bins', stars: 2, isDone: false },
+      says: 'Take out the bins. 2 stars. Not done yet.',
+    },
+    {
+      task: { title: 'Wash the car', stars: 1, isDone: false },
+      says: 'Wash the car. 1 star. Not done yet.',
+    },
+    { task: { title: 'Wipe the door', isDone: true }, says: 'Wipe the door. Done.' },
+  ])('says one short sentence: $says', ({ task, says }) => {
+    expect(taskSays(task)).toBe(says);
+    expect(says.length).toBeLessThanOrEqual(MOST_SAID);
+  });
+
+  it('puts a speaker on each up-for-grabs row and reads that sentence', async () => {
+    const read = vi.fn();
+    renderUi(
+      <ReadingContext value={{ isOn: true, current: undefined, read }}>
+        <TaskListBlock
+          kind="grabs"
+          tasks={[{ id: 'bins', title: 'Take out the bins', stars: 2, isDone: false }]}
+          onToggle={vi.fn()}
+        />
+      </ReadingContext>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Read aloud: Take out the bins' }));
+    expect(read).toHaveBeenCalledExactlyOnceWith('Take out the bins. 2 stars. Not done yet.');
+  });
+});
 
 describe('TaskListBlock', () => {
   it('ticks an up-for-grabs job', async () => {

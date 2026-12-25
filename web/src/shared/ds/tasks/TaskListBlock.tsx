@@ -32,6 +32,15 @@ interface ListTask {
   isLocked?: boolean;
 }
 
+/**
+What Read to me says for a job row: its name, its stars if it has some, and
+whether it is done. One short sentence.
+*/
+export function taskSays(task: Pick<ListTask, 'title' | 'stars' | 'isDone'>): string {
+  const stars = task.stars ? ` ${String(task.stars)} ${task.stars === 1 ? 'star' : 'stars'}.` : '';
+  return `${task.title}.${stars} ${task.isDone ? 'Done.' : 'Not done yet.'}`;
+}
+
 interface TaskListBlockProperties {
   /**
   get-ahead: prep for a coming day, on yellow. grabs: jobs nobody owns yet.
@@ -122,6 +131,7 @@ export function TaskListBlock({
         {(task) => (
           <TickRow
             label={task.title}
+            says={taskSays(task)}
             isDone={task.isDone}
             onChange={(isDone) => {
               onToggle(task.id, isDone);
