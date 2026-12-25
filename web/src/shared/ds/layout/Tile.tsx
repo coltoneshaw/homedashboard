@@ -65,6 +65,11 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   isRaised?: boolean;
   /**
+  A small dot in the family's color before the label: this tile is the
+  whole family's, drawn light instead of filled. The fill is for the tile that leads.
+  */
+  hasFamilyDot?: boolean;
+  /**
   Opens the full-screen version of this tile. Shows the expand button by
   the label; give the tile a label so the button has something to name.
   */
@@ -260,6 +265,7 @@ export function Tile({
   tone = 'plain',
   color,
   isRaised = false,
+  hasFamilyDot = false,
   onOpen,
   count: ownCount = 0,
   countLabel = 'to do',
@@ -341,6 +347,7 @@ export function Tile({
                 lineClamp={2}
                 className={[pick(classes, 'label'), pick(headingClasses, 'heading')].join(' ')}
               >
+                {hasFamilyDot ? <span aria-hidden className={pick(classes, 'familyDot')} /> : null}
                 {label}
               </Text>
               <Group

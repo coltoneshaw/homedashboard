@@ -154,3 +154,14 @@ the layout report counts, not something to hide.
   overflow-wrap: normal;
   word-break: normal;
 }
+
+/* The family's dot, before the label of a family tile drawn light. */
+.familyDot {
+  display: inline-block;
+  width: var(--mantine-spacing-sm);
+  height: var(--mantine-spacing-sm);
+  margin-inline-end: var(--mantine-spacing-xs);
+  border-radius: 50%;
+  background: var(--mantine-color-sun-filled);
+  vertical-align: baseline;
+}

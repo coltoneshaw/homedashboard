@@ -311,3 +311,28 @@ describe('a widget with settings of its own', () => {
     });
   });
 });
+
+describe('a family tile is filled unless its widget asks to be light', () => {
+  it.each([
+    { name: 'says nothing', props: {}, variant: 'accent', hasDot: false },
+    { name: 'asks to be light', props: { isLight: true }, variant: undefined, hasDot: true },
+    {
+      name: 'asks to be light and leads',
+      props: { isLight: true, emphasis: 'lead' as const },
+      variant: 'contrast',
+      hasDot: false,
+    },
+  ])('a family tile that $name', ({ props, variant, hasDot }) => {
+    renderUi(
+      <WidgetTile label="Family tile" owner="family" {...props}>
+        <Text>Inside</Text>
+      </WidgetTile>,
+    );
+    const variants = ['accent', 'contrast'].filter(
+      (each) => document.querySelector(`[data-variant="${each}"]`) !== null,
+    );
+    expect(variants).toEqual(variant === undefined ? [] : [variant]);
+    const heading = screen.getByRole('heading', { name: 'Family tile' });
+    expect(heading.querySelector('[aria-hidden]') !== null).toBe(hasDot);
+  });
+});
