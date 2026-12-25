@@ -75,13 +75,34 @@ func listRegulars(ctx context.Context, q store.Querier, people []int64) ([]regul
 		SELECT `+regularColumns+` FROM fitness_regulars
 		WHERE person_id = ANY($1)
 		ORDER BY person_id, id`, people)
+	if err != nil || len(rows) == 0 {
+		return rows, err
+	}
+	ids := make([]int64, len(rows))
+	at := make(map[int64]int, len(rows))
+	for i := range rows {
+		ids[i], at[rows[i].ID] = rows[i].ID, i
+		rows[i].Lifts = []regularLift{}
+	}
+	type liftRow struct {
+		regularID int64
+		lift      regularLift
+	}
+	lifts, err := store.QueryAll(ctx, q, "list fitness regulars' lifts", func(row store.Row) (liftRow, error) {
+		var r liftRow
+		var reps, seconds *int
+		err := row.Scan(&r.regularID, &r.lift.Exercise, &r.lift.Sets, &reps, &seconds, &r.lift.TenthLb, &r.lift.StepLb)
+		r.lift.Reps, r.lift.Seconds = deref(reps), deref(seconds)
+		return r, err
+	}, `
+		SELECT regular_id, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb FROM fitness_regular_lifts
+		WHERE regular_id = ANY($1) ORDER BY regular_id, position`, ids)
 	if err != nil {
 		return nil, err
 	}
-	for i := range rows {
-		if rows[i].Lifts, err = listRegularLifts(ctx, q, rows[i].ID); err != nil {
-			return nil, err
-		}
+	for _, l := range lifts {
+		i := at[l.regularID]
+		rows[i].Lifts = append(rows[i].Lifts, l.lift)
 	}
 	return rows, nil
 }
