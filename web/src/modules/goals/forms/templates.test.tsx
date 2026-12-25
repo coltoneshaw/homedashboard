@@ -48,10 +48,11 @@ const tracker = defineModule({
   ],
 });
 
-function show(types = [handType, offer]) {
+function show(types = [handType, offer], who: 'parent' | 'kid' | 'wall' = 'parent') {
   const made: GoalNew[] = [];
   renderModule(goalsModule, {
     at: '/goals',
+    who,
     beside: [tracker],
     api: {
       ...goalsStubs(),
@@ -133,5 +134,19 @@ describe('Add goal from a template', () => {
     await user.selectOptions(start, 'A blank goal');
     expect(within(dialog).getByRole('textbox', { name: /Goal/ })).toHaveValue('Save up');
     expect(within(dialog).queryByText('Watch an account grow.')).toBeNull();
+  });
+
+  // The server lists a parents-only type to a parent alone; a template for it follows that list.
+  it('offers the wall with nobody on it no template of a parents-only type', async () => {
+    show([handType], 'wall');
+    const dialog = await openDialog();
+    await within(dialog).findByLabelText('Kind');
+    expect(within(dialog).queryByLabelText('Start from')).toBeNull();
+  });
+
+  it('gives a kid no Add goal, so no template either', async () => {
+    show([handType], 'kid');
+    expect(await screen.findByRole('heading', { name: 'Goals' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add goal' })).toBeNull();
   });
 });
