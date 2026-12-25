@@ -20,10 +20,10 @@ while they wait, fail or are locked): the board draws the pick around it only
 while arranging, and with Arrange off the tree is the widget's own.
 */
 type Quiet = 'waiting' | 'down' | 'ready';
-let quiet: Quiet = 'waiting';
+const shelfState: { value: Quiet } = { value: 'waiting' };
 const listeners = new Set<() => void>();
 function setQuiet(next: Quiet) {
-  quiet = next;
+  shelfState.value = next;
   for (const listener of listeners) listener();
 }
 
@@ -40,7 +40,7 @@ const shelf = defineWidget({
           listeners.delete(listener);
         };
       },
-      () => quiet,
+      () => shelfState.value,
     );
     if (state === 'waiting') return <Notice kind="waiting" title="Loading the shelf" />;
     if (state === 'down') return <Notice kind="error" title="The shelf did not load" />;
@@ -86,7 +86,7 @@ const order = () =>
   screen.getAllByText(/^(Lamp is on|Books on the shelf|Loading the shelf|The shelf did not load)$/);
 
 beforeEach(() => {
-  quiet = 'waiting';
+  shelfState.value = 'waiting';
   let kept = board({ key: 'test', canArrange: true });
   stubApi({
     'GET /boards/{key}': () => kept,
@@ -99,7 +99,7 @@ beforeEach(() => {
 
 describe.each(['waiting', 'down'] as const)('a tile that draws nothing while it is %s', (state) => {
   beforeEach(() => {
-    quiet = state;
+    shelfState.value = state;
   });
 
   it('is the widget’s own tree with Arrange off: no Tile of the board’s', async () => {
@@ -114,7 +114,7 @@ describe.each(['waiting', 'down'] as const)('a tile that draws nothing while it 
     const { container } = renderUi(<Wall />);
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     expect(container.querySelectorAll('[data-tile]')).toHaveLength(2);
-    expect(container.querySelector('[data-tile] [data-tile]')).toBeNull();
+    expect(container.querySelector(':scope [data-tile] [data-tile]')).toBeNull();
     const pick = screen.getByRole('button', { name: 'The shelf' });
     await userEvent.click(pick);
     expect(screen.getByRole('button', { name: 'The shelf' })).toHaveAttribute(
@@ -150,14 +150,14 @@ describe('a tile that gets its answer while arranging', () => {
       setQuiet('ready');
     });
     expect(await screen.findByText('Books on the shelf')).toBeVisible();
-    expect(container.querySelector('[data-tile] [data-tile]')).toBeNull();
+    expect(container.querySelector(':scope [data-tile] [data-tile]')).toBeNull();
     expect(container.querySelectorAll('[data-pick]')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Shelf' })).toHaveAttribute('aria-pressed', 'true');
     expect(order().map((each) => each.textContent)).toEqual(['Books on the shelf', 'Lamp is on']);
   });
 
   it('is a Tile of the board’s again if the answer is lost while arranging', async () => {
-    quiet = 'ready';
+    shelfState.value = 'ready';
     const { container } = renderUi(<Wall />);
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     expect(container.querySelectorAll('[data-pick]')).toHaveLength(2);
@@ -166,6 +166,6 @@ describe('a tile that gets its answer while arranging', () => {
     });
     expect(await screen.findByText('The shelf did not load')).toBeVisible();
     expect(container.querySelectorAll('[data-pick]')).toHaveLength(2);
-    expect(container.querySelector('[data-tile] [data-tile]')).toBeNull();
+    expect(container.querySelector(':scope [data-tile] [data-tile]')).toBeNull();
   });
 });

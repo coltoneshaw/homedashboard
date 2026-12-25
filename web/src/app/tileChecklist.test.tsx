@@ -380,7 +380,7 @@ describe('tile checklist', () => {
           `${widget.id} while ${state} has one pick`,
         ).toBe(1);
         // Never a Tile inside a Tile: the board's own goes when the widget draws one.
-        expect(container.querySelector('[data-tile] [data-tile]')).toBeNull();
+        expect(container.querySelector(':scope [data-tile] [data-tile]')).toBeNull();
         expect(container.querySelector('[class*="pressable"], [class*="press_"]')).toBeNull();
       },
     );

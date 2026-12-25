@@ -9,7 +9,6 @@ import {
   FittedSizeContext,
   Notice,
   Tile,
-  TileFrameContext,
   TileGrid,
   pick,
   tileSpan,
