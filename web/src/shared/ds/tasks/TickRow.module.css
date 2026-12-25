@@ -36,3 +36,10 @@ row name's size steps.
   opacity: 0.8;
   cursor: not-allowed;
 }
+
+/* Read is on: the row is a plain box drawn as the row button is (same surface, same corners, same width), with the tick and the words as the only targets inside. */
+.readRow {
+  display: block;
+  width: 100%;
+  border-radius: var(--mantine-radius-md);
+}

@@ -41,11 +41,20 @@ describe('the words of a readable thing', () => {
     expect(read).toHaveBeenCalledExactlyOnceWith('Feed the dogs. Not done.');
   });
 
+  it('read from the keyboard with Enter or Space', async () => {
+    const read = draw('Feed the dogs. Not done.', {});
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Read aloud: Feed the dogs' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('show they are the one being read, and do not ask while the server says wait', () => {
     draw('Feed the dogs. Not done.', { current: 'Feed the dogs. Not done.', isPaused: true });
     const button = screen.getByRole('button', { name: 'Read aloud: Feed the dogs' });
     expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
   });
 
   it("say why a press failed, with the server's words, as a status", () => {

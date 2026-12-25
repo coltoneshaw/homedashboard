@@ -1,4 +1,4 @@
-import { Box, Checkbox, Group, Stack } from '@mantine/core';
+import { Box, Checkbox, Group, Stack, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
@@ -7,6 +7,7 @@ import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import scale from '../layout/tileType.module.css';
+import tickCard from '../theme/components/TickCard.module.css';
 import classes from './TickRow.module.css';
 
 interface TickRowProperties {
@@ -85,23 +86,26 @@ export function TickRow({
     // is drawn exactly as it was, so nothing moves.
     return (
       <Box
-        className={pick(classes, 'row')}
-        data-size={size}
+        role="group"
+        aria-label={label}
+        className={`${pick(tickCard, 'card')} ${pick(classes, 'row')} ${pick(classes, 'readRow')}`}
         {...(isDone && { 'data-checked': true })}
-        {...(isChoice ? { 'data-choice': true } : {})}
+        data-size={size}
         {...(isLocked && { 'data-locked': true })}
+        {...(isChoice ? { 'data-choice': true } : {})}
       >
         <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
-          <Checkbox
-            size={size}
+          <UnstyledButton
+            role="checkbox"
+            aria-checked={isDone}
             aria-label={label}
-            checked={isDone}
             disabled={isLocked}
-            onChange={(event) => {
-              onChange(event.currentTarget.checked);
+            onClick={() => {
+              onChange(!isDone);
             }}
-            {...(color ? { color } : {})}
-          />
+          >
+            <Checkbox.Indicator size={size} checked={isDone} {...(color ? { color } : {})} />
+          </UnstyledButton>
           <Stack gap={0} flex={1}>
             {named(
               <ReadWords says={says} name={label}>

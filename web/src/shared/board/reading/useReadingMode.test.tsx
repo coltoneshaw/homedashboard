@@ -220,7 +220,9 @@ describe('reading mode', () => {
     expect(screen.getByRole('status')).toHaveTextContent('The voice is not answering.');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
     // Only the speaker that was tapped says it.
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
@@ -260,15 +262,23 @@ describe('reading mode', () => {
     const user = userEvent.setup({ advanceTimers: (step) => vi.advanceTimersByTime(step) });
     await user.click(await readButton());
     await user.click(screen.getByRole('button', { name: 'Read aloud: Chores' }));
-    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     act(() => {
       vi.advanceTimersByTime(ms - 1000);
     });
-    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
     expect(said).toEqual(['Two jobs left today.']);
   });
 });

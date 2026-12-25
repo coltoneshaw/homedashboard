@@ -27,7 +27,7 @@ around them moves when Read goes on or off.
   text-decoration-color: var(--wall-active);
 }
 
-.words:disabled {
+.words[aria-disabled='true'] {
   cursor: default;
   opacity: 0.7;
 }

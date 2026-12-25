@@ -1,6 +1,6 @@
 import { Tooltip, VisuallyHidden } from '@mantine/core';
 import { IconVolume } from '@tabler/icons-react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import { Icon } from './Icon';
 import classes from './Reading.module.css';
@@ -31,24 +31,36 @@ export function ReadWords({ says, name, children }: ReadWordsProperties) {
   if (!isReadable(reading, says)) return children;
   const isNow = reading.current === says;
   const words = reading.failed?.says === says ? reading.failed.words : undefined;
+  const press = () => {
+    if (reading.isPaused !== true) reading.read(says);
+  };
   const button = (
-    <button
-      type="button"
+    // A span that acts as a button, so the words wrap and sit on the line exactly as plain words do
+    // (a real button is an atomic box and would move its neighbors).
+    <span
+      role="button"
+      tabIndex={0}
       className={pick(classes, 'words')}
       aria-label={`Read aloud: ${name}`}
       aria-pressed={isNow}
+      {...(reading.isPaused === true && { 'aria-disabled': true })}
       data-now={isNow || undefined}
-      disabled={reading.isPaused === true}
       onClick={(event: MouseEvent) => {
         // Not also a tick, an open or a plan on whatever the words sit in.
         event.stopPropagation();
         event.preventDefault();
-        reading.read(says);
+        press();
+      }}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        event.stopPropagation();
+        press();
       }}
     >
       {children}
       {reading.mark === 'glyph' ? <Icon of={IconVolume} size="sm" tone="quiet" /> : null}
-    </button>
+    </span>
   );
   if (words === undefined) return button;
   return (

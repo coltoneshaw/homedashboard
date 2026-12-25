@@ -86,8 +86,12 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
               </Group>
             </Panel>
           );
-          // Read on: the words read, so the row is not also a button that plans.
-          return onPlanDay && (!dinner || day.canChange) && !isReadable(reading, says) ? (
+          // Read on: the words read, so the row is not also a button that plans. It is drawn the
+          // same, so nothing moves.
+          if (onPlanDay && (!dinner || day.canChange) && isReadable(reading, says)) {
+            return <UnstyledButton component="div">{row}</UnstyledButton>;
+          }
+          return onPlanDay && (!dinner || day.canChange) ? (
             <UnstyledButton
               onClick={() => {
                 onPlanDay(day.date);
