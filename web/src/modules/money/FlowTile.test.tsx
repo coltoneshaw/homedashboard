@@ -33,6 +33,18 @@ describe('Money in and out', () => {
       shows: ['130%', 'out against 100 in'],
       hides: /[$£€]\s?\d/,
     },
+    {
+      name: 'nothing in yet as words, never a share, for a parent',
+      flow: { inOutPercent: 999, inCents: 0, outCents: 264_500, months },
+      shows: ['Nothing in yet this month.', '$2,645 out so far'],
+      hides: /999%/,
+    },
+    {
+      name: 'nothing in yet as words, never a share, for a reader sent shares',
+      flow: { inOutPercent: 999, months },
+      shows: ['Nothing in yet this month.'],
+      hides: /999%|[$£€]\s?\d/,
+    },
   ])('draws $name', async ({ flow, shows, hides }) => {
     stubApi({ 'GET /session': parent, 'GET /money/budget': () => moneyBudget({ flow }) });
     renderUi(<FlowTile />);
