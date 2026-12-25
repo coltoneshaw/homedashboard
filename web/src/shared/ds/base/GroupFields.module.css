@@ -1,0 +1,63 @@
+/*
+A repeated group's row of fields with several numbers in it (a lift's name,
+sets, reps and weight). By the row's own width: the first word or choice and
+the row's remove button share the top line, the numbers go under it across
+the whole row, as many to a line as fit with room for their value, and any
+other word takes a line to itself. Where everything fits, all on one line.
+*/
+.room {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.fields {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.fields > [data-wide] {
+  grid-column: 1 / -1;
+}
+
+.fields > [data-wide][data-head] {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.fields > .bin {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.fields > .numbers {
+  grid-column: 1 / -1;
+}
+
+/* Each number has room for its two buttons and a few digits, or goes to the next line. */
+.numbers {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  grid-template-columns: repeat(auto-fit, minmax(calc(2 * var(--wall-touch) + 3ch), 1fr));
+}
+
+@container (min-width: 40em) {
+  .fields {
+    display: flex;
+  }
+
+  .fields > [data-wide] {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .fields > .numbers {
+    flex: var(--fields-numbers) 1 0;
+    min-width: 0;
+  }
+
+  .fields > .bin {
+    flex: none;
+  }
+}

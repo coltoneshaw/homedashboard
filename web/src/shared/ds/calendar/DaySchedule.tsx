@@ -1,9 +1,10 @@
-import { Group, Stack, UnstyledButton } from '@mantine/core';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Group, Indicator, Stack, UnstyledButton } from '@mantine/core';
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
 import { clockOfMinutes, clockText } from '@/lib/dates';
 import { Button } from '../base/Button';
+import { Panel } from '../base/Panel';
 import { Dialog } from '../base/Dialog';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
@@ -78,6 +79,47 @@ const reads = (minutes: number): string => clockOfMinutes(minutes).time;
 */
 function span(event: PersonEvent): string {
   return `${clockText(event.start)} to ${clockText(event.end)}`;
+}
+
+/**
+A way to the hours out of sight: a quiet strip across all the columns, "Earlier"
+above the hours and "Later" below them, with the coral count (the tiles' own) of
+the events waiting there at its end. It has its own row and never lies over an event.
+*/
+function Edge({
+  word,
+  events,
+  controls,
+  onPress,
+}: {
+  word: string;
+  events: number;
+  /**
+  The id of the box of hours it scrolls.
+  */
+  controls: string;
+  onPress: () => void;
+}) {
+  return (
+    <UnstyledButton
+      data-more
+      aria-controls={controls}
+      className={pick(classes, 'edge')}
+      aria-label={
+        events > 0 ? `${word}, ${String(events)} ${events === 1 ? 'event' : 'events'}` : word
+      }
+      onClick={onPress}
+    >
+      <Panel kind="lane" radius="sm" px="sm" className={pick(classes, 'edgeFill')}>
+        <Text size="sm" tone="quiet">
+          {word}
+        </Text>
+        <Indicator inline color="coral" label={events} disabled={events <= 0}>
+          <span className={pick(classes, 'edgeEnd')} />
+        </Indicator>
+      </Panel>
+    </UnstyledButton>
+  );
 }
 
 /**
@@ -365,31 +407,59 @@ export function DaySchedule({
   const [hour, setHour] = useState<number>();
   // How many overlapping events a column holds side by side and still reads.
   const [room, setRoom] = useState(1);
-  // Whether the hours run past the box's foot from where they are scrolled to.
-  const [isMoreBelow, setIsMoreBelow] = useState(false);
+  // What is out of sight where the hours are scrolled to: hours, and events in them, above and below.
+  const [out, setOut] = useState({ isAbove: false, isBelow: false, above: 0, below: 0 });
+  // How far the hours start under the box's top (the names), measured with the hour.
+  const lead = useRef(0);
   // The person whose left-out events are open.
   const [opened, setOpened] = useState<number>();
   const size = useRef('');
+  // The frame holds the hours and the strips: its height does not change when a strip comes or goes.
+  const frame = useRef<HTMLDivElement>(null);
+  // The box of hours the strips scroll, named for them and for a screen reader.
+  const hoursId = useId();
   // The box and day the hours were last scrolled to now for.
   const scrolled = useRef('');
   const hours = toHour - fromHour;
-  const readBelow = () => {
+  // Its identity is what the effects below follow: it changes only with the hours or the events.
+  const readBelow = useCallback(() => {
+    const box = root.current;
+    if (!box || hour === undefined) return;
+    // Any hour label cut off is out of sight, so more than a pixel hidden says so.
+    const hidden = {
+      above: box.scrollTop,
+      below: box.scrollHeight - box.clientHeight - box.scrollTop,
+    };
+    const minutes = (pixels: number) => (pixels / hour) * 60;
+    const top = fromHour * 60 + minutes(box.scrollTop);
+    const foot = fromHour * 60 + minutes(box.scrollTop + box.clientHeight - lead.current);
+    const all = people.flatMap((person) => person.events);
+    setOut({
+      isAbove: hidden.above > 1,
+      isBelow: hidden.below > 1,
+      above: all.filter((event) => event.end <= top).length,
+      below: all.filter((event) => event.start >= foot).length,
+    });
+  }, [people, hour, fromHour]);
+  const scrollTo = (place: 'top' | 'foot') => {
     const box = root.current;
     if (!box) return;
-    setIsMoreBelow(box.scrollTop + box.clientHeight < box.scrollHeight - 1);
+    box.scrollTo({ top: place === 'top' ? 0 : box.scrollHeight, behavior: 'instant' });
   };
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return undefined;
     setRoom(roomOf(box));
+    const holder = frame.current ?? box;
     const observer = new ResizeObserver(() => {
-      const next = `${box.clientWidth}x${box.clientHeight}`;
+      const next = `${box.clientWidth}x${holder.clientHeight}`;
       if (next === size.current) return;
       size.current = next;
       setRoom(roomOf(box));
       setState({ signature, ways: {} });
     });
     observer.observe(box);
+    observer.observe(holder);
     const stop = afterFonts(() => {
       setState({ signature, ways: {} });
     });
@@ -405,6 +475,7 @@ export function DaySchedule({
     const slot = day?.querySelector('.mantine-DayView-dayViewSlot');
     if (!box || !day || !slot || box.clientHeight === 0) return;
     const above = day.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    lead.current = above;
     const drawn = slot.getBoundingClientRect().height;
     const chrome = day.getBoundingClientRect().height - drawn * hours;
     const next = hourFor(box.clientHeight - above - chrome, hours, remOf(), day.clientWidth);
@@ -419,7 +490,19 @@ export function DaySchedule({
       isScrolling && now !== undefined ? Math.max(0, ((now - fromHour * 60) / 60 - 1) * hour) : 0;
     readBelow();
     // Again whenever the box, the day or what sits over the hours (the count) may have changed.
-  }, [hours, hour, signature, now, fromHour, ways, room]);
+  }, [hours, hour, signature, now, fromHour, ways, room, readBelow]);
+  // The top strip moves the box's top edge as it comes and goes: the hours are scrolled by as much,
+  // so what was in sight (the now line) stays where it was.
+  const boxTop = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (!box) return;
+    const top = box.getBoundingClientRect().top;
+    if (boxTop.current !== null && Math.abs(top - boxTop.current) >= 1) {
+      box.scrollTop += top - boxTop.current;
+    }
+    boxTop.current = top;
+  }, [out.isAbove]);
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return;
@@ -452,134 +535,159 @@ export function DaySchedule({
 
   const isCounting = columns.some((column) => column.left > 0);
   return (
-    <Group
-      gap="xs"
-      wrap="nowrap"
-      align="flex-start"
-      className={pick(classes, 'root')}
-      ref={root}
-      mod={{ more: isMoreBelow }}
-      onScroll={readBelow}
-    >
-      {columns.map(({ person, shown, left }, index) => {
-        const events: ScheduleEventData[] = shown.map((event) => ({
-          id: event.id,
-          title: event.title,
-          start: `${date} ${clock(event.start)}`,
-          end: `${date} ${clock(event.end)}`,
-          color: person.color,
-          variant: 'filled',
-          display: event.isBackdrop ? 'background' : 'default',
-          ...(event.joined && { payload: { place: event.joined.place } }),
-        }));
-        return (
-          <Stack
-            key={person.id}
-            gap="xs"
-            className={pick(classes, 'person')}
-            data-first={index === 0 || undefined}
-            data-person={person.id}
-          >
-            <Stack gap={0} align="center" className={pick(classes, 'who')}>
-              <PersonAvatar name={person.name} color={person.color} size="lg" />
-              <Title order={4}>{person.name}</Title>
-              {isCounting ? (
-                <div className={pick(classes, 'more')}>
-                  {left > 0 ? (
-                    <Button
-                      kind="soft"
-                      size="compact-sm"
-                      fullWidth
-                      className={pick(classes, 'moreButton')}
-                      aria-label={`${String(left)} more for ${person.name}`}
-                      onClick={() => {
-                        setOpened(person.id);
-                      }}
-                    >
-                      {`${String(left)} more`}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-            </Stack>
-            <DayView
-              date={date}
-              events={events}
-              startTime={clock(fromHour * 60)}
-              endTime={clock(toHour * 60)}
-              slotLabelFormat={hourLabel}
-              // In pixels as measured, not scaled again by the wall's size.
-              {...(hour !== undefined && {
-                vars: () => ({ dayView: { '--day-view-slot-height': `${String(hour)}px` } }),
-              })}
-              withCurrentTimeIndicator={now !== undefined}
-              // The time is written once, by the hours; the other columns carry the line on.
-              withCurrentTimeBubble={index === 0}
-              {...(now !== undefined && {
-                getTimeSlotProps: ({ end }: { end: string }) =>
-                  end <= `${date} ${clock(now)}` ? { 'data-past': true } : {},
-              })}
-              {...((onPick ?? onAdd) && {
-                // A still picture unless something can be pressed.
-                mode: 'default' as const,
-              })}
-              {...(onPick && {
-                onEventClick: (event) => {
-                  onPick(String(event.id));
-                },
-              })}
-              {...(onAdd && {
-                onTimeSlotClick: ({ slotStart }) => {
-                  const [hour = 0, minute = 0] = slotStart.slice(11, 16).split(':', 2).map(Number);
-                  onAdd(hour * 60 + minute);
-                },
-              })}
-              {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}
-              renderEvent={(event, properties) => {
-                const place = (event.payload as { place?: string } | undefined)?.place;
-                const source = shown.find((candidate) => candidate.id === event.id);
-                const isPast = now !== undefined && source !== undefined && source.end <= now;
-                const isBare =
-                  source !== undefined &&
-                  formOf(source, ways[`${person.id}:${source.id}`] ?? 0) === 'bare';
-                // The whole of it, whatever the block has room to show.
-                const name = source
-                  ? `${source.title}, ${person.name}, ${span(source)}`
-                  : event.title;
-                return (
-                  <UnstyledButton
-                    {...properties}
-                    aria-label={name}
-                    {...(isPast && { 'data-past': true })}
-                    {...(isBare && { 'data-bare': true })}
-                    {...(place && { 'data-joined': place })}
-                  />
-                );
-              }}
-              renderEventBody={(event) => {
-                const source = shown.find((candidate) => candidate.id === event.id);
-                if (!source) return event.title;
-                return (
-                  <EventWords
-                    event={source}
-                    form={formOf(source, ways[`${person.id}:${source.id}`] ?? 0)}
-                  />
-                );
-              }}
-            />
-          </Stack>
-        );
-      })}
-      {open ? (
-        <MoreDialog
-          person={open.person}
-          hidden={hiddenOf(open.person, open.shown)}
-          onPick={onPick}
-          onClose={() => {
-            setOpened(undefined);
+    <Stack gap="xs" className={pick(classes, 'frame')} ref={frame}>
+      {out.isAbove ? (
+        <Edge
+          word="Earlier"
+          events={out.above}
+          controls={hoursId}
+          onPress={() => {
+            scrollTo('top');
           }}
         />
       ) : null}
-    </Group>
+      <Group
+        gap="xs"
+        wrap="nowrap"
+        align="flex-start"
+        className={pick(classes, 'root')}
+        id={hoursId}
+        ref={root}
+        onScroll={readBelow}
+      >
+        {columns.map(({ person, shown, left }, index) => {
+          const events: ScheduleEventData[] = shown.map((event) => ({
+            id: event.id,
+            title: event.title,
+            start: `${date} ${clock(event.start)}`,
+            end: `${date} ${clock(event.end)}`,
+            color: person.color,
+            variant: 'filled',
+            display: event.isBackdrop ? 'background' : 'default',
+            ...(event.joined && { payload: { place: event.joined.place } }),
+          }));
+          return (
+            <Stack
+              key={person.id}
+              gap="xs"
+              className={pick(classes, 'person')}
+              data-first={index === 0 || undefined}
+              data-person={person.id}
+            >
+              <Stack gap={0} align="center" className={pick(classes, 'who')}>
+                <PersonAvatar name={person.name} color={person.color} size="lg" />
+                <Title order={4}>{person.name}</Title>
+                {isCounting ? (
+                  <div className={pick(classes, 'more')}>
+                    {left > 0 ? (
+                      <Button
+                        kind="soft"
+                        size="compact-sm"
+                        fullWidth
+                        className={pick(classes, 'moreButton')}
+                        aria-label={`${String(left)} more for ${person.name}`}
+                        onClick={() => {
+                          setOpened(person.id);
+                        }}
+                      >
+                        {`${String(left)} more`}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </Stack>
+              <DayView
+                date={date}
+                events={events}
+                startTime={clock(fromHour * 60)}
+                endTime={clock(toHour * 60)}
+                slotLabelFormat={hourLabel}
+                // In pixels as measured, not scaled again by the wall's size.
+                {...(hour !== undefined && {
+                  vars: () => ({ dayView: { '--day-view-slot-height': `${String(hour)}px` } }),
+                })}
+                withCurrentTimeIndicator={now !== undefined}
+                // The time is written once, by the hours; the other columns carry the line on.
+                withCurrentTimeBubble={index === 0}
+                {...(now !== undefined && {
+                  getTimeSlotProps: ({ end }: { end: string }) =>
+                    end <= `${date} ${clock(now)}` ? { 'data-past': true } : {},
+                })}
+                {...((onPick ?? onAdd) && {
+                  // A still picture unless something can be pressed.
+                  mode: 'default' as const,
+                })}
+                {...(onPick && {
+                  onEventClick: (event) => {
+                    onPick(String(event.id));
+                  },
+                })}
+                {...(onAdd && {
+                  onTimeSlotClick: ({ slotStart }) => {
+                    const [hour = 0, minute = 0] = slotStart
+                      .slice(11, 16)
+                      .split(':', 2)
+                      .map(Number);
+                    onAdd(hour * 60 + minute);
+                  },
+                })}
+                {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}
+                renderEvent={(event, properties) => {
+                  const place = (event.payload as { place?: string } | undefined)?.place;
+                  const source = shown.find((candidate) => candidate.id === event.id);
+                  const isPast = now !== undefined && source !== undefined && source.end <= now;
+                  const isBare =
+                    source !== undefined &&
+                    formOf(source, ways[`${person.id}:${source.id}`] ?? 0) === 'bare';
+                  // The whole of it, whatever the block has room to show.
+                  const name = source
+                    ? `${source.title}, ${person.name}, ${span(source)}`
+                    : event.title;
+                  return (
+                    <UnstyledButton
+                      {...properties}
+                      aria-label={name}
+                      {...(isPast && { 'data-past': true })}
+                      {...(isBare && { 'data-bare': true })}
+                      {...(place && { 'data-joined': place })}
+                    />
+                  );
+                }}
+                renderEventBody={(event) => {
+                  const source = shown.find((candidate) => candidate.id === event.id);
+                  if (!source) return event.title;
+                  return (
+                    <EventWords
+                      event={source}
+                      form={formOf(source, ways[`${person.id}:${source.id}`] ?? 0)}
+                    />
+                  );
+                }}
+              />
+            </Stack>
+          );
+        })}
+        {open ? (
+          <MoreDialog
+            person={open.person}
+            hidden={hiddenOf(open.person, open.shown)}
+            onPick={onPick}
+            onClose={() => {
+              setOpened(undefined);
+            }}
+          />
+        ) : null}
+      </Group>
+      {out.isBelow ? (
+        <Edge
+          word="Later"
+          events={out.below}
+          controls={hoursId}
+          onPress={() => {
+            scrollTo('foot');
+          }}
+        />
+      ) : null}
+    </Stack>
   );
 }

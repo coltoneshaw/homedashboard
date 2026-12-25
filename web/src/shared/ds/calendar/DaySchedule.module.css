@@ -6,16 +6,11 @@
   overscroll-behavior: contain;
 }
 
-/* At the hours' floor they scroll, and fade at the foot while there is more below. */
-.root[data-more] {
-  mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
-}
-
 /* The names stay over the hours as they scroll. */
 .who {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 6;
   background: var(--wall-surface);
 }
 
@@ -100,4 +95,31 @@
 .moreEvent {
   min-height: var(--wall-touch);
   text-align: left;
+}
+
+/* The hours and, when some are out of sight, a strip above or below them. */
+.frame {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* A strip across every column, a finger tall, in its own row: it never lies over an event. */
+.edge {
+  display: block;
+  flex: none;
+  width: 100%;
+  min-height: var(--wall-touch);
+}
+
+.edgeFill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--wall-touch);
+}
+
+.edgeEnd {
+  display: block;
+  width: calc(var(--mantine-spacing-xs) * 2);
+  height: calc(var(--mantine-spacing-xs) * 2);
 }

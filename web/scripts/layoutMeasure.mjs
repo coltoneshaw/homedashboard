@@ -154,9 +154,19 @@ export function measure() {
       !fitted &&
       (style(n).maskImage !== 'none' ||
         Boolean(style(n).webkitMaskImage && style(n).webkitMaskImage !== 'none'));
+    // A control that names the part (aria-controls) and shows whole beside it counts too: the
+    // part clips, the line is drawn outside it so it is never cut (Everyone's day: Earlier and
+    // Later). Only a control that names THIS part: any other "+N more" says nothing about it.
+    const isCountedBeside = (n) =>
+      n.id !== '' &&
+      n.parentElement !== null &&
+      [...document.querySelectorAll(`[data-more][aria-controls="${CSS.escape(n.id)}"]`)].some(
+        (more) => shown(more) && isWholeIn(more, n.parentElement),
+      );
     const cued = (n) =>
       isFaded(n) ||
-      [...n.querySelectorAll('[data-more]')].some((more) => shown(more) && isWholeIn(more, n));
+      [...n.querySelectorAll('[data-more]')].some((more) => shown(more) && isWholeIn(more, n)) ||
+      isCountedBeside(n);
     // A fade on anything from the line up to the part says the part holds more.
     const isMasked = (el, n) => {
       if (fitted) return false;

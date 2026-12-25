@@ -140,3 +140,59 @@ Days at the top of the shade scale, in the days given.
 export function bigDayCount(budget: MoneyBudget, from: number): number {
   return budget.spending.filter((each) => each.day >= from && each.level === 4).length;
 }
+
+const NUMBER_WORDS = [
+  'no',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+];
+
+function numberWord(n: number): string {
+  return NUMBER_WORDS[n] ?? String(n);
+}
+
+/**
+The line that heads the limits: which are over or going fast, and that the
+rest are on track. It says it in one sentence so the bars only back it up.
+*/
+export function limitsSentence(categories: readonly MoneyCategory[]): string {
+  const limits = byAttention(categories);
+  const { over, close, onTrack } = limitCounts(categories);
+  const flagged = over + close;
+  const first = limits[0];
+  if (first === undefined) return '';
+  if (flagged === 0) {
+    return limits.length === 1
+      ? `${first.name} is on track.`
+      : `All ${numberWord(limits.length)} are on track.`;
+  }
+  const rest =
+    onTrack === 0
+      ? ''
+      : ` The other ${numberWord(onTrack)} ${onTrack === 1 ? 'is' : 'are'} on track.`;
+  if (flagged === 1)
+    return `${first.name} is ${over === 1 ? 'over its limit' : 'going fast'}.${rest}`;
+  let word = 'going fast';
+  if (over > 0) word = close > 0 ? 'over or going fast' : 'over';
+  return `${capital(numberWord(flagged))} limits are ${word}.${rest}`;
+}
+
+function capital(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/**
+The line that heads where the money went: the biggest share in words.
+*/
+export function wentSentence(went: MoneyBudget['went']): string {
+  const top = went[0];
+  return top === undefined ? '' : `${top.name} took the most: ${top.percent}% of what was spent.`;
+}

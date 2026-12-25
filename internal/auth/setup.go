@@ -574,10 +574,10 @@ func (s *Service) setupParentTx(
 		}
 		return p, p.Active && p.Role == RoleParent && p.PinHash != nil, nil
 	}
-	params := newParentParams(name, count)
-	if color != "" {
-		params.Color = color
+	if color == "" {
+		color = PersonColors[count%len(PersonColors)]
 	}
+	params := newParentParams(name, count, color)
 	p, err := s.db.PersonCreateTx(ctx, tx, params)
 	if errors.Is(err, store.ErrColorTaken) {
 		return store.Person{}, false, ErrSetupColorTaken
@@ -596,14 +596,14 @@ func (s *Service) setupParentTx(
 }
 
 // newParentParams is a parent with the defaults the host command gives: the
-// initial and the color are changed in Admin.
-func newParentParams(name string, count int) store.PersonParams {
+// initial and the given color are changed in Admin.
+func newParentParams(name string, count int, color string) store.PersonParams {
 	name = strings.TrimSpace(name)
 	first, _ := utf8.DecodeRuneInString(name)
 	return store.PersonParams{
 		Name:      name,
 		Initial:   string(unicode.ToUpper(first)),
-		Color:     defaultColors[count%len(defaultColors)],
+		Color:     color,
 		Role:      RoleParent,
 		SortOrder: count,
 		Active:    true,

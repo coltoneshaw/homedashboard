@@ -163,7 +163,9 @@ describe('the Money tiles at each size on the size sheet', () => {
     expect(screen.queryByText('Over the limit')).toBeNull();
     wide.unmount();
     draw(budgetWidget, '2x2');
-    expect(await screen.findByText('1 over · 0 close · 2 on track')).toBeVisible();
+    expect(
+      await screen.findByText('Eating out is over its limit. The other two are on track.'),
+    ).toBeVisible();
     expect(screen.getByText('Over the limit')).toBeVisible();
   });
 
@@ -174,16 +176,19 @@ describe('the Money tiles at each size on the size sheet', () => {
     expect(screen.queryByText(/A darker square is a bigger day/)).toBeNull();
   });
 
-  it('names the biggest share at 1x1, every share at 2x1 and 2x2', async () => {
+  it('names the biggest share at 1x1, ranks the shares at 2x1 and says it in a sentence at 2x2', async () => {
     stubApi({ 'GET /money/budget': () => moneyBudget() });
     const small = draw(wentWidget, '1x1');
-    expect(await screen.findByText('Groceries 70%')).toBeVisible();
+    expect(await screen.findByText('Groceries')).toBeVisible();
+    expect(screen.getByText('70%')).toBeVisible();
     small.unmount();
     const wide = draw(wentWidget, '2x1');
     expect(await screen.findByText('Eating out')).toBeVisible();
     wide.unmount();
     draw(wentWidget, '2x2');
-    expect(await screen.findByText('Biggest share')).toBeVisible();
+    expect(
+      await screen.findByText('Groceries took the most: 70% of what was spent.'),
+    ).toBeVisible();
     expect(screen.getByRole('list', { name: 'Where the money went' })).toBeVisible();
   });
 

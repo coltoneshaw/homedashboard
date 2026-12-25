@@ -34,13 +34,16 @@ function laterOf(first: string | undefined, second: string): string {
 }
 
 /**
-What was logged, as a line: the note when there is one, else the amount. Money
-never shows an amount in a log.
+What was logged, as a line: the note when there is one, else the amount. A
+Money goal's log shows amounts to parents only (owner, q449, 2026-12-25): the
+server sends the amount to a reader who may see it, and without one the row
+says only that something was logged.
 */
 function entryText(entry: GoalEntry, goal: GoalDetail): string {
   if (entry.note) return entry.note;
   if (entry.stepId !== undefined) return 'Ticked a step';
-  if (goal.unit.kind === 'money') return 'Logged';
+  if (goal.unit.kind === 'money')
+    return entry.amount === undefined ? 'Logged' : `${entry.amount} logged`;
   const amount = inUnits(entry.valueMilli, goal.unit.decimals);
   return goal.unit.label
     ? `Logged ${counted(Number(amount), goal.unit.label)}`
