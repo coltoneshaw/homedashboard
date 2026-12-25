@@ -168,6 +168,9 @@ type scoredTrack struct {
 	// kSkips are the goal's skips that apply to the track, and kAway the
 	// time away (skips.go); the kernel is handed both.
 	kSkips []score.Skip
+	// kRevs are the dated edits to the goal and to this track, oldest first:
+	// a week already gone is judged by what was true in it.
+	kRevs  []score.Revision
 	kAway  []score.Skip
 	kernel score.Facts // what the kernel said; read only through readTrack (reading.go)
 }
@@ -406,6 +409,10 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 	if err != nil {
 		return nil, fmt.Errorf("goals: read: %w", err)
 	}
+	revisions, err := listRevisions(ctx, s.deps.DB, ids)
+	if err != nil {
+		return nil, fmt.Errorf("goals: read: %w", err)
+	}
 	first := rows[0].StartOn
 	for i := range rows {
 		if rows[i].StartOn.Before(first) {
@@ -477,6 +484,19 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		g := byID[t.row.GoalID]
 		g.tracks = append(g.tracks, t)
 		byTrack[t.row.ID] = t
+	}
+	for i := range revisions {
+		r := revisions[i]
+		k := kernelRevision(r)
+		if r.TrackID != nil {
+			if t, ok := byTrack[*r.TrackID]; ok {
+				t.kRevs = append(t.kRevs, k)
+			}
+			continue
+		}
+		for _, t := range byID[r.GoalID].tracks {
+			t.kRevs = append(t.kRevs, k)
+		}
 	}
 	for i := range entries {
 		e := entries[i]

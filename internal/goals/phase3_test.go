@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -595,5 +596,67 @@ func TestTheStreakIsAskedAboutOnlyWhenHowOftenChanges(t *testing.T) {
 	}
 	for _, client := range map[string]*apitest.Client{"a kid": w.env.AsPerson(t, w.fi.ID), "the wall": w.wall(t)} {
 		apitest.WantStatus(t, send(t, client, http.MethodPatch, path, wire.GoalChange{Rhythm: &week, IsStreakKept: &no}), http.StatusForbidden)
+	}
+}
+
+// A target or a rhythm that changes is judged from the start of the next
+// window: a week already gone keeps the outcome it had, and so does the streak
+// (decision REV11). What was replaced is kept, with who changed it.
+func TestAChangeIsJudgedFromTheNextWindow(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		change func() wire.GoalChange
+		field  string
+	}{
+		{"a target far out of reach", func() wire.GoalChange { return wire.GoalChange{TargetMilli: new(int64(900_000))} }, "target_milli"},
+		{"a target far below what was done", func() wire.GoalChange { return wire.GoalChange{TargetMilli: new(int64(1_000))} }, "target_milli"},
+		{"a pace", func() wire.GoalChange { return wire.GoalChange{Rhythm: new("each")} }, "rhythm"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := seededWorld(t)
+			walk := w.seededGoals(t)["Walk 15 miles a week"]
+			parent := w.parent(t)
+			path := fmt.Sprintf("/api/v1/goals/%d", walk.ID)
+			before := read[wire.Goal](t, parent, path).Tracks[0]
+			if before.Record == nil || len(before.Record.Marks) < 3 {
+				t.Fatalf("the seeded goal has no history to keep: %+v", before.Record)
+			}
+			apitest.WantStatus(t, send(t, parent, http.MethodPatch, path, tc.change()), http.StatusOK)
+			after := read[wire.Goal](t, parent, path).Tracks[0]
+			if !reflect.DeepEqual(after.Record.Marks, before.Record.Marks) {
+				t.Errorf("a finished week was judged again:\nbefore %+v\nafter  %+v", before.Record.Marks, after.Record.Marks)
+			}
+			if !reflect.DeepEqual(after.Streak, before.Streak) {
+				t.Errorf("the streak moved: before %+v, after %+v", before.Streak, after.Streak)
+			}
+			rows := goals.RevisionsOf(t, w.db, walk.ID)
+			if len(rows) == 0 {
+				t.Fatal("nothing was kept of what was replaced")
+			}
+			for _, r := range rows {
+				if r.Field != tc.field {
+					t.Errorf("kept a %s revision, want %s", r.Field, tc.field)
+				}
+				if !r.EffectiveOn.After(seedDay) {
+					t.Errorf("takes effect on %s, want after today %s: the window under way is judged as it was", r.EffectiveOn, seedDay)
+				}
+				if r.CreatedByID == nil {
+					t.Error("who changed it was not kept")
+				}
+			}
+		})
+	}
+}
+
+func TestANoChangeWritesNoRevision(t *testing.T) {
+	t.Parallel()
+	w := seededWorld(t)
+	walk := w.seededGoals(t)["Walk 15 miles a week"]
+	path := fmt.Sprintf("/api/v1/goals/%d", walk.ID)
+	apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{Why: new("Out.")}), http.StatusOK)
+	if rows := goals.RevisionsOf(t, w.db, walk.ID); len(rows) != 0 {
+		t.Errorf("%d revisions written for words alone", len(rows))
 	}
 }

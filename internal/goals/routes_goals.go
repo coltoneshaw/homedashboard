@@ -569,6 +569,14 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	if err != nil {
 		return wire.GoalDetail{}, err
 	}
+	// What a change replaces is judged from the start of the next window, and
+	// who changed it is kept.
+	effective := takesEffectOn(g.def, v.today)
+	actor, hasActor := kit.Actor(ctx)
+	var by *int64
+	if hasActor {
+		by = &actor
+	}
 	// The row is read again inside the transaction and held, so two parents
 	// saving at once each change what the other left, and every column is
 	// written back from what is there now.
@@ -582,6 +590,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 			return err
 		}
 		changeWords(&row, in)
+		now := s.deps.Clock.Now()
 		if in.ContainerID != nil {
 			if _, ok := v.tree.Get(*in.ContainerID); !ok {
 				return kit.Invalid("The container to put this in does not exist.")
@@ -607,7 +616,6 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 				return err
 			}
 		}
-		now := s.deps.Clock.Now()
 		if moved {
 			// The series moves whole: its goals follow its row.
 			if err := moveSeries(ctx, tx, row.SeriesID, row.ContainerID); err != nil {
@@ -622,6 +630,14 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		}
 		for i := range tracks {
 			if err := updateTrackTargets(ctx, tx, tracks[i], now); err != nil {
+				return err
+			}
+		}
+		if err := reviseTargets(ctx, tx, g, tracks, effective, by, now); err != nil {
+			return err
+		}
+		if in.Rhythm != nil && *in.Rhythm != was {
+			if err := reviseRhythm(ctx, tx, id, was, effective, by, now); err != nil {
 				return err
 			}
 		}

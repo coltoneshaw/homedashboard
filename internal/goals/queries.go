@@ -839,3 +839,43 @@ func listSkips(ctx context.Context, q store.Querier, goalIDs []int64) ([]skipRow
 		WHERE goal_id = ANY($1::bigint[])
 		ORDER BY goal_id, from_on, id`, goalIDs)
 }
+
+// revisionRow is one goal_revisions row: a field as it was before a dated edit.
+type revisionRow struct {
+	ID          int64
+	GoalID      int64
+	TrackID     *int64 // the number a target or floor belongs to; nil for the goal itself
+	EffectiveOn dates.Date
+	Field       string // target_milli, floor_milli or rhythm
+	OldText     *string
+	OldMilli    *quantity.Quantity
+	OldIsEmpty  bool
+	CreatedByID *int64
+	CreatedAt   time.Time
+}
+
+const revisionColumns = `id, goal_id, track_id, effective_on, field, old_text, old_milli, old_is_empty, created_by_id, created_at`
+
+func scanRevision(row store.Row) (revisionRow, error) {
+	var r revisionRow
+	err := row.Scan(&r.ID, &r.GoalID, &r.TrackID, &r.EffectiveOn, &r.Field, &r.OldText, &r.OldMilli, &r.OldIsEmpty,
+		&r.CreatedByID, &r.CreatedAt)
+	return r, err
+}
+
+// insertRevision writes the old value of a field that is changing from a day.
+func insertRevision(ctx context.Context, q store.Querier, r revisionRow, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("insert goal %d revision", r.GoalID), `
+		INSERT INTO goal_revisions (goal_id, track_id, effective_on, field, old_text, old_milli, old_is_empty,
+			created_by_id, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		r.GoalID, r.TrackID, r.EffectiveOn, r.Field, r.OldText, r.OldMilli, r.OldIsEmpty, r.CreatedByID, at)
+}
+
+// listRevisions reads the revisions of the goals named, oldest first.
+func listRevisions(ctx context.Context, q store.Querier, goalIDs []int64) ([]revisionRow, error) {
+	return store.QueryAll(ctx, q, "list goal revisions", scanRevision, `
+		SELECT `+revisionColumns+` FROM goal_revisions
+		WHERE goal_id = ANY($1::bigint[])
+		ORDER BY goal_id, effective_on, id`, goalIDs)
+}
