@@ -19,9 +19,17 @@ type item struct {
 	Kind    string
 	Fields  map[string]string
 	Summary string
-	// IsGuess is true for what the grammar only supposes: a bare list. It is
-	// offered with its tick off.
+	// IsGuess is true for what the grammar only supposes: a bare list, or a
+	// person matched by sound. It is offered with its tick off.
 	IsGuess bool
+	// Guessed is the person a heard word was taken to mean when it was not
+	// exactly a family name.
+	Guessed *guess
+}
+
+// guess is a heard word and the family member it sounds like.
+type guess struct {
+	Heard, Name string
 }
 
 // maxItems is the most things one sentence may add.
@@ -109,7 +117,7 @@ func begins(s string, family []person) bool {
 		return true
 	}
 	if m := hasTo.FindStringSubmatch(s); m != nil {
-		_, named := who(m[1], 1, family)
+		_, _, named := who(m[1], 1, family)
 		return named || strings.EqualFold(m[1], "i")
 	}
 	return strings.HasPrefix(strings.ToLower(s), "add ") || strings.HasPrefix(strings.ToLower(s), "remind ")
@@ -206,7 +214,7 @@ func groceries(list string) ([]item, bool) {
 
 // todo makes one to-do for the person named, or the speaker for "me" and "I".
 func todo(subject, what string, speaker int64, family []person) ([]item, bool) {
-	id, ok := who(subject, speaker, family)
+	id, heard, ok := who(subject, speaker, family)
 	if !ok {
 		return nil, false
 	}
@@ -219,26 +227,35 @@ func todo(subject, what string, speaker int64, family []person) ([]item, bool) {
 	if id != speaker {
 		whom = "for " + nameOf(id, family)
 	}
-	return []item{{
+	it := item{
 		Kind:    kindTodo,
 		Fields:  map[string]string{"title": title, "personId": strconv.FormatInt(id, 10)},
 		Summary: title + " " + whom,
-	}}, true
+	}
+	if heard != nil {
+		it.IsGuess, it.Guessed = true, heard
+	}
+	return []item{it}, true
 }
 
 // who finds the person a word names: "me" and "I" are the speaker (nobody at
-// a bare wall), a name is a family member.
-func who(word string, speaker int64, family []person) (int64, bool) {
+// a bare wall), a name is a family member, and a word that only sounds like
+// one family member is them as a guess. It runs only where the grammar has
+// already placed a person, so a word inside a grocery never becomes one.
+func who(word string, speaker int64, family []person) (int64, *guess, bool) {
 	switch strings.ToLower(word) {
 	case "me", "i", "myself":
-		return speaker, speaker != 0
+		return speaker, nil, speaker != 0
 	}
 	for _, p := range family {
 		if strings.EqualFold(p.Name, word) {
-			return p.ID, true
+			return p.ID, nil, true
 		}
 	}
-	return 0, false
+	if p, ok := soundsLike(word, family); ok {
+		return p.ID, &guess{Heard: word, Name: p.Name}, true
+	}
+	return 0, nil, false
 }
 
 func nameOf(id int64, family []person) string {
