@@ -24,6 +24,29 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+function OtherBody({ detail }: { detail: FitnessWorkoutDetail }) {
+  const { workout } = detail;
+  return (
+    <Stack gap="md">
+      {workout.minutes === undefined ? null : (
+        <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="md">
+          <Stat label="Time" value={`${String(workout.minutes)} min`} />
+        </SimpleGrid>
+      )}
+      {workout.countsTowardPlan ? (
+        <Group>
+          <Badge tone="good">Counts toward the plan</Badge>
+        </Group>
+      ) : null}
+    </Stack>
+  );
+}
+
+function Body({ detail }: { detail: FitnessWorkoutDetail }) {
+  if (detail.workout.kind === 'run') return <RunBody detail={detail} />;
+  return detail.workout.kind === 'lift' ? <LiftBody detail={detail} /> : <OtherBody detail={detail} />;
+}
+
 function RunBody({ detail }: { detail: FitnessWorkoutDetail }) {
   const { workout, splits } = detail;
   const fastest = Math.min(...splits);
@@ -171,7 +194,7 @@ export function WorkoutSheet({ subject, onClose }: SheetProperties) {
                 <Text tone="quiet">{weekdayShortDay(data.workout.day)}</Text>
                 {data.workout.isFromStrava ? <Badge tone="plain">From Strava</Badge> : null}
               </Group>
-              {data.workout.kind === 'run' ? <RunBody detail={data} /> : <LiftBody detail={data} />}
+              <Body detail={data} />
               {data.workout.note === '' ? null : (
                 <Stack gap="xs">
                   <Title order={3}>Note</Title>

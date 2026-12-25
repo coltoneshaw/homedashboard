@@ -99,9 +99,13 @@ describe('FitnessPage', () => {
     },
   );
 
-  it('offers no way to log yet', async () => {
-    draw(fitnessWeek({ people: [fitnessPerson({ plan: [], days: [] })] }));
-    expect(await screen.findByText('No plan yet')).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Add (lift|run)/ })).toBeNull();
+  it.each([
+    { who: 'parent' as const, count: 2 },
+    { who: 'kid' as const, count: 0 },
+  ])('gives $who $count ways to log on the log tile', async ({ who, count }) => {
+    draw(fitnessWeek(), who);
+    const named = await screen.findAllByText('Workout A');
+    expect(named.length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('button', { name: /^Add (lift|run)$/ })).toHaveLength(count);
   });
 });
