@@ -41,8 +41,13 @@ the rows the board gave it. The board and the floor measure the cards at their
 own height, so the stretch never counts as need.
 */
 [data-grows] .week[data-fits] > .days[data-fill] {
-  flex-grow: 1;
+  flex: 1 1 0;
   align-content: stretch;
+}
+
+/* The "+N more" line's touch area reaches below it: keep that room in the tile. */
+[data-grows] .week[data-fits]:has(> .days[data-fill] + *) {
+  padding-bottom: var(--mantine-spacing-lg);
 }
 
 .days {
