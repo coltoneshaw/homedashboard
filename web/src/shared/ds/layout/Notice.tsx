@@ -1,4 +1,4 @@
-import { Box, Loader, Stack, VisuallyHidden } from '@mantine/core';
+import { Box, Group, Loader, Stack, VisuallyHidden } from '@mantine/core';
 import {
   IconAlertTriangle,
   IconEyeOff,
@@ -91,17 +91,18 @@ function Waiting({ title, action }: { title: string; action: ReactNode }) {
     <Box role="status" h="100%" mih="100%">
       <VisuallyHidden>{title}</VisuallyHidden>
       {stage === 'quiet' ? null : (
-        <Stack gap="xs" align="center" ta="center" pt="lg">
+        // The long stage is the words and the button on one row where they fit, else the button
+        // under, close to the top: whole in the smallest tile.
+        <Group
+          gap="xs"
+          justify="center"
+          align="center"
+          ta="center"
+          pt={stage === 'long' ? 'sm' : 'lg'}
+        >
           <Text tone="quiet">{stage === 'long' ? 'Still loading' : 'Loading'}</Text>
-          {stage === 'long' ? (
-            <>
-              <Text tone="quiet" size="sm">
-                This is taking longer than usual.
-              </Text>
-              {action}
-            </>
-          ) : null}
-        </Stack>
+          {stage === 'long' ? action : null}
+        </Group>
       )}
     </Box>
   );

@@ -235,7 +235,11 @@ function body<Data>(
       }
       case 'loading': {
         return (
-          <Notice kind="waiting" title="Loading" action={<TryAgain onClick={followed.retry} />} />
+          <Notice
+            kind="waiting"
+            title="Loading"
+            {...(followed.isFetching && { action: <TryAgain onClick={followed.retry} /> })}
+          />
         );
       }
       case 'failed': {
@@ -267,13 +271,15 @@ function body<Data>(
       <Notice
         kind="waiting"
         title="Loading"
-        action={
-          <TryAgain
-            onClick={() => {
-              void query.refetch();
-            }}
-          />
-        }
+        {...(query.fetchStatus === 'fetching' && {
+          action: (
+            <TryAgain
+              onClick={() => {
+                void query.refetch();
+              }}
+            />
+          ),
+        })}
       />
     );
   }

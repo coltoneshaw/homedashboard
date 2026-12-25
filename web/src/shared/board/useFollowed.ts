@@ -29,7 +29,7 @@ does not send it to this reader); `failed` is a module that could not be
 reached while the number was not found.
 */
 export type Followed =
-  | { state: 'loading'; retry: () => void }
+  | { state: 'loading'; isFetching: boolean; retry: () => void }
   | { state: 'failed'; error: Error; retry: () => void }
   | { state: 'unlinked' }
   | { state: 'gone' }
@@ -57,8 +57,15 @@ export function useFollowed(id: string): Followed {
       if (results.some((result) => result.isPending)) {
         return {
           state: 'loading',
+          // Only a read that is really being fetched is asked again: a disabled one is held back
+          // on purpose, and asking it would send what it waits for without it.
+          isFetching: results.some(
+            (result) => result.isPending && result.fetchStatus === 'fetching',
+          ),
           retry: () => {
-            for (const result of results) if (result.isPending) void result.refetch();
+            for (const result of results) {
+              if (result.isPending && result.fetchStatus === 'fetching') void result.refetch();
+            }
           },
         };
       }
