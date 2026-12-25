@@ -578,19 +578,72 @@ make room for it: nearest that page's end first, a tile there takes its next
 smaller size (never one it keeps for when nothing else fits), so long as no
 other tile changes page. A tile still alone on the last page takes the largest
 size it offers that keeps every tile on its page. Never more pages than the board drawn as it is; a
-board that fits on one page is drawn as it is.
+board that fits on one page is drawn as it is, but for a tile whose list
+shows nothing at its size (`floors`, withFloors).
 */
 export function planBoard({
   room,
   sizes,
   offers,
   rows,
+  floors = {},
 }: {
   room: Room;
   sizes: readonly TileSize[];
   offers: readonly Offer[];
   rows: 'content' | 'fixed' | 'fit';
+  floors?: Readonly<Record<number, number>>;
 }): Plan {
+  const plan = packedPlan(room, sizes, offers, rows);
+  return rows === 'fit' ? withFloors(room, plan, offers, floors) : plan;
+}
+
+/**
+A tile with a floor (the rows its list needs to show even its first thing,
+by place) that its size does not reach takes the smallest size it offers
+that does, never a last size, where no other tile changes page (so the
+board keeps as many pages, and a tile grown taller never pushes another off
+the screen it was on). Otherwise it stays, and its list shows its count.
+*/
+function withFloors(
+  room: Room,
+  start: Plan,
+  offers: readonly Offer[],
+  floors: Readonly<Record<number, number>>,
+): Plan {
+  let plan = start;
+  for (const [key, floor] of Object.entries(floors)) {
+    const at = Number(key);
+    const size = plan.sizes[at];
+    const offer = offers[at];
+    if (!size || !offer || tileSpan(size).rows >= floor) continue;
+    const before = pagesOfPlan(room, plan, 'fit');
+    const taller = offer.sizes
+      .filter((each) => tileSpan(each).rows >= floor && !offer.lastSizes?.includes(each))
+      .toSorted((a, b) => areaOf(a) - areaOf(b))
+      .map((each): Plan => ({ order: plan.order, sizes: plan.sizes.with(at, each) }))
+      .find((tried) => {
+        const after = pagesOfPlan(room, tried, 'fit');
+        return (
+          after.count <= before.count &&
+          after.page.every((page, each) => each === at || page === before.page[each])
+        );
+      });
+    if (taller) plan = taller;
+  }
+  return plan;
+}
+
+/**
+The plan before floors: the tiles as they are, or packed page by page when
+the board scrolls (planBoard).
+*/
+function packedPlan(
+  room: Room,
+  sizes: readonly TileSize[],
+  offers: readonly Offer[],
+  rows: 'content' | 'fixed' | 'fit',
+): Plan {
   const asIs: Plan = { order: sizes.map((_, at) => at), sizes: [...sizes] };
   const before = rowsFor(room, sizes, rows);
   if (rows !== 'fit' || !before.scrolls) return asIs;

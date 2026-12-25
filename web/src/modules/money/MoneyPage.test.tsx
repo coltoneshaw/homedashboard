@@ -57,8 +57,10 @@ describe('MoneyPage', () => {
     const rows = within(
       await screen.findByRole('list', { name: 'Budget by category' }, { timeout: 5000 }),
     ).getAllByRole('listitem');
-    // A line over the list counts them; the pot is not a limit, so it is not a bar here.
-    expect(screen.getByText('1 over · 0 close · 2 on track')).toBeVisible();
+    // A sentence over the list says which is over and that the rest are on track; the pot is not a limit, so it is not a bar here.
+    expect(
+      screen.getByText('Eating out is over its limit. The other two are on track.'),
+    ).toBeVisible();
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('Eating out');
     expect(rows[0]).toHaveTextContent('132%');
@@ -111,7 +113,7 @@ describe('MoneyPage', () => {
     const rows = within(
       await screen.findByRole('list', { name: 'Budget by category' }),
     ).getAllByRole('listitem');
-    expect(screen.getByText('0 over · 0 close · 1 on track')).toBeVisible();
+    expect(screen.getByText("Fi's pocket money is on track.")).toBeVisible();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent("Fi's pocket money");
     expect(rows[0]).toHaveTextContent('25%');
@@ -209,7 +211,9 @@ describe('MoneyPage', () => {
       })),
     });
     expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
-    expect(screen.getByText('$300 of $250')).toBeVisible();
+    // A limit's amount and its limit are columns of their own.
+    expect(screen.getAllByText('$300').length).toBeGreaterThan(0);
+    expect(screen.getByText('$250')).toBeVisible();
   });
 
   it('hides every amount a parent is sent when the numbers are hidden', async () => {
@@ -238,7 +242,8 @@ describe('MoneyPage', () => {
     expect(wordsOnScreen()).toMatch(currency);
     await userEvent.click(screen.getByRole('button', { name: 'Hide the numbers' }));
     expect(screen.queryByText('$1,246 of $1,600')).toBeNull();
-    expect(screen.queryByText('$300 of $250')).toBeNull();
+    expect(screen.queryByText('$300')).toBeNull();
+    expect(screen.queryByText('$250')).toBeNull();
     expect(wordsOnScreen()).not.toMatch(currency);
     expect(screen.getAllByRole('img', { name: 'Hidden' }).length).toBeGreaterThan(0);
   });

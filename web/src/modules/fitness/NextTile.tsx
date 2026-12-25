@@ -22,7 +22,7 @@ import {
 import type { Session } from './nextSessions';
 import { previewNext } from './previewWeek';
 import classes from './NextTile.module.css';
-import { useFitnessNext, useFitnessNexts } from './useFitnessNext';
+import { useFitnessComing, useFitnessNext } from './useFitnessNext';
 
 function sessionName(next: FitnessNext): string {
   return next.name === undefined || next.name === '' ? kindWord(next.kind) : next.name;
@@ -168,56 +168,40 @@ function Fetched({
   return <QueryState query={next}>{children}</QueryState>;
 }
 
-// How many sessions the tall tile looks for: the rest of this week and next.
-const COMING = 14;
-
 /**
 The tall tile: the coming sessions packed from the top, the first in full and
 each later one as a row, ending in "+N more" when they do not all fit.
 */
-function ComingSessions({
-  person,
-  first,
-  rest,
-}: {
-  person: FitnessPerson;
-  first: Session;
-  rest: readonly Session[];
-}) {
+function ComingSessions({ personId }: { personId: number }) {
   const { today } = useNow();
-  // The later rows join as their answers come; one that fails is left out.
-  const answers = useFitnessNexts(person.personId, rest);
-  const later = rest
-    .map((session, index) => ({ key: `${session.day}:${session.kind}`, next: answers[index] }))
-    .filter((row): row is { key: string; next: FitnessNext } => row.next !== undefined);
+  const coming = useFitnessComing(personId);
   return (
-    <Fetched personId={person.personId} session={first}>
-      {(next) => (
+    <QueryState query={coming}>
+      {({ sessions }) => (
         <FitList
           label="Coming up"
-          items={[{ key: 'first', next }, ...later]}
-          keyOf={(row) => row.key}
+          items={sessions}
+          keyOf={(next) => `${next.day}:${next.kind}`}
           noun="sessions"
-          signature={String(later.length)}
         >
-          {(row) =>
-            row.key === 'first' ? (
-              <FirstSession next={row.next} today={today} isInList />
+          {(next) =>
+            next === sessions[0] ? (
+              <FirstSession next={next} today={today} isInList />
             ) : (
-              <LaterSession next={row.next} today={today} />
+              <LaterSession next={next} today={today} />
             )
           }
         </FitList>
       )}
-    </Fetched>
+    </QueryState>
   );
 }
 
 function NextBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
   const { today } = useNow();
-  const [first, ...rest] = nextSessions(person, size === '2x2' ? COMING : 1);
+  const [first] = nextSessions(person, 1);
   if (!first) return null;
-  if (size === '2x2') return <ComingSessions person={person} first={first} rest={rest} />;
+  if (size === '2x2') return <ComingSessions personId={person.personId} />;
   return (
     <Fetched personId={person.personId} session={first}>
       {(next) => <FirstSession next={next} today={today} />}

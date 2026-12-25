@@ -1,8 +1,9 @@
 import { act, waitFor } from '@testing-library/react';
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import type { TileSize } from './tileSize';
+import { FittedSizeContext } from './fittedSize';
 import { Tile } from './Tile';
 import { TileGrid } from './TileGrid';
 
@@ -422,5 +423,47 @@ describe('the same room settles on one layout', () => {
       seen.add(grid()?.dataset['cols'] ?? 'none');
     }
     expect(seen.size).toBe(1);
+  });
+});
+
+/**
+A list tile that shows nothing at one row: its list says what it lacks to show
+its first thing (data-first), as useFitting does, until it is drawn taller.
+*/
+function ShortList() {
+  const size = use(FittedSizeContext);
+  return (
+    <div data-sized="" data-size={size}>
+      <ul {...(size === '1x1' && { 'data-first': '120' })} />
+    </div>
+  );
+}
+
+describe('a list that shows nothing at its size', () => {
+  it('is drawn at a taller size it offers, and stays there', async () => {
+    const sizes: TileSize[] = ['2x2', '1x1', '1x1'];
+    const offers = [
+      { sizes: ['2x2'] as TileSize[] },
+      { sizes: ['1x1', '1x2'] as TileSize[] },
+      { sizes: ['1x1'] as TileSize[] },
+    ];
+    const { container } = renderUi(
+      <TileGrid fits rows="fit" most={6} sizes={sizes} offers={offers}>
+        <div key="a" data-sized="" />
+        <ShortList key="b" />
+        <div key="c" data-sized="" />
+      </TileGrid>,
+    );
+    const drawn = () => container.querySelector<HTMLElement>('[data-size]')?.dataset['size'];
+    const seen: (string | undefined)[] = [];
+    for (let frame = 0; frame < 6; frame++) {
+      await act(async () => {
+        await new Promise((done) => requestAnimationFrame(done));
+      });
+      seen.push(drawn());
+    }
+    const first = seen.indexOf('1x2');
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(seen.slice(first).every((size) => size === '1x2')).toBe(true);
   });
 });

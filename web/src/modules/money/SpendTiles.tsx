@@ -1,26 +1,26 @@
-import { DonutChart } from '@mantine/charts';
 import { Box, Flex, Group, Stack } from '@mantine/core';
-import { useElementSize } from '@mantine/hooks';
 import { weekdayOf } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import {
-  heatColour,
-  ListRow,
-  pick,
-  RowList,
-  sliceColour,
-  rowsForSize,
-  Text,
-  tileSpan,
-} from '@/shared/ds';
+import { FitList, heatColour, pick, Text, tileSpan } from '@/shared/ds';
 import { Cents } from './amounts';
-import { againstLastWeek, bigDayCount, biggestDay, dearestWeekday } from './budgetFacts';
+import {
+  againstLastWeek,
+  bigDayCount,
+  biggestDay,
+  dearestWeekday,
+  wentSentence,
+} from './budgetFacts';
 import classes from './Money.module.css';
 import { FAINT } from './colors';
-import { Big, Dot } from './parts';
+import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
+
+/*
+One quiet colour for every ranked bar: the length says the share.
+*/
+const RANKED = 'var(--mantine-color-dimmed)';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -172,24 +172,46 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
 }
 
 /**
-The size before the box has been measured, and where nothing measures (tests).
+One ranked row of Where the money went: the name, the share as a bar in one
+quiet colour, then the share and the amount in the columns every row shares.
+A reader sent no amounts has the share alone.
 */
-const UNMEASURED = 96;
-const DONUT_2X2 = 150;
+function RankedRow({
+  share,
+  cents,
+}: {
+  share: MoneyBudget['went'][number];
+  cents: number | undefined;
+}) {
+  return (
+    <Box className={pick(classes, 'ranked')} mod={{ 'no-amount': cents === undefined }}>
+      <Text size="sm" kind="strong" truncate="end">
+        {share.name}
+      </Text>
+      <ThinBar
+        value={share.percent}
+        color={RANKED}
+        label={`${share.name}: ${share.percent} percent of what was spent`}
+      />
+      <Text size="sm" tone="quiet" className={pick(classes, 'percent')}>{`${share.percent}%`}</Text>
+      {cents === undefined ? null : (
+        <Text size="sm" kind="strong" className={pick(classes, 'amount')}>
+          <Cents cents={cents} />
+        </Text>
+      )}
+    </Box>
+  );
+}
 
 /**
-Where the money went: each category's share of the month's spending as a
-donut. The smallest size names the biggest share; the wide one every share
-with its percent and amount; the big one every share as a row. A parent sees
-amounts in place of shares.
+Where the money went, ranked: the biggest share said in a sentence, then each
+category as a bar with its share and amount in columns. The smallest size names
+the biggest share; the wide one is the ranked rows that fit; the big one adds
+the sentence. A parent is sent amounts beside the shares.
 */
 export function WentTile({ size }: WidgetProperties<unknown>) {
   const budget = useBudget();
   const { cols, rows } = tileSpan(size);
-  const { ref, width, height } = useElementSize();
-  const measured =
-    Math.floor(Math.min(width * (cols === 1 ? 1 : 0.48), height * 0.82)) || UNMEASURED;
-  const across = rows === 2 ? DONUT_2X2 : measured;
   return (
     <WidgetTile
       label="Where the money went"
@@ -202,123 +224,40 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
       {(data) => {
         const spentOf = (id: string) =>
           data.categories.find((category) => category.id === id)?.amounts?.spentCents;
-        const words = (share: (typeof data.went)[number]) => {
-          const spent = spentOf(share.id);
-          return spent === undefined ? `${share.percent}%` : <Cents cents={spent} />;
-        };
         const biggest = data.went[0];
-        const donut = (
-          <DonutChart
-            size={across}
-            style={{ width: across, height: across, minHeight: across }}
-            thickness={Math.round(across * 0.17)}
-            strokeWidth={0}
-            paddingAngle={3}
-            withTooltip={false}
-            pieProps={{ isAnimationActive: false }}
-            chartLabel="Spent"
-            data={data.went.map((share, index) => ({
-              name: share.name,
-              value: share.percent,
-              color: sliceColour(index),
-            }))}
-          />
-        );
-        if (cols === 1) {
+        if (cols === 1 && biggest) {
+          const spent = spentOf(biggest.id);
           return (
-            <Stack flex={1} gap="xs" mih={0}>
-              <Box ref={ref} flex={1} mih={0} pos="relative">
-                <Box pos="absolute" inset={0} style={{ display: 'grid', placeItems: 'center' }}>
-                  {donut}
-                </Box>
-              </Box>
-              {biggest ? (
-                <Group gap="xs" wrap="nowrap">
-                  <Dot color={sliceColour(0)} />
-                  <Text size="sm" kind="strong" truncate="end">
-                    {biggest.name} {words(biggest)}
-                  </Text>
-                </Group>
-              ) : null}
+            <Stack flex={1} gap="xs" justify="space-between" mih={0}>
+              <Text size="md" kind="strong" truncate="end">
+                {biggest.name}
+              </Text>
+              <Big value={`${biggest.percent}%`} small="of what was spent" />
+              <Text size="sm" tone="quiet">
+                {spent === undefined ? 'The biggest share' : <Cents cents={spent} />}
+              </Text>
             </Stack>
           );
         }
-        if (rows === 1) {
-          // The ring leaves the names at least half the row, so a narrow tile keeps them whole.
-          const wide = Math.floor(Math.min(height * 0.8, width * 0.36)) || 190;
-          const all = (
-            <DonutChart
-              size={wide}
-              style={{ width: wide, height: wide, minHeight: wide }}
-              thickness={Math.round(wide * 0.17)}
-              strokeWidth={0}
-              paddingAngle={3}
-              withTooltip={false}
-              pieProps={{ isAnimationActive: false }}
-              chartLabel="Spent"
-              data={data.went.map((share, index) => ({
-                name: share.name,
-                value: share.percent,
-                color: sliceColour(index),
-              }))}
-            />
-          );
-          return (
-            <Flex ref={ref} flex={1} gap="xl" align="center" mih={0}>
-              <Box style={{ flexShrink: 0, lineHeight: 0 }}>{all}</Box>
-              <Stack gap={0} flex={1} miw={0}>
-                {data.went.slice(0, 6).map((share, index) => (
-                  <Group key={share.id} gap="sm" wrap="nowrap">
-                    <Dot color={sliceColour(index)} />
-                    <Text size="sm" kind="strong" flex={1} truncate="end">
-                      {share.name}
-                    </Text>
-                    {spentOf(share.id) === undefined || width < 560 ? null : (
-                      <Text
-                        size="sm"
-                        tone="quiet"
-                        className={pick(classes, 'percent')}
-                      >{`${share.percent}%`}</Text>
-                    )}
-                    <Text size="sm" className={pick(classes, 'amount')}>
-                      {words(share)}
-                    </Text>
-                  </Group>
-                ))}
-              </Stack>
-            </Flex>
-          );
-        }
-        const shown = data.went.slice(0, rowsForSize(size, [4, 8]));
+        const list = (
+          <FitList
+            label="Where the money went"
+            items={data.went}
+            keyOf={(share) => share.id}
+            noun="categories"
+            isSpread
+            signature={String(rows)}
+          >
+            {(share) => <RankedRow share={share} cents={spentOf(share.id)} />}
+          </FitList>
+        );
+        if (rows === 1) return list;
         return (
-          <Stack flex={1} gap="sm" mih={0}>
-            <Flex gap="xl" align="center">
-              <Box style={{ flexShrink: 0, lineHeight: 0 }}>{donut}</Box>
-              {biggest ? (
-                <Stack gap={0} miw={0}>
-                  <Text size="md">Biggest share</Text>
-                  <Text kind="strong" size="lg" truncate="end">
-                    {biggest.name} {words(biggest)}
-                  </Text>
-                </Stack>
-              ) : null}
-            </Flex>
-            <RowList label="Where the money went" total={data.went.length} isSpread>
-              {shown.map((share, index) => (
-                <ListRow
-                  key={share.id}
-                  name={share.name}
-                  value={
-                    <Group gap="sm" wrap="nowrap">
-                      <Text size="md" kind="strong">
-                        {words(share)}
-                      </Text>
-                      <Dot color={sliceColour(index)} />
-                    </Group>
-                  }
-                />
-              ))}
-            </RowList>
+          <Stack flex={1} gap="xs" mih={0}>
+            <Text size="md" kind="strong">
+              {wentSentence(data.went)}
+            </Text>
+            {list}
           </Stack>
         );
       }}

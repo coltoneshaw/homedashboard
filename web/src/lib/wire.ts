@@ -1421,6 +1421,14 @@ export interface FitnessNextLift {
   isAsPlanned: boolean;
 }
 /**
+ * FitnessComing is every session a person's plan has from today through 13
+ * days on, in order, each filled for the form that logs it.
+ */
+export interface FitnessComing {
+  personId: number /* int64 */;
+  sessions: FitnessNext[];
+}
+/**
  * FitnessNext is the next session of a kind for a person on a day, filled
  * for the form that logs it.
  */
@@ -2271,6 +2279,12 @@ export interface GoalEntry {
   stepId?: number /* int64 */;
   on: string;
   valueMilli: number /* int64 */;
+  /**
+   * Amount is what a money goal's entry was, "$62", for a reader who may
+   * see its amounts (a parent). Left out on every other goal and for every
+   * other reader.
+   */
+  amount?: string;
   /**
    * PersonID is who it is for; left out on a household goal, whose
    * entries credit nobody.

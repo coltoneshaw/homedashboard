@@ -119,6 +119,7 @@ export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: Ad
             <Group gap="sm" wrap="nowrap">
               <IconButton
                 kind="soft"
+                isTouchSized
                 label="Fewer servings"
                 icon={IconMinus}
                 disabled={recipe.servings <= 1}
@@ -129,6 +130,7 @@ export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: Ad
               <Text kind="strong">{`Serves ${String(recipe.servings)}`}</Text>
               <IconButton
                 kind="soft"
+                isTouchSized
                 label="More servings"
                 icon={IconPlus}
                 disabled={recipe.servings >= MOST_SERVINGS}

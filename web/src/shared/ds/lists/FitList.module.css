@@ -60,3 +60,9 @@ fit measures the same room. Room left over goes under the line.
 .list > .cards {
   flex: 0 1 auto;
 }
+
+/* Spread: the rows take all the room above the line and keep the same gap between them at least. */
+.list > .rows[data-spread] {
+  flex: 1 1 0;
+  justify-content: space-between;
+}
