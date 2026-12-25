@@ -44,12 +44,12 @@ longest a sentence may take.
 function Dome({ level, isOn }: { level: number; isOn: boolean }) {
   const swell = isOn ? 1 + Math.min(level * 4, 0.06) : 1;
   return (
-    <Box className={classes.dome} data-on={isOn} aria-hidden>
-      <svg className={classes.ring} viewBox="0 0 100 100">
-        <circle className={classes.track} cx="50" cy="50" r="48" />
-        {isOn ? <circle className={classes.close} cx="50" cy="50" r="48" pathLength="100" /> : null}
+    <Box className={classes['dome']} data-on={isOn} aria-hidden>
+      <svg className={classes['ring']} viewBox="0 0 100 100">
+        <circle className={classes['track']} cx="50" cy="50" r="48" />
+        {isOn ? <circle className={classes['close']} cx="50" cy="50" r="48" pathLength="100" /> : null}
       </svg>
-      <Box className={classes.swell} style={{ transform: `scale(${String(swell)})` }}>
+      <Box className={classes['swell']} style={{ transform: `scale(${String(swell)})` }}>
         <Icon of={IconMicrophone} size="xl" />
       </Box>
     </Box>
@@ -222,8 +222,8 @@ function Mic({ onClose }: { onClose: () => void }) {
           {answer.items.length > 0 ? (
             <Button
               size="lg"
-              isBusy={confirm.isPending}
-              isDisabled={number === 0}
+              loading={confirm.isPending}
+              disabled={number === 0}
               onClick={() => {
                 const items = answer.items.flatMap((item, index) =>
                   kept[index] === true ? { kind: item.kind, fields: item.fields } : [],
