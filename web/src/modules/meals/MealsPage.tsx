@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { addDays, daySpan, weekOf } from '@/lib/dates';
 import { countOf } from '@/lib/words';
 import type { MealPlanCopy } from '@/lib/wire';
-import { ApiError } from '@/lib/api';
 import { BoardPage, useShouldShowParentButtons } from '@/shared/board';
 import { Button, Dialog, IconButton, Text } from '@/shared/ds';
 import { mealsBoard } from './mealsBoard';
@@ -84,13 +83,6 @@ export function MealsPage() {
                       setSaid({ title: 'Next week', lines: copyWords(result), canSee: true });
                     },
                     onError: (failed: Error) => {
-                      // A parent's PIN asked for and not given, on a bare wall or a locked screen, is
-                      // not a failure to show.
-                      if (
-                        failed instanceof ApiError &&
-                        (failed.problemType === 'parent_needed' || failed.status === 423)
-                      )
-                        return;
                       setSaid({ title: 'Not changed', lines: [failed.message] });
                     },
                   },
