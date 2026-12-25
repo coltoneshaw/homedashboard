@@ -114,3 +114,25 @@ func TestAParentKeepsLoggingByHand(t *testing.T) {
 	// Said twice, it stays.
 	apitest.WantStatus(t, send(t, g.parent(t), http.MethodPatch, path, wire.GoalChange{Hand: new("beside")}), http.StatusOK)
 }
+
+func TestAParentPicksAgainOnAGoalOnlyParentsSee(t *testing.T) {
+	t.Parallel()
+	g := newGarden(t, march10)
+	box := goals.AContainer(t, g.db)
+	made := g.makeFed(t, spendBody(box.ID))
+	path := fmt.Sprintf("/api/v1/goals/%d", made.ID)
+	change := wire.GoalChange{Picked: wire.GoalPicked{"plant": {"fern"}}}
+
+	apitest.WantProblem(t, send(t, g.env.AsPerson(t, g.fi.ID), http.MethodPatch, path, change), http.StatusNotFound)
+	resp := send(t, g.parent(t), http.MethodPatch, path, change)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := apitest.Decode[wire.GoalDetail](t, resp)
+	if got.Source == nil || !slices.Equal(got.Source.Picked["plant"], []string{"fern"}) {
+		t.Errorf("source after picking again = %+v", got.Source)
+	}
+	for _, c := range []*apitest.Client{g.env.AsPerson(t, g.fi.ID), g.env.AsPerson(t, g.wren.ID)} {
+		if slices.ContainsFunc(read[wire.GoalList](t, c, "/api/v1/goals").Goals, func(x wire.Goal) bool { return x.ID == made.ID }) {
+			t.Error("a kid sees the goal only parents may see, after it was picked again")
+		}
+	}
+}

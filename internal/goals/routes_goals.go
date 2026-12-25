@@ -255,9 +255,9 @@ func (s *Service) followOf(ctx context.Context, g *scoredGoal, in wire.GoalChang
 		return out, err
 	case !live:
 		return out, kit.Refuse("Switch that module on to change this goal.")
-	case offer.AudienceLocked:
-		return out, kit.Refuse("That goal is not ready yet.")
 	}
+	// A goal of a parents-only offer keeps the rule it was made with; only a
+	// parent changes a goal at all, so a re-pick needs nothing more.
 	out.offer = offer
 	out.pick, err = s.checkedPick(ctx, offer, in.Picked)
 	return out, err
