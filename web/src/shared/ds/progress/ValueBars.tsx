@@ -58,9 +58,12 @@ export function ValueBars({
   const overs = kept.map((index) => (isHidden ? undefined : marks?.[index]));
   const hasLabels = words.some((word) => word !== '');
   const hasMarks = overs.some((mark) => mark !== undefined && mark !== '');
-  const said = isHidden
-    ? label
-    : `${label}: ${values.map((value) => format(value)).join(', ')} ${unit}`;
+  // The chart speaks once, through its label: each value with its word when it has one.
+  const spoken = values.map((value, index) => {
+    const word = words[index];
+    return word ? `${word} ${format(value)}` : format(value);
+  });
+  const said = isHidden ? label : `${label}: ${spoken.join(', ')} ${unit}`;
   return (
     <Box className={pick(classes, 'root')} role="img" aria-label={said}>
       {heights.map((height, index) => (

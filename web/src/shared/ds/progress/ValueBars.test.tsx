@@ -108,6 +108,13 @@ describe('ValueBars words and marks', () => {
     expect(marks).toEqual(['', '$820', '$750']);
   });
 
+  it('says each value with its word once, through the chart label', () => {
+    renderUi(
+      <ValueBars values={[400, 820]} label="Saved" unit="dollars" labels={['Jul', 'Aug']} />,
+    );
+    expect(screen.getByRole('img', { name: 'Saved: Jul 400, Aug 820 dollars' })).toBeVisible();
+  });
+
   it('draws no row of words or marks when there are none', () => {
     const { container } = renderUi(<ValueBars values={[400, 820]} label="Saved" unit="dollars" />);
     expect(container.querySelector('[class*="word"]')).toBeNull();
