@@ -748,7 +748,8 @@
           "id": "fitness.people",
           "name": "Workouts",
           "sizes": [
-            "2x1"
+            "2x1",
+            "6x2"
           ],
           "isRepeatable": false,
           "settings": [],

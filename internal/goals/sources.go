@@ -28,7 +28,11 @@ const sourcePaused = "paused"
 // The bounds of what Goals keeps from a reading.
 const (
 	// detailMax is the most bytes a reading's detail may have as JSON: half
-	// what the column holds, so the stored form always fits.
+	// what the column holds (1024, as the database measures a jsonb). A
+	// detail is a map of strings, whose stored form is no bigger than its
+	// JSON by more than a few bytes, so one that passes this always fits;
+	// TestADetailAtTheEdgeIsKeptAndOneMoreByteIsRefused holds that against
+	// the real column.
 	detailMax = 512
 	// stateDetailMax is the most characters of a module's sentence kept.
 	stateDetailMax = 200

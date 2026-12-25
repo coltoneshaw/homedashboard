@@ -1,6 +1,7 @@
 package goals_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -692,4 +693,66 @@ func TestAFailedMakeOfAnOfferOnlyParentsMaySeeLeavesNoGoal(t *testing.T) {
 	if n := len(read[wire.GoalList](t, g.asParent(), "/api/v1/goals").Goals); n != 0 {
 		t.Errorf("%d goals after a refused make, want none", n)
 	}
+}
+
+// A reading's detail is measured as JSON (512 bytes), and the column holds
+// twice that as the database measures it. The rows at the edge: the largest
+// detail is kept whole, one byte more is refused, and none of the shapes that
+// make the stored form biggest (many tiny pairs, multi-byte text, escapes)
+// reaches the column's limit.
+func TestADetailAtTheEdgeIsKeptAndOneMoreByteIsRefused(t *testing.T) {
+	t.Parallel()
+	// pairs builds a detail whose JSON is exactly size bytes: n pairs of
+	// {"kNN":"v"} then the last value padded.
+	pairs := func(n int, value string, size int) map[string]string {
+		d := map[string]string{}
+		for i := range n {
+			d[fmt.Sprintf("k%03d", i)] = value
+		}
+		raw, err := json.Marshal(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d["k000"] += strings.Repeat("v", size-len(raw))
+		return d
+	}
+	for _, tc := range []struct {
+		name   string
+		detail map[string]string
+		kept   bool
+	}{
+		{"one long value, 512 bytes", map[string]string{"x": strings.Repeat("y", 512-len(`{"x":""}`))}, true},
+		{"one long value, 513 bytes", map[string]string{"x": strings.Repeat("y", 513-len(`{"x":""}`))}, false},
+		{"many tiny pairs, 512 bytes", pairs(40, "", 512), true},
+		{"multi-byte text, 512 bytes", map[string]string{"x": strings.Repeat("é", (512-len(`{"x":""}`))/2)}, true},
+		{"escapes, 512 bytes", map[string]string{"x": strings.Repeat("\n", (512-len(`{"x":""}`))/2)}, true},
+		{"many tiny pairs, 513 bytes", pairs(40, "", 513), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := newGarden(t, march10)
+			box := goals.AContainer(t, g.db)
+			made := g.makeFed(t, aFedGoal(box.ID, liters))
+			source := goals.LiveSourceOf(t, g.db, made.ID)
+			g.plants.set(liters, home.GoalReading{Ref: "a", On: march1, Value: 1000, Detail: tc.detail})
+			g.plants.raw = true
+			_, err := goals.ReadSource(t.Context(), g.goals, source, g.offer(t, liters))
+			got := len(goals.AllEntries(t, g.db, made.ID))
+			switch {
+			case tc.kept && (err != nil || got != 1):
+				t.Fatalf("a detail of %d bytes was not kept: %d entries, error %v", len(mustJSON(t, tc.detail)), got, err)
+			case !tc.kept && (err == nil || got != 0):
+				t.Fatalf("a detail of %d bytes was kept: %d entries, error %v", len(mustJSON(t, tc.detail)), got, err)
+			}
+		})
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

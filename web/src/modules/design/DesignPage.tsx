@@ -809,7 +809,7 @@ export function DesignPage() {
             </Specimen>
             <Specimen
               name="ValueBars"
-              use="A short history of one number, oldest first, the latest in the active color: a lift's weight over its last five sessions. A zero stands on the floor."
+              use="A short history of one number, oldest first, the latest in the active color: a lift's weight over its last five sessions. A zero stands on the floor. Words go under the bars and amounts over the ones that matter."
             >
               <ValueBars
                 values={[225, 230, 235, 240, 245]}
@@ -818,6 +818,13 @@ export function DesignPage() {
               />
               <ValueBars values={[245]} label="Deadlift, last one" unit="pounds" />
               <ValueBars values={[0, 30, 45]} label="Plank, last three" unit="seconds" />
+              <ValueBars
+                values={[640, 820, 590, 700, 810, 750]}
+                label="Saved each month"
+                unit="dollars"
+                labels={['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']}
+                marks={[undefined, '$820', undefined, undefined, undefined, '$750']}
+              />
               <NumbersHiddenContext value={true}>
                 <ValueBars
                   values={[225, 230, 235, 240, 245]}

@@ -47,6 +47,7 @@ describe('FitnessPage', () => {
   ])('gives %s the quiet tile and nothing of anyone', async (_name, who) => {
     draw(fitnessWeek({ people: [], isKept: true }), who);
     expect(await screen.findByRole('button', { name: 'More for parents · PIN' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Fitness is for the parents' })).toBeVisible();
     expect(screen.queryByText('Alex')).toBeNull();
     expect(screen.queryByText('On pace')).toBeNull();
     expect(screen.queryByRole('list', { name: 'This week' })).toBeNull();

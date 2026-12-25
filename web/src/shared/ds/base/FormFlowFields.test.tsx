@@ -76,6 +76,15 @@ describe('the color and choice fields of a flow', () => {
     expect(wall).toBeChecked();
   });
 
+  // Laid out by a grid that stacks them full width when the row is tight, so at
+  // 320 'Wall or tablet' keeps its words on one line and both are one height.
+  it('lays the big choices in a row that stacks when tight', () => {
+    renderUi(<Picking start={{ color: '#ff7f50', kind: 'wall' }} />);
+    const group = screen.getByRole('radiogroup', { name: 'What it is' });
+    expect(group.className).toContain('bigRow');
+    expect(group.className).not.toContain('mantine-Group');
+  });
+
   it('shows locked big choices that cannot be pressed or moved', async () => {
     renderUi(
       <Form
