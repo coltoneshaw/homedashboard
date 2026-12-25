@@ -239,12 +239,11 @@ describe('the widgets the server sends a reader', () => {
 });
 
 describe('the module that offers talk', () => {
-  const sheet = (id: string) => defineSheet({ id, Component: () => null });
   const talker = (id: string, talk?: string) =>
     defineModule({
       id,
       name: id,
-      sheets: [sheet(`${id}.talk`)],
+      sheets: [defineSheet({ id: `${id}.talk`, Component: () => null })],
       ...(talk !== undefined && { talk }),
     });
 
