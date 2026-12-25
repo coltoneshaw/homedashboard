@@ -4,7 +4,6 @@ import { useFamily, useFrame, WidgetTile } from '@/shared/board';
 import type { FamilyPerson } from '@/shared/board';
 import { Badge, BigNumber, Icon, PersonAvatar, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
-import { QueryState } from '@/shared/ui/QueryState';
 import { Fit } from './Fit';
 import { useGoalList } from './api/useGoalList';
 import { streaksOf } from './goalSummary';
@@ -23,7 +22,7 @@ function Faces({ people }: { people: readonly FamilyPerson[] }) {
 
 function StreaksView({ streaks, size }: { streaks: readonly Streak[]; size: TileSize }) {
   const [top] = streaks;
-  if (!top) return <Text tone="quiet">No streaks going</Text>;
+  if (!top) return null;
   if (size === '1x1') {
     const [count = String(top.count), ...rest] = top.label.split(' ');
     const rows = streaks.length - 1;
@@ -101,10 +100,13 @@ export function StreaksTile({ size }: { size: TileSize }) {
   const { people } = useFamily();
   const goals = useGoalList({ state: 'active' });
   return (
-    <WidgetTile label="Streaks">
-      <QueryState query={goals} errorTitle="Could not load the streaks">
-        {(list) => <StreaksView streaks={streaksOf(list.goals, people)} size={size} />}
-      </QueryState>
+    <WidgetTile
+      label="Streaks"
+      query={goals}
+      isEmpty={(list) => streaksOf(list.goals, people).length === 0}
+      emptyTitle="No streaks going"
+    >
+      {(list) => <StreaksView streaks={streaksOf(list.goals, people)} size={size} />}
     </WidgetTile>
   );
 }

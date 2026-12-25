@@ -2,7 +2,7 @@ import { Group, Stack } from '@mantine/core';
 import { shortDay } from '@/lib/dates';
 import type { GoalContainer } from '@/lib/wire';
 import { useFamily, WidgetTile } from '@/shared/board';
-import { PersonAvatar, Text, Title } from '@/shared/ds';
+import { Notice, PersonAvatar, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useGoalContainers } from './api/useGoalContainers';
 import { Fit } from './Fit';
@@ -14,7 +14,7 @@ function NoteView({ year }: { year: GoalContainer | undefined }) {
   const byline = [author?.name, year?.noteOn ? shortDay(year.noteOn) : '']
     .filter((part) => part !== undefined && part !== '')
     .join(', ');
-  if (!year || year.note === '') return <Text tone="quiet">No note yet</Text>;
+  if (!year || year.note === '') return <Notice kind="empty" title="No note yet" />;
   return (
     <Fit max={2}>
       {(level) => (

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { ChoreItem, ChorePerson, ChoresBoard } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { Callout, FitList, Text, Tile, Title } from '@/shared/ds';
+import { Callout, FitList, Notice, Text, Tile, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useTickChore } from '../api/useTickChore';
 import { useUntickChore } from '../api/useUntickChore';
@@ -285,7 +285,7 @@ export function MyJobsTile() {
       <QueryState query={query} errorTitle="Could not load jobs">
         {(board) =>
           personId === undefined ? (
-            <Text tone="quiet">No jobs yet</Text>
+            <Notice kind="empty" title="No jobs yet" />
           ) : (
             <Body
               board={board}

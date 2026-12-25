@@ -1,7 +1,7 @@
 import { Stack } from '@mantine/core';
 import { Link } from 'react-router';
 import { useCanOpen, useFamily, useNow, WidgetTile } from '@/shared/board';
-import { Text, TextLink, Title } from '@/shared/ds';
+import { Notice, Text, TextLink, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { daySpan } from '@/lib/dates';
 import { useChoreTrips } from '../api/useChoreTrips';
@@ -27,7 +27,7 @@ export function TravelTile() {
           return (
             <Stack gap="xs">
               {next === undefined ? (
-                <Text tone="quiet">No trips coming up</Text>
+                <Notice kind="empty" title="No trips coming up" />
               ) : (
                 <>
                   <Title order={3} isHeading={false}>

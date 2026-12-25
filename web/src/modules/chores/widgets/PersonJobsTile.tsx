@@ -6,6 +6,7 @@ import type { WidgetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
 import {
   Callout,
+  Notice,
   PersonAvatar,
   Text,
   TextLink,
@@ -171,7 +172,7 @@ function JobList({
   rows: number;
   onMore?: () => void;
 }) {
-  if (person.jobs.length === 0) return <Text tone="quiet">No jobs this week</Text>;
+  if (person.jobs.length === 0) return <Notice kind="empty" title="No jobs this week" />;
   // As many jobs as the tile has room for, then how many were left out.
   return (
     <FitList
@@ -278,7 +279,7 @@ export function PersonJobsTile({ settings, size }: WidgetProperties<{ personId: 
           <Ticking name={who.name} color={who.color} person={person} size={size} />
         ) : (
           <Tile name="A person's jobs">
-            <Text tone="quiet">No jobs to show</Text>
+            <Notice kind="empty" title="No jobs to show" />
           </Tile>
         );
       }}

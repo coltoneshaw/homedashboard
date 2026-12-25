@@ -222,7 +222,7 @@ describe('picking the film', () => {
       'GET /movies/films': () => ({ films: [], kept: false }),
     });
     const picker = await open();
-    expect(await within(picker).findByText('Nothing is ready for Friday yet.')).toBeVisible();
+    expect(await within(picker).findByText('Nothing is ready for Friday yet')).toBeVisible();
   });
 
   it('shows more when a full page came back', async () => {

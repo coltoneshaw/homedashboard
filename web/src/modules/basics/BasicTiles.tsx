@@ -24,7 +24,7 @@ export function NoteTile({ settings, size }: WidgetProperties<NoteSettings>) {
   return (
     <WidgetTile label={settings.title} emphasis={settings.look}>
       {lines.length === 0 ? (
-        <Text tone="quiet">Nothing written yet. Arrange this page to write it.</Text>
+        <Notice kind="empty" title="Nothing written yet" detail="Arrange this page to write it" />
       ) : (
         <Stack gap="xs">
           {lines.slice(0, tileSpan(size).rows * LINES_A_ROW).map((line, index) => (

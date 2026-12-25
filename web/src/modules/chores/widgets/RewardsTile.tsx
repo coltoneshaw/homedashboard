@@ -16,7 +16,6 @@ import {
 } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import type { RewardGot, RewardShop } from '@/lib/wire';
-import { QueryState } from '@/shared/ui/QueryState';
 import { useRewardShop } from '../api/useRewardShop';
 import { BoughtLine } from './BoughtLine';
 import { WHEEL } from './ids';
@@ -133,9 +132,7 @@ function ShopView(properties: ShopViewProperties) {
   const { shop, size, people, today, timezone, at } = properties;
   const { cols, rows } = tileSpan(size);
   const offers = offersOf(shop, properties);
-  if (offers.length === 0) {
-    return <Text tone="quiet">No rewards yet</Text>;
-  }
+  if (offers.length === 0) return null;
   if (cols < 2) {
     const ready = offers.filter((offer) => offer.starsToGo === 0).length;
     const saving = offers
@@ -240,14 +237,17 @@ export function RewardsTile({ size }: WidgetProperties<Record<string, never>>) {
     open(WHEEL);
   };
   return (
-    <WidgetTile
-      label="What stars can buy"
-      owner="family"
-      {...(balance === undefined
-        ? {}
-        : { status: <Text tone="quiet" size="sm">{`${String(balance)} ★ to spend`}</Text> })}
-    >
-      <QueryState query={shop}>
+    <>
+      <WidgetTile
+        label="What stars can buy"
+        owner="family"
+        {...(balance === undefined
+          ? {}
+          : { status: <Text tone="quiet" size="sm">{`${String(balance)} ★ to spend`}</Text> })}
+        query={shop}
+        isEmpty={(answer) => answer.rewards.length === 0}
+        emptyTitle="No rewards yet"
+      >
         {(answer) => (
           <ShopView
             shop={answer}
@@ -263,7 +263,7 @@ export function RewardsTile({ size }: WidgetProperties<Record<string, never>>) {
             }}
           />
         )}
-      </QueryState>
+      </WidgetTile>
       <OffBoard>
         {choice.dialogs}
         <Dialog
@@ -288,7 +288,7 @@ export function RewardsTile({ size }: WidgetProperties<Record<string, never>>) {
             : null}
         </Dialog>
       </OffBoard>
-    </WidgetTile>
+    </>
   );
 }
 

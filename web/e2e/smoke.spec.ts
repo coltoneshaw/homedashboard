@@ -81,7 +81,7 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.getByRole('button', { name: 'Close the panel' }).click();
   // Narrowed to errors, of which a new household has none.
   await page.goto('/admin/logs?level=error');
-  await expect(page.getByText('Nothing matches.')).toBeVisible();
+  await expect(page.getByText('Nothing matches', { exact: true })).toBeVisible();
   await page.goto('/admin/calendar');
   // The seeded family has four calendars: one each for its two parents, a health one and Fi's, which is hidden. They
   // are named when seeded, before the house personas rename the people.

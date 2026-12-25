@@ -11,10 +11,10 @@ import {
   DataTable,
   Figure,
   Filters,
-  Panel,
   SidePanel,
   Text,
   TextLink,
+  Notice,
 } from '@/shared/ds';
 import { SectionHeader } from '@/shared/admin';
 import type { FilterField } from '@/shared/ds';
@@ -310,11 +310,10 @@ export function LogsAdmin() {
           list.entries.length === 0 ? (
             <Stack gap="md">
               {filters}
-              <Panel kind="outlined" p="lg">
-                <Text tone="quiet">
-                  {isNarrowed ? 'Nothing matches.' : 'Nothing has been recorded yet.'}
-                </Text>
-              </Panel>
+              <Notice
+                kind="empty"
+                title={isNarrowed ? 'Nothing matches' : 'Nothing has been recorded yet'}
+              />
             </Stack>
           ) : (
             <Stack gap="md">

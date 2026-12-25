@@ -244,7 +244,7 @@ describe('LogsAdmin', () => {
   it('says so when nothing matches', async () => {
     stubLogs();
     renderUi(<AdminPage />, { route: '/logs?code=locked', surface: 'admin' });
-    expect(await screen.findByText('Nothing matches.')).toBeVisible();
+    expect(await screen.findByText('Nothing matches')).toBeVisible();
   });
 
   it('opens already narrowed from a link, and exports what it is narrowed to', async () => {
@@ -272,6 +272,6 @@ describe('LogsAdmin', () => {
   it('says nothing has been recorded when the log is empty and not narrowed', async () => {
     stubApi({ 'GET /logs': () => logList({ entries: [] }) });
     renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
-    expect(await screen.findByText('Nothing has been recorded yet.')).toBeVisible();
+    expect(await screen.findByText('Nothing has been recorded yet')).toBeVisible();
   });
 });
