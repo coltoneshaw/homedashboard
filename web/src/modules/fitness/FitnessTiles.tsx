@@ -4,7 +4,7 @@ import type { FitnessPerson, FitnessWeek, FitnessWorkout } from '@/lib/wire';
 import { WEEKDAYS, weekdayOf } from '@/lib/dates';
 import { MoreForParentsLine, useFamily, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { FitList, Icon, Notice, PersonAvatar, Text, Tile, pick } from '@/shared/ds';
+import { FitList, Icon, Notice, PersonAvatar, Text, Tile, Title, pick } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { AddButtons } from './AddButtons';
 import classes from './FitnessTiles.module.css';
@@ -365,9 +365,24 @@ function PeopleBody({
 }
 
 /**
-Each parent's score this week on one tile, for Today and the wall.
+The whole page for a reader the server sends nobody, on the Fitness board:
+whose screen this is, and the door to the rest.
 */
-export function PeopleTile() {
+function ForTheParents() {
+  return (
+    <Stack flex={1} justify="center" align="center" gap="lg">
+      <Title order={2}>Fitness is for the parents</Title>
+      <MoreForParentsLine isMore form="tile" />
+    </Stack>
+  );
+}
+
+/**
+Each parent's score this week on one tile, for Today and the wall. At its wide
+size, the one tile of the Fitness board for a reader sent nobody, it fills the
+row and says whose screen this is.
+*/
+export function PeopleTile({ size }: WidgetProperties<Record<string, never>>) {
   const week = useFitnessWeek();
   const { people: family } = useFamily();
   const nameOf = (personId: number) => family.find((person) => person.id === personId);
@@ -381,7 +396,11 @@ export function PeopleTile() {
     >
       {(data) =>
         data.people.length === 0 ? (
-          <Kept isKept={data.isKept} />
+          size === '6x2' && data.isKept ? (
+            <ForTheParents />
+          ) : (
+            <Kept isKept={data.isKept} />
+          )
         ) : (
           <Stack gap="sm" flex={1}>
             <PeopleBody people={data.people} nameOf={nameOf} />
