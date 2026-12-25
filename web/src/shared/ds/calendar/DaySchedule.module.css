@@ -66,11 +66,6 @@
   overflow-wrap: normal;
 }
 
-/* One line across every column, a finger tall, naming whose events are out of sight. */
-.more {
-  min-height: var(--wall-touch);
-}
-
 /* An event that is over is drawn at half strength, under the hours still to come. */
 .person :global(.mantine-DayView-event)[data-past] {
   opacity: 0.5;
