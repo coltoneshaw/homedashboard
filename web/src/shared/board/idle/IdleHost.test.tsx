@@ -214,6 +214,7 @@ describe('the idle wall', () => {
     renderUi(<Wall />);
     await goIdle();
     fireEvent.keyDown(document.body, { key: 'a' });
+    await wait(0);
     expect(idle()).toBeNull();
   });
 
@@ -448,6 +449,7 @@ describe('waking', () => {
     const button = screen.getByRole('button', { name: 'Under the idle screen' });
     button.focus();
     fireEvent.keyDown(button, { key: 'Enter' });
+    await wait(0);
     expect(idle()).toBeNull();
     fireEvent.keyUp(button, { key: 'Enter' });
     expect(screen.getByText('Pressed 0')).toBeInTheDocument();

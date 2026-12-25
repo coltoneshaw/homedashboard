@@ -1,15 +1,22 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { isLeaving as isSigningOutNow } from '@/lib/leaving';
 import { useIdle, useIdleSeconds } from '../useIdle';
 import { useSession } from '../useSession';
 import { useIsPhone } from '../useIsPhone';
 import { leaveOnTouch, useIsLeaving } from '../leaving';
+import { isSettlingNow, useIsSettling } from '../settling';
 import { IdleScreen } from './IdleScreen';
 import { setCovered, setIdle, useIsIdle } from './idleState';
 import { motion } from './motion';
 import { useIdleAlbum } from './useIdleAlbum';
 import { useWakeLock } from './useWakeLock';
+
+/**
+The most a woken wall keeps its photos up for what is under them to be ready.
+*/
+const WAKE_WAITS_MS = 3000;
 
 /**
 The wall when nobody is using it. Mounted by each shell: `Screen` on the
@@ -43,12 +50,19 @@ export function IdleHost() {
   // A sign-out the server has not confirmed: on a wall the photos come up at
   // once, and a touch asks for the sign-out again before the wall wakes.
   const isHeld = useIsLeaving() && session?.deviceKind === 'wall';
+  // The wall was touched: the photos lift once nothing is being signed out or fetched under
+  // them (a sign-out drops the page, and the next reader's answers take a moment), or at the
+  // latest after WAKE_WAITS_MS, so a page that never settles does not keep them up.
+  const [isWoken, setIsWoken] = useState<'no' | 'calm' | 'now'>('no');
+  const isSignOutOn = useIsLeaving();
+  const isSettling = useIsSettling();
   // The server answered a touch and still has the parent signed in: the photos
   // stay, and say why.
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const wakeNow = () => {
+  const wakeNow = (isGivenUp = false) => {
     setIsSigningOut(false);
-    setIdle(false);
+    // The photos lift only when what is under them is ready (see below).
+    setIsWoken(isGivenUp ? 'now' : 'calm');
     // Straight to Today, and not at all when it is there: by way of "/" the
     // whole wall came down and was drawn again, and the page showed white
     // in between.
@@ -67,11 +81,30 @@ export function IdleHost() {
     void (async () => {
       const outcome = await leaveOnTouch(client);
       if (outcome === 'refused') setIsSigningOut(true);
-      else wakeNow();
+      else wakeNow(outcome === 'away');
     })();
   };
 
   const isShown = isIdle && waits > 0;
+  if (!isShown && isWoken !== 'no') setIsWoken('no');
+  useEffect(() => {
+    if (isWoken === 'no') return;
+    // One turn later, after the touch has been heard by everything that reads it (a sign-out
+    // that is due starts, and a sign-in settling begins), then whenever it changes.
+    const check = () => {
+      // 'now' is a touch that found the server away: nothing under the photos is coming.
+      if (isWoken === 'now' || (!isSigningOutNow() && !isSettlingNow(client))) setIdle(false);
+    };
+    const first = setTimeout(check, 0);
+    const limit = setTimeout(() => {
+      setIdle(false);
+    }, WAKE_WAITS_MS);
+    return () => {
+      clearTimeout(first);
+      clearTimeout(limit);
+    };
+    // isSignOutOn and isSettling: told a turn after they change, they run it again.
+  }, [isWoken, isSignOutOn, isSettling, client]);
   if (!isShown && isSigningOut) setIsSigningOut(false);
   const album = useIdleAlbum(isShown);
   // Whether the idle screen has come on yet, or still waits unseen for its
@@ -115,7 +148,7 @@ export function IdleHost() {
   useEffect(() => {
     if (!isShown || isRevealed || isHeld) return;
     const stop = () => {
-      setIdle(false);
+      setIsWoken('calm');
     };
     document.addEventListener('pointerdown', stop, { capture: true, passive: true });
     document.addEventListener('keydown', stop, { capture: true, passive: true });

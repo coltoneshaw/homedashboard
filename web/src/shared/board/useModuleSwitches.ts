@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useChange } from '@/lib/useChange';
 import { api } from '@/lib/api';
+import { whenNotLeaving } from '@/lib/leaving';
 import { qk } from '@/lib/queryKeys';
 import { remember, remembered } from '@/lib/remembered';
 import type { Module, ModuleList, Session } from '@/lib/wire';
@@ -52,6 +53,10 @@ export function useModuleSwitches() {
   return useQuery({
     queryKey: qk.modules.all(),
     queryFn: async ({ signal }): Promise<ModuleList> => {
+      // A sign-out on its way refuses every read but a few, and a refused list
+      // would count as failed: it waits for the sign-out to end and asks then,
+      // as whoever the screen is by then.
+      await whenNotLeaving(signal);
       const asked = readerKey(client.getQueryData<Session>(qk.session.all()));
       const list = await api('GET /modules');
       const reader = readerKey(client.getQueryData<Session>(qk.session.all()));
