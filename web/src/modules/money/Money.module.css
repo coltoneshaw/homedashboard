@@ -229,13 +229,15 @@ outer box and styles the grid inside it.
 /* A scheduled transaction: who, the day, then the amount in a column every row shares. */
 .coming {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7rem 5rem;
+  grid-template-columns: minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 28) calc(
+      var(--mantine-spacing-xs) * 20
+    );
   align-items: baseline;
   column-gap: var(--mantine-spacing-sm);
 }
 
 .coming[data-no-amount] {
-  grid-template-columns: minmax(0, 1fr) 7rem;
+  grid-template-columns: minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 28);
 }
 
 .waiting [data-amount],

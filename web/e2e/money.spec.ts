@@ -125,7 +125,7 @@ for (const size of sizes) {
     // A reader who is not a parent is sent no waiting items, as the server leaves them out.
     await page.route('**/api/v1/money/review', async (route) => {
       const response = await route.fetch();
-      const { items: _items, ...counts } = await response.json();
+      const { items: _items, ...counts } = (await response.json()) as Record<string, unknown>;
       await route.fulfill({ response, json: withoutAmounts(counts) });
     });
     await page.setViewportSize({ width: size.width, height: size.height });
