@@ -1,5 +1,5 @@
 import { Group, Indicator, Stack, UnstyledButton } from '@mantine/core';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
 import { clockOfMinutes, clockText } from '@/lib/dates';
@@ -405,7 +405,8 @@ export function DaySchedule({
   // The box and day the hours were last scrolled to now for.
   const scrolled = useRef('');
   const hours = toHour - fromHour;
-  const readBelow = () => {
+  // Its identity is what the effects below follow: it changes only with the hours or the events.
+  const readBelow = useCallback(() => {
     const box = root.current;
     if (!box || hour === undefined) return;
     // Out of sight is at least half an hour of the day, so a sliver says nothing.
@@ -423,7 +424,7 @@ export function DaySchedule({
       above: all.filter((event) => event.end <= top).length,
       below: all.filter((event) => event.start >= foot).length,
     });
-  };
+  }, [people, hour, fromHour]);
   const scrollTo = (place: 'top' | 'foot') => {
     const box = root.current;
     if (!box) return;
