@@ -54,7 +54,7 @@ It is one set of parts moved about, so the same things show at every size.
   align-self: end;
   min-width: 0;
   /* The same room above the last row on every card. */
-  padding-top: calc(var(--mantine-spacing-xs) - 4px);
+  padding-top: calc(var(--mantine-spacing-xs) * 0.6);
 }
 
 @container week (max-width: 47.49em) {
