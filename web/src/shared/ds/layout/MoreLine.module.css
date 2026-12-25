@@ -1,7 +1,8 @@
 /*
 A line that opens the rest takes only its lane's height in the layout, so a
-short tile keeps room for a row; its touch area is a finger tall all the same,
-laid over the space above and below it.
+short tile keeps room for a row. Its touch area is a finger tall all the same:
+it reaches up only into the list's gap above it (never over the last row's
+tick) and takes the rest below, over the tile's padding.
 */
 .button {
   position: relative;
@@ -12,7 +13,8 @@ laid over the space above and below it.
   &::before {
     content: '';
     position: absolute;
-    inset-block: calc((100% - var(--wall-touch)) / 2);
     inset-inline: 0;
+    top: calc(-1 * var(--mantine-spacing-xs));
+    height: var(--wall-touch);
   }
 }

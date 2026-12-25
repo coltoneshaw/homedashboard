@@ -21,10 +21,18 @@ describe('MoreLine', () => {
 
   // Today's person tiles at 1024x768 had 93 px for a list: a row and a line a
   // finger tall did not fit, so each showed only "6 to-dos" over empty space.
-  it('takes only its lane in the layout and keeps a finger-tall touch area over the space around it', () => {
+  it('takes only its lane in the layout and keeps a finger-tall touch area', () => {
     expect(sheet).not.toMatch(/min-height/);
-    expect(sheet).toMatch(
-      /&::before\s*\{[^}]*inset-block:\s*calc\(\(100% - var\(--wall-touch\)\) \/ 2\)/,
-    );
+    expect(sheet).toMatch(/&::before\s*\{[^}]*height:\s*var\(--wall-touch\)/);
+  });
+
+  // The list's gap above the line is spacing-xs (FitList.module.css): the
+  // touch area reaches no higher, so a tap on the last row's tick is the tick's.
+  it('reaches up no further than the gap above it, never over the row', () => {
+    const listGap = /\.list\s*\{[^}]*gap:\s*var\((--mantine-spacing-\w+)\)/.exec(
+      readFileSync(`${import.meta.dirname}/../lists/FitList.module.css`, 'utf8'),
+    )?.[1];
+    expect(listGap).toBe('--mantine-spacing-xs');
+    expect(sheet).toMatch(/&::before\s*\{[^}]*top:\s*calc\(-1 \* var\(--mantine-spacing-xs\)\)/);
   });
 });
