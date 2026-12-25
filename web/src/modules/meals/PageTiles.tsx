@@ -22,6 +22,7 @@ import {
   Tile,
 } from '@/shared/ds';
 import { GroceryAdder } from './GroceryAdder';
+import { MealStockAdder } from './MealStockAdder';
 import { groceryDetail } from './groceryWords';
 import { DINNER_SHEET, WEEK_SHEET } from './mealsBoard';
 import { useShownWeek } from './useShownWeek';
@@ -230,6 +231,7 @@ export function StockTile() {
   const { add, use, failure } = useStockActions();
   const navigate = useNavigate();
   const canOpen = useCanOpen('/stock');
+  const [isAdding, setAdding] = useState(false);
   return (
     <>
       <QueryState query={stock} errorTitle="Could not load what is in the house">
@@ -240,8 +242,8 @@ export function StockTile() {
               .map((item) => ({ id: String(item.id), name: item.name, count: item.count }))}
             hint="Ready to heat"
             onUse={use}
-            onAdd={(name) => {
-              add({ name, isMeal: true });
+            onAdd={() => {
+              setAdding(true);
             }}
             {...(canOpen && {
               onOpen: () => {
@@ -252,6 +254,17 @@ export function StockTile() {
         )}
       </QueryState>
       {failure ? <Callout kind="error" title={failure.message} /> : null}
+      <OffBoard>
+        <MealStockAdder
+          opened={isAdding}
+          onClose={() => {
+            setAdding(false);
+          }}
+          onAdd={(name) => {
+            add({ name, isMeal: true });
+          }}
+        />
+      </OffBoard>
     </>
   );
 }
