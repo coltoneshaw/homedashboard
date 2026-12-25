@@ -1,4 +1,4 @@
-import { ColorSwatch, Group, Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -10,6 +10,7 @@ import {
   Form,
   Icon,
   IconButton,
+  PersonAvatar,
   Text,
 } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
@@ -219,7 +220,7 @@ export function CrudAdmin<Row extends { id: string }>({
 }
 
 /**
-A person in a table cell: their color and their name, or other words when there is nobody.
+A person in a table cell: their face and their name, or other words when there is nobody.
 */
 export function PersonCell({
   person,
@@ -236,7 +237,7 @@ export function PersonCell({
     );
   return (
     <Group gap="xs" wrap="nowrap">
-      <ColorSwatch color={person.color} size={16} />
+      <PersonAvatar name={person.name} color={person.color} size="sm" />
       <Text size="sm">{person.name}</Text>
     </Group>
   );
