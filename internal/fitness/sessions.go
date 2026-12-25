@@ -103,11 +103,8 @@ func (s *Service) startSession(ctx context.Context, in *startSessionInput) (*ses
 	if err := s.keeper(ctx, in.Body.PersonID); err != nil {
 		return fail(err)
 	}
-	sets, err := sessionSetsOf(in.Body.Lifts)
-	if err != nil {
-		return fail(err)
-	}
 	title := plainText(in.Body.Title)
+	lifts := in.Body.Lifts
 	if in.Body.RegularID != nil {
 		r, err := s.regularFor(ctx, s.deps.DB, *in.Body.RegularID, in.Body.PersonID, kindLift)
 		if err != nil {
@@ -116,6 +113,15 @@ func (s *Service) startSession(ctx context.Context, in *startSessionInput) (*ses
 		if title == "" {
 			title = r.Name
 		}
+		if len(lifts) == 0 {
+			if lifts, err = s.prefilled(ctx, &r); err != nil {
+				return fail(err)
+			}
+		}
+	}
+	sets, err := sessionSetsOf(lifts)
+	if err != nil {
+		return fail(err)
 	}
 	var out session
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {

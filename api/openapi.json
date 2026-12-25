@@ -3045,7 +3045,7 @@
         "additionalProperties": false,
         "properties": {
           "lifts": {
-            "description": "At least one exercise.",
+            "description": "The exercises. Left out with a regular, each one is filled from its next weight with a warmup ramp on a bar.",
             "items": {
               "$ref": "#/components/schemas/FitnessLift"
             },
@@ -3072,8 +3072,7 @@
           }
         },
         "required": [
-          "personId",
-          "lifts"
+          "personId"
         ],
         "type": "object"
       },

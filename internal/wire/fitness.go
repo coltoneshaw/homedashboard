@@ -91,7 +91,7 @@ type FitnessSessionInput struct {
 	PersonID  int64         `json:"personId" minimum:"1"`
 	RegularID *int64        `json:"regularId,omitempty" minimum:"1" doc:"The person's regular lift this is. With no title, the title is its name."`
 	Title     string        `json:"title,omitempty" maxLength:"60"`
-	Lifts     []FitnessLift `json:"lifts" maxItems:"20" doc:"At least one exercise."`
+	Lifts     []FitnessLift `json:"lifts,omitempty" maxItems:"20" doc:"The exercises. Left out with a regular, each one is filled from its next weight with a warmup ramp on a bar."`
 }
 
 // FitnessSessionSetInput replaces one set of a live session whole.

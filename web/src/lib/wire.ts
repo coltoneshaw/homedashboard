@@ -1260,7 +1260,7 @@ export interface FitnessSessionInput {
   personId: number /* int64 */;
   regularId?: number /* int64 */;
   title?: string;
-  lifts: FitnessLift[];
+  lifts?: FitnessLift[];
 }
 /**
  * FitnessSessionSetInput replaces one set of a live session whole.
