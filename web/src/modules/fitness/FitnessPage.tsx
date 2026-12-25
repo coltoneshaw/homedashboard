@@ -12,7 +12,7 @@ export function FitnessPage() {
   const strength = useStrength();
   // Until the answers come the page is only its frame, with the loading or the
   // error in it. The lifts only choose tiles: without them the board starts
-  // with Week and Done in their places.
+  // with Week, Done and the Lifts bars in their places.
   if (!week.data || strength.isPending) {
     return (
       <Page title="Fitness" detail="this week">

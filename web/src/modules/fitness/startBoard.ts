@@ -1,6 +1,14 @@
 import type { FitnessStrength, FitnessWeek } from '@/lib/wire';
 import type { Placement } from '@/shared/board';
-import { DONE_TILE, LIFT_TILE, LOG_TILE, NEXT_TILE, PEOPLE_TILE, WEEK_TILE } from './widgets';
+import {
+  DONE_TILE,
+  LIFT_TILE,
+  LIFTS_TILE,
+  LOG_TILE,
+  NEXT_TILE,
+  PEOPLE_TILE,
+  WEEK_TILE,
+} from './widgets';
 
 // Beside a person's Next, four tiles a half row each: lifts, then the log.
 const LIFTS_SHOWN = 3;
@@ -9,7 +17,8 @@ const BESIDE = 4;
 /**
 How the Fitness screen starts: for each parent sent, the next session first
 and largest, then One lift for each of their lifts lifted most lately (up to
-three), then the log, with Week and Done in the places a lift would take. Every
+three), then the log, with Week, Done and the Lifts bars, in that order, in the
+places a lift would take. Every
 tile beside Next is a half row (2x1), so a parent's tiles fill whole rows at
 six columns (two rows) and at four (three). A reader sent nobody starts with
 the one tile that says there is more for the parents.
@@ -36,7 +45,11 @@ export function startBoard(
         size: '2x1',
         settings: { personId, lift: lift.lift },
       }));
-    const fillers = [tile(WEEK_TILE, '2x1', personId), tile(DONE_TILE, '2x1', personId)];
+    const fillers = [
+      tile(WEEK_TILE, '2x1', personId),
+      tile(DONE_TILE, '2x1', personId),
+      tile(LIFTS_TILE, '2x1', personId),
+    ];
     return [
       tile(NEXT_TILE, '2x2', personId),
       ...theirs,

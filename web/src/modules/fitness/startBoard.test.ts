@@ -6,6 +6,9 @@ import { startBoard } from './startBoard';
 const lift = (personId: number, name: string, lastDay: string): FitnessStrength =>
   fitnessStrength({ personId, lift: name, lastDay });
 
+const cellsOf = (size: string): number =>
+  size.split('x').reduce((cells, side) => cells * Number(side), 1);
+
 const four = [
   lift(1, 'Squat', '2026-12-14'),
   lift(1, 'Bench press', '2026-12-16'),
@@ -27,6 +30,28 @@ describe('the starting Fitness board', () => {
       ],
     },
     {
+      name: 'three lifts: no filler',
+      lifts: four.slice(0, 3),
+      tiles: [
+        'fitness.next:1 2x2',
+        'fitness.lift:1:Bench press 2x1',
+        'fitness.lift:1:Squat 2x1',
+        'fitness.lift:1:Deadlift 2x1',
+        'fitness.log:1 2x1',
+      ],
+    },
+    {
+      name: 'two lifts: Week takes the third place',
+      lifts: four.slice(0, 2),
+      tiles: [
+        'fitness.next:1 2x2',
+        'fitness.lift:1:Bench press 2x1',
+        'fitness.lift:1:Squat 2x1',
+        'fitness.week:1 2x1',
+        'fitness.log:1 2x1',
+      ],
+    },
+    {
       name: 'one lift: Week and Done take the places of the others',
       lifts: [lift(1, 'Squat', '2026-12-14')],
       tiles: [
@@ -38,12 +63,13 @@ describe('the starting Fitness board', () => {
       ],
     },
     {
-      name: 'no lifts: Week and Done',
+      name: 'no lifts: Week, Done and the Lifts bars',
       lifts: [],
       tiles: [
         'fitness.next:1 2x2',
         'fitness.week:1 2x1',
         'fitness.done:1 2x1',
+        'fitness.lifts:1 2x1',
         'fitness.log:1 2x1',
       ],
     },
@@ -54,12 +80,17 @@ describe('the starting Fitness board', () => {
         'fitness.next:1 2x2',
         'fitness.week:1 2x1',
         'fitness.done:1 2x1',
+        'fitness.lifts:1 2x1',
         'fitness.log:1 2x1',
       ],
     },
   ])('$name', ({ lifts, tiles }) => {
     const board = startBoard(fitnessWeek({ people: [fitnessPerson()] }), lifts);
     expect(board.map((tile) => `${tile.id} ${tile.size}`)).toEqual(tiles);
+    // A parent's block is one 2x2 and four half rows: 12 cells, whole rows at
+    // six columns and at four, so the board has no hole.
+    expect(board.map((tile) => tile.size)).toEqual(['2x2', '2x1', '2x1', '2x1', '2x1']);
+    expect(board.reduce((cells, tile) => cells + cellsOf(tile.size), 0)).toBe(12);
   });
 
   it('gives every parent sent the same block, in order', () => {
