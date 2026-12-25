@@ -6,6 +6,7 @@ import {
   fitRow as row,
   fitLine as line,
   fitGap as gap,
+  posterLayout,
 } from '@/test/fitLayout';
 import { renderUi } from '@/test/renderUi';
 import { Text } from '../base/Text';
@@ -286,11 +287,10 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     { cardWidth: 'wide' as const, isCards: true, isNarrow: false },
     { cardWidth: 'narrow' as const, isCards: true, isNarrow: true },
     { cardWidth: 'narrow' as const, isCards: false, isNarrow: false },
-    { cardWidth: 'poster' as const, isCards: true, isNarrow: false, isPoster: true },
     { cardWidth: 'poster' as const, isCards: false, isNarrow: false },
   ])(
     'cards $cardWidth (cards: $isCards) are narrow: $isNarrow',
-    ({ cardWidth, isCards, isNarrow, isPoster = false }) => {
+    ({ cardWidth, isCards, isNarrow }) => {
       layout(400);
       renderUi(
         <FitList
@@ -306,9 +306,6 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
       );
       expect(screen.getByRole('list', { name: 'The list' }).dataset['narrow'] !== undefined).toBe(
         isNarrow,
-      );
-      expect(screen.getByRole('list', { name: 'The list' }).dataset['poster'] !== undefined).toBe(
-        isPoster,
       );
     },
   );
@@ -541,5 +538,37 @@ describe('a list fits again when its tile grows', () => {
     });
     expectList(lists.jobs, null);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('a list of posters fills its room', () => {
+  const films = ['Moon Kite', 'Paper Fox', 'Rain Garden', 'Tin Lantern', 'Owl Harbor', 'Salt Road'];
+
+  it.each([
+    { name: 'a one-row room: a strip and "+N more" last', height: 300, shown: 2, more: '+4 more' },
+    { name: 'a two-row room: every poster', height: 500, shown: 6, more: null },
+    { name: 'a room too short for a poster: the count', height: 24, shown: 0, more: '6 films' },
+  ])('$name', ({ height, shown, more }) => {
+    posterLayout(600, height);
+    renderUi(
+      <FitList
+        label="The list"
+        noun="films"
+        items={films}
+        keyOf={(film) => film}
+        isCards
+        cardWidth="poster"
+      >
+        {(film) => <Text>{film}</Text>}
+      </FitList>,
+    );
+    const items = within(screen.getByRole('list', { name: 'The list' })).getAllByRole('listitem');
+    expect(
+      items
+        .filter((item) => item.dataset['posterCard'] !== undefined)
+        .map((item) => item.textContent),
+    ).toEqual(films.slice(0, shown));
+    if (more) expect(items.at(-1)).toHaveTextContent(more);
+    else expect(screen.queryByText(/more$/)).toBeNull();
   });
 });

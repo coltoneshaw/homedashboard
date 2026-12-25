@@ -5,10 +5,13 @@ import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import { MoreLine } from '../layout/MoreLine';
 import fit from '../layout/fit.module.css';
+import { afterFonts } from '../layout/afterFonts';
 import { useFitting } from '../layout/useFitting';
 import { useFloor } from '../layout/useFloor';
 import { InListItem, IsRowShort } from './inListItem';
 import classes from './FitList.module.css';
+import { planPosters } from './posterPlan';
+import type { PosterPlan } from './posterPlan';
 
 interface FitListProperties<Item> {
   /**
@@ -61,10 +64,10 @@ interface FitListProperties<Item> {
   /**
   How narrow a card may get before one fewer goes across. Wide (the default)
   suits a card of words; narrow suits a picture with a title and puts two
-  across on a phone. Poster is for cards of a fixed picture shape, such as film
-  posters: each card is 9 to 12em wide, packed from the left and never
-  stretched across the row, so a few cards do not grow huge. Use it instead of
-  narrow when the card is a picture whose height follows its width. Pair puts
+  across on a phone. Poster is for cards of a 2:3 picture, such as film
+  posters: they fill the room, each picture as tall as its row allows and its
+  width following, with "+N more" as the last cell (the card draws its picture
+  in a FitPoster). Pair puts
   two across while each card has 10em and one when not, never more: for cards
   of a short name and a state, such as rooms.
   */
@@ -127,16 +130,14 @@ function useShortFirst(signature: string, isEmpty: boolean) {
 }
 
 /**
-A list in a tile. It takes the room the tile has left, draws only the rows
-that fit whole, and ends with "+N more" when it left any out, so no row is
-ever cut at the tile's foot and nothing is left out without a word. It never
-grows its tile. Built on useFitting: every list in a tile goes through it.
+Rows, or cards side by side, built on useFitting: what fits whole and
+"+N more" for the rest.
 
 The rows are in a box that clips; the line is drawn after that box, outside
 it, so the line itself is never cut. With room for no row the line stands
 alone, and with less room than the line the tile's foot fade covers it.
 */
-export function FitList<Item>({
+function RowsOrCards<Item>({
   label,
   items,
   keyOf,
@@ -177,7 +178,6 @@ export function FitList<Item>({
         mod={{
           tight: isTight,
           narrow: isCards && cardWidth === 'narrow',
-          poster: isCards && cardWidth === 'poster',
           pair: isCards && cardWidth === 'pair',
           spread: isSpread,
         }}
@@ -201,4 +201,141 @@ export function FitList<Item>({
       ) : null}
     </Box>
   );
+}
+
+/**
+How a list of posters fills its list's room. The first pass draws one card with
+no picture, to measure its caption; then the plan is worked out and drawn, and
+checked: a caption that wraps at the narrower width makes a card taller, and the
+plan is worked out again with it. Measured again on a new size, new posters or
+the real font.
+*/
+function usePosterPlan(signature: string, count: number) {
+  const box = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<{ signature: string; caption?: number; plan?: PosterPlan }>({
+    signature,
+  });
+  const isCurrent = state.signature === signature;
+  const plan = isCurrent ? state.plan : undefined;
+  const known = isCurrent ? state.caption : undefined;
+  useLayoutEffect(() => {
+    const list = box.current;
+    if (!list) return undefined;
+    let size = `${String(list.clientWidth)}x${String(list.clientHeight)}`;
+    const observer = new ResizeObserver(() => {
+      const now = `${String(list.clientWidth)}x${String(list.clientHeight)}`;
+      if (now === size) return;
+      size = now;
+      setState({ signature });
+    });
+    observer.observe(list);
+    const stop = afterFonts(() => {
+      setState({ signature });
+    });
+    return () => {
+      observer.disconnect();
+      stop();
+    };
+  }, [signature]);
+  useLayoutEffect(() => {
+    const list = box.current;
+    if (!list) return;
+    const cards = [...list.querySelectorAll<HTMLElement>(':scope > [data-poster-card]')];
+    // What a card draws, not the cell it is stretched to: a caption that wrapped spills past it.
+    const tallest = Math.max(0, ...cards.map((card) => card.scrollHeight));
+    // Drawn: a card taller than its row has a caption that wrapped, so plan again with it.
+    if (plan && tallest <= plan.rowHeight + 1) return;
+    const caption = plan ? Math.max(known ?? 0, tallest - plan.posterHeight) : tallest;
+    if (plan && caption <= (known ?? 0)) return;
+    const style = getComputedStyle(list);
+    const em = Number(style.fontSize.replace('px', '')) || 16;
+    const room = {
+      width: list.clientWidth,
+      height: list.clientHeight,
+      gap: Number(style.rowGap.replace('px', '')) || 0,
+      caption,
+      least: 6 * em,
+    };
+    setState({ signature, caption, plan: planPosters(room, count) });
+  }, [count, plan, known, signature]);
+  return { box, plan };
+}
+
+/**
+Posters that fill the list's room: each takes its height from the room and its
+width at 2:3, whole rows across, and "+N more" is the last cell when posters are
+left out. A room for one row shows a strip of posters, never a bare count. The
+card draws its picture in a FitPoster, which takes the planned height.
+*/
+function PosterList<Item>({
+  label,
+  items,
+  keyOf,
+  children,
+  onMore,
+  noun,
+  singular,
+  signature = '',
+}: FitListProperties<Item>) {
+  const keys = items.map((item) => keyOf(item)).join('|');
+  const { box, plan } = usePosterPlan(`${keys}#${signature}`, items.length);
+  // Measuring: one card with no picture.
+  const shown = plan ? plan.shown : Math.min(1, items.length);
+  return (
+    <Box className={pick(classes, 'list')}>
+      <Box
+        ref={box}
+        role="list"
+        aria-label={label}
+        className={pick(classes, 'posters')}
+        style={{
+          '--fit-poster-h': `${String(plan?.posterHeight ?? 0)}px`,
+          '--fit-poster-w': `${String(((plan?.posterHeight ?? 0) * 2) / 3)}px`,
+          '--fit-poster-row': plan ? `${String(plan.rowHeight)}px` : 'auto',
+          '--fit-poster-columns': String(plan?.columns ?? 1),
+          ...(plan && { '--fit-poster-cell': `${String((plan.posterHeight * 2) / 3)}px` }),
+        }}
+      >
+        {items.slice(0, shown).map((item) => (
+          <Box key={keyOf(item)} role="listitem" miw={0} data-poster-card>
+            <InListItem value>{children(item, 0)}</InListItem>
+          </Box>
+        ))}
+        {plan?.hasMore ? (
+          <Box role="listitem" className={pick(classes, 'moreCell')}>
+            <MoreLine
+              count={items.length - plan.shown}
+              noun={noun}
+              total={items.length}
+              {...(singular ? { singular } : {})}
+              {...(onMore ? { onOpen: onMore } : {})}
+            />
+          </Box>
+        ) : null}
+      </Box>
+    </Box>
+  );
+}
+
+/**
+A list in a tile. It takes the room the tile has left, draws only the rows
+that fit whole, and ends with "+N more" when it left any out, so no row is
+ever cut at the tile's foot and nothing is left out without a word. It never
+grows its tile. Posters (`cardWidth="poster"`) fill the room instead: see
+PosterList.
+*/
+export function FitList<Item>(properties: FitListProperties<Item>) {
+  return properties.isCards === true && properties.cardWidth === 'poster' ? (
+    <PosterList {...properties} />
+  ) : (
+    <RowsOrCards {...properties} />
+  );
+}
+
+/**
+A poster's picture in a FitList of posters: as tall as the plan says, its width
+at 2:3. Outside such a list it is as wide as its card.
+*/
+export function FitPoster({ children }: { children: ReactNode }) {
+  return <Box className={pick(classes, 'poster')}>{children}</Box>;
 }

@@ -41,6 +41,16 @@
 </RowList>
 // rows that fit: rowsForSize(size, [3, 7, 11]) — one, two, three cells tall
 
+### FitList, posters
+<FitList label="New releases" noun="films" items={films} keyOf={(film) => String(film.id)} isCards cardWidth="poster">
+  {(film) => (
+    <Stack gap="xs">
+      <FitPoster><FilmPoster film={film} /></FitPoster>
+      <Text kind="strong" lineClamp={2}>{film.title}</Text>
+    </Stack>
+  )}
+</FitList>
+
 ### TickRow, large
 <TickRow size="lg" label="Feed the dogs" color={fi.color} isDone={isDone} onChange={setIsDone} />
 

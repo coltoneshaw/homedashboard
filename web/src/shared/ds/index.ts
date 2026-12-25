@@ -44,7 +44,7 @@ export { NumbersHiddenContext, useIsNumbersHidden } from './base/numbersHidden';
 // Lists: the rows of a list tile, and how many fit.
 export { ListRow } from './lists/ListRow';
 export { RowList } from './lists/RowList';
-export { FitList } from './lists/FitList';
+export { FitList, FitPoster } from './lists/FitList';
 export { rowsForSize } from './lists/rowsForSize';
 export { countOf } from '@/lib/words';
 export { CategoryBars } from './lists/CategoryBars';
