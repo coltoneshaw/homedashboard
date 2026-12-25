@@ -9,13 +9,13 @@
   height: var(--wall-today-max);
   transform: translateY(-50%);
   left: var(--pace-left);
-  width: var(--wall-border-width);
+  width: var(--wall-mark-stroke);
   background: var(--mantine-color-text);
 }
 
 .root[data-weight='thick'] .pace {
   height: var(--wall-today-thick);
-  width: calc(var(--wall-border-width) * 2);
+  width: calc(var(--wall-mark-stroke) * 2);
   border-radius: var(--mantine-radius-xs);
 }
 

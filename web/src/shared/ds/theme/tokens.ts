@@ -230,9 +230,16 @@ export const spacingPx = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20 } as const;
 export const radiusPx = { xs: 4, sm: 8, md: 10, lg: 20, xl: 32 } as const;
 
 /**
-One border width for every outlined thing, and one offset for the hard shadow in two depths.
+One border width for every outlined thing (1 px, the owner's pick, q652), and one offset for the hard shadow in two depths.
 */
-export const borderPx = 2;
+export const borderPx = 1;
+
+/**
+The stroke of a mark that carries meaning, not an outline: the pace marker, the zero
+line, the who-is-here ring and the mark rings. In rem, so it keeps its weight as the
+wall grows; outlines thinned in q652 and marks did not.
+*/
+export const markStrokePx = 2;
 /*
 The smallest a thing a thumb must hit may be, on any screen, and the
 thickness of the ring that shows where the keyboard is.

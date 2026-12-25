@@ -67,7 +67,8 @@ function remScale<Key extends string>(px: Record<Key, number>): Record<Key, stri
   return scale;
 }
 
-const outline = `${rem(borderPx)} solid var(--wall-border)`;
+// Real px, not rem: the wall raises the root font size and a hairline must stay one pixel.
+const outline = `${borderPx}px solid var(--wall-border)`;
 const hardShadow = (px: number) => `${rem(px)} ${rem(px)} 0 var(--wall-shadow)`;
 
 /**
