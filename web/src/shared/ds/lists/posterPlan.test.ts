@@ -35,10 +35,17 @@ describe('posters fill their room', () => {
       want: { rows: 1, columns: 2, posterHeight: 440, shown: 2, hasMore: false },
     },
     {
-      name: 'a room for one cell shows its poster, never a bare count',
+      name: 'a room for one cell keeps a poster and "+N more" side by side',
       width: 150,
       height: 300,
       count: 5,
+      want: { rows: 1, columns: 2, posterHeight: 112.5, shown: 1, hasMore: true },
+    },
+    {
+      name: 'a room for one cell and one poster shows it at full size',
+      width: 150,
+      height: 300,
+      count: 1,
       want: { rows: 1, columns: 1, posterHeight: 225, shown: 1, hasMore: false },
     },
   ])('$name', ({ width, height, count, want }) => {

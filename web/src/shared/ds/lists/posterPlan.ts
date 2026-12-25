@@ -63,8 +63,14 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
   for (let rows = 1; rows <= most; rows++) {
     const rowHeight = (height - (rows - 1) * gap) / rows;
     // A picture never wider than the room: in a narrow room it steps down.
-    const posterHeight = Math.max(0, Math.min(rowHeight - caption, (width * 3) / 2));
-    const columns = Math.max(1, Math.floor((width + gap) / ((posterHeight * 2) / 3 + gap)));
+    const tallest = Math.max(0, Math.min(rowHeight - caption, (width * 3) / 2));
+    const across = Math.floor((width + gap) / ((tallest * 2) / 3 + gap));
+    // A row of one cell would leave the rest unsaid: with more than one poster
+    // it keeps two, steps the pictures down to fit them, and so shows two
+    // posters or a poster and "+N more".
+    const isAlone = across < 2 && count > 1;
+    const columns = isAlone ? 2 : Math.max(1, across);
+    const posterHeight = isAlone ? Math.min(tallest, ((width + gap) / 2 - gap) * 1.5) : tallest;
     const cells = rows * columns;
     const hasMore = count > cells && cells > 1;
     const shown = hasMore ? cells - 1 : Math.min(count, cells);
