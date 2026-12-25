@@ -162,6 +162,9 @@ type Call struct {
 	// Large says the answer may be many megabytes: a year of something,
 	// read whole. More of it is read before it is given up on.
 	Large bool
+	// Most caps the answer's size in bytes below the usual limit, when set:
+	// for a system whose whole answer is known to be small.
+	Most int
 }
 
 // answer is what came back from a call that was answered at all.
@@ -320,6 +323,9 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 	most := maxBody
 	if call.Large {
 		most = maxLargeBody
+	}
+	if call.Most > 0 && call.Most < most {
+		most = call.Most
 	}
 	got.raw, err = io.ReadAll(io.LimitReader(res.Body, int64(most)+1))
 	if got.status > 299 && err == nil && !call.NoNote {

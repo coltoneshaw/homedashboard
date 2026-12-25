@@ -61,6 +61,7 @@ const proposal: VoiceProposal = {
     },
   ],
   unclear: ['the sky is blue'],
+  placedBy: 'rules',
 };
 
 interface Served {
@@ -141,6 +142,7 @@ describe('Talk', () => {
           },
         ],
         unclear: ['what is the weather'],
+        placedBy: 'rules',
       },
     });
     const user = await say('milk, what is the weather');
@@ -174,7 +176,7 @@ describe('Talk', () => {
   });
 
   it('says so when nothing could be placed', async () => {
-    show({ hearing: { items: [], unclear: ['what is the weather'] } });
+    show({ hearing: { items: [], unclear: ['what is the weather'], placedBy: 'rules' } });
     const user = await say('what is the weather');
     expect(await screen.findByText('Nothing to add.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Try again' }));

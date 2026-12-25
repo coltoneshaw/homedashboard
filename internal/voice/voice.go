@@ -4,6 +4,12 @@
 // sentence through the in-house hearing service (integration "hear") and
 // places its words the same way.
 //
+// A typed sentence is read by the in-house reader (integration "read",
+// reader.go) when it is set up, and by the grammar only when it is not. The
+// reader sees the family as P1..Pn, never their names, answers in a fixed
+// shape, and what it says is checked again: a person must be one it was
+// given, an amount one the sentence said. One sentence is read at a time.
+//
 // What it never does: it never writes the sentence to the database, the
 // disk, a log, an audit note or an error. POST /voice/hear is kit.Reads and
 // kit.EvenLocked, as reading aloud is: it keeps nothing, tells nothing and
@@ -26,6 +32,7 @@ package voice
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -38,6 +45,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -45,9 +53,11 @@ import (
 const ID = "voice"
 
 const (
-	// perMinute is how many sentences one screen may have placed in a minute.
-	// It is in memory per copy, as reading aloud's is: a guard, not a count.
-	perMinute = 6
+	// hearPerMinute and listenPerMinute are how many sentences one screen may
+	// have placed in a minute, typed and spoken, counted apart. They are in
+	// memory per copy, as reading aloud's is: a guard, not a count.
+	hearPerMinute   = 12
+	listenPerMinute = 6
 	// maxText is the longest sentence, in characters.
 	maxText = 600
 	// maxValue is the longest field value a confirm may carry.
@@ -66,14 +76,23 @@ type Service struct {
 	deps home.Deps
 
 	mu    sync.Mutex
-	asked map[int64][]time.Time // by enrolled screen, within the last minute
+	asked map[string]map[int64][]time.Time // by route, then enrolled screen, within the last minute
 	// slots is how many recordings are being heard at once, in this copy.
 	slots chan struct{}
+	// reading holds the one sentence the reader reads at a time, in this copy.
+	reading chan struct{}
+	// readFor is how long the reader has to answer one sentence.
+	readFor time.Duration
+	// primeFor is how long the re-prime after an answer may take.
+	primeFor time.Duration
 }
 
 // New builds the service.
 func New(deps home.Deps) *Service {
-	return &Service{deps: deps, asked: map[int64][]time.Time{}, slots: make(chan struct{}, atOnce)}
+	return &Service{
+		deps: deps, asked: map[string]map[int64][]time.Time{},
+		slots: make(chan struct{}, atOnce), reading: make(chan struct{}, 1), readFor: readFor, primeFor: primeFor,
+	}
 }
 
 // Routes are the module's three endpoints.
@@ -82,7 +101,9 @@ func (s *Service) Routes(api huma.API) {
 		kit.EvenLocked(),
 		kit.Reads("placing a sentence changes nothing: the sentence and what was made of it are kept nowhere, so it is not in the log either"),
 		kit.Describe("Answers the things the sentence asked for (groceries and to-dos) and the parts it could not place. Nothing is "+
-			"added. For an enrolled screen only, a locked one too. 429 `voice_busy` (six a minute for a screen) with `Retry-After`. "+
+			"added. For an enrolled screen only, a locked one too. 429 `voice_busy` (twelve a minute for a screen, or the reader is busy) with `Retry-After`. "+
+			"When the in-house reader is set up it reads the sentence (`placedBy` reader); otherwise the rules place it (`placedBy` rules). "+
+			"503 `voice_reader_down`, `voice_reader_slow` or `voice_reader_cut` when the reader fails; 422 `voice_not_understood` when it placed nothing. "+
 			"A kind whose module is off is not proposed. The sentence is never logged or stored.")), s.hear)
 	huma.Register(api, kit.Op("confirm-voice", http.MethodPost, "/voice/confirm", "Add what was kept", "Voice", auth.CapWall,
 		kit.Touches("meals", "today", "me", "todos", "people"),
@@ -105,22 +126,54 @@ func (s *Service) hear(ctx context.Context, in *hearInput) (*hearOutput, error) 
 	if text == "" {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid(sayEmpty))
 	}
-	if wait, ok := s.take(p.DeviceID); !ok {
+	if wait, ok := s.take("hear", p.DeviceID, hearPerMinute); !ok {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.TryLaterAs(typeBusy, sayBusy, wait))
 	}
-	out, err := s.place(ctx, p, text)
+	out, err := s.hearOne(ctx, p, text)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return &hearOutput{Body: out}, nil
 }
 
-// place makes a cleaned sentence into the things it asks for, leaving out a
-// kind whose module is off.
-func (s *Service) place(ctx context.Context, p auth.Principal, text string) (wire.VoiceProposal, error) {
-	people, err := s.deps.DB.PeopleList(ctx, true)
+// hearOne places a typed sentence: by the in-house reader when it is set up,
+// by the rules only when it is not. A reader that fails is an error, never a
+// quiet turn to the rules.
+func (s *Service) hearOne(ctx context.Context, p auth.Principal, text string) (wire.VoiceProposal, error) {
+	conn, err := kit.Connect(ctx, s.deps, ReadKey)
+	if errors.Is(err, outside.ErrNotConfigured) {
+		return s.place(ctx, p, text)
+	}
 	if err != nil {
 		return wire.VoiceProposal{}, err
+	}
+	family, on, err := s.lookups(ctx)
+	if err != nil {
+		return wire.VoiceProposal{}, err
+	}
+	items, unclear, err := s.read(ctx, conn, p, text, family)
+	if err != nil {
+		return wire.VoiceProposal{}, err
+	}
+	return propose(items, unclear, on, placedReader), nil
+}
+
+// place makes a cleaned sentence into the things it asks for by the rules,
+// leaving out a kind whose module is off.
+func (s *Service) place(ctx context.Context, p auth.Principal, text string) (wire.VoiceProposal, error) {
+	family, on, err := s.lookups(ctx)
+	if err != nil {
+		return wire.VoiceProposal{}, err
+	}
+	items, unclear := parse(text, p.PersonID, family)
+	return propose(items, unclear, on, placedRules), nil
+}
+
+// lookups reads the family and the kinds whose module is on.
+func (s *Service) lookups(ctx context.Context) ([]person, map[string]bool, error) {
+	people, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return nil, nil, err
 	}
 	family := make([]person, 0, len(people))
 	for i := range people {
@@ -128,14 +181,19 @@ func (s *Service) place(ctx context.Context, p auth.Principal, text string) (wir
 	}
 	live, err := home.LiveSayings(ctx, s.deps)
 	if err != nil {
-		return wire.VoiceProposal{}, err
+		return nil, nil, err
 	}
 	on := map[string]bool{}
 	for i := range live {
 		on[live[i].Kind] = true
 	}
-	items, unclear := parse(text, p.PersonID, family)
-	out := wire.VoiceProposal{Items: make([]wire.VoiceItem, 0, len(items)), Unclear: unclear}
+	return family, on, nil
+}
+
+// propose turns placed items into the answer, a kind whose module is off
+// going to the parts not placed.
+func propose(items []item, unclear []string, on map[string]bool, by string) wire.VoiceProposal {
+	out := wire.VoiceProposal{Items: make([]wire.VoiceItem, 0, len(items)), Unclear: unclear, PlacedBy: by}
 	if out.Unclear == nil {
 		out.Unclear = []string{}
 	}
@@ -150,7 +208,7 @@ func (s *Service) place(ctx context.Context, p auth.Principal, text string) (wir
 		}
 		out.Items = append(out.Items, v)
 	}
-	return out, nil
+	return out
 }
 
 type confirmInput struct{ Body wire.VoiceConfirm }
@@ -220,25 +278,31 @@ func added(kind, summary string) string {
 	return "Added the to-do " + summary
 }
 
-// take lets one sentence be placed for a screen, or says how long to wait.
-func (s *Service) take(screen int64) (time.Duration, bool) {
+// take lets one sentence be placed for a screen on a route, or says how long
+// to wait. Each route counts apart, up to limit a minute.
+func (s *Service) take(route string, screen int64, limit int) (time.Duration, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.deps.Clock.Now()
-	for id, times := range s.asked {
+	asked := s.asked[route]
+	if asked == nil {
+		asked = map[int64][]time.Time{}
+		s.asked[route] = asked
+	}
+	for id, times := range asked {
 		if len(times) == 0 || now.Sub(times[len(times)-1]) >= time.Minute {
-			delete(s.asked, id)
+			delete(asked, id)
 		}
 	}
-	recent := s.asked[screen]
+	recent := asked[screen]
 	for len(recent) > 0 && now.Sub(recent[0]) >= time.Minute {
 		recent = recent[1:]
 	}
-	if len(recent) >= perMinute {
-		s.asked[screen] = recent
+	if len(recent) >= limit {
+		asked[screen] = recent
 		return time.Minute - now.Sub(recent[0]), false
 	}
-	s.asked[screen] = append(recent, now)
+	asked[screen] = append(recent, now)
 	return 0, true
 }
 

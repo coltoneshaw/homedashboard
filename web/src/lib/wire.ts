@@ -6577,6 +6577,11 @@ export interface VoiceProposal {
    * as text with nothing to tick.
    */
   unclear: string[];
+  /**
+   * PlacedBy says what placed the sentence: the in-house reader, or the
+   * rules when no reader is set up.
+   */
+  placedBy: 'rules' | 'reader';
 }
 /**
  * VoiceHeard is what Talk heard in a recording and made of it. Nothing has

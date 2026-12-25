@@ -239,7 +239,7 @@ DEV_PUBLIC_URL ?= http://localhost:$(VITE_PORT)
 # MOCK_<NAME>=yes for a name in MOCK_STANDINS (with `make mock` running) sets
 # MOCK_<NAME>_URL, which reroutes that integration to its stand-in on MOCK_ADDR.
 # Every stand-in in internal/modules has its name here (a buildtest test).
-MOCK_STANDINS := YNAB GOOGLE IMMICH SEERR MEALIE HOME_ASSISTANT SPEECH HEAR STRAVA
+MOCK_STANDINS := YNAB GOOGLE IMMICH SEERR MEALIE HOME_ASSISTANT SPEECH HEAR READ STRAVA
 # DRAIN_DELAY=0: no one routes to a dev server, and air's kill_delay is shorter
 # than the default drain, so a restart would end in SIGKILL.
 DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR) DRAIN_DELAY=0 $(strip $(foreach s,$(MOCK_STANDINS),$(if $(filter yes,$(MOCK_$(s))),MOCK_$(s)_URL=http://$(MOCK_ADDR))))

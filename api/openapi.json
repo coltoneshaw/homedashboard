@@ -12551,6 +12551,13 @@
               "null"
             ]
           },
+          "placedBy": {
+            "enum": [
+              "rules",
+              "reader"
+            ],
+            "type": "string"
+          },
           "unclear": {
             "items": {
               "type": "string"
@@ -12563,7 +12570,8 @@
         },
         "required": [
           "items",
-          "unclear"
+          "unclear",
+          "placedBy"
         ],
         "type": "object"
       },
@@ -27195,7 +27203,7 @@
     },
     "/voice/hear": {
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the things the sentence asked for (groceries and to-dos) and the parts it could not place. Nothing is added. For an enrolled screen only, a locked one too. 429 `voice_busy` (six a minute for a screen) with `Retry-After`. A kind whose module is off is not proposed. The sentence is never logged or stored.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the things the sentence asked for (groceries and to-dos) and the parts it could not place. Nothing is added. For an enrolled screen only, a locked one too. 429 `voice_busy` (twelve a minute for a screen, or the reader is busy) with `Retry-After`. When the in-house reader is set up it reads the sentence (`placedBy` reader); otherwise the rules place it (`placedBy` rules). 503 `voice_reader_down`, `voice_reader_slow` or `voice_reader_cut` when the reader fails; 422 `voice_not_understood` when it placed nothing. A kind whose module is off is not proposed. The sentence is never logged or stored.",
         "operationId": "hear-voice",
         "requestBody": {
           "content": {
@@ -27249,7 +27257,7 @@
     },
     "/voice/listen": {
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nSends the recording to the in-house hearing service and answers the words heard and the things they ask for, as `POST /voice/hear` does. Nothing is added. The body is `audio/wav`: 16 kHz, mono, 16-bit PCM, at most 15 seconds. For an enrolled screen only, a locked one too. 404 `voice_hearing_off` when hearing is not set up or not on. 413 `voice_too_long` over 15 seconds. 415 `voice_bad_audio` for any other audio. 422 `voice_nothing_heard` when it is too short, silent or no words came back. 429 `voice_busy` (six a minute for a screen, shared with hear, two at once) with `Retry-After`. 503 `voice_hearing_down` when the service does not answer. The recording and the words are never logged or stored.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nSends the recording to the in-house hearing service and answers the words heard and the things they ask for, as `POST /voice/hear` does. Nothing is added. The body is `audio/wav`: 16 kHz, mono, 16-bit PCM, at most 15 seconds. For an enrolled screen only, a locked one too. 404 `voice_hearing_off` when hearing is not set up or not on. 413 `voice_too_long` over 15 seconds. 415 `voice_bad_audio` for any other audio. 422 `voice_nothing_heard` when it is too short, silent or no words came back. 429 `voice_busy` (six a minute for a screen, two at once) with `Retry-After`. 503 `voice_hearing_down` when the service does not answer. The recording and the words are never logged or stored.",
         "operationId": "listen-voice",
         "requestBody": {
           "content": {

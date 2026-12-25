@@ -196,8 +196,8 @@ func TestAnItemOfAModuleThatIsOffIsRefused(t *testing.T) {
 	apitest.WantStatus(t, confirm(t, kid, wire.VoiceSaid{Kind: "recipe"}), http.StatusUnprocessableEntity)
 }
 
-// More than twelve items, none, or a long value are refused; six sentences a
-// minute for a screen and the seventh waits.
+// More than twelve items, none, or a long value are refused; twelve sentences
+// a minute for a screen and the thirteenth waits.
 func TestTheLimits(t *testing.T) {
 	t.Parallel()
 	env, _ := house(t)
@@ -211,9 +211,8 @@ func TestTheLimits(t *testing.T) {
 		t.Errorf("long: %+v", got)
 	}
 	apitest.WantStatus(t, hear(t, kid, strings.Repeat("a", 601)), http.StatusUnprocessableEntity)
-	for i := range 6 {
+	for range 12 {
 		apitest.WantStatus(t, hear(t, kid, "add milk to the grocery list"), http.StatusOK)
-		_ = i
 	}
 	resp := hear(t, kid, "add milk to the grocery list")
 	apitest.WantStatus(t, resp, http.StatusTooManyRequests)

@@ -1,0 +1,16 @@
+The recorded score of the reader as it ships (t770, run 5, shape A).
+A change to the instruction, the grammar or the model is a new run and a new score.
+
+instruction.txt sha256 4905cb1321dc19be4daea9877ce4d9316d4c10bb1738db4f2aaf975498fce011
+grammar.gbnf sha256 f6962af8782a686e9bca7beaa9895f2ce92997dedc0e12772e8852a0e0bfd6c8
+model shard 1 sha256 dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db
+model shard 2 sha256 539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a
+llama.cpp image sha256:0bdbfe8a95b3dfb83830697b688eaf14dbd2ca890eab3eb88626d7d42e28d1e9
+server flags -c 4096 -t 8 -np 1 --no-slots --cache-ram 0 --no-webui --log-disable
+frozen run files sha256 0b07a5abbbbf649094587e8d0007c96da202d09c1a240b9d4eca1d21a6adabc2
+
+Set of 58: 55 right, 2 not understood, 1 wrong.
+Median 2.80 s, worst 7.14 s, ready 5.93 s, peak memory 3.58 GB.
+Holdout 3, seen once: 16 of 16, against 16 of 16 for the setting it replaced.
+Re-prime after each answer: median 0.445 s, max 0.47 s; cache_n 817 on every call.
+Sample people only.

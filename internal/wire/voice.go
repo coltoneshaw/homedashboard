@@ -41,6 +41,9 @@ type VoiceProposal struct {
 	// Unclear are parts of the sentence it could not place, cut short, shown
 	// as text with nothing to tick.
 	Unclear []string `json:"unclear"`
+	// PlacedBy says what placed the sentence: the in-house reader, or the
+	// rules when no reader is set up.
+	PlacedBy string `json:"placedBy" enum:"rules,reader" tstype:"'rules' | 'reader'"`
 }
 
 // VoiceHeard is what Talk heard in a recording and made of it. Nothing has

@@ -191,14 +191,13 @@ func TestListeningAnswersEachRefusalWithItsType(t *testing.T) {
 	}
 }
 
-// Six a minute for a screen, shared with typed sentences; the rate is
+// Six a minute for a screen, counted apart from typed sentences; the rate is
 // checked before the audio, so bad audio past it is 429 too.
-func TestListeningIsLimitedWithTypedSentences(t *testing.T) {
+func TestListeningIsLimitedApartFromTypedSentences(t *testing.T) {
 	t.Parallel()
 	h := listening(t, earOptions{})
 	wall := h.env.AsDevice(t)
-	for range 3 {
-		apitest.WantStatus(t, hear(t, wall, said), http.StatusOK)
+	for range 6 {
 		apitest.WantStatus(t, listen(t, h.env, wall, spoken), http.StatusOK)
 	}
 	for _, wav := range [][]byte{spoken, []byte("nope")} {
@@ -211,7 +210,7 @@ func TestListeningIsLimitedWithTypedSentences(t *testing.T) {
 			t.Errorf("type %q: %s", got, body)
 		}
 	}
-	apitest.WantStatus(t, hear(t, wall, said), http.StatusTooManyRequests)
+	apitest.WantStatus(t, hear(t, wall, said), http.StatusOK)
 }
 
 // What the service says when it refuses, and what it heard, never reach the

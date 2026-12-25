@@ -27,6 +27,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/mock/homeassistant"
 	"github.com/coltoneshaw/homedashboard/internal/mock/immich"
 	"github.com/coltoneshaw/homedashboard/internal/mock/mealie"
+	"github.com/coltoneshaw/homedashboard/internal/mock/read"
 	"github.com/coltoneshaw/homedashboard/internal/mock/seerr"
 	"github.com/coltoneshaw/homedashboard/internal/mock/speech"
 	"github.com/coltoneshaw/homedashboard/internal/mock/strava"
@@ -43,6 +44,7 @@ var standIns = map[string]func(now func() time.Time) http.Handler{
 	"mealie":        mealie.New,
 	"speech":        speech.New,
 	"hear":          hear.New,
+	"read":          read.New,
 	"homeassistant": homeassistant.New,
 	"strava":        strava.New,
 	"all":           both,
@@ -52,6 +54,7 @@ var standIns = map[string]func(now func() time.Time) http.Handler{
 // uses.
 func both(now func() time.Time) http.Handler {
 	y, g, i, m, me, ha, st, sp, he := ynab.New(now), google.New(now), immich.New(now), seerr.New(now), mealie.New(now), homeassistant.New(now), strava.New(now), speech.New(now), hear.New(now)
+	rd := read.New(now)
 	mux := http.NewServeMux()
 	for _, path := range []string{"/oauth/", "/v1/"} {
 		mux.Handle(path, y)
@@ -81,6 +84,8 @@ func both(now func() time.Time) http.Handler {
 	mux.Handle("GET /health", sp)
 	// whisper.cpp's path. Its /health is the same as Piper's, so Piper's answers.
 	mux.Handle("/inference", he)
+	// llama.cpp's path. It is longer than YNAB's /v1/, so it wins.
+	mux.Handle("/v1/chat/completions", rd)
 	return mux
 }
 
