@@ -1,3 +1,5 @@
+import { QueryClient } from '@tanstack/react-query';
+import { qk } from '@/lib/queryKeys';
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -280,6 +282,41 @@ describe('the idle wall', () => {
     expect(idle()).not.toBeNull();
     await wait(SLOW_ANSWER_MS);
     expect(idle()).toBeNull();
+  });
+
+  it('puts the dark ground up at once when the sign-in runs out as the screen comes due', async () => {
+    let isHere = true;
+    stubApi({
+      'GET /session': () =>
+        isHere
+          ? session({ kind: 'pin', personId: 1, idleSeconds: IDLE })
+          : session({ kind: 'device', canAdmin: false, idleSeconds: IDLE }),
+      'GET /notices': () => ({ notices: [] }),
+    });
+    // The pictures are not ready, so the screen waits unseen.
+    album.current = { kind: 'loading' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderUi(<Wall />, { client });
+    await screen.findByRole('button', { name: 'Under the idle screen' });
+    await wait((IDLE + 1) * SECOND);
+    expect(idle()).toBeNull();
+    expect(document.querySelector('[data-ground]')).toBeNull();
+    // The sign-in runs out on the server, and the screen asks who is here again: nobody.
+    isHere = false;
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: qk.session.all() });
+    });
+    await wait(SECOND);
+    expect(document.querySelector('[data-ground="night"]')).not.toBeNull();
+  });
+
+  it('does not darken a bare wall that waits for its pictures', async () => {
+    serve({ kind: 'device', canAdmin: false });
+    album.current = { kind: 'loading' };
+    renderUi(<Wall />);
+    await goIdle();
+    await wait(20 * SECOND);
+    expect(document.querySelector('[data-ground]')).toBeNull();
   });
 
   it('wakes on a key and does not type into the screen under it', async () => {

@@ -61,6 +61,11 @@ interface IdleScreenProperties {
   */
   isHeld?: boolean;
   /**
+  The dark ground is drawn at once, before the screen is ready: what is under it is a page that
+  signed out and is empty. The clock comes in on it.
+  */
+  isGroundUp?: boolean;
+  /**
   One short line over the photos: why a touch did not wake the wall.
   */
   notice?: string;
@@ -271,6 +276,7 @@ export function IdleScreen({
   isLeaving = false,
   onReveal,
   isHeld = false,
+  isGroundUp = false,
   notice,
   onWake,
   onConnect,
@@ -305,7 +311,7 @@ export function IdleScreen({
   const names = [pick(classes, 'screen')];
   if (album.kind !== 'photos') names.push(pick(classes, 'plain'));
   if (album.kind === 'clock' || album.kind === 'loading') names.push(pick(classes, 'night'));
-  if (!isRevealed) names.push(pick(classes, 'waiting'));
+  if (!isRevealed) names.push(pick(classes, isGroundUp ? 'ground' : 'waiting'));
   if (isLeaving) names.push(pick(classes, 'leaving'));
   const style = {
     '--wake-ms': `${String(motion.wakeMs)}ms`,
@@ -315,6 +321,7 @@ export function IdleScreen({
     <section
       aria-label="Idle wall"
       aria-hidden={isLeaving || !isRevealed || undefined}
+      data-ground={isGroundUp && !isRevealed ? 'night' : undefined}
       className={names.join(' ')}
       style={style}
     >

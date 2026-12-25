@@ -623,6 +623,15 @@
   pointer-events: none;
 }
 
+.screen.ground {
+  pointer-events: none;
+}
+
+/* The ground alone: the clock is not drawn until it is ready. */
+.screen.ground > * {
+  visibility: hidden;
+}
+
 .screen.waiting > .wake {
   pointer-events: none;
 }

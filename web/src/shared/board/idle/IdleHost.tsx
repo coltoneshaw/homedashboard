@@ -122,6 +122,14 @@ export function IdleHost() {
   // pictures.
   const [isRevealed, setIsRevealed] = useState(false);
   if (!isShown && isRevealed) setIsRevealed(false);
+  // A person was signed in when the idle screen came due and the session now says nobody (their
+  // sign-in ran out as the wall went idle): the page under would show signed out and empty
+  // until the clock is ready, so the dark ground goes up at once and the clock comes in on it.
+  const isPerson = session?.personId !== undefined;
+  const [wasPerson, setWasPerson] = useState(false);
+  if (!isShown && wasPerson) setWasPerson(false);
+  if (isShown && isPerson && !wasPerson) setWasPerson(true);
+  const isGroundUp = isShown && !isRevealed && wasPerson && !isPerson;
   const album: IdleAlbum = isRevealed && asked.kind === 'loading' ? { kind: 'clock' } : asked;
   // A wall wakes on Today: it goes there once the photos cover the screen, so the page
   // under them is Today, drawn and ready, when they lift, and it never changes under a
@@ -206,6 +214,7 @@ export function IdleHost() {
       album={album}
       isLeaving={!isShown}
       isHeld={isHeld}
+      isGroundUp={isGroundUp}
       {...(isSigningOut && { notice: 'Signing out. One moment.' })}
       onReveal={() => {
         // Nothing else moves here: a wall in Admin goes to Today when its
