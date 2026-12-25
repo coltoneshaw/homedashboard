@@ -432,11 +432,15 @@ func TestSetupRedeemBeatenToTheDeviceIsNotFound(t *testing.T) {
 		// is in the existing-parent mode; otherwise nobody has a PIN.
 		existing bool
 		pin      string
+		// late makes the screen and the PIN appear after the new-parent path
+		// looked for a screen and before it looked at the PIN.
+		late bool
 	}{
-		{"existing parent, a wrong PIN", true, "9999"},
-		{"existing parent, the parent's right PIN", true, "1234"},
-		{"new parent, a PIN nobody has", false, "9999"},
-		{"new parent, the PIN the other setup just made", false, "7777"},
+		{"existing parent, a wrong PIN", true, "9999", false},
+		{"existing parent, the parent's right PIN", true, "1234", false},
+		{"new parent, a PIN nobody has", false, "9999", false},
+		{"new parent, the PIN the other setup just made", false, "7777", false},
+		{"new parent, a screen and the PIN appear after the screen check", false, "7777", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -461,7 +465,7 @@ func TestSetupRedeemBeatenToTheDeviceIsNotFound(t *testing.T) {
 			}
 			// Another browser finishes just after this one's gate: a screen
 			// appears, and in the new-parent mode a parent with the PIN 7777.
-			auth.SetBeforeHash(f.svc, func(int64) {
+			beat := func() {
 				if !tc.existing {
 					if err := f.svc.SetPIN(ctx, f.alex.ID, "7777"); err != nil {
 						t.Error(err)
@@ -470,7 +474,12 @@ func TestSetupRedeemBeatenToTheDeviceIsNotFound(t *testing.T) {
 				if _, _, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Other wall", Kind: "wall"}); err != nil {
 					t.Error(err)
 				}
-			})
+			}
+			if tc.late {
+				auth.SetAfterScreenCheck(f.svc, beat)
+			} else {
+				auth.SetBeforeHash(f.svc, func(int64) { beat() })
+			}
 			_, err := f.svc.SetupFinish(ctx, netip.MustParseAddr("203.0.113.5"), auth.SetupInput{
 				Code: code, Name: "Jo", PIN: tc.pin, DeviceName: "Kitchen", DeviceKind: "wall",
 			})

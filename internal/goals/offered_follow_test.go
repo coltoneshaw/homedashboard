@@ -5,9 +5,12 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -185,6 +188,18 @@ func TestAnAgainPickCountsFromTheDayItIsMade(t *testing.T) {
 			live[e.On] += e.ValueMilli
 		}
 	}
+	voided := 0
+	for _, e := range entriesOf(t, g.parent(t), made.ID) {
+		if e.IsVoided {
+			voided++
+		}
+	}
+	if voided != 1 {
+		t.Errorf("%d entries voided, want only the old pick's entry of the switch day", voided)
+	}
+	if refs := liveRefsOn(t, g.db, made.ID, march10); !slices.Equal(refs, []string{"cactus:9"}) {
+		t.Errorf("live refs on the switch day = %v, want the new pick's own", refs)
+	}
 	want := map[string]int64{march1.String(): 1000, march2.String(): 1000, march10.String(): 1000}
 	for day, v := range want {
 		if live[day] != v {
@@ -193,5 +208,57 @@ func TestAnAgainPickCountsFromTheDayItIsMade(t *testing.T) {
 	}
 	if len(live) != len(want) {
 		t.Errorf("live days = %v, want %v", live, want)
+	}
+}
+
+// liveRefsOn is the module's names for the live fed entries of a goal on a day.
+func liveRefsOn(t *testing.T, db *store.DB, goalID int64, day dates.Date) []string {
+	t.Helper()
+	refs, err := store.QueryAll(t.Context(), db, "live fed refs on a day", func(r store.Row) (string, error) {
+		var ref string
+		err := r.Scan(&ref)
+		return ref, err
+	}, `SELECT source_ref FROM goal_entries
+		WHERE goal_id = $1 AND on_date = $2 AND origin = 'source' AND voided_at IS NULL ORDER BY source_ref`, goalID, day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return refs
+}
+
+// The day a re-pick counts from is the household's day, so a re-pick a minute
+// before its midnight is the old day's and a minute after it is the next.
+func TestAnAgainPickAtMidnightCountsFromTheHouseholdsDay(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name        string
+		hour, mins  int
+		dayAfter    int // days after march10
+		wantMarch10 []string
+	}{
+		{"a minute before midnight", 23, 59, 0, []string{"cactus:9"}},
+		{"a minute after midnight", 0, 1, 1, []string{"fern:3"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := newGarden(t, march10)
+			box := goals.AContainer(t, g.db)
+			g.plants.set(waterings, reading("fern:3", march10, 2))
+			made := g.makeFed(t, aFedGoal(box.ID, waterings))
+
+			settings, err := g.db.SettingsGet(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			day := march10.AddDays(tc.dayAfter)
+			g.env.Clock.Set(time.Date(day.Year, day.Month, day.Day, tc.hour, tc.mins, 0, 0, settings.Location()))
+			g.plants.set(waterings, reading("cactus:9", march10, 5), reading("cactus:10", march10.AddDays(1), 5))
+			resp := send(t, g.parent(t), http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", made.ID), wire.GoalChange{Picked: wire.GoalPicked{"plant": {"cactus"}}})
+			apitest.WantStatus(t, resp, http.StatusOK)
+
+			if got := liveRefsOn(t, g.db, made.ID, march10); !slices.Equal(got, tc.wantMarch10) {
+				t.Errorf("live refs on the 10th = %v, want %v", got, tc.wantMarch10)
+			}
+		})
 	}
 }

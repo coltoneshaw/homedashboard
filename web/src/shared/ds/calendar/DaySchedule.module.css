@@ -85,6 +85,8 @@
 }
 
 .moreButton :global(.mantine-Button-label) {
+  height: auto;
+  overflow: visible;
   white-space: normal;
   text-align: center;
 }

@@ -113,6 +113,8 @@ const rows = [
   { id: 'fitness.log', size: '2x1', also: 0 },
   { id: 'fitness.people', size: '2x1', also: 0 },
   { id: 'fitness.lifts', size: '2x1', also: 0 },
+  { id: 'fitness.next', size: '2x2', also: 0 },
+  { id: 'fitness.lift', size: '2x1', also: 0 },
 ] as const;
 
 /**
