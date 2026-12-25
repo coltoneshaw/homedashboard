@@ -45,7 +45,7 @@ export function ComingUpBell() {
   const { modules, noticeSheets } = useRegistry();
   const clear = useClearNotice();
   const sheets = useOpenSheet();
-  const count = chimes.length + notices.length;
+  const count = chimes.length + notices.reduce((sum, notice) => sum + Math.max(1, notice.count), 0);
   const isSoon = chimes.some((chime) => chime.startsAt - now <= SOON_MS);
   const items: NotificationItem[] = chimes.map((chime) => {
     const person = personOf(chime, people);
@@ -119,7 +119,7 @@ export function ComingUpBell() {
           onGotIt={(key) => {
             if (key.startsWith('notice-')) clear.mutate(Number(key.slice('notice-'.length)));
             else markGot(key);
-            if (count === 1) setOpen(false);
+            if (chimes.length + notices.length === 1) setOpen(false);
           }}
         />
       </Popover.Dropdown>

@@ -75,7 +75,7 @@ describe('ComingUpBell', () => {
       }),
     });
     renderUi(<ComingUpBell />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Notifications: 1' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications: 3' }));
     const card = await screen.findByRole('listitem');
     expect(card).toHaveTextContent('Waiting on you');
     expect(card).toHaveTextContent('3');
