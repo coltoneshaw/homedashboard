@@ -24,6 +24,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -172,7 +173,7 @@ func (s *Server) Handler() http.Handler {
 
 	// The parent PIN header is off the request before the request logger
 	// or anything inside it sees the request.
-	return takeParentPIN(s.logRequests(securityHeaders(openStreams(mux))))
+	return takeParentPIN(s.logRequests(securityHeaders(openStreams(recordRoute(mux)))))
 }
 
 // securityHeaders sets the headers every response should carry.
@@ -213,6 +214,15 @@ func openStreams(next http.Handler) http.Handler {
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
+	// bytes is the size of the body written so far.
+	bytes int64
+}
+
+// Write counts what it sends.
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	n, err := r.ResponseWriter.Write(b)
+	r.bytes += int64(n)
+	return n, err
 }
 
 func (r *statusRecorder) WriteHeader(code int) {
@@ -246,14 +256,21 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		r = r.WithContext(kit.WithClientIP(kit.WithRequestID(r.Context(), id), s.auth.ClientIP(r.RemoteAddr, r.Header.Values)))
 		elapsed := clock.Stopwatch()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(rec, r)
-		s.log.Info("request",
+		matched := &matchedRoute{}
+		next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), matchedKey{}, matched)))
+		attrs := []any{
 			"request_id", id,
 			"method", r.Method,
 			"path", r.URL.Path,
+			"route", matched.route(),
 			"status", rec.status,
+			"bytes", rec.bytes,
 			"duration", elapsed().Round(time.Microsecond),
-		)
+		}
+		if page := pageOf(r.Referer()); page != "" {
+			attrs = append(attrs, "page", page)
+		}
+		s.log.Info("request", attrs...)
 	})
 }
 
@@ -596,4 +613,64 @@ func (t *toldRequest) SetStatus(code int) {
 func noStore(ctx huma.Context, next func(huma.Context)) {
 	ctx.SetHeader("Cache-Control", "no-store")
 	next(ctx)
+}
+
+// matchedKey carries the route the mux matched back out to the request log.
+type matchedKey struct{}
+
+type matchedRoute struct{ pattern string }
+
+// unmatchedRoute is what the log says for a path no route took, so a probe's
+// raw path is never logged twice.
+const unmatchedRoute = "unmatched"
+
+// route is the matched pattern without its method: "/api/v1/goals/{id}".
+func (m *matchedRoute) route() string {
+	_, path, found := strings.Cut(m.pattern, " ")
+	if !found {
+		path = m.pattern
+	}
+	if path == "" {
+		return unmatchedRoute
+	}
+	return path
+}
+
+// recordRoute is what the mux is wrapped in: the mux sets the pattern on the
+// request it is handed, which only the handler outside it can read back.
+func recordRoute(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mux.ServeHTTP(w, r)
+		if m, ok := r.Context().Value(matchedKey{}).(*matchedRoute); ok {
+			m.pattern = r.Pattern
+		}
+	})
+}
+
+// pageMax is the most runes of a page's path the log keeps.
+const pageMax = 120
+
+// pageOf is the path of a Referer, for the log line, and nothing else of it:
+// no host, no query, no fragment. It is text the caller chose, so control and
+// invisible characters are dropped and it is cut short. A Referer that is not
+// a URL is "".
+func pageOf(referer string) string {
+	if referer == "" {
+		return ""
+	}
+	u, err := url.Parse(referer)
+	if err != nil {
+		return ""
+	}
+	out := make([]rune, 0, pageMax)
+	for _, r := range u.Path {
+		if !unicode.IsPrint(r) {
+			continue
+		}
+		out = append(out, r)
+		if len(out) == pageMax {
+			break
+		}
+	}
+	return string(out)
 }

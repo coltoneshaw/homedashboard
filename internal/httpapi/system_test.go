@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -366,6 +367,66 @@ func TestEveryRequestHasAnIDThatIsInTheLog(t *testing.T) {
 	}
 }
 
+// The request line names the route that took the request, the bytes sent and
+// the page it came from, and nothing a caller could use to put more in the
+// log: no query, no host of the Referer, no control characters, no long text.
+func TestTheRequestLineHasRouteBytesAndPage(t *testing.T) {
+	t.Parallel()
+	var out apitest.LogBuffer
+	env := apitest.Start(t, func(p apitest.Parts) http.Handler {
+		return New(Deps{Home: p.Home, Modules: p.Modules, Auth: p.Auth}).Handler()
+	}, apitest.WithLog(slog.New(slog.NewJSONHandler(&out, nil))))
+	wall := env.AsDevice(t)
+	tests := []struct {
+		name, path, referer string
+		wantRoute, wantPage string
+		wantBytes           bool
+	}{
+		{"a route with a parameter", "/api/v1/boards/goals", "", "/api/v1/boards/{key}", "", true},
+		{"a plain route and its page", "/api/v1/people", "http://wall.test/chores?token=secret#frag", "/api/v1/people", "/chores", true},
+		{"a query is not in the line", "/api/v1/people?key=sekrit", "", "/api/v1/people", "", true},
+		{"a path the page catch-all took", "/api/v1/nothing/here/at-all", "", "/", "", false},
+		{"a hostile referer", "/api/v1/people", "http://user:pw@evil.test/a%0Ab%0D%00c\u202ed?x=1", "/api/v1/people", "/abcd", true},
+		{"a long referer", "/api/v1/people", "http://wall.test/" + strings.Repeat("a", 500), "/api/v1/people", "/" + strings.Repeat("a", 119), true},
+		{"a referer that is not a URL", "/api/v1/people", "%zz", "/api/v1/people", "", true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := apitest.Do(t, wall.With("Referer", tc.referer), http.MethodGet, tc.path, nil)
+			id := resp.Header.Get("X-Request-Id")
+			line := out.WaitFor(t, "the line of "+id, func(log string) bool { return strings.Contains(log, `"request_id":"`+id+`"`) })
+			var got map[string]any
+			for _, l := range strings.Split(line, "\n") {
+				if strings.Contains(l, `"request_id":"`+id+`"`) {
+					if err := json.Unmarshal([]byte(l), &got); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			route, _ := got["route"].(string)
+			if route != tc.wantRoute {
+				t.Errorf("route %q, want %q", route, tc.wantRoute)
+			}
+			page, _ := got["page"].(string)
+			if page != tc.wantPage {
+				t.Errorf("page %q, want %q", page, tc.wantPage)
+			}
+			if b, _ := got["bytes"].(float64); tc.wantBytes && b <= 0 {
+				t.Errorf("bytes %v, want some", got["bytes"])
+			}
+			if p, _ := got["path"].(string); strings.ContainsAny(p, "?#") {
+				t.Errorf("path %q has a query", p)
+			}
+			text := fmt.Sprint(got)
+			for _, secret := range []string{"sekrit", "secret", "evil.test", "pw@"} {
+				if strings.Contains(text, secret) {
+					t.Errorf("the line carries %q: %v", secret, got)
+				}
+			}
+		})
+	}
+}
+
 // The wall reads whether each outside system is on, whoever is at the
 // screen, and gets nothing but the key, the name and the state.
 func TestConnectionStatesAreForAnyReader(t *testing.T) {
@@ -383,5 +444,19 @@ func TestConnectionStatesAreForAnyReader(t *testing.T) {
 		if got["ynab"] != "needs_setup" || got["actual"] != "planned" {
 			t.Errorf("states = %v", got)
 		}
+	}
+}
+
+// A request the mux refuses before any route (a method it does not serve) is
+// logged as "unmatched", not as its raw path a second time.
+func TestAnUnmatchedRouteIsLoggedAsAFixedWord(t *testing.T) {
+	t.Parallel()
+	var m matchedRoute
+	if got := m.route(); got != unmatchedRoute {
+		t.Errorf("route %q, want %q", got, unmatchedRoute)
+	}
+	m.pattern = "GET /api/v1/goals/{id}"
+	if got := m.route(); got != "/api/v1/goals/{id}" {
+		t.Errorf("route %q", got)
 	}
 }
