@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -5,6 +7,15 @@ import { renderUi } from '@/test/renderUi';
 import { TickRow } from './TickRow';
 
 describe('TickRow', () => {
+  // Today's person tiles at 1024x768: a row with the card's padding wrapped to
+  // three lines and did not fit a 1x1. jsdom does no layout, so the rule is read.
+  it("steps its padding down to xs in a narrow list, over the card's", () => {
+    const sheet = readFileSync(`${import.meta.dirname}/TickRow.module.css`, 'utf8');
+    expect(sheet).toMatch(
+      /@container \(max-width: 15em\) \{\s*\.row\.row \{\s*padding: var\(--mantine-spacing-xs\);/,
+    );
+  });
+
   it.each([
     { size: 'md' as const, label: 'Feed the dogs' },
     { size: 'lg' as const, label: 'Make my bed' },

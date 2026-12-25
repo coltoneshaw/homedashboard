@@ -87,6 +87,28 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
   );
 
   // Rows the caller holds that are not in the list are counted in the one line.
+  // Today while arranging at 1440x900: the list was 85.8 px, clientHeight said 86,
+  // and with a pixel of slack a row ending at 87 was kept, 1.2 px cut at the edge.
+  // The room is the box's height to the fraction, as its edge clips.
+  it.each([
+    { name: 'a row 1.2 px past a fractional edge', short: 1.2, count: 1, words: '+3 more' },
+    { name: 'a row 0.5 px past it', short: 0.5, count: 2, words: '+2 more' },
+  ])('$name: $count rows', ({ short, count, words }) => {
+    layout(2 * row + gap + line - short);
+    // clientHeight rounds the drawn height, as a browser does.
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return Math.round(this.getBoundingClientRect().height);
+    });
+    renderUi(
+      <FitList label="The list" noun="rewards" items={lists.rewards} keyOf={(item) => item}>
+        {(item) => <Text>{item}</Text>}
+      </FitList>,
+    );
+    expectList(lists.rewards.slice(0, count), words);
+  });
+
   it.each([
     { name: 'rows left out and more unlisted', room: twoRows, unlisted: 3, words: '+5 more' },
     { name: 'all shown and more unlisted', room: 400, unlisted: 3, words: '+3 more' },
