@@ -668,6 +668,11 @@ func (r *Registry) connect() {
 				said := v.Sayings()
 				for i := range said {
 					saying := said[i]
+					// A saying with no kind or nothing to do is a mistake in
+					// the module, found at start with its module's name.
+					if saying.Kind == "" || saying.Add == nil {
+						panic(fmt.Sprintf("modules: %s has a saying with no kind or no Add", m.ID))
+					}
 					// Two modules saying one kind would leave Talk to guess
 					// which adds it: a mistake in the lists, found at start.
 					for j := range src.Sayings {

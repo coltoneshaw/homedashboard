@@ -737,7 +737,7 @@ func TestIdleKeepsItsSettingsClosed(t *testing.T) {
 type saysOne struct{}
 
 func (saysOne) Sayings() []home.Saying {
-	return []home.Saying{{Kind: "thing", Event: "x.added", Topics: []string{"x"}}}
+	return []home.Saying{{Kind: "thing", Event: "x.added", Topics: []string{"x"}, Add: func(context.Context, map[string]string) (string, error) { return "", nil }}}
 }
 
 // Two modules that say one kind stop the server at start, naming both.
@@ -754,6 +754,35 @@ func TestTwoModulesSayingOneKindIsRefused(t *testing.T) {
 		{ID: "b", Name: "B", About: "b", Services: []any{saysOne{}}},
 	})
 	t.Error("two modules said one kind and the registry was built")
+}
+
+type saysBadly struct{ said home.Saying }
+
+func (b saysBadly) Sayings() []home.Saying { return []home.Saying{b.said} }
+
+// A saying with no kind, or no Add, stops the server at start naming its module.
+func TestASayingWithNoKindOrNoAddIsRefused(t *testing.T) {
+	t.Parallel()
+	add := func(context.Context, map[string]string) (string, error) { return "", nil }
+	for _, tc := range []struct {
+		name string
+		said home.Saying
+	}{
+		{"no kind", home.Saying{Add: add}},
+		{"no Add", home.Saying{Kind: "thing"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			defer func() {
+				got, _ := recover().(string)
+				if !strings.Contains(got, "modules: x has a saying with no kind or no Add") {
+					t.Errorf("panic: %q", got)
+				}
+			}()
+			modules.Of(home.Deps{}, []modules.Module{{ID: "x", Name: "X", About: "x", Services: []any{saysBadly{tc.said}}}})
+			t.Error("the registry was built")
+		})
+	}
 }
 
 // A service that is Sayable has its sayings listed with its module's id, and
