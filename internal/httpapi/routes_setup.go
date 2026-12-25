@@ -79,8 +79,14 @@ func (s *Server) finishSetup(ctx context.Context, in *struct{ Body wire.SetupInp
 		return nil, kit.Fail(ctx, s.log, kit.Refuse("This screen is already set up."))
 	}
 	b := in.Body
+	// The name is checked before the code is looked at, so a bad one spends
+	// nothing and counts as no guess.
+	name, err := cleanHouseholdName(b.HouseholdName)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	res, err := s.auth.SetupFinish(ctx, clientAddr(ctx), auth.SetupInput{
-		Code: b.SetupCode, Name: b.Name, Color: b.Color, Timezone: b.Timezone, PIN: b.PIN, DeviceName: b.DeviceName, DeviceKind: b.Kind,
+		Code: b.SetupCode, Name: b.Name, Color: b.Color, Timezone: b.Timezone, HouseholdName: name, PIN: b.PIN, DeviceName: b.DeviceName, DeviceKind: b.Kind,
 	})
 	if told := setupFailed(err); told != nil {
 		return nil, told
@@ -93,7 +99,7 @@ func (s *Server) finishSetup(ctx context.Context, in *struct{ Body wire.SetupInp
 	case errors.Is(err, auth.ErrSetupZone):
 		return nil, kit.Fail(ctx, s.log, kit.Invalid(dates.ZoneSentence))
 	case errors.Is(err, auth.ErrSetupColorTaken):
-		return nil, kit.Fail(ctx, s.log, kit.Refuse("Someone else is already that color."))
+		return nil, kit.Fail(ctx, s.log, kit.RefuseAs("color_taken", "Someone else is already that color."))
 	case errors.Is(err, auth.ErrSetupDeviceName):
 		return nil, kit.Fail(ctx, s.log, kit.Invalid("The screen needs a name."))
 	case errors.Is(err, auth.ErrInvalidPIN):
@@ -101,9 +107,9 @@ func (s *Server) finishSetup(ctx context.Context, in *struct{ Body wire.SetupInp
 	case errors.Is(err, auth.ErrPinTaken):
 		return nil, kit.Fail(ctx, s.log, kit.Refuse("Someone else already has that PIN."))
 	case errors.Is(err, auth.ErrSetupPersonTaken):
-		return nil, kit.Fail(ctx, s.log, kit.Refuse("Someone already has that name."))
+		return nil, kit.Fail(ctx, s.log, kit.RefuseAs("name_taken", "Someone already has that name."))
 	case errors.Is(err, auth.ErrSetupDeviceTaken):
-		return nil, kit.Fail(ctx, s.log, kit.Refuse("Another screen already has that name."))
+		return nil, kit.Fail(ctx, s.log, kit.RefuseAs("device_name_taken", "Another screen already has that name."))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

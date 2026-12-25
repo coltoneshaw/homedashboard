@@ -708,6 +708,24 @@ func TestSetupFirstParentColor(t *testing.T) {
 	}
 }
 
+// TestSetupRefusalsCarryTheirType: a screen puts a refusal under its field by
+// the problem type, never by reading the sentence.
+func TestSetupRefusalsCarryTheirType(t *testing.T) {
+	t.Parallel()
+	w := newSetupWorld(t)
+	if _, err := w.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Jo", Initial: "J", Color: "#ffb3d4", Role: "kid", Active: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	in := firstParentInput(w.mustPrint(t))
+	in.Color = "#ffb3d4"
+	got := apitest.WantProblemOf(t, finishSetup(t, browser(w.testServer, "203.0.113.7"), in), http.StatusConflict)
+	if got.Type != "color_taken" || got.Detail != "Someone else is already that color." {
+		t.Fatalf("a taken color answered %q, type %q", got.Detail, got.Type)
+	}
+}
+
 // TestSetupColorIgnoredForAnExistingParent: with a parent who has a PIN, the
 // setup signs that parent in and a color changes nothing, as a name does not.
 func TestSetupColorIgnoredForAnExistingParent(t *testing.T) {

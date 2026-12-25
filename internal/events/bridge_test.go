@@ -3,6 +3,7 @@ package events_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -83,7 +84,7 @@ func TestBridgeTellsTheOtherCopyWhatChangedButNotItsData(t *testing.T) {
 
 	a.Publish(t.Context(), events.Event{
 		Type: "chore.completed", Topics: []string{"todos", "stars"}, Data: map[string]any{"secret": "Fi did the bins"},
-		Parents: true, People: []int64{4, 7},
+		Parents: true, People: []int64{4, 7}, Subject: "homeassistant",
 	})
 
 	got, _ := next(t, onB)
@@ -91,8 +92,8 @@ func TestBridgeTellsTheOtherCopyWhatChangedButNotItsData(t *testing.T) {
 		len(got.People) != 2 || got.People[0] != 4 || got.People[1] != 7 {
 		t.Fatalf("B heard %+v", got)
 	}
-	if !got.Remote {
-		t.Fatalf("an event from another copy is not marked remote: %+v", got)
+	if got.Subject != "homeassistant" || !got.Remote {
+		t.Fatalf("subject or remote mark lost: %+v", got)
 	}
 	if got.Data != nil {
 		t.Fatalf("the event's data crossed to the other copy: %v", got.Data)
@@ -361,5 +362,35 @@ func TestBridgeDoesNotHoldAWriteOnASlowDatabase(t *testing.T) {
 	bus.Publish(t.Context(), events.Event{Type: "x", Topics: []string{"x"}})
 	if took := time.Since(started); took > 5*time.Second {
 		t.Fatalf("Publish waited %v on the database", took)
+	}
+}
+
+func TestBridgeCountsAMissOnlyForAFailureOfTheDatabase(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		err        error
+		wantResync bool
+	}{
+		{"the database is down", errors.New("database down"), true},
+		{"the request may only read", fmt.Errorf("store: notify: %w", store.ErrReadOnly), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFake()
+			f.failSend = tt.err
+			bus := events.NewBusRetelling(clock.Fixed(at), nil, 30*time.Millisecond)
+			bus.Bridge(t.Context(), f, nil)
+			bus.Publish(t.Context(), events.Event{Type: "x", Topics: []string{"x"}})
+			f.mu.Lock()
+			f.failSend = nil
+			f.mu.Unlock()
+			time.Sleep(300 * time.Millisecond)
+			resynced := len(f.sentNow()) > 0
+			if resynced != tt.wantResync {
+				t.Fatalf("resync sent = %v, want %v (sent %v)", resynced, tt.wantResync, f.sentNow())
+			}
+		})
 	}
 }

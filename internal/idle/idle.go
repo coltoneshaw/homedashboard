@@ -221,11 +221,20 @@ func (s *Service) photos(ctx context.Context, _ *struct{}) (*photosOutput, error
 			out.Photos = append(out.Photos, wire.IdlePhoto{
 				ID: p.ID, Shape: string(ShapeOf(p.Width, p.Height)), Width: p.Width, Height: p.Height,
 				Color: p.Color, URL: "/api/v1/idle/photos/" + p.ID + "/image",
+				FocusX: focusOf(p.Focused, p.FocusX), FocusY: focusOf(p.Focused, p.FocusY),
 			})
 		}
 	}
 	out.Version = versionOf(string(album.State), album.Photos)
 	return &photosOutput{Body: out}, nil
+}
+
+// focusOf is a focus fraction for the wire, nil when the photo has none.
+func focusOf(set bool, v float64) *float64 {
+	if !set {
+		return nil
+	}
+	return &v
 }
 
 // versionOf is the same for the same photos and changes with any of them.
@@ -235,6 +244,9 @@ func versionOf(state string, photos []Photo) string {
 	for _, p := range photos {
 		h.Write([]byte{0})
 		h.Write([]byte(p.ID + "/" + p.Version))
+		if p.Focused {
+			_, _ = fmt.Fprintf(h, "/%.4f,%.4f", p.FocusX, p.FocusY)
+		}
 	}
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }

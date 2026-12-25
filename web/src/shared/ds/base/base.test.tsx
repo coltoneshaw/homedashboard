@@ -592,13 +592,13 @@ describe('the bases', () => {
       const kitchen = screen.getByRole('group', { name: 'Kitchen' });
       expect(
         within(kitchen)
-          .getAllByRole('button')
+          .getAllByRole('checkbox')
           .map((each) => each.textContent),
       ).toEqual(['Fig', 'Basil']);
       expect(screen.getByRole('group', { name: 'Porch' })).toHaveTextContent('Fern');
-      await userEvent.click(screen.getByRole('button', { name: 'Fern' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Fig' }));
-      expect(screen.getByRole('button', { name: 'Fig' })).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Fern' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Fig' }));
+      expect(screen.getByRole('checkbox', { name: 'Fig' })).toHaveAttribute('aria-checked', 'true');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(onSubmit).toHaveBeenCalledWith({ picks: ['fig', 'fern'] });
     });
@@ -616,10 +616,10 @@ describe('the bases', () => {
       renderUi(<Sample start={[]} onSubmit={onSubmit} />);
       for (const option of ['Loose one', 'Fig', 'Basil', 'Fern']) {
         await userEvent.tab();
-        expect(screen.getByRole('button', { name: option })).toHaveFocus();
+        expect(screen.getByRole('checkbox', { name: option })).toHaveFocus();
         await userEvent.keyboard(' ');
-        expect(screen.getByRole('button', { name: option })).toHaveAttribute(
-          'aria-pressed',
+        expect(screen.getByRole('checkbox', { name: option })).toHaveAttribute(
+          'aria-checked',
           'true',
         );
       }
@@ -628,7 +628,7 @@ describe('the bases', () => {
     it('drops a value that is no longer offered', async () => {
       const onSubmit = vi.fn();
       renderUi(<Sample start={['gone', 'fig']} onSubmit={onSubmit} />);
-      await userEvent.click(screen.getByRole('button', { name: 'Fern' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Fern' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(onSubmit).toHaveBeenCalledWith({ picks: ['fig', 'fern'] });
     });

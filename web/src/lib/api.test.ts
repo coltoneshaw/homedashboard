@@ -29,6 +29,68 @@ describe('api', () => {
     await expect(api('GET /health')).resolves.toMatchObject({ status: 'ok' });
   });
 
+  // A validation error names its field and keeps its bare sentence for a form;
+  // the line a screen shows (message) is as before.
+  it.each([
+    {
+      name: 'a field message with its location',
+      errors: [{ location: 'body.householdName', message: 'expected length >= 1' }],
+      message: 'body.householdName: expected length >= 1',
+      field: 'body.householdName',
+      sentence: 'expected length >= 1',
+    },
+    {
+      name: 'a field message with no location',
+      errors: [{ message: 'expected length >= 1' }],
+      message: 'expected length >= 1',
+      field: undefined,
+      sentence: 'expected length >= 1',
+    },
+    ...[
+      { what: 'a number', location: 7 },
+      { what: 'an object', location: { at: 'body' } },
+      { what: 'null', location: null },
+    ].map(({ what, location }) => ({
+      name: `a location that is ${what}`,
+      errors: [{ location, message: 'expected length >= 1' }],
+      message: undefined,
+      field: undefined,
+      sentence: undefined,
+    })),
+    {
+      name: 'a message that is not words',
+      errors: [{ location: 'body.householdName', message: 42 }],
+      message: undefined,
+      field: undefined,
+      sentence: undefined,
+    },
+    {
+      name: 'no field message',
+      errors: [],
+      message: 'validation failed',
+      field: undefined,
+      sentence: 'validation failed',
+    },
+  ])('a refusal with $name', async ({ errors, message, field, sentence }) => {
+    stubApi({ 'POST /notices': () => refuse(422, 'validation failed', { errors }) });
+    const request = api('POST /notices', {
+      body: { type: 'meals.toBuy', kind: 'standing', level: 'attention', title: '' },
+    });
+    let refused: unknown;
+    try {
+      await request;
+    } catch (error) {
+      refused = error;
+    }
+    expect(refused).toBeInstanceOf(ApiError);
+    if (!(refused instanceof ApiError)) return;
+    expect(refused.field).toBe(field);
+    // A field or sentence that is not words never reaches the error: the
+    // sentence is then the line as a screen shows it.
+    expect(refused.sentence).toBe(sentence ?? refused.message);
+    if (message !== undefined) expect(refused.message).toBe(message);
+  });
+
   it("surfaces a validation error's field message", async () => {
     stubApi({
       'POST /notices': () =>

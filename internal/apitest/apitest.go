@@ -199,9 +199,13 @@ func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.
 		DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: PublicURL, Version: "test",
 		Secrets: cfg.secrets, Outside: runtime,
 	}
-	set := modules.New(deps)
+	// One registry only: each hangs its own sinks on the bus, so a second
+	// one built and thrown away would hear everything twice.
+	var set *modules.Registry
 	if cfg.modules != nil {
 		set = modules.Of(deps, cfg.modules(deps))
+	} else {
+		set = modules.New(deps)
 	}
 	authCfg := auth.Config{PublicURL: PublicURL, Params: Params}
 	for _, adjust := range cfg.auth {
@@ -549,6 +553,14 @@ func WantProblem(t *testing.T, resp *http.Response, status int) string {
 	t.Helper()
 	WantStatus(t, resp, status)
 	return Decode[Problem](t, resp).Detail
+}
+
+// WantProblemOf checks an error answer's status and returns the whole problem:
+// its sentence, its type and the field it names.
+func WantProblemOf(t *testing.T, resp *http.Response, status int) Problem {
+	t.Helper()
+	WantStatus(t, resp, status)
+	return Decode[Problem](t, resp)
 }
 
 // Published subscribes to the bus and returns a function that reports the

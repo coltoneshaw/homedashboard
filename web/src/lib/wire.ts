@@ -589,9 +589,10 @@ export interface ChoreWeek {
   weekStart: string;
   stars: number /* int */;
   /**
-   * Place is 1 for the most stars that week, 0 when nobody earned any.
+   * Place is 1 for the most stars that week, 0 when nobody earned any. Left
+   * out for a reader who is not a parent: stars are sent, places are not.
    */
-  place: number /* int */;
+  place?: number /* int */;
 }
 /**
  * ChorePerson is one person's jobs and week.
@@ -601,6 +602,11 @@ export interface ChoreWeek {
  * family's total and last week's winner. This hides the race only: the jobs,
  * each job's stars, what is done and leftStars are the family's and always
  * sent.
+ * Places are for parents. For any other reader (a kid, the screen with nobody
+ * signed in, a token without the admin scope) the stars are sent and place,
+ * placeLastWeek, starsChange, behindNext, each week's place and the family's
+ * lastWeekWinner are not in the JSON at all; the people come in the family's
+ * own order, never ordered by stars.
  */
 export interface ChorePerson {
   personId: number /* int64 */;
@@ -2898,6 +2904,12 @@ export interface IdlePhoto {
    * URL is where the bytes are. Add ?size=small, medium or large.
    */
   url: string;
+  /**
+   * FocusX and FocusY are where the photo's main face is, as fractions of its width and height, when the photo
+   * service knows. A slot that crops the photo keeps this point in view. Both are set or neither is.
+   */
+  focusX?: number /* float64 */;
+  focusY?: number /* float64 */;
 }
 /**
  * IdleSettings is what a parent sets for the idle wall.
@@ -4932,6 +4944,16 @@ export interface Session {
    */
   householdName?: string;
   /**
+   * OnboardingStep is where first-time setup stands: household, family,
+   * screen or done. Sent to a parent's session only.
+   */
+  onboardingStep?: 'household' | 'family' | 'screen' | 'done';
+  /**
+   * OnboardingPending is true while the step is not done. A parent's
+   * session only.
+   */
+  onboardingPending?: boolean;
+  /**
    * IdleSeconds is how long this device waits before going home: its own
    * value, or the household's.
    */
@@ -5043,6 +5065,11 @@ export interface SettingsInput {
    */
   householdName?: string;
   /**
+   * OnboardingStep moves first-time setup: among household, family and
+   * screen either way, and to done, which is final.
+   */
+  onboardingStep?: 'household' | 'family' | 'screen' | 'done';
+  /**
    * ClearPlace removes the stored place. It cannot be sent with a place.
    */
   clearPlace?: boolean;
@@ -5101,6 +5128,13 @@ export interface SetupInput {
    * default stays. Ignored when a parent already exists.
    */
   timezone?: string;
+  /**
+   * HouseholdName is what the household is called, cleaned as for PUT
+   * /settings. Sent when firstParent is new; ignored otherwise, so a screen
+   * joining a household never renames it. Over 40 characters or with no
+   * letter or digit is a 422, answered before the code is looked at.
+   */
+  householdName?: string;
   /**
    * PIN is the new parent's PIN when firstParent is new, or an existing
    * parent's PIN when it is existing.
