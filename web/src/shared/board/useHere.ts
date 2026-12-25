@@ -42,6 +42,10 @@ interface HereState {
   The kid here by a face tap, to put back after kid lock borrows the screen.
   */
   faceKidId?: number | undefined;
+  /**
+  The server's sentence when it refused a face sign-in, until it is closed.
+  */
+  refusal?: string | undefined;
 }
 
 const nobody: HereState = {};
@@ -151,7 +155,8 @@ export function useSay(): (id: number, after?: AfterFace) => void {
             changeHere({ openedForId: tapped.id, faceKidId: tapped.id, actingForId: undefined });
             after?.({ forId: tapped.id, isParent: false });
           },
-          onError: () => {
+          onError: (error) => {
+            changeHere({ refusal: error.message });
             after?.(undefined);
           },
         },

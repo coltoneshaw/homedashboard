@@ -3,6 +3,7 @@ import { hashKey, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { qk } from '@/lib/queryKeys';
 import type { Session } from '@/lib/wire';
+import { Button, Dialog, Text } from '@/shared/ds';
 import { PersonGate } from './PersonGate';
 import { useFamily } from './useFamily';
 import { changeHere, readHere, useHereState } from './useHere';
@@ -151,10 +152,38 @@ export function HereHost() {
       style={{ zIndex: 'calc(var(--mantine-z-index-app) + 1)' }}
     />
   ) : null;
-  if (!asking || !person) return veil;
+  const refusal = (
+    <Dialog
+      opened={here.refusal !== undefined}
+      onClose={() => {
+        changeHere({ refusal: undefined });
+      }}
+      isAbove
+      title="Can't sign in"
+      centered
+    >
+      <Text>{here.refusal ?? ''}</Text>
+      <Button
+        onClick={() => {
+          changeHere({ refusal: undefined });
+        }}
+      >
+        Close
+      </Button>
+    </Dialog>
+  );
+  if (!asking || !person) {
+    return (
+      <>
+        {veil}
+        {refusal}
+      </>
+    );
+  }
   return (
     <>
       {veil}
+      {refusal}
       <PersonGate
         person={person}
         isOpen
