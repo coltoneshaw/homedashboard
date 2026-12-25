@@ -1,8 +1,9 @@
-import { use, useLayoutEffect, useSyncExternalStore } from 'react';
+import { use, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { ThemedMantine } from '@/shared/ds';
 import { StayContext } from '../useIdle';
 import { useWallPreset } from '../useThemes';
 import { IdleHost } from './IdleHost';
+import { useIsIdle } from './idleState';
 
 type Stay = 'long' | 'parent' | undefined;
 
@@ -59,7 +60,13 @@ that goes idle on one page and moves to Today under its photos keeps the same
 photos, the same deal and the same fade: it is one screen, not one per page.
 */
 export function IdleRoot() {
-  const stay = useSyncExternalStore(subscribe, topStay, () => 'none' as const);
+  const seated = useSyncExternalStore(subscribe, topStay, () => 'none' as const);
+  const isIdle = useIsIdle();
+  // The last page's word, for the moment no page is seated (a sign-out drops the page the screen
+  // was on, and the next is not drawn yet): the photos stay up over that gap, never a blank.
+  const [last, setLast] = useState<Stay | 'none'>('none');
+  if (seated !== 'none' && seated !== last) setLast(seated);
+  const stay = seated === 'none' && isIdle ? last : seated;
   const preset = useWallPreset();
   if (stay === 'none') return null;
   return (

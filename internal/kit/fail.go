@@ -94,17 +94,39 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 	if audit := AuditOf(ctx); audit != nil {
 		// The log keeps what really happened, whatever the client is told.
 		audit.Err = err
+		// The log keeps why a service was down, not only the sentence.
+		var down unavailableError
+		if errors.As(err, &down) && down.cause != nil {
+			audit.Err = down.cause
+		}
 	}
+	return answerOf(ctx, log, err)
+}
+
+// SentenceOf is the sentence the person is told when a write fails with err:
+// what Fail would answer, for a caller that must put several results in one
+// answer and cannot fail the request (Talk's confirm). It is Fail's own
+// mapping, so no rule is worded twice, and it touches no audit record: the
+// request itself did not fail. An error that Fail would turn into a 500 is
+// "That did not work." and is not logged here: the caller says what it must,
+// and never the error, which may carry words a person typed.
+func SentenceOf(ctx context.Context, err error) string {
+	var status huma.StatusError
+	if errors.As(answerOf(ctx, slog.New(slog.DiscardHandler), err), &status) && status.GetStatus() < http.StatusInternalServerError {
+		return status.Error()
+	}
+	return "That did not work."
+}
+
+// answerOf is the HTTP answer for an error, as Fail gives it.
+func answerOf(ctx context.Context, log *slog.Logger, err error) error {
 	var refused home.Refused
 	var bad badTypeError
 	var status huma.StatusError
 	var down unavailableError
 	switch {
 	case errors.As(err, &down):
-		// The log keeps why; the client is told the sentence only.
-		if audit := AuditOf(ctx); audit != nil && down.cause != nil {
-			audit.Err = down.cause
-		}
+		// The client is told the sentence only; Fail keeps why in the log.
 		return down.answer
 	case errors.As(err, &bad):
 		Log(ctx, log).Error("a module refused with a type it may not use",

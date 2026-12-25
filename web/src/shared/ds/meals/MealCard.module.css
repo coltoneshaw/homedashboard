@@ -94,3 +94,13 @@ It is one set of parts moved about, so the same things show at every size.
     aspect-ratio: 1 / 1;
   }
 }
+
+/* In a tile of fixed height a day with no dinner is a card like the rest, its button in the middle. */
+[data-fits] .card.empty {
+  grid-template-rows: auto auto 1fr;
+}
+
+[data-fits] .card.empty .meta {
+  align-self: center;
+  justify-content: center;
+}

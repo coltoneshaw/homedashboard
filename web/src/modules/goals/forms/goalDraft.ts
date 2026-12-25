@@ -1,7 +1,14 @@
 import type { FormField } from '@/shared/ds';
 import type { GoalChange, GoalContainer, GoalDetail, GoalNew, GoalType } from '@/lib/wire';
 import { pillarOptions } from './pillars';
-import { blankNewGoal, newGoalBody, newGoalFields, settle } from './newGoal';
+import {
+  blankNewGoal,
+  newGoalBody,
+  newGoalFields,
+  paceChoices,
+  rhythmsOf,
+  settle,
+} from './newGoal';
 import { pickedOf, settlePicks, typesInOrder } from './offered';
 import type { OfferedPicks } from './offered';
 import type { NewGoalDraft } from './newGoal';
@@ -28,6 +35,15 @@ export interface GoalDraft extends NewGoalDraft, OfferedPicks {
   The ready-made goal the form was started from; empty for a blank one.
   */
   template: string;
+  /**
+  How often the goal is checked, as it is now and as the form has it; empty
+  for a goal that is not paced.
+  */
+  howOften: string;
+  /**
+  What to do with the streak when how often changes: keep it, or start again today.
+  */
+  streak: 'keep' | 'again';
 }
 
 /**
@@ -61,6 +77,8 @@ export function blankDraft(
         supporters: [],
         tracking: 'shared',
         template: '',
+        howOften: '',
+        streak: 'keep',
       },
       types,
     ),
@@ -85,6 +103,8 @@ export function draftOf(goal: GoalDetail): GoalDraft {
     supporters: goal.supportIds,
     tracking: goal.tracking,
     template: '',
+    howOften: goal.rhythm ?? '',
+    streak: 'keep',
   };
 }
 
@@ -120,6 +140,16 @@ export function goalFields({
 }: FieldsFor): FormField<GoalDraft>[] {
   const isNew = goal === undefined;
   const isForPeople = () => isNew || goal.audience === 'people';
+  const rhythmNow = isNew ? undefined : goal.rhythm;
+  // A goal that is paced may be paced another way, when its kind offers one.
+  const hasHowOften =
+    !isNew &&
+    rhythmNow !== undefined &&
+    rhythmsOf(
+      types.find((type) => type.key === goal.typeKey),
+      goal.frame,
+      goal.period ?? '',
+    ).length > 1;
   return [
     {
       kind: 'select',
@@ -154,6 +184,29 @@ export function goalFields({
     },
     ...(isNew ? offered : []),
     ...newGoalFields<GoalDraft>(types),
+    {
+      kind: 'select',
+      key: 'howOften',
+      label: 'How often',
+      options: paceChoices(
+        rhythmsOf(
+          types.find((type) => type.key === goal?.typeKey),
+          goal?.frame ?? '',
+          goal?.period ?? '',
+        ),
+      ),
+      isShown: () => hasHowOften,
+    },
+    {
+      kind: 'select',
+      key: 'streak',
+      label: 'The streak',
+      options: [
+        { value: 'keep', label: 'Keep the streak' },
+        { value: 'again', label: 'Start again from today' },
+      ],
+      isShown: (draft) => hasHowOften && draft.howOften !== rhythmNow,
+    },
     {
       kind: 'select',
       key: 'container',
@@ -253,6 +306,11 @@ export function changeOf(draft: GoalDraft, goal: GoalDetail): GoalChange {
       Number(draft.container) !== goal.containerId && { containerId: Number(draft.container) }),
     ...(due !== '' && due !== goal.dueOn && { dueOn: due }),
     ...(why !== goal.why && { why }),
+    ...(draft.howOften !== '' &&
+      draft.howOften !== goal.rhythm && {
+        rhythm: draft.howOften as NonNullable<GoalChange['rhythm']>,
+        isStreakKept: draft.streak === 'keep',
+      }),
     ...(isForPeople && !isSameList(draft.owners, goal.ownerIds) && { ownerIds: [...draft.owners] }),
     ...(isForPeople &&
       !isSameList(draft.supporters, goal.supportIds) && { supportIds: [...draft.supporters] }),

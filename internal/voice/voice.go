@@ -18,7 +18,6 @@ package voice
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -171,7 +170,7 @@ func (s *Service) addOne(ctx context.Context, byKind map[string]home.Saying, ite
 	}
 	summary, err := kit.AddSaid(ctx, say, fields)
 	if err != nil {
-		res.Message = refusal(err)
+		res.Message = kit.SentenceOf(ctx, err)
 		if res.Message == sayFailed {
 			// What failed, never the words: the error is the module's and a
 			// sentence is a person's.
@@ -194,20 +193,6 @@ func added(kind, summary string) string {
 		return "Added " + summary + " to the groceries"
 	}
 	return "Added the to-do " + summary
-}
-
-// refusal is the sentence for a refused add: the module's own words when it
-// said no on purpose, otherwise a plain failure with no detail.
-func refusal(err error) string {
-	var refused home.Refused
-	if errors.As(err, &refused) {
-		return refused.Msg
-	}
-	var status huma.StatusError
-	if errors.As(err, &status) && status.GetStatus() < 500 {
-		return status.Error()
-	}
-	return sayFailed
 }
 
 // take lets one sentence be placed for a screen, or says how long to wait.
