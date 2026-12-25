@@ -8,10 +8,11 @@ import type { SheetProperties } from '@/shared/board';
 import { Badge, Button, ConfirmDialog, Notice, Panel, Sheet, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { EditWorkoutDialog } from './EditWorkoutDialog';
-import { clockOfSeconds, milesText, poundsText, workoutName } from './fitnessWords';
+import { clockOfSeconds, milesText, tenthsText, workoutName } from './fitnessWords';
 import { liftSummary, setWords } from './workoutWords';
 import { useRemoveWorkout } from './useRemoveWorkout';
 import { useWorkout } from './useWorkout';
+import { useWeightUnit } from './fitnessSettings';
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -87,11 +88,12 @@ function RunBody({ detail }: { detail: FitnessWorkoutDetail }) {
 }
 
 function LiftBody({ detail }: { detail: FitnessWorkoutDetail }) {
+  const unit = useWeightUnit();
   const { workout, lifts } = detail;
   return (
     <Stack gap="lg">
       {lifts.map((lift, index) => {
-        const summary = liftSummary(lift);
+        const summary = liftSummary(lift, unit);
         return (
           <Stack key={`${lift.name}-${String(index)}`} gap="xs">
             <Title order={3}>{lift.name}</Title>
@@ -99,7 +101,7 @@ function LiftBody({ detail }: { detail: FitnessWorkoutDetail }) {
               <Stack gap={0} role="list" aria-label={`${lift.name} sets`}>
                 {lift.sets.map((set, number) => (
                   <Text key={String(number)} role="listitem">
-                    Set {String(number + 1)}: {setWords(set)}
+                    Set {String(number + 1)}: {setWords(set, unit)}
                   </Text>
                 ))}
               </Stack>
@@ -110,7 +112,9 @@ function LiftBody({ detail }: { detail: FitnessWorkoutDetail }) {
         );
       })}
       {workout.tenthsLifted === undefined || workout.tenthsLifted === 0 ? null : (
-        <Text tone="quiet">{poundsText(workout.tenthsLifted)} lb lifted</Text>
+        <Text tone="quiet">
+          {tenthsText(workout.tenthsLifted)} {unit} lifted
+        </Text>
       )}
     </Stack>
   );

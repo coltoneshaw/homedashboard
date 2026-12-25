@@ -4,11 +4,21 @@ import { useModuleSettings, useSaveModuleSettings } from '@/shared/board';
 What a parent chose for Fitness. The server keeps the whole object, so a save
 sends all of it back.
 */
+/**
+The unit a household weighs in.
+*/
+export type WeightUnit = 'lb' | 'kg';
+
+/**
+The unit said aloud: "pounds", "kilograms".
+*/
+export const heardUnit: Record<WeightUnit, string> = { lb: 'pounds', kg: 'kilograms' };
+
 export interface FitnessSettings {
   /**
   The unit every kept weight is in. Changing it converts nothing.
   */
-  weightUnit: 'lb' | 'kg';
+  weightUnit: WeightUnit;
   /**
   The bar's weight in tenths of the unit, 5 to 60 in the unit; 0 is the usual
   bar for the unit (45 lb, 20 kg).
@@ -40,4 +50,11 @@ export function useFitnessSettings(): FitnessSettings {
 
 export function useSaveFitnessSettings() {
   return useSaveModuleSettings<FitnessSettings>('fitness');
+}
+
+/**
+The unit every weight on the screen is in. Any reader is sent it.
+*/
+export function useWeightUnit(): WeightUnit {
+  return useFitnessSettings().weightUnit;
 }

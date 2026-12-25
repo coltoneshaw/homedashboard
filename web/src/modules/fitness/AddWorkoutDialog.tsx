@@ -10,11 +10,17 @@ import { kindWord } from './kinds';
 import { useAddWorkout } from './useAddWorkout';
 import { useFitnessNext } from './useFitnessNext';
 import { useStrength } from './useStrength';
+import { useWeightUnit } from './fitnessSettings';
+import type { WeightUnit } from './fitnessSettings';
 
 // Offered when a parent has not lifted yet; any other name can be typed.
 const STARTERS = ['Squat', 'Bench press', 'Deadlift', 'Overhead press', 'Barbell row'];
 
-function fieldsFor(kind: Kind, liftNames: readonly string[]): readonly FormField<AddDraft>[] {
+function fieldsFor(
+  kind: Kind,
+  liftNames: readonly string[],
+  unit: WeightUnit,
+): readonly FormField<AddDraft>[] {
   const day: FormField<AddDraft> = { kind: 'date', key: 'day', label: 'Day', isRequired: true };
   const name: FormField<AddDraft> = { kind: 'text', key: 'title', label: 'Name', maxLength: 60 };
   const note: FormField<AddDraft> = {
@@ -94,7 +100,7 @@ function fieldsFor(kind: Kind, liftNames: readonly string[]): readonly FormField
           label: 'Weight',
           min: 0,
           max: 3000,
-          unit: 'lb',
+          unit,
           scale: 10,
           zeroLabel: 'Body',
         },
@@ -121,7 +127,7 @@ function fieldsFor(kind: Kind, liftNames: readonly string[]): readonly FormField
               label: 'Weight',
               min: 0,
               max: 3000,
-              unit: 'lb',
+              unit,
               scale: 10,
               zeroLabel: 'Body',
             },
@@ -257,9 +263,10 @@ function AddForm({
     .filter((lift) => lift.personId === personId)
     .map((lift) => lift.lift);
   const liftNames = [...new Set([...theirs, ...STARTERS])];
+  const unit = useWeightUnit();
   return (
     <Form
-      fields={fieldsFor(kind, liftNames)}
+      fields={fieldsFor(kind, liftNames, unit)}
       value={draft}
       onChange={setDraft}
       isBusy={add.isPending}

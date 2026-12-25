@@ -15,6 +15,7 @@ import { previewPeople, previewPerson } from './previewWeek';
 import { BigScore, PaceBadge, ScoreLine } from './Score';
 import { useFitnessWeek } from './useFitnessWeek';
 import { WeekFit, WeekStrip } from './WeekStrip';
+import { useWeightUnit } from './fitnessSettings';
 
 /**
 What a per-person tile keeps: whose training it shows.
@@ -218,7 +219,8 @@ function LogRow({
   workout: FitnessWorkout;
   onOpen?: (() => void) | undefined;
 }) {
-  const detail = workoutDetail(workout);
+  const unit = useWeightUnit();
+  const detail = workoutDetail(workout, unit);
   const weekday = WEEKDAYS.short[weekdayOf(workout.day) - 1] ?? '';
   const row = (
     <Group gap="sm" wrap="nowrap" align="flex-start" miw={0} py="xs">

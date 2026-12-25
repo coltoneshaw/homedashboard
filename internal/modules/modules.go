@@ -401,6 +401,8 @@ func New(deps home.Deps) *Registry {
 			Pages:    []Page{{Path: "/fitness"}},
 			Services: []any{fitness.New(deps.For("fitness"))},
 			Widgets:  open("fitness.done", "fitness.week", "fitness.log", "fitness.people", "fitness.lifts", "fitness.next", "fitness.lift"),
+			// The unit every weight on a fitness screen is written in.
+			OpenSettings: []string{"weightUnit"},
 		},
 		{
 			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",

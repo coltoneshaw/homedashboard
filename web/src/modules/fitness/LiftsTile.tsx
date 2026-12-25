@@ -6,7 +6,7 @@ import type { WidgetProperties } from '@/shared/board';
 import { FitList, Text, Tile } from '@/shared/ds';
 import { Kept } from './FitnessTiles';
 import type { PersonSettings } from './FitnessTiles';
-import { poundsText } from './fitnessWords';
+import { tenthsText } from './fitnessWords';
 import { previewLifts } from './previewWeek';
 import { useFitnessWeek } from './useFitnessWeek';
 import { useStrength } from './useStrength';
@@ -21,9 +21,9 @@ function LiftRow({ lift }: { lift: FitnessStrength }) {
         </Text>
       </Stack>
       <Stack gap={0} align="flex-end">
-        <Text kind="strong">{poundsText(lift.lastTenths)} lb</Text>
+        <Text kind="strong">{`${tenthsText(lift.lastTenths)} ${lift.unit}`}</Text>
         <Text size="sm" tone="quiet">
-          Best {poundsText(lift.bestTenths)}
+          Best {tenthsText(lift.bestTenths)}
         </Text>
       </Stack>
     </Group>

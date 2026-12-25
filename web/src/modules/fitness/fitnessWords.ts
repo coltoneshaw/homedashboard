@@ -1,4 +1,5 @@
 import type { FitnessLastWeek, FitnessWorkout } from '@/lib/wire';
+import type { WeightUnit } from './fitnessSettings';
 import { kindWord } from './kinds';
 
 const SECONDS_IN_MINUTE = 60;
@@ -33,7 +34,7 @@ export function clockOfSeconds(seconds: number): string {
 /**
 A weight from tenths of the unit, whole when it is whole: 2450 is "245".
 */
-export function poundsText(tenths: number): string {
+export function tenthsText(tenths: number): string {
   const whole = String(Math.floor(tenths / TENTHS)).replaceAll(/\B(?=(\d{3})+$)/g, ',');
   const tenth = tenths % TENTHS;
   return tenth === 0 ? whole : `${whole}.${String(tenth)}`;
@@ -65,7 +66,7 @@ export function workoutName(workout: FitnessWorkout): string {
 The numbers under a workout's name: a run's distance, time and pace; a
 lift's count of lifts and the weight moved. Only what the server sent.
 */
-export function workoutDetail(workout: FitnessWorkout): string {
+export function workoutDetail(workout: FitnessWorkout, unit: WeightUnit): string {
   const parts: string[] = [];
   if (workout.kind === 'run') {
     if (workout.hundredthMiles !== undefined) parts.push(`${milesText(workout.hundredthMiles)} mi`);
@@ -78,7 +79,7 @@ export function workoutDetail(workout: FitnessWorkout): string {
       parts.push(workout.liftCount === 1 ? '1 lift' : `${String(workout.liftCount)} lifts`);
     }
     if (workout.tenthsLifted !== undefined && workout.tenthsLifted > 0) {
-      parts.push(`${poundsText(workout.tenthsLifted)} lb`);
+      parts.push(`${tenthsText(workout.tenthsLifted)} ${unit}`);
     }
   }
   return parts.join(' · ');

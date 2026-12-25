@@ -67,11 +67,13 @@ describe('LiftTile', () => {
       name: 'lighter than the bar',
       lift: { nextTenths: 300, lastTenths: 300, platesPerSideHundredths: [] },
       bar: null,
+      words: 'Lighter than the bar',
     },
     {
       name: 'a dumbbell',
       lift: { equipment: 'dumbbell' as const, barTenth: undefined, platesPerSideHundredths: [] },
       bar: null,
+      words: 'Each dumbbell 250 lb',
     },
     {
       name: 'a weight the plates cannot make',
@@ -89,12 +91,13 @@ describe('LiftTile', () => {
       },
       bar: 'Each side 20 and 1.25 kg on a 20 kg bar',
     },
-  ])('draws the bar only when the server loaded one: $name', async ({ lift, bar }) => {
+  ])('draws the bar only when the server loaded one: $name', async ({ lift, bar, words }) => {
     const { barTenth, ...rest } = { barTenth: 450 as number | undefined, ...lift };
     draw({ lifts: [{ ...squat, ...rest, ...(barTenth !== undefined && { barTenth }) }] });
     expect(await screen.findByText('Load today')).toBeVisible();
     if (bar) expect(screen.getByRole('img', { name: bar })).toBeVisible();
     else expect(screen.queryByRole('img', { name: /bar/ })).toBeNull();
+    if (words) expect(screen.getByText(words)).toBeVisible();
   });
 
   it('writes the unit the server says', async () => {

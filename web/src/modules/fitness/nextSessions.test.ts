@@ -114,10 +114,11 @@ describe('next sessions', () => {
   });
 
   it.each([
-    { which: 'last' as const, tenths: 2450, heard: 'last 245 pounds' },
-    { which: 'next' as const, tenths: 0, heard: 'next body weight' },
-    { which: 'last' as const, tenths: undefined, heard: 'last: new' },
-  ])('says $heard', ({ which, tenths, heard }) => {
-    expect(heardWeight(which, tenths)).toBe(heard);
+    { which: 'last' as const, tenths: 2450, unit: 'lb' as const, heard: 'last 245 pounds' },
+    { which: 'next' as const, tenths: 1000, unit: 'kg' as const, heard: 'next 100 kilograms' },
+    { which: 'next' as const, tenths: 0, unit: 'lb' as const, heard: 'next body weight' },
+    { which: 'last' as const, tenths: undefined, unit: 'lb' as const, heard: 'last: new' },
+  ])('says $heard', ({ which, tenths, unit, heard }) => {
+    expect(heardWeight(which, tenths, unit)).toBe(heard);
   });
 });

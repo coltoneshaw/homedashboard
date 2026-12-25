@@ -5,7 +5,7 @@ import { useFamily, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { Barbell, BigNumber, DotLine, Text, Tile } from '@/shared/ds';
 import { Kept } from './FitnessTiles';
-import { platesOf, poundsText, weightOf } from './fitnessWords';
+import { platesOf, tenthsText, weightOf } from './fitnessWords';
 import { previewLifts } from './previewWeek';
 import { useFitnessWeek } from './useFitnessWeek';
 import { useStrength } from './useStrength';
@@ -24,12 +24,27 @@ The plate drawn full height for each unit.
 const TALLEST: Record<FitnessStrength['unit'], number> = { lb: 45, kg: 20 };
 
 /**
-The bar with its plates, for a barbell lift the server loaded: plates on it,
-or the bar alone. Nothing for any other lift, or a weight the plates cannot
-make.
+Under the load, what it is lifted with: the bar with its plates the server
+loaded, or the bar alone; for a dumbbell lift, the weight in each hand; and
+for a barbell lift under the bar, that it is lighter than the bar. Nothing
+when the plates cannot make the weight.
 */
 function LoadedBar({ lift }: { lift: FitnessStrength }) {
+  if (lift.equipment === 'dumbbell') {
+    return (
+      <Text size="sm" kind="strong">
+        {`Each dumbbell ${tenthsText(lift.nextTenths)} ${lift.unit}`}
+      </Text>
+    );
+  }
   if (lift.equipment !== 'barbell' || lift.barTenth === undefined) return null;
+  if (lift.nextTenths < lift.barTenth) {
+    return (
+      <Text size="sm" kind="strong">
+        Lighter than the bar
+      </Text>
+    );
+  }
   const isBarAlone = lift.nextTenths === lift.barTenth;
   if (!isBarAlone && lift.platesPerSideHundredths.length === 0) return null;
   return (
@@ -48,10 +63,10 @@ function LiftBody({ lift }: { lift: FitnessStrength }) {
     <Group gap="lg" wrap="nowrap" align="stretch" miw={0} mih={0} style={{ flex: 1 }}>
       <Stack gap={4} justify="center" miw={0}>
         <Text kind="label">Load today</Text>
-        <BigNumber big={poundsText(lift.nextTenths)} small={lift.unit} />
+        <BigNumber big={tenthsText(lift.nextTenths)} small={lift.unit} />
         {isUp ? (
           <Text size="sm" kind="strong">
-            {`+${poundsText(lift.stepTenths)}`}
+            {`+${tenthsText(lift.stepTenths)}`}
           </Text>
         ) : null}
         <LoadedBar lift={lift} />
@@ -59,7 +74,7 @@ function LiftBody({ lift }: { lift: FitnessStrength }) {
       <DotLine
         values={lift.recent.map((session) => ({ on: session.day, value: session.topTenths }))}
         next={lift.nextTenths}
-        format={(tenths) => `${poundsText(tenths)} ${lift.unit}`}
+        format={(tenths) => `${tenthsText(tenths)} ${lift.unit}`}
         label={lift.lift}
       />
     </Group>

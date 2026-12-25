@@ -1,6 +1,8 @@
 import type { FitnessNextLift, FitnessPerson } from '@/lib/wire';
 import { addDays, WEEKDAYS, weekdayOf, weekdayShortDay } from '@/lib/dates';
-import { poundsText } from './fitnessWords';
+import { heardUnit } from './fitnessSettings';
+import type { WeightUnit } from './fitnessSettings';
+import { tenthsText } from './fitnessWords';
 
 /**
 A session the plan still asks for: its day and kind.
@@ -62,7 +64,7 @@ export function setsText(lift: FitnessNextLift): string {
 A weight in a table cell: "245", or "Body" for body weight.
 */
 export function weightText(tenths: number): string {
-  return tenths === 0 ? 'Body' : poundsText(tenths);
+  return tenths === 0 ? 'Body' : tenthsText(tenths);
 }
 
 /**
@@ -71,14 +73,20 @@ it is the same weight again or there is no last.
 */
 export function stepText(lift: FitnessNextLift): string {
   const last = lift.lastTenths;
-  return last === undefined || lift.tenths <= last ? '' : `+${poundsText(lift.stepTenths)}`;
+  return last === undefined || lift.tenths <= last ? '' : `+${tenthsText(lift.stepTenths)}`;
 }
 
 /**
 What a screen reader hears for a weight cell: "last 245 pounds", "next body
 weight".
 */
-export function heardWeight(which: 'last' | 'next', tenths: number | undefined): string {
+export function heardWeight(
+  which: 'last' | 'next',
+  tenths: number | undefined,
+  unit: WeightUnit,
+): string {
   if (tenths === undefined) return `${which}: new`;
-  return tenths === 0 ? `${which} body weight` : `${which} ${poundsText(tenths)} pounds`;
+  return tenths === 0
+    ? `${which} body weight`
+    : `${which} ${tenthsText(tenths)} ${heardUnit[unit]}`;
 }
