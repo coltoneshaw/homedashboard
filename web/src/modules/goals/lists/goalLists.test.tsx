@@ -12,6 +12,8 @@ import {
   goalTrack,
   goalUnit,
 } from '@/test/wireFixtures';
+import type { TileSize } from '@/shared/ds';
+import { parseAllGoals } from '../widgets/allWidget';
 import { ActivityTile } from './ActivityTile';
 import { AllGoalsTile, AllGoalsView } from './AllGoalsTile';
 import { DueTile } from './DueTile';
@@ -49,10 +51,14 @@ const money = goal({
   ],
 });
 
+function EveryGoalTile({ size }: { settings: Record<string, never>; size: TileSize }) {
+  return <AllGoalsTile settings={{ module: '' }} size={size} />;
+}
+
 describe('the goal list tiles', () => {
   it.each([
-    ['Our goals', '2x1', AllGoalsTile, 'Read twelve books'],
-    ['Our goals', '2x2', AllGoalsTile, 'Walk three times a week'],
+    ['Our goals', '2x1', EveryGoalTile, 'Read twelve books'],
+    ['Our goals', '2x2', EveryGoalTile, 'Walk three times a week'],
     ['Still to do', '1x1', DueTile, 'still to do'],
     ['Still to do', '2x1', DueTile, 'Read twelve books'],
     ['Still to do', '2x2', DueTile, 'By Dec 31'],
@@ -108,8 +114,40 @@ describe('the goal list tiles', () => {
 
   it('says so when the goals cannot be read', async () => {
     stubApi({ ...goalsStubs(), 'GET /goals': () => refuse(500, 'Down') });
-    renderUi(<AllGoalsTile settings={none} size="2x1" />);
+    renderUi(<AllGoalsTile settings={{ module: '' }} size="2x1" />);
     expect(await screen.findByText('This did not load')).toBeVisible();
+  });
+});
+
+describe('the Our goals tile and a module', () => {
+  it.each([
+    { name: 'with no module asks for every goal', module: '', asked: 'state=active' },
+    {
+      name: 'with a module asks for the goals that follow it',
+      module: 'money',
+      asked: 'state=active&module=money',
+    },
+  ])('$name', async ({ module, asked }) => {
+    const reads: string[] = [];
+    stubApi({
+      ...goalsStubs(),
+      'GET /goals': ({ query }) => {
+        reads.push(query.toString());
+        return goalList({ goals: [] });
+      },
+    });
+    renderUi(<AllGoalsTile settings={{ module }} size="2x1" />);
+    expect(await screen.findByText('No goals yet')).toBeVisible();
+    expect(reads).toEqual([asked]);
+  });
+
+  it.each([
+    { name: 'keeps a module id', raw: { module: 'money' }, kept: 'money' },
+    { name: 'drops what is not an id', raw: { module: 'Money Goals!' }, kept: '' },
+    { name: 'drops a number', raw: { module: 3 }, kept: '' },
+    { name: 'reads nothing as every goal', raw: undefined, kept: '' },
+  ])('settings $name', ({ raw, kept }) => {
+    expect(parseAllGoals(raw)).toEqual({ module: kept });
   });
 });
 

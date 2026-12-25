@@ -187,7 +187,7 @@ describe('a closed goal on the other screens', () => {
 
   it.each(stopped)('the Our goals list for a goal $name', async ({ track, chip }) => {
     stubApi({ ...goalsStubs(), 'GET /goals': () => goalList({ goals: [closed(track)] }) });
-    renderUi(<AllGoalsTile settings={{}} size="2x2" />);
+    renderUi(<AllGoalsTile settings={{ module: '' }} size="2x2" />);
     await screen.findByText('Camp out');
     if (chip === undefined) expect(screen.queryByText(chipWords)).not.toBeInTheDocument();
     else expect(await screen.findByText(chip)).toBeVisible();
