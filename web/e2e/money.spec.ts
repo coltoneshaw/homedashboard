@@ -193,6 +193,8 @@ for (const width of [390, 320, 1920]) {
     await page.setViewportSize({ width, height: width < 800 ? 844 : 1080 });
     await page.goto('/money');
     await expect(page.getByText('Money in and out', { exact: true }).first()).toBeAttached();
+    // The amounts draw after the heading: wait for two of them before measuring.
+    await expect(page.locator('[data-leftover]').nth(1)).toBeVisible();
     const rects = await page.evaluate<{ left: number; right: number }[]>(`(() => {
       const nodes = [...document.querySelectorAll('[data-leftover]')].filter((n) => n.getClientRects().length > 0);
       return nodes.map((n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right }; });
