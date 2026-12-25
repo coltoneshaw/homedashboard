@@ -1,6 +1,6 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
 import { useFamily, useNow, useOpenSheet, MoreForParentsLine, WidgetTile } from '@/shared/board';
-import { Badge, pick, PersonAvatar, Text, Title } from '@/shared/ds';
+import { Badge, FitList, pick, PersonAvatar, Text, Title } from '@/shared/ds';
 import type { DayItem, PersonDay } from '@/lib/wire';
 import { usePersonDay } from './api/usePersonDay';
 import classes from './MyDay.module.css';
@@ -98,6 +98,7 @@ gets bigger rows.
 export function MyDay({ personId, isBig }: { personId: number; isBig: boolean }) {
   const now = useNow();
   const query = usePersonDay(personId);
+  const { open } = useOpenSheet();
   return (
     <WidgetTile
       label="My day"
@@ -111,17 +112,18 @@ export function MyDay({ personId, isBig }: { personId: number; isBig: boolean })
         const next = nextOf(slots, now.minutes);
         return (
           <>
-            <Stack gap={isBig ? 'md' : 'sm'}>
-              {slots.map((slot) => (
-                <Row
-                  key={slot.item.id}
-                  slot={slot}
-                  now={now.minutes}
-                  isNext={slot === next}
-                  isBig={isBig}
-                />
-              ))}
-            </Stack>
+            <FitList
+              label="My day"
+              noun="things today"
+              singular="thing today"
+              items={slots}
+              keyOf={(slot) => slot.item.id}
+              onMore={() => {
+                open(SHEETS.calendar);
+              }}
+            >
+              {(slot) => <Row slot={slot} now={now.minutes} isNext={slot === next} isBig={isBig} />}
+            </FitList>
             <MoreForParentsLine isMore={day.isMoreForParents} />
           </>
         );

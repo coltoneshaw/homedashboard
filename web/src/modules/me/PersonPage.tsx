@@ -42,7 +42,7 @@ const kid: readonly Placement[] = [
   { id: 'me.todos', widget: 'me.todos', size: '2x2' },
   { id: 'chores.mine', widget: 'chores.mine', size: '2x2' },
   { id: 'goals.mine', widget: 'goals.mine', size: '2x2' },
-  { id: 'me.day', widget: 'me.day', size: '2x2' },
+  { id: 'me.day', widget: 'me.day', size: '2x1' },
   { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
 ];
 
