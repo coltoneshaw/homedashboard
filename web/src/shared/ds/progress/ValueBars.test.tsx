@@ -182,4 +182,12 @@ describe('ValueBars words and marks', () => {
       ).toBeVisible();
     });
   });
+
+  it.each([
+    { name: "one bar keeps a bar's width", values: [245], isLone: true },
+    { name: 'two bars share the row', values: [240, 245], isLone: false },
+  ])('$name', ({ values, isLone }) => {
+    renderUi(<ValueBars values={values} label="Squat" unit="pounds" />);
+    expect(screen.getByRole('img', { name: /^Squat/ }).dataset['lone'] !== undefined).toBe(isLone);
+  });
 });

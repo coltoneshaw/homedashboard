@@ -16,8 +16,12 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  max-width: calc(var(--mantine-spacing-xl) * 3);
   height: 100%;
+}
+
+/* Bars share the row's width; a lone bar keeps a bar's width. */
+.root[data-lone] .column {
+  max-width: calc(var(--mantine-spacing-xl) * 3);
 }
 
 /* The room the bar stands in, so its percent has something to be a percent of. */
@@ -39,14 +43,14 @@
   flex: 1;
   box-sizing: border-box;
   height: var(--bar-height);
-  /* Past bars are outlines and the latest is filled, so it stands out without its color. */
-  background: transparent;
-  border: var(--wall-border-width) solid var(--wall-dimmed);
+  /* Past bars are a quiet fill; the latest is the active color and carries a cap in the text color, so it stands out without its color. */
+  background: var(--wall-dimmed);
+  border: none;
   border-radius: var(--mantine-radius-xs) var(--mantine-radius-xs) 0 0;
 
   &[data-now] {
     background: var(--wall-active);
-    border-color: var(--wall-active);
+    border-top: calc(var(--wall-border-width) * 2) solid var(--wall-text);
   }
 
   /* A zero is a line on the floor, so it reads as zero and not as missing. */

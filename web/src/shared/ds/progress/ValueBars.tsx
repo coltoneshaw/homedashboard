@@ -133,7 +133,13 @@ export function ValueBars({
   });
   const said = isHidden ? label : `${label}: ${spoken.join(', ')} ${unit}`;
   return (
-    <Box ref={reference} className={pick(classes, 'root')} role="img" aria-label={said}>
+    <Box
+      ref={reference}
+      className={pick(classes, 'root')}
+      role="img"
+      aria-label={said}
+      mod={{ lone: heights.length === 1 }}
+    >
       {heights.map((height, index) => (
         // Bars have no identity but their position.
         <Box key={index} className={pick(classes, 'column')}>
