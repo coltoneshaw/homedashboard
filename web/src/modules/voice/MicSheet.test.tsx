@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import type { VoiceConfirm, VoiceHeard } from '@/lib/wire';
+import type { VoiceConfirm, VoiceHeard, VoiceProposal } from '@/lib/wire';
 import { defineModule, SheetHost } from '@/shared/board';
 import { voiceModule } from './module';
 
@@ -46,8 +46,10 @@ const HOST = defineModule({
 
 const AT = '/?sheet=voice.talk&subject=1';
 
-const heard: VoiceHeard = {
-  heard: 'add milk and remind Wren to feed the dog',
+const WORDS = 'add milk and remind Wren to feed the dog';
+const listened: VoiceHeard = { heard: WORDS, items: [], unclear: [] };
+
+const heard: VoiceProposal = {
   items: [
     {
       kind: 'grocery',
@@ -64,15 +66,29 @@ const heard: VoiceHeard = {
     },
   ],
   unclear: [],
+  placedBy: 'reader',
 };
 
-function show(listen: () => VoiceHeard | Response, confirmed: VoiceConfirm[] = []) {
+function show(
+  listen: () => VoiceHeard | Response,
+  confirmed: VoiceConfirm[] = [],
+  hear: () => VoiceProposal | Response = () => heard,
+) {
+  showWith(listen, hear, confirmed);
+}
+
+function showWith(
+  listen: () => VoiceHeard | Response,
+  hear: () => VoiceProposal | Response,
+  confirmed: VoiceConfirm[] = [],
+) {
   renderModule(HOST, {
     at: AT,
     beside: [voiceModule],
     who: 'kid',
     api: {
       'POST /voice/listen': listen,
+      'POST /voice/hear': hear,
       'POST /voice/confirm': ({ body }) => {
         confirmed.push(body);
         return {
@@ -99,10 +115,12 @@ describe('Talk, the microphone', () => {
 
   it('listens, shows what it heard with a guess unticked, and adds only what is ticked', async () => {
     const confirmed: VoiceConfirm[] = [];
-    show(() => heard, confirmed);
+    show(() => listened, confirmed);
     expect(await screen.findByText('“add milk and remind Wren to feed the dog”')).toBeVisible();
     expect(screen.getByText('Wren?')).toBeVisible();
     expect(screen.getByRole('checkbox', { name: /Feed the dog/ })).not.toBeChecked();
+    expect(screen.queryByText(/for Wren/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Add 1' }));
     expect(await screen.findByText('Added grocery')).toBeVisible();
@@ -111,9 +129,40 @@ describe('Talk, the microphone', () => {
 
   it('adds nothing until a person presses Add', async () => {
     const confirmed: VoiceConfirm[] = [];
-    show(() => heard, confirmed);
+    show(() => listened, confirmed);
     await screen.findByText('Wren?');
     expect(confirmed).toEqual([]);
+  });
+
+  it('shows the words before the reader answers, and keeps them when it cannot place them', async () => {
+    show(
+      () => listened,
+      [],
+      () => refuse(503, 'The reader is down.'),
+    );
+    expect(await screen.findByText(`“${WORDS}”`)).toBeVisible();
+    expect(await screen.findByText('Not understood')).toBeVisible();
+    expect(screen.getByText('The reader is down.')).toBeVisible();
+    expect(screen.getByText(`“${WORDS}”`)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
+  it.each([
+    ['voice_reader_down', 'The reader is off', 'Try again later.'],
+    ['voice_reader_slow', 'That took too long', 'Try again.'],
+    ['voice_reader_cut', 'The reader stopped partway', 'Try again.'],
+    ['voice_not_understood', 'Nothing to add from that', 'Say it another way.'],
+    ['voice_busy', 'The reader is busy', 'Try again in a moment.'],
+  ])('says %s as a title and what to do, with the heard words kept', async (type, title, body) => {
+    show(
+      () => listened,
+      [],
+      () => refuse(503, 'server words', { type }),
+    );
+    expect(await screen.findByText(title)).toBeVisible();
+    expect(screen.getByText(body)).toBeVisible();
+    expect(screen.queryByText('Not understood')).toBeNull();
+    expect(screen.getByText(`“${WORDS}”`)).toBeVisible();
   });
 
   it.each([
@@ -131,7 +180,7 @@ describe('Talk, the microphone', () => {
   it('keeps no copy of the sound and lets go of the microphone when the sheet closes', async () => {
     const store = vi.spyOn(Storage.prototype, 'setItem');
     mic.record.mockReturnValue(new Promise(() => undefined));
-    show(() => heard);
+    show(() => listened);
     const user = userEvent.setup();
     await screen.findByText('Listening');
     await user.click(
@@ -144,10 +193,10 @@ describe('Talk, the microphone', () => {
   });
 
   it('holds no reference to the recording once the answer is in', async () => {
-    show(() => heard);
+    show(() => listened);
     expect(await screen.findByText('“add milk and remind Wren to feed the dog”')).toBeVisible();
     const writes = client.held?.getMutationCache().getAll() ?? [];
-    expect(writes.every((write) => write.state.variables === undefined)).toBe(true);
+    expect(writes.some((write) => write.state.variables instanceof Blob)).toBe(false);
   });
 
   it('never queues the recording for a network that comes back after Close', async () => {
@@ -155,7 +204,7 @@ describe('Talk, the microphone', () => {
     mic.record.mockResolvedValue(new Blob(['x']));
     show(() => {
       sent += 1;
-      return heard;
+      return listened;
     });
     onlineManager.setOnline(false);
     try {
@@ -167,9 +216,7 @@ describe('Talk, the microphone', () => {
           .getAll()
           .some((write) => write.state.isPaused),
       ).toBe(false);
-      await user.click(
-        within(screen.getByRole('dialog')).getByText('Close', { selector: 'button *' }),
-      );
+      await user.click(screen.getByRole('button', { name: 'Close' }));
       const before = sent;
       onlineManager.setOnline(true);
       await waitFor(() => {
