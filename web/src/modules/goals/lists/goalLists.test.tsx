@@ -13,6 +13,7 @@ import {
   goalUnit,
 } from '@/test/wireFixtures';
 import { ActivityTile } from './ActivityTile';
+import { parseAllGoals } from '../widgets/allWidget';
 import { AllGoalsTile, AllGoalsView } from './AllGoalsTile';
 import { DueTile } from './DueTile';
 
@@ -108,8 +109,40 @@ describe('the goal list tiles', () => {
 
   it('says so when the goals cannot be read', async () => {
     stubApi({ ...goalsStubs(), 'GET /goals': () => refuse(500, 'Down') });
-    renderUi(<AllGoalsTile settings={none} size="2x1" />);
+    renderUi(<AllGoalsTile settings={{ module: '' }} size="2x1" />);
     expect(await screen.findByText('This did not load')).toBeVisible();
+  });
+});
+
+describe('the Our goals tile and a module', () => {
+  it.each([
+    { name: 'with no module asks for every goal', module: '', asked: 'state=active' },
+    {
+      name: 'with a module asks for the goals that follow it',
+      module: 'money',
+      asked: 'state=active&module=money',
+    },
+  ])('$name', async ({ module, asked }) => {
+    const reads: string[] = [];
+    stubApi({
+      ...goalsStubs(),
+      'GET /goals': ({ query }) => {
+        reads.push(query.toString());
+        return goalList({ goals: [] });
+      },
+    });
+    renderUi(<AllGoalsTile settings={{ module }} size="2x1" />);
+    expect(await screen.findByText('No goals yet')).toBeVisible();
+    expect(reads).toEqual([asked]);
+  });
+
+  it.each([
+    { name: 'keeps a module id', raw: { module: 'money' }, kept: 'money' },
+    { name: 'drops what is not an id', raw: { module: 'Money Goals!' }, kept: '' },
+    { name: 'drops a number', raw: { module: 3 }, kept: '' },
+    { name: 'reads nothing as every goal', raw: undefined, kept: '' },
+  ])('settings $name', ({ raw, kept }) => {
+    expect(parseAllGoals(raw)).toEqual({ module: kept });
   });
 });
 

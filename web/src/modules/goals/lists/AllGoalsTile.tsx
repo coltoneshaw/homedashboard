@@ -177,12 +177,20 @@ function AllGoalsView({ goals, size, people }: ViewProperties) {
   );
 }
 
+export interface AllGoalsSettings {
+  /** A module's id: only the goals that follow that module. Empty for every goal. */
+  module: string;
+}
+
 /**
 Every goal at a glance: two columns with a status dot when small, grouped under Together and each person with how far along and its status when there is room.
 */
-export function AllGoalsTile({ size }: WidgetProperties<Record<string, never>>) {
+export function AllGoalsTile({ size, settings }: WidgetProperties<AllGoalsSettings>) {
   const { people } = useFamily();
-  const query = useGoalList({ state: 'active' });
+  const query = useGoalList({
+    state: 'active',
+    ...(settings.module !== '' && { module: settings.module }),
+  });
   return (
     <WidgetTile
       label="Our goals"
