@@ -167,10 +167,8 @@ export function AccountsTile({ size }: WidgetProperties<unknown>) {
                 {bar}
               </Stack>
               {size === '2x1' ? (
-                <Stack flex={1} justify="center" gap="xs">
-                  <Text size="sm" tone="quiet">
-                    {data.accounts.length} {data.accounts.length === 1 ? 'account' : 'accounts'}
-                  </Text>
+                <Stack flex={1} gap="xs" mih={0}>
+                  {list}
                   {more}
                 </Stack>
               ) : null}
