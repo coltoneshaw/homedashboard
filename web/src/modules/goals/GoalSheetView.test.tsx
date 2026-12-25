@@ -54,6 +54,28 @@ describe('GoalSheetView', () => {
     expect(screen.getByText('About this goal')).toBeVisible();
   });
 
+  it.each([
+    { name: 'a target that waits', next: '6 books from next week', isShown: true },
+    { name: 'no change waiting', next: undefined, isShown: false },
+  ])('says what a $name starts as, under where it stands', async ({ next, isShown }) => {
+    stubApi({
+      ...goalsStubs(),
+      ...eachSeries(() =>
+        goalDetail({
+          ...goal({ id: 1, seriesId: 1 }),
+          tracks: [
+            goalTrack({
+              amounts: { currentMilli: 4000, beside: 'of 12 books', ...(next && { next }) },
+            }),
+          ],
+        }),
+      ),
+    });
+    renderUi(sheet('1'));
+    await screen.findByText('Where it stands');
+    expect(screen.queryByText('6 books from next week') !== null).toBe(isShown);
+  });
+
   it('keeps Close and the way to log in the sheet, whatever the width', async () => {
     stubApi(goalsStubs());
     renderUi(sheet('1'));

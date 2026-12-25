@@ -30,6 +30,15 @@ export const seriesColour = {
   saved: 'var(--mantine-color-green-6)',
 } as const;
 
+/**
+Money in and money out, drawn side by side: names of their own for the wall's
+active green and the coral, the colors the family picked them from.
+*/
+export const flowColour = {
+  in: active,
+  out: attention,
+} as const;
+
 const HEAT = [
   'color-mix(in srgb, var(--mantine-color-text) 14%, transparent)',
   `color-mix(in srgb, ${active} 25%, transparent)`,
