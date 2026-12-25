@@ -1,10 +1,10 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
-import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import { dropWhatTheyWereSent, holdFor } from './forget';
 import { SETTLING_CAP_MS, useIsSettling } from './settling';
+import { useTileAnswer } from './settlingFixtures';
 
 /**
 A client whose one active tile asks for `key` and is answered by `answer`,
@@ -13,12 +13,12 @@ held until the test lets it go, so a frame is looked at before it comes.
 function setup(answer: () => Promise<string>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function Tile() {
-    const found = useQuery({ queryKey: ['chores', 'today'], queryFn: answer });
-    const settling = useIsSettling();
+    const found = useTileAnswer(answer);
+    const isSettling = useIsSettling();
     return (
       <>
         <p>{found.data ?? 'empty box'}</p>
-        <p>{settling ? 'settling' : 'settled'}</p>
+        <p>{isSettling ? 'settling' : 'settled'}</p>
       </>
     );
   }
@@ -31,13 +31,8 @@ function setup(answer: () => Promise<string>) {
 }
 
 function later<T>() {
-  let release: (value: T) => void = () => undefined;
-  let fail: (error: Error) => void = () => undefined;
-  const promise = new Promise<T>((resolve, reject) => {
-    release = resolve;
-    fail = reject;
-  });
-  return { promise, release, fail };
+  const { promise, resolve, reject } = Promise.withResolvers<T>();
+  return { promise, release: resolve, fail: reject as (error: Error) => void };
 }
 
 afterEach(() => {

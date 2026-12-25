@@ -63,13 +63,12 @@ export function dropWhatTheyWereSent(
     return;
   }
   for (const query of theirs) query.reset();
-  if (refetch) {
-    void client.refetchQueries({
-      type: 'active',
-      predicate: (query) => query.queryKey[0] !== sessionRoot && query.state.data === undefined,
-    });
-    startSettling(client);
-  }
+  if (!refetch) return;
+  void client.refetchQueries({
+    type: 'active',
+    predicate: (query) => query.queryKey[0] !== sessionRoot && query.state.data === undefined,
+  });
+  startSettling(client);
 }
 
 /**
