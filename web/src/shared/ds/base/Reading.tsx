@@ -1,9 +1,7 @@
 import { Tooltip, VisuallyHidden } from '@mantine/core';
-import { IconVolume } from '@tabler/icons-react';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import { readingNoteWide } from '../theme/tokens';
-import { Icon } from './Icon';
 import classes from './Reading.module.css';
 import { isReadable, useReading } from './readingContext';
 
@@ -60,7 +58,6 @@ export function ReadWords({ says, name, children }: ReadWordsProperties) {
       }}
     >
       {children}
-      {reading.mark === 'glyph' ? <Icon of={IconVolume} size="sm" tone="quiet" /> : null}
     </span>
   );
   if (words === undefined) return button;

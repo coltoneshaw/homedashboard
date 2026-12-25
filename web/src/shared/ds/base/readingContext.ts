@@ -25,11 +25,6 @@ export interface Reading {
   speaker shows until the next tap or until the page changes.
   */
   failed?: { says: string; words: string };
-  /**
-  How the readable words are marked while Read is on: a quiet line under them (`words`), or a small
-  speaker after them (`glyph`). Only for looking at both; one of them stays.
-  */
-  mark?: 'words' | 'glyph';
 }
 
 /**

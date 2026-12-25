@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useLocation } from 'react-router';
 import type { Reading } from '@/shared/ds';
 import { useIsIdle } from '../idle/idleState';
 import { useOpenSheet } from '../useOpenSheet';
@@ -28,9 +28,6 @@ export function useReadingMode(): {
   const [pausedMs, setPausedMs] = useState<number | undefined>(undefined);
   const isPaused = pausedMs !== undefined;
   const { pathname } = useLocation();
-  // Only for looking at both marks: ?mark=glyph. One of them stays.
-  const [query] = useSearchParams();
-  const mark = query.get('mark') === 'glyph' ? 'glyph' : 'words';
   const { openId } = useOpenSheet();
   const isIdle = useIsIdle();
   const reader = readerOf(useSession().data);
@@ -77,7 +74,6 @@ export function useReadingMode(): {
       isOn,
       current,
       isPaused,
-      mark,
       ...(failed && { failed }),
       read: (sentence) => {
         speaker.stop();
