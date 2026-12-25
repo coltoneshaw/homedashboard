@@ -9,6 +9,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 // category is one budget category in one month, as the budget app has it.
@@ -771,4 +772,67 @@ func listTargets(ctx context.Context, q store.Querier) ([]targetedCategory, erro
 		return c, err
 	}, `SELECT outside_ref, group_ref, target_kind, target_milli, target_every_months FROM money_categories
 		WHERE month = (SELECT max(month) FROM money_categories)`)
+}
+
+// checkinRow is one month's check-in as kept.
+type checkinRow struct {
+	ID       int64
+	Finished bool
+}
+
+// findCheckin reads a month's check-in; ok is false when none was started.
+func findCheckin(ctx context.Context, q store.Querier, month string) (row checkinRow, ok bool, err error) {
+	rows, err := store.QueryAll(ctx, q, "find money check-in", func(r store.Row) (checkinRow, error) {
+		var c checkinRow
+		err := r.Scan(&c.ID, &c.Finished)
+		return c, err
+	}, `SELECT id, finished_at IS NOT NULL FROM money_checkins WHERE month = $1`, month)
+	if err != nil || len(rows) == 0 {
+		return checkinRow{}, false, err
+	}
+	return rows[0], true, nil
+}
+
+// listCheckinNotes reads a month's notes, in the steps' order. A month with
+// no check-in has none.
+func listCheckinNotes(ctx context.Context, q store.Querier, month string) ([]wire.MoneyCheckinNote, error) {
+	return store.QueryAll(ctx, q, "list money check-in notes", func(r store.Row) (wire.MoneyCheckinNote, error) {
+		var n wire.MoneyCheckinNote
+		err := r.Scan(&n.Step, &n.Body, &n.WrittenBy)
+		return n, err
+	}, `SELECT n.step, n.body, n.written_by_id
+		FROM money_checkin_notes n JOIN money_checkins c ON c.id = n.checkin_id
+		WHERE c.month = $1
+		ORDER BY array_position(ARRAY['goals','budget','savings','waiting'], n.step)`, month)
+}
+
+// startCheckin makes sure a month's check-in exists and returns its id.
+func startCheckin(ctx context.Context, q store.Querier, month string, by *int64, at time.Time) (int64, error) {
+	return store.QueryOne(ctx, q, "start money check-in", func(r store.Row) (int64, error) {
+		var id int64
+		err := r.Scan(&id)
+		return id, err
+	}, `INSERT INTO money_checkins (month, started_by_id, started_at) VALUES ($1, $2, $3)
+		ON CONFLICT (month) DO UPDATE SET month = EXCLUDED.month
+		RETURNING id`, month, by, at)
+}
+
+// setCheckinNote keeps a step's note; an empty body takes it away.
+func setCheckinNote(ctx context.Context, q store.Querier, id int64, step, body string, by *int64, at time.Time) error {
+	if body == "" {
+		return store.Exec(ctx, q, "delete money check-in note",
+			`DELETE FROM money_checkin_notes WHERE checkin_id = $1 AND step = $2`, id, step)
+	}
+	return store.Exec(ctx, q, "set money check-in note", `INSERT INTO money_checkin_notes
+		(checkin_id, step, body, written_by_id, updated_at) VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (checkin_id, step) DO UPDATE
+		SET body = EXCLUDED.body, written_by_id = EXCLUDED.written_by_id, updated_at = EXCLUDED.updated_at`,
+		id, step, body, by, at)
+}
+
+// finishCheckin marks a check-in finished; finishing twice keeps the first.
+func finishCheckin(ctx context.Context, q store.Querier, id int64, by *int64, at time.Time) error {
+	return store.Exec(ctx, q, "finish money check-in",
+		`UPDATE money_checkins SET finished_at = $2, finished_by_id = $3 WHERE id = $1 AND finished_at IS NULL`,
+		id, at, by)
 }

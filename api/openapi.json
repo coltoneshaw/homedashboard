@@ -8917,6 +8917,103 @@
         ],
         "type": "object"
       },
+      "MoneyCheckin": {
+        "additionalProperties": false,
+        "properties": {
+          "due": {
+            "type": "boolean"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "last": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyCheckinNote"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "month": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyCheckinNote"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "month",
+          "steps",
+          "notes",
+          "last",
+          "finished",
+          "readOnly",
+          "due"
+        ],
+        "type": "object"
+      },
+      "MoneyCheckinNote": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "goals",
+              "budget",
+              "savings",
+              "waiting"
+            ],
+            "type": "string"
+          },
+          "writtenBy": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step",
+          "body"
+        ],
+        "type": "object"
+      },
+      "MoneyCheckinNoteInput": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "description": "The note. Empty takes it away.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
       "MoneyComing": {
         "additionalProperties": false,
         "properties": {
@@ -22105,6 +22202,197 @@
           "Money"
         ],
         "x-event": "money.category.kind",
+        "x-module": "money",
+        "x-topics": [
+          "money"
+        ]
+      }
+    },
+    "/money/checkin": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nWithout a month, the month just ended. A finished month or one before that is read-only: it can be read and not written. Notes are free text a parent wrote.",
+        "operationId": "get-money-checkin",
+        "parameters": [
+          {
+            "description": "The month looked back on, YYYY-MM. Default: the month just ended.",
+            "explode": false,
+            "in": "query",
+            "name": "month",
+            "schema": {
+              "description": "The month looked back on, YYYY-MM. Default: the month just ended.",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyCheckin"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A month's check-in: its notes, and last month's",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
+      }
+    },
+    "/money/checkin/{month}/finish": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nOnly the month just ended. Finishing takes the check-in notice down. A finished check-in is read-only.",
+        "operationId": "finish-money-checkin",
+        "parameters": [
+          {
+            "description": "The month looked back on, YYYY-MM.",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "The month looked back on, YYYY-MM.",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Finish a month's check-in",
+        "tags": [
+          "Money"
+        ],
+        "x-event": "money.checkin",
+        "x-module": "money",
+        "x-topics": [
+          "money"
+        ]
+      }
+    },
+    "/money/checkin/{month}/notes/{step}": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nOnly the month just ended, while it is not finished, takes a note. An empty body takes the note away.",
+        "operationId": "set-money-checkin-note",
+        "parameters": [
+          {
+            "description": "The month looked back on, YYYY-MM.",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "The month looked back on, YYYY-MM.",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The step.",
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "description": "The step.",
+              "enum": [
+                "goals",
+                "budget",
+                "savings",
+                "waiting"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyCheckinNoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Write the note on one step of a month's check-in",
+        "tags": [
+          "Money"
+        ],
+        "x-event": "money.checkin",
         "x-module": "money",
         "x-topics": [
           "money"

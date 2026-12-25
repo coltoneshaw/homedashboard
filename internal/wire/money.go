@@ -478,3 +478,38 @@ type MoneyAccount struct {
 	// the JSON at all.
 	BalanceCents *int64 `json:"balanceCents,omitempty"`
 }
+
+// MoneyCheckin is the answer from GET /api/v1/money/checkin: one month's
+// check-in, a parent's walk through the month just ended.
+type MoneyCheckin struct {
+	// Month is the month looked back on, "YYYY-MM".
+	Month string `json:"month" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$"`
+	// Steps are the steps in order: goals, budget, savings, waiting.
+	Steps []string `json:"steps"`
+	// Notes are what a parent wrote this month, at most one per step.
+	Notes []MoneyCheckinNote `json:"notes"`
+	// Last are the notes of the month before, to read on the way.
+	Last []MoneyCheckinNote `json:"last"`
+	// Finished says a parent finished it. A finished month, or one that is
+	// not the month to look back on now, is read-only.
+	Finished bool `json:"finished"`
+	// ReadOnly says notes cannot be written: the month is finished or past.
+	ReadOnly bool `json:"readOnly"`
+	// Due says it is the days of the month when this check-in is asked for
+	// and it is not finished.
+	Due bool `json:"due"`
+}
+
+// MoneyCheckinNote is one parent's note on one step.
+type MoneyCheckinNote struct {
+	Step string `json:"step" enum:"goals,budget,savings,waiting" tstype:"'goals' | 'budget' | 'savings' | 'waiting'"`
+	Body string `json:"body" minLength:"1" maxLength:"2000"`
+	// WrittenBy is the person who wrote it, when still known.
+	WrittenBy *int64 `json:"writtenBy,omitempty"`
+}
+
+// MoneyCheckinNoteInput is the body of PUT /api/v1/money/checkin/{month}/notes/{step}.
+// An empty body takes the note away.
+type MoneyCheckinNoteInput struct {
+	Body string `json:"body" maxLength:"2000" doc:"The note. Empty takes it away."`
+}

@@ -61,6 +61,7 @@ func (s *Service) Routes(api huma.API) {
 			"The balance, in whole cents, only to a parent. An account number is never sent.")), s.getAccounts)
 	s.kindRoutes(api)
 	s.kidRoutes(api)
+	s.checkinRoutes(api)
 }
 
 type accountsOutput struct {
