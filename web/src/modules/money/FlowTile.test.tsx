@@ -99,6 +99,20 @@ describe('Money in and out', () => {
       hides: /[$£€]\s?\d/,
     },
     {
+      name: 'a reader sent shares: a month with nothing in is out of the scale and says None in',
+      flow: {
+        inOutPercent: 40,
+        months: [
+          { month: '2026-11-01', inOutPercent: 999 },
+          { month: '2026-12-01', inOutPercent: 40 },
+        ],
+      },
+      shows: ['None in'],
+      said: /Nov: nothing came in\. Dec: 40 percent of what came in went out/,
+      hides: /999%|[$£€]\s?\d/,
+      heights: ['2%', '2%', '100%', '40%'],
+    },
+    {
       name: 'a month with nothing in says so in words',
       flow: {
         inOutPercent: 40,
@@ -113,13 +127,17 @@ describe('Money in and out', () => {
       said: /Nov: nothing came in/,
       hides: /999%/,
     },
-  ])('draws each month on the wide tile: $name', async ({ flow, shows, said, hides }) => {
+  ])('draws each month on the wide tile: $name', async ({ flow, shows, said, hides, heights }) => {
     stubApi({ 'GET /session': parent, 'GET /money/budget': () => moneyBudget({ flow }) });
     renderUi(<FlowTile settings={undefined} size="2x1" />);
     expect(await screen.findByText('of what came in went out')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: said })).toBeVisible();
     for (const words of shows) expect(screen.getByText(words)).toBeInTheDocument();
     if (hides) expect(document.body.textContent).not.toMatch(hides);
+    if (heights) {
+      const boxes = [...document.querySelectorAll<HTMLElement>('[style*="--box-height"]')];
+      expect(boxes.map((box) => box.style.getPropertyValue('--box-height'))).toEqual(heights);
+    }
   });
 
   it('draws nothing at all when the server sent no flow', async () => {

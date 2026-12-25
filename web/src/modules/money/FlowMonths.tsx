@@ -22,9 +22,13 @@ server gave no amounts sees every month with the same money in and the share
 as money out.
 */
 function amounts(month: MoneyFlowMonth) {
-  return month.inCents === undefined || month.outCents === undefined
-    ? { into: 100, out: month.inOutPercent, isMoney: false }
-    : { into: month.inCents, out: month.outCents, isMoney: true };
+  if (month.inCents === undefined || month.outCents === undefined) {
+    // The cap of a month with nothing in is no amount: nothing is drawn for it.
+    return hasNothingIn(month)
+      ? { into: 0, out: 0, isMoney: false }
+      : { into: 100, out: month.inOutPercent, isMoney: false };
+  }
+  return { into: month.inCents, out: month.outCents, isMoney: true };
 }
 
 function saidOf(month: MoneyFlowMonth): string {
@@ -85,7 +89,7 @@ export function FlowMonths({ months }: { months: readonly MoneyFlowMonth[] }) {
               >
                 {monthShort(month.month)}
               </Text>
-              {isMoney ? (
+              {isMoney || isNothing ? (
                 <Text size="xs" tone="quiet" className={pick(classes, 'flowWord')}>
                   {isNothing ? 'None in' : `${left >= 0 ? '+' : '-'}${formatCents(Math.abs(left))}`}
                 </Text>
