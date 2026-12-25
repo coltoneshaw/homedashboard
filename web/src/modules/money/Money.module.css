@@ -226,6 +226,31 @@ outer box and styles the grid inside it.
   column-gap: var(--mantine-spacing-sm);
 }
 
+/* The Waiting sheet: one centered column, a row as tall as a finger, a hairline between rows. */
+.waitingSheet {
+  width: 100%;
+  max-width: calc(var(--mantine-spacing-xs) * 72);
+  margin-inline: auto;
+}
+
+.waitingItem {
+  min-height: var(--wall-touch);
+  display: flex;
+  align-items: center;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+.waitingItem + .waitingItem {
+  border-top: var(--wall-hairline) solid
+    color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
+}
+
+.waitingBig {
+  composes: waiting;
+  width: 100%;
+  align-items: center;
+}
+
 /* A scheduled transaction: who, the day, then the amount in a column every row shares. */
 .coming {
   display: grid;

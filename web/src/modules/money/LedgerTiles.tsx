@@ -4,7 +4,7 @@ import type { SheetProperties } from '@/shared/board';
 import { MoreForParentsLine, WidgetTile } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { TileSize } from '@/shared/ds';
-import { FitList, Notice, pick, Sheet, Text, TextLink } from '@/shared/ds';
+import { FitList, Notice, Panel, pick, Sheet, Text, TextLink } from '@/shared/ds';
 import { weekdayShortDay } from '@/lib/dates';
 import type { MoneyComing, MoneyComingItem, MoneyWaitingItem } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
@@ -23,19 +23,27 @@ function reasonWords(item: MoneyWaitingItem): string {
   return `Bill went ${now >= before ? 'up' : 'down'} from ${formatCents(before)}`;
 }
 
-function WaitingRow({ item }: { item: MoneyWaitingItem }) {
+function WaitingRow({
+  item,
+  size = 'sm',
+  className = 'waiting',
+}: {
+  item: MoneyWaitingItem;
+  size?: 'sm' | 'md';
+  className?: string;
+}) {
   return (
-    <Box className={pick(classes, 'waiting')}>
+    <Box className={pick(classes, className)}>
       <Stack gap={0} miw={0}>
-        <Text size="sm" kind="strong">
+        <Text size={size} kind="strong">
           {item.payee}
         </Text>
-        <Text size="sm" tone="quiet">
+        <Text size={size} tone="quiet">
           {reasonWords(item)}
         </Text>
       </Stack>
       {item.amountCents === undefined ? null : (
-        <Text size="sm" kind="strong" data-amount>
+        <Text size={size} kind="strong" data-amount>
           <Cents cents={item.amountCents} />
         </Text>
       )}
@@ -225,19 +233,24 @@ export function WaitingSheet({ subject, onClose }: SheetProperties) {
     <Sheet isOpen={subject !== undefined} onClose={onClose} title="Waiting for a parent">
       <QueryState query={review} errorTitle="Could not load what waits">
         {(data) => {
+          if (data.unapproved === undefined || data.uncategorized === undefined) {
+            return <Notice kind="not-shown" title="Only parents see what waits" />;
+          }
           const items = data.items ?? [];
           if (items.length === 0) {
             return <Notice kind="empty" title="Nothing waiting" />;
           }
           return (
-            <Stack gap="sm">
-              <Stack gap="xs" role="list" aria-label="Waiting for a parent">
-                {items.map((item) => (
-                  <Box key={item.id} role="listitem">
-                    <WaitingRow item={item} />
-                  </Box>
-                ))}
-              </Stack>
+            <Stack gap="sm" className={pick(classes, 'waitingSheet')}>
+              <Panel kind="outlined" p={0}>
+                <Stack gap={0} role="list" aria-label="Waiting for a parent">
+                  {items.map((item) => (
+                    <Box key={item.id} role="listitem" className={pick(classes, 'waitingItem')}>
+                      <WaitingRow item={item} size="md" className="waitingBig" />
+                    </Box>
+                  ))}
+                </Stack>
+              </Panel>
               {data.link === undefined || data.link === '' ? null : (
                 <TextLink href={data.link} target="_blank" rel="noreferrer" size="sm">
                   {data.linkLabel}
