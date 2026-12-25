@@ -19,11 +19,6 @@ export interface LiftSettings {
 }
 
 /**
-The plate drawn full height for each unit.
-*/
-const TALLEST: Record<FitnessStrength['unit'], number> = { lb: 45, kg: 20 };
-
-/**
 Under the load, what it is lifted with: the bar with its plates the server
 loaded, or the bar alone; for a dumbbell lift, the weight in each hand; and
 for a barbell lift under the bar, that it is lighter than the bar. Nothing
@@ -52,7 +47,7 @@ function LoadedBar({ lift }: { lift: FitnessStrength }) {
       plates={platesOf(lift.platesPerSideHundredths)}
       bar={weightOf(lift.barTenth)}
       unit={lift.unit}
-      tallest={TALLEST[lift.unit]}
+      isFilling
     />
   );
 }
@@ -61,7 +56,7 @@ function LiftBody({ lift }: { lift: FitnessStrength }) {
   const isUp = lift.nextTenths > lift.lastTenths;
   return (
     <Group gap="lg" wrap="nowrap" align="stretch" miw={0} mih={0} style={{ flex: 1 }}>
-      <Stack gap={0} justify="center" miw={0}>
+      <Stack gap={0} justify="center" miw={0} mih={0} style={{ flex: '1 1 0' }}>
         <Text kind="label">Load today</Text>
         <Text kind="strong" size="xl">
           <Figure value={`${tenthsText(lift.nextTenths)} ${lift.unit}`} />

@@ -827,13 +827,13 @@ export function DesignPage() {
             </Specimen>
             <Specimen
               name="Barbell"
-              use="A loaded bar from the front: the plates on each side, heaviest by the collar, and one line of what is on it. The server works out the plates."
+              use="One side of a loaded bar: the plates heaviest first, painted by weight, the weight printed where it fits, the bar's weight on the sleeve, and one line of what is on it. The server works out the plates."
             >
-              <Barbell plates={[45, 10, 2.5]} bar={45} unit="lb" tallest={45} />
-              <Barbell plates={[20, 1.25]} bar={20} unit="kg" tallest={20} />
-              <Barbell plates={[]} bar={45} unit="lb" tallest={45} />
+              <Barbell plates={[45, 10, 2.5]} bar={45} unit="lb" />
+              <Barbell plates={[20, 1.25]} bar={20} unit="kg" />
+              <Barbell plates={[]} bar={45} unit="lb" />
               <NumbersHiddenContext value={true}>
-                <Barbell plates={[45, 10, 2.5]} bar={45} unit="lb" tallest={45} />
+                <Barbell plates={[45, 10, 2.5]} bar={45} unit="lb" />
               </NumbersHiddenContext>
             </Specimen>
             <Specimen

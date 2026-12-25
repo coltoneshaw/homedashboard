@@ -1,13 +1,15 @@
 import { Box } from '@mantine/core';
+import { useElementSize } from '@mantine/hooks';
 import { useIsNumbersHidden } from '../base/numbersHidden';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { barPaint, type PlatePaint, platePaint, unknownPlatePaint } from '../theme/tokens';
 import classes from './Barbell.module.css';
 
 interface BarbellProperties {
   /**
   The plates on one side, heaviest first, in the unit given: [45, 10, 5, 2.5].
-  The other side is the same, mirrored. Empty draws the bare bar.
+  The other side is the same. Empty draws the bare bar.
   */
   plates: readonly number[];
   /**
@@ -15,17 +17,33 @@ interface BarbellProperties {
   */
   bar: number;
   /**
-  The unit said after the weights: "lb" or "kg".
+  The unit said after the weights: "lb" or "kg". It picks the plate colors.
   */
   unit: string;
   /**
-  The plate drawn at full height: 45 for pounds, 20 for kilograms. A plate is
-  drawn as tall as its share of it, and never shorter than a quarter.
+  Grow to fill the space the parent gives it, as a tile does, instead of
+  standing at its own height.
   */
-  tallest: number;
+  isFilling?: boolean;
 }
 
-const SHORTEST = 0.25;
+// The drawing in its own units: the tallest plate is HEIGHT tall.
+const HEIGHT = 300;
+const SHAFT = 120;
+const STOP = 10;
+const GAP = 3;
+const PLATE = 50;
+const THIN = 46;
+const SLEEVE = 110;
+const NUMBER = 26;
+const SLEEVE_NUMBER = 22;
+// A plate's number is drawn only when it comes out at least this many pixels.
+const LEGIBLE = 11;
+
+function paintOf(unit: string, plate: number): PlatePaint {
+  const table = unit === 'kg' ? platePaint.kg : platePaint.lb;
+  return table[Math.round(plate * 100)] ?? unknownPlatePaint;
+}
 
 function said(plates: readonly number[]): string {
   return plates.length < 2
@@ -33,27 +51,43 @@ function said(plates: readonly number[]): string {
     : `${plates.slice(0, -1).join(', ')} and ${String(plates.at(-1))}`;
 }
 
+interface Placed {
+  plate: number;
+  paint: PlatePaint;
+  x: number;
+  width: number;
+  height: number;
+}
+
+function place(plates: readonly number[], unit: string): { placed: Placed[]; sleeve: number } {
+  let x = SHAFT + STOP + GAP;
+  const placed = plates.map((plate) => {
+    const paint = paintOf(unit, plate);
+    const width = String(plate).length > 2 ? THIN : PLATE;
+    const at = { plate, paint, x, width, height: paint.height * HEIGHT };
+    x += width + GAP;
+    return at;
+  });
+  return { placed, sleeve: x };
+}
+
 /**
-A loaded barbell: the plates on each side as thin discs seen edge on, the
-heaviest by the collar, the same on both sides, and one line of what is on it.
-The weights are worked out by the caller (the server); this only draws them.
-With numbers hidden the line under the bar goes and the drawing stays.
+One side of a loaded barbell, seen from the front: the shaft, the stop, the
+plates heaviest first, each the same thin width, a little shorter as they get
+lighter and painted by weight, and the sleeve end with the bar's weight. A
+plate's weight is printed on it when it is big enough to read. One line under
+it says what is on the bar. The weights are worked out by the caller (the
+server); this only draws them. With numbers hidden every number goes and the
+drawing stays.
 */
-export function Barbell({ plates, bar, unit, tallest }: BarbellProperties) {
+export function Barbell({ plates, bar, unit, isFilling = false }: BarbellProperties) {
   const isHidden = useIsNumbersHidden();
-  const heightOf = (plate: number) =>
-    `${String(Math.max(SHORTEST, Math.min(1, plate / tallest)) * 100)}%`;
-  const side = (order: readonly number[], name: string) => (
-    <Box className={pick(classes, 'side')}>
-      {order.map((plate, place) => (
-        <Box
-          key={`${name}${String(place)}`}
-          className={pick(classes, 'plate')}
-          style={{ '--plate-height': heightOf(plate) }}
-        />
-      ))}
-    </Box>
-  );
+  const { ref, width, height } = useElementSize();
+  const { placed, sleeve } = place(plates, unit);
+  const wide = sleeve + SLEEVE;
+  const scale = width === 0 ? 1 : Math.min(height / HEIGHT, width / wide);
+  const isLegible = !isHidden && NUMBER * scale >= LEGIBLE;
+  const middle = HEIGHT / 2;
   const words =
     plates.length === 0
       ? `The bar alone, ${String(bar)} ${unit}`
@@ -65,17 +99,77 @@ export function Barbell({ plates, bar, unit, tallest }: BarbellProperties) {
   return (
     <Box
       className={pick(classes, 'root')}
+      data-filling={isFilling || undefined}
       role="img"
       aria-label={isHidden ? 'A loaded bar' : spoken}
     >
-      <Box className={pick(classes, 'bar')} aria-hidden>
-        <Box className={pick(classes, 'sleeve')} />
-        {side(plates.toReversed(), 'l')}
-        <Box className={pick(classes, 'collar')} />
-        <Box className={pick(classes, 'shaft')} />
-        <Box className={pick(classes, 'collar')} />
-        {side(plates, 'r')}
-        <Box className={pick(classes, 'sleeve')} />
+      <Box
+        ref={ref}
+        className={pick(classes, 'drawing')}
+        style={{ '--barbell-ratio': `${String(wide)} / ${String(HEIGHT)}` }}
+      >
+        <svg
+          className={pick(classes, 'svg')}
+          viewBox={`0 0 ${String(wide)} ${String(HEIGHT)}`}
+          preserveAspectRatio="xMinYMid meet"
+          aria-hidden
+        >
+          <rect x={0} y={middle - 8} width={SHAFT} height={16} rx={3} fill={barPaint.shaft} />
+          <rect x={SHAFT} y={middle - 33} width={STOP} height={66} rx={3} fill={barPaint.stop} />
+          {placed.map(({ plate, paint, x, width: across, height: tall }, index) => (
+            <g key={`${String(index)}-${String(plate)}`} data-plate={plate}>
+              <rect
+                x={x}
+                y={middle - tall / 2}
+                width={across}
+                height={tall}
+                rx={7}
+                fill={paint.face}
+                stroke={paint.outline}
+                strokeWidth={paint.outline === undefined ? undefined : 2}
+              />
+              {isLegible ? (
+                <text
+                  x={x + across / 2}
+                  y={middle}
+                  className={pick(classes, 'number')}
+                  fontSize={NUMBER}
+                  fill={paint.number}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  transform={
+                    String(plate).length > 2
+                      ? `rotate(-90 ${String(x + across / 2)} ${String(middle)})`
+                      : undefined
+                  }
+                >
+                  {plate}
+                </text>
+              ) : null}
+            </g>
+          ))}
+          <rect
+            x={sleeve}
+            y={middle - 22}
+            width={SLEEVE}
+            height={44}
+            rx={6}
+            fill={barPaint.sleeve}
+          />
+          {isLegible ? (
+            <text
+              x={sleeve + SLEEVE / 2}
+              y={middle}
+              className={pick(classes, 'number')}
+              fontSize={SLEEVE_NUMBER}
+              fill={barPaint.ink}
+              textAnchor="middle"
+              dominantBaseline="central"
+            >
+              {`${String(bar)} bar`}
+            </text>
+          ) : null}
+        </svg>
       </Box>
       {isHidden ? null : (
         <Text className={pick(classes, 'words')} size="xs" kind="strong" aria-hidden>

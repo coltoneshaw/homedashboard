@@ -1,56 +1,45 @@
-/* A loaded bar seen from the front: thin plates edge on, heaviest by the collar. */
+/* One side of a loaded bar seen from the front, and the line of what is on it. */
 .root {
   display: inline-flex;
   flex-direction: column;
-  align-items: center;
-  gap: calc(var(--mantine-spacing-xs) / 4);
+  align-items: flex-start;
+  gap: calc(var(--mantine-spacing-xs) / 2);
   max-width: 100%;
 }
 
-.bar {
+.root[data-filling] {
   display: flex;
-  align-items: center;
-  height: var(--barbell-height, 2.6em);
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
 }
 
-.side {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--mantine-spacing-xs) / 4);
+.drawing {
+  height: var(--barbell-height, 6em);
+  aspect-ratio: var(--barbell-ratio);
+  max-width: 100%;
+}
+
+.root[data-filling] .drawing {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: auto;
+}
+
+.svg {
+  display: block;
+  width: 100%;
   height: 100%;
 }
 
-.plate {
-  width: 0.4em;
-  height: var(--plate-height);
-  border-radius: var(--mantine-radius-xs);
-  background: var(--wall-active);
-}
-
-.collar {
-  width: 0.3em;
-  height: 0.9em;
-  border-radius: var(--mantine-radius-xs);
-  background: var(--wall-active);
-}
-
-.sleeve,
-.shaft {
-  height: 0.3em;
-  background: color-mix(in srgb, currentcolor 55%, transparent);
-}
-
-.sleeve {
-  width: 0.7em;
-}
-
-.shaft {
-  width: 4em;
-  border-radius: var(--mantine-radius-xs);
+.number {
+  font-family: system-ui, sans-serif;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
 }
 
 .words {
-  text-align: center;
-  text-wrap: balance;
   font-variant-numeric: tabular-nums;
 }

@@ -374,3 +374,58 @@ export const soundBorder = { callout: '6px', banner: '4px', frame: 'min(8px, 1vw
 How wide a card's text and buttons want to be before they wrap under the ring.
 */
 export const soundBasis = { text: '1 1 200px', action: '1 1 160px' } as const;
+
+/**
+A barbell plate's paint, the same on every theme because the plates in a gym
+are: the face, the number on it and, for the white plate, an outline. Keyed by
+unit, then by the plate's weight in hundredths. `height` is its share of the
+tallest plate of that unit, gentle steps so a small plate still reads.
+*/
+export interface PlatePaint {
+  face: string;
+  number: string;
+  outline?: string;
+  height: number;
+}
+
+const plateInk = '#1d1d27';
+const plateWhite = '#ffffff';
+
+export const platePaint: Record<'lb' | 'kg', Readonly<Record<number, PlatePaint>>> = {
+  lb: {
+    4500: { face: '#2f6fde', number: plateWhite, height: 1 },
+    3500: { face: '#f2c230', number: plateInk, height: 0.88 },
+    2500: { face: '#2f9e5a', number: plateWhite, height: 0.77 },
+    1000: { face: '#f7f7fa', number: plateInk, outline: plateInk, height: 0.66 },
+    500: { face: '#e0443a', number: plateWhite, height: 0.55 },
+    250: { face: '#5c5a6b', number: plateWhite, height: 0.5 },
+  },
+  kg: {
+    2500: { face: '#e0443a', number: plateWhite, height: 1 },
+    2000: { face: '#2f6fde', number: plateWhite, height: 0.94 },
+    1500: { face: '#f2c230', number: plateInk, height: 0.86 },
+    1000: { face: '#2f9e5a', number: plateWhite, height: 0.77 },
+    500: { face: '#f7f7fa', number: plateInk, outline: plateInk, height: 0.66 },
+    250: { face: '#5c5a6b', number: plateWhite, height: 0.55 },
+    125: { face: '#c9c7d4', number: plateInk, height: 0.5 },
+  },
+};
+
+/**
+The bar's own paint: the shaft, the stop the plates rest against and the sleeve end.
+*/
+export const barPaint = {
+  shaft: '#9a98a8',
+  stop: '#6e6c7c',
+  sleeve: '#c9c7d4',
+  ink: plateInk,
+} as const;
+
+/**
+A plate the tables do not know: drawn in the stop's gray with a white number.
+*/
+export const unknownPlatePaint: PlatePaint = {
+  face: barPaint.stop,
+  number: plateWhite,
+  height: 0.5,
+};
