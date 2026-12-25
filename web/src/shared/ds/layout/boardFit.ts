@@ -256,6 +256,26 @@ export function rowsFor(
 }
 
 /**
+The rows of a board with growing tiles (`shapes`, their grown rows in): as
+rowsFor gives them where the whole board fits the room at rows no shorter
+than the shortest a row may be, else at the height the tiles' own sizes
+(`own`) give. Growing then never squeezes the rows under the shortest: there
+a tile two rows tall could make every row shorter, need three, and the rows
+go back, so it settled a row too tall.
+*/
+export function grownRows(
+  room: Room,
+  own: readonly Shape[],
+  shapes: readonly Shape[],
+  rows: 'content' | 'fixed' | 'fit',
+): { height: number; scrolls: boolean; rests: readonly number[]; end: number } {
+  const free = rowsFor(room, shapes, rows);
+  return rows !== 'fit' || (!free.scrolls && free.height >= room.least)
+    ? free
+    : rowsFor(room, shapes, rows, rowsFor(room, own, rows).height);
+}
+
+/**
 The rows at a height already settled (rowsFor's `keep`): all of them when they
 fit the room, else as many as the room shows at once, resting where no tile is
 cut, or on each tile's top where no rest shows them all whole.

@@ -13,6 +13,7 @@ import {
   hasHoles,
   fitRows,
   growRows,
+  grownRows,
   hasFreeCell,
   packRows,
   restRows,
@@ -202,10 +203,18 @@ describe('rows a growing tile takes', () => {
   const grownToTwo = [{ cols: 6, rows: 2 }, ...own.slice(1)];
   const height = rowsFor(room, own, 'fit').height;
 
-  it('keep the height the tiles own sizes give', () => {
+  it('never squeeze the rows under the shortest', () => {
     expect(height).toBe(285);
-    expect(rowsFor(room, grownToTwo, 'fit').height).toBeLessThan(height);
-    expect(rowsFor(room, grownToTwo, 'fit', height)).toMatchObject({ height, scrolls: true });
+    expect(rowsFor(room, grownToTwo, 'fit').height).toBeLessThan(room.least);
+    expect(grownRows(room, own, grownToTwo, 'fit')).toMatchObject({ height, scrolls: true });
+  });
+
+  it('share the room where the whole board fits at rows no shorter than the shortest', () => {
+    // The Meals default at 1920x1080: the week grown to two rows, its lists in one row under it.
+    const wall = { space: 846, columns: 6, gap: 16, unit: 203, cell: 300, least: 216 };
+    const lists: TileSize[] = ['6x1', '4x1', '2x1'];
+    const grown = [{ cols: 6, rows: 2 }, ...lists.slice(1)];
+    expect(grownRows(wall, lists, grown, 'fit')).toMatchObject({ height: 271, scrolls: false });
   });
 
   it.each([

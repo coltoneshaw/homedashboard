@@ -14,6 +14,7 @@ import {
   pagesOf,
   planBoard,
   px,
+  grownRows,
   rowsFor,
   rowsShown,
 } from './boardFit';
@@ -469,16 +470,16 @@ function FittedGrid({
     typeof shape === 'string' ? shape : { cols: shape.cols, rows: shape.rows + (claims[at] ?? 0) },
   );
   useClaims(grid, sizes, claims);
-  // Rows a growing tile takes past its size are added at the height the
-  // tiles' own sizes give: growing never changes the rows' height.
-  const isGrown = rows === 'fit' && Object.keys(grown).length > 0;
+  // Rows a growing tile takes past its size never squeeze the rows under
+  // the shortest (grownRows).
+  const isGrown = Object.keys(grown).length > 0;
   const ungrown: Shape[] = asked.map((shape, at) =>
     typeof shape === 'string' || grown[at] === undefined
       ? shape
       : { cols: shape.cols, rows: Math.min(tileSpan(sizes[at] ?? '1x1').rows, pageRows) },
   );
-  const settled = measured && isGrown ? rowsFor(measured, ungrown, rows).height : 0;
-  const fitted = measured ? rowsFor(measured, shapes, rows, settled) : undefined;
+  const rowsOf = isGrown ? (room: Room) => grownRows(room, ungrown, shapes, rows) : undefined;
+  const fitted = measured ? (rowsOf?.(measured) ?? rowsFor(measured, shapes, rows)) : undefined;
   // A board whose rows do not all fit is pages of whole rows, with its pager
   // (`pager`) in a strip at its right edge.
   const isScrolling = fitted?.scrolls === true;
