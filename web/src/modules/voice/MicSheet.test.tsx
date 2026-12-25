@@ -2,6 +2,7 @@ import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
@@ -30,7 +31,10 @@ vi.mock('./wav', async (original) => ({
 const client = vi.hoisted(() => ({ held: undefined as QueryClient | undefined }));
 
 function Probe() {
-  client.held = useQueryClient();
+  const found = useQueryClient();
+  useEffect(() => {
+    client.held = found;
+  }, [found]);
   return <SheetHost />;
 }
 

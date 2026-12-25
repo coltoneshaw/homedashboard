@@ -94,10 +94,13 @@ function Mic({ onClose }: { onClose: () => void }) {
         if (!recording || isStopped()) return;
         setMoment({ name: 'working' });
         const wav = await toWav(recording);
-        const answer = await mutateAsync(new Blob([wav], { type: 'audio/wav' })).finally(() => {
+        let answer;
+        try {
+          answer = await mutateAsync(new Blob([wav], { type: 'audio/wav' }));
+        } finally {
           // The recording is not kept as the write's variables once it has an answer or an error.
           reset();
-        });
+        }
         if (isStopped()) return;
         setKept(answer.items.map((item) => item.isSure));
         setMoment({ name: 'heard', answer });
