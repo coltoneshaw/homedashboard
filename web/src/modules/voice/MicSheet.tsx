@@ -20,6 +20,22 @@ function sentence(error: unknown): string {
   return 'Talk could not listen.';
 }
 
+// What the reader's refusals say on the screen, by problem type.
+const READER_WORDS: Record<string, string> = {
+  voice_reader_down: 'The reader is off. Try again later.',
+  voice_reader_slow: 'The reader took too long.',
+  voice_reader_cut: 'The reader stopped partway.',
+  voice_not_understood: 'Nothing to add from that.',
+  voice_busy: 'The reader is busy. Try again in a moment.',
+};
+
+function readerSentence(error: unknown): string {
+  if (error instanceof ApiError && error.problemType && error.problemType in READER_WORDS) {
+    return READER_WORDS[error.problemType] ?? error.message;
+  }
+  return sentence(error);
+}
+
 const LONGEST_SECONDS = 15;
 
 // Counts down while mounted; it mounts when listening starts.
@@ -114,7 +130,7 @@ function Mic({ onClose }: { onClose: () => void }) {
           setKept(placed.items.map((item) => item.isSure));
           setMoment({ name: 'heard', heard, answer: placed });
         } catch (error: unknown) {
-          if (!isStopped()) setMoment({ name: 'failed', message: sentence(error), heard });
+          if (!isStopped()) setMoment({ name: 'failed', message: readerSentence(error), heard });
         }
       } catch (error: unknown) {
         if (!isStopped()) setMoment({ name: 'failed', message: sentence(error) });
