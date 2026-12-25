@@ -64,7 +64,7 @@ const GUARDED = [
   'foot under the dock',
   'covered by the dock',
   'empty before the last page',
-  'a button is over the hours',
+  'a button is over the',
 ];
 
 async function faultsOf(page: Page): Promise<LayoutFault[]> {
@@ -194,21 +194,34 @@ for (const row of [
   });
 }
 
-// A button under a person's name is over the hours when it is taller than its place.
+// A button under a person's name is a fault when it is taller than its place (over the hours) or
+// wider than its column (over the next one).
 for (const row of [
-  { name: 'a button inside its place', height: 30, isFault: false },
-  { name: 'a button over the hours', height: 70, isFault: true },
+  { name: 'a button inside its place', height: 30, width: 60, isFault: false },
+  { name: 'a button over the hours', height: 70, width: 60, isFault: true },
+  { name: 'a button wider than its column', height: 30, width: 140, isFault: true },
+  {
+    name: 'a button whose words spill past its column',
+    height: 30,
+    width: 100,
+    label: 'A longer label than it holds',
+    isFault: true,
+  },
 ]) {
   test(`the guard on names with ${row.name}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'wall', 'it sets the sizes itself');
     await page.setContent(`
-      <div class="_tile_x" style="width:240px;height:240px">
-        <div data-person="1">
-          <div style="height:40px"><button style="height:${String(row.height)}px;display:block">1 more</button></div>
+      <div class="_tile_x" style="width:240px;height:240px;display:flex">
+        <div data-person="1" style="width:100px">
+          <div style="height:40px"><button style="height:${String(row.height)}px;width:${String(row.width)}px;display:block;white-space:nowrap">${row.label ?? '1 more'}</button></div>
+          <div style="height:100px">Hours</div>
+        </div>
+        <div data-person="2" style="width:100px">
+          <div style="height:40px"></div>
           <div style="height:100px">Hours</div>
         </div>
       </div>`);
     const faults = await faultsOf(page);
-    expect(faults.some((f) => f.fault.startsWith('a button is over the hours'))).toBe(row.isFault);
+    expect(faults.some((f) => f.fault.startsWith('a button is over the'))).toBe(row.isFault);
   });
 }
