@@ -112,6 +112,12 @@ func TestAParentWalksTheCheckin(t *testing.T) {
 	}
 	apitest.WantStatus(t, put("2026-12", "budget", "Groceries ran over"), http.StatusNoContent)
 	apitest.WantStatus(t, put("2026-12", "goals", "On track"), http.StatusNoContent)
+	// A NUL, and bidi marks, are stripped, not a 500; line breaks stay.
+	apitest.WantStatus(t, put("2026-12", "savings", "Fine\x00 so far\u202e\nNext"), http.StatusNoContent)
+	if n := get("").Notes; len(n) != 3 || n[1].Step != "budget" || n[2].Body != "Fine so far\nNext" {
+		t.Fatalf("a cleaned note: %+v", n)
+	}
+	apitest.WantStatus(t, put("2026-12", "savings", ""), http.StatusNoContent)
 	got := get("")
 	if len(got.Notes) != 2 || got.Notes[0].Step != "goals" || got.Notes[1].Step != "budget" || got.Notes[1].Body != "Groceries ran over" {
 		t.Fatalf("notes in step order: %+v", got.Notes)
