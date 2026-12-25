@@ -163,6 +163,55 @@ func TestAnEmptyDatabaseReachesAdminWithTwoCommands(t *testing.T) {
 	}
 }
 
+// TestParentAddTakesAFreeColor: a parent added from the host gets the first
+// color nobody holds, on a database that already has people.
+func TestParentAddTakesAFreeColor(t *testing.T) {
+	t.Parallel()
+	colors := []string{"#9ec9ff", "#ffb3d4", "#9be7b8", "#cbb8ff", "#9fe0e8", "#cfe89b", "#e3cfb4", "#b9c4d6"}
+	for _, tc := range []struct {
+		name string
+		// held are the colors already taken, by index into colors.
+		held []int
+		// want is the index of the color the new parent gets; -1 refuses.
+		want int
+	}{
+		{"an empty household", nil, 0},
+		{"four people", []int{0, 1, 2, 3}, 4},
+		{"a gap in the middle", []int{0, 2, 3}, 1},
+		{"the last one free", []int{0, 1, 2, 3, 4, 5, 6}, 7},
+		{"all eight taken", []int{0, 1, 2, 3, 4, 5, 6, 7}, -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			a := newApp(t, storetest.Open(t), clock.System())
+			for i, held := range tc.held {
+				if _, err := a.DB.PersonCreate(t.Context(), store.PersonParams{
+					Name: fmt.Sprintf("Person %d", i), Initial: "P", Color: colors[held], Role: "kid", Active: true,
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := cli(t, a, "", "parent", "add", "Zed", "--pin", "2468")
+			if tc.want < 0 {
+				if err == nil || err.Error() != "All eight colors are taken. Remove a person or change a color first." {
+					t.Fatalf("with every color taken: %v", err)
+				}
+				if _, err := a.DB.PersonByName(t.Context(), "Zed"); !errors.Is(err, store.ErrNotFound) {
+					t.Fatalf("a refused add still made a parent: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			zed, err := a.DB.PersonByName(t.Context(), "Zed")
+			if err != nil || zed.Color != colors[tc.want] {
+				t.Fatalf("Zed: %+v %v, want %s", zed, err, colors[tc.want])
+			}
+		})
+	}
+}
+
 func TestParentAddAsksForThePINWhenNotGiven(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.Open(t), clock.System())

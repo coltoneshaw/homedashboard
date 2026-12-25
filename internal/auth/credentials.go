@@ -310,9 +310,31 @@ func (s *Service) APITokenAdd(ctx context.Context, name, scope string) (store.AP
 	return token, secret, nil
 }
 
-// defaultColors are handed to people added from the command line, in turn;
-// they are the four the design uses, and Admin can change them.
-var defaultColors = []string{"#9ec9ff", "#ffb3d4", "#9be7b8", "#cbb8ff"}
+// PersonColors are the eight colors a person can have, in the order they are
+// handed out (tokens.ts personColours). A person is added with the first one
+// nobody holds, and Admin can change it.
+var PersonColors = []string{
+	"#9ec9ff", "#ffb3d4", "#9be7b8", "#cbb8ff", "#9fe0e8", "#cfe89b", "#e3cfb4", "#b9c4d6",
+}
+
+// ErrNoFreeColor is returned when every color in PersonColors is held, so a
+// new person cannot be given one.
+var ErrNoFreeColor = errors.New("auth: every person color is taken")
+
+// freeColor is the first of PersonColors that nobody in people holds. Inactive
+// people count: the schema keeps their color theirs.
+func freeColor(people []store.Person) (string, error) {
+	held := make(map[string]bool, len(people))
+	for i := range people {
+		held[people[i].Color] = true
+	}
+	for _, color := range PersonColors {
+		if !held[color] {
+			return color, nil
+		}
+	}
+	return "", ErrNoFreeColor
+}
 
 // ParentAdd creates a parent with a PIN: the first step on an empty database.
 // The initial and the color get defaults to change in Admin.
@@ -329,11 +351,15 @@ func (s *Service) ParentAdd(ctx context.Context, name, pin string) (store.Person
 	if err := s.pinFree(ctx, 0, pin); err != nil {
 		return store.Person{}, err
 	}
-	count, err := s.db.PeopleCount(ctx)
+	people, err := s.db.PeopleList(ctx, false)
 	if err != nil {
 		return store.Person{}, fmt.Errorf("auth: add parent: %w", err)
 	}
-	person, err := s.db.PersonCreate(ctx, newParentParams(name, count))
+	color, err := freeColor(people)
+	if err != nil {
+		return store.Person{}, err
+	}
+	person, err := s.db.PersonCreate(ctx, newParentParams(name, len(people), color))
 	if err != nil {
 		return store.Person{}, fmt.Errorf("auth: add parent: %w", err)
 	}
