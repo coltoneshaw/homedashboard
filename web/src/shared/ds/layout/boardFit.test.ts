@@ -706,16 +706,62 @@ describe('planBoard', () => {
     expect(plan.sizes.filter((_, each) => each !== 1)).toEqual(['2x2', '1x1', '2x1', '6x1']);
   });
 
-  it('a floor is never taken when it moves another tile to another page', () => {
-    // At 1280x800, the first tile at 2x2 keeps three pages but pushes three
-    // tiles a page later: it stays at 2x1 and shows its count.
+  // With no size that keeps the pages, a floor moves its tile and the tiles
+  // after it on, whole, rather than leave a blank tile with a count: never a
+  // tile before it, and never into a page of a single tile.
+  it('a floor moves its tile and the tiles after it to a later page', () => {
+    // At 1280x800 the first tile at 2x2 pushes three tiles a page later.
     const room = { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 };
     const sizes: TileSize[] = ['2x1', '3x1', '2x1', '1x1', '2x1', '4x2', '4x1', '1x2'];
     const offers: Offer[] = sizes.map((size, at) => ({
       sizes: at === 0 ? ['2x1', '2x2'] : [size],
     }));
     const plan = planBoard({ room, sizes, offers, rows: 'fit', floors: { 0: 2 } });
-    expect(plan.sizes[0]).toBe('2x1');
+    expect(plan.sizes[0]).toBe('2x2');
+  });
+
+  // The boards fe-calendar found showing a count alone, measured on main.
+  it.each([
+    {
+      name: "Fi's jobs at 1280x800 keeps the 2x2 it is placed at",
+      room: { natural: 4, space: 604, columns: 4, gap: 12, unit: 188, cell: 290, least: 200 },
+      sizes: ['2x1', '2x2', '2x2', '2x2', '2x2', '2x1'],
+      offers: [
+        ['2x1', '1x1', '2x2'],
+        ['2x1', '2x2', '1x2', '1x1'],
+        ['1x1', '2x1', '2x2'],
+        ['2x1', '1x1', '2x2'],
+        ['2x2', '2x3', '1x2', '1x3', '2x1'],
+        ['1x1', '2x1'],
+      ],
+      floors: { 2: 2 },
+      at: 2,
+      want: '2x2',
+    },
+    {
+      name: "Up for grabs at 1024x768, in the page's last row, moves on at 1x2",
+      room: { natural: 3, space: 544, columns: 4, gap: 12, unit: 188, cell: 226, least: 200 },
+      sizes: ['2x3', '2x1', '2x1', '1x1', '1x1', '1x1', '1x1', '1x1', '1x1', '4x1'],
+      offers: [
+        ['2x3', '2x2', '1x3', '3x3'],
+        ['2x2', '2x1', '2x3'],
+        ['2x1', '1x1', '2x2'],
+        ...Array.from({ length: 6 }, () => ['1x1', '1x2', '2x1']),
+        ['4x1', '3x1', '6x1', '2x1'],
+      ],
+      floors: { 0: 3, 4: 2 },
+      at: 4,
+      want: '1x2',
+    },
+  ])('a floor: $name', ({ room, sizes, offers, floors, at, want }) => {
+    const plan = planBoard({
+      room,
+      sizes: sizes as TileSize[],
+      offers: offers.map((each) => ({ sizes: each as TileSize[] })),
+      rows: 'fit',
+      floors,
+    });
+    expect(plan.sizes[at]).toBe(want);
   });
 
   it('a tile that would cross the page end never takes a larger size', () => {

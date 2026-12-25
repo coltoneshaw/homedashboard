@@ -651,11 +651,38 @@ export function planBoard({
 }
 
 /**
+How many pages of a plan hold a single tile.
+*/
+function lonePages(room: Room, plan: Plan): number {
+  const { page, count } = pagesOfPlan(room, plan, 'fit');
+  const held = Array.from({ length: count }, (_, at) => page.filter((each) => each === at).length);
+  return held.filter((tiles) => tiles === 1).length;
+}
+
+/**
+The next smaller size a tile offers, never a size kept for a parent and never
+below its floor.
+*/
+function stepDown(offer: Offer | undefined, size: TileSize, floor: number): TileSize | undefined {
+  return offer?.sizes
+    .filter(
+      (each) =>
+        !offer.lastSizes?.includes(each) &&
+        areaOf(each) < areaOf(size) &&
+        tileSpan(each).rows >= floor,
+    )
+    .toSorted((a, b) => areaOf(b) - areaOf(a))[0];
+}
+
+/**
 A tile with a floor (the rows its list needs to show even its first thing,
 by place) that its size does not reach takes the smallest size it offers
-that does, never a last size, where no other tile changes page (so the
-board keeps as many pages, and a tile grown taller never pushes another off
-the screen it was on). Otherwise it stays, and its list shows its count.
+that does, never a last size, in its place: no other tile is reordered. A
+size that keeps every other tile on its page comes first. Else, rather than
+leave a blank tile with a count, it may move itself and the tiles after it
+on, every tile whole, never a tile before it: and where that leaves a page
+of a single tile, the tiles after it step down, the last first, until none
+does. Otherwise it stays, and its list shows its count.
 */
 function withFloors(
   room: Room,
@@ -670,17 +697,45 @@ function withFloors(
     const offer = offers[at];
     if (!size || !offer || tileSpan(size).rows >= floor) continue;
     const before = pagesOfPlan(room, plan, 'fit');
-    const taller = offer.sizes
+    const lone = lonePages(room, plan);
+    const step = plan.order.indexOf(at);
+    const after = plan.order.slice(step + 1);
+    const tries = offer.sizes
       .filter((each) => tileSpan(each).rows >= floor && !offer.lastSizes?.includes(each))
       .toSorted((a, b) => areaOf(a) - areaOf(b))
-      .map((each): Plan => ({ order: plan.order, sizes: plan.sizes.with(at, each) }))
-      .find((tried) => {
-        const after = pagesOfPlan(room, tried, 'fit');
-        return (
-          after.count <= before.count &&
-          after.page.every((page, each) => each === at || page === before.page[each])
-        );
-      });
+      .map((each): Plan => ({ order: plan.order, sizes: plan.sizes.with(at, each) }));
+    const keeps = tries.find((tried) => {
+      const now = pagesOfPlan(room, tried, 'fit');
+      return (
+        now.count <= before.count &&
+        now.page.every((page, each) => each === at || page === before.page[each])
+      );
+    });
+    const isFair = (tried: Plan) =>
+      pagesOfPlan(room, tried, 'fit').page.every(
+        (page, each) =>
+          page >= 0 && (after.includes(each) || each === at || page === before.page[each]),
+      );
+    const movesOn = keeps
+      ? undefined
+      : tries
+          .map((tried) => {
+            // The tiles after it step down, the last first, while a page holds one tile.
+            let next = tried;
+            for (const each of after.toReversed()) {
+              if (lonePages(room, next) <= lone) break;
+              const smaller = stepDown(offers[each], next.sizes[each] ?? '1x1', floors[each] ?? 0);
+              const stepped = smaller && {
+                order: next.order,
+                sizes: next.sizes.with(each, smaller),
+              };
+              // Only a step that leaves fewer pages of one tile is kept.
+              if (stepped && lonePages(room, stepped) < lonePages(room, next)) next = stepped;
+            }
+            return next;
+          })
+          .find((tried) => isFair(tried) && lonePages(room, tried) <= lone);
+    const taller = keeps ?? movesOn;
     if (taller) plan = taller;
   }
   return plan;
