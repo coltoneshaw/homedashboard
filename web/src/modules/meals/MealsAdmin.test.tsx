@@ -100,8 +100,7 @@ describe('MealsAdmin', () => {
     expect(await screen.findByText('There can be at most 999 of one thing.')).toBeVisible();
   });
 
-  // What a finger presses is touch size: the counts and the Mealie link. (The pencil is a
-  // soft IconButton, whose own `vars` drop the size: a task for the shared part.)
+  // What a finger presses is touch size: the counts, the pencil and the Mealie link.
   it('draws what a finger presses at touch size', async () => {
     renderAdmin(mealsModule, 'meals', {
       api: {
@@ -119,6 +118,7 @@ describe('MealsAdmin', () => {
     await screen.findByRole('button', { name: 'Edit Pasta bake' });
     expect(styleOf('One less Lasagna')).toContain(touch);
     expect(styleOf('One more Lasagna')).toContain(touch);
+    expect(styleOf('Edit Pasta bake')).toContain(touch);
     expect(screen.getByRole('link', { name: 'Edit in Mealie' })).toHaveClass(/hit/);
   });
 });
