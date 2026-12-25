@@ -164,6 +164,10 @@ type GoalAmounts struct {
 	// miles" for a measure heading down, or the unit alone with no target.
 	// Left out only when there are no words.
 	Beside string `json:"beside,omitempty"`
+	// Next is a change of target that the window under way is not judged by
+	// yet, with the day it starts: "6 miles from next week". Left out with
+	// none waiting.
+	Next string `json:"next,omitempty"`
 }
 
 // GoalTrackCan is what may be done with one track.

@@ -3728,6 +3728,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "next": {
+            "type": "string"
+          },
           "remainingMilli": {
             "format": "int64",
             "type": "integer"
