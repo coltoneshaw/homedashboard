@@ -169,7 +169,7 @@ func (s *Service) addOne(ctx context.Context, byKind map[string]home.Saying, ite
 		}
 		fields[k] = v
 	}
-	summary, err := say.Add(kit.InModule(ctx, say.Module), fields)
+	summary, err := kit.AddSaid(ctx, say, fields)
 	if err != nil {
 		res.Message = refusal(err)
 		if res.Message == sayFailed {

@@ -34,6 +34,11 @@ func (s stand) Sayings() []home.Saying {
 					return "", err
 				}
 				kit.Logs(ctx, kit.LogLine{PersonID: who, Kind: "given", Title: "Given " + fields["title"]})
+				// A check after the line is logged: the item is refused and
+				// the line must not stay.
+				if fields["title"] == "Fail late" {
+					return "", kit.Refuse("That one cannot be added.")
+				}
 				return fields["title"], nil
 			}
 			if fields["name"] == "" {
@@ -139,6 +144,7 @@ func TestKeptItemsAreAddedByTheirOwnModulesAndOnlyWhatSucceededIsTold(t *testing
 		wire.VoiceSaid{Kind: "todo", Fields: map[string]string{"title": "Pay the bill", "personId": strconv.FormatInt(alex.ID, 10)}},
 		wire.VoiceSaid{Kind: "todo", Fields: map[string]string{"title": "Make the bed", "personId": strconv.FormatInt(wren.ID, 10)}},
 		wire.VoiceSaid{Kind: "grocery", Fields: map[string]string{"name": ""}},
+		wire.VoiceSaid{Kind: "todo", Fields: map[string]string{"title": "Fail late", "personId": strconv.FormatInt(wren.ID, 10)}},
 	)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	got := apitest.Decode[wire.VoiceConfirmed](t, resp).Results
@@ -146,7 +152,7 @@ func TestKeptItemsAreAddedByTheirOwnModulesAndOnlyWhatSucceededIsTold(t *testing
 	for i := range got {
 		done[i] = got[i].IsDone
 	}
-	if !slices.Equal(done, []bool{true, false, true, false}) {
+	if !slices.Equal(done, []bool{true, false, true, false, false}) {
 		t.Fatalf("results: %+v", got)
 	}
 	if got[0].Message != "milk" || got[2].Message != "Make the bed" || got[3].Message != "Give the item a name." || got[1].Message == "" {

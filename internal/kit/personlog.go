@@ -54,9 +54,6 @@ type logLines struct {
 	mu      sync.Mutex
 	module  string
 	entries []store.PersonLogEntry
-	// root is the write's own lines when this is InModule's copy: what a copy
-	// logs is kept there, under the module the copy names.
-	root *logLines
 }
 
 type logLinesKey struct{}
@@ -73,21 +70,33 @@ func WithLogLines(ctx context.Context, module string) (with context.Context, lin
 	}
 }
 
-// InModule returns a context in which what is logged is the module's: the
-// entries it adds belong to this module and not to the one whose operation is
-// running. Talk uses it to run another module's own add, so the person's log
-// says the module that did the adding. What is logged still waits for the
-// write to succeed, with the rest of its lines.
-func InModule(ctx context.Context, module string) context.Context {
-	l, ok := ctx.Value(logLinesKey{}).(*logLines)
+// AddSaid runs a saying's own Add (home.Sayable) for Talk and nobody else: a
+// source test fails on a call from any package but internal/voice. It exists
+// so what Add logs is the saying's module's, named by the registry on the
+// Saying and never by a caller, and so those lines are the write's only if the
+// Add succeeds. The lines go in a copy, and are merged into the write's own
+// lines when Add returns without an error; an Add that logged and then failed
+// leaves no entry, though the write itself (Talk's confirm) answers 200 with a
+// result for each item. It is not a way for a module to act as another one:
+// the ErrNotYours guard of Show and Forget reads the module from the same
+// value, which is why nothing else may swap it.
+func AddSaid(ctx context.Context, say home.Saying, fields map[string]string) (summary string, err error) {
+	parent, ok := ctx.Value(logLinesKey{}).(*logLines)
 	if !ok {
-		return ctx
+		return say.Add(ctx, fields)
 	}
-	root := l
-	if l.root != nil {
-		root = l.root
+	own := &logLines{module: say.Module}
+	summary, err = say.Add(context.WithValue(ctx, logLinesKey{}, own), fields)
+	if err != nil {
+		return "", err
 	}
-	return context.WithValue(ctx, logLinesKey{}, &logLines{module: module, root: root})
+	own.mu.Lock()
+	lines := own.entries
+	own.mu.Unlock()
+	parent.mu.Lock()
+	defer parent.mu.Unlock()
+	parent.entries = append(parent.entries, lines...)
+	return summary, nil
 }
 
 // Logs adds an entry to a person's log for this write. The platform writes
@@ -105,9 +114,6 @@ func Logs(ctx context.Context, line LogLine) {
 		return
 	}
 	e := entryOf(line, l.module)
-	if l.root != nil {
-		l = l.root
-	}
 	if id, ok := Actor(ctx); ok {
 		e.ActorID = &id
 	}
