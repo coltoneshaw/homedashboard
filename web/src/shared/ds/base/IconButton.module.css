@@ -46,7 +46,7 @@ sits on.
   min-height: var(--float-drawn);
   border: var(--wall-hairline) solid color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
   border-radius: var(--wall-round);
-  background: color-mix(in srgb, var(--mantine-color-body) 74%, transparent);
+  background: color-mix(in srgb, var(--mantine-color-body) 90%, transparent);
   backdrop-filter: blur(var(--wall-glass-blur)) saturate(1.4);
   box-shadow: var(--wall-soft-float);
   overflow: visible;
@@ -69,8 +69,8 @@ sits on.
   outline-offset: var(--wall-pick-ring);
 }
 
+/* Off, a float keeps its glass (what is under it never shows through); its mark is what fades. */
 .float:disabled,
 .float[data-disabled] {
-  background: color-mix(in srgb, var(--mantine-color-body) 50%, transparent);
-  opacity: 0.5;
+  color: color-mix(in srgb, var(--mantine-color-text) 40%, transparent);
 }
