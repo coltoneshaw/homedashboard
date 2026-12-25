@@ -241,7 +241,11 @@ describe('Family', () => {
     expect(screen.getByText('Name', { selector: 'label' }).closest('div')).toContainElement(said);
   });
 
-  it.each([
+  it.each<{
+    case: string;
+    add: () => Response | ReturnType<typeof personDetail>;
+    savePin: () => Response | undefined;
+  }>([
     {
       case: 'a person added',
       add: () => personDetail({ id: 2, name: 'Jo' }),
