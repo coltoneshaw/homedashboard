@@ -400,7 +400,7 @@ func TestATripIsOnTheCalendar(t *testing.T) {
 		t.Fatalf("trips on the calendar: %+v", trips)
 	}
 	fi, family := trips[0], trips[1]
-	if fi.Title != "Away" || !fi.IsAllDay || fi.IsFamily || !slices.Equal(fi.PersonIDs, []int64{w.fiID}) || fi.TimeLabel != "All day" {
+	if fi.Title != "Away" || !fi.IsAllDay || fi.IsFamily || !slices.Equal(fi.PersonIDs, []int64{w.fiID}) || fi.TimeLabel != "All day" || fi.StartLabel != "All day" {
 		t.Fatalf("Fi's trip = %+v", fi)
 	}
 	// Three days, midnight to midnight where the household lives.

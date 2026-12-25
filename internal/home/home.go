@@ -250,6 +250,9 @@ type Event struct {
 	Kind      string
 	DayLabel  string
 	TimeLabel string
+	// StartLabel is when it starts, in words: the first half of TimeLabel,
+	// or "All day".
+	StartLabel string
 	// Sources are the calendars the event is on, by person then feed. Empty
 	// for a date another feature contributes.
 	Sources []EventFeed

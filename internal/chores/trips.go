@@ -195,7 +195,7 @@ func (s *Service) Dates(ctx context.Context, from, to dates.Date, viewer auth.Pr
 			ID: fmt.Sprintf("trip-%d", t.ID), Title: title,
 			Start: t.FirstDay.Start(local.Loc), End: t.LastDay.AddDays(1).Start(local.Loc),
 			AllDay: true, Family: t.PersonID == nil, ShowInWeek: true, Display: "normal", Kind: "travel",
-			PersonIDs: people, DayLabel: label, TimeLabel: "All day",
+			PersonIDs: people, DayLabel: label, TimeLabel: "All day", StartLabel: "All day",
 		})
 	}
 	return out, nil
