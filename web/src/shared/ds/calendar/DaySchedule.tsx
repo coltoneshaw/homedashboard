@@ -473,7 +473,7 @@ export function DaySchedule({
       isScrolling && now !== undefined ? Math.max(0, ((now - fromHour * 60) / 60 - 1) * hour) : 0;
     readBelow();
     // Again whenever the box, the day or what sits over the hours (the count) may have changed.
-  }, [hours, hour, signature, now, fromHour, ways, room]);
+  }, [hours, hour, signature, now, fromHour, ways, room, readBelow]);
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return;
