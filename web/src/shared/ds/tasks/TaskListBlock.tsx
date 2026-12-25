@@ -85,7 +85,8 @@ function detailOf(task: ListTask): { detail?: string; isDetailUrgent?: boolean }
 /**
 A short list of things for whoever gets to them. "Get ahead" is prep for a
 coming day. "Up for grabs" is jobs with no owner: ticking one asks who did
-it, and they take the credit.
+it, and they take the credit. A short tile draws each row on one line (its
+title and stars, no second line) before it leaves one out.
 */
 export function TaskListBlock({
   kind,
@@ -119,8 +120,9 @@ export function TaskListBlock({
           .map((task) => `${task.detail ?? task.due ?? ''}${task.isLocked ? ':locked' : ''}`)
           .join('|')}
         {...(onOpen ? { onMore: onOpen } : {})}
+        levels={2}
       >
-        {(task) => (
+        {(task, level) => (
           <TickRow
             label={task.title}
             says={taskSays(task)}
@@ -129,7 +131,7 @@ export function TaskListBlock({
               onToggle(task.id, isDone);
             }}
             {...(task.isLocked && { isLocked: true })}
-            {...detailOf(task)}
+            {...(level === 0 ? detailOf(task) : {})}
             {...(task.stars
               ? {
                   aside: <Badge tone={task.isDone ? 'plain' : 'family'}>{`${task.stars} ★`}</Badge>,

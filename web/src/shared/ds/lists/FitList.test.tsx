@@ -370,6 +370,39 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show all 3 jobs up for grabs' }));
     expect(onOpen).toHaveBeenCalledOnce();
   });
+
+  // A short Up for grabs tile draws its jobs on one line (no due line) before
+  // it leaves one out: a row with its due line is two rows tall here.
+  it.each([
+    { name: 'roomy', room: 400, count: 3, isDue: true, words: null },
+    { name: 'one line each', room: 3 * row, count: 3, isDue: false, words: null },
+    { name: 'one line and more', room: twoRows, count: 2, isDue: false, words: '+1 more' },
+  ])('Up for grabs, $name: $count jobs', ({ room, count, isDue, words }) => {
+    layout(room);
+    const due = 'Due Friday';
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    const base = spy.getMockImplementation();
+    spy.mockImplementation(function (this: HTMLElement) {
+      const parent = this.parentElement;
+      if (parent && this.getAttribute('role') === 'listitem') {
+        const height = this.textContent.includes(due) ? 2 * row : row;
+        const top = [...parent.children].indexOf(this) * height;
+        return { top, bottom: top + height, height } as DOMRect;
+      }
+      return base ? base.call(this) : ({ top: 0, bottom: 0, height: 0 } as DOMRect);
+    });
+    renderUi(
+      <TaskListBlock
+        kind="grabs"
+        tasks={lists.grabs.map((title) => ({ id: title, title, isDone: false, stars: 1, due }))}
+        onToggle={vi.fn()}
+      />,
+    );
+    for (const title of lists.grabs.slice(0, count)) expect(screen.getByText(title)).toBeVisible();
+    expect(screen.queryAllByText(due)).toHaveLength(isDue ? count : 0);
+    if (words) expect(screen.getByText(words)).toBeVisible();
+    else expect(screen.queryByText(/more$/)).toBeNull();
+  });
 });
 
 describe('a tile on a board fades out at its foot when what is in it is taller', () => {
