@@ -50,6 +50,11 @@ services:
       - path: ${APP_ENV_FILE:-./app.env}
         required: false
     environment:
+      # A direct connection to Postgres, never a transaction-mode pooler
+      # (PgBouncer in transaction mode and the like): the server holds
+      # connections of its own for locks and for listening, and a pooler that
+      # hands a connection to someone else between statements silently breaks
+      # both.
       DATABASE_URL: postgres://homedashboard:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/homedashboard?sslmode=disable
       # A deployment migrates on start; the dev loop never does (see the
       # Makefile's `dev` target).
