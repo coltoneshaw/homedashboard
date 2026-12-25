@@ -67,10 +67,11 @@ the words keep the width of the row and wrap whole.
   min-width: 0;
 }
 
-@container (max-width: 15em) {
+@container (max-width: 10em) {
   /* Doubled: the group's own wrap rule (and its nowrap prop) comes from a sheet of the same weight. */
   .inner.inner {
     flex-wrap: wrap;
+    row-gap: 0;
   }
 
   .words.words {
@@ -81,7 +82,9 @@ the words keep the width of the row and wrap whole.
   .inner > :not(.words):not(:first-child) {
     margin-left: auto;
   }
+}
 
+@container (max-width: 15em) {
   /*
   With a star or a lock under the words, a plain detail line steps out of sight
   (an urgent one, in coral, stays: it is the word that needs attention)
