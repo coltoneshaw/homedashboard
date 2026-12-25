@@ -1,6 +1,8 @@
 import { DEFAULT_THEME } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import type { MantineTheme } from '@mantine/core';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { wallVariables } from './wallVariables';
 import { presetOfLook } from './customPreset';
 import { lookColors, shadesOf } from './lookColors';
@@ -170,6 +172,52 @@ describe('the family dot', () => {
     // The fill is the family's yellow: on a dark tile it shows by itself too.
     if (scheme === 'dark') {
       expect(contrast(fill(preset.accent), surfaces.dark.surface)).toBeGreaterThanOrEqual(MARK);
+    }
+  });
+});
+
+describe('the bars of a history', () => {
+  // A past bar is the text color mixed into the tile, and its height is the
+  // number, so it holds 3:1 against every tile it can stand on, in each scheme:
+  // the plain tile, a person's color and the family's yellow. The zero line is
+  // the same fill. The latest bar is the active color and stays louder.
+  const MARK = 3;
+  const barStyles = readFileSync(
+    join(process.cwd(), 'src/shared/ds/progress/ValueBars.module.css'),
+    'utf8',
+  );
+  const share = Number(/color-mix\(in srgb, currentcolor (\d+)%/.exec(barStyles)?.[1]);
+
+  function mixed(text: string, behind: string): string {
+    const part = (at: number) => {
+      const one = Number.parseInt(text.slice(at, at + 2), 16);
+      const two = Number.parseInt(behind.slice(at, at + 2), 16);
+      return Math.round((one * share + two * (100 - share)) / 100)
+        .toString(16)
+        .padStart(2, '0');
+    };
+    return `#${part(1)}${part(3)}${part(5)}`;
+  }
+
+  it('is a share of the text color the stylesheet states', () => {
+    expect(share).toBeGreaterThan(0);
+  });
+
+  it.each(
+    checked.flatMap((preset) =>
+      (['light', 'dark'] as const).map((scheme) => [preset.name, scheme, preset] as const),
+    ),
+  )('%s: past bars and the zero line show on every tile in %s', (_name, scheme, preset) => {
+    // The bar mixes the tile's own text color: the scheme's on the plain tile, the ink on a color.
+    const { text, surface } = surfaces[scheme];
+    const tiles = [
+      [text, surface],
+      ...[fill(preset.accent), ...personColours.map((color) => color.value)].map(
+        (tile) => [surfaces.onFill, tile] as const,
+      ),
+    ] as const;
+    for (const [ink, tile] of tiles) {
+      expect(contrast(mixed(ink, tile), tile)).toBeGreaterThanOrEqual(MARK);
     }
   });
 });

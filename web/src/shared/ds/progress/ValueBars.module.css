@@ -43,8 +43,8 @@
   flex: 1;
   box-sizing: border-box;
   height: var(--bar-height);
-  /* Past bars are the quiet tone of an empty track (a share of the text color); the latest is the active color and carries a cap in the text color, so it stands out without its color. */
-  background: color-mix(in srgb, var(--wall-text) 18%, transparent);
+  /* Past bars are a mid gray, a share of the tile's own text color that holds 3:1 on every tile (presets.test.ts), since a bar's height is the number; the latest is the active color and carries a cap in the text color, so it stands out without its color. */
+  background: color-mix(in srgb, currentcolor 55%, transparent);
   border: none;
   border-radius: var(--mantine-radius-xs) var(--mantine-radius-xs) 0 0;
 
