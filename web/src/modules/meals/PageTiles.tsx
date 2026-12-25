@@ -10,7 +10,7 @@ import {
   useShouldShowParentButtons,
 } from '@/shared/board';
 import type { Day } from '@/lib/dates';
-import { weekdayShortDay } from '@/lib/dates';
+import { isDay, weekdayName, weekdayShortDay } from '@/lib/dates';
 import { QueryState } from '@/shared/ui/QueryState';
 import {
   Callout,
@@ -83,6 +83,7 @@ export function DinnerCardsTile() {
             >
               {days.map((day) => {
                 const words = weekdayShortDay(day.date);
+                const dayName = isDay(day.date) ? weekdayName(day.date) : words;
                 const onChange = change(day.date);
                 if (!day.planned) {
                   return (
@@ -90,6 +91,7 @@ export function DinnerCardsTile() {
                       key={day.date}
                       day={words}
                       isPast={day.date < today}
+                      says={`${dayName}: nothing is planned${day.date < today ? '' : ' yet'}.`}
                       {...(onChange && { onPick: onChange })}
                     />
                   );
@@ -101,6 +103,7 @@ export function DinnerCardsTile() {
                     day={words}
                     isToday={day.date === today}
                     meal={meal}
+                    says={`On ${dayName}, dinner is ${meal.title}.`}
                     {...(onChange && { onChange })}
                     onPrepToggle={(index) => {
                       const step = meal.prep[index];

@@ -1,5 +1,7 @@
 import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
 import { Button } from '../base/Button';
+import { ReadWords } from '../base/Reading';
+import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { Tile } from '../layout/Tile';
@@ -61,6 +63,10 @@ interface MealCardProperties {
   */
   onChange?: () => void;
   onPrepToggle?: (index: number, isDone: boolean) => void;
+  /**
+  What reading mode says for the card ("On Tuesday, dinner is pasta."). Left out, no speaker.
+  */
+  says?: string;
 }
 
 /**
@@ -82,7 +88,9 @@ export function MealCard({
   onPick,
   onChange,
   onPrepToggle,
+  says,
 }: MealCardProperties) {
+  const reading = useReading();
   if (!meal) {
     return (
       <Tile tone="plain">
@@ -94,7 +102,9 @@ export function MealCard({
             <MealPicture title="" />
           </Box>
           <Text tone="quiet" className={pick(classes, 'words')}>
-            {isPast ? 'Nothing was planned' : 'Not planned yet'}
+            <ReadWords says={says} name={`${day}: nothing planned`}>
+              {isPast ? 'Nothing was planned' : 'Not planned yet'}
+            </ReadWords>
           </Text>
           {onPick ? (
             <Group className={pick(classes, 'meta')}>
@@ -110,7 +120,9 @@ export function MealCard({
   const words = (
     <Stack gap={0}>
       <Title order={4} lineClamp={3} isWholeOnTap>
-        {meal.title}
+        <ReadWords says={says} name={`${day}: ${meal.title}`}>
+          {meal.title}
+        </ReadWords>
       </Title>
       {meal.sides && meal.sides.length > 0 ? (
         <Text size="sm">with {meal.sides.join(', ')}</Text>
@@ -139,6 +151,9 @@ export function MealCard({
         <Box className={pick(classes, 'words')}>
           {onOpen ? (
             <UnstyledButton
+              // Read on: the words read, so the open button is a div around them (a button inside
+              // a button is not allowed); it is drawn the same.
+              {...(isReadable(reading, says) && { component: 'div' })}
               aria-label={`Open ${meal.title}`}
               onClick={onOpen}
               className={pick(classes, 'open')}
