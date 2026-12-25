@@ -62,12 +62,18 @@ the words keep the width of the row and wrap whole.
   container-type: inline-size;
 }
 
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
 @container (max-width: 15em) {
-  .inner {
+  /* Doubled: the group's own wrap rule (and its nowrap prop) comes from a sheet of the same weight. */
+  .inner.inner {
     flex-wrap: wrap;
   }
 
-  .words {
+  .words.words {
     flex: 1 1 calc(100% - 3em);
     min-width: 0;
   }

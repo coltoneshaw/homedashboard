@@ -82,7 +82,7 @@ export function DinnerBlock({
   onPlan,
 }: DinnerBlockProperties) {
   // When the tile is too short, it gives up whole things, not lines: first the
-  // button (the tile opens the recipe too), then the name steps down a size.
+  // button (the tile opens the recipe too), then the name steps down a size, then the gaps close.
   const { ref: columnReference, level } = useDropsWhenCut<HTMLDivElement>(
     [
       title,
@@ -96,10 +96,12 @@ export function DinnerBlock({
           `${step.note}|${step.atTime ?? ''}|${String(step.isDone)}|${String(step.isLocked)}`,
       ),
     ].join('/'),
-    2,
+    3,
   );
   const isButtonShown = level < 1;
   const isNameSmall = level >= 2;
+  // Last, the gaps between the parts close up: a few pixels, for a marks row that wraps.
+  const gap = level >= 3 ? 'xs' : 'sm';
   // What there is room for beside the name: the sides, then the facts.
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
@@ -134,7 +136,7 @@ export function DinnerBlock({
             <MealPicture title={photo?.alt ?? title} {...(photo ? { src: photo.src } : {})} />
           </Box>
         ) : null}
-        <Stack gap="sm" flex={1} mih={0} miw={0} ref={columnReference}>
+        <Stack gap={gap} flex={1} mih={0} miw={0} ref={columnReference}>
           <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
             <Title
               order={2}

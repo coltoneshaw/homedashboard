@@ -16,6 +16,16 @@ describe('TickRow', () => {
     );
   });
 
+  // Wash the car at 1024x600: the words had 13 px. The group's nowrap prop and the stack's inline
+  // flex beat a plain class, so the narrow rule is doubled and the flex is the sheet's, not inline.
+  it('wraps its star under the words in a narrow row, over the group and the stack', () => {
+    const sheet = readFileSync(`${import.meta.dirname}/TickRow.module.css`, 'utf8');
+    expect(sheet).toMatch(/\.inner\.inner \{\s*flex-wrap: wrap;/);
+    expect(sheet).toMatch(/\.words\.words \{\s*flex: 1 1 calc\(100% - 3em\);/);
+    const source = readFileSync(`${import.meta.dirname}/TickRow.tsx`, 'utf8');
+    expect(source).not.toMatch(/<Stack[^>]*flex=/);
+  });
+
   // jsdom cannot run the container query, so what it can see is which detail carries the class
   // the narrow rule hides: a plain one does, an urgent one (late, in coral) does not.
   it.each([
