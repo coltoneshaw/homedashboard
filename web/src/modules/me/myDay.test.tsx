@@ -23,7 +23,7 @@ function show(
   items: DayItem[],
   options: { isMore?: boolean; personId?: number; day?: () => Response } = {},
 ) {
-  const { isMore = false, personId = 3, day } = options;
+  const { isMore = false, personId = 2, day } = options;
   const asked: string[] = [];
   renderModule(meModule, {
     at: `/me/${String(personId)}`,
@@ -115,13 +115,13 @@ describe('My day', () => {
   it.each([
     {
       name: 'a dinner the person cooks',
-      item: { isCook: true, cookPersonId: 3 },
+      item: { isCook: true, cookPersonId: 2 },
       says: 'You cook',
     },
     {
       name: 'a dinner someone else cooks',
-      item: { isCook: false, cookPersonId: 2 },
-      says: 'Jo cooks',
+      item: { isCook: false, cookPersonId: 1 },
+      says: 'Alex cooks',
     },
   ])('says who cooks for $name', async ({ item, says }) => {
     // A dinner has no end.
@@ -220,7 +220,7 @@ describe("What's next", () => {
       when: 'Nothing else on the calendar',
     },
   ])('shows $name', async ({ items, title, when }) => {
-    show(items);
+    show(items, { personId: 3 });
     expect(await screen.findByRole('heading', { name: title })).toBeVisible();
     expect(screen.getByRole('heading', { name: when })).toBeVisible();
   });

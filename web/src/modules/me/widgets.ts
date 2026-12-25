@@ -77,7 +77,7 @@ explained. Its sheet is the whole list.
 export const todoWidget = defineWidget({
   id: 'me.todos',
   name: 'To do',
-  sizes: ['2x1', '2x2', '1x2', '1x1'],
+  sizes: ['2x1', '2x2', '2x3', '1x2', '1x1'],
   isPersonal: true,
   parse: noSettings,
   Component: TodoTile,
