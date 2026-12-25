@@ -107,7 +107,7 @@ export const logWidget = defineWidget({
 export const peopleWidget = defineWidget({
   id: PEOPLE_TILE,
   name: 'Workouts',
-  sizes: ['2x1'],
+  sizes: ['2x1', '6x2'],
   parse: noSettings,
   reads,
   Component: PeopleTile,

@@ -21,13 +21,14 @@ three), then the log, with Week, Done and the Lifts bars, in that order, in the
 places a lift would take. Every
 tile beside Next is a half row (2x1), so a parent's tiles fill whole rows at
 six columns (two rows) and at four (three). A reader sent nobody starts with
-the one tile that says there is more for the parents.
+the people tile at its wide size (6x2), which fills the row at every width and
+says whose screen this is.
 */
 export function startBoard(
   week: FitnessWeek,
   lifts: readonly FitnessStrength[],
 ): readonly Placement[] {
-  if (week.people.length === 0) return [{ id: PEOPLE_TILE, widget: PEOPLE_TILE, size: '2x1' }];
+  if (week.people.length === 0) return [{ id: PEOPLE_TILE, widget: PEOPLE_TILE, size: '6x2' }];
   const tile = (widget: string, size: Placement['size'], personId: number): Placement => ({
     id: `${widget}:${String(personId)}`,
     widget,

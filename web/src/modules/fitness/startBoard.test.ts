@@ -105,8 +105,8 @@ describe('the starting Fitness board', () => {
   });
 
   it('starts a reader sent nobody with the one tile', () => {
-    expect(startBoard(fitnessWeek({ people: [] }), four).map((tile) => tile.id)).toEqual([
-      'fitness.people',
-    ]);
+    expect(
+      startBoard(fitnessWeek({ people: [] }), four).map((tile) => `${tile.id} ${tile.size}`),
+    ).toEqual(['fitness.people 6x2']);
   });
 });
