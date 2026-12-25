@@ -10480,6 +10480,18 @@
             ],
             "type": "string"
           },
+          "onboardingPending": {
+            "type": "boolean"
+          },
+          "onboardingStep": {
+            "enum": [
+              "household",
+              "family",
+              "screen",
+              "done"
+            ],
+            "type": "string"
+          },
           "personId": {
             "format": "int64",
             "type": "integer"
@@ -10706,6 +10718,15 @@
               "null"
             ]
           },
+          "onboardingStep": {
+            "enum": [
+              "household",
+              "family",
+              "screen",
+              "done"
+            ],
+            "type": "string"
+          },
           "resetWeekday": {
             "format": "int64",
             "maximum": 7,
@@ -10760,6 +10781,10 @@
           "deviceName": {
             "maxLength": 60,
             "minLength": 1,
+            "type": "string"
+          },
+          "householdName": {
+            "maxLength": 200,
             "type": "string"
           },
           "kind": {

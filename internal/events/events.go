@@ -49,9 +49,13 @@ type Event struct {
 	// Non-nil is the mark, and an empty list is for parents alone. A webhook
 	// still gets it.
 	People []int64
+	// Subject names what the event is about when its type needs one: an
+	// integration's key. It is short and holds no secret, so it crosses to
+	// the other copies with the event. Empty for most events.
+	Subject string
 	// Remote is set by the bridge on an event another copy published, which
-	// this copy's sinks and streams hear without its Data. A sink or a test
-	// that counts only its own copy's events skips these.
+	// this copy's sinks hear without its Data. A sink that acts on its own
+	// copy's events only skips these.
 	Remote bool
 }
 

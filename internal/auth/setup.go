@@ -393,6 +393,9 @@ type SetupInput struct {
 	// Timezone is the household's zone; empty keeps the default. Used only
 	// when no parent has a PIN.
 	Timezone string
+	// HouseholdName is the household's name, already cleaned by the caller;
+	// empty leaves it unset. Used only when no parent has a PIN.
+	HouseholdName string
 	// PIN is the new parent's PIN, or an existing parent's.
 	PIN string
 	// DeviceName and DeviceKind describe this browser.
@@ -545,6 +548,15 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		out.Person = person
 		if existing == nil && in.Timezone != "" {
 			if err := s.db.SettingsSetTimezoneTx(ctx, tx, in.Timezone); err != nil {
+				return err
+			}
+		}
+		if existing == nil {
+			step := store.OnboardingHousehold
+			if in.HouseholdName != "" {
+				step = store.OnboardingFamily
+			}
+			if err := s.db.SettingsSetupTx(ctx, tx, in.HouseholdName, step); err != nil {
 				return err
 			}
 		}

@@ -4932,6 +4932,16 @@ export interface Session {
    */
   householdName?: string;
   /**
+   * OnboardingStep is where first-time setup stands: household, family,
+   * screen or done. Sent to a parent's session only.
+   */
+  onboardingStep?: 'household' | 'family' | 'screen' | 'done';
+  /**
+   * OnboardingPending is true while the step is not done. A parent's
+   * session only.
+   */
+  onboardingPending?: boolean;
+  /**
    * IdleSeconds is how long this device waits before going home: its own
    * value, or the household's.
    */
@@ -5043,6 +5053,11 @@ export interface SettingsInput {
    */
   householdName?: string;
   /**
+   * OnboardingStep moves first-time setup: among household, family and
+   * screen either way, and to done, which is final.
+   */
+  onboardingStep?: 'household' | 'family' | 'screen' | 'done';
+  /**
    * ClearPlace removes the stored place. It cannot be sent with a place.
    */
   clearPlace?: boolean;
@@ -5101,6 +5116,13 @@ export interface SetupInput {
    * default stays. Ignored when a parent already exists.
    */
   timezone?: string;
+  /**
+   * HouseholdName is what the household is called, cleaned as for PUT
+   * /settings. Sent when firstParent is new; ignored otherwise, so a screen
+   * joining a household never renames it. Over 40 characters or with no
+   * letter or digit is a 422, answered before the code is looked at.
+   */
+  householdName?: string;
   /**
    * PIN is the new parent's PIN when firstParent is new, or an existing
    * parent's PIN when it is existing.

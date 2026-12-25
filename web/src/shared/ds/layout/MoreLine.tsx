@@ -20,6 +20,11 @@ interface MoreLineProperties {
   */
   noun?: string;
   /**
+  The noun for one, with `noun`: "dinner" beside "dinners". Left out, a list of
+  one reads "1 dinners", so give it wherever a list can hold a single row.
+  */
+  singular?: string;
+  /**
   How many there are in all, with `noun`.
   */
   total?: number;
@@ -30,8 +35,15 @@ The last place in a list that did not all fit: how many were left out.
 It is always drawn when something is left out; with `onOpen` it is a button
 to what holds the rest, as tall as a finger needs when it has a `noun`.
 */
-export function MoreLine({ count, onOpen, noun, total: all = count }: MoreLineProperties) {
-  const words = noun && count >= all ? `${String(all)} ${noun}` : `+${String(count)} more`;
+export function MoreLine({
+  count,
+  onOpen,
+  noun,
+  singular,
+  total: all = count,
+}: MoreLineProperties) {
+  const named = all === 1 && singular ? singular : noun;
+  const words = noun && count >= all ? `${String(all)} ${named ?? noun}` : `+${String(count)} more`;
   const line = (
     <Panel kind="lane" radius="sm" px="sm" py="calc(var(--mantine-spacing-xs) / 4)">
       <Text size="sm" tone="quiet">
@@ -46,7 +58,10 @@ export function MoreLine({ count, onOpen, noun, total: all = count }: MoreLinePr
       // A list that says what it holds (FitList) draws its line after its rows, where it has a
       // finger's height; a list that keeps the line inside its own rows keeps it one line tall.
       {...(noun
-        ? { className: pick(classes, 'button'), 'aria-label': `Show all ${String(all)} ${noun}` }
+        ? {
+            className: pick(classes, 'button'),
+            'aria-label': `Show all ${String(all)} ${named ?? noun}`,
+          }
         : {})}
     >
       {line}

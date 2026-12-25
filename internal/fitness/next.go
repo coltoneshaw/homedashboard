@@ -26,6 +26,7 @@ const maxTenthPounds = 30000
 // liftSession is what one workout did of one exercise: its sets, in order.
 type liftSession struct {
 	Day  dates.Date
+	Name string // the exercise as that session typed it
 	Sets []set
 }
 
@@ -101,15 +102,14 @@ func stepFor(exercise string) int {
 	return stepDefault
 }
 
-// before is the sessions of a day earlier than day, and the last of them.
-func before(sessions []liftSession, day dates.Date) (earlier []liftSession, last *liftSession) {
-	for i := range sessions {
-		if sessions[i].Day.Before(day) {
-			earlier = sessions[:i+1]
-			last = &sessions[i]
-		}
+// lastSession is the last session of a lift, from sessions oldest first: the
+// latest workout that has it. It is the one definition of "the last session":
+// the next weight, lastTenthPounds and the strength answer all read it.
+func lastSession(sessions []liftSession) *liftSession {
+	if len(sessions) == 0 {
+		return nil
 	}
-	return earlier, last
+	return &sessions[len(sessions)-1]
 }
 
 // recentOf is the last five sessions, oldest first, each its day and its
@@ -138,9 +138,11 @@ type sessionRow struct {
 	Set      set
 }
 
-// listLiftSessions reads the sets of everyone, or one person, and groups
-// them into sessions: one per workout and exercise, oldest first.
-func listLiftSessions(ctx context.Context, q store.Querier, personID *int64) (sessionsByLift, error) {
+// listLiftSessions reads the last `keep` sessions of each exercise of the
+// people asked for, each a workout's sets of one exercise, oldest first. With
+// before, only workouts of an earlier day. The bound is in the query, so a
+// household's whole history is never read for it.
+func listLiftSessions(ctx context.Context, q store.Querier, people []int64, before *dates.Date, keep int) (sessionsByLift, error) {
 	rows, err := store.QueryAll(ctx, q, "list fitness lift sessions", func(row store.Row) (sessionRow, error) {
 		var r sessionRow
 		var reps, seconds *int
@@ -148,30 +150,38 @@ func listLiftSessions(ctx context.Context, q store.Querier, personID *int64) (se
 		r.Set.Reps, r.Set.Seconds = deref(reps), deref(seconds)
 		return r, err
 	}, `
-		SELECT w.person_id, w.id, w.day, s.lift, s.reps, s.seconds, s.tenth_lb
-		FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
-		WHERE ($1::bigint IS NULL OR w.person_id = $1)
-		ORDER BY w.person_id, w.day, w.id, lower(s.lift), s.lift_order, s.set_no`, personID)
+		SELECT person_id, workout_id, day, lift, reps, seconds, tenth_lb FROM (
+			SELECT w.person_id, w.id AS workout_id, w.day, s.lift, s.reps, s.seconds, s.tenth_lb, s.lift_order, s.set_no,
+				DENSE_RANK() OVER (PARTITION BY w.person_id, s.lift ORDER BY w.day DESC, w.id DESC) AS recency
+			FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
+			WHERE w.person_id = ANY($1) AND ($2::date IS NULL OR w.day < $2)
+		) ranked
+		WHERE recency <= $3
+		ORDER BY person_id, day, workout_id, lift, lift_order, set_no`, people, before, keep)
 	if err != nil {
 		return nil, err
 	}
 	out := sessionsByLift{}
-	lastWorkout := map[string]int64{}
+	type key struct {
+		person  int64
+		lift    string
+		workout int64
+	}
+	var prev key
 	for _, r := range rows {
 		byLift := out[r.PersonID]
 		if byLift == nil {
 			byLift = map[string][]liftSession{}
 			out[r.PersonID] = byLift
 		}
-		key := liftKey(r.Lift)
-		list := byLift[key]
-		id := lastWorkout[fmt.Sprintf("%d/%s", r.PersonID, key)]
-		if id != r.Workout || len(list) == 0 {
-			list = append(list, liftSession{Day: r.Day})
-			lastWorkout[fmt.Sprintf("%d/%s", r.PersonID, key)] = r.Workout
+		lk := liftKey(r.Lift)
+		list := byLift[lk]
+		if k := (key{r.PersonID, lk, r.Workout}); len(list) == 0 || k != prev {
+			list = append(list, liftSession{Day: r.Day, Name: r.Lift})
 		}
+		prev = key{r.PersonID, lk, r.Workout}
 		list[len(list)-1].Sets = append(list[len(list)-1].Sets, r.Set)
-		byLift[key] = list
+		byLift[lk] = list
 	}
 	return out, nil
 }
@@ -262,13 +272,13 @@ func (s *Service) next(ctx context.Context, in *nextInput) (*nextOutput, error) 
 		out.RegularID, out.Name, out.HundredthMiles = regularID, r.Name, r.HundredthMiles
 	}
 	if reg != nil && reg.Kind == kindLift {
-		sessions, err := listLiftSessions(ctx, s.deps.DB, &in.PersonID)
+		sessions, err := listLiftSessions(ctx, s.deps.DB, []int64{in.PersonID}, &day, 1)
 		if err != nil {
 			return fail(fmt.Errorf("fitness: next: %w", err))
 		}
 		for i := range reg.Lifts {
 			planned := reg.Lifts[i]
-			_, last := before(sessions[in.PersonID][liftKey(planned.Exercise)], day)
+			last := lastSession(sessions[in.PersonID][liftKey(planned.Exercise)])
 			weight, asPlanned := nextWeight(&planned, last)
 			item := wire.FitnessNextLift{
 				Exercise: planned.Exercise, Sets: planned.Sets, Reps: planned.Reps, Seconds: planned.Seconds,
@@ -312,7 +322,7 @@ func (s *Service) nextAfter(ctx context.Context, in *nextAfterInput) (*nextAfter
 	if !canSee(people, b.PersonID) {
 		return fail(fmt.Errorf("fitness: next after of %d: %w", b.PersonID, store.ErrNotFound))
 	}
-	regulars, err := listRegulars(ctx, s.deps.DB, &b.PersonID)
+	regulars, err := listRegulars(ctx, s.deps.DB, []int64{b.PersonID})
 	if err != nil {
 		return fail(fmt.Errorf("fitness: next after: %w", err))
 	}
