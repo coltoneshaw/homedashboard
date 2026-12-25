@@ -48,6 +48,18 @@ func pick(t *testing.T, env *apitest.Env, address, grownUps, kids string) {
 	apitest.WantStatus(t, resp, http.StatusOK)
 }
 
+// logTitlesOf is the titles in a person's log, as a reader sees them.
+func logTitlesOf(t *testing.T, c *apitest.Client, personID int64) []string {
+	t.Helper()
+	resp := apitest.Do(t, c, http.MethodGet, "/api/v1/log?personId="+strconv.FormatInt(personID, 10), nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	var out []string
+	for _, e := range apitest.Decode[wire.PersonLog](t, resp).Entries {
+		out = append(out, e.Title)
+	}
+	return out
+}
+
 func askRows(t *testing.T, env *apitest.Env) int {
 	t.Helper()
 	n, err := store.QueryOne(t.Context(), env.DB, "count asks", store.Value[int], `SELECT count(*) FROM movie_asks`)
@@ -134,6 +146,13 @@ func TestAnAskIsFiledAsTheSeerrUserOfWhoAsked(t *testing.T) {
 			}
 			if n := askRows(t, env); n != 1 {
 				t.Fatalf("%d asks kept", n)
+			}
+			// A person's ask is in their log, with the film's name; the bare
+			// wall's is in nobody's.
+			if want != nil {
+				if titles := logTitlesOf(t, env.AsParent(t), *want); !slices.Equal(titles, []string{"Asked for " + got.Title}) {
+					t.Fatalf("the asker's log reads %q, want the ask named", titles)
+				}
 			}
 			// The film says the same wherever it is read, and so does the
 			// waiting shelf, before and after the next Sync reads Seerr's.

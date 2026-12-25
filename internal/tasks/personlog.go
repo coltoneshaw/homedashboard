@@ -30,6 +30,14 @@ func tickLine(t *task, done bool) kit.LogLine {
 	return line(t, "undone", "Taken back: "+t.Title)
 }
 
+// removedLine is a to-do taken off the list. It has no link: the to-do is
+// gone, so there is nothing to open.
+func removedLine(t *task) kit.LogLine {
+	return kit.LogLine{
+		PersonID: t.PersonID, Kind: "removed", Title: "Removed: " + t.Title, Thing: personThing(t.PersonID),
+	}
+}
+
 func line(t *task, kind, title string) kit.LogLine {
 	return kit.LogLine{
 		PersonID: t.PersonID, Kind: kind, Title: title, Thing: personThing(t.PersonID),
