@@ -84,6 +84,7 @@ function Day({
   );
   // A second line whose words would be cut by an ellipsis is left to "+N more".
   const [cap, setCap] = useState<number | null>(null);
+  const [isFirstCut, setIsFirstCut] = useState(false);
   useLayoutEffect(() => {
     if (shown === null) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the cut is only known after the lines are drawn
@@ -99,6 +100,11 @@ function Day({
         ),
     );
     setCap(cut === -1 ? null : cut);
+    setIsFirstCut(
+      [...(drawn[0]?.querySelectorAll('*') ?? [])].some(
+        (element) => element.scrollWidth > element.clientWidth,
+      ),
+    );
   }, [shown, ref]);
   const count = Math.min(shown ?? lines.length, cap ?? lines.length);
   const more = lines.length - count;
@@ -166,8 +172,14 @@ function Day({
         <div className={pick(classes, 'head')}>{head}</div>
       )}
       <div ref={ref} className={pick(classes, 'lines')}>
-        {lines.slice(0, count).map((line) => (
-          <EventLine key={line.id} line={line} size="xs" isOneLine {...(onPick && { onPick })} />
+        {lines.slice(0, count).map((line, index) => (
+          <EventLine
+            key={line.id}
+            line={line}
+            size="xs"
+            isOneLine={!(isFirstCut && index === 0)}
+            {...(onPick && { onPick })}
+          />
         ))}
       </div>
     </Box>
