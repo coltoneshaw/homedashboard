@@ -1556,11 +1556,9 @@ function FieldInput<Values>({
         );
         return (
           <Input.Wrapper label={field.label} description={field.description} error={error}>
-            <Group
+            <Box
               mt="xs"
-              gap="sm"
-              grow
-              wrap="wrap"
+              className={classes['bigRow']}
               role="radiogroup"
               aria-label={field.label}
               aria-disabled={field.isDisabled === true || undefined}
@@ -1609,7 +1607,7 @@ function FieldInput<Values>({
                   </Panel>
                 );
               })}
-            </Group>
+            </Box>
           </Input.Wrapper>
         );
       }

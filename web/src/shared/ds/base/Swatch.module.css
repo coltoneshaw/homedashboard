@@ -32,9 +32,18 @@
   pointer-events: none;
 }
 
-/* A big choice: at least the dock's height, side by side while there is room. */
+/*
+Big choices: side by side while each has room for its words on one line, one
+under another at full width when the row is tight, and always of one height.
+*/
+.bigRow {
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+}
+
+/* A big choice: at least the dock's height. */
 .big {
-  flex: 1 1 12em;
   min-height: var(--wall-touch);
   cursor: pointer;
 }
