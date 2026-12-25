@@ -30,15 +30,17 @@ const shelf = (films: Film[]) => ({
   'GET /movies/films': () => ({ films, kept: false }),
 });
 
-type Shelves = Partial<Record<'new' | 'home' | 'waiting' | 'coming', Film[]>>;
+type Shelves = Partial<Record<'new' | 'home' | 'waiting' | 'coming' | 'failed', Film[]>>;
 
 /**
-Each shelf answers its own films; one nobody filled answers none.
+Each shelf answers its own films; one nobody filled answers none. The coming
+shelf answers what Seerr could not get apart, in failed.
 */
 const shelves = (answers: Shelves) => ({
   'GET /movies/friday': () => friday(),
   'GET /movies/films': ({ query }: { query: URLSearchParams }) => ({
     films: answers[query.get('shelf') as keyof Shelves] ?? [],
+    ...(query.get('shelf') === 'coming' && answers.failed && { failed: answers.failed }),
     kept: false,
   }),
 });
@@ -126,7 +128,7 @@ describe('MoviesPage', () => {
     },
     {
       name: 'a film that could not be gotten is named under the list, not on its way',
-      shelf: 'coming',
+      shelf: 'failed',
       film: { state: 'coming', seerrStatus: 'failed', askedByName: 'Wren' },
       words: 'Could not get: Spirited Away',
     },
@@ -144,14 +146,12 @@ describe('MoviesPage', () => {
     expect(await screen.findByText(words)).toBeVisible();
   });
 
-  it('keeps On its way to what is coming when Seerr could not get one', async () => {
+  it('names what Seerr could not get, as the server sends it apart, under On its way', async () => {
     renderModule(moviesModule, {
       at: '/movies',
       api: shelves({
-        coming: [
-          queued('Paddington 2', { id: 302, state: 'coming', askedByName: 'Wren' }),
-          queued('Spirited Away', { id: 301, state: 'coming', seerrStatus: 'failed' }),
-        ],
+        coming: [queued('Paddington 2', { id: 302, state: 'coming', askedByName: 'Wren' })],
+        failed: [queued('Spirited Away', { id: 301, state: 'coming', seerrStatus: 'failed' })],
       }),
     });
     expect(await screen.findByRole('button', { name: 'Paddington 2' })).toBeVisible();

@@ -4429,6 +4429,14 @@ export interface FilmList {
    */
   films: Film[];
   /**
+   * Failed, on the coming shelf only, are the films Seerr could not get:
+   * asked for and approved but not on their way, so never among Films. Only
+   * a parent is told a request failed; anyone else is told it was approved,
+   * and it stays among Films. Left out on every other shelf and when there
+   * are none.
+   */
+  failed?: Film[];
+  /**
    * Kept says some films were left out because the reader may not see them.
    */
   kept: boolean;
