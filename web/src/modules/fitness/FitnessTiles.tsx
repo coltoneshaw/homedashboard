@@ -254,10 +254,12 @@ function LogBody({
   person,
   size,
   onOpen,
+  canAdd = false,
 }: {
   person: FitnessPerson;
   size: TileSize;
   onOpen?: (id: number) => void;
+  canAdd?: boolean;
 }) {
   // Last week is the Done tile's; the tall log has room to say it again.
   const last = size === '2x2' ? lastWeekText(person.lastWeek) : undefined;
@@ -288,7 +290,7 @@ function LogBody({
           Last week {last}
         </Text>
       )}
-      <AddButtons personId={person.personId} />
+      {canAdd ? <AddButtons personId={person.personId} /> : null}
     </Stack>
   );
 }
@@ -309,6 +311,7 @@ export function LogTile({ settings, size }: WidgetProperties<PersonSettings>) {
         <LogBody
           person={person}
           size={size}
+          canAdd
           onOpen={(id) => {
             open(WORKOUT_SHEET, String(id));
           }}
