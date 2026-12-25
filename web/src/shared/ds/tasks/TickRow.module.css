@@ -83,8 +83,8 @@ the words keep the width of the row and wrap whole.
   */
   .inner:has(> :not(.words):not(:first-child)) .detail {
     position: absolute;
-    width: 1px;
-    height: 1px;
+    width: 0;
+    height: 0;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
