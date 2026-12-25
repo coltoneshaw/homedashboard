@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { goalsStubs } from '@/test/goalsHousehold';
+import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
 import { renderModule } from '@/test/renderModule';
 import { goalsModule } from './module';
 
@@ -29,8 +29,10 @@ describe('what the Goals page reads on one load', () => {
         },
       });
       expect(await screen.findByRole('heading', { name: 'Goals' })).toBeVisible();
-      // Tiles mount a tick apart; give a second read every chance to go out.
-      await new Promise((done) => setTimeout(done, 500));
+      // Every goal's tile is drawn, so any read a late tile would ask for has gone out.
+      for (const goal of goalsHousehold().goals) {
+        expect((await screen.findAllByText(goal.title)).length).toBeGreaterThan(0);
+      }
       expect(reads.series).toHaveLength(1);
       expect(reads.containers).toEqual(['state=live']);
     },
