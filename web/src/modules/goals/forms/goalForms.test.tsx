@@ -457,10 +457,10 @@ describe('the goal sheet', () => {
   });
 });
 
-function pacedServer(change: Partial<ReturnType<typeof goal>>) {
+function pacedServer(rhythms: string[] = ['week', 'month', 'quarter', 'year', 'whole']) {
   const { changed, api } = writes();
   const detail = goalDetail({
-    ...goal({ id: 1, seriesId: 1, state: 'active', ...change }),
+    ...goal({ id: 1, seriesId: 1, state: 'active', rhythm: 'month' }),
     can: { ...goal().can, canManage: true },
   });
   return {
@@ -468,6 +468,7 @@ function pacedServer(change: Partial<ReturnType<typeof goal>>) {
     api: {
       ...goalsStubs(),
       'GET /people': () => personList(),
+      'GET /goal-types': () => goalTypeList({ types: [goalType({ rhythms })] }),
       ...eachSeries(() => detail),
       ...api,
     },
@@ -476,16 +477,16 @@ function pacedServer(change: Partial<ReturnType<typeof goal>>) {
 
 describe('how often, in Edit goal', () => {
   it.each([
-    { name: 'a goal paced by the month', change: { rhythm: 'month' as const }, isShown: true },
-    { name: 'a goal that is not paced', change: { rhythm: undefined }, isShown: false },
-  ])('shows How often for $name: $isShown', async ({ change, isShown }) => {
-    const dialog = await openEdit(pacedServer(change));
+    { name: 'a kind with several paces', rhythms: ['week', 'month'], isShown: true },
+    { name: 'a kind with only the pace it has', rhythms: ['month'], isShown: false },
+  ])('shows How often for $name: $isShown', async ({ rhythms, isShown }) => {
+    const dialog = await openEdit(pacedServer(rhythms));
     expect(within(dialog).queryByLabelText('How often') !== null).toBe(isShown);
     expect(within(dialog).queryByLabelText('The streak')).not.toBeInTheDocument();
   });
 
   it('asks about the streak only once how often is changed, and sends the answer with it', async () => {
-    const server = pacedServer({ rhythm: 'month' });
+    const server = pacedServer();
     const dialog = await openEdit(server);
     await user.selectOptions(within(dialog).getByLabelText('How often'), 'Each week');
     await user.selectOptions(within(dialog).getByLabelText('The streak'), 'Start again from today');
@@ -498,7 +499,7 @@ describe('how often, in Edit goal', () => {
   });
 
   it('keeps the streak unless asked otherwise', async () => {
-    const server = pacedServer({ rhythm: 'month' });
+    const server = pacedServer();
     const dialog = await openEdit(server);
     await user.selectOptions(within(dialog).getByLabelText('How often'), 'Each quarter');
     expect(within(dialog).getByLabelText('The streak')).toHaveValue('keep');
@@ -511,7 +512,7 @@ describe('how often, in Edit goal', () => {
   });
 
   it('sends neither when how often is changed and put back', async () => {
-    const server = pacedServer({ rhythm: 'month' });
+    const server = pacedServer();
     const dialog = await openEdit(server);
     await user.selectOptions(within(dialog).getByLabelText('How often'), 'Each week');
     await user.selectOptions(within(dialog).getByLabelText('How often'), 'Each month');
