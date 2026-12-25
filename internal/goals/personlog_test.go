@@ -58,3 +58,38 @@ func TestACheckInLogsUnderTheGoalsRule(t *testing.T) {
 		t.Errorf("a parent reads %q, want %q", got, want)
 	}
 }
+
+// A goal made for people is in each one's log, under the goal's own rule; one
+// who made it themselves, and a goal for the household, make no entry.
+func TestAGoalMadeForSomeoneIsInTheirLog(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	box := goals.AContainer(t, w.db)
+	body := aNewHabit(w, box.ID)
+	body.OwnerIDs = []int64{w.fi.ID, w.alex.ID}
+	apitest.WantStatus(t, send(t, w.parent(t), http.MethodPost, "/api/v1/goals", body), http.StatusOK)
+
+	want := []string{"New goal: " + body.Title}
+	if got := logTitles(t, w.env.AsPerson(t, w.fi.ID), w.fi.ID); !slices.Equal(got, want) {
+		t.Errorf("Fi reads %q in her log, want %q", got, want)
+	}
+	if got := logTitles(t, w.parent(t), w.alex.ID); len(got) != 0 {
+		t.Errorf("the parent who made their own goal reads %q", got)
+	}
+	// A goal for the household is for nobody in particular.
+	household := body
+	household.Title, household.Audience, household.Tracking, household.OwnerIDs = "Read twelve books", "household", "shared", []int64{}
+	apitest.WantStatus(t, send(t, w.parent(t), http.MethodPost, "/api/v1/goals", household), http.StatusOK)
+	if got := logTitles(t, w.parent(t), w.fi.ID); !slices.Equal(got, want) {
+		t.Errorf("a household goal changed Fi's log: %q", got)
+	}
+	// Under the goal's rule: a goal only the parents may see is for them alone.
+	for _, g := range read[wire.GoalList](t, w.parent(t), "/api/v1/goals").Goals {
+		if g.Title == body.Title {
+			w.forParents(t, fmt.Sprintf("goals.goal.%d", g.SeriesID))
+		}
+	}
+	if got := logTitles(t, w.env.AsPerson(t, w.wren.ID), w.fi.ID); len(got) != 0 {
+		t.Errorf("a sibling reads %q about a goal for the parents", got)
+	}
+}

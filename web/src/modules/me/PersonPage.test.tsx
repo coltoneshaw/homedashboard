@@ -152,6 +152,22 @@ describe('PersonPage', () => {
     expect(screen.getByRole('heading', { name: "Wren's day" })).toBeVisible();
   });
 
+  it.each([
+    { case: 'a household with a name', householdName: 'The Alder House', shown: true },
+    { case: 'a household with no name', householdName: '', shown: false },
+    { case: 'a session with no name at all', householdName: null, shown: false },
+  ])('heads the faces with the name for $case', async ({ householdName, shown }) => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /session': () => session(householdName === null ? {} : { householdName }),
+    });
+    renderUi(page, { route: '/me/99' });
+    expect(await screen.findByRole('heading', { name: 'Nobody here by that name' })).toBeVisible();
+    const name = screen.queryByRole('heading', { name: 'The Alder House' });
+    if (shown) expect(name).toBeVisible();
+    else expect(name).not.toBeInTheDocument();
+  });
+
   it('says the family could not be loaded, not that nobody has that id', async () => {
     stubApi({ 'GET /people': () => refuse(500, 'internal error') });
     renderUi(page, { route: '/me/3' });

@@ -115,6 +115,7 @@ func ClearFor(ctx context.Context, d home.Deps, noticeType, subject string, r st
 		return fmt.Errorf("kit: clear %s: %w", noticeType, err)
 	}
 	publishCleared(ctx, d, cleared)
+	logCleared(ctx, d, cleared)
 	return nil
 }
 
@@ -150,6 +151,7 @@ func ClearID(ctx context.Context, d home.Deps, id int64, r store.NoticeReader) e
 		return fmt.Errorf("kit: clear notice: %w", err)
 	}
 	publishCleared(ctx, d, []store.Notice{n})
+	logCleared(ctx, d, []store.Notice{n})
 	return nil
 }
 

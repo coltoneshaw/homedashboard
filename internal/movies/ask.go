@@ -332,6 +332,14 @@ func (s *Service) ask(ctx context.Context, in *filmInput) (*askOutput, error) {
 	if err := keepAsk(ctx, s.deps.DB, f.ID, by, got.ID, state, status, s.deps.Clock.Now()); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("movies: keep the ask for film %d: %w", f.ID, err))
 	}
+	thing := filmsThing
+	if f.Age == AgeSevenUp {
+		thing = sevenUpThing
+	}
+	kit.Logs(ctx, kit.LogLine{
+		PersonID: by, Kind: "ask", Title: "Asked for " + f.Title, Thing: thing,
+		Link: &kit.LogLink{Module: ID, Key: strconv.FormatInt(f.ID, 10)},
+	})
 	s.afterAsk(ctx, f, by, state)
 	stated, err = s.stated(ctx, []Film{f})
 	if err != nil {

@@ -36,8 +36,8 @@ describe('AdminPage', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([
-      'People',
       'Household',
+      'People',
       'Calendar',
       'Sounds',
       'Chores',
