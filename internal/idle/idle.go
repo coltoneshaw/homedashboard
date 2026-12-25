@@ -184,14 +184,34 @@ func (s *Service) visible(ctx context.Context, set Settings) (Album, bool, error
 	if err != nil {
 		return Album{}, false, fmt.Errorf("idle: album: %w", err)
 	}
-	chain := []string{thingPhotos}
-	if album.ID != "" {
-		chain = []string{albumThing(album.ID), thingPhotos}
-	}
-	if !sight.Can(true, chain...) {
-		return Album{State: StateNotFound, Name: album.Name}, false, nil
+	if !sight.Can(true, chainOf(&album)...) {
+		// The id stays, for the chain the wall is asked about; it is not sent.
+		return Album{ID: album.ID, State: StateNotFound, Name: album.Name}, false, nil
 	}
 	return album, true, nil
+}
+
+// chainOf is the album as a parent sees it in Visibility: the album, then the
+// photo source it is in; with no album, the source alone.
+func chainOf(album *Album) []string {
+	if album.ID != "" {
+		return []string{albumThing(album.ID), thingPhotos}
+	}
+	return []string{thingPhotos}
+}
+
+// wallGetsTheSame says whether a bare wall (an enrolled screen with nobody
+// signed in) is answered what this reader was: it asks the same question as
+// visible does of the same chain, through the same kit.Sees, for the wall, and
+// is true when the two answers are equal. It tells the reader only that the
+// wall differs, nothing about who hides what. A failed check fails the
+// request: it is never true by default.
+func (s *Service) wallGetsTheSame(ctx context.Context, album *Album, readerMay bool) (bool, error) {
+	wall, err := kit.SeesAs(ctx, s.deps.DB, auth.Principal{Kind: auth.KindDevice})
+	if err != nil {
+		return false, fmt.Errorf("idle: what the wall sees: %w", err)
+	}
+	return wall.Can(true, chainOf(album)...) == readerMay, nil
 }
 
 // shown is the settings as the reader may be sent them: the album's name is
@@ -213,7 +233,11 @@ func (s *Service) photos(ctx context.Context, _ *struct{}) (*photosOutput, error
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	out := wire.IdlePhotos{State: string(album.State), Photos: make([]wire.IdlePhoto, 0, len(album.Photos)), Settings: shown(set, mayOpen)}
+	same, err := s.wallGetsTheSame(ctx, &album, mayOpen)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out := wire.IdlePhotos{IsSameForWall: same, State: string(album.State), Photos: make([]wire.IdlePhoto, 0, len(album.Photos)), Settings: shown(set, mayOpen)}
 	if album.State != StatePlaceholder && album.State != StatePhotos {
 		out.Photos = []wire.IdlePhoto{}
 	} else {

@@ -6675,6 +6675,9 @@
       "IdlePhotos": {
         "additionalProperties": false,
         "properties": {
+          "isSameForWall": {
+            "type": "boolean"
+          },
           "photos": {
             "items": {
               "$ref": "#/components/schemas/IdlePhoto"
@@ -6702,6 +6705,7 @@
           }
         },
         "required": [
+          "isSameForWall",
           "state",
           "photos",
           "settings",
