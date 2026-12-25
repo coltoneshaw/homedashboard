@@ -268,7 +268,7 @@ function Mic({ onClose }: { onClose: () => void }) {
               return (
                 <TickRow
                   key={`${item.kind}-${item.summary}-${String(index)}`}
-                  label={guess ? (item.fields.title ?? item.summary) : item.summary}
+                  label={guess ? (item.fields['title'] ?? item.summary) : item.summary}
                   size="lg"
                   isChoice
                   isDone={kept[index] ?? false}
