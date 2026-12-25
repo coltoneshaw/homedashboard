@@ -84,7 +84,11 @@ export function TickRow({
   // A row shortened to fit a short tile keeps its label and what is beside it, not its detail.
   const detailLine =
     detail && !isShort ? (
-      <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
+      <Text
+        size="sm"
+        className={pick(classes, 'detail')}
+        {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}
+      >
         {detail}
       </Text>
     ) : null;

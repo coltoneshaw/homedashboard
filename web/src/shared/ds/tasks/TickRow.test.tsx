@@ -16,6 +16,20 @@ describe('TickRow', () => {
     );
   });
 
+  it('keeps the detail in the row beside a star, for a screen reader when a narrow row hides it', () => {
+    renderUi(
+      <TickRow
+        label="Wash the car"
+        detail="This week"
+        aside={<span>3 stars</span>}
+        isDone={false}
+        onChange={() => undefined}
+      />,
+    );
+    expect(screen.getByText('This week')).toBeInTheDocument();
+    expect(screen.getByText('3 stars')).toBeInTheDocument();
+  });
+
   it.each([
     { size: 'md' as const, label: 'Feed the dogs' },
     { size: 'lg' as const, label: 'Make my bed' },

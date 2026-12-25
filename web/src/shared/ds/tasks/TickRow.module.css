@@ -75,6 +75,20 @@ the words keep the width of the row and wrap whole.
   .inner > :not(.words):not(:first-child) {
     margin-left: auto;
   }
+
+  /*
+  With a star or a lock under the words, the detail line steps out of sight
+  (it stays in the row's name for a screen reader), so the row is the label
+  and the star: two rows then fit a short tile.
+  */
+  .inner:has(> :not(.words):not(:first-child)) .detail {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /*
