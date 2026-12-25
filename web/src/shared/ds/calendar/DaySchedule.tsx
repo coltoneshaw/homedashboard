@@ -394,13 +394,7 @@ export function DaySchedule({
   // How many overlapping events a column holds side by side and still reads.
   const [room, setRoom] = useState(1);
   // What is out of sight where the hours are scrolled to: hours, and events in them, above and below.
-  const [out, setOut] = useState({
-    isScrolling: false,
-    isAbove: false,
-    isBelow: false,
-    above: 0,
-    below: 0,
-  });
+  const [out, setOut] = useState({ isAbove: false, isBelow: false, above: 0, below: 0 });
   // How far the hours start under the box's top (the names), measured with the hour.
   const lead = useRef(0);
   // The person whose left-out events are open.
@@ -425,14 +419,12 @@ export function DaySchedule({
     const foot = fromHour * 60 + minutes(box.scrollTop + box.clientHeight - lead.current);
     const all = people.flatMap((person) => person.events);
     setOut({
-      // Both strips keep their row while the hours scroll, so a strip coming or going moves nothing.
-      isScrolling: box.scrollHeight > (frame.current?.clientHeight ?? box.clientHeight) + 1,
       isAbove: hidden.above >= hour / 2,
       isBelow: hidden.below >= hour / 2,
       above: all.filter((event) => event.end <= top).length,
       below: all.filter((event) => event.start >= foot).length,
     });
-  }, [people, hour, fromHour, frame]);
+  }, [people, hour, fromHour]);
   const scrollTo = (place: 'top' | 'foot') => {
     const box = root.current;
     if (!box) return;
@@ -516,9 +508,6 @@ export function DaySchedule({
   const isCounting = columns.some((column) => column.left > 0);
   return (
     <Stack gap="xs" className={pick(classes, 'frame')} ref={frame}>
-      {out.isScrolling && !out.isAbove ? (
-        <div className={pick(classes, 'edge')} aria-hidden />
-      ) : null}
       {out.isAbove ? (
         <Edge
           word="Earlier"
@@ -659,9 +648,6 @@ export function DaySchedule({
           />
         ) : null}
       </Group>
-      {out.isScrolling && !out.isBelow ? (
-        <div className={pick(classes, 'edge')} aria-hidden />
-      ) : null}
       {out.isBelow ? (
         <Edge
           word="Later"
