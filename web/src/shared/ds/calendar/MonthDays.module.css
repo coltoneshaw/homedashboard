@@ -48,12 +48,16 @@
   white-space: nowrap;
 }
 
-/* Today's number in a dark ring, in the household's day. */
-.day[data-today] .number {
+/* Every number has the same box, so a day's line is as tall as today's ring and "+2 more" sits level. */
+.number {
   display: inline-grid;
   place-items: center;
   min-width: 1.6em;
   height: 1.6em;
+}
+
+/* Today's number in a dark ring, in the household's day. */
+.day[data-today] .number {
   border-radius: 50%;
   background: var(--wall-text);
   color: var(--wall-surface);

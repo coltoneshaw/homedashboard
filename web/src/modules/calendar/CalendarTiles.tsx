@@ -1,4 +1,5 @@
 import { Group, Stack } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { addDays, monthYear, shortDay, weekdayShortDay } from '@/lib/dates';
 import { useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
@@ -57,7 +58,10 @@ export function DayView({
   const day = addDays(now.today, days);
   const events = useCalendarEvents(day, day);
   const { onPick, details } = usePicked(events.data?.events ?? []);
-  const { add, actions, adding } = useAdding();
+  const { add, actions: wide, adding } = useAdding();
+  // On a phone the button is "Add", so the title keeps its one line.
+  const isPhone = useMediaQuery('(max-width: 36em)');
+  const actions = isPhone ? wide?.map((action) => ({ ...action, label: 'Add' })) : wide;
   const picked = family.people.filter((person) => only.includes(person.id));
   // Someone picked who has since left the family leaves everyone showing, not nobody.
   const shown = picked.length > 0 ? picked : family.people;
