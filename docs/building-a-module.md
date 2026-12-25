@@ -454,9 +454,9 @@ What each job does if it runs twice for a few seconds:
 | `goals.sources` | a source's read runs under that source's row lock and writes nothing the second time; the marks of what changed are in memory, and the bus bridge brings the other copies' events to its sink, so the leader's marks include what a write on another copy changed | nothing: the bridge landed (a missed notify is made up within about 30 s, and the hourly full pass covers the rest) |
 | `calendar.leave` | an alert is a notice, and a notice is an upsert | none |
 | `movies.purge` | deletes what is too old; the second finds nothing | none |
-| `auth.setup` | each copy keeps its own code in memory, so a second run prints a second code that works only on its own copy | the setup code in Postgres |
+| `auth.setup` | the code and its guess counts are rows (`setup_codes`, `setup_misses`), so any copy redeems what the leader printed; the first run of a copy that starts leading replaces a waiting code with its own | one printed code, whichever copy redeems it |
 
-A sync that cannot get its lock connection three runs in a row (the database refused one) puts up the integration's notice for the parents ("is not being read") and takes it down on the next run that reaches the database; that is never recorded as the outside system failing. Every job is harmless twice or guarded. What still stands in the way of several copies, until its own slice of issue 266 lands: the setup code (each copy prints its own, and guesses are counted per copy). A new job adds a row here.
+A sync that cannot get its lock connection three runs in a row (the database refused one) puts up the integration's notice for the parents ("is not being read") and takes it down on the next run that reaches the database; that is never recorded as the outside system failing. Every job is harmless twice or guarded. Nothing in the platform now keeps state in a process that two copies must agree on. A new job adds a row here.
 
 ## 10. The order, and the gate
 
@@ -491,6 +491,6 @@ Several copies of the server may run on one database (a rolling deploy, a replac
 - **Rolling deploys run the old binary on the new schema for a while.** Rename or drop a column in two releases: add, then remove.
 - **A direct Postgres connection.** The server holds connections of its own outside the pool (locks, listening). A transaction-mode pooler between it and Postgres breaks them without an error. `DATABASE_URL` is a direct address.
 
-These are what new code does, not yet what all of main does. Still owed: the setup code and its guess windows are per process. The Movies answer guard moves to Postgres in its own pull request.
+These are what the platform does and what new code must do. The setup code and its guess windows are rows too (`setup_codes`, `setup_misses`).
 
 The example module shows the first rule: its plants, their owners and the days they were watered on are the rows of `example_plants` and `example_waterings` (`queries.go`). Only the almanac's tip, a cache, and whether this copy has the module started stay in memory. `TestAPlantAddedOnOneCopyIsThereOnTheOther` holds it to that.

@@ -54,7 +54,7 @@ export function RowList({
         {children}
       </Stack>
       {hidden > 0 ? (
-        <Text size="sm" tone="quiet" truncate="end">{`And ${hidden} more`}</Text>
+        <Text size="sm" tone="quiet" truncate="end" flex="none">{`And ${hidden} more`}</Text>
       ) : null}
     </>
   );

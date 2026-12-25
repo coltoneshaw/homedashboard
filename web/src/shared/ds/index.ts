@@ -140,6 +140,7 @@ export { MealSheet } from './meals/MealSheet';
 export { MealWeek } from './meals/MealWeek';
 export { DayCards } from './meals/DayCards';
 export { MoreLine } from './layout/MoreLine';
+export { useDropsWhenCut } from './layout/useDropsWhenCut';
 export { useFitting } from './layout/useFitting';
 
 // Rewards: what stars are for.
