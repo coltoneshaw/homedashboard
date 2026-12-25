@@ -86,6 +86,10 @@ type Photo struct {
 	// Version changes when the bytes behind the ID do (a checksum, say). It
 	// is what the etag is made from.
 	Version string
+	// Focused says FocusX and FocusY are set: where the picture's main face
+	// is, as fractions of its width and height, 0 to 1.
+	Focused        bool
+	FocusX, FocusY float64
 }
 
 // Album is what a source has under a name.

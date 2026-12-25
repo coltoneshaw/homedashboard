@@ -1520,8 +1520,7 @@
         },
         "required": [
           "weekStart",
-          "stars",
-          "place"
+          "stars"
         ],
         "type": "object"
       },
@@ -6574,6 +6573,20 @@
             "pattern": "^#[0-9a-f]{6}$",
             "type": "string"
           },
+          "focusX": {
+            "description": "Left to right, 0 to 1. Absent when no face was found.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "focusY": {
+            "description": "Top to bottom, 0 to 1. Absent when no face was found.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
           "height": {
             "format": "int64",
             "minimum": 1,
@@ -10480,6 +10493,18 @@
             ],
             "type": "string"
           },
+          "onboardingPending": {
+            "type": "boolean"
+          },
+          "onboardingStep": {
+            "enum": [
+              "household",
+              "family",
+              "screen",
+              "done"
+            ],
+            "type": "string"
+          },
           "personId": {
             "format": "int64",
             "type": "integer"
@@ -10706,6 +10731,15 @@
               "null"
             ]
           },
+          "onboardingStep": {
+            "enum": [
+              "household",
+              "family",
+              "screen",
+              "done"
+            ],
+            "type": "string"
+          },
           "resetWeekday": {
             "format": "int64",
             "maximum": 7,
@@ -10760,6 +10794,10 @@
           "deviceName": {
             "maxLength": 60,
             "minLength": 1,
+            "type": "string"
+          },
+          "householdName": {
+            "maxLength": 200,
             "type": "string"
           },
           "kind": {

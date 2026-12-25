@@ -267,7 +267,7 @@ What sets the floor: the build's syntax (class fields and `??=`, Safari 14.1 and
 
 ## Deploying
 
-The deployment is Docker Compose: the app and Postgres on one host, from the published image. One replica, because live updates and timer jobs live in the process. This path is the one `make compose-smoke` walks (see the end of this section), in the same order, so the two tell the same story. Only a published release is deployed, never a branch, `latest` or a checkout.
+The deployment is Docker Compose: the app and Postgres on one host, from the published image. One replica, because the setup code lives in the process. This path is the one `make compose-smoke` walks (see the end of this section), in the same order, so the two tell the same story. Only a published release is deployed, never a branch, `latest` or a checkout.
 
 ### What you need
 
@@ -515,7 +515,7 @@ For a long-lived try-out of a commit on a host, `deploy/tryout.sh PROJECT ENV_FI
 
 ### Kubernetes
 
-`deploy/k8s` holds reference manifests (a kustomize base and an example overlay), kept valid by `make k8s-check`, which checks them against the Kubernetes and CRD schemas. They are a starting point, not a supported path. A deploy is the owner's, and the app is still one pod: live updates, timer jobs and the OAuth refresh lock live in the process.
+`deploy/k8s` holds reference manifests (a kustomize base and an example overlay), kept valid by `make k8s-check`, which checks them against the Kubernetes and CRD schemas. They are a starting point, not a supported path. A deploy is the owner's, and the app is still one pod: the setup code lives in the process.
 
 ### More than one copy
 
@@ -525,10 +525,11 @@ Several copies of the server may share one database (docs/building-a-module.md, 
 |---|---|
 | The pool | the larger of 4 and the machine's CPU count, or `pool_max_conns` in `DATABASE_URL` when it is set (10 is plenty for a household) |
 | The job leader's session | 1 (`application_name` `homedashboard-leader`), on the copy running the jobs; a standby opens one briefly every 10 s |
+| The event bus's listener | 1 (`application_name` `homedashboard-bus`), on every copy, for as long as it runs; it hears the other copies' changes |
 | A sync's lock | 1 for each integration syncing at that moment on the copy (`homedashboard-lock`); there are 16 integrations, normally 0 to 2 at once |
 | A PIN guess's lock | 1 for each screen mid-guess on the copy (`homedashboard pin guess`), outside the pool, for under a second; normally 0 or 1 |
 
-So one copy needs at most pool + 1 + 16 + one for each screen guessing a PIN at that moment (about 25, and a few more, on an 8-core machine); for N copies, N times that, plus what Postgres keeps for itself and for backups. The default of 100 serves four copies. The leader's session, the lock connections and the PIN guess locks need a direct session to Postgres (with CloudNativePG, the `-rw` service, not the pooler's): not PgBouncer in transaction mode, where session-level advisory locks do not work. Through a transaction-mode pooler two copies could both run the jobs, and a PIN guess's lock can land on another client's backend, be taken again by the other copy and be left behind on close, so two copies could each let a guess past a screen's tries and a screen could stay stuck. The OAuth refresh runs under the account's row lock, so two copies cannot spend a rotating refresh token twice. What still stands in the way of several copies, each in its own slice of issue 266: the event bus (a change on one copy does not reach the screens open on another) and the setup code (each copy prints its own, and guesses are counted per copy). The manifests stay at one replica until they land.
+So one copy needs at most pool + 2 + 16 + one for each screen guessing a PIN at that moment (about 26, and a few more, on an 8-core machine); for N copies, N times that, plus what Postgres keeps for itself and for backups. The default of 100 serves four copies. The leader's session, the lock connections, the PIN guess locks and the event bus's listener need a direct session to Postgres (with CloudNativePG, the `-rw` service, not the pooler's): not PgBouncer in transaction mode, where session-level advisory locks and LISTEN do not work (a listener behind one hears nothing, and the app says so in Admin). Through a transaction-mode pooler two copies could both run the jobs, and a PIN guess's lock can land on another client's backend, be taken again by the other copy and be left behind on close, so two copies could each let a guess past a screen's tries and a screen could stay stuck. The OAuth refresh runs under the account's row lock, so two copies cannot spend a rotating refresh token twice. What still stands in the way of several copies, until its own slice of issue 266 lands: the setup code (each copy prints its own, and guesses are counted per copy). The manifests stay at one replica until it does.
 
 ## Layout
 
@@ -540,7 +541,7 @@ internal/app/           wires config, store, the modules, the HTTP server and th
 internal/clock/         the only place time.Now is called; a fixed clock for tests and screenshots
 internal/dates/         local dates and times of day in the household's timezone
 internal/auth/          principals (device, PIN, SSO, service token), PIN hashing and lockout, capabilities
-internal/events/        the in-process event bus behind live updates and webhooks
+internal/events/        the event bus behind live updates and webhooks, bridged between copies over Postgres
 internal/worker/        periodic jobs
 internal/home/          the seams between modules: todos, events, dinners, goals, as interfaces
 internal/modules/       the one list of modules and their services; routes, jobs, seeds and what each
