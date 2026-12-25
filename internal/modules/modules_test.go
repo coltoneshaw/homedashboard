@@ -740,6 +740,22 @@ func (saysOne) Sayings() []home.Saying {
 	return []home.Saying{{Kind: "thing", Event: "x.added", Topics: []string{"x"}}}
 }
 
+// Two modules that say one kind stop the server at start, naming both.
+func TestTwoModulesSayingOneKindIsRefused(t *testing.T) {
+	t.Parallel()
+	defer func() {
+		got, _ := recover().(string)
+		if !strings.Contains(got, "both a and b say \"thing\"") {
+			t.Errorf("panic: %q", got)
+		}
+	}()
+	modules.Of(home.Deps{}, []modules.Module{
+		{ID: "a", Name: "A", About: "a", Services: []any{saysOne{}}},
+		{ID: "b", Name: "B", About: "b", Services: []any{saysOne{}}},
+	})
+	t.Error("two modules said one kind and the registry was built")
+}
+
 // A service that is Sayable has its sayings listed with its module's id, and
 // a module that is off has none.
 func TestASayingIsListedWithItsModule(t *testing.T) {

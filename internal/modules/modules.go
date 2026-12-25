@@ -668,6 +668,13 @@ func (r *Registry) connect() {
 				said := v.Sayings()
 				for i := range said {
 					saying := said[i]
+					// Two modules saying one kind would leave Talk to guess
+					// which adds it: a mistake in the lists, found at start.
+					for j := range src.Sayings {
+						if src.Sayings[j].Kind == saying.Kind {
+							panic(fmt.Sprintf("modules: both %s and %s say %q: a kind of saying belongs to one module", src.Sayings[j].Module, m.ID, saying.Kind))
+						}
+					}
 					saying.Module = m.ID
 					src.Sayings = append(src.Sayings, saying)
 				}
