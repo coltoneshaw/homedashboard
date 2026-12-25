@@ -25,6 +25,9 @@ export function MoreForParents({ onAsk, form = 'line' }: MoreForParentsPropertie
       size={form === 'tile' ? 'md' : 'xs'}
       leftSection={<Icon of={IconLock} size={form === 'tile' ? 'md' : 'sm'} tone="quiet" />}
       onClick={onAsk}
+      h="auto"
+      mih={form === 'tile' ? 40 : undefined}
+      styles={{ label: { whiteSpace: 'normal', textAlign: 'center' } }}
     >
       More for parents · PIN
     </Button>
