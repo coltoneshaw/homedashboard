@@ -48,16 +48,19 @@ function albumOf(answer: IdlePhotos): IdleAlbum {
 /**
 The album the idle wall shows, from the server. This is the one place the
 photos are fetched. The list is read when the wall goes idle and again each
-hour while it stays so, and whenever the server says the album changed.
+hour while it stays so, and whenever the server says the album changed. `isHeldBack`: a person is
+signed in on this wall or being signed out, and what the server sent them (a parent may have hidden
+the album from the wall) is never drawn; it is not asked for either, until the wall is nobody's.
 */
-export function useIdleAlbum(isIdle: boolean): IdleAlbum {
+export function useIdleAlbum(isIdle: boolean, isHeldBack = false): IdleAlbum {
   const query = useQuery({
     queryKey: qk.idle.list(),
     queryFn: () => api('GET /idle/photos'),
-    enabled: isIdle,
+    enabled: isIdle && !isHeldBack,
     staleTime: HOUR / 12,
     refetchInterval: HOUR,
     select: albumOf,
   });
-  return query.data ?? { kind: 'loading' };
+  // While a person is signed in or being signed out, nothing of theirs is drawn: the clock.
+  return isHeldBack ? { kind: 'clock' } : (query.data ?? { kind: 'loading' });
 }

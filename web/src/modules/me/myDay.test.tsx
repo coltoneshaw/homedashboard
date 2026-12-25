@@ -49,7 +49,7 @@ const rows = (mine: Awaited<ReturnType<typeof tile>>) =>
   mine.getAllByText(/^(All day|\d+:\d\d)/).map((each) => each.textContent);
 
 describe('My day', () => {
-  it('lists all-day first, then by the clock, as the server sent them', async () => {
+  it('lists all-day first, then by the clock, with what is over left to a line of words', async () => {
     show([
       dayItem({
         id: 'h',
@@ -63,8 +63,9 @@ describe('My day', () => {
       timed('b', 'Lunch', at(12), at(13)),
     ]);
     const mine = await tile();
-    await mine.findByText('Dentist');
-    expect(rows(mine)).toEqual(['All day', '9:00 to 10:00', '12:00 to 1:00']);
+    await mine.findByText('Lunch');
+    expect(rows(mine)).toEqual(['All day', '12:00 to 1:00']);
+    expect(mine.getByText('1 earlier')).toBeVisible();
   });
 
   it.each([
@@ -141,13 +142,39 @@ describe('My day', () => {
 
   it('shows a masked item as plain Busy, not a button, beside one that opens', async () => {
     show([
-      dayItem({ id: 'm', title: 'Busy', feedName: 'Busy', startsAt: at(9), endsAt: at(10) }),
+      dayItem({ id: 'm', title: 'Busy', feedName: 'Busy', startsAt: at(14), endsAt: at(15) }),
       timed('a', 'Lunch', at(12), at(13)),
     ]);
     const mine = await tile();
     expect(await mine.findByText('Busy')).toBeVisible();
     expect(mine.queryByRole('button', { name: /Busy/ })).toBeNull();
     expect(mine.getByRole('button', { name: /Lunch/ })).toBeVisible();
+  });
+
+  it.each([
+    {
+      name: 'some are over and some are to come',
+      items: [
+        timed('a', 'Dentist', at(8), at(9)),
+        timed('b', 'Gym', at(9), at(10)),
+        timed('c', 'Lunch', at(12), at(13)),
+      ],
+      shown: ['12:00 to 1:00'],
+      earlier: '2 earlier',
+    },
+    {
+      name: 'all are over',
+      items: [timed('a', 'Dentist', at(8), at(9)), timed('b', 'Gym', at(9), at(10))],
+      shown: ['8:00 to 9:00', '9:00 to 10:00'],
+      earlier: undefined,
+    },
+  ])('keeps what is next in view when $name', async ({ items, shown, earlier }) => {
+    show(items);
+    const mine = await tile();
+    await mine.findByText(shown[0] ?? '');
+    expect(rows(mine)).toEqual(shown);
+    if (earlier === undefined) expect(mine.queryByText(/earlier$/)).toBeNull();
+    else expect(mine.getByText(earlier)).toBeVisible();
   });
 
   it('says Nothing today when the day is empty', async () => {
@@ -189,8 +216,8 @@ describe("What's next", () => {
     {
       name: 'nothing when all is over',
       items: [timed('a', 'Dentist', at(9), at(10))],
-      title: 'All done',
-      when: 'Nothing else today',
+      title: 'No more events',
+      when: 'Nothing else on the calendar',
     },
   ])('shows $name', async ({ items, title, when }) => {
     show(items);

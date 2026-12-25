@@ -247,7 +247,7 @@ func registerShelf(s *Service, api huma.API) {
 	huma.Register(api, kit.Op("list-movie-films", http.MethodGet, "/movies/films", "A shelf of films", "Movies", auth.CapWall,
 		kit.Describe("A shelf as Seerr last said it. `new` (the default) is New releases, read every 6 hours: films just "+
 			"out by popularity, then films coming soon. `home` is what is ready to watch (by title, read every hour), "+
-			"`coming` what is approved or being fetched, and `waiting` what is asked for and waits for a yes in Seerr; "+
+			"`coming` what is approved or being fetched, with what Seerr could not get answered apart in `failed`, and `waiting` what is asked for and waits for a yes in Seerr; "+
 			"those two are read every 5 minutes, newest change first. A film's `state` says which. Only films the reader may see are sent, "+
 			"cut before the limit, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or "+
 			"was never read. When Seerr cannot be reached the last shelf is still answered. With `q` it is a search "+
@@ -283,15 +283,39 @@ func (s *Service) shelf(ctx context.Context, in *shelfInput) (*shelfOutput, erro
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	films = slices.Clip(films[:min(len(films), in.Limit)])
 	if films, err = s.stated(ctx, films); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	// On the coming shelf, what Seerr could not get is answered apart: it is
+	// not on its way.
+	var failed []Film
+	if in.Shelf == stateComing {
+		films, failed = splitFailed(films)
+	}
+	films = slices.Clip(films[:min(len(films), in.Limit)])
+	failed = failed[:min(len(failed), in.Limit)]
 	out := wire.FilmList{Films: make([]wire.Film, 0, len(films)), Kept: kept, SyncedAt: at}
 	for i := range films {
 		out.Films = append(out.Films, toFilm(films[i]))
 	}
+	for i := range failed {
+		out.Failed = append(out.Failed, toFilm(failed[i]))
+	}
 	return &shelfOutput{Body: out}, nil
+}
+
+// splitFailed parts films into those Seerr is getting and those it could not
+// get, each in the order given.
+func splitFailed(films []Film) (coming, failed []Film) {
+	coming = make([]Film, 0, len(films))
+	for i := range films {
+		if films[i].SeerrStatus == seerrFailed {
+			failed = append(failed, films[i])
+		} else {
+			coming = append(coming, films[i])
+		}
+	}
+	return coming, failed
 }
 
 // fridayList answers the picker's shelf: what canPick accepts, so a screen

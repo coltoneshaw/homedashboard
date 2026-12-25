@@ -2981,6 +2981,13 @@ export interface IdleSettings {
  */
 export interface IdlePhotos {
   /**
+   * IsSameForWall is true only when a wall with nobody signed in is answered
+   * the same state, photos, album name and pace as this reader. A screen may
+   * keep this answer across a sign-out only when it is true. False says the
+   * wall differs, and nothing about who hides what.
+   */
+  isSameForWall: boolean;
+  /**
    * State is what the wall draws: the sample set while no photo service is
    * connected, the album's photos, an album with nothing in it, or no album
    * the reader may see.
@@ -4421,6 +4428,14 @@ export interface FilmList {
    * Films are the films the reader may see, in the order Seerr gave them.
    */
   films: Film[];
+  /**
+   * Failed, on the coming shelf only, are the films Seerr could not get:
+   * asked for and approved but not on their way, so never among Films. Only
+   * a parent is told a request failed; anyone else is told it was approved,
+   * and it stays among Films. Left out on every other shelf and when there
+   * are none.
+   */
+  failed?: Film[];
   /**
    * Kept says some films were left out because the reader may not see them.
    */

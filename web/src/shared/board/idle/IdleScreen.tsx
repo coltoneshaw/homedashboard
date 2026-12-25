@@ -32,7 +32,12 @@ export type IdleAlbum =
     }
   | { kind: 'empty'; album: string }
   | { kind: 'none' }
-  | { kind: 'loading' };
+  | { kind: 'loading' }
+  /**
+  Only the clock, on the screen's own dark ground, ready at once: while nobody's album may be shown
+  (a person is being signed out under it) and until the wall's own album has come.
+  */
+  | { kind: 'clock' };
 
 interface IdleScreenProperties {
   album: IdleAlbum;
@@ -222,7 +227,7 @@ function NoPhotos({
           {now.date}
         </Text>
       </div>
-      {album.kind === 'loading' ? null : (
+      {album.kind === 'loading' || album.kind === 'clock' ? null : (
         <Panel className={pick(classes, 'card')}>
           <Icon of={isEmpty ? IconPhotoOff : IconPlugConnected} />
           <Title order={2} className={pick(classes, 'cardTitle')}>
@@ -299,6 +304,7 @@ export function IdleScreen({
   };
   const names = [pick(classes, 'screen')];
   if (album.kind !== 'photos') names.push(pick(classes, 'plain'));
+  if (album.kind === 'clock' || album.kind === 'loading') names.push(pick(classes, 'night'));
   if (!isRevealed) names.push(pick(classes, 'waiting'));
   if (isLeaving) names.push(pick(classes, 'leaving'));
   const style = {

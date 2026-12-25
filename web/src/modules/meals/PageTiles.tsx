@@ -84,7 +84,12 @@ export function DinnerCardsTile() {
                 const onChange = change(day.date);
                 if (!day.planned) {
                   return (
-                    <MealCard key={day.date} day={words} {...(onChange && { onPick: onChange })} />
+                    <MealCard
+                      key={day.date}
+                      day={words}
+                      isPast={day.date < today}
+                      {...(onChange && { onPick: onChange })}
+                    />
                   );
                 }
                 const meal = dinnerOf(day, people);

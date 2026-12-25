@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import type { BoardItem } from '@/lib/wire';
 import { Button, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { board, session } from '@/test/wireFixtures';
+import { useHeldQuery } from '@/test/useHeldQuery';
 import { useTestDinner } from '@/test/useTestDinner';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
@@ -30,6 +31,38 @@ function DinnerTile() {
     </WidgetTile>
   );
 }
+
+// Past the eight seconds after which a waiting tile says it is taking long.
+const LONG_WAIT_MS = 9000;
+
+function HeldTile({ isHeld }: { isHeld: boolean }) {
+  const query = useHeldQuery(isHeld);
+  return (
+    <WidgetTile label="Held" query={query}>
+      {(dinner) => <Text>{dinner.dishes.join(' and ')}</Text>}
+    </WidgetTile>
+  );
+}
+
+describe('a waiting WidgetTile after a long wait', () => {
+  it.each([
+    { name: 'a read being fetched', isHeld: false, hasTryAgain: true },
+    { name: 'a read held back (disabled)', isHeld: true, hasTryAgain: false },
+  ])('offers Try again only for $name', async ({ isHeld, hasTryAgain }) => {
+    vi.useFakeTimers();
+    try {
+      stubApi({});
+      renderUi(<HeldTile isHeld={isHeld} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(LONG_WAIT_MS);
+      });
+      expect(screen.getByText('Still loading')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(hasTryAgain);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('WidgetTile with a query', () => {
   it('says it is loading, then why it failed, and tries again when asked', async () => {
