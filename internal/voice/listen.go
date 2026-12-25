@@ -86,7 +86,7 @@ func (s *Service) Integrations() []home.Integration {
 		InHouse: true,
 		Check:   s.ping,
 		Sync:    &home.Sync{Every: pingEvery, Run: s.pingSync},
-	}}
+	}, s.readIntegration()}
 }
 
 // ping asks the service whether it is there.
@@ -110,7 +110,7 @@ func (s *Service) listenRoute(api huma.API) {
 			"as `POST /voice/hear` does. Nothing is added. The body is `audio/wav`: 16 kHz, mono, 16-bit PCM, at most 15 seconds. "+
 			"For an enrolled screen only, a locked one too. 404 `voice_hearing_off` when hearing is not set up or not on. "+
 			"413 `voice_too_long` over 15 seconds. 415 `voice_bad_audio` for any other audio. 422 `voice_nothing_heard` when it is "+
-			"too short, silent or no words came back. 429 `voice_busy` (six a minute for a screen, shared with hear, two at once) "+
+			"too short, silent or no words came back. 429 `voice_busy` (six a minute for a screen, two at once) "+
 			"with `Retry-After`. 503 `voice_hearing_down` when the service does not answer. The recording and the words are never "+
 			"logged or stored."),
 		func(op *huma.Operation) { op.MaxBodyBytes = maxBody })
@@ -134,7 +134,7 @@ func (s *Service) listen(ctx context.Context, in *listenInput) (*listenOutput, e
 	if p.DeviceID == 0 || p.Kind == auth.KindService || p.Kind == auth.KindSSO {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.Forbidden(sayNoScreen))
 	}
-	if wait, ok := s.take(p.DeviceID); !ok {
+	if wait, ok := s.take("listen", p.DeviceID, listenPerMinute); !ok {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.TryLaterAs(typeBusy, sayBusy, wait))
 	}
 	select {

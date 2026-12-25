@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -113,5 +114,35 @@ func TestAHeldRotatedTokenIsDroppedOnceTheRowWasRewritten(t *testing.T) {
 	}
 	if _, ok := r.Rotated(7, "sealed-old"); ok {
 		t.Fatal("a stale held token was kept")
+	}
+}
+
+func TestMostCapsTheAnswerASystemMaySend(t *testing.T) {
+	t.Parallel()
+	system := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"words":"` + strings.Repeat("a", 100) + `"}`))
+	}))
+	t.Cleanup(system.Close)
+
+	cases := []struct {
+		name string
+		most int
+		ok   bool
+	}{
+		{"no cap", 0, true},
+		{"room enough", 200, true},
+		{"too small", 50, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			err := NewClient("test").JSON(t.Context(), Call{URL: system.URL, Most: c.most}, nil)
+			if c.ok && err != nil {
+				t.Fatalf("a %d byte cap refused the answer: %v", c.most, err)
+			}
+			if !c.ok && !errors.Is(err, ErrUnreachable) {
+				t.Fatalf("a %d byte cap: %v, want ErrUnreachable", c.most, err)
+			}
+		})
 	}
 }

@@ -1,0 +1,2 @@
+llama.cpp b13709 (4d2408ea)
+qwen2.5-7b-instruct-q4_k_m
