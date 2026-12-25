@@ -31,11 +31,12 @@ export const seriesColour = {
 } as const;
 
 /**
-Money in and money out, drawn side by side: names of their own for the wall's
-active green and the coral, the colors the family picked them from.
+Money in and money out, drawn side by side: green in and coral out on every
+theme, the pair the family picked. In is not the theme's active color, which
+is blue on Everyday.
 */
 export const flowColour = {
-  in: active,
+  in: 'var(--mantine-color-green-6)',
   out: attention,
 } as const;
 
