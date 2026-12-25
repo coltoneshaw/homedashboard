@@ -29,7 +29,7 @@ does not send it to this reader); `failed` is a module that could not be
 reached while the number was not found.
 */
 export type Followed =
-  | { state: 'loading' }
+  | { state: 'loading'; retry: () => void }
   | { state: 'failed'; error: Error; retry: () => void }
   | { state: 'unlinked' }
   | { state: 'gone' }
@@ -54,7 +54,14 @@ export function useFollowed(id: string): Followed {
       if (!isLinked) return { state: 'unlinked' };
       const metric = results.flatMap((result) => result.data ?? []).find((m) => m.id === id);
       if (metric) return { state: 'ready', metric };
-      if (results.some((result) => result.isPending)) return { state: 'loading' };
+      if (results.some((result) => result.isPending)) {
+        return {
+          state: 'loading',
+          retry: () => {
+            for (const result of results) if (result.isPending) void result.refetch();
+          },
+        };
+      }
       const failed = results.find((result) => result.isError);
       if (failed?.error) {
         return {
