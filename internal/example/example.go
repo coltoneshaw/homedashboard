@@ -354,37 +354,67 @@ type plantOutput struct {
 }
 
 func (s *Service) water(ctx context.Context, in *waterInput) (*plantOutput, error) {
-	// A plant the reader may not see is not there to them: a 404.
-	owner, err := s.seen(ctx, in.Name)
+	p, err := s.waterPlant(ctx, in.Name)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	return &plantOutput{Body: p}, nil
+}
+
+// waterPlant is the watering itself, shared by the endpoint and by Talk's
+// saying: the checks, the row, the notice and the person's log line are one
+// code, so who may water is the module's rule and is written once.
+func (s *Service) waterPlant(ctx context.Context, name string) (Plant, error) {
+	// A plant the reader may not see is not there to them: a 404.
+	owner, err := s.seen(ctx, name)
+	if err != nil {
+		return Plant{}, err
+	}
 	// A kid waters their own plants and the family's, not a sibling's.
 	if err := kit.ActFor(ctx, owner); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
+		return Plant{}, err
 	}
 	// The day a watering counts for is the household's, not the server's.
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("example: water plant: %w", err))
+		return Plant{}, fmt.Errorf("example: water plant: %w", err)
 	}
 	now := s.deps.Clock.Now()
-	if err := recordWatering(ctx, s.deps.DB, in.Name, now, dates.In(now, local.Loc)); err != nil {
+	if err := recordWatering(ctx, s.deps.DB, name, now, dates.In(now, local.Loc)); err != nil {
 		// A wrapped store.ErrNotFound is a 404 through kit.Fail; nothing
 		// here writes a status code.
-		return nil, kit.Fail(ctx, s.deps.Log, err)
+		return Plant{}, err
 	}
 	// What was true is no longer: take the notice down.
-	if err := kit.Clear(ctx, s.deps, noticeThirsty, in.Name); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
+	if err := kit.Clear(ctx, s.deps, noticeThirsty, name); err != nil {
+		return Plant{}, err
 	}
 	// What happened for a person goes in their log, once the write has
 	// answered. A plant that is the family's is nobody's and logs nothing.
-	kit.Logs(ctx, kit.LogLine{PersonID: owner, Kind: "watered", Title: "Watered " + in.Name, Thing: plantThing(in.Name)})
+	kit.Logs(ctx, kit.LogLine{PersonID: owner, Kind: "watered", Title: "Watered " + name, Thing: plantThing(name)})
 	// Nothing here tells the screens: the operation's kit.Tells does, once
 	// this has answered. Giving the event a body offers it to webhooks too.
-	kit.Says(ctx, Plant{Name: in.Name, WateredAt: now})
-	return &plantOutput{Body: Plant{Name: in.Name, WateredAt: now, OwnerID: owner}}, nil
+	kit.Says(ctx, Plant{Name: name, WateredAt: now})
+	return Plant{Name: name, WateredAt: now, OwnerID: owner}, nil
+}
+
+// Sayings is what Talk may add by a typed sentence: a watering, "water the
+// fern". Add is waterPlant, the endpoint's own code.
+func (s *Service) Sayings() []home.Saying {
+	return []home.Saying{{
+		Kind: "plant", Event: eventWatered, Topics: []string{topic},
+		Add: func(ctx context.Context, fields map[string]string) (string, error) {
+			name := kit.PlainText(fields["name"])
+			if name == "" || len(name) > 40 {
+				return "", kit.Invalid("Name the plant.")
+			}
+			p, err := s.waterPlant(ctx, name)
+			if err != nil {
+				return "", err
+			}
+			return "Watered " + p.Name, nil
+		},
+	}}
 }
 
 type mistOutput struct{}

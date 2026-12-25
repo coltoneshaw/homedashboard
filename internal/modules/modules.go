@@ -664,6 +664,26 @@ func (r *Registry) connect() {
 					src.GoalOffers = append(src.GoalOffers, offer)
 				}
 			}
+			if v, ok := svc.(home.Sayable); ok {
+				said := v.Sayings()
+				for i := range said {
+					saying := said[i]
+					// A saying with no kind or nothing to do is a mistake in
+					// the module, found at start with its module's name.
+					if saying.Kind == "" || saying.Add == nil {
+						panic(fmt.Sprintf("modules: %s has a saying with no kind or no Add", m.ID))
+					}
+					// Two modules saying one kind would leave Talk to guess
+					// which adds it: a mistake in the lists, found at start.
+					for j := range src.Sayings {
+						if src.Sayings[j].Kind == saying.Kind {
+							panic(fmt.Sprintf("modules: both %s and %s say %q: a kind of saying belongs to one module", src.Sayings[j].Module, m.ID, saying.Kind))
+						}
+					}
+					saying.Module = m.ID
+					src.Sayings = append(src.Sayings, saying)
+				}
+			}
 			if v, ok := svc.(events.Sink); ok && r.deps.Bus != nil {
 				r.deps.Bus.AddSink(v)
 			}

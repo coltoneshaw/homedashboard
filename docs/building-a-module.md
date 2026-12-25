@@ -33,6 +33,7 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 | Open screens to read again | `deps.Bus.Publish` with a topic | `water` |
 | To appear on Today, the calendar, the to-do list | an interface from `internal/home` | (the table in `docs/api.md`, section 7) |
 | A number that can become a goal | `GoalOffers() []home.GoalOffer` | `GoalOffers`, `readWaterings` (`offer.go`) |
+| Something a person can add by typing a sentence (Talk) | `Sayings() []home.Saying` (`home.Sayable`), `Add` shared with the endpoint | `Sayings`, `waterPlant` (`example.go`) |
 | Things a parent can show to some of the family | `Things(ctx) ([]home.Thing, error)` (`home.Visibles`), and `kit.Sees` on every read | `Things`, `list`, `seen` (`things.go`) |
 | Something for people to do on the one to-do list | `home.TodoSource`: `Key`, `Todos`, `SetDone` | `Todos`, `SetDone` (`things.go`) |
 | A screen, in the module's line in the list | `Pages` on the `modules.Module` | `Entry` |
@@ -185,6 +186,16 @@ Sync: &home.Sync{Every: 6 * time.Hour, Run: s.readAlmanac}      // the platform 
 ```
 
 `docs/integrations.md` is the scheme, and the example's almanac is the worked one. A system a parent connects with OAuth (Google, YNAB) declares `OAuth`, and the kit keeps their permission. A module never reads `os.Getenv`, builds an HTTP client or keeps a token itself. A module that keeps something of the connection in memory implements `home.IntegrationWatcher` (`IntegrationChanged(ctx, key)`) and lets go of it there (the example does, for its almanac tip): the platform calls it, whether the module is on or off, after a parent changes the integration (`docs/integrations.md` section 3).
+
+### Letting Talk add something
+
+Talk turns a typed sentence into things to add, shows them, and asks once. A module whose things can be added that way says so:
+
+```go
+func (s *Service) Sayings() []home.Saying { ... }   // nothing else lists it: the registry finds the method
+```
+
+A `Saying` is one `Kind` (a word that is never renamed: "grocery", "todo"; no two modules may say one, and the server stops at start naming both), the `Event` and `Topics` the module's own endpoint tells, and `Add(ctx, fields)`. `Add` is the endpoint's own add: the handler and `Add` share one function, so the checks, the row, the person's log line and who may do it are the module's and not Talk's. `ctx` carries who is asking. `fields` are the endpoint's body as text. Talk publishes `Event` and `Topics` after `Add` returns without an error; `Add` publishes nothing. The summary it returns is a sentence about what was added, made of what the asker may see. `home.LiveSayings` cuts the list to modules that are on. The example's `Sayings` (`Sayings` and `waterPlant` in `internal/example/example.go`, held by `say_test.go`) is the pattern, driven by a test.
 
 ### Offering something as a goal
 
