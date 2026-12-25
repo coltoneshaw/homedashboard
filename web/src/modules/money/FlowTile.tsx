@@ -55,7 +55,7 @@ export function FlowTile() {
         const { inCents, outCents } = flow;
         if (isNothingIn(flow)) {
           return (
-            <Stack gap="xs" flex={1} justify="space-between">
+            <Stack gap="xs" flex={1}>
               <Text size="md" kind="strong">
                 Nothing in yet this month.
               </Text>
