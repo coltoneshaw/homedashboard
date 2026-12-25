@@ -2413,6 +2413,58 @@
         ],
         "type": "object"
       },
+      "FitnessHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "exercise": {
+            "type": "string"
+          },
+          "sessions": {
+            "description": "Newest first. Only the sets marked done are kept, so every set here was done.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessHistorySession"
+            },
+            "maxItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "exercise",
+          "sessions"
+        ],
+        "type": "object"
+      },
+      "FitnessHistorySession": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "YYYY-MM-DD.",
+            "type": "string"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessSet"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workoutId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workoutId",
+          "day",
+          "sets"
+        ],
+        "type": "object"
+      },
       "FitnessLastWeek": {
         "additionalProperties": false,
         "properties": {
@@ -15368,6 +15420,74 @@
           }
         ],
         "summary": "The coming sessions, each filled for its form",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      }
+    },
+    "/fitness/history": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe last ten workouts of one person that have the exercise, newest first, each with its sets in order: reps or seconds, weight and whether it was a warmup. The exercise matches whatever the case. 404 for a person the reader may not see.",
+        "operationId": "get-fitness-history",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "exercise",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessHistory"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The last sessions of one exercise",
         "tags": [
           "Fitness"
         ],
