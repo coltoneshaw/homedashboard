@@ -1,5 +1,5 @@
 import { addDays } from '@/lib/dates';
-import type { GoalType } from '@/lib/wire';
+import type { GoalType, GoalTypeField } from '@/lib/wire';
 import type { defineGoalTemplate } from '@/shared/board';
 import { draftKeyOf, isOffered, settlePicks } from './offered';
 import type { GoalDraft } from './goalDraft';
@@ -21,6 +21,14 @@ export function templatesFor(
   return templates.filter((template) => types.some((type) => type.key === template.type));
 }
 
+function answerOf(
+  field: GoalTypeField,
+  given: readonly string[],
+): string | boolean | readonly string[] {
+  if (field.kind === 'many') return given;
+  return field.kind === 'switch' ? given[0] === 'true' : (given[0] ?? '');
+}
+
 /**
 The form as a template starts it: its type and what it fills in, which the parent may still change.
 A template knows no dates, so a day count is counted from today. A blank template leaves the rest
@@ -35,16 +43,12 @@ export function startedFrom(
   if (!template) return { ...draft, template: '' };
   const type = types.find((each) => each.key === template.type);
   const { form } = template;
-  const answers = Object.fromEntries(
-    (isOffered(type) ? (type.fields ?? []) : []).flatMap((field) => {
-      const given = form.picked?.[field.key];
-      if (given === undefined) return [];
-      if (field.kind === 'many') return [[draftKeyOf(field), given]];
-      return [
-        [draftKeyOf(field), field.kind === 'switch' ? given[0] === 'true' : (given[0] ?? '')],
-      ];
-    }),
-  );
+  const answers: Record<string, string | boolean | readonly string[]> = {};
+  const fields = isOffered(type) ? (type.fields ?? []) : [];
+  for (const field of fields) {
+    const given = form.picked?.[field.key];
+    if (given !== undefined) answers[draftKeyOf(field)] = answerOf(field, given);
+  }
   const started = {
     ...draft,
     ...answers,
