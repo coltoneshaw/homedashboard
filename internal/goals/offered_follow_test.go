@@ -136,3 +136,62 @@ func TestAParentPicksAgainOnAGoalOnlyParentsSee(t *testing.T) {
 		}
 	}
 }
+
+func TestAClosedGoalTakesNeitherWrite(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		body wire.GoalChange
+	}{
+		{"a pick", wire.GoalChange{Picked: wire.GoalPicked{"plant": {"cactus"}}}},
+		{"hand", wire.GoalChange{Hand: new("beside")}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := newGarden(t, march10)
+			box := goals.AContainer(t, g.db)
+			made := g.makeFed(t, aFedGoal(box.ID, waterings))
+			path := fmt.Sprintf("/api/v1/goals/%d", made.ID)
+			closed := wire.GoalChange{State: new("closed"), Outcome: new("dropped")}
+			apitest.WantStatus(t, send(t, g.parent(t), http.MethodPatch, path, closed), http.StatusOK)
+			got := apitest.WantProblem(t, send(t, g.parent(t), http.MethodPatch, path, tc.body), http.StatusConflict)
+			if got != "This goal is closed." {
+				t.Errorf("refused with %q", got)
+			}
+		})
+	}
+}
+
+func TestAnAgainPickCountsFromTheDayItIsMade(t *testing.T) {
+	t.Parallel()
+	g := newGarden(t, march10)
+	box := goals.AContainer(t, g.db)
+	g.plants.set(waterings, reading("fern:1", march1, 1), reading("fern:2", march2, 3), reading("fern:3", march10, 2))
+	made := g.makeFed(t, aFedGoal(box.ID, waterings))
+	before := entriesOf(t, g.parent(t), made.ID)
+	if len(before) != 3 {
+		t.Fatalf("entries before = %d, want the three of the fern", len(before))
+	}
+
+	// The cactus has a reading for the day of the switch, and the module
+	// would also answer for the fern's earlier days: neither may touch them.
+	g.plants.set(waterings, reading("cactus:9", march10, 5))
+	resp := send(t, g.parent(t), http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", made.ID), wire.GoalChange{Picked: wire.GoalPicked{"plant": {"cactus"}}})
+	apitest.WantStatus(t, resp, http.StatusOK)
+
+	live := map[string]int64{}
+	for _, e := range entriesOf(t, g.parent(t), made.ID) {
+		if !e.IsVoided && !e.IsSuperseded {
+			live[e.On] += e.ValueMilli
+		}
+	}
+	want := map[string]int64{march1.String(): 1000, march2.String(): 1000, march10.String(): 1000}
+	for day, v := range want {
+		if live[day] != v {
+			t.Errorf("live on %s = %d, want %d: %v", day, live[day], v, live)
+		}
+	}
+	if len(live) != len(want) {
+		t.Errorf("live days = %v, want %v", live, want)
+	}
+}

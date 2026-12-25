@@ -626,7 +626,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 			}
 		}
 		if len(follow.pick) > 0 {
-			return setSourcePick(ctx, tx, g.source.ID, follow.pick, now)
+			return setSourcePick(ctx, tx, g.source.ID, follow.pick, v.today, now)
 		}
 		return nil
 	})
