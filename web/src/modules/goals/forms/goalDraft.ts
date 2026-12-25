@@ -215,13 +215,13 @@ export function goalFields({
     {
       kind: 'figure',
       key: 'target-from',
-      label: 'Counts from',
+      label: '',
       value: (draft) =>
         goal &&
         draft.hasTarget &&
         draft.target.trim() !== '' &&
         draft.target.trim() !== targetOf(goal)
-          ? startsWith(goal)
+          ? `Counts from ${startsWith(goal)}`
           : undefined,
     },
     {
