@@ -89,12 +89,14 @@ describe('a tile with less height than its face', () => {
   ])(
     'news at room $room draws $rows whole headlines and says $more',
     async ({ room, rows, more }) => {
-      const line = (title: string) => ({ title, topic: 'Town' });
       stubApi({
         'GET /news/headlines': () => ({
           connected: true,
           source: 'local',
-          headlines: ['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map((title) => line(title)),
+          headlines: ['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map((title) => ({
+            title,
+            topic: 'Town',
+          })),
           stale: false,
         }),
       });

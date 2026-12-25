@@ -117,7 +117,7 @@ describe('WeatherTile on a tile with less height than its face', () => {
       );
     });
     renderUi(<WeatherTile settings={settings} size="1x2" />);
-    expect((await screen.findAllByText('34°')).length).toBeGreaterThan(0);
+    expect(await screen.findAllByText('34°')).not.toHaveLength(0);
     expect(screen.queryByLabelText('Next hours') !== null).toBe(expected.hours);
     expect(screen.queryByText('Feels like') !== null).toBe(expected.details);
     expect(screen.queryByText(/Coats and boots/) !== null).toBe(expected.advice);
