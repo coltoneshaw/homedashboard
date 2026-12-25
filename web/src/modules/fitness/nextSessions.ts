@@ -1,5 +1,5 @@
 import type { FitnessNextLift, FitnessPerson } from '@/lib/wire';
-import { addDays, WEEKDAYS, weekdayOf, weekdayShortDay } from '@/lib/dates';
+import { addDays, nearDay, weekdayOf, weekdayShort, weekdayShortDay } from '@/lib/dates';
 import { heardUnit } from './fitnessSettings';
 import type { WeightUnit } from './fitnessSettings';
 import { tenthsText } from './fitnessWords';
@@ -46,10 +46,10 @@ When a session is, said from today: "Today", "Tomorrow", "Thu", or past this
 week "Mon, Dec 28".
 */
 export function whenText(day: string, today: string): string {
-  if (day === today) return 'Today';
-  if (day === addDays(today, 1)) return 'Tomorrow';
+  const near = nearDay(day, today);
+  if (near) return near;
   const sunday = addDays(today, 7 - weekdayOf(today));
-  return day <= sunday ? (WEEKDAYS.short[weekdayOf(day) - 1] ?? '') : weekdayShortDay(day);
+  return day <= sunday ? weekdayShort(day) : weekdayShortDay(day);
 }
 
 /**

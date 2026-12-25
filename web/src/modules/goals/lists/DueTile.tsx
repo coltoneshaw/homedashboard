@@ -2,7 +2,7 @@ import { Group, SimpleGrid, Stack } from '@mantine/core';
 import { useFamily, useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import type { Goal, GoalEntry } from '@/lib/wire';
-import { addDays, shortDay, weekdayName, weekOf } from '@/lib/dates';
+import { addDays, shortDay, weekdayShort, weekOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import { Figure, ListRow, PersonAvatar, RowList, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
@@ -208,7 +208,7 @@ export function DueView({
               <ListRow
                 key={entry.id}
                 name={entry.goalTitle ?? ''}
-                detail={entry.on === today ? 'Today' : weekdayName(entry.on).slice(0, 3)}
+                detail={entry.on === today ? 'Today' : weekdayShort(entry.on)}
               />
             ))}
           </RowList>
