@@ -122,6 +122,14 @@ export function IdleHost() {
   // pictures.
   const [isRevealed, setIsRevealed] = useState(false);
   if (!isShown && isRevealed) setIsRevealed(false);
+  // A person was signed in when the idle screen came due and the session now says nobody (their
+  // sign-in ran out as the wall went idle): the page under would show signed out and empty
+  // until the clock is ready, so the dark ground goes up at once and the clock comes in on it.
+  const isPerson = session?.personId !== undefined;
+  const [wasPerson, setWasPerson] = useState(false);
+  if (!isShown && wasPerson) setWasPerson(false);
+  if (isShown && isPerson && !wasPerson) setWasPerson(true);
+  const isGroundUp = isShown && !isRevealed && wasPerson && !isPerson;
   const album: IdleAlbum = isRevealed && asked.kind === 'loading' ? { kind: 'clock' } : asked;
   // A wall wakes on Today: it goes there once the photos cover the screen, so the page
   // under them is Today, drawn and ready, when they lift, and it never changes under a
@@ -166,9 +174,10 @@ export function IdleHost() {
   }, [isLeaving]);
   useWakeLock(isShown);
   // Waiting unseen: a touch or key does what it always does on the wall, and
-  // the wall is no longer idle.
+  // the wall is no longer idle. Not under the dark ground: that takes the press itself (its wake
+  // button, on the click) and the keys, as a screen that shows does.
   useEffect(() => {
-    if (!isShown || isRevealed || isHeld) return;
+    if (!isShown || isRevealed || isHeld || isGroundUp) return;
     const stop = () => {
       setIsWoken('calm');
     };
@@ -178,10 +187,10 @@ export function IdleHost() {
       document.removeEventListener('pointerdown', stop, { capture: true });
       document.removeEventListener('keydown', stop, { capture: true });
     };
-  }, [isShown, isRevealed, isHeld]);
+  }, [isShown, isRevealed, isHeld, isGroundUp]);
   const wakeOnKey = useEffectEvent(wake);
   useEffect(() => {
-    if (!isShown || !isRevealed) return;
+    if (!isShown || !(isRevealed || isGroundUp)) return;
     const onKey = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
@@ -198,7 +207,7 @@ export function IdleHost() {
     return () => {
       document.removeEventListener('keydown', onKey, { capture: true });
     };
-  }, [isShown, isRevealed]);
+  }, [isShown, isRevealed, isGroundUp]);
 
   if (!isShown && !isLeaving) return null;
   return (
@@ -206,6 +215,7 @@ export function IdleHost() {
       album={album}
       isLeaving={!isShown}
       isHeld={isHeld}
+      isGroundUp={isGroundUp}
       {...(isSigningOut && { notice: 'Signing out. One moment.' })}
       onReveal={() => {
         // Nothing else moves here: a wall in Admin goes to Today when its

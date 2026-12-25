@@ -623,6 +623,15 @@
   pointer-events: none;
 }
 
+.screen.ground {
+  pointer-events: auto;
+}
+
+/* The ground alone: the clock is not drawn until it is ready. A press on it wakes the wall and does not reach the page under it. */
+.screen.ground > *:not(.wake) {
+  visibility: hidden;
+}
+
 .screen.waiting > .wake {
   pointer-events: none;
 }

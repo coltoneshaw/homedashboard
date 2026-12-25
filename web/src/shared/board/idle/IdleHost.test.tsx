@@ -1,8 +1,10 @@
+import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { qk } from '@/lib/queryKeys';
 import type { Notice } from '@/lib/wire';
 import { Button } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
@@ -280,6 +282,107 @@ describe('the idle wall', () => {
     expect(idle()).not.toBeNull();
     await wait(SLOW_ANSWER_MS);
     expect(idle()).toBeNull();
+  });
+
+  it('puts the dark ground up at once when the sign-in runs out as the screen comes due', async () => {
+    let isHere = true;
+    stubApi({
+      'GET /session': () =>
+        session(
+          isHere
+            ? { kind: 'pin', personId: 1, idleSeconds: IDLE }
+            : { kind: 'device', canAdmin: false, idleSeconds: IDLE },
+        ),
+      'GET /notices': () => ({ notices: [] }),
+    });
+    // The pictures are not ready, so the screen waits unseen.
+    album.current = { kind: 'loading' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderUi(<Wall />, { client });
+    await screen.findByRole('button', { name: 'Under the idle screen' });
+    await wait((IDLE + 1) * SECOND);
+    expect(idle()).toBeNull();
+    expect(document.querySelector('[data-ground]')).toBeNull();
+    // The sign-in runs out on the server, and the screen asks who is here again: nobody.
+    isHere = false;
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: qk.session.all() });
+    });
+    await wait(SECOND);
+    expect(document.querySelector('[data-ground="night"]')).not.toBeNull();
+  });
+
+  it('takes a press on the dark ground as the wake, and the page under it is not pressed', async () => {
+    let isHere = true;
+    stubApi({
+      'GET /session': () =>
+        session(
+          isHere
+            ? { kind: 'pin', personId: 1, idleSeconds: IDLE }
+            : { kind: 'device', canAdmin: false, idleSeconds: IDLE },
+        ),
+      'GET /notices': () => ({ notices: [] }),
+    });
+    album.current = { kind: 'loading' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderUi(<Wall />, { client });
+    await screen.findByRole('button', { name: 'Under the idle screen' });
+    await wait((IDLE + 1) * SECOND);
+    isHere = false;
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: qk.session.all() });
+    });
+    await wait(SECOND);
+    const ground = document.querySelector<HTMLElement>('[data-ground="night"]');
+    expect(ground).not.toBeNull();
+    // The wake is there on the ground (not hidden with the rest of what it holds).
+    const wake = ground?.querySelector<HTMLButtonElement>('button[aria-label="Open the wall"]');
+    if (!wake) throw new Error('the dark ground has no wake button');
+    fireEvent.click(wake);
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-ground]')).toBeNull();
+    });
+    expect(screen.getByText('Pressed 0')).toBeInTheDocument();
+  });
+
+  it('swallows a key on the dark ground: it wakes the wall and types nothing under it', async () => {
+    let isHere = true;
+    stubApi({
+      'GET /session': () =>
+        session(
+          isHere
+            ? { kind: 'pin', personId: 1, idleSeconds: IDLE }
+            : { kind: 'device', canAdmin: false, idleSeconds: IDLE },
+        ),
+      'GET /notices': () => ({ notices: [] }),
+    });
+    album.current = { kind: 'loading' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderUi(<Wall />, { client });
+    await screen.findByRole('button', { name: 'Under the idle screen' });
+    await wait((IDLE + 1) * SECOND);
+    isHere = false;
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: qk.session.all() });
+    });
+    await wait(SECOND);
+    expect(document.querySelector('[data-ground="night"]')).not.toBeNull();
+    const isPressed = fireEvent.keyDown(document.body, { key: 'Enter' });
+    // Cancelled: nothing under the ground got the key.
+    expect(isPressed).toBe(false);
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-ground]')).toBeNull();
+    });
+    expect(screen.getByText('Pressed 0')).toBeInTheDocument();
+  });
+
+  it('does not darken a bare wall that waits for its pictures', async () => {
+    serve({ kind: 'device', canAdmin: false });
+    album.current = { kind: 'loading' };
+    renderUi(<Wall />);
+    await goIdle();
+    await wait(20 * SECOND);
+    expect(document.querySelector('[data-ground]')).toBeNull();
   });
 
   it('wakes on a key and does not type into the screen under it', async () => {
