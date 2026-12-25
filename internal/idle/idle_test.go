@@ -377,3 +377,78 @@ func TestTheSettingsLeaveOutAnAlbumTheReaderMayNotSee(t *testing.T) {
 		})
 	}
 }
+
+// The photos answer says whether a wall with nobody signed in is answered the
+// same as this reader: true only when a parent's rule treats the reader and
+// the wall alike, over the source and the album both. A reader who sees
+// nothing is answered the same as a wall that sees nothing. The flag tells a
+// reader only that the wall differs, and a kid is never sent the name of an
+// album they may not see, whatever it says.
+func TestThePhotosSayWhetherTheWallGetsTheSame(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name   string
+		things []string
+		rules  []wire.VisibilityInput
+		// same is the flag for each reader.
+		parent, fi, wren, wall bool
+		// fiNamed is whether Fi may be sent the album's name.
+		fiNamed bool
+	}{
+		{name: "no rule", parent: true, fi: true, wren: true, wall: true, fiNamed: true},
+		{
+			name: "the source to Fi and not the wall", things: []string{"idle.photos"}, rules: []wire.VisibilityInput{{Audience: "people"}},
+			parent: false, fi: false, wren: true, wall: true, fiNamed: true,
+		},
+		{
+			name: "only the album to Fi and not the wall", things: []string{"idle.album.placeholder"}, rules: []wire.VisibilityInput{{Audience: "people"}},
+			parent: false, fi: false, wren: true, wall: true, fiNamed: true,
+		},
+		{
+			name: "the album to parents", things: []string{"idle.album.placeholder"}, rules: []wire.VisibilityInput{{Audience: "parents"}},
+			parent: false, fi: true, wren: true, wall: true,
+		},
+		{
+			name: "the source to parents", things: []string{"idle.photos"}, rules: []wire.VisibilityInput{{Audience: "parents"}},
+			parent: false, fi: true, wren: true, wall: true,
+		},
+		{
+			name: "the album to everyone, in a source for parents", things: []string{"idle.photos", "idle.album.placeholder"},
+			rules:  []wire.VisibilityInput{{Audience: "parents"}, {Audience: "everyone"}},
+			parent: true, fi: true, wren: true, wall: true, fiNamed: true,
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			env := moduletest.New(t)
+			fi, wren := env.Person(t, "Fi").ID, env.Person(t, "Wren").ID
+			for i, thing := range c.things {
+				rule := c.rules[i]
+				if rule.Audience == "people" {
+					rule.PersonIDs = []int64{fi}
+				}
+				apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+thing, rule), http.StatusOK)
+			}
+			kept := wire.IdleSettings{Album: "placeholder", SlotSeconds: 20, BigSlotMinutes: 10, FadeSeconds: 3, DimPercent: 55}
+			apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/idle/settings", kept), http.StatusOK)
+			for who, r := range map[string]struct {
+				client *apitest.Client
+				same   bool
+			}{
+				"a parent":      {env.AsParent(t), c.parent},
+				"Fi":            {env.AsPerson(t, fi), c.fi},
+				"Wren":          {env.AsPerson(t, wren), c.wren},
+				"the bare wall": {env.AsDevice(t), c.wall},
+			} {
+				if got := photosAs(t, r.client).IsSameForWall; got != r.same {
+					t.Errorf("%s: isSameForWall %v, want %v", who, got, r.same)
+				}
+			}
+			// The album's name is the kid's only if they may see the album,
+			// whatever the flag says.
+			if got := photosAs(t, env.AsPerson(t, fi)).Settings.Album != ""; got != c.fiNamed {
+				t.Errorf("Fi is sent the album's name: %v, want %v", got, c.fiNamed)
+			}
+		})
+	}
+}

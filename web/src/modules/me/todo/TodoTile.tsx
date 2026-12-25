@@ -57,6 +57,7 @@ function Body({
       <FitList
         label="To do"
         noun="to-dos"
+        isSpread
         items={entries}
         keyOf={(entry) => entry.key}
         onMore={() => {

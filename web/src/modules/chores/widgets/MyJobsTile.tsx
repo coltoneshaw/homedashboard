@@ -29,6 +29,10 @@ interface Entry {
   key: string;
   heading?: string;
   node: ReactNode;
+  /**
+  The same row denser, drawn before a row is left out of a tile short of room.
+  */
+  dense?: ReactNode;
 }
 
 /**
@@ -42,14 +46,15 @@ function Fitted({ entries }: { entries: readonly Entry[] }) {
       noun="jobs"
       items={entries}
       keyOf={(entry) => entry.key}
+      levels={2}
       onMore={() => {
         void navigate('/chores');
       }}
     >
-      {(entry) => (
+      {(entry, level) => (
         <Stack gap="xs">
           {entry.heading ? <Text kind="label">{entry.heading}</Text> : null}
-          {entry.node}
+          {level === 1 && entry.dense ? entry.dense : entry.node}
         </Stack>
       )}
     </FitList>
@@ -73,22 +78,24 @@ function jobEntry(
   },
 ): Entry {
   const hasWhen = withWhen && job.cadence !== 'daily' && job.cadence !== 'once';
+  const row = (rowSize: 'md' | 'lg') => (
+    <JobRow
+      job={job}
+      size={rowSize}
+      isPlain={!withWhen}
+      lockedNote={taps.lockedNote}
+      {...(color && { color })}
+      {...(hasWhen && { detail: periodWords(job) })}
+      onTick={() => {
+        taps.tick(job);
+      }}
+    />
+  );
   return {
     key: `${job.id}${job.isDone ? 'x' : ''}`,
     ...(heading !== undefined && { heading }),
-    node: (
-      <JobRow
-        job={job}
-        size={size}
-        isPlain={!withWhen}
-        lockedNote={taps.lockedNote}
-        {...(color && { color })}
-        {...(hasWhen && { detail: periodWords(job) })}
-        onTick={() => {
-          taps.tick(job);
-        }}
-      />
-    ),
+    node: row(size),
+    ...(size === 'lg' && { dense: row('md') }),
   };
 }
 
