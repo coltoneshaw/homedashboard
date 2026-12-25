@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import type { VoiceConfirm, VoiceHeard, VoiceProposal } from '@/lib/wire';
+import type { VoiceConfirm, VoiceListened, VoiceProposal } from '@/lib/wire';
 import { defineModule, SheetHost } from '@/shared/board';
 import { voiceModule } from './module';
 
@@ -47,7 +47,7 @@ const HOST = defineModule({
 const AT = '/?sheet=voice.talk&subject=1';
 
 const WORDS = 'add milk and remind Wren to feed the dog';
-const listened: VoiceHeard = { heard: WORDS, items: [], unclear: [] };
+const listened: VoiceListened = { heard: WORDS };
 
 const heard: VoiceProposal = {
   items: [
@@ -70,7 +70,7 @@ const heard: VoiceProposal = {
 };
 
 function show(
-  listen: () => VoiceHeard | Response,
+  listen: () => VoiceListened | Response,
   confirmed: VoiceConfirm[] = [],
   hear: () => VoiceProposal | Response = () => heard,
 ) {
@@ -78,7 +78,7 @@ function show(
 }
 
 function showWith(
-  listen: () => VoiceHeard | Response,
+  listen: () => VoiceListened | Response,
   hear: () => VoiceProposal | Response,
   confirmed: VoiceConfirm[] = [],
 ) {

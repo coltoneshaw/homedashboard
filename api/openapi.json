@@ -12711,38 +12711,6 @@
         ],
         "type": "object"
       },
-      "VoiceHeard": {
-        "additionalProperties": false,
-        "properties": {
-          "heard": {
-            "type": "string"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/VoiceItem"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "unclear": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "heard",
-          "items",
-          "unclear"
-        ],
-        "type": "object"
-      },
       "VoiceItem": {
         "additionalProperties": false,
         "properties": {
@@ -12782,6 +12750,18 @@
           "summary",
           "fields",
           "isSure"
+        ],
+        "type": "object"
+      },
+      "VoiceListened": {
+        "additionalProperties": false,
+        "properties": {
+          "heard": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "heard"
         ],
         "type": "object"
       },
@@ -27875,7 +27855,7 @@
     },
     "/voice/listen": {
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nSends the recording to the in-house hearing service and answers the words heard and the things they ask for, as `POST /voice/hear` does. Nothing is added. The body is `audio/wav`: 16 kHz, mono, 16-bit PCM, at most 15 seconds. For an enrolled screen only, a locked one too. 404 `voice_hearing_off` when hearing is not set up or not on. 413 `voice_too_long` over 15 seconds. 415 `voice_bad_audio` for any other audio. 422 `voice_nothing_heard` when it is too short, silent or no words came back. 429 `voice_busy` (six a minute for a screen, two at once) with `Retry-After`. 503 `voice_hearing_down` when the service does not answer. The recording and the words are never logged or stored.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nSends the recording to the in-house hearing service and answers the words heard, `{heard}`. Nothing is placed or added: the screen sends the words to `POST /voice/hear`. The body is `audio/wav`: 16 kHz, mono, 16-bit PCM, at most 15 seconds. For an enrolled screen only, a locked one too. 404 `voice_hearing_off` when hearing is not set up or not on. 413 `voice_too_long` over 15 seconds. 415 `voice_bad_audio` for any other audio. 422 `voice_nothing_heard` when it is too short, silent or no words came back. 429 `voice_busy` (six a minute for a screen, two at once) with `Retry-After`. 503 `voice_hearing_down` when the service does not answer. The recording and the words are never logged or stored.",
         "operationId": "listen-voice",
         "requestBody": {
           "content": {
@@ -27894,7 +27874,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VoiceHeard"
+                  "$ref": "#/components/schemas/VoiceListened"
                 }
               }
             },

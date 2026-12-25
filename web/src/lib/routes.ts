@@ -210,7 +210,7 @@ import type {
   VoiceConfirm,
   VoiceConfirmed,
   VoiceHear,
-  VoiceHeard,
+  VoiceListened,
   VoiceProposal,
   Weather,
 } from './wire';
@@ -451,7 +451,7 @@ export interface Routes {
   'PUT /visibility/{thing}': { path: { thing: string }; body: VisibilityInput; response: Visibility };
   'POST /voice/confirm': { body: VoiceConfirm; response: VoiceConfirmed };
   'POST /voice/hear': { body: VoiceHear; response: VoiceProposal };
-  'POST /voice/listen': { response: VoiceHeard };
+  'POST /voice/listen': { response: VoiceListened };
   'GET /weather': { response: Weather };
 }
 

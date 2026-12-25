@@ -2,7 +2,7 @@
 // person once, and added when they agree. It places groceries and to-dos
 // with a small grammar (grammar.go). POST /voice/listen hears a recorded
 // sentence through the in-house hearing service (integration "hear") and
-// places its words the same way.
+// answers only the words; the screen places them with POST /voice/hear.
 //
 // A typed sentence is read by the in-house reader (integration "read",
 // reader.go) when it is set up, and by the grammar only when it is not. The
