@@ -15,3 +15,8 @@
 .quiet {
   background: var(--wall-lane);
 }
+
+/* On a dark tile the stand-in is a light tint of the tile's own words. */
+.onDark {
+  background: color-mix(in srgb, currentcolor 16%, transparent);
+}

@@ -134,7 +134,7 @@ export function DinnerBlock({
             <MealPicture
               title={photo?.alt ?? title}
               {...(photo ? { src: photo.src } : {})}
-              color="sun"
+              color="onDark"
             />
           </Box>
         ) : null}

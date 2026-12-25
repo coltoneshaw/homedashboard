@@ -54,7 +54,7 @@ It is one set of parts moved about, so the same things show at every size.
   align-self: end;
   min-width: 0;
   /* The same room above the last row on every card. */
-  padding-top: var(--mantine-spacing-xs);
+  padding-top: calc(var(--mantine-spacing-xs) - 4px);
 }
 
 /* A day with no dinner has no picture: its words, then the way to pick one. */
@@ -103,4 +103,11 @@ It is one set of parts moved about, so the same things show at every size.
 [data-fits] .card.empty .meta {
   align-self: center;
   justify-content: center;
+}
+
+/* The roomy card's picture is 3:2, a little shorter, so the week fits two board rows. */
+@container week (min-width: 47.5em) {
+  .card:not(.empty) .picture > * {
+    aspect-ratio: 3 / 2;
+  }
 }

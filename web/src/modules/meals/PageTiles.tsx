@@ -230,7 +230,6 @@ export function StockTile() {
   const { add, use, failure } = useStockActions();
   const navigate = useNavigate();
   const canOpen = useCanOpen('/stock');
-  const isHere = useLocation().pathname === '/meals';
   return (
     <>
       <QueryState query={stock} errorTitle="Could not load what is in the house">
@@ -239,7 +238,6 @@ export function StockTile() {
             items={items
               .filter((item) => item.isMeal)
               .map((item) => ({ id: String(item.id), name: item.name, count: item.count }))}
-            isScrolling={isHere}
             hint="Ready to heat"
             onUse={use}
             onAdd={(name) => {

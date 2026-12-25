@@ -16,9 +16,9 @@ interface MealPictureProperties {
   */
   src?: string;
   /**
-  The tile color when there is no picture. `quiet` is the page's own lane tone, which reads on a white card and on a yellow one.
+  The tile color when there is no picture. `quiet` is the page's own lane tone, which reads on a white card and on a yellow one. `onDark` is a light tint of the words' color, for a dark tile.
   */
-  color?: 'sun' | 'quiet' | 'chalk';
+  color?: 'sun' | 'quiet' | 'onDark' | 'chalk';
 }
 
 /**
@@ -48,10 +48,15 @@ export function MealPicture({ title, src, color = 'chalk' }: MealPictureProperti
       {...(title === ''
         ? { 'aria-hidden': true }
         : { role: 'img', 'aria-label': `${title}, no picture yet` })}
-      {...(color !== 'quiet' && { bg: `var(--mantine-color-${color}-light)` })}
-      className={`${pick(classes, 'picture')} ${color === 'quiet' ? pick(classes, 'quiet') : ''}`}
+      {...(color !== 'quiet' &&
+        color !== 'onDark' && { bg: `var(--mantine-color-${color}-light)` })}
+      className={`${pick(classes, 'picture')} ${color === 'quiet' || color === 'onDark' ? pick(classes, color) : ''}`}
     >
-      <Icon of={IconToolsKitchen2} tone="quiet" className={pick(classes, 'icon')} />
+      <Icon
+        of={IconToolsKitchen2}
+        tone={color === 'onDark' ? 'inherit' : 'quiet'}
+        className={pick(classes, 'icon')}
+      />
     </Center>
   );
 }
