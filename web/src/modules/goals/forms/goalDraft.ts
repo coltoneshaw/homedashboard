@@ -92,7 +92,7 @@ The target a goal has now as the form types it, or nothing when it has none.
 */
 function targetOf(goal: GoalDetail): string {
   const milli = goal.tracks[0]?.amounts?.targetMilli;
-  return milli === undefined ? '' : String(Number((milli / 1000).toFixed(3)));
+  return milli === undefined ? '' : String(milli / 1000);
 }
 
 /**
