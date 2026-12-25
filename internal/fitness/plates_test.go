@@ -26,6 +26,8 @@ func TestPlatesPerSide(t *testing.T) {
 		{name: "kilograms down to 1.25", unit: unitKilogram, weight: 625, bar: 200, want: []int{2000, 125}},
 		{name: "kilograms, a full side", unit: unitKilogram, weight: 1400, bar: 200, want: []int{2500, 2500, 1000}},
 		{name: "kilograms the plates cannot make", unit: unitKilogram, weight: 211, bar: 200, want: []int{}},
+		{name: "twenty plates a side is the most", unit: unitPound, weight: 18450, bar: 450, want: slices.Repeat([]int{4500}, 20)},
+		{name: "more than twenty plates a side is empty", unit: unitPound, weight: 30000, bar: 450, want: []int{}},
 		{name: "a unit with no plate set", unit: "stone", weight: 1000, bar: 450, want: []int{}},
 	}
 	for _, tc := range tests {
