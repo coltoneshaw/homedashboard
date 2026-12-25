@@ -1,14 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { act } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { WAITING_SAYS_LONG_MS } from '@/shared/ds/layout/Notice';
 import type { BoardItem } from '@/lib/wire';
 import { Button, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { board, session } from '@/test/wireFixtures';
+import { useHeldQuery } from '@/test/useHeldQuery';
 import { useTestDinner } from '@/test/useTestDinner';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
@@ -35,11 +34,7 @@ function DinnerTile() {
 }
 
 function HeldTile({ isHeld }: { isHeld: boolean }) {
-  const query = useQuery({
-    queryKey: ['held-test'],
-    queryFn: () => new Promise<{ dishes: string[] }>(() => undefined),
-    enabled: !isHeld,
-  });
+  const query = useHeldQuery(isHeld);
   return (
     <WidgetTile label="Held" query={query}>
       {(dinner) => <Text>{dinner.dishes.join(' and ')}</Text>}
