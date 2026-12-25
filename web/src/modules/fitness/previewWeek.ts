@@ -84,7 +84,7 @@ export const previewPeople: readonly { person: FitnessPerson; name: string; colo
 ];
 
 /**
-A made-up lift for the gallery: five sessions climbing by its step to the last.
+A made-up lift for the gallery: eight sessions climbing by its step to the last.
 */
 function previewLift(
   lift: string,
@@ -92,7 +92,16 @@ function previewLift(
   stepTenths: number,
   lastDay: string,
 ): FitnessStrength {
-  const days = ['2026-12-07', '2026-12-11', '2026-12-14', '2026-12-18', lastDay];
+  const days = [
+    '2026-11-27',
+    '2026-11-30',
+    '2026-12-04',
+    '2026-12-07',
+    '2026-12-11',
+    '2026-12-14',
+    '2026-12-18',
+    lastDay,
+  ];
   return {
     personId: 1,
     lift,
@@ -101,7 +110,7 @@ function previewLift(
     lastDay,
     recent: days.map((day, index) => ({
       day,
-      topTenths: lastTenths - (4 - index) * stepTenths,
+      topTenths: lastTenths - (days.length - 1 - index) * stepTenths,
     })),
     nextTenths: lastTenths + stepTenths,
     stepTenths,
@@ -115,7 +124,13 @@ function previewLift(
 Made-up lifts for the gallery's Lifts tile, latest first.
 */
 export const previewLifts: readonly FitnessStrength[] = [
-  previewLift('Squat', 2450, 50, '2026-12-23'),
+  // The squat is on a 45 lb bar: 250 lb is 45, 45, 10 and 2.5 a side.
+  {
+    ...previewLift('Squat', 2450, 50, '2026-12-23'),
+    equipment: 'barbell',
+    barTenth: 450,
+    platesPerSideHundredths: [4500, 4500, 1000, 250],
+  },
   previewLift('Deadlift', 3150, 100, '2026-12-23'),
   previewLift('Bench press', 1700, 50, '2026-12-21'),
   previewLift('Overhead press', 1100, 50, '2026-12-21'),

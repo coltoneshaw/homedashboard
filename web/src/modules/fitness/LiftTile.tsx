@@ -3,9 +3,9 @@ import type { FitnessStrength } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
 import { useFamily, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { BigNumber, Text, Tile, ValueBars } from '@/shared/ds';
+import { Barbell, DotLine, Figure, Text, Tile } from '@/shared/ds';
 import { Kept } from './FitnessTiles';
-import { poundsText } from './fitnessWords';
+import { platesOf, tenthsText, weightOf } from './fitnessWords';
 import { previewLifts } from './previewWeek';
 import { useFitnessWeek } from './useFitnessWeek';
 import { useStrength } from './useStrength';
@@ -18,47 +18,75 @@ export interface LiftSettings {
   lift: string;
 }
 
-const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five'];
+/**
+The plate drawn full height for each unit.
+*/
+const TALLEST: Record<FitnessStrength['unit'], number> = { lb: 45, kg: 20 };
+
+/**
+Under the load, what it is lifted with: the bar with its plates the server
+loaded, or the bar alone; for a dumbbell lift, the weight in each hand; and
+for a barbell lift under the bar, that it is lighter than the bar. Nothing
+when the plates cannot make the weight.
+*/
+function LoadedBar({ lift }: { lift: FitnessStrength }) {
+  if (lift.equipment === 'dumbbell') {
+    return (
+      <Text size="sm" kind="strong">
+        {`Each dumbbell ${tenthsText(lift.nextTenths)} ${lift.unit}`}
+      </Text>
+    );
+  }
+  if (lift.equipment !== 'barbell' || lift.barTenth === undefined) return null;
+  if (lift.nextTenths < lift.barTenth) {
+    return (
+      <Text size="sm" kind="strong">
+        Lighter than the bar
+      </Text>
+    );
+  }
+  const isBarAlone = lift.nextTenths === lift.barTenth;
+  if (!isBarAlone && lift.platesPerSideHundredths.length === 0) return null;
+  return (
+    <Barbell
+      plates={platesOf(lift.platesPerSideHundredths)}
+      bar={weightOf(lift.barTenth)}
+      unit={lift.unit}
+      tallest={TALLEST[lift.unit]}
+    />
+  );
+}
 
 function LiftBody({ lift }: { lift: FitnessStrength }) {
   const isUp = lift.nextTenths > lift.lastTenths;
-  const count = lift.recent.length;
   return (
-    <Group gap="lg" wrap="nowrap" align="flex-end" miw={0} mih={0}>
-      <Stack gap="xs" miw={0}>
-        <Group gap="md" wrap="nowrap" align="flex-end">
-          <Stack gap={0}>
-            <Text kind="label">Last</Text>
-            <BigNumber big={poundsText(lift.lastTenths)} small="lb" />
-          </Stack>
-          <Stack gap={0}>
-            <Text kind="label">Next</Text>
-            <Text kind="strong">
-              {poundsText(lift.nextTenths)}
-              {isUp ? (
-                <Text span size="sm" kind="strong">
-                  {` +${poundsText(lift.stepTenths)}`}
-                </Text>
-              ) : null}
+    <Group gap="lg" wrap="nowrap" align="stretch" miw={0} mih={0} style={{ flex: 1 }}>
+      <Stack gap={0} justify="center" miw={0}>
+        <Text kind="label">Load today</Text>
+        <Text kind="strong" size="xl">
+          <Figure value={`${tenthsText(lift.nextTenths)} ${lift.unit}`} />
+          {isUp ? (
+            <Text span size="sm" kind="strong">
+              {' '}
+              <Figure value={`+${tenthsText(lift.stepTenths)}`} />
             </Text>
-          </Stack>
-        </Group>
-        <Text size="sm" tone="quiet">
-          Best {poundsText(lift.bestTenths)} lb
+          ) : null}
         </Text>
+        <LoadedBar lift={lift} />
       </Stack>
-      <ValueBars
-        values={lift.recent.map((session) => session.topTenths / 10)}
-        label={`${lift.lift}, last ${COUNT_WORDS[count] ?? String(count)}`}
-        unit="pounds"
+      <DotLine
+        values={lift.recent.map((session) => ({ on: session.day, value: session.topTenths }))}
+        next={lift.nextTenths}
+        format={(tenths) => `${tenthsText(tenths)} ${lift.unit}`}
+        label={lift.lift}
       />
     </Group>
   );
 }
 
 /**
-One lift of a parent: its last weight, the next one the server worked out,
-its best, and its last sessions as bars.
+One lift of a parent: the load the server worked out for today, the bar with
+its plates for a barbell lift, and its last sessions as a line of dots.
 */
 export function LiftTile({ settings }: WidgetProperties<LiftSettings>) {
   const week = useFitnessWeek();

@@ -62,6 +62,8 @@ import {
   ScrollList,
   Segments,
   ValueBars,
+  Barbell,
+  DotLine,
   SpinWheel,
   StarBank,
   StarRow,
@@ -418,6 +420,17 @@ const sampleLongLadder = Array.from({ length: 24 }, (_, index) => ({
   height: index + 4,
   state: longLadderState(index),
 }));
+
+const dotDays = [
+  '2026-11-23',
+  '2026-11-26',
+  '2026-11-30',
+  '2026-12-03',
+  '2026-12-07',
+  '2026-12-10',
+  '2026-12-14',
+  '2026-12-17',
+];
 
 const sampleTrendValues = [
   { on: '2026-09-01', value: 0 },
@@ -806,6 +819,48 @@ export function DesignPage() {
             >
               <Segments total={20} filled={12} label="Read 20 books" />
               <Segments total={3} filled={1} label="Move 3 a week" color={alex.color} size="lg" />
+            </Specimen>
+            <Specimen
+              name="Barbell"
+              use="A loaded bar from the front: the plates on each side, heaviest by the collar, and one line of what is on it. The server works out the plates."
+            >
+              <Barbell plates={[45, 10, 2.5]} bar={45} unit="lb" tallest={45} />
+              <Barbell plates={[20, 1.25]} bar={20} unit="kg" tallest={20} />
+              <Barbell plates={[]} bar={45} unit="lb" tallest={45} />
+              <NumbersHiddenContext value={true}>
+                <Barbell plates={[45, 10, 2.5]} bar={45} unit="lb" tallest={45} />
+              </NumbersHiddenContext>
+            </Specimen>
+            <Specimen
+              name="DotLine"
+              use="The last few values of one number as dots, the last two written, and the next one dashed ahead: a lift's last sessions and today's load."
+            >
+              <Box h="9em" w="24em" style={{ display: 'flex' }}>
+                <DotLine
+                  values={dotDays.map((on, place) => ({ on, value: 210 + place * 5 }))}
+                  next={250}
+                  format={(value) => `${String(value)} lb`}
+                  label="Squat"
+                />
+              </Box>
+              <Box h="9em" w="24em" style={{ display: 'flex' }}>
+                <DotLine
+                  values={[]}
+                  next={45}
+                  format={(value) => `${String(value)} lb`}
+                  label="Bench press"
+                />
+              </Box>
+              <NumbersHiddenContext value={true}>
+                <Box h="9em" w="24em" style={{ display: 'flex' }}>
+                  <DotLine
+                    values={dotDays.map((on, place) => ({ on, value: 210 + place * 5 }))}
+                    next={250}
+                    format={(value) => `${String(value)} lb`}
+                    label="Squat"
+                  />
+                </Box>
+              </NumbersHiddenContext>
             </Specimen>
             <Specimen
               name="ValueBars"

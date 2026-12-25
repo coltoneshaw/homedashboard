@@ -58,11 +58,13 @@ function draw({
   isKept = false,
   size = '2x2' as TileSize,
   person = fitnessPerson(),
+  settings = {} as Record<string, unknown>,
 }) {
   const asked: string[] = [];
   stubApi({
     'GET /session': () => session({ serverTime: '2026-12-16T16:00:00Z' }),
     'GET /people': () => personList(),
+    'GET /modules/{id}/settings': () => ({ settings }),
     'GET /fitness/week': () =>
       fitnessWeek({ people: sent.map((id) => ({ ...person, personId: id })), isKept }),
     'GET /fitness/next': ({ query }) => {
@@ -96,6 +98,17 @@ describe('NextTile', () => {
     expect(sessions[1]).toHaveTextContent(
       'Tomorrow: RunLast Thu, Dec 10: 3.04 mi · 27:25 · 9:01 /mi',
     );
+  });
+
+  it.each([
+    { name: 'nothing saved', settings: {}, unit: 'lb', heard: 'pounds' },
+    { name: 'kilograms', settings: { weightUnit: 'kg' }, unit: 'kg', heard: 'kilograms' },
+  ])("writes the household's unit from its settings: $name", async ({ settings, unit, heard }) => {
+    draw({ settings });
+    expect(await screen.findByText(`Last ${unit}`)).toBeVisible();
+    expect(screen.getByText(`Next ${unit}`)).toBeVisible();
+    const rows = within(screen.getByRole('list', { name: 'Lifts' })).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent(`last 245 ${heard}`);
   });
 
   it.each([

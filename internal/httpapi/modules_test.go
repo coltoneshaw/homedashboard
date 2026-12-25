@@ -211,12 +211,16 @@ func TestModuleSettingsSendEachReaderOnlyWhatIsEveryones(t *testing.T) {
 	put("calendar", `{"monthView":"rolling","other":"closed"}`)
 	put("idle", `{"album":"Hidden","dimPercent":50}`)
 	put("meals", `{"store":"Costco"}`)
+	put("fitness", `{"weightUnit":"kg","barTenth":150}`)
 	everything := map[string]string{
 		"calendar": `{"monthView":"rolling","other":"closed"}`,
 		"idle":     `{"album":"Hidden","dimPercent":50}`,
 		"meals":    `{"store":"Costco"}`,
+		"fitness":  `{"weightUnit":"kg","barTenth":150}`,
 	}
-	open := map[string]string{"calendar": `{"monthView":"rolling"}`, "idle": `{}`, "meals": `{}`}
+	open := map[string]string{
+		"calendar": `{"monthView":"rolling"}`, "idle": `{}`, "meals": `{}`, "fitness": `{"weightUnit":"kg"}`,
+	}
 	for _, c := range []struct {
 		name string
 		as   func() *apitest.Client

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockOfSeconds, lastWeekText, milesText, poundsText, workoutDetail } from './fitnessWords';
+import { clockOfSeconds, lastWeekText, milesText, tenthsText, workoutDetail } from './fitnessWords';
 import { fitnessWorkout } from './fitnessFixtures';
 
 describe('fitness words', () => {
@@ -25,7 +25,7 @@ describe('fitness words', () => {
     [2425, '242.5'],
     [102_500, '10,250'],
   ])('writes %i tenths as %s pounds', (tenths, words) => {
-    expect(poundsText(tenths)).toBe(words);
+    expect(tenthsText(tenths)).toBe(words);
   });
 
   it.each([
@@ -90,6 +90,12 @@ describe('fitness words', () => {
       '',
     ],
   ])('writes %s', (_name, workout, words) => {
-    expect(workoutDetail(workout)).toBe(words);
+    expect(workoutDetail(workout, 'lb')).toBe(words);
   });
+});
+
+it("writes the weight moved in the household's unit", () => {
+  expect(
+    workoutDetail(fitnessWorkout({ kind: 'lift', liftCount: 2, tenthsLifted: 62_500 }), 'kg'),
+  ).toBe('2 lifts · 6,250 kg');
 });

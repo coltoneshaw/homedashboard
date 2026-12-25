@@ -23,6 +23,8 @@ import type { Session } from './nextSessions';
 import { previewNext } from './previewWeek';
 import classes from './NextTile.module.css';
 import { useFitnessComing, useFitnessNext } from './useFitnessNext';
+import { useShownUnit } from './shownUnit';
+import type { WeightUnit } from './fitnessSettings';
 
 function sessionName(next: FitnessNext): string {
   return next.name === undefined || next.name === '' ? kindWord(next.kind) : next.name;
@@ -31,13 +33,14 @@ function sessionName(next: FitnessNext): string {
 /**
 What the last time was: "Last Thu, Dec 17: 3.04 mi · 27:24 · 9:01 /mi".
 */
-function lastText(next: FitnessNext): string | undefined {
+function lastText(next: FitnessNext, unit: WeightUnit): string | undefined {
   if (!next.last) return undefined;
-  const detail = workoutDetail(next.last);
+  const detail = workoutDetail(next.last, unit);
   return `Last ${weekdayShortDay(next.last.day)}${detail === '' ? '' : `: ${detail}`}`;
 }
 
 function LiftRow({ lift }: { lift: FitnessNextLift }) {
+  const unit = useShownUnit();
   const step = stepText(lift);
   return (
     <div className={pick(classes, 'liftRow')}>
@@ -50,14 +53,14 @@ function LiftRow({ lift }: { lift: FitnessNextLift }) {
         </Text>
       </Text>
       <Text ta="end">
-        <VisuallyHidden>{heardWeight('last', lift.lastTenths)}</VisuallyHidden>
+        <VisuallyHidden>{heardWeight('last', lift.lastTenths, unit)}</VisuallyHidden>
         <span aria-hidden>
           {lift.lastTenths === undefined ? 'New' : weightText(lift.lastTenths)}
         </span>
       </Text>
       <Text ta="end">
         <VisuallyHidden>
-          {heardWeight('next', lift.tenths)}
+          {heardWeight('next', lift.tenths, unit)}
           {step === '' ? '' : `, up ${step.slice(1)}`}
         </VisuallyHidden>
         <Text span kind="strong" aria-hidden>
@@ -86,7 +89,8 @@ function FirstSession({
   today: string;
   isInList?: boolean;
 }) {
-  const last = lastText(next);
+  const unit = useShownUnit();
+  const last = lastText(next, unit);
   return (
     <Stack gap="xs" flex={1} miw={0} mih={0}>
       <Group gap="xs" wrap="nowrap" align="flex-start">
@@ -100,10 +104,10 @@ function FirstSession({
           <div className={pick(classes, 'liftRow')} aria-hidden>
             <Text kind="label">Lift</Text>
             <Text kind="label" ta="end">
-              Last lb
+              {`Last ${unit}`}
             </Text>
             <Text kind="label" ta="end">
-              Next lb
+              {`Next ${unit}`}
             </Text>
           </div>
           {isInList ? (
@@ -137,7 +141,8 @@ function FirstSession({
 A session further on, in a line: its day, its name and the last time.
 */
 function LaterSession({ next, today }: { next: FitnessNext; today: string }) {
-  const last = lastText(next);
+  const unit = useShownUnit();
+  const last = lastText(next, unit);
   return (
     <Stack gap={0} miw={0}>
       <Group gap="xs" wrap="nowrap" align="flex-start">

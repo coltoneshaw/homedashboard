@@ -9,7 +9,23 @@ describe('workout words', () => {
     [{ seconds: 60, tenths: 0 }, '60 s, body weight'],
     [{ reps: 0, tenths: 1000 }, '0 reps at 100 lb'],
   ])('writes the set %o as %s', (set, words) => {
-    expect(setWords(set)).toBe(words);
+    expect(setWords(set, 'lb')).toBe(words);
+  });
+
+  it("writes a set in the household's unit", () => {
+    expect(setWords({ reps: 5, tenths: 1000 }, 'kg')).toBe('5 reps at 100 kg');
+    expect(
+      liftSummary(
+        {
+          name: 'Squat',
+          sets: [
+            { reps: 5, tenths: 1000 },
+            { reps: 5, tenths: 1000 },
+          ],
+        },
+        'kg',
+      ),
+    ).toBe('2 x 5 at 100 kg');
   });
 
   it.each([
@@ -42,7 +58,7 @@ describe('workout words', () => {
     ],
     ['no sets', { name: 'Squat', sets: [] }, undefined],
   ])('sums up %s', (_name, lift, words) => {
-    expect(liftSummary(lift)).toBe(words);
+    expect(liftSummary(lift, 'lb')).toBe(words);
   });
 
   it.each([
