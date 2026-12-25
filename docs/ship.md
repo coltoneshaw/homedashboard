@@ -211,12 +211,24 @@ IMAGE=ghcr.io/coltoneshaw/homedashboard:v0.1.0@sha256:... docker compose up -d -
 
 d. Check as in section 5, with the household's port: `curl -fsS http://localhost:8080/api/v1/health` (or the port `APP_PORT` gives), and `status` showing N.
 
+d2. Only when the check passed, make the older release the one the household's `.env` names. The commands above set `IMAGE` on the line only, so until this is done the file still names the NEWER release, and the next plain `docker compose up -d` (a reboot's restart, a later upgrade step) would bring the bad release back and, with `MIGRATE_ON_START` on, migrate the database up again.
+
+```bash
+sed -i 's|^IMAGE=.*|IMAGE=ghcr.io/coltoneshaw/homedashboard:v0.1.0@sha256:...|' .env
+grep '^IMAGE=' .env                                  # the older tag and digest
+docker compose config | grep 'image: ghcr.io'        # the same, as Compose will use it
+```
+
+When the fixed release is ready, set `IMAGE` in `.env` to it the same way (and read its section in `docs/upgrading.md`), then take a backup and upgrade as usual.
+
 e. If it fails, go back to the newer release: stop the app, then **DESTRUCTIVE (the owner's to run)**, which replaces the household's database with the fresh dump of step a:
 
 ```bash
 docker compose stop app
 docker compose exec -T db pg_restore -U homedashboard -d homedashboard --clean --if-exists < homedashboard-before-rollback.dump
 IMAGE=ghcr.io/coltoneshaw/homedashboard:v0.2.0@sha256:... docker compose up -d --no-build --wait app
+sed -i 's|^IMAGE=.*|IMAGE=ghcr.io/coltoneshaw/homedashboard:v0.2.0@sha256:...|' .env      # only if step d2 changed it
+grep '^IMAGE=' .env
 ```
 
 Write down: both tags and digests, N, which path, the dump names and sizes, the checks and their answers, the time it took, and what was lost.
