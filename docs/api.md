@@ -728,6 +728,10 @@ An other session always counts as a day worked out (`fitness.workouts` counts it
 
 `{lifts, isKept}`: for each exercise a person has done, `{personId, lift, bestTenths, lastTenths, lastDay}`: the heaviest set ever, and the heaviest set of the latest day it was done. It also sends `recent` (the last eight sessions of the lift, oldest first, each `{day, topTenths}`), `nextTenths` (the same rule as the next session: the weight last used plus the step when the last session went as planned, else the weight last used; a lift no regular workout plans repeats the weight last used) and `stepTenths` (the step of the person's first regular workout that has the lift, else 5, 10 for a deadlift). It says the `unit` and the lift's `equipment` (from the person's regular that has it, else `other`); a barbell lift also has `barTenth`, the bar (the Bar setting, else 45 lb or 20 kg), and `platesPerSideHundredths`, the plates on each side for `nextTenths`, heaviest first, the way a bar is loaded, in hundredths of the unit; empty for the bar alone, under the bar, a weight the plates cannot make exactly, and any lift that is not a barbell lift. Exercises are grouped by the name as it was typed, cleaned.
 
+### Plates: `GET /fitness/plates?tenths=`
+
+`{weightUnit, tenths, barTenth, platesPerSideHundredths}`: what goes on each side of the household's bar for a weight, heaviest plate first, from the same function and settings as the strength answer. The plates are empty for the bar alone, under the bar and for a weight the plates cannot make exactly. A read, open to the wall; `tenths` is 0 to 20000.
+
 ### Goals
 
 `fitness.miles` (the miles of every run, in miles to two decimals) and `fitness.workouts` (the days with a run or a lift) are offered per person. Both are for the parents alone and locked there: Goals will not make a goal from them that anyone else sees.

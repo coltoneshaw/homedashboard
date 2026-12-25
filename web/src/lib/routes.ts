@@ -54,6 +54,7 @@ import type {
   FitnessNextAfterInput,
   FitnessPlan,
   FitnessPlanInput,
+  FitnessPlates,
   FitnessRegular,
   FitnessRegularEdit,
   FitnessRegularInput,
@@ -254,6 +255,7 @@ export interface Routes {
   'GET /fitness/next': { query: { day?: string; kind: 'run' | 'lift'; personId: number; regularId?: number }; response: FitnessNext };
   'POST /fitness/next/after': { body: FitnessNextAfterInput; response: FitnessNextAfter };
   'PUT /fitness/plan/{personId}': { path: { personId: number }; body: FitnessPlanInput; response: FitnessPlan };
+  'GET /fitness/plates': { query: { tenths: number }; response: FitnessPlates };
   'GET /fitness/regulars': { query?: { personId?: number }; response: FitnessRegulars };
   'POST /fitness/regulars': { body: FitnessRegularInput; response: FitnessRegular };
   'DELETE /fitness/regulars/{id}': { path: { id: number }; response: void };
