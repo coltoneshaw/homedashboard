@@ -4389,6 +4389,60 @@ export interface MoneyAccount {
    */
   balanceCents?: number /* int64 */;
 }
+/**
+ * MoneyCheckin is the answer from GET /api/v1/money/checkin: one month's
+ * check-in, a parent's walk through the month just ended.
+ */
+export interface MoneyCheckin {
+  /**
+   * Month is the month looked back on, "YYYY-MM".
+   */
+  month: string;
+  /**
+   * Steps are the steps in order: goals, budget, savings, waiting.
+   */
+  steps: string[];
+  /**
+   * Notes are what a parent wrote this month, at most one per step.
+   */
+  notes: MoneyCheckinNote[];
+  /**
+   * Last are the notes of the month before, to read on the way.
+   */
+  last: MoneyCheckinNote[];
+  /**
+   * Finished says a parent finished it. A finished month, or one that is
+   * not the month to look back on now, is read-only.
+   */
+  finished: boolean;
+  /**
+   * ReadOnly says notes cannot be written: the month is finished or past.
+   */
+  readOnly: boolean;
+  /**
+   * Due says it is the days of the month when this check-in is asked for
+   * and it is not finished.
+   */
+  due: boolean;
+}
+/**
+ * MoneyCheckinNote is one parent's note on one step.
+ */
+export interface MoneyCheckinNote {
+  step: 'goals' | 'budget' | 'savings' | 'waiting';
+  body: string;
+  /**
+   * WrittenBy is the person who wrote it, when still known.
+   */
+  writtenBy?: number /* int64 */;
+}
+/**
+ * MoneyCheckinNoteInput is the body of PUT /api/v1/money/checkin/{month}/notes/{step}.
+ * An empty body takes the note away.
+ */
+export interface MoneyCheckinNoteInput {
+  body: string;
+}
 
 //////////
 // source: movies.go

@@ -134,6 +134,8 @@ import type {
   MoneyBudget,
   MoneyCategoryKindInput,
   MoneyCategoryKinds,
+  MoneyCheckin,
+  MoneyCheckinNoteInput,
   MoneyComing,
   MoneyKid,
   MoneyReview,
@@ -352,6 +354,9 @@ export interface Routes {
   'GET /money/budget': { response: MoneyBudget };
   'GET /money/categories': { response: MoneyCategoryKinds };
   'PUT /money/categories/{ref}/kind': { path: { ref: string }; body: MoneyCategoryKindInput; response: MoneyCategoryKinds };
+  'GET /money/checkin': { query?: { month?: string }; response: MoneyCheckin };
+  'POST /money/checkin/{month}/finish': { path: { month: string }; response: void };
+  'PUT /money/checkin/{month}/notes/{step}': { path: { month: string; step: 'goals' | 'budget' | 'savings' | 'waiting' }; body: MoneyCheckinNoteInput; response: void };
   'GET /money/coming': { response: MoneyComing };
   'GET /money/kid': { query?: { personId?: number }; response: MoneyKid };
   'GET /money/review': { response: MoneyReview };
@@ -534,6 +539,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /modules/{id}': ['modules', 'todos', 'people'],
   'PUT /modules/{id}/settings': ['modules'],
   'PUT /money/categories/{ref}/kind': ['money'],
+  'POST /money/checkin/{month}/finish': ['money'],
+  'PUT /money/checkin/{month}/notes/{step}': ['money'],
   'POST /movies/films/{id}/ask': ['movies', 'notices'],
   'POST /movies/films/{id}/no': ['movies', 'notices'],
   'POST /movies/films/{id}/yes': ['movies', 'notices'],

@@ -327,3 +327,14 @@ func init() {
 			SELECT f.id, 'e-1', '"1"', 'Soccer', $1, $1, FALSE, $1, $1 FROM calendar_feeds f`, foundationAt)
 	})
 }
+
+func init() {
+	registerRoundTrip("108_money_checkin", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO money_checkins (month, started_at, finished_at) VALUES ('2026-11', $1, $1)`, foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO money_checkin_notes (checkin_id, step, body, updated_at)
+			SELECT id, 'goals', 'On track', $1 FROM money_checkins WHERE month = '2026-11'`, foundationAt)
+	})
+}
