@@ -76,7 +76,7 @@ func (s *Service) Routes(api huma.API) {
 			"added. For an enrolled screen only, a locked one too. 429 `voice_busy` (six a minute for a screen) with `Retry-After`. "+
 			"A kind whose module is off is not proposed. The sentence is never logged or stored.")), s.hear)
 	huma.Register(api, kit.Op("confirm-voice", http.MethodPost, "/voice/confirm", "Add what was kept", "Voice", auth.CapWall,
-		kit.Touches("meals", "today", "todos", "people"),
+		kit.Touches("meals", "today", "me", "todos", "people"),
 		kit.Describe("Each kept item is added by the module that owns its kind, as the person signed in, with the same checks "+
 			"as that module's own endpoint: a kid cannot add a to-do for a sibling. Answers 200 with a result for each, in order: "+
 			"one refused does not undo the others. A locked screen answers 423 first, as for any change.")), s.confirm)
