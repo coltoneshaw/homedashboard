@@ -115,7 +115,6 @@ export { WeekStrip } from './calendar/WeekStrip';
 // Progress: one drawing per kind of goal.
 export { Barbell } from './progress/Barbell';
 export { DotLine } from './progress/DotLine';
-export type { DotValue } from './progress/DotLine';
 export { BigNumber } from './progress/BigNumber';
 export {
   flowColour,

@@ -34,7 +34,7 @@ const TENTHS = 10;
 What a parent saved, with pounds and the usual bar for anything missing or not
 recognized.
 */
-export function parseFitnessSettings(stored: unknown): FitnessSettings {
+function parseFitnessSettings(stored: unknown): FitnessSettings {
   const { weightUnit, barTenth } = (stored ?? {}) as Record<string, unknown>;
   const isBar =
     typeof barTenth === 'number' &&

@@ -15,7 +15,7 @@ import { previewPeople, previewPerson } from './previewWeek';
 import { BigScore, PaceBadge, ScoreLine } from './Score';
 import { useFitnessWeek } from './useFitnessWeek';
 import { WeekFit, WeekStrip } from './WeekStrip';
-import { useWeightUnit } from './fitnessSettings';
+import { useShownUnit, WithWeightUnit } from './weightUnit';
 
 /**
 What a per-person tile keeps: whose training it shows.
@@ -80,7 +80,11 @@ export function PersonTile({
     >
       {(data) => {
         const person = find(data);
-        return person ? children(person) : <Kept isKept={data.isKept} />;
+        return person ? (
+          <WithWeightUnit>{children(person)}</WithWeightUnit>
+        ) : (
+          <Kept isKept={data.isKept} />
+        );
       }}
     </WidgetTile>
   );
@@ -219,7 +223,7 @@ function LogRow({
   workout: FitnessWorkout;
   onOpen?: (() => void) | undefined;
 }) {
-  const unit = useWeightUnit();
+  const unit = useShownUnit();
   const detail = workoutDetail(workout, unit);
   const weekday = WEEKDAYS.short[weekdayOf(workout.day) - 1] ?? '';
   const row = (

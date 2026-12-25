@@ -6,7 +6,7 @@ import { Icon, Text, pick } from '@/shared/ds';
 import { dayState, dayWords, kindIcon, kindWord } from './kinds';
 import { milesText, workoutDetail, workoutName } from './fitnessWords';
 import classes from './WeekStrip.module.css';
-import { useWeightUnit } from './fitnessSettings';
+import { useShownUnit } from './weightUnit';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
@@ -125,7 +125,7 @@ function WeekColumns({
   days: readonly FitnessDay[];
   onOpen?: (id: number) => void;
 }) {
-  const unit = useWeightUnit();
+  const unit = useShownUnit();
   return (
     <Box className={pick(classes, 'columns')} role="list" aria-label="This week">
       {days.map((day) => {

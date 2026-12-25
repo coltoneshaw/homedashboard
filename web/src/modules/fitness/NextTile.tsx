@@ -23,7 +23,7 @@ import type { Session } from './nextSessions';
 import { previewNext } from './previewWeek';
 import classes from './NextTile.module.css';
 import { useFitnessComing, useFitnessNext } from './useFitnessNext';
-import { useWeightUnit } from './fitnessSettings';
+import { useShownUnit } from './weightUnit';
 import type { WeightUnit } from './fitnessSettings';
 
 function sessionName(next: FitnessNext): string {
@@ -40,7 +40,7 @@ function lastText(next: FitnessNext, unit: WeightUnit): string | undefined {
 }
 
 function LiftRow({ lift }: { lift: FitnessNextLift }) {
-  const unit = useWeightUnit();
+  const unit = useShownUnit();
   const step = stepText(lift);
   return (
     <div className={pick(classes, 'liftRow')}>
@@ -89,7 +89,7 @@ function FirstSession({
   today: string;
   isInList?: boolean;
 }) {
-  const unit = useWeightUnit();
+  const unit = useShownUnit();
   const last = lastText(next, unit);
   return (
     <Stack gap="xs" flex={1} miw={0} mih={0}>
@@ -141,7 +141,7 @@ function FirstSession({
 A session further on, in a line: its day, its name and the last time.
 */
 function LaterSession({ next, today }: { next: FitnessNext; today: string }) {
-  const unit = useWeightUnit();
+  const unit = useShownUnit();
   const last = lastText(next, unit);
   return (
     <Stack gap={0} miw={0}>
