@@ -7,9 +7,9 @@ import type { Notice } from '@/lib/wire';
 import { Button } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
+import { useTestDinner } from '@/test/useTestDinner';
 import { AlertHost } from '../AlertHost';
 import { IdleHost } from './IdleHost';
-import { useTestDinner } from '@/test/useTestDinner';
 import { whenCovered } from './idleState';
 import { IdleRoot, IdleSeat } from './IdleSeat';
 import type { IdleAlbum } from './IdleScreen';
@@ -48,7 +48,9 @@ function photos(): Photo[] {
   return [...make('wide', 9), ...make('tall', 6), ...make('square', 9)];
 }
 
-/** Reads something nobody has read yet, as a page does: its first answer is the page's first load. */
+/**
+Reads something nobody has read yet, as a page does: its first answer is the page's first load.
+*/
 function Reader() {
   useTestDinner();
   return null;
