@@ -3,6 +3,7 @@ import type { GoalChange, GoalContainer, GoalDetail, GoalNew, GoalType } from '@
 import { pillarOptions } from './pillars';
 import {
   blankNewGoal,
+  milliOf,
   newGoalBody,
   newGoalFields,
   paceChoices,
@@ -87,6 +88,14 @@ export function blankDraft(
 }
 
 /**
+The target a goal has now as the form types it, or nothing when it has none.
+*/
+function targetOf(goal: GoalDetail): string {
+  const milli = goal.tracks[0]?.amounts?.targetMilli;
+  return milli === undefined ? '' : String(Number((milli / 1000).toFixed(3)));
+}
+
+/**
 A draft for a goal that is there: what the form may change, as it stands.
 */
 export function draftOf(goal: GoalDetail): GoalDraft {
@@ -105,6 +114,8 @@ export function draftOf(goal: GoalDetail): GoalDraft {
     template: '',
     howOften: goal.rhythm ?? '',
     streak: 'keep',
+    target: targetOf(goal),
+    hasTarget: targetOf(goal) !== '',
   };
 }
 
@@ -300,8 +311,10 @@ export function changeOf(draft: GoalDraft, goal: GoalDetail): GoalChange {
   const due = draft.due.trim();
   const why = draft.why.trim();
   const isForPeople = goal.audience === 'people';
+  const target = draft.target.trim();
   return {
     ...(title !== goal.title && { title }),
+    ...(target !== '' && target !== targetOf(goal) && { targetMilli: milliOf(target) }),
     ...(draft.container !== '' &&
       Number(draft.container) !== goal.containerId && { containerId: Number(draft.container) }),
     ...(due !== '' && due !== goal.dueOn && { dueOn: due }),
