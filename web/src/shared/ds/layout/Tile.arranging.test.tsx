@@ -8,7 +8,14 @@ import type { TileFrame } from './tileFrame';
 const arranged: TileFrame = {
   size: '2x1',
   arranging: {
-    drag: {},
+    drag: {
+      'data-placement': 'tile',
+      'data-arranging': true,
+      onPointerDown: () => undefined,
+      onPointerMove: () => undefined,
+      onPointerUp: () => undefined,
+      onPointerCancel: () => undefined,
+    },
     controls: (name) => <button type="button" data-pick aria-label={name} />,
   },
 };

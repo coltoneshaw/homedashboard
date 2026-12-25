@@ -440,7 +440,14 @@ describe('tile checklist', () => {
         const arranged: TileFrame = {
           size: widget.sizes[0],
           arranging: {
-            drag: {},
+            drag: {
+              'data-placement': 'tile',
+              'data-arranging': true,
+              onPointerDown: () => undefined,
+              onPointerMove: () => undefined,
+              onPointerUp: () => undefined,
+              onPointerCancel: () => undefined,
+            },
             controls: (name) => <button type="button" data-pick aria-label={name} />,
           },
         };
