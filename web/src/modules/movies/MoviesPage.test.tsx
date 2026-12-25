@@ -173,12 +173,14 @@ describe('the shelves in a short tile', () => {
   });
 
   // A one-row tile shows a strip of whole posters and "+N more" as its last
-  // cell; a taller one every poster: never a bare count.
+  // cell, a taller one every poster; a tile too short for one poster, the count.
   it.each([
     { shelf: 'Ready to watch at home', height: 300, kept: 2, line: '+4 more' },
     { shelf: 'New releases', height: 300, kept: 2, line: '+4 more' },
     { shelf: 'Ready to watch at home', height: 500, kept: 6, line: null },
     { shelf: 'New releases', height: 500, kept: 6, line: null },
+    { shelf: 'Ready to watch at home', height: 24, kept: 0, line: '6 films' },
+    { shelf: 'New releases', height: 24, kept: 0, line: '6 films' },
   ])(
     'shows $kept whole posters and "$line" on $shelf',
     async ({ shelf: name, height, kept, line }) => {

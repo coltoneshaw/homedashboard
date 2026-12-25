@@ -42,8 +42,8 @@ Plans a list of `count` posters in `room`. Every row count that keeps each
 picture at least `least` tall is tried; the one that shows the most posters
 wins, and on a tie the fewest rows (the biggest posters). With cells to spare
 the posters spread over the rows evenly. With posters left out the last cell
-says how many, so a plan never shows a bare count: one row
-always shows at least one poster.
+says how many, so a room with a row of posters never shows a bare count. A
+room too short for one caption and the least picture shows the count alone.
 */
 export function planPosters(room: PosterRoom, count: number): PosterPlan {
   const { width, height, gap, caption, least } = room;
@@ -56,6 +56,18 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
       rowHeight: height,
       shown: count,
       hasMore: false,
+    };
+  }
+  // Too short for one caption and the least picture: no poster would be whole,
+  // so the list says how many there are, as a list with room for no row does.
+  if (height < caption + least) {
+    return {
+      rows: 1,
+      columns: 1,
+      posterHeight: 0,
+      rowHeight: height,
+      shown: 0,
+      hasMore: count > 0,
     };
   }
   const most = Math.max(1, Math.floor((height + gap) / (caption + least + gap)));

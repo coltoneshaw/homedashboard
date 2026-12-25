@@ -52,6 +52,16 @@ describe('posters fill their room', () => {
     expect(planPosters({ ...room, width, height }, count)).toMatchObject(want);
   });
 
+  it.each([
+    { name: 'shorter than the least picture', height: 60 + 95 },
+    { name: 'the height of the line', height: 24 },
+  ])('a room $name shows the count alone', ({ height }) => {
+    expect(planPosters({ ...room, width: 600, height }, 6)).toMatchObject({
+      shown: 0,
+      hasMore: true,
+    });
+  });
+
   it('shows every poster in a room not laid out yet', () => {
     expect(planPosters({ ...room, width: 0, height: 0 }, 6)).toMatchObject({
       shown: 6,

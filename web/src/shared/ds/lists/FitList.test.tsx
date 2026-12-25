@@ -525,6 +525,7 @@ describe('a list of posters fills its room', () => {
   it.each([
     { name: 'a one-row room: a strip and "+N more" last', height: 300, shown: 2, more: '+4 more' },
     { name: 'a two-row room: every poster', height: 500, shown: 6, more: null },
+    { name: 'a room too short for a poster: the count', height: 24, shown: 0, more: '6 films' },
   ])('$name', ({ height, shown, more }) => {
     posterLayout(600, height);
     renderUi(
