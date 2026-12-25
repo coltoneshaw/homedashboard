@@ -1,0 +1,56 @@
+/* A loaded bar seen from the front: thin plates edge on, heaviest by the collar. */
+.root {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--mantine-spacing-xs) / 4);
+  max-width: 100%;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  height: var(--barbell-height, 2.6em);
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mantine-spacing-xs) / 4);
+  height: 100%;
+}
+
+.plate {
+  width: 0.4em;
+  height: var(--plate-height);
+  border-radius: var(--mantine-radius-xs);
+  background: var(--wall-active);
+}
+
+.collar {
+  width: 0.3em;
+  height: 0.9em;
+  border-radius: var(--mantine-radius-xs);
+  background: var(--wall-active);
+}
+
+.sleeve,
+.shaft {
+  height: 0.3em;
+  background: color-mix(in srgb, currentcolor 55%, transparent);
+}
+
+.sleeve {
+  width: 0.7em;
+}
+
+.shaft {
+  width: 4em;
+  border-radius: var(--mantine-radius-xs);
+}
+
+.words {
+  text-align: center;
+  text-wrap: balance;
+  font-variant-numeric: tabular-nums;
+}
