@@ -203,6 +203,9 @@ func (s *Service) nextRoutes(api huma.API) {
 			"(or the one asked for with `regularId`), its name, a run's planned distance, and each exercise with its sets, reps or seconds, the weight to lift and the step, "+
 			"and the last session of the lift before that day. The weight to lift is the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), "+
 			"else the weight last used again. 404 for a person the reader may not see; 422 for a day more than 13 days ahead, or a regular that is not that person's or not that kind.")), s.next)
+	huma.Register(api, kit.Op("list-fitness-coming", http.MethodGet, "/fitness/coming", "The coming sessions, each filled for its form", "Fitness", auth.CapWall,
+		kit.Describe("Every session `personId`'s plan has from today through 13 days on, in order, each filled as the next session is (its regular workout, a run's planned distance, "+
+			"each exercise's weight to lift and the last session before its day). Today's sessions of a kind already done are left out. 404 for a person the reader may not see.")), s.coming)
 	huma.Register(api, kit.Op("check-fitness-next-after", http.MethodPost, "/fitness/next/after", "What a session being entered would mean next time", "Fitness", auth.CapWall,
 		kit.Quiet("it only answers from what it is sent and keeps nothing"),
 		kit.Describe("For the exercises of a session as they are being entered, the same answer the next session gives after it is logged: for each, whether every planned set was done at its planned reps "+
@@ -251,34 +254,45 @@ func (s *Service) next(ctx context.Context, in *nextInput) (*nextOutput, error) 
 	if err != nil {
 		return fail(fmt.Errorf("fitness: next: %w", err))
 	}
-	out := wire.FitnessNext{PersonID: in.PersonID, Day: day.String(), Kind: in.Kind, Lifts: []wire.FitnessNextLift{}}
-	regularID := (*int64)(nil)
+	isPlanned, regularID := false, (*int64)(nil)
 	for _, p := range plan {
 		if p.Weekday == day.Weekday() && p.Kind == in.Kind {
-			out.IsPlanned, regularID = true, p.RegularID
+			isPlanned, regularID = true, p.RegularID
 		}
 	}
 	if in.RegularID != 0 {
 		id := in.RegularID
 		regularID = &id
 	}
+	out, err := s.fillNext(ctx, in.PersonID, day, in.Kind, isPlanned, regularID)
+	if err != nil {
+		return fail(err)
+	}
+	return &nextOutput{Body: out}, nil
+}
+
+// fillNext is the session of kind for a person on day, filled for the form
+// that logs it: from regularID when there is one, each lift's weight to lift
+// and the last session before that day.
+func (s *Service) fillNext(ctx context.Context, personID int64, day dates.Date, kind string, isPlanned bool, regularID *int64) (wire.FitnessNext, error) {
+	out := wire.FitnessNext{PersonID: personID, Day: day.String(), Kind: kind, IsPlanned: isPlanned, Lifts: []wire.FitnessNextLift{}}
 	var reg *regular
 	if regularID != nil {
-		r, err := s.regularFor(ctx, s.deps.DB, *regularID, in.PersonID, in.Kind)
+		r, err := s.regularFor(ctx, s.deps.DB, *regularID, personID, kind)
 		if err != nil {
-			return fail(err)
+			return out, err
 		}
 		reg = &r
 		out.RegularID, out.Name, out.HundredthMiles = regularID, r.Name, r.HundredthMiles
 	}
 	if reg != nil && reg.Kind == kindLift {
-		sessions, err := listLiftSessions(ctx, s.deps.DB, []int64{in.PersonID}, &day, 1)
+		sessions, err := listLiftSessions(ctx, s.deps.DB, []int64{personID}, &day, 1)
 		if err != nil {
-			return fail(fmt.Errorf("fitness: next: %w", err))
+			return out, fmt.Errorf("fitness: next: %w", err)
 		}
 		for i := range reg.Lifts {
 			planned := reg.Lifts[i]
-			last := lastSession(sessions[in.PersonID][liftKey(planned.Exercise)])
+			last := lastSession(sessions[personID][liftKey(planned.Exercise)])
 			weight, asPlanned := nextWeight(&planned, last)
 			item := wire.FitnessNextLift{
 				Exercise: planned.Exercise, Sets: planned.Sets, Reps: planned.Reps, Seconds: planned.Seconds,
@@ -291,18 +305,76 @@ func (s *Service) next(ctx context.Context, in *nextInput) (*nextOutput, error) 
 			out.Lifts = append(out.Lifts, item)
 		}
 	}
-	last, err := latestWorkout(ctx, s.deps.DB, in.PersonID, in.Kind, regularID, day)
+	last, err := latestWorkout(ctx, s.deps.DB, personID, kind, regularID, day)
 	if errors.Is(err, store.ErrNotFound) && regularID != nil {
-		last, err = latestWorkout(ctx, s.deps.DB, in.PersonID, in.Kind, nil, day)
+		last, err = latestWorkout(ctx, s.deps.DB, personID, kind, nil, day)
 	}
 	switch {
 	case err == nil:
 		w := toWire(last)
 		out.Last = &w
 	case !errors.Is(err, store.ErrNotFound):
-		return fail(fmt.Errorf("fitness: next: %w", err))
+		return out, fmt.Errorf("fitness: next: %w", err)
 	}
-	return &nextOutput{Body: out}, nil
+	return out, nil
+}
+
+type comingInput struct {
+	PersonID int64 `query:"personId" minimum:"1" required:"true"`
+}
+
+type comingOutput struct{ Body wire.FitnessComing }
+
+// coming is every session a person's plan has from today through 13 days on,
+// in order, each filled as the next session is; today's sessions already done
+// are left out.
+func (s *Service) coming(ctx context.Context, in *comingInput) (*comingOutput, error) {
+	fail := func(err error) (*comingOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return fail(err)
+	}
+	people, _, err := s.visible(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	if !canSee(people, in.PersonID) {
+		return fail(fmt.Errorf("fitness: coming of %d: %w", in.PersonID, store.ErrNotFound))
+	}
+	plan, err := listPlans(ctx, s.deps.DB, &in.PersonID)
+	if err != nil {
+		return fail(fmt.Errorf("fitness: coming: %w", err))
+	}
+	today := local.Today
+	done, err := listWorkouts(ctx, s.deps.DB, &in.PersonID, today, today)
+	if err != nil {
+		return fail(fmt.Errorf("fitness: coming: %w", err))
+	}
+	out := wire.FitnessComing{PersonID: in.PersonID, Sessions: []wire.FitnessNext{}}
+	for ahead := 0; ahead <= nextDaysAhead; ahead++ {
+		day := today.AddDays(ahead)
+		for _, p := range plan {
+			if p.Weekday != day.Weekday() || (ahead == 0 && hasKind(done, p.Kind)) {
+				continue
+			}
+			next, err := s.fillNext(ctx, in.PersonID, day, p.Kind, true, p.RegularID)
+			if err != nil {
+				return fail(err)
+			}
+			out.Sessions = append(out.Sessions, next)
+		}
+	}
+	return &comingOutput{Body: out}, nil
+}
+
+// hasKind says whether one of workouts is of kind.
+func hasKind(workouts []workout, kind string) bool {
+	for _, w := range workouts {
+		if w.Kind == kind {
+			return true
+		}
+	}
+	return false
 }
 
 type nextAfterInput struct{ Body wire.FitnessNextAfterInput }
