@@ -59,12 +59,15 @@ interface FitListProperties<Item> {
 
 /**
 With room for no row whole, whether the first row fits shortened (its label
-on two lines): tried once for what is drawn, kept while it fits, and given up
-for the count alone when it does not.
+on two lines): tried for what is drawn and the room it has, kept while it
+fits, and given up for the count alone when it does not.
 */
 function useShortFirst(signature: string, isEmpty: boolean) {
   const shortBox = useRef<HTMLDivElement>(null);
   const [tried, setTried] = useState<{ signature: string; fits?: boolean }>({ signature });
+  // Kept only while the list has room for none whole: when it measures again
+  // and comes back to none, it tries again.
+  if (!isEmpty && tried.fits !== undefined) setTried({ signature });
   const state = tried.signature === signature ? tried : { signature };
   const isTrying = isEmpty && state.fits === undefined;
   useLayoutEffect(() => {
@@ -74,6 +77,22 @@ function useShortFirst(signature: string, isEmpty: boolean) {
     const bottom = first.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
     setTried({ signature, fits: box.clientHeight > 0 && bottom <= box.clientHeight + 1 });
   }, [isTrying, signature]);
+  // The room is tried again whenever the list's room changes height: a try
+  // made while the board was still settling is never kept.
+  useLayoutEffect(() => {
+    const room = shortBox.current?.parentElement;
+    if (!room) return undefined;
+    let height = room.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (room.clientHeight === height) return;
+      height = room.clientHeight;
+      setTried({ signature });
+    });
+    observer.observe(room);
+    return () => {
+      observer.disconnect();
+    };
+  }, [signature]);
   return { shortBox, isShort: isEmpty && state.fits !== false };
 }
 

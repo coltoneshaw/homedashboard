@@ -8,6 +8,6 @@ export const InListItem = createContext(false);
 
 /**
 True for the one row a list shows shortened: it had room for none whole, so
-the row keeps its label to two lines (FitList).
+the row keeps its label to two lines and leaves its detail out (FitList).
 */
 export const IsRowShort = createContext(false);

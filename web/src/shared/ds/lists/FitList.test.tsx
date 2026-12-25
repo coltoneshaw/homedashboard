@@ -102,7 +102,7 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     const base = spy.getMockImplementation();
     spy.mockImplementation(function (this: HTMLElement) {
       if (this.getAttribute('role') === 'listitem') {
-        const height = this.querySelector('[data-line-clamp]') ? short : 3 * row;
+        const height = this.querySelector('[data-short]') ? short : 3 * row;
         return { top: 0, bottom: height, height } as DOMRect;
       }
       return base ? base.call(this) : ({ top: 0, bottom: 0, height: 0 } as DOMRect);

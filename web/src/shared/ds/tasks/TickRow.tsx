@@ -79,7 +79,8 @@ export function TickRow({
             className={`${pick(classes, 'label')} ${pick(scale, 'rowName')}`}
             size={size === 'lg' ? 'xl' : 'md'}
             kind="strong"
-            {...(isShort && { lineClamp: 2, title: label })}
+            mod={{ short: isShort }}
+            {...(isShort && { title: label })}
           >
             {label}
           </Text>
