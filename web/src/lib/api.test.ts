@@ -282,7 +282,9 @@ describe('api, while a sign-out is on its way', () => {
     stubApi({});
     setLeaving(true);
     try {
-      await expect(api('POST /speech/say', { body: { text: 'hi' } })).rejects.toThrow(ApiError);
+      await expect(api('DELETE /boards/{key}', { path: { key: 'today' } })).rejects.toThrow(
+        ApiError,
+      );
     } finally {
       setLeaving(false);
     }
