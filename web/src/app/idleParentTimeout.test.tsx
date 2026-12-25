@@ -4,7 +4,7 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import { board, idlePhotos, moduleList, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
 
-const PIN_IDLE = 60;
+const PIN_IDLE = 10;
 const SECOND = 1000;
 const STEP = 100;
 const ALEX = 1;
