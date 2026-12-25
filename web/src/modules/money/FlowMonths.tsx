@@ -1,16 +1,12 @@
 import { Box } from '@mantine/core';
 import type { CSSProperties } from 'react';
-import { limitFill, pick, Text } from '@/shared/ds';
+import { flowColour, pick, Text } from '@/shared/ds';
 import type { MoneyFlowMonth } from '@/lib/wire';
 import { formatCents } from './amounts';
 import { monthShort } from './budgetWords';
 import classes from './Money.module.css';
 
 type Style = CSSProperties & Record<`--${string}`, string>;
-
-// The design system's chart pair for money in and money out replaces these two.
-const IN_TONE = limitFill(0);
-const OUT_TONE = limitFill(100);
 
 /**
 Whether nothing came in that month: a parent's own amount says so; for anyone
@@ -76,11 +72,11 @@ export function FlowMonths({ months }: { months: readonly MoneyFlowMonth[] }) {
               <Box className={pick(classes, 'flowPair')}>
                 <Box
                   className={pick(classes, 'flowBox')}
-                  style={{ ...height(into), '--fill': IN_TONE } as Style}
+                  style={{ ...height(into), '--fill': flowColour.in } as Style}
                 />
                 <Box
                   className={pick(classes, 'flowBox')}
-                  style={{ ...height(out), '--fill': OUT_TONE } as Style}
+                  style={{ ...height(out), '--fill': flowColour.out } as Style}
                 />
               </Box>
               <Text
