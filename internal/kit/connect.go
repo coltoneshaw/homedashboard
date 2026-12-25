@@ -117,7 +117,8 @@ func IntegrationState(
 func IntegrationStates(ctx context.Context, d home.Deps) (map[string]string, error) {
 	declared := d.Src.Integrations
 	out := make(map[string]string, len(declared))
-	if len(declared) == 0 {
+	// Nobody to ask which modules are on means none is: it fails closed.
+	if len(declared) == 0 || d.Src.ModuleOn == nil {
 		return out, nil
 	}
 	kept, err := d.DB.Integrations(ctx)
@@ -134,14 +135,12 @@ func IntegrationStates(ctx context.Context, d home.Deps) (map[string]string, err
 	}
 	for n := range declared {
 		i := &declared[n]
-		if d.Src.ModuleOn != nil {
-			on, err := d.Src.ModuleOn(ctx, i.Module)
-			if err != nil {
-				return nil, fmt.Errorf("kit: integration states: %w", err)
-			}
-			if !on {
-				continue
-			}
+		on, err := d.Src.ModuleOn(ctx, i.Module)
+		if err != nil {
+			return nil, fmt.Errorf("kit: integration states: %w", err)
+		}
+		if !on {
+			continue
 		}
 		row, ok := kept[i.Key]
 		if !ok {

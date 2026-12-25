@@ -68,3 +68,20 @@ func TestIntegrationStatesAreNamesAloneAndLeaveOutAModuleThatIsOff(t *testing.T)
 		t.Error("a module that is off is in the map")
 	}
 }
+
+// With nobody to ask which modules are on, none is: the map is empty.
+func TestIntegrationStatesFailClosedWithoutAModuleSwitch(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	d := home.Deps{DB: db, Src: &home.Sources{Integrations: []home.Integration{{Key: "answered", Module: "on", Name: "Answered"}}}}
+	if _, err := db.IntegrationChecked(t.Context(), "answered", "", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	got, err := kit.IntegrationStates(t.Context(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("states with no module switch = %v, want none", got)
+	}
+}
