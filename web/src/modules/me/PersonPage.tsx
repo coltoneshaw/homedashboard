@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mantine/hooks';
 import { Box, Center, Group, Stack, UnstyledButton } from '@mantine/core';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BoardPage, Page, useFamily, useSession } from '@/shared/board';
@@ -56,11 +57,13 @@ function PersonBoard({
   person: FamilyPerson;
   people: readonly FamilyPerson[];
 }) {
+  // Beside the shell's three icons a phone has room for the name alone.
+  const isPhone = useMediaQuery('(max-width: 36em)');
   return (
     <BoardPage
       board={`me.${person.id}`}
       defaults={person.isKid ? kid : grownUp}
-      title={`${person.name}'s day`}
+      title={isPhone ? person.name : `${person.name}'s day`}
       lead={<PersonAvatar name={person.name} color={person.color} size="xl" />}
       actions={
         <>

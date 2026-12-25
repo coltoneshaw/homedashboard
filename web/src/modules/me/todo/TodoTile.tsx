@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mantine/hooks';
 import { IconCircleFilled } from '@tabler/icons-react';
 import { useFamily, useFrame, useOpenSheet } from '@/shared/board';
 import { Button, FitList, Icon, Text, Tile } from '@/shared/ds';
@@ -21,6 +22,7 @@ function Body({
   items: readonly Todo[];
   personId: number;
 }) {
+  const isPhone = useMediaQuery('(max-width: 36em)');
   const people = useFamily().people;
   const { toggle, dialogs } = useTodoToggle(todosOf(list, items), personId);
   const { open } = useOpenSheet();
@@ -57,7 +59,7 @@ function Body({
       <FitList
         label="To do"
         noun="to-dos"
-        isSpread
+        isSpread={!isPhone}
         items={entries}
         keyOf={(entry) => entry.key}
         onMore={() => {

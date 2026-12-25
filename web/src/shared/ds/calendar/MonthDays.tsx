@@ -148,7 +148,7 @@ function Day({
       )}
       <div ref={ref} className={pick(classes, 'lines')}>
         {lines.slice(0, count).map((line) => (
-          <EventLine key={line.id} line={line} size="xs" isOneLine {...(onPick && { onPick })} />
+          <EventLine key={line.id} line={line} size="xs" {...(onPick && { onPick })} />
         ))}
       </div>
     </Box>
