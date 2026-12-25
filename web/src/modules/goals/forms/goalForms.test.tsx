@@ -544,15 +544,14 @@ describe('the target, in Edit goal', () => {
 
   it('says when a new target starts to count, only once it is changed', async () => {
     const dialog = await openEdit(pacedServer());
-    expect(within(dialog).queryByText('Counts from')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Counts from next month')).not.toBeInTheDocument();
     const target = within(dialog).getByLabelText(/^Target/);
     await user.clear(target);
     await user.type(target, '9');
-    expect(within(dialog).getByText('Counts from')).toBeVisible();
-    expect(within(dialog).getByText('next month')).toBeVisible();
+    expect(within(dialog).getByText('Counts from next month')).toBeVisible();
     await user.clear(target);
     await user.type(target, '12');
-    expect(within(dialog).queryByText('Counts from')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Counts from next month')).not.toBeInTheDocument();
   });
 
   it('sends no target when it is left as it was', async () => {

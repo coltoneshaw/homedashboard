@@ -75,7 +75,8 @@
 //  7b. wall hides: on a window 1680 wide and 1000 high or more, a tile is
 //     wholly below what shows. Rows below: on a smaller window, tiles are
 //     wholly below what shows and none is cut at the fold, so nothing says
-//     there is more.
+//     there is more. On a wall the same: a board with its page dots drawn is
+//     pages, and what is on later pages is a note.
 //     On a board that fits its window (data-board) with its page dots drawn
 //     (a group named Pages), it is listed as a note, not a fault: the board is
 //     pages of whole rows and the dots go to each. With no dots it is a fault.
@@ -292,7 +293,7 @@ async function measureFold() {
   {
     const { under, isCutAtFold } = below();
     const isWall = innerWidth >= 1680 && innerHeight >= 1000;
-    if (under.length > 0 && isWall) {
+    if (under.length > 0 && isWall && (isCutAtFold || shownDots() <= 1)) {
       add(
         '(board)',
         `wall hides ${under.length} tiles below the room: ${under.map(nameOf).join(', ').slice(0, 80)}`,

@@ -54,9 +54,10 @@ export function useSession() {
     queryFn: ({ signal }) => askWithin(SESSION_WAIT_MS, signal),
     // A screen with no server behind it is nobody, at once.
     retry: false,
-    // Never fresh: who is here, a PIN, kid lock and the server's clock change
-    // with no event, so any screen that mounts asks again.
-    staleTime: 0,
+    // Who is here, a PIN, kid lock and the server's clock change with no event,
+    // so a screen that opens asks again. But the parts of one screen mount over a
+    // second or two, and each asked: fresh for a moment, so they share one answer.
+    staleTime: SESSION_SHARED_MS,
     // While a PIN, a parent's or a kid's, is on the screen, ask again: it runs out on the
     // server's clock, and nothing else tells the screen (see useSessionEnds).
     refetchInterval: (query) => (isPinAtScreen(query.state.data) ? ASK_WHILE_PIN : false),
@@ -66,6 +67,12 @@ export function useSession() {
 }
 
 const ASK_WHILE_PIN = 15_000;
+
+/**
+How long one answer to "who is here" serves every part that mounts: the parts of one screen
+arriving together, not a screen opened later.
+*/
+const SESSION_SHARED_MS = 2000;
 
 /**
 Drops what was sent to whoever was signed in here, now that the screen is

@@ -76,3 +76,15 @@ the words keep the width of the row and wrap whole.
     margin-left: auto;
   }
 }
+
+/*
+In a narrow list (the row's nearest container is the list's rows) the row's
+own padding steps down to xs, so its words keep more of the width and wrap to
+fewer lines: a short tile then holds a whole row. Doubled to win over the
+card's padding, whatever order the sheets load in.
+*/
+@container (max-width: 15em) {
+  .row.row {
+    padding: var(--mantine-spacing-xs);
+  }
+}

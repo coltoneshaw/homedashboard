@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { useIsFirstLoad } from '@/lib/useIsFirstLoad';
 import { isLeaving as isSigningOutNow } from '@/lib/leaving';
 import { useIdle, useIdleSeconds } from '../useIdle';
 import { useSession } from '../useSession';
@@ -17,7 +18,7 @@ import { useWakeLock } from './useWakeLock';
 /**
 The most a woken wall keeps its photos up for what is under them to be ready.
 */
-const WAKE_WAITS_MS = 3000;
+const WAKE_WAITS_MS = 4000;
 
 /**
 The wall when nobody is using it. Mounted by each shell: `Screen` on the
@@ -57,6 +58,8 @@ export function IdleHost() {
   const [isWoken, setIsWoken] = useState<'no' | 'calm' | 'now'>('no');
   const isSignOutOn = useIsLeaving();
   const isSettling = useIsSettling();
+  // A page whose first answers are still on their way: lifting the photos now shows empty tiles.
+  const isLoading = useIsFirstLoad();
   // The server answered a touch and still has the parent signed in: the photos
   // stay, and say why.
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -94,7 +97,9 @@ export function IdleHost() {
     // that is due starts, and a sign-in settling begins), then whenever it changes.
     const check = () => {
       // 'now' is a touch that found the server away: nothing under the photos is coming.
-      if (isWoken === 'now' || (!isSigningOutNow() && !isSettlingNow(client))) setIdle(false);
+      if (isWoken === 'now' || (!isLoading && !isSigningOutNow() && !isSettlingNow(client))) {
+        setIdle(false);
+      }
     };
     const first = setTimeout(check, 0);
     const limit = setTimeout(() => {
@@ -105,7 +110,7 @@ export function IdleHost() {
       clearTimeout(limit);
     };
     // isSignOutOn and isSettling: told a turn after they change, they run it again.
-  }, [isWoken, isSignOutOn, isSettling, client]);
+  }, [isWoken, isSignOutOn, isSettling, isLoading, client]);
   if (!isShown && isSigningOut) setIsSigningOut(false);
   // A wall draws nothing from a signed-in person's answer: the clock, until the wall's own album
   // (asked for once nobody is signed in) has come. Once the screen is up it stays the clock, never
@@ -124,8 +129,18 @@ export function IdleHost() {
   const isWall = session?.deviceKind === 'wall';
   // What has to wait for the photos (a sign-out) hears when they cover the screen.
   useEffect(() => {
-    setCovered(isShown && isRevealed);
+    if (!isShown || !isRevealed) return;
+    // Told after the screen has been painted (two frames), so what the cover hides is hidden by then:
+    // on a slow screen the sign-out would otherwise start before the clock is seen.
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        setCovered(true);
+      });
+    });
     return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
       setCovered(false);
     };
   }, [isShown, isRevealed]);

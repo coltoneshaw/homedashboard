@@ -23,6 +23,16 @@ function open(onBack = () => undefined) {
   );
 }
 
+describe('setup guide link', () => {
+  it('is on the first step and goes to the guide', () => {
+    open();
+    expect(screen.getByRole('link', { name: 'Setup guide' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('docs/onboarding.md'),
+    );
+  });
+});
+
 async function household(name = 'The Alder House') {
   await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), name);
   await userEvent.click(screen.getByRole('button', { name: 'Next' }));

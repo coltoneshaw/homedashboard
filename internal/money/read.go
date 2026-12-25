@@ -54,8 +54,46 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("How many transactions wait to be approved and how many have no category, with where to open "+
 			"the budget, and the newest few with why each waits (the amount to a parent alone). Sent only to a reader a parent has given Transactions and bills; anyone else "+
 			"is sent no counts at all and isMoreForParents.")), s.getReview)
+	huma.Register(api, kit.Op("get-money-accounts", http.MethodGet, "/money/accounts",
+		"The budget's open accounts", "Money", auth.CapWall,
+		kit.Describe("Each open account by name and kind, and whether it is money owed. A reader is sent only the accounts a "+
+			"parent has given them (Admin, Visibility; closed until then), with isMoreForParents when one was left out. "+
+			"The balance, in whole cents, only to a parent. An account number is never sent.")), s.getAccounts)
 	s.kindRoutes(api)
 	s.kidRoutes(api)
+}
+
+type accountsOutput struct {
+	Body wire.MoneyAccounts
+}
+
+func (s *Service) getAccounts(ctx context.Context, _ *struct{}) (*accountsOutput, error) {
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("money: accounts: %w", err))
+	}
+	rows, err := listAccounts(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("money: accounts: %w", err))
+	}
+	amounts := auth.From(ctx).Parent()
+	out := wire.MoneyAccounts{Accounts: []wire.MoneyAccount{}}
+	for i := range rows {
+		a := &rows[i]
+		if a.Closed {
+			continue
+		}
+		if !sight.Can(false, accountThing(a.Ref), accountsThing) {
+			out.IsMoreForParents = true
+			continue
+		}
+		item := wire.MoneyAccount{Name: a.Name, Kind: string(a.Kind), IsOwed: a.Kind.IsOwed(), OnBudget: a.OnBudget}
+		if amounts {
+			item.BalanceCents = kit.Ptr(cents(a.BalanceMilli))
+		}
+		out.Accounts = append(out.Accounts, item)
+	}
+	return &accountsOutput{Body: out}, nil
 }
 
 type budgetOutput struct {

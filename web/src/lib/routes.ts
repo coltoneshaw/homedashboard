@@ -130,6 +130,7 @@ import type {
   ModuleInput,
   ModuleList,
   ModuleSettings,
+  MoneyAccounts,
   MoneyBudget,
   MoneyCategoryKindInput,
   MoneyCategoryKinds,
@@ -346,6 +347,7 @@ export interface Routes {
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };
   'PUT /modules/{id}/settings': { path: { id: string }; body: ModuleSettings; response: ModuleSettings };
+  'GET /money/accounts': { response: MoneyAccounts };
   'GET /money/budget': { response: MoneyBudget };
   'GET /money/categories': { response: MoneyCategoryKinds };
   'PUT /money/categories/{ref}/kind': { path: { ref: string }; body: MoneyCategoryKindInput; response: MoneyCategoryKinds };

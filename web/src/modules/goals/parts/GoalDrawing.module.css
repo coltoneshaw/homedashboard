@@ -16,7 +16,7 @@ and each drawing reads these to grow or shrink with it.
   min-height: var(--mantine-spacing-xl);
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: center;
   container-type: size;
 
   /* A phone stacks tiles in one column and gives a drawing no height of its own: keep it readable. */

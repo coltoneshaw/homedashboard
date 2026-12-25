@@ -12,6 +12,16 @@ interface Fit {
 }
 
 /**
+The room a box gives, to the fraction its edge clips at. clientHeight is
+rounded, and with the pixel of slack a fit allows a row could end past the
+edge by more than one: where the drawn height is within a pixel of it, the
+drawn one is the room.
+*/
+function roomOf(client: number, drawn: number): number {
+  return Math.abs(client - drawn) < 1 ? drawn : client;
+}
+
+/**
 What a list of things does in a box that cannot grow: it shows as many as
 fit and says how many it left out, so nothing is cut at the edge.
 
@@ -86,8 +96,8 @@ export function useFitting<Element extends HTMLElement>(
       (element): element is HTMLElement =>
         element instanceof HTMLElement && element.dataset['more'] === undefined,
     );
-    const room = box.clientHeight;
-    const top = box.getBoundingClientRect().top;
+    const { top, height } = box.getBoundingClientRect();
+    const room = roomOf(box.clientHeight, height);
     const fitting =
       room === 0 && !isBoxed
         ? things.length
@@ -126,8 +136,8 @@ export function useFitting<Element extends HTMLElement>(
       isBoxed && after instanceof HTMLElement && after.dataset['more'] !== undefined
         ? after
         : box.querySelector<HTMLElement>(':scope > [data-more]');
-    const room = box.clientHeight;
-    const top = box.getBoundingClientRect().top;
+    const { top, height } = box.getBoundingClientRect();
+    const room = roomOf(box.clientHeight, height);
     // Outside the box, the line has to end inside the list.
     const foot =
       isBoxed && box.parentElement ? box.parentElement.getBoundingClientRect().bottom : top + room;

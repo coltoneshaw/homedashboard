@@ -1,7 +1,21 @@
-/* A line that opens the rest is as tall as a finger needs; its lane sits in the middle. */
+/*
+A line that opens the rest takes only its lane's height in the layout, so a
+short tile keeps room for a row. Its touch area is a finger tall all the same:
+it reaches up only into the list's gap above it (never over the last row's
+tick) and takes the rest below, over the tile's padding.
+*/
 .button {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: var(--wall-touch);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    /* A tenth of an em short of the gap: the row's edge falls between pixels. */
+    top: calc(0.1em - var(--mantine-spacing-xs));
+    height: var(--wall-touch);
+  }
 }
