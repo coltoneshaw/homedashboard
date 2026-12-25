@@ -40,6 +40,12 @@ func LockPinGuess(deviceID int64) LockName {
 // check at a time, across every copy of the server.
 func LockSync(integration string) LockName { return "sync:" + LockName(integration) }
 
+// LockMovieAnswer is the turn of one film's yes or no in Movies, held on a
+// connection of its own: one call to Seerr per film at a time, on any copy.
+func LockMovieAnswer(film int64) LockName {
+	return LockName("movies-answer:" + strconv.FormatInt(film, 10))
+}
+
 // tryLockSQL takes a lock without waiting. A name is hashed by Postgres
 // (hashtext), so the same name is the same lock for every copy. Nothing
 // gives one back by name: a lock goes with its connection (Session.Close).

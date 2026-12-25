@@ -76,7 +76,11 @@ const ICON_FILLS_TOUCH = '45%';
 
 // A soft button's color at rest. Mantine gives a button its colors as variables
 // on the element itself, so that is where this goes; its other states are in the CSS.
+// These replace Mantine's own variables, so a touch-sized one carries its size here too.
 const softColors = () => ({ root: { '--ai-color': 'var(--mantine-color-dimmed)' } });
+const softTouchColors = () => ({
+  root: { '--ai-color': 'var(--mantine-color-dimmed)', '--ai-size': 'var(--wall-touch)' },
+});
 
 function KindOfIconButton({
   kind = 'quiet',
@@ -95,7 +99,7 @@ function KindOfIconButton({
       aria-label={label}
       {...(own === 'float' && { title: label })}
       {...(isTouchSized && { size: 'var(--wall-touch)' })}
-      {...(kind === 'soft' && { vars: softColors })}
+      {...(kind === 'soft' && { vars: isTouchSized ? softTouchColors : softColors })}
       {...(isActive && { 'data-active': true, 'aria-pressed': true })}
       className={[own ? pick(classes, own) : undefined, className].filter(Boolean).join(' ')}
       {...rest}
