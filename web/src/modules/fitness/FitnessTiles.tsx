@@ -219,16 +219,21 @@ export function WeekTile({ settings, size }: WidgetProperties<PersonSettings>) {
 
 function LogRow({
   workout,
+  isDense = false,
   onOpen,
 }: {
   workout: FitnessWorkout;
+  /**
+  One line, the day and the name, for a tile with little room.
+  */
+  isDense?: boolean;
   onOpen?: (() => void) | undefined;
 }) {
   const unit = useShownUnit();
   const detail = workoutDetail(workout, unit);
   const weekday = WEEKDAYS.short[weekdayOf(workout.day) - 1] ?? '';
   const row = (
-    <Group gap="sm" wrap="nowrap" align="flex-start" miw={0} py="xs">
+    <Group gap="sm" wrap="nowrap" align="flex-start" miw={0} py={isDense ? 0 : 'xs'}>
       <Text kind="strong" w="2.5em">
         {weekday}
       </Text>
@@ -237,7 +242,7 @@ function LogRow({
           <Icon of={kindIcon(workout.kind)} size="sm" tone="quiet" />
           <Text kind="strong">{workoutName(workout)}</Text>
         </Group>
-        {detail === '' ? null : (
+        {isDense || detail === '' ? null : (
           <Text size="sm" tone="quiet">
             {detail}
           </Text>
@@ -271,7 +276,11 @@ function LogBody({
   // Last week is the Done tile's; the tall log has room to say it again.
   const last = size === '2x2' ? lastWeekText(person.lastWeek) : undefined;
   const workouts = workoutsOf(person);
-  return (
+  // A wide, short tile keeps the buttons beside the list, so the list has the
+  // tile's height for at least one row.
+  const isBeside = size === '2x1';
+  const add = canAdd ? <AddButtons personId={person.personId} isStacked={isBeside} /> : null;
+  const list = (
     <Stack gap="sm" flex={1} miw={0} mih={0}>
       {workouts.length === 0 ? <Text tone="quiet">Nothing yet this week</Text> : null}
       <FitList
@@ -279,10 +288,13 @@ function LogBody({
         items={workouts}
         keyOf={(workout) => String(workout.id)}
         noun="workouts"
+        singular="workout"
+        levels={2}
       >
-        {(workout) => (
+        {(workout, level) => (
           <LogRow
             workout={workout}
+            isDense={level > 0}
             onOpen={
               onOpen &&
               (() => {
@@ -297,8 +309,15 @@ function LogBody({
           Last week {last}
         </Text>
       )}
-      {canAdd ? <AddButtons personId={person.personId} /> : null}
+      {isBeside ? null : add}
     </Stack>
+  );
+  if (!isBeside || add === null) return list;
+  return (
+    <Group gap="md" flex={1} miw={0} mih={0} align="stretch" wrap="nowrap">
+      {list}
+      {add}
+    </Group>
   );
 }
 
