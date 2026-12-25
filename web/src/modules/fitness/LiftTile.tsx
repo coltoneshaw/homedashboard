@@ -61,7 +61,7 @@ function LiftBody({ lift }: { lift: FitnessStrength }) {
   const isUp = lift.nextTenths > lift.lastTenths;
   return (
     <Group gap="lg" wrap="nowrap" align="stretch" miw={0} mih={0} style={{ flex: 1 }}>
-      <Stack gap={4} justify="center" miw={0}>
+      <Stack gap="xs" justify="center" miw={0}>
         <Text kind="label">Load today</Text>
         <BigNumber big={tenthsText(lift.nextTenths)} small={lift.unit} />
         {isUp ? (
