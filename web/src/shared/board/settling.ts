@@ -13,7 +13,7 @@ const sessionRoot = qk.session.all()[0];
 interface Settling {
   isOn: boolean;
   listeners: Set<() => void>;
-  stop?: () => void;
+  stop?: (() => void) | undefined;
 }
 
 const held = new WeakMap<QueryClient, Settling>();
