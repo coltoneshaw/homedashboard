@@ -36,7 +36,7 @@ const looks: Record<IconButtonKind, Pick<ActionIconProperties, 'c' | 'color' | '
   soft: { variant: 'subtle' },
   'soft-danger': { variant: 'subtle', color: 'red' },
   ghost: { variant: 'subtle', color: 'gray', c: 'var(--mantine-color-text)' },
-  float: { variant: 'subtle', color: 'gray', c: 'var(--mantine-color-text)' },
+  float: { variant: 'subtle', color: 'gray' },
   'float-danger': { variant: 'subtle', color: 'red' },
 };
 
@@ -98,6 +98,7 @@ function KindOfIconButton({
       {...looks[kind]}
       aria-label={label}
       {...(own === 'float' && { title: label })}
+      {...(kind === 'float' && { 'data-plain': true })}
       {...(isTouchSized && { size: 'var(--wall-touch)' })}
       {...(kind === 'soft' && { vars: isTouchSized ? softTouchColors : softColors })}
       {...(isActive && { 'data-active': true, 'aria-pressed': true })}
