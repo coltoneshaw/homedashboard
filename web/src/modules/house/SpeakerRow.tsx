@@ -26,7 +26,7 @@ export function SpeakerRow({ speaker, isBusy, onToggle, onVolume }: SpeakerRowPr
   return (
     <Panel kind={isPlaying ? 'surface' : 'lane'} p="md" flex={1}>
       <Stack gap="md" h="100%" justify="center">
-        <Group wrap="nowrap" gap="md">
+        <Group wrap="wrap" gap="md">
           <IconButton
             size="lg"
             kind={isPlaying ? 'primary' : 'quiet'}
@@ -36,18 +36,18 @@ export function SpeakerRow({ speaker, isBusy, onToggle, onVolume }: SpeakerRowPr
           >
             {isPlaying ? <Icon of={IconPlayerPauseFilled} /> : <Icon of={IconPlayerPlayFilled} />}
           </IconButton>
-          <Stack gap={0} flex={1} miw={0}>
+          <Stack gap={0} flex={1} miw="7em">
             <Group gap="xs" wrap="nowrap">
-              <Text size="sm" tone="quiet">
+              <Text size="sm" tone="quiet" lineClamp={1} isWholeOnTap>
                 {room}
               </Text>
               {needsPin ? <NeedsPin /> : null}
             </Group>
-            <Text size="lg" kind="strong">
+            <Text size="lg" kind="strong" lineClamp={2} isWholeOnTap>
               {track ?? speaker.name}
             </Text>
             {artist ? (
-              <Text size="sm" tone="quiet">
+              <Text size="sm" tone="quiet" lineClamp={1} isWholeOnTap>
                 {artist}
               </Text>
             ) : null}

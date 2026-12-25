@@ -49,7 +49,13 @@ export function SignalRow({
             </Text>
             {mark}
           </Group>
-          <Text size="sm" kind={isUrgent ? 'strong' : 'body'} tone={isUrgent ? 'plain' : 'quiet'}>
+          <Text
+            size="sm"
+            kind={isUrgent ? 'strong' : 'body'}
+            tone={isUrgent ? 'plain' : 'quiet'}
+            lineClamp={1}
+            isWholeOnTap
+          >
             {status}
           </Text>
         </Stack>

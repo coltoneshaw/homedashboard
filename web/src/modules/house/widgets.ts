@@ -33,7 +33,7 @@ const emptyState = {
 export const lightsWidget = defineWidget({
   id: 'house.lights',
   name: 'Lights',
-  sizes: ['2x2', '2x1', '1x2', '3x2'],
+  sizes: ['2x2', '2x1', '1x2'],
   parse: noSettings,
   Component: LightsTile,
   Preview: LightsPreview,
@@ -43,7 +43,7 @@ export const lightsWidget = defineWidget({
 export const scenesWidget = defineWidget({
   id: 'house.scenes',
   name: 'Scenes',
-  sizes: ['2x1', '1x1', '1x2', '2x2'],
+  sizes: ['2x1', '1x1'],
   // One scene and '+3 more' is worse than a second page: never stepped down to 1x1.
   lastSizes: ['1x1'],
   parse: noSettings,
@@ -84,6 +84,12 @@ export const aroundWidget = defineWidget({
   emptyState,
 });
 
-export const lightsSheet = defineSheet({ id: 'house.lights', Component: LightsSheet });
+export const lightsSheet = defineSheet({
+  id: 'house.lights',
+  Component: LightsSheet,
+});
 
-export const partsSheet = defineSheet({ id: 'house.parts', Component: PartsSheet });
+export const partsSheet = defineSheet({
+  id: 'house.parts',
+  Component: PartsSheet,
+});
