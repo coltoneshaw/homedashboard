@@ -101,21 +101,26 @@ function GoalTileView({
       {size === '1x1' ? (
         // A small tile drops its streak when there is no room for it; the
         // drawing fills what is left and shrinks with it. When even its least
-        // would be cut, the goal's number says where it stands in one line,
-        // then the title holds to one line (the tile opens it whole), and
-        // last the title stands alone, its number still said to a screen reader.
+        // would be cut, the goal's number says where it stands in one line;
+        // then the title stands alone, whole over two lines, its number still
+        // said to a screen reader; and last, in the least room, it holds to
+        // one line (the tile opens it whole).
         <Fit max={4}>
           {(level) => (
-            <Stack gap="sm" flex="1 0 auto" miw={0}>
+            <Stack gap="xs" flex="1 0 auto" miw={0}>
               <GoalCardContent
                 title={goal.title}
                 owners={owners}
-                isTitleShort={level <= 1}
+                isTitleShort={level === 0}
                 {...(onOpen ? { onOpen } : {})}
               >
                 {level >= 3 ? picture(true) : null}
-                {level >= 1 && level < 3 ? <Text kind="strong">{track.standing}</Text> : null}
-                {level === 0 ? <VisuallyHidden>{track.standing}</VisuallyHidden> : null}
+                {level === 2 ? (
+                  <Text kind="strong" size="sm">
+                    {track.standing}
+                  </Text>
+                ) : null}
+                {level < 2 ? <VisuallyHidden>{track.standing}</VisuallyHidden> : null}
               </GoalCardContent>
               {streak && level >= 4 && streak.count > 0 ? (
                 <Text size="sm" tone="quiet">
@@ -129,22 +134,26 @@ function GoalTileView({
         // A bigger tile gives way from the bottom: the history first, then the
         // lines under the drawing, then the standing line, so its drawing keeps
         // its room. A checklist is its standing and its steps: the steps show
-        // as many as fit and count the rest, and the standing goes only when
-        // not one step would fit beside it.
-        <Fit max={steps ? 1 : biggest + 1}>
+        // as many as fit and count the rest; when not one step fits it is the
+        // standing alone, never a cut count line, and last the title alone.
+        <Fit max={steps ? 2 : biggest + 1}>
           {(shown) => {
-            // A checklist keeps its steps at every level; anything else has one
-            // level more, the title alone, when even its drawing would be cut.
-            const level = steps ? shown : shown - 1;
+            const level = shown - 1;
+            // What is drawn under the title: a checklist's steps need a level more.
+            const hasPicture = level >= (steps ? 1 : 0);
+            const hasStanding = level >= (steps ? 0 : 1);
             return (
-              <Stack gap="md" flex={steps ? '1 1 0' : '1 0 auto'} miw={0}>
+              <Stack gap={size === '2x1' ? 'xs' : 'md'} flex={steps ? '1 1 0' : '1 0 auto'} miw={0}>
                 <GoalCardContent
                   title={goal.title}
                   owners={owners}
-                  {...(display || level < 1 ? {} : { standing: track.standing })}
+                  {...(display || !hasStanding ? {} : { standing: track.standing })}
                   {...(onOpen ? { onOpen } : {})}
                 >
-                  {level < 0 ? <VisuallyHidden>{track.standing}</VisuallyHidden> : picture(false)}
+                  {hasPicture ? picture(false) : null}
+                  {hasPicture || hasStanding ? null : (
+                    <VisuallyHidden>{track.standing}</VisuallyHidden>
+                  )}
                 </GoalCardContent>
                 {level >= 2 ? (
                   <Stack gap="xs">
