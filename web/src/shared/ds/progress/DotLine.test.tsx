@@ -13,8 +13,20 @@ const daysOf = (count: number) =>
 
 describe('DotLine', () => {
   it.each([
-    { name: 'no values', count: 0, spoken: 'Squat: next 250 lb', words: ['250 lb', 'Next'], first: null },
-    { name: 'one value', count: 1, spoken: 'Squat: 200 lb once, next 250 lb', words: ['200 lb', '250 lb'], first: 'Dec 10' },
+    {
+      name: 'no values',
+      count: 0,
+      spoken: 'Squat: next 250 lb',
+      words: ['250 lb', 'Next'],
+      first: null,
+    },
+    {
+      name: 'one value',
+      count: 1,
+      spoken: 'Squat: 200 lb once, next 250 lb',
+      words: ['200 lb', '250 lb'],
+      first: 'Dec 10',
+    },
     {
       name: 'eight values',
       count: 8,

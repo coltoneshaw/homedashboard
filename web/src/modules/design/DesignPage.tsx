@@ -844,7 +844,12 @@ export function DesignPage() {
                 />
               </Box>
               <Box h="9em" w="24em" style={{ display: 'flex' }}>
-                <DotLine values={[]} next={45} format={(value) => `${String(value)} lb`} label="Bench press" />
+                <DotLine
+                  values={[]}
+                  next={45}
+                  format={(value) => `${String(value)} lb`}
+                  label="Bench press"
+                />
               </Box>
               <NumbersHiddenContext value={true}>
                 <Box h="9em" w="24em" style={{ display: 'flex' }}>

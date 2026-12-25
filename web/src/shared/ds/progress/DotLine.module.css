@@ -26,7 +26,7 @@
 .line,
 .ahead {
   fill: none;
-  stroke-width: 2px;
+  stroke-width: var(--wall-border-width);
   vector-effect: non-scaling-stroke;
 }
 
@@ -62,7 +62,7 @@
 .ring {
   width: 0.8em;
   height: 0.8em;
-  border: 2px dashed var(--wall-dimmed);
+  border: var(--wall-border-width) dashed var(--wall-dimmed);
 }
 
 .value {
@@ -82,4 +82,20 @@
   position: absolute;
   transform: translateX(-50%);
   white-space: nowrap;
+}
+
+/* The value before the last goes under its dot, so close dots never collide. */
+.value[data-under] {
+  top: 0.5em;
+  bottom: auto;
+}
+
+/* The last slot's words end at it and the first day starts at it, so neither runs off the plot. */
+.value[data-end],
+.day[data-end] {
+  transform: translateX(-100%);
+}
+
+.day[data-start] {
+  transform: none;
 }

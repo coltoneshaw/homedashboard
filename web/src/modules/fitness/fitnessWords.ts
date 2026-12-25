@@ -31,7 +31,7 @@ export function clockOfSeconds(seconds: number): string {
 }
 
 /**
-Pounds from tenths of a pound, whole when they are whole: 2450 is "245".
+A weight from tenths of the unit, whole when it is whole: 2450 is "245".
 */
 export function poundsText(tenths: number): string {
   const whole = String(Math.floor(tenths / TENTHS)).replaceAll(/\B(?=(\d{3})+$)/g, ',');
@@ -82,4 +82,19 @@ export function workoutDetail(workout: FitnessWorkout): string {
     }
   }
   return parts.join(' · ');
+}
+
+/**
+Plates from hundredths of the unit, as the bar draws them: 4500 is 45, 125 is
+1.25.
+*/
+export function platesOf(hundredths: readonly number[]): number[] {
+  return hundredths.map((plate) => plate / HUNDREDTHS);
+}
+
+/**
+A weight from tenths of the unit, as the bar draws it: 450 is 45.
+*/
+export function weightOf(tenths: number): number {
+  return tenths / TENTHS;
 }

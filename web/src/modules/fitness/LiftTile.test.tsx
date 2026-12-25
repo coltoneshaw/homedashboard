@@ -31,12 +31,15 @@ function draw({ personId = 1, lift = 'Squat', sent = [1], isKept = false, lifts 
 }
 
 describe('LiftTile', () => {
-  it('draws the last weight, the next one with its step, the best and the bars', async () => {
+  it('draws the load today with its step, the bar and the line of sessions', async () => {
     draw({});
-    expect(await screen.findByText('Best 245 lb')).toBeVisible();
+    expect(await screen.findByText('Load today')).toBeVisible();
     expect(screen.getByText('+5')).toBeVisible();
     expect(
-      screen.getByRole('img', { name: 'Squat, last five: 225, 230, 235, 240, 245 pounds' }),
+      screen.getByRole('img', { name: 'Each side 45, 45, 10 and 2.5 lb on a 45 lb bar' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('img', { name: 'Squat: 5 times, from 225 lb to 245 lb, next 250 lb' }),
     ).toBeVisible();
   });
 
@@ -45,13 +48,73 @@ describe('LiftTile', () => {
     { name: 'a step', next: 2500, step: true },
   ])('writes a step only when the next weight is more ($name)', async ({ next, step }) => {
     draw({ lifts: [{ ...squat, nextTenths: next }] });
-    expect(await screen.findByText('Best 245 lb')).toBeVisible();
+    expect(await screen.findByText('Load today')).toBeVisible();
     expect(screen.queryByText('+5') !== null).toBe(step);
   });
 
   it("writes the server's step, not the difference", async () => {
     draw({ lifts: [{ ...squat, nextTenths: 2550, stepTenths: 100 }] });
     expect(await screen.findByText('+10')).toBeVisible();
+  });
+
+  it.each([
+    {
+      name: 'the bar alone',
+      lift: { nextTenths: 450, lastTenths: 450, platesPerSideHundredths: [] },
+      bar: 'The bar alone, 45 lb',
+    },
+    {
+      name: 'lighter than the bar',
+      lift: { nextTenths: 300, lastTenths: 300, platesPerSideHundredths: [] },
+      bar: null,
+    },
+    {
+      name: 'a dumbbell',
+      lift: { equipment: 'dumbbell' as const, barTenth: undefined, platesPerSideHundredths: [] },
+      bar: null,
+    },
+    {
+      name: 'a weight the plates cannot make',
+      lift: { nextTenths: 2510, platesPerSideHundredths: [] },
+      bar: null,
+    },
+    {
+      name: 'kilograms',
+      lift: {
+        unit: 'kg' as const,
+        barTenth: 200,
+        nextTenths: 625,
+        lastTenths: 600,
+        platesPerSideHundredths: [2000, 125],
+      },
+      bar: 'Each side 20 and 1.25 kg on a 20 kg bar',
+    },
+  ])('draws the bar only when the server loaded one: $name', async ({ lift, bar }) => {
+    const { barTenth, ...rest } = { barTenth: 450 as number | undefined, ...lift };
+    draw({ lifts: [{ ...squat, ...rest, ...(barTenth === undefined ? {} : { barTenth }) }] });
+    expect(await screen.findByText('Load today')).toBeVisible();
+    if (bar) expect(screen.getByRole('img', { name: bar })).toBeVisible();
+    else expect(screen.queryByRole('img', { name: /bar/ })).toBeNull();
+  });
+
+  it('writes the unit the server says', async () => {
+    draw({
+      lifts: [
+        {
+          ...squat,
+          unit: 'kg',
+          recent: [{ day: '2026-12-14', topTenths: 600 }],
+          nextTenths: 625,
+          lastTenths: 600,
+          barTenth: 200,
+          platesPerSideHundredths: [2000, 125],
+        },
+      ],
+    });
+    expect(
+      await screen.findByRole('img', { name: 'Squat: 60 kg once, next 62.5 kg' }),
+    ).toBeVisible();
+    expect(screen.getByText('kg')).toBeVisible();
   });
 
   it.each([

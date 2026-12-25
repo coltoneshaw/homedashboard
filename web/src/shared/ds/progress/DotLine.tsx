@@ -48,7 +48,12 @@ Room kept above the highest and under the lowest, as a share of the span.
 */
 const PAD = 0.15;
 
-function sentence(label: string, shown: readonly DotValue[], next: string, format: (value: number) => string) {
+function sentence(
+  label: string,
+  shown: readonly DotValue[],
+  next: string,
+  format: (value: number) => string,
+) {
   const first = shown[0];
   const last = shown.at(-1);
   if (!first || !last) return `${label}: next ${next}`;
@@ -70,15 +75,22 @@ export function DotLine({ values, next, format, label }: DotLineProperties) {
   const top = (value: number) => 100 - (PAD + ((value - low) / span) * (1 - 2 * PAD)) * 100;
   const slots = shown.length + 1;
   const left = (place: number) => ((place + 0.5) / slots) * 100;
-  const points = shown.map((dot, place) => `${String(left(place))},${String(top(dot.value))}`).join(' ');
+  const points = shown
+    .map((dot, place) => `${String(left(place))},${String(top(dot.value))}`)
+    .join(' ');
   const last = shown.at(-1);
   const first = shown[0];
-  const at = (place: number, value: number) => ({ left: `${String(left(place))}%`, top: `${String(top(value))}%` });
+  const at = (place: number, value: number) => ({
+    left: `${String(left(place))}%`,
+    top: `${String(top(value))}%`,
+  });
   return (
     <Box
       className={pick(classes, 'root')}
       role="img"
-      aria-label={isHidden ? `${label}: a line of dots` : sentence(label, shown, format(next), format)}
+      aria-label={
+        isHidden ? `${label}: a line of dots` : sentence(label, shown, format(next), format)
+      }
     >
       <Box className={pick(classes, 'plot')} aria-hidden>
         <svg className={pick(classes, 'lines')} viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -94,10 +106,20 @@ export function DotLine({ values, next, format, label }: DotLineProperties) {
           ) : null}
         </svg>
         {shown.map((dot, place) => (
-          <Box key={`${dot.on}${String(place)}`} className={pick(classes, 'at')} style={at(place, dot.value)}>
+          <Box
+            key={`${dot.on}${String(place)}`}
+            className={pick(classes, 'at')}
+            style={at(place, dot.value)}
+          >
             <Box className={pick(classes, 'dot')} />
             {!isHidden && place >= shown.length - 2 ? (
-              <Text className={pick(classes, 'value')} span size="sm" kind={place === shown.length - 1 ? 'strong' : 'body'}>
+              <Text
+                className={pick(classes, 'value')}
+                span
+                size="sm"
+                kind={place === shown.length - 1 ? 'strong' : 'body'}
+                mod={{ under: place === shown.length - 2 }}
+              >
                 {format(dot.value)}
               </Text>
             ) : null}
@@ -106,7 +128,13 @@ export function DotLine({ values, next, format, label }: DotLineProperties) {
         <Box className={pick(classes, 'at')} style={at(slots - 1, next)}>
           <Box className={pick(classes, 'ring')} />
           {isHidden ? null : (
-            <Text className={pick(classes, 'value')} span size="sm" kind="strong">
+            <Text
+              className={pick(classes, 'value')}
+              span
+              size="sm"
+              kind="strong"
+              mod={{ end: true }}
+            >
               {format(next)}
             </Text>
           )}
@@ -115,11 +143,25 @@ export function DotLine({ values, next, format, label }: DotLineProperties) {
       {isHidden ? null : (
         <Box className={pick(classes, 'days')} aria-hidden>
           {first ? (
-            <Text className={pick(classes, 'day')} span size="xs" tone="quiet" style={{ left: `${String(left(0))}%` }}>
+            <Text
+              className={pick(classes, 'day')}
+              span
+              size="xs"
+              tone="quiet"
+              mod={{ start: true }}
+              style={{ left: `${String(left(0))}%` }}
+            >
               {shortDay(first.on)}
             </Text>
           ) : null}
-          <Text className={pick(classes, 'day')} span size="xs" tone="quiet" style={{ left: `${String(left(slots - 1))}%` }}>
+          <Text
+            className={pick(classes, 'day')}
+            span
+            size="xs"
+            tone="quiet"
+            mod={{ end: true }}
+            style={{ left: `${String(left(slots - 1))}%` }}
+          >
             Next
           </Text>
         </Box>
