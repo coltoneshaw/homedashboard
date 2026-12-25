@@ -4,7 +4,10 @@ import type { RefObject } from 'react';
 /**
 Whether a tile's extras should give way to its jobs. The jobs come first: when
 the list shows fewer jobs than there are, the extras are dropped so the room
-goes to the jobs. A new window size starts again with the extras drawn.
+goes to the jobs. A new window size starts again with the extras drawn. A first version: once lean
+it stays lean until the window resizes (a board resize or Arrange change does not
+bring the extras back), and a tile that would lose rows even without the extras
+drops them for no gain.
 */
 export function useLeanSummary(jobs: number): {
   reference: RefObject<HTMLDivElement | null>;
