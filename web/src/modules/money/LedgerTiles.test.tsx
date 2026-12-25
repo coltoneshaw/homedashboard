@@ -84,6 +84,16 @@ describe('The Waiting sheet', () => {
     renderUi(<WaitingSheet subject="open" onClose={() => undefined} />);
     expect(await screen.findByText('Nothing waiting')).toBeInTheDocument();
   });
+
+  it('never says nothing waits to a reader who may not see it', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', role: 'kid', personId: 3 }),
+      'GET /money/review': () => ({ isMoreForParents: true }),
+    });
+    renderUi(<WaitingSheet subject="open" onClose={() => undefined} />);
+    expect(await screen.findByText('Only parents see what waits')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing waiting')).not.toBeInTheDocument();
+  });
 });
 
 describe('Coming up', () => {
