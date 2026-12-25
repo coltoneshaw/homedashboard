@@ -400,6 +400,8 @@ export function DaySchedule({
   // The person whose left-out events are open.
   const [opened, setOpened] = useState<number>();
   const size = useRef('');
+  // The frame holds the hours and the strips: its height does not change when a strip comes or goes.
+  const frame = useRef<HTMLDivElement>(null);
   // The box and day the hours were last scrolled to now for.
   const scrolled = useRef('');
   const hours = toHour - fromHour;
@@ -431,14 +433,16 @@ export function DaySchedule({
     const box = root.current;
     if (!box) return undefined;
     setRoom(roomOf(box));
+    const holder = frame.current ?? box;
     const observer = new ResizeObserver(() => {
-      const next = `${box.clientWidth}x${box.clientHeight}`;
+      const next = `${box.clientWidth}x${holder.clientHeight}`;
       if (next === size.current) return;
       size.current = next;
       setRoom(roomOf(box));
       setState({ signature, ways: {} });
     });
     observer.observe(box);
+    observer.observe(holder);
     const stop = afterFonts(() => {
       setState({ signature, ways: {} });
     });
@@ -502,7 +506,7 @@ export function DaySchedule({
 
   const isCounting = columns.some((column) => column.left > 0);
   return (
-    <Stack gap="xs" className={pick(classes, 'frame')}>
+    <Stack gap="xs" className={pick(classes, 'frame')} ref={frame}>
       {out.isAbove ? (
         <Edge
           word="Earlier"
