@@ -39,6 +39,12 @@ interface FitListProperties<Item> {
   */
   isSpread?: boolean;
   /**
+  How many more the caller holds that are not in `items` (a server that sends
+  the first five of ten). They are counted in "+N more" with the rows left out,
+  so the line says all that is unseen, once.
+  */
+  unlisted?: number;
+  /**
   What the rows are, in the plural: "rewards". "+N more" then says what it
   opens, and with no row shown the line reads "6 rewards".
   */
@@ -137,6 +143,7 @@ export function FitList<Item>({
   children,
   onMore,
   isSpread = false,
+  unlisted = 0,
   levels = 1,
   noun,
   singular,
@@ -158,7 +165,7 @@ export function FitList<Item>({
   );
   const lists = useMergedRef(ref, shortBox);
   const count = isShort ? 1 : (shown ?? items.length);
-  const hasLine = count < items.length;
+  const hasLine = count < items.length || unlisted > 0;
   useFloor(ref, shown === null, `${keys}#${signature}`);
   return (
     <Box className={pick(classes, 'list')}>
@@ -185,9 +192,9 @@ export function FitList<Item>({
       </Box>
       {hasLine ? (
         <MoreLine
-          count={items.length - count}
+          count={items.length - count + unlisted}
           noun={noun}
-          total={items.length}
+          total={items.length + unlisted}
           {...(singular ? { singular } : {})}
           {...(onMore ? { onOpen: onMore } : {})}
         />

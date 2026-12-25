@@ -234,24 +234,18 @@ describe('Days left, for a parent', () => {
 });
 
 describe('Waiting for a parent, the foot line', () => {
-  it('says how many more wait than are listed, in the way in', async () => {
+  it.each([
+    { name: 'more wait than are listed', unapproved: 8, uncategorized: 1, line: '+5 more' },
+    { name: 'all of them are listed', unapproved: 3, uncategorized: 1, line: null },
+  ])('says one count when $name', async ({ unapproved, uncategorized, line }) => {
     stubApi({
       'GET /session': parent,
-      'GET /money/review': () =>
-        moneyReview({ items: waitingItems, unapproved: 8, uncategorized: 1 }),
-    });
-    renderUi(<WaitingTile size="2x2" />);
-    expect(await screen.findByRole('link', { name: '5 more in Budget app' })).toBeInTheDocument();
-    expect(screen.queryByText(/more in the budget app/)).toBeNull();
-  });
-
-  it('keeps the way in as it is when all of them are listed', async () => {
-    stubApi({
-      'GET /session': parent,
-      'GET /money/review': () =>
-        moneyReview({ items: waitingItems, unapproved: 3, uncategorized: 1 }),
+      'GET /money/review': () => moneyReview({ items: waitingItems, unapproved, uncategorized }),
     });
     renderUi(<WaitingTile size="2x2" />);
     expect(await screen.findByRole('link', { name: 'Open the budget' })).toBeInTheDocument();
+    if (line) expect(screen.getByText(line)).toBeInTheDocument();
+    else expect(screen.queryByText(/more$/)).toBeNull();
+    expect(screen.queryByText(/more in/)).toBeNull();
   });
 });

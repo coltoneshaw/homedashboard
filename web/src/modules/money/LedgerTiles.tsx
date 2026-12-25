@@ -80,9 +80,8 @@ export function WaitingTile({ size }: { size?: TileSize }) {
           const ordered = isByAmount
             ? items.toSorted((a, b) => (b.amountCents ?? 0) - (a.amountCents ?? 0))
             : items;
-          // One foot line: the way in, saying how many more wait than are listed.
-          const left = waiting - items.length;
-          const linkWords = left > 0 ? `${left} more in ${data.app}` : data.linkLabel;
+          // More wait than the server listed: "+N more" counts them with the rows left out.
+          const left = Math.max(0, waiting - items.length);
           return (
             <Stack gap="xs" flex={1} mih={0}>
               <FitList
@@ -92,12 +91,13 @@ export function WaitingTile({ size }: { size?: TileSize }) {
                 keyOf={(item) => item.id}
                 isTight
                 isSpread
+                unlisted={left}
               >
                 {(item) => <WaitingRow item={item} />}
               </FitList>
               {data.link === undefined || data.link === '' ? null : (
                 <TextLink href={data.link} target="_blank" rel="noreferrer" size="sm">
-                  {linkWords}
+                  {data.linkLabel}
                 </TextLink>
               )}
               {more}
