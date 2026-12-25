@@ -1335,8 +1335,8 @@ export interface FitnessStrength {
   recent: FitnessRecent[];
   nextTenthPounds: number /* int */;
   stepTenthPounds: number /* int */;
-  unit: string;
-  equipment: string;
+  unit: 'lb' | 'kg';
+  equipment: 'barbell' | 'dumbbell' | 'other';
   barTenth?: number /* int */;
   platesPerSideHundredths: number /* int */[];
 }
@@ -1366,7 +1366,7 @@ export interface FitnessRegularLift {
   seconds?: number /* int */;
   tenthPounds: number /* int */;
   stepTenthPounds?: number /* int */;
-  equipment?: string;
+  equipment?: 'barbell' | 'dumbbell' | 'other';
 }
 /**
  * FitnessRegular is a regular workout of a person: a lift, or a run whose

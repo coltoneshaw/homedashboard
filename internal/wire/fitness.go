@@ -158,8 +158,8 @@ type FitnessStrength struct {
 	Recent         []FitnessRecent `json:"recent" maxItems:"8" doc:"The last eight sessions of the lift, oldest first, each its day and its heaviest weight."`
 	NextTenthPound int             `json:"nextTenthPounds" doc:"What to lift next: the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), else the weight last used again. A lift no regular workout plans is the weight last used."`
 	StepTenthPound int             `json:"stepTenthPounds" doc:"The step added after a session as planned, from the person's regular workout that has the lift (5 lb, 10 lb for a deadlift when none has)."`
-	Unit           string          `json:"unit" enum:"lb,kg" doc:"The unit every weight here is in: the household's Weight unit in Fitness settings."`
-	Equipment      string          `json:"equipment" enum:"barbell,dumbbell,other" doc:"What the lift is done with, from the person's regular workout that has it; other when none says."`
+	Unit           string          `json:"unit" enum:"lb,kg" tstype:"'lb' | 'kg'" doc:"The unit every weight here is in: the household's Weight unit in Fitness settings."`
+	Equipment      string          `json:"equipment" enum:"barbell,dumbbell,other" tstype:"'barbell' | 'dumbbell' | 'other'" doc:"What the lift is done with, from the person's regular workout that has it; other when none says."`
 	BarTenth       int             `json:"barTenth,omitempty" minimum:"0" maximum:"600" doc:"A barbell lift's bar, in tenths of the unit. Left out for any other lift."`
 	PlatesPerSide  []int           `json:"platesPerSideHundredths" maxItems:"20" doc:"What goes on each side of the bar for the next weight, in hundredths of the unit, heaviest first. Empty for a lift that is not a barbell lift, for the bar alone, under the bar, and for a weight the household's plates cannot make exactly."`
 }
@@ -186,7 +186,7 @@ type FitnessRegularLift struct {
 	Seconds        int    `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds in each set, in place of reps."`
 	TenthPound     int    `json:"tenthPounds" minimum:"0" maximum:"30000" doc:"The starting weight in tenths of a pound; 0 for body weight."`
 	StepTenthPound *int   `json:"stepTenthPounds,omitempty" minimum:"0" maximum:"1000" doc:"What is added when the last session went as planned. Always sent. On a write, left out is 5 lb, and 10 lb for a deadlift; 0 is no step."`
-	Equipment      string `json:"equipment,omitempty" enum:"barbell,dumbbell,other" doc:"What it is done with. Always sent. On a write, left out is other: the tile draws plates only for a barbell."`
+	Equipment      string `json:"equipment,omitempty" enum:"barbell,dumbbell,other" tstype:"'barbell' | 'dumbbell' | 'other'" doc:"What it is done with. Always sent. On a write, left out is other: the tile draws plates only for a barbell."`
 }
 
 // FitnessRegular is a regular workout of a person: a lift, or a run whose
