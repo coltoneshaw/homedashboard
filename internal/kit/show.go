@@ -96,6 +96,20 @@ var ErrNotYours = errors.New("kit: not this module's thing")
 //     ParentsOnly and LockedToParents are let through there.
 //   - Everyone writes nothing: the thing inherits.
 //
+// Why the chain may be read before the transaction. A module reads it from
+// its own tree, outside the transaction, so a container it names may have been
+// opened, moved or locked by a parent since. That cannot widen what Show
+// writes: the rule goes on the thing itself, which is nearer than anything in
+// the chain, and a lock above it still wins at read time (Resolve), so a thing
+// made ParentsOnly or LockedToParents is never shown by a rule on what it is
+// in, before, after or while it is made. The chain is used for two checks
+// only: that the thing has no rule yet (read here, in the transaction), and,
+// for OnlyPeople, that the people named can see where the thing goes. That
+// second check can be stale by a parent's concurrent change, no more than a
+// parent closing a container after the thing is made would be: a module that
+// offers OnlyPeople and cares reads its chain inside the transaction.
+// TestShowHoldsWhenWhatItIsInIsOpenedMeanwhile holds the first part.
+//
 // Whoever the operation lets make the thing may ask, a child included:
 // narrowing a thing as it is made shows nobody anything. What Show wrote is
 // a fact on the write's own line in the log, which says whether it worked.
