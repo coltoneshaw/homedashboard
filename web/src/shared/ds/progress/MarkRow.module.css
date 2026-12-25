@@ -66,25 +66,27 @@
 
 /* The letter steps down with its own box so it never touches the edge. */
 .word {
-  font-size: min(
-    var(--mantine-font-size-sm),
-    calc((100cqw - var(--mantine-spacing-xs)) / (var(--chars, 1) * 0.75 + 0.6))
+  font-size: clamp(
+    var(--mantine-font-size-xs),
+    calc((100cqw - var(--mantine-spacing-xs)) / (var(--chars, 1) * 0.62 + 0.4)),
+    var(--mantine-font-size-sm)
   );
   line-height: 1;
   white-space: nowrap;
 }
 
 /*
-A box too small for its letter drops it and stays a plain filled or empty box,
-so nothing runs out of it. A three-letter word needs a wider box.
+A box too small for its letter at the smallest size drops it and stays a plain
+filled or empty box, so nothing runs out of it. A three-letter word needs a
+wider box.
 */
-@container mark (width < 1.75em) {
+@container mark (width < 1.5em) {
   .word {
     display: none;
   }
 }
 
-@container mark (width < 2.5em) {
+@container mark (width < 1.75em) {
   .root[data-long] .word {
     display: none;
   }
