@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { ApiError } from '@/lib/api';
 import { WEEKDAYS } from '@/lib/dates';
 import type { Settings } from '@/lib/wire';
-import { Button, Callout, NumberField, Text, Title } from '@/shared/ds';
+import { Button, Callout, NumberField, Text } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useHousehold, useSaveHousehold } from './useHousehold';
 
@@ -182,12 +183,10 @@ export function HouseholdAdmin() {
   const household = useHousehold();
   return (
     <Stack gap="md">
-      <Stack gap={0}>
-        <Title order={2}>Household</Title>
-        <Text tone="quiet">
-          The household’s name, time zone, the weekly reset, dinner time and place.
-        </Text>
-      </Stack>
+      <SectionHeader
+        title="Household"
+        about="The household’s name, time zone, the weekly reset, dinner time and place."
+      />
       <QueryState query={household} errorTitle="Could not load the settings">
         {(settings) => <HouseholdForm settings={settings} />}
       </QueryState>

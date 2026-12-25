@@ -1,7 +1,8 @@
 import { Group, Stack } from '@mantine/core';
 import { useRef } from 'react';
 import { NoticeFaces, useClearNotice, useNoticeList, useRaiseNotice } from '@/shared/board';
-import { Badge, Button, Callout, Notice, Panel, Text, Title } from '@/shared/ds';
+import { Badge, Button, Callout, Notice, Panel, Text } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
 
 const kindWords = { standing: 'Stays until dealt with', event: 'A moment' } as const;
@@ -30,13 +31,10 @@ export function NoticesAdmin() {
   };
   return (
     <Stack gap="md">
-      <Stack gap={4}>
-        <Title order={2}>Notices</Title>
-        <Text tone="quiet">
-          What the dashboard is telling the family. A count sits on the dock and on a face; a moment
-          is drawn over every screen until someone taps Got it.
-        </Text>
-      </Stack>
+      <SectionHeader
+        title="Notices"
+        about="What the dashboard is telling the family. A count sits on the dock and on a face; a moment is drawn over every screen until someone taps Got it."
+      />
       <Group gap="sm">
         <Button
           kind="quiet"

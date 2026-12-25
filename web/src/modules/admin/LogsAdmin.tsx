@@ -15,8 +15,8 @@ import {
   SidePanel,
   Text,
   TextLink,
-  Title,
 } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
 import type { FilterField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { exportAddress, useLogs } from './useLogs';
@@ -296,18 +296,15 @@ export function LogsAdmin() {
   );
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-end">
-        <Stack gap={0}>
-          <Title order={2}>Logs</Title>
-          <Text tone="quiet">
-            Every change made through the API, every sync and what each service did on its own. Two
-            weeks are kept.
-          </Text>
-        </Stack>
-        <TextLink href={exportAddress(filter)} download isStandalone>
-          Export as JSON Lines
-        </TextLink>
-      </Group>
+      <SectionHeader
+        title="Logs"
+        about="Every change made through the API, every sync and what each service did on its own. Two weeks are kept."
+        action={
+          <TextLink href={exportAddress(filter)} download isStandalone>
+            Export as JSON Lines
+          </TextLink>
+        }
+      />
       <QueryState query={log} errorTitle="Could not load the logs">
         {(list) =>
           list.entries.length === 0 ? (

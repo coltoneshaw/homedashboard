@@ -16,8 +16,8 @@ import {
   IconButton,
   Panel,
   Text,
-  Title,
 } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useCopy } from '@/shared/ui/useCopy';
@@ -148,20 +148,20 @@ export function DevicesAdmin() {
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <Stack gap={0}>
-          <Title order={2}>Devices</Title>
-          <Text tone="quiet">Each screen holds a token that lets it in.</Text>
-        </Stack>
-        <Button
-          leftSection={<Icon of={IconPlus} size="sm" />}
-          onClick={() => {
-            setIsAdding(true);
-          }}
-        >
-          Add a device
-        </Button>
-      </Group>
+      <SectionHeader
+        title="Devices"
+        about="Each screen holds a token that lets it in."
+        action={
+          <Button
+            leftSection={<Icon of={IconPlus} size="sm" />}
+            onClick={() => {
+              setIsAdding(true);
+            }}
+          >
+            Add a device
+          </Button>
+        }
+      />
 
       {failure && (
         <Callout kind="error" title="Not done">
