@@ -12,7 +12,7 @@
   position: relative;
   flex: 1 1 0;
   min-height: 3em;
-  margin-block-start: 1.4em;
+  margin-block: 1.4em;
 }
 
 .lines {
@@ -84,7 +84,10 @@
   white-space: nowrap;
 }
 
-/* The value before the last goes under its dot, so close dots never collide. */
+/*
+  The last value goes under its dot, between the one before it and the next,
+  both above, so close dots never collide.
+*/
 .value[data-under] {
   top: 0.5em;
   bottom: auto;

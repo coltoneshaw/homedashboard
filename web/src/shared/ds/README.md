@@ -367,7 +367,7 @@ shows where the flow is ("Step 2 of 5") and is not a tab list.
 
 ## DotLine
 
-`DotLine` draws the last few values of one number as dots on a line, oldest first, in the theme's active color, and the next value ahead of them as a dashed ring in the dimmed tone, joined by a dashed line. It draws the last eight and drops older ones. The last two values and the next are written over their dots; the first day and "Next" sit under the line. The line is scaled between the lowest and highest of the values and the next, with room above and below, so a small step shows: the words carry the amounts. No values draws the ring alone. The caller (the server) works out the next value; the part only places it. Screen readers hear one sentence ("Squat: 8 times, from 210 lb to 245 lb, next 250 lb"); with numbers hidden the dots and the ring stay and the words go.
+`DotLine` draws the last few values of one number as dots on a line, oldest first, in the theme's active color, and the next value ahead of them as a dashed ring in the dimmed tone, joined by a dashed line. It draws the last eight and drops older ones. The value before the last and the next are written over their dots and the last under its own, so three close dots never collide; the first day and "Next" sit under the line. The line is scaled between the lowest and highest of the values and the next, with room above and below, so a small step shows: the words carry the amounts. No values draws the ring alone. The caller (the server) works out the next value; the part only places it. Screen readers hear one sentence ("Squat: 8 times, from 210 lb to 245 lb, next 250 lb"); with numbers hidden the dots and the ring stay and the words go.
 
 ## ValueBars
 

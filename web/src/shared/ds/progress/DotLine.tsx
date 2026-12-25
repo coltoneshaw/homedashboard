@@ -118,7 +118,7 @@ export function DotLine({ values, next, format, label }: DotLineProperties) {
                 span
                 size="sm"
                 kind={place === shown.length - 1 ? 'strong' : 'body'}
-                mod={{ under: place === shown.length - 2 }}
+                mod={{ under: place === shown.length - 1 && shown.length > 1 }}
               >
                 {format(dot.value)}
               </Text>
