@@ -18,7 +18,8 @@
 
 .bar {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   max-width: 100%;
 }
@@ -28,25 +29,25 @@
   flex: 1 1 0;
   flex-direction: column;
   gap: calc(var(--mantine-spacing-xs) / 2);
-  min-width: 0;
   min-height: 0;
-  overflow: hidden;
 }
 
 .big {
   flex: none;
 }
 
-/* The line takes every bit of room the bar leaves. */
+/* The line takes every bit of room the bar leaves and never sets the width. */
 .trend {
   display: flex;
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
+  contain: inline-size;
 }
 
 /* Narrow: the number, then the bar on its own row, then the line. */
-@container (max-width: 28em) {
+@container (max-width: 25em) {
   .layout {
     flex-direction: column;
     gap: var(--mantine-spacing-xs);
@@ -62,7 +63,8 @@
 
   .bar {
     justify-content: center;
-    height: 11.25rem;
+    flex: 1 1 11.25rem;
+    min-height: 0;
   }
 
   .trend {
@@ -72,7 +74,7 @@
 }
 
 /* Narrow: the tile is as tall as the three rows, so the board gives it the room. */
-@container tile (max-width: 28em) {
+@container tile (max-width: 25em) {
   .body {
     flex: 1 0 auto;
   }
