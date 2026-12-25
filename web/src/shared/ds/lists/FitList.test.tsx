@@ -85,6 +85,28 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     },
   );
 
+  // Rows the caller holds that are not in the list are counted in the one line.
+  it.each([
+    { name: 'rows left out and more unlisted', room: twoRows, unlisted: 3, words: '+5 more' },
+    { name: 'all shown and more unlisted', room: 400, unlisted: 3, words: '+3 more' },
+    { name: 'all shown and none unlisted', room: 400, unlisted: 0, words: null },
+  ])('with $name the line says "$words"', ({ room, unlisted, words }) => {
+    layout(room);
+    renderUi(
+      <FitList
+        label="The list"
+        noun="rewards"
+        items={lists.rewards}
+        keyOf={(item) => item}
+        unlisted={unlisted}
+      >
+        {(item) => <Text>{item}</Text>}
+      </FitList>,
+    );
+    if (words) expect(screen.getByText(words)).toBeVisible();
+    else expect(screen.queryByText(/more$/)).toBeNull();
+  });
+
   // What it lacks to show every row, measured with every row drawn and no
   // line, so a tile on a fitted board can take the rows that cover it.
   it.each([
