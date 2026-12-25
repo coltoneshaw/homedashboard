@@ -242,9 +242,12 @@ describe('a touch while a sign-out is on its way', () => {
     const server = await idleOut({ failedSignOuts: 1 });
     expect(server.log).toEqual(['failed']);
     touch();
-    await wait(1);
+    // The photos lift once the sign-out is through and the page under them has
+    // its first answers: a few turns, not one.
+    await vi.waitFor(() => {
+      expect(idle()).toBeNull();
+    });
     expect(server.log).toEqual(['failed', 'left']);
-    expect(idle()).toBeNull();
     expect(screen.getByText('Today')).toBeVisible();
   });
 
