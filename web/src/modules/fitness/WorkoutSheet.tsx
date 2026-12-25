@@ -44,7 +44,11 @@ function OtherBody({ detail }: { detail: FitnessWorkoutDetail }) {
 
 function Body({ detail }: { detail: FitnessWorkoutDetail }) {
   if (detail.workout.kind === 'run') return <RunBody detail={detail} />;
-  return detail.workout.kind === 'lift' ? <LiftBody detail={detail} /> : <OtherBody detail={detail} />;
+  return detail.workout.kind === 'lift' ? (
+    <LiftBody detail={detail} />
+  ) : (
+    <OtherBody detail={detail} />
+  );
 }
 
 function RunBody({ detail }: { detail: FitnessWorkoutDetail }) {

@@ -156,7 +156,11 @@ export function AddWorkoutDialog({
     <Dialog
       opened={isOpen}
       onClose={onClose}
-      title={shown === 'other' ? `Add workout for ${name}` : `Add ${kindWord(shown).toLowerCase()} for ${name}`}
+      title={
+        shown === 'other'
+          ? `Add workout for ${name}`
+          : `Add ${kindWord(shown).toLowerCase()} for ${name}`
+      }
     >
       {isOpen ? (
         <AddBody personId={personId} kind={shown} onKind={setShown} onClose={onClose} />

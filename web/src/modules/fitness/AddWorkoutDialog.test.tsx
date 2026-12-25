@@ -31,7 +31,14 @@ const workoutA: FitnessNext = {
       lastTenthPounds: 2450,
       isAsPlanned: true,
     },
-    { exercise: 'Plank', sets: 3, seconds: 45, tenthPounds: 0, stepTenthPounds: 0, isAsPlanned: true },
+    {
+      exercise: 'Plank',
+      sets: 3,
+      seconds: 45,
+      tenthPounds: 0,
+      stepTenthPounds: 0,
+      isAsPlanned: true,
+    },
   ],
 };
 
@@ -168,8 +175,14 @@ describe('AddWorkoutDialog', () => {
           title: 'Workout A',
           regularId: 4,
           lifts: [
-            { name: 'Squat', sets: Array.from({ length: 5 }, () => ({ reps: 5, tenthPounds: 2500 })) },
-            { name: 'Plank', sets: Array.from({ length: 3 }, () => ({ seconds: 45, tenthPounds: 0 })) },
+            {
+              name: 'Squat',
+              sets: Array.from({ length: 5 }, () => ({ reps: 5, tenthPounds: 2500 })),
+            },
+            {
+              name: 'Plank',
+              sets: Array.from({ length: 3 }, () => ({ seconds: 45, tenthPounds: 0 })),
+            },
           ],
         },
       ]);

@@ -110,11 +110,7 @@ function liftOf(row: LiftDraft): FitnessLift {
 The session as POST /fitness/workouts takes it. A lift row with no name is
 left out; a number left empty is not sent.
 */
-export function inputOf(
-  draft: AddDraft,
-  personId: number,
-  kind: AddKind,
-): FitnessWorkoutInput {
+export function inputOf(draft: AddDraft, personId: number, kind: AddKind): FitnessWorkoutInput {
   const title = draft.title.trim();
   const note = draft.note.trim();
   const input: FitnessWorkoutInput = {
