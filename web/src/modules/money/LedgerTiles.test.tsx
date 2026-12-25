@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, moneyComing, moneyGroup, moneyReview, session } from '@/test/wireFixtures';
-import { ComingTile, WaitingTile } from './LedgerTiles';
+import { ComingTile, WaitingSheet, WaitingTile } from './LedgerTiles';
 import { DaysLeftTile } from './UsedTiles';
 
 const parent = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
@@ -60,6 +60,29 @@ describe('Waiting for a parent', () => {
       'href',
       'https://budget.example/open',
     );
+  });
+});
+
+describe('The Waiting sheet', () => {
+  it('lists every waiting item with its reason', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/review': () =>
+        moneyReview({ items: waitingItems, unapproved: 3, uncategorized: 1 }),
+    });
+    renderUi(<WaitingSheet subject="open" onClose={() => undefined} />);
+    expect(await screen.findByText('No category')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(waitingItems.length);
+    expect(screen.getByRole('link', { name: 'Open the budget' })).toBeInTheDocument();
+  });
+
+  it('says so when nothing waits', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/review': () => moneyReview({ items: [], unapproved: 0, uncategorized: 0 }),
+    });
+    renderUi(<WaitingSheet subject="open" onClose={() => undefined} />);
+    expect(await screen.findByText('Nothing waiting')).toBeInTheDocument();
   });
 });
 
