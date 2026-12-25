@@ -142,13 +142,15 @@ function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean })
       items={rows}
       keyOf={(row) => String(row.id)}
       signature={`${signatureOf(rows)}#${String(isWider)}`}
+      levels={2}
+      isTight
     >
-      {(row) => {
+      {(row, level) => {
         const change = changeOnLast(row);
         return (
           <Group wrap="nowrap" gap="md">
             {isRanked ? <Place row={row} /> : null}
-            <PersonAvatar name={row.name} color={row.color} size="md" />
+            <PersonAvatar name={row.name} color={row.color} size={level === 1 ? 'sm' : 'md'} />
             <Text kind="strong" w="4.5em" miw={0} truncate>
               {row.name}
             </Text>

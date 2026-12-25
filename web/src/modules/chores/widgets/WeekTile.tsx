@@ -125,6 +125,7 @@ function Rows({ rows }: { rows: readonly Row[] }) {
         },
       })}
       isTight
+      isSpread
     >
       {(row) => (
         <Group wrap="nowrap" gap="md">
