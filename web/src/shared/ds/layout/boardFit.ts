@@ -222,15 +222,23 @@ least the shortest a row may be, and otherwise a whole number of them fills it
 and the board scrolls a row at a time. A row is never squeezed under the
 shortest. A board of `fixed` rows keeps them one unit tall unless the room
 needs them a little taller to end on a whole row.
+
+`keep` is a row height already settled (the rows the tiles' own sizes give):
+the rows keep it, and what does not fit in the room scrolls. Rows a growing
+tile takes past its size are added this way, so growing never changes the
+rows' height: otherwise a tile two rows tall can make every row shorter, need
+three, and the rows go back.
 */
 export function rowsFor(
   room: Room,
   sizes: readonly Shape[],
   rows: 'content' | 'fixed' | 'fit',
+  keep = 0,
 ): { height: number; scrolls: boolean; rests: readonly number[]; end: number } {
   const isUnit = rows === 'fixed';
   const places = packPlaces(sizes, room.columns);
   const count = Math.max(0, ...places.map((place) => place.row + place.rows));
+  if (keep > 0) return keptRows(room, places, count, keep);
   const least = isUnit ? Math.max(room.unit, room.least) : room.least;
   const fit = fitRows({
     space: room.space,
@@ -245,6 +253,28 @@ export function rowsFor(
   return shown.count >= count
     ? { height, scrolls: false, rests: [], end: count }
     : { height, scrolls: true, rests: shown.rests, end: shown.end };
+}
+
+/**
+The rows at a height already settled (rowsFor's `keep`): all of them when they
+fit the room, else as many as the room shows at once, resting where no tile is
+cut, or on each tile's top where no rest shows them all whole.
+*/
+function keptRows(
+  room: Room,
+  places: readonly { row: number; rows: number }[],
+  count: number,
+  height: number,
+): { height: number; scrolls: boolean; rests: readonly number[]; end: number } {
+  const shown = rowsShown(height, room);
+  if (shown >= count) return { height, scrolls: false, rests: [], end: count };
+  const clean = restRows(places, count, shown);
+  if (clean) return { height, scrolls: true, ...clean };
+  const last = count - shown;
+  const rests = [...new Set([0, ...places.map((place) => Math.min(place.row, last))])].toSorted(
+    (a, b) => a - b,
+  );
+  return { height, scrolls: true, rests, end: Math.max(count, (rests.at(-1) ?? 0) + shown) };
 }
 
 /**

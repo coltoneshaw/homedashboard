@@ -192,6 +192,32 @@ describe('rowsFor, by window', () => {
   });
 });
 
+// A growing tile's rows are added at the height the tiles' own sizes give
+// (rowsFor's keep). Meals at 1920x1080: the week 6x1, groceries 4x2 and stock
+// 2x2 fill three rows of 285. Grown to two rows the board would choose four
+// rows a page at about 210, where the cards need three, and settle there.
+describe('rows a growing tile takes', () => {
+  const room = { space: 881, columns: 6, gap: 13, unit: 203, cell: 300, least: 216 };
+  const own: TileSize[] = ['6x1', '4x2', '2x2'];
+  const grownToTwo = [{ cols: 6, rows: 2 }, ...own.slice(1)];
+  const height = rowsFor(room, own, 'fit').height;
+
+  it('keep the height the tiles own sizes give', () => {
+    expect(height).toBe(285);
+    expect(rowsFor(room, grownToTwo, 'fit').height).toBeLessThan(height);
+    expect(rowsFor(room, grownToTwo, 'fit', height)).toMatchObject({ height, scrolls: true });
+  });
+
+  it.each([
+    { name: 'the week at one row', need: 281, rows: 1 },
+    { name: 'the week needing 473 px', need: 473, rows: 2 },
+    { name: 'the week needing 579 px', need: 579, rows: 2 },
+    { name: 'the week needing 600 px', need: 600, rows: 3 },
+  ])('$name takes $rows', ({ need, rows }) => {
+    expect(growRows({ base: 1, need, height, gap: room.gap })).toBe(rows);
+  });
+});
+
 describe('restRows', () => {
   const tall = { row: 0, rows: 3 };
   it.each([
