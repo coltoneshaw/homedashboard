@@ -152,6 +152,51 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     expect(screen.queryByText('This week')).toBeNull();
   });
 
+  // A list with a denser way to draw its rows uses it before a row is left
+  // out: a roomy row is two rows tall here, a compact one one row.
+  it.each([
+    { name: 'all roomy', levels: 2, room: 400, compact: false, count: 4, words: null },
+    { name: 'all compact', levels: 2, room: 4 * row, compact: true, count: 4, words: null },
+    { name: 'some compact', levels: 2, room: twoRows, compact: true, count: 2, words: '+2 more' },
+    {
+      name: 'fewer with one level',
+      levels: 1,
+      room: twoRows,
+      compact: false,
+      count: 1,
+      words: '+3 more',
+    },
+  ])('$name: $count rows with $levels levels', ({ levels, room, compact, count, words }) => {
+    layout(room);
+    const roomy = ', every week';
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    const base = spy.getMockImplementation();
+    spy.mockImplementation(function (this: HTMLElement) {
+      const parent = this.parentElement;
+      if (parent && this.getAttribute('role') === 'listitem') {
+        const height = this.textContent.includes(roomy) ? 2 * row : row;
+        const top = [...parent.children].indexOf(this) * height;
+        return { top, bottom: top + height, height } as DOMRect;
+      }
+      return base ? base.call(this) : ({ top: 0, bottom: 0, height: 0 } as DOMRect);
+    });
+    renderUi(
+      <FitList
+        label="The list"
+        noun="rewards"
+        items={lists.rewards}
+        keyOf={(item) => item}
+        levels={levels}
+      >
+        {(item, level) => <Text>{level === 0 ? `${item}${roomy}` : item}</Text>}
+      </FitList>,
+    );
+    expectList(
+      lists.rewards.slice(0, count).map((item) => (compact ? item : `${item}${roomy}`)),
+      words,
+    );
+  });
+
   // Cards two across: a whole line of cards is kept, a line is given up for "+N more".
   it.each([
     { room: 2 * row + gap + line, shown: lists.jobs.slice(0, 4), words: '+1 more' },
