@@ -154,9 +154,20 @@ export function measure() {
       !fitted &&
       (style(n).maskImage !== 'none' ||
         Boolean(style(n).webkitMaskImage && style(n).webkitMaskImage !== 'none'));
+    // A "+N more" beside the part, in the same frame, counts too: the part clips, the line is
+    // drawn outside it so it is never cut (Everyone's day: Earlier and Later).
+    const isCountedBeside = (n) =>
+      [...(n.parentElement?.children ?? [])].some(
+        (more) =>
+          more !== n &&
+          more.hasAttribute('data-more') &&
+          shown(more) &&
+          isWholeIn(more, n.parentElement),
+      );
     const cued = (n) =>
       isFaded(n) ||
-      [...n.querySelectorAll('[data-more]')].some((more) => shown(more) && isWholeIn(more, n));
+      [...n.querySelectorAll('[data-more]')].some((more) => shown(more) && isWholeIn(more, n)) ||
+      isCountedBeside(n);
     // A fade on anything from the line up to the part says the part holds more.
     const isMasked = (el, n) => {
       if (fitted) return false;
