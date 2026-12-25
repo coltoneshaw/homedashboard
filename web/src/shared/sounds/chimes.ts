@@ -16,6 +16,10 @@ export interface Chime {
   */
   leaveLabel?: string;
   minutesBefore: number;
+  /**
+  Who the event is for, in the calendar's order; empty for the family's.
+  */
+  personIds: readonly number[];
 }
 
 function leaveFor(event: CalendarEvent, events: readonly CalendarEvent[]): string | undefined {
@@ -64,6 +68,7 @@ export function dueChimes(
       timeLabel: event.timeLabel,
       ...(leave !== undefined && { leaveLabel: leave }),
       minutesBefore: before,
+      personIds: event.personIds,
     });
   }
   return due.toSorted((a, b) => a.startsAt - b.startsAt);

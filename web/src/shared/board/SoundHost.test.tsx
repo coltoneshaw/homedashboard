@@ -70,8 +70,6 @@ describe('SoundHost', () => {
     expect(
       await screen.findByRole('status', { name: 'Tap anywhere to turn on sound' }),
     ).toBeVisible();
-    expect(await screen.findByRole('status', { name: 'Coming up: Piano with Wren' })).toBeVisible();
-    expect(screen.getByText(/Shown without a sound/)).toBeVisible();
     expect(screen.getByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeVisible();
     expect(played.count).toBe(0);
   });
@@ -83,7 +81,6 @@ describe('SoundHost', () => {
     await userEvent.click(document.body);
     expect(await screen.findByText('Sound on')).toBeVisible();
     expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
-    expect(await screen.findByRole('status', { name: 'Coming up: Piano with Wren' })).toBeVisible();
     await vi.waitFor(() => {
       expect(played.count).toBeGreaterThan(0);
     });
@@ -92,22 +89,13 @@ describe('SoundHost', () => {
     expect(played.count).toBe(once);
   });
 
-  it('Got it takes the card down', async () => {
-    serve();
-    ui();
-    await userEvent.click(await screen.findByRole('button', { name: 'Got it: Piano with Wren' }));
-    expect(screen.queryByRole('status', { name: 'Coming up: Piano with Wren' })).toBeNull();
-  });
-
   it.each([
     ['muted', { muted: true }],
     ['inside quiet hours', { quietNow: true }],
-  ] as const)('%s: the card still shows and nothing sounds', async (_name, over) => {
+  ] as const)('%s: nothing sounds', async (_name, over) => {
     serve(over);
     unlockAudio();
     ui();
-    expect(await screen.findByRole('status', { name: 'Coming up: Piano with Wren' })).toBeVisible();
-    expect(screen.getByText(/Shown without a sound/)).toBeVisible();
     await new Promise((r) => setTimeout(r, 50));
     expect(played.count).toBe(0);
   });
@@ -124,24 +112,10 @@ describe('SoundHost', () => {
     expect(await screen.findByText('Sound on')).toBeVisible();
   });
 
-  it('Got it is remembered across a reload', async () => {
-    serve();
-    const first = ui();
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Got it: Piano with Wren' }, { timeout: 5000 }),
-    );
-    first.unmount();
-    lockAudio();
-    ui();
-    await screen.findByText('Tap anywhere to turn on sound');
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByRole('status', { name: 'Coming up: Piano with Wren' })).toBeNull();
-  });
-
   it('muted: no Tap anywhere card', async () => {
     serve({ muted: true });
     ui();
-    await screen.findByRole('status', { name: 'Coming up: Piano with Wren' }, { timeout: 5000 });
+    await screen.findByText('Muted');
     expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
   });
 
@@ -172,21 +146,14 @@ describe('SoundHost', () => {
     });
   });
 
-  it("the ringing frame and the Coming up card take the theme's attention color, not a fixed red or yellow", async () => {
+  it("the ringing frame takes the theme's attention color, not a fixed red or yellow", async () => {
     serve();
     unlockAudio();
     timerActions.start('Pasta', 1, 0);
     ui();
     const frame = await screen.findByTestId('alarm-frame');
-    const card = await screen.findByRole(
-      'status',
-      { name: 'Coming up: Piano with Wren' },
-      { timeout: 5000 },
-    );
-    for (const drawn of [frame, card]) {
-      const style = drawn.getAttribute('style') ?? '';
-      expect(style).toContain('var(--wall-attention)');
-      expect(style).not.toMatch(/mantine-color-(red|yellow)/);
-    }
+    const style = frame.getAttribute('style') ?? '';
+    expect(style).toContain('var(--wall-attention)');
+    expect(style).not.toMatch(/mantine-color-(red|yellow)/);
   });
 });

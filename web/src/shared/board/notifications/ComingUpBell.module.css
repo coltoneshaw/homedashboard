@@ -1,0 +1,7 @@
+/* The open panel: the theme's surface, as wide as a card needs, never wider than the screen. */
+.panel {
+  width: min(var(--mantine-breakpoint-xs), calc(100vw - 2 * var(--mantine-spacing-md)));
+  background: var(--wall-surface);
+  border-color: var(--wall-border);
+  color: var(--wall-text);
+}
