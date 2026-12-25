@@ -601,8 +601,9 @@ export function planBoard({
 /**
 A tile with a floor (the rows its list needs to show even its first thing,
 by place) that its size does not reach takes the smallest size it offers
-that does, never a last size, where that keeps the board to as many pages.
-Otherwise it stays, and its list shows its count.
+that does, never a last size, where no other tile changes page (so the
+board keeps as many pages, and a tile grown taller never pushes another off
+the screen it was on). Otherwise it stays, and its list shows its count.
 */
 function withFloors(
   room: Room,
@@ -616,12 +617,18 @@ function withFloors(
     const size = plan.sizes[at];
     const offer = offers[at];
     if (!size || !offer || tileSpan(size).rows >= floor) continue;
-    const pages = pagesOfPlan(room, plan, 'fit').count;
+    const before = pagesOfPlan(room, plan, 'fit');
     const taller = offer.sizes
       .filter((each) => tileSpan(each).rows >= floor && !offer.lastSizes?.includes(each))
       .toSorted((a, b) => areaOf(a) - areaOf(b))
       .map((each): Plan => ({ order: plan.order, sizes: plan.sizes.with(at, each) }))
-      .find((tried) => pagesOfPlan(room, tried, 'fit').count <= pages);
+      .find((tried) => {
+        const after = pagesOfPlan(room, tried, 'fit');
+        return (
+          after.count <= before.count &&
+          after.page.every((page, each) => each === at || page === before.page[each])
+        );
+      });
     if (taller) plan = taller;
   }
   return plan;

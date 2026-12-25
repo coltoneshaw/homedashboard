@@ -652,6 +652,18 @@ describe('planBoard', () => {
     expect(plan.sizes.filter((_, each) => each !== 1)).toEqual(['2x2', '1x1', '2x1', '6x1']);
   });
 
+  it('a floor is never taken when it moves another tile to another page', () => {
+    // At 1280x800, the first tile at 2x2 keeps three pages but pushes three
+    // tiles a page later: it stays at 2x1 and shows its count.
+    const room = { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 };
+    const sizes: TileSize[] = ['2x1', '3x1', '2x1', '1x1', '2x1', '4x2', '4x1', '1x2'];
+    const offers: Offer[] = sizes.map((size, at) => ({
+      sizes: at === 0 ? ['2x1', '2x2'] : [size],
+    }));
+    const plan = planBoard({ room, sizes, offers, rows: 'fit', floors: { 0: 2 } });
+    expect(plan.sizes[0]).toBe('2x1');
+  });
+
   it('a tile that would cross the page end never takes a larger size', () => {
     // On the wall the 1x3 would cross the page end; it offers 6x1, which fits
     // the row left but is larger than its own size: it is not taken.
