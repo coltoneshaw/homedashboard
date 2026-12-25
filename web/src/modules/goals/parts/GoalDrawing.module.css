@@ -13,7 +13,7 @@ and each drawing reads these to grow or shrink with it.
   );
 
   flex: 1;
-  min-height: calc(var(--mantine-spacing-xl) * 1.5);
+  min-height: var(--mantine-spacing-xl);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
