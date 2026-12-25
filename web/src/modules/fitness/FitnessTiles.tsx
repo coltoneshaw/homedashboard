@@ -279,7 +279,7 @@ function LogBody({
   // A wide, short tile keeps the buttons beside the list, so the list has the
   // tile's height for at least one row.
   const isBeside = size === '2x1';
-  const add = canAdd ? <AddButtons personId={person.personId} /> : null;
+  const add = canAdd ? <AddButtons personId={person.personId} isStacked={isBeside} /> : null;
   const list = (
     <Stack gap="sm" flex={1} miw={0} mih={0}>
       {workouts.length === 0 ? <Text tone="quiet">Nothing yet this week</Text> : null}
