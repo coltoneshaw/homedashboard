@@ -4,10 +4,10 @@ import { editOf, liftSummary, setWords } from './workoutWords';
 
 describe('workout words', () => {
   it.each([
-    [{ reps: 5, tenthPounds: 2450 }, '5 reps at 245 lb'],
-    [{ reps: 3, tenthPounds: 2425 }, '3 reps at 242.5 lb'],
-    [{ seconds: 60, tenthPounds: 0 }, '60 s, body weight'],
-    [{ reps: 0, tenthPounds: 1000 }, '0 reps at 100 lb'],
+    [{ reps: 5, tenths: 2450 }, '5 reps at 245 lb'],
+    [{ reps: 3, tenths: 2425 }, '3 reps at 242.5 lb'],
+    [{ seconds: 60, tenths: 0 }, '60 s, body weight'],
+    [{ reps: 0, tenths: 1000 }, '0 reps at 100 lb'],
   ])('writes the set %o as %s', (set, words) => {
     expect(setWords(set)).toBe(words);
   });
@@ -15,7 +15,7 @@ describe('workout words', () => {
   it.each([
     [
       'five even sets',
-      { name: 'Squat', sets: Array.from({ length: 5 }, () => ({ reps: 5, tenthPounds: 2450 })) },
+      { name: 'Squat', sets: Array.from({ length: 5 }, () => ({ reps: 5, tenths: 2450 })) },
       '5 x 5 at 245 lb',
     ],
     [
@@ -23,8 +23,8 @@ describe('workout words', () => {
       {
         name: 'Plank',
         sets: [
-          { seconds: 60, tenthPounds: 0 },
-          { seconds: 60, tenthPounds: 0 },
+          { seconds: 60, tenths: 0 },
+          { seconds: 60, tenths: 0 },
         ],
       },
       '2 x 60 s, body weight',
@@ -34,8 +34,8 @@ describe('workout words', () => {
       {
         name: 'Squat',
         sets: [
-          { reps: 5, tenthPounds: 2450 },
-          { reps: 3, tenthPounds: 2450 },
+          { reps: 5, tenths: 2450 },
+          { reps: 3, tenths: 2450 },
         ],
       },
       undefined,

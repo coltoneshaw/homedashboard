@@ -16,7 +16,9 @@ func TestPlatesPerSide(t *testing.T) {
 	}{
 		{name: "exactly the bar", unit: unitPound, weight: 450, bar: 450, want: []int{}},
 		{name: "under the bar", unit: unitPound, weight: 300, bar: 450, want: []int{}},
-		{name: "pounds, the fewest plates", unit: unitPound, weight: 2900, bar: 450, want: []int{4500, 4500, 2500, 500, 250}},
+		{name: "pounds, heaviest first", unit: unitPound, weight: 2900, bar: 450, want: []int{4500, 4500, 2500, 500, 250}},
+		// 35 + 25 is two plates; heaviest first gives three, the way a bar is loaded.
+		{name: "a 60 lb side loads 45, 10 and 5", unit: unitPound, weight: 1650, bar: 450, want: []int{4500, 1000, 500}},
 		{name: "pounds, two plates", unit: unitPound, weight: 1850, bar: 450, want: []int{4500, 2500}},
 		{name: "pounds, two of the heaviest", unit: unitPound, weight: 2250, bar: 450, want: []int{4500, 4500}},
 		{name: "an odd weight the plates cannot make", unit: unitPound, weight: 1010, bar: 450, want: []int{}},

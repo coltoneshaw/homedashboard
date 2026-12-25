@@ -24,7 +24,7 @@ type sampleOther struct {
 }
 
 // sampleLift is a lift day: its day and its exercises, each with the weight
-// in tenths of a pound and the reps of every set.
+// in tenths of the unit and the reps of every set.
 type sampleLift struct {
 	weekday int
 	title   string
@@ -60,7 +60,7 @@ type samplePerson struct {
 }
 
 func fives(weight int) []set {
-	return []set{{Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}}
+	return []set{{Reps: 5, Tenths: weight}, {Reps: 5, Tenths: weight}, {Reps: 5, Tenths: weight}, {Reps: 5, Tenths: weight}, {Reps: 5, Tenths: weight}}
 }
 
 var samplePeople = []samplePerson{{
@@ -75,13 +75,13 @@ var samplePeople = []samplePerson{{
 		{name: "Easy run", kind: kindRun, miles: 300},
 		{name: "Long run", kind: kindRun, miles: 600},
 		{name: "Workout A", kind: kindLift, lifts: []regularLift{
-			{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 2450, StepLb: 50, Equipment: equipmentBarbell},
-			{Exercise: "Bench press", Sets: 5, Reps: 5, TenthLb: 1650, StepLb: 50, Equipment: equipmentBarbell},
+			{Exercise: "Squat", Sets: 5, Reps: 5, Tenths: 2450, StepTenths: 50, Equipment: equipmentBarbell},
+			{Exercise: "Bench press", Sets: 5, Reps: 5, Tenths: 1650, StepTenths: 50, Equipment: equipmentBarbell},
 			{Exercise: "Plank", Sets: 3, Seconds: 45},
 		}},
 		{name: "Workout B", kind: kindLift, lifts: []regularLift{
-			{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 2400, StepLb: 50, Equipment: equipmentBarbell},
-			{Exercise: "Deadlift", Sets: 1, Reps: 5, TenthLb: 3050, StepLb: 100, Equipment: equipmentBarbell},
+			{Exercise: "Squat", Sets: 5, Reps: 5, Tenths: 2400, StepTenths: 50, Equipment: equipmentBarbell},
+			{Exercise: "Deadlift", Sets: 1, Reps: 5, Tenths: 3050, StepTenths: 100, Equipment: equipmentBarbell},
 		}},
 	},
 	named: []sampleNamed{{2, kindRun, "Easy run"}, {4, kindRun, "Easy run"}, {6, kindRun, "Long run"}, {1, kindLift, "Workout A"}, {3, kindLift, "Workout B"}},
@@ -91,8 +91,8 @@ var samplePeople = []samplePerson{{
 		{{2, 320, 534, ""}, {4, 304, 543, ""}},
 	},
 	lifts: [3][]sampleLift{
-		{{1, "Workout A", []lift{{"Squat", fives(2250)}, {"Bench press", fives(1550)}}}, {3, "Workout B", []lift{{"Squat", fives(2300)}, {"Deadlift", []set{{Reps: 5, TenthLb: 2950}}}}}},
-		{{1, "Workout A", []lift{{"Squat", fives(2350)}, {"Bench press", fives(1600)}, {"Plank", []set{{Seconds: 45}, {Seconds: 45}, {Seconds: 40}}}}}, {3, "Workout B", []lift{{"Squat", fives(2400)}, {"Deadlift", []set{{Reps: 5, TenthLb: 3050}}}}}},
+		{{1, "Workout A", []lift{{"Squat", fives(2250)}, {"Bench press", fives(1550)}}}, {3, "Workout B", []lift{{"Squat", fives(2300)}, {"Deadlift", []set{{Reps: 5, Tenths: 2950}}}}}},
+		{{1, "Workout A", []lift{{"Squat", fives(2350)}, {"Bench press", fives(1600)}, {"Plank", []set{{Seconds: 45}, {Seconds: 45}, {Seconds: 40}}}}}, {3, "Workout B", []lift{{"Squat", fives(2400)}, {"Deadlift", []set{{Reps: 5, Tenths: 3050}}}}}},
 		{{1, "Workout A", []lift{{"Squat", fives(2450)}, {"Bench press", fives(1650)}}}},
 	},
 }, {
@@ -102,10 +102,10 @@ var samplePeople = []samplePerson{{
 		{name: "Lunch run", kind: kindRun, miles: 400},
 		{name: "Short run", kind: kindRun, miles: 250},
 		{name: "Upper", kind: kindLift, lifts: []regularLift{
-			{Exercise: "Overhead press", Sets: 5, Reps: 5, TenthLb: 800, StepLb: 25, Equipment: equipmentBarbell},
-			{Exercise: "Row", Sets: 5, Reps: 5, TenthLb: 1200, StepLb: 50, Equipment: equipmentDumbbell},
+			{Exercise: "Overhead press", Sets: 5, Reps: 5, Tenths: 800, StepTenths: 25, Equipment: equipmentBarbell},
+			{Exercise: "Row", Sets: 5, Reps: 5, Tenths: 1200, StepTenths: 50, Equipment: equipmentDumbbell},
 		}},
-		{name: "Lower", kind: kindLift, lifts: []regularLift{{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 1700, StepLb: 50, Equipment: equipmentBarbell}}},
+		{name: "Lower", kind: kindLift, lifts: []regularLift{{Exercise: "Squat", Sets: 5, Reps: 5, Tenths: 1700, StepTenths: 50, Equipment: equipmentBarbell}}},
 	},
 	named: []sampleNamed{{1, kindRun, "Lunch run"}, {4, kindRun, "Short run"}, {2, kindLift, "Upper"}, {5, kindLift, "Lower"}},
 	runs: [3][]sampleRun{
@@ -115,7 +115,7 @@ var samplePeople = []samplePerson{{
 	},
 	lifts: [3][]sampleLift{
 		{{2, "Upper", []lift{{"Overhead press", fives(750)}, {"Row", fives(1100)}}}, {5, "Lower", []lift{{"Squat", fives(1650)}}}},
-		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1150)}}}, {5, "Lower", []lift{{"Squat", fives(1700)}}}, {6, "Arms", []lift{{"Curl", []set{{Reps: 10, TenthLb: 300}, {Reps: 10, TenthLb: 300}, {Reps: 8, TenthLb: 350}}}}}},
+		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1150)}}}, {5, "Lower", []lift{{"Squat", fives(1700)}}}, {6, "Arms", []lift{{"Curl", []set{{Reps: 10, Tenths: 300}, {Reps: 10, Tenths: 300}, {Reps: 8, Tenths: 350}}}}}},
 		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1200)}}}},
 	},
 }}

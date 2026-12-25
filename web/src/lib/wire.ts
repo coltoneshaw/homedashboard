@@ -1176,7 +1176,7 @@ export interface FitnessPlanDay {
 /**
  * FitnessWorkout is one run or lift as a list and a day's cell show it.
  * hundredthMiles, seconds and paceSeconds are sent for a run;
- * liftCount and tenthPoundsLifted for a lift (the weight of every set times
+ * liftCount and tenthsLifted for a lift (the weight of every set times
  * its reps).
  */
 export interface FitnessWorkout {
@@ -1189,7 +1189,7 @@ export interface FitnessWorkout {
   seconds?: number /* int */;
   paceSeconds?: number /* int */;
   liftCount?: number /* int */;
-  tenthPoundsLifted?: number /* int64 */;
+  tenthsLifted?: number /* int64 */;
   note: string;
   regularId?: number /* int64 */;
   minutes?: number /* int */;
@@ -1204,7 +1204,7 @@ export interface FitnessWorkout {
 export interface FitnessSet {
   reps?: number /* int */;
   seconds?: number /* int */;
-  tenthPounds: number /* int */;
+  tenths: number /* int */;
 }
 /**
  * FitnessLift is one exercise of a lift workout and its sets, in order.
@@ -1329,12 +1329,12 @@ export interface FitnessWorkouts {
 export interface FitnessStrength {
   personId: number /* int64 */;
   lift: string;
-  bestTenthPounds: number /* int */;
-  lastTenthPounds: number /* int */;
+  bestTenths: number /* int */;
+  lastTenths: number /* int */;
   lastDay: string;
   recent: FitnessRecent[];
-  nextTenthPounds: number /* int */;
-  stepTenthPounds: number /* int */;
+  nextTenths: number /* int */;
+  stepTenths: number /* int */;
   unit: 'lb' | 'kg';
   equipment: 'barbell' | 'dumbbell' | 'other';
   barTenth?: number /* int */;
@@ -1345,7 +1345,7 @@ export interface FitnessStrength {
  */
 export interface FitnessRecent {
   day: string;
-  topTenthPounds: number /* int */;
+  topTenths: number /* int */;
 }
 /**
  * FitnessStrengthList is every lift a reader may see.
@@ -1364,8 +1364,8 @@ export interface FitnessRegularLift {
   sets: number /* int */;
   reps?: number /* int */;
   seconds?: number /* int */;
-  tenthPounds: number /* int */;
-  stepTenthPounds?: number /* int */;
+  tenths: number /* int */;
+  stepTenths?: number /* int */;
   equipment?: 'barbell' | 'dumbbell' | 'other';
 }
 /**
@@ -1419,9 +1419,9 @@ export interface FitnessNextLift {
   sets: number /* int */;
   reps?: number /* int */;
   seconds?: number /* int */;
-  tenthPounds: number /* int */;
-  stepTenthPounds: number /* int */;
-  lastTenthPounds?: number /* int */;
+  tenths: number /* int */;
+  stepTenths: number /* int */;
+  lastTenths?: number /* int */;
   lastDay?: string;
   isAsPlanned: boolean;
 }
@@ -1463,7 +1463,7 @@ export interface FitnessNextAfterInput {
 export interface FitnessNextAfterLift {
   exercise: string;
   isAsPlanned: boolean;
-  nextTenthPounds: number /* int */;
+  nextTenths: number /* int */;
 }
 /**
  * FitnessNextAfter is the answer for each entered exercise, in order.

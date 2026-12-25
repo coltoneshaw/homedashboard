@@ -9,7 +9,9 @@ var plateSets = map[string][]int{
 }
 
 // platesPerSide is what goes on each side of the bar for a weight, in
-// hundredths of the unit, heaviest first. Both weights are in tenths. It is
+// hundredths of the unit, heaviest first, the way a bar is loaded: the
+// heaviest plate that fits, then the next, not the fewest plates (a 60 lb
+// side is 45, 10 and 5, not 35 and 25). Both weights are in tenths. It is
 // empty when the weight is the bar alone, under the bar, or cannot be made
 // exactly from the plate set: never a guess.
 func platesPerSide(unit string, weightTenth, barTenth int) []int {
