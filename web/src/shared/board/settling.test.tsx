@@ -55,10 +55,14 @@ describe('a screen settling on a new reader', () => {
     asks[0]?.release('what the wall was sent');
     expect(await screen.findByText('what the wall was sent')).toBeVisible();
     holdFor(client, null);
+    // A page nobody is drawing holds a wall answer in the cache too.
+    client.setQueryData(['money', 'budget'], { for: 'wall' });
     await act(async () => {
       dropWhatTheyWereSent(client, '3:kid', { refetch: true });
       await Promise.resolve();
     });
+    // That one is gone, so a page opened later never draws it to the kid.
+    expect(client.getQueryData(['money', 'budget'])).toBeUndefined();
     // The wall's answer is still drawn while the kid's is on its way: no empty box.
     expect(screen.getByText('what the wall was sent')).toBeVisible();
     expect(screen.queryByText('empty box')).toBeNull();

@@ -311,7 +311,7 @@ describe('a parent signing in', () => {
   );
 
   it.each(times)(
-    'keeps what is the same for everyone and what the wall itself was sent, until the new answer comes, with $times',
+    'keeps what is the same for everyone and drops what the wall was sent that nobody is drawing, with $times',
     async ({ client }) => {
       const wall = wallServer('none');
       wall.who = 'wall';
@@ -330,10 +330,10 @@ describe('a parent signing in', () => {
       });
       rendered.client.setQueryData(unseen, { for: 'wall' });
       await tapPin('Alex', '1234');
-      // What the wall was sent, anyone standing there had seen: it stays
-      // until something asks for it as Alex, and is then asked again.
-      expect(rendered.client.getQueryData(unseen)).toEqual({ for: 'wall' });
-      expect(rendered.client.getQueryState(unseen)?.isInvalidated).toBe(true);
+      // What the wall was sent and nobody is drawing is gone: a page opened
+      // after the sign-in never draws it to Alex. What is drawn keeps its frame
+      // (`settling.test.tsx`).
+      expect(rendered.client.getQueryData(unseen)).toBeUndefined();
       expect(rendered.client.getQueryData(sunKey)).toBe(sun);
       expect(wall.sunReads).toBe(1);
     },

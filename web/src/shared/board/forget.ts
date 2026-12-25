@@ -50,11 +50,15 @@ export function dropWhatTheyWereSent(
   const theirs = client.getQueryCache().findAll({ predicate: isTheirs });
   // Someone signs in at the bare wall: what is drawn is what the wall itself
   // was sent, which anyone standing there has already seen. It stays drawn
-  // until each tile's new answer arrives, then is swapped in place. A request
-  // on its way was made before the sign-in, so it is called off and asked
-  // again as the new reader. Only a change away from a reader drops at once.
+  // until each tile's new answer arrives, then is swapped in place. Only what
+  // is drawn right now keeps its frame: an answer nobody is drawing (a page
+  // not on screen) is dropped, so a page opened after the sign-in never draws
+  // the wall's answer to the new reader. A request on its way was made before
+  // the sign-in, so it is called off and asked again as the new reader. Only a
+  // change away from a reader drops at once.
   if (refetch && !again && before === null && reader !== null) {
     void client.cancelQueries({ predicate: isTheirs }, { revert: true });
+    for (const query of theirs) if (query.getObserversCount() === 0) query.reset();
     void client.invalidateQueries({
       predicate: (query) =>
         query.queryKey[0] !== sessionRoot && !isSameForEveryone(query.state.data),
