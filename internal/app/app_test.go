@@ -19,6 +19,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/config"
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/leader"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -1060,5 +1061,45 @@ func TestTheJobsNoticeIsRaisedForParentsAndClearedWhenTheCopyLeads(t *testing.T)
 	a.leaderChanged(ctx, leader.Leading, nil)
 	if up() != 0 {
 		t.Fatal("leading did not clear the notice")
+	}
+}
+
+func TestTheBusNoticeIsRaisedForParentsAndClearedWhenTheCopyListensAgain(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	a := newApp(t, db, clock.Fixed(testNow))
+	ctx := t.Context()
+	up := func(reader store.NoticeReader) int {
+		list, err := db.NoticeList(ctx, reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for i := range list {
+			if list[i].Type == busNotice {
+				n++
+			}
+		}
+		return n
+	}
+	steps := []struct {
+		name  string
+		state events.State
+		why   error
+		// parents and others are how many of the notice each reader sees after.
+		parents, others int
+	}{
+		{"trouble raises it for parents alone", events.Trouble, errors.New("connection lost"), 1, 0},
+		{"trouble again keeps one", events.Trouble, errors.New("connection lost"), 1, 0},
+		{"listening clears it", events.Listening, nil, 0, 0},
+	}
+	for _, s := range steps {
+		a.busChanged(ctx, s.state, s.why)
+		if got := up(store.ParentReader); got != s.parents {
+			t.Fatalf("%s: a parent sees %d, want %d", s.name, got, s.parents)
+		}
+		if got := up(store.NoticeReader{}); got != s.others {
+			t.Fatalf("%s: a reader who is not a parent sees %d, want %d", s.name, got, s.others)
+		}
 	}
 }
