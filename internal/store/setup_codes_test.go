@@ -11,8 +11,8 @@ import (
 )
 
 func init() {
-	// 00104_setup_codes.sql: the one live code and an address's wrong tries.
-	registerRoundTrip("104_setup_codes", func(ctx context.Context, t *testing.T, db *store.DB) {
+	// 00103_setup_codes.sql: the one live code and an address's wrong tries.
+	registerRoundTrip("103_setup_codes", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		now := db.Now()
 		if ok, err := db.SetupCodeIssue(ctx, make([]byte, 32), now, now.Add(time.Hour), false); err != nil || !ok {

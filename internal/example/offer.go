@@ -8,6 +8,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // fieldPlant is the key of the offer's one field: which plant.
@@ -50,41 +51,41 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 // asks kit.Sees here and leaves out what the reader may not see, and sets
 // Thing where a choice is one of its home.Things; the example lists no
 // thing a parent can hide, so everyone is offered every plant.
-func (s *Service) plantChoices(context.Context) ([]home.GoalChoice, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	names := s.names()
-	out := make([]home.GoalChoice, 0, len(names))
-	for _, name := range names {
-		out = append(out, home.GoalChoice{Value: name, Label: name})
+func (s *Service) plantChoices(ctx context.Context) ([]home.GoalChoice, error) {
+	rows, err := listPlants(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("example: plant choices: %w", err)
+	}
+	out := make([]home.GoalChoice, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, home.GoalChoice{Value: r.name, Label: r.name})
 	}
 	return out, nil
 }
 
 // checkPlant says whether the plant that was picked is still one of the
 // plants.
-func (s *Service) checkPlant(_ context.Context, picked home.GoalPicked) (home.GoalSourceState, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	state, _, err := s.picked(picked)
+func (s *Service) checkPlant(ctx context.Context, picked home.GoalPicked) (home.GoalSourceState, error) {
+	state, _, err := s.picked(ctx, picked)
 	if err != nil {
 		return home.GoalSourceState{}, fmt.Errorf("example: check plant: %w", err)
 	}
 	return state, nil
 }
 
-// picked is the plant a goal was made for and whether it can be read. The
-// caller holds mu.
-func (s *Service) picked(picked home.GoalPicked) (home.GoalSourceState, string, error) {
-	if s.watered == nil {
+// picked is the plant a goal was made for and whether it can be read.
+func (s *Service) picked(ctx context.Context, picked home.GoalPicked) (home.GoalSourceState, string, error) {
+	if !s.running.Load() {
 		return home.GoalSourceState{}, "", errOff
 	}
 	if len(picked[fieldPlant]) == 0 {
 		return home.GoalSourceState{State: home.GoalSourceMissing, Detail: "No plant is picked."}, "", nil
 	}
 	plant := picked[fieldPlant][0]
-	if _, ok := s.watered[plant]; !ok {
+	if _, err := getPlant(ctx, s.deps.DB, plant); errors.Is(err, store.ErrNotFound) {
 		return home.GoalSourceState{State: home.GoalSourceMissing, Detail: "That plant is no longer here."}, "", nil
+	} else if err != nil {
+		return home.GoalSourceState{}, "", fmt.Errorf("example: plant %q: %w", plant, err)
 	}
 	return home.GoalSourceState{State: home.GoalSourceOK}, plant, nil
 }
@@ -104,13 +105,11 @@ func (s *Service) picked(picked home.GoalPicked) (home.GoalSourceState, string, 
 //
 // The waterings are the household's, so it answers only when the zero id is
 // among the people asked for.
-func (s *Service) readWaterings(_ context.Context, ask home.GoalAsk) (home.GoalAnswer, error) {
+func (s *Service) readWaterings(ctx context.Context, ask home.GoalAsk) (home.GoalAnswer, error) {
 	if ask.To.Sub(ask.From) >= home.GoalAskMaxDays {
 		return home.GoalAnswer{}, errors.New("example: read waterings: range too long")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	state, plant, err := s.picked(ask.Picked)
+	state, plant, err := s.picked(ctx, ask.Picked)
 	if err != nil {
 		return home.GoalAnswer{}, fmt.Errorf("example: read waterings: %w", err)
 	}
@@ -118,7 +117,11 @@ func (s *Service) readWaterings(_ context.Context, ask home.GoalAsk) (home.GoalA
 	if state.State != home.GoalSourceOK || !slices.Contains(ask.People, 0) {
 		return answer, nil
 	}
-	for _, on := range s.days[plant] {
+	days, err := wateredDays(ctx, s.deps.DB, plant)
+	if err != nil {
+		return home.GoalAnswer{}, fmt.Errorf("example: read waterings: %w", err)
+	}
+	for _, on := range days {
 		if !on.Between(ask.From, ask.To) {
 			continue
 		}

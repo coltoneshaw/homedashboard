@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { TileFrame } from '@/shared/ds';
+import classes from './ArrangeControls.module.css';
 import type { BoardLayout } from './boardStore';
 
 /**
@@ -10,9 +10,52 @@ dragged, so a click on something inside it is still a click.
 const SLOP = 8;
 
 /**
-What must not start a drag when pressed: anything that does something of its own.
+What must not start a drag when pressed: anything that does something of its
+own, except the press that picks the tile, which is the whole tile.
 */
 const OWN = 'button, a, input, textarea, select, label, [data-own-drag]';
+
+function isOwn(target: EventTarget): boolean {
+  if (!(target instanceof Element)) return false;
+  const own = target.closest(OWN);
+  return own instanceof HTMLElement ? own.dataset['pick'] === undefined : own !== null;
+}
+
+/**
+A lifted copy of the tile being carried, beside it in the grid so it keeps
+the wall's colors, that follows the pointer. Returns a way to move it and a
+way to take it away.
+*/
+function liftCopy(id: string, x: number, y: number) {
+  const tile = document.querySelector<HTMLElement>(`[data-placement="${CSS.escape(id)}"]`);
+  if (!tile?.parentElement) return undefined;
+  const box = tile.getBoundingClientRect();
+  const copy = tile.cloneNode(true);
+  if (!(copy instanceof HTMLElement)) return undefined;
+  for (const name of ['data-placement', 'data-picked', 'data-resting', 'data-dragging']) {
+    copy.removeAttribute(name);
+  }
+  copy.setAttribute('aria-hidden', 'true');
+  copy.inert = true;
+  copy.classList.add(classes['lifted'] ?? '');
+  Object.assign(copy.style, {
+    left: `${box.left}px`,
+    top: `${box.top}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+  });
+  const place = (atX: number, atY: number) => {
+    copy.style.transform = `translate(${atX - x}px, ${atY - y}px) rotate(-1.2deg) scale(1.03)`;
+  };
+  place(x, y);
+  tile.parentElement.append(copy);
+  return {
+    place,
+    drop: () => {
+      copy.remove();
+    },
+  };
+}
 
 /**
 The id of the tile under a point, if there is one.
@@ -71,14 +114,28 @@ function pullOf(y: number, top: number, bottom: number): number {
 /**
 Dragging tiles into a new order, by mouse or by finger. The tile being
 dragged takes the place of whichever tile it is dragged onto, at once, so
-the board always shows what letting go would leave. A mouse drags a tile by
-any part of it that does nothing of its own; a finger drags it by its grip,
-so the board still scrolls under a finger anywhere else. A tile held near
-the top or bottom edge scrolls the board, so it can be carried past the fold.
+the board always shows what letting go would leave: that place is a light
+tinted slot, and a lifted copy of the tile follows the pointer. A mouse
+drags any tile by any part of it that does nothing of its own; a finger
+drags only the picked tile, by the whole of it, so the board still scrolls
+under a finger anywhere else. A tile held near the top or bottom edge
+scrolls the board, so it can be carried past the fold. A tile let go is
+handed to `onDrop`, and the press that ends a drag is not also a tap.
 */
-export function useTileDrag(layout: BoardLayout) {
+export function useTileDrag(
+  layout: BoardLayout,
+  { pickedId, onDrop }: { pickedId: string | undefined; onDrop: (id: string) => void },
+) {
   const [draggedId, setDraggedId] = useState<string>();
   const pressed = useRef<{ id: string; x: number; y: number }>(undefined);
+  // True from the end of a drag until the next press, so the tap the browser
+  // sends after letting go does not pick or put down the tile.
+  const dropped = useRef(false);
+  const lifted = useRef<ReturnType<typeof liftCopy>>(undefined);
+  const dropTo = useRef(onDrop);
+  useEffect(() => {
+    dropTo.current = onDrop;
+  });
   // The tile last displaced. It is not displaced again until the pointer has
   // been somewhere else, or two tiles of different shapes would swap back and forth.
   const lastOver = useRef<string>(undefined);
@@ -127,13 +184,16 @@ export function useTileDrag(layout: BoardLayout) {
     };
     const move = (event: PointerEvent) => {
       point.current = { x: event.clientX, y: event.clientY };
+      lifted.current?.place(event.clientX, event.clientY);
       displace(event.clientX, event.clientY);
     };
     const end = () => {
       pressed.current = undefined;
       lastOver.current = undefined;
       point.current = undefined;
+      dropped.current = true;
       setDraggedId(undefined);
+      dropTo.current(draggedId);
     };
     frame = requestAnimationFrame(scroll);
     document.addEventListener('pointermove', move);
@@ -147,6 +207,17 @@ export function useTileDrag(layout: BoardLayout) {
     };
   }, [draggedId, items, moveBefore]);
 
+  // The lifted copy lives as long as the drag, through every reorder under it.
+  useEffect(() => {
+    if (draggedId === undefined) return;
+    const from = pressed.current ?? point.current;
+    lifted.current = from ? liftCopy(draggedId, from.x, from.y) : undefined;
+    return () => {
+      lifted.current?.drop();
+      lifted.current = undefined;
+    };
+  }, [draggedId]);
+
   return {
     /**
     What a tile's root takes while the board is being arranged.
@@ -157,8 +228,9 @@ export function useTileDrag(layout: BoardLayout) {
       ...(draggedId === id && { 'data-dragging': true }),
       onPointerDown: (event) => {
         const { target, pointerType, button } = event;
-        const isOwn = target instanceof Element && target.closest(OWN) !== null;
-        if (pointerType !== 'mouse' || button !== 0 || isOwn) return;
+        dropped.current = false;
+        const canCarry = pointerType === 'mouse' ? button === 0 : pickedId === id;
+        if (!canCarry || isOwn(target)) return;
         pressed.current = { id, x: event.clientX, y: event.clientY };
       },
       onPointerMove: (event) => {
@@ -173,12 +245,12 @@ export function useTileDrag(layout: BoardLayout) {
       },
     }),
     /**
-    Starts dragging a tile at once: what its grip does when pressed.
+    True when the tap that has just come is the end of a drag, and so is not a tap.
     */
-    grabOf: (id: string) => (event: ReactPointerEvent) => {
-      event.preventDefault();
-      point.current = { x: event.clientX, y: event.clientY };
-      setDraggedId(id);
+    wasDragged: () => {
+      const wasDrag = dropped.current;
+      dropped.current = false;
+      return wasDrag;
     },
   };
 }
