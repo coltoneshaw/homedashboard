@@ -29,13 +29,14 @@ describe('nearestSize', () => {
   });
 });
 
+const offeredBy = (widget: string) => (widget === 'movies.next' ? movies : undefined);
+
 describe('offeredSizes', () => {
   const items = [
     { id: 'a', widget: 'movies.next', size: '1x1' as TileSize },
     { id: 'b', widget: 'movies.next', size: '2x2' as TileSize },
     { id: 'c', widget: 'gone.widget', size: '9x9' as TileSize },
   ];
-  const offeredBy = (widget: string) => (widget === 'movies.next' ? movies : undefined);
 
   it('draws each tile at an offered size, and leaves a widget it does not know as it is', () => {
     expect(offeredSizes(items, offeredBy).map((each) => each.size)).toEqual(['2x1', '2x2', '9x9']);
