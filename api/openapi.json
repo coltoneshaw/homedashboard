@@ -3842,6 +3842,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "hand": {
+            "enum": [
+              "beside"
+            ],
+            "type": "string"
+          },
           "outcome": {
             "enum": [
               "reached",
@@ -3861,6 +3867,18 @@
               "null"
             ],
             "uniqueItems": true
+          },
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
           },
           "rhythm": {
             "enum": [
@@ -14519,7 +14537,7 @@
     },
     "/fitness/next": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe next session of `kind` for `personId` on `day` (today when left out), filled for the form that logs it: the regular workout the plan names for that weekday (or the one asked for with `regularId`), its name, a run's planned distance, and each exercise with its sets, reps or seconds, the weight to lift and the step, and the last session of the lift. The weight to lift is the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), else the weight last used again. 404 for a person the reader may not see; 422 for a day that has not come, or a regular that is not that person's or not that kind.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe next session of `kind` for `personId` on `day` (today when left out), filled for the form that logs it: the regular workout the plan names for that weekday (or the one asked for with `regularId`), its name, a run's planned distance, and each exercise with its sets, reps or seconds, the weight to lift and the step, and the last session of the lift before that day. The weight to lift is the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), else the weight last used again. 404 for a person the reader may not see; 422 for a day more than 13 days ahead, or a regular that is not that person's or not that kind.",
         "operationId": "get-fitness-next",
         "parameters": [
           {
@@ -14547,12 +14565,12 @@
             }
           },
           {
-            "description": "YYYY-MM-DD, today or an earlier day. Left out, today.",
+            "description": "YYYY-MM-DD, at most 13 days after today. Left out, today.",
             "explode": false,
             "in": "query",
             "name": "day",
             "schema": {
-              "description": "YYYY-MM-DD, today or an earlier day. Left out, today.",
+              "description": "YYYY-MM-DD, at most 13 days after today. Left out, today.",
               "type": "string"
             }
           },
@@ -21919,7 +21937,7 @@
     },
     "/movies/films/{id}/no": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): declines the film's request in Seerr: the film is `declined` with `seerrStatus` `declined`, and may be asked for again. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin (403 `parent_needed` without either). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film or would not take the answer; 502 when it did not answer, with nothing changed. The log (Admin, Logs) says who answered.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): declines the film's request in Seerr: the film is `declined` with `seerrStatus` `declined`, and may be asked for again. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin (403 `parent_needed` without either). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film, would not take the answer, is busy with another answer for the film (try again), may or may not have taken it (it never answered the call: nothing is changed here, and the next read or Sync shows what Seerr has) or took it and it is not kept here yet; 502 when Seerr did not answer before the call. The log (Admin, Logs) says who answered.",
         "operationId": "say-no-to-movie-film",
         "parameters": [
           {
@@ -22098,7 +22116,7 @@
     },
     "/movies/films/{id}/yes": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): approves the film's request in Seerr, which starts the download: the film is `coming` with `seerrStatus` `approved`. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin (403 `parent_needed` without either). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film or would not take the answer; 502 when it did not answer, with nothing changed. The log (Admin, Logs) says who answered.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): approves the film's request in Seerr, which starts the download: the film is `coming` with `seerrStatus` `approved`. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin (403 `parent_needed` without either). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film, would not take the answer, is busy with another answer for the film (try again), may or may not have taken it (it never answered the call: nothing is changed here, and the next read or Sync shows what Seerr has) or took it and it is not kept here yet; 502 when Seerr did not answer before the call. The log (Admin, Logs) says who answered.",
         "operationId": "say-yes-to-movie-film",
         "parameters": [
           {

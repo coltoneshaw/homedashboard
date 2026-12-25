@@ -46,7 +46,32 @@ function draw(detail: FitnessWorkoutDetail, api: Stubs = {}, who: 'parent' | 'ki
   });
 }
 
+const yoga = (doesCount: boolean): FitnessWorkoutDetail => ({
+  workout: {
+    id: 12,
+    personId: 1,
+    day: '2026-12-14',
+    kind: 'other',
+    title: 'Yoga',
+    minutes: 45,
+    note: '',
+    isFromStrava: false,
+    countsTowardPlan: doesCount,
+  },
+  splits: [],
+  lifts: [],
+});
+
 describe('WorkoutSheet', () => {
+  it.each([
+    { name: 'standing in for the plan', counts: true },
+    { name: 'on its own', counts: false },
+  ])('draws another kind of session $name with its minutes', async ({ counts }) => {
+    draw(yoga(counts));
+    expect(await screen.findByText('45 min')).toBeVisible();
+    expect(screen.queryByText('Counts toward the plan') !== null).toBe(counts);
+  });
+
   it('opens a session from the log', async () => {
     renderModule(fitnessModule, {
       at: '/fitness',
@@ -102,6 +127,7 @@ describe('WorkoutSheet', () => {
         day: '2026-12-14',
         title: 'Heavy day',
         note: 'Knee fine',
+        countsTowardPlan: false,
         lifts: lift.lifts,
         regularId: 4,
       });

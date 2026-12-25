@@ -201,8 +201,8 @@ func (s *Service) nextRoutes(api huma.API) {
 	huma.Register(api, kit.Op("get-fitness-next", http.MethodGet, "/fitness/next", "The next session, filled for its form", "Fitness", auth.CapWall,
 		kit.Describe("The next session of `kind` for `personId` on `day` (today when left out), filled for the form that logs it: the regular workout the plan names for that weekday "+
 			"(or the one asked for with `regularId`), its name, a run's planned distance, and each exercise with its sets, reps or seconds, the weight to lift and the step, "+
-			"and the last session of the lift. The weight to lift is the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), "+
-			"else the weight last used again. 404 for a person the reader may not see; 422 for a day that has not come, or a regular that is not that person's or not that kind.")), s.next)
+			"and the last session of the lift before that day. The weight to lift is the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), "+
+			"else the weight last used again. 404 for a person the reader may not see; 422 for a day more than 13 days ahead, or a regular that is not that person's or not that kind.")), s.next)
 	huma.Register(api, kit.Op("check-fitness-next-after", http.MethodPost, "/fitness/next/after", "What a session being entered would mean next time", "Fitness", auth.CapWall,
 		kit.Quiet("it only answers from what it is sent and keeps nothing"),
 		kit.Describe("For the exercises of a session as they are being entered, the same answer the next session gives after it is logged: for each, whether every planned set was done at its planned reps "+
@@ -214,9 +214,13 @@ func (s *Service) nextRoutes(api huma.API) {
 type nextInput struct {
 	PersonID  int64  `query:"personId" minimum:"1" required:"true"`
 	Kind      string `query:"kind" enum:"run,lift" required:"true"`
-	Day       string `query:"day" doc:"YYYY-MM-DD, today or an earlier day. Left out, today."`
+	Day       string `query:"day" doc:"YYYY-MM-DD, at most 13 days after today. Left out, today."`
 	RegularID int64  `query:"regularId" minimum:"1" doc:"Fill from this regular workout of the person instead of the one the plan names."`
 }
+
+// nextDaysAhead is how far ahead the next session may be asked for: to the
+// end of next week from a Monday.
+const nextDaysAhead = 13
 
 type nextOutput struct{ Body wire.FitnessNext }
 
@@ -231,8 +235,9 @@ func (s *Service) next(ctx context.Context, in *nextInput) (*nextOutput, error) 
 		if day, err = kit.ParseDate("day", in.Day); err != nil {
 			return fail(err)
 		}
-		if day.After(local.Today) {
-			return fail(kit.Invalid(sentenceFuture))
+		// A day ahead is read for the session coming up, this week and next.
+		if day.After(local.Today.AddDays(nextDaysAhead)) {
+			return fail(kit.Invalid(sentenceFarAhead))
 		}
 	}
 	people, _, err := s.visible(ctx)

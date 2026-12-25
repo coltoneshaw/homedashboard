@@ -4,7 +4,9 @@ import { FitnessPage } from './FitnessPage';
 import {
   doneWidget,
   liftsWidget,
+  liftWidget,
   logWidget,
+  nextWidget,
   peopleWidget,
   weekWidget,
   workoutSheet,
@@ -18,6 +20,6 @@ export const fitnessModule = defineModule({
   name: 'Fitness',
   nav: { to: '/fitness', label: 'Fitness', icon: IconBarbell },
   routes: [{ path: '/fitness', Component: FitnessPage }],
-  widgets: [doneWidget, weekWidget, logWidget, peopleWidget, liftsWidget],
+  widgets: [doneWidget, weekWidget, logWidget, peopleWidget, liftsWidget, nextWidget, liftWidget],
   sheets: [workoutSheet],
 });

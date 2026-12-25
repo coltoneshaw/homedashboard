@@ -62,3 +62,11 @@ func init() {
 			VALUES ('2026-12-18', 4, (SELECT id FROM people ORDER BY id LIMIT 1), $1)`, foundationAt)
 	})
 }
+
+func init() {
+	registerRoundTrip("102_movie_answered", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `INSERT INTO movie_answered (tmdb_key, number) VALUES (3, nextval('movie_answers_seq'))`)
+		foundationExec(ctx, t, db, `INSERT INTO movie_answer_swaps (only_row, began) VALUES (true, 0)`)
+	})
+}

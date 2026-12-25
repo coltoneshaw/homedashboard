@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moduleList } from '@/test/wireFixtures';
 import { modules } from '@/app/modules';
 import { everyday, ThemedMantine } from '@/shared/ds';
-import { RegistryProvider } from '@/shared/board';
+import type { TileFrame } from '@/shared/ds';
+import { PlacedTile, RegistryProvider } from '@/shared/board';
 import type { Module } from '@/shared/board';
 
 /*
@@ -177,7 +178,35 @@ function serve(mode: Server) {
   );
 }
 
-function draw(widget: Widget, size: Widget['sizes'][number], settings?: unknown) {
+/**
+Answers as the server does when there is nothing, from what the widget declares
+(`emptyState`) and the shell; returns the routes asked.
+*/
+function serveEmpty(widget: Widget) {
+  const asked: string[] = [];
+  const answers = Object.entries({ ...shell, ...widget.emptyState });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
+      const route = `${init?.method ?? 'GET'} ${url.pathname.replace('/api/v1', '')}`;
+      asked.push(route);
+      const found = answers.find(([key]) => isRouteFor(key, route));
+      return Promise.resolve(
+        found
+          ? Response.json(found[1]())
+          : Response.json({ title: 'Unexpected', status: 500, detail: route }, { status: 500 }),
+      );
+    }),
+  );
+  return asked;
+}
+
+function draw(
+  widget: Widget,
+  size: Widget['sizes'][number],
+  { settings, frame }: { settings?: unknown; frame?: TileFrame } = {},
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -186,12 +215,13 @@ function draw(widget: Widget, size: Widget['sizes'][number], settings?: unknown)
       <ThemedMantine surface={everyday}>
         <RegistryProvider modules={modules}>
           <MemoryRouter>
-            {widget.render({
-              id: widget.id,
-              widget: widget.id,
-              size,
-              settings,
-            })}
+            {frame ? (
+              <PlacedTile isArranging place={frame} name={widget.name}>
+                {widget.render({ id: widget.id, widget: widget.id, size, settings })}
+              </PlacedTile>
+            ) : (
+              widget.render({ id: widget.id, widget: widget.id, size, settings })
+            )}
           </MemoryRouter>
         </RegistryProvider>
       </ThemedMantine>
@@ -243,7 +273,7 @@ describe('tile checklist', () => {
       const wrong = [undefined, 'text', [], { nope: 1, title: 5 }];
       for (const settings of wrong) {
         expect(() => {
-          const { unmount } = draw(widget, widget.sizes[0], settings);
+          const { unmount } = draw(widget, widget.sizes[0], { settings });
           unmount();
         }).not.toThrow();
       }
@@ -296,25 +326,7 @@ describe('tile checklist', () => {
     });
 
     it('4. empty: draws what the server sends when there is nothing, never blank', async () => {
-      const asked: string[] = [];
-      const answers = Object.entries({ ...shell, ...widget.emptyState });
-      vi.stubGlobal(
-        'fetch',
-        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-          const url = new URL(
-            input instanceof Request ? input.url : String(input),
-            'http://localhost',
-          );
-          const route = `${init?.method ?? 'GET'} ${url.pathname.replace('/api/v1', '')}`;
-          asked.push(route);
-          const found = answers.find(([key]) => isRouteFor(key, route));
-          return Promise.resolve(
-            found
-              ? Response.json(found[1]())
-              : Response.json({ title: 'Unexpected', status: 500, detail: route }, { status: 500 }),
-          );
-        }),
-      );
+      const asked = serveEmpty(widget);
       const { container } = draw(widget, widget.sizes[0]);
       await waitFor(() => {
         expect(screen.queryAllByText('Loading')).toHaveLength(0);
@@ -329,6 +341,49 @@ describe('tile checklist', () => {
       expect(container.textContent.length).toBeGreaterThan(0);
       expect(container.textContent).not.toMatch(/\[object|undefined|TypeError/);
     });
+
+    it.each(['waiting', 'empty', 'down', 'locked'] as const)(
+      '6. can be picked while arranging when it is %s',
+      async (state) => {
+        // What Board gives a tile it arranges: a pick press named for the tile.
+        const arranged: TileFrame = {
+          size: widget.sizes[0],
+          arranging: {
+            drag: {
+              'data-placement': 'tile',
+              'data-arranging': true,
+              onPointerDown: () => undefined,
+              onPointerMove: () => undefined,
+              onPointerUp: () => undefined,
+              onPointerCancel: () => undefined,
+            },
+            controls: (name) => <button type="button" data-pick aria-label={name} />,
+          },
+        };
+        if (state === 'empty') serveEmpty(widget);
+        else if (state === 'waiting')
+          vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise(() => undefined)),
+          );
+        else serve(state);
+        const { container } = draw(widget, widget.sizes[0], { frame: arranged });
+        if (state !== 'waiting') {
+          await waitFor(() => {
+            expect(screen.queryAllByText('Loading')).toHaveLength(0);
+          });
+        }
+        // The tile draws the pick over itself, and nothing in it presses the tile or
+        // lifts a button above the pick (the press rules are off while arranging).
+        expect(
+          container.querySelectorAll('[data-pick]').length,
+          `${widget.id} while ${state} has one pick`,
+        ).toBe(1);
+        // Never a Tile inside a Tile: the board's own goes when the widget draws one.
+        expect(container.querySelector(':scope [data-tile] [data-tile]')).toBeNull();
+        expect(container.querySelector('[class*="pressable"], [class*="press_"]')).toBeNull();
+      },
+    );
 
     describe.each(widget.sizes)('size %s', (size) => {
       it('4. draws something when the server is down, and never goes blank', async () => {

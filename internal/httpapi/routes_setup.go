@@ -18,7 +18,7 @@ import (
 // setupWrongCode is the one thing told for every setup code that does not
 // work: wrong, lapsed, dead from guesses, none issued, and a device already
 // there.
-const setupWrongCode = "That code does not work."
+const setupWrongCode = "That code does not work. Use the newest one the server printed."
 
 // registerSetup wires first boot: the setup code the server prints, and the
 // two public routes that spend it.

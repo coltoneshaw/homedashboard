@@ -768,6 +768,31 @@
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
+        },
+        {
+          "id": "fitness.next",
+          "name": "Next session",
+          "sizes": [
+            "2x2",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "fitness.lift",
+          "name": "One lift",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [
@@ -1273,8 +1298,100 @@
       "sheets": [
         "money.budget"
       ],
-      "goalOffers": [],
-      "goalTemplates": [],
+      "goalOffers": [
+        {
+          "type": "money.balance"
+        },
+        {
+          "type": "money.spending"
+        }
+      ],
+      "goalTemplates": [
+        {
+          "id": "money.save-up",
+          "name": "Save for something",
+          "type": "money.balance",
+          "board": [
+            {
+              "widget": "goals.goal",
+              "size": "2x2"
+            },
+            {
+              "widget": "goals.pace",
+              "size": "2x1"
+            },
+            {
+              "widget": "goals.history",
+              "size": "2x2"
+            },
+            {
+              "widget": "basics.note",
+              "size": "2x1"
+            }
+          ]
+        },
+        {
+          "id": "money.pay-down",
+          "name": "Pay something off",
+          "type": "money.balance",
+          "board": [
+            {
+              "widget": "goals.goal",
+              "size": "2x2"
+            },
+            {
+              "widget": "goals.pace",
+              "size": "2x1"
+            },
+            {
+              "widget": "goals.history",
+              "size": "2x2"
+            }
+          ]
+        },
+        {
+          "id": "money.weekly-limit",
+          "name": "A weekly spending limit",
+          "type": "money.spending",
+          "board": [
+            {
+              "widget": "goals.goal",
+              "size": "2x2"
+            },
+            {
+              "widget": "goals.record",
+              "size": "2x1"
+            },
+            {
+              "widget": "goals.history",
+              "size": "2x2"
+            }
+          ]
+        },
+        {
+          "id": "money.monthly-limit",
+          "name": "A monthly spending limit",
+          "type": "money.spending",
+          "board": [
+            {
+              "widget": "goals.goal",
+              "size": "2x2"
+            },
+            {
+              "widget": "goals.record",
+              "size": "2x1"
+            },
+            {
+              "widget": "goals.history",
+              "size": "2x2"
+            },
+            {
+              "widget": "money.budget",
+              "size": "2x2"
+            }
+          ]
+        }
+      ],
       "hasMetrics": true,
       "admin": [
         {

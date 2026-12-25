@@ -1,10 +1,15 @@
-import { Checkbox, Group, Stack } from '@mantine/core';
+import { Box, Checkbox, Group, Stack, UnstyledButton } from '@mantine/core';
+import { use } from 'react';
 import type { ReactNode } from 'react';
 import { IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
+import { ReadWords } from '../base/Reading';
+import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { IsRowShort } from '../lists/inListItem';
 import scale from '../layout/tileType.module.css';
+import tickCard from '../theme/components/TickCard.module.css';
 import classes from './TickRow.module.css';
 
 interface TickRowProperties {
@@ -40,6 +45,10 @@ interface TickRowProperties {
   */
   isLocked?: boolean;
   lockedNote?: string;
+  /**
+  What reading mode says for this row, in plain words ("Feed the dogs, not done"). Left out, no speaker.
+  */
+  says?: string;
 }
 
 /**
@@ -57,7 +66,67 @@ export function TickRow({
   isChoice = false,
   isLocked = false,
   lockedNote,
+  says,
 }: TickRowProperties) {
+  const isShort = use(IsRowShort);
+  const reading = useReading();
+  const named = (words: ReactNode) => (
+    <Text
+      className={`${pick(classes, 'label')} ${pick(scale, 'rowName')}`}
+      size={size === 'lg' ? 'xl' : 'md'}
+      kind="strong"
+      mod={{ short: isShort }}
+      {...(isShort && { title: label })}
+    >
+      {words}
+    </Text>
+  );
+  // A row shortened to fit a short tile keeps its label and what is beside it, not its detail.
+  const detailLine =
+    detail && !isShort ? (
+      <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
+        {detail}
+      </Text>
+    ) : null;
+  if (isReadable(reading, says)) {
+    // Read is on: the row is not one big button. The tick circle ticks, the words read, and the row
+    // is drawn exactly as it was, so nothing moves.
+    return (
+      <Box
+        role="group"
+        aria-label={label}
+        className={`${pick(tickCard, 'card')} ${pick(classes, 'row')} ${pick(classes, 'readRow')}`}
+        {...(isDone && { 'data-checked': true })}
+        data-size={size}
+        {...(isLocked && { 'data-locked': true })}
+        {...(isChoice ? { 'data-choice': true } : {})}
+      >
+        <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
+          <UnstyledButton
+            role="checkbox"
+            aria-checked={isDone}
+            aria-label={label}
+            disabled={isLocked}
+            onClick={() => {
+              onChange(!isDone);
+            }}
+          >
+            <Checkbox.Indicator size={size} checked={isDone} {...(color ? { color } : {})} />
+          </UnstyledButton>
+          <Stack gap={0} flex={1}>
+            {named(
+              <ReadWords says={says} name={label}>
+                {label}
+              </ReadWords>,
+            )}
+            {detailLine}
+          </Stack>
+          {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
+          {aside}
+        </Group>
+      </Box>
+    );
+  }
   return (
     <Checkbox.Card
       className={pick(classes, 'row')}
@@ -72,18 +141,8 @@ export function TickRow({
       <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
         <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
         <Stack gap={0} flex={1}>
-          <Text
-            className={`${pick(classes, 'label')} ${pick(scale, 'rowName')}`}
-            size={size === 'lg' ? 'xl' : 'md'}
-            kind="strong"
-          >
-            {label}
-          </Text>
-          {detail ? (
-            <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
-              {detail}
-            </Text>
-          ) : null}
+          {named(label)}
+          {detailLine}
         </Stack>
         {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
         {aside}

@@ -395,7 +395,7 @@ func New(deps home.Deps) *Registry {
 			// so a reader not shown it gets the page and the quiet tile only.
 			Pages:    []Page{{Path: "/fitness"}},
 			Services: []any{fitness.New(deps.For("fitness"))},
-			Widgets:  open("fitness.done", "fitness.week", "fitness.log", "fitness.people", "fitness.lifts"),
+			Widgets:  open("fitness.done", "fitness.week", "fitness.log", "fitness.people", "fitness.lifts", "fitness.next", "fitness.lift"),
 		},
 		{
 			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",
@@ -669,6 +669,7 @@ func (r *Registry) connect() {
 			}
 		}
 	}
+	src.ModuleOn = r.Enabled
 	*r.deps.Src = src
 }
 

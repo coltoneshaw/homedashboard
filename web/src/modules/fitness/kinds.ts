@@ -1,18 +1,21 @@
-import { IconBarbell, IconRun } from '@tabler/icons-react';
+import { IconActivity, IconBarbell, IconRun } from '@tabler/icons-react';
 import type { FitnessDay } from '@/lib/wire';
 
 /**
-The picture of a kind of session: a runner or a barbell.
+The picture of a kind of session: a runner, a barbell, or a pulse line for
+anything else.
 */
 export function kindIcon(kind: string) {
-  return kind === 'run' ? IconRun : IconBarbell;
+  if (kind === 'run') return IconRun;
+  return kind === 'lift' ? IconBarbell : IconActivity;
 }
 
 /**
-A kind as a word: "Run", "Lift".
+A kind as a word: "Run", "Lift", "Other".
 */
 export function kindWord(kind: string): string {
-  return kind === 'run' ? 'Run' : 'Lift';
+  if (kind === 'run') return 'Run';
+  return kind === 'lift' ? 'Lift' : 'Other';
 }
 
 /**

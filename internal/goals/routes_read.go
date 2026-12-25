@@ -90,8 +90,18 @@ func (s *Service) listGoalTypes(ctx context.Context, _ *struct{}) (*goalTypesOut
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: list goal types: %w", err))
 	}
+	// A type whose numbers come from an outside system is offered only while
+	// that is connected: a goal nobody could finish is a dead end. Goals that
+	// already follow one are not touched; they say so when it is not.
+	states, err := s.integrationStates(ctx, live)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: list goal types: %w", err))
+	}
 	for i := range live {
 		if live[i].AudienceLocked && !sight.Parent() {
+			continue
+		}
+		if live[i].Integration != "" && states[live[i].Integration] != kit.IntegrationConnected {
 			continue
 		}
 		if t, ok := registry.Get(live[i].Key); ok {
@@ -99,6 +109,15 @@ func (s *Service) listGoalTypes(ctx context.Context, _ *struct{}) (*goalTypesOut
 		}
 	}
 	return &goalTypesOutput{Body: out}, nil
+}
+
+// integrationStates is where each outside system the offers read from
+// stands, read once; nothing is read when no offer has one.
+func (s *Service) integrationStates(ctx context.Context, offers []home.GoalOffer) (map[string]string, error) {
+	if !slices.ContainsFunc(offers, func(o home.GoalOffer) bool { return o.Integration != "" }) {
+		return nil, nil
+	}
+	return kit.IntegrationStates(ctx, s.deps)
 }
 
 type listGoalsInput struct {

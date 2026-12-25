@@ -11,6 +11,7 @@ import { startLeaving } from './leaving';
 import { PinAsk } from './PinAsk';
 import { Screen } from './Screen';
 import { readHere } from './useHere';
+import { useTileAnswer } from './settlingFixtures';
 import { seenAs, useStartPin } from './useSession';
 
 /**
@@ -311,7 +312,7 @@ describe('a parent signing in', () => {
   );
 
   it.each(times)(
-    'keeps what is the same for everyone and drops what the wall was sent, with $times',
+    'keeps what is the same for everyone and drops what the wall was sent that nobody is drawing, with $times',
     async ({ client }) => {
       const wall = wallServer('none');
       wall.who = 'wall';
@@ -330,9 +331,10 @@ describe('a parent signing in', () => {
       });
       rendered.client.setQueryData(unseen, { for: 'wall' });
       await tapPin('Alex', '1234');
-      await waitFor(() => {
-        expect(rendered.client.getQueryData(unseen)).toBeUndefined();
-      });
+      // What the wall was sent and nobody is drawing is gone: a page opened
+      // after the sign-in never draws it to Alex. What is drawn keeps its frame
+      // (`settling.test.tsx`).
+      expect(rendered.client.getQueryData(unseen)).toBeUndefined();
       expect(rendered.client.getQueryData(sunKey)).toBe(sun);
       expect(wall.sunReads).toBe(1);
     },
@@ -401,6 +403,60 @@ describe('what answers while a sign-out is on its way', () => {
       expect(rendered.client.getQueryData(photos)).toBeUndefined();
     },
   );
+});
+
+/**
+A tile drawing an answer the server gives by reader: the parent's numbers to the
+parent, and nothing yet (held) to anyone else.
+*/
+function Numbers({ wall }: { wall: Wall }) {
+  const found = useTileAnswer(() =>
+    wall.who === 'parent'
+      ? Promise.resolve("the parent's numbers")
+      : new Promise<string>(() => undefined),
+  );
+  return <p>{found.data ?? 'waiting'}</p>;
+}
+
+describe('a kid signing in before a sign-out is confirmed', () => {
+  it.each(times)('is never drawn what the parent was sent, with $times', async ({ client }) => {
+    const wall = wallServer('none');
+    wall.isLeaveHeld = true;
+    const rendered = renderUi(
+      <Screen active="/today" header={<PageBar title="Today" />}>
+        <Text>Alex&apos;s page</Text>
+        <Numbers wall={wall} />
+        <Pad name="Fi" personId={3} />
+      </Screen>,
+      { route: '/today', ...client() },
+    );
+    expect(await screen.findByText(parentsOnly.title)).toBeVisible();
+    expect(await screen.findByText("the parent's numbers")).toBeVisible();
+    act(() => {
+      void startLeaving(rendered.client);
+    });
+    await waitFor(() => {
+      expect(wall.isLeaveAsked).toBe(true);
+    });
+    // Asked as the parent while the sign-out waits: the server still honors the cookie.
+    const photos = ['idle', 'photos'] as const;
+    rendered.client.setQueryDefaults(photos, { gcTime: Infinity });
+    act(() => {
+      rendered.client.setQueryData(photos, { album: 'For the parents' });
+    });
+    // A tile asks again while the sign-out waits: answered as the parent.
+    await act(async () => {
+      await rendered.client.refetchQueries({ queryKey: ['chores', 'today'] });
+    });
+    expect(await screen.findByText("the parent's numbers")).toBeVisible();
+    // Fi signs in before the sign-out settles. That null is no bare wall:
+    // nothing of the parent's stays drawn, not for one frame.
+    await tapPin('Fi', '2580');
+    expect(rendered.client.getQueryData(photos)).toBeUndefined();
+    expect(screen.queryByText(parentsOnly.title)).toBeNull();
+    // A tile that is drawn held the parent's answer: it is gone too.
+    expect(screen.queryByText("the parent's numbers")).toBeNull();
+  });
 });
 
 describe('the same person with another role', () => {

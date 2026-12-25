@@ -29,6 +29,9 @@ export type { FormField } from './base/Form';
 export { Icon } from './base/Icon';
 export type { IconPicture } from './base/Icon';
 export { IconButton } from './base/IconButton';
+export { ReadWords } from './base/Reading';
+export { ReadingContext } from './base/readingContext';
+export type { Reading } from './base/readingContext';
 export { NumberField } from './base/NumberField';
 export { PressRow } from './base/PressRow';
 export { TextLink } from './base/TextLink';
@@ -58,8 +61,8 @@ export { holdArranging } from './layout/arranging';
 export type { DayStripTone } from './layout/DayStrip';
 export { ThemePreview } from './layout/ThemePreview';
 export { Tile } from './layout/Tile';
-export { TileFrameContext } from './layout/tileFrame';
-export type { TileFrame } from './layout/tileFrame';
+export { TileClaimContext, TileFrameContext } from './layout/tileFrame';
+export type { TileClaim, TileFrame } from './layout/tileFrame';
 export { everySize, tileSpan } from './layout/tileSize';
 export type { TileSize } from './layout/tileSize';
 export { FlowBar } from './layout/FlowBar';
@@ -140,6 +143,7 @@ export { MealSheet } from './meals/MealSheet';
 export { MealWeek } from './meals/MealWeek';
 export { DayCards } from './meals/DayCards';
 export { MoreLine } from './layout/MoreLine';
+export { useDropsWhenCut } from './layout/useDropsWhenCut';
 export { useFitting } from './layout/useFitting';
 
 // Rewards: what stars are for.
