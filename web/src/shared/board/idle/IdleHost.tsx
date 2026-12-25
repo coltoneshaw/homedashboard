@@ -169,11 +169,15 @@ export function IdleHost() {
     if (!isShown || !isRevealed || !isWall || pathname === '/today') return;
     // Only once the photos cover the screen: they deal in one after another from the reveal, and
     // until the last has landed the page under them is seen, and the jump to Today with it.
+    if (!isPhotos) {
+      void navigate('/today');
+      return;
+    }
     const timer = setTimeout(
       () => {
         void navigate('/today');
       },
-      isPhotos ? slots.length * motion.dealStaggerMs + motion.dealMs : 0,
+      slots.length * motion.dealStaggerMs + motion.dealMs,
     );
     return () => {
       clearTimeout(timer);
