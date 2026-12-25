@@ -91,6 +91,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
     <WidgetTile
       label="Spending day by day"
       owner="family"
+      isLight
       query={budget}
       isEmpty={(data) => data.spending.length === 0}
       emptyTitle="No spending to show"
@@ -216,6 +217,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
     <WidgetTile
       label="Where the money went"
       owner="family"
+      isLight
       query={budget}
       isEmpty={(data) => data.went.length === 0}
       emptyTitle="No spending to show"

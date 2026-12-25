@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { planPosters } from './posterPlan';
+
+// A card's caption is 60 px and a picture at least 96 px tall; no gap, so the sums stay plain.
+const room = { gap: 0, caption: 60, least: 96 };
+
+describe('posters fill their room', () => {
+  it.each([
+    {
+      name: 'a one-row room shows a strip and "+N more" as its last cell',
+      width: 600,
+      height: 300,
+      count: 8,
+      want: { rows: 1, columns: 3, posterHeight: 240, shown: 2, hasMore: true },
+    },
+    {
+      name: 'a two-row room shows every poster at the biggest size that does',
+      width: 600,
+      height: 500,
+      count: 8,
+      want: { rows: 2, columns: 4, posterHeight: 190, shown: 8, hasMore: false },
+    },
+    {
+      name: 'posters with cells to spare spread over both rows',
+      width: 600,
+      height: 500,
+      count: 6,
+      want: { rows: 2, columns: 3, posterHeight: 190, shown: 6, hasMore: false },
+    },
+    {
+      name: 'a few posters take one row at the biggest size',
+      width: 600,
+      height: 500,
+      count: 2,
+      want: { rows: 1, columns: 2, posterHeight: 440, shown: 2, hasMore: false },
+    },
+    {
+      name: 'a room for one cell keeps a poster and "+N more" side by side',
+      width: 150,
+      height: 300,
+      count: 5,
+      want: { rows: 1, columns: 2, posterHeight: 112.5, shown: 1, hasMore: true },
+    },
+    {
+      name: 'a room for one cell and one poster shows it at full size',
+      width: 150,
+      height: 300,
+      count: 1,
+      want: { rows: 1, columns: 1, posterHeight: 225, shown: 1, hasMore: false },
+    },
+  ])('$name', ({ width, height, count, want }) => {
+    expect(planPosters({ ...room, width, height }, count)).toMatchObject(want);
+  });
+
+  it.each([
+    { name: 'shorter than the least picture', height: 60 + 95 },
+    { name: 'the height of the line', height: 24 },
+  ])('a room $name shows the count alone', ({ height }) => {
+    expect(planPosters({ ...room, width: 600, height }, 6)).toMatchObject({
+      shown: 0,
+      hasMore: true,
+    });
+  });
+
+  it('shows every poster in a room not laid out yet', () => {
+    expect(planPosters({ ...room, width: 0, height: 0 }, 6)).toMatchObject({
+      shown: 6,
+      hasMore: false,
+    });
+  });
+
+  it('never draws a picture shorter than the least', () => {
+    const plan = planPosters({ ...room, width: 2000, height: 300 }, 40);
+    expect(plan.rows).toBe(1);
+    expect(plan.posterHeight).toBeGreaterThanOrEqual(room.least);
+  });
+});

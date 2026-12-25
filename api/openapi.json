@@ -3881,6 +3881,9 @@
             ],
             "type": "string"
           },
+          "isStreakKept": {
+            "type": "boolean"
+          },
           "outcome": {
             "enum": [
               "reached",
@@ -8602,6 +8605,10 @@
             "format": "date",
             "type": "string"
           },
+          "perDayCents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "savings": {
             "items": {
               "$ref": "#/components/schemas/MoneySavings"
@@ -8818,6 +8825,10 @@
       "MoneyComingItem": {
         "additionalProperties": false,
         "properties": {
+          "amountCents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "category": {
             "type": "string"
           },
@@ -9270,6 +9281,12 @@
           "isMoreForParents": {
             "type": "boolean"
           },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyWaitingItem"
+            },
+            "type": "array"
+          },
           "link": {
             "type": "string"
           },
@@ -9351,6 +9368,44 @@
         "required": [
           "spentCents",
           "limitCents"
+        ],
+        "type": "object"
+      },
+      "MoneyWaitingItem": {
+        "additionalProperties": false,
+        "properties": {
+          "amountCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "type": "string"
+          },
+          "payee": {
+            "type": "string"
+          },
+          "previousAmountCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "uncategorized",
+              "amountChanged",
+              "unapproved"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "payee",
+          "on",
+          "reason"
         ],
         "type": "object"
       },
@@ -21826,7 +21881,7 @@
     },
     "/money/coming": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach scheduled transaction that comes in the next fourteen days, by who is paid and when, soonest first. Never an amount. Sent only to a reader a parent has given Transactions and bills (Admin, Visibility); anyone else is sent no items at all and isMoreForParents.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach scheduled transaction that comes in the next fourteen days, by who is paid and when, soonest first, with the amount to a parent alone. Sent only to a reader a parent has given Transactions and bills (Admin, Visibility); anyone else is sent no items at all and isMoreForParents.",
         "operationId": "get-money-coming",
         "responses": {
           "200": {
@@ -21928,7 +21983,7 @@
     },
     "/money/review": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nHow many transactions wait to be approved and how many have no category, with where to open the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else is sent no counts at all and isMoreForParents.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nHow many transactions wait to be approved and how many have no category, with where to open the budget, and the newest few with why each waits (the amount to a parent alone). Sent only to a reader a parent has given Transactions and bills; anyone else is sent no counts at all and isMoreForParents.",
         "operationId": "get-money-review",
         "responses": {
           "200": {

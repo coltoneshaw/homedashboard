@@ -26,6 +26,27 @@ export function isLeaving(): boolean {
 }
 
 /**
+Resolves when no sign-out is on its way: at once if none is. For a read the
+screen needs and cannot ask meanwhile (the list of pages): it waits, and is not
+refused and counted as failed. Gives up, resolving, when `signal` calls it off.
+*/
+export function whenNotLeaving(signal?: AbortSignal): Promise<void> {
+  if (!state.isLeaving || signal?.aborted === true) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      listeners.delete(listener);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    };
+    const listener = () => {
+      if (!state.isLeaving) done();
+    };
+    listeners.add(listener);
+    signal?.addEventListener('abort', done, { once: true });
+  });
+}
+
+/**
 Whether a sign-out is on its way, as state a component redraws on.
 */
 export function useIsLeaving(): boolean {

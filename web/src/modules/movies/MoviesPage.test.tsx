@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Film, Friday } from '@/lib/wire';
-import { fitLayout as layout } from '@/test/fitLayout';
+import { posterLayout } from '@/test/fitLayout';
 import { renderModule } from '@/test/renderModule';
 import { filmDetail } from '@/test/wireFixtures';
 import { refuse } from '@/test/stubApi';
@@ -187,24 +187,31 @@ describe('the shelves in a short tile', () => {
     vi.restoreAllMocks();
   });
 
+  // A one-row tile shows a strip of whole posters and "+N more" as its last
+  // cell, a taller one every poster; a tile too short for one poster, the count.
   it.each([
-    { shelf: 'Ready to watch at home', kept: 2, line: '+4 more', room: 2 * 40 + 8 + 24 },
-    { shelf: 'New releases', kept: 2, line: '+4 more', room: 2 * 40 + 8 + 24 },
-    { shelf: 'Ready to watch at home', kept: 0, line: '6 films', room: 24 },
-    { shelf: 'New releases', kept: 0, line: '6 films', room: 24 },
+    { shelf: 'Ready to watch at home', height: 300, kept: 2, line: '+4 more' },
+    { shelf: 'New releases', height: 300, kept: 2, line: '+4 more' },
+    { shelf: 'Ready to watch at home', height: 500, kept: 6, line: null },
+    { shelf: 'New releases', height: 500, kept: 6, line: null },
+    { shelf: 'Ready to watch at home', height: 24, kept: 0, line: '6 films' },
+    { shelf: 'New releases', height: 24, kept: 0, line: '6 films' },
   ])(
     'shows $kept whole posters and "$line" on $shelf',
-    async ({ shelf: name, kept, line, room }) => {
-      layout(room);
+    async ({ shelf: name, height, kept, line }) => {
+      posterLayout(600, height);
       renderModule(moviesModule, { at: '/movies', api: shelf(newFilms(6)) });
       const list = await screen.findByRole('list', { name });
-      expect(within(list).queryAllByRole('listitem')).toHaveLength(kept);
-      expect(screen.getAllByText(line, { exact: false }).length).toBeGreaterThan(0);
+      const posters = within(list)
+        .queryAllByRole('listitem')
+        .filter((item) => item.dataset['posterCard'] !== undefined);
+      expect(posters).toHaveLength(kept);
+      if (line) expect(within(list).getByText(line, { exact: false })).toBeVisible();
     },
   );
 
   it('opens every film on the shelf from the line', async () => {
-    layout(2 * 40 + 8 + 24);
+    posterLayout(600, 300);
     renderModule(moviesModule, { at: '/movies', api: shelves({ home: newFilms(6) }) });
     const list = await screen.findByRole('list', { name: 'Ready to watch at home' });
     const holder = list.parentElement;

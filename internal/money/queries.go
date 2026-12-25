@@ -586,6 +586,52 @@ func countWaiting(ctx context.Context, q store.Querier) (waiting, error) {
 		   AND NOT EXISTS (SELECT 1 FROM money_transactions l WHERE l.parent_ref <> '' AND l.parent_ref = t.outside_ref))`)
 }
 
+// waits is one transaction that waits for a parent.
+type waits struct {
+	Ref, Payee, PayeeRef, Reason string
+	On                           dates.Date
+	AmountMilli                  int64
+}
+
+// listWaiting returns the newest transactions that wait for a parent, up to
+// limit: one with no category (a transfer needs none, and a split is judged by
+// its lines) says so before one that is only not approved.
+func listWaiting(ctx context.Context, q store.Querier, limit int) ([]waits, error) {
+	return store.QueryAll(ctx, q, "list money waiting", func(row store.Row) (waits, error) {
+		var w waits
+		err := row.Scan(&w.Ref, &w.Payee, &w.PayeeRef, &w.On, &w.AmountMilli, &w.Reason)
+		return w, err
+	}, `SELECT outside_ref, payee_name, payee_ref, happened_on, amount_milli,
+		       CASE WHEN bare THEN 'uncategorized' ELSE 'unapproved' END
+		FROM (SELECT t.outside_ref, t.payee_name, t.payee_ref, t.happened_on, t.amount_milli, t.id, t.approved,
+		             (t.category_ref = '' AND t.transfer_account_ref = ''
+		              AND EXISTS (SELECT 1 FROM money_accounts a WHERE a.outside_ref = t.account_ref AND a.on_budget)
+		              AND NOT EXISTS (SELECT 1 FROM money_transactions l
+		                              WHERE l.parent_ref <> '' AND l.parent_ref = t.outside_ref)) AS bare
+		      FROM money_transactions t WHERE t.parent_ref = '') w
+		WHERE bare OR NOT approved
+		ORDER BY happened_on DESC, id DESC
+		LIMIT $1`, limit)
+}
+
+// earlier is one earlier payment to a payee.
+type earlier struct {
+	On          dates.Date
+	AmountMilli int64
+}
+
+// listEarlierPayments returns the newest two payments out to a payee before a
+// day, the newest first. A split counts by its whole, not its lines.
+func listEarlierPayments(ctx context.Context, q store.Querier, payeeRef string, before dates.Date) ([]earlier, error) {
+	return store.QueryAll(ctx, q, "list money earlier payments", func(row store.Row) (earlier, error) {
+		var e earlier
+		err := row.Scan(&e.On, &e.AmountMilli)
+		return e, err
+	}, `SELECT happened_on, amount_milli FROM money_transactions
+		WHERE payee_ref = $1 AND payee_ref <> '' AND parent_ref = '' AND amount_milli < 0 AND happened_on < $2
+		ORDER BY happened_on DESC, id DESC LIMIT 2`, payeeRef, before)
+}
+
 // What a parent can say a category is, whatever its target makes it.
 // chosenTarget is not kept: it is what a category with no row is.
 const (

@@ -234,6 +234,7 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
   return (
     <WidgetTile
       label="Budget used"
+      owner="family"
       query={budget}
       isEmpty={(data) => data.total === undefined}
       {...(!isNarrow && rows === 1 && cols > 1 && budget.data
@@ -299,6 +300,9 @@ What the Days left tile draws. A short tile draws the count smaller, then
 drops the sentences under the strip whole.
 */
 function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next: string }) {
+  const money = totalCents(data);
+  const perDay = data.perDayCents;
+  const leftCents = money ? Math.max(0, money.limit - money.spent) : undefined;
   const { ref, shown, level } = useFitting<HTMLDivElement>(
     2,
     `${String(data.day)} ${String(data.days)} ${String(over)}`,
@@ -322,6 +326,11 @@ function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next:
       ))}
     </Box>,
     <Stack key="words" gap="xs">
+      {leftCents === undefined || perDay === undefined ? null : (
+        <Text size="sm" kind="strong">
+          <Figure value={`${formatCents(leftCents)} left, about ${formatCents(perDay)} a day`} />
+        </Text>
+      )}
       <Text size="sm">{`Starts again on ${next}`}</Text>
       <Text size="sm" kind="strong">
         {over === 0
@@ -351,7 +360,7 @@ starts again and what is already over its limit. Shows no amounts.
 export function DaysLeftTile() {
   const budget = useBudget();
   return (
-    <WidgetTile label="Days left" owner="family" query={budget}>
+    <WidgetTile label="Days left" owner="family" isLight query={budget}>
       {(data) => {
         const over = data.categories.filter(
           (category) => category.kind === 'limit' && isOverLimit(category),

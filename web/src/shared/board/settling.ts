@@ -74,6 +74,13 @@ export function startSettling(client: QueryClient) {
 }
 
 /**
+Whether the screen is settling right now, read once and at once (the hook is told a turn later).
+*/
+export function isSettlingNow(client: QueryClient): boolean {
+  return settlingOf(client).isOn;
+}
+
+/**
 Whether the screen is settling on a new reader (`startSettling`). The shell
 draws a calm veil over the board while it is.
 */

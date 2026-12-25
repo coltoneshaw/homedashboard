@@ -44,8 +44,13 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
             role: 'parent' as const,
           }),
         }),
-      'DELETE /session/pin': () => {
+      // The server takes a second to answer: the sign-out is on its way that long, and the
+      // screen asks for nothing but a few routes meanwhile (the list of pages among the refused).
+      'DELETE /session/pin': async () => {
         server.coveredWhenSignedOut = screen.queryByRole('region', { name: 'Idle wall' }) !== null;
+        await new Promise((resolve) => {
+          setTimeout(resolve, SECOND);
+        });
         server.isParent = false;
         return new Response(null, { status: 204 });
       },
@@ -116,8 +121,12 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
             role: 'parent' as const,
           }),
         }),
-      'DELETE /session/pin': () => {
+      // Slow: the sign-out is on its way for a second, refusing reads meanwhile.
+      'DELETE /session/pin': async () => {
         server.signedOut = true;
+        await new Promise((resolve) => {
+          setTimeout(resolve, SECOND);
+        });
         server.isParent = false;
         return new Response(null, { status: 204 });
       },
@@ -129,7 +138,10 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
       'GET /idle/photos': () => new Promise<never>(() => undefined),
       'GET /modules': () =>
         moduleList({
-          modules: [listing('today', 'Today', ['/today']), listing('money', 'Money', ['/money'])],
+          modules: [
+            listing('today', 'Today', ['/today']),
+            listing('money', 'Money', server.isParent ? ['/money'] : []),
+          ],
         }),
     });
     renderUi(<App />, { route: '/money' });
@@ -145,5 +157,19 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
       await vi.advanceTimersByTimeAsync(STEP);
     });
     expect(server.signedOut).toBe(true);
+    // The screen is a bare wall while it signs out; the list of pages waits for that, and the shell
+    // never says it is failing meanwhile.
+    for (let at = 0; at < 3 * SECOND; at += STEP) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(STEP);
+      });
+      expect(screen.queryByText('Could not load the screens')).toBeNull();
+      expect(screen.queryByText('The server cannot be reached.')).toBeNull();
+      // The photos do not lift while the parent is still being signed out under them.
+      if (document.querySelector('section[aria-label="Idle wall"]') === null) {
+        expect(server.isParent).toBe(false);
+      }
+    }
+    expect(server.isParent).toBe(false);
   });
 });

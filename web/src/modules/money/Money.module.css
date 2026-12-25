@@ -196,7 +196,7 @@ outer box and styles the grid inside it.
 .limit[data-words][data-amounts] {
   grid-template-columns:
     minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 22) calc(var(--mantine-spacing-xs) * 14)
-    calc(var(--mantine-spacing-xs) * 18);
+    calc(var(--mantine-spacing-xs) * 21);
 }
 
 .state {
@@ -210,9 +210,39 @@ outer box and styles the grid inside it.
 
 .of {
   text-align: left;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .limitBar {
   grid-column: 1 / -1;
+}
+
+/* A waiting transaction: who and why on the left, the amount on the right. */
+.waiting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--mantine-spacing-sm);
+}
+
+/* A scheduled transaction: who, the day, then the amount in a column every row shares. */
+.coming {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 28) calc(
+      var(--mantine-spacing-xs) * 20
+    );
+  align-items: baseline;
+  column-gap: var(--mantine-spacing-sm);
+}
+
+.coming[data-no-amount] {
+  grid-template-columns: minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 28);
+}
+
+.waiting [data-amount],
+.coming [data-amount] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
