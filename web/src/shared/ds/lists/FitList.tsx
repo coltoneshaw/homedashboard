@@ -1,11 +1,13 @@
 import { Box } from '@mantine/core';
+import { useMergedRef } from '@mantine/hooks';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import { MoreLine } from '../layout/MoreLine';
 import fit from '../layout/fit.module.css';
 import { useFitting } from '../layout/useFitting';
 import { useFloor } from '../layout/useFloor';
-import { InListItem } from './inListItem';
+import { InListItem, IsRowShort } from './inListItem';
 import classes from './FitList.module.css';
 
 interface FitListProperties<Item> {
@@ -61,6 +63,52 @@ interface FitListProperties<Item> {
 }
 
 /**
+With room for no row whole, whether the first row fits shortened (its label
+on two lines): tried for what is drawn and the room it has, kept while it
+fits, and given up for the count alone when it does not.
+*/
+function useShortFirst(signature: string, isEmpty: boolean) {
+  const shortBox = useRef<HTMLDivElement>(null);
+  const [tried, setTried] = useState<{ signature: string; fits?: boolean }>({ signature });
+  // Kept only while the list has room for none whole: when it measures again
+  // and comes back to none, it tries again.
+  if (!isEmpty && tried.fits !== undefined) setTried({ signature });
+  const state = tried.signature === signature ? tried : { signature };
+  const isTrying = isEmpty && state.fits === undefined;
+  useLayoutEffect(() => {
+    const box = shortBox.current;
+    const first = box?.firstElementChild;
+    if (!isTrying || !box || !first) return;
+    const bottom = first.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
+    // The row whole in its box, and the line whole under it in the list's room:
+    // a row that cannot shorten (a card) is never shown with its line cut.
+    const room = box.parentElement;
+    const isLineWhole = !room || room.scrollHeight <= room.clientHeight + 1;
+    setTried({
+      signature,
+      fits: box.clientHeight > 0 && bottom <= box.clientHeight + 1 && isLineWhole,
+    });
+  }, [isTrying, signature]);
+  // The room is tried again whenever the list's room changes height: a try
+  // made while the board was still settling is never kept.
+  useLayoutEffect(() => {
+    const room = shortBox.current?.parentElement;
+    if (!room) return undefined;
+    let height = room.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (room.clientHeight === height) return;
+      height = room.clientHeight;
+      setTried({ signature });
+    });
+    observer.observe(room);
+    return () => {
+      observer.disconnect();
+    };
+  }, [signature]);
+  return { shortBox, isShort: isEmpty && state.fits !== false };
+}
+
+/**
 A list in a tile. It takes the room the tile has left, draws only the rows
 that fit whole, and ends with "+N more" when it left any out, so no row is
 ever cut at the tile's foot and nothing is left out without a word. It never
@@ -85,13 +133,18 @@ export function FitList<Item>({
 }: FitListProperties<Item>) {
   const keys = items.map((item) => keyOf(item)).join('|');
   const { ref, shown } = useFitting<HTMLDivElement>(1, `${keys}#${signature}`, true, true);
-  const count = shown ?? items.length;
+  const { shortBox, isShort } = useShortFirst(
+    `${keys}#${signature}`,
+    shown === 0 && items.length > 0,
+  );
+  const lists = useMergedRef(ref, shortBox);
+  const count = isShort ? 1 : (shown ?? items.length);
   const hasLine = count < items.length;
   useFloor(ref, shown === null, `${keys}#${signature}`);
   return (
     <Box className={pick(classes, 'list')}>
       <Box
-        ref={ref}
+        ref={lists}
         role="list"
         aria-label={label}
         className={`${pick(fit, 'room')} ${pick(classes, isCards ? 'cards' : 'rows')}`}
@@ -104,7 +157,9 @@ export function FitList<Item>({
       >
         {items.slice(0, count).map((item) => (
           <Box key={keyOf(item)} role="listitem" miw={0}>
-            <InListItem value>{children(item)}</InListItem>
+            <InListItem value>
+              <IsRowShort value={isShort}>{children(item)}</IsRowShort>
+            </InListItem>
           </Box>
         ))}
       </Box>

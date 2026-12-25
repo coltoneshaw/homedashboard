@@ -1,9 +1,11 @@
 import { Checkbox, Group, Stack } from '@mantine/core';
+import { use } from 'react';
 import type { ReactNode } from 'react';
 import { IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { IsRowShort } from '../lists/inListItem';
 import scale from '../layout/tileType.module.css';
 import classes from './TickRow.module.css';
 
@@ -58,6 +60,7 @@ export function TickRow({
   isLocked = false,
   lockedNote,
 }: TickRowProperties) {
+  const isShort = use(IsRowShort);
   return (
     <Checkbox.Card
       className={pick(classes, 'row')}
@@ -76,10 +79,13 @@ export function TickRow({
             className={`${pick(classes, 'label')} ${pick(scale, 'rowName')}`}
             size={size === 'lg' ? 'xl' : 'md'}
             kind="strong"
+            mod={{ short: isShort }}
+            {...(isShort && { title: label })}
           >
             {label}
           </Text>
-          {detail ? (
+          {/* A row shortened to fit a short tile keeps its label and what is beside it, not its detail. */}
+          {detail && !isShort ? (
             <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
               {detail}
             </Text>

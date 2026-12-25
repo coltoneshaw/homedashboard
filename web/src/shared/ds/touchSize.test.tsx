@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { IconPencil } from '@tabler/icons-react';
 import { renderUi } from '@/test/renderUi';
 import { arrangePx, touchPx } from './theme/tokens';
 import { Expander } from './base/Expander';
+import { IconButton } from './base/IconButton';
 import { ListRow } from './lists/ListRow';
 import { AheadPill } from './meals/AheadPill';
 import { DinnerMarks } from './meals/DinnerMarks';
@@ -65,6 +67,15 @@ describe('touch size', () => {
   it.each(pressables)('$name carries its touch-size class', ({ ui, find, mark }) => {
     renderUi(ui);
     expect(find()).toHaveClass(mark);
+  });
+
+  // A touch-sized icon button is a finger wide whatever its kind: a soft one
+  // brings its own colors, and they must not drop the size.
+  it.each(['quiet', 'soft', 'ghost'] as const)('a touch-sized %s icon button', (kind) => {
+    renderUi(<IconButton kind={kind} label="Edit" icon={IconPencil} isTouchSized />);
+    expect(screen.getByRole('button', { name: 'Edit' }).getAttribute('style')).toContain(
+      '--ai-size: var(--wall-touch)',
+    );
   });
 
   // A locked part is not pressable, so it is given no press area.
