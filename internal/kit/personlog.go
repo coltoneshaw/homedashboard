@@ -134,11 +134,27 @@ const noticeKind = "notice"
 // parents. A log that cannot be written is said in the server's log and does
 // not take the notice down.
 func logNotice(ctx context.Context, d home.Deps, n *store.Notice) {
+	logNoticeAs(ctx, d, n, noticeKind, n.Title)
+}
+
+// noticeClearedKind is the kind of entry a notice about a person makes when
+// it is taken down.
+const noticeClearedKind = "cleared"
+
+// logCleared writes each notice about a person that was taken down into their
+// log, for the notice's audience, as logNotice does for a new one.
+func logCleared(ctx context.Context, d home.Deps, cleared []store.Notice) {
+	for i := range cleared {
+		logNoticeAs(ctx, d, &cleared[i], noticeClearedKind, "Cleared: "+cleared[i].Title)
+	}
+}
+
+func logNoticeAs(ctx context.Context, d home.Deps, n *store.Notice, kind, title string) {
 	if n.PersonID == nil {
 		return
 	}
 	module, _, _ := strings.Cut(n.Type, ".")
-	e := entryOf(LogLine{PersonID: *n.PersonID, Kind: noticeKind, Title: n.Title}, module)
+	e := entryOf(LogLine{PersonID: *n.PersonID, Kind: kind, Title: title}, module)
 	// A person's log has two audiences: a notice for named people is written
 	// for parents, never wider than the notice.
 	e.Audience = store.AudienceEveryone

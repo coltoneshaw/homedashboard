@@ -673,3 +673,60 @@ func TestAnInactivePersonsLogIsAParentsAlone(t *testing.T) {
 		})
 	}
 }
+
+// A to-do taken off the list and a notice taken down are in the person's log,
+// for the audience each was for; a removal that is refused logs nothing.
+func TestRemovingAToDoAndClearingANoticeAreLogged(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	alex, fi, wren := ts.Person(t, "Alex").ID, ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
+	parent := ts.AsParent(t)
+	logged := func(c *apitest.Client) []string { return titles(readAll(t, c, fi, 100)) }
+
+	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/tasks", wire.TaskInput{Title: "Pack the library book", PersonID: fi})
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	task := apitest.Decode[wire.Task](t, resp)
+	before := logged(parent)
+
+	// Wren may not remove Fi's to-do: nothing changes, nothing is logged.
+	apitest.WantStatus(t, apitest.Do(t, ts.AsPerson(t, wren), http.MethodDelete, fmt.Sprintf("/api/v1/tasks/%d", task.ID), nil), http.StatusForbidden)
+	if got := logged(parent); !slices.Equal(got, before) {
+		t.Fatalf("a refused removal logged %q", got)
+	}
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, fmt.Sprintf("/api/v1/tasks/%d", task.ID), nil), http.StatusNoContent)
+	got := readAll(t, parent, fi, 100)
+	if got[0].Title != "Removed: Pack the library book" || got[0].ByID == nil || *got[0].ByID != alex || got[0].Link != nil {
+		t.Fatalf("the removal reads %+v", got[0])
+	}
+	if titles := logged(ts.AsPerson(t, fi)); titles[0] != "Removed: Pack the library book" {
+		t.Fatalf("Fi reads %q", titles)
+	}
+
+	// A notice about Fi for everyone is cleared; one for parents only is a
+	// parents' entry, and Wren is sent neither.
+	for _, tc := range []struct {
+		name    string
+		forWho  []kit.RaiseOption
+		subject string
+		title   string
+		wrenSee bool
+	}{
+		{"for everyone", nil, "a", "Library book is due", true},
+		{"for parents", []kit.RaiseOption{kit.ForParents()}, "b", "Conference notes", false},
+	} {
+		n, err := kit.Raise(t.Context(), ts.Server.home, store.NoticeParams{
+			Type: "basics.test", Subject: tc.subject, PersonID: &fi, Title: tc.title,
+		}, tc.forWho...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, fmt.Sprintf("/api/v1/notices/%d", n.ID), nil), http.StatusNoContent)
+		want := "Cleared: " + tc.title
+		if titles := logged(parent); titles[0] != want {
+			t.Errorf("%s: a parent reads %q first, want %q", tc.name, titles[0], want)
+		}
+		if seen := slices.Contains(logged(ts.AsPerson(t, wren)), want); seen != tc.wrenSee {
+			t.Errorf("%s: Wren sees it: %v, want %v", tc.name, seen, tc.wrenSee)
+		}
+	}
+}

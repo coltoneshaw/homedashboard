@@ -280,6 +280,16 @@ func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (w
 	return presentEntry(e, g.row, readerOf(v), false), nil
 }
 
+// madeLine is what a new goal says in the log of a person it is for. Like a
+// check-in it is about the goal's thing, so the goal's own rule, and the
+// rule of a container it is in, decide who is sent it.
+func madeLine(goalID, seriesID int64, title string, personID int64) kit.LogLine {
+	return kit.LogLine{
+		PersonID: personID, Kind: "made", Title: "New goal: " + title, Thing: goalThing(seriesID),
+		Link: &kit.LogLink{Module: moduleID, Key: strconv.FormatInt(goalID, 10)},
+	}
+}
+
 // checkinLine is what a check-in on a goal says in the person's log. It is
 // about the goal's thing, so a reader who may not see the goal, or a
 // container it is in, is not sent the entry, and its title, which names the

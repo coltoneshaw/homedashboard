@@ -188,7 +188,11 @@ func TestMakeGoalOfEachType(t *testing.T) {
 			}
 		})
 	}
-	if got := published(); len(got) != 5 || got[0] != "goals.goal.created: goals,todos,people" {
+	// A goal for a person is also in their log, which is told: that is the
+	// log's event, apart from the five goals' own.
+	got := published()
+	created := slices.DeleteFunc(slices.Clone(got), func(e string) bool { return e == "log.added: log" })
+	if len(created) != 5 || created[0] != "goals.goal.created: goals,todos,people" || len(got)-len(created) != 2 {
 		t.Errorf("published %q", got)
 	}
 }

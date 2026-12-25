@@ -265,11 +265,13 @@ func (s *Service) apply(ctx context.Context, in *changeInput) (task, error) {
 }
 
 func (s *Service) remove(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
-	if _, err := s.mayChange(ctx, in.ID); err != nil {
+	t, err := s.mayChange(ctx, in.ID)
+	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	if err := deleteTask(ctx, s.deps.DB, in.ID); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	kit.Logs(ctx, removedLine(&t))
 	return nil, nil
 }

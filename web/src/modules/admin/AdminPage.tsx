@@ -18,20 +18,20 @@ import { VersionLine } from './VersionLine';
 import { VisibilityAdmin } from './VisibilityAdmin';
 
 /**
-The family comes first: every other section asks "who".
+The household and the family come first: every other section asks "who".
 */
 const first: readonly AdminSection[] = [
+  {
+    path: 'household',
+    label: 'Household',
+    about: 'Its name, time zone, the weekly reset, dinner time and where the house is.',
+    Component: HouseholdAdmin,
+  },
   {
     path: 'people',
     label: 'People',
     about: 'Names, colors, who is a grown-up, and PINs.',
     Component: PeopleAdmin,
-  },
-  {
-    path: 'household',
-    label: 'Household',
-    about: 'Time zone, the weekly reset, dinner time and where the house is.',
-    Component: HouseholdAdmin,
   },
 ];
 
