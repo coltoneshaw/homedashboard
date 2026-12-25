@@ -3,8 +3,8 @@ import { isAtRest, measure, measureDock, measureEmptyPages } from '../scripts/la
 import type { LayoutFault } from '../scripts/layoutMeasure.mjs';
 import { test } from './wall';
 
-// A guard: no page scrolls sideways and no tile runs past its box, at the seven
-// sizes. The page measures are the layout report's own (scripts/layoutMeasure.mjs).
+// A guard: no page scrolls sideways and no tile runs past its box, at the
+// twelve sizes. The page measures are the layout report's own (scripts/layoutMeasure.mjs).
 
 const SIZES = [
   [2560, 1440],
