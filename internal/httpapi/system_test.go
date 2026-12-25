@@ -451,7 +451,7 @@ func TestConnectionStatesAreForAnyReader(t *testing.T) {
 // logged as "unmatched", not as its raw path a second time.
 func TestAnUnmatchedRouteIsLoggedAsAFixedWord(t *testing.T) {
 	t.Parallel()
-	var m matchedRoute
+	var m statusRecorder
 	if got := m.route(); got != unmatchedRoute {
 		t.Errorf("route %q, want %q", got, unmatchedRoute)
 	}

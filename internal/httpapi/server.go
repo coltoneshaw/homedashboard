@@ -216,6 +216,8 @@ type statusRecorder struct {
 	status int
 	// bytes is the size of the body written so far.
 	bytes int64
+	// pattern is the mux's pattern for the request, set by recordRoute.
+	pattern string
 }
 
 // Write counts what it sends.
@@ -256,13 +258,12 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		r = r.WithContext(kit.WithClientIP(kit.WithRequestID(r.Context(), id), s.auth.ClientIP(r.RemoteAddr, r.Header.Values)))
 		elapsed := clock.Stopwatch()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		matched := &matchedRoute{}
-		next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), matchedKey{}, matched)))
+		next.ServeHTTP(rec, r)
 		attrs := []any{
 			"request_id", id,
 			"method", r.Method,
 			"path", r.URL.Path,
-			"route", matched.route(),
+			"route", rec.route(),
 			"status", rec.status,
 			"bytes", rec.bytes,
 			"duration", elapsed().Round(time.Microsecond),
@@ -615,20 +616,15 @@ func noStore(ctx huma.Context, next func(huma.Context)) {
 	next(ctx)
 }
 
-// matchedKey carries the route the mux matched back out to the request log.
-type matchedKey struct{}
-
-type matchedRoute struct{ pattern string }
-
 // unmatchedRoute is what the log says for a path no route took, so a probe's
 // raw path is never logged twice.
 const unmatchedRoute = "unmatched"
 
 // route is the matched pattern without its method: "/api/v1/goals/{id}".
-func (m *matchedRoute) route() string {
-	_, path, found := strings.Cut(m.pattern, " ")
+func (r *statusRecorder) route() string {
+	_, path, found := strings.Cut(r.pattern, " ")
 	if !found {
-		path = m.pattern
+		path = r.pattern
 	}
 	if path == "" {
 		return unmatchedRoute
@@ -641,8 +637,8 @@ func (m *matchedRoute) route() string {
 func recordRoute(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mux.ServeHTTP(w, r)
-		if m, ok := r.Context().Value(matchedKey{}).(*matchedRoute); ok {
-			m.pattern = r.Pattern
+		if rec, ok := w.(*statusRecorder); ok {
+			rec.pattern = r.Pattern
 		}
 	})
 }
