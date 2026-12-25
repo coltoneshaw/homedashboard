@@ -38,6 +38,7 @@ export const moneyModule = defineModule({
   name: 'Money',
   nav: { to: '/money', label: 'Money', icon: IconWallet },
   routes: [{ path: '/money', Component: MoneyPage }],
+  noticeSheets: { 'money.waiting': 'money.waiting' },
   widgets: [
     budgetUsedWidget,
     daysLeftWidget,

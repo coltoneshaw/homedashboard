@@ -5,6 +5,9 @@ import { useState } from 'react';
 import type { Chime } from '@/shared/sounds';
 import { CountDot, IconButton, pick } from '@/shared/ds';
 import { useDueChimes } from '../useDueChimes';
+import { useRegistry } from '../registry';
+import { useClearNotice, useNotices } from '../useNotices';
+import { useOpenSheet } from '../useOpenSheet';
 import { type FamilyPerson, useFamily } from '../useFamily';
 import { type NotificationItem, NotificationPanel } from './NotificationPanel';
 import classes from './ComingUpBell.module.css';
@@ -38,7 +41,11 @@ export function ComingUpBell() {
   const { people } = useFamily();
   const isPhone = useMediaQuery('(max-width: 48em)');
   const [isOpen, setOpen] = useState(false);
-  const count = chimes.length;
+  const notices = useNotices();
+  const { modules, noticeSheets } = useRegistry();
+  const clear = useClearNotice();
+  const sheets = useOpenSheet();
+  const count = chimes.length + notices.length;
   const isSoon = chimes.some((chime) => chime.startsAt - now <= SOON_MS);
   const items: NotificationItem[] = chimes.map((chime) => {
     const person = personOf(chime, people);
@@ -57,6 +64,27 @@ export function ComingUpBell() {
       says: `${chime.title}, ${chime.timeLabel}${chime.leaveLabel ? `, leave by ${chime.leaveLabel}` : ''}`,
     };
   });
+  const raised: NotificationItem[] = notices.map((notice) => {
+    const sheet = noticeSheets.get(notice.type);
+    return {
+      key: `notice-${String(notice.id)}`,
+      title: notice.title,
+      detail: notice.detail,
+      isSoon: notice.level === 'urgent',
+      icon: modules.find((module) => module.id === notice.module)?.nav?.icon,
+      count: notice.count > 1 ? notice.count : undefined,
+      canGotIt: notice.kind === 'event',
+      onOpen:
+        sheet === undefined
+          ? undefined
+          : () => {
+              setOpen(false);
+              sheets.open(sheet, notice.subject);
+            },
+      says: `${notice.title}${notice.detail ? `, ${notice.detail}` : ''}`,
+    };
+  });
+  const all = [...raised, ...items];
   return (
     <Popover
       opened={isOpen}
@@ -73,7 +101,7 @@ export function ComingUpBell() {
           <IconButton
             kind={isSoon ? 'primary' : 'soft'}
             size="md"
-            label={count === 0 ? 'Coming up: nothing' : `Coming up: ${String(count)}`}
+            label={count === 0 ? 'Notifications: nothing' : `Notifications: ${String(count)}`}
             icon={IconBell}
             isActive={count > 0}
             onClick={() => {
@@ -84,12 +112,13 @@ export function ComingUpBell() {
       </Popover.Target>
       <Popover.Dropdown className={pick(classes, 'panel')} p="md">
         <NotificationPanel
-          title="Coming up"
-          items={items}
-          empty="Nothing coming up"
+          title="Notifications"
+          items={all}
+          empty="Nothing new"
           noun={{ one: 'thing', many: 'things' }}
           onGotIt={(key) => {
-            markGot(key);
+            if (key.startsWith('notice-')) clear.mutate(Number(key.slice('notice-'.length)));
+            else markGot(key);
             if (count === 1) setOpen(false);
           }}
         />
