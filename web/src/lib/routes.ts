@@ -199,6 +199,10 @@ import type {
   TomorrowPlan,
   Visibility,
   VisibilityInput,
+  VoiceConfirm,
+  VoiceConfirmed,
+  VoiceHear,
+  VoiceProposal,
   Weather,
 } from './wire';
 
@@ -426,6 +430,8 @@ export interface Routes {
   'GET /visibility': { response: Visibility };
   'DELETE /visibility/{thing}': { path: { thing: string }; response: void };
   'PUT /visibility/{thing}': { path: { thing: string }; body: VisibilityInput; response: Visibility };
+  'POST /voice/confirm': { body: VoiceConfirm; response: VoiceConfirmed };
+  'POST /voice/hear': { body: VoiceHear; response: VoiceProposal };
   'GET /weather': { response: Weather };
 }
 
@@ -567,6 +573,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /tokens/{id}': ['tokens'],
   'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
   'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'POST /voice/confirm': ['meals', 'today', 'me', 'todos', 'people'],
 };
 
 // The reads whose answer is the same for every reader of a screen: kit.SameForEveryone.

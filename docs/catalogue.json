@@ -1796,6 +1796,18 @@
       "hasAttention": false
     },
     {
+      "id": "voice",
+      "name": "Talk",
+      "pages": [],
+      "widgets": [],
+      "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
+      "hasMetrics": false,
+      "admin": [],
+      "hasAttention": false
+    },
+    {
       "id": "design",
       "name": "Design system",
       "pages": [
