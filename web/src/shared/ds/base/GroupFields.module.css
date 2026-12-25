@@ -19,8 +19,8 @@ field fits, all on one row.
   grid-column: 1 / -1;
 }
 
-/* The same width as formRowWide.all. */
-@container (min-width: 40rem) {
+/* About formRowWide.all at the form's own type size. */
+@container (min-width: 40em) {
   .fields {
     grid-template-columns: repeat(var(--fields-all), minmax(0, 1fr));
   }
