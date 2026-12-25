@@ -2,16 +2,17 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { Reading } from '@/shared/ds';
 import { useIsIdle } from '../idle/idleState';
-import { useOpenSheet } from '../useOpenSheet';
 import { readerOf, useSession } from '../useSession';
+import { endReadingUnlessAt, setReadingOn, useIsReadingOn } from './readingState';
 import { useSpeaker } from './speakerContext';
 import { BUSY_WAIT_MS } from './speech';
 import { useIsSpeechAvailable } from './useIsSpeechAvailable';
 
 /**
-Reading mode for one screen: Read in the dock turns it on, and while it is on every thing that
-can be read shows a small speaker. A press reads that one thing. It goes off, and anything being
-said stops, when the page changes, a sheet opens, the screen goes idle or someone else is here.
+Reading mode: Read in the dock turns it on, and while it is on every thing that can be read is
+underlined. A press reads that one thing. It stays on from page to page and through a sheet until
+the button is pressed again; it goes off, and anything being said stops, when the screen goes idle
+or someone else is here.
 `dock` is what the dock needs, and is nothing while the server has no speech here.
 */
 export function useReadingMode(): {
@@ -20,7 +21,6 @@ export function useReadingMode(): {
 } {
   const speaker = useSpeaker();
   const isAvailable = useIsSpeechAvailable();
-  const [isOn, setIsOn] = useState(false);
   const [current, setCurrent] = useState<string | undefined>(undefined);
   // The last tap that failed, with the server's words, shown at that speaker.
   const [failed, setFailed] = useState<{ says: string; words: string } | undefined>(undefined);
@@ -28,7 +28,6 @@ export function useReadingMode(): {
   const [pausedMs, setPausedMs] = useState<number | undefined>(undefined);
   const isPaused = pausedMs !== undefined;
   const { pathname } = useLocation();
-  const { openId } = useOpenSheet();
   const isIdle = useIsIdle();
   const reader = readerOf(useSession().data);
 
@@ -37,15 +36,23 @@ export function useReadingMode(): {
     setCurrent(undefined);
     setFailed(undefined);
   };
+  // What the screen was when the mode went on: a change of who is here, or the screen going idle,
+  // ends it. A page or a sheet does not.
+  const here = `${String(isIdle)}|${String(reader)}`;
+  const isOn = useIsReadingOn(here);
   const turnOff = () => {
     stopAll();
-    setIsOn(false);
+    setReadingOn(false);
   };
-  // What the screen was showing when mode went on: any change of it ends the mode.
-  const here = `${pathname}|${String(openId)}|${String(isIdle)}|${String(reader)}`;
-  const [startedAt, setStartedAt] = useState(here);
-  if (isOn && startedAt !== here) {
-    setIsOn(false);
+  useEffect(() => {
+    endReadingUnlessAt(here);
+  }, [here]);
+  // A new page, or the mode going off, says nothing yet: what was being said and a refusal's
+  // words go (the speaker is stopped below).
+  const phase = `${pathname}|${String(isOn)}`;
+  const [seenPhase, setSeenPhase] = useState(phase);
+  if (seenPhase !== phase) {
+    setSeenPhase(phase);
     setCurrent(undefined);
     setFailed(undefined);
   }
@@ -59,8 +66,8 @@ export function useReadingMode(): {
     };
   }, [isPaused, pausedMs]);
   useEffect(() => {
-    if (!isOn) speaker.stop();
-  }, [isOn, speaker]);
+    speaker.stop();
+  }, [phase, speaker]);
   // Leaving the screen ends what is being said.
   useEffect(
     () => () => {
@@ -99,8 +106,7 @@ export function useReadingMode(): {
               turnOff();
               return;
             }
-            setStartedAt(here);
-            setIsOn(true);
+            setReadingOn(true, here);
           },
         }
       : undefined,
