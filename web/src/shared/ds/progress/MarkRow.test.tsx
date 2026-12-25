@@ -44,7 +44,10 @@ describe('MarkRow', () => {
     { name: 'month letters', labels: ['J', 'F', 'M'], chars: '1' },
     { name: 'two-letter days', labels: ['Mo', 'Tu', 'We'], chars: '2' },
     { name: 'three-letter days', labels: ['Mon', 'Tue', 'Wed'], chars: '3' },
-    { name: 'longer words', labels: ['Week 1', 'Week 2', 'Week 3'], chars: '4' },
+    { name: 'four-letter words', labels: ['Week', 'Wknd', 'Rest'], chars: '4' },
+    { name: 'five-letter words', labels: ['Early', 'Later', 'Night'], chars: '5' },
+    { name: 'six-letter words', labels: ['Week 1', 'Week 2', 'Week 3'], chars: '6' },
+    { name: 'longer words', labels: ['Wednesday', 'Thursday', 'Friday'], chars: '8' },
   ])('says how long its words are, for the box a word needs: $name', ({ labels, chars }) => {
     renderUi(
       <MarkRow marks={labels.map((label) => ({ label, state: 'open' as const }))} label="A week" />,
@@ -60,6 +63,10 @@ describe('MarkRow', () => {
     [".root[data-chars='2'] ", '1.7em'],
     [".root[data-chars='3'] ", '2.45em'],
     [".root[data-chars='4'] ", '3.25em'],
+    [".root[data-chars='5'] ", '4em'],
+    [".root[data-chars='6'] ", '4.8em'],
+    [".root[data-chars='7'] ", '5.55em'],
+    [".root[data-chars='8'] ", '6.35em'],
   ])('drops a word %s below %s', (scope, width) => {
     const sheet = readFileSync(`${import.meta.dirname}/MarkRow.module.css`, 'utf8');
     expect(sheet).toContain(

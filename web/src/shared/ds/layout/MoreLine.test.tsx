@@ -23,7 +23,22 @@ describe('MoreLine', () => {
   // finger tall did not fit, so each showed only "6 to-dos" over empty space.
   it('takes only its lane in the layout and keeps a finger-tall touch area', () => {
     expect(sheet).not.toMatch(/min-height/);
-    expect(sheet).toMatch(/&::before\s*\{[^}]*height:\s*var\(--wall-touch\)/);
+    expect(sheet).toMatch(/&::after\s*\{[^}]*height:\s*var\(--wall-touch\)/);
+  });
+
+  // review-823 on #1032: the part that hangs below the line was positioned, so it
+  // painted over a control drawn just under a list. It is now under the tile's
+  // body: only the tile's padding is left for it, and a control below keeps its presses.
+  it.each([
+    { part: 'above the line ends at its foot', rule: /&::before\s*\{[^}]*bottom:\s*0;/ },
+    { part: 'below the line is under the body', rule: /&::after\s*\{[^}]*z-index:\s*-1;/ },
+    {
+      part: 'below the line stays in the tile, a stacking context',
+      rule: /\.surface\s*\{[^}]*container:\s*tile \/ inline-size/,
+      css: readFileSync(`${import.meta.dirname}/Tile.module.css`, 'utf8'),
+    },
+  ])('the touch area $part', ({ rule, css = sheet }) => {
+    expect(css).toMatch(rule);
   });
 
   // The list's gap above the line is spacing-xs (FitList.module.css): the
