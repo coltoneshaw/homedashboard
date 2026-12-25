@@ -181,6 +181,7 @@ function JobList({
       keyOf={(job) => String(job.id)}
       signature={`${person.canTick}:${person.jobs.map((job) => (job.isDone ? 'd' : '')).join(',')}`}
       levels={2}
+      isSpread={rows > 1}
       {...(onMore ? { onMore } : {})}
     >
       {(job, level) => (

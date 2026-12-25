@@ -16,6 +16,10 @@
   padding-block: var(--mantine-spacing-xs);
 }
 
+.dense {
+  padding-block: 0;
+}
+
 .end {
   justify-self: end;
 }
