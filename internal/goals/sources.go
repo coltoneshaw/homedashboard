@@ -343,7 +343,7 @@ func sameDetail(a, b json.RawMessage) bool {
 // its own: the earliest tick on a goal that counts days, otherwise the
 // closest value within the match. It answers how many it voided: one or none.
 func (c *copier) supersede(ctx context.Context, fed entryRow) (int, error) {
-	if c.offer.Hand != home.GoalHandBeside {
+	if c.offer.Hand != home.GoalHandBeside && c.src.Hand != home.GoalHandBeside {
 		return 0, nil
 	}
 	candidates, err := listSupersedeCandidates(ctx, c.tx, fed.TrackID, fed.OnDate)
