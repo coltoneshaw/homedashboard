@@ -70,11 +70,17 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
               px="sm"
               py="xs"
             >
-              <Group gap="sm" wrap="nowrap" align="baseline">
+              <Group gap="xs" wrap="wrap" align="baseline">
                 <Title order={5} miw="3ch">
                   {day.weekday}
                 </Title>
-                <Text kind="strong" flex={1} miw={0} {...(dinner ? {} : { c: 'dimmed' })}>
+                <Text
+                  kind="strong"
+                  flex="1 1 9ch"
+                  miw={0}
+                  style={{ overflowWrap: 'anywhere' }}
+                  {...(dinner ? {} : { c: 'dimmed' })}
+                >
                   {dinner ? (
                     <ReadWords says={says} name={`${dayName}: ${dinner.title}`}>
                       {dinner.title}

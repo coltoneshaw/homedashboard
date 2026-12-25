@@ -388,7 +388,8 @@ export function measure() {
     if (scroller) scroller.scrollTop = 0;
     window.scrollTo(0, 0);
   }
-  // What is pressed under a column's names (the "2 more") stays inside the names, never over the hours.
+  // What is pressed under a column's names (the "2 more") stays inside the names: never over the
+  // hours below, never sideways over the next person's column.
   for (const column of document.querySelectorAll('[data-person]')) {
     const names = column.firstElementChild;
     const day = column.lastElementChild;
@@ -397,9 +398,18 @@ export function measure() {
     for (const press of names.querySelectorAll('button')) {
       const b = press.getBoundingClientRect();
       const over = b.bottom - place.bottom;
+      // The words too: a nowrap label can spill past a box that stays inside.
+      const words = document.createRange();
+      words.selectNodeContents(press);
+      const w = words.getBoundingClientRect();
+      const aside = Math.max(
+        place.left - Math.min(b.left, w.left),
+        Math.max(b.right, w.right) - place.right,
+      );
       const tile = column.closest('[class*="_tile_"]');
-      if (over > 1)
-        add(tile ? nameOf(tile) : 'a day', `a button is over the hours by ${px(over)}px`);
+      const where = tile ? nameOf(tile) : 'a day';
+      if (over > 1) add(where, `a button is over the hours by ${px(over)}px`);
+      if (aside > 1) add(where, `a button is over the next column by ${px(aside)}px`);
     }
   }
   return { faults, tiles: tiles.length };
