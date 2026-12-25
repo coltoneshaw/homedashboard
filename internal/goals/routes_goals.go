@@ -826,7 +826,8 @@ func changeTargets(shape string, rows []trackRow, in wire.GoalChange) ([]trackRo
 		return nil, kit.Invalid("This goal has no target to change.")
 	}
 	var out []trackRow
-	for _, tr := range rows {
+	for i := range rows {
+		tr := rows[i]
 		if in.TargetMilli != nil {
 			if shape == "level" && turnsAround(tr, *in.TargetMilli) {
 				return nil, kit.Invalid("That would turn the goal around. Close it and add a new one.")
