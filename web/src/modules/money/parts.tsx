@@ -61,7 +61,3 @@ export function ThinBar({
     </Box>
   );
 }
-
-export function Dot({ color }: { color: string }) {
-  return <Box className={pick(classes, 'dot')} style={{ background: color }} />;
-}

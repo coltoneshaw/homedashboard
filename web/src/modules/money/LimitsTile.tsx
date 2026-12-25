@@ -15,7 +15,7 @@ import {
 import { QueryState } from '@/shared/ui/QueryState';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
 import { amountWords } from './amounts';
-import { categoryWords, limitCounts } from './budgetFacts';
+import { categoryWords, limitCounts, limitsSentence } from './budgetFacts';
 import { byAttention } from './budgetWords';
 import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
@@ -107,7 +107,6 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
         const categories = byAttention(data.categories);
         const worst = categories[0];
         if (cols === 1 && worst) return <Worst data={data} worst={worst} />;
-        const { over, close, onTrack } = limitCounts(data.categories);
         // As many whole rows as the tile has room for, packed from the top,
         // and "+N more" opens them all.
         const list = (
@@ -129,10 +128,9 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
         if (rows === 1) return list;
         return (
           <Stack flex={1} gap="xs" mih={0}>
-            <Text
-              size="md"
-              kind="strong"
-            >{`${over} over · ${close} close · ${onTrack} on track`}</Text>
+            <Text size="md" kind="strong">
+              {limitsSentence(data.categories)}
+            </Text>
             {list}
           </Stack>
         );
