@@ -177,6 +177,10 @@ the room it takes and never cuts a word for it.
   inset-inline-start: 0;
   width: var(--mantine-spacing-sm);
   height: var(--mantine-spacing-sm);
+  box-sizing: border-box;
   background: var(--mantine-color-sun-filled);
+
+  /* A ring in the text color, like a person's face: the yellow alone is too pale on a light tile. */
+  border: var(--wall-border-width) solid var(--wall-text);
   border-radius: 50%;
 }
