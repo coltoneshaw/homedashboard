@@ -62,6 +62,11 @@ func init() {
 			INSERT INTO fitness_session_sets (session_id, set_no, lift_order, lift, reps, seconds, tenths, done)
 			VALUES (9201, 1, 1, 'Squat', 5, NULL, 2250, TRUE), (9201, 2, 2, 'Plank', NULL, 60, 0, FALSE)`)
 	})
+	registerRoundTrip("99_fitness_warmup_sets", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenths, is_warmup) VALUES (9002, 1, 'Squat', 2, 5, 450, TRUE)`)
+		foundationExec(ctx, t, db, `INSERT INTO fitness_session_sets (session_id, set_no, lift_order, lift, reps, tenths, is_warmup) VALUES (9201, 3, 1, 'Squat', 5, 450, TRUE)`)
+	})
 	registerRoundTrip("94_fitness_regulars", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		person := `(SELECT id FROM people ORDER BY id LIMIT 1)`

@@ -70,8 +70,9 @@ func nextWeight(planned *regularLift, last *liftSession) (next int, asPlanned bo
 		}
 		return 0, false
 	}
-	used := topWeight(last.Sets)
-	if planned != nil && doneAsPlanned(*planned, last.Sets) {
+	sets := working(last.Sets)
+	used := topWeight(sets)
+	if planned != nil && doneAsPlanned(*planned, sets) {
 		return min(used+planned.StepTenths, mostTenths), true
 	}
 	return used, false
@@ -153,7 +154,7 @@ func listLiftSessions(ctx context.Context, q store.Querier, people []int64, befo
 			SELECT w.person_id, w.id AS workout_id, w.day, s.lift, s.reps, s.seconds, s.tenths, s.lift_order, s.set_no,
 				DENSE_RANK() OVER (PARTITION BY w.person_id, s.lift ORDER BY w.day DESC, w.id DESC) AS recency
 			FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
-			WHERE w.person_id = ANY($1) AND ($2::date IS NULL OR w.day < $2)
+			WHERE w.person_id = ANY($1) AND ($2::date IS NULL OR w.day < $2) AND NOT s.is_warmup
 		) ranked
 		WHERE recency <= $3
 		ORDER BY person_id, day, workout_id, lift, lift_order, set_no`, people, before, keep)
@@ -176,7 +177,7 @@ func listLiftSessionsBetween(ctx context.Context, q store.Querier, personID int6
 	}, `
 		SELECT w.person_id, w.id, w.day, s.lift, s.reps, s.seconds, s.tenths
 		FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
-		WHERE w.person_id = $1 AND w.day >= $2 AND w.day < $3
+		WHERE w.person_id = $1 AND w.day >= $2 AND w.day < $3 AND NOT s.is_warmup
 		ORDER BY w.day, w.id, s.lift, s.lift_order, s.set_no`, personID, from, until)
 	if err != nil {
 		return nil, err
@@ -521,7 +522,7 @@ func (s *Service) nextAfter(ctx context.Context, in *nextAfterInput) (*nextAfter
 			if (st.Reps > 0) == (st.Seconds > 0) {
 				return fail(kit.Invalid(sentenceSet))
 			}
-			entered.Sets = append(entered.Sets, set{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths})
+			entered.Sets = append(entered.Sets, set{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Warmup: st.IsWarmup})
 		}
 		next, asPlanned := nextWeight(plannedLift(regulars, b.PersonID, name), &entered)
 		out.Lifts = append(out.Lifts, wire.FitnessNextAfterLift{Exercise: name, IsAsPlanned: asPlanned, NextTenths: next})

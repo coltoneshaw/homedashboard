@@ -63,6 +63,7 @@ type sessionSet struct {
 	Seconds int
 	Tenths  int
 	Done    bool
+	Warmup  bool
 }
 
 type sessionsInput struct{ kit.ForPerson }
@@ -127,9 +128,9 @@ func (s *Service) startSession(ctx context.Context, in *startSessionInput) (*ses
 		}
 		for _, st := range sets {
 			if err := store.Exec(ctx, tx, "keep fitness session set", `
-				INSERT INTO fitness_session_sets (session_id, set_no, lift_order, lift, reps, seconds, tenths)
-				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7)`,
-				id, st.N, st.order, st.Lift, st.Reps, st.Seconds, st.Tenths); err != nil {
+				INSERT INTO fitness_session_sets (session_id, set_no, lift_order, lift, reps, seconds, tenths, is_warmup)
+				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7, $8)`,
+				id, st.N, st.order, st.Lift, st.Reps, st.Seconds, st.Tenths, st.Warmup); err != nil {
 				return err
 			}
 		}
@@ -174,7 +175,7 @@ func sessionSetsOf(lifts []wire.FitnessLift) ([]plannedSet, error) {
 				return nil, kit.Invalid(sentenceSet)
 			}
 			out = append(out, plannedSet{
-				sessionSet: sessionSet{N: len(out) + 1, Lift: name, Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths},
+				sessionSet: sessionSet{N: len(out) + 1, Lift: name, Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Warmup: st.IsWarmup},
 				order:      i + 1,
 			})
 		}
@@ -199,9 +200,9 @@ func (s *Service) changeSessionSet(ctx context.Context, in *changeSessionSetInpu
 	var out session
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		if err := store.ExecOne(ctx, tx, fmt.Sprintf("change fitness session %d set %d", in.ID, in.N), `
-			UPDATE fitness_session_sets SET reps = NULLIF($3, 0), seconds = NULLIF($4, 0), tenths = $5, done = $6
+			UPDATE fitness_session_sets SET reps = NULLIF($3, 0), seconds = NULLIF($4, 0), tenths = $5, done = $6, is_warmup = $7
 			WHERE session_id = $1 AND set_no = $2`,
-			in.ID, in.N, in.Body.Reps, in.Body.Seconds, in.Body.Tenths, in.Body.Done); err != nil {
+			in.ID, in.N, in.Body.Reps, in.Body.Seconds, in.Body.Tenths, in.Body.Done, in.Body.IsWarmup); err != nil {
 			return err
 		}
 		if err := store.ExecOne(ctx, tx, fmt.Sprintf("touch fitness session %d", in.ID),
@@ -276,7 +277,7 @@ func finishedWorkout(ss session, day dates.Date) newWorkout {
 			n.Lifts = append(n.Lifts, lift{Name: st.Lift})
 		}
 		last := &n.Lifts[len(n.Lifts)-1]
-		last.Sets = append(last.Sets, set{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths})
+		last.Sets = append(last.Sets, set{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Warmup: st.Warmup})
 	}
 	return n
 }
@@ -316,11 +317,11 @@ func scanSession(row store.Row) (session, error) {
 
 func scanSessionSet(row store.Row) (sessionSet, error) {
 	var st sessionSet
-	err := row.Scan(&st.N, &st.Lift, &st.Reps, &st.Seconds, &st.Tenths, &st.Done)
+	err := row.Scan(&st.N, &st.Lift, &st.Reps, &st.Seconds, &st.Tenths, &st.Done, &st.Warmup)
 	return st, err
 }
 
-const sessionSetColumns = `set_no, lift, COALESCE(reps, 0), COALESCE(seconds, 0), tenths, done`
+const sessionSetColumns = `set_no, lift, COALESCE(reps, 0), COALESCE(seconds, 0), tenths, done, is_warmup`
 
 // getSession reads one session and its sets; lock holds its row to the end
 // of the transaction, so two finishes cannot both log it.
@@ -351,7 +352,7 @@ func listSessions(ctx context.Context, q store.Querier) ([]session, error) {
 	}
 	sets, err := store.QueryAll(ctx, q, "list fitness session sets", func(row store.Row) (owned, error) {
 		var o owned
-		err := row.Scan(&o.SessionID, &o.N, &o.Lift, &o.Reps, &o.Seconds, &o.Tenths, &o.Done)
+		err := row.Scan(&o.SessionID, &o.N, &o.Lift, &o.Reps, &o.Seconds, &o.Tenths, &o.Done, &o.Warmup)
 		return o, err
 	}, `SELECT session_id, `+sessionSetColumns+` FROM fitness_session_sets ORDER BY session_id, set_no`)
 	if err != nil {
@@ -377,7 +378,7 @@ func sessionWire(ss session) wire.FitnessSession {
 			out.Lifts = append(out.Lifts, wire.FitnessSessionLift{Name: st.Lift, Sets: []wire.FitnessSessionSet{}})
 			i = len(out.Lifts) - 1
 		}
-		out.Lifts[i].Sets = append(out.Lifts[i].Sets, wire.FitnessSessionSet{N: st.N, Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Done: st.Done})
+		out.Lifts[i].Sets = append(out.Lifts[i].Sets, wire.FitnessSessionSet{N: st.N, Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Done: st.Done, IsWarmup: st.Warmup})
 	}
 	return out
 }
