@@ -634,7 +634,6 @@ describe('Dock and boards a parent made', () => {
 });
 
 const isAfter = (first: Element, second: Element) =>
-  // eslint-disable-next-line no-bitwise -- compareDocumentPosition answers in bit flags
   (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 describe('Dock voice buttons and More', () => {
