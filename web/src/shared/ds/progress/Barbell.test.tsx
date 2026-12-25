@@ -5,9 +5,11 @@ import { NumbersHiddenContext } from '../base/numbersHidden';
 import { Barbell } from './Barbell';
 
 const platesOf = () =>
-  [...screen.getByRole('img').querySelectorAll<HTMLElement>('[style*="--plate-height"]')].map(
-    (plate) => plate.style.getPropertyValue('--plate-height'),
-  );
+  [...screen.getByRole('img').querySelectorAll<SVGGElement>('[data-plate]')].map((plate) => ({
+    weight: plate.dataset['plate'],
+    number: plate.textContent,
+    face: plate.querySelector('rect')?.getAttribute('fill'),
+  }));
 
 describe('Barbell', () => {
   it.each([
@@ -16,58 +18,60 @@ describe('Barbell', () => {
       plates: [45, 10, 5, 2.5],
       bar: 45,
       unit: 'lb',
-      tallest: 45,
       spoken: 'Each side 45, 10, 5 and 2.5 lb on a 45 lb bar',
-      words: '45 · 10 · 5 · 2.5 each side · bar 45',
     },
     {
       name: 'kilograms',
       plates: [20, 1.25],
       bar: 20,
       unit: 'kg',
-      tallest: 20,
       spoken: 'Each side 20 and 1.25 kg on a 20 kg bar',
-      words: '20 · 1.25 each side · bar 20',
     },
     {
       name: 'one plate',
       plates: [25],
       bar: 45,
       unit: 'lb',
-      tallest: 45,
       spoken: 'Each side 25 lb on a 45 lb bar',
-      words: '25 each side · bar 45',
     },
     {
       name: 'the bar alone',
       plates: [],
       bar: 45,
       unit: 'lb',
-      tallest: 45,
       spoken: 'The bar alone, 45 lb',
-      words: 'The bar alone, 45 lb',
     },
-  ])('says and writes what is on it: $name', ({ plates, bar, unit, tallest, spoken, words }) => {
-    renderUi(<Barbell plates={plates} bar={bar} unit={unit} tallest={tallest} />);
+  ])('says what is on it: $name', ({ plates, bar, unit, spoken }) => {
+    renderUi(<Barbell plates={plates} bar={bar} unit={unit} />);
     expect(screen.getByRole('img', { name: spoken })).toBeVisible();
-    expect(screen.getByText(words)).toBeVisible();
   });
 
-  it('draws each side mirrored, heaviest by the collar, as tall as its share', () => {
-    renderUi(<Barbell plates={[45, 25, 2.5]} bar={45} unit="lb" tallest={45} />);
-    // A plate is never shorter than a quarter of the tallest.
-    const mid = `${String((25 / 45) * 100)}%`;
-    expect(platesOf()).toEqual(['25%', mid, '100%', '100%', mid, '25%']);
-  });
+  it.each([
+    { unit: 'lb', plates: [45, 10, 2.5], faces: ['#2f6fde', '#f7f7fa', '#5c5a6b'] },
+    { unit: 'kg', plates: [25, 20, 1.25], faces: ['#e0443a', '#2f6fde', '#c9c7d4'] },
+  ])(
+    'draws one side, each plate painted by weight with its number: $unit',
+    ({ unit, plates, faces }) => {
+      renderUi(<Barbell plates={plates} bar={20} unit={unit} />);
+      expect(platesOf()).toEqual(
+        plates.map((plate, at) => ({
+          weight: String(plate),
+          number: String(plate),
+          face: faces[at],
+        })),
+      );
+      expect(screen.getByText('20 bar')).toBeInTheDocument();
+    },
+  );
 
-  it('keeps the drawing and drops the weights while numbers are hidden', () => {
+  it('keeps the drawing and drops every number while numbers are hidden', () => {
     renderUi(
       <NumbersHiddenContext value>
-        <Barbell plates={[45]} bar={45} unit="lb" tallest={45} />
+        <Barbell plates={[45]} bar={45} unit="lb" />
       </NumbersHiddenContext>,
     );
     expect(screen.getByRole('img', { name: 'A loaded bar' })).toBeVisible();
-    expect(screen.queryByText(/each side/)).not.toBeInTheDocument();
-    expect(platesOf()).toHaveLength(2);
+    expect(platesOf()).toEqual([{ weight: '45', number: '', face: '#2f6fde' }]);
+    expect(screen.queryByText('45 bar')).not.toBeInTheDocument();
   });
 });

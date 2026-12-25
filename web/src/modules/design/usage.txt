@@ -67,7 +67,7 @@
 <Segments total={20} filled={12} label="Read 20 books" />
 
 ### Barbell
-<Barbell plates={[45, 10, 2.5]} bar={45} unit="lb" tallest={45} />
+<Barbell plates={[45, 10, 2.5]} bar={45} unit="lb" />
 
 ### DotLine
 <DotLine values={[{ on: '2026-12-14', value: 235 }, { on: '2026-12-17', value: 240 }, { on: '2026-12-21', value: 245 }]} next={250} format={(value) => `${String(value)} lb`} label="Squat" />
