@@ -408,7 +408,7 @@ func TestEnabledWhenAModuleStartsOff(t *testing.T) {
 
 // TestOnlyTheNamedModulesStartOff holds the list: a module starts off only
 // when it is named here, so a change to what a new household sees is a
-// decision. Speech starts off so the wall never speaks by surprise.
+// decision. Speech and Talk start off so the wall never speaks or listens by surprise.
 func TestOnlyTheNamedModulesStartOff(t *testing.T) {
 	t.Parallel()
 	registry := modules.New(home.Deps{})
@@ -418,7 +418,7 @@ func TestOnlyTheNamedModulesStartOff(t *testing.T) {
 			off = append(off, m.ID)
 		}
 	}
-	if !slices.Equal(off, []string{"speech"}) {
+	if !slices.Equal(off, []string{"speech", "voice"}) {
 		t.Errorf("modules that start off: %v", off)
 	}
 }

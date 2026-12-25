@@ -46,6 +46,7 @@ export const personWidget = defineWidget({
   sizes: ['1x1', '1x2', '2x1'],
   parse: parsePerson,
   useChoices: usePersonChoices,
+  isDrawnWhileChoosing: true,
   Component: PersonTile,
   Preview: PersonPreview,
   emptyState: noTodos,

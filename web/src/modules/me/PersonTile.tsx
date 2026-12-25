@@ -4,7 +4,7 @@ import { OffBoard, useFamily } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Todo } from '@/lib/wire';
 import type { WidgetProperties } from '@/shared/board';
-import { PersonCard, personColours } from '@/shared/ds';
+import { Notice, PersonCard, personColours } from '@/shared/ds';
 import { todoRows } from './api/todoRows';
 import { useTodoList } from './api/useTodoList';
 import { useTodoToggle } from './api/useTodoToggle';
@@ -98,8 +98,10 @@ a parent) adds from the whole list, and opens a task there to change it.
 export function PersonTile({ settings }: WidgetProperties<{ personId: number }>) {
   const list = useTodoList(settings.personId);
   const family = useFamily();
-  // Until the server has named the family, there is nobody to draw.
   const person = family.people.find((candidate) => candidate.id === settings.personId);
+  // Until the server has named the family the tile holds its place.
+  if (family.status === 'loading') return <Notice kind="waiting" title="Loading the family" />;
+  // Someone the server does not list has no card (a family that failed shows the screen's own words).
   if (!person) return null;
   return (
     <QueryState query={list} errorTitle="Could not load to-dos">

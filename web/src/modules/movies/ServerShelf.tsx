@@ -115,15 +115,23 @@ export function HomeShelf() {
 }
 
 /**
+Whether Seerr could not get a film: it is in the coming shelf but not on its
+way.
+*/
+function isNotComing(film: Film): boolean {
+  return film.seerrStatus === 'failed';
+}
+
+/**
 What a queue row says under the title: who asked and where it stands, in
-plain words. A film the system could not get says so; a film a parent turned
-down says so too, wherever the server sent it.
+plain words, each a short phrase. A film the system could not get says so; a
+film a parent turned down says so too, wherever the server sent it.
 */
 function queueLine(film: Film, askedBy: string | undefined): string {
   const who = askedBy ? `${askedBy} asked` : undefined;
   let stands: string;
-  if (film.state === 'declined') stands = 'Not this one.';
-  else if (film.seerrStatus === 'failed') stands = 'Could not get this one.';
+  if (film.state === 'declined') stands = 'a parent said no';
+  else if (isNotComing(film)) stands = 'could not get it';
   else if (film.state === 'coming') stands = 'a parent said yes';
   else stands = ageWords[film.age];
   return who ? `${who} · ${stands}` : stands.charAt(0).toUpperCase() + stands.slice(1);
@@ -178,30 +186,57 @@ export function Queue({
   empty: string;
 }) {
   const query = useShelf(shelf);
-  const { open } = useOpenSheet();
   return (
     <QueryState query={query} errorTitle={`Could not load ${label.toLowerCase()}`}>
-      {(films) =>
-        films.length === 0 ? (
-          <Text tone="quiet">{empty}</Text>
-        ) : (
-          <FitList
-            label={label}
-            noun="films"
-            items={films}
-            keyOf={(film) => String(film.id)}
-            signature={films
-              .map((film) => `${film.id}:${film.state}:${film.seerrStatus ?? ''}`)
-              .join(',')}
-            onMore={() => {
-              open(SHELF, shelf);
-            }}
-          >
-            {(film) => <QueueRow film={film} />}
-          </FitList>
-        )
-      }
+      {(sent) => {
+        // On its way lists only what is coming; what Seerr could not get is
+        // named on its own line under it.
+        const films = shelf === 'coming' ? sent.filter((film) => !isNotComing(film)) : sent;
+        const notComing = shelf === 'coming' ? sent.filter((film) => isNotComing(film)) : [];
+        return (
+          <Stack gap="xs" flex={1} mih={0}>
+            {films.length === 0 ? (
+              <Text tone="quiet">{empty}</Text>
+            ) : (
+              <QueueList shelf={shelf} label={label} films={films} />
+            )}
+            {notComing.length === 0 ? null : (
+              <Text size="sm" tone="quiet" truncate>
+                {`Could not get: ${notComing.map((film) => film.title).join(', ')}`}
+              </Text>
+            )}
+          </Stack>
+        );
+      }}
     </QueryState>
+  );
+}
+
+function QueueList({
+  shelf,
+  label,
+  films,
+}: {
+  shelf: 'waiting' | 'coming';
+  label: string;
+  films: readonly Film[];
+}) {
+  const { open } = useOpenSheet();
+  return (
+    <FitList
+      label={label}
+      noun="films"
+      items={films}
+      keyOf={(film) => String(film.id)}
+      signature={films
+        .map((film) => `${film.id}:${film.state}:${film.seerrStatus ?? ''}`)
+        .join(',')}
+      onMore={() => {
+        open(SHELF, shelf);
+      }}
+    >
+      {(film) => <QueueRow film={film} />}
+    </FitList>
   );
 }
 

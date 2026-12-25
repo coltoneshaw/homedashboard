@@ -9,7 +9,7 @@ import { refuse } from '@/test/stubApi';
 import { idlePhotos, personList, session } from '@/test/wireFixtures';
 import { defineModule } from './module';
 import { HereHost } from './HereHost';
-import { IdleHost } from './idle/IdleHost';
+import { IdleSeat } from './idle/IdleSeat';
 import { ParentPlace } from './ParentPlace';
 import { unsavedLimitSeconds } from './useIdle';
 import { leaveAgainMs, touchLeaveMs } from './leaving';
@@ -17,6 +17,8 @@ import { leaveAgainMs, touchLeaveMs } from './leaving';
 // A test about time: fake timers, moved by hand.
 const SECOND = 1000;
 const PIN_IDLE = 300;
+// The session fixture's idle seconds on Today.
+const WALL_IDLE = 90;
 const ALEX = 1;
 
 function Console() {
@@ -56,7 +58,7 @@ function Today() {
   return (
     <>
       <Text>Today</Text>
-      <IdleHost />
+      <IdleSeat />
       <HereHost />
     </>
   );
@@ -269,8 +271,12 @@ describe('unsaved text in Admin on a wall', () => {
     expect(idle()).toBeNull();
     await wait(unsavedLimitSeconds - PIN_IDLE - 10);
     expect(server.log).toEqual(['left']);
-    expect(idle()).not.toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Key' })).toBeNull();
+    // The sign-out answers at once here, so Today is under the wall before the
+    // photos' own timer (due the same second) runs, and it waits Today's seconds
+    // again. A real server answers after that timer has run.
+    await wait(WALL_IDLE);
+    expect(idle()).not.toBeNull();
   });
 
   it('lets go when the form closes', async () => {

@@ -70,6 +70,35 @@ func WithLogLines(ctx context.Context, module string) (with context.Context, lin
 	}
 }
 
+// AddSaid runs a saying's own Add (home.Sayable) for Talk and nobody else: a
+// source test fails on a call from any package but internal/voice. It exists
+// so what Add logs is the saying's module's, named by the registry on the
+// Saying and never by a caller, and so those lines are the write's only if the
+// Add succeeds. The lines go in a copy, and are merged into the write's own
+// lines when Add returns without an error; an Add that logged and then failed
+// leaves no entry, though the write itself (Talk's confirm) answers 200 with a
+// result for each item. It is not a way for a module to act as another one:
+// the ErrNotYours guard of Show and Forget reads the module from the same
+// value, which is why nothing else may swap it.
+func AddSaid(ctx context.Context, say home.Saying, fields map[string]string) (summary string, err error) {
+	parent, ok := ctx.Value(logLinesKey{}).(*logLines)
+	if !ok {
+		return say.Add(ctx, fields)
+	}
+	own := &logLines{module: say.Module}
+	summary, err = say.Add(context.WithValue(ctx, logLinesKey{}, own), fields)
+	if err != nil {
+		return "", err
+	}
+	own.mu.Lock()
+	lines := own.entries
+	own.mu.Unlock()
+	parent.mu.Lock()
+	defer parent.mu.Unlock()
+	parent.entries = append(parent.entries, lines...)
+	return summary, nil
+}
+
 // Logs adds an entry to a person's log for this write. The platform writes
 // it when the write answers without an error, and not otherwise, so a
 // refused or failed write logs nothing. Who did it is whoever is signed in

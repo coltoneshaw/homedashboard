@@ -135,7 +135,8 @@ describe('the Friday tile at each size', () => {
     // and who picked it drops.
     { size: '2x1', level: 3, isPickerNamed: false },
     { size: '2x2', level: 2, isPickerNamed: true },
-    { size: '1x2', level: 2, isPickerNamed: true },
+    { size: '1x2', level: 3, isPickerNamed: true },
+    { size: '3x2', level: 2, isPickerNamed: true },
   ])('at $size', async ({ size, level, isPickerNamed }) => {
     atSize(size);
     const title = 'A Very Long Film Title That Goes On Past Two Lines';

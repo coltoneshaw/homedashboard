@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { HereHost } from './HereHost';
-import { IdleHost } from './idle/IdleHost';
+import { IdleSeat } from './idle/IdleSeat';
 import { LockHost } from './LockHost';
 import { ParentOnly } from './ParentOnly';
 import { StayContext } from './useIdle';
@@ -63,7 +63,7 @@ export function ShellRules() {
   return (
     <>
       <LockHost />
-      {isEnrolled && isWall ? <IdleHost /> : null}
+      {isEnrolled && isWall ? <IdleSeat /> : null}
       {isEnrolled ? <HereHost /> : null}
     </>
   );

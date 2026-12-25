@@ -181,9 +181,20 @@ type groceryOutput struct {
 }
 
 func (s *Service) addGrocery(ctx context.Context, in *addGroceryInput) (*groceryOutput, error) {
-	g, milli, err := s.checkedGrocery(&in.Body)
+	out, err := s.addToList(ctx, &in.Body)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return out, nil
+}
+
+// addToList is the add the endpoint and a typed sentence (Talk) share: the
+// checks, the merge of one already open, the full list's 409 and who added it.
+// Its errors are not yet kit.Fail'd; each caller answers its own way.
+func (s *Service) addToList(ctx context.Context, body *wire.AddMealGrocery) (*groceryOutput, error) {
+	g, milli, err := s.checkedGrocery(body)
+	if err != nil {
+		return nil, err
 	}
 	if actor, ok := kit.Actor(ctx); ok {
 		g.AddedBy = &actor
@@ -200,7 +211,7 @@ func (s *Service) addGrocery(ctx context.Context, in *addGroceryInput) (*grocery
 	}
 	err = kit.When(err, store.ErrConflict, "That is already on the list.")
 	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
+		return nil, err
 	}
 	return out, nil
 }
