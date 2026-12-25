@@ -18,6 +18,10 @@
 //   --sizes 1440x900,390x844  override the other whole windows
 //   --pages /today,/money   override the pages (skips the GET /modules walk)
 //   --strict               exit 1 if any fault is found
+//   --page-limit 120       seconds one page (or one setup step) may take
+//   --run-limit 45         minutes the whole run may take
+// A page or run that goes over its limit ends the run at once: it says which
+// page it stopped on and exits 3, whatever the browser is doing.
 //
 // How each fault is told:
 //  1. overlap: two tiles' boxes intersect by more than 2px each way, and
@@ -117,6 +121,38 @@ const code = opt('code', 'ENROLL_CODE', '');
 const pin = opt('pin', 'LAYOUT_PIN', '1234');
 const outDir = opt('out', 'LAYOUT_OUT', 'layout-report');
 const strict = flags.get('strict') === 'true';
+
+// The limits are kept by a timer of this process, so they hold even when the
+// browser or a call into it never answers (a page stuck in a loop, a close that
+// never returns). Nothing the browser does can stop the timer.
+const PAGE_LIMIT_MS = Number(opt('page-limit', 'LAYOUT_PAGE_LIMIT', '120')) * 1000;
+const RUN_LIMIT_MS = Number(opt('run-limit', 'LAYOUT_RUN_LIMIT', '45')) * 60_000;
+const startedAt = Date.now();
+let current = 'setup';
+let currentSince = startedAt;
+/**
+Says which page the run is on (and prints it), and starts that page's clock.
+*/
+function at(label) {
+  current = label;
+  currentSince = Date.now();
+  console.error(label);
+}
+function stopRun(why) {
+  console.error(`\nSTOPPED on "${current}": ${why}. The report was not written.`);
+  process.exit(3);
+}
+const clock = setInterval(() => {
+  const now = Date.now();
+  if (now - currentSince > PAGE_LIMIT_MS) {
+    stopRun(`no answer after ${String(PAGE_LIMIT_MS / 1000)} s on that page`);
+  }
+  if (now - startedAt > RUN_LIMIT_MS) {
+    stopRun(`the run went over ${String(RUN_LIMIT_MS / 60_000)} minutes`);
+  }
+}, 1000);
+// It never keeps a finished run from ending.
+clock.unref();
 
 /**
 Runs a script in the page, and gives up on it after a minute: a page that
@@ -424,7 +460,9 @@ async function pagesFor(request) {
   return [...out];
 }
 
+at('starting the browser');
 const browser = await chromium.launch();
+at('checking the report itself');
 
 // The report checks itself before it measures anything: a clamp marked
 // whole-on-tap counts as cut outside something pressable and is left out
@@ -537,6 +575,7 @@ const browser = await chromium.launch();
 }
 try {
   const seedContext = await browser.newContext();
+  at('enrolling');
   const enrolled = await seedContext.request.post(`${base}/api/v1/session/device`, {
     data: { token: code },
   });
@@ -551,6 +590,7 @@ try {
       storageState: state,
       viewport: { width: 1920, height: 1080 },
     });
+    at('listing the Admin sections');
     const page = await probe.newPage();
     await page.goto(`${base}/admin/people`, { waitUntil: 'networkidle' });
     const sections = await page.$$eval('a[href^="/admin/"]', (links) =>
@@ -573,7 +613,7 @@ try {
     const page = await context.newPage();
     for (const path of pages) {
       try {
-        console.error(`${String(width)} ${path}`);
+        at(`${String(width)} ${path}`);
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
         await page.waitForTimeout(1000);
         await mustRender(page);
@@ -605,6 +645,7 @@ try {
       const shortPage = await short.newPage();
       for (const path of pages) {
         try {
+          at(`${String(width)} height ${String(height)} ${path}`);
           await shortPage.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
           await shortPage.waitForTimeout(300);
           await mustRender(shortPage);
@@ -630,7 +671,7 @@ try {
     const page = await context.newPage();
     for (const path of pages) {
       try {
-        console.error(`${String(width)}x${String(height)} ${path}`);
+        at(`${String(width)}x${String(height)} ${path}`);
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
         await page.waitForTimeout(1000);
         await mustRender(page);
@@ -660,6 +701,7 @@ try {
     await context.close();
   }
 } finally {
+  at('closing the browser');
   await browser.close();
 }
 
