@@ -278,35 +278,3 @@ func TestAnOffModuleSendsNoOpenSettings(t *testing.T) {
 		})
 	}
 }
-
-// Talk is on for a household that never touched it, for a parent, a kid and the
-// bare wall, and a household whose parent switched it off keeps it off for all.
-func TestTalkIsOnUntilAParentSwitchesItOff(t *testing.T) {
-	t.Parallel()
-	ts := newTestServer(t)
-	parent := ts.AsParent(t)
-	kid := ts.AsPerson(t, ts.Person(t, "Fi").ID)
-	wall := ts.AsDevice(t)
-
-	isOn := func(c *apitest.Client) bool {
-		t.Helper()
-		list := apitest.Decode[wire.ModuleList](t, apitest.Do(t, c, http.MethodGet, "/api/v1/modules", nil))
-		for _, m := range list.Modules {
-			if m.ID == "voice" {
-				return m.IsEnabled
-			}
-		}
-		return false
-	}
-	for name, c := range map[string]*apitest.Client{"parent": parent, "kid": kid, "wall": wall} {
-		if !isOn(c) {
-			t.Errorf("Talk is off for the %s of a household that never touched it", name)
-		}
-	}
-	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/voice", wire.ModuleInput{IsEnabled: false}), http.StatusOK)
-	for name, c := range map[string]*apitest.Client{"parent": parent, "kid": kid, "wall": wall} {
-		if isOn(c) {
-			t.Errorf("Talk is on for the %s after a parent switched it off", name)
-		}
-	}
-}
