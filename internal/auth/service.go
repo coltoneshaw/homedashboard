@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/clock"
@@ -77,8 +78,8 @@ type Service struct {
 	clk clock.Clock
 	log *slog.Logger
 	cfg Config
-	// setup is the live setup code, in memory only.
-	setup *setupState
+	// setupTicked is whether this copy has run the setup tick yet.
+	setupTicked atomic.Bool
 	// gate queues PIN guesses per device in this copy (holdGuess).
 	gate *pinGate
 
@@ -86,6 +87,9 @@ type Service struct {
 	// just before it hashes a guess (SetupFinish calls it with 0). Nil in the product; only export_test.go
 	// sets it.
 	beforeHash func(deviceID int64)
+	// afterScreenCheck is a test seam: SetupFinish's new-parent path calls it
+	// between its look for a screen and its look at the PIN. Nil in the product.
+	afterScreenCheck func()
 	// guessLockFails is a test seam: when set and it returns an error, the
 	// PIN guess lock cannot be taken. Nil in the product.
 	guessLockFails func() error
@@ -110,7 +114,7 @@ func New(db *store.DB, clk clock.Clock, log *slog.Logger, cfg Config) *Service {
 	if cfg.Params == (Params{}) {
 		cfg.Params = DefaultParams
 	}
-	return &Service{db: db, clk: clk, log: log, cfg: cfg, setup: newSetupState(), gate: newPinGate()}
+	return &Service{db: db, clk: clk, log: log, cfg: cfg, gate: newPinGate()}
 }
 
 // PinIdleTimeout is how long a PIN session lasts without input.
