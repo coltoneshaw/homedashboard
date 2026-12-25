@@ -35,7 +35,7 @@ func yearOf(g *scoredGoal, t *scoredTrack, today dates.Date) *wire.GoalYear {
 	}
 	outcomes := map[dates.Date]score.Outcome{}
 	if from, last := later(monday.AddDays(-364), g.row.StartOn), today.AddDays(-1); !last.Before(from) {
-		for _, st := range score.Within(g.def, t.trk, g.kSteps, t.kEntries, nil, t.allSkips(), from, last) {
+		for _, st := range score.Within(g.def, t.trk, g.kSteps, t.kEntries, t.kRevs, t.allSkips(), from, last) {
 			for _, m := range st.Marks {
 				outcomes[m.From] = m.Outcome
 			}

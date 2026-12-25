@@ -75,6 +75,21 @@ func init() {
 			SELECT e.goal_id, e.track_id, e.on_date, 1000, $1, e.id, $1, $1
 			FROM goal_entries e WHERE e.origin = 'source'`, at)
 	})
+	// 00105_goal_revisions.sql: a target, a floor and a rhythm that were
+	// replaced, so the Down runs with every field. Named 99 so that it runs
+	// after 34_goals, whose rows it needs: seeders run in order of name.
+	registerRoundTrip("99_goal_revisions", func(ctx context.Context, t *testing.T, db *store.DB) {
+		at := foundationAt
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_revisions (goal_id, track_id, effective_on, field, old_milli, old_is_empty, created_at)
+			SELECT tr.goal_id, tr.id, '2026-12-21', 'target_milli', 5000, false, $1 FROM goal_tracks tr LIMIT 1`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_revisions (goal_id, track_id, effective_on, field, old_milli, old_is_empty, created_at)
+			SELECT tr.goal_id, tr.id, '2026-12-21', 'floor_milli', NULL, true, $1 FROM goal_tracks tr LIMIT 1`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_revisions (goal_id, effective_on, field, old_text, created_at)
+			SELECT g.id, '2026-12-28', 'rhythm', 'week', $1 FROM goals g LIMIT 1`, at)
+	})
 	// 00091_goal_skips.sql: a parent's skip of one week for one person, one
 	// for everyone, and a paused gap, so the Down runs with every kind.
 	registerRoundTrip("91_goal_skips", func(ctx context.Context, t *testing.T, db *store.DB) {
