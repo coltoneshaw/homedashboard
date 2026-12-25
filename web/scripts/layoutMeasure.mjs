@@ -318,6 +318,8 @@ export function measure() {
       if (!el.textContent || !el.textContent.trim()) continue;
       // Text for a screen reader is a box one pixel across on purpose.
       if (el.clientWidth <= 1 && el.clientHeight <= 1) continue;
+      // Hidden on purpose: clipped away to nothing (a screen reader still reads it).
+      if (getComputedStyle(el).clipPath === 'inset(50%)') continue;
       if (el.children.length > 0 && !el.matches('button, a, [role="button"]')) continue;
       const s = style(el);
       const clips = /(hidden|clip)/.test(s.overflowX + s.overflowY);
