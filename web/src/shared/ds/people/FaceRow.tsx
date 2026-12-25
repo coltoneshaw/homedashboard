@@ -10,7 +10,7 @@ Whose something is: each person's small face, in one row that never wraps.
 */
 export function FaceRow({ people }: FaceRowProperties) {
   return (
-    <Group gap="xs" wrap="nowrap" flex="0 0 auto">
+    <Group gap="xs" wrap="nowrap">
       {people.map((person) => (
         <PersonAvatar key={person.id} name={person.name} color={person.color} size="sm" />
       ))}
