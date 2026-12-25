@@ -754,6 +754,41 @@ func runningDays(g *scoredGoal, f score.Facts) (from, to dates.Date, ok bool) {
 	return from, to, true
 }
 
+// next is the target a change has set that the window under way is not yet
+// judged by, in words with the day it starts: "6 miles from next week". Empty
+// when no change waits, or the target set is the one in force.
+func (w wording) next(g *scoredGoal, t *scoredTrack) string {
+	if t.row.TargetMilli == nil {
+		return ""
+	}
+	var on dates.Date
+	for _, r := range t.kRevs {
+		if r.Field == score.FieldTarget && r.EffectiveOn.After(g.asOf) && (on.IsZero() || r.EffectiveOn.Before(on)) {
+			on = r.EffectiveOn
+		}
+	}
+	if on.IsZero() {
+		return ""
+	}
+	to := *t.row.TargetMilli
+	text := strings.TrimSpace(w.say("{of} {unit}", map[string]string{"{of}": w.amount(to)}, map[string]quantity.Quantity{"{of}": to}))
+	return text + " from " + fromWords(g.def, on, g.asOf)
+}
+
+// fromWords is the day a change starts, as it reads after "from": "tomorrow",
+// "next week", or the day itself when the goal has no window.
+func fromWords(d score.Definition, on, today dates.Date) string {
+	if on == today.AddDays(1) {
+		return "tomorrow"
+	}
+	switch window := windowWord(d); window {
+	case "week", "month", "quarter", "year":
+		return "next " + window
+	default:
+		return on.Month.String()[:3] + " " + strconv.Itoa(on.Day)
+	}
+}
+
 // amountsOf is a track's numbers as they stand; nil for a list and a date.
 func amountsOf(g *scoredGoal, t *scoredTrack, f score.Facts, w wording) *wire.GoalAmounts {
 	switch g.def.Shape {
@@ -767,6 +802,7 @@ func amountsOf(g *scoredGoal, t *scoredTrack, f score.Facts, w wording) *wire.Go
 				out.TargetMilli = kit.Ptr(t.row.TargetMilli.Reveal())
 			}
 			out.RemainingMilli = kit.Ptr(max(f.Of-f.Done, 0).Reveal())
+			out.Next = w.next(g, t)
 		}
 		return out
 	case score.ShapeLevel:
@@ -780,6 +816,7 @@ func amountsOf(g *scoredGoal, t *scoredTrack, f score.Facts, w wording) *wire.Go
 		if f.HasTarget && t.row.TargetMilli != nil {
 			out.TargetMilli = kit.Ptr(t.row.TargetMilli.Reveal())
 			out.RemainingMilli = kit.Ptr(max(f.Of-f.Done, 0).Reveal())
+			out.Next = w.next(g, t)
 		}
 		if t.row.FloorMilli != nil {
 			out.FloorMilli = kit.Ptr(t.row.FloorMilli.Reveal())

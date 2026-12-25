@@ -59,6 +59,8 @@ function rowOf(goal: Goal): GoalRow {
   return {
     ...blankNewGoal,
     isNew: false,
+    // Admin does not change a target.
+    hasTarget: false,
     id: String(goal.id),
     title: goal.title,
     container: String(goal.containerId),

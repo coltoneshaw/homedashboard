@@ -19,6 +19,10 @@ export interface NewGoalDraft {
   */
   target: string;
   /**
+  Whether a goal that is there has a target to change. A new goal always may.
+  */
+  hasTarget: boolean;
+  /**
   Where a reading starts, as typed; optional.
   */
   start: string;
@@ -40,6 +44,7 @@ export const blankNewGoal: NewGoalDraft = {
   period: '',
   pace: '',
   target: '',
+  hasTarget: true,
   start: '',
   unit: '',
   steps: '',
@@ -179,6 +184,7 @@ function inItsUnit(
 function fieldsOf(types: readonly GoalType[]): FormField<NewGoalDraft>[] {
   const typeOf = (draft: NewGoalDraft) => types.find((each) => each.key === draft.kind);
   const isPaced = (draft: NewGoalDraft) => draft.isNew && isNumberGoal(typeOf(draft));
+  const hasTarget = (draft: NewGoalDraft) => isNumberGoal(typeOf(draft)) && draft.hasTarget;
   return [
     {
       kind: 'select',
@@ -217,7 +223,7 @@ function fieldsOf(types: readonly GoalType[]): FormField<NewGoalDraft>[] {
       isRequired: true,
       pattern: /^\d+(\.\d+)?$/,
       patternError: 'Write a number, like 12',
-      isShown: (draft) => isPaced(draft) && isShown(draft),
+      isShown: (draft) => hasTarget(draft) && isShown(draft),
     })),
     ...inItsUnit(types, 'Starts at', (isShown) => ({
       kind: 'text',
