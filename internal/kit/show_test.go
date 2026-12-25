@@ -472,3 +472,55 @@ func TestALockWinsWhereverItSits(t *testing.T) {
 		t.Fatal("the wall was shown a thing under a locked root")
 	}
 }
+
+// A module reads the chain of a thing from its own tree before the
+// transaction that makes it, so what is in the chain may have changed by the
+// time Show runs: a container opened to everyone, or moved. For a thing made
+// ParentsOnly or LockedToParents that changes nothing: the rule is written on
+// the thing itself, whatever the chain, and is nearer than anything above.
+// Opening the container before Show, after it, or both, never shows the thing
+// to a kid or the wall.
+func TestShowHoldsWhenWhatItIsInIsOpenedMeanwhile(t *testing.T) {
+	t.Parallel()
+	for _, audience := range []struct {
+		name string
+		a    kit.Audience
+	}{{"parents only", kit.ParentsOnly()}, {"locked to parents", kit.LockedToParents()}} {
+		for _, order := range []string{"opened before Show", "opened after Show", "opened both sides"} {
+			t.Run(audience.name+", "+order, func(t *testing.T) {
+				t.Parallel()
+				db := storetest.Open(t)
+				kid := newPerson(t, db, "Wren", "#9ec9ff", auth.RoleKid, true)
+				ctx := aWriteOf(t, "goals")
+				open := func(thing string) {
+					t.Helper()
+					if err := db.VisibilityPut(t.Context(), store.VisibilityRule{Thing: thing, Audience: store.AudienceEveryone}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if order != "opened after Show" {
+					open("goals.container.1")
+				}
+				// A chain naming a container the thing is no longer in is no
+				// different: the rule goes on the thing.
+				if err := showIn(ctx, db, audience.a, "goals.goal.1", "goals.container.9"); err != nil {
+					t.Fatal(err)
+				}
+				if order != "opened before Show" {
+					open("goals.container.1")
+				}
+				for name, viewer := range map[string]auth.Principal{
+					"a kid": {Kind: auth.KindPIN, Role: auth.RoleKid, PersonID: kid}, "the wall": theWall,
+				} {
+					sight, err := kit.SeesAs(t.Context(), db, viewer)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if sight.Can(true, "goals.goal.1", "goals.container.1") || sight.Can(true, "goals.goal.1", "goals.container.9") {
+						t.Errorf("%s was shown the thing", name)
+					}
+				}
+			})
+		}
+	}
+}

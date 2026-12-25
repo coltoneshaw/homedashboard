@@ -88,11 +88,12 @@ func TestNotices(t *testing.T) {
 		t.Fatalf("refused notices published %v", got)
 	}
 
-	// Down by id, and down by what it is about.
+	// Down by id, and down by what it is about. A notice about a person also
+	// goes in their log, which is told as it is when one is raised.
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, "/api/v1/notices/"+itoa(mine.ID), nil), http.StatusNoContent)
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, "/api/v1/notices/"+itoa(mine.ID), nil), http.StatusNotFound)
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, "/api/v1/notices?type=house.doorbell&subject=front", nil), http.StatusNoContent)
-	if got := events(); !slices.Equal(got, []string{"notice.cleared: notices", "notice.cleared: notices"}) {
+	if got := events(); !slices.Equal(got, []string{"notice.cleared: notices", "log.added: log", "notice.cleared: notices"}) {
 		t.Fatalf("events for clearing: %v", got)
 	}
 	// Nothing up is not an error, and tells nobody.

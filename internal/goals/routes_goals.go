@@ -161,6 +161,7 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 		err = kit.When(err, store.ErrReferenced, "That person or container is not there.")
 		return wire.GoalDetail{}, fmt.Errorf("goals: make goal: %w", err)
 	}
+	s.logMade(ctx, &row)
 	if src != nil {
 		// The goal is made whatever the module answers; the job reads it again.
 		if _, err := s.readSource(ctx, src.ID, offer, false); err != nil {
@@ -853,4 +854,16 @@ func (s *Service) setStep(ctx context.Context, goalID, stepID int64, done bool) 
 		return wire.GoalDetail{}, err
 	}
 	return s.detailOf(ctx, goalID)
+}
+
+// logMade puts a new goal in the log of each person it is for, unless they
+// made it themselves: being given a goal is news to them, as a to-do is.
+func (s *Service) logMade(ctx context.Context, made *madeGoal) {
+	actor, _ := kit.Actor(ctx)
+	for i := range made.People {
+		if made.People[i].PersonID == actor {
+			continue
+		}
+		kit.Logs(ctx, madeLine(made.Goal.ID, made.Goal.SeriesID, made.Goal.Title, made.People[i].PersonID))
+	}
 }
