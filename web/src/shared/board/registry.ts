@@ -16,6 +16,10 @@ export interface Registry {
   nav: readonly DockItem[];
   widgets: readonly Widget[];
   sheets: readonly Sheet[];
+  /**
+  The sheet the dock's Talk to me opens: what the module that offers talk names, if one is on.
+  */
+  talk: string | undefined;
   metrics: readonly MetricSource[];
   goalOffers: readonly GoalOfferUi[];
   goalTemplates: readonly GoalTemplate[];
@@ -102,6 +106,14 @@ export function createRegistry(
     if (sheetIds.has(sheet.id)) throw new Error(`Two sheets are called "${sheet.id}"`);
     sheetIds.add(sheet.id);
   }
+  const talking = modules.flatMap((module) => (module.talk === undefined ? [] : [module]));
+  if (talking.length > 1) {
+    throw new Error(`Two modules offer talk: ${talking.map((module) => module.id).join(', ')}`);
+  }
+  const talk = talking[0]?.talk;
+  if (talk !== undefined && !sheetIds.has(talk)) {
+    throw new Error(`The talk sheet "${talk}" is not a sheet of its module`);
+  }
   const goalOffers = modules.flatMap((module) => module.goalOffers ?? []);
   const offerTypes = new Set<string>();
   for (const offer of goalOffers) {
@@ -122,6 +134,7 @@ export function createRegistry(
     nav: modules.flatMap((module) => (module.nav ? [module.nav] : [])),
     widgets,
     sheets,
+    talk,
     metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),
     goalOffers,
     goalTemplates,

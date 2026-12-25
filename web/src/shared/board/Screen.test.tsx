@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useLocation } from 'react-router';
 import { IconHome } from '@tabler/icons-react';
 import { lockAudio } from '@/shared/sounds';
 import { PageBar } from '@/shared/ds';
@@ -8,6 +9,7 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import { moduleList, personList, sounds } from '@/test/wireFixtures';
 import type { Notice } from '@/lib/wire';
 import { defineModule } from './module';
+import { defineSheet } from './sheet';
 import { Screen } from './Screen';
 
 const notice = {
@@ -246,5 +248,60 @@ describe('Screen and its header', () => {
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label') ?? button.textContent);
     expect(names.length).toBe(new Set(names).size);
+  });
+});
+
+function Where() {
+  return <p>{`at ${useLocation().search}`}</p>;
+}
+
+describe('Screen and Talk', () => {
+  const voice = defineModule({
+    id: 'voice',
+    name: 'Talk',
+    talk: 'voice.talk',
+    sheets: [defineSheet({ id: 'voice.talk', Component: () => null })],
+  });
+  const listed = {
+    id: 'voice',
+    name: 'Talk',
+    about: '',
+    isEnabled: true,
+    isCore: false,
+    pages: [],
+  };
+
+  it('draws Talk to me when the server lists the voice module, and it opens the Talk sheet', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /modules': () => moduleList({ modules: [listed] }),
+      'GET /notices': () => ({ notices: [] }),
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <Where />
+      </Screen>,
+      { route: '/today', modules: [voice], isServerless: false },
+    );
+    const talks = await screen.findAllByRole('button', { name: 'Talk to me' });
+    await userEvent.click(talks[0] ?? document.body);
+    expect(await screen.findByText('at ?sheet=voice.talk&subject=')).toBeInTheDocument();
+  });
+
+  it('draws no Talk to me while the voice module is off', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /modules': () => moduleList({ modules: [{ ...listed, isEnabled: false }] }),
+      'GET /notices': () => ({ notices: [] }),
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <Where />
+      </Screen>,
+      { route: '/today', modules: [voice], isServerless: false },
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Talk to me' })).toBeNull();
+    });
   });
 });
