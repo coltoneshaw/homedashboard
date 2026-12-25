@@ -43,7 +43,7 @@ const HOST = defineModule({
   ],
 });
 
-const AT = '/?sheet=voice.talk&subject=1';
+const AT = '/?sheet=voice.type&subject=1';
 
 const proposal: VoiceProposal = {
   items: [

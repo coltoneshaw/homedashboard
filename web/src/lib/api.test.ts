@@ -24,6 +24,22 @@ describe('api', () => {
     });
   });
 
+  it('sends a Blob unchanged with its own content type', async () => {
+    const sent = vi.fn<(init: RequestInit | undefined) => void>();
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+      sent(init);
+      return Promise.resolve(
+        Response.json({ heard: '', items: [], unclear: [] }),
+      );
+    });
+    const recording = new Blob(['x'], { type: 'audio/wav' });
+    await api('POST /voice/listen', { body: recording });
+    const init = sent.mock.calls[0]?.[0];
+    expect(init?.body).toBe(recording);
+    expect(new Headers(init?.headers).get('Content-Type')).toBe('audio/wav');
+    vi.unstubAllGlobals();
+  });
+
   it('returns the decoded body', async () => {
     stubApi({ 'GET /health': () => health({ status: 'ok' }) });
     await expect(api('GET /health')).resolves.toMatchObject({ status: 'ok' });

@@ -1,0 +1,27 @@
+.dome {
+  display: grid;
+  place-items: center;
+  width: min(14rem, 60vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--mantine-color-default-hover);
+}
+
+.swell {
+  width: 60%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--mantine-primary-color-filled);
+  opacity: 0.85;
+  transition: transform 80ms linear;
+}
+
+.dome[data-on='false'] .swell {
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swell {
+    transition: none;
+  }
+}
