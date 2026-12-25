@@ -256,19 +256,19 @@ function Where() {
 
 describe('Screen and Talk', () => {
   const voice = defineModule({ id: 'voice', name: 'Talk' });
-  const listing = (id: string) => ({
-    id,
-    name: id,
+  const listed = {
+    id: 'voice',
+    name: 'Talk',
     about: '',
     isEnabled: true,
     isCore: false,
     pages: [],
-  });
+  };
 
   it('draws Talk to me when the server lists the voice module, and it opens the Talk sheet', async () => {
     stubApi({
       'GET /people': () => personList(),
-      'GET /modules': () => moduleList({ modules: [listing('voice')] }),
+      'GET /modules': () => moduleList({ modules: [listed] }),
       'GET /notices': () => ({ notices: [] }),
     });
     renderUi(
@@ -277,15 +277,15 @@ describe('Screen and Talk', () => {
       </Screen>,
       { route: '/today', modules: [voice], isServerless: false },
     );
-    const [talk] = await screen.findAllByRole('button', { name: 'Talk to me' });
-    await userEvent.click(talk!);
+    const talks = await screen.findAllByRole('button', { name: 'Talk to me' });
+    await userEvent.click(talks[0] ?? document.body);
     expect(await screen.findByText('at ?sheet=voice.talk&subject=')).toBeInTheDocument();
   });
 
   it('draws no Talk to me while the voice module is off', async () => {
     stubApi({
       'GET /people': () => personList(),
-      'GET /modules': () => moduleList({ modules: [{ ...listing('voice'), isEnabled: false }] }),
+      'GET /modules': () => moduleList({ modules: [{ ...listed, isEnabled: false }] }),
       'GET /notices': () => ({ notices: [] }),
     });
     renderUi(
