@@ -32,7 +32,6 @@ function setup(answer: () => Promise<string>) {
 
 function later() {
   const handles: { release?: (value: string) => void; fail?: (error: Error) => void } = {};
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
   const promise = new Promise<string>((resolve, reject) => {
     handles.release = resolve;
     handles.fail = reject;
