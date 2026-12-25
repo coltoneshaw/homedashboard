@@ -174,6 +174,17 @@ describe('the family dot', () => {
   });
 });
 
+describe('money in and out', () => {
+  // flowColour: in is the theme's active green, out the coral. They sit far
+  // apart on the color wheel in every preset and scheme; each box keeps its
+  // outline, so they read without color too.
+  it.each(
+    checked.flatMap((preset) => (['light', 'dark'] as const).map((scheme) => ({ preset, scheme }))),
+  )('$preset.name: in and out say different things in $scheme', ({ preset, scheme }) => {
+    expect(apart(preset.active[ACTIVE_SHADE[scheme]], coral[6])).toBeGreaterThanOrEqual(APART);
+  });
+});
+
 /*
 Words in the attention tone, on every surface a Text can sit on: the page and
 a card in each scheme, the yellow tile, a person's tile color, and the dark
