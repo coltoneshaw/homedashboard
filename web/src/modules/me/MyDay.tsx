@@ -110,13 +110,17 @@ export function MyDay({ personId, isBig }: { personId: number; isBig: boolean })
       {(day) => {
         const slots = slotsOf(day.items, day.date, now.timezone);
         const next = nextOf(slots, now.minutes);
+        // The list cuts from its end, so what is over comes off the front: what is next stays in view.
+        const ahead = slots.filter((slot) => stateOf(slot, now.minutes) !== 'past');
+        const shown = ahead.length > 0 ? ahead : slots;
+        const earlier = slots.length - shown.length;
         return (
           <>
             <FitList
               label="My day"
               noun="things today"
               singular="thing today"
-              items={slots}
+              items={shown}
               keyOf={(slot) => slot.item.id}
               onMore={() => {
                 open(SHEETS.calendar);
@@ -124,6 +128,9 @@ export function MyDay({ personId, isBig }: { personId: number; isBig: boolean })
             >
               {(slot) => <Row slot={slot} now={now.minutes} isNext={slot === next} isBig={isBig} />}
             </FitList>
+            {earlier > 0 ? (
+              <Text tone="quiet" flex="none">{`${String(earlier)} earlier`}</Text>
+            ) : null}
             <MoreForParentsLine isMore={day.isMoreForParents} />
           </>
         );
