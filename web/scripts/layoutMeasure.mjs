@@ -154,15 +154,14 @@ export function measure() {
       !fitted &&
       (style(n).maskImage !== 'none' ||
         Boolean(style(n).webkitMaskImage && style(n).webkitMaskImage !== 'none'));
-    // A "+N more" beside the part, in the same frame, counts too: the part clips, the line is
-    // drawn outside it so it is never cut (Everyone's day: Earlier and Later).
+    // A control that names the part (aria-controls) and shows whole beside it counts too: the
+    // part clips, the line is drawn outside it so it is never cut (Everyone's day: Earlier and
+    // Later). Only a control that names THIS part: any other "+N more" says nothing about it.
     const isCountedBeside = (n) =>
-      [...(n.parentElement?.children ?? [])].some(
-        (more) =>
-          more !== n &&
-          more.hasAttribute('data-more') &&
-          shown(more) &&
-          isWholeIn(more, n.parentElement),
+      n.id !== '' &&
+      n.parentElement !== null &&
+      [...document.querySelectorAll(`[data-more][aria-controls="${CSS.escape(n.id)}"]`)].some(
+        (more) => shown(more) && isWholeIn(more, n.parentElement),
       );
     const cued = (n) =>
       isFaded(n) ||

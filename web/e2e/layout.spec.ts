@@ -162,3 +162,32 @@ test('arranging a board with a tile picked fits at the seven sizes', async ({
   }
   expect(failures, failures.join('\n')).toEqual([]);
 });
+
+// The guard's own rows: a clipped box counts as told about only by a visible control that names it.
+const clipped = (control: string) => `
+  <div class="_tile_x" style="width:240px;height:240px;display:flex;flex-direction:column">
+    <div id="hours" style="height:60px;overflow:hidden auto"><p style="margin:0;height:50px">Seven</p><p style="margin:0;height:50px">Eight</p><p style="margin:0;height:50px">Nine</p></div>
+    ${control}
+  </div>`;
+
+for (const row of [
+  {
+    name: 'a control that names the box',
+    control: '<button data-more aria-controls="hours">Later</button>',
+    isFault: false,
+  },
+  {
+    name: 'a +N more that names another box',
+    control: '<button data-more aria-controls="elsewhere">+2 more</button>',
+    isFault: true,
+  },
+  { name: 'a +N more that names nothing', control: '<div data-more>+2 more</div>', isFault: true },
+  { name: 'no control', control: '', isFault: true },
+]) {
+  test(`the guard on a clipped box with ${row.name}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'wall', 'it sets the sizes itself');
+    await page.setContent(clipped(row.control));
+    const found = (await faultsOf(page)).some((f) => f.fault.startsWith('hidden:'));
+    expect(found).toBe(row.isFault);
+  });
+}

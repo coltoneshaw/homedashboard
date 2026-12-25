@@ -1,5 +1,5 @@
 import { Group, Indicator, Stack, UnstyledButton } from '@mantine/core';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
 import { clockOfMinutes, clockText } from '@/lib/dates';
@@ -86,10 +86,22 @@ A way to the hours out of sight: a quiet strip across all the columns, "Earlier"
 above the hours and "Later" below them, with the coral count (the tiles' own) of
 the events waiting there at its end. It has its own row and never lies over an event.
 */
-function Edge({ word, events, onPress }: { word: string; events: number; onPress: () => void }) {
+function Edge({
+  word,
+  events,
+  controls,
+  onPress,
+}: {
+  word: string;
+  events: number;
+  /** The id of the box of hours it scrolls. */
+  controls: string;
+  onPress: () => void;
+}) {
   return (
     <UnstyledButton
       data-more
+      aria-controls={controls}
       className={pick(classes, 'edge')}
       aria-label={
         events > 0 ? `${word}, ${String(events)} ${events === 1 ? 'event' : 'events'}` : word
@@ -402,6 +414,8 @@ export function DaySchedule({
   const size = useRef('');
   // The frame holds the hours and the strips: its height does not change when a strip comes or goes.
   const frame = useRef<HTMLDivElement>(null);
+  // The box of hours the strips scroll, named for them and for a screen reader.
+  const hoursId = useId();
   // The box and day the hours were last scrolled to now for.
   const scrolled = useRef('');
   const hours = toHour - fromHour;
@@ -524,6 +538,7 @@ export function DaySchedule({
         <Edge
           word="Earlier"
           events={out.above}
+          controls={hoursId}
           onPress={() => {
             scrollTo('top');
           }}
@@ -534,6 +549,7 @@ export function DaySchedule({
         wrap="nowrap"
         align="flex-start"
         className={pick(classes, 'root')}
+        id={hoursId}
         ref={root}
         onScroll={readBelow}
       >
@@ -664,6 +680,7 @@ export function DaySchedule({
         <Edge
           word="Later"
           events={out.below}
+          controls={hoursId}
           onPress={() => {
             scrollTo('foot');
           }}
