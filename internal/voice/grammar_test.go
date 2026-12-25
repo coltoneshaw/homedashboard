@@ -19,16 +19,19 @@ func TestParse(t *testing.T) {
 	}{
 		{"one grocery", "add milk to the grocery list", 2, []string{"grocery|Add milk to the groceries"}, 0},
 		{"a list of groceries", "add milk, eggs and bread to the shopping list", 2, []string{
-			"grocery|Add milk to the groceries", "grocery|Add eggs to the groceries", "grocery|Add bread to the groceries"}, 0},
+			"grocery|Add milk to the groceries", "grocery|Add eggs to the groceries", "grocery|Add bread to the groceries",
+		}, 0},
 		{"an amount", "we need 2 lb chicken thighs", 2, []string{"grocery|Add 2 lb chicken thighs to the groceries"}, 0},
 		{"a number with no unit", "buy 6 apples", 2, []string{"grocery|Add 6 apples to the groceries"}, 0},
 		{"a to-do for someone", "remind Wren to feed the dog", 3, []string{"todo|Feed the dog for Wren"}, 0},
 		{"a to-do for me", "remind me to call the dentist", 2, []string{"todo|Call the dentist for you"}, 0},
 		{"has to", "Alex has to take out the trash", 2, []string{"todo|Take out the trash for Alex"}, 0},
 		{"several at once", "add milk and eggs to the grocery list, and Wren has to feed the dog, then remind me to pay the water bill", 3, []string{
-			"grocery|Add milk to the groceries", "grocery|Add eggs to the groceries", "todo|Feed the dog for Wren", "todo|Pay the water bill for you"}, 0},
+			"grocery|Add milk to the groceries", "grocery|Add eggs to the groceries", "todo|Feed the dog for Wren", "todo|Pay the water bill for you",
+		}, 0},
 		{"a comma in a list is not a new request", "we need milk, eggs, bread", 2, []string{
-			"grocery|Add milk to the groceries", "grocery|Add eggs to the groceries", "grocery|Add bread to the groceries"}, 0},
+			"grocery|Add milk to the groceries", "grocery|Add eggs to the groceries", "grocery|Add bread to the groceries",
+		}, 0},
 		{"me at a bare wall is unclear", "remind me to call the dentist", 0, nil, 1},
 		{"someone not in the family is unclear", "remind Gus to feed the dog", 2, nil, 1},
 		{"a sentence it does not know", "what is the weather", 2, nil, 1},

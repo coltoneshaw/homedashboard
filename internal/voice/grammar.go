@@ -166,14 +166,14 @@ func todo(subject, what string, speaker int64, family []person) ([]item, bool) {
 		return nil, false
 	}
 	title = upperFirst(title)
-	for_ := "for you"
+	whom := "for you"
 	if id != speaker {
-		for_ = "for " + nameOf(id, family)
+		whom = "for " + nameOf(id, family)
 	}
 	return []item{{
 		Kind:    kindTodo,
 		Fields:  map[string]string{"title": title, "personId": strconv.FormatInt(id, 10)},
-		Summary: title + " " + for_,
+		Summary: title + " " + whom,
 	}}, true
 }
 

@@ -9,7 +9,7 @@ type VoiceHear struct {
 // VoiceItem is one thing a sentence asked for, before anyone has agreed to it.
 type VoiceItem struct {
 	// Kind is what it is: a grocery or a to-do.
-	Kind string `json:"kind" enum:"grocery,todo"`
+	Kind string `json:"kind" enum:"grocery,todo" tstype:"'grocery' | 'todo'"`
 	// Summary is a sentence the sheet shows: what will be done and for whom.
 	Summary string `json:"summary"`
 	// Fields are what the kind's own endpoint takes, as text. They go back in
@@ -29,7 +29,7 @@ type VoiceProposal struct {
 // VoiceSaid is one item a person kept.
 type VoiceSaid struct {
 	// Kind is what it is.
-	Kind string `json:"kind" enum:"grocery,todo"`
+	Kind string `json:"kind" enum:"grocery,todo" tstype:"'grocery' | 'todo'"`
 	// Fields are the kind's own endpoint's body, as text.
 	Fields map[string]string `json:"fields" maxProperties:"8"`
 }

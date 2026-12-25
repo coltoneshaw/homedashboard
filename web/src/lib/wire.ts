@@ -6347,7 +6347,7 @@ export interface VoiceItem {
   /**
    * Kind is what it is: a grocery or a to-do.
    */
-  kind: string;
+  kind: 'grocery' | 'todo';
   /**
    * Summary is a sentence the sheet shows: what will be done and for whom.
    */
@@ -6379,7 +6379,7 @@ export interface VoiceSaid {
   /**
    * Kind is what it is.
    */
-  kind: string;
+  kind: 'grocery' | 'todo';
   /**
    * Fields are the kind's own endpoint's body, as text.
    */
