@@ -136,7 +136,7 @@ export function MealCard({
         <Box className={pick(classes, 'picture')}>
           <MealPicture
             title={meal.title}
-            color="coral"
+            color="quiet"
             {...(meal.photo ? { src: meal.photo } : {})}
           />
         </Box>
