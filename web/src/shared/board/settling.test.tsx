@@ -30,9 +30,15 @@ function setup(answer: () => Promise<string>) {
   return client;
 }
 
-function later<T>() {
-  const { promise, resolve, reject } = Promise.withResolvers<T>();
-  return { promise, release: resolve, fail: reject as (error: Error) => void };
+function later() {
+  let release: (value: string) => void = () => undefined;
+  let fail: (error: Error) => void = () => undefined;
+  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
+  const promise = new Promise<string>((resolve, reject) => {
+    release = resolve;
+    fail = reject;
+  });
+  return { promise, release, fail };
 }
 
 afterEach(() => {
@@ -41,7 +47,7 @@ afterEach(() => {
 
 describe('a screen settling on a new reader', () => {
   it('keeps the wall’s answer drawn when someone signs in at the bare wall, and swaps it in place', async () => {
-    const asks = [later<string>(), later<string>()];
+    const asks = [later(), later()];
     let at = 0;
     const client = setup(() => asks[at++]?.promise ?? Promise.resolve(''));
     asks[0]?.release('what the wall was sent');
@@ -67,7 +73,7 @@ describe('a screen settling on a new reader', () => {
     { name: 'a kid to another kid', from: '3:kid', to: '4:kid' },
     { name: 'a parent to nobody', from: '1:parent', to: null },
   ])('drops at once and settles when $name', async ({ from, to }) => {
-    const asks = [later<string>(), later<string>()];
+    const asks = [later(), later()];
     let at = 0;
     const client = setup(() => asks[at++]?.promise ?? Promise.resolve(''));
     asks[0]?.release("the last reader's numbers");
@@ -90,7 +96,7 @@ describe('a screen settling on a new reader', () => {
 
   it('ends at the cap when an answer is slow, with the old numbers still gone', async () => {
     vi.useFakeTimers();
-    const asks = [later<string>(), later<string>()];
+    const asks = [later(), later()];
     let at = 0;
     const client = setup(() => asks[at++]?.promise ?? Promise.resolve(''));
     asks[0]?.release('parent numbers');
@@ -115,7 +121,7 @@ describe('a screen settling on a new reader', () => {
   });
 
   it('ends when an answer fails, and the old numbers are gone', async () => {
-    const asks = [later<string>(), later<string>()];
+    const asks = [later(), later()];
     let at = 0;
     const client = setup(() => asks[at++]?.promise ?? Promise.resolve(''));
     asks[0]?.release('parent numbers');
