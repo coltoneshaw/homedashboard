@@ -80,7 +80,14 @@ function useShortFirst(signature: string, isEmpty: boolean) {
     const first = box?.firstElementChild;
     if (!isTrying || !box || !first) return;
     const bottom = first.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
-    setTried({ signature, fits: box.clientHeight > 0 && bottom <= box.clientHeight + 1 });
+    // The row whole in its box, and the line whole under it in the list's room:
+    // a row that cannot shorten (a card) is never shown with its line cut.
+    const room = box.parentElement;
+    const isLineWhole = !room || room.scrollHeight <= room.clientHeight + 1;
+    setTried({
+      signature,
+      fits: box.clientHeight > 0 && bottom <= box.clientHeight + 1 && isLineWhole,
+    });
   }, [isTrying, signature]);
   // The room is tried again whenever the list's room changes height: a try
   // made while the board was still settling is never kept.

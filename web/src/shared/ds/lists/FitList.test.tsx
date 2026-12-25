@@ -96,8 +96,17 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
       words: '+2 more',
     },
     { name: 'does not fit even shortened', short: 3 * row, shown: [], words: '3 to-dos' },
-  ])('a first row that $name', ({ short, shown, words }) => {
+    // Its row fits, but the line under it would be cut at the list's foot.
+    { name: 'leaves no room for its line', short: row, cut: true, shown: [], words: '3 to-dos' },
+  ])('a first row that $name', ({ short, shown, words, cut = false }) => {
     layout(row + gap + line);
+    if (cut) {
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.querySelector(':scope > [role=list]') ? row + gap + line + 8 : 0;
+      });
+    }
     const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
     const base = spy.getMockImplementation();
     spy.mockImplementation(function (this: HTMLElement) {
