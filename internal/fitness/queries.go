@@ -81,7 +81,7 @@ type workout struct {
 
 const workoutColumns = `w.id, w.person_id, w.day, w.kind, w.title, w.hundredth_miles, w.seconds, w.note, w.regular_id, w.source = 'strava', w.counts_toward_plan,
 	(SELECT COUNT(DISTINCT s.lift_order) FROM fitness_sets s WHERE s.workout_id = w.id),
-	(SELECT COALESCE(SUM(s.reps::bigint * s.tenth_lb), 0) FROM fitness_sets s WHERE s.workout_id = w.id)`
+	(SELECT COALESCE(SUM(s.reps::bigint * s.tenths), 0) FROM fitness_sets s WHERE s.workout_id = w.id)`
 
 func scanWorkout(row store.Row) (workout, error) {
 	var w workout
@@ -188,7 +188,7 @@ func keepContents(ctx context.Context, q store.Querier, id int64, n newWorkout) 
 	for i, l := range n.Lifts {
 		for j, s := range l.Sets {
 			if err := store.Exec(ctx, q, "keep fitness set", `
-				INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb)
+				INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenths)
 				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7)`, id, i+1, l.Name, j+1, s.Reps, s.Seconds, s.Tenths); err != nil {
 				return err
 			}
@@ -266,7 +266,7 @@ func scanSetRow(row store.Row) (setRow, error) {
 // listLifts returns a lift workout's exercises with their sets, in order.
 func listLifts(ctx context.Context, q store.Querier, id int64) ([]lift, error) {
 	rows, err := store.QueryAll(ctx, q, "list fitness sets", scanSetRow, `
-		SELECT lift_order, lift, reps, seconds, tenth_lb FROM fitness_sets
+		SELECT lift_order, lift, reps, seconds, tenths FROM fitness_sets
 		WHERE workout_id = $1 ORDER BY lift_order, set_no`, id)
 	if err != nil {
 		return nil, err
@@ -307,7 +307,7 @@ func listStrength(ctx context.Context, q store.Querier, people []int64) ([]stren
 		err := row.Scan(&t.PersonID, &t.Lift, &t.Best)
 		return t, err
 	}, `
-		SELECT w.person_id, s.lift, MAX(s.tenth_lb)
+		SELECT w.person_id, s.lift, MAX(s.tenths)
 		FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
 		WHERE w.person_id = ANY($1)
 		GROUP BY w.person_id, s.lift`, people)

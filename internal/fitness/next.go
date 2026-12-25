@@ -149,8 +149,8 @@ func listLiftSessions(ctx context.Context, q store.Querier, people []int64, befo
 		r.Set.Reps, r.Set.Seconds = deref(reps), deref(seconds)
 		return r, err
 	}, `
-		SELECT person_id, workout_id, day, lift, reps, seconds, tenth_lb FROM (
-			SELECT w.person_id, w.id AS workout_id, w.day, s.lift, s.reps, s.seconds, s.tenth_lb, s.lift_order, s.set_no,
+		SELECT person_id, workout_id, day, lift, reps, seconds, tenths FROM (
+			SELECT w.person_id, w.id AS workout_id, w.day, s.lift, s.reps, s.seconds, s.tenths, s.lift_order, s.set_no,
 				DENSE_RANK() OVER (PARTITION BY w.person_id, s.lift ORDER BY w.day DESC, w.id DESC) AS recency
 			FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
 			WHERE w.person_id = ANY($1) AND ($2::date IS NULL OR w.day < $2)
@@ -174,7 +174,7 @@ func listLiftSessionsBetween(ctx context.Context, q store.Querier, personID int6
 		r.Set.Reps, r.Set.Seconds = deref(reps), deref(seconds)
 		return r, err
 	}, `
-		SELECT w.person_id, w.id, w.day, s.lift, s.reps, s.seconds, s.tenth_lb
+		SELECT w.person_id, w.id, w.day, s.lift, s.reps, s.seconds, s.tenths
 		FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
 		WHERE w.person_id = $1 AND w.day >= $2 AND w.day < $3
 		ORDER BY w.day, w.id, s.lift, s.lift_order, s.set_no`, personID, from, until)
