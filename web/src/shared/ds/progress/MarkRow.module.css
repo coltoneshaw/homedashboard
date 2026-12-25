@@ -14,12 +14,8 @@
   place-items: center;
   font-family: var(--mantine-font-family-headings);
 
-  /* The letters step down with the box so a word never touches its edge. */
-  font-size: clamp(
-    var(--mantine-font-size-xs),
-    calc((100cqw / var(--marks, 7) - var(--mantine-spacing-lg)) / (var(--chars, 1) * 0.75 + 0.6)),
-    var(--mantine-font-size-sm)
-  );
+  /* Each box measures itself: a tile short of height makes the boxes smaller than the row's width does. */
+  container: mark / inline-size;
   font-weight: var(--mantine-heading-font-weight);
   color: var(--mantine-color-text);
   background: var(--wall-mark-empty, var(--wall-surface));
@@ -65,6 +61,32 @@
 
   &[data-state='open'] {
     color: var(--mantine-color-dimmed);
+  }
+}
+
+/* The letter steps down with its own box so it never touches the edge. */
+.word {
+  font-size: min(
+    var(--mantine-font-size-sm),
+    calc((100cqw - var(--mantine-spacing-xs)) / (var(--chars, 1) * 0.75 + 0.6))
+  );
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/*
+A box too small for its letter drops it and stays a plain filled or empty box,
+so nothing runs out of it. A three-letter word needs a wider box.
+*/
+@container mark (width < 1.75em) {
+  .word {
+    display: none;
+  }
+}
+
+@container mark (width < 2.5em) {
+  .root[data-long] .word {
+    display: none;
   }
 }
 

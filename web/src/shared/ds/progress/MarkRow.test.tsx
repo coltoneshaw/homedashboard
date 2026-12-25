@@ -30,6 +30,34 @@ describe('MarkRow', () => {
     expect(markRule).toMatch(/(^|;|\s)min-width:\s*0\s*;/);
   });
 
+  // A tile short of height makes the boxes smaller than the row's width does:
+  // each box measures itself, and one too small for its letter draws none.
+  it('sizes each letter by its own box and drops it from a box too small for it', () => {
+    const sheet = readFileSync(`${import.meta.dirname}/MarkRow.module.css`, 'utf8');
+    expect(markRule).toMatch(/container:\s*mark\s*\/\s*inline-size/);
+    expect(sheet).toMatch(
+      /@container mark \(width < [\d.]+em\)\s*\{\s*\.word\s*\{\s*display:\s*none/,
+    );
+  });
+
+  it.each([
+    { name: 'two-letter days', labels: ['Mo', 'Tu', 'We'], isLong: false },
+    { name: 'three-letter days', labels: ['Mon', 'Tue', 'Wed'], isLong: true },
+  ])(
+    'marks a row of $name as long or not, for the wider box a word needs',
+    ({ labels, isLong }) => {
+      renderUi(
+        <MarkRow
+          marks={labels.map((label) => ({ label, state: 'open' as const }))}
+          label="A week"
+        />,
+      );
+      const row = screen.getByRole('img', { name: 'A week: 0 of 3' });
+      expect(row.dataset['long'] !== undefined).toBe(isLong);
+      expect(row.querySelectorAll('[data-part="word"]')).toHaveLength(3);
+    },
+  );
+
   it('counts a done mark', () => {
     renderUi(
       <MarkRow
@@ -88,7 +116,9 @@ describe('MarkRow', () => {
         ]}
       />,
     );
-    const states = ['a', 'b', 'c', 'd'].map((letter) => screen.getByText(letter).dataset['state']);
+    const states = ['a', 'b', 'c', 'd'].map(
+      (letter) => screen.getByText(letter).closest<HTMLElement>('[data-state]')?.dataset['state'],
+    );
     expect(new Set(states).size).toBe(4);
   });
 });
