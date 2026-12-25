@@ -353,6 +353,18 @@ describe('waking', () => {
     expect(screen.getByText(page)).toBeInTheDocument();
   });
 
+  it.each([
+    { kind: 'wall' as const, page: 'Today pressed 0' },
+    { kind: 'browser' as const, page: 'Elsewhere' },
+  ])('a $kind under the photos is on "$page" before they lift', async ({ kind, page }) => {
+    serve({ deviceKind: kind });
+    renderUi(<Pages />, { route: '/elsewhere' });
+    await goIdle();
+    // Not yet woken: the page under the photos is already the one it wakes to.
+    expect(idle()).not.toBeNull();
+    expect(screen.getByText(page)).toBeInTheDocument();
+  });
+
   it('a wall woken on Today keeps the page it was showing: nothing is drawn again', async () => {
     serve({ deviceKind: 'wall' });
     renderUi(<Pages />, { route: '/today' });
