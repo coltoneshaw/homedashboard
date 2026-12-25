@@ -134,26 +134,26 @@ export function HereHost() {
     <>
       {veil}
       <PersonGate
-      person={person}
-      isOpen
-      onClose={() => {
-        changeHere({ asking: undefined });
-        asking.after?.(undefined);
-      }}
-      onSignedIn={(signedIn) => {
-        // Whoever typed their PIN took the screen on purpose: no kid to put back.
-        changeHere({
-          asking: undefined,
-          openedForId: signedIn.personId,
-          actingForId: undefined,
-          faceKidId: undefined,
-        });
-        asking.after?.(
-          signedIn.personId === undefined
-            ? undefined
-            : { forId: signedIn.personId, isParent: signedIn.role === 'parent' },
-        );
-      }}
+        person={person}
+        isOpen
+        onClose={() => {
+          changeHere({ asking: undefined });
+          asking.after?.(undefined);
+        }}
+        onSignedIn={(signedIn) => {
+          // Whoever typed their PIN took the screen on purpose: no kid to put back.
+          changeHere({
+            asking: undefined,
+            openedForId: signedIn.personId,
+            actingForId: undefined,
+            faceKidId: undefined,
+          });
+          asking.after?.(
+            signedIn.personId === undefined
+              ? undefined
+              : { forId: signedIn.personId, isParent: signedIn.role === 'parent' },
+          );
+        }}
       />
     </>
   );

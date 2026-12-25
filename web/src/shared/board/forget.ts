@@ -56,7 +56,8 @@ export function dropWhatTheyWereSent(
   if (refetch && !again && before === null && reader !== null) {
     void client.cancelQueries({ predicate: isTheirs }, { revert: true });
     void client.invalidateQueries({
-      predicate: (query) => query.queryKey[0] !== sessionRoot && !isSameForEveryone(query.state.data),
+      predicate: (query) =>
+        query.queryKey[0] !== sessionRoot && !isSameForEveryone(query.state.data),
       refetchType: 'active',
     });
     return;
