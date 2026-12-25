@@ -1151,6 +1151,21 @@
           ]
         },
         {
+          "id": "money.checkin",
+          "name": "Monthly check-in",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": [
+            "money.checkin"
+          ]
+        },
+        {
           "id": "money.coming",
           "name": "Coming up",
           "sizes": [
@@ -1313,7 +1328,8 @@
       ],
       "sheets": [
         "money.budget",
-        "money.waiting"
+        "money.waiting",
+        "money.checkin"
       ],
       "goalOffers": [
         {

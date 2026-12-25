@@ -64,6 +64,7 @@ describe('modules', () => {
       'money.savings',
       'money.flow',
       'money.waiting',
+      'money.checkin',
       'money.coming',
       'money.year',
     ];

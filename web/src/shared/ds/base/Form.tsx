@@ -78,6 +78,10 @@ interface WordsField<Values> extends Shown<Values> {
   */
   maxLength?: number;
   /**
+  For a textarea: how many lines tall it is at least. Two when left out.
+  */
+  rows?: number;
+  /**
   For a textarea: a short example shown while it is empty, such as "add milk to the groceries".
   */
   placeholder?: string;
@@ -1359,7 +1363,7 @@ function FieldInput<Values>({
           description={field.description}
           required={field.isRequired === true}
           autosize
-          minRows={2}
+          minRows={field.rows ?? 2}
           disabled={field.isDisabled === true}
           {...(field.placeholder !== undefined && { placeholder: field.placeholder })}
           {...(field.maxLength !== undefined && { maxLength: field.maxLength })}

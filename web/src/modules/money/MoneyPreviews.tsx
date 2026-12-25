@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { qk } from '@/lib/queryKeys';
 import type {
   MoneyBudget,
+  MoneyCheckin,
   MoneyCategory,
   MoneyAccounts,
   MoneyComing,
@@ -24,6 +25,7 @@ import {
   KidSpendingTile,
   KidStreakTile,
 } from './KidMoneyTiles';
+import { CheckinTile } from './CheckinTile';
 import { FlowTile } from './FlowTile';
 import { ComingTile, WaitingTile } from './LedgerTiles';
 import { BudgetTile } from './LimitsTile';
@@ -212,6 +214,16 @@ const sampleAccounts: MoneyAccounts = {
   ],
 };
 
+const sampleCheckin: MoneyCheckin = {
+  month: '2026-11',
+  steps: ['goals', 'budget', 'savings', 'waiting'],
+  notes: [],
+  last: [],
+  finished: false,
+  readOnly: false,
+  due: true,
+};
+
 function Sampled({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const own = new QueryClient({
@@ -223,6 +235,7 @@ function Sampled({ children }: { children: ReactNode }) {
     own.setQueryData(moneyKeys.sub('budget'), sampleBudget);
     own.setQueryData(moneyKeys.sub('review'), sampleReview);
     own.setQueryData(moneyKeys.sub('coming'), sampleComing);
+    own.setQueryData(moneyKeys.sub('checkin'), sampleCheckin);
     own.setQueryData(moneyKeys.sub('accounts'), sampleAccounts);
     // The gallery reads with nobody signed in and no board owner.
     own.setQueryData(kidMoneyKey(0, 0), sampleKid);
@@ -272,6 +285,13 @@ export function WaitingPreview() {
   return (
     <Sampled>
       <WaitingTile size={size} />
+    </Sampled>
+  );
+}
+export function CheckinPreview() {
+  return (
+    <Sampled>
+      <CheckinTile />
     </Sampled>
   );
 }
