@@ -2,10 +2,12 @@ package chores
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // seedJobs are the family's jobs: each person's own, then three that
@@ -79,9 +81,69 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			made[names[*j.PersonID]+"/"+j.Title] = j.ID
 		}
 	}
+	if err := seedDone(ctx, env, made); err != nil {
+		return err
+	}
 	for _, t := range seedTrips(env, made) {
 		if _, err := insertTrip(ctx, env.DB, t, at); err != nil {
 			return fmt.Errorf("chores: seed: trip: %w", err)
+		}
+	}
+	return nil
+}
+
+// seedDone is what the family got done: a few jobs this week, so far, and a
+// fuller week behind, with Alex ahead in the star race. Days count from the
+// seed's Monday; a row for today is stamped no later than the clock.
+func seedDone(ctx context.Context, env *seed.Env, made map[string]int64) error {
+	type done struct {
+		who, title string
+		day        int
+	}
+	all := make([]done, 0, 22)
+	for _, d := range []int{-7, -6, -5, -4, -3} {
+		all = append(all, done{"Alex", "Water the garden", d})
+	}
+	all = append(all,
+		done{"Alex", "Take out the bins", -5}, done{"Alex", "Take out the bins", 0}, done{"Alex", "Water the garden", 0},
+		done{"Jo", "Wipe the kitchen counters", -7}, done{"Jo", "Wipe the kitchen counters", -6}, done{"Jo", "Change the sheets", -5},
+		done{"Jo", "Wipe the kitchen counters", 0},
+		done{"Fi", "Feed the dogs", -7}, done{"Fi", "Feed the dogs", -6}, done{"Fi", "Feed the dogs", -5}, done{"Fi", "Vacuum the stairs", -4},
+		done{"Fi", "Feed the dogs", 0},
+		done{"Wren", "Feed the dogs", -7}, done{"Wren", "Set the table", -7}, done{"Wren", "Feed the dogs", -6},
+		done{"Wren", "Feed the dogs", 0}, done{"Wren", "Set the table", 0},
+	)
+	at := env.Clock.Now()
+	for _, d := range all {
+		id, ok := made[d.who+"/"+d.title]
+		if !ok {
+			continue
+		}
+		j, err := getJob(ctx, env.DB, id)
+		if err != nil {
+			return fmt.Errorf("chores: seed: done: %w", err)
+		}
+		day := env.Day(d.day)
+		period := periodStart(&j, day)
+		stamp := env.At(day, 18, 0)
+		if stamp.After(at) {
+			stamp = at
+		}
+		err = env.DB.InTx(ctx, func(tx store.Tx) error {
+			entry, err := env.DB.StarsApplyTx(ctx, tx, store.StarEntry{
+				Kind: "earn", Amount: j.Stars, PersonID: j.PersonID, Source: starSource,
+				SourceRef: fmt.Sprintf("%d-%s", j.ID, period), CreatedAt: stamp,
+			})
+			if err != nil {
+				return err
+			}
+			_, err = insertTick(ctx, tx, tick{
+				JobID: j.ID, PeriodStart: period, PersonID: *j.PersonID, TickedOn: day, StarEntryID: entry.ID, Stars: j.Stars,
+			}, at)
+			return err
+		})
+		if err != nil && !errors.Is(err, store.ErrConflict) {
+			return fmt.Errorf("chores: seed: done %s: %w", j.Title, err)
 		}
 	}
 	return nil

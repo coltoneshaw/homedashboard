@@ -66,11 +66,11 @@ function Wide(properties: ViewProperties) {
     <Group align="stretch" gap="lg" wrap="nowrap" flex={1}>
       <Stack justify="space-between" flex={1} miw={0}>
         <Headline {...properties} />
-        <Group gap="sm" wrap="wrap" align="flex-start">
+        <Group gap="md" wrap="wrap" align="flex-start">
           {others.map((other) => (
             <Stack key={other.name} gap={0} align="center">
-              <PersonAvatar name={other.name} color={other.color} size="sm" />
-              <Text size="sm" kind="strong">
+              <PersonAvatar name={other.name} color={other.color} size="md" />
+              <Text kind="strong">
                 {other.place === undefined
                   ? other.stars
                   : `${ordinal(other.place)} · ${other.stars}`}
@@ -80,7 +80,9 @@ function Wide(properties: ViewProperties) {
         </Group>
       </Stack>
       <Stack justify="space-between" flex={1} miw={0}>
-        {last === undefined ? null : <Text kind="strong">{`${last} stars last week`}</Text>}
+        <Text kind="strong">
+          {last === undefined ? 'First week of stars' : `${last} stars last week`}
+        </Text>
         {person.leftThisWeek > 0 ? (
           <Group justify="space-between" wrap="nowrap" align="flex-start">
             <Stack gap={0}>

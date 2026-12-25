@@ -1,4 +1,4 @@
-import { Group, Stack } from '@mantine/core';
+import { Group, Progress, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { ChoreItem, ChorePerson, ChoresBoard } from '@/lib/wire';
@@ -183,7 +183,7 @@ function Whole({ person, color, taps, grabs }: ViewProperties) {
     <>
       <Fitted entries={entries} />
       {person.leftStars > 0 ? (
-        <Text size="sm" tone="quiet">
+        <Text size="sm" tone="quiet" mt="auto">
           {`Up to ${person.leftStars} more stars from my jobs this week.`}
         </Text>
       ) : null}
@@ -247,9 +247,21 @@ function Body({
   return (
     <>
       {size === '1x1' ? null : (
-        <Text size="sm" kind="strong" ta="right">
-          {leftWords(person.leftThisWeek)}
-        </Text>
+        <Group gap="sm" wrap="nowrap" justify="flex-end">
+          {size === '2x2' && person.dueSoFar > 0 ? (
+            <Progress
+              size="md"
+              flex={1}
+              value={(person.doneSoFar / person.dueSoFar) * 100}
+              aria-label={`${person.doneSoFar} of ${person.dueSoFar} jobs done`}
+            />
+          ) : null}
+          <Text size="sm" kind="strong" ta="right">
+            {size === '2x2' && person.dueSoFar > 0
+              ? `${person.doneSoFar} of ${person.dueSoFar} done`
+              : leftWords(person.leftThisWeek)}
+          </Text>
+        </Group>
       )}
       {failure ? (
         <Callout kind="error" title="Not done">
