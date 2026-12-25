@@ -88,9 +88,17 @@ function withoutAmounts(value: unknown): unknown {
       Object.entries(value)
         .filter(
           ([key]) =>
-            !['amounts', 'spentCents', 'savedCents', 'targetCents', 'inCents', 'outCents'].includes(
-              key,
-            ),
+            ![
+              'amounts',
+              'spentCents',
+              'savedCents',
+              'targetCents',
+              'inCents',
+              'outCents',
+              'perDayCents',
+              'amountCents',
+              'previousAmountCents',
+            ].includes(key),
         )
         .map(([key, inner]) => [key, withoutAmounts(inner)]),
     );
@@ -109,6 +117,16 @@ for (const size of sizes) {
     await page.route('**/api/v1/money/budget', async (route) => {
       const response = await route.fetch();
       await route.fulfill({ response, json: withoutAmounts(await response.json()) });
+    });
+    await page.route('**/api/v1/money/coming', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: withoutAmounts(await response.json()) });
+    });
+    // A reader who is not a parent is sent no waiting items, as the server leaves them out.
+    await page.route('**/api/v1/money/review', async (route) => {
+      const response = await route.fetch();
+      const { items: _items, ...counts } = await response.json();
+      await route.fulfill({ response, json: withoutAmounts(counts) });
     });
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto('/money');
