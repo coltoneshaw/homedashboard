@@ -89,6 +89,13 @@ type Config struct {
 	// (cmd/mock) is. Set, the speech address defaults to one the app reroutes
 	// there. It has no secret.
 	MockSpeechURL string
+	// MockHearURL is MOCK_HEAR_URL: where the stand-in hearing service
+	// (cmd/mock) is. Set, the hearing address defaults to one the app
+	// reroutes there. It has no secret.
+	MockHearURL string
+	// MockStravaURL is MOCK_STRAVA_URL: where the stand-in Strava (cmd/mock)
+	// is. Set, the app reroutes Strava's calls and its sign-in there.
+	MockStravaURL string
 	// MockSeerrURL is MOCK_SEERR_URL: where the stand-in Seerr (cmd/mock) is.
 	// Set, the Seerr address defaults to one the app reroutes there and the API key is a
 	// made-up one, never the environment's.
@@ -226,6 +233,12 @@ func FromEnv() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.MockSpeechURL, err = parseMockURL("MOCK_SPEECH_URL"); err != nil {
+		return Config{}, err
+	}
+	if cfg.MockHearURL, err = parseMockURL("MOCK_HEAR_URL"); err != nil {
+		return Config{}, err
+	}
+	if cfg.MockStravaURL, err = parseMockURL("MOCK_STRAVA_URL"); err != nil {
 		return Config{}, err
 	}
 	if cfg.MockSeerrURL, err = parseMockURL("MOCK_SEERR_URL"); err != nil {
@@ -425,6 +438,10 @@ func (c Config) MockURL(variable string) string {
 		return c.MockMealieURL
 	case "MOCK_SPEECH_URL":
 		return c.MockSpeechURL
+	case "MOCK_HEAR_URL":
+		return c.MockHearURL
+	case "MOCK_STRAVA_URL":
+		return c.MockStravaURL
 	case "MOCK_SEERR_URL":
 		return c.MockSeerrURL
 	case "MOCK_HOME_ASSISTANT_URL":
