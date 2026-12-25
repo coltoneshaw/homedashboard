@@ -63,7 +63,7 @@ Talk listens through the browser's microphone, which a browser gives only to an 
   --user-data-dir="$HOME/wall-profile"
   ```
 
-  It needs its own `--user-data-dir` (the wall already has one) and is not tested on every Chromium version: check that the microphone prompt appears, and the browser's `chrome://version` page for the flag. The traffic is still plain http on the home network. A phone cannot do this; it needs https.
+  It needs its own `--user-data-dir` (the wall already has one) and is not tested on every Chromium version: check that the microphone prompt appears, and the browser's `chrome://version` page for the flag. On that address the wall's microphone audio and its session cookie cross the home network unencrypted: anyone on the network who can watch its traffic can hear what Talk hears and use the wall's sign-in. Use it only on a network you trust, and prefer https. A phone cannot do this; it needs https.
 
 The microphone is switched on in Admin. The sound stays on the home server: see the README's "Talk's hearing (optional)".
 

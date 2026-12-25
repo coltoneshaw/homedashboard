@@ -15,6 +15,7 @@ jobs:
       PUBLIC_URL: https://localhost
       COOKIE_SECURE: "true"
       APP_PORT: 127.0.0.1:8080
+      AUTH_TRUSTED_PROXIES: 172.31.240.10/32
     steps:
       - uses: actions/checkout@v4
       - name: Config parses, alone and with the staging overlay
@@ -53,12 +54,43 @@ jobs:
           ok=$(curl -s --cacert root.crt -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{}' https://localhost/api/v1/session)
           bad=$(curl -s --cacert root.crt -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://other.example' -H 'Content-Type: application/json' -d '{}' https://localhost/api/v1/session)
           echo "same=$ok other=$bad"; [ "$ok" != "$bad" ]
+      - name: The address the app records, through Caddy and directly, with a forged X-Forwarded-For
+        run: |
+          cat > ip.sh <<'SH'
+          # ip.sh URL [curl args]: one write with a forged header; prints the address its log row holds.
+          url=$1; shift
+          id=$(curl -s "$@" -D - -o /dev/null -X POST -H 'X-Forwarded-For: 203.0.113.7' -H "Origin: ${url%%/api/*}" -H 'Content-Type: application/json' -d '{}' "$url" | tr -d '\r' | awk 'tolower($1)=="x-request-id:"{print $2}')
+          [ -n "$id" ] || { echo "no request id" >&2; exit 1; }
+          sleep 1
+          docker compose -f deploy/compose.yml --profile https exec -T db psql -U homedashboard -d homedashboard -tAc "select ip from log_entries where request_id='$id'"
+          SH
+          via=$(sh ip.sh https://localhost/api/v1/session --cacert root.crt)
+          direct=$(sh ip.sh http://127.0.0.1:8080/api/v1/session)
+          echo "through Caddy=$via directly=$direct"
+          [ -n "$via" ] && [ -n "$direct" ]
+          [ "$via" != "203.0.113.7" ] && [ "$via" != "172.31.240.10" ]
+          [ "$direct" != "203.0.113.7" ]
+          # The direct peer is outside the trust, so the app says so once.
+          n=$(docker compose -f deploy/compose.yml logs app | grep -c "X-Forwarded-For came from a peer outside" || true)
+          echo "said $n time(s)"; [ "$n" = 1 ]
+          sh ip.sh http://127.0.0.1:8080/api/v1/session >/dev/null
+          n=$(docker compose -f deploy/compose.yml logs app | grep -c "X-Forwarded-For came from a peer outside" || true)
+          [ "$n" = 1 ]
+      - name: With the trust unset the header is ignored and every client is the proxy
+        run: |
+          AUTH_TRUSTED_PROXIES= docker compose -f deploy/compose.yml --profile https up -d --wait app
+          for i in $(seq 1 30); do curl -sf --cacert root.crt https://localhost/api/v1/health -o /dev/null && break; sleep 2; done
+          via=$(sh ip.sh https://localhost/api/v1/session --cacert root.crt)
+          echo "through Caddy, trust unset=$via"; [ "$via" = "172.31.240.10" ]
+          n=$(docker compose -f deploy/compose.yml logs app | grep -c "X-Forwarded-For came from a peer outside" || true)
+          echo "said $n time(s)"; [ "$n" = 1 ]
+          docker compose -f deploy/compose.yml --profile https up -d --wait app
       - name: The session cookie is Secure
         run: curl -s --cacert root.crt -D - -o /dev/null https://localhost/ | grep -i set-cookie || echo "no cookie on /"
       - name: Ran as configured
         run: |
           c=$(docker compose -f deploy/compose.yml --profile https ps -q https)
-          docker inspect -f 'user={{.Config.User}} ro={{.HostConfig.ReadonlyRootfs}} caps={{.HostConfig.CapDrop}} add={{.HostConfig.CapAdd}} pids={{.HostConfig.PidsLimit}} mem={{.HostConfig.Memory}} ports={{.NetworkSettings.Ports}}' "$c"
+          docker inspect -f 'user={{.Config.User}} ro={{.HostConfig.ReadonlyRootfs}} caps={{.HostConfig.CapDrop}} add={{.HostConfig.CapAdd}} pids={{.HostConfig.PidsLimit}} mem={{.HostConfig.Memory}} ports={{.NetworkSettings.Ports}} front={{(index .NetworkSettings.Networks "homedashboard-deploy_front").IPAddress}}' "$c"
           docker compose -f deploy/compose.yml port app 8080
           docker compose -f deploy/compose.yml --profile https logs https | tail -20
       - name: Restart keeps the same root

@@ -1,12 +1,16 @@
 package auth_test
 
 import (
+	"context"
+	"log/slog"
 	"net/netip"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
 )
 
 func TestClientIPReadsForwardedForFromTheRight(t *testing.T) {
@@ -154,5 +158,49 @@ func TestSweepJobRuns(t *testing.T) {
 	}
 	if err := job.Run(t.Context()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// logCount counts the records a logger writes.
+type logCount struct{ n atomic.Int32 }
+
+func (c *logCount) Enabled(context.Context, slog.Level) bool  { return true }
+func (c *logCount) Handle(context.Context, slog.Record) error { c.n.Add(1); return nil }
+func (c *logCount) WithAttrs([]slog.Attr) slog.Handler        { return c }
+func (c *logCount) WithGroup(string) slog.Handler             { return c }
+
+func TestClientIPSaysOnceThatAForwardWasIgnored(t *testing.T) {
+	t.Parallel()
+	forwarded := func(name string) []string {
+		if name == "X-Forwarded-For" {
+			return []string{"198.51.100.1"}
+		}
+		return nil
+	}
+	none := func(string) []string { return nil }
+	for _, tc := range []struct {
+		name   string
+		remote []string
+		header func(string) []string
+		want   int32
+	}{
+		{"an untrusted peer forwarding, twice", []string{"203.0.113.5:4000", "203.0.113.6:4000"}, forwarded, 1},
+		{"a trusted proxy forwarding", []string{proxyAddr, proxyAddr}, forwarded, 0},
+		{"an untrusted peer with no header", []string{"203.0.113.5:4000"}, none, 0},
+		{"no header function", []string{"203.0.113.5:4000"}, nil, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			logs := &logCount{}
+			svc := auth.New(nil, clock.Fixed(start), slog.New(logs), auth.Config{
+				TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.42.0.0/16")},
+			})
+			for _, remote := range tc.remote {
+				svc.ClientIP(remote, tc.header)
+			}
+			if got := logs.n.Load(); got != tc.want {
+				t.Fatalf("log lines = %d, want %d", got, tc.want)
+			}
+		})
 	}
 }
