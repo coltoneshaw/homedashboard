@@ -61,6 +61,7 @@ export function raceRows(
   });
   // With no places at all, the one looking leads: not a ranking, only their own stars kept in view.
   const mine = ordered.find((row) => row.id === me);
-  if (!mine || ordered.some((row) => row.place !== undefined)) return ordered;
-  return [mine, ...ordered.filter((row) => row !== mine)];
+  return !mine || ordered.some((row) => row.place !== undefined)
+    ? ordered
+    : [mine, ...ordered.filter((row) => row !== mine)];
 }
