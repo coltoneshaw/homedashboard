@@ -4,9 +4,9 @@ import classes from './EmptyArt.module.css';
 
 /**
 Which drawing. A drawing is added here when a screen needs one: `plate` is a
-plate seen from above with a fork and a knife, `pot` a pot with its lid.
+plate seen from above with a fork and a knife.
 */
-type EmptyArtOf = 'plate' | 'pot';
+type EmptyArtOf = 'plate';
 
 interface EmptyArtProperties extends Omit<SVGProps<SVGSVGElement>, 'viewBox' | 'children'> {
   of: EmptyArtOf;
@@ -29,15 +29,6 @@ const drawings: Record<EmptyArtOf, ReactNode> = {
         className={pick(classes, 'rim')}
         d="M134 20c9 4 12 18 11 36h-5v38a2.5 2.5 0 0 1-5 0V20z"
       />
-    </>
-  ),
-  pot: (
-    <>
-      <rect x="40" y="54" width="80" height="44" rx="10" className={pick(classes, 'rim')} />
-      <rect x="30" y="64" width="12" height="7" rx="3.5" className={pick(classes, 'rim')} />
-      <rect x="118" y="64" width="12" height="7" rx="3.5" className={pick(classes, 'rim')} />
-      <path className={pick(classes, 'well')} d="M34 52a6 6 0 0 1 6-6h80a6 6 0 0 1 6 6z" />
-      <rect x="74" y="36" width="12" height="8" rx="4" className={pick(classes, 'rim')} />
     </>
   ),
 };
