@@ -81,7 +81,7 @@ function useRoom(signature: string) {
     const box = reference.current;
     if (!box || fit.isMeasured) return;
     const isCut = (kind: string) =>
-      [...box.querySelectorAll<HTMLElement>(`[data-kind="${kind}"]`)].some(
+      [...box.querySelectorAll<HTMLElement>(`[data-kind="${CSS.escape(kind)}"]`)].some(
         (each) => each.scrollWidth > each.clientWidth + 1,
       );
     setFit({

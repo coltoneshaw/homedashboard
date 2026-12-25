@@ -163,7 +163,7 @@ describe('ValueBars words and marks', () => {
       vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        return this.textContent === cut && cut !== '' ? 90 : 10;
+        return cut !== '' && this.textContent === cut ? 90 : 10;
       });
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(40);
       const { container } = renderUi(
