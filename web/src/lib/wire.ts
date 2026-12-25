@@ -2680,9 +2680,10 @@ export interface GoalChange {
    */
   hand?: 'beside';
   /**
-   * IsStreakKept, left out, leaves the streak alone. False starts the
-   * streak again: it counts from today, and what was hit before still reads
-   * back in the record. True takes the restart away.
+   * IsStreakKept is asked only with a Rhythm that changes how often; on any
+   * other change it is refused. Left out, the streak is left alone. False
+   * starts the streak again: it counts from today, and what was hit before
+   * still reads back in the record. True keeps it, as it was.
    */
   isStreakKept?: boolean;
 }

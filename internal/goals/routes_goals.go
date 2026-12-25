@@ -590,13 +590,16 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 			moved = row.ContainerID != *in.ContainerID
 			row.ContainerID = *in.ContainerID
 		}
+		was := row.Rhythm
 		if err := changePace(&row, in); err != nil {
 			return err
 		}
 		if err := changeLife(&row, in, v.today); err != nil {
 			return err
 		}
-		changeStreak(&row, in, v.today)
+		if err := changeStreak(&row, in, was, v.today); err != nil {
+			return err
+		}
 		// A goal is not moved into a put away container, and an open one is
 		// not brought back inside one.
 		if in.ContainerID != nil || (in.State != nil && row.Outcome == "") {
@@ -654,16 +657,23 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	return s.detailOf(ctx, id)
 }
 
-// changeStreak starts the streak again from today when isStreakKept is false,
-// and takes the restart away when it is true. Left out, it changes nothing.
-func changeStreak(row *goalRow, in wire.GoalChange, today dates.Date) {
-	switch {
-	case in.IsStreakKept == nil:
-	case *in.IsStreakKept:
+// changeStreak settles what a change that alters how often says of the
+// streak (decision M1): isStreakKept false starts it again from today, true
+// keeps it. It is asked only when how often changes; on any other change it is
+// refused. Left out, it changes nothing.
+func changeStreak(row *goalRow, in wire.GoalChange, was string, today dates.Date) error {
+	if in.IsStreakKept == nil {
+		return nil
+	}
+	if in.Rhythm == nil || *in.Rhythm == was {
+		return kit.Invalid("The streak is kept or started again only when how often changes.")
+	}
+	if *in.IsStreakKept {
 		row.StreakFromOn = dates.Date{}
-	default:
+	} else {
 		row.StreakFromOn = today
 	}
+	return nil
 }
 
 // deleteGoal removes a goal that has no entry and that no other goal

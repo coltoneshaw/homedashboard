@@ -83,9 +83,10 @@ type GoalChange struct {
 	// whose offer says the module is the only place the number is kept. It
 	// cannot be put back.
 	Hand *string `json:"hand,omitempty" enum:"beside" tstype:"'beside'"`
-	// IsStreakKept, left out, leaves the streak alone. False starts the
-	// streak again: it counts from today, and what was hit before still reads
-	// back in the record. True takes the restart away.
+	// IsStreakKept is asked only with a Rhythm that changes how often; on any
+	// other change it is refused. Left out, the streak is left alone. False
+	// starts the streak again: it counts from today, and what was hit before
+	// still reads back in the record. True keeps it, as it was.
 	IsStreakKept *bool `json:"isStreakKept,omitempty"`
 }
 
