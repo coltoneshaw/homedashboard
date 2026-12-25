@@ -109,74 +109,74 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
   it.each([0, 150, 300])(
     'draws the clock, never the parent album, and a touch %i ms after it comes up wakes the wall signed out',
     async (after) => {
-    const server = { isParent: true, signedOut: false, askedAsParent: false };
-    stubApi({
-      'GET /session': () =>
-        session({
-          deviceKind: 'wall',
-          idleSeconds: PIN_IDLE,
-          pinIdleSeconds: PIN_IDLE,
-          ...(server.isParent && {
-            kind: 'pin' as const,
-            canAdmin: true,
-            personId: ALEX,
-            role: 'parent' as const,
+      const server = { isParent: true, signedOut: false, askedAsParent: false };
+      stubApi({
+        'GET /session': () =>
+          session({
+            deviceKind: 'wall',
+            idleSeconds: PIN_IDLE,
+            pinIdleSeconds: PIN_IDLE,
+            ...(server.isParent && {
+              kind: 'pin' as const,
+              canAdmin: true,
+              personId: ALEX,
+              role: 'parent' as const,
+            }),
           }),
-        }),
-      // Slow: the sign-out is on its way for a second, refusing reads meanwhile.
-      'DELETE /session/pin': async () => {
-        server.signedOut = true;
-        await new Promise((resolve) => {
-          setTimeout(resolve, SECOND);
-        });
-        server.isParent = false;
-        return new Response(null, { status: 204 });
-      },
-      'GET /people': () => personList(),
-      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-      'GET /notices': () => ({ notices: [] }),
-      'GET /boards/{key}': () => board(),
-      // Never ready: the clock is what is drawn, and the parent's album is never asked for.
-      'GET /idle/photos': () => {
-        if (server.isParent) server.askedAsParent = true;
-        return new Promise<never>(() => undefined);
-      },
-      'GET /modules': () =>
-        moduleList({
-          modules: [
-            listing('today', 'Today', ['/today']),
-            listing('money', 'Money', server.isParent ? ['/money'] : []),
-          ],
-        }),
-    });
-    renderUi(<App />, { route: '/money' });
-    const headings = await screen.findAllByRole('heading', { name: /^Money/ });
-    expect(headings.length).toBeGreaterThan(0);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync((PIN_IDLE + 1) * SECOND);
-    });
-    // The clock on the idle screen's dark ground covers the page, and the sign-out runs under it.
-    const idle = screen.getByRole('region', { name: 'Idle wall' });
-    expect(server.signedOut).toBe(true);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(after);
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Open the wall' }));
-    // The screen is a bare wall while it signs out; the list of pages waits for that, and the shell
-    // never says it is failing meanwhile. The same idle screen stays until the wall is nobody's.
-    for (let at = 0; at < 4 * SECOND; at += STEP) {
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(STEP);
+        // Slow: the sign-out is on its way for a second, refusing reads meanwhile.
+        'DELETE /session/pin': async () => {
+          server.signedOut = true;
+          await new Promise((resolve) => {
+            setTimeout(resolve, SECOND);
+          });
+          server.isParent = false;
+          return new Response(null, { status: 204 });
+        },
+        'GET /people': () => personList(),
+        'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+        'GET /notices': () => ({ notices: [] }),
+        'GET /boards/{key}': () => board(),
+        // Never ready: the clock is what is drawn, and the parent's album is never asked for.
+        'GET /idle/photos': () => {
+          if (server.isParent) server.askedAsParent = true;
+          return new Promise<never>(() => undefined);
+        },
+        'GET /modules': () =>
+          moduleList({
+            modules: [
+              listing('today', 'Today', ['/today']),
+              listing('money', 'Money', server.isParent ? ['/money'] : []),
+            ],
+          }),
       });
-      expect(screen.queryByText('Could not load the screens')).toBeNull();
-      expect(screen.queryByText('The server cannot be reached.')).toBeNull();
-      const now = screen.queryByRole('region', { name: 'Idle wall' });
-      if (now !== null) expect(now).toBe(idle);
-      if (now === null) expect(server.isParent).toBe(false);
-    }
-    expect(server.isParent).toBe(false);
-    expect(server.askedAsParent).toBe(false);
-    expect(screen.queryByRole('region', { name: 'Idle wall' })).toBeNull();
-  },
+      renderUi(<App />, { route: '/money' });
+      const headings = await screen.findAllByRole('heading', { name: /^Money/ });
+      expect(headings.length).toBeGreaterThan(0);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync((PIN_IDLE + 1) * SECOND);
+      });
+      // The clock on the idle screen's dark ground covers the page, and the sign-out runs under it.
+      const idle = screen.getByRole('region', { name: 'Idle wall' });
+      expect(server.signedOut).toBe(true);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(after);
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Open the wall' }));
+      // The screen is a bare wall while it signs out; the list of pages waits for that, and the shell
+      // never says it is failing meanwhile. The same idle screen stays until the wall is nobody's.
+      for (let at = 0; at < 4 * SECOND; at += STEP) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(STEP);
+        });
+        expect(screen.queryByText('Could not load the screens')).toBeNull();
+        expect(screen.queryByText('The server cannot be reached.')).toBeNull();
+        const now = screen.queryByRole('region', { name: 'Idle wall' });
+        if (now !== null) expect(now).toBe(idle);
+        if (now === null) expect(server.isParent).toBe(false);
+      }
+      expect(server.isParent).toBe(false);
+      expect(server.askedAsParent).toBe(false);
+      expect(screen.queryByRole('region', { name: 'Idle wall' })).toBeNull();
+    },
   );
 });
