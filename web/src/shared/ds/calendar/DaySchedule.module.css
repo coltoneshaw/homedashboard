@@ -66,7 +66,6 @@
   overflow-wrap: normal;
 }
 
-/* The place under a name for what the day could not show: one height in every column, so the hours line up. */
 /* One line across every column, a finger tall, naming whose events are out of sight. */
 .more {
   min-height: var(--wall-touch);
