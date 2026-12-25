@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -181,6 +182,7 @@ func (s *Service) setCheckinNote(ctx context.Context, in *checkinNoteInput) (*st
 	if err := s.writable(ctx, in.Month); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	body := cleanNote(in.Body.Body)
 	by := actorID(ctx)
 	now := s.deps.Clock.Now()
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
@@ -188,7 +190,7 @@ func (s *Service) setCheckinNote(ctx context.Context, in *checkinNoteInput) (*st
 		if err != nil {
 			return err
 		}
-		return setCheckinNote(ctx, tx, id, in.Step, in.Body.Body, by, now)
+		return setCheckinNote(ctx, tx, id, in.Step, body, by, now)
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -216,4 +218,14 @@ func (s *Service) finishCheckin(ctx context.Context, in *checkinMonthInput) (*st
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return &struct{}{}, nil
+}
+
+// cleanNote is a note's text with every line cleaned by kit.PlainText (so no
+// NUL, control or invisible characters) and the line breaks kept.
+func cleanNote(s string) string {
+	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	for i, l := range lines {
+		lines[i] = kit.PlainText(l)
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
