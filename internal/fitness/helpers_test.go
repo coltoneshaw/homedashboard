@@ -33,10 +33,10 @@ func runOf(person int64, on string, hundredthMiles, seconds int) wire.FitnessWor
 	return wire.FitnessWorkoutInput{PersonID: person, Day: on, Kind: "run", HundredthMiles: hundredthMiles, Seconds: seconds}
 }
 
-func liftOf(person int64, on string, name string, tenthPounds int) wire.FitnessWorkoutInput {
+func liftOf(person int64, on string, name string, tenths int) wire.FitnessWorkoutInput {
 	return wire.FitnessWorkoutInput{
 		PersonID: person, Day: on, Kind: "lift",
-		Lifts: []wire.FitnessLift{{Name: name, Sets: []wire.FitnessSet{{Reps: 5, TenthPound: tenthPounds}, {Reps: 5, TenthPound: tenthPounds}}}},
+		Lifts: []wire.FitnessLift{{Name: name, Sets: []wire.FitnessSet{{Reps: 5, Tenths: tenths}, {Reps: 5, Tenths: tenths}}}},
 	}
 }
 

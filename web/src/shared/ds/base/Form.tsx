@@ -251,6 +251,9 @@ interface FigureField<Values> extends Shown<Values> {
   Names the figure for the form (not a draft key).
   */
   key: string;
+  /**
+  Said quietly over the figure; empty when the figure's words say it all, drawn on one line.
+  */
   label: string;
   /**
   The words to show, from the values of the form (or of the row, in a group row).
@@ -1702,6 +1705,8 @@ function FieldInput<Values>({
     case 'figure': {
       const text = field.value(draft);
       if (text === undefined) return null;
+      // No label: the words say it all on one line ("Counts from next week").
+      if (field.label === '') return <Text kind="strong">{text}</Text>;
       return (
         <Stack gap={0}>
           <Text size="sm" tone="quiet">

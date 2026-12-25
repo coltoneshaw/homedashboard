@@ -7,16 +7,16 @@ import { LiftTile } from './LiftTile';
 
 const squat = fitnessStrength({
   lift: 'Squat',
-  lastTenthPounds: 2450,
-  bestTenthPounds: 2450,
-  nextTenthPounds: 2500,
+  lastTenths: 2450,
+  bestTenths: 2450,
+  nextTenths: 2500,
   lastDay: '2026-12-14',
   recent: [
-    { day: '2026-11-30', topTenthPounds: 2250 },
-    { day: '2026-12-02', topTenthPounds: 2300 },
-    { day: '2026-12-07', topTenthPounds: 2350 },
-    { day: '2026-12-09', topTenthPounds: 2400 },
-    { day: '2026-12-14', topTenthPounds: 2450 },
+    { day: '2026-11-30', topTenths: 2250 },
+    { day: '2026-12-02', topTenths: 2300 },
+    { day: '2026-12-07', topTenths: 2350 },
+    { day: '2026-12-09', topTenths: 2400 },
+    { day: '2026-12-14', topTenths: 2450 },
   ],
 });
 
@@ -44,13 +44,13 @@ describe('LiftTile', () => {
     { name: 'the same weight again', next: 2450, step: false },
     { name: 'a step', next: 2500, step: true },
   ])('writes a step only when the next weight is more ($name)', async ({ next, step }) => {
-    draw({ lifts: [{ ...squat, nextTenthPounds: next }] });
+    draw({ lifts: [{ ...squat, nextTenths: next }] });
     expect(await screen.findByText('Best 245 lb')).toBeVisible();
     expect(screen.queryByText('+5') !== null).toBe(step);
   });
 
   it("writes the server's step, not the difference", async () => {
-    draw({ lifts: [{ ...squat, nextTenthPounds: 2550, stepTenthPounds: 100 }] });
+    draw({ lifts: [{ ...squat, nextTenths: 2550, stepTenths: 100 }] });
     expect(await screen.findByText('+10')).toBeVisible();
   });
 

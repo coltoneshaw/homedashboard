@@ -21,7 +21,7 @@ export interface LiftSettings {
 const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five'];
 
 function LiftBody({ lift }: { lift: FitnessStrength }) {
-  const isUp = lift.nextTenthPounds > lift.lastTenthPounds;
+  const isUp = lift.nextTenths > lift.lastTenths;
   const count = lift.recent.length;
   return (
     <Group gap="lg" wrap="nowrap" align="flex-end" miw={0} mih={0}>
@@ -29,26 +29,26 @@ function LiftBody({ lift }: { lift: FitnessStrength }) {
         <Group gap="md" wrap="nowrap" align="flex-end">
           <Stack gap={0}>
             <Text kind="label">Last</Text>
-            <BigNumber big={poundsText(lift.lastTenthPounds)} small="lb" />
+            <BigNumber big={poundsText(lift.lastTenths)} small="lb" />
           </Stack>
           <Stack gap={0}>
             <Text kind="label">Next</Text>
             <Text kind="strong">
-              {poundsText(lift.nextTenthPounds)}
+              {poundsText(lift.nextTenths)}
               {isUp ? (
                 <Text span size="sm" kind="strong">
-                  {` +${poundsText(lift.stepTenthPounds)}`}
+                  {` +${poundsText(lift.stepTenths)}`}
                 </Text>
               ) : null}
             </Text>
           </Stack>
         </Group>
         <Text size="sm" tone="quiet">
-          Best {poundsText(lift.bestTenthPounds)} lb
+          Best {poundsText(lift.bestTenths)} lb
         </Text>
       </Stack>
       <ValueBars
-        values={lift.recent.map((session) => session.topTenthPounds / 10)}
+        values={lift.recent.map((session) => session.topTenths / 10)}
         label={`${lift.lift}, last ${COUNT_WORDS[count] ?? String(count)}`}
         unit="pounds"
       />

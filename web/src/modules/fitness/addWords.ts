@@ -82,7 +82,7 @@ export function filledDraft(today: string, next: FitnessNext): AddDraft {
         sets: String(lift.sets),
         reps: lift.reps === undefined ? '' : String(lift.reps),
         seconds: lift.seconds === undefined ? '' : String(lift.seconds),
-        weight: String(lift.tenthPounds),
+        weight: String(lift.tenths),
         each: [],
       })),
     }),
@@ -97,11 +97,11 @@ A lift's sets: each set as typed, or the same set as many times as it says.
 function liftOf(row: LiftDraft): FitnessLift {
   const sets =
     row.each.length > 0
-      ? row.each.map((set) => ({ reps: whole(set.reps), tenthPounds: whole(set.weight) }))
+      ? row.each.map((set) => ({ reps: whole(set.reps), tenths: whole(set.weight) }))
       : Array.from({ length: Math.max(1, whole(row.sets)) }, () =>
           row.seconds === ''
-            ? { reps: whole(row.reps), tenthPounds: whole(row.weight) }
-            : { seconds: whole(row.seconds), tenthPounds: whole(row.weight) },
+            ? { reps: whole(row.reps), tenths: whole(row.weight) }
+            : { seconds: whole(row.seconds), tenths: whole(row.weight) },
         );
   return { name: row.name.trim(), sets };
 }

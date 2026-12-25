@@ -225,3 +225,36 @@ describe('the options of an open-ended choice', () => {
     }>().not.toExtend<Asked>();
   });
 });
+
+// Edit goal: "Counts from" over "next week" read as two things; with no label
+// the figure's own words say it on one line.
+describe('a figure', () => {
+  it.each([
+    {
+      name: 'with a label',
+      label: 'Counts from',
+      value: 'next week',
+      lines: ['Counts from', 'next week'],
+    },
+    {
+      name: 'with no label',
+      label: '',
+      value: 'Counts from next week',
+      lines: ['Counts from next week'],
+    },
+  ])('draws its words $name', ({ label, value, lines }) => {
+    const shown: readonly FormField<{ title: string }>[] = [
+      { kind: 'figure', key: 'starts', label, value: () => value },
+    ];
+    const { container } = renderUi(
+      <Form
+        fields={shown}
+        value={{ title: '' }}
+        onChange={() => undefined}
+        onSubmit={() => undefined}
+      />,
+    );
+    const texts = [...container.querySelectorAll('p')].map((line) => line.textContent);
+    expect(texts).toEqual(lines);
+  });
+});

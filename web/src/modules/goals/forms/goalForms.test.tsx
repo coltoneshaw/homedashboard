@@ -7,6 +7,7 @@ import { renderModule, renderUi, refuse, stubApi } from '@/test/renderUi';
 import {
   goal,
   goalDetail,
+  goalTrack,
   goalType,
   goalTypeList,
   goalUnit,
@@ -524,6 +525,74 @@ describe('how often, in Edit goal', () => {
     await waitFor(() => {
       expect(server.changed).toEqual([{ id: '1', change: { title: 'Read more' } }]);
     });
+  });
+});
+
+describe('the target, in Edit goal', () => {
+  it('shows the target the goal has, and sends a new one with nothing else', async () => {
+    const server = pacedServer();
+    const dialog = await openEdit(server);
+    const target = within(dialog).getByLabelText(/^Target/);
+    expect(target).toHaveValue('12');
+    await user.clear(target);
+    await user.type(target, '15.5');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(server.changed).toEqual([{ id: '1', change: { targetMilli: 15_500 } }]);
+    });
+  });
+
+  it('says when a new target starts to count, only once it is changed', async () => {
+    const dialog = await openEdit(pacedServer());
+    expect(within(dialog).queryByText('Counts from next month')).not.toBeInTheDocument();
+    const target = within(dialog).getByLabelText(/^Target/);
+    await user.clear(target);
+    await user.type(target, '9');
+    expect(within(dialog).getByText('Counts from next month')).toBeVisible();
+    await user.clear(target);
+    await user.type(target, '12');
+    expect(within(dialog).queryByText('Counts from next month')).not.toBeInTheDocument();
+  });
+
+  it('sends no target when it is left as it was', async () => {
+    const server = pacedServer();
+    const dialog = await openEdit(server);
+    const title = within(dialog).getByRole('textbox', { name: /Goal/ });
+    await user.clear(title);
+    await user.type(title, 'Read more');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(server.changed).toEqual([{ id: '1', change: { title: 'Read more' } }]);
+    });
+  });
+
+  it('refuses a target that is not a number', async () => {
+    const server = pacedServer();
+    const dialog = await openEdit(server);
+    const target = within(dialog).getByLabelText(/^Target/);
+    await user.clear(target);
+    await user.type(target, 'lots');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('Write a number, like 12')).toBeVisible();
+    expect(server.changed).toEqual([]);
+  });
+
+  it('has no target to change on a goal that has none', async () => {
+    const { api } = writes();
+    const detail = goalDetail({
+      ...goal({ id: 1, seriesId: 1, state: 'active' }),
+      tracks: [goalTrack({ amounts: { currentMilli: 4000, beside: '' } })],
+      can: { ...goal().can, canManage: true },
+    });
+    const dialog = await openEdit({
+      api: {
+        ...goalsStubs(),
+        'GET /people': () => personList(),
+        ...eachSeries(() => detail),
+        ...api,
+      },
+    });
+    expect(within(dialog).queryByLabelText(/^Target/)).not.toBeInTheDocument();
   });
 });
 

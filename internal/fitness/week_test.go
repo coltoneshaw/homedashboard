@@ -142,7 +142,7 @@ func TestADayShowsThePlanAndTheWork(t *testing.T) {
 	if run.PaceSeconds == nil || *run.PaceSeconds != 900 {
 		t.Errorf("pace = %v, want 900 seconds a mile", run.PaceSeconds)
 	}
-	if lift.TenthPoundsLifted == nil || *lift.TenthPoundsLifted != 2*5*2250 || lift.LiftCount == nil || *lift.LiftCount != 1 {
+	if lift.TenthsLifted == nil || *lift.TenthsLifted != 2*5*2250 || lift.LiftCount == nil || *lift.LiftCount != 1 {
 		t.Errorf("lift = %+v, want one exercise and 22500 tenth pounds lifted", lift)
 	}
 }

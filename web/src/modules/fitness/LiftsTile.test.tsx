@@ -10,22 +10,22 @@ const lifts: FitnessStrength[] = [
   fitnessStrength({
     personId: 1,
     lift: 'Bench press',
-    bestTenthPounds: 1700,
-    lastTenthPounds: 1650,
+    bestTenths: 1700,
+    lastTenths: 1650,
     lastDay: '2026-12-14',
   }),
   fitnessStrength({
     personId: 1,
     lift: 'Squat',
-    bestTenthPounds: 2450,
-    lastTenthPounds: 2425,
+    bestTenths: 2450,
+    lastTenths: 2425,
     lastDay: '2026-12-16',
   }),
   fitnessStrength({
     personId: 2,
     lift: 'Deadlift',
-    bestTenthPounds: 3150,
-    lastTenthPounds: 3150,
+    bestTenths: 3150,
+    lastTenths: 3150,
     lastDay: '2026-12-15',
   }),
 ];

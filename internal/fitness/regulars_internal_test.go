@@ -74,7 +74,7 @@ func TestTheLiftHistoryIsBoundedInTheQuery(t *testing.T) {
 		for i := range 8 {
 			n := newWorkout{
 				PersonID: who, Day: start.AddDays(i), Kind: kindLift, Source: sourceHand,
-				Lifts: []lift{{Name: "Squat", Sets: []set{{Reps: 5, TenthLb: 2000 + i*50}}}, {Name: "Curl", Sets: []set{{Reps: 10, TenthLb: 300}}}},
+				Lifts: []lift{{Name: "Squat", Sets: []set{{Reps: 5, Tenths: 2000 + i*50}}}, {Name: "Curl", Sets: []set{{Reps: 10, Tenths: 300}}}},
 			}
 			if _, err := createWorkout(ctx, db, n, time.Now()); err != nil {
 				t.Fatal(err)

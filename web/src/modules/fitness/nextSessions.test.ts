@@ -14,9 +14,9 @@ const lift = (overrides: Partial<FitnessNextLift> = {}): FitnessNextLift => ({
   exercise: 'Squat',
   sets: 5,
   reps: 5,
-  tenthPounds: 2500,
-  stepTenthPounds: 50,
-  lastTenthPounds: 2450,
+  tenths: 2500,
+  stepTenths: 50,
+  lastTenths: 2450,
   isAsPlanned: true,
   ...overrides,
 });
@@ -88,16 +88,16 @@ describe('next sessions', () => {
       sets: '5 x 60 s',
       step: '+5',
     },
-    { name: 'the same weight again', lift: lift({ tenthPounds: 2450 }), sets: '5 x 5', step: '' },
+    { name: 'the same weight again', lift: lift({ tenths: 2450 }), sets: '5 x 5', step: '' },
     {
       name: "the server's step, not the difference",
-      lift: lift({ tenthPounds: 2550, stepTenthPounds: 100 }),
+      lift: lift({ tenths: 2550, stepTenths: 100 }),
       sets: '5 x 5',
       step: '+10',
     },
     {
       name: 'never done',
-      lift: lift({ lastTenthPounds: undefined } as never),
+      lift: lift({ lastTenths: undefined } as never),
       sets: '5 x 5',
       step: '',
     },
@@ -114,10 +114,10 @@ describe('next sessions', () => {
   });
 
   it.each([
-    { which: 'last' as const, tenthPounds: 2450, heard: 'last 245 pounds' },
-    { which: 'next' as const, tenthPounds: 0, heard: 'next body weight' },
-    { which: 'last' as const, tenthPounds: undefined, heard: 'last: new' },
-  ])('says $heard', ({ which, tenthPounds, heard }) => {
-    expect(heardWeight(which, tenthPounds)).toBe(heard);
+    { which: 'last' as const, tenths: 2450, heard: 'last 245 pounds' },
+    { which: 'next' as const, tenths: 0, heard: 'next body weight' },
+    { which: 'last' as const, tenths: undefined, heard: 'last: new' },
+  ])('says $heard', ({ which, tenths, heard }) => {
+    expect(heardWeight(which, tenths)).toBe(heard);
   });
 });

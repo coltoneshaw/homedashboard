@@ -47,7 +47,7 @@ func TestTheComingSessionsAreThePlanFilledInOrder(t *testing.T) {
 		}
 	}
 	first := got.Sessions[0]
-	if first.Name != a.Name || len(first.Lifts) == 0 || first.Lifts[0].LastTenthPound == nil || *first.Lifts[0].LastTenthPound != 2250 {
+	if first.Name != a.Name || len(first.Lifts) == 0 || first.Lifts[0].LastTenths == nil || *first.Lifts[0].LastTenths != 2250 {
 		t.Errorf("the first, filled: %+v", first)
 	}
 	if run := got.Sessions[2]; run.Name != "Easy run" || run.HundredthMiles == nil || *run.HundredthMiles != 300 || run.Last == nil {
@@ -99,7 +99,7 @@ func TestTheComingSessionsReadTodayAsLast(t *testing.T) {
 		if s.Last == nil || s.Last.Day != day(2) {
 			t.Errorf("%s %s: last %+v, want today's", s.Day, s.Kind, s.Last)
 		}
-		if s.Kind == "lift" && (s.Lifts[0].LastTenthPound == nil || *s.Lifts[0].LastTenthPound != 2300 || s.Lifts[0].LastDay != day(2)) {
+		if s.Kind == "lift" && (s.Lifts[0].LastTenths == nil || *s.Lifts[0].LastTenths != 2300 || s.Lifts[0].LastDay != day(2)) {
 			t.Errorf("%s: squat last %+v, want 230 pounds today", s.Day, s.Lifts[0])
 		}
 	}

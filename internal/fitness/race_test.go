@@ -94,12 +94,12 @@ func TestWorkoutsLoggedTogetherAreAllKept(t *testing.T) {
 		t.Fatalf("%d workouts kept, want %d", len(history.Workouts), n)
 	}
 	for _, w := range history.Workouts {
-		if w.LiftCount == nil || *w.LiftCount != 1 || w.TenthPoundsLifted == nil || *w.TenthPoundsLifted%10 != 0 {
+		if w.LiftCount == nil || *w.LiftCount != 1 || w.TenthsLifted == nil || *w.TenthsLifted%10 != 0 {
 			t.Errorf("workout %d is not whole: %+v", w.ID, w)
 		}
 	}
 	strength := apitest.Decode[wire.FitnessStrengthList](t, apitest.Do(t, parent, http.MethodGet, base+"/strength", nil))
-	if len(strength.Lifts) != 1 || strength.Lifts[0].BestTenthPound != 2250+10*(n-1) {
+	if len(strength.Lifts) != 1 || strength.Lifts[0].BestTenths != 2250+10*(n-1) {
 		t.Errorf("strength %+v", strength.Lifts)
 	}
 }

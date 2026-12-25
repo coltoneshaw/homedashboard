@@ -3,6 +3,7 @@ import type { GoalChange, GoalContainer, GoalDetail, GoalNew, GoalType } from '@
 import { pillarOptions } from './pillars';
 import {
   blankNewGoal,
+  milliOf,
   newGoalBody,
   newGoalFields,
   paceChoices,
@@ -87,6 +88,26 @@ export function blankDraft(
 }
 
 /**
+The target a goal has now as the form types it, or nothing when it has none.
+*/
+function targetOf(goal: GoalDetail): string {
+  const milli = goal.tracks[0]?.amounts?.targetMilli;
+  return milli === undefined ? '' : String(milli / 1000);
+}
+
+/**
+When a changed target starts to count, as it reads after "from": the goal's
+next window, or today for a goal with no window.
+*/
+function startsWith(goal: GoalDetail): string {
+  const window = goal.frame === 'repeating' ? goal.period : goal.rhythm;
+  if (window === 'day') return 'tomorrow';
+  const isWindowed =
+    window === 'week' || window === 'month' || window === 'quarter' || window === 'year';
+  return isWindowed ? `next ${window}` : 'today';
+}
+
+/**
 A draft for a goal that is there: what the form may change, as it stands.
 */
 export function draftOf(goal: GoalDetail): GoalDraft {
@@ -105,6 +126,8 @@ export function draftOf(goal: GoalDetail): GoalDraft {
     template: '',
     howOften: goal.rhythm ?? '',
     streak: 'keep',
+    target: targetOf(goal),
+    hasTarget: targetOf(goal) !== '',
   };
 }
 
@@ -183,7 +206,24 @@ export function goalFields({
       isShown: () => isNew,
     },
     ...(isNew ? offered : []),
-    ...newGoalFields<GoalDraft>(types),
+    ...newGoalFields<GoalDraft>(types).map((field) =>
+      // A goal that is there counts in its own unit, which its kind may leave to the parent.
+      goal && field.key === 'target' && field.label === 'Target' && goal.unit.label !== ''
+        ? { ...field, label: `Target (${goal.unit.label})` }
+        : field,
+    ),
+    {
+      kind: 'figure',
+      key: 'target-from',
+      label: '',
+      value: (draft) =>
+        goal &&
+        draft.hasTarget &&
+        draft.target.trim() !== '' &&
+        draft.target.trim() !== targetOf(goal)
+          ? `Counts from ${startsWith(goal)}`
+          : undefined,
+    },
     {
       kind: 'select',
       key: 'howOften',
@@ -300,8 +340,10 @@ export function changeOf(draft: GoalDraft, goal: GoalDetail): GoalChange {
   const due = draft.due.trim();
   const why = draft.why.trim();
   const isForPeople = goal.audience === 'people';
+  const target = draft.target.trim();
   return {
     ...(title !== goal.title && { title }),
+    ...(target !== '' && target !== targetOf(goal) && { targetMilli: milliOf(target) }),
     ...(draft.container !== '' &&
       Number(draft.container) !== goal.containerId && { containerId: Number(draft.container) }),
     ...(due !== '' && due !== goal.dueOn && { dueOn: due }),

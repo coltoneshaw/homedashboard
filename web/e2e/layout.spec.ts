@@ -3,16 +3,21 @@ import { isAtRest, measure, measureDock, measureEmptyPages } from '../scripts/la
 import type { LayoutFault } from '../scripts/layoutMeasure.mjs';
 import { test } from './wall';
 
-// A guard: no page scrolls sideways and no tile runs past its box, at the seven
-// sizes. The page measures are the layout report's own (scripts/layoutMeasure.mjs).
+// A guard: no page scrolls sideways and no tile runs past its box, at the
+// twelve sizes. The page measures are the layout report's own (scripts/layoutMeasure.mjs).
 
 const SIZES = [
   [2560, 1440],
   [1920, 1080],
+  [1600, 900],
   [1440, 900],
   [1280, 800],
+  [1100, 800],
   [1024, 768],
+  [900, 900],
   [768, 1024],
+  [600, 900],
+  [480, 844],
   [390, 844],
 ] as const;
 
@@ -82,7 +87,7 @@ test('no page scrolls sideways or overflows a tile at the seven sizes', async ({
 }, info) => {
   // It sets its own sizes, so one project runs it, not three.
   test.skip(info.project.name !== 'wall', 'it sets the sizes itself');
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   expect(asParent).toBeUndefined();
   const paths = await pagesOnTheSeed(page);
   const failures: string[] = [];

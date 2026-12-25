@@ -50,18 +50,18 @@ function LiftRow({ lift }: { lift: FitnessNextLift }) {
         </Text>
       </Text>
       <Text ta="end">
-        <VisuallyHidden>{heardWeight('last', lift.lastTenthPounds)}</VisuallyHidden>
+        <VisuallyHidden>{heardWeight('last', lift.lastTenths)}</VisuallyHidden>
         <span aria-hidden>
-          {lift.lastTenthPounds === undefined ? 'New' : weightText(lift.lastTenthPounds)}
+          {lift.lastTenths === undefined ? 'New' : weightText(lift.lastTenths)}
         </span>
       </Text>
       <Text ta="end">
         <VisuallyHidden>
-          {heardWeight('next', lift.tenthPounds)}
+          {heardWeight('next', lift.tenths)}
           {step === '' ? '' : `, up ${step.slice(1)}`}
         </VisuallyHidden>
         <Text span kind="strong" aria-hidden>
-          {weightText(lift.tenthPounds)}
+          {weightText(lift.tenths)}
         </Text>
         {step === '' ? null : (
           <Text span size="sm" kind="strong" aria-hidden>

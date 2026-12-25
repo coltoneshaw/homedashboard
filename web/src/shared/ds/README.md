@@ -86,7 +86,9 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   a number without importing `Figure`.
 - **Color means something.** Dark is the one most important thing on a
   screen, yellow is the whole family, a person's color is that person, coral
-  is "needs attention" and nothing else.
+  is "needs attention" and nothing else. One named exception: a chart's money
+  out (`flowColour.out`) is coral beside its money in, never alone and never
+  as a state.
 
 ## Color, icons and themes
 
@@ -104,6 +106,7 @@ answers.
 | Attention (coral)    | someone should look at this                   | tokens                                       | `tone="attention"`                                                                          |
 | Urgent, danger (red) | it failed; it removes something               | Mantine                                      | `tone="urgent"`, `kind="danger"`, `kind="soft-danger"`                                      |
 | Good (green)         | done, on, working                             | Mantine                                      | `Badge tone="good"`                                                                         |
+| Money in, out        | money in; beside it, money out (coral)        | the theme's `active` and the coral           | `flowColour.in`, `flowColour.out`, side by side on a chart                                  |
 | Quiet (gray)         | there, and not in use; not yours to press     | the theme's dimmed text                      | `tone="quiet"`, a soft `IconButton` at rest, a locked `TickRow` (faded to 0.8, with a lock) |
 | Done (gray, lighter) | finished                                      | tokens, `surfaces.*.done`                    | a done `TickRow`                                                                            |
 | A person's           | theirs                                        | `personColours`, picked in Admin, People     | `personColor`, `PersonAvatar`                                                               |

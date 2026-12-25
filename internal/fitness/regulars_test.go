@@ -16,10 +16,10 @@ func intp(n int) *int { return &n }
 
 func squatRegular(person int64, name string) wire.FitnessRegularInput {
 	return wire.FitnessRegularInput{PersonID: person, Name: name, Kind: "lift", Lifts: []wire.FitnessRegularLift{
-		{Exercise: "Squat", Sets: 5, Reps: 5, TenthPound: 2250},
-		{Exercise: "Deadlift", Sets: 1, Reps: 5, TenthPound: 3050},
-		{Exercise: "Plank", Sets: 3, Seconds: 60, StepTenthPound: intp(0)},
-		{Exercise: "Bench press", Sets: 5, Reps: 5, TenthPound: 1550, StepTenthPound: intp(25)},
+		{Exercise: "Squat", Sets: 5, Reps: 5, Tenths: 2250},
+		{Exercise: "Deadlift", Sets: 1, Reps: 5, Tenths: 3050},
+		{Exercise: "Plank", Sets: 3, Seconds: 60, StepTenths: intp(0)},
+		{Exercise: "Bench press", Sets: 5, Reps: 5, Tenths: 1550, StepTenths: intp(25)},
 	}}
 }
 
@@ -52,7 +52,7 @@ func TestRegularWorkoutsAreKeptReadAndChanged(t *testing.T) {
 	}
 	steps := make([]int, 0, len(lift.Lifts))
 	for _, l := range lift.Lifts {
-		steps = append(steps, *l.StepTenthPound)
+		steps = append(steps, *l.StepTenths)
 	}
 	if !slices.Equal(steps, []int{50, 100, 0, 25}) || lift.Lifts[2].Seconds != 60 || lift.Lifts[2].Reps != 0 {
 		t.Errorf("steps %v, exercises %+v", steps, lift.Lifts)
@@ -71,9 +71,9 @@ func TestRegularWorkoutsAreKeptReadAndChanged(t *testing.T) {
 	if got := apitest.Decode[wire.FitnessRegular](t, resp); got.Name != "Easy run" || *got.HundredthMiles != 300 || got.Kind != "run" || got.PersonID != alex {
 		t.Errorf("the changed run is %+v", got)
 	}
-	resp = apitest.Do(t, parent, http.MethodPut, base+"/regulars/"+itoa(lift.ID), wire.FitnessRegularEdit{Name: "Workout A", Lifts: []wire.FitnessRegularLift{{Exercise: "Squat", Sets: 3, Reps: 8, TenthPound: 1350}}})
+	resp = apitest.Do(t, parent, http.MethodPut, base+"/regulars/"+itoa(lift.ID), wire.FitnessRegularEdit{Name: "Workout A", Lifts: []wire.FitnessRegularLift{{Exercise: "Squat", Sets: 3, Reps: 8, Tenths: 1350}}})
 	apitest.WantStatus(t, resp, http.StatusOK)
-	if got := apitest.Decode[wire.FitnessRegular](t, resp); len(got.Lifts) != 1 || got.Lifts[0].Sets != 3 || *got.Lifts[0].StepTenthPound != 50 {
+	if got := apitest.Decode[wire.FitnessRegular](t, resp); len(got.Lifts) != 1 || got.Lifts[0].Sets != 3 || *got.Lifts[0].StepTenths != 50 {
 		t.Errorf("the changed lift is %+v", got)
 	}
 
@@ -92,7 +92,7 @@ func TestARegularWorkoutIsRefusedWithItsSentence(t *testing.T) {
 	parent := env.AsParent(t)
 	alex, jo := env.Person(t, "Alex").ID, env.Person(t, "Jo").ID
 	makeRegular(t, parent, wire.FitnessRegularInput{PersonID: alex, Name: "Easy run", Kind: "run", HundredthMiles: 300})
-	squat := wire.FitnessRegularLift{Exercise: "Squat", Sets: 5, Reps: 5, TenthPound: 2250}
+	squat := wire.FitnessRegularLift{Exercise: "Squat", Sets: 5, Reps: 5, Tenths: 2250}
 	for _, tc := range []struct {
 		name string
 		in   wire.FitnessRegularInput
