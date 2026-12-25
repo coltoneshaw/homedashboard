@@ -1520,8 +1520,7 @@
         },
         "required": [
           "weekStart",
-          "stars",
-          "place"
+          "stars"
         ],
         "type": "object"
       },
@@ -6592,6 +6591,20 @@
             "pattern": "^#[0-9a-f]{6}$",
             "type": "string"
           },
+          "focusX": {
+            "description": "Left to right, 0 to 1. Absent when no face was found.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "focusY": {
+            "description": "Top to bottom, 0 to 1. Absent when no face was found.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
           "height": {
             "format": "int64",
             "minimum": 1,
@@ -10470,6 +10483,9 @@
           "deviceName": {
             "type": "string"
           },
+          "householdName": {
+            "type": "string"
+          },
           "idleSeconds": {
             "format": "int64",
             "type": "integer"
@@ -10492,6 +10508,18 @@
               "auto",
               "canvas",
               "stack"
+            ],
+            "type": "string"
+          },
+          "onboardingPending": {
+            "type": "boolean"
+          },
+          "onboardingStep": {
+            "enum": [
+              "household",
+              "family",
+              "screen",
+              "done"
             ],
             "type": "string"
           },
@@ -10639,6 +10667,9 @@
           "dinnerTime": {
             "type": "string"
           },
+          "householdName": {
+            "type": "string"
+          },
           "idleSeconds": {
             "format": "int64",
             "type": "integer"
@@ -10670,6 +10701,7 @@
         },
         "required": [
           "timezone",
+          "householdName",
           "resetWeekday",
           "dinnerTime",
           "idleSeconds",
@@ -10687,6 +10719,10 @@
           },
           "dinnerTime": {
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "householdName": {
+            "maxLength": 200,
             "type": "string"
           },
           "idleSeconds": {
@@ -10712,6 +10748,15 @@
               "number",
               "null"
             ]
+          },
+          "onboardingStep": {
+            "enum": [
+              "household",
+              "family",
+              "screen",
+              "done"
+            ],
+            "type": "string"
           },
           "resetWeekday": {
             "format": "int64",
@@ -10767,6 +10812,10 @@
           "deviceName": {
             "maxLength": 60,
             "minLength": 1,
+            "type": "string"
+          },
+          "householdName": {
+            "maxLength": 200,
             "type": "string"
           },
           "kind": {
@@ -16317,7 +16366,7 @@
     },
     "/goal-types": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them: the built-in types, then each type a module offers while that module is on, with what a parent picks for it. A type whose goals only parents may see is not listed yet.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them: the built-in types, then each type a module offers while that module is on, with what a parent picks for it. A type whose goals only parents may see is listed for a parent alone.",
         "operationId": "list-goal-types",
         "responses": {
           "200": {
@@ -16356,8 +16405,7 @@
         "tags": [
           "Goals"
         ],
-        "x-module": "goals",
-        "x-same-for-everyone": true
+        "x-module": "goals"
       }
     },
     "/goal-types/{key}/check": {

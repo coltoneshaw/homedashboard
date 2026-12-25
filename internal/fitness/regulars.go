@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -71,11 +70,11 @@ const regularColumns = `id, person_id, name, kind, planned_hundredth_miles`
 
 // listRegulars returns the regular workouts of everyone or one person, each
 // person's in the order they were made, with their exercises.
-func listRegulars(ctx context.Context, q store.Querier, personID *int64) ([]regular, error) {
+func listRegulars(ctx context.Context, q store.Querier, people []int64) ([]regular, error) {
 	rows, err := store.QueryAll(ctx, q, "list fitness regulars", scanRegular, `
 		SELECT `+regularColumns+` FROM fitness_regulars
-		WHERE ($1::bigint IS NULL OR person_id = $1)
-		ORDER BY person_id, id`, personID)
+		WHERE person_id = ANY($1)
+		ORDER BY person_id, id`, people)
 	if err != nil {
 		return nil, err
 	}
@@ -234,18 +233,17 @@ func (s *Service) regulars(ctx context.Context, in *regularsInput) (*regularsOut
 	if err != nil {
 		return fail(err)
 	}
-	var only *int64
+	ids := peopleIDs(people)
 	if id, ok := in.Person(); ok {
 		if !canSee(people, id) {
 			return fail(fmt.Errorf("fitness: regulars of %d: %w", id, store.ErrNotFound))
 		}
-		only = &id
+		ids = []int64{id}
 	}
-	found, err := listRegulars(ctx, s.deps.DB, only)
+	found, err := listRegulars(ctx, s.deps.DB, ids)
 	if err != nil {
 		return fail(fmt.Errorf("fitness: regulars: %w", err))
 	}
-	found = slices.DeleteFunc(found, func(r regular) bool { return !canSee(people, r.PersonID) })
 	out := wire.FitnessRegulars{Regulars: make([]wire.FitnessRegular, 0, len(found)), IsKept: sight.Kept()}
 	for _, r := range found {
 		out.Regulars = append(out.Regulars, regularWire(r))

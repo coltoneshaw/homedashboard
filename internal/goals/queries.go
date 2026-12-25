@@ -597,6 +597,16 @@ func lockGoal(ctx context.Context, q store.Querier, id int64) (goalRow, error) {
 		`SELECT `+goalColumns+` FROM goals WHERE id = $1 FOR UPDATE`, id)
 }
 
+// lockSeries holds a series' row until the transaction ends. A move updates
+// that row and its goals follow, so a write to a goal takes it before the
+// goal's own row: two writes to goals of one series then queue on it, and
+// neither holds a goal the other's move needs.
+func lockSeries(ctx context.Context, q store.Querier, seriesID int64) error {
+	_, err := store.QueryOne(ctx, q, fmt.Sprintf("lock goal series %d", seriesID), scanID,
+		`SELECT id FROM goal_series WHERE id = $1 FOR UPDATE`, seriesID)
+	return err
+}
+
 // lockContainerRead holds the containers against a put away until the
 // transaction ends, and says whether any of them is put away now. Putting
 // one away takes the same locks the other way, so a goal is never made in a

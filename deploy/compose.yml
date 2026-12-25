@@ -50,6 +50,11 @@ services:
       - path: ${APP_ENV_FILE:-./app.env}
         required: false
     environment:
+      # A direct connection to Postgres, never a transaction-mode pooler
+      # (PgBouncer in transaction mode and the like): the server holds
+      # connections of its own for locks and for listening, and a pooler that
+      # hands a connection to someone else between statements silently breaks
+      # both.
       DATABASE_URL: postgres://homedashboard:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/homedashboard?sslmode=disable
       # A deployment migrates on start; the dev loop never does (see the
       # Makefile's `dev` target).
@@ -104,6 +109,49 @@ services:
       retries: 5
       start_period: 60s
 
+  # Optional: Read to me, the speech service (Piper, an open-source voice). Off
+  # unless the profile is named: `docker compose -f deploy/compose.yml --profile
+  # speech up -d`. There is no published image: the first `up` BUILDS it here
+  # from Piper's own Dockerfile at one pinned release commit (v1.9.2), which
+  # takes some minutes and needs the network once (the build, then the voice).
+  # Nothing is built or fetched with the profile off. The app reaches it at
+  # http://speech:5000 on the compose network (the default address in Admin);
+  # no port is published. SPEECH_VOICE is the voice's name, and the same name
+  # goes in Admin's Read to me settings. See the README's "Read to me (optional)".
+  speech-voice:
+    profiles: ["speech"]
+    build: &piper-build
+      context: https://github.com/OHF-Voice/piper1-gpl.git#d38c23a6bfcd8f35341a01f44136883a622402bd
+    image: homedashboard-piper:1.9.2
+    # One-shot: fetch the voice into the volume, then stop. A start with the
+    # voice already there downloads nothing it does not need.
+    command: ["download", "${SPEECH_VOICE:-en_US-kristin-medium}"]
+    restart: "no"
+    volumes:
+      - speech-data:/data
+
+  speech:
+    profiles: ["speech"]
+    build: *piper-build
+    image: homedashboard-piper:1.9.2
+    restart: unless-stopped
+    command: ["server", "-m", "${SPEECH_VOICE:-en_US-kristin-medium}"]
+    depends_on:
+      speech-voice:
+        condition: service_completed_successfully
+    volumes:
+      - speech-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
 volumes:
   pgdata:
   mealie-data:
+  speech-data:

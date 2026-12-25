@@ -1,9 +1,12 @@
 package chores_test
 
 import (
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -88,7 +91,7 @@ func TestThePlaceAndTheWeeksBefore(t *testing.T) {
 				t.Fatalf("weeks = %+v", p.Weeks)
 			}
 			for i, want := range tc.weeks {
-				if got := p.Weeks[i]; got.WeekStart != want.start || got.Stars != want.stars || got.Place != want.place {
+				if got := p.Weeks[i]; got.WeekStart != want.start || got.Stars != want.stars || got.Place == nil || *got.Place != want.place {
 					t.Errorf("week %d = %+v, want %+v", i, got, want)
 				}
 			}
@@ -168,7 +171,9 @@ func TestAPersonLeftOutOfTheRaceHasNoPlaceOrTotal(t *testing.T) {
 				return
 			}
 			// Without Fi in it Wren is first, and the family's stars are Wren's.
-			if wren.Place == nil || *wren.Place != 1 || *wren.StarsThisWeek != 3 || b.Family.StarsThisWeek != 3 || b.Family.StarsLastWeek != 0 {
+			// Places are the parents' alone, so the kid and the wall are sent
+			// Wren's stars and no place.
+			if wren.Place != nil || *wren.StarsThisWeek != 3 || b.Family.StarsThisWeek != 3 || b.Family.StarsLastWeek != 0 {
 				t.Fatalf("wren = %+v, family = %+v", wren, b.Family)
 			}
 		})
@@ -279,5 +284,65 @@ func TestARaceLineNamedToSomeoneIsKeptFromTheRest(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Places are for parents. A parent, signed in anywhere (on the wall by PIN
+// too), is sent place, placeLastWeek, starsChange, behindNext, each week's
+// place and the family's lastWeekWinner, as before. Any other reader (a kid,
+// the screen with nobody signed in, a token without the admin scope) is sent
+// the stars and none of those keys: absent from the JSON, not zero. People
+// always come in the family's own order, never by stars (Wren leads this
+// week, and Fi is still first in the list).
+func TestPlacesAreForParentsAndTheListIsInTheFamilysOrder(t *testing.T) {
+	t.Parallel()
+	placeKeys := []string{`"place":`, `"placeLastWeek":`, `"starsChange":`, `"behindNext":`, `"lastWeekWinner":`}
+	readers := []struct {
+		name   string
+		client func(w *world, t *testing.T) *apitest.Client
+		places bool
+	}{
+		{"a parent signed in at the wall by PIN", func(w *world, _ *testing.T) *apitest.Client { return w.parent }, true},
+		{"an admin token", func(w *world, t *testing.T) *apitest.Client { return w.env.AsService(t, "admin") }, true},
+		{"a kid", func(w *world, _ *testing.T) *apitest.Client { return w.fi }, false},
+		{"the other kid", func(w *world, _ *testing.T) *apitest.Client { return w.wren }, false},
+		{"the bare wall", func(w *world, t *testing.T) *apitest.Client { return w.env.AsDevice(t) }, false},
+		{"a read token", func(w *world, t *testing.T) *apitest.Client { return w.env.AsService(t, "read") }, false},
+		{"a write token", func(w *world, t *testing.T) *apitest.Client { return w.env.AsService(t, "write") }, false},
+	}
+	for _, rd := range readers {
+		t.Run(rd.name, func(t *testing.T) {
+			t.Parallel()
+			w := raceWorld(t)
+			resp := apitest.Do(t, rd.client(w, t), http.MethodGet, "/api/v1/chores", nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			raw, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			text := string(raw)
+			for _, key := range placeKeys {
+				if got := strings.Contains(text, key); got != rd.places {
+					t.Errorf("the JSON holds %s = %v, want %v", key, got, rd.places)
+				}
+			}
+			// The stars are sent to everyone: 'stars only'.
+			if !strings.Contains(text, `"starsThisWeek":`) || !strings.Contains(text, `"starsLastWeek":`) {
+				t.Errorf("a reader was not sent the stars: %s", text)
+			}
+			if rd.places && !strings.Contains(text, `"place":0`) {
+				t.Errorf("a parent's week with no stars lost its place of 0: %s", text)
+			}
+			var b wire.ChoresBoard
+			if err := json.Unmarshal(raw, &b); err != nil {
+				t.Fatal(err)
+			}
+			if len(b.People) != 2 || b.People[0].PersonID != w.fiID || b.People[1].PersonID != w.wrenID {
+				t.Fatalf("the list is not the family's order (Fi, then Wren): %+v", b.People)
+			}
+			if wren := b.People[1]; wren.StarsThisWeek == nil || *wren.StarsThisWeek != 3 || *b.People[0].StarsThisWeek != 0 {
+				t.Fatalf("Wren leads on stars, and the order must not show it: %+v", b.People)
+			}
+		})
 	}
 }

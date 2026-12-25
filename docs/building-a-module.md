@@ -49,7 +49,7 @@ What the platform does for you, so do not do it yourself:
 
 ## 3. Keeping data
 
-The example holds its plants in memory so that it adds no table. A real module keeps rows, and the order is always the same. The notices are the worked example, end to end:
+The example keeps its plants in `example_plants` and `example_waterings`. A real module keeps rows, and the order is always the same. The notices are the worked example, end to end:
 
 | Step | Rule | Notices did it in |
 |---|---|---|
@@ -121,7 +121,7 @@ set, err := kit.Settings(ctx, s.deps.DB, "example", defaults())
 
 `kit.Settings` never fails on what is stored: a missing field keeps its default, a value of the wrong type gives the defaults whole, and `Valid` has the last word. The only error is the database's. On the frontend the same object is `useModuleSettings(id, parse)` and `useSaveModuleSettings(id)` in `shared/board/useModuleSettings.ts`, with a `parse` that never throws; a parent edits it in the module's Admin section. A reader who is not a parent is sent only the keys the module lists in `OpenSettings` (none by default, `docs/visibility.md`), so a screen at the wall that reads a setting must list its key.
 
-**A tile's**: an answer that differs between two tiles of the same widget ("this shelf shows 2 rows"). Kept with the tile in the board's layout. Give the widget a `parse` and a `Settings` panel; a parent opens it from the tile's handle while arranging, and the board saves what it gives.
+**A tile's**: an answer that differs between two tiles of the same widget ("this shelf shows 2 rows"). Kept with the tile in the board's layout. Give the widget a `parse` and a `Settings` panel; a parent opens it from the picked tile's settings control while arranging, and the board saves what it gives.
 
 ```tsx
 defineWidget({
@@ -451,12 +451,12 @@ What each job does if it runs twice for a few seconds:
 | `day.changed` | it may publish the day twice; screens read again | in place: only the run that moves the stored date publishes |
 | `auth.sweep` | deletes what has lapsed; the second finds nothing | none |
 | `log.purge` | deletes old entries up to a limit; the second finds fewer | none |
-| `goals.sources` | a source's read runs under that source's row lock and writes nothing the second time; the marks of what changed are in memory, so a copy reads only what it was told | the bus bridge, so marks reach the leader |
+| `goals.sources` | a source's read runs under that source's row lock and writes nothing the second time; the marks of what changed are in memory, and the bus bridge brings the other copies' events to its sink, so the leader's marks include what a write on another copy changed | nothing: the bridge landed (a missed notify is made up within about 30 s, and the hourly full pass covers the rest) |
 | `calendar.leave` | an alert is a notice, and a notice is an upsert | none |
 | `movies.purge` | deletes what is too old; the second finds nothing | none |
 | `auth.setup` | each copy keeps its own code in memory, so a second run prints a second code that works only on its own copy | the setup code in Postgres |
 
-A sync that cannot get its lock connection three runs in a row (the database refused one) puts up the integration's notice for the parents ("is not being read") and takes it down on the next run that reaches the database; that is never recorded as the outside system failing. Every job is harmless twice or guarded. What still stands in the way of several copies, each in its own slice of issue 266: the event bus (a change on one copy does not reach the screens open on another), the setup code (each copy prints its own, and guesses are counted per copy) and the PIN gate (each copy lets through its own guesses in flight). A new job adds a row here.
+A sync that cannot get its lock connection three runs in a row (the database refused one) puts up the integration's notice for the parents ("is not being read") and takes it down on the next run that reaches the database; that is never recorded as the outside system failing. Every job is harmless twice or guarded. What still stands in the way of several copies, until its own slice of issue 266 lands: the setup code (each copy prints its own, and guesses are counted per copy). A new job adds a row here.
 
 ## 10. The order, and the gate
 
@@ -477,3 +477,20 @@ A sync that cannot get its lock connection three runs in a row (the database ref
 - Name a color in a widget, or keep a tile's shape or settings in the module: the board has them.
 - Fail on stored settings. Parse them, with defaults.
 - Import `internal/goals` or name a `goal_*` table. Offer the number as a goal instead (section 6, "Offering something as a goal").
+
+## 12. More than one copy of the server
+
+Several copies of the server may run on one database (a rolling deploy, a replacement pod, a second copy by choice), so a module is written as if it were always one of several. Every copy has its own memory and its own clock; they share Postgres. `env.Twin(t)` (`docs/testing.md`) starts a second copy in a test.
+
+- **State another copy must agree on lives in Postgres.** A row, a unique key, a sequence. Memory is for caches that may be stale (a picture, a feed, a name looked up) and for one-at-a-time calls to an outside system, where the worst a second copy does is call once more. A "what is in flight" map is a cache; an "is this done" flag is state.
+- **A limit that protects the household counts in Postgres.** PIN tries, a setup code's guesses, money: a copy that counts alone lets a burst through. A limit that only spares an outside system (a search allowance) may be per copy.
+- **A job may run on another copy than the one that took the write.** Hand work to a job through a row or an event, never through a field on the service. One copy runs the timer jobs at a time (the job leader, by a lock on Postgres), and a handoff can overlap one run for a moment, so a job must be safe when two runs overlap: conditional writes, unique keys, or a lock by name (`store.LockName`; a sync of an integration takes `store.LockSync`).
+- **Order by Postgres, not by a clock.** Two copies' clocks differ. "Done after this began" is a sequence's number, not a time; a time is for what a person reads.
+- **`Start` and `Stop` touch this process only.** A cache, a connection, a flag of this copy. The module's rows are not theirs to reset.
+- **A sink does no I/O** and hears events from every copy: the bus carries each event to the other copies over Postgres (`internal/events`), without the body a webhook would send.
+- **Rolling deploys run the old binary on the new schema for a while.** Rename or drop a column in two releases: add, then remove.
+- **A direct Postgres connection.** The server holds connections of its own outside the pool (locks, listening). A transaction-mode pooler between it and Postgres breaks them without an error. `DATABASE_URL` is a direct address.
+
+These are what new code does, not yet what all of main does. Still owed: the setup code and its guess windows are per process. The Movies answer guard moves to Postgres in its own pull request.
+
+The example module shows the first rule: its plants, their owners and the days they were watered on are the rows of `example_plants` and `example_waterings` (`queries.go`). Only the almanac's tip, a cache, and whether this copy has the module started stay in memory. `TestAPlantAddedOnOneCopyIsThereOnTheOther` holds it to that.
