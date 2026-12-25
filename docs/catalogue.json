@@ -1800,7 +1800,9 @@
       "name": "Talk",
       "pages": [],
       "widgets": [],
-      "sheets": [],
+      "sheets": [
+        "voice.talk"
+      ],
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,
