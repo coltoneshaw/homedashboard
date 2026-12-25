@@ -111,7 +111,7 @@ export function createRegistry(
     throw new Error(`Two modules offer talk: ${talking.map((module) => module.id).join(', ')}`);
   }
   const talk = talking[0]?.talk;
-  if (talk !== undefined && !sheetIds.has(talk)) {
+  if (talk !== undefined && !talking[0]?.sheets?.some((sheet) => sheet.id === talk)) {
     throw new Error(`The talk sheet "${talk}" is not a sheet of its module`);
   }
   const goalOffers = modules.flatMap((module) => module.goalOffers ?? []);
