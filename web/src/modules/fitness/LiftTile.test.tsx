@@ -91,7 +91,7 @@ describe('LiftTile', () => {
     },
   ])('draws the bar only when the server loaded one: $name', async ({ lift, bar }) => {
     const { barTenth, ...rest } = { barTenth: 450 as number | undefined, ...lift };
-    draw({ lifts: [{ ...squat, ...rest, ...(barTenth === undefined ? {} : { barTenth }) }] });
+    draw({ lifts: [{ ...squat, ...rest, ...(barTenth !== undefined && { barTenth }) }] });
     expect(await screen.findByText('Load today')).toBeVisible();
     if (bar) expect(screen.getByRole('img', { name: bar })).toBeVisible();
     else expect(screen.queryByRole('img', { name: /bar/ })).toBeNull();
