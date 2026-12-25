@@ -23,6 +23,11 @@ type race struct {
 	// monday's, for i from 0 (this week) to pastWeeks.
 	stars []map[int64]int
 	kept  bool
+	// places says whether the reader may be told who is ahead: a parent,
+	// signed in anywhere, may. A kid, the screen with nobody signed in and a
+	// token without the admin scope are sent stars and no place, no change on
+	// last week, no one just ahead and no winner (the owner's word, 24 Dec).
+	showPlaces bool
 }
 
 // race reads the stars of this week and the four before it.
@@ -40,6 +45,7 @@ func (s *Service) race(ctx context.Context, monday dates.Date, family []store.Pe
 		r.visible[id] = sight.Can(true, personRaceThing(id), raceThing)
 	}
 	r.kept = sight.Kept()
+	r.showPlaces = sight.Parent()
 	done, err := listDone(ctx, s.deps.DB, monday.AddDays(-7*pastWeeks), monday.AddDays(6))
 	if err != nil {
 		return nil, fmt.Errorf("chores: %w", err)
@@ -125,20 +131,28 @@ func (r *race) apply(b *wire.ChoresBoard) {
 		}
 		this, last := r.stars[0][p.PersonID], r.stars[1][p.PersonID]
 		p.StarsThisWeek, p.StarsLastWeek = &this, &last
-		change := this - last
-		p.StarsChange = &change
-		p.BehindNext = r.behindNext(p.PersonID, ids)
-		if place, ok := placesOf[0][p.PersonID]; ok {
-			p.Place = &place
-		}
-		if place, ok := placesOf[1][p.PersonID]; ok {
-			p.PlaceLastWeek = &place
+		if r.showPlaces {
+			change := this - last
+			p.StarsChange = &change
+			p.BehindNext = r.behindNext(p.PersonID, ids)
+			if place, ok := placesOf[0][p.PersonID]; ok {
+				p.Place = &place
+			}
+			if place, ok := placesOf[1][p.PersonID]; ok {
+				p.PlaceLastWeek = &place
+			}
 		}
 		for w := pastWeeks; w >= 1; w-- {
-			p.Weeks = append(p.Weeks, wire.ChoreWeek{
-				WeekStart: r.monday.AddDays(-7 * w).String(), Stars: r.stars[w][p.PersonID], Place: placesOf[w][p.PersonID],
-			})
+			week := wire.ChoreWeek{WeekStart: r.monday.AddDays(-7 * w).String(), Stars: r.stars[w][p.PersonID]}
+			if r.showPlaces {
+				place := placesOf[w][p.PersonID]
+				week.Place = &place
+			}
+			p.Weeks = append(p.Weeks, week)
 		}
+	}
+	if !r.showPlaces {
+		return
 	}
 	// A winner is one person alone in first place.
 	var winner []int64

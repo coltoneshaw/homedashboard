@@ -1520,8 +1520,7 @@
         },
         "required": [
           "weekStart",
-          "stars",
-          "place"
+          "stars"
         ],
         "type": "object"
       },
