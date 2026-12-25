@@ -80,7 +80,7 @@ export function ListRow({
 function Named({ name, secondLine }: { name: string; secondLine?: string | undefined }) {
   return (
     <Stack gap={0} miw={0}>
-      <Text kind="strong" phone="itemName" truncate="end">
+      <Text kind="strong" phone="itemName" truncate="end" title={name}>
         {name}
       </Text>
       {secondLine ? (
