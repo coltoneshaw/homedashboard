@@ -27,7 +27,10 @@ func TestABillThatChangedSaysSo(t *testing.T) {
 		now    int64
 		want   string
 		wasOld int64
+		// bare says this one has no category yet.
+		bare bool
 	}{
+		{name: "no category wins over a changed bill, and no old amount is sent yet", ago: []int{30, 61}, now: -72_000, want: "uncategorized", bare: true},
 		{name: "a monthly bill went up", ago: []int{30, 61}, now: -72_000, want: "amountChanged", wasOld: 6_500},
 		{name: "a monthly bill went down", ago: []int{31, 60}, now: -50_000, want: "amountChanged", wasOld: 6_500},
 		{name: "the same amount is only unapproved", ago: []int{30, 61}, now: -65_000, want: "unapproved"},
@@ -44,10 +47,11 @@ func TestABillThatChangedSaysSo(t *testing.T) {
 			if err := money.SaveAccount(ctx, env.DB, &money.Account{Ref: "a-check", Name: "Checking", Kind: source.AccountChecking, OnBudget: true}); err != nil {
 				t.Fatal(err)
 			}
+			category := "c-home"
 			save := func(ref string, on dates.Date, milli int64, approved bool) {
 				tr := money.Transaction{
 					Ref: ref, AccountRef: "a-check", On: on, AmountMilli: milli, PayeeRef: "p-power", PayeeName: "Power",
-					CategoryRef: "c-home", Cleared: source.IsCleared, Approved: approved,
+					CategoryRef: category, Cleared: source.IsCleared, Approved: approved,
 				}
 				if err := money.SaveTransaction(ctx, env.DB, &tr); err != nil {
 					t.Fatal(err)
@@ -55,6 +59,9 @@ func TestABillThatChangedSaysSo(t *testing.T) {
 			}
 			for i, ago := range tc.ago {
 				save("t-before-"+string(rune('a'+i)), today.AddDays(-ago), -65_000, true)
+			}
+			if tc.bare {
+				category = ""
 			}
 			save("t-now", today, tc.now, false)
 			if err := money.SaveRead(ctx, env.DB, "transactions", "ynab", "family"); err != nil {
