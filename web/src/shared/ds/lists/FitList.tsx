@@ -286,6 +286,7 @@ function PosterList<Item>({
           '--fit-poster-w': `${String(((plan?.posterHeight ?? 0) * 2) / 3)}px`,
           '--fit-poster-row': plan ? `${String(plan.rowHeight)}px` : 'auto',
           '--fit-poster-columns': String(plan?.columns ?? 1),
+          ...(plan && { '--fit-poster-cell': `${String((plan.posterHeight * 2) / 3)}px` }),
         }}
       >
         {items.slice(0, shown).map((item) => (

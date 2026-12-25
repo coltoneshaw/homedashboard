@@ -71,7 +71,9 @@ picture's height (PosterList). The list takes all the room the tile has left.
   min-height: 0;
   overflow: hidden;
   align-content: start;
-  grid-template-columns: repeat(var(--fit-poster-columns), minmax(0, 1fr));
+  /* Each cell as wide as its poster and a normal gap, from the left; full width while measured. */
+  grid-template-columns: repeat(var(--fit-poster-columns), var(--fit-poster-cell, minmax(0, 1fr)));
+  justify-content: start;
   grid-auto-rows: var(--fit-poster-row);
   gap: var(--mantine-spacing-sm);
 }
