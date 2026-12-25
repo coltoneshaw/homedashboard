@@ -115,6 +115,11 @@ picture's height (PosterList). The list takes all the room the tile has left.
   gap: var(--mantine-spacing-sm);
 }
 
+/* Beside its words, the picture keeps its planned width. */
+.posters[data-beside] .card > .poster {
+  flex: none;
+}
+
 .words {
   display: flex;
   flex: 1 1 0;

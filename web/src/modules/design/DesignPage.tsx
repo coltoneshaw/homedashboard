@@ -46,6 +46,7 @@ import {
   NumbersHiddenContext,
   PaceBar,
   PageBar,
+  FitCard,
   FitList,
   FitPoster,
   Panel,
@@ -739,12 +740,13 @@ export function DesignPage() {
             </Specimen>
             <Specimen
               name="FitList, posters"
-              use="Cards of a 2:3 picture (cardWidth='poster') fill the tile: each picture as tall as its row allows, its width following, whole rows across, and '+N more' as the last cell. A one-row tile shows a strip of posters, never a bare count. The card draws its picture in a FitPoster."
+              use="Cards of a 2:3 picture (cardWidth='poster') fill the tile: each picture as tall as its row allows, its width following, whole rows across, and '+N more' as the last cell. The cells share the width. A one-row tile shows a strip of posters, never a bare count. Each card is a FitCard: its picture, a FitPoster, over its words, or beside them when the cell is twice a picture wide or more."
             >
               <SimpleGrid cols={{ base: 1, md: 2 }}>
                 {[
                   { label: 'One row', height: 300 },
                   { label: 'Two rows', height: 560 },
+                  { label: 'Words beside', height: 220 },
                 ].map(({ label, height }) => (
                   <Tile key={label} label={label} h={height}>
                     <FitList
@@ -756,14 +758,17 @@ export function DesignPage() {
                       cardWidth="poster"
                     >
                       {(film) => (
-                        <Stack gap="xs">
-                          <FitPoster>
-                            <Panel kind="surface" radius="md" />
-                          </FitPoster>
+                        <FitCard
+                          picture={
+                            <FitPoster>
+                              <Panel kind="surface" radius="md" />
+                            </FitPoster>
+                          }
+                        >
                           <Text kind="strong" lineClamp={2}>
                             {film}
                           </Text>
-                        </Stack>
+                        </FitCard>
                       )}
                     </FitList>
                   </Tile>
