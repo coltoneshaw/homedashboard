@@ -1057,32 +1057,98 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
           </Text>
         ) : null}
       </Stack>
-      {rows.map((row, index) => (
-        <Panel key={ids[index]} kind="outlined" radius="sm" px="sm" py="sm">
-          <Group
-            data-row-id={ids[index]}
-            role="group"
-            aria-label={`${name} ${String(index + 1)}`}
-            {...(field.note?.(row) !== undefined && {
-              'aria-describedby': `${noteId}-note-${String(ids[index])}`,
-            })}
-            wrap="nowrap"
-            align="flex-end"
-            gap="sm"
-          >
-            <Stack gap="sm" flex={1} miw={0}>
-              {numbersOf(field, row) >= 2 ? (
-                <Box className={pick(groupFields, 'room')}>
-                  <Box
-                    className={pick(groupFields, 'fields')}
-                    style={{
-                      '--fields-numbers': String(Math.min(4, numbersOf(field, row))),
-                      '--fields-all': String(Math.min(4, fieldsOf(field, row).length)),
+      {rows.map((row, index) => {
+        const fieldOf = (each: FormField<GroupRow>) => (
+          <FieldInput
+            field={each}
+            draft={row}
+            error={
+              hasProblem && problemWith(each, row[each.key], row) !== undefined
+                ? problemWith(each, row[each.key], row)
+                : undefined
+            }
+            onChange={(next) => {
+              write(rows.map((existing, at) => (at === index ? next : existing)));
+            }}
+          />
+        );
+        const remove = (
+          <IconButton
+            kind="soft-danger"
+            isTouchSized
+            label={`Remove ${field.rowName} ${String(index + 1)}`}
+            icon={IconTrash}
+            onClick={() => {
+              const taken = ids[index + 1];
+              setHeld({ ids: ids.filter((_id, at) => at !== index), next: held.next });
+              setGoTo({ target: taken ?? 'add' });
+              write(rows.filter((_row, at) => at !== index));
+            }}
+          />
+        );
+        const hasNumbers = numbersOf(field, row) >= 2;
+        return (
+          <Panel key={ids[index]} kind="outlined" radius="sm" px="sm" py="sm">
+            <Group
+              data-row-id={ids[index]}
+              role="group"
+              aria-label={`${name} ${String(index + 1)}`}
+              {...(field.note?.(row) !== undefined && {
+                'aria-describedby': `${noteId}-note-${String(ids[index])}`,
+              })}
+              wrap="nowrap"
+              align="flex-end"
+              gap="sm"
+            >
+              <Stack gap="sm" flex={1} miw={0}>
+                {hasNumbers ? (
+                  <Box className={pick(groupFields, 'room')}>
+                    <Box
+                      className={pick(groupFields, 'fields')}
+                      style={{ '--fields-numbers': String(numbersOf(field, row)) }}
+                    >
+                      {fieldsOf(field, row)
+                        .filter((each) => each.kind !== 'amount')
+                        .map((each, at) => (
+                          <Box key={each.key} miw={0} mod={{ wide: true, head: at === 0 }}>
+                            {fieldOf(each)}
+                          </Box>
+                        ))}
+                      <Box className={pick(groupFields, 'numbers')}>
+                        {fieldsOf(field, row)
+                          .filter((each) => each.kind === 'amount')
+                          .map((each) => (
+                            <Box key={each.key} miw={0}>
+                              {fieldOf(each)}
+                            </Box>
+                          ))}
+                      </Box>
+                      <Box className={pick(groupFields, 'bin')}>{remove}</Box>
+                    </Box>
+                  </Box>
+                ) : (
+                  <SimpleGrid
+                    // By the row's own width, not the screen's: a row in a narrow column stays readable.
+                    type="container"
+                    cols={{
+                      base: 1,
+                      [formRowWide.two]: 2,
+                      [formRowWide.all]: Math.min(
+                        4,
+                        Math.max(
+                          1,
+                          askedOf(field, row).filter((each) => each.kind !== 'sets').length,
+                        ),
+                      ),
                     }}
+                    spacing="md"
+                    miw={0}
                   >
-                    {fieldsOf(field, row).map((each) => (
-                      <Box key={each.key} miw={0} mod={{ wide: each.kind !== 'amount' }}>
+                    {askedOf(field, row)
+                      .filter((each) => each.kind !== 'sets')
+                      .map((each) => (
                         <FieldInput
+                          key={each.key}
                           field={each}
                           draft={row}
                           error={
@@ -1094,85 +1160,37 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
                             write(rows.map((existing, at) => (at === index ? next : existing)));
                           }}
                         />
-                      </Box>
-                    ))}
-                  </Box>
-                </Box>
-              ) : (
-                <SimpleGrid
-                  // By the row's own width, not the screen's: a row in a narrow column stays readable.
-                  type="container"
-                  cols={{
-                    base: 1,
-                    [formRowWide.two]: 2,
-                    [formRowWide.all]: Math.min(
-                      4,
-                      Math.max(
-                        1,
-                        askedOf(field, row).filter((each) => each.kind !== 'sets').length,
-                      ),
-                    ),
-                  }}
-                  spacing="md"
-                  miw={0}
-                >
-                  {askedOf(field, row)
-                    .filter((each) => each.kind !== 'sets')
-                    .map((each) => (
-                      <FieldInput
-                        key={each.key}
-                        field={each}
-                        draft={row}
-                        error={
-                          hasProblem && problemWith(each, row[each.key], row) !== undefined
-                            ? problemWith(each, row[each.key], row)
-                            : undefined
-                        }
-                        onChange={(next) => {
-                          write(rows.map((existing, at) => (at === index ? next : existing)));
-                        }}
-                      />
-                    ))}
-                </SimpleGrid>
-              )}
-              {askedOf(field, row)
-                .filter((each) => each.kind === 'sets')
-                .map((each) => (
-                  <FieldInput
-                    key={each.key}
-                    field={each}
-                    draft={row}
-                    error={
-                      hasProblem && problemWith(each, row[each.key], row) !== undefined
-                        ? problemWith(each, row[each.key], row)
-                        : undefined
-                    }
-                    onChange={(next) => {
-                      write(rows.map((existing, at) => (at === index ? next : existing)));
-                    }}
-                  />
-                ))}
-              {field.note?.(row) === undefined ? null : (
-                <Text id={`${noteId}-note-${String(ids[index])}`} size="sm" tone="quiet">
-                  {field.note(row)}
-                </Text>
-              )}
-            </Stack>
-            <IconButton
-              kind="soft-danger"
-              isTouchSized
-              label={`Remove ${field.rowName} ${String(index + 1)}`}
-              icon={IconTrash}
-              onClick={() => {
-                const taken = ids[index + 1];
-                setHeld({ ids: ids.filter((_id, at) => at !== index), next: held.next });
-                setGoTo({ target: taken ?? 'add' });
-                write(rows.filter((_row, at) => at !== index));
-              }}
-            />
-          </Group>
-        </Panel>
-      ))}
+                      ))}
+                  </SimpleGrid>
+                )}
+                {askedOf(field, row)
+                  .filter((each) => each.kind === 'sets')
+                  .map((each) => (
+                    <FieldInput
+                      key={each.key}
+                      field={each}
+                      draft={row}
+                      error={
+                        hasProblem && problemWith(each, row[each.key], row) !== undefined
+                          ? problemWith(each, row[each.key], row)
+                          : undefined
+                      }
+                      onChange={(next) => {
+                        write(rows.map((existing, at) => (at === index ? next : existing)));
+                      }}
+                    />
+                  ))}
+                {field.note?.(row) === undefined ? null : (
+                  <Text id={`${noteId}-note-${String(ids[index])}`} size="sm" tone="quiet">
+                    {field.note(row)}
+                  </Text>
+                )}
+              </Stack>
+              {hasNumbers ? null : remove}
+            </Group>
+          </Panel>
+        );
+      })}
       <Group gap="sm">
         <Button
           kind="quiet"

@@ -45,7 +45,8 @@ touch screen and at the wall those are too small to press, so it draws two
 touch-size buttons beside the field instead: fewer on the left, more on the
 right. They are never hidden: a wall may have no keyboard. `min`, `max` and
 `step` bound and size both kinds. A `w` is the room for the number: the two
-buttons add their own.
+buttons add their own. Without one the box keeps room for a few digits between
+its buttons, and a blank one shows a dash, so the value is always seen.
 */
 export function NumberField(properties: NumberFieldProperties) {
   const isTouch = useIsTouch();
@@ -61,7 +62,10 @@ export function NumberField(properties: NumberFieldProperties) {
   return (
     <NumberInput
       {...rest}
-      {...(typeof w === 'string' || typeof w === 'number' ? { w: roomFor(w) } : {})}
+      {...(typeof w === 'string' || typeof w === 'number'
+        ? { w: roomFor(w) }
+        : { miw: roomFor('4ch') })}
+      placeholder={properties.placeholder ?? '–'}
       handlersRef={handlers}
       hideControls
       leftSection={

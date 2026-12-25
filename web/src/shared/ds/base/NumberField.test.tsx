@@ -9,7 +9,7 @@ import { TextLink } from './TextLink';
 
 interface CounterProperties {
   hideControls?: boolean;
-  start?: number;
+  start?: number | string;
   min?: number;
   max?: number;
   step?: number;
@@ -40,6 +40,19 @@ describe('NumberField', () => {
     renderUi(<Counter />);
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fewer' })).not.toBeInTheDocument();
+  });
+
+  // Its value is always seen between the two buttons: room for a few digits, a dash when blank.
+  it.each([
+    { name: 'a blank one', start: '', placeholder: '–' },
+    { name: 'one with a value', start: 12, placeholder: '–' },
+  ])('at the wall $name keeps room for its value', ({ start, placeholder }) => {
+    document.documentElement.dataset['wall'] = '';
+    renderUi(<Counter start={start} />);
+    const field = screen.getByRole('textbox', { name: 'Servings' });
+    expect(field).toHaveAttribute('placeholder', placeholder);
+    const root = field.closest<HTMLElement>('[style*="min-width"]');
+    expect(root?.style.minWidth).toBe('calc(4ch + 2 * var(--wall-touch))');
   });
 
   it('steps with two buttons beside the field at the wall', async () => {

@@ -240,12 +240,12 @@ function liftFields(unit: string): readonly FormField<Workout>[] {
 }
 
 describe('a repeated group with numbers in its row', () => {
-  // A lift's sets, reps and weight share one row of their own, and its name a
-  // row to itself, where the dialog has not the width for all four on one row.
+  // A lift's name and its remove share the top line; its sets, reps and weight
+  // go under it across the whole row, wrapping only when one would lose room for its value.
   it.each([
-    { name: 'a lift', isLift: true, wide: ['Lift'], numbers: '3', all: '4' },
-    { name: 'a step with no numbers', isLift: false, wide: [], numbers: null, all: null },
-  ])('$name: numbers share a row', ({ isLift, wide, numbers, all }) => {
+    { name: 'a lift', isLift: true, wide: ['Lift'], numbers: ['Sets', 'Reps', 'Weight'] },
+    { name: 'a step with no numbers', isLift: false, wide: [], numbers: [] },
+  ])('$name: numbers share a row', ({ isLift, wide, numbers }) => {
     if (isLift) {
       const lift = { name: 'Squat', sets: '3', reps: '5', weight: '100' };
       renderUi(
@@ -258,11 +258,18 @@ describe('a repeated group with numbers in its row', () => {
       );
     } else setup(two.slice(0, 1));
     const row = screen.getByRole('group', { name: isLift ? 'Lift 1' : 'Step 1' });
-    const marked = [...row.querySelectorAll<HTMLElement>('[data-wide]')];
-    expect(marked.map((each) => each.querySelector('label')?.textContent)).toEqual(wide);
-    const grid = row.querySelector<HTMLElement>('[style*="--fields-numbers"]');
-    expect(grid?.style.getPropertyValue('--fields-numbers') ?? null).toBe(numbers);
-    expect(grid?.style.getPropertyValue('--fields-all') ?? null).toBe(all);
+    const head = row.querySelector<HTMLElement>('[data-head]');
+    expect(head ? [head.querySelector('label')?.textContent] : []).toEqual(wide);
+    // The remove sits on the head's line, beside it, not in a column of its own.
+    if (isLift) {
+      expect(head?.nextElementSibling?.nextElementSibling).toContainElement(
+        screen.getByRole('button', { name: 'Remove lift 1' }),
+      );
+    }
+    const line = head?.nextElementSibling;
+    expect(
+      line ? [...line.querySelectorAll('label')].map((label) => label.textContent) : [],
+    ).toEqual(numbers);
   });
 
   // The unit inside a number field is as wide as its letters, so 'min' does not touch the edge.
