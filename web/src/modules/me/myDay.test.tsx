@@ -217,7 +217,7 @@ describe("What's next", () => {
       name: 'nothing when all is over',
       items: [timed('a', 'Dentist', at(9), at(10))],
       title: 'No more events',
-      when: 'Nothing else on the calendar today',
+      when: 'Nothing else on the calendar',
     },
   ])('shows $name', async ({ items, title, when }) => {
     show(items);

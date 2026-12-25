@@ -155,7 +155,7 @@ export function WhatsNext({ personId }: { personId: number }) {
               {next ? next.item.title : 'No more events'}
             </Title>
             <Title order={2}>
-              {next ? `at ${clockOf(next.start)}` : 'Nothing else on the calendar today'}
+              {next ? `at ${clockOf(next.start)}` : 'Nothing else on the calendar'}
             </Title>
             <MoreForParentsLine isMore={day.isMoreForParents} />
           </Stack>
