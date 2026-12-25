@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -134,6 +134,36 @@ describe('Board', () => {
     renderUi(<SampleBoard />);
     expect(screen.queryByText('Feed Gone')).not.toBeInTheDocument();
     expect(screen.queryByText('Feed nobody')).not.toBeInTheDocument();
+  });
+
+  it('says a board still waiting for its answer is taking long, and asks again on Try again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let asked = 0;
+      stubApi({
+        // The first answer never comes (the connection is stuck); the next one does.
+        'GET /boards/{key}': () => {
+          asked += 1;
+          return asked === 1
+            ? new Promise<ReturnType<typeof board>>(() => undefined)
+            : board({ canArrange: true });
+        },
+      });
+      renderUi(<SampleBoard />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9000);
+      });
+      expect(screen.getAllByText('Still loading').length).toBeGreaterThan(0);
+      await userEvent
+        .setup({ advanceTimers: vi.advanceTimersByTime })
+        .click(screen.getAllByRole('button', { name: 'Try again' }).at(0) ?? document.body);
+      await waitFor(() => {
+        expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex']);
+      });
+      expect(asked).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // A held tile scrolls the board a few pixels at a time; snapping to rows

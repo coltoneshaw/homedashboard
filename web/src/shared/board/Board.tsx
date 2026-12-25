@@ -1,8 +1,10 @@
 import { UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { useQueryClient } from '@tanstack/react-query';
 import { use, useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import type { Day } from '@/lib/dates';
+import { qk } from '@/lib/queryKeys';
 import {
   Button,
   ConfirmDialog,
@@ -199,6 +201,17 @@ function withOffers(offers: Offer[] | undefined): { offers?: Offer[] } {
 }
 
 /**
+The way out of a held board's tile once it has waited long.
+*/
+function TryHeldAgain({ onClick }: { onClick: () => void }) {
+  return (
+    <Button kind="quiet" onClick={onClick}>
+      Try again
+    </Button>
+  );
+}
+
+/**
 What a page says when every tile on it is waiting for a connection. A parent
 is told what to connect and is offered Admin; anyone else, and a locked wall,
 is only told a parent can.
@@ -300,6 +313,17 @@ export function Board({
   // Until the server has said which widgets this reader may see, and has
   // answered for this board, no tile is mounted and nothing is added.
   const isHeld = !registry.isWidgetsKnown || !layout.isAnswered;
+  // What a held board waits for: who is here, the widget list and its own answer. After a long
+  // wait its tiles say so and ask for all three again.
+  const client = useQueryClient();
+  const retryHeld = () => {
+    // A read that never answered is called off first: asked again while it runs, it would be
+    // handed the same stuck request.
+    for (const queryKey of [qk.session.all(), qk.modules.all()]) {
+      void client.cancelQueries({ queryKey }).then(() => client.refetchQueries({ queryKey }));
+    }
+    layout.retry();
+  };
   const canAdd = !isHeld && layout.canArrange && !isFixed && !layout.isFollowing && hasRoom;
 
   // Escape puts the picked tile down, and a tap on bare background does too.
@@ -490,7 +514,11 @@ export function Board({
           if (isHeld) {
             return (
               <Tile key={placement.id} size={placement.size}>
-                <Notice kind="waiting" title="Loading" />
+                <Notice
+                  kind="waiting"
+                  title="Loading"
+                  action={<TryHeldAgain onClick={retryHeld} />}
+                />
               </Tile>
             );
           }
