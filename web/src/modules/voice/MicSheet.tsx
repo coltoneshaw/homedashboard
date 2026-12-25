@@ -47,7 +47,9 @@ function Dome({ level, isOn }: { level: number; isOn: boolean }) {
     <Box className={classes['dome']} data-on={isOn} aria-hidden>
       <svg className={classes['ring']} viewBox="0 0 100 100">
         <circle className={classes['track']} cx="50" cy="50" r="48" />
-        {isOn ? <circle className={classes['close']} cx="50" cy="50" r="48" pathLength="100" /> : null}
+        {isOn ? (
+          <circle className={classes['close']} cx="50" cy="50" r="48" pathLength="100" />
+        ) : null}
       </svg>
       <Box className={classes['swell']} style={{ transform: `scale(${String(swell)})` }}>
         <Icon of={IconMicrophone} size="xl" />
