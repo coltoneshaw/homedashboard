@@ -51,6 +51,6 @@
 
   /* A zero is a line on the floor, so it reads as zero and not as missing. */
   &[data-zero] {
-    height: calc(var(--wall-border-width) * 2);
+    height: calc(var(--wall-mark-stroke) * 2);
   }
 }

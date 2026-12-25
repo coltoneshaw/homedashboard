@@ -7,6 +7,7 @@ import {
   barMaxPx,
   barThickPx,
   borderPx,
+  markStrokePx,
   chalk,
   controlPx,
   daylightNight,
@@ -58,6 +59,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       variables: {
         '--wall-active': 'var(--mantine-primary-color-filled)',
         '--wall-border-width': `${borderPx}px`,
+        '--wall-mark-stroke': rem(markStrokePx),
         '--wall-touch': rem(touchPx),
         '--wall-press': rem(pressPx),
         '--wall-row-least': rem(boardRowLeastPx),
@@ -75,6 +77,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-root-font-size': rootFontSize,
       ...arranging,
       '--wall-border-width': `${borderPx}px`,
+      '--wall-mark-stroke': rem(markStrokePx),
       // Real px, not rem: the wall raises the root font size and a bar must not grow with it.
       '--wall-bar-line': `${barLinePx}px`,
       '--wall-glass-blur': `${glassBlurPx}px`,
