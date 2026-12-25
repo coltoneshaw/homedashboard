@@ -16,8 +16,9 @@ is "$12.9k". Under a thousand it is the same as formatCents.
 */
 export function formatCentsShort(cents: number): string {
   const dollars = Math.round(cents / 100);
-  if (dollars < 1000) return formatDollars(dollars);
-  return `${formatDollars(0).replace(/\d.*$/, '')}${Math.round(dollars / 100) / 10}k`;
+  return dollars < 1000
+    ? formatDollars(dollars)
+    : `${formatDollars(0).replace(/\d.*$/, '')}${Math.round(dollars / 100) / 10}k`;
 }
 
 /**

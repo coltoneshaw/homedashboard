@@ -33,7 +33,9 @@ function amounts(month: MoneyFlowMonth) {
   return { into: month.inCents, out: month.outCents, isMoney: true };
 }
 
-/** The least room two neighbors' amounts keep between them, in pixels. */
+/**
+The least room two neighbors' amounts keep between them, in pixels.
+*/
 const MIN_GAP = 4;
 
 function leftOver(left: number, format: (cents: number) => string): string {
@@ -79,15 +81,15 @@ export function FlowMonths({ months }: { months: readonly MoneyFlowMonth[] }) {
   useLayoutEffect(() => {
     const node = frame.current;
     if (!node) return;
-    node.removeAttribute('data-short');
+    delete node.dataset['short'];
     const rects = [...node.querySelectorAll('[data-leftover]')].map((each) =>
       each.getBoundingClientRect(),
     );
-    const touches = rects.some((rect, at) => {
+    const isTouching = rects.some((rect, at) => {
       const next = rects[at + 1];
       return next !== undefined && rect.right + MIN_GAP > next.left;
     });
-    if (touches) node.setAttribute('data-short', '');
+    if (isTouching) node.dataset['short'] = '';
   }, [width, months]);
   const room = Math.max(
     ...months.map((month) => {
