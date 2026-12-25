@@ -108,7 +108,7 @@ answers.
 | Attention (coral)    | someone should look at this                    | tokens                                       | `tone="attention"`                                                                          |
 | Urgent, danger (red) | it failed; it removes something                | Mantine                                      | `tone="urgent"`, `kind="danger"`, `kind="soft-danger"`                                      |
 | Good (green)         | done, on, working                              | Mantine                                      | `Badge tone="good"`                                                                         |
-| Money in, out        | money in (green); beside it, money out (coral) | Mantine's green and the coral, every theme   | `flowColour.in`, `flowColour.out`, side by side on a chart                                  |
+| Money in, out        | money in (green); beside it, money out (coral) | green-8 and coral-7, every theme             | `flowColour.in`, `flowColour.out`, side by side on a chart                                  |
 | Quiet (gray)         | there, and not in use; not yours to press      | the theme's dimmed text                      | `tone="quiet"`, a soft `IconButton` at rest, a locked `TickRow` (faded to 0.8, with a lock) |
 | Done (gray, lighter) | finished                                       | tokens, `surfaces.*.done`                    | a done `TickRow`                                                                            |
 | A person's           | theirs                                         | `personColours`, picked in Admin, People     | `personColor`, `PersonAvatar`                                                               |
