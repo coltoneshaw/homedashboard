@@ -71,9 +71,8 @@ picture's height (PosterList). The list takes all the room the tile has left.
   min-height: 0;
   overflow: hidden;
   align-content: start;
-  /* Each cell as wide as its poster and a normal gap, from the left; full width while measured. */
-  grid-template-columns: repeat(var(--fit-poster-columns), var(--fit-poster-cell, minmax(0, 1fr)));
-  justify-content: start;
+  /* The cells share the width, so the rows reach the tile's far edge. */
+  grid-template-columns: repeat(var(--fit-poster-columns), minmax(0, 1fr));
   grid-auto-rows: var(--fit-poster-row);
   gap: var(--mantine-spacing-sm);
 }
@@ -100,4 +99,26 @@ picture's height (PosterList). The list takes all the room the tile has left.
 .poster > * {
   width: 100%;
   height: 100%;
+}
+
+/* A card: its picture over its words; in cells twice a picture wide or more, beside them. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+.posters[data-beside] .card {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.words {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
 }

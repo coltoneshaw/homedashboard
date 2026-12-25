@@ -219,7 +219,13 @@ the real font.
 */
 function usePosterPlan(signature: string, count: number) {
   const box = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<{ signature: string; caption?: number; plan?: PosterPlan }>({
+  const [state, setState] = useState<{
+    signature: string;
+    caption?: number;
+    plan?: PosterPlan;
+    width?: number;
+    gap?: number;
+  }>({
     signature,
   });
   const isCurrent = state.signature === signature;
@@ -263,9 +269,14 @@ function usePosterPlan(signature: string, count: number) {
       caption,
       least: 6 * em,
     };
-    setState({ signature, caption, plan: planPosters(room, count) });
+    setState({ signature, caption, plan: planPosters(room, count), width: room.width, gap: room.gap });
   }, [count, plan, known, signature]);
-  return { box, plan };
+  // A cell twice a picture wide or more lays the words beside the picture.
+  const width = isCurrent ? (state.width ?? 0) : 0;
+  const gap = isCurrent ? (state.gap ?? 0) : 0;
+  const cell = plan ? (width - (plan.columns - 1) * gap) / plan.columns : 0;
+  const isBeside = plan !== undefined && plan.posterHeight > 0 && cell >= (plan.posterHeight * 4) / 3;
+  return { box, plan, isBeside };
 }
 
 /**
@@ -285,7 +296,7 @@ function PosterList<Item>({
   signature = '',
 }: FitListProperties<Item>) {
   const keys = items.map((item) => keyOf(item)).join('|');
-  const { box, plan } = usePosterPlan(`${keys}#${signature}`, items.length);
+  const { box, plan, isBeside } = usePosterPlan(`${keys}#${signature}`, items.length);
   // Measuring: one card with no picture.
   const shown = plan ? plan.shown : Math.min(1, items.length);
   return (
@@ -295,12 +306,12 @@ function PosterList<Item>({
         role="list"
         aria-label={label}
         className={pick(classes, 'posters')}
+        mod={{ beside: isBeside }}
         style={{
           '--fit-poster-h': `${String(plan?.posterHeight ?? 0)}px`,
           '--fit-poster-w': `${String(((plan?.posterHeight ?? 0) * 2) / 3)}px`,
           '--fit-poster-row': plan ? `${String(plan.rowHeight)}px` : 'auto',
           '--fit-poster-columns': String(plan?.columns ?? 1),
-          ...(plan && { '--fit-poster-cell': `${String((plan.posterHeight * 2) / 3)}px` }),
         }}
       >
         {items.slice(0, shown).map((item) => (
@@ -345,4 +356,18 @@ at 2:3. Outside such a list it is as wide as its card.
 */
 export function FitPoster({ children }: { children: ReactNode }) {
   return <Box className={pick(classes, 'poster')}>{children}</Box>;
+}
+
+/**
+A card in a FitList of posters: its picture (a FitPoster) over its words, or
+beside them when the list's cells are twice a picture wide or more, so a row of
+few posters reaches the tile's edge and the titles have room.
+*/
+export function FitCard({ picture, children }: { picture: ReactNode; children: ReactNode }) {
+  return (
+    <Box className={pick(classes, 'card')}>
+      {picture}
+      <Box className={pick(classes, 'words')}>{children}</Box>
+    </Box>
+  );
 }
