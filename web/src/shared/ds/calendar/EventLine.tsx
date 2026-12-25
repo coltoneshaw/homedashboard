@@ -1,10 +1,12 @@
 import { UnstyledButton } from '@mantine/core';
 import { IconCalendarEvent, IconPlane, IconStar } from '@tabler/icons-react';
+import { use } from 'react';
 import { Icon } from '../base/Icon';
 import { ReadWords } from '../base/Reading';
 import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { IsRowShort } from '../lists/inListItem';
 import { PersonDots } from '../people/PersonDots';
 import classes from './EventLine.module.css';
 
@@ -72,19 +74,23 @@ export function EventLine({
   onPick,
 }: EventLineProperties) {
   const reading = useReading();
+  // The only row a list has room for, shortened: its words on one line, no names.
+  const isShort = use(IsRowShort);
+  const isOne = isOneLine || isShort;
   const words = (
     <span className={pick(classes, 'words')}>
       <Text
         size={size}
         kind={line.kind ? 'strong' : 'body'}
         lh="xs"
-        className={pick(classes, isOneLine ? 'oneLine' : 'wrap')}
+        className={pick(classes, isOne ? 'oneLine' : 'wrap')}
+        {...(isShort && { title: line.text })}
       >
         <ReadWords says={line.text} name={line.text}>
           {line.text}
         </ReadWords>
       </Text>
-      {line.names === undefined ? null : (
+      {line.names === undefined || isShort ? null : (
         <Text size="xs" tone="quiet" lh="xs" className={pick(classes, 'wrap')}>
           {line.names}
         </Text>

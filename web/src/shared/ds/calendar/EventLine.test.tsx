@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { IsRowShort } from '../lists/inListItem';
 import { EventLine } from './EventLine';
 
 const line = { id: 'a', text: 'Piano lesson', colors: [] };
@@ -26,6 +27,21 @@ describe('a line of the calendar', () => {
     if (isPress) expect(screen.getByRole('button')).toHaveAttribute('data-press');
     else expect(screen.queryByRole('button')).toBeNull();
     expect(document.querySelectorAll('[data-press]')).toHaveLength(isPress ? 1 : 0);
+  });
+});
+
+describe('the only row a list has room for, shortened', () => {
+  it.each([
+    { isShort: true, names: 0, cut: 1 },
+    { isShort: false, names: 1, cut: 0 },
+  ])('short $isShort: names shown $names, words on one line $cut', ({ isShort, names, cut }) => {
+    renderUi(
+      <IsRowShort value={isShort}>
+        <EventLine line={{ ...line, names: 'Alex + Jo' }} size="sm" />
+      </IsRowShort>,
+    );
+    expect(screen.queryAllByText('Alex + Jo')).toHaveLength(names);
+    expect(screen.queryAllByTitle('Piano lesson')).toHaveLength(cut);
   });
 });
 
