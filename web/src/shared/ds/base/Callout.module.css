@@ -1,0 +1,23 @@
+/*
+A Callout follows the touch size like a row: on a touch screen and at the
+wall its title and its sentence are a step larger, with room to match. Under
+a mouse it keeps Mantine's compact size.
+*/
+@media (pointer: coarse) {
+  .root {
+    padding: var(--mantine-spacing-md);
+  }
+
+  .title,
+  .message {
+    font-size: var(--mantine-font-size-md);
+  }
+}
+
+:global(:root[data-wall]) .root {
+  padding: var(--mantine-spacing-md);
+}
+
+:global(:root[data-wall]) :is(.title, .message) {
+  font-size: var(--mantine-font-size-md);
+}

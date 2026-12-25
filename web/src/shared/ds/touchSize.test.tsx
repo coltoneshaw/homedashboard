@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { IconPencil } from '@tabler/icons-react';
 import { renderUi } from '@/test/renderUi';
 import { arrangePx, touchPx } from './theme/tokens';
+import { Callout } from './base/Callout';
 import { Expander } from './base/Expander';
 import { IconButton } from './base/IconButton';
 import { ListRow } from './lists/ListRow';
@@ -125,6 +126,20 @@ describe('touch size', () => {
     const css = source('layout/Dock.module.css');
     expect(css).toMatch(/\.item \{[^}]*min-height: var\(--wall-touch\);/);
     expect(css).toMatch(/\.item \{[^}]*min-width: max\([^;]*var\(--wall-touch\)\);/);
+  });
+
+  it('a Callout is a step larger under a coarse pointer and on a wall, compact under a mouse', () => {
+    renderUi(
+      <Callout kind="info" title="Heard nothing">
+        Try again
+      </Callout>,
+    );
+    expect(screen.getByRole('status')).toHaveClass(/root/);
+    const css = source('base/Callout.module.css');
+    expect(css).toMatch(
+      /@media \(pointer: coarse\) \{[\s\S]*\.title,\s*\.message \{\s*font-size: var\(--mantine-font-size-md\);/,
+    );
+    expect(css).toContain(':global(:root[data-wall]) :is(.title, .message)');
   });
 
   it('a pill opens its overflow, or its Badge clips the hit area it grows', () => {
