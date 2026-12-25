@@ -457,6 +457,75 @@ describe('the goal sheet', () => {
   });
 });
 
+describe('how often, in Edit goal', () => {
+  function pacedServer(change: Partial<ReturnType<typeof goal>>) {
+    const { changed, api } = writes();
+    const detail = goalDetail({
+      ...goal({ id: 1, seriesId: 1, state: 'active', ...change }),
+      can: { ...goal().can, canManage: true },
+    });
+    return {
+      changed,
+      api: {
+        ...goalsStubs(),
+        'GET /people': () => personList(),
+        ...eachSeries(() => detail),
+        ...api,
+      },
+    };
+  }
+
+  it.each([
+    { name: 'a goal paced by the month', change: { rhythm: 'month' as const }, isShown: true },
+    { name: 'a goal that is not paced', change: { rhythm: undefined }, isShown: false },
+  ])('shows How often for $name: $isShown', async ({ change, isShown }) => {
+    const dialog = await openEdit(pacedServer(change));
+    expect(within(dialog).queryByLabelText('How often') !== null).toBe(isShown);
+    expect(within(dialog).queryByLabelText('The streak')).not.toBeInTheDocument();
+  });
+
+  it('asks about the streak only once how often is changed, and sends the answer with it', async () => {
+    const server = pacedServer({ rhythm: 'month' });
+    const dialog = await openEdit(server);
+    await user.selectOptions(within(dialog).getByLabelText('How often'), 'Each week');
+    await user.selectOptions(within(dialog).getByLabelText('The streak'), 'Start again from today');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(server.changed).toEqual([
+        { id: '1', change: { rhythm: 'week', isStreakKept: false } },
+      ]);
+    });
+  });
+
+  it('keeps the streak unless asked otherwise', async () => {
+    const server = pacedServer({ rhythm: 'month' });
+    const dialog = await openEdit(server);
+    await user.selectOptions(within(dialog).getByLabelText('How often'), 'Each quarter');
+    expect(within(dialog).getByLabelText('The streak')).toHaveValue('keep');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(server.changed).toEqual([
+        { id: '1', change: { rhythm: 'quarter', isStreakKept: true } },
+      ]);
+    });
+  });
+
+  it('sends neither when how often is changed and put back', async () => {
+    const server = pacedServer({ rhythm: 'month' });
+    const dialog = await openEdit(server);
+    await user.selectOptions(within(dialog).getByLabelText('How often'), 'Each week');
+    await user.selectOptions(within(dialog).getByLabelText('How often'), 'Each month');
+    expect(within(dialog).queryByLabelText('The streak')).not.toBeInTheDocument();
+    const title = within(dialog).getByRole('textbox', { name: /Goal/ });
+    await user.clear(title);
+    await user.type(title, 'Read more');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(server.changed).toEqual([{ id: '1', change: { title: 'Read more' } }]);
+    });
+  });
+});
+
 describe('what the server refuses', () => {
   it.each([
     { write: 'add', says: 'A goal for people needs an owner.' },
