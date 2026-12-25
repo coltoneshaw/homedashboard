@@ -46,7 +46,7 @@ describe("an overlap in someone's day", () => {
     else expect(screen.queryByRole('button', { name: /more for/ })).toBeNull();
     if (more) {
       const count = more.slice(0, more.indexOf(' '));
-      expect(screen.getByText(`Alex: ${count} more`)).toBeVisible();
+      expect(screen.getByText(`+${count}`)).toBeVisible();
     }
     if (more && events.length > 1) expect(screen.queryByText(/Dentist/)).toBeNull();
   });

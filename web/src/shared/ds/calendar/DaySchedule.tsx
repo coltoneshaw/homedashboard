@@ -3,7 +3,6 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
 import { clockOfMinutes, clockText } from '@/lib/dates';
-import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
 import { Dialog } from '../base/Dialog';
 import { Text } from '../base/Text';
@@ -288,7 +287,7 @@ function roomOf(box: HTMLElement): number {
 /**
 Overlapping events sit side by side while each still reads, `room` at once
 at most. Past that, an event that would squeeze in is left out and counted
-in the "Jo: 2 more" line above the columns.
+as a count on the person's face, which lists them.
 */
 function foldOf(
   events: readonly PersonEvent[],
@@ -378,7 +377,7 @@ at the floor the hours scroll under the names, starting at now, and fade at
 the foot while there is more below. Every event keeps its block at its time:
 words that do not fit whole are written shorter, down to a plain block, and
 the block is named whole. Only overlaps a column cannot hold side by side
-are counted in one line above the columns ("Jo: 2 more"), which lists them.
+are counted on the person's face ("+2"), which lists them.
 */
 export function DaySchedule({
   date,
@@ -549,7 +548,6 @@ export function DaySchedule({
   });
   const open = columns.find((column) => column.person.id === opened);
 
-  const isCounting = columns.some((column) => column.left > 0);
   return (
     <Stack gap="xs" className={pick(classes, 'frame')} ref={frame}>
       {out.isAbove ? (
@@ -562,25 +560,6 @@ export function DaySchedule({
           }}
         />
       ) : null}
-      {isCounting ? (
-        <Group gap="xs" wrap="wrap" justify="center" className={pick(classes, 'more')}>
-          {columns
-            .filter((column) => column.left > 0)
-            .map(({ person, left }) => (
-              <Button
-                key={person.id}
-                kind="soft"
-                size="compact-sm"
-                aria-label={`${String(left)} more for ${person.name}`}
-                onClick={() => {
-                  setOpened(person.id);
-                }}
-              >
-                {`${person.name}: ${String(left)} more`}
-              </Button>
-            ))}
-        </Group>
-      ) : null}
       <Group
         gap="xs"
         wrap="nowrap"
@@ -590,7 +569,7 @@ export function DaySchedule({
         ref={root}
         onScroll={readBelow}
       >
-        {columns.map(({ person, shown }, index) => {
+        {columns.map(({ person, shown, left }, index) => {
           const events: ScheduleEventData[] = shown.map((event) => ({
             id: event.id,
             title: event.title,
@@ -610,7 +589,20 @@ export function DaySchedule({
               data-person={person.id}
             >
               <Stack gap={0} align="center" className={pick(classes, 'who')}>
-                <PersonAvatar name={person.name} color={person.color} size="lg" />
+                {left > 0 ? (
+                  <UnstyledButton
+                    aria-label={`${String(left)} more for ${person.name}`}
+                    onClick={() => {
+                      setOpened(person.id);
+                    }}
+                  >
+                    <Indicator color="coral" size="lg" label={`+${String(left)}`}>
+                      <PersonAvatar name={person.name} color={person.color} size="lg" />
+                    </Indicator>
+                  </UnstyledButton>
+                ) : (
+                  <PersonAvatar name={person.name} color={person.color} size="lg" />
+                )}
                 <Title order={4}>{person.name}</Title>
               </Stack>
               <DayView
