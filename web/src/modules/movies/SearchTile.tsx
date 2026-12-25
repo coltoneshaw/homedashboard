@@ -50,7 +50,8 @@ function SearchRow({ film }: { film: Film }) {
 }
 
 /**
-The search box, and under it the films the server finds for what is typed.
+The search box in its tile, and under it the films the server finds for what
+is typed.
 */
 export function SearchTile() {
   const [typed, setTyped] = useState('');
@@ -59,12 +60,12 @@ export function SearchTile() {
   const { open } = useOpenSheet();
   const hasAnswer = query.data !== undefined || (query.isError && !heldSentence);
   return (
-    <Tile tone="group" name="Search for a film">
+    <Tile label="Search for a film">
       <TextInput
         ref={box}
         size="lg"
         aria-label="Search for a film"
-        placeholder="Search for a film"
+        placeholder="Film name"
         maxLength={MOST_LETTERS}
         leftSection={<Icon of={IconSearch} />}
         rightSection={
