@@ -477,12 +477,12 @@ export function DaySchedule({
   }, [hours, hour, signature, now, fromHour, ways, room, readBelow]);
   // The top strip moves the box's top edge as it comes and goes: the hours are scrolled by as much,
   // so what was in sight (the now line) stays where it was.
-  const boxTop = useRef<number>();
+  const boxTop = useRef<number | null>(null);
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return;
     const top = box.getBoundingClientRect().top;
-    if (boxTop.current !== undefined && Math.abs(top - boxTop.current) >= 1) {
+    if (boxTop.current !== null && Math.abs(top - boxTop.current) >= 1) {
       box.scrollTop += top - boxTop.current;
     }
     boxTop.current = top;
