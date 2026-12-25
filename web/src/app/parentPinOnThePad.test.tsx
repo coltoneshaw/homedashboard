@@ -1,19 +1,24 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/lib/api';
 import { parentAskHolders } from '@/lib/parentPin';
+import { newQueryClient } from '@/lib/queryClient';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { freeDay } from '@/test/mealsPlan';
 import {
+  board,
   idlePhotos,
   mealPlan,
   mealRecipeList,
   mealRecipeSummary,
+  mealGroceryList,
+  mealStockList,
   mealUnplannedDay,
   moduleList,
   personList,
   session,
+  sounds,
 } from '@/test/wireFixtures';
 import { addDays } from '@/lib/dates';
 import type { MealPlanDay, Session } from '@/lib/wire';
@@ -102,6 +107,14 @@ function serve(start: { who: Who; isLocked?: boolean }) {
           : [],
     }),
     'GET /idle/photos': () => idlePhotos({ state: 'notFound', photos: [] }),
+    // What the shell and the meals board read on their own. Answered, so no
+    // query fails and is drawn again while the test waits.
+    'GET /integrations/states': () => ({ states: [] }),
+    'GET /calendar/sounds': () => sounds(),
+    'GET /made-boards': () => ({ boards: [] }),
+    'GET /boards/{key}': ({ path }) => board({ key: path['key'] ?? 'meals' }),
+    'GET /meals/groceries': () => mealGroceryList(),
+    'GET /meals/stock': () => mealStockList(),
     // Kid lock's own pad: a parent is signed in for the change, then out again.
     'POST /session/pin': () => {
       server.who = 'parent';
@@ -165,26 +178,43 @@ function serve(start: { who: Who; isLocked?: boolean }) {
           };
     },
   });
-  renderUi(<App />, { route: '/meals' });
-  return { sent, server, reads, firstPlanRead, sentCount };
+  // The app's own query times: a tile drawn late takes the plan from the
+  // cache, as on the wall, rather than reading it again.
+  const { client } = renderUi(<App />, { route: '/meals', client: newQueryClient() });
+  return { sent, server, reads, firstPlanRead, sentCount, client };
 }
+
+// The waits below look for cheap things (text, one dialog) and ask for roles
+// once what they need is drawn. A role query over the whole wall, run again on
+// every change while it waits, is what ran past the time limit on a busy box.
+const user = userEvent.setup();
 
 async function planDinner() {
-  const buttons = await screen.findAllByRole('button', { name: 'Pick a dinner' });
-  await userEvent.click(buttons[0] ?? document.body);
+  await screen.findAllByText('Not planned yet');
+  const buttons = screen.getAllByRole('button', { name: 'Pick a dinner' });
+  await user.click(buttons[0] ?? document.body);
   const picker = await screen.findByRole('dialog', { name: /^Pick a dinner for/ });
-  await userEvent.click(within(picker).getByRole('button', { name: /Chicken fajitas/ }));
+  await user.click(within(picker).getByRole('button', { name: /Chicken fajitas/ }));
 }
+
+// The dock's Done, once its word is drawn.
+const findDone = async () => {
+  await screen.findByText('Done');
+  return screen.getByRole('button', { name: 'Done' });
+};
+
+const findPad = () => screen.findByRole('dialog', { name: "Parent's PIN" });
 
 async function tap(pin: string) {
-  const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
-  for (const digit of pin) await userEvent.click(await pad.findByRole('button', { name: digit }));
+  const pad = await findPad();
+  // The digits are drawn with the pad.
+  for (const digit of pin) await user.click(within(pad).getByRole('button', { name: digit }));
 }
 
-const padIsGone = () =>
-  waitFor(() => {
-    expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).not.toBeInTheDocument();
-  });
+const padIsGone = async () => {
+  const pad = screen.queryByRole('dialog', { name: "Parent's PIN" });
+  if (pad) await waitForElementToBeRemoved(pad);
+};
 
 const write = () =>
   api('PUT /meals/plan/{date}', { path: { date: TODAY }, body: { title: 'Soup' } });
@@ -198,22 +228,27 @@ describe("a parent's PIN on the pad", () => {
     await padIsGone();
     // The dock shows the parent's face and Done with no reload, and what the
     // server sends a parent is drawn: the bare wall's answers were fetched again.
-    expect(await screen.findByRole('button', { name: 'Done' })).toBeVisible();
+    expect(await findDone()).toBeVisible();
     const dock = within(screen.getByRole('navigation', { name: 'Screens' }));
     expect(dock.getByRole('button', { name: 'Signed in: Alex' })).toBeVisible();
     expect(await screen.findByText(FOR_PARENTS)).toBeVisible();
-    await planDinner();
+    // The next write goes out with no pad: the picker was shown above.
+    await act(() => write());
     await sentCount(3);
     expect(sent.map((each) => each.pin)).toEqual([null, PIN, null]);
     expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).not.toBeInTheDocument();
   });
 
   it('covers one write with a kid signed in, and the kid stays; the next write asks again', async () => {
-    const { sent, server, reads, firstPlanRead } = serve({ who: 'kid' });
-    await screen.findByRole('button', { name: 'Done' });
-    // The plan was read and is drawn: what the screen holds is in before reads are counted.
+    const { sent, server, reads, firstPlanRead, client } = serve({ who: 'kid' });
+    await findDone();
+    // The plan was read and is drawn, and nothing else is on its way: what the
+    // screen holds is in before reads are counted.
     await firstPlanRead;
     await screen.findAllByText('Not planned yet');
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
     const planReads = reads.plan;
     for (const pins of [
       [null, PIN],
@@ -287,7 +322,7 @@ describe('a signed-in parent is still asked on the every-time routes', () => {
   ];
   it.each(calls)('$name', async ({ route, run }) => {
     const { sent } = serve({ who: 'parent' });
-    await screen.findByRole('button', { name: 'Done' });
+    await findDone();
     await waitFor(() => {
       expect(parentAskHolders()).toBe(1);
     });
