@@ -16,6 +16,7 @@ func clearEnv(t *testing.T) {
 		"CLOCK_FIXED", "APP_ENV", "AUTH_SSO_ENABLED", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_PROXY_SECRET",
 		"AUTH_SSO_SECRET_HEADER", "AUTH_SSO_USER_HEADER", "AUTH_SSO_GROUPS_HEADER", "AUTH_SSO_PARENT_GROUP",
 		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "SHUTDOWN_TIMEOUT", "DRAIN_DELAY", "MOCK_YNAB_URL", "MOCK_GOOGLE_URL", "MOCK_IMMICH_URL", "MOCK_SEERR_URL", "MOCK_HOME_ASSISTANT_URL", "MOCK_PUBLIC_URL",
+		"MOCK_MEALIE_URL", "MOCK_SPEECH_URL", "MOCK_HEAR_URL", "MOCK_STRAVA_URL",
 	} {
 		t.Setenv(key, "")
 	}
@@ -212,6 +213,8 @@ func TestMockURLs(t *testing.T) {
 		{"MOCK_SEERR_URL", func(c Config) string { return c.MockSeerrURL }, func(c Config) string { return c.MockYNABURL }},
 		{"MOCK_HOME_ASSISTANT_URL", func(c Config) string { return c.MockHomeAssistantURL }, func(c Config) string { return c.MockYNABURL }},
 		{"MOCK_PUBLIC_URL", func(c Config) string { return c.MockPublicURL }, func(c Config) string { return c.MockYNABURL }},
+		{"MOCK_HEAR_URL", func(c Config) string { return c.MockHearURL }, func(c Config) string { return c.MockSpeechURL }},
+		{"MOCK_STRAVA_URL", func(c Config) string { return c.MockStravaURL }, func(c Config) string { return c.MockYNABURL }},
 	} {
 		for _, tc := range []struct {
 			name, value, want string

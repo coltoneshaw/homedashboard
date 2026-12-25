@@ -236,19 +236,21 @@ E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslm
 # DEV_PUBLIC_URL, given to `dev`, `dev-backend` and `seed`. `make run` serves
 # the bundle embedded in the binary and keeps the server's own address.
 DEV_PUBLIC_URL ?= http://localhost:$(VITE_PORT)
-# MOCK_YNAB=yes, MOCK_GOOGLE=yes, MOCK_IMMICH=yes, MOCK_SEERR=yes, MOCK_MEALIE=yes and MOCK_HOME_ASSISTANT=yes (with `make mock` running) reroute YNAB and
-# Google Calendar to the stand-ins on MOCK_ADDR.
+# MOCK_<NAME>=yes for a name in MOCK_STANDINS (with `make mock` running) sets
+# MOCK_<NAME>_URL, which reroutes that integration to its stand-in on MOCK_ADDR.
+# Every stand-in in internal/modules has its name here (a buildtest test).
+MOCK_STANDINS := YNAB GOOGLE IMMICH SEERR MEALIE HOME_ASSISTANT SPEECH HEAR STRAVA
 # DRAIN_DELAY=0: no one routes to a dev server, and air's kill_delay is shorter
 # than the default drain, so a restart would end in SIGKILL.
-DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR) DRAIN_DELAY=0$(if $(filter yes,$(MOCK_YNAB)), MOCK_YNAB_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_GOOGLE)), MOCK_GOOGLE_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_IMMICH)), MOCK_IMMICH_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_SEERR)), MOCK_SEERR_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_MEALIE)), MOCK_MEALIE_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_HOME_ASSISTANT)), MOCK_HOME_ASSISTANT_URL=http://$(MOCK_ADDR))
+DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR) DRAIN_DELAY=0 $(strip $(foreach s,$(MOCK_STANDINS),$(if $(filter yes,$(MOCK_$(s))),MOCK_$(s)_URL=http://$(MOCK_ADDR))))
 DEV_LOOP_ENV   := $(DEV_SERVER_ENV) PUBLIC_URL=$(DEV_PUBLIC_URL) WAIT_FOR_MIGRATIONS=true
 DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 
 # The stand-ins (made-up data, no account) are served on MOCK_ADDR: `mock-ynab`
-# YNAB's alone, `mock-google` Google Calendar's alone, `mock` both. Run the
-# server beside them with `make run MOCK_YNAB=yes MOCK_GOOGLE=yes`. The address
+# YNAB's alone, `mock-google` Google Calendar's alone, `mock` all of them. Run
+# the server beside them with `make run MOCK_YNAB=yes MOCK_HEAR=yes` and so on. The address
 # is checked when a stand-in is asked for.
-mock-addr-check = $(if $(or $(filter yes,$(MOCK_YNAB)),$(filter yes,$(MOCK_GOOGLE)),$(filter yes,$(MOCK_IMMICH)),$(filter yes,$(MOCK_SEERR)),$(filter yes,$(MOCK_MEALIE)),$(filter yes,$(MOCK_HOME_ASSISTANT))),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))
+mock-addr-check = $(if $(strip $(foreach s,$(MOCK_STANDINS),$(filter yes,$(MOCK_$(s))))),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))
 
 mock-ynab: ## Serve the stand-in YNAB on MOCK_ADDR (make ports)
 	@$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports))$(call port-free,$(MOCK_PORT),MOCK_ADDR)
@@ -258,7 +260,7 @@ mock-google: ## Serve the stand-in Google Calendar on MOCK_ADDR (make ports)
 	@$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports))$(call port-free,$(MOCK_PORT),MOCK_ADDR)
 	go run ./cmd/mock google -addr $(MOCK_ADDR)
 
-mock: ## Serve the stand-in YNAB and Google Calendar together on MOCK_ADDR (make ports)
+mock: ## Serve every stand-in together on MOCK_ADDR (make ports)
 	@$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports))$(call port-free,$(MOCK_PORT),MOCK_ADDR)
 	go run ./cmd/mock all -addr $(MOCK_ADDR)
 
