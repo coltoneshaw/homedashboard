@@ -325,22 +325,23 @@ describe('more results than the tile holds', () => {
   });
 });
 
-describe('the search tile as a row (2x1)', () => {
-  const row = (films: Film[]) =>
-    renderModule(moviesModule, {
-      at: '/movies',
-      api: {
-        'GET /boards/{key}': () =>
-          board({
-            key: 'movies',
-            isArranged: true,
-            items: [{ id: 'movies.search', widget: 'movies.search', size: '2x1' }],
-          }),
-        'GET /movies/films': ({ query }) =>
-          query.has('q') ? live(films) : { films: [], kept: false },
-      },
-    });
+// The search tile saved as a row, 2x1.
+const row = (films: Film[]) =>
+  renderModule(moviesModule, {
+    at: '/movies',
+    api: {
+      'GET /boards/{key}': () =>
+        board({
+          key: 'movies',
+          isArranged: true,
+          items: [{ id: 'movies.search', widget: 'movies.search', size: '2x1' }],
+        }),
+      'GET /movies/films': ({ query }) =>
+        query.has('q') ? live(films) : { films: [], kept: false },
+    },
+  });
 
+describe('the search tile as a row (2x1)', () => {
   it.each([
     { name: 'one film', count: 1, label: 'Show 1 film' },
     { name: 'six films', count: 6, label: 'Show 6 films' },
