@@ -3,14 +3,14 @@ import type { Placement } from '@/shared/board';
 interface LayoutPerson {
   personId: number;
   /**
-  The jobs the person has this week, done or not: the tile's size follows what they have, so it does not shrink as jobs are ticked.
+  The jobs listed in the person's tile this week (`ChorePerson.jobs`), done or not; not the week's instances that Jobs this week counts (a daily job is seven there). The tile's size follows what the tile lists, so it does not shrink as jobs are ticked.
   */
   jobs: number;
   isKid: boolean;
 }
 
 /**
-Jobs a 2x1 tile shows whole; a person with more gets a 2x2.
+The jobs a 2x1 person tile lists whole. Measured on the wall: a 2x1 is 210 px tall at 1920x1080 and 200 px at 1280x800 (a page of five rows), and lists two jobs whole; with three it lists one and "+2 more". Only a short window with fewer rows (1024x768: 290 px) lists three. A person with more jobs than this gets a 2x2.
 */
 const ROWS_IN_SMALL = 2;
 

@@ -4,7 +4,7 @@ import { defaultLayout } from './defaultLayout';
 const alex = { personId: 1, jobs: 2, isKid: false };
 const jo = { personId: 2, jobs: 5, isKid: false };
 const fi = { personId: 3, jobs: 3, isKid: true };
-const wren = { personId: 4, jobs: 9, isKid: true };
+const wren = { personId: 4, jobs: 4, isKid: true };
 
 function peopleOf(me: number | undefined, people = [alex, jo, fi, wren]) {
   return defaultLayout(people, me)
