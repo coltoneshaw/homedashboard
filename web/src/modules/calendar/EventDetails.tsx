@@ -4,7 +4,15 @@ import type { ReactNode } from 'react';
 import { addDays, dayOf, daySpan, longDay } from '@/lib/dates';
 import type { CalendarEvent, CalendarGuest, CalendarSeenBy } from '@/lib/wire';
 import { useAskParent, useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
-import { Button, Callout, ConfirmDialog, Dialog, PersonAvatar, Text, TextLink } from '@/shared/ds';
+import {
+  Button,
+  FailCallout,
+  ConfirmDialog,
+  Dialog,
+  PersonAvatar,
+  Text,
+  TextLink,
+} from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { isMerged, nearMissesOf } from './calendarViews';
 import classes from './EventDetails.module.css';
@@ -165,11 +173,7 @@ function Changes({
   };
   return (
     <Stack gap="sm">
-      {remove.error ? (
-        <Callout kind="error" title="That did not delete">
-          {remove.error.message}
-        </Callout>
-      ) : null}
+      <FailCallout error={remove.error} />
       <Group justify="space-between" gap="sm">
         <Button
           kind="soft-danger"

@@ -7,6 +7,7 @@ import {
   Badge,
   Button,
   Callout,
+  FailCallout,
   ConfirmDialog,
   DataTable,
   Dialog,
@@ -116,11 +117,7 @@ function RunEditor({ preset, run, onClose }: RunEditorProperties) {
             setDraft({ ...draft, to });
           }}
         />
-        {admin.error ? (
-          <Callout kind="error" title="That did not save">
-            {admin.error.message}
-          </Callout>
-        ) : null}
+        <FailCallout error={admin.error} />
         <Group justify="space-between">
           <Button
             kind="quiet"
@@ -164,11 +161,7 @@ export function ThemesAdmin() {
         title="Themes"
         about="A theme changes the banner, the colors and the decoration. It never moves anything or changes a person’s color."
       />
-      {editing === undefined && admin.error ? (
-        <Callout kind="error" title="That did not work">
-          {admin.error.message}
-        </Callout>
-      ) : null}
+      {editing === undefined && admin.error ? <FailCallout error={admin.error} /> : null}
       <QueryState query={themes} errorTitle="Could not load the themes">
         {(state) => {
           const drawn = state.themes.map((theme) => presetOfTheme(theme, theme.key));

@@ -8,6 +8,7 @@ import {
   Badge,
   Button,
   Callout,
+  FailCallout,
   ConfirmDialog,
   DataTable,
   Dialog,
@@ -163,11 +164,7 @@ export function DevicesAdmin() {
         }
       />
 
-      {failure && (
-        <Callout kind="error" title="Not done">
-          {failure.message}
-        </Callout>
-      )}
+      {failure && <FailCallout error={failure} />}
       {done && !failure && <Callout kind="success" title={done} />}
 
       <QueryState query={devices} errorTitle="Could not load devices">

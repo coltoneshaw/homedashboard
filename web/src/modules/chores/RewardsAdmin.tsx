@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 import { CrudAdmin } from '@/shared/admin';
-import { Badge, Callout, IconButton, Text } from '@/shared/ds';
+import { Badge, FailCallout, IconButton, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Reward, RewardInput } from '@/lib/wire';
 import { useAddReward } from './api/useAddReward';
@@ -152,11 +152,7 @@ export function RewardsAdmin() {
             onSave={(row) => change.mutateAsync({ id: Number(row.id), input: inputOf(row) })}
             onRemove={(id) => remove.mutateAsync(Number(id))}
           >
-            {refusal ? (
-              <Callout kind="error" title="That did not save">
-                {refusal.message}
-              </Callout>
-            ) : null}
+            <FailCallout error={refusal} />
             <SpinCost />
             <AdjustBank />
             <Choices />

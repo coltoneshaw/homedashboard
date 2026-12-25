@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ApiError } from '@/lib/api';
 import { WEEKDAYS } from '@/lib/dates';
 import type { Settings } from '@/lib/wire';
-import { Button, Callout, NumberField, Text } from '@/shared/ds';
+import { Button, Callout, FailCallout, NumberField, Text } from '@/shared/ds';
 import { SectionHeader } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useHousehold, useSaveHousehold } from './useHousehold';
@@ -160,11 +160,7 @@ function HouseholdForm({ settings }: HouseholdFormProperties) {
             {problem}
           </Callout>
         ) : null}
-        {refusedName === undefined && save.error ? (
-          <Callout kind="error" title="That did not save">
-            {save.error.message}
-          </Callout>
-        ) : null}
+        {refusedName === undefined && save.error ? <FailCallout error={save.error} /> : null}
         {save.isSuccess ? <Text size="sm">Saved.</Text> : null}
         <Group>
           <Button type="submit" disabled={save.isPending || problem !== undefined}>

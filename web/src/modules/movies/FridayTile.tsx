@@ -2,7 +2,7 @@ import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import type { Film, Friday } from '@/lib/wire';
 import { OffBoard, useAskWho, useFamily, useOpenSheet } from '@/shared/board';
-import { Button, Callout, Dialog, Notice, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
+import { Button, Dialog, FailCallout, Notice, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { FilmPoster } from './FilmPoster';
@@ -194,11 +194,7 @@ function FridayPicker({ onClose }: { onClose: () => void }) {
     <>
       <Dialog opened onClose={onClose} title="Pick a film for Friday" size="80%" centered>
         <Stack gap="md">
-          {pick.error ? (
-            <Callout kind="error" title="Could not pick">
-              {pick.error.message}
-            </Callout>
-          ) : null}
+          <FailCallout error={pick.error} />
           <QueryState query={query} errorTitle="Could not load the films">
             {({ films }) =>
               films.length === 0 ? (

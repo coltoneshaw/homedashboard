@@ -3,7 +3,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import { Page } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
-import { Button, Callout, NumberField, pick, StockList, Tile } from '@/shared/ds';
+import { Button, FailCallout, NumberField, pick, StockList, Tile } from '@/shared/ds';
 import classes from './StockPage.module.css';
 import { places, useStock, useStockActions } from './useStock';
 
@@ -86,7 +86,7 @@ export function StockPage() {
           </Group>
         </Tile>
 
-        {failure ? <Callout kind="error" title={failure.message} /> : null}
+        <FailCallout error={failure} />
 
         <QueryState query={stock} errorTitle="Could not load what is in the house">
           {(items) => (

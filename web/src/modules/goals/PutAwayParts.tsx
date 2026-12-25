@@ -1,6 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { Button, Callout, ConfirmDialog, Text, Title } from '@/shared/ds';
+import { Button, FailCallout, ConfirmDialog, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
 import type { GoalContainer, GoalContainerList } from '@/lib/wire';
@@ -84,7 +84,7 @@ function Away({ list }: { list: GoalContainerList }) {
           </Button>
         </PartRow>
       ))}
-      {bringBack.error ? <Callout kind="error" title={bringBack.error.message} /> : null}
+      <FailCallout error={bringBack.error} />
     </Stack>
   );
 }

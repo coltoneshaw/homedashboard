@@ -2,7 +2,7 @@ import { Group, Stack } from '@mantine/core';
 import { useRef, useState } from 'react';
 import type { Redemption } from '@/lib/wire';
 import { useFamily, useNow } from '@/shared/board';
-import { Button, Callout, Text } from '@/shared/ds';
+import { Button, FailCallout, Text } from '@/shared/ds';
 import { useUndoRedemption } from '../api/useUndoRedemption';
 import { agoWords, byWords, isUndoable } from './shop';
 
@@ -56,11 +56,7 @@ export function BoughtLine({ last }: { last: Redemption }) {
         ) : null}
       </Group>
       {last.kind === 'spin' ? <Text tone="quiet">{`Won ${last.title}.`}</Text> : null}
-      {refusal === undefined ? null : (
-        <Callout kind="error" title="Not undone">
-          {refusal}
-        </Callout>
-      )}
+      {refusal === undefined ? null : <FailCallout error={refusal} />}
     </Stack>
   );
 }

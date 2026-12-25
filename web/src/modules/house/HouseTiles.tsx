@@ -17,7 +17,7 @@ import { MoreForParentsLine, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import {
   Button,
-  Callout,
+  FailCallout,
   FitList,
   Icon,
   IconButton,
@@ -142,13 +142,6 @@ function PreviewTile({
   );
 }
 
-/**
-The server's sentence when a change did not take.
-*/
-function Refusal({ sentence }: { sentence: string | undefined }) {
-  return sentence ? <Callout kind="error" title={sentence} /> : null;
-}
-
 function lightsHint(house: House) {
   const on = house.lights.filter((light) => light.isOn).length;
   return house.lights.length === 0
@@ -170,7 +163,7 @@ function LightsBody({
 }) {
   return (
     <>
-      <Refusal sentence={actions.refusal} />
+      <FailCallout error={actions.refusal} />
       <FitList
         label="Rooms"
         noun="rooms"
@@ -270,7 +263,7 @@ function ScenesBody({
 }) {
   return (
     <>
-      <Refusal sentence={actions.refusal} />
+      <FailCallout error={actions.refusal} />
       <FitList
         label="Scenes"
         noun="scenes"
@@ -356,7 +349,7 @@ function SpeakersBody({
 }) {
   return (
     <>
-      <Refusal sentence={actions.refusal} />
+      <FailCallout error={actions.refusal} />
       <FitList
         label="Speakers"
         noun="speakers"
@@ -684,7 +677,7 @@ function AroundBody({
 }) {
   return (
     <>
-      <Refusal sentence={actions.refusal} />
+      <FailCallout error={actions.refusal} />
       <FitList
         label="Around the house"
         noun="things"
@@ -750,7 +743,7 @@ export function LightsSheet({ subject, onClose }: SheetProperties) {
         {(data) =>
           data.isConnected ? (
             <Stack gap="md">
-              <Refusal sentence={actions.refusal} />
+              <FailCallout error={actions.refusal} />
               <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
                 {roomsOf(data.lights).map((room) => (
                   <Panel key={room.id} p="lg">
@@ -801,7 +794,7 @@ export function PartsSheet({ subject, onClose }: SheetProperties) {
         {(data) =>
           data.isConnected ? (
             <Stack gap="md">
-              <Refusal sentence={actions.refusal} />
+              <FailCallout error={actions.refusal} />
               {part === 'speakers' ? (
                 <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
                   {data.speakers.map((speaker) => (

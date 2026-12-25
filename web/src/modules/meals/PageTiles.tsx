@@ -13,7 +13,7 @@ import type { Day } from '@/lib/dates';
 import { isDay, weekdayName, weekdayShortDay } from '@/lib/dates';
 import { QueryState } from '@/shared/ui/QueryState';
 import {
-  Callout,
+  FailCallout,
   ConfirmDialog,
   DayCards,
   GroceryList,
@@ -205,7 +205,7 @@ export function GroceriesTile() {
           />
         )}
       </QueryState>
-      {failure ? <Callout kind="error" title={failure.message} /> : null}
+      <FailCallout error={failure} />
       <OffBoard>
         <GroceryAdder
           opened={isAdding}
@@ -262,7 +262,7 @@ export function StockTile() {
           />
         )}
       </QueryState>
-      {failure ? <Callout kind="error" title={failure.message} /> : null}
+      <FailCallout error={failure} />
       <OffBoard>
         <MealStockAdder
           opened={isAdding}

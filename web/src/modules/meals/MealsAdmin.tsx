@@ -2,7 +2,7 @@ import { Stack } from '@mantine/core';
 import { IconMinus, IconPencil, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { countOf } from '@/lib/words';
-import { Callout, DataTable, IconButton, Text, TextLink, Title } from '@/shared/ds';
+import { FailCallout, DataTable, IconButton, Text, TextLink, Title } from '@/shared/ds';
 import { PersonCell, useAdminPeople, SectionHeader } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
 import { minutesWords } from './planDays';
@@ -95,7 +95,7 @@ export function MealsAdmin() {
           <Title order={3}>In the house</Title>
           <Text tone="quiet">The same counts the wall shows. At none, it leaves the list.</Text>
         </Stack>
-        {failure ? <Callout kind="error" title={failure.message} /> : null}
+        <FailCallout error={failure} />
         <QueryState query={stock} errorTitle="Could not load what is in the house">
           {(items) => (
             <DataTable

@@ -1,5 +1,5 @@
 import { Group, Stack, Switch } from '@mantine/core';
-import { Badge, Callout, Panel, Text } from '@/shared/ds';
+import { Badge, FailCallout, Panel, Text } from '@/shared/ds';
 import { SectionHeader } from '@/shared/admin';
 import { useModuleSwitches, useSwitchModule } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -18,11 +18,7 @@ export function ModulesAdmin() {
         title="Modules"
         about="Switch off what this family does not use. It leaves the wall; nothing it holds is lost."
       />
-      {change.error ? (
-        <Callout kind="error" title="That did not change">
-          {change.error.message}
-        </Callout>
-      ) : null}
+      <FailCallout error={change.error} />
       <QueryState query={switches} errorTitle="Could not load the modules">
         {(list) => (
           <Stack gap="xs">

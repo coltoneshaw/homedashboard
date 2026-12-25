@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '../base/Button';
 import { Callout } from '../base/Callout';
+import { FailCallout } from '../base/FailCallout';
 import { ConfirmDialog, Dialog } from '../base/Dialog';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
@@ -107,11 +108,7 @@ export function DinnerPicker({
       centered
     >
       <Stack gap="md">
-        {error ? (
-          <Callout kind="error" title="Could not save">
-            {error}
-          </Callout>
-        ) : null}
+        <FailCallout error={error} />
         {current && onClear ? (
           <Panel kind="lane" radius="sm" px="sm" py="xs">
             <Group gap="sm" justify="space-between">

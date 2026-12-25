@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   Callout,
+  FailCallout,
   FlowBar,
   Form,
   Icon,
@@ -298,11 +299,7 @@ function FamilyStep({ session }: { session: Session }) {
             </Group>
           )}
         </Asked>
-        {move.isError ? (
-          <Callout kind="error" title="That did not work">
-            {move.error.message}
-          </Callout>
-        ) : null}
+        {move.isError ? <FailCallout error={move.error} /> : null}
       </FlowFrame>
       <FlowBar
         onBack={() => {
@@ -445,11 +442,7 @@ function DoneStep({ session }: { session: Session }) {
             <Text>{line}</Text>
           </Group>
         ))}
-        {isRetry ? (
-          <Callout kind="error" title="That did not work">
-            {finish.error.message}
-          </Callout>
-        ) : null}
+        {isRetry ? <FailCallout error={finish.error} /> : null}
         <Button
           fullWidth
           loading={finish.isPending}

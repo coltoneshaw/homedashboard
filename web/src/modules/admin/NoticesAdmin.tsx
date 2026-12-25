@@ -1,7 +1,7 @@
 import { Group, Stack } from '@mantine/core';
 import { useRef } from 'react';
 import { NoticeFaces, useClearNotice, useNoticeList, useRaiseNotice } from '@/shared/board';
-import { Badge, Button, Callout, Notice, Panel, Text } from '@/shared/ds';
+import { Badge, Button, FailCallout, Notice, Panel, Text } from '@/shared/ds';
 import { SectionHeader } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
 
@@ -55,11 +55,7 @@ export function NoticesAdmin() {
           Send an urgent test
         </Button>
       </Group>
-      {(raise.error ?? clear.error) ? (
-        <Callout kind="error" title="That did not work">
-          {(raise.error ?? clear.error)?.message}
-        </Callout>
-      ) : null}
+      <FailCallout error={raise.error ?? clear.error} />
       <QueryState query={notices} errorTitle="Could not load the notices">
         {(list) =>
           list.notices.length === 0 ? (
