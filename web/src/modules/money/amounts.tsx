@@ -11,6 +11,16 @@ export function formatCents(cents: number): string {
 }
 
 /**
+Whole cents as a short figure for a narrow place: 124600 is "$1,246" and 1291300
+is "$12.9k". Under a thousand it is the same as formatCents.
+*/
+export function formatCentsShort(cents: number): string {
+  const dollars = Math.round(cents / 100);
+  if (dollars < 1000) return formatDollars(dollars);
+  return `${formatDollars(0).replace(/\d.*$/, '')}${Math.round(dollars / 100) / 10}k`;
+}
+
+/**
 "$1,246 of $1,600" for what a limit spent, or what a pot holds against its
 target. Undefined when the reader was sent no amounts: the tile then keeps to
 shares.

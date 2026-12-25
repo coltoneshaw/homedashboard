@@ -100,6 +100,20 @@ describe('Money in and out', () => {
       hides: /[$£€]\s?\d/,
     },
     {
+      name: 'five-figure amounts carry a short form to switch to on a narrow row',
+      flow: {
+        inOutPercent: 40,
+        inCents: 2_000_000,
+        outCents: 708_700,
+        months: [
+          { month: '2026-11-01', inOutPercent: 40, inCents: 2_000_000, outCents: 708_700 },
+          { month: '2026-12-01', inOutPercent: 150, inCents: 1_000_000, outCents: 1_102_200 },
+        ],
+      },
+      shows: ['+$12,913', '+$12.9k', '-$1,022', '-$1k'],
+      said: /Nov: \$7,087 out of \$20,000 in/,
+    },
+    {
       name: 'a reader sent shares: a month with nothing in is out of the scale and says None in',
       flow: {
         inOutPercent: 40,

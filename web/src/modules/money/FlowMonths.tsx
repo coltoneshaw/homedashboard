@@ -1,8 +1,10 @@
 import { Box } from '@mantine/core';
+import { useElementSize, useMergedRef } from '@mantine/hooks';
+import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { flowColour, pick, Text } from '@/shared/ds';
 import type { MoneyFlowMonth } from '@/lib/wire';
-import { formatCents } from './amounts';
+import { formatCents, formatCentsShort } from './amounts';
 import { monthShort } from './budgetWords';
 import classes from './Money.module.css';
 
@@ -31,6 +33,30 @@ function amounts(month: MoneyFlowMonth) {
   return { into: month.inCents, out: month.outCents, isMoney: true };
 }
 
+/** The least room two neighbors' amounts keep between them, in pixels. */
+const MIN_GAP = 4;
+
+function leftOver(left: number, format: (cents: number) => string): string {
+  return `${left >= 0 ? '+' : '-'}${format(Math.abs(left))}`;
+}
+
+/**
+What was left over as a sign and an amount, in full and (when it is shorter) as a short figure a
+narrow row can switch to.
+*/
+function LeftOver({ left }: { left: number }) {
+  const full = leftOver(left, formatCents);
+  const brief = leftOver(left, formatCentsShort);
+  return brief === full ? (
+    full
+  ) : (
+    <>
+      <span data-full>{full}</span>
+      <span data-brief>{brief}</span>
+    </>
+  );
+}
+
 function saidOf(month: MoneyFlowMonth): string {
   const name = monthShort(month.month);
   if (hasNothingIn(month)) return `${name}: nothing came in`;
@@ -46,6 +72,23 @@ months apart and what was left over under each one, for a parent. Both boxes
 are as tall as their money, on one scale.
 */
 export function FlowMonths({ months }: { months: readonly MoneyFlowMonth[] }) {
+  const { ref: sizeReference, width } = useElementSize<HTMLDivElement>();
+  const frame = useRef<HTMLDivElement>(null);
+  // The amounts are tried in full first and set short (data-short) when two
+  // neighbors would touch, before the browser paints, so nothing flickers.
+  useLayoutEffect(() => {
+    const node = frame.current;
+    if (!node) return;
+    node.removeAttribute('data-short');
+    const rects = [...node.querySelectorAll('[data-leftover]')].map((each) =>
+      each.getBoundingClientRect(),
+    );
+    const touches = rects.some((rect, at) => {
+      const next = rects[at + 1];
+      return next !== undefined && rect.right + MIN_GAP > next.left;
+    });
+    if (touches) node.setAttribute('data-short', '');
+  }, [width, months]);
   const room = Math.max(
     ...months.map((month) => {
       const { into, out } = amounts(month);
@@ -59,7 +102,7 @@ export function FlowMonths({ months }: { months: readonly MoneyFlowMonth[] }) {
     '--box-height': `${Math.max((money / room) * 100, 2)}%`,
   });
   return (
-    <Box className={pick(classes, 'flowFrame')}>
+    <Box ref={useMergedRef(sizeReference, frame)} className={pick(classes, 'flowFrame')}>
       <Box
         className={pick(classes, 'flowMonths')}
         role="img"
@@ -90,8 +133,8 @@ export function FlowMonths({ months }: { months: readonly MoneyFlowMonth[] }) {
                 {monthShort(month.month)}
               </Text>
               {isMoney || isNothing ? (
-                <Text size="xs" tone="quiet" className={pick(classes, 'flowWord')}>
-                  {isNothing ? 'None in' : `${left >= 0 ? '+' : '-'}${formatCents(Math.abs(left))}`}
+                <Text size="xs" tone="quiet" className={pick(classes, 'flowWord')} data-leftover>
+                  {isNothing ? 'None in' : <LeftOver left={left} />}
                 </Text>
               ) : null}
             </Box>

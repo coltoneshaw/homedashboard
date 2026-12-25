@@ -288,7 +288,16 @@ outer box and styles the grid inside it.
 }
 
 .flowWord {
+  /* As wide as its words and centered on its month, so a narrow month lets them stand a little past it. */
+  align-self: center;
+  width: max-content;
   text-align: center;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+/* The amounts under the months are short when two neighbors would touch. */
+.flowFrame:not([data-short]) [data-brief],
+.flowFrame[data-short] [data-full] {
+  display: none;
 }
