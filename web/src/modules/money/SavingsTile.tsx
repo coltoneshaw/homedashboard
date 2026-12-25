@@ -57,6 +57,7 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
       label="All savings"
       {...(status ? { status } : {})}
       owner="family"
+      isLight
       query={budget}
       isEmpty={(data) => data.savings.length === 0}
       emptyTitle="No savings to show"

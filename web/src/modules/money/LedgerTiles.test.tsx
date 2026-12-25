@@ -1,8 +1,10 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moneyComing, moneyReview, session } from '@/test/wireFixtures';
+import { moneyBudget, moneyComing, moneyGroup, moneyReview, session } from '@/test/wireFixtures';
 import { ComingTile, WaitingTile } from './LedgerTiles';
+import { DaysLeftTile } from './UsedTiles';
 
 const parent = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
 
@@ -117,5 +119,117 @@ describe.each(readers)('for %s without the ledger', (_name, who) => {
     renderUi(<ComingTile />);
     expect(await screen.findByText(/More for parents/)).toBeInTheDocument();
     expect(screen.queryByText('Nothing coming')).not.toBeInTheDocument();
+  });
+});
+
+const waitingItems = [
+  {
+    id: 'w1',
+    payee: 'Fuel',
+    on: '2026-12-20',
+    reason: 'uncategorized' as const,
+    amountCents: 4200,
+  },
+  { id: 'w2', payee: 'Phone', on: '2026-12-18', reason: 'unapproved' as const, amountCents: 6500 },
+  {
+    id: 'w3',
+    payee: 'Power',
+    on: '2026-12-15',
+    reason: 'amountChanged' as const,
+    amountCents: 9000,
+    previousAmountCents: 6500,
+  },
+  {
+    id: 'w4',
+    payee: 'Water',
+    on: '2026-12-14',
+    reason: 'amountChanged' as const,
+    amountCents: 3000,
+    previousAmountCents: 6500,
+  },
+];
+
+describe('Waiting for a parent, as a list', () => {
+  it('says why each one waits, with its amount', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/review': () =>
+        moneyReview({ items: waitingItems, unapproved: 3, uncategorized: 1 }),
+    });
+    renderUi(<WaitingTile size="2x2" />);
+    expect(await screen.findByText('No category')).toBeInTheDocument();
+    expect(screen.getByText('Not approved')).toBeInTheDocument();
+    expect(screen.getByText('Bill went up from $65')).toBeInTheDocument();
+    expect(screen.getByText('Bill went down from $65')).toBeInTheDocument();
+    expect(screen.getByText('$90')).toBeInTheDocument();
+  });
+
+  it('sorts by amount and back by date', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/review': () =>
+        moneyReview({ items: waitingItems, unapproved: 3, uncategorized: 1 }),
+    });
+    renderUi(<WaitingTile size="2x2" />);
+    await screen.findByText('Fuel');
+    const payees = () =>
+      screen.getAllByRole('listitem').map((row) => row.textContent?.slice(0, 5) ?? '');
+    expect(payees()[0]).toContain('Fuel');
+    await userEvent.click(screen.getByRole('button', { name: 'Sort by amount' }));
+    expect(payees()[0]).toContain('Power');
+    await userEvent.click(screen.getByRole('button', { name: 'Sort by date' }));
+    expect(payees()[0]).toContain('Fuel');
+  });
+
+  it('keeps the count at 1x1 and offers no sort', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/review': () =>
+        moneyReview({ items: waitingItems, unapproved: 3, uncategorized: 1 }),
+    });
+    renderUi(<WaitingTile size="1x1" />);
+    expect(await screen.findByText('3 to approve')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sort by amount' })).toBeNull();
+  });
+});
+
+describe('Coming up amounts', () => {
+  it('draws the amount in its own column for a parent', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/coming': () =>
+        moneyComing({
+          items: [
+            {
+              id: 'a',
+              payee: 'Water company',
+              on: '2026-12-15',
+              category: 'Bills',
+              every: 'monthly',
+              isIncome: false,
+              amountCents: 5400,
+            },
+          ],
+        }),
+    });
+    renderUi(<ComingTile />);
+    expect(await screen.findByText('$54')).toBeInTheDocument();
+  });
+});
+
+describe('Days left, for a parent', () => {
+  it('says what is left and about what a day', async () => {
+    const total = moneyGroup({
+      id: 'money.budget',
+      name: 'The whole budget',
+      percent: 61,
+      amounts: { spentCents: 122000, limitCents: 200000 },
+    });
+    stubApi({
+      'GET /session': parent,
+      'GET /money/budget': () => moneyBudget({ total, perDayCents: 4600 }),
+    });
+    renderUi(<DaysLeftTile />);
+    expect(await screen.findByText('$780 left, about $46 a day')).toBeInTheDocument();
   });
 });

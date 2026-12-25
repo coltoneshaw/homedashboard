@@ -46,7 +46,7 @@ export function FlowTile() {
     if (node.scrollHeight > node.clientHeight + 1) marks.style.display = 'none';
   }, [height, width, budget.data]);
   return (
-    <WidgetTile label="Money in and out" owner="family" query={budget}>
+    <WidgetTile label="Money in and out" owner="family" isLight query={budget}>
       {(data) => {
         const flow = data.flow;
         if (flow?.inOutPercent === undefined) return null;

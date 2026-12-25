@@ -216,3 +216,32 @@ outer box and styles the grid inside it.
 .limitBar {
   grid-column: 1 / -1;
 }
+
+/* A waiting transaction: who and why on the left, the amount on the right. */
+.waiting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--mantine-spacing-sm);
+}
+
+/* A scheduled transaction: who, the day, then the amount in a column every row shares. */
+.coming {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 16) calc(
+      var(--mantine-spacing-xs) * 16
+    );
+  align-items: baseline;
+  column-gap: var(--mantine-spacing-sm);
+}
+
+.coming[data-no-amount] {
+  grid-template-columns: minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 16);
+}
+
+.waiting [data-amount],
+.coming [data-amount] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
