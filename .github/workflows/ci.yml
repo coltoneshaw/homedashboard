@@ -133,6 +133,17 @@ jobs:
           path: .tools
           key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
 
+      # A registry hiccup (a 502 on the pull) is not a failing test. The pull is
+      # tried again a few times; the test database is still the pinned image.
+      - name: Pull the test database image
+        run: |
+          for attempt in 1 2 3 4; do
+            docker compose --profile test pull test-db && exit 0
+            echo "pull failed (attempt $attempt of 4)"
+            sleep $((attempt * 10))
+          done
+          exit 1
+
       - run: make test-a
 
   go-test-b:
@@ -151,6 +162,17 @@ jobs:
         with:
           path: .tools
           key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
+
+      # A registry hiccup (a 502 on the pull) is not a failing test. The pull is
+      # tried again a few times; the test database is still the pinned image.
+      - name: Pull the test database image
+        run: |
+          for attempt in 1 2 3 4; do
+            docker compose --profile test pull test-db && exit 0
+            echo "pull failed (attempt $attempt of 4)"
+            sleep $((attempt * 10))
+          done
+          exit 1
 
       - run: make test-b
 
