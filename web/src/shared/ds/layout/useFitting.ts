@@ -184,5 +184,5 @@ export function useFitting<Element extends HTMLElement>(
       observer.disconnect();
     };
   }, [level, shown, isChecked, signature]);
-  return { ref: reference, level, shown };
+  return { ref: reference, level, shown, isChecked: isChecked === true };
 }
