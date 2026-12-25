@@ -212,7 +212,7 @@ describe('GoalsAdmin', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Goal' }), 'Camp out');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText('Target is needed')).toBeVisible();
+    expect(await within(dialog).findByText('Target (books) is needed')).toBeVisible();
     expect(server.made).toHaveLength(0);
   });
 

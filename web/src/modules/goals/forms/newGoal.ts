@@ -144,6 +144,30 @@ export function newGoalFields<Draft extends NewGoalDraft>(
   return fieldsOf(types) as FormField<Draft>[];
 }
 
+type TextField = Extract<FormField<NewGoalDraft>, { kind: 'text' }>;
+
+/**
+A number's field named with the unit its type counts in ("Target (miles)", "Target ($)"): one
+field for each unit the types send, each shown only for its own, and the bare name where the type
+leaves the unit to the parent. Only one of them is ever shown, and they all write the same key.
+*/
+function inItsUnit(
+  types: readonly GoalType[],
+  label: string,
+  field: (isShown: (draft: NewGoalDraft) => boolean) => Omit<TextField, 'label'>,
+): FormField<NewGoalDraft>[] {
+  const unitOf = (draft: NewGoalDraft) =>
+    types.find((each) => each.key === draft.kind)?.unit.label ?? '';
+  const units = [...new Set(types.map((type) => type.unit.label).filter((unit) => unit !== ''))];
+  return [
+    ...units.map((unit) => ({
+      ...field((draft) => unitOf(draft) === unit),
+      label: `${label} (${unit})`,
+    })),
+    { ...field((draft) => unitOf(draft) === ''), label },
+  ];
+}
+
 function fieldsOf(types: readonly GoalType[]): FormField<NewGoalDraft>[] {
   const typeOf = (draft: NewGoalDraft) => types.find((each) => each.key === draft.kind);
   const isPaced = (draft: NewGoalDraft) => draft.isNew && isNumberGoal(typeOf(draft));
@@ -179,24 +203,22 @@ function fieldsOf(types: readonly GoalType[]): FormField<NewGoalDraft>[] {
       },
       isShown: (draft) => isPaced(draft) && (draft.frame === 'by_date' || draft.frame === 'year'),
     },
-    {
+    ...inItsUnit(types, 'Target', (isShown) => ({
       kind: 'text',
       key: 'target',
-      label: 'Target',
       isRequired: true,
       pattern: /^\d+(\.\d+)?$/,
       patternError: 'Write a number, like 12',
-      isShown: isPaced,
-    },
-    {
+      isShown: (draft) => isPaced(draft) && isShown(draft),
+    })),
+    ...inItsUnit(types, 'Starts at', (isShown) => ({
       kind: 'text',
       key: 'start',
-      label: 'Starts at',
       description: 'Where you are now. Leave empty to start from nothing.',
       pattern: /^(\d+(\.\d+)?)?$/,
       patternError: 'Write a number, like 12',
-      isShown: (draft) => draft.isNew && typeOf(draft)?.shape === 'level',
-    },
+      isShown: (draft) => draft.isNew && typeOf(draft)?.shape === 'level' && isShown(draft),
+    })),
     {
       kind: 'text',
       key: 'unit',
