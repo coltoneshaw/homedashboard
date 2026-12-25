@@ -71,16 +71,14 @@ describe('the idle album', () => {
     expect(asked).toBe(0);
   });
 
-  // The server's focus fields are not in the wire types yet, so these answers carry them as extras.
   it.each([
     ['a face at the top left', { focusX: 0.1, focusY: 0.2 }, { x: 0.1, y: 0.2 }],
     ['a face at the bottom right', { focusX: 0.9, focusY: 0.85 }, { x: 0.9, y: 0.85 }],
     ['no face', {}, null],
     ['only one of the two', { focusX: 0.5 }, null],
-    ['one outside 0 to 1', { focusX: 1.5, focusY: 0.5 }, null],
-    ['one that is not a number', { focusX: '0.5', focusY: 0.5 }, null],
+    ['a face in the middle', { focusX: 0.5, focusY: 0.5 }, { x: 0.5, y: 0.5 }],
   ])('keeps the focus for %s', async (_name, extra, focus) => {
-    const photo = { ...idlePhoto({ id: 'p-1' }), ...extra };
+    const photo = idlePhoto({ id: 'p-1', ...extra });
     stubApi({ 'GET /idle/photos': () => idlePhotos({ state: 'photos', photos: [photo] }) });
     renderUi(<Probe isIdle />);
     expect(await screen.findByText('photos 1')).toBeInTheDocument();

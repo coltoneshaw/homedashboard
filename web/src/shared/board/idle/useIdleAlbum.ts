@@ -1,26 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import type { IdlePhotos } from '@/lib/wire';
+import type { IdlePhoto, IdlePhotos } from '@/lib/wire';
 import type { Photo } from './collage';
 import type { IdleAlbum } from './IdleScreen';
 
 const HOUR = 3_600_000;
 
-function isFraction(value: unknown): value is number {
-  return typeof value === 'number' && value >= 0 && value <= 1;
-}
-
 /**
 Where the server says the picture's face is, as fractions of its own width and
-height from the top left: both or neither, each from 0 to 1. Anything else is
-no focus, and the crop stays in the middle. The fields are not in the wire
-types until the server sends them, so they are read for what they are.
+height from the top left: both or neither, each from 0 to 1. Without it the
+crop stays in the middle.
 */
-function focusOf(photo: object): Photo['focus'] {
-  if (!('focusX' in photo) || !('focusY' in photo)) return undefined;
-  const { focusX: x, focusY: y } = photo;
-  return isFraction(x) && isFraction(y) ? { x, y } : undefined;
+function focusOf({ focusX: x, focusY: y }: IdlePhoto): Photo['focus'] {
+  return x === undefined || y === undefined ? undefined : { x, y };
 }
 
 /**
