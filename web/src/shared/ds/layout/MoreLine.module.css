@@ -10,8 +10,8 @@ Below the line: the rest of a finger's height, drawn under everything else in
 the tile (z-index -1 in the tile's own stacking context, which the tile's
 container makes). The list and the tile's body are boxes over it, so it is
 only ever pressed where nothing of the tile's body is: in the tile's padding
-under a list that ends the body. A control drawn below a list is above it and
-keeps its own presses.
+under a list that ends the body, and it stops at the tile's edge. A control
+drawn below a list is above it and keeps its own presses.
 */
 .button {
   position: relative;
@@ -33,7 +33,14 @@ keeps its own presses.
     position: absolute;
     inset-inline: 0;
     top: calc(0.1em - var(--mantine-spacing-xs));
-    height: var(--wall-touch);
+    /*
+    No further than the tile's padding below a list that ends the body: a touch
+    area past the tile's edge made the whole tile scroll 2 px (Today at 1920).
+    */
+    height: min(
+      var(--wall-touch),
+      calc(100% + var(--mantine-spacing-xs) + var(--mantine-spacing-lg) - 0.2em)
+    );
     z-index: -1;
   }
 }

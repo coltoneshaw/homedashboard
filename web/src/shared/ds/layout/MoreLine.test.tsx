@@ -23,7 +23,7 @@ describe('MoreLine', () => {
   // finger tall did not fit, so each showed only "6 to-dos" over empty space.
   it('takes only its lane in the layout and keeps a finger-tall touch area', () => {
     expect(sheet).not.toMatch(/min-height/);
-    expect(sheet).toMatch(/&::after\s*\{[^}]*height:\s*var\(--wall-touch\)/);
+    expect(sheet).toMatch(/&::after\s*\{[^}]*height:\s*min\(\s*var\(--wall-touch\),/);
   });
 
   // review-823 on #1032: the part that hangs below the line was positioned, so it
@@ -32,6 +32,10 @@ describe('MoreLine', () => {
   it.each([
     { part: 'above the line ends at its foot', rule: /&::before\s*\{[^}]*bottom:\s*0;/ },
     { part: 'below the line is under the body', rule: /&::after\s*\{[^}]*z-index:\s*-1;/ },
+    {
+      part: 'below the line stops at the tile padding, so the tile never scrolls',
+      rule: /&::after\s*\{[^}]*calc\(100% \+ var\(--mantine-spacing-xs\) \+ var\(--mantine-spacing-lg\) - 0\.2em\)/,
+    },
     {
       part: 'below the line stays in the tile, a stacking context',
       rule: /\.surface\s*\{[^}]*container:\s*tile \/ inline-size/,
