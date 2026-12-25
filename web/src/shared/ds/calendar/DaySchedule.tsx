@@ -4,6 +4,7 @@ import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
 import { clockOfMinutes, clockText } from '@/lib/dates';
 import { Button } from '../base/Button';
+import { Panel } from '../base/Panel';
 import { Dialog } from '../base/Dialog';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
@@ -81,26 +82,29 @@ function span(event: PersonEvent): string {
 }
 
 /**
-A way to the hours out of sight: "Earlier" at the top, "Later" at the foot. The coral
-count, the tiles' own, says how many events wait there.
+A way to the hours out of sight: a quiet strip across all the columns, "Earlier"
+above the hours and "Later" below them, with the coral count (the tiles' own) of
+the events waiting there at its end. It has its own row and never lies over an event.
 */
 function Edge({ word, events, onPress }: { word: string; events: number; onPress: () => void }) {
   return (
-    <Indicator color="coral" label={events} disabled={events <= 0} size={20}>
-      <Button
-        kind="soft"
-        size="compact-sm"
-        fullWidth
-        className={pick(classes, 'edge')}
-        data-more
-        aria-label={
-          events > 0 ? `${word}, ${String(events)} ${events === 1 ? 'event' : 'events'}` : word
-        }
-        onClick={onPress}
-      >
-        {word}
-      </Button>
-    </Indicator>
+    <UnstyledButton
+      data-more
+      className={pick(classes, 'edge')}
+      aria-label={
+        events > 0 ? `${word}, ${String(events)} ${events === 1 ? 'event' : 'events'}` : word
+      }
+      onClick={onPress}
+    >
+      <Panel kind="lane" radius="sm" px="sm" className={pick(classes, 'edgeFill')}>
+        <Text size="sm" tone="quiet">
+          {word}
+        </Text>
+        <Indicator inline color="coral" label={events} disabled={events <= 0} size={20}>
+          <span className={pick(classes, 'edgeEnd')} />
+        </Indicator>
+      </Panel>
+    </UnstyledButton>
   );
 }
 
@@ -498,157 +502,156 @@ export function DaySchedule({
 
   const isCounting = columns.some((column) => column.left > 0);
   return (
-    <Group
-      gap="xs"
-      wrap="nowrap"
-      align="flex-start"
-      className={pick(classes, 'root')}
-      ref={root}
-      onScroll={readBelow}
-    >
-      {columns.map(({ person, shown, left }, index) => {
-        const events: ScheduleEventData[] = shown.map((event) => ({
-          id: event.id,
-          title: event.title,
-          start: `${date} ${clock(event.start)}`,
-          end: `${date} ${clock(event.end)}`,
-          color: person.color,
-          variant: 'filled',
-          display: event.isBackdrop ? 'background' : 'default',
-          ...(event.joined && { payload: { place: event.joined.place } }),
-        }));
-        return (
-          <Stack
-            key={person.id}
-            gap="xs"
-            className={pick(classes, 'person')}
-            data-first={index === 0 || undefined}
-            data-person={person.id}
-          >
-            <Stack gap={0} align="center" className={pick(classes, 'who')}>
-              <PersonAvatar name={person.name} color={person.color} size="lg" />
-              <Title order={4}>{person.name}</Title>
-              {index === 0 && out.isAbove ? (
-                <div className={pick(classes, 'earlier')}>
-                  <Edge
-                    word="Earlier"
-                    events={out.above}
-                    onPress={() => {
-                      scrollTo('top');
-                    }}
-                  />
-                </div>
-              ) : null}
-              {isCounting ? (
-                <div className={pick(classes, 'more')}>
-                  {left > 0 ? (
-                    <Button
-                      kind="soft"
-                      size="compact-sm"
-                      fullWidth
-                      className={pick(classes, 'moreButton')}
-                      aria-label={`${String(left)} more for ${person.name}`}
-                      onClick={() => {
-                        setOpened(person.id);
-                      }}
-                    >
-                      {`${String(left)} more`}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-            </Stack>
-            <DayView
-              date={date}
-              events={events}
-              startTime={clock(fromHour * 60)}
-              endTime={clock(toHour * 60)}
-              slotLabelFormat={hourLabel}
-              // In pixels as measured, not scaled again by the wall's size.
-              {...(hour !== undefined && {
-                vars: () => ({ dayView: { '--day-view-slot-height': `${String(hour)}px` } }),
-              })}
-              withCurrentTimeIndicator={now !== undefined}
-              // The time is written once, by the hours; the other columns carry the line on.
-              withCurrentTimeBubble={index === 0}
-              {...(now !== undefined && {
-                getTimeSlotProps: ({ end }: { end: string }) =>
-                  end <= `${date} ${clock(now)}` ? { 'data-past': true } : {},
-              })}
-              {...((onPick ?? onAdd) && {
-                // A still picture unless something can be pressed.
-                mode: 'default' as const,
-              })}
-              {...(onPick && {
-                onEventClick: (event) => {
-                  onPick(String(event.id));
-                },
-              })}
-              {...(onAdd && {
-                onTimeSlotClick: ({ slotStart }) => {
-                  const [hour = 0, minute = 0] = slotStart.slice(11, 16).split(':', 2).map(Number);
-                  onAdd(hour * 60 + minute);
-                },
-              })}
-              {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}
-              renderEvent={(event, properties) => {
-                const place = (event.payload as { place?: string } | undefined)?.place;
-                const source = shown.find((candidate) => candidate.id === event.id);
-                const isPast = now !== undefined && source !== undefined && source.end <= now;
-                const isBare =
-                  source !== undefined &&
-                  formOf(source, ways[`${person.id}:${source.id}`] ?? 0) === 'bare';
-                // The whole of it, whatever the block has room to show.
-                const name = source
-                  ? `${source.title}, ${person.name}, ${span(source)}`
-                  : event.title;
-                return (
-                  <UnstyledButton
-                    {...properties}
-                    aria-label={name}
-                    {...(isPast && { 'data-past': true })}
-                    {...(isBare && { 'data-bare': true })}
-                    {...(place && { 'data-joined': place })}
-                  />
-                );
-              }}
-              renderEventBody={(event) => {
-                const source = shown.find((candidate) => candidate.id === event.id);
-                if (!source) return event.title;
-                return (
-                  <EventWords
-                    event={source}
-                    form={formOf(source, ways[`${person.id}:${source.id}`] ?? 0)}
-                  />
-                );
-              }}
-            />
-            {index === 0 && out.isBelow ? (
-              <div className={pick(classes, 'later')}>
-                <div className={pick(classes, 'laterBox')}>
-                  <Edge
-                    word="Later"
-                    events={out.below}
-                    onPress={() => {
-                      scrollTo('foot');
-                    }}
-                  />
-                </div>
-              </div>
-            ) : null}
-          </Stack>
-        );
-      })}
-      {open ? (
-        <MoreDialog
-          person={open.person}
-          hidden={hiddenOf(open.person, open.shown)}
-          onPick={onPick}
-          onClose={() => {
-            setOpened(undefined);
+    <Stack gap="xs" className={pick(classes, 'frame')}>
+      {out.isAbove ? (
+        <Edge
+          word="Earlier"
+          events={out.above}
+          onPress={() => {
+            scrollTo('top');
           }}
         />
       ) : null}
-    </Group>
+      <Group
+        gap="xs"
+        wrap="nowrap"
+        align="flex-start"
+        className={pick(classes, 'root')}
+        ref={root}
+        onScroll={readBelow}
+      >
+        {columns.map(({ person, shown, left }, index) => {
+          const events: ScheduleEventData[] = shown.map((event) => ({
+            id: event.id,
+            title: event.title,
+            start: `${date} ${clock(event.start)}`,
+            end: `${date} ${clock(event.end)}`,
+            color: person.color,
+            variant: 'filled',
+            display: event.isBackdrop ? 'background' : 'default',
+            ...(event.joined && { payload: { place: event.joined.place } }),
+          }));
+          return (
+            <Stack
+              key={person.id}
+              gap="xs"
+              className={pick(classes, 'person')}
+              data-first={index === 0 || undefined}
+              data-person={person.id}
+            >
+              <Stack gap={0} align="center" className={pick(classes, 'who')}>
+                <PersonAvatar name={person.name} color={person.color} size="lg" />
+                <Title order={4}>{person.name}</Title>
+                {isCounting ? (
+                  <div className={pick(classes, 'more')}>
+                    {left > 0 ? (
+                      <Button
+                        kind="soft"
+                        size="compact-sm"
+                        fullWidth
+                        className={pick(classes, 'moreButton')}
+                        aria-label={`${String(left)} more for ${person.name}`}
+                        onClick={() => {
+                          setOpened(person.id);
+                        }}
+                      >
+                        {`${String(left)} more`}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </Stack>
+              <DayView
+                date={date}
+                events={events}
+                startTime={clock(fromHour * 60)}
+                endTime={clock(toHour * 60)}
+                slotLabelFormat={hourLabel}
+                // In pixels as measured, not scaled again by the wall's size.
+                {...(hour !== undefined && {
+                  vars: () => ({ dayView: { '--day-view-slot-height': `${String(hour)}px` } }),
+                })}
+                withCurrentTimeIndicator={now !== undefined}
+                // The time is written once, by the hours; the other columns carry the line on.
+                withCurrentTimeBubble={index === 0}
+                {...(now !== undefined && {
+                  getTimeSlotProps: ({ end }: { end: string }) =>
+                    end <= `${date} ${clock(now)}` ? { 'data-past': true } : {},
+                })}
+                {...((onPick ?? onAdd) && {
+                  // A still picture unless something can be pressed.
+                  mode: 'default' as const,
+                })}
+                {...(onPick && {
+                  onEventClick: (event) => {
+                    onPick(String(event.id));
+                  },
+                })}
+                {...(onAdd && {
+                  onTimeSlotClick: ({ slotStart }) => {
+                    const [hour = 0, minute = 0] = slotStart
+                      .slice(11, 16)
+                      .split(':', 2)
+                      .map(Number);
+                    onAdd(hour * 60 + minute);
+                  },
+                })}
+                {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}
+                renderEvent={(event, properties) => {
+                  const place = (event.payload as { place?: string } | undefined)?.place;
+                  const source = shown.find((candidate) => candidate.id === event.id);
+                  const isPast = now !== undefined && source !== undefined && source.end <= now;
+                  const isBare =
+                    source !== undefined &&
+                    formOf(source, ways[`${person.id}:${source.id}`] ?? 0) === 'bare';
+                  // The whole of it, whatever the block has room to show.
+                  const name = source
+                    ? `${source.title}, ${person.name}, ${span(source)}`
+                    : event.title;
+                  return (
+                    <UnstyledButton
+                      {...properties}
+                      aria-label={name}
+                      {...(isPast && { 'data-past': true })}
+                      {...(isBare && { 'data-bare': true })}
+                      {...(place && { 'data-joined': place })}
+                    />
+                  );
+                }}
+                renderEventBody={(event) => {
+                  const source = shown.find((candidate) => candidate.id === event.id);
+                  if (!source) return event.title;
+                  return (
+                    <EventWords
+                      event={source}
+                      form={formOf(source, ways[`${person.id}:${source.id}`] ?? 0)}
+                    />
+                  );
+                }}
+              />
+            </Stack>
+          );
+        })}
+        {open ? (
+          <MoreDialog
+            person={open.person}
+            hidden={hiddenOf(open.person, open.shown)}
+            onPick={onPick}
+            onClose={() => {
+              setOpened(undefined);
+            }}
+          />
+        ) : null}
+      </Group>
+      {out.isBelow ? (
+        <Edge
+          word="Later"
+          events={out.below}
+          onPress={() => {
+            scrollTo('foot');
+          }}
+        />
+      ) : null}
+    </Stack>
   );
 }

@@ -97,30 +97,29 @@
   text-align: left;
 }
 
-/* "Earlier" hangs under the names, which stay over the hours, in the hours' own column. */
-.earlier {
-  position: absolute;
-  top: 100%;
-  left: calc(var(--mantine-spacing-xl) * 1.25);
-  right: var(--mantine-spacing-xs);
+/* The hours and, when some are out of sight, a strip above or below them. */
+.frame {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
-/* "Later" stays at the foot of what is in sight: a line with no height that the button hangs up from. */
-.later {
-  position: sticky;
-  bottom: 0;
-  height: 0;
-  z-index: 7;
-}
-
-.laterBox {
-  position: absolute;
-  bottom: 0;
-  left: calc(var(--mantine-spacing-xl) * 1.25);
-  right: var(--mantine-spacing-xs);
-}
-
-/* A finger's worth to press, on the wall and on a phone. */
+/* A strip across every column, a finger tall, in its own row: it never lies over an event. */
 .edge {
+  display: block;
+  flex: none;
+  width: 100%;
   min-height: var(--wall-touch);
+}
+
+.edgeFill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--wall-touch);
+}
+
+.edgeEnd {
+  display: block;
+  width: calc(var(--mantine-spacing-xs) * 2);
+  height: calc(var(--mantine-spacing-xs) * 2);
 }
