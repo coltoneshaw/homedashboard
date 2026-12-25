@@ -280,7 +280,7 @@ describe('Family', () => {
       .getMutationCache()
       .getAll()
       .map((mutation) => JSON.stringify(mutation.state.variables));
-    expect(kept.join()).not.toContain('4321');
+    expect(kept.join(' ')).not.toContain('4321');
     const field = screen.queryByLabelText(/PIN/);
     if (field) expect(field).toHaveValue('');
   });
