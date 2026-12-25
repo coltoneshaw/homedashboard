@@ -53,6 +53,17 @@ async function asResponse(pending: unknown): Promise<Response> {
   return answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer);
 }
 
+let seen: string[] = [];
+
+/**
+Every request the stub server has been asked since `stubApi` last ran, as
+"METHOD /path?query", in the order they came. A test of how often a page asks
+counts these.
+*/
+export function requestsSeen(): readonly string[] {
+  return seen;
+}
+
 /**
 Stands in for the server. The keys are the generated route table's, so a
 stub for a route that does not exist, or an answer of the wrong shape, does
@@ -60,6 +71,7 @@ not compile. A request no stub answers fails the test by name, so a screen
 cannot quietly call something the test did not expect.
 */
 export function stubApi(stubs: Stubs) {
+  seen = [];
   // The most specific route first (fewest {} parts), so "PUT /jobs/order"
   // is tried before "PUT /jobs/{id}" however the stubs were listed.
   const routes = Object.entries(stubs)
@@ -75,6 +87,7 @@ export function stubApi(stubs: Stubs) {
   const fetchStub = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
     const method = init?.method ?? 'GET';
+    seen.push(`${method} ${url.pathname}${url.search}`);
     for (const route of routes) {
       const found = route.method === method ? route.matches.exec(url.pathname) : null;
       if (!found) continue;
