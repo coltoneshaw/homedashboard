@@ -108,6 +108,7 @@ This is what CI runs and what has to pass before a push. It runs, in order: Go f
 | Build the image | `make docker-build` |
 | Run the deployable stack | `make docker-run` (app + Postgres from `deploy/compose.yml`), `make docker-down` to remove it |
 | Browser test | `make ui-e2e` (`E2E_VERBOSE=1` shows the server's log) |
+| Layout report | `make dev LAYOUT_DAY=yes`, then `make ui-layout-report` (`LAYOUT_PAGES=/today,/money` for some pages). Both stand at the layout day, the seed's Monday at 07:30, the moment the browser guard uses |
 | Screenshots at a fixed moment | run the server with `APP_ENV=dev CLOCK_FIXED=2026-12-14T10:05:00-06:00` |
 
 ## Commands

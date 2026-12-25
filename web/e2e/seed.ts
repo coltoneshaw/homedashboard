@@ -26,17 +26,18 @@ export default async function seed() {
   });
   const code = /hde_[\w-]+/.exec(printed)?.[0];
   if (!code) throw new Error('the seed did not print an enroll code');
-  await deactivateExtras(code);
+  const baseURL =
+    process.env['E2E_BASE_URL'] ?? `http://${process.env['E2E_ADDR'] ?? '127.0.0.1:8180'}`;
+  process.env['E2E_DEVICE_TOKEN'] = await enrollAndTrim(baseURL, code);
 }
 
 /**
 The binary's seed already uses the house personas (Alex, Jo, Fi and Wren). The
 browser tests run with three, so once the server is up a parent's session sets
 every person after the first `family.length` inactive. Wren stays inactive.
+It answers the device token the enroll code earned.
 */
-async function deactivateExtras(code: string) {
-  const baseURL =
-    process.env['E2E_BASE_URL'] ?? `http://${process.env['E2E_ADDR'] ?? '127.0.0.1:8180'}`;
+export async function enrollAndTrim(baseURL: string, code: string): Promise<string> {
   const api = await request.newContext({ baseURL });
   try {
     const enrolled = await api.post('/api/v1/session/device', {
@@ -46,7 +47,6 @@ async function deactivateExtras(code: string) {
     const { cookies } = await api.storageState();
     const cookie = cookies.find((c) => c.name === 'hd_device');
     if (!cookie) throw new Error('enrolling set no device token');
-    process.env['E2E_DEVICE_TOKEN'] = cookie.value;
     const signedIn = await api.post('/api/v1/session/pin', {
       data: { pin: pins.parent },
     });
@@ -76,6 +76,7 @@ async function deactivateExtras(code: string) {
       });
       if (!done.ok()) throw new Error(`deactivating person ${index + 1} failed: ${done.status()}`);
     }
+    return cookie.value;
   } finally {
     await api.dispose();
   }

@@ -93,6 +93,14 @@ func TestE2EAndDropRefuse(t *testing.T) {
 		{"E2E_BASE_URL from the command line", nil, []string{"e2e-guard", "E2E_BASE_URL=http://127.0.0.1:8080"}, "E2E_BASE_URL is set"},
 		{"E2E_BASE_URL under a worker", nil, []string{"e2e-guard", "WORKER=3", "E2E_BASE_URL=http://127.0.0.1:8080"}, "E2E_BASE_URL is set"},
 		{"ui-e2e with the household's E2E_DB", nil, []string{"ui-e2e", "E2E_DB=homedashboard"}, "E2E_DB is the household's database"},
+		{"E2E_DB whose day database is the dev database", nil, []string{"e2e-guard", "E2E_DB=wt", "DEV_DB=wt_day"}, "E2E_DB's day database cannot be 'wt_day'"},
+		{"ui-e2e whose day database is a worker's dev database", nil, []string{"ui-e2e", "WORKER=3", "E2E_DB=homedashboard_w3", "DEV_DB=homedashboard_w3_day"}, "E2E_DB's day database cannot be 'homedashboard_w3_day'"},
+		{"E2E_ADDR with the day server on the household's", nil, []string{"e2e-guard", "E2E_ADDR=127.0.0.1:7680"}, "on a household port"},
+		{"E2E_ADDR with the restart proxy on the household's", nil, []string{"e2e-guard", "E2E_ADDR=127.0.0.1:7780"}, "on a household port"},
+		{"E2E_ADDR with the restart server on the household's", nil, []string{"e2e-guard", "E2E_ADDR=127.0.0.1:7880"}, "on a household port"},
+		{"E2E_ADDR with the evening server on the household's", nil, []string{"e2e-guard", "E2E_ADDR=127.0.0.1:7980"}, "on a household port"},
+		{"E2E_ADDR with a test server on the household's Vite", nil, []string{"e2e-guard", "E2E_ADDR=127.0.0.1:4873"}, "on a household port"},
+		{"ui-e2e under a worker with the day server on the household's", nil, []string{"ui-e2e", "WORKER=3", "E2E_ADDR=127.0.0.1:7680"}, "on a household port"},
 		{"db-drop without a name", nil, []string{"db-drop"}, "say which: make db-drop DB=<name>"},
 		{"db-drop of capitals", nil, []string{"db-drop", "DB=Mine"}, "say which: make db-drop DB=<name>"},
 		{"db-drop of the household's", nil, []string{"db-drop", "DB=homedashboard"}, "homedashboard is not dropped from here"},
@@ -190,9 +198,10 @@ func TestPoolCapIsNotSetFromOutside(t *testing.T) {
 					if strings.Contains(out, "pool_max_conns=10&") || strings.Contains(out, "pool_max_conns=10;") {
 						t.Fatalf("something follows the cap in %v:\n%s", run, out)
 					}
+					// One cap for each URL: ui-e2e names two on one line.
 					for _, line := range strings.Split(out, "\n") {
 						if strings.Contains(line, "DATABASE_URL") && strings.Contains(line, "pool_max_conns") &&
-							strings.Count(line, "pool_max_conns=") != 1 {
+							strings.Count(line, "pool_max_conns=") != strings.Count(line, "postgres://") {
 							t.Fatalf("the cap is more than once or changed: %s", line)
 						}
 					}
