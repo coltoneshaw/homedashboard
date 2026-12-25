@@ -17,7 +17,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const mod = (id: string, name: string, pages: string[]) => ({
+const listing = (id: string, name: string, pages: string[]) => ({
   id,
   name,
   about: '',
@@ -34,17 +34,17 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
     };
     stubApi({
       'GET /session': () =>
-        server.isParent
-          ? session({
-              deviceKind: 'wall',
-              kind: 'pin',
-              canAdmin: true,
-              personId: ALEX,
-              role: 'parent',
-              idleSeconds: IDLE,
-              pinIdleSeconds: PIN_IDLE,
-            })
-          : session({ deviceKind: 'wall', idleSeconds: IDLE, pinIdleSeconds: PIN_IDLE }),
+        session({
+          deviceKind: 'wall',
+          idleSeconds: IDLE,
+          pinIdleSeconds: PIN_IDLE,
+          ...(server.isParent && {
+            kind: 'pin' as const,
+            canAdmin: true,
+            personId: ALEX,
+            role: 'parent' as const,
+          }),
+        }),
       'DELETE /session/pin': () => {
         server.coveredWhenSignedOut = screen.queryByRole('region', { name: 'Idle wall' }) !== null;
         server.isParent = false;
@@ -65,13 +65,14 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
       'GET /modules': () =>
         moduleList({
           modules: [
-            mod('today', 'Today', ['/today']),
-            mod('money', 'Money', server.isParent ? ['/money'] : []),
+            listing('today', 'Today', ['/today']),
+            listing('money', 'Money', server.isParent ? ['/money'] : []),
           ],
         }),
     });
     renderUi(<App />, { route: '/money' });
-    expect((await screen.findAllByRole('heading', { name: /^Money/ })).length).toBeGreaterThan(0);
+    const headings = await screen.findAllByRole('heading', { name: /^Money/ });
+    expect(headings.length).toBeGreaterThan(0);
     const seen: string[] = [];
     let shown: Element | null = null;
     const look = () => {

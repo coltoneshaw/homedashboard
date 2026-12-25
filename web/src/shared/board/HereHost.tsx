@@ -1,6 +1,6 @@
 import { Box } from '@mantine/core';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { qk } from '@/lib/queryKeys';
 import type { Session } from '@/lib/wire';
 import { PersonGate } from './PersonGate';
@@ -65,7 +65,7 @@ export function HereHost() {
   const seconds = useIdleSeconds();
   const idleSeconds = session?.personId === undefined ? 0 : seconds;
   // What leaving does is told by the session as it is when the photos cover the screen.
-  const forgetWhoIsHere = useEffectEvent(() => {
+  const forgetWhoIsHere = () => {
     const held = readHere();
     changeHere({ actingForId: undefined });
     if (session?.kind !== 'pin') return;
@@ -75,6 +75,11 @@ export function HereHost() {
     if (!isOpenedHere && session.deviceKind !== 'wall') return;
     changeHere({ openedForId: undefined, faceKidId: undefined });
     void leaveForSure();
+  };
+  // The latest of it, for the moment the photos have come.
+  const latestForget = useRef(forgetWhoIsHere);
+  useEffect(() => {
+    latestForget.current = forgetWhoIsHere;
   });
   const cancelLeave = useRef<() => void>(undefined);
   useEffect(
@@ -87,7 +92,7 @@ export function HereHost() {
     // The photos come over the page first; who was here leaves underneath them.
     cancelLeave.current?.();
     cancelLeave.current = whenCovered(() => {
-      forgetWhoIsHere();
+      latestForget.current();
     });
   });
 
