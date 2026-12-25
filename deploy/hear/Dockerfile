@@ -37,10 +37,12 @@ RUN cmake -B build -DCMAKE_BUILD_TYPE=Release \
 ADD --checksum=sha256:a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002 \
     https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin \
     /models/ggml-base.en.bin
+# ADD from a URL leaves the file 0600 for root; the server runs as nonroot.
+RUN chmod 0755 /models && chmod 0444 /models/ggml-base.en.bin
 
 FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
 COPY --from=build /whisper-server /usr/local/bin/whisper-server
-COPY --from=build --chmod=0444 /models/ggml-base.en.bin /models/ggml-base.en.bin
+COPY --from=build /models /models
 USER nonroot:nonroot
 EXPOSE 8080
 # No --convert: no ffmpeg, no temp file. Threads come from the command in
