@@ -57,7 +57,13 @@ describe('ScreensAdmin', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved')).toBeVisible();
     expect(server.sent).toEqual([
-      { timezone: 'Europe/Dublin', resetWeekday: 1, dinnerTime: '17:30', idleSeconds: 45 },
+      {
+        householdName: 'The Alder House',
+        timezone: 'Europe/Dublin',
+        resetWeekday: 1,
+        dinnerTime: '17:30',
+        idleSeconds: 45,
+      },
     ]);
     expect(server.sentIdle).toEqual([]);
   });

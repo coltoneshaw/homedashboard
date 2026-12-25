@@ -28,6 +28,7 @@ export function useSaveIdleSeconds() {
     'PUT /settings',
     ({ held, idleSeconds }: { held: Settings; idleSeconds: number }) => ({
       body: {
+        householdName: held.householdName,
         timezone: held.timezone,
         resetWeekday: held.resetWeekday,
         dinnerTime: held.dinnerTime,
