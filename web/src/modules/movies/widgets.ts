@@ -27,7 +27,7 @@ export const fridayWidget = defineWidget({
 export const waitingWidget = defineWidget({
   id: 'movies.waiting',
   name: 'Films waiting for a parent',
-  sizes: ['2x1', '1x1', '2x2', '1x2'],
+  sizes: ['2x1', '1x1', '2x2'],
   parse: noSettings,
   Component: WaitingTile,
   Preview: WaitingPreview,
@@ -38,7 +38,7 @@ export const waitingWidget = defineWidget({
 export const comingWidget = defineWidget({
   id: 'movies.coming',
   name: 'Films on their way',
-  sizes: ['2x1', '1x1', '1x2'],
+  sizes: ['2x1', '1x1'],
   parse: noSettings,
   Component: ComingTile,
   Preview: ComingPreview,

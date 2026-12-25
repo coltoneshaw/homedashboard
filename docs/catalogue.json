@@ -981,8 +981,7 @@
           "sizes": [
             "2x1",
             "1x1",
-            "2x2",
-            "1x2"
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -995,8 +994,7 @@
           "name": "Films on their way",
           "sizes": [
             "2x1",
-            "1x1",
-            "1x2"
+            "1x1"
           ],
           "isRepeatable": false,
           "settings": [],
