@@ -66,23 +66,23 @@
   overflow-wrap: normal;
 }
 
-/* The place under a name for what the day could not show: held in every column so the hours line up. */
+/* The place under a name for what the day could not show: one height in every column, so the hours line up. */
 .more {
   align-self: stretch;
-  min-height: calc(var(--mantine-spacing-xl) * 1.5);
+  height: var(--wall-touch);
 }
 
-/* A finger's worth to press, however narrow the column; "2 more" wraps between its words. */
+/* Fills its place and never grows past it, so it is never over an hour; a finger's worth tall. */
 .moreButton {
-  height: auto;
-  min-height: calc(var(--mantine-spacing-xl) * 1.5);
+  height: 100%;
+  min-height: 0;
   padding-inline: 0;
 }
 
 .moreButton :global(.mantine-Button-label) {
   height: auto;
   overflow: visible;
-  white-space: normal;
+  white-space: nowrap;
   text-align: center;
 }
 
