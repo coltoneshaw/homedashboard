@@ -469,6 +469,22 @@ Then, in Admin, switch on Read to me under Modules (it is off until a parent doe
 
 Piper is GPL-3.0. The app only talks to it over HTTP, in a container of its own. A wall needs a working sound output and, on some browsers, a tap: see `docs/kiosk.md`, "Sound on a wall".
 
+### Talk's hearing (optional)
+
+Talk hears a spoken sentence on the home server. The hearing is [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with its small English model (`base.en`), run in your own house, so the audio never leaves it. The stack carries it, off by default: with its profile unnamed nothing is built, fetched or run.
+
+```bash
+docker compose -f deploy/compose.yml --profile hear up -d
+```
+
+Use the same `--profile hear` on every later `up` and `down` (with `speech` too, name both).
+
+**The first start builds it, which takes some minutes, and needs the network once.** There is no published image: Compose builds `deploy/hear/Dockerfile` on your host from whisper.cpp at one pinned release (v1.9.6, by its full commit), and the model is fetched at a pinned revision and checked by its sha256, so a changed file fails the build. After that it starts at once and works with no network.
+
+It holds the model in memory, under 300 MB, and is limited to 768 MB. It uses 4 threads; set `HEAR_THREADS` in `.env` beside `compose.yml` to change that (it is also its CPU limit). It runs read-only, as a non-root user, with no capabilities, on a network of its own that only the app joins, with no published port. Its logs are dropped, so no sentence is written anywhere. It decodes the WAV in memory and keeps no file.
+
+Then, in Admin, open Hearing under Integrations and type `http://hear:8080` as the address. When the check passes, Talk can hear.
+
 ### Trying it with the stand-ins
 
 `deploy/compose.staging.yml` is an overlay that runs the app beside the stand-in YNAB and Google Calendar (`cmd/mock`, made-up data), so a build can be tried with no account and no client id or secret. The stand-ins are the `mock` target of the repository's Dockerfile and are not in the published image, so this needs a checkout (of the tag you want to try):

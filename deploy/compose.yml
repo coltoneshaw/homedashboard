@@ -79,6 +79,9 @@ services:
       AUTH_SSO_PARENT_GROUP: ${AUTH_SSO_PARENT_GROUP:-dashboard-parents}
     ports:
       - "${APP_PORT:-8080}:8080"
+    # default: the database, the proxy and the optional services. hear: the
+    # hearing service's own internal network, which only the app joins.
+    networks: [default, hear]
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -150,6 +153,43 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+
+  # Optional: Talk's hearing, the speech-to-text service (whisper.cpp's own
+  # server with the base.en model). Off unless the profile is named: `docker
+  # compose -f deploy/compose.yml --profile hear up -d`. There is no published
+  # image: the first `up` BUILDS it here from deploy/hear/Dockerfile (whisper.cpp
+  # v1.9.6 by its full commit, the model checked by its sha256), which takes
+  # some minutes and needs the network once. Nothing is built or fetched with
+  # the profile off. It sits alone on the internal network `hear`, which only
+  # the app joins: it cannot reach the internet or the database, no port is
+  # published, and its log goes nowhere (logging: none), so no sentence is
+  # kept. The app reaches it at http://hear:8080 (the address to type in
+  # Admin). It wants about 300 MB of memory and HEAR_THREADS cores while it
+  # hears. See the README's "Talk's hearing (optional)".
+  hear:
+    profiles: ["hear"]
+    build:
+      context: ./hear
+    image: homedashboard-hear:1.9.6
+    restart: unless-stopped
+    command: ["-t", "${HEAR_THREADS:-4}"]
+    networks: [hear]
+    logging:
+      driver: none
+    read_only: true
+    user: "65532:65532"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    pids_limit: 64
+    cpus: ${HEAR_THREADS:-4}
+    mem_limit: 768m
+    # No healthcheck: the image has no shell and no client to run one. The
+    # app's integration check calls GET /health every 5 minutes.
+
+networks:
+  hear:
+    internal: true
 
 volumes:
   pgdata:
