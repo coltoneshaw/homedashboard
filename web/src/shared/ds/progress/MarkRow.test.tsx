@@ -30,6 +30,43 @@ describe('MarkRow', () => {
     expect(markRule).toMatch(/(^|;|\s)min-width:\s*0\s*;/);
   });
 
+  // A tile short of height makes the boxes smaller than the row's width does:
+  // each box measures itself, and one too small for its letter draws none.
+  it('sizes each letter by its own box and drops it from a box too small for it', () => {
+    const sheet = readFileSync(`${import.meta.dirname}/MarkRow.module.css`, 'utf8');
+    expect(markRule).toMatch(/container:\s*mark\s*\/\s*inline-size/);
+    expect(sheet).toMatch(
+      /@container mark \(width < [\d.]+em\)\s*\{\s*\.word\s*\{\s*display:\s*none/,
+    );
+  });
+
+  it.each([
+    { name: 'month letters', labels: ['J', 'F', 'M'], chars: '1' },
+    { name: 'two-letter days', labels: ['Mo', 'Tu', 'We'], chars: '2' },
+    { name: 'three-letter days', labels: ['Mon', 'Tue', 'Wed'], chars: '3' },
+    { name: 'longer words', labels: ['Week 1', 'Week 2', 'Week 3'], chars: '4' },
+  ])('says how long its words are, for the box a word needs: $name', ({ labels, chars }) => {
+    renderUi(
+      <MarkRow marks={labels.map((label) => ({ label, state: 'open' as const }))} label="A week" />,
+    );
+    const row = screen.getByRole('img', { name: 'A week: 0 of 3' });
+    expect(row.dataset['chars']).toBe(chars);
+    expect(row.querySelectorAll('[data-part="word"]')).toHaveLength(3);
+  });
+
+  // Where each word's size reaches xs, by its letters: below it the box draws no word.
+  it.each([
+    ['', '0.9em'],
+    [".root[data-chars='2'] ", '1.7em'],
+    [".root[data-chars='3'] ", '2.45em'],
+    [".root[data-chars='4'] ", '3.25em'],
+  ])('drops a word %s below %s', (scope, width) => {
+    const sheet = readFileSync(`${import.meta.dirname}/MarkRow.module.css`, 'utf8');
+    expect(sheet).toContain(
+      `@container mark (width < ${width}) {\n  ${scope}.word {\n    display: none;`,
+    );
+  });
+
   it('counts a done mark', () => {
     renderUi(
       <MarkRow
@@ -88,7 +125,9 @@ describe('MarkRow', () => {
         ]}
       />,
     );
-    const states = ['a', 'b', 'c', 'd'].map((letter) => screen.getByText(letter).dataset['state']);
+    const states = ['a', 'b', 'c', 'd'].map(
+      (letter) => screen.getByText(letter).closest<HTMLElement>('[data-state]')?.dataset['state'],
+    );
     expect(new Set(states).size).toBe(4);
   });
 });

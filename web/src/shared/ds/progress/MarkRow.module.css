@@ -14,12 +14,9 @@
   place-items: center;
   font-family: var(--mantine-font-family-headings);
 
-  /* The letters step down with the box so a word never touches its edge. */
-  font-size: clamp(
-    var(--mantine-font-size-xs),
-    calc((100cqw / var(--marks, 7) - var(--mantine-spacing-lg)) / (var(--chars, 1) * 0.75 + 0.6)),
-    var(--mantine-font-size-sm)
-  );
+  /* Each box measures itself: a tile short of height makes the boxes smaller than the row's width does. */
+  container: mark / inline-size;
+  font-size: var(--mantine-font-size-xs);
   font-weight: var(--mantine-heading-font-weight);
   color: var(--mantine-color-text);
   background: var(--wall-mark-empty, var(--wall-surface));
@@ -65,6 +62,43 @@
 
   &[data-state='open'] {
     color: var(--mantine-color-dimmed);
+  }
+}
+
+/* The letter steps down with its own box so it never touches the edge. */
+.word {
+  font-size: min(var(--mantine-font-size-sm), calc(100cqw * 0.8 / (var(--chars, 1) * 0.62 + 0.1)));
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/*
+A box whose letter would come out smaller than xs drops it and stays a plain
+filled or empty box. Em in a query is the box's own font, xs; the widths are
+where the word's size above reaches xs, by its letters (data-chars, 4 for
+any longer word).
+*/
+@container mark (width < 0.9em) {
+  .word {
+    display: none;
+  }
+}
+
+@container mark (width < 1.7em) {
+  .root[data-chars='2'] .word {
+    display: none;
+  }
+}
+
+@container mark (width < 2.45em) {
+  .root[data-chars='3'] .word {
+    display: none;
+  }
+}
+
+@container mark (width < 3.25em) {
+  .root[data-chars='4'] .word {
+    display: none;
   }
 }
 
