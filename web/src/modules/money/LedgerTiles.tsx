@@ -1,4 +1,4 @@
-import { Box, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { MoreForParentsLine, WidgetTile } from '@/shared/board';
 import type { TileSize } from '@/shared/ds';
@@ -80,6 +80,9 @@ export function WaitingTile({ size }: { size?: TileSize }) {
           const ordered = isByAmount
             ? items.toSorted((a, b) => (b.amountCents ?? 0) - (a.amountCents ?? 0))
             : items;
+          // One foot line: the way in, saying how many more wait than are listed.
+          const left = waiting - items.length;
+          const linkWords = left > 0 ? `${left} more in ${data.app}` : data.linkLabel;
           return (
             <Stack gap="xs" flex={1} mih={0}>
               <FitList
@@ -88,12 +91,13 @@ export function WaitingTile({ size }: { size?: TileSize }) {
                 items={ordered}
                 keyOf={(item) => item.id}
                 isTight
+                isSpread
               >
                 {(item) => <WaitingRow item={item} />}
               </FitList>
               {data.link === undefined || data.link === '' ? null : (
                 <TextLink href={data.link} target="_blank" rel="noreferrer" size="sm">
-                  {data.linkLabel}
+                  {linkWords}
                 </TextLink>
               )}
               {more}
@@ -137,7 +141,7 @@ export function WaitingTile({ size }: { size?: TileSize }) {
 function ComingRow({ item, hasAmounts }: { item: MoneyComingItem; hasAmounts: boolean }) {
   return (
     <Box className={pick(classes, 'coming')} mod={{ 'no-amount': !hasAmounts }}>
-      <Stack gap={0} miw={0}>
+      <Group gap="xs" wrap="nowrap" miw={0}>
         <Text size="sm" kind="strong">
           {item.payee}
         </Text>
@@ -146,7 +150,7 @@ function ComingRow({ item, hasAmounts }: { item: MoneyComingItem; hasAmounts: bo
             Money in
           </Text>
         ) : null}
-      </Stack>
+      </Group>
       <Text size="sm" tone="quiet" data-amount>
         {weekdayShortDay(item.on)}
       </Text>
@@ -193,6 +197,7 @@ export function ComingTile() {
               items={data.items}
               keyOf={(item) => `${item.id}-${item.on}`}
               isTight
+              isSpread
             >
               {(item) => <ComingRow item={item} hasAmounts={hasAmounts} />}
             </FitList>

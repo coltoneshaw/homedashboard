@@ -232,3 +232,26 @@ describe('Days left, for a parent', () => {
     expect(await screen.findByText('$780 left, about $46 a day')).toBeInTheDocument();
   });
 });
+
+describe('Waiting for a parent, the foot line', () => {
+  it('says how many more wait than are listed, in the way in', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/review': () =>
+        moneyReview({ items: waitingItems, unapproved: 8, uncategorized: 1 }),
+    });
+    renderUi(<WaitingTile size="2x2" />);
+    expect(await screen.findByRole('link', { name: '5 more in Budget app' })).toBeInTheDocument();
+    expect(screen.queryByText(/more in the budget app/)).toBeNull();
+  });
+
+  it('keeps the way in as it is when all of them are listed', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/review': () =>
+        moneyReview({ items: waitingItems, unapproved: 3, uncategorized: 1 }),
+    });
+    renderUi(<WaitingTile size="2x2" />);
+    expect(await screen.findByRole('link', { name: 'Open the budget' })).toBeInTheDocument();
+  });
+});
