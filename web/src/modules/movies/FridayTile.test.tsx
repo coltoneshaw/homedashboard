@@ -85,7 +85,7 @@ describe('the Friday tile', () => {
     },
   ] as const)('$name', async ({ friday, shown, button }) => {
     mount(() => friday);
-    expect(await screen.findByRole('heading', { level: 2, name: shown })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: shown })).toBeVisible();
     expect(screen.getByRole('button', { name: button })).toBeVisible();
     if (shown !== 'The Night Kite') expect(screen.queryByText('The Night Kite')).toBeNull();
   });

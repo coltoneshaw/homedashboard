@@ -49,7 +49,7 @@ export const comingWidget = defineWidget({
 export const searchWidget = defineWidget({
   id: 'movies.search',
   name: 'Search for a film',
-  sizes: ['2x2', '4x2', '3x2'],
+  sizes: ['2x1', '4x2'],
   parse: noSettings,
   Component: SearchTile,
 });

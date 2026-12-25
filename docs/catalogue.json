@@ -939,9 +939,8 @@
           "id": "movies.search",
           "name": "Search for a film",
           "sizes": [
-            "2x2",
-            "4x2",
-            "3x2"
+            "2x1",
+            "4x2"
           ],
           "isRepeatable": false,
           "settings": [],

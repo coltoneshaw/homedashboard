@@ -47,6 +47,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// A board with the search tile at 4x2, where its results draw inside it.
+const atFull = () =>
+  board({
+    key: 'movies',
+    isArranged: true,
+    items: [{ id: 'movies.search', widget: 'movies.search', size: '4x2' }],
+  });
+
 type Answer = (q: string) => FilmList | Response | Promise<FilmList | Response>;
 
 function open(answer: Answer, at = '/movies') {
@@ -54,6 +62,7 @@ function open(answer: Answer, at = '/movies') {
   renderModule(moviesModule, {
     at,
     api: {
+      'GET /boards/{key}': atFull,
       'GET /movies/films': ({ query }) => {
         const q = query.get('q');
         if (q === null) return { films: [], kept: false };
@@ -246,6 +255,7 @@ describe('asking from a found film', () => {
     renderModule(moviesModule, {
       at: '/movies',
       api: {
+        'GET /boards/{key}': atFull,
         'GET /movies/films': ({ query }) =>
           query.has('q')
             ? live(found(1).map((film) => ({ ...film, state })))
@@ -272,6 +282,7 @@ describe('asking from a found film is refused', () => {
     renderModule(moviesModule, {
       at: '/movies',
       api: {
+        'GET /boards/{key}': atFull,
         'GET /movies/films': ({ query }) =>
           query.has('q')
             ? live(found(1).map((film) => ({ ...film, state: 'available' as const })))
@@ -314,8 +325,8 @@ describe('more results than the tile holds', () => {
   });
 });
 
-describe('a search tile stored at a size it no longer offers', () => {
-  it('still draws the box and searches', async () => {
+describe('the search tile as a row (2x1)', () => {
+  const row = (films: Film[]) =>
     renderModule(moviesModule, {
       at: '/movies',
       api: {
@@ -326,11 +337,52 @@ describe('a search tile stored at a size it no longer offers', () => {
             items: [{ id: 'movies.search', widget: 'movies.search', size: '2x1' }],
           }),
         'GET /movies/films': ({ query }) =>
+          query.has('q') ? live(films) : { films: [], kept: false },
+      },
+    });
+
+  it.each([
+    { name: 'one film', count: 1, label: 'Show 1 film' },
+    { name: 'six films', count: 6, label: 'Show 6 films' },
+  ])('opens $name in the shelf sheet, not in the row', async ({ count, label }) => {
+    row(found(count));
+    const user = typer();
+    await user.type(await box(), 'found');
+    await pass(400);
+    await user.click(await screen.findByRole('button', { name: label }));
+    const sheet = await screen.findByRole('dialog', { name: 'Search: found' });
+    expect(within(sheet).getAllByRole('button', { name: /Found film/ })).toHaveLength(count);
+    expect(screen.queryByRole('list', { name: 'Search results' })).not.toBeInTheDocument();
+  });
+
+  it('opens the sheet on Enter', async () => {
+    row(found(2));
+    const user = typer();
+    await user.type(await box(), 'found{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Search: found' })).toBeVisible();
+  });
+});
+
+describe('a search tile stored at a size it no longer offers', () => {
+  it.each([
+    { saved: '2x2' as const },
+    { saved: '3x2' as const },
+  ])('still draws the box and searches when saved at $saved', async ({ saved }) => {
+    renderModule(moviesModule, {
+      at: '/movies',
+      api: {
+        'GET /boards/{key}': () =>
+          board({
+            key: 'movies',
+            isArranged: true,
+            items: [{ id: 'movies.search', widget: 'movies.search', size: saved }],
+          }),
+        'GET /movies/films': ({ query }) =>
           query.has('q') ? live(found(1)) : { films: [], kept: false },
       },
     });
     await typer().type(await box(), 'found');
     await pass(400);
-    expect(await screen.findByText(/Found film 1|1 films?/)).toBeVisible();
+    expect(await screen.findByText(/Found film 1|1 film/)).toBeVisible();
   });
 });
