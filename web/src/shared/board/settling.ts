@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { qk } from '@/lib/queryKeys';
@@ -38,7 +38,9 @@ function isAsking(client: QueryClient) {
 function set(own: Settling, isOn: boolean) {
   if (own.isOn === isOn) return;
   own.isOn = isOn;
-  for (const listener of own.listeners) listener();
+  // Told in the query cache's own queue, after the answers that were just
+  // dropped: the screen draws the veil with them gone, never over them first.
+  for (const listener of own.listeners) notifyManager.schedule(listener);
 }
 
 /**

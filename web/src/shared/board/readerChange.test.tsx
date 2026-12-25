@@ -11,6 +11,7 @@ import { startLeaving } from './leaving';
 import { PinAsk } from './PinAsk';
 import { Screen } from './Screen';
 import { readHere } from './useHere';
+import { useTileAnswer } from './settlingFixtures';
 import { seenAs, useStartPin } from './useSession';
 
 /**
@@ -402,6 +403,51 @@ describe('what answers while a sign-out is on its way', () => {
       expect(rendered.client.getQueryData(photos)).toBeUndefined();
     },
   );
+});
+
+/**
+A tile drawing an answer the server gives by reader: the parent's numbers to the
+parent, and nothing yet (held) to anyone else.
+*/
+function Numbers({ wall }: { wall: Wall }) {
+  const found = useTileAnswer(() =>
+    wall.who === 'parent'
+      ? Promise.resolve("the parent's numbers")
+      : new Promise<string>(() => undefined),
+  );
+  return <p>{found.data ?? 'waiting'}</p>;
+}
+
+describe('a kid signing in before a sign-out is confirmed', () => {
+  it.each(times)('is never drawn what the parent was sent, with $times', async ({ client }) => {
+    const wall = wallServer('none');
+    wall.isLeaveHeld = true;
+    const rendered = renderUi(
+      <Screen active="/today" header={<PageBar title="Today" />}>
+        <Text>Alex&apos;s page</Text>
+        <Pad name="Fi" personId={3} />
+      </Screen>,
+      { route: '/today', ...client() },
+    );
+    expect(await screen.findByText(parentsOnly.title)).toBeVisible();
+    act(() => {
+      void startLeaving(rendered.client);
+    });
+    await waitFor(() => {
+      expect(wall.isLeaveAsked).toBe(true);
+    });
+    // Asked as the parent while the sign-out waits: the server still honors the cookie.
+    const photos = ['idle', 'photos'] as const;
+    rendered.client.setQueryDefaults(photos, { gcTime: Infinity });
+    act(() => {
+      rendered.client.setQueryData(photos, { album: 'For the parents' });
+    });
+    // Fi signs in before the sign-out settles. That null is no bare wall:
+    // nothing of the parent's stays drawn, not for one frame.
+    await tapPin('Fi', '2580');
+    expect(rendered.client.getQueryData(photos)).toBeUndefined();
+    expect(screen.queryByText(parentsOnly.title)).toBeNull();
+  });
 });
 
 describe('the same person with another role', () => {

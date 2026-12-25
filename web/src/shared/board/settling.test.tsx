@@ -43,6 +43,17 @@ function later() {
   };
 }
 
+/**
+Lets the query cache tell the screen what changed (it does so on the next tick).
+*/
+async function tick() {
+  await act(async () => {
+    await new Promise((done) => {
+      setTimeout(done, 0);
+    });
+  });
+}
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -59,8 +70,8 @@ describe('a screen settling on a new reader', () => {
     client.setQueryData(['money', 'budget'], { for: 'wall' });
     await act(async () => {
       dropWhatTheyWereSent(client, '3:kid', { refetch: true });
-      await Promise.resolve();
     });
+    await tick();
     // That one is gone, so a page opened later never draws it to the kid.
     expect(client.getQueryData(['money', 'budget'])).toBeUndefined();
     // The wall's answer is still drawn while the kid's is on its way: no empty box.
@@ -87,8 +98,8 @@ describe('a screen settling on a new reader', () => {
     holdFor(client, from);
     await act(async () => {
       dropWhatTheyWereSent(client, to, { refetch: true });
-      await Promise.resolve();
     });
+    await tick();
     // Not for one frame: what the last reader was sent is gone, and the screen says it is settling.
     expect(screen.queryByText("the last reader's numbers")).toBeNull();
     expect(screen.getByText('settling')).toBeVisible();
@@ -112,7 +123,9 @@ describe('a screen settling on a new reader', () => {
     holdFor(client, '1:parent');
     await act(async () => {
       dropWhatTheyWereSent(client, '3:kid', { refetch: true });
-      await Promise.resolve();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
     });
     expect(screen.getByText('settling')).toBeVisible();
     await act(async () => {
@@ -135,8 +148,8 @@ describe('a screen settling on a new reader', () => {
     holdFor(client, '1:parent');
     await act(async () => {
       dropWhatTheyWereSent(client, '3:kid', { refetch: true });
-      await Promise.resolve();
     });
+    await tick();
     await act(async () => {
       asks[1]?.fail(new Error('internal error'));
       await Promise.resolve();

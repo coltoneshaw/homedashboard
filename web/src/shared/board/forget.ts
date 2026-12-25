@@ -10,6 +10,14 @@ their role), null for nobody, undefined before anyone has said. Kept per client,
 */
 const heldFor = new WeakMap<QueryClient, string | null>();
 
+/**
+Whether the null a client is held for is a real bare wall. A sign-out on its
+way holds null too (`refetch: false`), but the server still honors the
+parent's cookie then, so what answers in between is answered as the parent:
+that is no bare wall, and nothing in the cache is the wall's own.
+*/
+const isBareWall = new WeakMap<QueryClient, boolean>();
+
 const sessionRoot = qk.session.all()[0];
 
 function isTheirs(query: Query) {
@@ -45,7 +53,9 @@ export function dropWhatTheyWereSent(
 ) {
   const before = heldFor.get(client);
   if (!again && before === reader) return;
+  const wasBare = isBareWall.get(client) === true;
   heldFor.set(client, reader);
+  isBareWall.set(client, reader === null && refetch);
   nextReaderTurn(client);
   const theirs = client.getQueryCache().findAll({ predicate: isTheirs });
   // Someone signs in at the bare wall: what is drawn is what the wall itself
@@ -56,7 +66,7 @@ export function dropWhatTheyWereSent(
   // the wall's answer to the new reader. A request on its way was made before
   // the sign-in, so it is called off and asked again as the new reader. Only a
   // change away from a reader drops at once.
-  if (refetch && !again && before === null && reader !== null) {
+  if (refetch && !again && before === null && wasBare && reader !== null) {
     void client.cancelQueries({ predicate: isTheirs }, { revert: true });
     for (const query of theirs) if (query.getObserversCount() === 0) query.reset();
     void client.invalidateQueries({
@@ -80,5 +90,7 @@ Says whose answers a client holds without dropping anything: the first time
 the screen learns who it is, everything it fetched was fetched as them.
 */
 export function holdFor(client: QueryClient, reader: string | null) {
-  if (!heldFor.has(client)) heldFor.set(client, reader);
+  if (heldFor.has(client)) return;
+  heldFor.set(client, reader);
+  isBareWall.set(client, reader === null);
 }

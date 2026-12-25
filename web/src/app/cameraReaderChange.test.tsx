@@ -91,7 +91,7 @@ beforeEach(() => {
 });
 
 describe('a camera picture when the reader changes', () => {
-  it('is gone, and its address revoked, before the next reader’s picture comes', async () => {
+  it('stays the wall’s own until the next reader’s picture comes, then its address is revoked', async () => {
     const wall = wallServer();
     renderUi(<App />, { route: '/house' });
     const first = await screen.findByRole('img', { name: 'Driveway' });
@@ -104,19 +104,17 @@ describe('a camera picture when the reader changes', () => {
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
     }
 
-    // The second picture is held: what shows now is nothing of the last reader's.
+    // The second picture is held. What was on screen is the bare wall's own, which
+    // anyone standing there had seen; Fi's replaces it when it comes.
     await waitFor(() => {
       expect(wall.pictures).toBeGreaterThan(1);
     });
-    await waitFor(() => {
-      expect(screen.queryByRole('img', { name: 'Driveway' })).toBeNull();
-    });
-    expect(revoked).toContain(made[0]);
     expect(made).toHaveLength(1);
 
     wall.release();
     const second = await screen.findByRole('img', { name: 'Driveway' });
     expect(second).toHaveAttribute('src', made[1]);
     expect(made).toHaveLength(2);
+    expect(revoked).toContain(made[0]);
   });
 });
