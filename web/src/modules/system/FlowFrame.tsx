@@ -1,6 +1,11 @@
 import { Box, Group } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { Panel, Steps, Text, Title } from '@/shared/ds';
+import { Panel, Steps, Text, TextLink, Title } from '@/shared/ds';
+
+/**
+Where the setup guide is read.
+*/
+const setupGuideUrl = 'https://github.com/coltoneshaw/homedashboard/blob/main/docs/onboarding.md';
 
 /**
 The five steps of setup, in order.
@@ -81,6 +86,13 @@ export function FlowFrame({
           </Title>
           {children}
         </Panel>
+        {at === undefined ? null : (
+          <Group justify="center" mt="md">
+            <TextLink href={setupGuideUrl} target="_blank" rel="noreferrer" isStandalone>
+              Setup guide
+            </TextLink>
+          </Group>
+        )}
       </Box>
     </Box>
   );
