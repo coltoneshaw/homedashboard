@@ -161,6 +161,7 @@ export function GoalSheetBody({
               <Title order={2}>{goal.track.standing}</Title>
               <GoalStatus track={goal.track} />
             </Group>
+            {goal.track.amounts?.next ? <Text tone="quiet">{goal.track.amounts.next}</Text> : null}
             <Stack>
               {goal.steps && goal.steps.length > 0 ? (
                 <SheetSteps

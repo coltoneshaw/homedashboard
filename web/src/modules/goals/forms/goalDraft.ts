@@ -96,6 +96,25 @@ function targetOf(goal: GoalDetail): string {
 }
 
 /**
+When a changed target starts to count, as it reads after "from": the goal's
+next window, or today for a goal with no window.
+*/
+function startsWith(goal: GoalDetail): string {
+  const window = goal.frame === 'repeating' ? goal.period : goal.rhythm;
+  switch (window) {
+    case 'day':
+      return 'tomorrow';
+    case 'week':
+    case 'month':
+    case 'quarter':
+    case 'year':
+      return `next ${window}`;
+    default:
+      return 'today';
+  }
+}
+
+/**
 A draft for a goal that is there: what the form may change, as it stands.
 */
 export function draftOf(goal: GoalDetail): GoalDraft {
@@ -194,7 +213,24 @@ export function goalFields({
       isShown: () => isNew,
     },
     ...(isNew ? offered : []),
-    ...newGoalFields<GoalDraft>(types),
+    ...newGoalFields<GoalDraft>(types).map((field) =>
+      // A goal that is there counts in its own unit, which its kind may leave to the parent.
+      goal && field.key === 'target' && field.label === 'Target' && goal.unit.label !== ''
+        ? { ...field, label: `Target (${goal.unit.label})` }
+        : field,
+    ),
+    {
+      kind: 'figure',
+      key: 'target-from',
+      label: 'Counts from',
+      value: (draft) =>
+        goal &&
+        draft.hasTarget &&
+        draft.target.trim() !== '' &&
+        draft.target.trim() !== targetOf(goal)
+          ? startsWith(goal)
+          : undefined,
+    },
     {
       kind: 'select',
       key: 'howOften',

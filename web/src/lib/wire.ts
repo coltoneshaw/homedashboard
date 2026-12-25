@@ -1718,6 +1718,12 @@ export interface GoalAmounts {
    * Left out only when there are no words.
    */
   beside?: string;
+  /**
+   * Next is a change of target that the window under way is not judged by
+   * yet, with the day it starts: "6 miles from next week". Left out with
+   * none waiting.
+   */
+  next?: string;
 }
 /**
  * GoalTrackCan is what may be done with one track.

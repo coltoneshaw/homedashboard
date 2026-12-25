@@ -650,6 +650,27 @@ func TestAChangeIsJudgedFromTheNextWindow(t *testing.T) {
 	}
 }
 
+// A target that waits for the next window says so in words, with the unit the
+// goal counts in, and says nothing before it is changed.
+func TestATargetThatWaitsSaysSo(t *testing.T) {
+	t.Parallel()
+	w := seededWorld(t)
+	walk := w.seededGoals(t)["Walk 15 miles a week"]
+	parent := w.parent(t)
+	path := fmt.Sprintf("/api/v1/goals/%d", walk.ID)
+	if got := read[wire.Goal](t, parent, path).Tracks[0].Amounts.Next; got != "" {
+		t.Errorf("before a change it says %q", got)
+	}
+	apitest.WantStatus(t, send(t, parent, http.MethodPatch, path, wire.GoalChange{TargetMilli: new(int64(20_000))}), http.StatusOK)
+	after := read[wire.Goal](t, parent, path).Tracks[0]
+	if want := "20 miles from next week"; after.Amounts.Next != want {
+		t.Errorf("Next = %q, want %q", after.Amounts.Next, want)
+	}
+	if after.Amounts.TargetMilli == nil || *after.Amounts.TargetMilli != 20_000 {
+		t.Errorf("the target set is %v, want 20000", after.Amounts.TargetMilli)
+	}
+}
+
 func TestANoChangeWritesNoRevision(t *testing.T) {
 	t.Parallel()
 	w := seededWorld(t)
