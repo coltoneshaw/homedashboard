@@ -5,7 +5,7 @@ import type { TileSize } from './tileSize';
 A window a board fits into: wider than tall, and big enough that a few rows
 of tiles can work between the header and the dock. Narrower or shorter, the
 tiles stack and the page scrolls. WallScreen.module.css and
-TileGrid.module.css say the same in CSS; a test canHold the three equal.
+TileGrid.module.css say the same in CSS; a test holds the three equal.
 */
 export const FIT_QUERY = '(orientation: landscape) and (min-width: 56.25em) and (min-height: 35em)';
 
@@ -259,9 +259,10 @@ export function rowsFor(
 The rows of a board with growing tiles (`shapes`, their grown rows in): as
 rowsFor gives them where the whole board fits the room at rows no shorter
 than the shortest a row may be and that still hold every grown tile at its
-rows (`canHold`), else at the height the tiles' own sizes (`own`) give. Growing then never squeezes the rows under the shortest: there
-a tile two rows tall could make every row shorter, need three, and the rows
-go back, so it settled a row too tall.
+rows (`canHold`), else at the height the tiles' own sizes (`own`) give.
+Growing then never squeezes the rows under the shortest: there a tile two
+rows tall could make every row shorter, need three, and the rows go back, so
+it settled a row too tall.
 */
 export function grownRows(
   room: Room,
@@ -509,7 +510,7 @@ Packs tiles in pages of `shown` rows, the way the grid packs them: each in the
 first place it fits. A tile that would cross a page's end first takes the
 largest size it offers that is whole on that page; else the first later tile
 that fits whole there goes before it; else it goes where it is, and the page
-under it keeps its cells empty. `forced` canHold a tile's size, by its place.
+under it keeps its cells empty. `forced` holds a tile's size, by its place.
 */
 function packOnPages(
   sizes: readonly TileSize[],
@@ -624,7 +625,7 @@ function pagesOfPlan(room: Room, plan: Plan, rows: 'content' | 'fixed' | 'fit') 
 /**
 How a fitted board that does not fit on one page is drawn, so that no page
 but the last keeps an empty cell a later tile could fill (packOnPages), and
-the last page never canHold a single tile while a tile on the page before can
+the last page never holds a single tile while a tile on the page before can
 make room for it: nearest that page's end first, a tile there takes its next
 smaller size (never one it keeps for when nothing else fits), so long as no
 other tile changes page. A tile still alone on the last page takes the largest
