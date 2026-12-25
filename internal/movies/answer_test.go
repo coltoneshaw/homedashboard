@@ -11,7 +11,10 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/mock/seerr"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/movies"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -52,8 +55,15 @@ func answered(t *testing.T, c *apitest.Client, id int, verb string) wire.FilmDet
 // stand-in has the request (the first it files is number 7).
 func waitingAsk(t *testing.T) (*apitest.Env, *stand) {
 	t.Helper()
+	return waitingAskWith(t)
+}
+
+// waitingAskWith is waitingAsk with options for the server it starts.
+func waitingAskWith(t *testing.T, opts ...apitest.Option) (*apitest.Env, *stand) {
+	t.Helper()
 	seer := newStand(t)
-	env := asking(t, seer)
+	env := seerrEnv(t, seer.URL, seerr.APIKey, opts...)
+	pick(t, env, seer.URL, grownUpsUser, kidsUser)
 	syncSeerr(t, env)
 	ask(t, env.AsPerson(t, env.Person(t, "Fi").ID), askable)
 	return env, seer
@@ -483,10 +493,16 @@ func TestTwoCopiesAnswerOneFilmWithOneCall(t *testing.T) {
 }
 
 // A tap that cannot get the film's turn in time is told so with a sentence
-// (409), and nothing is called. This one waits out lockWait in real time.
+// (409), and nothing is called. The wait is the service's own, set short here:
+// the test does not sit out the five seconds a household gets.
 func TestAnAnswerThatCannotGetTheTurnIsToldItIsBusy(t *testing.T) {
 	t.Parallel()
-	env, seer := waitingAsk(t)
+	env, seer := waitingAskWith(t, apitest.WithModules(func(deps home.Deps) []modules.Module {
+		return []modules.Module{{
+			ID: "movies", Name: "Movies", About: "What to watch on family night.",
+			Services: []any{movies.New(deps.For("movies"), movies.WithTurnWait(100*time.Millisecond))},
+		}}
+	}))
 	holder, err := env.DB.Session(t.Context(), "test-holder")
 	if err != nil {
 		t.Fatal(err)

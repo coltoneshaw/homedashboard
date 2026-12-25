@@ -41,9 +41,23 @@ type Service struct {
 	asks askState
 	// names are Seerr's users as Admin last read them, for the picked ones.
 	names userNames
+	// turnWait is how long a second answer to a film waits for the first.
+	turnWait time.Duration
 }
 
+// Option changes how a Service is built. Only tests use one.
+type Option func(*Service)
+
+// WithTurnWait is how long an answer waits for its film's turn before it is
+// refused as busy, in place of lockWait: a test that holds the turn and wants
+// the refusal need not wait five seconds.
+func WithTurnWait(d time.Duration) Option { return func(s *Service) { s.turnWait = d } }
+
 // New builds the service.
-func New(deps home.Deps) *Service {
-	return &Service{deps: deps, loading: map[int64]chan struct{}{}, failed: map[ask]time.Time{}, budget: unknownPerMinute, slots: make(chan struct{}, answerSlots)}
+func New(deps home.Deps, opts ...Option) *Service {
+	s := &Service{deps: deps, loading: map[int64]chan struct{}{}, failed: map[ask]time.Time{}, budget: unknownPerMinute, slots: make(chan struct{}, answerSlots), turnWait: lockWait}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
 }
