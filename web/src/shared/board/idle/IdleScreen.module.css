@@ -567,6 +567,12 @@
   color: var(--wall-on-night);
 }
 
+/* The date is quiet, and still reads on the dark ground in light and dark themes. */
+.night .bigDate.bigDate {
+  color: var(--wall-on-night);
+  opacity: 0.7;
+}
+
 .bigClock {
   line-height: 1;
 }
