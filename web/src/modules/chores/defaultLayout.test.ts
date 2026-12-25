@@ -9,7 +9,7 @@ const wren = { personId: 4, jobs: 9, isKid: true };
 function peopleOf(me: number | undefined, people = [alex, jo, fi, wren]) {
   return defaultLayout(people, me)
     .filter((placement) => placement.widget === 'chores.person')
-    .map((placement) => `${placement.id.split(':')[1]}:${placement.size}`);
+    .map((placement) => `${placement.id.split(':', 2)[1]}:${placement.size}`);
 }
 
 describe('defaultLayout', () => {

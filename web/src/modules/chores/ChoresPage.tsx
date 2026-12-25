@@ -27,7 +27,7 @@ The Chores screen, a board: each person's jobs, the week, the star bank, the job
 export function ChoresPage() {
   const board = useChoresBoard();
   const { people: family } = useFamily();
-  const me = useSession().data?.personId;
+  const session = useSession();
   // Until the answer comes the page is only its frame, with the loading or the error in it.
   if (!board.data) {
     return (
@@ -39,6 +39,7 @@ export function ChoresPage() {
     );
   }
   const { people } = board.data;
+  const me = session.data?.personId;
   return (
     <BoardPage
       board="chores"
