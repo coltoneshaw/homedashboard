@@ -212,3 +212,76 @@ describe('a repeated group in a Form', () => {
     expect(onSubmit).toHaveBeenCalledWith({ cook: 'Jo', steps: [] });
   });
 });
+
+type Lift = Record<'name' | 'sets' | 'reps' | 'weight', string>;
+interface Workout {
+  lifts: Lift[];
+}
+
+function liftFields(unit: string): readonly FormField<Workout>[] {
+  return [
+    {
+      kind: 'group',
+      key: 'lifts',
+      label: 'Lifts',
+      rowName: 'lift',
+      addLabel: 'Add a lift',
+      blank: { name: '', sets: '', reps: '', weight: '' },
+      max: 5,
+      maxNote: 'Five lifts at most',
+      fields: [
+        { kind: 'text', key: 'name', label: 'Lift' },
+        { kind: 'amount', key: 'sets', label: 'Sets', min: 1, max: 20 },
+        { kind: 'amount', key: 'reps', label: 'Reps', min: 0, max: 100 },
+        { kind: 'amount', key: 'weight', label: 'Weight', min: 0, max: 3000, unit },
+      ],
+    },
+  ];
+}
+
+describe('a repeated group with numbers in its row', () => {
+  // A lift's sets, reps and weight share one row of their own, and its name a
+  // row to itself, where the dialog has not the width for all four on one row.
+  it.each([
+    { name: 'a lift', isLift: true, wide: ['Lift'], numbers: '3', all: '4' },
+    { name: 'a step with no numbers', isLift: false, wide: [], numbers: null, all: null },
+  ])('$name: numbers share a row', ({ isLift, wide, numbers, all }) => {
+    if (isLift) {
+      const lift = { name: 'Squat', sets: '3', reps: '5', weight: '100' };
+      renderUi(
+        <Form
+          fields={liftFields('lb')}
+          value={{ lifts: [lift] }}
+          onChange={() => undefined}
+          onSubmit={() => undefined}
+        />,
+      );
+    } else setup(two.slice(0, 1));
+    const row = screen.getByRole('group', { name: isLift ? 'Lift 1' : 'Step 1' });
+    const marked = [...row.querySelectorAll<HTMLElement>('[data-wide]')];
+    expect(marked.map((each) => each.querySelector('label')?.textContent)).toEqual(wide);
+    const grid = row.querySelector<HTMLElement>('[style*="--fields-numbers"]');
+    expect(grid?.style.getPropertyValue('--fields-numbers') ?? null).toBe(numbers);
+    expect(grid?.style.getPropertyValue('--fields-all') ?? null).toBe(all);
+  });
+
+  // The unit inside a number field is as wide as its letters, so 'min' does not touch the edge.
+  it.each([
+    { unit: 'lb', width: 'calc(2ch + var(--mantine-spacing-md))' },
+    { unit: 'min', width: 'calc(3ch + var(--mantine-spacing-md))' },
+  ])('the unit $unit has room for its letters', ({ unit, width }) => {
+    renderUi(
+      <Form
+        fields={liftFields(unit)}
+        value={{ lifts: [{ name: 'Plank', sets: '3', reps: '1', weight: '' }] }}
+        onChange={() => undefined}
+        onSubmit={() => undefined}
+      />,
+    );
+    expect(screen.getByText(unit)).toBeVisible();
+    const slot = screen
+      .getByRole('textbox', { name: 'Weight' })
+      .closest<HTMLElement>('[style*="--input-right-section-width"]');
+    expect(slot?.style.getPropertyValue('--input-right-section-width')).toBe(width);
+  });
+});

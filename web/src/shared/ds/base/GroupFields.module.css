@@ -1,0 +1,31 @@
+/*
+A repeated group's row of fields with several numbers in it (a lift's sets,
+reps and weight). By the row's own width: the numbers share one row of their
+own and a word or a choice takes a row to itself; from the width where every
+field fits, all on one row.
+*/
+.room {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.fields {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  grid-template-columns: repeat(var(--fields-numbers), minmax(0, 1fr));
+}
+
+.fields > [data-wide] {
+  grid-column: 1 / -1;
+}
+
+/* The same width as formRowWide.all. */
+@container (min-width: 40rem) {
+  .fields {
+    grid-template-columns: repeat(var(--fields-all), minmax(0, 1fr));
+  }
+
+  .fields > [data-wide] {
+    grid-column: auto;
+  }
+}
