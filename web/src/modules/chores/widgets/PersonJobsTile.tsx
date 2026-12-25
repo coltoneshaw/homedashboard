@@ -180,12 +180,13 @@ function JobList({
       items={person.jobs}
       keyOf={(job) => String(job.id)}
       signature={`${person.canTick}:${person.jobs.map((job) => (job.isDone ? 'd' : '')).join(',')}`}
+      levels={2}
       {...(onMore ? { onMore } : {})}
     >
-      {(job) => (
+      {(job, level) => (
         <JobRow
           job={job}
-          size={rows > 1 ? 'lg' : 'md'}
+          size={level === 0 && rows > 1 ? 'lg' : 'md'}
           lockedNote={person.canTick ? undefined : `${name}'s job`}
           onTick={(isDone) => {
             onTick(job.id, isDone);
