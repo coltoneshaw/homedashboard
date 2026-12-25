@@ -128,11 +128,6 @@ func TestMakeAGoalFromAnOfferRefusals(t *testing.T) {
 	}{
 		{"its module is off", (*garden).asParent, nil, true, http.StatusConflict, "Switch that module on to make this goal."},
 		{
-			"an offer only parents may see, until the platform can write its rule", (*garden).asParent,
-			func(b *wire.GoalNew) { b.TypeKey, b.Picked, b.Frame, b.Period = spend, nil, "repeating", "month" },
-			false, http.StatusConflict, "That goal is not ready yet.",
-		},
-		{
 			"a required field left out", (*garden).asParent, func(b *wire.GoalNew) { b.Picked = nil }, false,
 			http.StatusUnprocessableEntity, "Pick Plant.",
 		},
@@ -606,5 +601,95 @@ func TestTwoReadsOfOneSourceAtOnce(t *testing.T) {
 	}
 	if n := len(goals.AllEntries(t, g.db, made.ID)); n != 2 {
 		t.Fatalf("%d entries after eight reads at once, want 2", n)
+	}
+}
+
+// spendBody is a goal made from the offer only parents may see.
+func spendBody(containerID int64) wire.GoalNew {
+	body := aFedGoal(containerID, spend)
+	body.Title, body.Picked, body.Frame, body.Period, body.DueOn = "Plant spending", nil, "repeating", "month", ""
+	return body
+}
+
+func TestAnOfferOnlyParentsMaySeeIsListedForAParentAlone(t *testing.T) {
+	t.Parallel()
+	g := newGarden(t, march10)
+	for _, tc := range []struct {
+		name   string
+		client func() *apitest.Client
+		listed bool
+	}{
+		{"a parent", func() *apitest.Client { return g.asParent() }, true},
+		{"the other parent", func() *apitest.Client { return g.env.AsPerson(t, g.jo.ID) }, true},
+		{"a child", func() *apitest.Client { return g.env.AsPerson(t, g.fi.ID) }, false},
+		{"the wall with nobody on it", func() *apitest.Client { return g.wall(t) }, false},
+		// A parent who has not signed in on a screen the kid lock holds is the wall.
+		{"a parent on a locked wall", func() *apitest.Client { return g.lockedWall() }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			list := read[wire.GoalTypeList](t, tc.client(), "/api/v1/goal-types").Types
+			listed := slices.ContainsFunc(list, func(typ wire.GoalType) bool { return typ.Key == spend })
+			if listed != tc.listed {
+				t.Errorf("spend listed = %v, want %v", listed, tc.listed)
+			}
+		})
+	}
+}
+
+func TestAGoalFromAnOfferOnlyParentsMaySeeIsOnlyTheirs(t *testing.T) {
+	t.Parallel()
+	g := newGarden(t, march10)
+	box := goals.AContainer(t, g.db)
+	made := g.makeFed(t, spendBody(box.ID))
+	for _, tc := range []struct {
+		name   string
+		client func() *apitest.Client
+		sees   bool
+	}{
+		{"a parent", func() *apitest.Client { return g.asParent() }, true},
+		{"the other parent", func() *apitest.Client { return g.env.AsPerson(t, g.jo.ID) }, true},
+		{"a child", func() *apitest.Client { return g.env.AsPerson(t, g.fi.ID) }, false},
+		{"the wall with nobody on it", func() *apitest.Client { return g.wall(t) }, false},
+		{"a parent on a locked wall", func() *apitest.Client { return g.lockedWall() }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := tc.client()
+			inList := slices.ContainsFunc(read[wire.GoalList](t, c, "/api/v1/goals").Goals, func(goal wire.Goal) bool { return goal.ID == made.ID })
+			if inList != tc.sees {
+				t.Errorf("in the list = %v, want %v", inList, tc.sees)
+			}
+			resp := send(t, c, http.MethodGet, fmt.Sprintf("/api/v1/goals/%d", made.ID), nil)
+			if tc.sees {
+				apitest.WantStatus(t, resp, http.StatusOK)
+			} else {
+				apitest.WantStatus(t, resp, http.StatusNotFound)
+			}
+		})
+	}
+}
+
+func TestAGoalFromAnOfferOnlyParentsMaySeeCannotBeOpenedToOthers(t *testing.T) {
+	t.Parallel()
+	g := newGarden(t, march10)
+	box := goals.AContainer(t, g.db)
+	made := g.makeFed(t, spendBody(box.ID))
+	// Moving it keeps its rule: the goal is locked to parents for good.
+	other := goals.AContainer(t, g.db)
+	resp := send(t, g.asParent(), http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", made.ID), wire.GoalChange{ContainerID: &other.ID})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if inList := slices.ContainsFunc(read[wire.GoalList](t, g.env.AsPerson(t, g.fi.ID), "/api/v1/goals").Goals, func(goal wire.Goal) bool { return goal.ID == made.ID }); inList {
+		t.Error("a child sees the goal after it moved")
+	}
+}
+
+func TestAFailedMakeOfAnOfferOnlyParentsMaySeeLeavesNoGoal(t *testing.T) {
+	t.Parallel()
+	g := newGarden(t, march10)
+	box := goals.AContainer(t, g.db)
+	body := spendBody(box.ID)
+	body.TargetMilli = nil
+	apitest.WantStatus(t, send(t, g.asParent(), http.MethodPost, "/api/v1/goals", body), http.StatusUnprocessableEntity)
+	if n := len(read[wire.GoalList](t, g.asParent(), "/api/v1/goals").Goals); n != 0 {
+		t.Errorf("%d goals after a refused make, want none", n)
 	}
 }
