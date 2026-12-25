@@ -581,7 +581,13 @@ func waitForLockWait(t *testing.T, env *apitest.Env) {
 func TestTheNinthAnswerAtOnceIsRefusedAsBusy(t *testing.T) {
 	t.Parallel()
 	env, seer := waitingAsk(t)
-	seer.set(func(s *stand) { s.answerDelay = 300 * time.Millisecond })
+	// The call to Seerr is held on a gate this test opens, after the ninth has
+	// been answered: the eight cannot finish early, whatever the load.
+	gate := make(chan struct{})
+	var open sync.Once
+	release := func() { open.Do(func() { close(gate) }) }
+	t.Cleanup(release)
+	seer.set(func(s *stand) { s.answerGate = gate })
 	const slots = 8
 	clients := make([]*apitest.Client, slots+1)
 	for i := range clients {
@@ -601,26 +607,13 @@ func TestTheNinthAnswerAtOnceIsRefusedAsBusy(t *testing.T) {
 		}()
 	}
 	// Every slot holds a connection of its own once it is taken.
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		n, err := store.QueryOne(t.Context(), env.DB, "count answer connections", store.Value[int],
-			`SELECT count(*) FROM pg_stat_activity WHERE application_name = 'homedashboard-movies-answer' AND datname = current_database()`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if n >= slots {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("only %d answers in flight", n)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitForAnswerConnections(t, env, slots)
 	resp := answer(t, clients[slots], askable, "yes")
 	apitest.WantStatus(t, resp, http.StatusConflict)
 	if p := apitest.Decode[map[string]any](t, resp); p["detail"] != "Another answer for this film is still going. Try again in a moment." {
 		t.Errorf("the ninth was told %v", p)
 	}
+	release()
 	wg.Wait()
 	if n := seer.count("answer"); n != 1 {
 		t.Errorf("%d answers made to Seerr", n)
@@ -631,12 +624,37 @@ func TestTheNinthAnswerAtOnceIsRefusedAsBusy(t *testing.T) {
 	}
 }
 
+// waitForAnswerConnections waits until n answers are in flight: each holds a
+// connection of its own, outside the pool, once its slot is taken.
+func waitForAnswerConnections(t *testing.T, env *apitest.Env, n int) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		got, err := store.QueryOne(t.Context(), env.DB, "count answer connections", store.Value[int],
+			`SELECT count(*) FROM pg_stat_activity WHERE application_name = 'homedashboard-movies-answer' AND datname = current_database()`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got >= n {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("only %d answers in flight, want %d", got, n)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // Many taps at once never pin the pool: every one is answered, and the rest
 // of the server answers while they wait.
 func TestManyTapsAtOnceLeaveThePoolFree(t *testing.T) {
 	t.Parallel()
 	env, seer := waitingAsk(t)
-	seer.set(func(s *stand) { s.answerDelay = 300 * time.Millisecond })
+	gate := make(chan struct{})
+	var open sync.Once
+	release := func() { open.Do(func() { close(gate) }) }
+	t.Cleanup(release)
+	seer.set(func(s *stand) { s.answerGate = gate })
 	var wg sync.WaitGroup
 	clients := make([]*apitest.Client, 8)
 	for i := range clients {
@@ -653,10 +671,13 @@ func TestManyTapsAtOnceLeaveThePoolFree(t *testing.T) {
 			_ = resp.Body.Close()
 		}()
 	}
-	time.Sleep(100 * time.Millisecond)
+	// Wait until the taps are all in flight, each on a connection of its own,
+	// and read while they are held: the rest of the server still answers.
+	waitForAnswerConnections(t, env, len(clients))
 	if read := readFilm(t, env.AsDevice(t), askable); read.ID == 0 {
 		t.Error("a read while the taps wait")
 	}
+	release()
 	wg.Wait()
 	if n := seer.count("answer"); n != 1 {
 		t.Errorf("%d answers made to Seerr", n)
