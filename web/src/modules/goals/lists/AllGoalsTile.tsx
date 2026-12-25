@@ -178,7 +178,7 @@ function AllGoalsView({ goals, size, people }: ViewProperties) {
 }
 
 export interface AllGoalsSettings {
-  /** A module's id: only the goals that follow that module. Empty for every goal. */
+  // A module's id: only the goals that follow that module. Empty for every goal.
   module: string;
 }
 

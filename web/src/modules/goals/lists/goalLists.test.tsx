@@ -12,8 +12,8 @@ import {
   goalTrack,
   goalUnit,
 } from '@/test/wireFixtures';
-import { ActivityTile } from './ActivityTile';
 import { parseAllGoals } from '../widgets/allWidget';
+import { ActivityTile } from './ActivityTile';
 import { AllGoalsTile, AllGoalsView } from './AllGoalsTile';
 import { DueTile } from './DueTile';
 
