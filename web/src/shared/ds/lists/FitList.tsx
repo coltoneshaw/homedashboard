@@ -175,7 +175,7 @@ function RowsOrCards<Item>({
   const hasLine = count < items.length || unlisted > 0;
   useFloor(ref, shown === null, `${keys}#${signature}`);
   return (
-    <Box className={pick(classes, 'list')}>
+    <Box className={pick(classes, 'list')} mod={{ short: isShort && isTight }}>
       <Box
         ref={lists}
         role="list"

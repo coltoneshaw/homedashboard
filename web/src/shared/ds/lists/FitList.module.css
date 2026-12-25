@@ -25,6 +25,11 @@
   gap: 0;
 }
 
+/* A tight list down to its first row shortened keeps only a hairline over its line. */
+.list[data-short] {
+  gap: calc(var(--mantine-spacing-xs) / 4);
+}
+
 /* Cards side by side, as many across as fit. */
 .cards {
   display: grid;
