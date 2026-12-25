@@ -144,7 +144,11 @@ func (s *Service) place(ctx context.Context, p auth.Principal, text string) (wir
 			out.Unclear = append(out.Unclear, sayOff+" "+it.Summary)
 			continue
 		}
-		out.Items = append(out.Items, wire.VoiceItem{Kind: it.Kind, Summary: it.Summary, Fields: it.Fields, IsSure: !it.IsGuess})
+		v := wire.VoiceItem{Kind: it.Kind, Summary: it.Summary, Fields: it.Fields, IsSure: !it.IsGuess}
+		if it.Guessed != nil {
+			v.Guessed = []wire.VoiceGuess{{Field: "personId", Heard: it.Guessed.Heard, Name: it.Guessed.Name}}
+		}
+		out.Items = append(out.Items, v)
 	}
 	return out, nil
 }
