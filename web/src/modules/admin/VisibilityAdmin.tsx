@@ -194,6 +194,7 @@ export function VisibilityAdmin() {
         <IconButton
           kind="soft"
           icon={IconPencil}
+          isTouchSized
           label={`Change who sees ${thing.name}`}
           onClick={() => {
             edit([thing.id], answerOf(seen));
@@ -209,13 +210,14 @@ export function VisibilityAdmin() {
               <IconButton
                 kind="soft"
                 icon={isOpen ? IconChevronDown : IconChevronRight}
+                isTouchSized
                 label={isOpen ? `Close ${thing.name}` : `Open ${thing.name}`}
                 onClick={() => {
                   setOpen(isOpen ? open.filter((id) => id !== thing.id) : [...open, thing.id]);
                 }}
               />
             ) : (
-              <Box w="var(--ai-size-md)" />
+              <Box w="var(--wall-touch)" />
             )}
             <Text size="sm">{thing.name}</Text>
             {under.length > 0 ? (
