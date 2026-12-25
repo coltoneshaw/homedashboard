@@ -101,7 +101,12 @@ export function TickRow({
         {...(isLocked && { 'data-locked': true })}
         {...(isChoice ? { 'data-choice': true } : {})}
       >
-        <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
+        <Group
+          wrap="nowrap"
+          align="flex-start"
+          gap={size === 'lg' ? 'lg' : 'sm'}
+          className={pick(classes, 'inner')}
+        >
           <UnstyledButton
             role="checkbox"
             aria-checked={isDone}
@@ -113,7 +118,7 @@ export function TickRow({
           >
             <Checkbox.Indicator size={size} checked={isDone} {...(color ? { color } : {})} />
           </UnstyledButton>
-          <Stack gap={0} flex={1}>
+          <Stack gap={0} flex={1} className={pick(classes, 'words')}>
             {named(
               <ReadWords says={says} name={label}>
                 {label}
@@ -138,9 +143,14 @@ export function TickRow({
       {...(isChoice ? { 'data-choice': true } : {})}
     >
       {/* The tick sits on the label's first line, however many lines it wraps to. */}
-      <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
+      <Group
+        wrap="nowrap"
+        align="flex-start"
+        gap={size === 'lg' ? 'lg' : 'sm'}
+        className={pick(classes, 'inner')}
+      >
         <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
-        <Stack gap={0} flex={1}>
+        <Stack gap={0} flex={1} className={pick(classes, 'words')}>
           {named(label)}
           {detailLine}
         </Stack>

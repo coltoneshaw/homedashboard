@@ -52,3 +52,27 @@ row name's size steps.
   width: 100%;
   border-radius: var(--mantine-radius-md);
 }
+
+/*
+A row in a one-column tile (a tablet's narrow tile) stacks: the tick and the
+words on top, what is beside them (a star count, a lock) under the words, so
+the words keep the width of the row and wrap whole.
+*/
+.row {
+  container-type: inline-size;
+}
+
+@container (max-width: 15em) {
+  .inner {
+    flex-wrap: wrap;
+  }
+
+  .words {
+    flex: 1 1 calc(100% - 3em);
+    min-width: 0;
+  }
+
+  .inner > :not(.words):not(:first-child) {
+    margin-left: auto;
+  }
+}
