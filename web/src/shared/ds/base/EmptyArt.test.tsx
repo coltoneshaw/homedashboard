@@ -3,7 +3,7 @@ import { renderUi } from '@/test/renderUi';
 import { EmptyArt } from './EmptyArt';
 
 describe('EmptyArt', () => {
-  it.each([{ of: 'plate' as const }])(
+  it.each([{ of: 'plate' as const }, { of: 'wobble' as const }, { of: 'face' as const }, { of: 'cloche' as const }])(
     'draws the $of as decoration a screen reader skips',
     ({ of }) => {
       const { container } = renderUi(<EmptyArt of={of} />);

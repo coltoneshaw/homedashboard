@@ -4,12 +4,23 @@
   height: 100%;
 }
 
-/* The drawing's main shapes: the text color of whatever it sits on, at 8%. */
+/* The drawing's main shapes: the text color of whatever it sits on, at 8%. A group, so shapes that touch do not darken each other. */
 .rim {
-  fill: color-mix(in srgb, currentcolor 8%, transparent);
+  fill: currentcolor;
+  opacity: 0.08;
 }
 
 /* The plate's well: a step lighter than the rim, so the shapes read apart. */
 .well {
-  fill: color-mix(in srgb, currentcolor 4%, transparent);
+  fill: currentcolor;
+  opacity: 0.04;
+}
+
+/* The question mark's curl is a thick round line. */
+.curl {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
