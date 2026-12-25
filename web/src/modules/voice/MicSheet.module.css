@@ -21,13 +21,13 @@
 .track {
   stroke: color-mix(
     in srgb,
-    var(--mantine-color-coral-filled, var(--mantine-color-orange-filled)) 28%,
+    var(--mantine-color-attention) 28%,
     transparent
   );
 }
 
 .close {
-  stroke: var(--mantine-color-coral-filled, var(--mantine-color-orange-filled));
+  stroke: var(--mantine-color-attention);
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   animation: close 15s linear forwards;
@@ -45,8 +45,8 @@
   width: 70%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--mantine-color-coral-filled, var(--mantine-color-orange-filled));
-  color: var(--mantine-color-coral-filled-color, var(--mantine-color-white));
+  background: var(--mantine-color-attention);
+  color: var(--wall-on-fill);
   transition: transform 80ms linear;
 }
 
