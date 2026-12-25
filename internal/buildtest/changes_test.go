@@ -113,6 +113,7 @@ func TestCIChangesPicksTheJobs(t *testing.T) {
 		{"the deploy stack", []string{"deploy/compose.yml"}, all},
 		{"a doc under deploy", []string{"deploy/README.md"}, all},
 		{"a service build under deploy", []string{"deploy/hear/Dockerfile"}, all},
+		{"another service build under deploy", []string{"deploy/read/Dockerfile"}, all},
 		{"package.json", []string{"web/package.json"}, all},
 		{"yarn.lock", []string{"web/yarn.lock"}, all},
 		{"tsconfig", []string{"web/tsconfig.json"}, all},
