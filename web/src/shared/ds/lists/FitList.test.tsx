@@ -86,7 +86,8 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
   });
 
   // With room for no row whole, the first row is shown shortened (its label on
-  // two lines, whole on hover) when that fits, then "+N more"; else the count alone.
+  // two lines, whole on hover, no detail) when that fits, then "+N more"; else
+  // the count alone.
   it.each([
     {
       name: 'fits shortened',
@@ -109,7 +110,9 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     const todos = ['Plan the birthday surprises', 'Feed the dogs', 'Bins'];
     renderUi(
       <FitList label="The list" noun="to-dos" items={todos} keyOf={(todo) => todo}>
-        {(todo) => <TickRow label={todo} isDone={false} onChange={() => undefined} />}
+        {(todo) => (
+          <TickRow label={todo} detail="This week" isDone={false} onChange={() => undefined} />
+        )}
       </FitList>,
     );
     const list = screen.getByRole('list', { name: 'The list' });
@@ -120,6 +123,8 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     ).toEqual(shown);
     expect(screen.getByText(words)).toBeVisible();
     if (shown.length > 0) expect(screen.getByTitle(todos[0] ?? '')).toBeVisible();
+    // Shortened, it keeps its label and leaves its detail out.
+    expect(screen.queryByText('This week')).toBeNull();
   });
 
   // Cards two across: a whole line of cards is kept, a line is given up for "+N more".
