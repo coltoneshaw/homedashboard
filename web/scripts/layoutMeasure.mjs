@@ -398,7 +398,14 @@ export function measure() {
     for (const press of names.querySelectorAll('button')) {
       const b = press.getBoundingClientRect();
       const over = b.bottom - place.bottom;
-      const aside = Math.max(place.left - b.left, b.right - place.right);
+      // The words too: a nowrap label can spill past a box that stays inside.
+      const words = document.createRange();
+      words.selectNodeContents(press);
+      const w = words.getBoundingClientRect();
+      const aside = Math.max(
+        place.left - Math.min(b.left, w.left),
+        Math.max(b.right, w.right) - place.right,
+      );
       const tile = column.closest('[class*="_tile_"]');
       const where = tile ? nameOf(tile) : 'a day';
       if (over > 1) add(where, `a button is over the hours by ${px(over)}px`);

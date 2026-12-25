@@ -200,13 +200,20 @@ for (const row of [
   { name: 'a button inside its place', height: 30, width: 60, isFault: false },
   { name: 'a button over the hours', height: 70, width: 60, isFault: true },
   { name: 'a button wider than its column', height: 30, width: 140, isFault: true },
+  {
+    name: 'a button whose words spill past its column',
+    height: 30,
+    width: 100,
+    label: 'A longer label than it holds',
+    isFault: true,
+  },
 ]) {
   test(`the guard on names with ${row.name}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'wall', 'it sets the sizes itself');
     await page.setContent(`
       <div class="_tile_x" style="width:240px;height:240px;display:flex">
         <div data-person="1" style="width:100px">
-          <div style="height:40px"><button style="height:${String(row.height)}px;width:${String(row.width)}px;display:block;white-space:nowrap">1 more</button></div>
+          <div style="height:40px"><button style="height:${String(row.height)}px;width:${String(row.width)}px;display:block;white-space:nowrap">${row.label ?? '1 more'}</button></div>
           <div style="height:100px">Hours</div>
         </div>
         <div data-person="2" style="width:100px">
