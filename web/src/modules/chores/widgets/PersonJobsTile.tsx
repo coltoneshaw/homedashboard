@@ -126,7 +126,9 @@ function Summary({ person }: { person: ChorePerson }) {
               <Box key={week.weekStart}>
                 <Text size="sm" tone="quiet">{`Week of ${shortDay(week.weekStart)}`}</Text>
                 <Text kind="strong">
-                  {week.place > 0 ? `${week.stars} ★, ${ordinal(week.place)}` : `${week.stars} ★`}
+                  {week.place !== undefined && week.place > 0
+                    ? `${week.stars} ★, ${ordinal(week.place)}`
+                    : `${week.stars} ★`}
                 </Text>
               </Box>
             ))}

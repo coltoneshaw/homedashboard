@@ -125,8 +125,8 @@ func TestDeviceLifecycle(t *testing.T) {
 	}
 	// While it is live, the name is taken.
 	resp = apitest.Do(t, parent, http.MethodPost, "/api/v1/devices", newDeviceInput("Kitchen"))
-	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "That name is already taken" {
-		t.Fatalf("detail %q", got)
+	if got := apitest.WantProblemOf(t, resp, http.StatusConflict); got.Detail != "Another screen already has that name." || got.Type != "device_name_taken" {
+		t.Fatalf("detail %q, type %q", got.Detail, got.Type)
 	}
 }
 

@@ -589,9 +589,10 @@ export interface ChoreWeek {
   weekStart: string;
   stars: number /* int */;
   /**
-   * Place is 1 for the most stars that week, 0 when nobody earned any.
+   * Place is 1 for the most stars that week, 0 when nobody earned any. Left
+   * out for a reader who is not a parent: stars are sent, places are not.
    */
-  place: number /* int */;
+  place?: number /* int */;
 }
 /**
  * ChorePerson is one person's jobs and week.
@@ -601,6 +602,11 @@ export interface ChoreWeek {
  * family's total and last week's winner. This hides the race only: the jobs,
  * each job's stars, what is done and leftStars are the family's and always
  * sent.
+ * Places are for parents. For any other reader (a kid, the screen with nobody
+ * signed in, a token without the admin scope) the stars are sent and place,
+ * placeLastWeek, starsChange, behindNext, each week's place and the family's
+ * lastWeekWinner are not in the JSON at all; the people come in the family's
+ * own order, never ordered by stars.
  */
 export interface ChorePerson {
   personId: number /* int64 */;
@@ -2898,6 +2904,12 @@ export interface IdlePhoto {
    * URL is where the bytes are. Add ?size=small, medium or large.
    */
   url: string;
+  /**
+   * FocusX and FocusY are where the photo's main face is, as fractions of its width and height, when the photo
+   * service knows. A slot that crops the photo keeps this point in view. Both are set or neither is.
+   */
+  focusX?: number /* float64 */;
+  focusY?: number /* float64 */;
 }
 /**
  * IdleSettings is what a parent sets for the idle wall.

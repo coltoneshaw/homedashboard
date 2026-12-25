@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { goalType, goalUnit } from '@/test/wireFixtures';
-import { blankNewGoal, milliOf, newGoalBody } from './newGoal';
+import { blankNewGoal, milliOf, newGoalBody, newGoalFields } from './newGoal';
 
 describe('milliOf', () => {
   // Typed words in, milli-units out; never the other way, since the form shows
@@ -30,5 +30,29 @@ describe('newGoalBody', () => {
       [goalType({ unit: goalUnit({ label: '' }) })],
     );
     expect(body).toEqual({ frame: 'open', rhythm: 'whole', targetMilli: milli });
+  });
+});
+
+describe('newGoalFields', () => {
+  const types = [
+    goalType({ key: 'miles', shape: 'level', unit: goalUnit({ label: 'miles' }) }),
+    goalType({ key: 'money', shape: 'level', unit: goalUnit({ kind: 'money', label: '$' }) }),
+    goalType({ key: 'free', shape: 'level', unit: goalUnit({ label: '' }) }),
+  ];
+  // The names of the number fields a person is asked for a new goal of a kind.
+  const askedFor = (kind: string) => {
+    const draft = { ...blankNewGoal, isNew: true, kind, frame: 'open', pace: 'whole' };
+    return newGoalFields(types)
+      .filter((field) => field.isShown?.(draft) ?? true)
+      .filter((field) => field.key === 'target' || field.key === 'start')
+      .map((field) => field.label);
+  };
+
+  it.each([
+    { kind: 'miles', asked: ['Target (miles)', 'Starts at (miles)'] },
+    { kind: 'money', asked: ['Target ($)', 'Starts at ($)'] },
+    { kind: 'free', asked: ['Target', 'Starts at'] },
+  ])('names the number fields of $kind with its unit', ({ kind, asked }) => {
+    expect(askedFor(kind)).toEqual(asked);
   });
 });

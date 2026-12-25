@@ -5,6 +5,7 @@ import { useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { Dock } from './Dock';
+import { holdArranging } from './arranging';
 import { DOCK_LAST_STEP, DOCK_STEPS } from './dockFit';
 import type { DockHere } from './Dock';
 
@@ -180,6 +181,21 @@ describe('Dock', () => {
     const { onDone } = renderDock({ here: { personId: 13 } });
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('goes quiet while a board is arranged: no Done, page links stay', () => {
+    renderDock({ here: { personId: 11 } });
+    expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
+    let release: (() => void) | undefined;
+    act(() => {
+      release = holdArranging();
+    });
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Screens' })).toBeVisible();
+    act(() => {
+      release?.();
+    });
+    expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
   });
 
   it('toggles reading aloud and starts talking', async () => {

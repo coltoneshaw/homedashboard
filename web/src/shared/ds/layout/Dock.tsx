@@ -21,6 +21,7 @@ import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Dock.module.css';
+import { useIsArranging } from './arranging';
 import { DOCK_LAST_STEP, DOCK_STEPS, areFacesTouching, fitLinks, wordsFor } from './dockFit';
 
 /**
@@ -239,11 +240,14 @@ export function Dock({
 
   // What is in the dock changed, or what sets the width of its parts (a count's
   // badge, the name beside the faces): fold again from the start.
+  // While a board is arranged the dock goes quiet: its page links stay and Done goes (the arranging pill has its own).
+  const isArranging = useIsArranging();
   const shape = [
     items.map((item) => `${item.to}:${String(item.count ?? 0)}`).join(' '),
     String(always.length),
     String(people.length),
     String(forId),
+    String(isArranging),
     words,
   ].join('/');
   const [seenShape, setSeenShape] = useState(shape);
@@ -472,6 +476,8 @@ export function Dock({
       ref={panelReference}
       component="nav"
       aria-label="Screens"
+      // What sits just above the dock (arranging's corner pill) finds its top by this.
+      data-dock
       p="sm"
       radius="xl"
       className={pick(classes, 'dock')}
@@ -614,9 +620,11 @@ export function Dock({
             <>
               <Divider orientation="vertical" />
               {pill}
-              <Button size="lg" kind="primary" onClick={here.onDone}>
-                Done
-              </Button>
+              {isArranging ? null : (
+                <Button size="lg" kind="primary" onClick={here.onDone}>
+                  Done
+                </Button>
+              )}
             </>
           ) : null}
         </Group>

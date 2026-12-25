@@ -65,7 +65,7 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
 
    Any field can have `isShown: (settings) => boolean`, for one that only applies sometimes: the numbers typed by hand are not asked for once a tile is linked. A field that is not asked is not checked.
 
-   A parent sets a tile by pressing the sliders on its handle while arranging. The tile opens off the board, the size it is on it, beside its fields, and redraws as each answer is given. Save keeps it; leaving any other way keeps nothing. A widget gets this by having settings and writes none of it.
+   A parent sets a tile by picking it while arranging and pressing the sliders in its corner. The tile opens off the board, the size it is on it, beside its fields, and redraws as each answer is given. Save keeps it; leaving any other way keeps nothing. A widget gets this by having settings and writes none of it.
 
    A widget with nothing to set uses `parse: noSettings`. A setting no field covers (which goal) keeps a hand-written `parse` and `Settings`, as `goals.goal` does.
 
@@ -167,7 +167,7 @@ A `goalTemplate` (`docs/modules.md`) starts a new goal's board with tiles it nam
 
 ## The grid a board is on
 
-A board can be on a grid of squares: so many cells across the screen and so many down (`BoardGrid`, 4 to 8 across and 2 to 4 down). The grid is part of the board, saved with its tiles (`grid` on `PUT /boards/{key}`), and a parent sets it while arranging from "Size of the grid": a small picture of the grid, dragged or tapped to the corner it should reach. A page says the grid it starts on with `grid` on `BoardPage` (or on `useBoardLayout`); a board with none shares the height of the screen between its rows, as every board did before.
+A board can be on a grid of squares: so many cells across the screen and so many down (`BoardGrid`, 4 to 8 across and 2 to 4 down). The grid is part of the board, saved with its tiles (`grid` on `PUT /boards/{key}`), and a parent sets it while arranging from More, "Grid size": a small picture of the grid, dragged or tapped to the corner it should reach. A page says the grid it starts on with `grid` on `BoardPage` (or on `useBoardLayout`); a board with none shares the height of the screen between its rows, as every board did before.
 
 On a grid, a cell is the biggest square that lets that many across and down show at once, and rows past that scroll. A widget does nothing for this: tiles are drawn for a cell about as wide as the wall's at six across, and `TileGrid` shows each one bigger or smaller to suit the cell it got. A phone stacks the tiles and draws them as they are.
 
