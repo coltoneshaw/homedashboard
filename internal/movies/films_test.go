@@ -67,6 +67,9 @@ type stand struct {
 	answerStatus int
 	requestGone  bool
 	answerDelay  time.Duration
+	// answerThenDrop makes an answer reach Seerr, which acts on it, and then
+	// cuts the connection before saying so.
+	answerThenDrop bool
 }
 
 func (s *stand) usersPlainNow() bool {
@@ -122,7 +125,7 @@ func newStand(t *testing.T) *stand {
 			broke = s.broken[id]
 		}
 		down, detailsDown, body, edit, listEdit, mirrorEdit, fileStatus := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit, s.fileStatus
-		answerStatus, requestGone, answerDelay := s.answerStatus, s.requestGone, s.answerDelay
+		answerStatus, requestGone, answerDelay, dropAfter := s.answerStatus, s.requestGone, s.answerDelay, s.answerThenDrop
 		s.mu.Unlock()
 		if kind == "answer" && answerDelay > 0 {
 			time.Sleep(answerDelay)
@@ -149,6 +152,11 @@ func newStand(t *testing.T) *stand {
 			w.WriteHeader(http.StatusNotFound)
 		case broke:
 			w.WriteHeader(http.StatusInternalServerError)
+		case kind == "answer" && dropAfter:
+			inner.ServeHTTP(httptest.NewRecorder(), r)
+			if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
+				_ = conn.Close()
+			}
 		case kind == "answer" && answerStatus != 0:
 			w.WriteHeader(answerStatus)
 		case kind == "one" && requestGone:

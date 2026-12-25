@@ -348,9 +348,22 @@ WHERE m.tmdb_key = ANY($1::bigint[])`, ids)
 // inside it. answered are the films a parent answered after the read the
 // films come from began: their rows are kept as they are now, not replaced
 // by that older read.
-func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time, answered []int64) (changed bool, err error) {
+func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time, began int64) (changed bool, err error) {
 	err = db.InTx(ctx, func(tx store.Tx) error {
+		// Take every mirrored row first. An answer in flight holds its film's
+		// row until it commits (keepAnswer writes the row and its note in one
+		// transaction), so this waits for it, and the notes read next include
+		// it; an answer that starts after waits for the swap, finds its row
+		// replaced, and writes again on the new one (keepAnswer). So an answer is
+		// never lost to a swap, whichever of them is first.
+		if err := store.Exec(ctx, tx, "lock mirrored movie films", `SELECT 1 FROM movie_seerr_films FOR UPDATE`); err != nil {
+			return fmt.Errorf("movies: wait for answers in flight: %w", err)
+		}
 		var err error
+		answered, err := answeredSince(ctx, tx, began)
+		if err != nil {
+			return err
+		}
 		if films, err = keepAnswered(ctx, tx, films, answered); err != nil {
 			return err
 		}
@@ -363,6 +376,44 @@ func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []un
 		return nil
 	})
 	return changed, err
+}
+
+// answersSoFar is the number of the last answer made, 0 before any: what a
+// Sync takes before it reads Seerr. Any answer numbered above it was made
+// after the Sync began. It reads the sequence without taking a number.
+func answersSoFar(ctx context.Context, q store.Querier) (int64, error) {
+	n, err := store.QueryOne(ctx, q, "read the last movie answer number", store.Value[int64],
+		`SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM movie_answers_seq`)
+	if err != nil {
+		return 0, fmt.Errorf("movies: read the answer counter: %w", err)
+	}
+	return n, nil
+}
+
+// answeredSince lists the films answered after the Sync's start number, and
+// forgets old notes. A note is dropped only when it is numbered at or below
+// the start of the swap before this one (movie_answer_swaps): that Sync read
+// Seerr after the note was written, and this Sync is a second later one, so
+// a Sync that began earlier would have to outlast two whole runs to still
+// need it. Once one Sync per integration runs at a time on every copy (the
+// sync lock), the second condition is needless but harmless.
+func answeredSince(ctx context.Context, q store.Querier, began int64) ([]int64, error) {
+	ids, err := store.QueryAll(ctx, q, "list movies answered since a Sync began", store.Value[int64],
+		`SELECT tmdb_key FROM movie_answered WHERE number > $1`, began)
+	if err != nil {
+		return nil, fmt.Errorf("movies: read the answers made during a Sync: %w", err)
+	}
+	if err := store.Exec(ctx, q, "forget old movie answers", `
+WITH before AS (
+    SELECT began FROM movie_answer_swaps WHERE only_row
+), gone AS (
+    DELETE FROM movie_answered WHERE number <= coalesce((SELECT began FROM before), 0)
+)
+INSERT INTO movie_answer_swaps (only_row, began) VALUES (true, $1)
+ON CONFLICT (only_row) DO UPDATE SET began = GREATEST(movie_answer_swaps.began, EXCLUDED.began)`, began); err != nil {
+		return nil, fmt.Errorf("movies: forget old answers: %w", err)
+	}
+	return ids, nil
 }
 
 // keepAnswered puts the rows of films answered since the read in place of

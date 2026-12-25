@@ -165,8 +165,15 @@ export function createWallTheme(preset: WallPreset): MantineThemeOverride {
       ActionIcon: ActionIcon.extend({
         defaultProps: { radius: 'xl', size: 'md' },
         classNames: touchClasses.actionIcon,
+        // A size given as a CSS length of its own (a touch-sized IconButton's
+        // var(--wall-touch)) is kept; a named size is one of the three.
         vars: (_theme, properties) => ({
-          root: { '--ai-size': rem(controlPx.button[threeSizes(properties.size)].height) },
+          root: {
+            '--ai-size':
+              typeof properties.size === 'string' && properties.size.startsWith('var(')
+                ? properties.size
+                : rem(controlPx.button[threeSizes(properties.size)].height),
+          },
         }),
       }),
       Input: Input.extend({ classNames: touchClasses.input }),
