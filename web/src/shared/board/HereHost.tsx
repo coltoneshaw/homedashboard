@@ -81,17 +81,18 @@ export function HereHost() {
   useEffect(() => {
     latestForget.current = forgetWhoIsHere;
   });
-  const cancelLeave = useRef<() => void>(undefined);
+  // Due, and never cancelled: it runs when this goes away at the latest.
+  const flushLeave = useRef<() => void>(undefined);
   useEffect(
     () => () => {
-      cancelLeave.current?.();
+      flushLeave.current?.();
     },
     [],
   );
   useIdle(idleSeconds, () => {
     // The photos come over the page first; who was here leaves underneath them.
-    cancelLeave.current?.();
-    cancelLeave.current = whenCovered(() => {
+    // A sign-out already due is the same one.
+    flushLeave.current = whenCovered(() => {
       latestForget.current();
     });
   });

@@ -1,10 +1,9 @@
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { board, idlePhotos, moduleList, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
 
-const IDLE = 30;
 const PIN_IDLE = 60;
 const SECOND = 1000;
 const STEP = 100;
@@ -36,7 +35,7 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
       'GET /session': () =>
         session({
           deviceKind: 'wall',
-          idleSeconds: IDLE,
+          idleSeconds: PIN_IDLE,
           pinIdleSeconds: PIN_IDLE,
           ...(server.isParent && {
             kind: 'pin' as const,
@@ -59,7 +58,7 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
         new Promise<ReturnType<typeof idlePhotos>>((resolve) => {
           setTimeout(() => {
             resolve(idlePhotos({ state: 'notFound', photos: [] }));
-          }, 2 * SECOND);
+          }, SECOND);
         }),
       // Money is a parent's page: the wall without a parent is not offered it.
       'GET /modules': () =>
@@ -92,7 +91,7 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
         look();
       }
     };
-    await wait(IDLE + 10);
+    await wait(PIN_IDLE + 10);
     expect(shown).not.toBeNull();
     // Today under them once the sign-out and the move are done.
     await wait(5);
@@ -100,5 +99,51 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
     expect(server.coveredWhenSignedOut).toBe(true);
     expect(seen).toEqual([]);
     expect(screen.queryByRole('region', { name: 'Idle wall' })).toBe(shown);
+  });
+
+  it('signs the parent out on a touch before the photos cover the screen, and then it wakes bare', async () => {
+    const server = { isParent: true, signedOut: false };
+    stubApi({
+      'GET /session': () =>
+        session({
+          deviceKind: 'wall',
+          idleSeconds: PIN_IDLE,
+          pinIdleSeconds: PIN_IDLE,
+          ...(server.isParent && {
+            kind: 'pin' as const,
+            canAdmin: true,
+            personId: ALEX,
+            role: 'parent' as const,
+          }),
+        }),
+      'DELETE /session/pin': () => {
+        server.signedOut = true;
+        server.isParent = false;
+        return new Response(null, { status: 204 });
+      },
+      'GET /people': () => personList(),
+      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /notices': () => ({ notices: [] }),
+      'GET /boards/{key}': () => board(),
+      // Never ready: nobody sees the photos before the touch.
+      'GET /idle/photos': () => new Promise<never>(() => undefined),
+      'GET /modules': () =>
+        moduleList({
+          modules: [listing('today', 'Today', ['/today']), listing('money', 'Money', ['/money'])],
+        }),
+    });
+    renderUi(<App />, { route: '/money' });
+    const headings = await screen.findAllByRole('heading', { name: /^Money/ });
+    expect(headings.length).toBeGreaterThan(0);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync((PIN_IDLE + 1) * SECOND);
+    });
+    expect(server.signedOut).toBe(false);
+    // The timeout is due and waits for the photos; a touch does not take it back.
+    fireEvent.pointerDown(document.body);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STEP);
+    });
+    expect(server.signedOut).toBe(true);
   });
 });
