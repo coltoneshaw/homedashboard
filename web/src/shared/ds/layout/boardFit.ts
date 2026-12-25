@@ -673,6 +673,21 @@ function withFloors(
 }
 
 /**
+The next smaller size a tile offers, never a size kept for a parent and never
+below its floor (the rows its list needs to show one whole row).
+*/
+function stepDown(offer: Offer | undefined, size: TileSize, floor: number): TileSize | undefined {
+  return offer?.sizes
+    .filter(
+      (each) =>
+        !offer.lastSizes?.includes(each) &&
+        areaOf(each) < areaOf(size) &&
+        tileSpan(each).rows >= floor,
+    )
+    .toSorted((a, b) => areaOf(b) - areaOf(a))[0];
+}
+
+/**
 The plan before floors: the tiles as they are, or packed page by page when
 the board scrolls (planBoard).
 */
@@ -701,15 +716,7 @@ function packedPlan(
   const nearest = plan.order.filter((at) => pages.page[at] === last - 1).toReversed();
   for (const at of nearest) {
     const size = plan.sizes[at] ?? '1x1';
-    const offer = offers[at];
-    const step = offer?.sizes
-      .filter(
-        (each) =>
-          !offer.lastSizes?.includes(each) &&
-          areaOf(each) < areaOf(size) &&
-          tileSpan(each).rows >= (floors[at] ?? 0),
-      )
-      .toSorted((a, b) => areaOf(b) - areaOf(a))[0];
+    const step = stepDown(offers[at], size, floors[at] ?? 0);
     if (!step) continue;
     const tried = packOnPages(sizes, offers, room.columns, shown, { [at]: step }, floors);
     const after = fewest(tried);
@@ -724,15 +731,7 @@ function packedPlan(
   const piled = Object.keys(floors).length > 0 ? [...nearest, lone] : [];
   for (const at of piled) {
     const size = plan.sizes[at] ?? '1x1';
-    const offer = offers[at];
-    const step = offer?.sizes
-      .filter(
-        (each) =>
-          !offer.lastSizes?.includes(each) &&
-          areaOf(each) < areaOf(size) &&
-          tileSpan(each).rows >= (floors[at] ?? 0),
-      )
-      .toSorted((a, b) => areaOf(b) - areaOf(a))[0];
+    const step = stepDown(offers[at], size, floors[at] ?? 0);
     if (!step) continue;
     forced[at] = step;
     const tried = packOnPages(sizes, offers, room.columns, shown, forced, floors);
