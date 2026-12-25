@@ -88,10 +88,7 @@ const drawings: Record<EmptyArtOf, ReactNode> = {
         <path d="M30 86A50 50 0 0 1 130 86a4 4 0 0 1-4 4H34a4 4 0 0 1-4-4z" />
         <circle cx="80" cy="33" r="7.5" />
       </g>
-      <path
-        className={pick(classes, 'curl')}
-        d="M68 78c0-9 6-13 13-13s13 5 13 10c0 8-10 8-10 15"
-      />
+      <path className={pick(classes, 'curl')} d="M68 78c0-9 6-13 13-13s13 5 13 10c0 8-10 8-10 15" />
       <circle cx="84" cy="97" r="4" />
     </g>
   ),
