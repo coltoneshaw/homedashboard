@@ -1,4 +1,5 @@
 import { defineModule } from '@/shared/board';
+import { TALK_SHEET } from './ids';
 import { talkSheet } from './sheet';
 
 /**
@@ -11,4 +12,5 @@ export const voiceModule = defineModule({
   id: 'voice',
   name: 'Talk',
   sheets: [talkSheet],
+  talk: TALK_SHEET,
 });

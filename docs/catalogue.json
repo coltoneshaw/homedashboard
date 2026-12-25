@@ -1803,6 +1803,7 @@
       "sheets": [
         "voice.talk"
       ],
+      "talk": "voice.talk",
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,
