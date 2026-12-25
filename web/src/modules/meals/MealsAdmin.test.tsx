@@ -99,4 +99,26 @@ describe('MealsAdmin', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'One more Lasagna' }));
     expect(await screen.findByText('There can be at most 999 of one thing.')).toBeVisible();
   });
+
+  // What a finger presses is touch size: the counts and the Mealie link. (The pencil is a
+  // soft IconButton, whose own `vars` drop the size: a task for the shared part.)
+  it('draws what a finger presses at touch size', async () => {
+    renderAdmin(mealsModule, 'meals', {
+      api: {
+        'GET /meals/recipes': () =>
+          mealRecipeList({
+            recipes: [mealRecipeSummary({ editUrl: 'https://mealie.test/r/1' })],
+          }),
+        'GET /meals/stock': () => mealStockList([mealStockItem()]),
+      },
+    });
+    await screen.findByRole('button', { name: 'One less Lasagna' });
+    const touch = '--ai-size: var(--wall-touch)';
+    const styleOf = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('style') ?? '';
+    await screen.findByRole('button', { name: 'Edit Pasta bake' });
+    expect(styleOf('One less Lasagna')).toContain(touch);
+    expect(styleOf('One more Lasagna')).toContain(touch);
+    expect(screen.getByRole('link', { name: 'Edit in Mealie' })).toHaveClass(/hit/);
+  });
 });
