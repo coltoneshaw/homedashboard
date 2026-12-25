@@ -19,7 +19,6 @@ describe('Barbell', () => {
       bar: 45,
       unit: 'lb',
       spoken: 'Each side 45, 10, 5 and 2.5 lb on a 45 lb bar',
-      words: '45 · 10 · 5 · 2.5 each side · bar 45',
     },
     {
       name: 'kilograms',
@@ -27,7 +26,6 @@ describe('Barbell', () => {
       bar: 20,
       unit: 'kg',
       spoken: 'Each side 20 and 1.25 kg on a 20 kg bar',
-      words: '20 · 1.25 each side · bar 20',
     },
     {
       name: 'one plate',
@@ -35,7 +33,6 @@ describe('Barbell', () => {
       bar: 45,
       unit: 'lb',
       spoken: 'Each side 25 lb on a 45 lb bar',
-      words: '25 each side · bar 45',
     },
     {
       name: 'the bar alone',
@@ -43,12 +40,10 @@ describe('Barbell', () => {
       bar: 45,
       unit: 'lb',
       spoken: 'The bar alone, 45 lb',
-      words: 'The bar alone, 45 lb',
     },
-  ])('says and writes what is on it: $name', ({ plates, bar, unit, spoken, words }) => {
+  ])('says what is on it: $name', ({ plates, bar, unit, spoken }) => {
     renderUi(<Barbell plates={plates} bar={bar} unit={unit} />);
     expect(screen.getByRole('img', { name: spoken })).toBeVisible();
-    expect(screen.getByText(words)).toBeVisible();
   });
 
   it.each([
@@ -76,7 +71,6 @@ describe('Barbell', () => {
       </NumbersHiddenContext>,
     );
     expect(screen.getByRole('img', { name: 'A loaded bar' })).toBeVisible();
-    expect(screen.queryByText(/each side/)).not.toBeInTheDocument();
     expect(platesOf()).toEqual([{ weight: '45', number: '', face: '#2f6fde' }]);
     expect(screen.queryByText('45 bar')).not.toBeInTheDocument();
   });

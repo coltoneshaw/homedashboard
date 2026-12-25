@@ -1,0 +1,72 @@
+/* The lift tile's body: it measures its own width to pick wide or narrow. */
+.body {
+  container-type: inline-size;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Wide: the bar the full height on the left, the number and the line to its right. */
+.layout {
+  display: flex;
+  flex: 1 1 0;
+  gap: var(--mantine-spacing-md);
+  min-width: 0;
+  min-height: 0;
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: 100%;
+}
+
+.side {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: calc(var(--mantine-spacing-xs) / 2);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.big {
+  flex: none;
+}
+
+/* The line takes every bit of room the bar leaves. */
+.trend {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Narrow: the number, then the bar on its own row, then the line. */
+@container (max-width: 28em) {
+  .layout {
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+  }
+
+  .side {
+    display: contents;
+  }
+
+  .big {
+    order: -1;
+  }
+
+  .bar {
+    justify-content: center;
+    height: 11.25rem;
+  }
+
+  .trend {
+    flex: none;
+    min-height: 5rem;
+  }
+}

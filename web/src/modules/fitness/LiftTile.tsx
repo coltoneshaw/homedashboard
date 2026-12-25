@@ -1,11 +1,12 @@
-import { Box, Group, Stack } from '@mantine/core';
+import { Box, Group } from '@mantine/core';
 import type { ReactNode } from 'react';
 import type { FitnessStrength } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
 import { useFamily, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Barbell, DotLine, Figure, Text, Tile, Title } from '@/shared/ds';
+import { Barbell, DotLine, Figure, pick, Text, Tile, Title } from '@/shared/ds';
 import { Kept } from './FitnessTiles';
+import classes from './LiftTile.module.css';
 import { platesOf, tenthsText, weightOf } from './fitnessWords';
 import { previewLifts } from './previewWeek';
 import { useFitnessWeek } from './useFitnessWeek';
@@ -20,44 +21,29 @@ export interface LiftSettings {
 }
 
 /**
-The load, and what it is lifted with: the bar with its plates the server
-loaded, or the bar alone; for a dumbbell lift, the weight in each hand; and
-for a barbell lift under the bar, that it is lighter than the bar. Nothing
-when the plates cannot make the weight.
+What the load is lifted with: the bar with its plates the server loaded, or
+the bar alone; for a dumbbell lift, the weight in each hand; for a barbell
+lift under the bar, that it is lighter than the bar. Nothing when the plates
+cannot make the weight.
 */
-function LoadedBar({ lift, next }: { lift: FitnessStrength; next: ReactNode }) {
+function loadOf(lift: FitnessStrength): { bar?: ReactNode; words?: string } {
   if (lift.equipment === 'dumbbell') {
-    return (
-      <>
-        {next}
-        <Text size="sm" kind="strong">
-          {`Each dumbbell ${tenthsText(lift.nextTenths)} ${lift.unit}`}
-        </Text>
-      </>
-    );
+    return { words: `Each dumbbell ${tenthsText(lift.nextTenths)} ${lift.unit}` };
   }
-  if (lift.equipment !== 'barbell' || lift.barTenth === undefined) return next;
-  if (lift.nextTenths < lift.barTenth) {
-    return (
-      <>
-        {next}
-        <Text size="sm" kind="strong">
-          Lighter than the bar
-        </Text>
-      </>
-    );
-  }
+  if (lift.equipment !== 'barbell' || lift.barTenth === undefined) return {};
+  if (lift.nextTenths < lift.barTenth) return { words: 'Lighter than the bar' };
   const isBarAlone = lift.nextTenths === lift.barTenth;
-  if (!isBarAlone && lift.platesPerSideHundredths.length === 0) return next;
-  return (
-    <Barbell
-      beside={next}
-      plates={platesOf(lift.platesPerSideHundredths)}
-      bar={weightOf(lift.barTenth)}
-      unit={lift.unit}
-      isFilling
-    />
-  );
+  if (!isBarAlone && lift.platesPerSideHundredths.length === 0) return {};
+  return {
+    bar: (
+      <Barbell
+        plates={platesOf(lift.platesPerSideHundredths)}
+        bar={weightOf(lift.barTenth)}
+        unit={lift.unit}
+        isFilling
+      />
+    ),
+  };
 }
 
 function Next({ lift }: { lift: FitnessStrength }) {
@@ -77,21 +63,37 @@ function Next({ lift }: { lift: FitnessStrength }) {
   );
 }
 
+/*
+On a wide tile the bar stands the full height on the left and the number and
+the line take the rest; on a narrow one the number, then the bar on its own
+row, then the line. The line gives way first; the bar never shrinks for it.
+*/
 function LiftBody({ lift }: { lift: FitnessStrength }) {
+  const { bar, words } = loadOf(lift);
   return (
-    <Group gap="md" wrap="nowrap" align="stretch" miw={0} mih={0} style={{ flex: 1 }}>
-      <Stack gap={0} align="flex-start" miw={0} mih={0} style={{ flex: '1 1 auto' }}>
-        <LoadedBar lift={lift} next={<Next lift={lift} />} />
-      </Stack>
-      <Box miw="8em" style={{ flex: '1 1 0', display: 'flex' }}>
-        <DotLine
-          values={lift.recent.map((session) => ({ on: session.day, value: session.topTenths }))}
-          next={lift.nextTenths}
-          format={(tenths) => `${tenthsText(tenths)} ${lift.unit}`}
-          label={lift.lift}
-        />
+    <Box className={pick(classes, 'body')}>
+      <Box className={pick(classes, 'layout')}>
+        {bar === undefined ? null : <Box className={pick(classes, 'bar')}>{bar}</Box>}
+        <Box className={pick(classes, 'side')}>
+          <Box className={pick(classes, 'big')}>
+            <Next lift={lift} />
+            {words === undefined ? null : (
+              <Text size="sm" kind="strong">
+                {words}
+              </Text>
+            )}
+          </Box>
+          <Box className={pick(classes, 'trend')}>
+            <DotLine
+              values={lift.recent.map((session) => ({ on: session.day, value: session.topTenths }))}
+              next={lift.nextTenths}
+              format={(tenths) => `${tenthsText(tenths)} ${lift.unit}`}
+              label={lift.lift}
+            />
+          </Box>
+        </Box>
       </Box>
-    </Group>
+    </Box>
   );
 }
 
