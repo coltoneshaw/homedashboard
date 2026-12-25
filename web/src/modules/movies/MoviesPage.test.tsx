@@ -122,13 +122,13 @@ describe('MoviesPage', () => {
       name: 'a film a parent turned down says so in plain words',
       shelf: 'waiting',
       film: { state: 'declined', seerrStatus: 'declined', askedByName: 'Fi' },
-      words: 'Fi asked · Not this one.',
+      words: 'Fi asked · a parent said no',
     },
     {
-      name: 'a film that could not be gotten says so',
+      name: 'a film that could not be gotten is named under the list, not on its way',
       shelf: 'coming',
       film: { state: 'coming', seerrStatus: 'failed', askedByName: 'Wren' },
-      words: 'Wren asked · Could not get this one.',
+      words: 'Could not get: Spirited Away',
     },
     {
       name: 'a film nobody is named for still has its line',
@@ -142,6 +142,21 @@ describe('MoviesPage', () => {
       api: shelves({ [which]: [queued('Spirited Away', { id: 301, ...film })] }),
     });
     expect(await screen.findByText(words)).toBeVisible();
+  });
+
+  it('keeps On its way to what is coming when Seerr could not get one', async () => {
+    renderModule(moviesModule, {
+      at: '/movies',
+      api: shelves({
+        coming: [
+          queued('Paddington 2', { id: 302, state: 'coming', askedByName: 'Wren' }),
+          queued('Spirited Away', { id: 301, state: 'coming', seerrStatus: 'failed' }),
+        ],
+      }),
+    });
+    expect(await screen.findByRole('button', { name: 'Paddington 2' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Spirited Away' })).toBeNull();
+    expect(screen.getByText('Could not get: Spirited Away')).toBeVisible();
   });
 
   it.each([

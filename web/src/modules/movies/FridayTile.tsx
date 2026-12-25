@@ -14,8 +14,9 @@ const FILM = 'movies.film';
 /**
 The film for Friday's family movie night, and changing it. When a film is
 picked that this reader may not see, the tile says one is picked and no more.
-One row high (2x1), the poster takes the tile's height and the words sit
-beside it.
+One row high (2x1), and two rows high where the tile is wide (2x2, 3x2), the
+poster takes the tile's height and the words sit beside it. One column wide
+(1x2), the poster takes the room above the words.
 */
 export function FridayTile({ size }: { size: TileSize }) {
   const query = useFriday();
@@ -27,7 +28,7 @@ export function FridayTile({ size }: { size: TileSize }) {
           {(friday) => (
             <FridayBody
               friday={friday}
-              isOneRow={size.endsWith('x1')}
+              shape={shapeOf(size)}
               onPick={() => {
                 setIsPicking(true);
               }}
@@ -48,13 +49,21 @@ export function FridayTile({ size }: { size: TileSize }) {
   );
 }
 
+type Shape = 'row' | 'column' | 'tall';
+
+// One row high; one column wide; or two rows high with room for words beside.
+function shapeOf(size: TileSize): Shape {
+  if (size.endsWith('x1')) return 'row';
+  return size.startsWith('1x') ? 'column' : 'tall';
+}
+
 function FridayBody({
   friday,
-  isOneRow,
+  shape,
   onPick,
 }: {
   friday: Friday;
-  isOneRow: boolean;
+  shape: Shape;
   onPick: () => void;
 }) {
   const { open } = useOpenSheet();
@@ -93,56 +102,69 @@ function FridayBody({
       <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
     </UnstyledButton>
   );
-  if (isOneRow) {
+  const picked = by ? (
+    <Group gap="xs" wrap="nowrap" miw={0}>
+      <PersonAvatar name={by.name} color={by.color} size="sm" />
+      <Text size="sm" tone="quiet" truncate>{`${by.name} picked it`}</Text>
+    </Group>
+  ) : null;
+  const title = (
+    <UnstyledButton
+      ta="start"
+      onClick={() => {
+        open(FILM, String(film.id));
+      }}
+    >
+      {/* A long title clamps to two lines; the film's sheet has it whole. */}
+      <Title order={shape === 'tall' ? 2 : 3} lineClamp={2} isWholeOnTap>
+        {film.title}
+      </Title>
+    </UnstyledButton>
+  );
+  const change = (
+    <Box>
+      <Button onClick={onPick}>Change the film</Button>
+    </Box>
+  );
+  if (shape === 'column') {
     return (
-      <Group gap="md" wrap="nowrap" align="stretch" flex={1} mih={0}>
-        {/* As tall as the row, as wide as a 2 to 3 poster of that height, and never
-        so wide that the words beside it lose room for Change the film. */}
-        <Box
-          h="100%"
-          maw="min(40%, calc(100% - var(--mantine-spacing-xl) * 9))"
-          miw={0}
-          style={{ aspectRatio: '2 / 3', flex: 'none' }}
-        >
-          {poster}
-        </Box>
-        <Stack gap="xs" justify="center" flex={1} miw={0}>
-          {/* A long title clamps to two lines; the film's sheet has it whole. */}
-          <UnstyledButton
-            ta="start"
-            onClick={() => {
-              open(FILM, String(film.id));
-            }}
-          >
-            <Title order={3} lineClamp={2} isWholeOnTap>
-              {film.title}
-            </Title>
-          </UnstyledButton>
-          <Text size="sm">{filmLine(film)}</Text>
-          <Box>
-            <Button onClick={onPick}>Change the film</Button>
+      <Stack gap="sm" flex={1} mih={0}>
+        {/* The poster takes the room the words leave, at its own 2 to 3 shape. */}
+        <Box flex="1 1 0" mih={0} style={{ display: 'flex', justifyContent: 'center' }}>
+          <Box h="100%" maw="100%" style={{ aspectRatio: '2 / 3' }}>
+            {poster}
           </Box>
+        </Box>
+        <Stack gap="xs" miw={0}>
+          {title}
+          <Text size="sm">{filmLine(film)}</Text>
+          {picked}
+          {change}
         </Stack>
-      </Group>
+      </Stack>
     );
   }
   return (
-    <Group gap="md" wrap="nowrap" align="stretch" flex={1}>
-      <Box flex={{ base: '0 1 30%', xs: '0 1 42%' }} miw={0}>
+    <Group gap="md" wrap="nowrap" align="stretch" flex={1} mih={0}>
+      {/* As tall as the tile, as wide as a 2 to 3 poster of that height, and never
+      so wide that the words beside it lose room for Change the film. */}
+      <Box
+        h="100%"
+        maw={
+          shape === 'row'
+            ? 'min(40%, calc(100% - var(--mantine-spacing-xl) * 9))'
+            : 'calc(100% - var(--mantine-spacing-xl) * 9)'
+        }
+        miw={0}
+        style={{ aspectRatio: '2 / 3', flex: 'none' }}
+      >
         {poster}
       </Box>
-      <Stack gap="sm" justify="center" flex={1} miw={0}>
-        <Title order={2}>{film.title}</Title>
-        <Text>{filmLine(film)}</Text>
-        {by ? (
-          <Group gap="xs" wrap="nowrap">
-            <PersonAvatar name={by.name} color={by.color} size="sm" />
-            <Text size="sm" tone="quiet">{`${by.name} picked it`}</Text>
-          </Group>
-        ) : null}
-        <Box>
-          <Button onClick={onPick}>Change the film</Button>
-        </Box>
+      <Stack gap={shape === 'row' ? 'xs' : 'sm'} justify="center" flex={1} miw={0}>
+        {title}
+        <Text size={shape === 'row' ? 'sm' : 'md'}>{filmLine(film)}</Text>
+        {shape === 'row' ? null : picked}
+        {change}
       </Stack>
     </Group>
   );
