@@ -24,6 +24,30 @@ describe('RewardTile', () => {
   });
 });
 
+describe('RewardTile, full and compact', () => {
+  it.each([
+    { name: 'full', isCompact: false, lines: true },
+    { name: 'compact', isCompact: true, lines: false },
+  ])('$name draws the detail and last-got lines: $lines', ({ isCompact, lines }) => {
+    renderUi(
+      <RewardTile
+        title="Movie night"
+        detail="Friday family movie night"
+        lastGot="Last got Friday, Jo chose"
+        cost={8}
+        starsToGo={3}
+        isCompact={isCompact}
+        onRedeem={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Movie night')).toBeVisible();
+    expect(screen.getByText('8 ★')).toBeVisible();
+    expect(screen.getByText('3 more stars to go')).toBeVisible();
+    expect(screen.queryByText('Friday family movie night') !== null).toBe(lines);
+    expect(screen.queryByText('Last got Friday, Jo chose') !== null).toBe(lines);
+  });
+});
+
 describe('StarBank', () => {
   it('counts the stars and what is left to the reward', () => {
     renderUi(<StarBank earned={['a', 'b', 'c']} target={5} reward="a spin of the wheel" />);
