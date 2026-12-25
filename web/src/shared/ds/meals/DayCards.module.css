@@ -102,3 +102,11 @@ Always, so the fit is measured with it.
 .week[data-fits] > .days:empty {
   padding: 0;
 }
+
+/*
+Cards are left out: the box shows the cards that fit, not the room the floor
+asked for all of them (an inline min-height), so the count line stays in the tile.
+*/
+.days[data-short] {
+  min-height: 0 !important;
+}

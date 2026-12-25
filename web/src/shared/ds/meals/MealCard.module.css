@@ -80,6 +80,11 @@ It is one set of parts moved about, so the same things show at every size.
 }
 
 @container week (max-width: 47.49em) {
+  .card .picture {
+    /* Beside the words, level with the title, not centered in a tall card. */
+    align-self: start;
+  }
+
   .card .picture > * {
     aspect-ratio: 1 / 1;
   }

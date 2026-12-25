@@ -1,5 +1,5 @@
 import { Box } from '@mantine/core';
-import { Children, isValidElement, useLayoutEffect } from 'react';
+import { Children, isValidElement } from 'react';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import fit from '../layout/fit.module.css';
@@ -85,17 +85,14 @@ function FittedDays({
   // week ends first, so the kept one is drawn whenever any card is.
   const start = Math.max(0, Math.min(from, cards.length - count));
   const drawn = shown === null ? measured : cards.slice(start, start + count);
-  const isEmpty = drawn.length === 0;
-  // No card fits: the floor asked for room the tile cannot give, and kept on
-  // the empty box it would push the count line past the tile's foot.
-  useLayoutEffect(() => {
-    if (isEmpty) ref.current?.style.removeProperty('min-height');
-  }, [ref, isEmpty, signature]);
+  // Cards are left out: the box shows the cards that fit, not the floor's room for all.
+  const isShort = shown !== null && shown < cards.length;
   return (
     <Box className={pick(classes, 'week')} data-fits>
       <Box
         ref={ref}
         role="list"
+        data-short={isShort ? '' : undefined}
         aria-label={label}
         className={`${pick(fit, 'room')} ${pick(classes, 'days')}`}
         // Once the fit and its "+N more" line are checked the cards may stretch to the
