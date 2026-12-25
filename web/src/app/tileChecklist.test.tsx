@@ -6,7 +6,8 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moduleList } from '@/test/wireFixtures';
 import { modules } from '@/app/modules';
-import { everyday, ThemedMantine } from '@/shared/ds';
+import { everyday, ThemedMantine, TileFrameContext } from '@/shared/ds';
+import type { TileFrame } from '@/shared/ds';
 import { RegistryProvider } from '@/shared/board';
 import type { Module } from '@/shared/board';
 
@@ -49,6 +50,96 @@ building. Each needs its owner to add a Preview; remove the line when it
 lands. The check is not weakened for them: a tile not listed here fails.
 */
 const fetchWithoutPreviewTasks = new Set<string>(['today.leave', 'today.plan', 'goals.money']);
+
+/**
+Tiles that draw no Tile of their own until their answer is in (or when it is empty, refused or
+locked), so the board has no pick to draw on them yet. Each is a gap in the board, not in the
+tile: Board should draw the pick over a tile whatever it holds. Remove an id when that lands;
+an id here that is now pickable fails, so the list only shrinks.
+*/
+const notPickableWhile: Record<'waiting' | 'empty' | 'down' | 'locked', ReadonlySet<string>> = {
+  waiting: new Set([
+    'chores.grabs',
+    'chores.person',
+    'chores.race',
+    'chores.week',
+    'goals.about',
+    'goals.goal',
+    'goals.history',
+    'goals.mine',
+    'goals.pace',
+    'goals.people',
+    'goals.record',
+    'goals.steps',
+    'me.day',
+    'me.next',
+    'me.person',
+    'me.todos',
+    'meals.groceries',
+    'meals.stock',
+    'meals.tonight',
+    'meals.week',
+  ]),
+  empty: new Set([
+    'goals.about',
+    'goals.goal',
+    'goals.history',
+    'goals.kept',
+    'goals.mine',
+    'goals.pace',
+    'goals.people',
+    'goals.record',
+    'goals.steps',
+    'me.day',
+    'me.next',
+    'me.person',
+    'me.todos',
+  ]),
+  down: new Set([
+    'chores.grabs',
+    'chores.person',
+    'chores.race',
+    'chores.week',
+    'goals.about',
+    'goals.goal',
+    'goals.history',
+    'goals.mine',
+    'goals.pace',
+    'goals.people',
+    'goals.record',
+    'goals.steps',
+    'me.day',
+    'me.next',
+    'me.person',
+    'me.todos',
+    'meals.groceries',
+    'meals.stock',
+    'meals.tonight',
+    'meals.week',
+  ]),
+  locked: new Set([
+    'chores.grabs',
+    'chores.person',
+    'chores.race',
+    'chores.week',
+    'goals.about',
+    'goals.goal',
+    'goals.history',
+    'goals.mine',
+    'goals.pace',
+    'goals.people',
+    'goals.record',
+    'goals.steps',
+    'me.day',
+    'me.next',
+    'me.person',
+    'me.todos',
+    'meals.groceries',
+    'meals.stock',
+    'meals.tonight',
+    'meals.week',
+  ]),
+};
 
 function cells(size: string) {
   const [across = 0, down = 0] = size.split('x').map(Number);
@@ -177,7 +268,35 @@ function serve(mode: Server) {
   );
 }
 
-function draw(widget: Widget, size: Widget['sizes'][number], settings?: unknown) {
+/**
+Answers as the server does when there is nothing, from what the widget declares
+(`emptyState`) and the shell; returns the routes asked.
+*/
+function serveEmpty(widget: Widget) {
+  const asked: string[] = [];
+  const answers = Object.entries({ ...shell, ...widget.emptyState });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
+      const route = `${init?.method ?? 'GET'} ${url.pathname.replace('/api/v1', '')}`;
+      asked.push(route);
+      const found = answers.find(([key]) => isRouteFor(key, route));
+      return Promise.resolve(
+        found
+          ? Response.json(found[1]())
+          : Response.json({ title: 'Unexpected', status: 500, detail: route }, { status: 500 }),
+      );
+    }),
+  );
+  return asked;
+}
+
+function draw(
+  widget: Widget,
+  size: Widget['sizes'][number],
+  { settings, frame }: { settings?: unknown; frame?: TileFrame } = {},
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -186,12 +305,14 @@ function draw(widget: Widget, size: Widget['sizes'][number], settings?: unknown)
       <ThemedMantine surface={everyday}>
         <RegistryProvider modules={modules}>
           <MemoryRouter>
-            {widget.render({
-              id: widget.id,
-              widget: widget.id,
-              size,
-              settings,
-            })}
+            <TileFrameContext value={frame}>
+              {widget.render({
+                id: widget.id,
+                widget: widget.id,
+                size,
+                settings,
+              })}
+            </TileFrameContext>
           </MemoryRouter>
         </RegistryProvider>
       </ThemedMantine>
@@ -243,7 +364,7 @@ describe('tile checklist', () => {
       const wrong = [undefined, 'text', [], { nope: 1, title: 5 }];
       for (const settings of wrong) {
         expect(() => {
-          const { unmount } = draw(widget, widget.sizes[0], settings);
+          const { unmount } = draw(widget, widget.sizes[0], { settings });
           unmount();
         }).not.toThrow();
       }
@@ -296,25 +417,7 @@ describe('tile checklist', () => {
     });
 
     it('4. empty: draws what the server sends when there is nothing, never blank', async () => {
-      const asked: string[] = [];
-      const answers = Object.entries({ ...shell, ...widget.emptyState });
-      vi.stubGlobal(
-        'fetch',
-        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-          const url = new URL(
-            input instanceof Request ? input.url : String(input),
-            'http://localhost',
-          );
-          const route = `${init?.method ?? 'GET'} ${url.pathname.replace('/api/v1', '')}`;
-          asked.push(route);
-          const found = answers.find(([key]) => isRouteFor(key, route));
-          return Promise.resolve(
-            found
-              ? Response.json(found[1]())
-              : Response.json({ title: 'Unexpected', status: 500, detail: route }, { status: 500 }),
-          );
-        }),
-      );
+      const asked = serveEmpty(widget);
       const { container } = draw(widget, widget.sizes[0]);
       await waitFor(() => {
         expect(screen.queryAllByText('Loading')).toHaveLength(0);
@@ -329,6 +432,48 @@ describe('tile checklist', () => {
       expect(container.textContent.length).toBeGreaterThan(0);
       expect(container.textContent).not.toMatch(/\[object|undefined|TypeError/);
     });
+
+    it.each(['waiting', 'empty', 'down', 'locked'] as const)(
+      '6. can be picked while arranging when it is %s',
+      async (state) => {
+        // What Board gives a tile it arranges: a pick press named for the tile.
+        const arranged: TileFrame = {
+          size: widget.sizes[0],
+          arranging: {
+            drag: {
+              'data-placement': 'tile',
+              'data-arranging': true,
+              onPointerDown: () => undefined,
+              onPointerMove: () => undefined,
+              onPointerUp: () => undefined,
+              onPointerCancel: () => undefined,
+            },
+            controls: (name) => <button type="button" data-pick aria-label={name} />,
+          },
+        };
+        if (state === 'empty') serveEmpty(widget);
+        else if (state === 'waiting')
+          vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise(() => undefined)),
+          );
+        else serve(state);
+        const { container } = draw(widget, widget.sizes[0], { frame: arranged });
+        if (state !== 'waiting') {
+          await waitFor(() => {
+            expect(screen.queryAllByText('Loading')).toHaveLength(0);
+          });
+        }
+        // The tile draws the pick over itself, and nothing in it presses the tile or
+        // lifts a button above the pick (the press rules are off while arranging).
+        const isPickable = container.querySelectorAll('[data-pick]').length > 0;
+        expect(
+          isPickable,
+          `${widget.id} while ${state}: ${isPickable ? 'is pickable: take it off the list' : 'has no pick'}`,
+        ).toBe(!notPickableWhile[state].has(widget.id));
+        expect(container.querySelector('[class*="pressable"], [class*="press_"]')).toBeNull();
+      },
+    );
 
     describe.each(widget.sizes)('size %s', (size) => {
       it('4. draws something when the server is down, and never goes blank', async () => {
