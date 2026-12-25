@@ -4,6 +4,7 @@ import { Callout } from '../base/Callout';
 import { Text } from '../base/Text';
 import { FitList } from '../lists/FitList';
 import { Tile } from '../layout/Tile';
+import { taskSays } from './taskSays';
 import { TickRow } from './TickRow';
 
 interface ListTask {
@@ -30,15 +31,6 @@ interface ListTask {
   The row is not this reader's to change: drawn with the small lock and not pressable.
   */
   isLocked?: boolean;
-}
-
-/**
-What Read to me says for a job row: its name, its stars if it has some, and
-whether it is done. One short sentence.
-*/
-export function taskSays(task: Pick<ListTask, 'title' | 'stars' | 'isDone'>): string {
-  const stars = task.stars ? ` ${String(task.stars)} ${task.stars === 1 ? 'star' : 'stars'}.` : '';
-  return `${task.title}.${stars} ${task.isDone ? 'Done.' : 'Not done yet.'}`;
 }
 
 interface TaskListBlockProperties {

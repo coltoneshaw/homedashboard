@@ -6,7 +6,8 @@ import { DinnerBlock } from '../meals/DinnerBlock';
 import { FacePicker } from '../people/FacePicker';
 import { samplePeople } from '../fixtures/peopleFixtures';
 import { MOST_SAID, ReadingContext } from '../base/readingContext';
-import { TaskListBlock, taskSays } from './TaskListBlock';
+import { TaskListBlock } from './TaskListBlock';
+import { taskSays } from './taskSays';
 
 describe('Read to me on the job rows', () => {
   it.each([
