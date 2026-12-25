@@ -1,0 +1,56 @@
+/*
+The arrange pill: one soft translucent surface with a hairline edge, in the
+bottom right corner just above the dock. Its buttons are normal small ones;
+Done is the only filled one. Each is at least --hit tall, the same press as
+the picked tile's controls, so it grows with the wall.
+*/
+.pill {
+  --hit: var(--wall-float-hit);
+
+  position: fixed;
+  right: var(--mantine-spacing-md);
+  z-index: calc(var(--mantine-z-index-app) + 1);
+  display: flex;
+  gap: calc(var(--mantine-spacing-xs) / 2);
+  align-items: center;
+  padding: calc(var(--mantine-spacing-xs) / 2);
+  border: var(--wall-hairline) solid color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
+  border-radius: var(--wall-round);
+  background: color-mix(in srgb, var(--mantine-color-body) 74%, transparent);
+  backdrop-filter: blur(var(--wall-glass-blur)) saturate(1.4);
+  box-shadow: var(--wall-soft-lift);
+  white-space: nowrap;
+}
+
+@media (min-width: 48em) {
+  .pill {
+    right: var(--mantine-spacing-xl);
+  }
+}
+
+.pill > :global(.mantine-Button-root) {
+  min-width: var(--hit);
+  height: var(--hit);
+  border-width: 0;
+  border-radius: var(--wall-round);
+  box-shadow: none;
+}
+
+/* Done, the one filled button, keeps only a hairline of its edge. */
+.pill > :global(.mantine-Button-root[data-variant='filled']) {
+  border-width: var(--wall-hairline);
+}
+
+/* More's list: the same soft surface, and rows a finger can hit. */
+.menu {
+  min-width: 15em;
+  border: var(--wall-hairline) solid color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
+  background: color-mix(in srgb, var(--mantine-color-body) 94%, transparent);
+  backdrop-filter: blur(var(--wall-glass-blur));
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  min-height: var(--wall-float-hit);
+}

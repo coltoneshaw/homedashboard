@@ -65,12 +65,35 @@ export class ApiError extends Error {
   */
   readonly problemType?: string;
 
-  constructor(status: number, message: string, retryAfterSeconds?: number, problemType?: string) {
+  /**
+  The field a validation error is about, as the server located it:
+  `body.householdName`. A form puts `sentence` under that field.
+  */
+  readonly field?: string;
+
+  /**
+  The sentence alone, without the field it is about: what a form shows under
+  the field. `message` keeps the field in front for a screen that shows one line.
+  */
+  readonly sentence: string;
+
+  constructor(
+    status: number,
+    message: string,
+    {
+      retryAfterSeconds,
+      problemType,
+      field,
+      sentence = message,
+    }: { retryAfterSeconds?: number; problemType?: string; field?: string; sentence?: string } = {},
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.sentence = sentence;
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
     if (problemType !== undefined) this.problemType = problemType;
+    if (field !== undefined) this.field = field;
   }
 }
 
@@ -146,6 +169,27 @@ async function problemTypeOf(response: Response): Promise<string | undefined> {
     return isProblem(body) ? body.type : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/**
+The field a validation error is about and its bare sentence, when the
+server located the first one.
+*/
+async function fieldOf(response: Response): Promise<{ field?: string; sentence?: string }> {
+  try {
+    const body: unknown = await response.json();
+    const errors: unknown = isProblem(body) ? body.errors : undefined;
+    const first: unknown = Array.isArray(errors) ? errors[0] : undefined;
+    // Only words reach a field or a sentence: a number, an object or null from
+    // the body is no location and no message.
+    if (typeof first !== 'object' || first === null) return {};
+    const { location, message } = first as Record<string, unknown>;
+    return typeof location === 'string' && typeof message === 'string'
+      ? { field: location, sentence: message }
+      : {};
+  } catch {
+    return {};
   }
 }
 
@@ -252,6 +296,7 @@ async function send(
   }
   if (!response.ok) {
     const problemType = await problemTypeOf(response.clone());
+    const about = await fieldOf(response.clone());
     const sentence = await problemMessage(response);
     if (sentence === SERVER_SILENT || sentence === REFUSED_SILENT) {
       // The wall's console is read when something goes wrong: the family read the plain
@@ -260,12 +305,12 @@ async function send(
         `${method} ${path.split('?', 1)[0] ?? path} answered ${String(response.status)}`,
       );
     }
-    throw new ApiError(
-      response.status,
-      sentence,
-      secondsToWait(response.headers.get('Retry-After')),
-      problemType,
-    );
+    const retryAfterSeconds = secondsToWait(response.headers.get('Retry-After'));
+    throw new ApiError(response.status, sentence, {
+      ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
+      ...(problemType !== undefined && { problemType }),
+      ...about,
+    });
   }
   return response;
 }

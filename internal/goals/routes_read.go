@@ -30,8 +30,7 @@ func (s *Service) registerReads(api huma.API) {
 		"The types of goal there are", tag, auth.CapWall,
 		kit.Describe("Every type the new-goal form offers, in the order it offers them: the built-in types, then "+
 			"each type a module offers while that module is on, with what a parent picks for it. A type whose goals "+
-			"only parents may see is not listed yet."),
-		kit.SameForEveryone()), s.listGoalTypes)
+			"only parents may see is listed for a parent alone.")), s.listGoalTypes)
 	huma.Register(api, kit.Op("list-goals", http.MethodGet, "/goals",
 		"Goals, scored for today", tag, auth.CapWall,
 		kit.Describe("With no range, every goal live today. With from and to, every goal that is not archived "+
@@ -68,9 +67,8 @@ type goalTypesOutput struct {
 	Body wire.GoalTypeList
 }
 
-// listGoalTypes reads nothing about the reader: the types are the same for
-// everyone (kit.SameForEveryone), so it opens no view of what they may see.
-// An offered type is listed only while its module is on.
+// listGoalTypes answers for its reader: an offered type is listed only while
+// its module is on, and one whose goals only parents may see only to a parent.
 func (s *Service) listGoalTypes(ctx context.Context, _ *struct{}) (*goalTypesOutput, error) {
 	registry, err := s.registry()
 	if err != nil {
@@ -88,10 +86,12 @@ func (s *Service) listGoalTypes(ctx context.Context, _ *struct{}) (*goalTypesOut
 			out.Types = append(out.Types, describeType(*t))
 		}
 	}
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: list goal types: %w", err))
+	}
 	for i := range live {
-		// A goal only parents may see cannot be made yet (newSourceOf), so
-		// the form is not offered one.
-		if live[i].AudienceLocked {
+		if live[i].AudienceLocked && !sight.Parent() {
 			continue
 		}
 		if t, ok := registry.Get(live[i].Key); ok {

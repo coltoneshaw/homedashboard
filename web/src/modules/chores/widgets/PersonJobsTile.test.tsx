@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { person, personList } from '@/test/wireFixtures';
+import { chorePerson, choresBoard, person, personList } from '@/test/wireFixtures';
 import type { TileSize } from '@/shared/ds';
 import { PersonJobsTile } from './PersonJobsTile';
 
@@ -33,5 +33,29 @@ describe('PersonJobsTile', () => {
     expect(await screen.findByRole('heading', { name: 'Alex' })).toBeVisible();
     for (const text of shows) expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     expect(screen.queryAllByRole('checkbox')).toHaveLength(ticks);
+  });
+
+  // Last four weeks: a week with a place says it; one without (a kid's reader) says the stars only.
+  it('draws each past week with its place only when one is sent', async () => {
+    stubApi({
+      ...choresStubs(),
+      'GET /people': family,
+      'GET /chores': () =>
+        choresBoard({
+          people: [
+            chorePerson({
+              personId: 2,
+              weeks: [
+                { weekStart: '2026-12-07', stars: 6, place: 1 },
+                { weekStart: '2026-11-30', stars: 4 },
+              ],
+            }),
+          ],
+        }),
+    });
+    renderUi(<PersonJobsTile settings={{ personId: 2 }} size="2x2" />);
+    expect(await screen.findByText('Last four weeks')).toBeVisible();
+    expect(screen.getByText('6 ★, 1st')).toBeVisible();
+    expect(screen.getByText('4 ★')).toBeVisible();
   });
 });

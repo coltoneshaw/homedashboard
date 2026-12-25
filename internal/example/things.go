@@ -23,14 +23,15 @@ func plantThing(name string) string { return ID + ".plant." + name }
 // after the group it is in. Admin's Visibility page is drawn from this
 // list and the platform keeps the rules; the module reads none. Every read
 // of a plant asks kit.Sees (list and seen), which is what applies them.
-func (s *Service) Things(context.Context) ([]home.Thing, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	names := s.names()
-	things := make([]home.Thing, 0, 1+len(names))
+func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
+	rows, err := listPlants(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("example: things: %w", err)
+	}
+	things := make([]home.Thing, 0, 1+len(rows))
 	things = append(things, home.Thing{ID: plantsThing, Name: "Plants", Open: true})
-	for _, name := range names {
-		things = append(things, home.Thing{ID: plantThing(name), Name: name, Parent: plantsThing, Open: true})
+	for _, r := range rows {
+		things = append(things, home.Thing{ID: plantThing(r.name), Name: r.name, Parent: plantsThing, Open: true})
 	}
 	return things, nil
 }
@@ -51,14 +52,16 @@ func (s *Service) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, err
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	var out []home.Todo
 	for i, p := range plants {
 		if p.OwnerID == 0 || !sight.Can(true, plantThing(p.Name), plantsThing) {
 			continue
 		}
-		done := slices.Contains(s.days[p.Name], q.Date)
+		days, err := wateredDays(ctx, s.deps.DB, p.Name)
+		if err != nil {
+			return nil, fmt.Errorf("example: todos: %w", err)
+		}
+		done := slices.Contains(days, q.Date)
 		if !p.IsDry && !done {
 			continue
 		}
@@ -78,11 +81,12 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if err != nil {
 		return home.TodoChange{}, fmt.Errorf("example: set done: %w", err)
 	}
-	s.mu.Lock()
-	_, found := s.watered[id]
-	owner := s.owners[id]
-	s.mu.Unlock()
-	if !found || !sight.Can(true, plantThing(id), plantsThing) {
+	plant, err := getPlant(ctx, s.deps.DB, id)
+	if err != nil {
+		return home.TodoChange{}, fmt.Errorf("example: set done %q: %w", id, err)
+	}
+	owner := plant.owner
+	if !sight.Can(true, plantThing(id), plantsThing) {
 		return home.TodoChange{}, fmt.Errorf("example: set done %q: %w", id, store.ErrNotFound)
 	}
 	if err := kit.ActFor(ctx, owner); err != nil {
@@ -91,7 +95,7 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if !done {
 		return home.TodoChange{}, kit.Refuse("A watering cannot be taken back.")
 	}
-	if err := s.setWatered(id, s.deps.Clock.Now(), on); err != nil {
+	if err := recordWatering(ctx, s.deps.DB, id, s.deps.Clock.Now(), on); err != nil {
 		return home.TodoChange{}, err
 	}
 	if err := kit.Clear(ctx, s.deps, noticeThirsty, id); err != nil {

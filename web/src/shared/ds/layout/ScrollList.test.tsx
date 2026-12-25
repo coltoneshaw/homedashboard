@@ -67,7 +67,6 @@ const arranging: TileFrame = {
   arranging: {
     drag: { 'data-placement': 'design.thing', 'data-arranging': true },
     controls: () => null,
-    corner: () => null,
   },
 };
 

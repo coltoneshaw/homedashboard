@@ -2904,6 +2904,12 @@ export interface IdlePhoto {
    * URL is where the bytes are. Add ?size=small, medium or large.
    */
   url: string;
+  /**
+   * FocusX and FocusY are where the photo's main face is, as fractions of its width and height, when the photo
+   * service knows. A slot that crops the photo keeps this point in view. Both are set or neither is.
+   */
+  focusX?: number /* float64 */;
+  focusY?: number /* float64 */;
 }
 /**
  * IdleSettings is what a parent sets for the idle wall.

@@ -183,7 +183,8 @@ describe('a board a parent made', () => {
       </Routes>,
       { route: '/start' },
     );
-    expect(await screen.findByRole('button', { name: /Done arranging/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Arrange' })).not.toBeInTheDocument();
     expect(await screen.findByText('no mark')).toBeInTheDocument();
   });
 });
