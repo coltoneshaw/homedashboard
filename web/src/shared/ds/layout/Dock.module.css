@@ -67,7 +67,8 @@ tile's, small enough to sit well inside the band's room below it.
   border-radius: var(--mantine-radius-lg);
   color: var(--mantine-color-text);
 
-  &[aria-current='page'] {
+  &[aria-current='page'],
+  &[aria-pressed='true'] {
     background: var(--mantine-primary-color-filled);
     color: var(--mantine-primary-color-contrast);
   }

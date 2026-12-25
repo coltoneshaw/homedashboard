@@ -155,7 +155,7 @@ func TestKeptItemsAreAddedByTheirOwnModulesAndOnlyWhatSucceededIsTold(t *testing
 	if !slices.Equal(done, []bool{true, false, true, false, false}) {
 		t.Fatalf("results: %+v", got)
 	}
-	if got[0].Message != "milk" || got[2].Message != "Make the bed" || got[3].Message != "Give the item a name." || got[1].Message != "You cannot see or change this." || got[4].Message != "That one cannot be added." {
+	if got[0].Message != "Added milk to the groceries" || got[2].Message != "Added the to-do Make the bed" || got[3].Message != "Give the item a name." || got[1].Message != "You cannot see or change this." || got[4].Message != "That one cannot be added." {
 		t.Errorf("messages: %+v", got)
 	}
 	told := events()

@@ -57,6 +57,20 @@ describe('useGrowing', () => {
     expect(getByTestId('grows').style.getPropertyValue('--grow-rows') || undefined).toBe(rows);
   });
 
+  // Meals at 1440x900: the week's body was 444 in a tile of 444 whose border
+  // left 440 inside. scrollHeight leaves the border out; the rows must hold it.
+  it.each([
+    ['content and border inside two rows take two', 206, '2'],
+    ['content two rows tall takes a third for its border', 208, '3'],
+  ])('%s', (_name, grown, rows) => {
+    content.need = grown;
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => content.need);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => 104);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => 100);
+    const { getByTestId } = render(<Grid onGrown={() => undefined} />);
+    expect(getByTestId('grows').style.getPropertyValue('--grow-rows')).toBe(rows);
+  });
+
   it('measures again when what is in a growing tile changes after the first pass', async () => {
     content.need = 50;
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => content.need);

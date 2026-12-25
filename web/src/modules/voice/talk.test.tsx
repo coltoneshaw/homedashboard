@@ -47,11 +47,17 @@ const AT = '/?sheet=voice.talk&subject=1';
 
 const proposal: VoiceProposal = {
   items: [
-    { kind: 'grocery', summary: 'Add milk to the groceries', fields: { name: 'milk' } },
+    {
+      kind: 'grocery',
+      summary: 'Add milk to the groceries',
+      fields: { name: 'milk' },
+      isSure: true,
+    },
     {
       kind: 'todo',
       summary: 'Feed the dog for Wren',
       fields: { title: 'Feed the dog', personId: '4' },
+      isSure: true,
     },
   ],
   unclear: ['the sky is blue'],
@@ -81,7 +87,10 @@ function show({ onConfirm, results, hearing = proposal }: Served = {}) {
           results: body.items.map((item) => ({
             kind: item.kind,
             isDone: true,
-            message: item.kind === 'grocery' ? 'milk' : 'Feed the dog for Wren',
+            message:
+              item.kind === 'grocery'
+                ? 'Added milk to the groceries'
+                : 'Added the to-do Feed the dog',
           })),
         };
       },
@@ -111,9 +120,40 @@ describe('Talk', () => {
     // Both are ticked; untick the to-do.
     await user.click(await screen.findByRole('checkbox', { name: 'Feed the dog for Wren' }));
     await user.click(screen.getByRole('button', { name: 'Add 1' }));
-    expect(await screen.findByText('milk')).toBeVisible();
+    expect(await screen.findByText('Added milk to the groceries')).toBeVisible();
     expect(confirmed).toEqual([{ items: [{ kind: 'grocery', fields: { name: 'milk' } }] }]);
-    expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Close' }).length).toBeGreaterThan(0);
+  });
+
+  it('offers a guess unticked, keeps the typed sentence above the list, and says how to say it', async () => {
+    const confirmed: VoiceConfirm[] = [];
+    show({
+      onConfirm: (body) => {
+        confirmed.push(body);
+      },
+      hearing: {
+        items: [
+          {
+            kind: 'grocery',
+            summary: 'Add milk to the groceries',
+            fields: { name: 'milk' },
+            isSure: false,
+          },
+        ],
+        unclear: ['what is the weather'],
+      },
+    });
+    const user = await say('milk, what is the weather');
+    const milk = await screen.findByRole('checkbox', { name: 'Add milk to the groceries' });
+    expect(milk).not.toBeChecked();
+    expect(screen.getByText('milk, what is the weather')).toBeVisible();
+    expect(screen.queryByText(/^Try:/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeVisible();
+    await user.click(milk);
+    await user.click(screen.getByRole('button', { name: 'Add 1' }));
+    await waitFor(() => {
+      expect(confirmed).toEqual([{ items: [{ kind: 'grocery', fields: { name: 'milk' } }] }]);
+    });
   });
 
   it('adds nothing until the button is pressed', async () => {
@@ -126,6 +166,11 @@ describe('Talk', () => {
     await say('add milk');
     expect(await screen.findByRole('button', { name: 'Add 2' })).toBeVisible();
     expect(confirmed).toEqual([]);
+  });
+
+  it('shows how to say it in the empty box, not in the answer', async () => {
+    show();
+    expect(await screen.findByPlaceholderText('add milk to the groceries')).toBeVisible();
   });
 
   it('says so when nothing could be placed', async () => {
@@ -154,7 +199,7 @@ describe('Talk', () => {
                 isDone: false,
                 message: 'Only a parent can give a to-do to someone else.',
               }
-            : { kind: item.kind, isDone: true, message: 'milk' },
+            : { kind: item.kind, isDone: true, message: 'Added milk to the groceries' },
         ),
     });
     const user = await say('add milk, remind Wren to feed the dog');
@@ -162,7 +207,7 @@ describe('Talk', () => {
     expect(
       await screen.findByText('Only a parent can give a to-do to someone else.'),
     ).toBeVisible();
-    expect(screen.getByText('milk')).toBeVisible();
+    expect(screen.getByText('Added milk to the groceries')).toBeVisible();
   });
 
   it('keeps nothing once the sheet is closed, and sends nothing when it is closed unfinished', async () => {

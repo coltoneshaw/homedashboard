@@ -123,7 +123,7 @@ func (s *Service) hear(ctx context.Context, in *hearInput) (*hearOutput, error) 
 			out.Unclear = append(out.Unclear, sayOff+" "+it.Summary)
 			continue
 		}
-		out.Items = append(out.Items, wire.VoiceItem{Kind: it.Kind, Summary: it.Summary, Fields: it.Fields})
+		out.Items = append(out.Items, wire.VoiceItem{Kind: it.Kind, Summary: it.Summary, Fields: it.Fields, IsSure: !it.IsGuess})
 	}
 	return &hearOutput{Body: out}, nil
 }
@@ -182,8 +182,17 @@ func (s *Service) addOne(ctx context.Context, byKind map[string]home.Saying, ite
 		s.deps.Bus.Publish(ctx, events.Event{Type: say.Event, Topics: say.Topics})
 	}
 	res.IsDone = true
-	res.Message = summary
+	res.Message = added(item.Kind, summary)
 	return res
+}
+
+// added is the sentence for a thing that was added: what the module said it
+// made, in the house's words for where it went.
+func added(kind, summary string) string {
+	if kind == kindGrocery {
+		return "Added " + summary + " to the groceries"
+	}
+	return "Added the to-do " + summary
 }
 
 // take lets one sentence be placed for a screen, or says how long to wait.

@@ -265,6 +265,11 @@ describe('the module that offers talk', () => {
       all: [talker('a', 'nobody.talk')],
       says: 'The talk sheet "nobody.talk" is not a sheet of its module',
     },
+    {
+      name: "its sheet is another module's",
+      all: [talker('a', 'b.talk'), talker('b')],
+      says: 'The talk sheet "b.talk" is not a sheet of its module',
+    },
   ])('refuses when $name', ({ all, says }) => {
     expect(() => createRegistry(all)).toThrow(says);
   });

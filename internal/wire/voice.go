@@ -15,6 +15,10 @@ type VoiceItem struct {
 	// Fields are what the kind's own endpoint takes, as text. They go back in
 	// the confirm, edited or not.
 	Fields map[string]string `json:"fields" maxProperties:"8"`
+	// IsSure says the sentence asked for this plainly, so the sheet ticks it.
+	// False is a guess, a bare list such as "milk and eggs", offered with its
+	// tick off for one tap to keep.
+	IsSure bool `json:"isSure"`
 }
 
 // VoiceProposal is what Talk made of a sentence. Nothing has been added.

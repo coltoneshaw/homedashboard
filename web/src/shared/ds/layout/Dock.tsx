@@ -361,24 +361,22 @@ export function Dock({
     );
   };
 
+  // Drawn as the page icons are: no ring, the same size, tone and touch target. Read to me is on in
+  // the theme's active color, as the current page is.
   const talk = onTalk ? (
-    <IconButton
-      size="input-lg"
-      kind="quiet"
-      label="Talk to me"
-      icon={IconMicrophone}
-      onClick={onTalk}
-    />
+    <UnstyledButton aria-label="Talk to me" className={pick(classes, 'item')} onClick={onTalk}>
+      <Icon of={IconMicrophone} className={pick(classes, 'icon')} />
+    </UnstyledButton>
   ) : null;
   const read = onToggleReading ? (
-    <IconButton
-      size="input-lg"
-      kind={isReading ? 'primary' : 'quiet'}
-      label="Read to me"
-      icon={IconVolume}
+    <UnstyledButton
+      aria-label="Read to me"
       aria-pressed={isReading}
+      className={pick(classes, 'item')}
       onClick={onToggleReading}
-    />
+    >
+      <Icon of={IconVolume} className={pick(classes, 'icon')} />
+    </UnstyledButton>
   ) : null;
   // More is a tab like the rest: its icon with the word under it, folding with the other tabs' words.
   const moreItem: DockItem = {

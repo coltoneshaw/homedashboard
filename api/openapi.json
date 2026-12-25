@@ -12243,6 +12243,9 @@
             "maxProperties": 8,
             "type": "object"
           },
+          "isSure": {
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "grocery",
@@ -12257,7 +12260,8 @@
         "required": [
           "kind",
           "summary",
-          "fields"
+          "fields",
+          "isSure"
         ],
         "type": "object"
       },

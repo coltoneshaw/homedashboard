@@ -222,15 +222,23 @@ least the shortest a row may be, and otherwise a whole number of them fills it
 and the board scrolls a row at a time. A row is never squeezed under the
 shortest. A board of `fixed` rows keeps them one unit tall unless the room
 needs them a little taller to end on a whole row.
+
+`keep` is a row height already settled (the rows the tiles' own sizes give):
+the rows keep it, and what does not fit in the room scrolls. Rows a growing
+tile takes past its size are added this way, so growing never changes the
+rows' height: otherwise a tile two rows tall can make every row shorter, need
+three, and the rows go back.
 */
 export function rowsFor(
   room: Room,
   sizes: readonly Shape[],
   rows: 'content' | 'fixed' | 'fit',
+  keep = 0,
 ): { height: number; scrolls: boolean; rests: readonly number[]; end: number } {
   const isUnit = rows === 'fixed';
   const places = packPlaces(sizes, room.columns);
   const count = Math.max(0, ...places.map((place) => place.row + place.rows));
+  if (keep > 0) return keptRows(room, places, count, keep);
   const least = isUnit ? Math.max(room.unit, room.least) : room.least;
   const fit = fitRows({
     space: room.space,
@@ -245,6 +253,50 @@ export function rowsFor(
   return shown.count >= count
     ? { height, scrolls: false, rests: [], end: count }
     : { height, scrolls: true, rests: shown.rests, end: shown.end };
+}
+
+/**
+The rows of a board with growing tiles (`shapes`, their grown rows in): as
+rowsFor gives them where the whole board fits the room at rows no shorter
+than the shortest a row may be and that still hold every grown tile at its
+rows (`canHold`), else at the height the tiles' own sizes (`own`) give.
+Growing then never squeezes the rows under the shortest: there a tile two
+rows tall could make every row shorter, need three, and the rows go back, so
+it settled a row too tall.
+*/
+export function grownRows(
+  room: Room,
+  own: readonly Shape[],
+  shapes: readonly Shape[],
+  rows: 'content' | 'fixed' | 'fit',
+  canHold: (height: number) => boolean = () => true,
+): { height: number; scrolls: boolean; rests: readonly number[]; end: number } {
+  const free = rowsFor(room, shapes, rows);
+  return rows !== 'fit' || (!free.scrolls && free.height >= room.least && canHold(free.height))
+    ? free
+    : rowsFor(room, shapes, rows, rowsFor(room, own, rows).height);
+}
+
+/**
+The rows at a height already settled (rowsFor's `keep`): all of them when they
+fit the room, else as many as the room shows at once, resting where no tile is
+cut, or on each tile's top where no rest shows them all whole.
+*/
+function keptRows(
+  room: Room,
+  places: readonly { row: number; rows: number }[],
+  count: number,
+  height: number,
+): { height: number; scrolls: boolean; rests: readonly number[]; end: number } {
+  const shown = rowsShown(height, room);
+  if (shown >= count) return { height, scrolls: false, rests: [], end: count };
+  const clean = restRows(places, count, shown);
+  if (clean) return { height, scrolls: true, ...clean };
+  const last = count - shown;
+  const rests = [...new Set([0, ...places.map((place) => Math.min(place.row, last))])].toSorted(
+    (a, b) => a - b,
+  );
+  return { height, scrolls: true, rests, end: Math.max(count, (rests.at(-1) ?? 0) + shown) };
 }
 
 /**
@@ -599,11 +651,38 @@ export function planBoard({
 }
 
 /**
+How many pages of a plan hold a single tile.
+*/
+function lonePages(room: Room, plan: Plan): number {
+  const { page, count } = pagesOfPlan(room, plan, 'fit');
+  const held = Array.from({ length: count }, (_, at) => page.filter((each) => each === at).length);
+  return held.filter((tiles) => tiles === 1).length;
+}
+
+/**
+The next smaller size a tile offers, never a size kept for a parent and never
+below its floor.
+*/
+function stepDown(offer: Offer | undefined, size: TileSize, floor: number): TileSize | undefined {
+  return offer?.sizes
+    .filter(
+      (each) =>
+        !offer.lastSizes?.includes(each) &&
+        areaOf(each) < areaOf(size) &&
+        tileSpan(each).rows >= floor,
+    )
+    .toSorted((a, b) => areaOf(b) - areaOf(a))[0];
+}
+
+/**
 A tile with a floor (the rows its list needs to show even its first thing,
 by place) that its size does not reach takes the smallest size it offers
-that does, never a last size, where no other tile changes page (so the
-board keeps as many pages, and a tile grown taller never pushes another off
-the screen it was on). Otherwise it stays, and its list shows its count.
+that does, never a last size, in its place: no other tile is reordered. A
+size that keeps every other tile on its page comes first. Else, rather than
+leave a blank tile with a count, it may move itself and the tiles after it
+on, every tile whole, never a tile before it: and where that leaves a page
+of a single tile, the tiles after it step down, the last first, until none
+does. Otherwise it stays, and its list shows its count.
 */
 function withFloors(
   room: Room,
@@ -618,17 +697,45 @@ function withFloors(
     const offer = offers[at];
     if (!size || !offer || tileSpan(size).rows >= floor) continue;
     const before = pagesOfPlan(room, plan, 'fit');
-    const taller = offer.sizes
+    const lone = lonePages(room, plan);
+    const step = plan.order.indexOf(at);
+    const after = plan.order.slice(step + 1);
+    const tries = offer.sizes
       .filter((each) => tileSpan(each).rows >= floor && !offer.lastSizes?.includes(each))
       .toSorted((a, b) => areaOf(a) - areaOf(b))
-      .map((each): Plan => ({ order: plan.order, sizes: plan.sizes.with(at, each) }))
-      .find((tried) => {
-        const after = pagesOfPlan(room, tried, 'fit');
-        return (
-          after.count <= before.count &&
-          after.page.every((page, each) => each === at || page === before.page[each])
-        );
-      });
+      .map((each): Plan => ({ order: plan.order, sizes: plan.sizes.with(at, each) }));
+    const keeps = tries.find((tried) => {
+      const now = pagesOfPlan(room, tried, 'fit');
+      return (
+        now.count <= before.count &&
+        now.page.every((page, each) => each === at || page === before.page[each])
+      );
+    });
+    const isFair = (tried: Plan) =>
+      pagesOfPlan(room, tried, 'fit').page.every(
+        (page, each) =>
+          page >= 0 && (after.includes(each) || each === at || page === before.page[each]),
+      );
+    const movesOn = keeps
+      ? undefined
+      : tries
+          .map((tried) => {
+            // The tiles after it step down, the last first, while a page holds one tile.
+            let next = tried;
+            for (const each of after.toReversed()) {
+              if (lonePages(room, next) <= lone) break;
+              const smaller = stepDown(offers[each], next.sizes[each] ?? '1x1', floors[each] ?? 0);
+              const stepped = smaller && {
+                order: next.order,
+                sizes: next.sizes.with(each, smaller),
+              };
+              // Only a step that leaves fewer pages of one tile is kept.
+              if (stepped && lonePages(room, stepped) < lonePages(room, next)) next = stepped;
+            }
+            return next;
+          })
+          .find((tried) => isFair(tried) && lonePages(room, tried) <= lone);
+    const taller = keeps ?? movesOn;
     if (taller) plan = taller;
   }
   return plan;
