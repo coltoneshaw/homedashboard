@@ -12,6 +12,7 @@ import { Text } from '../base/Text';
 import { Tile } from '../layout/Tile';
 import { TileFrameContext } from '../layout/tileFrame';
 import { TaskListBlock } from '../tasks/TaskListBlock';
+import { TickRow } from '../tasks/TickRow';
 import { FitList } from './FitList';
 import { ListRow } from './ListRow';
 import { RowList } from './RowList';
@@ -82,6 +83,43 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
       </FitList>,
     );
     expect(screen.getByRole('list', { name: 'The list' }).dataset['need']).toBe(need);
+  });
+
+  // With room for no row whole, the first row is shown shortened (its label on
+  // two lines, whole on hover) when that fits, then "+N more"; else the count alone.
+  it.each([
+    {
+      name: 'fits shortened',
+      short: row,
+      shown: ['Plan the birthday surprises'],
+      words: '+2 more',
+    },
+    { name: 'does not fit even shortened', short: 3 * row, shown: [], words: '3 to-dos' },
+  ])('a first row that $name', ({ short, shown, words }) => {
+    layout(row + gap + line);
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    const base = spy.getMockImplementation();
+    spy.mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'listitem') {
+        const height = this.querySelector('[data-line-clamp]') ? short : 3 * row;
+        return { top: 0, bottom: height, height } as DOMRect;
+      }
+      return base ? base.call(this) : ({ top: 0, bottom: 0, height: 0 } as DOMRect);
+    });
+    const todos = ['Plan the birthday surprises', 'Feed the dogs', 'Bins'];
+    renderUi(
+      <FitList label="The list" noun="to-dos" items={todos} keyOf={(todo) => todo}>
+        {(todo) => <TickRow label={todo} isDone={false} onChange={() => undefined} />}
+      </FitList>,
+    );
+    const list = screen.getByRole('list', { name: 'The list' });
+    expect(
+      within(list)
+        .queryAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(shown);
+    expect(screen.getByText(words)).toBeVisible();
+    if (shown.length > 0) expect(screen.getByTitle(todos[0] ?? '')).toBeVisible();
   });
 
   // Cards two across: a whole line of cards is kept, a line is given up for "+N more".

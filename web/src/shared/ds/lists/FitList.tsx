@@ -1,11 +1,13 @@
 import { Box } from '@mantine/core';
+import { useMergedRef } from '@mantine/hooks';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import { MoreLine } from '../layout/MoreLine';
 import fit from '../layout/fit.module.css';
 import { useFitting } from '../layout/useFitting';
 import { useFloor } from '../layout/useFloor';
-import { InListItem } from './inListItem';
+import { InListItem, IsRowShort } from './inListItem';
 import classes from './FitList.module.css';
 
 interface FitListProperties<Item> {
@@ -56,6 +58,26 @@ interface FitListProperties<Item> {
 }
 
 /**
+With room for no row whole, whether the first row fits shortened (its label
+on two lines): tried once for what is drawn, kept while it fits, and given up
+for the count alone when it does not.
+*/
+function useShortFirst(signature: string, isEmpty: boolean) {
+  const shortBox = useRef<HTMLDivElement>(null);
+  const [tried, setTried] = useState<{ signature: string; fits?: boolean }>({ signature });
+  const state = tried.signature === signature ? tried : { signature };
+  const isTrying = isEmpty && state.fits === undefined;
+  useLayoutEffect(() => {
+    const box = shortBox.current;
+    const first = box?.firstElementChild;
+    if (!isTrying || !box || !first) return;
+    const bottom = first.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
+    setTried({ signature, fits: box.clientHeight > 0 && bottom <= box.clientHeight + 1 });
+  }, [isTrying, signature]);
+  return { shortBox, isShort: isEmpty && state.fits !== false };
+}
+
+/**
 A list in a tile. It takes the room the tile has left, draws only the rows
 that fit whole, and ends with "+N more" when it left any out, so no row is
 ever cut at the tile's foot and nothing is left out without a word. It never
@@ -79,13 +101,18 @@ export function FitList<Item>({
 }: FitListProperties<Item>) {
   const keys = items.map((item) => keyOf(item)).join('|');
   const { ref, shown } = useFitting<HTMLDivElement>(1, `${keys}#${signature}`, true, true);
-  const count = shown ?? items.length;
+  const { shortBox, isShort } = useShortFirst(
+    `${keys}#${signature}`,
+    shown === 0 && items.length > 0,
+  );
+  const lists = useMergedRef(ref, shortBox);
+  const count = isShort ? 1 : (shown ?? items.length);
   const hasLine = count < items.length;
   useFloor(ref, shown === null, `${keys}#${signature}`);
   return (
     <Box className={pick(classes, 'list')}>
       <Box
-        ref={ref}
+        ref={lists}
         role="list"
         aria-label={label}
         className={`${pick(fit, 'room')} ${pick(classes, isCards ? 'cards' : 'rows')}`}
@@ -98,7 +125,9 @@ export function FitList<Item>({
       >
         {items.slice(0, count).map((item) => (
           <Box key={keyOf(item)} role="listitem" miw={0}>
-            <InListItem value>{children(item)}</InListItem>
+            <InListItem value>
+              <IsRowShort value={isShort}>{children(item)}</IsRowShort>
+            </InListItem>
           </Box>
         ))}
       </Box>
