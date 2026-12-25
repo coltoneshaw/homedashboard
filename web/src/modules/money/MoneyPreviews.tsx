@@ -5,6 +5,7 @@ import { qk } from '@/lib/queryKeys';
 import type {
   MoneyBudget,
   MoneyCategory,
+  MoneyAccounts,
   MoneyComing,
   MoneyKid,
   MoneyMonth,
@@ -27,6 +28,7 @@ import { FlowTile } from './FlowTile';
 import { ComingTile, WaitingTile } from './LedgerTiles';
 import { BudgetTile } from './LimitsTile';
 import { YearMarks } from './MoneyTiles';
+import { AccountsTile } from './AccountsTile';
 import { SavingsTile } from './SavingsTile';
 import { SpendCalendarTile, WentTile } from './SpendTiles';
 import { BudgetUsedTile, DaysLeftTile } from './UsedTiles';
@@ -194,6 +196,22 @@ const sampleComing: MoneyComing = {
   ],
 };
 
+const sampleAccounts: MoneyAccounts = {
+  isMoreForParents: false,
+  accounts: [
+    { name: 'Checking', kind: 'checking', isOwed: false, onBudget: true, balanceCents: 482_000 },
+    { name: 'Savings', kind: 'savings', isOwed: false, onBudget: true, balanceCents: 910_000 },
+    { name: 'Travel fund', kind: 'savings', isOwed: false, onBudget: false, balanceCents: 160_000 },
+    {
+      name: 'Credit card',
+      kind: 'credit_card',
+      isOwed: true,
+      onBudget: true,
+      balanceCents: 64_000,
+    },
+  ],
+};
+
 function Sampled({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const own = new QueryClient({
@@ -205,6 +223,7 @@ function Sampled({ children }: { children: ReactNode }) {
     own.setQueryData(moneyKeys.sub('budget'), sampleBudget);
     own.setQueryData(moneyKeys.sub('review'), sampleReview);
     own.setQueryData(moneyKeys.sub('coming'), sampleComing);
+    own.setQueryData(moneyKeys.sub('accounts'), sampleAccounts);
     // The gallery reads with nobody signed in and no board owner.
     own.setQueryData(kidMoneyKey(0, 0), sampleKid);
     own.setQueryData(qk.people.list(), { people: [] });
@@ -291,6 +310,14 @@ export function WentPreview() {
   return (
     <Sampled>
       <WentTile settings={undefined} size={size} />
+    </Sampled>
+  );
+}
+export function AccountsPreview() {
+  const size = useSize();
+  return (
+    <Sampled>
+      <AccountsTile settings={undefined} size={size} />
     </Sampled>
   );
 }

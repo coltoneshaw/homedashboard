@@ -17,6 +17,7 @@ import {
   KidLastPreview,
   KidSpendingPreview,
   KidStreakPreview,
+  AccountsPreview,
   SavingsPreview,
   SpendCalendarPreview,
   WaitingPreview,
@@ -25,6 +26,7 @@ import {
 } from './MoneyPreviews';
 import { YearSoFarTile } from './MoneyTiles';
 import type { YearSettings } from './MoneyTiles';
+import { AccountsTile } from './AccountsTile';
 import { SavingsTile } from './SavingsTile';
 import { SpendCalendarTile, WentTile } from './SpendTiles';
 import { BudgetUsedTile, DaysLeftTile } from './UsedTiles';
@@ -155,6 +157,20 @@ export const savingsWidget = defineWidget({
   emptyState: nothingSpent,
   Preview: SavingsPreview,
   Component: SavingsTile,
+});
+
+export const accountsWidget = defineWidget({
+  id: 'money.accounts',
+  isParentsOnly: true,
+  needs: BUDGET,
+  name: 'Accounts',
+  sizes: ['2x2', '2x1'],
+  parse: noSettings,
+  emptyState: {
+    'GET /money/accounts': () => ({ accounts: [], isMoreForParents: false }),
+  },
+  Preview: AccountsPreview,
+  Component: AccountsTile,
 });
 
 export const flowWidget = defineWidget({

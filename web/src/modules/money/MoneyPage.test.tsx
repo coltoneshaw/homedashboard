@@ -47,7 +47,7 @@ describe('MoneyPage', () => {
       'money.savings:2x1',
       'money.flow:2x1',
       'money.coming:2x1',
-      'money.waiting:2x1',
+      'money.accounts:2x1',
     ]);
   });
 

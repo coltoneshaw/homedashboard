@@ -12,6 +12,7 @@ import type {
   HouseScene,
   HouseSpeaker,
   HouseThing,
+  MoneyAccounts,
   MoneyComing,
   MoneyReview,
   Film,
@@ -1834,6 +1835,40 @@ export function moneyReview(overrides: Partial<MoneyReview> = {}): MoneyReview {
 /**
 Two weeks ahead: a bill, then a pay day.
 */
+export function moneyAccounts(overrides: Partial<MoneyAccounts> = {}): MoneyAccounts {
+  return {
+    isMoreForParents: false,
+    accounts: [
+      { name: 'Checking', kind: 'checking', isOwed: false, onBudget: true, balanceCents: 500_000 },
+      { name: 'Savings', kind: 'savings', isOwed: false, onBudget: true, balanceCents: 900_000 },
+      {
+        name: 'Credit card',
+        kind: 'credit_card',
+        isOwed: true,
+        onBudget: true,
+        balanceCents: 64_000,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/**
+The same accounts as a reader who is not a parent gets them: no balance, and a flag that more is kept.
+*/
+export function moneyAccountsHidden(): MoneyAccounts {
+  const full = moneyAccounts();
+  return {
+    isMoreForParents: true,
+    accounts: full.accounts.map((account) => ({
+      name: account.name,
+      kind: account.kind,
+      isOwed: account.isOwed,
+      onBudget: account.onBudget,
+    })),
+  };
+}
+
 export function moneyComing(overrides: Partial<MoneyComing> = {}): MoneyComing {
   return {
     until: '2026-12-27',

@@ -332,3 +332,29 @@ outer box and styles the grid inside it.
 .flowFrame[data-short] [data-full] {
   display: none;
 }
+
+/* Accounts: one slice per account, each as wide as its share. */
+.accountBar {
+  display: flex;
+  gap: calc(var(--mantine-spacing-xs) * 0.25);
+  height: calc(var(--mantine-spacing-xs) * 2.5);
+  border-radius: var(--mantine-spacing-xs);
+  overflow: hidden;
+  width: 100%;
+}
+
+.accountSlice {
+  flex-basis: 0;
+  min-width: calc(var(--mantine-spacing-xs) * 0.25);
+}
+
+.accountDot {
+  flex: none;
+  width: var(--mantine-spacing-md);
+  height: var(--mantine-spacing-md);
+  border-radius: 50%;
+}
+
+.accountRow {
+  min-width: 0;
+}
