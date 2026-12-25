@@ -51,8 +51,8 @@ jobs:
           curl -sI http://localhost/ | head -1 | grep -E " 30[18]"
       - name: A write from the https address passes the origin check, another origin does not
         run: |
-          ok=$(curl -s --cacert root.crt -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{}' https://localhost/api/v1/session)
-          bad=$(curl -s --cacert root.crt -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://other.example' -H 'Content-Type: application/json' -d '{}' https://localhost/api/v1/session)
+          ok=$(curl -s --cacert root.crt -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{}' https://localhost/api/v1/session/claim)
+          bad=$(curl -s --cacert root.crt -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://other.example' -H 'Content-Type: application/json' -d '{}' https://localhost/api/v1/session/claim)
           echo "same=$ok other=$bad"; [ "$ok" != "$bad" ]
       - name: The address the app records, through Caddy and directly, with a forged X-Forwarded-For
         run: |
@@ -64,8 +64,8 @@ jobs:
           sleep 1
           docker compose -f deploy/compose.yml --profile https exec -T db psql -U homedashboard -d homedashboard -tAc "select ip from log_entries where request_id='$id'"
           SH
-          via=$(sh ip.sh https://localhost/api/v1/session --cacert root.crt)
-          direct=$(sh ip.sh http://127.0.0.1:8080/api/v1/session)
+          via=$(sh ip.sh https://localhost/api/v1/session/claim --cacert root.crt)
+          direct=$(sh ip.sh http://127.0.0.1:8080/api/v1/session/claim)
           echo "through Caddy=$via directly=$direct"
           [ -n "$via" ] && [ -n "$direct" ]
           [ "$via" != "203.0.113.7" ] && [ "$via" != "172.31.240.10" ]
@@ -73,14 +73,14 @@ jobs:
           # The direct peer is outside the trust, so the app says so once.
           n=$(docker compose -f deploy/compose.yml logs app | grep -c "X-Forwarded-For came from a peer outside" || true)
           echo "said $n time(s)"; [ "$n" = 1 ]
-          sh ip.sh http://127.0.0.1:8080/api/v1/session >/dev/null
+          sh ip.sh http://127.0.0.1:8080/api/v1/session/claim >/dev/null
           n=$(docker compose -f deploy/compose.yml logs app | grep -c "X-Forwarded-For came from a peer outside" || true)
           [ "$n" = 1 ]
       - name: With the trust unset the header is ignored and every client is the proxy
         run: |
           AUTH_TRUSTED_PROXIES= docker compose -f deploy/compose.yml --profile https up -d --wait app
           for i in $(seq 1 30); do curl -sf --cacert root.crt https://localhost/api/v1/health -o /dev/null && break; sleep 2; done
-          via=$(sh ip.sh https://localhost/api/v1/session --cacert root.crt)
+          via=$(sh ip.sh https://localhost/api/v1/session/claim --cacert root.crt)
           echo "through Caddy, trust unset=$via"; [ "$via" = "172.31.240.10" ]
           n=$(docker compose -f deploy/compose.yml logs app | grep -c "X-Forwarded-For came from a peer outside" || true)
           echo "said $n time(s)"; [ "$n" = 1 ]
