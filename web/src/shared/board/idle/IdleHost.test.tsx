@@ -1,10 +1,10 @@
 import { QueryClient } from '@tanstack/react-query';
-import { qk } from '@/lib/queryKeys';
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { qk } from '@/lib/queryKeys';
 import type { Notice } from '@/lib/wire';
 import { Button } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
@@ -288,9 +288,11 @@ describe('the idle wall', () => {
     let isHere = true;
     stubApi({
       'GET /session': () =>
-        isHere
-          ? session({ kind: 'pin', personId: 1, idleSeconds: IDLE })
-          : session({ kind: 'device', canAdmin: false, idleSeconds: IDLE }),
+        session(
+          isHere
+            ? { kind: 'pin', personId: 1, idleSeconds: IDLE }
+            : { kind: 'device', canAdmin: false, idleSeconds: IDLE },
+        ),
       'GET /notices': () => ({ notices: [] }),
     });
     // The pictures are not ready, so the screen waits unseen.
