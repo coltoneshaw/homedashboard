@@ -116,6 +116,19 @@ describe("a person's card", () => {
     for (const words of builtIn) expect(screen.queryByText(words)).not.toBeInTheDocument();
   });
 
+  it('holds its place, never nothing, while the family is on its way', async () => {
+    renderModule(host, {
+      at: '/wide',
+      beside: [meModule],
+      who: 'wall',
+      api: {
+        'GET /people': () => new Promise<never>(() => undefined),
+        'GET /todos': () => todoList({ items: [] }),
+      },
+    });
+    expect(await screen.findByText('Loading the family')).toBeInTheDocument();
+  });
+
   it('draws no card for someone the server does not list', async () => {
     render('/stranger', []);
     await screen.findByRole('heading', { name: 'Cards' });

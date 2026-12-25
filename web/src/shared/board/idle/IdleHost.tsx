@@ -72,18 +72,19 @@ export function IdleHost() {
   };
 
   const isShown = isIdle && waits > 0;
-  // A wall wakes on Today: it goes there as the photos come up, so the page
-  // under them is Today, drawn and ready, when they lift.
-  const isWall = session?.deviceKind === 'wall';
-  useEffect(() => {
-    if (isShown && isWall && pathname !== '/today') void navigate('/today');
-  }, [isShown, isWall, pathname, navigate]);
   if (!isShown && isSigningOut) setIsSigningOut(false);
   const album = useIdleAlbum(isShown);
   // Whether the idle screen has come on yet, or still waits unseen for its
   // pictures.
   const [isRevealed, setIsRevealed] = useState(false);
   if (!isShown && isRevealed) setIsRevealed(false);
+  // A wall wakes on Today: it goes there once the photos cover the screen, so the page
+  // under them is Today, drawn and ready, when they lift, and it never changes under a
+  // screen that still shows the wall.
+  const isWall = session?.deviceKind === 'wall';
+  useEffect(() => {
+    if (isShown && isRevealed && isWall && pathname !== '/today') void navigate('/today');
+  }, [isShown, isRevealed, isWall, pathname, navigate]);
   // The collage that is lifting away after a wake, drawn for its last moment.
   const [isLeaving, setIsLeaving] = useState(false);
   const [wasShown, setWasShown] = useState(isShown);

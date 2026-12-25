@@ -115,6 +115,13 @@ interface WidgetSpec<Settings> {
   */
   useChoices?: () => readonly WidgetChoice[];
   /**
+  For a widget with `useChoices` whose choices come from an answer that is not
+  in yet (the family): it is drawn while there are none, and says itself that it
+  is waiting or has failed, instead of the board leaving the tile off until the
+  answer comes. With choices, one that is not among them is still left off.
+  */
+  isDrawnWhileChoosing?: boolean;
+  /**
   It can go on one board as many times as a parent likes, each tile with
   its own settings: a note, a countdown. Each one added gets an id of its
   own. Not for a widget with `useChoices`, whose tiles are named by what
@@ -274,6 +281,7 @@ export interface Widget {
   needs: readonly string[];
   notices: readonly string[];
   useChoices: () => readonly WidgetChoice[];
+  isDrawnWhileChoosing: boolean;
   /**
   What one tile reads on its first draw, for fetching a board before it is
   opened. Empty for a widget that reads nothing or says nothing.
@@ -317,6 +325,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     needs: spec.needs ?? [],
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),
+    isDrawnWhileChoosing: spec.isDrawnWhileChoosing ?? false,
     readsFor: (placement, now) => spec.reads?.(parse(placement.settings), now) ?? [],
     render: (placement) =>
       createElement(Component, { settings: parse(placement.settings), size: placement.size }),

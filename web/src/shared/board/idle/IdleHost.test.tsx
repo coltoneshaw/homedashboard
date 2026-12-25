@@ -365,6 +365,16 @@ describe('waking', () => {
     expect(screen.getByText(page)).toBeInTheDocument();
   });
 
+  it('a wall stays on its page while the photos are not ready: Today only once they cover the screen', async () => {
+    serve({ deviceKind: 'wall' });
+    renderUi(<Pages />, { route: '/elsewhere' });
+    album.current = { kind: 'loading' };
+    await goIdle();
+    await wait(motion.wakeMs + 50);
+    expect(screen.getByText('Elsewhere')).toBeInTheDocument();
+    expect(screen.queryByText('Today pressed 0')).toBeNull();
+  });
+
   it('a wall woken on Today keeps the page it was showing: nothing is drawn again', async () => {
     serve({ deviceKind: 'wall' });
     renderUi(<Pages />, { route: '/today' });
