@@ -333,6 +333,6 @@ describe('a family tile is filled unless its widget asks to be light', () => {
     );
     expect(variants).toEqual(variant === undefined ? [] : [variant]);
     const heading = screen.getByRole('heading', { name: 'Family tile' });
-    expect(heading.querySelector('[aria-hidden]') !== null).toBe(hasDot);
+    expect(heading.hasAttribute('data-dot')).toBe(hasDot);
   });
 });

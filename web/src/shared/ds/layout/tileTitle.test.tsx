@@ -77,4 +77,65 @@ describe('a tile title', () => {
       screen.getByRole('button', { name: 'Open Dinners this week full screen' }),
     ).toBeVisible();
   });
+
+  // On a board a row is room a list needs: the controls stay beside the label,
+  // which shows the whole words that fit and an ellipsis, never a word cut, and
+  // keeps its whole words as its name and on hover.
+  it.each([
+    { lines: 2, clamped: false },
+    { lines: 3, clamped: true },
+  ])('on a board, needing $lines lines, is clamped: $clamped', ({ lines, clamped }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    // The whole label needs `lines`; with an ellipsis, 'Dinners this…' needs
+    // the same and 'Dinners…' one line.
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.textContent === 'M' || this.textContent === 'Dinners…' ? 20 : lines * 20;
+    });
+    renderUi(
+      <div data-board="">
+        <Tile label="Dinners this week" onOpen={() => undefined}>
+          <p>Inside</p>
+        </Tile>
+      </div>,
+    );
+    const title = screen.getByRole('heading', { name: 'Dinners this week' });
+    expect(title.style.flex).toBe('1 1 0px');
+    expect(title.dataset['clamped'] !== undefined).toBe(clamped);
+    expect(title).toHaveTextContent(clamped ? 'Dinners…' : 'Dinners this week');
+    if (clamped) expect(title).toHaveAttribute('title', 'Dinners this week');
+    else expect(title).not.toHaveAttribute('title');
+    expect(
+      screen.getByRole('button', { name: 'Open Dinners this week full screen' }),
+    ).toBeVisible();
+  });
+
+  // A light family tile keeps its dot, and the label fits the same two lines
+  // beside the controls: the dot is the label's padding, not one of its words.
+  it('a light family tile on a board keeps its dot and its clamped label', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.textContent === 'M' || this.textContent === 'Dinners…' ? 20 : 60;
+    });
+    renderUi(
+      <div data-board="">
+        <Tile label="Dinners this week" hasFamilyDot onOpen={() => undefined}>
+          <p>Inside</p>
+        </Tile>
+      </div>,
+    );
+    const title = screen.getByRole('heading', { name: 'Dinners this week' });
+    expect(title).toHaveAttribute('data-dot');
+    expect(title).toHaveAttribute('data-clamped');
+    expect(title).toHaveTextContent('Dinners…');
+    expect(title.querySelector('span')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Open Dinners this week full screen' }),
+    ).toBeVisible();
+  });
 });

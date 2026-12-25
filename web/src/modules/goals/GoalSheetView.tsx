@@ -18,6 +18,7 @@ import { shouldShowGoalEdits } from './parts/goalEdits';
 import { trackOrBare } from './parts/trackOf';
 import { counted, inUnits } from './oneGoal/goalFacts';
 import { YearSection } from './oneGoal/YearSection';
+import { FollowerActions } from './oneGoal/FollowerActions';
 import { SkipsTile } from './skips/SkipsTile';
 
 /**
@@ -149,6 +150,12 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                       />
                     }
                     year={<YearSection seriesId={goal.seriesId} />}
+                    sourceActions={
+                      <FollowerActions
+                        goal={goal}
+                        isManaged={shouldShowGoalEdits(goal.can, isShowingParentButtons)}
+                      />
+                    }
                     log={<LogButton goal={goal} track={track} />}
                     goal={{
                       goal,
