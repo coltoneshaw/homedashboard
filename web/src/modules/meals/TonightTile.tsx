@@ -57,6 +57,7 @@ export function TonightTile() {
           return (
             <DinnerBlock
               title={dinner.title}
+              says={`Dinner tonight is ${dinner.title}.${dinner.cook ? ` ${dinner.cook.name} is cooking.` : ''}`}
               {...(dinner.photo ? { photo: { src: dinner.photo, alt: '' } } : {})}
               {...(minutes ? { facts: [minutes] } : {})}
               {...(dinner.cook ? { cook: dinner.cook } : {})}

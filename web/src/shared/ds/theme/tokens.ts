@@ -254,6 +254,11 @@ How wide a form's repeated row is before its fields go two across and then all a
 on the row itself (a container), not the screen: a row in a narrow column stays one field wide.
 */
 export const formRowWide = { two: '24rem', all: '40rem' } as const;
+/**
+The most a note under a reading word may be wide (the server's sentence when a tap fails), so it
+wraps in a narrow tile and a phone instead of running off the screen.
+*/
+export const readingNoteWide = '16rem';
 export const focusRingPx = 3;
 export const shadowPx = { sm: 3, md: 6 } as const;
 

@@ -110,3 +110,48 @@ export function play(kind: 'chime' | 'alarm') {
     osc.stop(at + gap);
   }
 }
+
+/**
+A sound that is playing: stop it, or wait for it to end (it ends on its own or when stopped).
+*/
+export interface Playing {
+  stop: () => void;
+  ended: Promise<void>;
+}
+
+/**
+Plays recorded sound (a WAV the server made) through the same shared context as the tones, never
+through an audio element on a blob: the page's security policy has no media source, so a blob
+URL is blocked, and the decoded buffer needs no change to it. A tap that calls this is also the
+unlock, so the first press both unlocks and speaks. Gives nothing when this browser has no sound
+or the bytes do not decode.
+*/
+export async function playBytes(blob: Blob): Promise<Playing | undefined> {
+  unlockAudio();
+  const { context } = state;
+  if (context === undefined) return undefined;
+  try {
+    const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+    const source = context.createBufferSource();
+    source.buffer = decoded;
+    source.connect(context.destination);
+    const ended = new Promise<void>((done) => {
+      source.addEventListener('ended', () => {
+        done();
+      });
+    });
+    source.start();
+    return {
+      stop: () => {
+        try {
+          source.stop();
+        } catch {
+          // Already ended: nothing to stop.
+        }
+      },
+      ended,
+    };
+  } catch {
+    return undefined;
+  }
+}

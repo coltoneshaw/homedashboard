@@ -9,7 +9,6 @@ import {
   FittedSizeContext,
   Notice,
   Tile,
-  TileFrameContext,
   TileGrid,
   pick,
   tileSpan,
@@ -30,6 +29,7 @@ import type { BoardSubject, Frame, TileBox } from './frame';
 import { fitOffers } from './fitOffers';
 import { useRegistry } from './registry';
 import { isOn, scheduleWords, shownAt } from './schedule';
+import { PlacedTile } from './PlacedTile';
 import { ScheduleDialog } from './ScheduleDialog';
 import { TileNames } from './TileNames';
 import { TileEditor } from './TileEditor';
@@ -179,7 +179,9 @@ function Slot({
   };
   return (
     <FrameContext value={frame}>
-      <TileFrameContext value={place}>{widget.render(placement)}</TileFrameContext>
+      <PlacedTile isArranging={frame.isArranging} place={place} name={widget.name}>
+        {widget.render(placement)}
+      </PlacedTile>
     </FrameContext>
   );
 }

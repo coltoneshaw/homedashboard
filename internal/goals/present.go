@@ -958,6 +958,9 @@ func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
 	if g.offer != nil {
 		out.Hand = g.offer.Hand
 	}
+	if src.Hand == home.GoalHandBeside {
+		out.Hand = home.GoalHandBeside
+	}
 	if src.LastReadAt != nil {
 		out.LastReadAt = kit.Ptr(src.LastReadAt.UTC().Format(time.RFC3339))
 	}

@@ -669,6 +669,7 @@ func (r *Registry) connect() {
 			}
 		}
 	}
+	src.ModuleOn = r.Enabled
 	*r.deps.Src = src
 }
 

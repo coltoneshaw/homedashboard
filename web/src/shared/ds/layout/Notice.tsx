@@ -6,6 +6,7 @@ import {
   IconMoodSmile,
   IconPlugConnectedX,
 } from '@tabler/icons-react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from '../base/Icon';
 import { Panel } from '../base/Panel';
@@ -48,13 +49,7 @@ What a block shows when it has nothing to show. Always says why in plain
 words; an error is never a blank space.
 */
 export function Notice({ kind, title, detail, action }: NoticeProperties) {
-  if (kind === 'waiting') {
-    return (
-      <Box role="status" h="100%" mih="100%">
-        <VisuallyHidden>{title}</VisuallyHidden>
-      </Box>
-    );
-  }
+  if (kind === 'waiting') return <Waiting title={title} />;
   return (
     <Panel kind="dashed" p="xl" role={kind === 'error' ? 'alert' : 'status'}>
       <Stack gap="xs" align="center" ta="center">
@@ -64,5 +59,36 @@ export function Notice({ kind, title, detail, action }: NoticeProperties) {
         {action}
       </Stack>
     </Panel>
+  );
+}
+
+/**
+How long a waiting tile stays quiet before it says it is loading.
+*/
+export const WAITING_SAYS_LOADING_MS = 1000;
+
+/**
+A waiting tile: an empty space of the tile's size, which says "Loading" once
+the wait is longer than a blink.
+*/
+function Waiting({ title }: { title: string }) {
+  const [isLong, setIsLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsLong(true);
+    }, WAITING_SAYS_LOADING_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  return (
+    <Box role="status" h="100%" mih="100%">
+      <VisuallyHidden>{title}</VisuallyHidden>
+      {isLong ? (
+        <Text tone="quiet" ta="center" pt="lg">
+          Loading
+        </Text>
+      ) : null}
+    </Box>
   );
 }

@@ -53,3 +53,14 @@ export interface TileFrame {
 }
 
 export const TileFrameContext = createContext<TileFrame | undefined>(undefined);
+
+/**
+How a Tile tells the board's place it has been drawn: called when the Tile
+mounts, it returns what to call when the Tile goes. Only given while the board
+is being arranged, where a place whose widget draws no Tile (it is waiting, has
+failed, is locked or has nothing to show) is given a plain one so it can still
+be picked. Unlike the frame, it reaches a Tile drawn anywhere under the place.
+*/
+export type TileClaim = () => () => void;
+
+export const TileClaimContext = createContext<TileClaim | undefined>(undefined);
