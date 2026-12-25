@@ -1,27 +1,67 @@
 .dome {
+  position: relative;
   display: grid;
   place-items: center;
   width: min(14rem, 60vw);
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--mantine-color-default-hover);
+  margin-block: 1rem 0.5rem;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.track {
+  stroke: color-mix(in srgb, var(--mantine-color-coral-filled, var(--mantine-color-orange-filled)) 28%, transparent);
+}
+
+.close {
+  stroke: var(--mantine-color-coral-filled, var(--mantine-color-orange-filled));
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: close 15s linear forwards;
+}
+
+@keyframes close {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .swell {
-  width: 60%;
+  display: grid;
+  place-items: center;
+  width: 70%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--mantine-primary-color-filled);
-  opacity: 0.85;
+  background: var(--mantine-color-coral-filled, var(--mantine-color-orange-filled));
+  color: var(--mantine-color-coral-filled-color, var(--mantine-color-white));
   transition: transform 80ms linear;
 }
 
+.swell svg {
+  width: 58%;
+  height: 58%;
+}
+
 .dome[data-on='false'] .swell {
-  opacity: 0.4;
+  opacity: 0.5;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .swell {
     transition: none;
+  }
+
+  .close {
+    animation: none;
+    stroke-dashoffset: 70;
   }
 }

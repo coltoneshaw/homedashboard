@@ -657,8 +657,8 @@ describe('Dock voice buttons and More', () => {
         onToggleReading={vi.fn()}
       />,
     );
-    // Icons only: no words on the buttons.
-    expect(screen.getByRole('button', { name: 'Talk to me' })).toHaveTextContent('');
+    // Read to me has no words on its button.
+    expect(screen.getByRole('button', { name: 'Talk to me' })).toHaveTextContent('Talk');
     expect(screen.getByRole('button', { name: 'Read to me' })).toHaveTextContent('');
   });
 

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Box, Group, Stack } from '@mantine/core';
+import { IconCheck, IconMicrophone } from '@tabler/icons-react';
 import { ApiError } from '@/lib/api';
 import type { VoiceHeard } from '@/lib/wire';
 import type { SheetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
-import { Badge, Button, Callout, Dialog, PersonAvatar, Text, TickRow } from '@/shared/ds';
+import { Badge, Button, Callout, Dialog, Icon, PersonAvatar, Text, TickRow } from '@/shared/ds';
 import classes from './MicSheet.module.css';
 import { listenOnce } from './listenOnce';
 import { toWav } from './wav';
@@ -19,14 +20,38 @@ function sentence(error: unknown): string {
   return 'Talk could not listen.';
 }
 
+const LONGEST_SECONDS = 15;
+
+// Counts down while mounted; it mounts when listening starts.
+function SecondsLeft() {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const tick = setInterval(() => {
+      setElapsed((seconds) => seconds + 1);
+    }, 1000);
+    return () => {
+      clearInterval(tick);
+    };
+  }, []);
+  const left = Math.max(LONGEST_SECONDS - elapsed, 1);
+  return <Text tone="quiet">{left === 1 ? '1 second left' : `${String(left)} seconds left`}</Text>;
+}
+
 /**
-The dome: it swells with the voice while the microphone is open.
+The dome: a microphone in a disc that swells with the voice, and a ring around it that closes over the
+longest a sentence may take.
 */
 function Dome({ level, isOn }: { level: number; isOn: boolean }) {
-  const swell = isOn ? 1 + Math.min(level * 6, 0.5) : 1;
+  const swell = isOn ? 1 + Math.min(level * 4, 0.06) : 1;
   return (
     <Box className={classes.dome} data-on={isOn} aria-hidden>
-      <Box className={classes.swell} style={{ transform: `scale(${String(swell)})` }} />
+      <svg className={classes.ring} viewBox="0 0 100 100">
+        <circle className={classes.track} cx="50" cy="50" r="48" />
+        {isOn ? <circle className={classes.close} cx="50" cy="50" r="48" pathLength="100" /> : null}
+      </svg>
+      <Box className={classes.swell} style={{ transform: `scale(${String(swell)})` }}>
+        <Icon of={IconMicrophone} size="xl" />
+      </Box>
     </Box>
   );
 }
@@ -85,9 +110,16 @@ function Mic({ onClose }: { onClose: () => void }) {
   if (results) {
     return (
       <Stack gap="md" w="100%">
+        <Group gap="sm" wrap="nowrap">
+          <Icon of={IconCheck} size="xl" tone="active" />
+          <Text size="xl" kind="strong">
+            {`Added ${String(results.filter((result) => result.isDone).length)}`}
+          </Text>
+        </Group>
         <Stack gap="xs" role="list">
           {results.map((result, index) => (
             <Text
+              size="lg"
               key={`${result.message}-${String(index)}`}
               role="listitem"
               tone={result.isDone ? 'plain' : 'attention'}
@@ -96,7 +128,7 @@ function Mic({ onClose }: { onClose: () => void }) {
             </Text>
           ))}
         </Stack>
-        <Button onClick={onClose}>Close</Button>
+        <Button size="lg" onClick={onClose}>Close</Button>
       </Stack>
     );
   }
@@ -113,9 +145,9 @@ function Mic({ onClose }: { onClose: () => void }) {
         <Callout kind="info" title="Not heard">
           {moment.message}
         </Callout>
-        <Group gap="sm" wrap="nowrap">
-          <Button onClick={again}>Try again</Button>
-          <Button kind="quiet" onClick={onClose}>
+        <Group gap="sm" wrap="wrap">
+          <Button size="lg" onClick={again}>Try again</Button>
+          <Button size="lg" kind="quiet" onClick={onClose}>
             Close
           </Button>
         </Group>
@@ -128,8 +160,8 @@ function Mic({ onClose }: { onClose: () => void }) {
     const number = kept.filter(Boolean).length;
     return (
       <Stack gap="md" w="100%">
-        <Text size="sm" tone="quiet" lineClamp={2}>
-          {answer.heard}
+        <Text size="xl" kind="strong" lineClamp={3}>
+          {`“${answer.heard}”`}
         </Text>
         {answer.unclear.length > 0 ? (
           <Callout kind="info" title="Not understood">
@@ -143,7 +175,7 @@ function Mic({ onClose }: { onClose: () => void }) {
           </Callout>
         ) : null}
         {answer.items.length === 0 ? (
-          <Text tone="quiet">Nothing to add.</Text>
+          <Text size="lg" tone="quiet">Nothing to add.</Text>
         ) : (
           <Stack gap="xs" role="list" w="100%">
             {answer.items.map((item, index) => {
@@ -175,10 +207,11 @@ function Mic({ onClose }: { onClose: () => void }) {
             })}
           </Stack>
         )}
-        {confirm.error ? <Text tone="attention">{confirm.error.message}</Text> : null}
-        <Group gap="sm" wrap="nowrap">
+        {confirm.error ? <Text size="lg" tone="attention">{confirm.error.message}</Text> : null}
+        <Group gap="sm" wrap="wrap">
           {answer.items.length > 0 ? (
             <Button
+              size="lg"
               isBusy={confirm.isPending}
               isDisabled={number === 0}
               onClick={() => {
@@ -196,10 +229,10 @@ function Mic({ onClose }: { onClose: () => void }) {
               {number === 0 ? 'Add' : `Add ${String(number)}`}
             </Button>
           ) : null}
-          <Button kind="quiet" onClick={again}>
+          <Button size="lg" kind="quiet" onClick={again}>
             Try again
           </Button>
-          <Button kind="quiet" onClick={onClose}>
+          <Button size="lg" kind="quiet" onClick={onClose}>
             Close
           </Button>
         </Group>
@@ -214,7 +247,8 @@ function Mic({ onClose }: { onClose: () => void }) {
       <Text role="status" size="lg">
         {isListening ? 'Listening' : 'Working on it'}
       </Text>
-      <Button kind="quiet" onClick={onClose}>
+      {isListening ? <SecondsLeft /> : null}
+      <Button size="lg" kind="quiet" onClick={onClose}>
         Close
       </Button>
     </Stack>

@@ -82,7 +82,7 @@ describe('Talk, the microphone', () => {
   it('listens, shows what it heard with a guess unticked, and adds only what is ticked', async () => {
     const confirmed: VoiceConfirm[] = [];
     show(() => heard, confirmed);
-    expect(await screen.findByText('add milk and remind Wren to feed the dog')).toBeVisible();
+    expect(await screen.findByText('“add milk and remind Wren to feed the dog”')).toBeVisible();
     expect(screen.getByText('Wren?')).toBeVisible();
     expect(screen.getByRole('checkbox', { name: /Feed the dog/ })).not.toBeChecked();
     const user = userEvent.setup();

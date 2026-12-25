@@ -8,7 +8,7 @@ import {
   UnstyledButton,
   VisuallyHidden,
 } from '@mantine/core';
-import { IconDots, IconMessageCircle, IconUser, IconVolume } from '@tabler/icons-react';
+import { IconDots, IconMicrophone, IconUser, IconVolume } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -365,7 +365,14 @@ export function Dock({
   // the theme's active color, as the current page is.
   const talk = onTalk ? (
     <UnstyledButton aria-label="Talk to me" className={pick(classes, 'item')} onClick={onTalk}>
-      <Icon of={IconMessageCircle} className={pick(classes, 'icon')} />
+      <Stack gap={0} align="center">
+        <Icon of={IconMicrophone} className={pick(classes, 'icon')} />
+        {areLinksQuiet ? null : (
+          <Text size="sm" kind="strong" inherit={false} className={pick(classes, 'label')}>
+            Talk
+          </Text>
+        )}
+      </Stack>
     </UnstyledButton>
   ) : null;
   const read = onToggleReading ? (
@@ -452,7 +459,7 @@ export function Dock({
             kind="family"
             size="md"
             justify="start"
-            leftSection={<Icon of={IconMessageCircle} />}
+            leftSection={<Icon of={IconMicrophone} />}
             onClick={onTalk}
           >
             Talk to me
