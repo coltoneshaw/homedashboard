@@ -24,6 +24,11 @@ interface RewardTileProperties {
   When it was last got and who chose: "Last got Friday, Jo chose".
   */
   lastGot?: string;
+  /**
+  The denser look for a tile short of room: title and cost, then the button or the stars to go.
+  The detail and the last-got lines go.
+  */
+  isCompact?: boolean;
   onRedeem: () => void;
 }
 
@@ -37,10 +42,11 @@ export function RewardTile({
   cost,
   starsToGo,
   lastGot,
+  isCompact = false,
   onRedeem,
 }: RewardTileProperties) {
   return (
-    <Panel p="lg" h="100%">
+    <Panel p={isCompact ? 'md' : 'lg'} h="100%">
       <Stack gap="sm" h="100%" justify="space-between">
         <Stack gap="xs">
           <Group justify="space-between" wrap="nowrap" align="flex-start">
@@ -49,12 +55,12 @@ export function RewardTile({
             </Title>
             <Badge tone="family">{`${cost} ★`}</Badge>
           </Group>
-          {detail ? (
+          {detail && !isCompact ? (
             <Text size="sm" tone="quiet">
               {detail}
             </Text>
           ) : null}
-          {lastGot ? <Text size="sm">{lastGot}</Text> : null}
+          {lastGot && !isCompact ? <Text size="sm">{lastGot}</Text> : null}
         </Stack>
         {starsToGo > 0 ? (
           <Text

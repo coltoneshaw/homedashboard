@@ -2338,6 +2338,30 @@
         ],
         "type": "object"
       },
+      "FitnessComing": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sessions": {
+            "description": "In order of day; today's sessions already done are left out.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessNext"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "personId",
+          "sessions"
+        ],
+        "type": "object"
+      },
       "FitnessDay": {
         "additionalProperties": false,
         "properties": {
@@ -4536,6 +4560,9 @@
       "GoalEntry": {
         "additionalProperties": false,
         "properties": {
+          "amount": {
+            "type": "string"
+          },
           "detail": {},
           "enteredAt": {
             "format": "date-time",
@@ -14533,6 +14560,63 @@
         "tags": [
           "System"
         ]
+      }
+    },
+    "/fitness/coming": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery session `personId`'s plan has from today through 13 days on, in order, each filled as the next session is (its regular workout, a run's planned distance, each exercise's weight to lift and the last session before its day). Today's sessions of a kind already done are left out. 404 for a person the reader may not see.",
+        "operationId": "list-fitness-coming",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessComing"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The coming sessions, each filled for its form",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
       }
     },
     "/fitness/next": {

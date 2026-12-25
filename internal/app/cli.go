@@ -35,6 +35,11 @@ const Usage = `  homedashboard seed [--reset] [--theme everyday]
   homedashboard parent add <name> [--pin 1234]
   homedashboard pin reset <name> [--pin 1234]`
 
+// said is an error that is a sentence for the owner, printed as it stands.
+type said string
+
+func (s said) Error() string { return string(s) }
+
 // errUsage marks a command line that could not be read.
 var errUsage = errors.New("usage")
 
@@ -233,7 +238,10 @@ func (c CLI) parentAdd(ctx context.Context, a *App, name string, flags map[strin
 		return err
 	}
 	person, err := a.Auth.ParentAdd(ctx, name, pin)
-	if errors.Is(err, store.ErrConflict) {
+	if errors.Is(err, auth.ErrNoFreeColor) {
+		return said("All eight colors are taken. Remove a person or change a color first.")
+	}
+	if errors.Is(err, store.ErrPersonNameTaken) {
 		return fmt.Errorf("there is already someone called %q", name)
 	}
 	if err != nil {

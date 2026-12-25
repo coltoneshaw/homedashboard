@@ -47,6 +47,14 @@ describe('a choices field', () => {
     }
   });
 
+  // A list inside a form that scrolls would trap a finger on touch: the list
+  // takes its full height and the form or its dialog scrolls alone.
+  it('never scrolls inside its form', () => {
+    renderUi(<Sample start={[]} />);
+    const group = screen.getByRole('group', { name: 'Days' });
+    expect(group.closest('.mantine-ScrollArea-root')).toBeNull();
+  });
+
   it('carries the touch height class and toggles on a press', async () => {
     renderUi(<Sample start={[]} />);
     const row = screen.getByRole('checkbox', { name: 'Monday' });

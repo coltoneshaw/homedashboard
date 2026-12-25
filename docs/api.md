@@ -217,6 +217,8 @@ A handler does not build these by hand. It returns `kit.Fail(ctx, log, err)`, th
 
 Every response carries `X-Request-Id`. The same id is on the request's log line and on the line written for a 500, so a failure a person reports can be found.
 
+**The request line.** One log line per request (not the container's `/healthz`): `request_id`, `method`, `path` (the path alone: the query string, headers, cookies, tokens and bodies are never logged), `route` (the matched pattern without its method, such as `/api/v1/goals/{id}`, or `unmatched` for a path no route took, so a probe's path is not logged twice), `status`, `bytes` (the size of the body sent), `duration`, and `page` when the browser sent a `Referer`: the Referer's path only, with no host, query or fragment, cut at 120 characters and with control and invisible characters dropped, because it is text the caller chose. Group a log by `route`, and by `page` for what one screen asks for.
+
 ## 6. Events
 
 Every open screen holds one stream (`GET /events`, server-sent events). When something changes, the server says which areas changed, never what changed; each screen reads those areas again with its own permissions. So a kid's wall and a parent's phone both stay current, and neither is sent anything it may not see.

@@ -60,6 +60,12 @@ interface Frame {
   owner?: Owner;
   emphasis?: Emphasis;
   /**
+  Draws a family tile light, with a small dot by its label, instead of the
+  full family fill. Asked for by the widget: a tile that says nothing keeps
+  the fill, and one that leads keeps its own look.
+  */
+  isLight?: boolean;
+  /**
   How many things need attention that the tile does not already show.
   */
   count?: number;
@@ -154,9 +160,10 @@ type Content<Data> =
 
 type WidgetTileProperties<Data> = Frame & Content<Data>;
 
-function tone(owner: Owner | undefined, emphasis: Emphasis) {
+function tone(owner: Owner | undefined, emphasis: Emphasis, isLight: boolean) {
   if (emphasis === 'alarm') return { tone: 'night' } as const;
   if (emphasis === 'lead') return { tone: 'dark', isRaised: true } as const;
+  if (owner === 'family' && isLight) return { tone: 'plain', hasFamilyDot: true } as const;
   if (owner === 'family') return { tone: 'sun' } as const;
   if (owner) return { color: owner.color } as const;
   return { tone: emphasis === 'quiet' ? 'quiet' : 'plain' } as const;
@@ -367,6 +374,7 @@ export function WidgetTile<Data = never>({
   info,
   owner,
   emphasis = 'normal',
+  isLight = false,
   count,
   countLabel,
   onOpen,
@@ -382,7 +390,7 @@ export function WidgetTile<Data = never>({
     <Tile
       label={label}
       name={title}
-      {...tone(owner, emphasis)}
+      {...tone(owner, emphasis, isLight)}
       {...(hint ? { hint } : {})}
       {...(info ? { info } : {})}
       {...(count === undefined ? {} : { count })}

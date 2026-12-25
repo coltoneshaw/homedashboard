@@ -1,22 +1,13 @@
 import { Box, Stack } from '@mantine/core';
 import { useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
-import {
-  Figure,
-  FitList,
-  limitFill,
-  limitMark,
-  ListRow,
-  RowList,
-  Sheet,
-  Text,
-  tileSpan,
-} from '@/shared/ds';
+import { Figure, FitList, limitFill, pick, RowList, Sheet, Text, tileSpan } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
-import { amountWords } from './amounts';
-import { categoryWords, limitCounts } from './budgetFacts';
+import { amountWords, Cents } from './amounts';
+import { categoryWords, limitCounts, limitsSentence } from './budgetFacts';
 import { byAttention } from './budgetWords';
+import classes from './Money.module.css';
 import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
@@ -36,30 +27,48 @@ function CategoryRow({
   gone: number;
   withWords: boolean;
 }) {
-  const amounts = amountWords(category.amounts);
+  const amounts = category.amounts;
+  const hasAmounts = amounts?.spentCents !== undefined && amounts.limitCents !== undefined;
   return (
-    <ListRow
-      name={category.name}
-      {...(withWords ? { detail: categoryWords(category.percent, gone) } : {})}
-      value={
-        <Text size="md" kind="strong">
-          {amounts === undefined ? `${category.percent}%` : <Figure value={amounts} />}
+    <Box className={pick(classes, 'limit')} mod={{ words: withWords, amounts: hasAmounts }}>
+      <Text size="md" kind="strong" truncate="end">
+        {category.name}
+      </Text>
+      {withWords ? (
+        <Text
+          size="sm"
+          tone={category.percent >= 100 ? 'attention' : 'quiet'}
+          className={pick(classes, 'state')}
+        >
+          {categoryWords(category.percent, gone)}
         </Text>
-      }
-    >
-      <Box pt="xs">
+      ) : null}
+      {hasAmounts ? (
+        <>
+          <Text size="md" kind="strong" className={pick(classes, 'spent')}>
+            <Cents cents={amounts.spentCents ?? 0} />
+          </Text>
+          <Text size="md" className={pick(classes, 'of')}>
+            of <Cents cents={amounts.limitCents ?? 0} />
+          </Text>
+        </>
+      ) : (
+        <Text
+          size="md"
+          kind="strong"
+          className={pick(classes, 'spent')}
+        >{`${category.percent}%`}</Text>
+      )}
+      <Box className={pick(classes, 'limitBar')}>
         <ThinBar
           value={category.percent}
           scale={SCALE}
           color={limitFill(category.percent)}
-          marks={[
-            { at: gone, color: 'currentColor' },
-            { at: 100, color: limitMark },
-          ]}
+          marks={[{ at: gone, color: 'currentColor' }]}
           label={`${category.name}: ${category.percent} percent of its limit`}
         />
       </Box>
-    </ListRow>
+    </Box>
   );
 }
 
@@ -101,13 +110,12 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
       isEmpty={(data) => byAttention(data.categories).length === 0}
       emptyTitle="No budget to show"
       emptyDetail="A parent connects the budget in Admin, and says who sees each part of it under Visibility."
-      info="On each bar the dark mark is today and the coral mark is the limit. A bar turns coral as it nears its limit, and strongest when over."
+      info="On each bar the dark mark is today. A bar turns coral as it nears its limit, and strongest when over."
     >
       {(data) => {
         const categories = byAttention(data.categories);
         const worst = categories[0];
         if (cols === 1 && worst) return <Worst data={data} worst={worst} />;
-        const { over, close, onTrack } = limitCounts(data.categories);
         // As many whole rows as the tile has room for, packed from the top,
         // and "+N more" opens them all.
         const list = (
@@ -116,6 +124,7 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
             items={categories}
             keyOf={(category) => category.id}
             noun="limits"
+            isSpread
             signature={`${String(data.gone)} ${String(rows)}`}
             onMore={() => {
               open(BUDGET_SHEET);
@@ -129,10 +138,9 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
         if (rows === 1) return list;
         return (
           <Stack flex={1} gap="xs" mih={0}>
-            <Text
-              size="md"
-              kind="strong"
-            >{`${over} over · ${close} close · ${onTrack} on track`}</Text>
+            <Text size="md" kind="strong">
+              {limitsSentence(data.categories)}
+            </Text>
             {list}
           </Stack>
         );
@@ -153,7 +161,9 @@ export function BudgetSheet({ subject, onClose }: SheetProperties) {
         {(data) => (
           <RowList label="Every limit">
             {byAttention(data.categories).map((category) => (
-              <CategoryRow key={category.id} category={category} gone={data.gone} withWords />
+              <Box key={category.id} role="listitem">
+                <CategoryRow category={category} gone={data.gone} withWords />
+              </Box>
             ))}
           </RowList>
         )}

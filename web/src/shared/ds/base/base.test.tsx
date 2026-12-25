@@ -141,6 +141,17 @@ describe('the bases', () => {
     );
   });
 
+  it.each(['float', 'float-danger'] as const)(
+    'draws an off %s with no inline color, so the off state in its class can fade the mark',
+    (kind) => {
+      renderUi(<IconButton kind={kind} icon={IconLock} label="Smaller" disabled />);
+      const button = screen.getByRole('button', { name: 'Smaller' });
+      expect(button).toBeDisabled();
+      expect(button.style.color).toBe('');
+      expect(button.getAttribute('style') ?? '').not.toMatch(/(^|;)\s*color\s*:/);
+    },
+  );
+
   it('keeps an icon on every line of a list answering, and one that cannot be used not', async () => {
     const pressed: string[] = [];
     renderUi(

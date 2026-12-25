@@ -62,7 +62,8 @@ the tile.
   border-radius: var(--wall-round);
   text-align: center;
   white-space: nowrap;
-  background: color-mix(in srgb, var(--mantine-color-body) 74%, transparent);
+  color: var(--wall-text);
+  background: color-mix(in srgb, var(--wall-surface) 90%, transparent);
   backdrop-filter: blur(var(--wall-glass-blur));
 }
 

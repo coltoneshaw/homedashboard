@@ -9,7 +9,6 @@ import {
   Input,
   NativeSelect,
   PasswordInput,
-  ScrollArea,
   Select,
   Stack,
   Switch,
@@ -28,6 +27,7 @@ import { formRowWide, personColours, surfaces, touchPx } from '../theme/tokens';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { pick } from '../internal/pick';
 import press from '../internal/press.module.css';
+import groupFields from './GroupFields.module.css';
 import classes from './Swatch.module.css';
 import { Icon } from './Icon';
 import type { IconPicture } from './Icon';
@@ -632,6 +632,20 @@ function askedOf(spec: GroupSpec, row: GroupRow): readonly FormField<GroupRow>[]
 }
 
 /**
+The fields a group's row draws in its grid: all it asks but its sets, which go under.
+*/
+function fieldsOf(spec: GroupSpec, row: GroupRow): readonly FormField<GroupRow>[] {
+  return askedOf(spec, row).filter((each) => each.kind !== 'sets');
+}
+
+/**
+How many of a group's row's fields are numbers: two or more share a row of their own.
+*/
+function numbersOf(spec: GroupSpec, row: GroupRow): number {
+  return fieldsOf(spec, row).filter((each) => each.kind === 'amount').length;
+}
+
+/**
 Whole seconds as minutes and seconds: 541 is "9:01".
 */
 function clockOfSeconds(seconds: number): string {
@@ -827,7 +841,8 @@ function AmountInput({ field, words, error, write, ariaLabel }: AmountInputPrope
                 {field.unit}
               </Text>
             ),
-            rightSectionWidth: 'var(--mantine-spacing-xl)',
+            // As wide as its letters ('lb', 'min', 'km/h'), never touching the edge.
+            rightSectionWidth: `calc(${String(field.unit.length)}ch + var(--mantine-spacing-md))`,
             rightSectionPointerEvents: 'none' as const,
           })}
         onChange={(next) => {
@@ -1042,36 +1057,114 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
           </Text>
         ) : null}
       </Stack>
-      {rows.map((row, index) => (
-        <Panel key={ids[index]} kind="outlined" radius="sm" px="sm" py="sm">
-          <Group
-            data-row-id={ids[index]}
-            role="group"
-            aria-label={`${name} ${String(index + 1)}`}
-            {...(field.note?.(row) !== undefined && {
-              'aria-describedby': `${noteId}-note-${String(ids[index])}`,
-            })}
-            wrap="nowrap"
-            align="flex-end"
-            gap="sm"
-          >
-            <Stack gap="sm" flex={1} miw={0}>
-              <SimpleGrid
-                // By the row's own width, not the screen's: a row in a narrow column stays readable.
-                type="container"
-                cols={{
-                  base: 1,
-                  [formRowWide.two]: 2,
-                  [formRowWide.all]: Math.min(
-                    4,
-                    Math.max(1, askedOf(field, row).filter((each) => each.kind !== 'sets').length),
-                  ),
-                }}
-                spacing="md"
-                miw={0}
-              >
+      {rows.map((row, index) => {
+        const fieldOf = (each: FormField<GroupRow>) => (
+          <FieldInput
+            field={each}
+            draft={row}
+            error={
+              hasProblem && problemWith(each, row[each.key], row) !== undefined
+                ? problemWith(each, row[each.key], row)
+                : undefined
+            }
+            onChange={(next) => {
+              write(rows.map((existing, at) => (at === index ? next : existing)));
+            }}
+          />
+        );
+        const remove = (
+          <IconButton
+            kind="soft-danger"
+            isTouchSized
+            label={`Remove ${field.rowName} ${String(index + 1)}`}
+            icon={IconTrash}
+            onClick={() => {
+              const taken = ids[index + 1];
+              setHeld({ ids: ids.filter((_id, at) => at !== index), next: held.next });
+              setGoTo({ target: taken ?? 'add' });
+              write(rows.filter((_row, at) => at !== index));
+            }}
+          />
+        );
+        const hasNumbers = numbersOf(field, row) >= 2;
+        return (
+          <Panel key={ids[index]} kind="outlined" radius="sm" px="sm" py="sm">
+            <Group
+              data-row-id={ids[index]}
+              role="group"
+              aria-label={`${name} ${String(index + 1)}`}
+              {...(field.note?.(row) !== undefined && {
+                'aria-describedby': `${noteId}-note-${String(ids[index])}`,
+              })}
+              wrap="nowrap"
+              align="flex-end"
+              gap="sm"
+            >
+              <Stack gap="sm" flex={1} miw={0}>
+                {hasNumbers ? (
+                  <Box className={pick(groupFields, 'room')}>
+                    <Box
+                      className={pick(groupFields, 'fields')}
+                      style={{ '--fields-numbers': String(numbersOf(field, row)) }}
+                    >
+                      {fieldsOf(field, row)
+                        .filter((each) => each.kind !== 'amount')
+                        .map((each, at) => (
+                          <Box key={each.key} miw={0} mod={{ wide: true, head: at === 0 }}>
+                            {fieldOf(each)}
+                          </Box>
+                        ))}
+                      <Box className={pick(groupFields, 'numbers')}>
+                        {fieldsOf(field, row)
+                          .filter((each) => each.kind === 'amount')
+                          .map((each) => (
+                            <Box key={each.key} miw={0}>
+                              {fieldOf(each)}
+                            </Box>
+                          ))}
+                      </Box>
+                      <Box className={pick(groupFields, 'bin')}>{remove}</Box>
+                    </Box>
+                  </Box>
+                ) : (
+                  <SimpleGrid
+                    // By the row's own width, not the screen's: a row in a narrow column stays readable.
+                    type="container"
+                    cols={{
+                      base: 1,
+                      [formRowWide.two]: 2,
+                      [formRowWide.all]: Math.min(
+                        4,
+                        Math.max(
+                          1,
+                          askedOf(field, row).filter((each) => each.kind !== 'sets').length,
+                        ),
+                      ),
+                    }}
+                    spacing="md"
+                    miw={0}
+                  >
+                    {askedOf(field, row)
+                      .filter((each) => each.kind !== 'sets')
+                      .map((each) => (
+                        <FieldInput
+                          key={each.key}
+                          field={each}
+                          draft={row}
+                          error={
+                            hasProblem && problemWith(each, row[each.key], row) !== undefined
+                              ? problemWith(each, row[each.key], row)
+                              : undefined
+                          }
+                          onChange={(next) => {
+                            write(rows.map((existing, at) => (at === index ? next : existing)));
+                          }}
+                        />
+                      ))}
+                  </SimpleGrid>
+                )}
                 {askedOf(field, row)
-                  .filter((each) => each.kind !== 'sets')
+                  .filter((each) => each.kind === 'sets')
                   .map((each) => (
                     <FieldInput
                       key={each.key}
@@ -1087,45 +1180,17 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
                       }}
                     />
                   ))}
-              </SimpleGrid>
-              {askedOf(field, row)
-                .filter((each) => each.kind === 'sets')
-                .map((each) => (
-                  <FieldInput
-                    key={each.key}
-                    field={each}
-                    draft={row}
-                    error={
-                      hasProblem && problemWith(each, row[each.key], row) !== undefined
-                        ? problemWith(each, row[each.key], row)
-                        : undefined
-                    }
-                    onChange={(next) => {
-                      write(rows.map((existing, at) => (at === index ? next : existing)));
-                    }}
-                  />
-                ))}
-              {field.note?.(row) === undefined ? null : (
-                <Text id={`${noteId}-note-${String(ids[index])}`} size="sm" tone="quiet">
-                  {field.note(row)}
-                </Text>
-              )}
-            </Stack>
-            <IconButton
-              kind="soft-danger"
-              isTouchSized
-              label={`Remove ${field.rowName} ${String(index + 1)}`}
-              icon={IconTrash}
-              onClick={() => {
-                const taken = ids[index + 1];
-                setHeld({ ids: ids.filter((_id, at) => at !== index), next: held.next });
-                setGoTo({ target: taken ?? 'add' });
-                write(rows.filter((_row, at) => at !== index));
-              }}
-            />
-          </Group>
-        </Panel>
-      ))}
+                {field.note?.(row) === undefined ? null : (
+                  <Text id={`${noteId}-note-${String(ids[index])}`} size="sm" tone="quiet">
+                    {field.note(row)}
+                  </Text>
+                )}
+              </Stack>
+              {hasNumbers ? null : remove}
+            </Group>
+          </Panel>
+        );
+      })}
       <Group gap="sm">
         <Button
           kind="quiet"
@@ -1179,51 +1244,51 @@ function ChoicesInput({ field, value, error, write }: ChoicesInputProperties) {
           Nothing to choose from yet.
         </Text>
       ) : (
-        <ScrollArea.Autosize mah="50vh" mt="xs" type="auto" offsetScrollbars>
-          <Stack gap="sm" role="group" aria-label={field.label}>
-            {groupsOf(field.options).map((group, index) => (
-              <Stack
-                key={group.heading ?? ''}
-                gap="xs"
-                {...(group.heading !== undefined && {
-                  role: 'group',
-                  'aria-labelledby': `${headingId}-${String(index)}`,
-                })}
-              >
-                {group.heading === undefined ? null : (
-                  <Text kind="label" size="sm" id={`${headingId}-${String(index)}`}>
-                    {group.heading}
-                  </Text>
-                )}
-                {group.options.map((option) => {
-                  const isPicked = picked.includes(option.value);
-                  return (
-                    <Panel
-                      key={option.value}
-                      component="button"
-                      type="button"
-                      kind={isPicked ? 'accent' : 'outlined'}
-                      p="xs"
-                      className={pick(press, 'tall')}
-                      role="checkbox"
-                      aria-checked={isPicked}
-                      onClick={() => {
-                        toggle(option.value);
-                      }}
-                    >
-                      <Group gap="sm" wrap="nowrap">
-                        <Checkbox.Indicator checked={isPicked} radius="xs" />
-                        <Text kind={isPicked ? 'strong' : 'body'} flex={1} ta="start">
-                          {option.label}
-                        </Text>
-                      </Group>
-                    </Panel>
-                  );
-                })}
-              </Stack>
-            ))}
-          </Stack>
-        </ScrollArea.Autosize>
+        // Every choice at its full height: the form or its dialog scrolls, never the list
+        // inside it, so a finger on the list moves the page.
+        <Stack gap="sm" mt="xs" role="group" aria-label={field.label}>
+          {groupsOf(field.options).map((group, index) => (
+            <Stack
+              key={group.heading ?? ''}
+              gap="xs"
+              {...(group.heading !== undefined && {
+                role: 'group',
+                'aria-labelledby': `${headingId}-${String(index)}`,
+              })}
+            >
+              {group.heading === undefined ? null : (
+                <Text kind="label" size="sm" id={`${headingId}-${String(index)}`}>
+                  {group.heading}
+                </Text>
+              )}
+              {group.options.map((option) => {
+                const isPicked = picked.includes(option.value);
+                return (
+                  <Panel
+                    key={option.value}
+                    component="button"
+                    type="button"
+                    kind={isPicked ? 'accent' : 'outlined'}
+                    p="xs"
+                    className={pick(press, 'tall')}
+                    role="checkbox"
+                    aria-checked={isPicked}
+                    onClick={() => {
+                      toggle(option.value);
+                    }}
+                  >
+                    <Group gap="sm" wrap="nowrap">
+                      <Checkbox.Indicator checked={isPicked} radius="xs" />
+                      <Text kind={isPicked ? 'strong' : 'body'} flex={1} ta="start">
+                        {option.label}
+                      </Text>
+                    </Group>
+                  </Panel>
+                );
+              })}
+            </Stack>
+          ))}
+        </Stack>
       )}
     </Input.Wrapper>
   );

@@ -155,6 +155,25 @@ describe('presets', () => {
   );
 });
 
+describe('the family dot', () => {
+  // A light family tile marks itself with a dot: the family's fill, drawn with a
+  // ring in the scheme's text color, like a person's face. The yellow alone is
+  // too pale on a light tile, so the ring is what shows (3:1, a mark not text).
+  const MARK = 3;
+  it.each(
+    checked.flatMap((preset) =>
+      (['light', 'dark'] as const).map((scheme) => [preset.name, scheme, preset] as const),
+    ),
+  )('%s: the family dot shows on the tile surface in %s', (_name, scheme, preset) => {
+    const ring = surfaces[scheme].text;
+    expect(contrast(ring, surfaces[scheme].surface)).toBeGreaterThanOrEqual(MARK);
+    // The fill is the family's yellow: on a dark tile it shows by itself too.
+    if (scheme === 'dark') {
+      expect(contrast(fill(preset.accent), surfaces.dark.surface)).toBeGreaterThanOrEqual(MARK);
+    }
+  });
+});
+
 /*
 Words in the attention tone, on every surface a Text can sit on: the page and
 a card in each scheme, the yellow tile, a person's tile color, and the dark

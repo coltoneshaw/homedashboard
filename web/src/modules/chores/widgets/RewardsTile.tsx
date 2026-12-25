@@ -195,6 +195,7 @@ function ShopView(properties: ShopViewProperties) {
         keyOf={(offer) => offer.key}
         onMore={properties.onMore}
         isCards
+        levels={2}
         signature={offers
           .map(
             (offer) =>
@@ -202,8 +203,9 @@ function ShopView(properties: ShopViewProperties) {
           )
           .join(',')}
       >
-        {(offer) => (
+        {(offer, level) => (
           <RewardTile
+            isCompact={level === 1}
             title={offer.title}
             {...(offer.detail ? { detail: offer.detail } : {})}
             cost={offer.cost}

@@ -10,6 +10,10 @@ type GoalEntry struct {
 	StepID     *int64 `json:"stepId,omitempty"`
 	On         string `json:"on" format:"date"`
 	ValueMilli int64  `json:"valueMilli"`
+	// Amount is what a money goal's entry was, "$62", for a reader who may
+	// see its amounts (a parent). Left out on every other goal and for every
+	// other reader.
+	Amount string `json:"amount,omitempty"`
 	// PersonID is who it is for; left out on a household goal, whose
 	// entries credit nobody.
 	PersonID *int64 `json:"personId,omitempty"`

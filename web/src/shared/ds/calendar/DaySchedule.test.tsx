@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { DaySchedule } from './DaySchedule';
 
@@ -271,8 +271,8 @@ describe('at the floor the hours scroll', () => {
     );
     const root = box();
     expect(root?.scrollTop).toBe(top);
-    // More below: the foot fades, and the names stay above the hours.
-    expect(root).toHaveAttribute('data-more');
+    // More below: "Later" says so, and the names stay above the hours.
+    expect(screen.getByRole('button', { name: /^Later/ })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Alex' })).toBeVisible();
     vi.restoreAllMocks();
   });
@@ -280,7 +280,7 @@ describe('at the floor the hours scroll', () => {
   it.each([
     { scrolled: 200, isMore: true },
     { scrolled: 500, isMore: false },
-  ])('scrolled to $scrolled, the foot fades: $isMore', ({ scrolled, isMore }) => {
+  ])('scrolled to $scrolled, "Later" shows at the foot: $isMore', ({ scrolled, isMore }) => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600);
     day([standup]);
@@ -288,8 +288,8 @@ describe('at the floor the hours scroll', () => {
     if (!root) throw new Error('no schedule');
     root.scrollTop = scrolled;
     fireEvent.scroll(root);
-    if (isMore) expect(root).toHaveAttribute('data-more');
-    else expect(root).not.toHaveAttribute('data-more');
+    if (isMore) expect(screen.getByRole('button', { name: /^Later/ })).toBeVisible();
+    else expect(screen.queryByRole('button', { name: /^Later/ })).toBeNull();
     vi.restoreAllMocks();
   });
 });
@@ -332,5 +332,57 @@ describe('a title and its time in a narrow column', () => {
     expect(within(block).getByText('9:00')).toBeVisible();
     expect(within(block).queryByText(/ to /)).toBeNull();
     vi.restoreAllMocks();
+  });
+});
+
+/*
+jsdom has no layout: the box is 100 tall holding 600, and an hour is 20, so the
+the stand-up (9) and lunch (12) are below the first screen.
+*/
+describe('hours out of sight in a day that scrolls', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { scrolled: 0, earlier: null, later: 'Later, 2 events' },
+    { scrolled: 200, earlier: 'Earlier, 2 events', later: 'Later' },
+    { scrolled: 500, earlier: 'Earlier, 3 events', later: null },
+    { scrolled: 1, earlier: null, later: 'Later, 2 events' },
+    { scrolled: 5, earlier: 'Earlier', later: 'Later, 2 events' },
+  ])(
+    'scrolled to $scrolled shows $earlier above and $later below',
+    ({ scrolled, earlier, later }) => {
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600);
+      day([standup, event('e', 'Early walk', 7 * 60, 8 * 60), lunch]);
+      const root = box();
+      if (!root) throw new Error('no schedule');
+      root.scrollTop = scrolled;
+      fireEvent.scroll(root);
+      for (const [name, shown] of [
+        [/^Earlier/, earlier],
+        [/^Later/, later],
+      ] as const) {
+        if (shown) expect(screen.getByRole('button', { name: shown })).toBeVisible();
+        else expect(screen.queryByRole('button', { name })).toBeNull();
+      }
+    },
+  );
+
+  it('scrolls to the top and the foot when pressed', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600);
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo;
+    day([standup]);
+    const root = box();
+    if (!root) throw new Error('no schedule');
+    root.scrollTop = 200;
+    fireEvent.scroll(root);
+    await userEvent.click(screen.getByRole('button', { name: /^Earlier/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Later/ }));
+    expect(scrollTo).toHaveBeenNthCalledWith(1, { top: 0, behavior: 'instant' });
+    expect(scrollTo).toHaveBeenNthCalledWith(2, { top: 600, behavior: 'instant' });
   });
 });

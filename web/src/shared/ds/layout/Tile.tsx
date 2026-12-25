@@ -65,6 +65,11 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   isRaised?: boolean;
   /**
+  A small dot in the family's color before the label: this tile is the
+  whole family's, drawn light instead of filled. The fill is for the tile that leads.
+  */
+  hasFamilyDot?: boolean;
+  /**
   Opens the full-screen version of this tile. Shows the expand button by
   the label; give the tile a label so the button has something to name.
   */
@@ -155,29 +160,35 @@ function useOverflow(isPlaced: boolean) {
 How many lines `label` takes at `width`, its words whole: drawn hidden,
 unclamped, beside one line of a single letter for the height of a line.
 */
-function linesAt(label: HTMLElement, width: number): number {
-  const draw = (words: string | null) => {
+function linesAt(label: HTMLElement, width: number, words = label.textContent): number {
+  const draw = (text: string | null) => {
     const copy = label.cloneNode(false);
-    if (!(copy instanceof HTMLElement)) return 0;
-    copy.textContent = words;
+    if (!(copy instanceof HTMLElement)) return { height: 0, isWide: false };
+    copy.textContent = text;
     copy.style.cssText = `position:absolute;visibility:hidden;display:block;width:${String(width)}px;-webkit-line-clamp:none;`;
     label.after(copy);
-    const height = copy.scrollHeight;
+    const drawn = { height: copy.scrollHeight, isWide: copy.scrollWidth > width + 1 };
     copy.remove();
-    return height;
+    return drawn;
   };
-  const line = draw('M');
-  return line > 0 ? Math.round(draw(label.textContent) / line) : 1;
+  const line = draw('M').height;
+  const drawn = draw(words);
+  // A word wider than the width does not fit at any count of lines.
+  if (drawn.isWide) return Infinity;
+  return line > 0 ? Math.round(drawn.height / line) : 1;
 }
 
 /**
-Whether the label needs more than its two lines beside the controls. Then it
-has the row to itself and the controls go under it: a title is never cut.
-Measured at the width it would have beside them, so moving them does not
-change the answer.
+Whether the label needs more than its two lines beside the controls. Off a
+board it then has the row to itself and the controls go under it: a title is
+never cut. On a board a row is room a list needs: it takes the row only when
+that costs no more lines than two beside the controls; else the controls stay
+beside it and it shows the words that fit two lines and an ellipsis (short),
+never a word cut; its whole words stay its accessible name and show on hover. Measured at the width it
+would have beside them, so moving them does not change the answer.
 */
-function useIsLabelAlone(header: RefObject<HTMLDivElement | null>) {
-  const [isAlone, setIsAlone] = useState(false);
+function useLabelFit(header: RefObject<HTMLDivElement | null>, text: string | undefined) {
+  const [fit, setFit] = useState<{ isAlone: boolean; short?: string }>({ isAlone: false });
   useLayoutEffect(() => {
     const box = header.current;
     if (!box) return undefined;
@@ -187,7 +198,20 @@ function useIsLabelAlone(header: RefObject<HTMLDivElement | null>) {
       if (!(label instanceof HTMLElement) || !(controls instanceof HTMLElement)) return;
       const gap = Number(getComputedStyle(box).columnGap.replace('px', '')) || 0;
       const beside = box.clientWidth - controls.offsetWidth - gap;
-      setIsAlone(controls.offsetWidth > 0 && linesAt(label, beside) > 2);
+      const isLong = controls.offsetWidth > 0 && linesAt(label, beside, text ?? '') > 2;
+      const isOnBoard = box.closest('[data-board]') !== null;
+      // The most whole words that fit two lines with the ellipsis; at least the first.
+      const words = (text ?? '').split(' ');
+      const isRowCheap = isLong && linesAt(label, box.clientWidth, text ?? '') + 1 <= 2;
+      const kept =
+        isLong && isOnBoard && !isRowCheap
+          ? words
+              .map((_, at) => `${words.slice(0, words.length - at).join(' ')}…`)
+              .slice(1)
+              .find((tried) => linesAt(label, beside, tried) <= 2)
+          : undefined;
+      const next = { isAlone: isLong && !kept, ...(kept && { short: kept }) };
+      setFit((was) => (was.isAlone === next.isAlone && was.short === next.short ? was : next));
     };
     const observer = new ResizeObserver(read);
     observer.observe(box);
@@ -197,8 +221,8 @@ function useIsLabelAlone(header: RefObject<HTMLDivElement | null>) {
       observer.disconnect();
       stop();
     };
-  }, [header]);
-  return isAlone;
+  }, [header, text]);
+  return fit;
 }
 
 /**
@@ -260,6 +284,7 @@ export function Tile({
   tone = 'plain',
   color,
   isRaised = false,
+  hasFamilyDot = false,
   onOpen,
   count: ownCount = 0,
   countLabel = 'to do',
@@ -280,7 +305,7 @@ export function Tile({
   const place = use(TilePlaceContext);
   const { body, isOver } = useOverflow(frame !== undefined);
   const { header, hint: roomyHint } = useHintRoom(hint);
-  const isLabelAlone = useIsLabelAlone(header);
+  const { isAlone: isLabelAlone, short: shortLabel } = useLabelFit(header, label);
   if (frame?.isEmbedded) {
     return (
       <TileFrameContext value={undefined}>
@@ -331,7 +356,8 @@ export function Tile({
             // In a narrow tile the hint goes first, then the label wraps to a second
             // line. It is never cut inside a word: with less room than its longest
             // word, or than two lines need, the controls move under it and keep
-            // their size.
+            // their size. On a board they stay beside it and the label shows its
+            // first words and an ellipsis (useLabelFit).
             <Group justify="space-between" wrap="wrap" miw={0} ref={header}>
               <Text
                 component="h2"
@@ -339,9 +365,11 @@ export function Tile({
                 phone="itemName"
                 flex={isLabelAlone ? '1 1 100%' : '1 1 0'}
                 lineClamp={2}
+                mod={{ clamped: shortLabel !== undefined, dot: hasFamilyDot }}
+                {...(shortLabel && { title: label, 'aria-label': label })}
                 className={[pick(classes, 'label'), pick(headingClasses, 'heading')].join(' ')}
               >
-                {label}
+                {shortLabel ?? label}
               </Text>
               <Group
                 gap="sm"
