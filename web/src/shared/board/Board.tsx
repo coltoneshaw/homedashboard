@@ -29,7 +29,6 @@ import type { BoardSubject, Frame, TileBox } from './frame';
 import { fitOffers } from './fitOffers';
 import { useRegistry } from './registry';
 import { isOn, scheduleWords, shownAt } from './schedule';
-import { offeredSizes } from './nearestSize';
 import { PlacedTile } from './PlacedTile';
 import { ScheduleDialog } from './ScheduleDialog';
 import { TileNames } from './TileNames';
@@ -263,8 +262,7 @@ export function Board({
   isParentsBoard = false,
 }: BoardProperties) {
   const registry = useRegistry();
-  // Each tile at a size its widget offers now; what is saved is read as it is, and kept until a parent arranges.
-  const items = offeredSizes(layout.items, (widget) => registry.widget(widget)?.sizes);
+  const { items } = layout;
   const [pickedId, setPickedId] = useState<string>();
   // What was last done, said to a screen reader.
   const [said, setSaid] = useState('');
