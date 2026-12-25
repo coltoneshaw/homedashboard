@@ -3,7 +3,7 @@ import type { FitnessStrength } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
 import { useFamily, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Barbell, BigNumber, DotLine, Text, Tile } from '@/shared/ds';
+import { Barbell, DotLine, Figure, Text, Tile } from '@/shared/ds';
 import { Kept } from './FitnessTiles';
 import { platesOf, tenthsText, weightOf } from './fitnessWords';
 import { previewLifts } from './previewWeek';
@@ -61,14 +61,17 @@ function LiftBody({ lift }: { lift: FitnessStrength }) {
   const isUp = lift.nextTenths > lift.lastTenths;
   return (
     <Group gap="lg" wrap="nowrap" align="stretch" miw={0} mih={0} style={{ flex: 1 }}>
-      <Stack gap="xs" justify="center" miw={0}>
+      <Stack gap={0} justify="center" miw={0}>
         <Text kind="label">Load today</Text>
-        <BigNumber big={tenthsText(lift.nextTenths)} small={lift.unit} />
-        {isUp ? (
-          <Text size="sm" kind="strong">
-            {`+${tenthsText(lift.stepTenths)}`}
-          </Text>
-        ) : null}
+        <Text kind="strong" size="xl">
+          <Figure value={`${tenthsText(lift.nextTenths)} ${lift.unit}`} />
+          {isUp ? (
+            <Text span size="sm" kind="strong">
+              {' '}
+              <Figure value={`+${tenthsText(lift.stepTenths)}`} />
+            </Text>
+          ) : null}
+        </Text>
         <LoadedBar lift={lift} />
       </Stack>
       <DotLine

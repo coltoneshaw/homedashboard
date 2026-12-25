@@ -117,7 +117,7 @@ describe('LiftTile', () => {
     expect(
       await screen.findByRole('img', { name: 'Squat: 60 kg once, next 62.5 kg' }),
     ).toBeVisible();
-    expect(screen.getByText('kg')).toBeVisible();
+    expect(screen.getAllByText('62.5 kg')[0]).toBeVisible();
   });
 
   it.each([
