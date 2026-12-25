@@ -1,6 +1,6 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
 import { useFamily, useNow, useOpenSheet, MoreForParentsLine, WidgetTile } from '@/shared/board';
-import { Badge, FitList, pick, PersonAvatar, Text, Title } from '@/shared/ds';
+import { Badge, FaceRow, FitList, pick, Text, Title } from '@/shared/ds';
 import type { DayItem, PersonDay } from '@/lib/wire';
 import { usePersonDay } from './api/usePersonDay';
 import classes from './MyDay.module.css';
@@ -21,14 +21,7 @@ Who an item is for, as faces, by the people it names.
 function Faces({ item }: { item: DayItem }) {
   const { people } = useFamily();
   const named = people.filter((person) => item.personIds.includes(person.id));
-  if (named.length === 0) return null;
-  return (
-    <Group gap="xs" wrap="nowrap">
-      {named.map((person) => (
-        <PersonAvatar key={person.id} name={person.name} color={person.color} size="sm" />
-      ))}
-    </Group>
-  );
+  return named.length === 0 ? null : <FaceRow people={named} />;
 }
 
 /**
