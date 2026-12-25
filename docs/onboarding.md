@@ -59,7 +59,7 @@ The last screen says the household is set up.
 
 "Open the wall" shows the wall with your family's faces. Tap your face to sign in.
 
-![The wall, with Alex, Jo, Fi and Wren](onboarding/06-wall.png)
+![The wall, with Alex, Jo, Fi and Wren](onboarding/07-wall.png)
 
 If setup stops halfway, open the address again. The screen offers "Finish setting up" and carries on at the step where you left off.
 
