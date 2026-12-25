@@ -6,8 +6,6 @@ import { formatCents } from './amounts';
 import { monthShort } from './budgetWords';
 import classes from './Money.module.css';
 
-type Style = CSSProperties & Record<`--${string}`, string>;
-
 /**
 Whether nothing came in that month: a parent's own amount says so; for anyone
 else it is the cap the server gives money out with nothing in.
@@ -24,10 +22,9 @@ server gave no amounts sees every month with the same money in and the share
 as money out.
 */
 function amounts(month: MoneyFlowMonth) {
-  if (month.inCents === undefined || month.outCents === undefined) {
-    return { into: 100, out: month.inOutPercent, isMoney: false };
-  }
-  return { into: month.inCents, out: month.outCents, isMoney: true };
+  return month.inCents === undefined || month.outCents === undefined
+    ? { into: 100, out: month.inOutPercent, isMoney: false }
+    : { into: month.inCents, out: month.outCents, isMoney: true };
 }
 
 function saidOf(month: MoneyFlowMonth): string {
@@ -53,6 +50,7 @@ export function FlowMonths({ months }: { months: readonly MoneyFlowMonth[] }) {
     1,
   );
   const last = months.length - 1;
+  type Style = CSSProperties & Record<`--${string}`, string>;
   const height = (money: number): Style => ({
     '--box-height': `${Math.max((money / room) * 100, 2)}%`,
   });
@@ -61,7 +59,7 @@ export function FlowMonths({ months }: { months: readonly MoneyFlowMonth[] }) {
       <Box
         className={pick(classes, 'flowMonths')}
         role="img"
-        aria-label={`Money out against money in, by month. ${months.map(saidOf).join('. ')}.`}
+        aria-label={`Money out against money in, by month. ${months.map((month) => saidOf(month)).join('. ')}.`}
       >
         {months.map((month, index) => {
           const { into, out, isMoney } = amounts(month);
@@ -72,17 +70,17 @@ export function FlowMonths({ months }: { months: readonly MoneyFlowMonth[] }) {
               <Box className={pick(classes, 'flowPair')}>
                 <Box
                   className={pick(classes, 'flowBox')}
-                  style={{ ...height(into), '--fill': flowColour.in } as Style}
+                  style={{ ...height(into), '--fill': flowColour.in }}
                 />
                 <Box
                   className={pick(classes, 'flowBox')}
-                  style={{ ...height(out), '--fill': flowColour.out } as Style}
+                  style={{ ...height(out), '--fill': flowColour.out }}
                 />
               </Box>
               <Text
                 size="sm"
                 tone="quiet"
-                kind={index === last ? 'strong' : undefined}
+                {...(index === last ? { kind: 'strong' as const } : {})}
                 className={pick(classes, 'flowWord')}
               >
                 {monthShort(month.month)}
