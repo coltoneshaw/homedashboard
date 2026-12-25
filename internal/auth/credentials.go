@@ -351,17 +351,29 @@ func (s *Service) ParentAdd(ctx context.Context, name, pin string) (store.Person
 	if err := s.pinFree(ctx, 0, pin); err != nil {
 		return store.Person{}, err
 	}
-	people, err := s.db.PeopleList(ctx, false)
-	if err != nil {
-		return store.Person{}, fmt.Errorf("auth: add parent: %w", err)
+	// Two adds at once can pick the same free color: the loser's insert is
+	// refused for the color, so it looks again. Each pass sees the winner.
+	var person store.Person
+	for range len(PersonColors) {
+		people, err := s.db.PeopleList(ctx, false)
+		if err != nil {
+			return store.Person{}, fmt.Errorf("auth: add parent: %w", err)
+		}
+		color, err := freeColor(people)
+		if err != nil {
+			return store.Person{}, err
+		}
+		person, err = s.db.PersonCreate(ctx, newParentParams(name, len(people), color))
+		if errors.Is(err, store.ErrColorTaken) {
+			continue
+		}
+		if err != nil {
+			return store.Person{}, fmt.Errorf("auth: add parent: %w", err)
+		}
+		break
 	}
-	color, err := freeColor(people)
-	if err != nil {
-		return store.Person{}, err
-	}
-	person, err := s.db.PersonCreate(ctx, newParentParams(name, len(people), color))
-	if err != nil {
-		return store.Person{}, fmt.Errorf("auth: add parent: %w", err)
+	if person.ID == 0 {
+		return store.Person{}, ErrNoFreeColor
 	}
 	if err := s.SetPIN(ctx, person.ID, pin); err != nil {
 		return store.Person{}, err

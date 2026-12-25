@@ -241,7 +241,7 @@ func (c CLI) parentAdd(ctx context.Context, a *App, name string, flags map[strin
 	if errors.Is(err, auth.ErrNoFreeColor) {
 		return said("All eight colors are taken. Remove a person or change a color first.")
 	}
-	if errors.Is(err, store.ErrConflict) {
+	if errors.Is(err, store.ErrPersonNameTaken) {
 		return fmt.Errorf("there is already someone called %q", name)
 	}
 	if err != nil {

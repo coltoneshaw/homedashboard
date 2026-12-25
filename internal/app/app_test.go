@@ -212,6 +212,38 @@ func TestParentAddTakesAFreeColor(t *testing.T) {
 	}
 }
 
+// TestParentAddsAtOnceGetDifferentColors: adds that run together may pick the
+// same free color; the one refused for it looks again, so everybody is made,
+// each with a color of their own, and nobody is told a name is taken.
+func TestParentAddsAtOnceGetDifferentColors(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, storetest.Open(t), clock.System())
+	const adds = 6
+	errs := make(chan error, adds)
+	for i := range adds {
+		go func() {
+			_, err := cli(t, a, "", "parent", "add", fmt.Sprintf("Parent %d", i), "--pin", fmt.Sprintf("24%02d", 10+i))
+			errs <- err
+		}()
+	}
+	for range adds {
+		if err := <-errs; err != nil {
+			t.Fatalf("a parent add at the same time as others: %v", err)
+		}
+	}
+	people, err := a.DB.PeopleList(t.Context(), false)
+	if err != nil || len(people) != adds {
+		t.Fatalf("people: %d %v, want %d", len(people), err, adds)
+	}
+	seen := map[string]bool{}
+	for i := range people {
+		if seen[people[i].Color] {
+			t.Fatalf("two people hold %s", people[i].Color)
+		}
+		seen[people[i].Color] = true
+	}
+}
+
 func TestParentAddAsksForThePINWhenNotGiven(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.Open(t), clock.System())
