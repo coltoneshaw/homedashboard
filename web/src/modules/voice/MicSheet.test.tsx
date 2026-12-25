@@ -66,6 +66,7 @@ const heard: VoiceProposal = {
     },
   ],
   unclear: [],
+  placedBy: 'reader',
 };
 
 function show(
@@ -142,6 +143,22 @@ describe('Talk, the microphone', () => {
     expect(screen.getByText('The reader is down.')).toBeVisible();
     expect(screen.getByText(`“${WORDS}”`)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
+  it.each([
+    ['voice_reader_down', 'The reader is off. Try again later.'],
+    ['voice_reader_slow', 'The reader took too long.'],
+    ['voice_reader_cut', 'The reader stopped partway.'],
+    ['voice_not_understood', 'Nothing to add from that.'],
+    ['voice_busy', 'The reader is busy. Try again in a moment.'],
+  ])('says %s in its own words, with the heard words kept', async (type, words) => {
+    show(
+      () => listened,
+      [],
+      () => refuse(503, 'server words', { type }),
+    );
+    expect(await screen.findByText(words)).toBeVisible();
+    expect(screen.getByText(`“${WORDS}”`)).toBeVisible();
   });
 
   it.each([
