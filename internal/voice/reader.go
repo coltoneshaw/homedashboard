@@ -504,19 +504,48 @@ func (h spoken) says(q float64) bool {
 	return h.numbers[int(q)]
 }
 
-// unit gives the unit the reader wrote in its usual spelling, when the
-// sentence said it.
+// unit gives the unit the reader wrote, in the form the sentence said it,
+// when one of its forms is a whole word of the sentence. There is no list
+// of units: "jar", "loaf" or "bunch" is kept when said, and any unit not
+// said is dropped. A unit of more than one word is dropped.
 func (h spoken) unit(u string) (string, bool) {
-	want, ok := unitWords[strings.ToLower(strings.TrimSpace(u))]
-	if !ok {
+	word := strings.ToLower(strings.TrimSpace(u))
+	if word == "" || notWord.MatchString(word) {
 		return "", false
 	}
-	for w := range h.words {
-		if unitWords[w] == want {
-			return want, true
+	for _, form := range forms(word) {
+		if h.words[form] {
+			return form, true
 		}
 	}
 	return "", false
+}
+
+// forms gives a word and its likely singular and plural spellings:
+// jar and jars, box and boxes, berry and berries, loaf and loaves.
+func forms(w string) []string {
+	out := []string{w, w + "s", w + "es"}
+	if s, ok := strings.CutSuffix(w, "ies"); ok {
+		out = append(out, s+"y")
+	}
+	if s, ok := strings.CutSuffix(w, "ves"); ok {
+		out = append(out, s+"f", s+"fe")
+	}
+	if s, ok := strings.CutSuffix(w, "es"); ok {
+		out = append(out, s)
+	}
+	if s, ok := strings.CutSuffix(w, "s"); ok {
+		out = append(out, s)
+	}
+	if s, ok := strings.CutSuffix(w, "y"); ok {
+		out = append(out, s+"ies")
+	}
+	if s, ok := strings.CutSuffix(w, "fe"); ok {
+		out = append(out, s+"ves")
+	} else if s, ok := strings.CutSuffix(w, "f"); ok {
+		out = append(out, s+"ves")
+	}
+	return out
 }
 
 // grocery checks one grocery. A quantity or unit that was not said is

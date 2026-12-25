@@ -225,7 +225,37 @@ func TestTheReaderPlacesASentence(t *testing.T) {
 		{
 			name: "a quantity said", said: "add 2 gallons of milk",
 			answer: `{"i":[["g","milk",2,"gallons"]]}`,
-			want:   "Add 2 gallon milk to the groceries", sure: true,
+			want:   "Add 2 gallons milk to the groceries", sure: true,
+		},
+		{
+			name: "a said unit on no list", said: "add a bunch of bananas",
+			answer: `{"i":[["g","bananas",1,"bunch"]]}`,
+			want:   "Add 1 bunch bananas to the groceries", sure: true,
+		},
+		{
+			name: "a jar of honey", said: "add a jar of honey",
+			answer: `{"i":[["g","honey",1,"jar"]]}`,
+			want:   "Add 1 jar honey to the groceries", sure: true,
+		},
+		{
+			name: "a plural said, a singular written", said: "add 2 cartons of eggs",
+			answer: `{"i":[["g","eggs",2,"carton"]]}`,
+			want:   "Add 2 cartons eggs to the groceries", sure: true,
+		},
+		{
+			name: "a singular said, a plural written", said: "add one loaf of bread",
+			answer: `{"i":[["g","bread",1,"loaves"]]}`,
+			want:   "Add 1 loaf bread to the groceries", sure: true,
+		},
+		{
+			name: "a unit not said", said: "add 2 eggs",
+			answer: `{"i":[["g","eggs",2,"carton"]]}`,
+			want:   "Add 2 eggs to the groceries", sure: false,
+		},
+		{
+			name: "a unit of two words", said: "add 2 fluid ounces of vanilla",
+			answer: `{"i":[["g","vanilla",2,"fluid ounces"]]}`,
+			want:   "Add 2 vanilla to the groceries", sure: false,
 		},
 		{
 			name: "a quantity not said", said: "add milk",

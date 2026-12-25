@@ -7,7 +7,7 @@
 #
 # The app reaches the stand-ins over the compose network (MOCK_YNAB_URL,
 # MOCK_GOOGLE_URL, MOCK_IMMICH_URL, MOCK_SEERR_URL, MOCK_MEALIE_URL, MOCK_HOME_ASSISTANT_URL, MOCK_SPEECH_URL,
-# MOCK_HEAR_URL and MOCK_STRAVA_URL). A parent's browser is sent to the stand-in's own sign-in
+# MOCK_HEAR_URL, MOCK_READ_URL and MOCK_STRAVA_URL). A parent's browser is sent to the stand-in's own sign-in
 # page, so it needs an address of its own: MOCK_PUBLIC_URL, the published port
 # by default (http://localhost:8501). Behind a proxy, set it to the proxy's
 # address for the stand-in's port.
@@ -46,5 +46,6 @@ services:
       MOCK_HOME_ASSISTANT_URL: http://mock:8501
       MOCK_SPEECH_URL: http://mock:8501
       MOCK_HEAR_URL: http://mock:8501
+      MOCK_READ_URL: http://mock:8501
       MOCK_STRAVA_URL: http://mock:8501
       MOCK_PUBLIC_URL: ${MOCK_PUBLIC_URL:-http://localhost:${MOCK_PORT:-8501}}
