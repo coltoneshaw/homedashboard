@@ -146,7 +146,12 @@ function Slot({
   const size = use(FittedSizeContext) ?? frame.placement.size;
   const placement = size === frame.placement.size ? frame.placement : { ...frame.placement, size };
   // A tile that can be repeated is named by the board, not by what it shows.
-  if (!widget.isRepeatable && choices.every((choice) => choice.id !== frame.placement.id))
+  const isChoosing = widget.isDrawnWhileChoosing && choices.length === 0;
+  if (
+    !isChoosing &&
+    !widget.isRepeatable &&
+    choices.every((choice) => choice.id !== frame.placement.id)
+  )
     return null;
   // What is up of the widget's own notice types. On one person's board,
   // only theirs and the whole family's.

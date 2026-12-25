@@ -9,6 +9,7 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
 import { AlertHost } from '../AlertHost';
 import { IdleHost } from './IdleHost';
+import { IdleRoot, IdleSeat } from './IdleSeat';
 import type { IdleAlbum } from './IdleScreen';
 import { everyPace } from './collage';
 import { motion } from './motion';
@@ -331,6 +332,58 @@ function Pages() {
   );
 }
 
+// As the app draws it: every page draws its own shell (a seat), and the idle screen is
+// drawn once, above the routes.
+function SeatedPages() {
+  return (
+    <>
+      <Routes>
+        <Route
+          path="/today"
+          element={
+            <>
+              <IdleSeat />
+              <p>Today page</p>
+            </>
+          }
+        />
+        <Route
+          path="/elsewhere"
+          element={
+            <>
+              <IdleSeat />
+              <p>Elsewhere page</p>
+            </>
+          }
+        />
+      </Routes>
+      <IdleRoot />
+    </>
+  );
+}
+
+describe('the photos across the wall going to Today', () => {
+  it('a wall idle on another page keeps the very same photos up while it goes to Today', async () => {
+    serve({ deviceKind: 'wall' });
+    renderUi(<SeatedPages />, { route: '/elsewhere' });
+    await screen.findByText('Elsewhere page');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync((IDLE + 1) * SECOND);
+    });
+    const shown = idle();
+    expect(shown).not.toBeNull();
+    // It goes to Today once the photos cover the screen: a page drawn again under it must not
+    // draw the photos again, or they blink off and come back.
+    await wait(motion.wakeMs + 50);
+    expect(screen.getByText('Today page')).toBeInTheDocument();
+    expect(screen.queryByText('Elsewhere page')).toBeNull();
+    expect(idle()).toBe(shown);
+    expect(shown?.isConnected).toBe(true);
+    await wait(10);
+    expect(idle()).toBe(shown);
+  });
+});
+
 describe('waking', () => {
   it.each([
     { kind: 'wall' as const, by: 'touch', page: 'Today pressed 0' },
@@ -363,6 +416,16 @@ describe('waking', () => {
     // Not yet woken: the page under the photos is already the one it wakes to.
     expect(idle()).not.toBeNull();
     expect(screen.getByText(page)).toBeInTheDocument();
+  });
+
+  it('a wall stays on its page while the photos are not ready: Today only once they cover the screen', async () => {
+    serve({ deviceKind: 'wall' });
+    renderUi(<Pages />, { route: '/elsewhere' });
+    album.current = { kind: 'loading' };
+    await goIdle();
+    await wait(motion.wakeMs + 50);
+    expect(screen.getByText('Elsewhere')).toBeInTheDocument();
+    expect(screen.queryByText('Today pressed 0')).toBeNull();
   });
 
   it('a wall woken on Today keeps the page it was showing: nothing is drawn again', async () => {

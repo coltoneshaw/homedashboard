@@ -10,6 +10,7 @@ import { OnboardingFlow } from '@/modules/system/OnboardingFlow';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
 import {
+  IdleRoot,
   PagesKnown,
   readerOf,
   RegistryProvider,
@@ -276,6 +277,8 @@ export function App() {
   return (
     <RegistryProvider modules={modules}>
       <ModuleRoutes />
+      {/* Beside every way ModuleRoutes can end (a closed page, a Navigate, the onboarding steps): a page that draws a seat always has its idle screen. */}
+      <IdleRoot />
     </RegistryProvider>
   );
 }
