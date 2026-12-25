@@ -397,6 +397,16 @@ describe('a face in the dock', () => {
       expect(server.log).toEqual(log);
     });
     await new Promise((resolve) => setTimeout(resolve, 150));
+    if ('isFaceRefused' in start) {
+      const notice = await screen.findByRole('dialog', { name: "Can't sign in" });
+      expect(within(notice).getByText('Not now.')).toBeVisible();
+      await userEvent.click(within(notice).getByText('Close'));
+      await waitFor(() => {
+        expect(notice).not.toBeInTheDocument();
+      });
+    } else {
+      expect(screen.queryByRole('dialog', { name: "Can't sign in" })).not.toBeInTheDocument();
+    }
     expect(await screen.findByText(`At ${at}`)).toBeVisible();
     expect(
       await screen.findByText(`For ${forId === undefined ? 'nobody' : String(forId)}`),
