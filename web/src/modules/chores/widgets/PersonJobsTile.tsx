@@ -186,7 +186,7 @@ function JobList({
       {(job, level) => (
         <JobRow
           job={job}
-          size={rows > 1 && level === 0 ? 'lg' : 'md'}
+          size={level === 0 && rows > 1 ? 'lg' : 'md'}
           lockedNote={person.canTick ? undefined : `${name}'s job`}
           onTick={(isDone) => {
             onTick(job.id, isDone);
