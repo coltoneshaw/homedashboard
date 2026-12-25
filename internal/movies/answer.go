@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"sync"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -23,87 +23,93 @@ const (
 	sentenceAnswerRefused = "Seerr would not take the answer. A parent checks the connection in Admin."
 )
 
-// answers is the one call to Seerr a film's yes or no may be at a time. Two
-// parents answering together, or a second tap, wait for the first and then
-// find the film already answered. An entry lives only while someone holds or
-// waits for it, so the map never grows past the answers in flight.
-type answers struct {
-	mu    sync.Mutex
-	films map[int64]*answering
+const (
+	// lockWait is how long a second answer to a film waits for the first, and
+	// callFor how long the one that holds the turn may take, the call to Seerr
+	// included. They are separate, so a long wait leaves the call its time.
+	lockWait = 5 * time.Second
+	callFor  = 20 * time.Second
+	// lockPoll is how often a waiting answer asks for the turn again.
+	lockPoll = 50 * time.Millisecond
+	// answerSlots is how many answers one copy of the server has in flight or
+	// waiting at once. Each holds one connection of its own, outside the pool,
+	// so a copy never has more than this many extra connections for answers
+	// (and the pool is never pinned by a wait). More are refused as busy at once.
+	answerSlots = 8
+
+	sentenceAnswerBusy = "Another answer for this film is still going. Try again in a moment."
+	// sentenceAnswerUnsure is for a call to Seerr that went out and did not
+	// come back: Seerr may have taken the answer. Nothing here is changed; the
+	// next read of the request or the next Sync puts the film right.
+	sentenceAnswerUnsure = "We could not tell if Seerr took the answer. Check again in a moment."
+	// sentenceAnswerUnsaved is for an answer Seerr took and we could not keep.
+	sentenceAnswerUnsaved = "Seerr took the answer, but it is not shown here yet. Check again in a moment."
+)
+
+// errAnswerSent marks a failure of the call that approves or declines, which
+// went out: Seerr may have acted on it.
+var errAnswerSent = errors.New("the answer went out to Seerr")
+
+// answering holds the film's turn for the length of fn: one call to Seerr per
+// film at a time, on any copy. Two parents answering together, or a second
+// tap, wait for the first (up to lockWait) and then find the film already
+// answered. A tap that does not get the turn in time is refused as busy, and
+// nothing was called.
+//
+// The turn is a lock by name on a connection opened for it outside the pool
+// (Session, as the job leader's lock is), held until fn returns and then
+// closed: the pool is never pinned by a wait, however many taps there are, and
+// a copy that dies lets go. A copy has at most answerSlots such connections
+// at once; the household has a handful of parents, so that is generous.
+// fn has callFor, and then its context ends: the lock is given back with the
+// connection, so a film is never stuck.
+func (s *Service) answering(ctx context.Context, film int64, fn func(context.Context) error) error {
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	default:
+		return kit.Refuse(sentenceAnswerBusy)
+	}
+	hold, err := s.takeTurn(ctx, film)
+	if err != nil {
+		return err
+	}
+	defer hold.Close(context.WithoutCancel(ctx))
+	ctx, cancel := context.WithTimeout(ctx, callFor)
+	defer cancel()
+	return fn(ctx)
 }
 
-type answering struct {
-	hold sync.Mutex
-	refs int
-}
-
-// lock waits for the film's turn and returns what gives it back.
-func (a *answers) lock(film int64) (unlock func()) {
-	a.mu.Lock()
-	if a.films == nil {
-		a.films = map[int64]*answering{}
-	}
-	f := a.films[film]
-	if f == nil {
-		f = &answering{}
-		a.films[film] = f
-	}
-	f.refs++
-	a.mu.Unlock()
-	f.hold.Lock()
-	return func() {
-		f.hold.Unlock()
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		f.refs--
-		if f.refs == 0 {
-			delete(a.films, film)
+// takeTurn opens the lock's connection and asks for the film's turn until it
+// has it or lockWait is over. Not having it is the busy refusal; not being
+// able to ask is an error.
+func (s *Service) takeTurn(ctx context.Context, film int64) (*store.Session, error) {
+	waitCtx, cancel := context.WithTimeout(ctx, lockWait)
+	defer cancel()
+	sess, err := s.deps.DB.Session(waitCtx, "homedashboard-movies-answer")
+	if err != nil {
+		if ctx.Err() == nil && waitCtx.Err() != nil {
+			return nil, kit.Refuse(sentenceAnswerBusy)
 		}
+		return nil, fmt.Errorf("movies: open the answer lock of film %d: %w", film, err)
 	}
-}
-
-// mirrorGuard orders a film's answer against the Sync's swap of the mirror.
-// Both write under mu. gen counts answers, and byFilm is the gen of each
-// film's last one, so a Sync that began reading Seerr at an earlier gen knows
-// which rows it must not put back.
-type mirrorGuard struct {
-	mu     sync.Mutex
-	gen    int64
-	byFilm map[int64]int64
-}
-
-// answered notes a film as answered now. Call it holding mu.
-func (g *mirrorGuard) answered(film int64) {
-	g.gen++
-	if g.byFilm == nil {
-		g.byFilm = map[int64]int64{}
-	}
-	g.byFilm[film] = g.gen
-}
-
-// began is the gen to remember before a Sync reads Seerr.
-func (g *mirrorGuard) began() int64 {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.gen
-}
-
-// since lists the films answered after gen. Call it holding mu.
-func (g *mirrorGuard) since(gen int64) []int64 {
-	var ids []int64
-	for film, at := range g.byFilm {
-		if at > gen {
-			ids = append(ids, film)
+	for {
+		got, err := sess.TryLock(waitCtx, store.LockMovieAnswer(film))
+		if err == nil && got {
+			return sess, nil
 		}
-	}
-	return ids
-}
-
-// forget drops what a swap that began at gen has covered. Call it holding mu.
-func (g *mirrorGuard) forget(gen int64) {
-	for film, at := range g.byFilm {
-		if at <= gen {
-			delete(g.byFilm, film)
+		if err != nil && waitCtx.Err() == nil {
+			sess.Close(context.WithoutCancel(ctx))
+			return nil, fmt.Errorf("movies: lock the answer of film %d: %w", film, err)
+		}
+		select {
+		case <-waitCtx.Done():
+			sess.Close(context.WithoutCancel(ctx))
+			if ctx.Err() != nil {
+				return nil, fmt.Errorf("movies: wait for the answer of film %d: %w", film, ctx.Err())
+			}
+			return nil, kit.Refuse(sentenceAnswerBusy)
+		case <-time.After(lockPoll):
 		}
 	}
 }
@@ -130,8 +136,10 @@ func registerAnswer(s *Service, api huma.API) {
 				"(403 `parent_needed` without either). A film that is not waiting answers its state with "+
 				"no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read "+
 				"again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 "+
-				"with a sentence when Seerr is not connected, has no request for the film or would not take the answer; "+
-				"502 when it did not answer, with nothing changed. The log (Admin, Logs) says who answered.")),
+				"with a sentence when Seerr is not connected, has no request for the film, would not take the answer, "+
+				"is busy with another answer for the film (try again), may or may not have taken it (it never answered the call: "+
+				"nothing is changed here, and the next read or Sync shows what Seerr has) or took it and it is not kept here yet; "+
+				"502 when Seerr did not answer before the call. The log (Admin, Logs) says who answered.")),
 			func(ctx context.Context, in *filmInput) (*askOutput, error) { return s.answer(ctx, in.ID, a.verb) })
 	}
 }
@@ -142,11 +150,22 @@ func (s *Service) answer(ctx context.Context, id int64, verb string) (*askOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	// One at a time per film. What follows reads the film again, so the
-	// second of two answers finds the first's.
-	defer s.answered.lock(id)()
+	// One at a time per film, on every copy. What follows reads the film
+	// again, so the second of two answers finds the first's.
+	var out *askOutput
+	err = s.answering(ctx, id, func(ctx context.Context) (err error) {
+		out, err = s.answerLocked(ctx, f, verb)
+		return err
+	})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return out, nil
+}
 
-	f, err = s.statedOne(ctx, f)
+// answerLocked is answer while it holds the film's turn.
+func (s *Service) answerLocked(ctx context.Context, f Film, verb string) (*askOutput, error) {
+	f, err := s.statedOne(ctx, f)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -178,7 +197,10 @@ func (s *Service) answer(ctx context.Context, id int64, verb string) (*askOutput
 		return nil, kit.Fail(ctx, s.deps.Log, s.answerFailed(ctx, f.ID, err))
 	}
 	if err = s.keepAnswer(ctx, f.ID, request, state, status, gone); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("movies: keep the answer for film %d: %w", f.ID, err))
+		// Seerr has the answer. The log keeps why we could not; the next read
+		// of the request or Sync puts our row right.
+		kit.Log(ctx, s.deps.Log).Error("movies: keep the answer for a film", "film", f.ID, "error", err)
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse(sentenceAnswerUnsaved))
 	}
 	if state != stateWaiting {
 		s.afterAnswer(ctx, f, verb, ours)
@@ -191,30 +213,43 @@ func (s *Service) answer(ctx context.Context, id int64, verb string) (*askOutput
 }
 
 // keepAnswer writes what Seerr said of a film's request, or drops the row
-// when the request is gone. It holds the mirror lock and notes the film as
-// answered, so that a Sync that read Seerr before this cannot write its older
-// read over it (see swapMirror). The lock is held for one statement and
-// nothing else is taken or called inside it, so it cannot deadlock, and a
-// Sync's swap, the only other holder, is one transaction: neither waits long.
+// when the request is gone, and numbers the answer from movie_answers_seq in
+// movie_answered, in one transaction. A Sync that took the sequence's value
+// before this number cannot write its older read over the answer (see
+// swapMirror). The order is a counter in Postgres, as the in-memory guard's
+// was, and no clock: two copies' clocks may differ, a sequence is one.
 func (s *Service) keepAnswer(ctx context.Context, film, request int64, state, status string, gone bool) error {
 	if !gone && state == "" {
 		return nil
 	}
-	s.mirror.mu.Lock()
-	defer s.mirror.mu.Unlock()
-	var err error
-	if gone {
-		err = store.Exec(ctx, s.deps.DB, "drop answered movie request",
-			`DELETE FROM movie_seerr_films WHERE tmdb_key = $1 AND seerr_request = $2`, film, request)
-	} else {
-		err = store.Exec(ctx, s.deps.DB, "keep answered movie request",
-			`UPDATE movie_seerr_films SET state = $3, seerr_status = $4 WHERE tmdb_key = $1 AND seerr_request = $2`,
-			film, request, state, status)
-	}
-	if err == nil {
-		s.mirror.answered(film)
-	}
-	return err
+	return s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		if gone {
+			err = store.Exec(ctx, tx, "drop answered movie request",
+				`DELETE FROM movie_seerr_films WHERE tmdb_key = $1 AND seerr_request = $2`, film, request)
+		} else {
+			// A swap that held the rows first deletes and re-inserts them: this
+			// update waited for it, found its row gone and changed nothing. Each
+			// statement sees what has committed, so the second one finds the
+			// swap's new row and writes the answer on it. Still none: the
+			// request is not in the mirror, and there is no row to put right.
+			for range 2 {
+				var n int
+				n, err = store.ExecCount(ctx, tx, "keep answered movie request",
+					`UPDATE movie_seerr_films SET state = $3, seerr_status = $4 WHERE tmdb_key = $1 AND seerr_request = $2`,
+					film, request, state, status)
+				if err != nil || n > 0 {
+					break
+				}
+			}
+		}
+		if err != nil {
+			return err
+		}
+		return store.Exec(ctx, tx, "number a movie answer",
+			`INSERT INTO movie_answered (tmdb_key, number) VALUES ($1, nextval('movie_answers_seq'))
+			 ON CONFLICT (tmdb_key) DO UPDATE SET number = EXCLUDED.number`, film)
+	})
 }
 
 // statedOne is stated for one film.
@@ -245,7 +280,7 @@ func answerRequest(ctx context.Context, conn *outside.Conn, root string, request
 	switch outside.StatusOf(err) {
 	case 0:
 		if err != nil {
-			return "", "", false, false, err
+			return "", "", false, false, fmt.Errorf("%w: %w", errAnswerSent, err)
 		}
 	case http.StatusConflict, http.StatusNotFound:
 		// Seerr also says 404 for an error of its own: the read says whether
@@ -253,7 +288,7 @@ func answerRequest(ctx context.Context, conn *outside.Conn, root string, request
 		state, status, _, gone, err = readRequest(ctx, conn, root, request, film)
 		return state, status, gone, false, err
 	default:
-		return "", "", false, false, err
+		return "", "", false, false, fmt.Errorf("%w: %w", errAnswerSent, err)
 	}
 	state, status, ok := stateOfRequest(got)
 	if !ok || got.Media.TmdbID != film {
@@ -293,6 +328,13 @@ func (s *Service) answerFailed(ctx context.Context, film int64, err error) error
 	case http.StatusForbidden, http.StatusUnauthorized, http.StatusBadRequest:
 		kit.Log(ctx, s.deps.Log).Warn("movies: seerr would not take an answer", "film", film, "status", status)
 		return kit.Refuse(sentenceAnswerRefused)
+	}
+	if errors.Is(err, errAnswerSent) && status == 0 {
+		// The call went out and nothing came back (a timeout, a dropped
+		// connection): Seerr may have acted. A status of its own, a 5xx too, is
+		// Seerr saying it did not.
+		kit.Log(ctx, s.deps.Log).Warn("movies: seerr did not confirm an answer", "film", film, "why", why(err))
+		return kit.Refuse(sentenceAnswerUnsure)
 	}
 	return fmt.Errorf("movies: answer seerr's request for film %d: %w", film, refused(err))
 }

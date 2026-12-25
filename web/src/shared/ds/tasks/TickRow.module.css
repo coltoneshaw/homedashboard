@@ -24,6 +24,15 @@ row name's size steps.
   overflow: visible;
 }
 
+/* The one row a list shows shortened, with room for no row whole, keeps its label to two lines (FitList). */
+.row .label.label[data-short] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
 /* A row that picks something is as tall as a finger needs, and centers its words. */
 .row[data-choice] {
   min-height: var(--wall-touch);
