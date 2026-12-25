@@ -29,25 +29,28 @@ function measureGrowing(
   height: number,
   gap: number,
   least: Grown,
-): Grown {
+): { grown: Grown; needs: Grown } {
   for (const tile of inner.querySelectorAll<HTMLElement>(':scope > [data-sized]')) {
     tile.style.removeProperty('--grow-rows');
   }
   // By each tile's own place: a tile not drawn yet never shifts the rest.
   const tiles = placedTiles(inner, sizes.length);
   const next: Record<number, number> = {};
+  const needs: Record<number, number> = {};
   for (const [at, tile] of tiles.entries()) {
     const size = sizes[at];
     if (!tile || size === undefined || height <= 0 || tile.dataset['grows'] === undefined) continue;
     const base = tileSpan(size).rows;
     const need = tile.firstElementChild?.scrollHeight ?? 0;
     const tall = Math.max(growRows({ base, need, height, gap }), least[at] ?? 0);
-    if (tall > base) next[at] = tall;
+    if (tall <= base) continue;
+    next[at] = tall;
+    needs[at] = need;
   }
   for (const [at, tall] of Object.entries(next)) {
     tiles[Number(at)]?.style.setProperty('--grow-rows', String(tall));
   }
-  return next;
+  return { grown: next, needs };
 }
 
 /**
@@ -129,7 +132,11 @@ export function useGrowing({
   room: string;
   height: number;
   gap: number;
-  setGrown: (next: Grown) => void;
+  /**
+  The rows each growing tile takes, and the height its content needs, in px,
+  by the same places.
+  */
+  setGrown: (next: Grown, needs: Grown) => void;
 }) {
   const shape = sizes.join(' ');
   const kept = useRef<Kept>({ key: '', grown: {}, hasShrunk: false });
@@ -153,9 +160,9 @@ export function useGrowing({
       }
       if (!budget.take()) return;
       const plan = planPass(kept.current, key, isFresh);
-      const grown = measureGrowing(inner, kinds, height, gap, plan.least);
+      const { grown, needs } = measureGrowing(inner, kinds, height, gap, plan.least);
       kept.current = plan.after(grown);
-      setGrown(grown);
+      setGrown(grown, needs);
     };
     pass();
     let frame = 0;

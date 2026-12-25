@@ -217,6 +217,25 @@ describe('rows a growing tile takes', () => {
     expect(grownRows(wall, lists, grown, 'fit')).toMatchObject({ height: 271, scrolls: false });
   });
 
+  // Two rows of 271 and a gap hold 558 px: a week that needs more would grow
+  // again at the shared height and never come back, so the rows keep the
+  // height the tiles' own sizes give (300 in this room).
+  it.each([
+    { need: 540, height: 271 },
+    { need: 558, height: 271 },
+    { need: 560, height: 300 },
+    { need: 586, height: 300 },
+  ])(
+    'share the room only where a grown tile that needs $need px still fits',
+    ({ need, height }) => {
+      const wall = { space: 846, columns: 6, gap: 16, unit: 203, cell: 300, least: 216 };
+      const lists: TileSize[] = ['6x1', '4x1', '2x1'];
+      const grown = [{ cols: 6, rows: 2 }, ...lists.slice(1)];
+      const canHold = (each: number) => 2 * each + wall.gap >= need;
+      expect(grownRows(wall, lists, grown, 'fit', canHold).height).toBe(height);
+    },
+  );
+
   it.each([
     { name: 'the week at one row', need: 281, rows: 1 },
     { name: 'the week needing 473 px', need: 473, rows: 2 },

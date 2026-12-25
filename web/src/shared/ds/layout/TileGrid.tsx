@@ -442,8 +442,10 @@ function FittedGrid({
       : undefined;
   // Rows given to growing tiles past their size, by their place among the tiles.
   const [grown, setGrownState] = useState<Grown>({});
-  const setGrown = (next: Grown) => {
+  const [needs, setNeeds] = useState<Grown>({});
+  const setGrown = (next: Grown, needed: Grown) => {
     setGrownState((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
+    setNeeds((before) => (JSON.stringify(before) === JSON.stringify(needed) ? before : needed));
   };
   // No tile is taller than the room can show: a tall tile, or one grown to
   // hold its content, takes at most that many rows and steps down inside them.
@@ -478,7 +480,14 @@ function FittedGrid({
       ? shape
       : { cols: shape.cols, rows: Math.min(tileSpan(sizes[at] ?? '1x1').rows, pageRows) },
   );
-  const rowsOf = isGrown ? (room: Room) => grownRows(room, ungrown, shapes, rows) : undefined;
+  // Rows shared at a height that leaves a grown tile short would grow it again.
+  const canHold = (height: number) =>
+    Object.entries(grown).every(
+      ([at, tall]) => tall * height + (tall - 1) * (measured?.gap ?? 0) >= (needs[Number(at)] ?? 0),
+    );
+  const rowsOf = isGrown
+    ? (room: Room) => grownRows(room, ungrown, shapes, rows, canHold)
+    : undefined;
   const fitted = measured ? (rowsOf?.(measured) ?? rowsFor(measured, shapes, rows)) : undefined;
   // A board whose rows do not all fit is pages of whole rows, with its pager
   // (`pager`) in a strip at its right edge.
