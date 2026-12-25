@@ -31,7 +31,7 @@ describe('what the Goals page reads on one load', () => {
       expect(await screen.findByRole('heading', { name: 'Goals' })).toBeVisible();
       // Every goal's tile is drawn, so any read a late tile would ask for has gone out.
       for (const goal of goalsHousehold().goals) {
-        expect((await screen.findAllByText(goal.title)).length).toBeGreaterThan(0);
+        expect(await screen.findAllByText(goal.title)).not.toHaveLength(0);
       }
       expect(reads.series).toHaveLength(1);
       expect(reads.containers).toEqual(['state=live']);
