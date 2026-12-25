@@ -1,4 +1,5 @@
 import type { FitnessLastWeek, FitnessWorkout } from '@/lib/wire';
+import { kindWord } from './kinds';
 
 const SECONDS_IN_MINUTE = 60;
 const SECONDS_IN_HOUR = 3600;
@@ -57,8 +58,7 @@ export function lastWeekText(last: FitnessLastWeek): string | undefined {
 What a workout is called on a line: its title, or the kind when it has none.
 */
 export function workoutName(workout: FitnessWorkout): string {
-  if (workout.title !== '') return workout.title;
-  return workout.kind === 'run' ? 'Run' : 'Lift';
+  return workout.title === '' ? kindWord(workout.kind) : workout.title;
 }
 
 /**
@@ -71,6 +71,8 @@ export function workoutDetail(workout: FitnessWorkout): string {
     if (workout.hundredthMiles !== undefined) parts.push(`${milesText(workout.hundredthMiles)} mi`);
     if (workout.seconds !== undefined) parts.push(clockOfSeconds(workout.seconds));
     if (workout.paceSeconds !== undefined) parts.push(`${clockOfSeconds(workout.paceSeconds)} /mi`);
+  } else if (workout.kind === 'other') {
+    if (workout.minutes !== undefined) parts.push(`${String(workout.minutes)} min`);
   } else {
     if (workout.liftCount !== undefined) {
       parts.push(workout.liftCount === 1 ? '1 lift' : `${String(workout.liftCount)} lifts`);

@@ -50,6 +50,9 @@ export function editOf(detail: FitnessWorkoutDetail, draft: EditDraft): FitnessW
     // Strava keeps the name of a workout it read: it goes back as it came.
     title: workout.isFromStrava ? workout.title : draft.title.trim(),
     note: draft.note.trim(),
+    ...(workout.minutes !== undefined && { minutes: workout.minutes }),
+    // The edit replaces the whole session: left out, it would be off.
+    countsTowardPlan: workout.countsTowardPlan,
     ...(workout.hundredthMiles !== undefined && { hundredthMiles: workout.hundredthMiles }),
     ...(workout.seconds !== undefined && { seconds: workout.seconds }),
     ...(detail.splits.length > 0 && { splits: detail.splits }),
