@@ -2,7 +2,7 @@ import { Box, Group, Stack } from '@mantine/core';
 import { IconCalendarEvent } from '@tabler/icons-react';
 import { clockText, minutesOf } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
-import { Badge, Icon, PersonAvatar, RowList, Text, Title } from '@/shared/ds';
+import { Badge, Icon, PersonAvatar, ReadWords, RowList, Text, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useLeaveTimes, useTomorrowPlan } from './useTimed';
 
@@ -60,9 +60,14 @@ export function LeaveTimes({ size }: { size?: TileSize } = {}) {
               <Group key={leave.personId} gap="sm" wrap="nowrap" justify="space-between">
                 <Group gap="sm" wrap="nowrap">
                   <PersonAvatar name={who.name} color={who.color} size="md" />
-                  <Text kind="strong" size="lg">
-                    {who.name}
-                  </Text>
+                  <ReadWords
+                    says={`${who.name} leaves at ${clockText(at)}.`}
+                    name={`${who.name} leaves`}
+                  >
+                    <Text kind="strong" size="lg">
+                      {who.name}
+                    </Text>
+                  </ReadWords>
                 </Group>
                 <Group gap="xs" wrap="nowrap">
                   {soon ? <Badge tone="plain">{soon}</Badge> : null}

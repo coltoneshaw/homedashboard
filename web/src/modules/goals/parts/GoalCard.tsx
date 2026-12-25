@@ -1,7 +1,7 @@
 import { Group } from '@mantine/core';
 import type { ReactNode } from 'react';
 import type { Goal, GoalTrack } from '@/lib/wire';
-import { PersonAvatar, pick, PressRow, Text, Tile, Title } from '@/shared/ds';
+import { PersonAvatar, pick, PressRow, ReadWords, Text, Tile, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import classes from './GoalCard.module.css';
 import { GoalStatus } from './GoalStatus';
@@ -47,7 +47,9 @@ export function GoalCardContent({
   const isShort = isTitleShort && onOpen !== undefined;
   const heading = (
     <Title order={4} lineClamp={isShort ? 1 : 2} isWholeOnTap={isShort}>
-      {title}
+      <ReadWords says={title} name={title}>
+        {title}
+      </ReadWords>
     </Title>
   );
   return (

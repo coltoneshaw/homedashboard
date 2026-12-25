@@ -161,14 +161,6 @@ describe('reading mode', () => {
 
   it.each([
     {
-      what: 'the page changes',
-      end: () => userEvent.click(screen.getByRole('link', { name: 'Go' })),
-    },
-    {
-      what: 'a sheet opens',
-      end: () => userEvent.click(screen.getByRole('link', { name: 'Sheet' })),
-    },
-    {
       what: 'the screen goes idle',
       end: () => {
         act(() => {
@@ -189,6 +181,28 @@ describe('reading mode', () => {
     expect(stops()).toBeGreaterThan(before);
     expect(screen.queryByRole('button', { name: 'Read aloud: Chores' })).not.toBeInTheDocument();
     expect(await readButton()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it.each([
+    {
+      what: 'the page changes',
+      go: () => userEvent.click(screen.getByRole('link', { name: 'Go' })),
+    },
+    {
+      what: 'a sheet opens',
+      go: () => userEvent.click(screen.getByRole('link', { name: 'Sheet' })),
+    },
+  ])('stays on, with the underlines, when $what, until Read is pressed again', async ({ go }) => {
+    const { speaker } = fakeSpeaker();
+    serve();
+    draw(speaker);
+    await userEvent.click(await readButton());
+    await go();
+    expect(await readButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Read aloud: Chores' })).toBeInTheDocument();
+    await userEvent.click(await readButton());
+    expect(await readButton()).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: 'Read aloud: Chores' })).not.toBeInTheDocument();
   });
 
   it('goes off when someone else is here', async () => {

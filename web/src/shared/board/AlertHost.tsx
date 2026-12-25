@@ -1,6 +1,6 @@
 import { Affix, Group, Stack } from '@mantine/core';
 import { IconAlertTriangle, IconBell } from '@tabler/icons-react';
-import { Button, Panel, pick, Text, Title, Icon } from '@/shared/ds';
+import { Button, Panel, pick, ReadWords, Text, Title, Icon } from '@/shared/ds';
 import classes from './AlertHost.module.css';
 import { useFamily } from './useFamily';
 import { useClearNotice, useNotices } from './useNotices';
@@ -60,8 +60,13 @@ export function AlertHost() {
                     <Icon of={IconBell} className={pick(classes, 'icon')} />
                   )}
                   <Stack gap={0}>
-                    <Title order={4}>{notice.title}</Title>
-                    {notice.detail ? <Text>{notice.detail}</Text> : null}
+                    <ReadWords
+                      says={notice.detail ? `${notice.title}. ${notice.detail}` : notice.title}
+                      name={notice.title}
+                    >
+                      <Title order={4}>{notice.title}</Title>
+                      {notice.detail ? <Text>{notice.detail}</Text> : null}
+                    </ReadWords>
                   </Stack>
                   <NoticeFaces personIds={notice.personIds} />
                 </Group>
