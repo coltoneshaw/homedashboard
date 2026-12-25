@@ -51,6 +51,17 @@ func init() {
 }
 
 func init() {
+	registerRoundTrip("109_fitness_sessions", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		person := `(SELECT id FROM people ORDER BY id LIMIT 1)`
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_sessions (id, person_id, regular_id, title, started_at, touched_at)
+			OVERRIDING SYSTEM VALUE
+			VALUES (9201, `+person+`, NULL, 'Workout A', $1, $1)`, foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_session_sets (session_id, set_no, lift_order, lift, reps, seconds, tenths, done)
+			VALUES (9201, 1, 1, 'Squat', 5, NULL, 2250, TRUE), (9201, 2, 2, 'Plank', NULL, 60, 0, FALSE)`)
+	})
 	registerRoundTrip("94_fitness_regulars", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		person := `(SELECT id FROM people ORDER BY id LIMIT 1)`

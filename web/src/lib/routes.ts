@@ -58,6 +58,10 @@ import type {
   FitnessRegularEdit,
   FitnessRegularInput,
   FitnessRegulars,
+  FitnessSession,
+  FitnessSessionInput,
+  FitnessSessionSetInput,
+  FitnessSessions,
   FitnessStrengthList,
   FitnessWeek,
   FitnessWorkoutDetail,
@@ -254,6 +258,11 @@ export interface Routes {
   'POST /fitness/regulars': { body: FitnessRegularInput; response: FitnessRegular };
   'DELETE /fitness/regulars/{id}': { path: { id: number }; response: void };
   'PUT /fitness/regulars/{id}': { path: { id: number }; body: FitnessRegularEdit; response: FitnessRegular };
+  'GET /fitness/sessions': { query?: { personId?: number }; response: FitnessSessions };
+  'POST /fitness/sessions': { body: FitnessSessionInput; response: FitnessSession };
+  'DELETE /fitness/sessions/{id}': { path: { id: number }; response: void };
+  'POST /fitness/sessions/{id}/finish': { path: { id: number }; response: FitnessWorkoutDetail };
+  'PATCH /fitness/sessions/{id}/sets/{n}': { path: { id: number; n: number }; body: FitnessSessionSetInput; response: FitnessSession };
   'GET /fitness/strength': { query?: { personId?: number }; response: FitnessStrengthList };
   'GET /fitness/week': { query?: { day?: string }; response: FitnessWeek };
   'GET /fitness/workouts': { query?: { from?: string; personId?: number; to?: string }; response: FitnessWorkouts };
@@ -487,6 +496,10 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /fitness/regulars': ['fitness'],
   'DELETE /fitness/regulars/{id}': ['fitness'],
   'PUT /fitness/regulars/{id}': ['fitness'],
+  'POST /fitness/sessions': ['fitness'],
+  'DELETE /fitness/sessions/{id}': ['fitness'],
+  'POST /fitness/sessions/{id}/finish': ['fitness'],
+  'PATCH /fitness/sessions/{id}/sets/{n}': ['fitness'],
   'POST /fitness/workouts': ['fitness'],
   'DELETE /fitness/workouts/{id}': ['fitness'],
   'PUT /fitness/workouts/{id}': ['fitness'],

@@ -1214,6 +1214,61 @@ export interface FitnessLift {
   sets: FitnessSet[];
 }
 /**
+ * FitnessSession is a lift going on now: what a parent started and fills in
+ * set by set until they finish it, which makes it a workout.
+ */
+export interface FitnessSession {
+  id: number /* int64 */;
+  personId: number /* int64 */;
+  regularId?: number /* int64 */;
+  title: string;
+  startedAt: string /* RFC3339 */;
+  lifts: FitnessSessionLift[];
+}
+/**
+ * FitnessSessionLift is one exercise of a live session and its sets.
+ */
+export interface FitnessSessionLift {
+  name: string;
+  sets: FitnessSessionSet[];
+}
+/**
+ * FitnessSessionSet is one set of a live session. N counts the session's
+ * sets from 1 across every exercise, and names the set to change.
+ */
+export interface FitnessSessionSet {
+  n: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenths: number /* int */;
+  done: boolean;
+}
+/**
+ * FitnessSessions is the live sessions a reader may see.
+ */
+export interface FitnessSessions {
+  sessions: FitnessSession[];
+}
+/**
+ * FitnessSessionInput starts a live session for a parent with the sets they
+ * mean to do, none of them done yet.
+ */
+export interface FitnessSessionInput {
+  personId: number /* int64 */;
+  regularId?: number /* int64 */;
+  title?: string;
+  lifts: FitnessLift[];
+}
+/**
+ * FitnessSessionSetInput replaces one set of a live session whole.
+ */
+export interface FitnessSessionSetInput {
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenths: number /* int */;
+  done: boolean;
+}
+/**
  * FitnessWorkoutDetail is one workout whole: a run's miles one by one and a
  * lift's sets.
  */

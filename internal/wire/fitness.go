@@ -1,5 +1,7 @@
 package wire
 
+import "time"
+
 // Fitness keeps distances in hundredths of a mile and weights in tenths of a
 // pound, as whole numbers, and times in seconds. A pace is seconds per mile.
 
@@ -46,6 +48,55 @@ type FitnessSet struct {
 type FitnessLift struct {
 	Name string       `json:"name" minLength:"1" maxLength:"40"`
 	Sets []FitnessSet `json:"sets" minItems:"1" maxItems:"20"`
+}
+
+// FitnessSession is a lift going on now: what a parent started and fills in
+// set by set until they finish it, which makes it a workout.
+type FitnessSession struct {
+	ID        int64                `json:"id"`
+	PersonID  int64                `json:"personId"`
+	RegularID *int64               `json:"regularId,omitempty" doc:"The regular workout it was started from, while it is there."`
+	Title     string               `json:"title"`
+	StartedAt time.Time            `json:"startedAt"`
+	Lifts     []FitnessSessionLift `json:"lifts" doc:"The exercises, in order."`
+}
+
+// FitnessSessionLift is one exercise of a live session and its sets.
+type FitnessSessionLift struct {
+	Name string              `json:"name"`
+	Sets []FitnessSessionSet `json:"sets"`
+}
+
+// FitnessSessionSet is one set of a live session. N counts the session's
+// sets from 1 across every exercise, and names the set to change.
+type FitnessSessionSet struct {
+	N       int  `json:"n"`
+	Reps    int  `json:"reps,omitempty" doc:"Reps. Left out for a timed set."`
+	Seconds int  `json:"seconds,omitempty" doc:"Seconds held, in place of reps."`
+	Tenths  int  `json:"tenths" doc:"The weight in tenths of the unit; 0 for body weight."`
+	Done    bool `json:"done"`
+}
+
+// FitnessSessions is the live sessions a reader may see.
+type FitnessSessions struct {
+	Sessions []FitnessSession `json:"sessions"`
+}
+
+// FitnessSessionInput starts a live session for a parent with the sets they
+// mean to do, none of them done yet.
+type FitnessSessionInput struct {
+	PersonID  int64         `json:"personId" minimum:"1"`
+	RegularID *int64        `json:"regularId,omitempty" minimum:"1" doc:"The person's regular lift this is. With no title, the title is its name."`
+	Title     string        `json:"title,omitempty" maxLength:"60"`
+	Lifts     []FitnessLift `json:"lifts" maxItems:"20" doc:"At least one exercise."`
+}
+
+// FitnessSessionSetInput replaces one set of a live session whole.
+type FitnessSessionSetInput struct {
+	Reps    int  `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps. Left out for a timed set."`
+	Seconds int  `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds held, in place of reps."`
+	Tenths  int  `json:"tenths" minimum:"0" maximum:"30000" doc:"The weight in tenths of the unit; 0 for body weight."`
+	Done    bool `json:"done"`
 }
 
 // FitnessWorkoutDetail is one workout whole: a run's miles one by one and a
