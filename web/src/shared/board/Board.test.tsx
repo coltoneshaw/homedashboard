@@ -156,7 +156,7 @@ describe('Board', () => {
       expect(screen.getAllByText('Still loading').length).toBeGreaterThan(0);
       await userEvent
         .setup({ advanceTimers: vi.advanceTimersByTime })
-        .click(screen.getAllByRole('button', { name: 'Try again' }).at(0) ?? document.body);
+        .click(screen.getByRole('button', { name: 'Try again' }));
       await waitFor(() => {
         expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex']);
       });
