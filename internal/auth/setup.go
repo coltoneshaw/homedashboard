@@ -2,15 +2,12 @@ package auth
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"io"
 	"net/netip"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -22,8 +19,9 @@ import (
 
 // The setup code rules. A household with no screen has no way in except the
 // host's own log or terminal, so the server prints a code there. It is kept in
-// memory only, as a hash, and is never written to a log, an error or a
-// response.
+// Postgres as a hash (setup_codes), so every copy of the server agrees on it
+// and on the wrong guesses made against it, and it is never written to a log,
+// an error or a response. Only the copy that leads the jobs prints it.
 const (
 	// SetupCodeLife is how long a printed code works. A fresh one is printed
 	// when it lapses, while there is still no device.
@@ -44,7 +42,8 @@ const (
 	SetupEvery = time.Minute
 
 	setupCodeLen = 12
-	// setupAddressMax bounds the address table; the oldest window goes first.
+	// setupAddressMax bounds the address table: the sweep keeps this many
+	// windows, the newest.
 	setupAddressMax = 4096
 )
 
@@ -87,208 +86,115 @@ var (
 	ErrSetupDeviceTaken = errors.New("auth: another screen already has that name")
 )
 
-// setupState is the one live setup code and the guess counts. Everything in
-// it is guarded by mu.
-type setupState struct {
-	mu sync.Mutex
-	// hash is the SHA-256 of the live code. Zero when none was issued.
-	hash    [sha256.Size]byte
-	issued  bool
-	expires time.Time
-	// dead is a code that took SetupCodeTries wrong guesses: it stays dead
-	// until it lapses and a fresh one is issued.
-	dead  bool
-	wrong int
-	// wrongPINs counts PINs tried against the live code, reserved before the
-	// PIN is looked at so that guesses made at once cannot all slip under the
-	// cap.
-	wrongPINs int
-	// dummy is compared against when there is no live code, so how long an
-	// answer takes does not say whether one exists.
-	dummy [sha256.Size]byte
-	addrs map[netip.Addr]*addrWindow
-}
-
-type addrWindow struct {
-	failures int
-	start    time.Time
-}
-
-func newSetupState() *setupState {
-	st := &setupState{addrs: map[netip.Addr]*addrWindow{}}
-	// A failure here would leave a zero dummy, which no typed code hashes to.
-	_, _ = rand.Read(st.dummy[:])
-	return st
-}
-
 // setupKey is what an address counts as: itself for IPv4, its /64 for IPv6,
-// since one client with a /64 has every address in it.
-func setupKey(a netip.Addr) netip.Addr {
+// since one client with a /64 has every address in it. It is kept as text in
+// setup_misses for the length of a window and is never logged or put in an
+// error.
+func setupKey(a netip.Addr) string {
 	a = a.Unmap()
 	if a.Is6() {
 		if p, err := a.Prefix(64); err == nil {
-			return p.Addr()
+			return p.Addr().String()
 		}
 	}
-	return a
+	return a.String()
 }
 
-func (st *setupState) live(now time.Time) bool {
-	return st.issued && !st.dead && now.Before(st.expires)
-}
+// setupSince is the start of a window that has just run out.
+func setupSince(now time.Time) time.Time { return now.Add(-SetupAddressWindow) }
 
-// forget drops the code and its count.
-func (st *setupState) forget() {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	st.issued, st.dead, st.wrong, st.wrongPINs = false, false, 0, 0
-	st.hash = [sha256.Size]byte{}
-}
-
-// issue makes a new code when there is none still waiting. A code that is
-// live, or dead from guesses but not yet lapsed, is left alone. The plain
-// code is returned to the caller to print and is held nowhere.
-func (st *setupState) issue(now time.Time) (code string, until time.Time, ok bool, err error) {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	if st.issued && now.Before(st.expires) {
-		return "", time.Time{}, false, nil
-	}
-	raw, err := newCode(setupCodeLen)
-	if err != nil {
-		return "", time.Time{}, false, err
-	}
-	st.hash = sha256.Sum256([]byte(raw))
-	st.issued, st.dead, st.wrong, st.wrongPINs = true, false, 0, 0
-	st.expires = now.Add(SetupCodeLife)
-	return raw, st.expires, true, nil
-}
-
-// try checks a typed code for an address. A *ClaimLimitError when the address
-// has used up its wrong guesses. A wrong code is counted against the address
-// and, when there is a live code, against the code, which dies at
+// setupTry checks a typed code for an address. A *ClaimLimitError when the
+// address has used up its wrong guesses. Every try is counted against the
+// address before the code is looked at, in one statement, so tries made at
+// once on any copy cannot all slip under the cap; a right code gives its try
+// back. A wrong code is also counted against the live code, which dies at
 // SetupCodeTries. It does not spend a right one.
-func (st *setupState) try(now time.Time, addr netip.Addr, typed string) (bool, *ClaimLimitError) {
-	st.mu.Lock()
-	defer st.mu.Unlock()
+func (s *Service) setupTry(ctx context.Context, addr netip.Addr, typed string) (bool, *ClaimLimitError, error) {
+	now := s.clk.Now()
 	key := setupKey(addr)
-	if w := st.window(now, key); w != nil && w.failures >= SetupAddressTries {
-		return false, &ClaimLimitError{RetryAfter: max(w.start.Add(SetupAddressWindow).Sub(now), time.Second)}
+	failures, start, err := s.db.SetupAddressMiss(ctx, key, now, setupSince(now))
+	if err != nil {
+		return false, nil, fmt.Errorf("auth: setup: %w", err)
 	}
-	want := st.dummy
-	if st.live(now) {
-		want = st.hash
+	if failures > SetupAddressTries {
+		return false, &ClaimLimitError{RetryAfter: max(start.Add(SetupAddressWindow).Sub(now), time.Second)}, nil
 	}
 	got := sha256.Sum256([]byte(NormalizeClaimCode(typed)))
-	right := subtle.ConstantTimeCompare(got[:], want[:]) == 1 && st.live(now)
-	if !right {
-		st.count(now, key, true)
+	right, err := s.db.SetupCodeGuess(ctx, got[:], now, SetupCodeTries)
+	if err != nil {
+		return false, nil, fmt.Errorf("auth: setup: %w", err)
 	}
-	return right, nil
+	if right {
+		if err := s.db.SetupAddressRefund(ctx, key, setupSince(now)); err != nil {
+			return false, nil, fmt.Errorf("auth: setup: %w", err)
+		}
+	}
+	return right, nil, nil
 }
 
-// fail counts one more wrong try for an address, with no bearing on the code.
-func (st *setupState) fail(now time.Time, addr netip.Addr) {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	st.count(now, setupKey(addr), false)
+// setupFail counts one more wrong try for an address, with no bearing on the
+// code.
+func (s *Service) setupFail(ctx context.Context, addr netip.Addr) error {
+	now := s.clk.Now()
+	if _, _, err := s.db.SetupAddressMiss(ctx, setupKey(addr), now, setupSince(now)); err != nil {
+		return fmt.Errorf("auth: setup: %w", err)
+	}
+	return nil
 }
 
-// reservePIN counts a PIN try before the PIN is looked at, against the
+// setupForget drops the code and its counts: a screen exists, so setup is
+// over on every copy.
+func (s *Service) setupForget(ctx context.Context) error {
+	if err := s.db.SetupCodeForget(ctx); err != nil {
+		return fmt.Errorf("auth: setup: %w", err)
+	}
+	return nil
+}
+
+// setupLate is the answer to a redeem that a screen beat: the code is
+// forgotten, the try counts against the address, and it is not found.
+func (s *Service) setupLate(ctx context.Context, addr netip.Addr) error {
+	if err := s.setupForget(ctx); err != nil {
+		return err
+	}
+	if err := s.setupFail(ctx, addr); err != nil {
+		return err
+	}
+	return ErrSetupNotFound
+}
+
+// setupReservePIN counts a PIN try before the PIN is looked at, against the
 // address and the live code. False when the code is not live or this try is
-// past the cap: the code is then dead. refundPIN gives the try back when the
-// PIN turns out right; failPIN settles a wrong one.
-func (st *setupState) reservePIN(now time.Time, addr netip.Addr) bool {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	key := setupKey(addr)
-	if !st.live(now) {
-		st.count(now, key, false)
-		return false
+// past the cap: the code is then dead. setupRefundPIN gives the try back when
+// the PIN turns out right; setupFailPIN settles a wrong one.
+func (s *Service) setupReservePIN(ctx context.Context, addr netip.Addr) (bool, error) {
+	if err := s.setupFail(ctx, addr); err != nil {
+		return false, err
 	}
-	st.wrongPINs++
-	st.count(now, key, false)
-	if st.wrongPINs > SetupPINTries {
-		st.dead = true
-		return false
+	ok, err := s.db.SetupPINReserve(ctx, s.clk.Now(), SetupPINTries)
+	if err != nil {
+		return false, fmt.Errorf("auth: setup: %w", err)
 	}
-	return true
+	return ok, nil
 }
 
-// refundPIN takes back a reserved try whose PIN was right.
-func (st *setupState) refundPIN(now time.Time, addr netip.Addr) {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	st.wrongPINs = max(st.wrongPINs-1, 0)
-	if w := st.window(now, setupKey(addr)); w != nil {
-		w.failures = max(w.failures-1, 0)
+// setupRefundPIN takes back a reserved try whose PIN was right.
+func (s *Service) setupRefundPIN(ctx context.Context, addr netip.Addr) error {
+	if err := s.db.SetupPINRefund(ctx); err != nil {
+		return fmt.Errorf("auth: setup: %w", err)
 	}
+	if err := s.db.SetupAddressRefund(ctx, setupKey(addr), setupSince(s.clk.Now())); err != nil {
+		return fmt.Errorf("auth: setup: %w", err)
+	}
+	return nil
 }
 
-// failPIN settles a reserved try as wrong: the code dies at SetupPINTries.
-func (st *setupState) failPIN() {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	if st.wrongPINs >= SetupPINTries {
-		st.dead = true
+// setupFailPIN settles a reserved try as wrong: the code dies at SetupPINTries.
+func (s *Service) setupFailPIN(ctx context.Context) error {
+	if err := s.db.SetupPINFail(ctx, SetupPINTries); err != nil {
+		return fmt.Errorf("auth: setup: %w", err)
 	}
-}
-
-// spend ends the live code: it worked once.
-func (st *setupState) spend() {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	st.hash = [sha256.Size]byte{}
-	st.issued, st.dead, st.wrong, st.wrongPINs = false, false, 0, 0
-}
-
-// window returns the address's current window, nil when it has none or it ran
-// out.
-func (st *setupState) window(now time.Time, key netip.Addr) *addrWindow {
-	w := st.addrs[key]
-	if w == nil || !now.Before(w.start.Add(SetupAddressWindow)) {
-		return nil
-	}
-	return w
-}
-
-// count records a wrong try. onCode is whether it was a wrong code, which
-// also counts against the live code.
-func (st *setupState) count(now time.Time, key netip.Addr, onCode bool) {
-	w := st.window(now, key)
-	if w == nil {
-		if len(st.addrs) >= setupAddressMax {
-			st.makeRoom(now)
-		}
-		w = &addrWindow{start: now}
-		st.addrs[key] = w
-	}
-	w.failures++
-	if onCode && st.issued && !st.dead && now.Before(st.expires) {
-		st.wrong++
-		if st.wrong >= SetupCodeTries {
-			st.dead = true
-		}
-	}
-}
-
-// makeRoom drops windows that ran out and, if the table is still full, the
-// oldest one.
-func (st *setupState) makeRoom(now time.Time) {
-	var oldest netip.Addr
-	var oldestStart time.Time
-	for k, w := range st.addrs {
-		if !now.Before(w.start.Add(SetupAddressWindow)) {
-			delete(st.addrs, k)
-			continue
-		}
-		if oldestStart.IsZero() || w.start.Before(oldestStart) {
-			oldest, oldestStart = k, w.start
-		}
-	}
-	if len(st.addrs) >= setupAddressMax {
-		delete(st.addrs, oldest)
-	}
+	return nil
 }
 
 // SetupTick is what runs at start and then every SetupEvery. With no live
@@ -302,12 +208,32 @@ func (s *Service) SetupTick(ctx context.Context, out io.Writer) error {
 		return fmt.Errorf("auth: setup check: %w", err)
 	}
 	if n > 0 {
-		s.setup.forget()
-		return nil
+		if err := s.setupForget(ctx); err != nil {
+			return err
+		}
+		return s.sweepSetup(ctx)
 	}
-	code, until, ok, err := s.setup.issue(s.clk.Now())
-	if err != nil || !ok {
+	if err := s.sweepSetup(ctx); err != nil {
 		return err
+	}
+	raw, err := newCode(setupCodeLen)
+	if err != nil {
+		return err
+	}
+	now := s.clk.Now()
+	until := now.Add(SetupCodeLife)
+	hash := sha256.Sum256([]byte(raw))
+	// The first tick this copy runs replaces a code that is still live: the
+	// copy that leads now is the one whose log the owner reads, and a code
+	// another copy printed earlier is not in it. Later ticks leave a waiting
+	// code alone.
+	first := !s.setupTicked.Swap(true)
+	issued, err := s.db.SetupCodeIssue(ctx, hash[:], now, until, first)
+	if err != nil {
+		return fmt.Errorf("auth: setup: %w", err)
+	}
+	if !issued {
+		return nil
 	}
 	loc := time.UTC
 	if settings, err := s.db.SettingsGet(ctx); err == nil {
@@ -318,8 +244,17 @@ func (s *Service) SetupTick(ctx context.Context, out io.Writer) error {
 		where = "Open " + u
 	}
 	if _, err := fmt.Fprintf(out, "Setup code: %s. Works once, until %s. %s and choose \"First time?\".\n",
-		FormatSetupCode(code), dates.ClockTime(until.In(loc)), where); err != nil {
+		FormatSetupCode(raw), dates.ClockTime(until.In(loc)), where); err != nil {
 		return fmt.Errorf("auth: print setup code: %w", err)
+	}
+	return nil
+}
+
+// sweepSetup drops the addresses whose window has run out and keeps the
+// table to setupAddressMax.
+func (s *Service) sweepSetup(ctx context.Context) error {
+	if err := s.db.SetupSweep(ctx, setupSince(s.clk.Now()), setupAddressMax); err != nil {
+		return fmt.Errorf("auth: setup: %w", err)
 	}
 	return nil
 }
@@ -362,8 +297,10 @@ func (s *Service) SetupCheck(ctx context.Context, addr netip.Addr, code string) 
 // setupGate is the check every setup route starts with: the address has tries
 // left, the code is right, and still no device exists.
 func (s *Service) setupGate(ctx context.Context, addr netip.Addr, code string) error {
-	now := s.clk.Now()
-	ok, limit := s.setup.try(now, addr, code)
+	ok, limit, err := s.setupTry(ctx, addr, code)
+	if err != nil {
+		return err
+	}
 	if limit != nil {
 		return limit
 	}
@@ -375,9 +312,7 @@ func (s *Service) setupGate(ctx context.Context, addr netip.Addr, code string) e
 		return fmt.Errorf("auth: setup check: %w", err)
 	}
 	if n > 0 {
-		s.setup.forget()
-		s.setup.fail(now, addr)
-		return ErrSetupNotFound
+		return s.setupLate(ctx, addr)
 	}
 	return nil
 }
@@ -435,8 +370,11 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 	)
 	switch mode {
 	case SetupExistingParent:
-		now := s.clk.Now()
-		if !s.setup.reservePIN(now, addr) {
+		reserved, err := s.setupReservePIN(ctx, addr)
+		if err != nil {
+			return SetupResult{}, err
+		}
+		if !reserved {
 			return SetupResult{}, ErrSetupNotFound
 		}
 		if s.beforeHash != nil {
@@ -456,14 +394,16 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 				return SetupResult{}, fmt.Errorf("auth: setup check: %w", err)
 			}
 			if n > 0 {
-				s.setup.forget()
-				s.setup.fail(s.clk.Now(), addr)
-				return SetupResult{}, ErrSetupNotFound
+				return SetupResult{}, s.setupLate(ctx, addr)
 			}
-			s.setup.failPIN()
+			if err := s.setupFailPIN(ctx); err != nil {
+				return SetupResult{}, err
+			}
 			return SetupResult{}, ErrSetupWrongPIN
 		}
-		s.setup.refundPIN(now, addr)
+		if err := s.setupRefundPIN(ctx, addr); err != nil {
+			return SetupResult{}, err
+		}
 		existing = whose
 	default:
 		if strings.TrimSpace(in.Name) == "" {
@@ -484,11 +424,24 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		if n, err := s.db.DevicesLive(ctx); err != nil {
 			return SetupResult{}, fmt.Errorf("auth: setup check: %w", err)
 		} else if n > 0 {
-			s.setup.forget()
-			s.setup.fail(s.clk.Now(), addr)
-			return SetupResult{}, ErrSetupNotFound
+			return SetupResult{}, s.setupLate(ctx, addr)
+		}
+		if s.afterScreenCheck != nil {
+			s.afterScreenCheck()
 		}
 		if err := s.pinFree(ctx, 0, in.PIN); err != nil {
+			if errors.Is(err, ErrPinTaken) {
+				// A screen may have appeared in the moments since the check
+				// above, with the PIN this redeem typed: it is then a late
+				// redeem, answered like every other, not "that PIN is taken".
+				n, derr := s.db.DevicesLive(ctx)
+				if derr != nil {
+					return SetupResult{}, fmt.Errorf("auth: setup check: %w", derr)
+				}
+				if n > 0 {
+					return SetupResult{}, s.setupLate(ctx, addr)
+				}
+			}
 			return SetupResult{}, err
 		}
 		if hash, err = HashPIN(in.PIN, s.cfg.Params); err != nil {
@@ -560,6 +513,9 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 				return err
 			}
 		}
+		if err := s.db.SetupSpendTx(ctx, tx); err != nil {
+			return err
+		}
 		out.Device, err = s.db.DeviceCreateTx(ctx, tx, store.DeviceParams{
 			Name: strings.TrimSpace(in.DeviceName), Kind: in.DeviceKind, LayoutMode: "auto", ColorScheme: "auto",
 			TokenHash: HashToken(deviceToken),
@@ -574,9 +530,7 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		return err
 	})
 	if gone {
-		s.setup.forget()
-		s.setup.fail(s.clk.Now(), addr)
-		return SetupResult{}, ErrSetupNotFound
+		return SetupResult{}, s.setupLate(ctx, addr)
 	}
 	if err != nil {
 		if errors.Is(err, ErrSetupDeviceTaken) || errors.Is(err, ErrSetupPersonTaken) {
@@ -584,7 +538,6 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		}
 		return SetupResult{}, fmt.Errorf("auth: setup: %w", err)
 	}
-	s.setup.spend()
 	out.DeviceToken = deviceToken
 	return out, nil
 }

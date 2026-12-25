@@ -388,6 +388,17 @@ func TestSetupAnswersAreUniform(t *testing.T) {
 			w.Clock.Advance(auth.SetupCodeLife)
 			return code
 		}},
+		{"a code another copy replaced when it took over the job", func(t *testing.T, w *setupWorld) string {
+			code := w.mustPrint(t)
+			// The copy that leads now runs its first tick: it prints its own
+			// code and the one before is no longer good.
+			other := w.Twin(t)
+			var out bytes.Buffer
+			if err := other.Auth.SetupTick(t.Context(), &out); err != nil || out.Len() == 0 {
+				t.Fatalf("the new leader printed %q: %v", out.String(), err)
+			}
+			return code
+		}},
 		{"a code from before a device was added", func(t *testing.T, w *setupWorld) string {
 			code := w.mustPrint(t)
 			if _, _, err := w.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Hall", Kind: "wall"}); err != nil {
@@ -424,7 +435,7 @@ func TestSetupAnswersAreUniform(t *testing.T) {
 			if f1.status != http.StatusNotFound || f1.body != want.body {
 				t.Fatalf("finish answered %+v, want the same 404 as a check %+v", f1, want)
 			}
-			if !strings.Contains(c1.body, "That code does not work.") {
+			if !strings.Contains(c1.body, "That code does not work. Look for the new one.") {
 				t.Fatalf("body %q", c1.body)
 			}
 			if devices, _ := w.DB.DeviceList(t.Context()); strings.Contains(tc.name, "device was added") && len(devices) != 1 {
@@ -802,4 +813,69 @@ func TestSetupTimezoneIgnoredForAnExistingParent(t *testing.T) {
 	if after.Timezone != before.Timezone {
 		t.Fatalf("timezone changed from %q to %q", before.Timezone, after.Timezone)
 	}
+}
+
+// Two copies of the server share one setup code: the one that leads prints it,
+// either redeems it, and wrong guesses made on both add up to one cap, for an
+// address and for the code.
+func TestTwoCopiesShareTheSetupCodeAndItsGuessCounts(t *testing.T) {
+	t.Parallel()
+	const wrong = "AAAA-AAAA-AAAA"
+	for _, tc := range []struct {
+		name string
+		// run guesses on both copies and returns the status the right code
+		// then gets from the other copy.
+		run  func(t *testing.T, a, b *setupWorld, code string) int
+		want int
+	}{
+		{"the other copy redeems what the first printed", func(t *testing.T, a, b *setupWorld, code string) int {
+			return finishSetup(t, at(b, "192.0.2.1"), soloInput(code)).StatusCode
+		}, http.StatusCreated},
+		{"an address's wrong codes on both copies add up to five", func(t *testing.T, a, b *setupWorld, code string) int {
+			for range 3 {
+				checkSetup(t, at(a, "192.0.2.7"), wrong)
+			}
+			for range 2 {
+				checkSetup(t, at(b, "192.0.2.7"), wrong)
+			}
+			return checkSetup(t, at(a, "192.0.2.7"), code).StatusCode
+		}, http.StatusTooManyRequests},
+		{"the code's wrong guesses on both copies add up to twenty", func(t *testing.T, a, b *setupWorld, code string) int {
+			for i := range auth.SetupCodeTries {
+				w := a
+				if i%2 == 1 {
+					w = b
+				}
+				checkSetup(t, at(w, fmt.Sprintf("10.0.%d.%d", i/4, i%4)), wrong)
+			}
+			return checkSetup(t, at(b, "192.0.2.9"), code).StatusCode
+		}, http.StatusNotFound},
+		{"setup finished on one copy ends it on the other", func(t *testing.T, a, b *setupWorld, code string) int {
+			apitest.WantStatus(t, finishSetup(t, at(a, "192.0.2.1"), soloInput(code)), http.StatusCreated)
+			return checkSetup(t, at(b, "192.0.2.2"), code).StatusCode
+		}, http.StatusNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			a := newSetupWorld(t)
+			b := &setupWorld{testServer: &testServer{Env: a.Twin(t)}, logs: a.logs}
+			b.Server, b.Handler = a.Server, a.Handler
+			code := a.mustPrint(t)
+			if got := tc.run(t, a, b, code); got != tc.want {
+				t.Fatalf("status %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// at is a browser at an address, talking to the copy w.
+func at(w *setupWorld, ip string) *apitest.Client {
+	return browser(w.testServer, ip).At(w.URL)
+}
+
+// soloInput is a first parent whose name the twin's seeded family does not have.
+func soloInput(code string) wire.SetupInput {
+	in := firstParentInput(code)
+	in.Name, in.Color = "Zed", "#123456"
+	return in
 }
