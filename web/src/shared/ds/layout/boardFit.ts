@@ -650,14 +650,7 @@ function withFloors(
         after.page.every((page, each) => each === at || page === before.page[each])
       );
     });
-    // Moving on, the tiles after it pack page by page again, so one that
-    // fits beside it on the next page goes there.
-    const shown = rowsShown(rowsFor(room, plan.sizes, 'fit').height, room);
-    const repacked = offer.sizes
-      .filter((each) => tileSpan(each).rows >= floor && !offer.lastSizes?.includes(each))
-      .toSorted((a, b) => areaOf(a) - areaOf(b))
-      .map((each) => packOnPages(plan.sizes, offers, room.columns, shown, { [at]: each }, floors));
-    const movesOn = [...tries, ...repacked].find((tried) => {
+    const movesOn = tries.find((tried) => {
       const after = pagesOfPlan(room, tried, 'fit');
       return (
         after.page.every(
