@@ -1,7 +1,7 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
 import type { TileSize } from '@/shared/ds';
-import { Badge, FitList, Panel, PersonAvatar, pick, Text, Tile, Title } from '@/shared/ds';
+import { Badge, FitList, Notice, Panel, PersonAvatar, pick, Text, Tile, Title } from '@/shared/ds';
 import { daySpan, weekdayName, weekdayShort } from '@/lib/dates';
 import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
 import { useCanOpen, useFamily } from '@/shared/board';
@@ -267,7 +267,7 @@ export function WeekTile({ size }: Pick<WidgetProperties<unknown>, 'size'>) {
       {(board) =>
         board.family.dueSoFar === 0 && board.people.length === 0 ? (
           <Tile label="Jobs this week">
-            <Text tone="quiet">No jobs this week</Text>
+            <Notice kind="empty" title="No jobs this week" />
           </Tile>
         ) : (
           <WeekView board={board} size={size} />

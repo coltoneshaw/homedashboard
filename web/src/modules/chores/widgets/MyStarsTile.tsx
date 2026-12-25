@@ -1,7 +1,7 @@
 import { Group, Stack } from '@mantine/core';
 import type { ChoresBoard, ChorePerson } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { Badge, PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
+import { Badge, Notice, PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
 import { useFamily } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { ordinal } from '../parts/ordinal';
@@ -115,7 +115,7 @@ function JobsLeft({ person }: { person: ChorePerson }) {
 function Body({ board, personId, size }: { board: ChoresBoard; personId: number; size: TileSize }) {
   const { people } = useFamily();
   const person = board.people.find((candidate) => candidate.personId === personId);
-  if (!person) return <Text tone="quiet">No stars yet</Text>;
+  if (!person) return <Notice kind="empty" title="No stars yet" />;
   const nameOf = (id: number) => people.find((who) => who.id === id);
   const stars = person.starsThisWeek;
   if (stars === undefined) {
@@ -151,7 +151,7 @@ export function MyStarsTile() {
       <QueryState query={query} errorTitle="Could not load stars">
         {(board) =>
           personId === undefined ? (
-            <Text tone="quiet">No stars yet</Text>
+            <Notice kind="empty" title="No stars yet" />
           ) : (
             <Body board={board} personId={personId} size={size} />
           )
