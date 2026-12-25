@@ -8,7 +8,7 @@ weather across the top right, and the month under it.
 const defaults: readonly Placement[] = [
   { id: DAY, widget: DAY, size: '2x3' },
   { id: WEEK, widget: WEEK, size: '4x1' },
-  { id: MONTH, widget: MONTH, size: '4x3' },
+  { id: MONTH, widget: MONTH, size: '4x2' },
 ];
 
 /**
