@@ -40,8 +40,6 @@ const HELD: readonly Hold[] = [
   { day: 'tue', path: '/meals', size: '900x900', tile: 'THIS WEEK', task: 't768' },
   { day: 'thu', path: '/meals', size: '600x900', tile: 'THIS WEEK', task: 't768' },
   { day: 'thu', path: '/meals', size: '480x844', tile: 'THIS WEEK', task: 't768' },
-  { day: 'wed', path: '/today', size: '480x844', tile: 'THIS WEEK', task: 't769' },
-  { day: 'wed', path: '/today', size: '390x844', tile: 'THIS WEEK', task: 't769' },
 ];
 
 /**

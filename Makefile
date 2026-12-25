@@ -607,7 +607,7 @@ ui-e2e: worker-guard e2e-guard build-bundled ## Playwright against the real bina
 # report.txt. LAYOUT_PAGES=/today,/money measures those pages alone. It exits 0
 # unless LAYOUT_STRICT=1.
 ui-layout-report: worker-guard ## Measure overlapping and cut tiles at every width (needs make dev LAYOUT_DAY=yes, WORKER set)
-	@$(worker-check)$(layout-pages-check)day=$$(curl -fsS http://$(LISTEN_ADDR)/api/v1/session | grep -o '"serverTime":"[0-9-]*' | cut -c15-24); \
+	@$(if $(WORKER),,$(error make ui-layout-report needs WORKER=N: it reseeds the dev database and measures a worker's own server, never the household's))$(worker-check)$(call household-check,ui-layout-report)$(layout-pages-check)day=$$(curl -fsS http://$(LISTEN_ADDR)/api/v1/session | grep -o '"serverTime":"[0-9-]*' | cut -c15-24); \
 	  test "$$day" = "$(layout-date)" || { echo "!! the server on $(LISTEN_ADDR) stands at '$$day', not the layout day $(LAYOUT_NOW). Start it with make dev LAYOUT_DAY=yes"; exit 1; }; \
 	  code=$$(APP_ENV=dev CLOCK_FIXED=$(LAYOUT_NOW) $(DEV_LOOP_ENV) go run ./cmd/$(APP) seed --reset 2>&1 | grep -o "hde_[A-Za-z0-9_-]*" | head -1); \
 	  test -n "$$code" || { echo "the seed printed no enroll code"; exit 1; }; \
@@ -791,6 +791,9 @@ override SHELL := /bin/bash
 override household-check = $(if $(household-in-env),$(error The environment sets make up to skip this check: MAKEFLAGS or GNUMAKEFLAGS has a variable assignment, --, an eval, the environment-overrides flag or a backslash, or MAKEFILES is set. Unset it: the opt-in is HOUSEHOLD_OK=yes on the make command line only))$(if $(or $(WORKER),$(and $(findstring command line,$(origin HOUSEHOLD_OK)),$(filter yes,$(HOUSEHOLD_OK)))),,$(strip \
   $(if $(filter $(HOUSEHOLD_DB),$(DEV_DB)),$(error make $(1) refuses the household's database '$(HOUSEHOLD_DB)'. Use a worktree's own DEV_DB or WORKER=N; the owner can pass HOUSEHOLD_OK=yes on the command line)) \
   $(if $(filter-out file,$(origin DATABASE_URL)),$(error make $(1) refuses a DATABASE_URL from outside make, from the $(origin DATABASE_URL): migrate-down and seed connect to it, not to DEV_DB. Unset it, or the owner can pass HOUSEHOLD_OK=yes on the command line))))
+# The layout day stops a clock, so it is a worker's alone: LAYOUT_DAY=yes
+# without WORKER refuses, and the household's server never runs on a fixed day.
+override layout-day-check = $(if $(LAYOUT_DAY),$(if $(WORKER),,$(error make $(1) LAYOUT_DAY=yes needs WORKER=N: the layout day stops a worker's own clock, never the household's)))
 override seed-check = $(if $(findstring reset,$(SEED_ARGS)),$(call household-check,seed with --reset))
 
 # The dev Postgres is one container every checkout and worker shares, so a
@@ -802,7 +805,7 @@ shared-dev-db-refusal = echo "!! WORKER=$(WORKER): make $(1) would $(2) the dev 
 db-down db-reset: export GUARD_DEV_DB = $(DEV_DB)
 
 dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
-	@$(worker-check)$(mock-addr-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(call layout-day-check,dev)$(mock-addr-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(call port-free,$(VITE_PORT),VITE_PORT)
 	@trap 'kill 0' INT TERM EXIT; \
 	  $(DEV_LOOP_ENV) $(AIR) & \
@@ -810,7 +813,7 @@ dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vi
 	  wait
 
 dev-backend: worker-guard $(AIR) db-up db-create migrate ## Just the Go server under air, on LISTEN_ADDR
-	@$(worker-check)$(mock-addr-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(call layout-day-check,dev-backend)$(mock-addr-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(DEV_LOOP_ENV) $(AIR)
 
 dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LISTEN_ADDR
@@ -818,14 +821,14 @@ dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /a
 	@cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev
 
 run: worker-guard ## Run the server once against the dev database, on LISTEN_ADDR
-	@$(worker-check)$(mock-addr-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(call layout-day-check,run)$(mock-addr-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
 # The enroll link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
 # open the same link on LISTEN_ADDR instead: the token after the # is the same.
 seed: worker-guard ## Fill the dev database with the sample family (SEED_ARGS="--reset")
-	@$(worker-check)$(seed-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
+	@$(worker-check)$(call layout-day-check,seed)$(seed-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
 
 # ── Database ────────────────────────────────────────
 # One Postgres container serves every checkout's dev database. db-down and
