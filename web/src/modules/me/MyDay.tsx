@@ -143,9 +143,11 @@ export function WhatsNext({ personId }: { personId: number }) {
         return (
           <Stack gap={0} flex={1} mih={0} justify="center">
             <Title order={1} lineClamp={2} className={pick(classes, 'huge')}>
-              {next ? next.item.title : 'All done'}
+              {next ? next.item.title : 'No more events'}
             </Title>
-            <Title order={2}>{next ? `at ${clockOf(next.start)}` : 'Nothing else today'}</Title>
+            <Title order={2}>
+              {next ? `at ${clockOf(next.start)}` : 'Nothing else on the calendar today'}
+            </Title>
             <MoreForParentsLine isMore={day.isMoreForParents} />
           </Stack>
         );
