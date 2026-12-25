@@ -380,7 +380,7 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "voice", Name: "Talk", About: "Type a sentence and it becomes the groceries and to-dos it names, added once you agree.",
-			StartsOff: true, Services: []any{voice.New(deps.For("voice"))},
+			Services: []any{voice.New(deps.For("voice"))},
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",

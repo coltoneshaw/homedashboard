@@ -13,7 +13,7 @@
 // the owner's. What the sentence said is trusted by nobody: the confirm
 // carries the items themselves and each is checked again.
 //
-// The module starts off (modules.Module.StartsOff).
+// The module is on until a parent switches it off in Admin, like most modules.
 package voice
 
 import (
