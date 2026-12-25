@@ -49,9 +49,17 @@ describe('LiftTile', () => {
     expect(screen.queryByText('+5') !== null).toBe(step);
   });
 
-  it('says so when the lift was not done yet', async () => {
-    draw({ lift: 'Bench press' });
-    expect(await screen.findByText('Not lifted yet')).toBeVisible();
+  it("writes the server's step, not the difference", async () => {
+    draw({ lifts: [{ ...squat, nextTenthPounds: 2550, stepTenthPounds: 100 }] });
+    expect(await screen.findByText('+10')).toBeVisible();
+  });
+
+  it.each([
+    { name: 'a lift not done yet', lift: 'Bench press', says: 'Not lifted yet' },
+    { name: 'no lift picked', lift: '', says: 'No lift picked' },
+  ])('says so for $name', async ({ lift, says }) => {
+    draw({ lift });
+    expect(await screen.findByText(says)).toBeVisible();
   });
 
   it.each([

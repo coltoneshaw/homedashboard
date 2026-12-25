@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { FitnessNextLift } from '@/lib/wire';
 import { fitnessPerson } from './fitnessFixtures';
-import { nextSessions, setsText, stepText, weightText, whenText } from './nextSessions';
+import {
+  heardWeight,
+  nextSessions,
+  setsText,
+  stepText,
+  weightText,
+  whenText,
+} from './nextSessions';
 
 const lift = (overrides: Partial<FitnessNextLift> = {}): FitnessNextLift => ({
   exercise: 'Squat',
@@ -83,6 +90,12 @@ describe('next sessions', () => {
     },
     { name: 'the same weight again', lift: lift({ tenthPounds: 2450 }), sets: '5 x 5', step: '' },
     {
+      name: "the server's step, not the difference",
+      lift: lift({ tenthPounds: 2550, stepTenthPounds: 100 }),
+      sets: '5 x 5',
+      step: '+10',
+    },
+    {
       name: 'never done',
       lift: lift({ lastTenthPounds: undefined } as never),
       sets: '5 x 5',
@@ -98,5 +111,13 @@ describe('next sessions', () => {
     [2425, '242.5'],
   ])('writes the weight %i as %s', (tenths, words) => {
     expect(weightText(tenths)).toBe(words);
+  });
+
+  it.each([
+    { which: 'last' as const, tenthPounds: 2450, heard: 'last 245 pounds' },
+    { which: 'next' as const, tenthPounds: 0, heard: 'next body weight' },
+    { which: 'last' as const, tenthPounds: undefined, heard: 'last: new' },
+  ])('says $heard', ({ which, tenthPounds, heard }) => {
+    expect(heardWeight(which, tenthPounds)).toBe(heard);
   });
 });

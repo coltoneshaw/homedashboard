@@ -27,6 +27,7 @@ const (
 
 	sentenceNotParent = "Only a parent keeps workouts here."
 	sentenceFuture    = "That day has not come."
+	sentenceFarAhead  = "That day is too far ahead."
 	sentenceLongAgo   = "That day is too long ago."
 	sentenceRun       = "A run needs a distance and a time."
 	sentenceSplit     = "A mile is between 1 second and 2 hours."

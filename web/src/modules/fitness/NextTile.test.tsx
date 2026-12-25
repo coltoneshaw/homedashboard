@@ -75,17 +75,17 @@ describe('NextTile', () => {
     expect(await screen.findByRole('heading', { name: 'Today: Workout B' })).toBeVisible();
     const rows = within(screen.getByRole('list', { name: 'Lifts' })).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual([
-      'Squat 5 x 5245250 +5',
-      'Deadlift 1 x 5New315',
+      'Squat 5 x 5last 245 pounds245next 250 pounds, up 5250 +5',
+      'Deadlift 1 x 5last: newNewnext 315 pounds315',
     ]);
-    expect(await screen.findByText('Tomorrow')).toBeVisible();
+    expect(await screen.findByText('Tomorrow: Run')).toBeVisible();
     expect(screen.getByText('Last Thu, Dec 10: 3.04 mi · 27:25 · 9:01 /mi')).toBeVisible();
   });
 
   it('leaves the later session off the short tile', async () => {
     draw({ size: '2x1' });
     expect(await screen.findByRole('heading', { name: 'Today: Workout B' })).toBeVisible();
-    expect(screen.queryByText('Tomorrow')).toBeNull();
+    expect(screen.queryByText(/^Tomorrow/)).toBeNull();
   });
 
   it('draws a run with its distance and the last time', async () => {

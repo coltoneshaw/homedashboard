@@ -66,11 +66,21 @@ export function weightText(tenthPounds: number): string {
 }
 
 /**
-What the server added since last time: "+5". Nothing when it is the same.
+The server's step when its next weight is above the last: "+5". Nothing when
+it is the same weight again or there is no last.
 */
 export function stepText(lift: FitnessNextLift): string {
   const last = lift.lastTenthPounds;
   return last === undefined || lift.tenthPounds <= last
     ? ''
-    : `+${poundsText(lift.tenthPounds - last)}`;
+    : `+${poundsText(lift.stepTenthPounds)}`;
+}
+
+/**
+What a screen reader hears for a weight cell: "last 245 pounds", "next body
+weight".
+*/
+export function heardWeight(which: 'last' | 'next', tenthPounds: number | undefined): string {
+  if (tenthPounds === undefined) return `${which}: new`;
+  return tenthPounds === 0 ? `${which} body weight` : `${which} ${poundsText(tenthPounds)} pounds`;
 }

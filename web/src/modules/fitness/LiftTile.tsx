@@ -21,10 +21,10 @@ export interface LiftSettings {
 const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five'];
 
 function LiftBody({ lift }: { lift: FitnessStrength }) {
-  const step = lift.nextTenthPounds - lift.lastTenthPounds;
+  const isUp = lift.nextTenthPounds > lift.lastTenthPounds;
   const count = lift.recent.length;
   return (
-    <Group gap="lg" wrap="nowrap" align="flex-end" flex={1} miw={0} mih={0}>
+    <Group gap="lg" wrap="nowrap" align="flex-end" miw={0} mih={0}>
       <Stack gap="xs" miw={0}>
         <Group gap="md" wrap="nowrap" align="flex-end">
           <Stack gap={0}>
@@ -35,9 +35,9 @@ function LiftBody({ lift }: { lift: FitnessStrength }) {
             <Text kind="label">Next</Text>
             <Text kind="strong">
               {poundsText(lift.nextTenthPounds)}
-              {step > 0 ? (
+              {isUp ? (
                 <Text span size="sm" kind="strong">
-                  {` +${poundsText(step)}`}
+                  {` +${poundsText(lift.stepTenthPounds)}`}
                 </Text>
               ) : null}
             </Text>
@@ -87,8 +87,8 @@ export function LiftTile({ settings }: WidgetProperties<LiftSettings>) {
       {...(found && isSent && { hint: shortDay(found.lastDay) })}
       {...frame}
       query={strength}
-      isEmpty={(data) => isSent && find(data.lifts) === undefined}
-      emptyTitle="Not lifted yet"
+      isEmpty={(data) => isSent && (settings.lift === '' || find(data.lifts) === undefined)}
+      emptyTitle={settings.lift === '' ? 'No lift picked' : 'Not lifted yet'}
     >
       {(data) => {
         const lift = find(data.lifts);

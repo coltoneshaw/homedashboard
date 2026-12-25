@@ -1,4 +1,4 @@
-import { Group, Stack } from '@mantine/core';
+import { Group, Stack, VisuallyHidden } from '@mantine/core';
 import type { ReactNode } from 'react';
 import type { FitnessNext, FitnessNextLift, FitnessPerson } from '@/lib/wire';
 import { weekdayShortDay } from '@/lib/dates';
@@ -11,7 +11,14 @@ import { PersonTile } from './FitnessTiles';
 import type { PersonSettings } from './FitnessTiles';
 import { milesText, workoutDetail } from './fitnessWords';
 import { kindIcon, kindWord } from './kinds';
-import { nextSessions, setsText, stepText, weightText, whenText } from './nextSessions';
+import {
+  heardWeight,
+  nextSessions,
+  setsText,
+  stepText,
+  weightText,
+  whenText,
+} from './nextSessions';
 import type { Session } from './nextSessions';
 import { previewNext } from './previewWeek';
 import classes from './NextTile.module.css';
@@ -43,14 +50,21 @@ function LiftRow({ lift }: { lift: FitnessNextLift }) {
         </Text>
       </Text>
       <Text ta="end">
-        {lift.lastTenthPounds === undefined ? 'New' : weightText(lift.lastTenthPounds)}
+        <VisuallyHidden>{heardWeight('last', lift.lastTenthPounds)}</VisuallyHidden>
+        <span aria-hidden>
+          {lift.lastTenthPounds === undefined ? 'New' : weightText(lift.lastTenthPounds)}
+        </span>
       </Text>
       <Text ta="end">
-        <Text span kind="strong">
+        <VisuallyHidden>
+          {heardWeight('next', lift.tenthPounds)}
+          {step === '' ? '' : `, up ${step.slice(1)}`}
+        </VisuallyHidden>
+        <Text span kind="strong" aria-hidden>
           {weightText(lift.tenthPounds)}
         </Text>
         {step === '' ? null : (
-          <Text span size="sm" kind="strong">
+          <Text span size="sm" kind="strong" aria-hidden>
             {` ${step}`}
           </Text>
         )}
@@ -107,22 +121,19 @@ A session further on, in a line: its day, its name and the last time.
 function LaterSession({ next, today }: { next: FitnessNext; today: string }) {
   const last = lastText(next);
   return (
-    <Group gap="sm" wrap="nowrap" align="flex-start" miw={0}>
-      <Text kind="strong" w="2.5em">
-        {whenText(next.day, today)}
-      </Text>
-      <Stack gap={0} miw={0}>
-        <Group gap="xs" wrap="nowrap" align="flex-start">
-          <Icon of={kindIcon(next.kind)} size="sm" tone="quiet" />
-          <Text kind="strong">{sessionName(next)}</Text>
-        </Group>
-        {last === undefined ? null : (
-          <Text size="sm" tone="quiet">
-            {last}
-          </Text>
-        )}
-      </Stack>
-    </Group>
+    <Stack gap={0} miw={0}>
+      <Group gap="xs" wrap="nowrap" align="flex-start">
+        <Icon of={kindIcon(next.kind)} size="sm" tone="quiet" />
+        <Text kind="strong">
+          {whenText(next.day, today)}: {sessionName(next)}
+        </Text>
+      </Group>
+      {last === undefined ? null : (
+        <Text size="sm" tone="quiet">
+          {last}
+        </Text>
+      )}
+    </Stack>
   );
 }
 
