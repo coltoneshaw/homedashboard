@@ -1,6 +1,7 @@
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
-import { Callout, Form, Text, Title } from '@/shared/ds';
+import { Callout, Form } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalContainerList } from '@/lib/wire';
@@ -93,10 +94,10 @@ export function YearAdmin() {
   const containers = useGoalContainers();
   return (
     <Stack gap="md" maw={720}>
-      <Stack gap={0}>
-        <Title order={2}>Our year</Title>
-        <Text tone="quiet">The words at the top of Goals. Every goal sits under one pillar.</Text>
-      </Stack>
+      <SectionHeader
+        title="Our year"
+        about="The words at the top of Goals. Every goal sits under one pillar."
+      />
       <QueryState query={containers} errorTitle="Could not load the year">
         {(list) => <YearForm list={list} />}
       </QueryState>

@@ -11,9 +11,9 @@ import {
   Icon,
   IconButton,
   Text,
-  Title,
 } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
+import { SectionHeader } from './SectionHeader';
 
 interface CrudAdminProperties<Row extends { id: string }> {
   title: string;
@@ -129,21 +129,21 @@ export function CrudAdmin<Row extends { id: string }>({
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <Stack gap={0}>
-          <Title order={2}>{title}</Title>
-          <Text tone="quiet">{about}</Text>
-        </Stack>
-        <Button
-          leftSection={<Icon of={IconPlus} size="sm" />}
-          onClick={() => {
-            if (onStartAdd) onStartAdd();
-            else open(blank);
-          }}
-        >
-          {addLabel}
-        </Button>
-      </Group>
+      <SectionHeader
+        title={title}
+        about={about}
+        action={
+          <Button
+            leftSection={<Icon of={IconPlus} size="sm" />}
+            onClick={() => {
+              if (onStartAdd) onStartAdd();
+              else open(blank);
+            }}
+          >
+            {addLabel}
+          </Button>
+        }
+      />
 
       <DataTable
         columns={columns}

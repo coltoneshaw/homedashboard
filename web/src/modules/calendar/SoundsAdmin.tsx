@@ -2,6 +2,7 @@ import { Group, Stack, Switch, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import type { Sounds, SoundsInput } from '@/lib/wire';
 import { Button, Panel, Text, Title } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
 import { useSaveSounds, useSounds } from '@/shared/sounds';
 import { QueryState } from '@/shared/ui/QueryState';
 
@@ -197,13 +198,10 @@ export function SoundsAdmin() {
   const sounds = useSounds();
   return (
     <Stack gap="md">
-      <Stack gap={0}>
-        <Title order={2}>Sounds</Title>
-        <Text tone="quiet">
-          What the wall plays: a chime before an event and the timer's alarm. The picture always
-          shows; these only decide the sound.
-        </Text>
-      </Stack>
+      <SectionHeader
+        title="Sounds"
+        about="What the wall plays: a chime before an event and the timer's alarm. The picture always shows; these only decide the sound."
+      />
       <QueryState query={sounds} errorTitle="Could not load the sound settings">
         {(data) => <Form sounds={data} />}
       </QueryState>

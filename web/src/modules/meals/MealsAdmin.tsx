@@ -3,7 +3,7 @@ import { IconMinus, IconPencil, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { countOf } from '@/lib/words';
 import { Callout, DataTable, IconButton, Text, TextLink, Title } from '@/shared/ds';
-import { PersonCell, useAdminPeople } from '@/shared/admin';
+import { PersonCell, useAdminPeople, SectionHeader } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
 import { minutesWords } from './planDays';
 import { DinnerEditor } from './DinnerEditor';
@@ -27,13 +27,10 @@ export function MealsAdmin() {
   const { use, more, failure } = useStockActions();
   return (
     <Stack gap="md">
-      <Stack gap={0}>
-        <Title order={2}>Meals</Title>
-        <Text tone="quiet">
-          Dinners that can go on the week plan. The recipes are kept in Mealie; the cook and the
-          get-ahead steps are kept here.
-        </Text>
-      </Stack>
+      <SectionHeader
+        title="Meals"
+        about="Dinners that can go on the week plan. The recipes are kept in Mealie; the cook and the get-ahead steps are kept here."
+      />
       <QueryState query={recipes} errorTitle="Could not load the dinners">
         {(rows) => (
           <DataTable

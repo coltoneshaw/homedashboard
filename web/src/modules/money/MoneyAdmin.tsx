@@ -14,6 +14,7 @@ import {
   Text,
   Title,
 } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useMoneyKinds, useSetMoneyKind } from './useMoneyKinds';
@@ -99,10 +100,10 @@ export function MoneyAdmin() {
   ];
   return (
     <Stack gap="md">
-      <Stack gap={0}>
-        <Title order={2}>Money</Title>
-        <Text tone="quiet">Say for each category of this month what kind of money it is.</Text>
-      </Stack>
+      <SectionHeader
+        title="Money"
+        about="Say for each category of this month what kind of money it is."
+      />
       <Panel kind="fill" p="md">
         <Stack gap="xs">
           <Text>

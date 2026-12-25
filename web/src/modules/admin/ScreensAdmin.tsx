@@ -1,7 +1,8 @@
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { IdleSettings, Settings } from '@/lib/wire';
-import { Callout, Form, Text, Title } from '@/shared/ds';
+import { Callout, Form } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useHousehold, useSaveIdleSeconds } from './useHousehold';
@@ -77,14 +78,10 @@ export function ScreensAdmin() {
   const idle = useIdleSettings();
   return (
     <Stack gap="md">
-      <Stack gap={0}>
-        <Title order={2}>Screens</Title>
-        <Text tone="quiet">
-          When nobody touches a screen for this long, whoever tapped their face is signed out and a
-          parent stops acting for a child. A page read without touching keeps them for as long as a
-          PIN lasts.
-        </Text>
-      </Stack>
+      <SectionHeader
+        title="Screens"
+        about="When nobody touches a screen for this long, whoever tapped their face is signed out and a parent stops acting for a child. A page read without touching keeps them for as long as a PIN lasts."
+      />
       <QueryState query={household} errorTitle="Could not load the settings">
         {(held) => (
           <QueryState query={idle} errorTitle="Could not load the idle photo settings">

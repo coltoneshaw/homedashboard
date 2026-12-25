@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { whenWords } from '@/lib/dates';
 import type { Integration, IntegrationAccount, IntegrationHeld } from '@/lib/wire';
-import { useAdminPeople } from '@/shared/admin';
+import { useAdminPeople, SectionHeader } from '@/shared/admin';
 import { useFamily, useNow, useRegistry, useSession } from '@/shared/board';
 import {
   Badge,
@@ -581,10 +581,7 @@ export function IntegrationsAdmin() {
   const back = useCameBack();
   return (
     <Stack gap="md">
-      <Stack gap={0}>
-        <Title order={2}>Integrations</Title>
-        <Text tone="quiet">Outside services the dashboard reads from.</Text>
-      </Stack>
+      <SectionHeader title="Integrations" about="Outside services the dashboard reads from." />
       <QueryState query={integrations} errorTitle="Could not load the integrations">
         {(list) => {
           const built = list.integrations.filter((each) => each.state !== 'planned');

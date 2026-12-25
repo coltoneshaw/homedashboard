@@ -1,5 +1,6 @@
 import { Group, Stack, Switch } from '@mantine/core';
-import { Badge, Callout, Panel, Text, Title } from '@/shared/ds';
+import { Badge, Callout, Panel, Text } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
 import { useModuleSwitches, useSwitchModule } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 
@@ -13,12 +14,10 @@ export function ModulesAdmin() {
   const change = useSwitchModule();
   return (
     <Stack gap="md">
-      <Stack gap={4}>
-        <Title order={2}>Modules</Title>
-        <Text tone="quiet">
-          Switch off what this family does not use. It leaves the wall; nothing it holds is lost.
-        </Text>
-      </Stack>
+      <SectionHeader
+        title="Modules"
+        about="Switch off what this family does not use. It leaves the wall; nothing it holds is lost."
+      />
       {change.error ? (
         <Callout kind="error" title="That did not change">
           {change.error.message}

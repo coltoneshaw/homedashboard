@@ -15,8 +15,8 @@ import {
   presetOfTheme,
   presets,
   Text,
-  Title,
 } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
 import type { WallPreset } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { ThemeEditor } from './ThemeEditor';
@@ -160,13 +160,10 @@ export function ThemesAdmin() {
   const [removing, setRemoving] = useState<string>();
   return (
     <Stack gap="md">
-      <Stack gap={0}>
-        <Title order={2}>Themes</Title>
-        <Text tone="quiet">
-          A theme changes the banner, the colors and the decoration. It never moves anything or
-          changes a person’s color.
-        </Text>
-      </Stack>
+      <SectionHeader
+        title="Themes"
+        about="A theme changes the banner, the colors and the decoration. It never moves anything or changes a person’s color."
+      />
       {editing === undefined && admin.error ? (
         <Callout kind="error" title="That did not work">
           {admin.error.message}

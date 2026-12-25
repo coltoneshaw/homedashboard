@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { whenWords } from '@/lib/dates';
 import type { CalendarFeed } from '@/lib/wire';
 import { useNow } from '@/shared/board';
-import { personChoices, PersonCell, useAdminPeople } from '@/shared/admin';
-import { DataTable, Dialog, Form, IconButton, Text, Title } from '@/shared/ds';
+import { personChoices, PersonCell, useAdminPeople, SectionHeader } from '@/shared/admin';
+import { DataTable, Dialog, Form, IconButton, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import {
@@ -113,13 +113,10 @@ export function CalendarAdmin() {
     people.find((person) => person.id === String(id ?? ''));
   return (
     <Stack gap="md">
-      <Stack gap={0}>
-        <Title order={2}>Calendar</Title>
-        <Text tone="quiet">
-          Calendars that feed the wall. Busy only shows the time without the words. Hidden keeps it
-          off the wall. Connect an account under Integrations to find its calendars.
-        </Text>
-      </Stack>
+      <SectionHeader
+        title="Calendar"
+        about="Calendars that feed the wall. Busy only shows the time without the words. Hidden keeps it off the wall. Connect an account under Integrations to find its calendars."
+      />
       <MonthViewSetting />
       <QueryState query={feeds} errorTitle="Could not load the calendars">
         {(list) => (
