@@ -100,18 +100,19 @@ function GoalTileView({
     >
       {size === '1x1' ? (
         // A small tile drops its streak when there is no room for it; the
-        // drawing fills what is left and shrinks with it. When even its least
-        // would be cut, the goal's number says where it stands in one line;
-        // then the title stands alone, whole over two lines, its number still
-        // said to a screen reader; and last, in the least room, it holds to
-        // one line (the tile opens it whole).
-        <Fit max={4}>
+        // drawing fills what is left and shrinks with it, and keeps its room
+        // before the title does: the title holds to one line (the tile opens
+        // it whole) so the drawing stays. When even that would be cut, the
+        // goal's number says where it stands in one line; then the title
+        // stands alone, whole over two lines, its number still said to a
+        // screen reader; and last, in the least room, it holds to one line.
+        <Fit max={5}>
           {(level) => (
             <Stack gap="xs" flex="1 0 auto" miw={0}>
               <GoalCardContent
                 title={goal.title}
                 owners={owners}
-                isTitleShort={level === 0}
+                isTitleShort={level === 3 || level === 0}
                 {...(onOpen ? { onOpen } : {})}
               >
                 {level >= 3 ? picture(true) : null}
@@ -122,7 +123,7 @@ function GoalTileView({
                 ) : null}
                 {level < 2 ? <VisuallyHidden>{track.standing}</VisuallyHidden> : null}
               </GoalCardContent>
-              {streak && level >= 4 && streak.count > 0 ? (
+              {streak && level >= 5 && streak.count > 0 ? (
                 <Text size="sm" tone="quiet">
                   {streak.label}
                 </Text>
