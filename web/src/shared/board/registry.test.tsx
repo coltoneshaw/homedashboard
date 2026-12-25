@@ -9,6 +9,7 @@ import type { TemplateTile } from './goalTemplate';
 import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
 import { createRegistry, useRegistry } from './registry';
+import { defineSheet } from './sheet';
 import { defineWidget, noSettings } from './widget';
 
 const clock = () =>
@@ -234,5 +235,38 @@ describe('the widgets the server sends a reader', () => {
       </RegistryProvider>,
     );
     expect(screen.getByText('Widgets not known')).toBeInTheDocument();
+  });
+});
+
+describe('the module that offers talk', () => {
+  const sheet = (id: string) => defineSheet({ id, Component: () => null });
+  const talker = (id: string, talk?: string) =>
+    defineModule({
+      id,
+      name: id,
+      sheets: [sheet(`${id}.talk`)],
+      ...(talk !== undefined && { talk }),
+    });
+
+  it.each([
+    { name: 'none offers it', all: [talker('a'), talker('b')], talk: undefined },
+    { name: 'one offers it', all: [talker('a'), talker('b', 'b.talk')], talk: 'b.talk' },
+  ])('names its sheet when $name', ({ all, talk }) => {
+    expect(createRegistry(all).talk).toBe(talk);
+  });
+
+  it.each([
+    {
+      name: 'two offer it',
+      all: [talker('a', 'a.talk'), talker('b', 'b.talk')],
+      says: 'Two modules offer talk: a, b',
+    },
+    {
+      name: 'its sheet is not its own',
+      all: [talker('a', 'nobody.talk')],
+      says: 'The talk sheet "nobody.talk" is not a sheet of its module',
+    },
+  ])('refuses when $name', ({ all, says }) => {
+    expect(() => createRegistry(all)).toThrow(says);
   });
 });

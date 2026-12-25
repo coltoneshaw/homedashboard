@@ -9,6 +9,7 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import { moduleList, personList, sounds } from '@/test/wireFixtures';
 import type { Notice } from '@/lib/wire';
 import { defineModule } from './module';
+import { defineSheet } from './sheet';
 import { Screen } from './Screen';
 
 const notice = {
@@ -255,7 +256,12 @@ function Where() {
 }
 
 describe('Screen and Talk', () => {
-  const voice = defineModule({ id: 'voice', name: 'Talk' });
+  const voice = defineModule({
+    id: 'voice',
+    name: 'Talk',
+    talk: 'voice.talk',
+    sheets: [defineSheet({ id: 'voice.talk', Component: () => null })],
+  });
   const listed = {
     id: 'voice',
     name: 'Talk',

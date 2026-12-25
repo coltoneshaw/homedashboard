@@ -50,6 +50,10 @@ export interface CatalogueEntry {
   }[];
   sheets: readonly string[];
   /**
+  The sheet the dock's Talk to me opens, for the module that offers talk.
+  */
+  talk?: string;
+  /**
   The kinds of goal it offers, by the key the server knows them by.
   */
   goalOffers: readonly { type: string }[];
@@ -98,6 +102,7 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       notices: widget.notices,
     })),
     sheets: (module.sheets ?? []).map((sheet) => sheet.id),
+    ...(module.talk !== undefined && { talk: module.talk }),
     goalOffers: (module.goalOffers ?? []).map((offer) => ({
       type: offer.type,
     })),

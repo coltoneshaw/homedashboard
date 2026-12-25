@@ -90,7 +90,7 @@ ringed face, what a tap on one does, My page and Done), and all of it in the
 theme the server says is on.
 */
 export function Screen({ children, people, ...frame }: Frame) {
-  const { nav, modules } = useRegistry();
+  const { nav, modules, talk } = useRegistry();
   const notices = useNotices();
   const family = useFamily();
   const preset = useWallPreset();
@@ -106,10 +106,8 @@ export function Screen({ children, people, ...frame }: Frame) {
   }
   const made = useMadeBoardDock();
   const { reading, dock: readingDock } = useReadingMode();
-  // Talk is the voice module's: its button is there only while the server lists that module for this
-  // reader, and opens its sheet by name.
+  // Talk to me opens the sheet the module that offers talk names, and is there only while one is on.
   const { open } = useOpenSheet();
-  const hasTalk = modules.some((module) => module.id === 'voice');
   const dock = nav.map((item) => {
     const owner = modules.find((module) => module.nav?.to === item.to);
     const count = owner ? forModule[owner.id] : undefined;
@@ -150,9 +148,9 @@ export function Screen({ children, people, ...frame }: Frame) {
             },
           }}
           {...(readingDock && { reading: readingDock })}
-          {...(hasTalk && {
+          {...(talk !== undefined && {
             onTalk: () => {
-              open('voice.talk');
+              open(talk);
             },
           })}
           {...frame}
