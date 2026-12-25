@@ -45,8 +45,11 @@ own height, so the stretch never counts as need.
   align-content: stretch;
 }
 
-/* The "+N more" line's touch area reaches below it: keep that room in the tile. */
-[data-grows] .week[data-fits]:has(> .days[data-fill] + *) {
+/*
+The "+N more" line's touch area reaches below it: keep that room in the tile.
+Always, so the fit is measured with it.
+*/
+[data-grows] .week[data-fits] {
   padding-bottom: var(--mantine-spacing-lg);
 }
 
