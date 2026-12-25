@@ -1,8 +1,8 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { DEFAULT_THEME } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import type { MantineTheme } from '@mantine/core';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { wallVariables } from './wallVariables';
 import { presetOfLook } from './customPreset';
 import { lookColors, shadesOf } from './lookColors';
@@ -183,7 +183,7 @@ describe('the bars of a history', () => {
   // the same fill. The latest bar is the active color and stays louder.
   const MARK = 3;
   const barStyles = readFileSync(
-    join(process.cwd(), 'src/shared/ds/progress/ValueBars.module.css'),
+    path.join(process.cwd(), 'src/shared/ds/progress/ValueBars.module.css'),
     'utf8',
   );
   const share = Number(/color-mix\(in srgb, currentcolor (\d+)%/.exec(barStyles)?.[1]);
