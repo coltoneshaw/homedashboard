@@ -381,7 +381,7 @@ describe('hours out of sight in a day that scrolls', () => {
     fireEvent.scroll(root);
     await userEvent.click(screen.getByRole('button', { name: /^Earlier/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Later/ }));
-    expect(scrollTo).toHaveBeenNthCalledWith(1, { top: 0, behavior: 'smooth' });
-    expect(scrollTo).toHaveBeenNthCalledWith(2, { top: 600, behavior: 'smooth' });
+    expect(scrollTo).toHaveBeenNthCalledWith(1, { top: 0, behavior: 'instant' });
+    expect(scrollTo).toHaveBeenNthCalledWith(2, { top: 600, behavior: 'instant' });
   });
 });

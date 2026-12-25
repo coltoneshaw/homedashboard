@@ -428,7 +428,7 @@ export function DaySchedule({
   const scrollTo = (place: 'top' | 'foot') => {
     const box = root.current;
     if (!box) return;
-    box.scrollTo({ top: place === 'top' ? 0 : box.scrollHeight, behavior: 'smooth' });
+    box.scrollTo({ top: place === 'top' ? 0 : box.scrollHeight, behavior: 'instant' });
   };
   useLayoutEffect(() => {
     const box = root.current;
@@ -475,6 +475,18 @@ export function DaySchedule({
     readBelow();
     // Again whenever the box, the day or what sits over the hours (the count) may have changed.
   }, [hours, hour, signature, now, fromHour, ways, room, readBelow]);
+  // The top strip moves the box's top edge as it comes and goes: the hours are scrolled by as much,
+  // so what was in sight (the now line) stays where it was.
+  const boxTop = useRef<number>();
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (!box) return;
+    const top = box.getBoundingClientRect().top;
+    if (boxTop.current !== undefined && Math.abs(top - boxTop.current) >= 1) {
+      box.scrollTop += top - boxTop.current;
+    }
+    boxTop.current = top;
+  }, [out.isAbove]);
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return;
