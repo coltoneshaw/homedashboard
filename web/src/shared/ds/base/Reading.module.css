@@ -1,0 +1,38 @@
+/*
+The words of a thing that can be read while Read is on. They are plain words that are also a
+button: one quiet dotted line under them is the only mark, and it takes no room, so nothing
+around them moves when Read goes on or off.
+*/
+.words {
+  position: relative;
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 0.1em;
+  text-underline-offset: 0.2em;
+}
+
+/* The one being read keeps the soft pad of the theme's "on" color, drawn outside the words. */
+.words[data-now] {
+  background: color-mix(in srgb, var(--wall-active) 16%, transparent);
+  box-shadow: 0 0 0 0.2em color-mix(in srgb, var(--wall-active) 16%, transparent);
+  border-radius: 0.2em;
+  text-decoration-color: var(--wall-active);
+}
+
+.words[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.words:focus-visible {
+  outline: var(--wall-focus-ring) solid var(--wall-active);
+  outline-offset: 0.15em;
+}

@@ -1,11 +1,12 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { NumbersHiddenContext, SchemeToggle, WallScreen } from '@/shared/ds';
+import { NumbersHiddenContext, ReadingContext, SchemeToggle, WallScreen } from '@/shared/ds';
 import { AlertHost } from './AlertHost';
 import { HereHost } from './HereHost';
 import { IdleHost } from './idle/IdleHost';
 import { LockButton } from './LockButton';
 import { UpdateButton } from './UpdateButton';
 import { LockHost } from './LockHost';
+import { useReadingMode } from './reading/useReadingMode';
 import { useMadeBoardDock } from './useMadeBoardDock';
 import { NumbersEye } from './NumbersEye';
 import { ParentButton } from './ParentButton';
@@ -103,6 +104,7 @@ export function Screen({ children, people, ...frame }: Frame) {
     forModule[notice.module] = (forModule[notice.module] ?? 0) + notice.count;
   }
   const made = useMadeBoardDock();
+  const { reading, dock: readingDock } = useReadingMode();
   const dock = nav.map((item) => {
     const owner = modules.find((module) => module.nav?.to === item.to);
     const count = owner ? forModule[owner.id] : undefined;
@@ -112,46 +114,49 @@ export function Screen({ children, people, ...frame }: Frame) {
 
   const draw = (faces: ComponentProps<typeof WallScreen>['people']) => (
     <NumbersHiddenContext value={numbers.isHidden}>
-      <WallScreen
-        nav={items}
-        onIntent={warm}
-        preset={preset}
-        tools={
-          <>
-            <UpdateButton />
-            <NumbersEye />
-            <SchemeToggle />
-          </>
-        }
-        // What the screen is right now never folds away: sound, a parent's PIN, the lock.
-        status={
-          <>
-            <StaleChip />
-            <SoundChip />
-            <ParentButton />
-            <LockButton />
-          </>
-        }
-        people={faces}
-        here={{
-          ...(here.person && { personId: here.person.id }),
-          ...(here.actingFor && { actingForId: here.actingFor.id }),
-          onFace: here.say,
-          onDone: () => {
-            void here.done();
-          },
-        }}
-        {...frame}
-      >
-        <SoundHost />
-        {children}
-        <SheetHost />
-        <IdleHost />
-        <AlertHost />
-        <LockHost />
-        <HereHost />
-        {made.dialog}
-      </WallScreen>
+      <ReadingContext value={reading}>
+        <WallScreen
+          nav={items}
+          onIntent={warm}
+          preset={preset}
+          tools={
+            <>
+              <UpdateButton />
+              <NumbersEye />
+              <SchemeToggle />
+            </>
+          }
+          // What the screen is right now never folds away: sound, a parent's PIN, the lock.
+          status={
+            <>
+              <StaleChip />
+              <SoundChip />
+              <ParentButton />
+              <LockButton />
+            </>
+          }
+          people={faces}
+          here={{
+            ...(here.person && { personId: here.person.id }),
+            ...(here.actingFor && { actingForId: here.actingFor.id }),
+            onFace: here.say,
+            onDone: () => {
+              void here.done();
+            },
+          }}
+          {...(readingDock && { reading: readingDock })}
+          {...frame}
+        >
+          <SoundHost />
+          {children}
+          <SheetHost />
+          <IdleHost />
+          <AlertHost />
+          <LockHost />
+          <HereHost />
+          {made.dialog}
+        </WallScreen>
+      </ReadingContext>
     </NumbersHiddenContext>
   );
   if (people) return draw(people);

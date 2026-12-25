@@ -2,7 +2,8 @@
 Sound on the wall: the timers, the chime before an event, and the unlock
 that lets a browser play any of it. Import from here.
 */
-export { play, unlockAudio, lockAudio, useIsUnlocked, watchAudio } from './audio';
+export { play, playBytes, unlockAudio, lockAudio, useIsUnlocked, watchAudio } from './audio';
+export type { Playing } from './audio';
 export { dueChimes, canSound } from './chimes';
 export { useGotChimes } from './got';
 export { useTick } from './clock';

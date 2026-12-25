@@ -72,6 +72,12 @@ export function IdleHost() {
   };
 
   const isShown = isIdle && waits > 0;
+  // A wall wakes on Today: it goes there as the photos come up, so the page
+  // under them is Today, drawn and ready, when they lift.
+  const isWall = session?.deviceKind === 'wall';
+  useEffect(() => {
+    if (isShown && isWall && pathname !== '/today') void navigate('/today');
+  }, [isShown, isWall, pathname, navigate]);
   if (!isShown && isSigningOut) setIsSigningOut(false);
   const album = useIdleAlbum(isShown);
   // Whether the idle screen has come on yet, or still waits unseen for its

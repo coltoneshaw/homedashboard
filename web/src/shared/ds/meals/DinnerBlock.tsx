@@ -1,5 +1,6 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { Button } from '../base/Button';
+import { ReadWords } from '../base/Reading';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
@@ -17,6 +18,10 @@ A name longer than this steps down a size.
 const LONG_TITLE = 22;
 
 interface DinnerBlockProperties {
+  /**
+  What reading mode says for the tile ("Dinner tonight is pasta."). Left out, no speaker.
+  */
+  says?: string;
   /**
   Leave out when nothing is planned.
   */
@@ -64,6 +69,7 @@ it says so and offers to pick.
 */
 export function DinnerBlock({
   title,
+  says,
   photo,
   sides = [],
   facts = [],
@@ -139,7 +145,13 @@ export function DinnerBlock({
               lineClamp={2}
               className={`${pick(classes, 'title')} ${title && (isNameSmall || title.length > LONG_TITLE) ? pick(classes, 'long') : ''}`}
             >
-              {title ?? 'Not planned yet'}
+              {title ? (
+                <ReadWords says={says} name={title}>
+                  {title}
+                </ReadWords>
+              ) : (
+                'Not planned yet'
+              )}
             </Title>
           </Group>
           <Stack gap="sm" ref={ref} className={pick(fit, 'room')}>

@@ -17,7 +17,7 @@ export interface Photo {
   color: string;
   /**
   The point the crop keeps in view, as fractions of the width and height
-  from the top left. The server does not send one yet.
+  from the top left: the server's focusX and focusY, when it sends them.
   */
   focus?: { x: number; y: number };
 }

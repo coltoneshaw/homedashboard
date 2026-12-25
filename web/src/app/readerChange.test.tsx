@@ -245,12 +245,15 @@ describe('the dock while a new reader’s pages are on their way', () => {
 
     wall.isHeld = true;
     await signIn();
-    // Fi's pages are not known yet: the bare wall's Admin is not offered, nor anything.
-    expect(dock().queryByRole('link', { name: 'Admin' })).toBeNull();
-    expect(dock().queryByRole('link', { name: 'Today' })).toBeNull();
+    // Fi's pages are not known yet: the dock is the bare wall's own, which anyone standing
+    // there had seen (the server decides what a link opens). It never shows what a parent was sent.
+    expect(dock().getByRole('link', { name: 'Admin' })).toBeVisible();
     wall.release();
+    // Fi's own answer swaps in place: a kid is never left offered Admin.
+    await waitFor(() => {
+      expect(dock().queryByRole('link', { name: 'Admin' })).toBeNull();
+    });
     expect(await findInDock('link', { name: 'Today' })).toBeVisible();
-    expect(dock().queryByRole('link', { name: 'Admin' })).toBeNull();
 
     await userEvent.click(dock().getByRole('button', { name: 'Done' }));
     expect(await findInDock('link', { name: 'Admin' })).toBeVisible();

@@ -17,6 +17,7 @@ function fieldsFor(detail: FitnessWorkoutDetail): readonly FormField<Draft>[] {
       key: 'title',
       label: 'Name',
       maxLength: 60,
+      isRequired: detail.workout.kind === 'other',
       isShown: () => !detail.workout.isFromStrava,
     },
     { kind: 'textarea', key: 'note', label: 'Note', maxLength: 500 },

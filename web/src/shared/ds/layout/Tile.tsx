@@ -21,7 +21,7 @@ import { afterFonts } from './afterFonts';
 import classes from './Tile.module.css';
 import headingClasses from './TileLabel.module.css';
 import { TilePlaceContext } from './fittedSize';
-import { TileFrameContext } from './tileFrame';
+import { TileClaimContext, TileFrameContext } from './tileFrame';
 import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
 
@@ -273,6 +273,9 @@ export function Tile({
   children,
 }: TileProperties) {
   const frame = use(TileFrameContext);
+  // Tells the board's place that a Tile is drawn here (see `TileClaim`).
+  const claim = use(TileClaimContext);
+  useLayoutEffect(() => claim?.(), [claim]);
   // Its place on a fitted board, written on its box for the grid (TileGrid).
   const place = use(TilePlaceContext);
   const { body, isOver } = useOverflow(frame !== undefined);

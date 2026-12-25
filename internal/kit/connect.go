@@ -108,6 +108,56 @@ func IntegrationState(
 	}
 }
 
+// IntegrationStates is where every integration of a module that is on stands,
+// by key, as the state name alone (IntegrationConnected and the others): never
+// the failure, an address or a field, so a reader who is not a parent may be
+// given it. A module that is switched off is left out of the map, and so
+// reads as not connected. It is one read for all of them, not one per
+// integration.
+func IntegrationStates(ctx context.Context, d home.Deps) (map[string]string, error) {
+	declared := d.Src.Integrations
+	out := make(map[string]string, len(declared))
+	// Nobody to ask which modules are on means none is: it fails closed.
+	if len(declared) == 0 || d.Src.ModuleOn == nil {
+		return out, nil
+	}
+	kept, err := d.DB.Integrations(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("kit: integration states: %w", err)
+	}
+	accounts, err := d.DB.IntegrationAccounts(ctx, "")
+	if err != nil {
+		return nil, fmt.Errorf("kit: integration states: %w", err)
+	}
+	typed, err := d.DB.IntegrationSecrets(ctx, "")
+	if err != nil {
+		return nil, fmt.Errorf("kit: integration states: %w", err)
+	}
+	for n := range declared {
+		i := &declared[n]
+		on, err := d.Src.ModuleOn(ctx, i.Module)
+		if err != nil {
+			return nil, fmt.Errorf("kit: integration states: %w", err)
+		}
+		if !on {
+			continue
+		}
+		row, ok := kept[i.Key]
+		if !ok {
+			row = store.Integration{Key: i.Key}
+		}
+		secrets, _ := ResolvedSecrets(d, i, typed)
+		count := 0
+		for a := range accounts {
+			if accounts[a].Key == i.Key {
+				count++
+			}
+		}
+		out[i.Key] = IntegrationState(d, i, secrets, &row, count)
+	}
+	return out, nil
+}
+
 // Connect returns an outside system ready to call: what a parent set for it,
 // its secrets, and the HTTP client. The error is outside.ErrNotConfigured,
 // naming what is missing, when it is not set up; a handler that needs it

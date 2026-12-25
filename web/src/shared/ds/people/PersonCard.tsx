@@ -111,6 +111,7 @@ export function PersonCard({
           {(todo) => (
             <TickRow
               label={todo.title}
+              says={`${todo.title}. ${todo.isDone ? 'Done.' : 'Not done yet.'}`}
               isDone={todo.isDone}
               onChange={(isDone) => {
                 onToggle(todo.id, isDone);
