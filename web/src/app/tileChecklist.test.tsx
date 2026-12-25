@@ -295,8 +295,7 @@ function serveEmpty(widget: Widget) {
 function draw(
   widget: Widget,
   size: Widget['sizes'][number],
-  settings?: unknown,
-  frame?: TileFrame,
+  { settings, frame }: { settings?: unknown; frame?: TileFrame } = {},
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -365,7 +364,7 @@ describe('tile checklist', () => {
       const wrong = [undefined, 'text', [], { nope: 1, title: 5 }];
       for (const settings of wrong) {
         expect(() => {
-          const { unmount } = draw(widget, widget.sizes[0], settings);
+          const { unmount } = draw(widget, widget.sizes[0], { settings });
           unmount();
         }).not.toThrow();
       }
@@ -452,7 +451,7 @@ describe('tile checklist', () => {
             vi.fn(() => new Promise(() => undefined)),
           );
         else serve(state);
-        const { container } = draw(widget, widget.sizes[0], undefined, arranged);
+        const { container } = draw(widget, widget.sizes[0], { frame: arranged });
         if (state !== 'waiting') {
           await waitFor(() => {
             expect(screen.queryAllByText('Loading')).toHaveLength(0);
