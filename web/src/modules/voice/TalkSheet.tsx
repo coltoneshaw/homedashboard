@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Stack } from '@mantine/core';
 import type { VoiceConfirmed, VoiceProposal } from '@/lib/wire';
 import type { SheetProperties } from '@/shared/board';
-import { Button, Callout, Form, Sheet, Text } from '@/shared/ds';
+import { Button, Callout, Dialog, Form, Text } from '@/shared/ds';
 import { useConfirm, useHear } from './useVoice';
 
 interface Typed {
@@ -27,7 +27,7 @@ function Talk({ onClose }: { onClose: () => void }) {
 
   if (done) {
     return (
-      <Stack gap="md" maw="calc(var(--mantine-spacing-xl) * 25)" mx="auto" w="100%">
+      <Stack gap="md" w="100%">
         <Stack gap="xs" role="list">
           {done.results.map((result, index) => (
             <Text
@@ -39,25 +39,36 @@ function Talk({ onClose }: { onClose: () => void }) {
             </Text>
           ))}
         </Stack>
-        <Button onClick={onClose}>Done</Button>
+        <Button onClick={onClose}>Close</Button>
       </Stack>
     );
   }
 
   if (proposal) {
+    const heard = (
+      <Text size="sm" tone="quiet">
+        {typed.text}
+      </Text>
+    );
     const options = proposal.items.map((item, index) => ({
       value: String(index),
       label: item.summary,
     }));
     const number = kept.keep.length;
     return (
-      <Stack gap="md" maw="calc(var(--mantine-spacing-xl) * 25)" mx="auto" w="100%">
+      <Stack gap="md" w="100%">
+        {heard}
         {proposal.unclear.length > 0 ? (
           <Callout kind="info" title="Not understood">
             <Stack gap="xs">
               {proposal.unclear.map((part) => (
-                <Text key={part}>{part}</Text>
+                <Text key={part} size="lg">
+                  {part}
+                </Text>
               ))}
+              <Text size="sm" tone="quiet">
+                Try: add milk to the groceries
+              </Text>
             </Stack>
           </Callout>
         ) : null}
@@ -97,7 +108,7 @@ function Talk({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Stack gap="md" maw="calc(var(--mantine-spacing-xl) * 25)" mx="auto" w="100%">
+    <Stack gap="md" w="100%">
       <Form<Typed>
         fields={[
           {
@@ -116,7 +127,9 @@ function Talk({ onClose }: { onClose: () => void }) {
         {...(hear.error && { error: hear.error.message })}
         onSubmit={async (value) => {
           const made = await hear.mutateAsync(value.text);
-          setKept({ keep: made.items.map((_, index) => String(index)) });
+          setKept({
+            keep: made.items.flatMap((item, index) => (item.isSure ? String(index) : [])),
+          });
           setProposal(made);
         }}
         onCancel={onClose}
@@ -126,14 +139,15 @@ function Talk({ onClose }: { onClose: () => void }) {
 }
 
 /**
-Talk: type a sentence, see what it makes, and add what is right. Every item is the person's to untick, and the
-server decides again who may add each one.
+Talk: type a sentence, see what it makes, and add what is right, in a dialog over the wall. What the sentence
+asked for plainly is ticked; a guess (a bare list) is not, and one tap keeps it. The server decides again who
+may add each one.
 */
 export function TalkSheetView({ subject, onClose }: SheetProperties) {
   const isOpen = subject !== undefined;
   return (
-    <Sheet isOpen={isOpen} onClose={onClose} title="Talk">
+    <Dialog opened={isOpen} onClose={onClose} title="Talk" centered size="xl">
       {isOpen ? <Talk onClose={onClose} /> : null}
-    </Sheet>
+    </Dialog>
   );
 }

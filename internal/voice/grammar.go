@@ -19,6 +19,9 @@ type item struct {
 	Kind    string
 	Fields  map[string]string
 	Summary string
+	// IsGuess is true for what the grammar only supposes: a bare list. It is
+	// offered with its tick off.
+	IsGuess bool
 }
 
 // maxItems is the most things one sentence may add.
@@ -127,7 +130,53 @@ func place(clause string, speaker int64, family []person) ([]item, bool) {
 	if m := hasTo.FindStringSubmatch(clause); m != nil {
 		return todo(m[1], m[2], speaker, family)
 	}
+	if isPlainList(clause) {
+		got, ok := groceries(clause)
+		for i := range got {
+			got[i].IsGuess = true
+		}
+		return got, ok
+	}
 	return nil, false
+}
+
+// plainThing is one thing in a bare list: an optional amount, then one to
+// three plain words and nothing else.
+var plainThing = regexp.MustCompile(`^(?:\d+(?:\.\d{1,3})?\s*)?[A-Za-z][A-Za-z'-]*(?:\s+[A-Za-z][A-Za-z'-]*){0,2}$`)
+
+// notThings are the words that start a question or a task, so a clause
+// that begins with one is not a list of things to buy.
+var notThings = map[string]bool{
+	"what": true, "who": true, "whom": true, "when": true, "where": true, "why": true, "how": true, "which": true,
+	"is": true, "are": true, "was": true, "were": true, "do": true, "does": true, "did": true, "can": true, "could": true,
+	"will": true, "would": true, "should": true, "may": true, "might": true, "please": true,
+	"call": true, "take": true, "get": true, "make": true, "clean": true, "pay": true, "wash": true, "feed": true,
+	"fix": true, "send": true, "book": true, "plan": true, "put": true, "walk": true, "check": true, "ask": true,
+	"tell": true, "bring": true, "find": true, "go": true, "set": true, "turn": true, "read": true, "write": true,
+	"cook": true, "drive": true, "buy": true, "add": true, "remind": true, "remember": true, "help": true, "give": true,
+	"open": true, "close": true, "water": true, "empty": true, "vacuum": true, "sweep": true, "mop": true,
+	"schedule": true, "cancel": true, "pick": true, "play": true, "text": true, "email": true, "visit": true,
+	"i": true, "we": true, "you": true, "it": true, "this": true, "that": true, "there": true, "my": true, "our": true,
+}
+
+// isPlainList says whether a clause with no shape of its own is a short list
+// of plain things, "milk and eggs" or "milk, eggs and bread": each one to three
+// plain words, none starting a question or a task. Anything else stays
+// unplaced and is said back as not understood.
+func isPlainList(clause string) bool {
+	parts := regexp.MustCompile(`(?i)\s*(?:,|\band\b)\s*`).Split(clause, -1)
+	things := 0
+	for _, part := range parts {
+		part = strings.TrimSpace(article.ReplaceAllString(strings.TrimSpace(part), ""))
+		if part == "" {
+			continue
+		}
+		if !plainThing.MatchString(part) || notThings[strings.ToLower(strings.Fields(part)[0])] {
+			return false
+		}
+		things++
+	}
+	return things > 0
 }
 
 // groceries makes one item for each thing in a list: "milk, eggs and 2 lb
