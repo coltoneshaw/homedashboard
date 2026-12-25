@@ -11,7 +11,7 @@ interface MealPictureProperties {
   */
   title: string;
   /**
-  The photo or drawing from the recipe. Without one a light shadow drawing of a plate stands in.
+  The photo or drawing from the recipe. Without one a light shadow drawing of a lifted dome lid stands in.
   */
   src?: string;
 }
@@ -40,7 +40,7 @@ export function MealPicture({ title, src }: MealPictureProperties) {
   }
   return (
     <EmptyArt
-      of="plate"
+      of="cloche"
       className={pick(classes, 'nothing')}
       {...(title === ''
         ? {}

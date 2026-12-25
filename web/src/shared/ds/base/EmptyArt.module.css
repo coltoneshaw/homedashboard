@@ -10,12 +10,6 @@
   opacity: 0.08;
 }
 
-/* The plate's well: a step lighter than the rim, so the shapes read apart. */
-.well {
-  fill: currentcolor;
-  opacity: 0.04;
-}
-
 /* The question mark's curl is a thick round line. */
 .curl {
   fill: none;
