@@ -2,7 +2,7 @@ import { Box, Group, Progress, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
 import type { TileSize } from '@/shared/ds';
 import { Badge, FitList, Panel, PersonAvatar, pick, Text, Tile, Title } from '@/shared/ds';
-import { daySpan, weekdayName } from '@/lib/dates';
+import { daySpan, weekdayName, weekdayShort } from '@/lib/dates';
 import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
 import { useCanOpen, useFamily } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
@@ -68,7 +68,7 @@ function Grid({ board, rows }: { board: ChoresBoard; rows: readonly Row[] }) {
             ta="center"
             td={day.date === board.date ? 'underline' : undefined}
           >
-            <span className={pick(classes, 'full')}>{weekdayName(day.date).slice(0, 3)}</span>
+            <span className={pick(classes, 'full')}>{weekdayShort(day.date)}</span>
             <span className={pick(classes, 'short')} aria-hidden>
               {weekdayName(day.date).slice(0, 1)}
             </span>

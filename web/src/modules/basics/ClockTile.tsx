@@ -7,7 +7,15 @@ import type { WidgetProperties } from '@/shared/board';
 import { Icon, Text, tileSpan, Title, useDropsWhenCut } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { clampPercent } from '@/lib/math';
-import { addDays, clockOfMinutes, daysBetween, longDay, weekdayName, weekdayOf } from '@/lib/dates';
+import {
+  addDays,
+  clockOfMinutes,
+  daysBetween,
+  longDay,
+  weekdayName,
+  weekdayOf,
+  weekdayShort,
+} from '@/lib/dates';
 import classes from './ClockTile.module.css';
 import { daylightFrom, sampleDaylight, useSun } from './daylight';
 import type { Daylight } from './daylight';
@@ -182,7 +190,7 @@ function ClockFace({
         ) : null}
         {!hasDay && settings.showDate && level < 2 ? (
           <Text size="sm" tone="quiet">
-            {weekdayName(now.today).slice(0, 3)} {shortMonthDay}
+            {weekdayShort(now.today)} {shortMonthDay}
           </Text>
         ) : null}
         {daylight && isRow && level < 1 ? (

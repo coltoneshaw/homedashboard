@@ -1,4 +1,4 @@
-import { addDays, dayOf, weekdayShortDay } from '@/lib/dates';
+import { dayOf, nearDay, weekdayShortDay } from '@/lib/dates';
 import type { PersonLogEntry } from '@/lib/wire';
 
 export interface LogDay {
@@ -24,10 +24,7 @@ export function daysOf(
       last.entries.push(entry);
       continue;
     }
-    let heading = weekdayShortDay(day);
-    if (day === today) heading = 'Today';
-    else if (day === addDays(today, -1)) heading = 'Yesterday';
-    days.push({ day, heading, entries: [entry] });
+    days.push({ day, heading: nearDay(day, today) ?? weekdayShortDay(day), entries: [entry] });
   }
   return days;
 }

@@ -260,6 +260,24 @@ export function weekdayName(day: Day): string {
 }
 
 /**
+"Mon", the short weekday.
+*/
+export function weekdayShort(day: Day): string {
+  return WEEKDAYS.short[weekdayOf(day) - 1] ?? '';
+}
+
+/**
+"Today", "Yesterday" or "Tomorrow" when a day is that near today, else
+undefined: the caller says a farther day its own way.
+*/
+export function nearDay(day: Day, today: Day): 'Today' | 'Yesterday' | 'Tomorrow' | undefined {
+  if (day === today) return 'Today';
+  if (day === addDays(today, -1)) return 'Yesterday';
+  if (day === addDays(today, 1)) return 'Tomorrow';
+  return undefined;
+}
+
+/**
 "December", the month a day falls in.
 */
 export function monthName(day: Day): string {

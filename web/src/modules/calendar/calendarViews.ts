@@ -3,7 +3,7 @@ import {
   dayOf,
   minutesOf,
   shortDay,
-  weekdayName,
+  weekdayShort,
   weekdayShortDay,
   weekOf,
 } from '@/lib/dates';
@@ -139,7 +139,7 @@ export function aheadOf(
     const day = addDays(from, index);
     return {
       date: day,
-      weekday: weekdayName(day).slice(0, 3),
+      weekday: weekdayShort(day),
       day: Number(day.slice(8)),
       isToday: day === today,
       lines: events
@@ -179,7 +179,7 @@ export function agendaOf(
     const day = addDays(from, index);
     return {
       date: day,
-      weekday: weekdayName(day).slice(0, 3),
+      weekday: weekdayShort(day),
       label: shortDay(day),
       isToday: day === today,
       lines: events

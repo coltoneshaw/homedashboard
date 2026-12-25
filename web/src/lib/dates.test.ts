@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  nearDay,
+  weekdayShort,
   addDays,
   clockIn,
   clockOfMinutes,
@@ -152,4 +154,27 @@ describe('instantOf', () => {
       expect(MONTHS.short[index]).toBe(name.slice(0, 3));
     },
   );
+});
+
+describe('weekdayShort', () => {
+  it.each([
+    ['2026-12-14', 'Mon'],
+    ['2026-12-17', 'Thu'],
+    ['2026-12-20', 'Sun'],
+  ])('%s is %s', (day, short) => {
+    expect(weekdayShort(day)).toBe(short);
+  });
+});
+
+describe('nearDay', () => {
+  it.each([
+    ['2026-12-25', 'Today'],
+    ['2026-12-24', 'Yesterday'],
+    ['2026-12-26', 'Tomorrow'],
+    ['2026-12-27', undefined],
+    ['2026-12-23', undefined],
+    ['2027-01-01', undefined],
+  ])('%s from 2026-12-25 is %s', (day, words) => {
+    expect(nearDay(day, '2026-12-25')).toBe(words);
+  });
 });

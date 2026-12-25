@@ -1,4 +1,4 @@
-import { minutesOf, weekdayName } from '@/lib/dates';
+import { minutesOf, weekdayShort } from '@/lib/dates';
 import type { Weather } from '@/lib/wire';
 
 export type Sky = Weather['sky'];
@@ -74,7 +74,7 @@ export function readingFrom(weather: Weather, timezone: string): WeatherReading 
       temp: hour.tempF,
     })),
     days: weather.days.map((day) => ({
-      day: weekdayName(day.date).slice(0, 3),
+      day: weekdayShort(day.date),
       sky: day.sky,
       high: day.highF,
       low: day.lowF,

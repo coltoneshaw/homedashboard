@@ -1,5 +1,5 @@
 import { Group, Stack } from '@mantine/core';
-import { longDay, shortDay, weekdayName } from '@/lib/dates';
+import { longDay, shortDay, weekdayShort } from '@/lib/dates';
 import { WidgetTile } from '@/shared/board';
 import { BigNumber, pick, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
@@ -17,7 +17,7 @@ function daysWords(count: number): string {
 }
 
 function weekdayDay(day: string): string {
-  return `${weekdayName(day).slice(0, 3)} ${shortDay(day)}`;
+  return `${weekdayShort(day)} ${shortDay(day)}`;
 }
 
 function DatesView({ items, size }: { items: readonly DateItem[]; size: TileSize }) {

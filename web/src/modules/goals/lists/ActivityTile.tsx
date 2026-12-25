@@ -2,7 +2,7 @@ import { Group, SimpleGrid, Stack } from '@mantine/core';
 import { useFamily, useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import type { Goal, GoalEntry } from '@/lib/wire';
-import { addDays, dayOf, minutesOf, weekdayName, weekOf } from '@/lib/dates';
+import { addDays, dayOf, minutesOf, nearDay, weekdayName, weekdayShort, weekOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import { Figure, PersonAvatar, RowList, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
@@ -49,7 +49,7 @@ function Line({
   const day = dayOf(entry.enteredAt, context.timezone);
   const when =
     withDay && day !== context.today
-      ? `${weekdayName(day).slice(0, 3)} ${timeOf(entry, context)}`
+      ? `${weekdayShort(day)} ${timeOf(entry, context)}`
       : timeOf(entry, context);
   return (
     <Group gap="sm" wrap="nowrap" role="listitem">
@@ -72,9 +72,7 @@ function Line({
 }
 
 function dayName(day: Day, today: Day): string {
-  if (day === today) return 'Today';
-  if (day === addDays(today, -1)) return 'Yesterday';
-  return weekdayName(day);
+  return nearDay(day, today) ?? weekdayName(day);
 }
 
 interface ViewProperties extends Context {
