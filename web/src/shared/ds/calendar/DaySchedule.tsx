@@ -425,7 +425,23 @@ export function DaySchedule({
   const readBelow = useCallback(() => {
     const box = root.current;
     if (!box || hour === undefined) return;
-    // Any hour label cut off is out of sight, so more than a pixel hidden says so.
+    // An hour is out of sight when its label is cut: under the names at the top, past the box at the foot.
+    const labels = box.querySelectorAll<HTMLElement>(':scope .mantine-DayView-dayViewSlotLabel');
+    const names = box.querySelector<HTMLElement>(':scope [data-person] > :first-child');
+    const first = labels.item(0) as HTMLElement | null;
+    const last = labels.item(labels.length - 1) as HTMLElement | null;
+    // A page with no layout (a test's) has no label to measure: what is scrolled is what is hidden.
+    const isDrawn = first !== null && first.getBoundingClientRect().height > 0;
+    const cut = {
+      above:
+        isDrawn && names
+          ? names.getBoundingClientRect().bottom - first.getBoundingClientRect().top
+          : Infinity,
+      below:
+        isDrawn && last
+          ? last.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom
+          : Infinity,
+    };
     const hidden = {
       above: box.scrollTop,
       below: box.scrollHeight - box.clientHeight - box.scrollTop,
@@ -435,8 +451,8 @@ export function DaySchedule({
     const foot = fromHour * 60 + minutes(box.scrollTop + box.clientHeight - lead.current);
     const all = people.flatMap((person) => person.events);
     setOut({
-      isAbove: hidden.above > 1,
-      isBelow: hidden.below > 1,
+      isAbove: hidden.above > 1 && cut.above > 1,
+      isBelow: hidden.below > 1 && cut.below > 1,
       above: all.filter((event) => event.end <= top).length,
       below: all.filter((event) => event.start >= foot).length,
     });
