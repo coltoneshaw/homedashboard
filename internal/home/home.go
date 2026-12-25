@@ -87,6 +87,9 @@ type Sources struct {
 	// GoalOffers are the things modules offer as goals, each with the id of
 	// its module.
 	GoalOffers []GoalOffer
+	// Sayings are the things Talk may add from a typed sentence, each with
+	// the id of its module.
+	Sayings []Saying
 	// Visibles are the services with things a parent can show or hide, each
 	// with the id of its module.
 	Visibles []ModuleThings
