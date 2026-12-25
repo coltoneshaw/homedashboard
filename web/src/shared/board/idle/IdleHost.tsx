@@ -174,9 +174,10 @@ export function IdleHost() {
   }, [isLeaving]);
   useWakeLock(isShown);
   // Waiting unseen: a touch or key does what it always does on the wall, and
-  // the wall is no longer idle.
+  // the wall is no longer idle. Not under the dark ground: that takes the press itself (its wake
+  // button, on the click) and the keys, as a screen that shows does.
   useEffect(() => {
-    if (!isShown || isRevealed || isHeld) return;
+    if (!isShown || isRevealed || isHeld || isGroundUp) return;
     const stop = () => {
       setIsWoken('calm');
     };
@@ -186,10 +187,10 @@ export function IdleHost() {
       document.removeEventListener('pointerdown', stop, { capture: true });
       document.removeEventListener('keydown', stop, { capture: true });
     };
-  }, [isShown, isRevealed, isHeld]);
+  }, [isShown, isRevealed, isHeld, isGroundUp]);
   const wakeOnKey = useEffectEvent(wake);
   useEffect(() => {
-    if (!isShown || !isRevealed) return;
+    if (!isShown || !(isRevealed || isGroundUp)) return;
     const onKey = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
@@ -206,7 +207,7 @@ export function IdleHost() {
     return () => {
       document.removeEventListener('keydown', onKey, { capture: true });
     };
-  }, [isShown, isRevealed]);
+  }, [isShown, isRevealed, isGroundUp]);
 
   if (!isShown && !isLeaving) return null;
   return (
