@@ -155,12 +155,7 @@ function ModuleRoutes() {
   );
   // The enroll link's page and the status page are for a screen nobody has
   // enrolled too, which has no list of pages to wait for.
-  return (
-    <>
-      {isOpenToAll ? routes : <PagesKnown>{routes}</PagesKnown>}
-      <IdleRoot />
-    </>
-  );
+  return isOpenToAll ? routes : <PagesKnown>{routes}</PagesKnown>;
 }
 
 /**
@@ -282,6 +277,8 @@ export function App() {
   return (
     <RegistryProvider modules={modules}>
       <ModuleRoutes />
+      {/* Beside every way ModuleRoutes can end (a closed page, a Navigate, the onboarding steps): a page that draws a seat always has its idle screen. */}
+      <IdleRoot />
     </RegistryProvider>
   );
 }
