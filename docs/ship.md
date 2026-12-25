@@ -65,11 +65,86 @@ A failed run publishes nothing. Fix the cause on main through a pull request; th
 
 ## 4. Deploy
 
-Only a published release is deployed, by its tag and the digest in its notes, never a branch, `latest` or a checkout. Nothing in this repository deploys: `release.yml` has no deploy job, and a deploy is the owner's. README "Deploying" is the path (Docker Compose, from the published image) and what `make compose-smoke` walks. `deploy/k8s` holds reference manifests, kept valid by `make k8s-check`.
+Only a published release is deployed, by its tag and the digest in its notes, never a branch, `latest` or a checkout. Nothing in this repository deploys: `release.yml` has no deploy job, and a deploy is the owner's. README "Deploying" is the path (Docker Compose, from the published image) and what `make compose-smoke` walks. Section 5 is the way back when a release goes wrong. `deploy/k8s` holds reference manifests, kept valid by `make k8s-check`.
 
 The image package is public, so no pull secret is needed. The staging build runs only on the stand-ins (`MOCK_YNAB`, `MOCK_GOOGLE`) and never holds the household's YNAB or Google connection, because only one build may hold a YNAB token.
 
 Not done yet: signing the image (a later pull request) and a change to the platforms: today the workflow builds amd64 and arm64 (section 3), and a later `ci:` pull request drops arm64.
+
+## 5. A release went wrong: the way back, rehearsed
+
+A deploy is the owner's, and so is this. Rehearse it before you need it, on a scratch copy of the database, and only then do it for real. Compose only; nothing here names an address or a host.
+
+**What you need.** The previous release's tag and digest and the newer one's (both are in the release notes), the backup, and N: the highest migration number at the previous tag (`0000N_name.sql` in `internal/store/migrations`). The server refuses to start on a schema newer than its image and names both versions, so the previous image cannot be started on the newer schema until it is brought down to N.
+
+### 1. Back up, and check the dump
+
+```bash
+docker compose -f deploy/compose.yml exec -T db pg_dump -U homedashboard -d homedashboard -Fc > homedashboard-2026-01-01-0.2.0.dump
+pg_restore --list homedashboard-2026-01-01-0.2.0.dump | head -12     # a header, then entries
+pg_restore --list homedashboard-2026-01-01-0.2.0.dump | grep -c 'TABLE DATA'   # about a hundred
+```
+
+Take one before every upgrade, named with the date and the release it comes from, and copy it off the host. The seal key is not in it: it is in `app.env`, so keep that safe as well (README, "Backups"). The dump holds the family's data and the records of enrolled screens, so a copy is as private as the real database: treat it so, and remove the copies you no longer need.
+
+### 2. Make the scratch copy
+
+A scratch copy is a Compose project of its own. Its name always starts `scratch-` (here `scratch-rehearsal`) and is never the household's project, so it has a volume of its own (`scratch-rehearsal_pgdata`) and cannot touch the real one. Use another port, and an env file kept outside the repository that holds one line, a new seal key, and no `INTEGRATION_` line:
+
+```bash
+openssl rand -base64 32 | sed 's/^/INTEGRATIONS_SEAL_KEY=/' > /path/outside/the/repo/scratch.env
+export POSTGRES_PASSWORD=a-throwaway APP_PORT=8180 APP_ENV_FILE=/path/outside/the/repo/scratch.env
+docker compose -p scratch-rehearsal -f deploy/compose.yml up -d --wait db     # the database only
+```
+
+Do not add `deploy/compose.staging.yml`: a build on the stand-ins refuses to start over a database that holds a real YNAB or Google connection, and this one will. Without the household's seal key and client secrets the scratch app cannot open the sealed connections and makes no call to any outside system: every connection reads as not connected. That is expected, not a fault.
+
+### 3. Restore into it and check it
+
+```bash
+docker compose -p scratch-rehearsal -f deploy/compose.yml exec -T db pg_restore -U homedashboard -d homedashboard --clean --if-exists < homedashboard-2026-01-01-0.2.0.dump
+docker compose -p scratch-rehearsal -f deploy/compose.yml exec -T db psql -U homedashboard -d homedashboard -tAc 'select count(*) from people'
+docker compose -p scratch-rehearsal -f deploy/compose.yml exec -T db psql -U homedashboard -d homedashboard -tAc 'select max(version_id) from goose_db_version'
+```
+
+The counts should match what the family sees (people, and screens in `devices`), and the last version is the schema the dump was taken at.
+
+### 4. Start the previous release, by one of two paths
+
+**Path A: the backup is from before the upgrade.** The schema is the previous release's. Start its image: no `down` at all. It loses everything written since the backup.
+
+```bash
+IMAGE=ghcr.io/coltoneshaw/homedashboard:v0.1.0@sha256:... docker compose -p scratch-rehearsal -f deploy/compose.yml up -d --no-build --wait app
+```
+
+**Path B: the backup is from after the upgrade, and what was written since matters.** Bring the schema down to N with the NEWER image's migrate binary, check it, and only then start the previous image. It keeps the data written since, and drops what the newer migrations added (each `down` removes its own columns and tables with what they held: read those migrations' `Down` first). Every `Down` is proven to run, with rows present, by `TestMigrationsRollAllTheWayDown`, but only a person can say whether what it drops matters.
+
+```bash
+IMAGE=ghcr.io/coltoneshaw/homedashboard:v0.2.0@sha256:... docker compose -p scratch-rehearsal -f deploy/compose.yml run --rm --no-deps --entrypoint /usr/local/bin/homedashboard-migrate app down-to N
+IMAGE=ghcr.io/coltoneshaw/homedashboard:v0.2.0@sha256:... docker compose -p scratch-rehearsal -f deploy/compose.yml run --rm --no-deps --entrypoint /usr/local/bin/homedashboard-migrate app status
+IMAGE=ghcr.io/coltoneshaw/homedashboard:v0.1.0@sha256:... docker compose -p scratch-rehearsal -f deploy/compose.yml up -d --no-build --wait app
+```
+
+### 5. Check it
+
+- `curl -fsS http://localhost:8180/api/v1/health` answers `"status":"ok"` and `"database":"ok"`, and `version` is the previous release's tag.
+- `homedashboard-migrate status` (as above, with the previous image) lists N as the last migration applied.
+- Open `http://localhost:8180`. The browser is not an enrolled screen of the scratch copy, so it shows a code: make one with `docker compose -p scratch-rehearsal -f deploy/compose.yml exec app /usr/local/bin/homedashboard device add "Scratch"`, and look at Today and Admin as a parent.
+
+### 6. Do it for real, and go back if it fails
+
+Only after the rehearsal passed, and in this order on the household's project: take a fresh dump of the newer release as it is now (it is the way forward again), stop the app (`docker compose -f deploy/compose.yml stop app`), then follow path A (restore the older dump) or path B (`down-to N` on the real database) with the real project, and check as in section 5. If it fails, stop the app, restore the fresh dump, set `IMAGE` back to the newer release, start it, and check. Write down: both tags and digests, N, which path, the dump names and sizes, the checks and their answers, the time it took, and what was lost.
+
+### 7. Remove the scratch copy
+
+These commands delete, so they are the owner's to run. The first removes the scratch project's containers, its network and its volume, which is the scratch database and nothing of the household's; the second removes the scratch env file. Remove the dump copies you do not need as well: they hold the family's data.
+
+```bash
+docker compose -p scratch-rehearsal -f deploy/compose.yml down -v
+rm /path/outside/the/repo/scratch.env
+```
+
+A `make` target that only prints these commands for a project name that starts `scratch-` (and refuses any other) is a possible later help.
 
 ## Release path hardening
 
