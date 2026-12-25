@@ -446,7 +446,11 @@ describe('tile checklist', () => {
           },
         };
         if (state === 'empty') serveEmpty(widget);
-        else if (state === 'waiting') vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)));
+        else if (state === 'waiting')
+          vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise(() => undefined)),
+          );
         else serve(state);
         const { container } = draw(widget, widget.sizes[0], undefined, arranged);
         if (state !== 'waiting') {
