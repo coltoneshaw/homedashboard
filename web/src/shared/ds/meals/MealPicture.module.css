@@ -6,7 +6,7 @@
 }
 
 .icon {
-  width: 30%;
-  height: 30%;
+  width: min(30%, 3.5em);
+  height: min(30%, 3.5em);
   opacity: 0.5;
 }
