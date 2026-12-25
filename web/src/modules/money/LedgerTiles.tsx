@@ -29,7 +29,7 @@ function WaitingRow({
   className = 'waiting',
 }: {
   item: MoneyWaitingItem;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
   className?: string;
 }) {
   return (
@@ -246,7 +246,7 @@ export function WaitingSheet({ subject, onClose }: SheetProperties) {
                 <Stack gap={0} role="list" aria-label="Waiting for a parent">
                   {items.map((item) => (
                     <Box key={item.id} role="listitem" className={pick(classes, 'waitingItem')}>
-                      <WaitingRow item={item} size="md" className="waitingBig" />
+                      <WaitingRow item={item} size="lg" className="waitingBig" />
                     </Box>
                   ))}
                 </Stack>

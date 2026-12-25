@@ -237,7 +237,7 @@ outer box and styles the grid inside it.
   min-height: var(--wall-touch);
   display: flex;
   align-items: center;
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
 }
 
 .waitingItem + .waitingItem {
