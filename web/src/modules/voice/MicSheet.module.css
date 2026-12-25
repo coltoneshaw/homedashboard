@@ -19,11 +19,7 @@
 }
 
 .track {
-  stroke: color-mix(
-    in srgb,
-    var(--mantine-color-attention) 28%,
-    transparent
-  );
+  stroke: color-mix(in srgb, var(--mantine-color-attention) 28%, transparent);
 }
 
 .close {
