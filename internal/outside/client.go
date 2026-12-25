@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -77,6 +80,49 @@ func NewClient(version string) *Client {
 	}
 }
 
+// InHouse is a copy of the client for a system that runs inside the
+// household (home.Integration.InHouse): it never goes through a proxy,
+// never follows a redirect, and dials only a loopback or private address,
+// so what it carries cannot leave the house.
+func (c *Client) InHouse() *Client {
+	dialer := &net.Dialer{Timeout: defaultTimeout, Control: inHouseOnly}
+	return &Client{
+		http: &http.Client{
+			Timeout: defaultTimeout,
+			Transport: &http.Transport{
+				Proxy:               nil,
+				DialContext:         dialer.DialContext,
+				TLSHandshakeTimeout: defaultTimeout,
+				MaxIdleConns:        10,
+				IdleConnTimeout:     90 * time.Second,
+			},
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+		userAgent: c.userAgent,
+		routes:    c.routes,
+	}
+}
+
+// errNotInHouse is a dial to an address outside the household.
+var errNotInHouse = errors.New("outside: refusing an address outside the house")
+
+// inHouseOnly lets a dial through only to a loopback or private address
+// (RFC 1918, fc00::/7). It runs on the address being dialed, after the
+// name is looked up, so a name cannot point it elsewhere.
+func inHouseOnly(_, address string, _ syscall.RawConn) error {
+	got, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errNotInHouse, err)
+	}
+	addr := got.Addr().Unmap()
+	if addr.IsLoopback() || addr.IsPrivate() {
+		return nil
+	}
+	return errNotInHouse
+}
+
 // Call is one request: where, and how it proves who is asking.
 type Call struct {
 	// Method is GET unless set.
@@ -94,6 +140,10 @@ type Call struct {
 	Body any
 	// Form is sent as a form, when not nil and there is no Body.
 	Form url.Values
+	// Raw is sent as it is, with ContentType, when there is no Body or Form.
+	Raw []byte
+	// ContentType names what Raw is.
+	ContentType string
 	// NoRedirect says a redirect is not followed: the call carries a
 	// credential in its body (a token call).
 	NoRedirect bool
@@ -213,6 +263,8 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 		body, contentType = bytes.NewReader(raw), "application/json"
 	case call.Form != nil:
 		body, contentType = strings.NewReader(call.Form.Encode()), "application/x-www-form-urlencoded"
+	case call.Raw != nil:
+		body, contentType = bytes.NewReader(call.Raw), call.ContentType
 	}
 	req, err := http.NewRequestWithContext(ctx, got.method, c.routed(target.String()), body)
 	if err != nil {

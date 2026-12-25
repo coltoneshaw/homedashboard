@@ -1,6 +1,8 @@
 // Package voice is Talk: a typed sentence becomes things to add, shown to the
 // person once, and added when they agree. It places groceries and to-dos
-// with a small grammar (grammar.go); a later slice hears the microphone.
+// with a small grammar (grammar.go). POST /voice/listen hears a recorded
+// sentence through the in-house hearing service (integration "hear") and
+// places its words the same way.
 //
 // What it never does: it never writes the sentence to the database, the
 // disk, a log, an audit note or an error. POST /voice/hear is kit.Reads and
@@ -12,6 +14,12 @@
 // its row, its line in the person's log and the module named on that line are
 // the owner's. What the sentence said is trusted by nobody: the confirm
 // carries the items themselves and each is checked again.
+//
+// POST /voice/listen is kit.EvenLocked too (the owner's word, q654): a locked
+// wall can listen and a PIN confirms. It is let through only because hearing
+// is in-house: listen refuses to send a recording to an integration that is
+// not InHouse, and the platform dials one only on this network. The recording
+// and the words are kept nowhere.
 //
 // The module starts off (modules.Module.StartsOff).
 package voice
@@ -59,14 +67,16 @@ type Service struct {
 
 	mu    sync.Mutex
 	asked map[int64][]time.Time // by enrolled screen, within the last minute
+	// slots is how many recordings are being heard at once, in this copy.
+	slots chan struct{}
 }
 
 // New builds the service.
 func New(deps home.Deps) *Service {
-	return &Service{deps: deps, asked: map[int64][]time.Time{}}
+	return &Service{deps: deps, asked: map[int64][]time.Time{}, slots: make(chan struct{}, atOnce)}
 }
 
-// Routes are the module's two endpoints.
+// Routes are the module's three endpoints.
 func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("hear-voice", http.MethodPost, "/voice/hear", "Place a typed sentence", "Voice", auth.CapWall,
 		kit.EvenLocked(),
@@ -79,6 +89,7 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("Each kept item is added by the module that owns its kind, as the person signed in, with the same checks "+
 			"as that module's own endpoint: a kid cannot add a to-do for a sibling. Answers 200 with a result for each, in order: "+
 			"one refused does not undo the others. A locked screen answers 423 first, as for any change.")), s.confirm)
+	s.listenRoute(api)
 }
 
 type hearInput struct{ Body wire.VoiceHear }
@@ -97,9 +108,19 @@ func (s *Service) hear(ctx context.Context, in *hearInput) (*hearOutput, error) 
 	if wait, ok := s.take(p.DeviceID); !ok {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.TryLaterAs(typeBusy, sayBusy, wait))
 	}
-	people, err := s.deps.DB.PeopleList(ctx, true)
+	out, err := s.place(ctx, p, text)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &hearOutput{Body: out}, nil
+}
+
+// place makes a cleaned sentence into the things it asks for, leaving out a
+// kind whose module is off.
+func (s *Service) place(ctx context.Context, p auth.Principal, text string) (wire.VoiceProposal, error) {
+	people, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return wire.VoiceProposal{}, err
 	}
 	family := make([]person, 0, len(people))
 	for i := range people {
@@ -107,7 +128,7 @@ func (s *Service) hear(ctx context.Context, in *hearInput) (*hearOutput, error) 
 	}
 	live, err := home.LiveSayings(ctx, s.deps)
 	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
+		return wire.VoiceProposal{}, err
 	}
 	on := map[string]bool{}
 	for i := range live {
@@ -125,7 +146,7 @@ func (s *Service) hear(ctx context.Context, in *hearInput) (*hearOutput, error) 
 		}
 		out.Items = append(out.Items, wire.VoiceItem{Kind: it.Kind, Summary: it.Summary, Fields: it.Fields, IsSure: !it.IsGuess})
 	}
-	return &hearOutput{Body: out}, nil
+	return out, nil
 }
 
 type confirmInput struct{ Body wire.VoiceConfirm }

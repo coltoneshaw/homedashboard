@@ -186,6 +186,10 @@ func TestTypedTryLaterAndUnavailableCarryTheirTypeAndStatus(t *testing.T) {
 		{"busy", kit.TryLaterAs("thing_busy", "Wait.", 61*time.Second), http.StatusTooManyRequests, "61"},
 		{"busy rounds up", kit.TryLaterAs("thing_busy", "Wait.", 1500*time.Millisecond), http.StatusTooManyRequests, "2"},
 		{"down", kit.Unavailable("thing_down", "Not working.", outside.ErrUnreachable), http.StatusServiceUnavailable, ""},
+		{"invalid", kit.InvalidAs("thing_empty", "Nothing there."), http.StatusUnprocessableEntity, ""},
+		{"too large", kit.TooLargeAs("thing_long", "Too long."), http.StatusRequestEntityTooLarge, ""},
+		{"missing", kit.MissingAs("thing_off", "Not set up."), http.StatusNotFound, ""},
+		{"bad media", kit.BadMediaAs("thing_kind", "Not that kind."), http.StatusUnsupportedMediaType, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -229,8 +233,12 @@ func TestUnavailableKeepsItsCauseForTheLogAndNeverTheClient(t *testing.T) {
 func TestTypedHelpersRefuseATypeTheyMayNotSend(t *testing.T) {
 	t.Parallel()
 	for name, err := range map[string]error{
-		"busy": kit.TryLaterAs("Busy", "x", time.Second),
-		"down": kit.Unavailable(kit.ParentNeeded, "x", nil),
+		"busy":      kit.TryLaterAs("Busy", "x", time.Second),
+		"down":      kit.Unavailable(kit.ParentNeeded, "x", nil),
+		"invalid":   kit.InvalidAs("Nothing", "x"),
+		"too large": kit.TooLargeAs("too-long", "x"),
+		"missing":   kit.MissingAs("Off", "x"),
+		"bad media": kit.BadMediaAs("", "x"),
 	} {
 		got := kit.Fail(t.Context(), slog.New(slog.DiscardHandler), err)
 		if model, ok := errors.AsType[*huma.ErrorModel](got); !ok || model.Status != http.StatusInternalServerError || model.Detail != "internal error" {

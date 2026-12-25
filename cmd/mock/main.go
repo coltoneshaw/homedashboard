@@ -1,7 +1,7 @@
 // Command mock serves a stand-in for an outside system, made-up data only,
 // so the dashboard can be run and looked at without an account anywhere.
 //
-//	mock <ynab|google|immich|seerr|mealie|homeassistant|strava|speech|all> [-addr 127.0.0.1:8501]
+//	mock <ynab|google|immich|seerr|mealie|homeassistant|strava|speech|hear|all> [-addr 127.0.0.1:8501]
 //
 // Each stand-in is a package under internal/mock and one line in standIns.
 // Their addresses do not overlap, so "all" serves them on one port, which is
@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/mock/google"
+	"github.com/coltoneshaw/homedashboard/internal/mock/hear"
 	"github.com/coltoneshaw/homedashboard/internal/mock/homeassistant"
 	"github.com/coltoneshaw/homedashboard/internal/mock/immich"
 	"github.com/coltoneshaw/homedashboard/internal/mock/mealie"
@@ -41,6 +42,7 @@ var standIns = map[string]func(now func() time.Time) http.Handler{
 	"seerr":         seerr.New,
 	"mealie":        mealie.New,
 	"speech":        speech.New,
+	"hear":          hear.New,
 	"homeassistant": homeassistant.New,
 	"strava":        strava.New,
 	"all":           both,
@@ -49,7 +51,7 @@ var standIns = map[string]func(now func() time.Time) http.Handler{
 // both serves every stand-in on one address, each on the paths its own system
 // uses.
 func both(now func() time.Time) http.Handler {
-	y, g, i, m, me, ha, st, sp := ynab.New(now), google.New(now), immich.New(now), seerr.New(now), mealie.New(now), homeassistant.New(now), strava.New(now), speech.New(now)
+	y, g, i, m, me, ha, st, sp, he := ynab.New(now), google.New(now), immich.New(now), seerr.New(now), mealie.New(now), homeassistant.New(now), strava.New(now), speech.New(now), hear.New(now)
 	mux := http.NewServeMux()
 	for _, path := range []string{"/oauth/", "/v1/"} {
 		mux.Handle(path, y)
@@ -77,6 +79,8 @@ func both(now func() time.Time) http.Handler {
 	// Piper's own two paths.
 	mux.Handle("/synthesize", sp)
 	mux.Handle("GET /health", sp)
+	// whisper.cpp's path. Its /health is the same as Piper's, so Piper's answers.
+	mux.Handle("/inference", he)
 	return mux
 }
 

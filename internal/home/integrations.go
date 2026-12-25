@@ -47,6 +47,10 @@ type Integration struct {
 	// "Sync now" button, the log and the notice from it; nil for a
 	// system that is only reached when someone asks.
 	Sync *Sync
+	// InHouse says the system runs inside the household and what is sent
+	// to it must not leave: calls skip any proxy, follow no redirect and
+	// dial only a loopback or private address.
+	InHouse bool
 	// Holds is what it has brought in so far, for Admin to list beside it.
 	// Nil when there is nothing to list.
 	Holds *Holdings

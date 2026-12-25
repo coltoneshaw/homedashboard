@@ -204,6 +204,43 @@ func TryLaterAs(problemType, sentence string, wait time.Duration) error {
 		http.Header{"Retry-After": {strconv.Itoa(int(math.Ceil(wait.Seconds())))}})
 }
 
+// InvalidAs is Invalid with a problem type, for a screen that must tell this
+// 422 from another of the same route without reading the sentence. The type
+// is held to the rules of RefuseAs. Fail answers 422 with the type.
+func InvalidAs(problemType, sentence string) error {
+	return typedAs(problemType, huma.Error422UnprocessableEntity(sentence))
+}
+
+// TooLargeAs is a "that is too much" with a problem type: the request was
+// read and is longer than the route takes. The type is held to the rules of
+// RefuseAs. Fail answers 413 with the type.
+func TooLargeAs(problemType, sentence string) error {
+	return typedAs(problemType, huma.Error413RequestEntityTooLarge(sentence))
+}
+
+// MissingAs is Missing with a problem type, for a screen that must tell this
+// 404 from another of the same route without reading the sentence. The type
+// is held to the rules of RefuseAs. Fail answers 404 with the type.
+func MissingAs(problemType, sentence string) error {
+	return typedAs(problemType, huma.Error404NotFound(sentence))
+}
+
+// BadMediaAs is a "that is not something this route reads" with a problem
+// type: the body is not in the one format the route takes. The type is held
+// to the rules of RefuseAs. Fail answers 415 with the type.
+func BadMediaAs(problemType, sentence string) error {
+	return typedAs(problemType, huma.Error415UnsupportedMediaType(sentence))
+}
+
+// typedAs checks a problem type and puts it on err, or answers the bad type's
+// plain 500 naming the caller of the helper that called it.
+func typedAs(problemType string, err error) error {
+	if why := badTypeReason(problemType); why != "" {
+		return badTypeError{Type: problemType, Why: why, Caller: callerOf(3)}
+	}
+	return typed(err, problemType)
+}
+
 // Unavailable is a "not working right now": something the route needs is
 // down, with a sentence for the person at the screen that names no host and
 // quotes nothing the outside system said. The type is as in TryLaterAs. cause
