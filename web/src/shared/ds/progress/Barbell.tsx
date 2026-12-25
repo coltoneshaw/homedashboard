@@ -63,7 +63,11 @@ export function Barbell({ plates, bar, unit, tallest }: BarbellProperties) {
       ? `The bar alone, ${String(bar)} ${unit}`
       : `Each side ${said(plates)} ${unit} on a ${String(bar)} ${unit} bar`;
   return (
-    <Box className={pick(classes, 'root')} role="img" aria-label={isHidden ? 'A loaded bar' : spoken}>
+    <Box
+      className={pick(classes, 'root')}
+      role="img"
+      aria-label={isHidden ? 'A loaded bar' : spoken}
+    >
       <Box className={pick(classes, 'bar')} aria-hidden>
         <Box className={pick(classes, 'sleeve')} />
         {side(plates.toReversed(), 'l')}
