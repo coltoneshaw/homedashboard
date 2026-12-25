@@ -311,7 +311,7 @@ describe('a parent signing in', () => {
   );
 
   it.each(times)(
-    'keeps what is the same for everyone and drops what the wall was sent, with $times',
+    'keeps what is the same for everyone and what the wall itself was sent, until the new answer comes, with $times',
     async ({ client }) => {
       const wall = wallServer('none');
       wall.who = 'wall';
@@ -330,9 +330,10 @@ describe('a parent signing in', () => {
       });
       rendered.client.setQueryData(unseen, { for: 'wall' });
       await tapPin('Alex', '1234');
-      await waitFor(() => {
-        expect(rendered.client.getQueryData(unseen)).toBeUndefined();
-      });
+      // What the wall was sent, anyone standing there had seen: it stays
+      // until something asks for it as Alex, and is then asked again.
+      expect(rendered.client.getQueryData(unseen)).toEqual({ for: 'wall' });
+      expect(rendered.client.getQueryState(unseen)?.isInvalidated).toBe(true);
       expect(rendered.client.getQueryData(sunKey)).toBe(sun);
       expect(wall.sunReads).toBe(1);
     },

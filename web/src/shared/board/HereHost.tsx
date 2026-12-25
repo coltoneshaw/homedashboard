@@ -1,3 +1,4 @@
+import { Box } from '@mantine/core';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { qk } from '@/lib/queryKeys';
@@ -8,6 +9,7 @@ import { changeHere, readHere, useHereState } from './useHere';
 import { useIdle, useIdleSeconds } from './useIdle';
 import { endLeaving } from './leaving';
 import { useLeaveForSure } from './useScreenLock';
+import { useIsSettling } from './settling';
 import { useSession, useSessionEnds, useStartFace } from './useSession';
 import { useWallMark } from './useWallMark';
 
@@ -113,11 +115,25 @@ export function HereHost() {
     });
   }, [client, startFace]);
 
+  const isSettling = useIsSettling();
   const asking = here.asking;
   const person = asking ? family.people.find((each) => each.id === asking.id) : undefined;
-  if (!asking || !person) return null;
+  const veil = isSettling ? (
+    // The new reader's answers are on their way: the board is not drawn as
+    // empty boxes meanwhile. Under every dialog, so a pad stays on top.
+    <Box
+      aria-hidden
+      pos="fixed"
+      inset={0}
+      bg="var(--mantine-color-body)"
+      style={{ zIndex: 'calc(var(--mantine-z-index-app) + 1)' }}
+    />
+  ) : null;
+  if (!asking || !person) return veil;
   return (
-    <PersonGate
+    <>
+      {veil}
+      <PersonGate
       person={person}
       isOpen
       onClose={() => {
@@ -138,6 +154,7 @@ export function HereHost() {
             : { forId: signedIn.personId, isParent: signedIn.role === 'parent' },
         );
       }}
-    />
+      />
+    </>
   );
 }

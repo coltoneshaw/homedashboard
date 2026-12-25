@@ -2,6 +2,7 @@ import type { Query, QueryClient } from '@tanstack/react-query';
 import { qk } from '@/lib/queryKeys';
 import { nextReaderTurn } from '@/lib/readerTurn';
 import { isSameForEveryone } from '@/lib/sameAnswer';
+import { startSettling } from './settling';
 
 /**
 The reader a client's answers were fetched for (`readerOf`: a person and
@@ -25,7 +26,8 @@ is drawn, not for one frame and not after a failed fetch. Marking it stale is
 not enough: stale data is still drawn.
 
 With `refetch`, what is on the screen is fetched again as the new reader;
-until it comes, its tile draws its quiet placeholder. A sign-out on its way
+until it comes, the screen is settling (`startSettling`) and the shell draws
+a calm veil over the board, so the empty tiles never show. A sign-out on its way
 fetches nothing (the server still honors the parent's cookie), and drops
 again with `again` once it is over: anything that answered in between (the
 idle photos are still asked for) was answered as the parent.
@@ -41,16 +43,31 @@ export function dropWhatTheyWereSent(
   reader: string | null,
   { refetch, again = false }: { refetch: boolean; again?: boolean },
 ) {
-  if (!again && heldFor.get(client) === reader) return;
+  const before = heldFor.get(client);
+  if (!again && before === reader) return;
   heldFor.set(client, reader);
   nextReaderTurn(client);
   const theirs = client.getQueryCache().findAll({ predicate: isTheirs });
+  // Someone signs in at the bare wall: what is drawn is what the wall itself
+  // was sent, which anyone standing there has already seen. It stays drawn
+  // until each tile's new answer arrives, then is swapped in place. A request
+  // on its way was made before the sign-in, so it is called off and asked
+  // again as the new reader. Only a change away from a reader drops at once.
+  if (refetch && !again && before === null && reader !== null) {
+    void client.cancelQueries({ predicate: isTheirs }, { revert: true });
+    void client.invalidateQueries({
+      predicate: (query) => query.queryKey[0] !== sessionRoot && !isSameForEveryone(query.state.data),
+      refetchType: 'active',
+    });
+    return;
+  }
   for (const query of theirs) query.reset();
   if (refetch) {
     void client.refetchQueries({
       type: 'active',
       predicate: (query) => query.queryKey[0] !== sessionRoot && query.state.data === undefined,
     });
+    startSettling(client);
   }
 }
 
