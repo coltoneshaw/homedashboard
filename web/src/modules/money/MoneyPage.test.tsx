@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 describe('MoneyPage', () => {
-  it('starts with all ten tiles at their declared sizes', () => {
+  it('starts with all nine tiles at their declared sizes', () => {
     expect(defaults.map((d) => `${d.widget}:${d.size}`)).toEqual([
       'money.used:1x1',
       'money.days:1x1',
@@ -47,7 +47,6 @@ describe('MoneyPage', () => {
       'money.savings:2x1',
       'money.flow:2x1',
       'money.coming:2x1',
-      'money.waiting:2x1',
       'money.accounts:2x1',
     ]);
   });
