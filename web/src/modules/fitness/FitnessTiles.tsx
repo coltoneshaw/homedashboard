@@ -371,7 +371,9 @@ whose screen this is, and the door to the rest.
 function ForTheParents() {
   return (
     <Stack flex={1} justify="center" align="center" gap="lg">
-      <Title order={2}>Fitness is for the parents</Title>
+      <Title order={2} ta="center">
+        Fitness is for the parents
+      </Title>
       <MoreForParentsLine isMore form="tile" />
     </Stack>
   );
