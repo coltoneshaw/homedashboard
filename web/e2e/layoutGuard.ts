@@ -36,11 +36,7 @@ export interface Hold {
   task: string;
 }
 
-const HELD: readonly Hold[] = [
-  { day: 'tue', path: '/meals', size: '900x900', tile: 'THIS WEEK', task: 't768' },
-  { day: 'thu', path: '/meals', size: '600x900', tile: 'THIS WEEK', task: 't768' },
-  { day: 'thu', path: '/meals', size: '480x844', tile: 'THIS WEEK', task: 't768' },
-];
+const HELD: readonly Hold[] = [];
 
 /**
 The pages the server sends a parent, plus the boards a parent made.

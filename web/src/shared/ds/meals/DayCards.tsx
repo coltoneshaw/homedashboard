@@ -85,16 +85,21 @@ function FittedDays({
   // week ends first, so the kept one is drawn whenever any card is.
   const start = Math.max(0, Math.min(from, cards.length - count));
   const drawn = shown === null ? measured : cards.slice(start, start + count);
+  // Cards are left out: the box shows the cards that fit, not the floor's room for all.
+  const isShort = shown !== null && shown < cards.length;
   return (
     <Box className={pick(classes, 'week')} data-fits>
       <Box
         ref={ref}
         role="list"
+        data-short={isShort ? '' : undefined}
         aria-label={label}
         className={`${pick(fit, 'room')} ${pick(classes, 'days')}`}
         // Once the fit and its "+N more" line are checked the cards may stretch to the
-        // tile's rows; never while measured, so the stretch is not counted as need.
-        data-fill={isChecked ? '' : undefined}
+        // tile's rows; never while measured, so the stretch is not counted as need,
+        // and never with no card drawn: an empty box would take the tile's whole
+        // height and push the "7 dinners" line past its foot.
+        data-fill={isChecked && drawn.length > 0 ? '' : undefined}
       >
         {drawn.map((card, at) => (
           <Box

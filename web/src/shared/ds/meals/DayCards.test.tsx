@@ -100,6 +100,8 @@ describe('the week in a tile of fixed height', () => {
     renderUi(<Week keep={keep} onMore={() => undefined} />);
     expect(drawn()).toEqual(shown);
     expect(screen.getByText(`+${String(week.length - shown.length)} more`)).toBeVisible();
+    // Cards left out: the box asks for no more room than the cards drawn.
+    expect(screen.getByRole('list', { name: "The week's dinners" })).toHaveAttribute('data-short');
   });
 
   // Cards one under another, each as tall as its own content: early days
@@ -128,12 +130,15 @@ describe('the week in a tile of fixed height', () => {
     renderUi(<Week keep={2} onMore={() => undefined} />);
     expect(drawn()).toEqual(week);
     expect(screen.queryByText(/more$/)).toBeNull();
+    expect(screen.getByRole('list', { name: "The week's dinners" })).not.toHaveAttribute(
+      'data-short',
+    );
   });
 
   // jsdom cannot grow the tile: the floor the cards ask it for is what shows
   // they are all drawn where it grows (seven cards two across, four rows).
   it('asks a tile that grows for every card', () => {
-    layout(0, { across: 2, canGrow: true });
+    layout(rows(4), { across: 2, canGrow: true });
     renderUi(<Week keep={2} onMore={() => undefined} />);
     const list = screen.getByRole('list', { name: "The week's dinners" });
     expect(list.style.minHeight).toBe(`${String(4 * row)}px`);
