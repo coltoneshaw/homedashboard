@@ -376,17 +376,7 @@ The app is replaced and migrates on start, a few seconds down. Walls reconnect o
 
 ### Rolling back
 
-The server refuses to start when the database's schema is newer than the migrations its image carries, and the message names both versions. That holds with `MIGRATE_ON_START` on or off, so an old image never runs on tables it does not understand. To go back:
-
-1. If the release did not migrate (the notes say), set `IMAGE` to the older tag and run `docker compose up -d --no-build --wait`. Done.
-2. If it did, do this in order:
-   1. Stop the app, so the newer server stops writing: `docker compose stop app`.
-   2. Find N, the last migration of the older release: the highest number among the files in `internal/store/migrations` at the older tag (`0000N_name.sql`).
-   3. Undo down to N with the newer image still named in `IMAGE`: `docker compose run --rm --no-deps --entrypoint /usr/local/bin/homedashboard-migrate app down-to N`.
-   4. Check it: `docker compose run --rm --no-deps --entrypoint /usr/local/bin/homedashboard-migrate app status` shows N as the last one applied.
-   5. Set `IMAGE` to the older tag and digest, then run `docker compose up -d --no-build --wait`.
-
-   Or restore the backup taken before the upgrade (see Backups) with the older image in `IMAGE`.
+The server refuses to start when the database's schema is newer than the migrations its image carries, and the message names both versions. That holds with `MIGRATE_ON_START` on or off, so an old image never runs on tables it does not understand. If the release did not migrate (the notes say), set `IMAGE` in `.env` to the older tag and digest and run `docker compose up -d --no-build --wait`; leave `.env` naming the older release (it is what the next `up` reads), and change it again when the fixed release is ready. If it did, or the database must come back from a backup, `docs/ship.md` section 5 has the steps, rehearsed on a scratch copy first: restore a backup from before the upgrade (nothing written since is kept), or bring the schema down with the newer image's `homedashboard-migrate down-to N` (what was written since is kept). Those steps also write the older `IMAGE` into `.env` once the check passes, so a later plain `up` does not bring the bad release back.
 
 ### Backups
 
@@ -396,15 +386,7 @@ Everything is in the `pgdata` volume. The seal key is not: it is in `app.env`, s
 docker compose exec -T db pg_dump -U homedashboard -d homedashboard -Fc > homedashboard-$(date +%F).dump
 ```
 
-To restore, stop the app first and start it after:
-
-```bash
-docker compose stop app
-docker compose exec -T db pg_restore -U homedashboard -d homedashboard --clean --if-exists < homedashboard-2026-01-01.dump
-docker compose start app
-```
-
-Copy the dump off the host, and try a restore into a scratch project (`docker compose -p scratch ...`) once, so you know it works before you need it.
+Restoring is in `docs/ship.md` section 5, and it says to try it on a scratch copy first. A restore with `pg_restore --clean` drops every object in the database it is pointed at, so on the household's own database it replaces the data with the dump: never run it from memory. Copy the dump off the host.
 
 ### Behind a reverse proxy
 
