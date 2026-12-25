@@ -25,10 +25,10 @@ function WaitingRow({ item }: { item: MoneyWaitingItem }) {
   return (
     <Box className={pick(classes, 'waiting')}>
       <Stack gap={0} miw={0}>
-        <Text size="sm" kind="strong" truncate="end">
+        <Text size="sm" kind="strong">
           {item.payee}
         </Text>
-        <Text size="sm" tone="quiet" truncate="end">
+        <Text size="sm" tone="quiet">
           {reasonWords(item)}
         </Text>
       </Stack>
@@ -80,24 +80,17 @@ export function WaitingTile({ size }: { size?: TileSize }) {
           const ordered = isByAmount
             ? items.toSorted((a, b) => (b.amountCents ?? 0) - (a.amountCents ?? 0))
             : items;
-          const left = waiting - items.length;
           return (
             <Stack gap="xs" flex={1} mih={0}>
-              <Box flex={1} mih={0}>
-                <FitList
-                  label="Waiting for a parent"
-                  noun="waiting"
-                  items={ordered}
-                  keyOf={(item) => item.id}
-                  isTight
-                  isSpread
-                >
-                  {(item) => <WaitingRow item={item} />}
-                </FitList>
-              </Box>
-              {left > 0 ? (
-                <Text size="sm" tone="quiet">{`${left} more in the budget app`}</Text>
-              ) : null}
+              <FitList
+                label="Waiting for a parent"
+                noun="waiting"
+                items={ordered}
+                keyOf={(item) => item.id}
+                isTight
+              >
+                {(item) => <WaitingRow item={item} />}
+              </FitList>
               {data.link === undefined || data.link === '' ? null : (
                 <TextLink href={data.link} target="_blank" rel="noreferrer" size="sm">
                   {data.linkLabel}
@@ -145,7 +138,7 @@ function ComingRow({ item, hasAmounts }: { item: MoneyComingItem; hasAmounts: bo
   return (
     <Box className={pick(classes, 'coming')} mod={{ 'no-amount': !hasAmounts }}>
       <Stack gap={0} miw={0}>
-        <Text size="sm" kind="strong" truncate="end">
+        <Text size="sm" kind="strong">
           {item.payee}
         </Text>
         {item.isIncome ? (
@@ -194,17 +187,15 @@ export function ComingTile() {
         }
         return (
           <Stack gap="xs" flex={1} mih={0}>
-            <Box flex={1} mih={0}>
-              <FitList
-                label="Coming up"
-                noun="scheduled"
-                items={data.items}
-                keyOf={(item) => `${item.id}-${item.on}`}
-                isTight
-              >
-                {(item) => <ComingRow item={item} hasAmounts={hasAmounts} />}
-              </FitList>
-            </Box>
+            <FitList
+              label="Coming up"
+              noun="scheduled"
+              items={data.items}
+              keyOf={(item) => `${item.id}-${item.on}`}
+              isTight
+            >
+              {(item) => <ComingRow item={item} hasAmounts={hasAmounts} />}
+            </FitList>
             {more}
           </Stack>
         );

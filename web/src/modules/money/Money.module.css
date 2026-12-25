@@ -196,7 +196,7 @@ outer box and styles the grid inside it.
 .limit[data-words][data-amounts] {
   grid-template-columns:
     minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 22) calc(var(--mantine-spacing-xs) * 14)
-    calc(var(--mantine-spacing-xs) * 18);
+    calc(var(--mantine-spacing-xs) * 21);
 }
 
 .state {
@@ -210,6 +210,7 @@ outer box and styles the grid inside it.
 
 .of {
   text-align: left;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
