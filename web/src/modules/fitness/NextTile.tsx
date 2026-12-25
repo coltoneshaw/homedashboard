@@ -23,7 +23,7 @@ import type { Session } from './nextSessions';
 import { previewNext } from './previewWeek';
 import classes from './NextTile.module.css';
 import { useFitnessComing, useFitnessNext } from './useFitnessNext';
-import { useShownUnit } from './weightUnit';
+import { useShownUnit } from './shownUnit';
 import type { WeightUnit } from './fitnessSettings';
 
 function sessionName(next: FitnessNext): string {

@@ -15,7 +15,8 @@ import { previewPeople, previewPerson } from './previewWeek';
 import { BigScore, PaceBadge, ScoreLine } from './Score';
 import { useFitnessWeek } from './useFitnessWeek';
 import { WeekFit, WeekStrip } from './WeekStrip';
-import { useShownUnit, WithWeightUnit } from './weightUnit';
+import { useShownUnit } from './shownUnit';
+import { WithWeightUnit } from './WithWeightUnit';
 
 /**
 What a per-person tile keeps: whose training it shows.

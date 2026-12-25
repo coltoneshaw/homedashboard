@@ -6,7 +6,7 @@ import { Icon, Text, pick } from '@/shared/ds';
 import { dayState, dayWords, kindIcon, kindWord } from './kinds';
 import { milesText, workoutDetail, workoutName } from './fitnessWords';
 import classes from './WeekStrip.module.css';
-import { useShownUnit } from './weightUnit';
+import { useShownUnit } from './shownUnit';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
