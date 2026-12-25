@@ -113,6 +113,7 @@ export { WeekAhead } from './calendar/WeekAhead';
 export { WeekStrip } from './calendar/WeekStrip';
 
 // Progress: one drawing per kind of goal.
+export { Barbell } from './progress/Barbell';
 export { BigNumber } from './progress/BigNumber';
 export { heatColour, limitFill, limitMark, seriesColour } from './progress/chartColours';
 export { Countdown } from './progress/Countdown';
