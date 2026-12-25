@@ -64,6 +64,7 @@ const GUARDED = [
   'foot under the dock',
   'covered by the dock',
   'empty before the last page',
+  'a button is over the hours',
 ];
 
 async function faultsOf(page: Page): Promise<LayoutFault[]> {
