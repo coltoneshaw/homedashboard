@@ -81,7 +81,7 @@ async function faultsOf(page: Page): Promise<LayoutFault[]> {
   );
 }
 
-test('no page scrolls sideways or overflows a tile at the seven sizes', async ({
+test('no page scrolls sideways or overflows a tile at the twelve sizes', async ({
   page,
   asParent,
 }, info) => {
@@ -121,7 +121,7 @@ const ARRANGED = ['/today', '/boards/kitchen'];
 // Held while arranging only: the page is fine plain. Like HELD, the test fails when one passes.
 const HELD_ARRANGED: readonly { path: string; size: string; issue: number }[] = [];
 
-test('arranging a board with a tile picked fits at the seven sizes', async ({
+test('arranging a board with a tile picked fits at the twelve sizes', async ({
   page,
   asParent,
 }, info) => {
