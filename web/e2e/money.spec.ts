@@ -98,6 +98,7 @@ function withoutAmounts(value: unknown): unknown {
               'perDayCents',
               'amountCents',
               'previousAmountCents',
+              'balanceCents',
             ].includes(key),
         )
         .map(([key, inner]) => [key, withoutAmounts(inner)]),
@@ -119,6 +120,10 @@ for (const size of sizes) {
       await route.fulfill({ response, json: withoutAmounts(await response.json()) });
     });
     await page.route('**/api/v1/money/coming', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: withoutAmounts(await response.json()) });
+    });
+    await page.route('**/api/v1/money/accounts', async (route) => {
       const response = await route.fetch();
       await route.fulfill({ response, json: withoutAmounts(await response.json()) });
     });

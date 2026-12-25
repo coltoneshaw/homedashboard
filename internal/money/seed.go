@@ -100,6 +100,7 @@ var sampleBills = []sampleBill{
 	{ref: "s-phone", payee: "Northline Mobile", in: 13, every: source.FrequencyMonthly, amount: -118_000},
 	{ref: "s-pay-2", payee: "Payroll", in: 16, every: source.FrequencyEveryOtherWeek, amount: 3_700_000},
 	{ref: "s-insurance", payee: "Harbor Auto Insurance", in: 19, every: source.FrequencyMonthly, amount: -163_200},
+	{ref: "s-mortgage", payee: "Hometown Mortgage", in: 24, every: source.FrequencyMonthly, amount: -2_150_000},
 	{ref: "s-allowance", payee: "Pocket money", in: 27, every: source.FrequencyWeekly, amount: -20_000, category: "s-pocket"},
 }
 

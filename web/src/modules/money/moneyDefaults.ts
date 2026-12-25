@@ -16,5 +16,5 @@ export const moneyDefaults: readonly Placement[] = [
   { id: 'money.flow', widget: 'money.flow', size: '2x1' },
   { id: 'money.coming', widget: 'money.coming', size: '2x1' },
   { id: 'money.waiting', widget: 'money.waiting', size: '2x1' },
-  { id: 'money.accounts', widget: 'money.accounts', size: '2x2' },
+  { id: 'money.accounts', widget: 'money.accounts', size: '2x1' },
 ];

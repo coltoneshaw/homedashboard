@@ -106,7 +106,7 @@ export function AccountsTile({ size }: WidgetProperties<unknown>) {
                 label="Accounts"
                 noun="accounts"
                 items={data.accounts}
-                keyOf={(account) => account.name}
+                keyOf={(account) => `${data.accounts.indexOf(account)}-${account.name}`}
                 isTight
                 isSpread
               >
@@ -126,7 +126,7 @@ export function AccountsTile({ size }: WidgetProperties<unknown>) {
           >
             {data.accounts.map((account, index) => (
               <Box
-                key={account.name}
+                key={`${index}-${account.name}`}
                 className={pick(classes, 'accountSlice')}
                 style={{
                   ...toneOf(account, heldBefore(data.accounts, index)),
@@ -144,7 +144,7 @@ export function AccountsTile({ size }: WidgetProperties<unknown>) {
               account,
               held: heldBefore(data.accounts, index),
             }))}
-            keyOf={(item) => item.account.name}
+            keyOf={(item) => `${data.accounts.indexOf(item.account)}-${item.account.name}`}
             isTight
             isSpread
           >
@@ -166,10 +166,17 @@ export function AccountsTile({ size }: WidgetProperties<unknown>) {
                 </Group>
                 {bar}
               </Stack>
-              {size === '2x1' ? <Box flex={1}>{list}</Box> : null}
+              {size === '2x1' ? (
+                <Stack flex={1} justify="center" gap="xs">
+                  <Text size="sm" tone="quiet">
+                    {data.accounts.length} {data.accounts.length === 1 ? 'account' : 'accounts'}
+                  </Text>
+                  {more}
+                </Stack>
+              ) : null}
             </Group>
             {size === '2x1' ? null : list}
-            {more}
+            {size === '2x1' ? null : more}
           </Stack>
         );
       }}
