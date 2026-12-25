@@ -15,6 +15,7 @@ import type { GoalDraft } from './goalDraft';
 import { settle } from './newGoal';
 import { isOffered, offeredFields, settlePicks, wholePick } from './offered';
 import { startedFrom, templatesFor } from './templates';
+import type { GoalTemplate } from './templates';
 
 interface GoalFormDialogProperties {
   isOpen: boolean;
@@ -74,7 +75,7 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
     goal || !isOffered(type) ? '' : type.key,
     goal || !isOffered(type) ? undefined : wholePick(shown, type),
   ).data?.suggestedTargetMilli;
-  const templates = goal ? [] : templatesFor(goalTemplates, typeList);
+  const templates: readonly GoalTemplate[] = goal ? [] : templatesFor(goalTemplates, typeList);
   const fields = goalFields({
     templates,
     ...(goal && { goal }),
