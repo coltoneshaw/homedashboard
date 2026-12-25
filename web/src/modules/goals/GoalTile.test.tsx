@@ -162,7 +162,7 @@ describe('GoalTile', () => {
   });
 
   it('opens the goal from the line that counts its steps', async () => {
-    fitLayout(0);
+    fitLayout(fitRow + fitGap + fitLine);
     const items = [1, 2, 3].map((id) => step(id, `Step ${String(id)}`, false));
     stubApi({
       ...goalsStubs(),
@@ -241,12 +241,12 @@ describe('GoalTile', () => {
       more: '+2 more',
     },
     {
-      name: 'only how many when no step fits',
+      name: 'the standing line alone, never a cut count line, when no step fits',
       room: 0,
       steps: 3,
-      visible: [],
+      visible: [goalTrack().standing],
       hidden: ['Step 1'],
-      more: '3 steps',
+      more: null,
     },
   ])('draws a checklist: $name', async ({ room, steps, visible, hidden, more }) => {
     fitLayout(room);
