@@ -1,9 +1,9 @@
-import { Indicator, Popover } from '@mantine/core';
+import { Popover } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconBell } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { Chime } from '@/shared/sounds';
-import { IconButton, pick } from '@/shared/ds';
+import { CountDot, IconButton, pick } from '@/shared/ds';
 import { useDueChimes } from '../useDueChimes';
 import { type FamilyPerson, useFamily } from '../useFamily';
 import { type NotificationItem, NotificationPanel } from './NotificationPanel';
@@ -69,7 +69,7 @@ export function ComingUpBell() {
       middlewares={{ shift: { padding: 8 }, flip: false }}
     >
       <Popover.Target>
-        <Indicator color="coral" label={count} disabled={count === 0}>
+        <CountDot count={count}>
           <IconButton
             kind={isSoon ? 'primary' : 'soft'}
             size="md"
@@ -80,7 +80,7 @@ export function ComingUpBell() {
               setOpen((was) => !was);
             }}
           />
-        </Indicator>
+        </CountDot>
       </Popover.Target>
       <Popover.Dropdown className={pick(classes, 'panel')} p="md">
         <NotificationPanel
