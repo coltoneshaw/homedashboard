@@ -3,6 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
+import type * as RouterTypes from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import type { Notice } from '@/lib/wire';
@@ -23,6 +24,18 @@ const album = vi.hoisted((): { current: IdleAlbum; isHeldBack: boolean } => ({
   current: { kind: 'loading' },
   isHeldBack: false,
 }));
+// A page that arrives late: while `isHeldAway`, the wall's trip to Today does not happen.
+const route = vi.hoisted(() => ({ isHeldAway: false }));
+vi.mock('react-router', async (original) => {
+  const real = await original<typeof RouterTypes>();
+  return {
+    ...real,
+    useNavigate: () => {
+      const go = real.useNavigate();
+      return (...asked: Parameters<typeof go>) => (route.isHeldAway ? undefined : go(...asked));
+    },
+  };
+});
 vi.mock('./useIdleAlbum', () => ({
   useIdleAlbum: (_isIdle: boolean, isHeldBack = false) => {
     album.isHeldBack = isHeldBack;
@@ -36,6 +49,8 @@ const IDLE = 90;
 // Two animation frames, with room.
 const FRAMES_MS = 40;
 const SLOW_ANSWER_MS = 3000;
+// The wake's own cap (WAKE_WAITS_MS), with room.
+const WAKE_CAP_MS = 4000;
 
 function make(shape: Shape, count: number): Photo[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -374,6 +389,23 @@ describe('the idle wall', () => {
       expect(document.querySelector('[data-ground]')).toBeNull();
     });
     expect(screen.getByText('Pressed 0')).toBeInTheDocument();
+  });
+
+  it('keeps the photos up while the wall is still on its way to Today, until the cap', async () => {
+    serve({ deviceKind: 'wall' });
+    route.isHeldAway = true;
+    try {
+      renderUi(<Wall />, { route: '/goals' });
+      await goIdle();
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(screen.getByRole('button', { name: 'Open the wall' }));
+      await wait(SECOND);
+      expect(idle()).not.toBeNull();
+      await wait(WAKE_CAP_MS);
+      expect(idle()).toBeNull();
+    } finally {
+      route.isHeldAway = false;
+    }
   });
 
   it('does not darken a bare wall that waits for its pictures', async () => {

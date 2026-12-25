@@ -63,8 +63,12 @@ export function IdleHost() {
   // The server answered a touch and still has the parent signed in: the photos
   // stay, and say why.
   const [isSigningOut, setIsSigningOut] = useState(false);
+  // A wall that was woken off Today is on its way there: the photos wait until Today is the page
+  // (a lazy page may take a while to arrive), not lift over the page it left.
+  const [isToToday, setIsToToday] = useState(false);
   const wakeNow = (isGivenUp = false) => {
     setIsSigningOut(false);
+    setIsToToday(pathname !== '/today' && session?.deviceKind === 'wall');
     // The photos lift only when what is under them is ready (see below).
     setIsWoken(isGivenUp ? 'now' : 'calm');
     // Straight to Today, and not at all when it is there: by way of "/" the
@@ -91,13 +95,20 @@ export function IdleHost() {
 
   const isShown = isIdle && waits > 0;
   if (!isShown && isWoken !== 'no') setIsWoken('no');
+  if (!isShown && isToToday) setIsToToday(false);
   useEffect(() => {
     if (isWoken === 'no') return;
     // One turn later, after the touch has been heard by everything that reads it (a sign-out
     // that is due starts, and a sign-in settling begins), then whenever it changes.
     const check = () => {
       // 'now' is a touch that found the server away: nothing under the photos is coming.
-      if (isWoken === 'now' || (!isLoading && !isSigningOutNow() && !isSettlingNow(client))) {
+      if (
+        isWoken === 'now' ||
+        (!isLoading &&
+          (!isToToday || pathname === '/today') &&
+          !isSigningOutNow() &&
+          !isSettlingNow(client))
+      ) {
         setIdle(false);
       }
     };
@@ -110,7 +121,7 @@ export function IdleHost() {
       clearTimeout(limit);
     };
     // isSignOutOn and isSettling: told a turn after they change, they run it again.
-  }, [isWoken, isSignOutOn, isSettling, isLoading, client]);
+  }, [isWoken, isSignOutOn, isSettling, isLoading, isToToday, pathname, client]);
   if (!isShown && isSigningOut) setIsSigningOut(false);
   // A wall draws nothing from a signed-in person's answer: the clock, until the wall's own album
   // (asked for once nobody is signed in) has come. Once the screen is up it stays the clock, never
