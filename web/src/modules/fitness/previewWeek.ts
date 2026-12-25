@@ -1,4 +1,10 @@
-import type { FitnessDay, FitnessPerson, FitnessStrength, FitnessWorkout } from '@/lib/wire';
+import type {
+  FitnessDay,
+  FitnessNext,
+  FitnessPerson,
+  FitnessStrength,
+  FitnessWorkout,
+} from '@/lib/wire';
 import { personColours } from '@/shared/ds';
 
 /**
@@ -111,3 +117,47 @@ export const previewLifts: readonly FitnessStrength[] = [
   previewLift('Bench press', 1700, 50, '2026-12-21'),
   previewLift('Overhead press', 1100, 50, '2026-12-21'),
 ];
+
+/**
+A made-up next session for the gallery's Next tile: today's lift.
+*/
+export const previewNext: FitnessNext = {
+  personId: 1,
+  day: '2026-12-23',
+  kind: 'lift',
+  isPlanned: true,
+  regularId: 1,
+  name: 'Workout B',
+  lifts: [
+    {
+      exercise: 'Squat',
+      sets: 5,
+      reps: 5,
+      tenthPounds: 2500,
+      stepTenthPounds: 50,
+      lastTenthPounds: 2450,
+      lastDay: '2026-12-21',
+      isAsPlanned: true,
+    },
+    {
+      exercise: 'Overhead press',
+      sets: 5,
+      reps: 5,
+      tenthPounds: 1100,
+      stepTenthPounds: 50,
+      lastTenthPounds: 1100,
+      lastDay: '2026-12-18',
+      isAsPlanned: false,
+    },
+    {
+      exercise: 'Deadlift',
+      sets: 1,
+      reps: 5,
+      tenthPounds: 3150,
+      stepTenthPounds: 100,
+      lastTenthPounds: 3050,
+      lastDay: '2026-12-18',
+      isAsPlanned: true,
+    },
+  ],
+};

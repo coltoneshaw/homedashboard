@@ -14519,7 +14519,7 @@
     },
     "/fitness/next": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe next session of `kind` for `personId` on `day` (today when left out), filled for the form that logs it: the regular workout the plan names for that weekday (or the one asked for with `regularId`), its name, a run's planned distance, and each exercise with its sets, reps or seconds, the weight to lift and the step, and the last session of the lift. The weight to lift is the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), else the weight last used again. 404 for a person the reader may not see; 422 for a day that has not come, or a regular that is not that person's or not that kind.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe next session of `kind` for `personId` on `day` (today when left out), filled for the form that logs it: the regular workout the plan names for that weekday (or the one asked for with `regularId`), its name, a run's planned distance, and each exercise with its sets, reps or seconds, the weight to lift and the step, and the last session of the lift before that day. The weight to lift is the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), else the weight last used again. 404 for a person the reader may not see; 422 for a day more than 13 days ahead, or a regular that is not that person's or not that kind.",
         "operationId": "get-fitness-next",
         "parameters": [
           {
@@ -14547,12 +14547,12 @@
             }
           },
           {
-            "description": "YYYY-MM-DD, today or an earlier day. Left out, today.",
+            "description": "YYYY-MM-DD, at most 13 days after today. Left out, today.",
             "explode": false,
             "in": "query",
             "name": "day",
             "schema": {
-              "description": "YYYY-MM-DD, today or an earlier day. Left out, today.",
+              "description": "YYYY-MM-DD, at most 13 days after today. Left out, today.",
               "type": "string"
             }
           },
