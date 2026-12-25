@@ -66,9 +66,6 @@ function Talk({ onClose }: { onClose: () => void }) {
                   {part}
                 </Text>
               ))}
-              <Text size="sm" tone="quiet">
-                Try: add milk to the groceries
-              </Text>
             </Stack>
           </Callout>
         ) : null}
@@ -117,6 +114,7 @@ function Talk({ onClose }: { onClose: () => void }) {
             label: 'What to add',
             description:
               'Groceries and to-dos: "add milk and eggs to the groceries, remind Wren to feed the dog".',
+            placeholder: 'add milk to the groceries',
             isRequired: true,
           },
         ]}

@@ -78,6 +78,10 @@ interface WordsField<Values> extends Shown<Values> {
   */
   maxLength?: number;
   /**
+  For a textarea: a short example shown while it is empty, such as "add milk to the groceries".
+  */
+  placeholder?: string;
+  /**
   For a color: the only ones that can be picked, which may depend on what
   is being filled in (the ones nobody else has). Left out, any color can be.
   */
@@ -1354,6 +1358,7 @@ function FieldInput<Values>({
           autosize
           minRows={2}
           disabled={field.isDisabled === true}
+          {...(field.placeholder !== undefined && { placeholder: field.placeholder })}
           {...(field.maxLength !== undefined && { maxLength: field.maxLength })}
           value={words}
           error={error}

@@ -147,7 +147,7 @@ describe('Talk', () => {
     const milk = await screen.findByRole('checkbox', { name: 'Add milk to the groceries' });
     expect(milk).not.toBeChecked();
     expect(screen.getByText('milk, what is the weather')).toBeVisible();
-    expect(screen.getByText('Try: add milk to the groceries')).toBeVisible();
+    expect(screen.queryByText(/^Try:/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Add' })).toBeVisible();
     await user.click(milk);
     await user.click(screen.getByRole('button', { name: 'Add 1' }));
@@ -166,6 +166,11 @@ describe('Talk', () => {
     await say('add milk');
     expect(await screen.findByRole('button', { name: 'Add 2' })).toBeVisible();
     expect(confirmed).toEqual([]);
+  });
+
+  it('shows how to say it in the empty box, not in the answer', async () => {
+    show();
+    expect(await screen.findByPlaceholderText('add milk to the groceries')).toBeVisible();
   });
 
   it('says so when nothing could be placed', async () => {
