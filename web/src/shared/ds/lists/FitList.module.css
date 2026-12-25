@@ -32,12 +32,6 @@
   gap: var(--mantine-spacing-sm);
 }
 
-/* Posters, packed from the left at their own width, never stretched across the row. */
-.cards[data-poster] {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 12em));
-  justify-content: start;
-}
-
 /* Narrow cards, a picture with a title: two across on a phone. */
 .cards[data-narrow] {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 1fr));
@@ -65,4 +59,43 @@ fit measures the same room. Room left over goes under the line.
 .list > .rows[data-spread] {
   flex: 1 1 0;
   justify-content: space-between;
+}
+
+/*
+Posters that fill the room: the plan sets the columns, each row's height and the
+picture's height (PosterList). The list takes all the room the tile has left.
+*/
+.posters {
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  align-content: start;
+  grid-template-columns: repeat(var(--fit-poster-columns), minmax(0, 1fr));
+  grid-auto-rows: var(--fit-poster-row);
+  gap: var(--mantine-spacing-sm);
+}
+
+/* "+N more" as the last cell, in its middle. */
+.moreCell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.moreCell > * {
+  flex: 1 1 auto;
+}
+
+/* The picture takes the planned height and its width at 2:3; outside a plan, its card's width. */
+.poster {
+  height: var(--fit-poster-h, auto);
+  aspect-ratio: 2 / 3;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.poster > * {
+  width: 100%;
+  height: 100%;
 }

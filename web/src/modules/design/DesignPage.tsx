@@ -46,6 +46,8 @@ import {
   NumbersHiddenContext,
   PaceBar,
   PageBar,
+  FitList,
+  FitPoster,
   Panel,
   PersonAvatar,
   PeriodLabel,
@@ -100,6 +102,19 @@ import {
 import fajitas from '@/shared/sample/pictures/fajitas.svg';
 import { CataloguePanel } from './CataloguePanel';
 import { Specimen } from './Specimen';
+
+// Made-up films for the poster specimen.
+const madeUpFilms = [
+  'Moon Kite',
+  'Paper Fox',
+  'Rain Garden',
+  'Tin Lantern',
+  'Owl Harbor',
+  'Salt Road',
+  'Glass Meadow',
+  'Copper Bay',
+  'Snow Ladder',
+];
 
 /**
 A sum as a tile draws it, saying whether the screen's numbers are hidden: a
@@ -708,6 +723,39 @@ export function DesignPage() {
                   />
                 ))}
               </RowList>
+            </Specimen>
+            <Specimen
+              name="FitList, posters"
+              use="Cards of a 2:3 picture (cardWidth='poster') fill the tile: each picture as tall as its row allows, its width following, whole rows across, and '+N more' as the last cell. A one-row tile shows a strip of posters, never a bare count. The card draws its picture in a FitPoster."
+            >
+              <SimpleGrid cols={{ base: 1, md: 2 }}>
+                {[
+                  { label: 'One row', height: 300 },
+                  { label: 'Two rows', height: 560 },
+                ].map(({ label, height }) => (
+                  <Tile key={label} label={label} h={height}>
+                    <FitList
+                      label={label}
+                      noun="films"
+                      items={madeUpFilms}
+                      keyOf={(film) => film}
+                      isCards
+                      cardWidth="poster"
+                    >
+                      {(film) => (
+                        <Stack gap="xs">
+                          <FitPoster>
+                            <Panel kind="surface" radius="md" />
+                          </FitPoster>
+                          <Text kind="strong" lineClamp={2}>
+                            {film}
+                          </Text>
+                        </Stack>
+                      )}
+                    </FitList>
+                  </Tile>
+                ))}
+              </SimpleGrid>
             </Specimen>
             <Specimen
               name="CategoryBars"

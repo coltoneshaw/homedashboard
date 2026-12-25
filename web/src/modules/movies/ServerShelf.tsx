@@ -2,7 +2,7 @@ import { Box, Group, SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
 import { useElementSize, useMediaQuery } from '@mantine/hooks';
 import type { Film } from '@/lib/wire';
 import { useFamily, useOpenSheet } from '@/shared/board';
-import { FIT_QUERY, FitList, PersonAvatar, Text, Tile } from '@/shared/ds';
+import { FIT_QUERY, FitList, FitPoster, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { AnswerButtons } from './AnswerButtons';
 import { FilmPoster } from './FilmPoster';
@@ -29,10 +29,10 @@ export function ShelfFilm({ film }: { film: Film }) {
       }}
     >
       <Stack gap="xs">
-        {/* On a board that fits its window the poster steps down to the shelf's height. */}
-        <Box maw="calc((var(--shelf-h, 100em) - 8em) * 2 / 3)">
+        {/* In a shelf of posters the picture takes its height from the room. */}
+        <FitPoster>
           <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
-        </Box>
+        </FitPoster>
         <Text kind="strong" lineClamp={2}>
           {film.title}
         </Text>

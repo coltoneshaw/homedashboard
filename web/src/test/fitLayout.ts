@@ -94,3 +94,28 @@ export function fitLayout(room: number, { across = 1, heights, canGrow = false }
     return { top: 0, bottom: height, height } as DOMRect;
   });
 }
+
+/**
+Draws a list of posters in jsdom (FitList with cardWidth="poster"): its room is
+`width` by `height`, and each card is a `caption` and the picture the plan
+asks for. Call it before rendering. Restore with vi.restoreAllMocks().
+*/
+export function posterLayout(width: number, height: number, caption = 60) {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return isRows(this) ? width : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return isRows(this) ? height : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.dataset['posterCard'] === undefined) return 0;
+    const picture = this.parentElement?.style.getPropertyValue('--fit-poster-h') ?? '0px';
+    return caption + Number(picture.replace('px', ''));
+  });
+}

@@ -1,0 +1,77 @@
+/**
+How a list of posters fills its room: the rows, the poster height (its width is
+two thirds of it) and the columns, chosen to show the most posters.
+*/
+export interface PosterPlan {
+  rows: number;
+  columns: number;
+  /**
+  The picture's height in px; a card is this and its caption.
+  */
+  posterHeight: number;
+  /**
+  A row's height in px: the picture and the caption.
+  */
+  rowHeight: number;
+  /**
+  How many posters are drawn; a cell after them says how many were left out.
+  */
+  shown: number;
+  hasMore: boolean;
+}
+
+/**
+The room a list of posters has and what each card needs besides its picture.
+*/
+export interface PosterRoom {
+  width: number;
+  height: number;
+  gap: number;
+  /**
+  A card's height with no picture: its caption.
+  */
+  caption: number;
+  /**
+  The least a picture may be tall before a row is given up.
+  */
+  least: number;
+}
+
+/**
+Plans a list of `count` posters in `room`. Every row count that keeps each
+picture at least `least` tall is tried; the one that shows the most posters
+wins, and on a tie the fewest rows (the biggest posters). With posters left
+out the last cell says how many, so a plan never shows a bare count: one row
+always shows at least one poster.
+*/
+export function planPosters(room: PosterRoom, count: number): PosterPlan {
+  const { width, height, gap, caption, least } = room;
+  // A room not laid out yet (no width or height) shows every poster, as a list with no height does.
+  if (width <= 0 || height <= 0) {
+    return {
+      rows: 1,
+      columns: 1,
+      posterHeight: 0,
+      rowHeight: height,
+      shown: count,
+      hasMore: false,
+    };
+  }
+  const most = Math.max(1, Math.floor((height + gap) / (caption + least + gap)));
+  let best: PosterPlan | undefined;
+  for (let rows = 1; rows <= most; rows++) {
+    const rowHeight = (height - (rows - 1) * gap) / rows;
+    // A picture never wider than the room: in a narrow room it steps down.
+    const posterHeight = Math.max(0, Math.min(rowHeight - caption, (width * 3) / 2));
+    const columns = Math.max(1, Math.floor((width + gap) / ((posterHeight * 2) / 3 + gap)));
+    const cells = rows * columns;
+    const hasMore = count > cells && cells > 1;
+    const shown = hasMore ? cells - 1 : Math.min(count, cells);
+    if (!best || shown > best.shown) {
+      best = { rows, columns, posterHeight, rowHeight, shown, hasMore };
+    }
+  }
+  return (
+    best ?? { rows: 1, columns: 1, posterHeight: 0, rowHeight: height, shown: 0, hasMore: false }
+  );
+}
