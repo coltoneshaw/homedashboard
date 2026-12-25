@@ -369,8 +369,8 @@ func (s *Service) coming(ctx context.Context, in *comingInput) (*comingOutput, e
 
 // hasKind says whether one of workouts is of kind.
 func hasKind(workouts []workout, kind string) bool {
-	for _, w := range workouts {
-		if w.Kind == kind {
+	for i := range workouts {
+		if workouts[i].Kind == kind {
 			return true
 		}
 	}
