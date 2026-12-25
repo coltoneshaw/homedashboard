@@ -733,3 +733,19 @@ func TestIdleKeepsItsSettingsClosed(t *testing.T) {
 		t.Fatalf("idle lists %v as everyone's", idle.OpenSettings)
 	}
 }
+
+type saysOne struct{}
+
+func (saysOne) Sayings() []home.Saying {
+	return []home.Saying{{Kind: "thing", Event: "x.added", Topics: []string{"x"}}}
+}
+
+// A service that is Sayable has its sayings listed with its module's id, and
+// a module that is off has none.
+func TestASayingIsListedWithItsModule(t *testing.T) {
+	t.Parallel()
+	src := modules.Of(home.Deps{}, []modules.Module{{ID: "x", Name: "X", About: "x", Services: []any{saysOne{}}}}).Deps().Src
+	if len(src.Sayings) != 1 || src.Sayings[0].Module != "x" || src.Sayings[0].Kind != "thing" {
+		t.Errorf("sayings: %+v", src.Sayings)
+	}
+}

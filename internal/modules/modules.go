@@ -664,6 +664,14 @@ func (r *Registry) connect() {
 					src.GoalOffers = append(src.GoalOffers, offer)
 				}
 			}
+			if v, ok := svc.(home.Sayable); ok {
+				said := v.Sayings()
+				for i := range said {
+					saying := said[i]
+					saying.Module = m.ID
+					src.Sayings = append(src.Sayings, saying)
+				}
+			}
 			if v, ok := svc.(events.Sink); ok && r.deps.Bus != nil {
 				r.deps.Bus.AddSink(v)
 			}
