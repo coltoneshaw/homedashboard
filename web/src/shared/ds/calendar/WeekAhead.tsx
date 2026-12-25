@@ -6,6 +6,7 @@ import {
   IconSnowflake,
   IconSun,
 } from '@tabler/icons-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from '../base/Icon';
 import { Panel } from '../base/Panel';
@@ -297,7 +298,48 @@ export function WeekAhead({
   nav,
 }: WeekAheadProperties) {
   const { reference, width } = useWidth<HTMLDivElement>();
-  const isNarrow = width > 0 && width < weekWidth;
+  const weekBox = useRef<HTMLDivElement>(null);
+  // The week needs room for a day's first line and its "+N more". A tile too short for that
+  // (this height, these events) shows the agenda instead: whole rows and "+N more".
+  const [isShort, setIsShort] = useState(false);
+  const needs = useRef({ key: '', height: 0 });
+  const key = `${days.map((day) => day.lines.map((line) => line.id).join(',')).join('|')}/${String(spans.length)}`;
+  const isNarrow = (width > 0 && width < weekWidth) || isShort;
+  const isWide = width > 0 && width >= weekWidth;
+  useLayoutEffect(() => {
+    const group = reference.current;
+    if (!group || onOpen === undefined) return undefined;
+    const check = () => {
+      if (needs.current.key !== key) {
+        needs.current = { key, height: 0 };
+        setIsShort(false);
+      }
+      if (isShort) {
+        if (group.clientHeight >= needs.current.height) setIsShort(false);
+        return;
+      }
+      const box = weekBox.current;
+      if (!box) return;
+      const over = box.scrollHeight - box.clientHeight;
+      if (over > 1) {
+        needs.current = { key, height: group.clientHeight + over };
+        setIsShort(true);
+      }
+    };
+    check();
+    // The lists settle their rows after a draw, so look again once they have.
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(check);
+    });
+    const observer = new ResizeObserver(check);
+    observer.observe(group);
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+      observer.disconnect();
+    };
+  }, [key, isShort, isWide, onOpen, reference]);
   const isNavBelow = width > 0 && width < navWidth;
   const NowIcon = now ? skies[now.sky] : undefined;
   const columns = { '--week-days': String(days.length) };
@@ -321,6 +363,7 @@ export function WeekAhead({
   // The day row, the bar row and the lines sit close: the room is the lines'.
   const week = (
     <Stack
+      ref={weekBox}
       gap={0}
       className={pick(classes, 'week')}
       __vars={columns}
@@ -424,7 +467,7 @@ export function WeekAhead({
     >
       {isNavBelow && nav !== undefined ? <Group justify="flex-end">{nav}</Group> : null}
       <Group ref={reference} gap="lg" wrap="nowrap" align="stretch" flex={1} mih={0} miw={0}>
-        {now && NowIcon && !isNarrow ? (
+        {now && NowIcon && (isWide || width === 0) ? (
           <>
             <Stack gap={0} justify="center" className={pick(classes, 'now')}>
               <Group gap="sm" wrap="nowrap" align="center">

@@ -179,6 +179,24 @@ describe('the week on a tile that cannot grow', () => {
   });
 });
 
+describe('a tile too short for the week', () => {
+  // The week's box holds more than it is given by `over`; 0 is a week that fits.
+  it.each([
+    { over: 0, list: 'Events on Mon 14', gone: 'This week' },
+    { over: 50, list: 'This week', gone: 'Events on Mon 14' },
+  ])('with $over too much draws the list "$list" and not "$gone"', ({ over, list, gone }) => {
+    layout(100);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.hasAttribute('data-fits') ? 100 + over : 0;
+    });
+    renderUi(<WeekAhead days={days} onOpen={vi.fn()} />);
+    expect(screen.getByRole('list', { name: list })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: gone })).toBeNull();
+  });
+});
+
 describe("a day's heading in seven columns", () => {
   // jsdom has no layout, so this holds what the heading is told: it may wrap, with a real gap
   // between the name and the number, and its side padding narrows only in a narrow column.
