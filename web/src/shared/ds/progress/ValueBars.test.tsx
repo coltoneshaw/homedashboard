@@ -83,3 +83,61 @@ describe('ValueBars', () => {
     expect(screen.queryByRole('img')).toBeNull();
   });
 });
+
+describe('ValueBars words and marks', () => {
+  const months = ['Jul', 'Aug', 'Sep'];
+  const amounts = [undefined, '$820', '$750'];
+
+  it('writes a word under each bar and an amount over the ones that matter', () => {
+    const { container } = renderUi(
+      <ValueBars
+        values={[400, 820, 750]}
+        label="Saved"
+        unit="dollars"
+        labels={months}
+        marks={amounts}
+      />,
+    );
+    const words = [...container.querySelectorAll('[class*="word"]')].map(
+      (each) => each.textContent,
+    );
+    const marks = [...container.querySelectorAll('[class*="mark"]')].map(
+      (each) => each.textContent,
+    );
+    expect(words).toEqual(months);
+    expect(marks).toEqual(['', '$820', '$750']);
+  });
+
+  it('draws no row of words or marks when there are none', () => {
+    const { container } = renderUi(<ValueBars values={[400, 820]} label="Saved" unit="dollars" />);
+    expect(container.querySelector('[class*="word"]')).toBeNull();
+    expect(container.querySelector('[class*="mark"]')).toBeNull();
+  });
+
+  it('keeps a word with its bar when a value is left out', () => {
+    const { container } = renderUi(
+      <ValueBars values={[400, NaN, 750]} label="Saved" unit="dollars" labels={months} />,
+    );
+    const words = [...container.querySelectorAll('[class*="word"]')].map(
+      (each) => each.textContent,
+    );
+    expect(words).toEqual(['Jul', 'Sep']);
+  });
+
+  it('leaves the amounts out while numbers are hidden, and keeps the words', () => {
+    const { container } = renderUi(
+      <NumbersHiddenContext value={true}>
+        <ValueBars
+          values={[400, 820]}
+          label="Saved"
+          unit="dollars"
+          labels={['Jul', 'Aug']}
+          marks={[undefined, '$820']}
+        />
+      </NumbersHiddenContext>,
+    );
+    expect(container.querySelector('[class*="mark"]')).toBeNull();
+    expect(container.querySelectorAll('[class*="word"]')).toHaveLength(2);
+    expect(screen.queryByText('$820')).toBeNull();
+  });
+});

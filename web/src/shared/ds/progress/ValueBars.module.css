@@ -10,10 +10,34 @@
   min-height: 0;
 }
 
+/* One bar with what is over it and under it. */
+.column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  max-width: calc(var(--mantine-spacing-xl) * 3);
+  height: 100%;
+}
+
+/* The room the bar stands in, so its percent has something to be a percent of. */
+.track {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  min-height: 0;
+}
+
+.mark,
+.word {
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .bar {
   flex: 1;
   box-sizing: border-box;
-  max-width: calc(var(--mantine-spacing-xl) * 3);
   height: var(--bar-height);
   /* Past bars are outlines and the latest is filled, so it stands out without its color. */
   background: transparent;
