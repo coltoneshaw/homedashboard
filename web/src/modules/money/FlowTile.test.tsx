@@ -47,14 +47,84 @@ describe('Money in and out', () => {
     },
   ])('draws $name', async ({ flow, shows, hides }) => {
     stubApi({ 'GET /session': parent, 'GET /money/budget': () => moneyBudget({ flow }) });
-    renderUi(<FlowTile />);
+    renderUi(<FlowTile settings={undefined} size="1x1" />);
     for (const words of shows) expect(await screen.findByText(words)).toBeInTheDocument();
+    if (hides) expect(document.body.textContent).not.toMatch(hides);
+  });
+
+  it.each([
+    {
+      name: 'a parent',
+      flow: { inOutPercent: 999, inCents: 0, outCents: 264_500, months },
+      shows: ['Nothing in yet this month.', '$2,645 out so far'],
+    },
+    {
+      name: 'a reader sent shares',
+      flow: { inOutPercent: 999, months },
+      shows: ['Nothing in yet this month.'],
+    },
+  ])('says nothing came in, for $name, never 999%', async ({ flow, shows }) => {
+    stubApi({ 'GET /session': parent, 'GET /money/budget': () => moneyBudget({ flow }) });
+    renderUi(<FlowTile settings={undefined} size="2x1" />);
+    for (const words of shows) expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.queryByText(/999/)).toBeNull();
+  });
+
+  it.each<{
+    name: string;
+    flow: MoneyFlow;
+    shows: readonly string[];
+    said: RegExp;
+    hides?: RegExp;
+  }>([
+    {
+      name: 'a parent sees what is left over under each month',
+      flow: {
+        inOutPercent: 82,
+        inCents: 500_000,
+        outCents: 410_000,
+        months: [
+          { month: '2026-11-01', inOutPercent: 112, inCents: 400_000, outCents: 448_000 },
+          { month: '2026-12-01', inOutPercent: 82, inCents: 500_000, outCents: 410_000 },
+        ],
+      },
+      shows: ['+$900', '-$480'],
+      said: /Nov: \$4,480 out of \$4,000 in\. Dec: \$4,100 out of \$5,000 in/,
+    },
+    {
+      name: 'a reader sent shares sees the shares and no money',
+      flow: share,
+      shows: [],
+      said: /Oct: 96 percent of what came in went out\. Nov: 112 percent/,
+      hides: /[$£€]\s?\d/,
+    },
+    {
+      name: 'a month with nothing in says so in words',
+      flow: {
+        inOutPercent: 40,
+        inCents: 100_000,
+        outCents: 40_000,
+        months: [
+          { month: '2026-11-01', inOutPercent: 999, inCents: 0, outCents: 20_000 },
+          { month: '2026-12-01', inOutPercent: 40, inCents: 100_000, outCents: 40_000 },
+        ],
+      },
+      shows: ['None in'],
+      said: /Nov: nothing came in/,
+      hides: /999%/,
+    },
+  ])('draws each month on the wide tile: $name', async ({ flow, shows, said, hides }) => {
+    stubApi({ 'GET /session': parent, 'GET /money/budget': () => moneyBudget({ flow }) });
+    renderUi(<FlowTile settings={undefined} size="2x1" />);
+    expect(await screen.findByText('of what came in went out')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: said })).toBeVisible();
+    for (const words of shows) expect(screen.getByText(words)).toBeInTheDocument();
     if (hides) expect(document.body.textContent).not.toMatch(hides);
   });
 
   it('draws nothing at all when the server sent no flow', async () => {
     stubApi({ 'GET /session': parent, 'GET /money/budget': () => moneyBudget() });
-    renderUi(<FlowTile />);
+    renderUi(<FlowTile settings={undefined} size="1x1" />);
     expect(await screen.findByText('Money in and out')).toBeInTheDocument();
     expect(screen.queryByText(/came in went out/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing here yet/)).not.toBeInTheDocument();
@@ -88,7 +158,7 @@ describe('the months on a short box', () => {
   ])('$name', async ({ tall, gone }) => {
     box(tall);
     stubApi({ 'GET /session': parent, 'GET /money/budget': () => moneyBudget({ flow: share }) });
-    renderUi(<FlowTile />);
+    renderUi(<FlowTile settings={undefined} size="1x1" />);
     await screen.findByText('82%');
     const marks = document.querySelector<HTMLElement>('[aria-label*="spent less than came in"]');
     expect(marks).not.toBeNull();

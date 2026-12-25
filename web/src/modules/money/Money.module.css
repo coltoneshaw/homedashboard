@@ -246,3 +246,48 @@ outer box and styles the grid inside it.
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* Money in and out, month by month: money in and out side by side, the months apart. */
+.flowFrame {
+  display: flex;
+  flex: 1;
+  min-height: calc(var(--mantine-spacing-xs) * 22);
+  container-type: inline-size;
+}
+
+.flowMonths {
+  display: flex;
+  flex: 1;
+
+  /* About a bar's width between months on a wide tile, closing up on a narrow one. */
+  gap: clamp(var(--mantine-spacing-xs), 6cqw, calc(var(--mantine-spacing-lg) * 2));
+}
+
+.flowMonth {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.flowPair {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  min-height: 0;
+}
+
+.flowBox {
+  box-sizing: border-box;
+  flex: 1;
+  height: var(--box-height);
+  background: var(--fill);
+  border: var(--wall-border-width) solid currentcolor;
+  border-radius: var(--mantine-radius-xs) var(--mantine-radius-xs) 0 0;
+}
+
+.flowWord {
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
