@@ -1,6 +1,6 @@
 import { Group } from '@mantine/core';
 import { useRef, useState } from 'react';
-import { useFamily, useNow } from '@/shared/board';
+import { useFamily, useNow, useRegistry } from '@/shared/board';
 import { Button, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { GoalDetail } from '@/lib/wire';
 import { useChangeGoal } from '../api/useChangeGoal';
@@ -14,6 +14,7 @@ import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraf
 import type { GoalDraft } from './goalDraft';
 import { settle } from './newGoal';
 import { isOffered, offeredFields, settlePicks, wholePick } from './offered';
+import { startedFrom, templatesFor } from './templates';
 
 interface GoalFormDialogProperties {
   isOpen: boolean;
@@ -54,6 +55,7 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
   const { people } = useFamily();
   const now = useNow();
   const types = useGoalTypes();
+  const { goalTemplates } = useRegistry();
   const containers = useGoalContainers();
   const make = useMakeGoal();
   const change = useChangeGoal();
@@ -72,7 +74,9 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
     goal || !isOffered(type) ? '' : type.key,
     goal || !isOffered(type) ? undefined : wholePick(shown, type),
   ).data?.suggestedTargetMilli;
+  const templates = goal ? [] : templatesFor(goalTemplates, typeList);
   const fields = goalFields({
+    templates,
     ...(goal && { goal }),
     offered: offeredFields<GoalDraft>(goal ? undefined : type, choices),
     types: typeList,
@@ -93,6 +97,17 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
       fields={fields}
       value={shown}
       onChange={(next) => {
+        if (next.template !== shown.template) {
+          setDraft(
+            startedFrom(
+              next,
+              templates.find((each) => each.id === next.template),
+              typeList,
+              now.today,
+            ),
+          );
+          return;
+        }
         setDraft(
           settlePicks(
             settle(next, typeList),

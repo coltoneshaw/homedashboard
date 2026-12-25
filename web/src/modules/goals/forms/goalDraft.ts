@@ -1,3 +1,4 @@
+import type { GoalTemplate } from '@/shared/board';
 import type { FormField } from '@/shared/ds';
 import type { GoalChange, GoalContainer, GoalDetail, GoalNew, GoalType } from '@/lib/wire';
 import { pillarOptions } from './pillars';
@@ -23,6 +24,10 @@ export interface GoalDraft extends NewGoalDraft, OfferedPicks {
   `shared` is one number for the goal, `each` one per owner.
   */
   tracking: GoalNew['tracking'];
+  /**
+  The ready-made goal the form was started from; empty for a blank one.
+  */
+  template: string;
 }
 
 /**
@@ -55,6 +60,7 @@ export function blankDraft(
         owners,
         supporters: [],
         tracking: 'shared',
+        template: '',
       },
       types,
     ),
@@ -78,6 +84,7 @@ export function draftOf(goal: GoalDetail): GoalDraft {
     owners: goal.ownerIds,
     supporters: goal.supportIds,
     tracking: goal.tracking,
+    template: '',
   };
 }
 
@@ -93,6 +100,10 @@ interface FieldsFor {
   The fields of the offered type now chosen, with what each may be picked from.
   */
   offered?: readonly FormField<GoalDraft>[];
+  /**
+  The ready-made goals a new goal may start from; none to ask nothing.
+  */
+  templates?: readonly GoalTemplate[];
 }
 
 /**
@@ -105,10 +116,27 @@ export function goalFields({
   containers,
   people,
   offered = [],
+  templates = [],
 }: FieldsFor): FormField<GoalDraft>[] {
   const isNew = goal === undefined;
   const isForPeople = () => isNew || goal.audience === 'people';
   return [
+    {
+      kind: 'select',
+      key: 'template',
+      label: 'Start from',
+      options: [
+        { value: '', label: 'A blank goal' },
+        ...templates.map((template) => ({ value: template.id, label: template.name })),
+      ],
+      isShown: () => isNew && templates.length > 0,
+    },
+    {
+      kind: 'figure',
+      key: 'template-blurb',
+      label: 'About it',
+      value: (draft) => templates.find((template) => template.id === draft.template)?.blurb,
+    },
     {
       kind: 'text',
       key: 'title',

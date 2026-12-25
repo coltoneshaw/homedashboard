@@ -27,7 +27,7 @@ export function typesInOrder(types: readonly GoalType[]): GoalType[] {
   return [...types.filter((type) => !isOffered(type)), ...types.filter(isOffered)];
 }
 
-function draftKeyOf(field: GoalTypeField): keyof OfferedPicks {
+export function draftKeyOf(field: GoalTypeField): keyof OfferedPicks {
   if (field.kind === 'many') return `many:${field.key}`;
   if (field.kind === 'switch') return `on:${field.key}`;
   return `one:${field.key}`;
