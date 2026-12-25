@@ -3872,6 +3872,9 @@
             ],
             "type": "string"
           },
+          "isStreakKept": {
+            "type": "boolean"
+          },
           "outcome": {
             "enum": [
               "reached",

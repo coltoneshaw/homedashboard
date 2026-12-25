@@ -83,6 +83,10 @@ type GoalChange struct {
 	// whose offer says the module is the only place the number is kept. It
 	// cannot be put back.
 	Hand *string `json:"hand,omitempty" enum:"beside" tstype:"'beside'"`
+	// IsStreakKept, left out, leaves the streak alone. False starts the
+	// streak again: it counts from today, and what was hit before still reads
+	// back in the record. True takes the restart away.
+	IsStreakKept *bool `json:"isStreakKept,omitempty"`
 }
 
 // GoalStepSet is a step ticked or put back.

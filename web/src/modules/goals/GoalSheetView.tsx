@@ -19,6 +19,7 @@ import { trackOrBare } from './parts/trackOf';
 import { counted, inUnits } from './oneGoal/goalFacts';
 import { YearSection } from './oneGoal/YearSection';
 import { FollowerActions } from './oneGoal/FollowerActions';
+import { StreakAction } from './oneGoal/StreakAction';
 import { SkipsTile } from './skips/SkipsTile';
 
 /**
@@ -153,11 +154,17 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                       />
                     }
                     year={<YearSection seriesId={goal.seriesId} />}
-                    sourceActions={
-                      <FollowerActions
-                        goal={goal}
-                        isManaged={shouldShowGoalEdits(goal.can, isShowingParentButtons)}
-                      />
+                    goalActions={
+                      <>
+                        <FollowerActions
+                          goal={goal}
+                          isManaged={shouldShowGoalEdits(goal.can, isShowingParentButtons)}
+                        />
+                        <StreakAction
+                          goal={goal}
+                          isManaged={shouldShowGoalEdits(goal.can, isShowingParentButtons)}
+                        />
+                      </>
                     }
                     log={<LogButton goal={goal} track={track} />}
                     goal={{

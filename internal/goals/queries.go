@@ -564,10 +564,10 @@ func maskOrNull(mask int) *int {
 func updateGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (goalRow, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("update goal %d", g.ID), scanGoal, `
 		UPDATE goals SET title = $2, short_title = $3, why = $4, due_on = $5, rhythm = $6,
-			closed_on = $7, outcome = $8, updated_at = $9
+			closed_on = $7, outcome = $8, streak_from_on = $9, updated_at = $10
 		WHERE id = $1
 		RETURNING `+goalColumns,
-		g.ID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), at)
+		g.ID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), g.StreakFromOn, at)
 }
 
 // updateTrackTargets writes a track's target and floor.

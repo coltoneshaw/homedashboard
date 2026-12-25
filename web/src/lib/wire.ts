@@ -2679,6 +2679,12 @@ export interface GoalChange {
    * cannot be put back.
    */
   hand?: 'beside';
+  /**
+   * IsStreakKept, left out, leaves the streak alone. False starts the
+   * streak again: it counts from today, and what was hit before still reads
+   * back in the record. True takes the restart away.
+   */
+  isStreakKept?: boolean;
 }
 /**
  * GoalStepSet is a step ticked or put back.

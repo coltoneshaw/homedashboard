@@ -120,9 +120,9 @@ interface GoalSheetBodyProperties {
   */
   year?: ReactNode;
   /**
-  What a parent may do with a goal that follows another screen, under where its numbers stand.
+  What a parent may do with the goal beside its numbers: pick again, log by hand, start the streak again.
   */
-  sourceActions?: ReactNode;
+  goalActions?: ReactNode;
 }
 
 /**
@@ -141,7 +141,7 @@ export function GoalSheetBody({
   isGateTickable = false,
   more,
   year,
-  sourceActions,
+  goalActions,
 }: GoalSheetBodyProperties) {
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
   const percent =
@@ -257,7 +257,7 @@ export function GoalSheetBody({
               ) : null}
               <Text>{about}</Text>
               <SourceLines source={goal.source} />
-              {sourceActions}
+              {goalActions}
               {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
             </Stack>
             {onEdit || onEnd ? (

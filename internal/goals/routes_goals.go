@@ -596,6 +596,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		if err := changeLife(&row, in, v.today); err != nil {
 			return err
 		}
+		changeStreak(&row, in, v.today)
 		// A goal is not moved into a put away container, and an open one is
 		// not brought back inside one.
 		if in.ContainerID != nil || (in.State != nil && row.Outcome == "") {
@@ -651,6 +652,18 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		}
 	}
 	return s.detailOf(ctx, id)
+}
+
+// changeStreak starts the streak again from today when isStreakKept is false,
+// and takes the restart away when it is true. Left out, it changes nothing.
+func changeStreak(row *goalRow, in wire.GoalChange, today dates.Date) {
+	switch {
+	case in.IsStreakKept == nil:
+	case *in.IsStreakKept:
+		row.StreakFromOn = dates.Date{}
+	default:
+		row.StreakFromOn = today
+	}
 }
 
 // deleteGoal removes a goal that has no entry and that no other goal
