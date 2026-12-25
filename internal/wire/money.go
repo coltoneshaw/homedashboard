@@ -451,3 +451,30 @@ type MoneyKidFamilyGoal struct {
 	// track", "Almost there" or "Reached".
 	Words string `json:"words" enum:"Just starting,Getting there,On track,Almost there,Reached" tstype:"'Just starting' | 'Getting there' | 'On track' | 'Almost there' | 'Reached'"`
 }
+
+// MoneyAccounts is the answer from GET /api/v1/money/accounts: the budget's
+// open accounts that this reader may see, by name and kind.
+type MoneyAccounts struct {
+	// Accounts are the open accounts the reader may see, in the budget's
+	// own order. Never an account number.
+	Accounts []MoneyAccount `json:"accounts"`
+	// IsMoreForParents is true when an open account was left out for this
+	// reader, so an empty list can say it is not empty for the parents.
+	IsMoreForParents bool `json:"isMoreForParents"`
+}
+
+// MoneyAccount is one account in the budget.
+type MoneyAccount struct {
+	// Name is the account's name in the budget app.
+	Name string `json:"name"`
+	// Kind is what sort of account it is.
+	Kind string `json:"kind" enum:"checking,savings,cash,credit_card,line_of_credit,mortgage,loan,investment,other_asset,other_liability" tstype:"'checking' | 'savings' | 'cash' | 'credit_card' | 'line_of_credit' | 'mortgage' | 'loan' | 'investment' | 'other_asset' | 'other_liability'"`
+	// IsOwed is true for money owed (a card, a loan), false for money held.
+	IsOwed bool `json:"isOwed"`
+	// OnBudget is true when the account's money is part of the budget.
+	OnBudget bool `json:"onBudget"`
+	// BalanceCents is what it holds, or what is owed as a negative number,
+	// in whole cents. Sent only to a parent: for anyone else it is not in
+	// the JSON at all.
+	BalanceCents *int64 `json:"balanceCents,omitempty"`
+}

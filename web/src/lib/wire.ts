@@ -4346,6 +4346,49 @@ export interface MoneyKidFamilyGoal {
    */
   words: 'Just starting' | 'Getting there' | 'On track' | 'Almost there' | 'Reached';
 }
+/**
+ * MoneyAccounts is the answer from GET /api/v1/money/accounts: the budget's
+ * open accounts that this reader may see, by name and kind.
+ */
+export interface MoneyAccounts {
+  /**
+   * Accounts are the open accounts the reader may see, in the budget's
+   * own order. Never an account number.
+   */
+  accounts: MoneyAccount[];
+  /**
+   * IsMoreForParents is true when an open account was left out for this
+   * reader, so an empty list can say it is not empty for the parents.
+   */
+  isMoreForParents: boolean;
+}
+/**
+ * MoneyAccount is one account in the budget.
+ */
+export interface MoneyAccount {
+  /**
+   * Name is the account's name in the budget app.
+   */
+  name: string;
+  /**
+   * Kind is what sort of account it is.
+   */
+  kind: 'checking' | 'savings' | 'cash' | 'credit_card' | 'line_of_credit' | 'mortgage' | 'loan' | 'investment' | 'other_asset' | 'other_liability';
+  /**
+   * IsOwed is true for money owed (a card, a loan), false for money held.
+   */
+  isOwed: boolean;
+  /**
+   * OnBudget is true when the account's money is part of the budget.
+   */
+  onBudget: boolean;
+  /**
+   * BalanceCents is what it holds, or what is owed as a negative number,
+   * in whole cents. Sent only to a parent: for anyone else it is not in
+   * the JSON at all.
+   */
+  balanceCents?: number /* int64 */;
+}
 
 //////////
 // source: movies.go
