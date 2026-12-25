@@ -57,7 +57,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
     return {
       variables: {
         '--wall-active': 'var(--mantine-primary-color-filled)',
-        '--wall-border-width': rem(borderPx),
+        '--wall-border-width': `${borderPx}px`,
         '--wall-touch': rem(touchPx),
         '--wall-press': rem(pressPx),
         '--wall-row-least': rem(boardRowLeastPx),
@@ -74,7 +74,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
     variables: {
       '--wall-root-font-size': rootFontSize,
       ...arranging,
-      '--wall-border-width': rem(borderPx),
+      '--wall-border-width': `${borderPx}px`,
       // Real px, not rem: the wall raises the root font size and a bar must not grow with it.
       '--wall-bar-line': `${barLinePx}px`,
       '--wall-glass-blur': `${glassBlurPx}px`,
