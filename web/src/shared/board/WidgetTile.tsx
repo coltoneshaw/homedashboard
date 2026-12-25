@@ -209,6 +209,14 @@ function Locked({ retry }: { retry: () => void }) {
 /**
 What a tile shows for its content: the data, or why there is none yet.
 */
+function TryAgain({ onClick }: { onClick: () => void }) {
+  return (
+    <Button kind="quiet" onClick={onClick}>
+      Try again
+    </Button>
+  );
+}
+
 function body<Data>(
   content: Content<Data> | { query?: undefined; followed?: undefined; children?: ReactNode },
   isEmptyCentered = false,
@@ -226,7 +234,13 @@ function body<Data>(
         return ifUnlinked;
       }
       case 'loading': {
-        return <Notice kind="waiting" title="Loading" />;
+        return (
+          <Notice
+            kind="waiting"
+            title="Loading"
+            {...(followed.isFetching && { action: <TryAgain onClick={followed.retry} /> })}
+          />
+        );
       }
       case 'failed': {
         return (
@@ -252,7 +266,23 @@ function body<Data>(
   }
   if (content.query === undefined) return content.children;
   const { query, isEmpty, emptyTitle = 'Nothing here yet', emptyDetail, children } = content;
-  if (query.isPending) return <Notice kind="waiting" title="Loading" />;
+  if (query.isPending) {
+    return (
+      <Notice
+        kind="waiting"
+        title="Loading"
+        {...(query.fetchStatus === 'fetching' && {
+          action: (
+            <TryAgain
+              onClick={() => {
+                void query.refetch();
+              }}
+            />
+          ),
+        })}
+      />
+    );
+  }
   if (query.isError && query.error instanceof ApiError) {
     // Says nothing about what is hidden: no name, no detail from the server.
     if (query.error.status === NOT_ALLOWED)
