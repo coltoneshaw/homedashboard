@@ -106,8 +106,10 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
     expect(screen.queryByRole('region', { name: 'Idle wall' })).toBe(shown);
   });
 
-  it('signs the parent out on a touch before the photos cover the screen, and then it wakes bare', async () => {
-    const server = { isParent: true, signedOut: false };
+  it.each([0, 150, 300])(
+    'draws the clock, never the parent album, and a touch %i ms after it comes up wakes the wall signed out',
+    async (after) => {
+    const server = { isParent: true, signedOut: false, askedAsParent: false };
     stubApi({
       'GET /session': () =>
         session({
@@ -134,8 +136,11 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
       'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
       'GET /notices': () => ({ notices: [] }),
       'GET /boards/{key}': () => board(),
-      // Never ready: nobody sees the photos before the touch.
-      'GET /idle/photos': () => new Promise<never>(() => undefined),
+      // Never ready: the clock is what is drawn, and the parent's album is never asked for.
+      'GET /idle/photos': () => {
+        if (server.isParent) server.askedAsParent = true;
+        return new Promise<never>(() => undefined);
+      },
       'GET /modules': () =>
         moduleList({
           modules: [
@@ -150,26 +155,28 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync((PIN_IDLE + 1) * SECOND);
     });
-    expect(server.signedOut).toBe(false);
-    // The timeout is due and waits for the photos; a touch does not take it back.
-    fireEvent.pointerDown(document.body);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(STEP);
-    });
+    // The clock on the idle screen's dark ground covers the page, and the sign-out runs under it.
+    const idle = screen.getByRole('region', { name: 'Idle wall' });
     expect(server.signedOut).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(after);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open the wall' }));
     // The screen is a bare wall while it signs out; the list of pages waits for that, and the shell
-    // never says it is failing meanwhile.
-    for (let at = 0; at < 3 * SECOND; at += STEP) {
+    // never says it is failing meanwhile. The same idle screen stays until the wall is nobody's.
+    for (let at = 0; at < 4 * SECOND; at += STEP) {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(STEP);
       });
       expect(screen.queryByText('Could not load the screens')).toBeNull();
       expect(screen.queryByText('The server cannot be reached.')).toBeNull();
-      // The photos do not lift while the parent is still being signed out under them.
-      if (document.querySelector('section[aria-label="Idle wall"]') === null) {
-        expect(server.isParent).toBe(false);
-      }
+      const now = screen.queryByRole('region', { name: 'Idle wall' });
+      if (now !== null) expect(now).toBe(idle);
+      if (now === null) expect(server.isParent).toBe(false);
     }
     expect(server.isParent).toBe(false);
-  });
+    expect(server.askedAsParent).toBe(false);
+    expect(screen.queryByRole('region', { name: 'Idle wall' })).toBeNull();
+  },
+  );
 });

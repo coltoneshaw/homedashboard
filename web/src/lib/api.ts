@@ -5,7 +5,7 @@ the status and the server's own explanation.
 */
 
 import { isActive } from './activity';
-import { isOpenWhileLeaving } from './leaving';
+import { isOpenWhileLeaving, whenNotLeaving } from './leaving';
 import { throughLock } from './lock';
 import { throughParent } from './parentPin';
 import type { BytesRoute, JsonRoute, Routes } from './routes';
@@ -392,8 +392,14 @@ export async function call<R extends Route>(
   // A sign-out on its way: the screen is a bare wall and asks nothing else. A
   // screen sees this only after a touch found the server away (photos cover
   // it otherwise), so it says what it says then.
-  if (!isOpenWhileLeaving(route)) throw new ApiError(0, 'The server cannot be reached.');
   const [method = 'GET', template = ''] = route.split(' ', 2);
+  // A read the sign-out refuses waits for it to end and is then asked as whoever the screen is by
+  // then: it is pending, never failed, so no shell says a screen could not load. A write is refused.
+  if (!isOpenWhileLeaving(route)) {
+    if (method !== 'GET') throw new ApiError(0, 'The server cannot be reached.');
+    await whenNotLeaving(options.signal);
+    if (options.signal?.aborted === true) throw new ApiError(0, 'The server cannot be reached.');
+  }
   const sent: Sent = input ?? {};
   const response = await send(
     method,

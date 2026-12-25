@@ -562,6 +562,11 @@
   flex-wrap: wrap;
 }
 
+.screen.night {
+  background: var(--wall-night);
+  color: var(--wall-on-night);
+}
+
 .bigClock {
   line-height: 1;
 }

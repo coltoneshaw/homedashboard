@@ -241,28 +241,49 @@ describe('api, building the address', () => {
 });
 
 describe('api, while a sign-out is on its way', () => {
-  it.each([
-    { route: 'GET /health' as const, sent: false },
-    { route: 'GET /session' as const, sent: true },
-  ])('$route is sent: $sent', async ({ route, sent }) => {
+  it('sends GET /session at once', async () => {
+    stubApi({ 'GET /session': () => session() });
+    setLeaving(true);
+    try {
+      await expect(api('GET /session')).resolves.toBeDefined();
+    } finally {
+      setLeaving(false);
+    }
+  });
+
+  it('holds a read it refuses, pending and never failed, and asks it once the sign-out is over', async () => {
     let asked = 0;
     stubApi({
       'GET /health': () => {
         asked += 1;
         return health();
       },
-      'GET /session': () => {
-        asked += 1;
-        return session();
-      },
     });
     setLeaving(true);
+    const answer = api('GET /health');
+    let isSettled = false;
+    void answer.then(
+      () => {
+        isSettled = true;
+      },
+      () => {
+        isSettled = true;
+      },
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(isSettled).toBe(false);
+    expect(asked).toBe(0);
+    setLeaving(false);
+    await expect(answer).resolves.toBeDefined();
+    expect(asked).toBe(1);
+  });
+
+  it('refuses a write at once', async () => {
+    stubApi({});
+    setLeaving(true);
     try {
-      const answer = api(route);
-      await (sent
-        ? expect(answer).resolves.toBeDefined()
-        : expect(answer).rejects.toThrow(ApiError));
-      expect(asked).toBe(sent ? 1 : 0);
+      await expect(api('POST /speech/say', { body: { text: 'hi' } })).rejects.toThrow(ApiError);
     } finally {
       setLeaving(false);
     }
