@@ -98,9 +98,9 @@ function lastGotWords(
 /**
 One offer as a row: its name, its cost, and Get it or how many more stars.
 */
-function OfferRow({ offer }: { offer: Offer }) {
+function OfferRow({ offer, isDense = false }: { offer: Offer; isDense?: boolean }) {
   return (
-    <Box className={pick(classes, 'row')}>
+    <Box className={`${pick(classes, 'row')} ${isDense ? pick(classes, 'dense') : ''}`}>
       <Text kind="strong" truncate>
         {offer.title}
       </Text>
@@ -178,8 +178,9 @@ function ShopView(properties: ShopViewProperties) {
           keyOf={(offer) => offer.key}
           onMore={properties.onMore}
           signature={offers.map((offer) => offer.starsToGo).join(',')}
+          levels={2}
         >
-          {(offer) => <OfferRow offer={offer} />}
+          {(offer, level) => <OfferRow offer={offer} isDense={level === 1} />}
         </FitList>
         {isRecent ? <BoughtLine last={last} /> : null}
       </Box>
