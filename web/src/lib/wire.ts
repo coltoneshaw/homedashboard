@@ -6487,6 +6487,28 @@ export interface VoiceItem {
    * tick off for one tap to keep.
    */
   isSure: boolean;
+  /**
+   * Guessed are fields filled from a name that was heard but not matched
+   * exactly, so the sheet asks before keeping them.
+   */
+  guessed?: VoiceGuess[];
+}
+/**
+ * VoiceGuess is one field Talk filled from a name it was not sure it heard.
+ */
+export interface VoiceGuess {
+  /**
+   * Field is the field it filled.
+   */
+  field: 'personId';
+  /**
+   * Heard is the word as it was heard.
+   */
+  heard: string;
+  /**
+   * Name is who it took the word to mean.
+   */
+  name: string;
 }
 /**
  * VoiceProposal is what Talk made of a sentence. Nothing has been added.
@@ -6499,6 +6521,24 @@ export interface VoiceProposal {
   /**
    * Unclear are parts of the sentence it could not place, cut short, shown
    * as text with nothing to tick.
+   */
+  unclear: string[];
+}
+/**
+ * VoiceHeard is what Talk heard in a recording and made of it. Nothing has
+ * been added and the recording is kept nowhere.
+ */
+export interface VoiceHeard {
+  /**
+   * Heard is the sentence as it was heard, cleaned of noise marks.
+   */
+  heard: string;
+  /**
+   * Items are the things to add, in the order said.
+   */
+  items: VoiceItem[];
+  /**
+   * Unclear are parts of the sentence it could not place.
    */
   unclear: string[];
 }

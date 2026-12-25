@@ -237,7 +237,11 @@ func connections(ctx context.Context, d home.Deps, key string) ([]*outside.Conn,
 		return nil, fmt.Errorf("kit: connect %s: needs %s: %w", key, strings.Join(append(env, fields...), ", "),
 			outside.ErrNotConfigured)
 	}
-	base := outside.NewConn(key, settings, secrets, d.Outside.Client())
+	client := d.Outside.Client()
+	if integration.InHouse {
+		client = client.InHouse()
+	}
+	base := outside.NewConn(key, settings, secrets, client)
 	if integration.OAuth == nil {
 		return []*outside.Conn{base}, nil
 	}

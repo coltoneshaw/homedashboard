@@ -113,6 +113,7 @@ func (s *Service) Integrations() []home.Integration {
 			},
 		},
 		StandIn: &StandIn,
+		InHouse: true,
 		Check:   s.ping,
 		Sync:    &home.Sync{Every: pingEvery, Run: s.pingSync},
 	}}
