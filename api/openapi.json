@@ -4518,6 +4518,9 @@
       "GoalEntry": {
         "additionalProperties": false,
         "properties": {
+          "amount": {
+            "type": "string"
+          },
           "detail": {},
           "enteredAt": {
             "format": "date-time",

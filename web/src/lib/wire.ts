@@ -2272,6 +2272,12 @@ export interface GoalEntry {
   on: string;
   valueMilli: number /* int64 */;
   /**
+   * Amount is what a money goal's entry was, "$62", for a reader who may
+   * see its amounts (a parent). Left out on every other goal and for every
+   * other reader.
+   */
+  amount?: string;
+  /**
    * PersonID is who it is for; left out on a household goal, whose
    * entries credit nobody.
    */

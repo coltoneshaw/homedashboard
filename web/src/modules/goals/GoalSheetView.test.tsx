@@ -176,6 +176,25 @@ describe('GoalSheetView', () => {
   });
 
   it.each([
+    { name: 'a parent is sent the amount', amount: '$62', said: '$62 logged' },
+    { name: 'anyone else is sent none', amount: undefined, said: 'Logged' },
+  ])('writes a money entry for $name', async ({ amount, said }) => {
+    const books = goalsHousehold().goals[0] ?? goal();
+    stubApi({
+      ...goalsStubs(),
+      ...eachSeries(() =>
+        goalDetail({ ...books, unit: goalUnit({ kind: 'money', label: '$', decimals: 2 }) }),
+      ),
+      'GET /goals/{id}/entries': () =>
+        goalEntryList({
+          entries: [goalEntry({ note: '', valueMilli: 62_000, ...(amount ? { amount } : {}) })],
+        }),
+    });
+    renderUi(sheet('1'));
+    expect(await screen.findByText(said)).toBeVisible();
+  });
+
+  it.each([
     {
       name: 'a person took it back',
       entry: { isVoided: true, voidedById: 2 },

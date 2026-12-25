@@ -398,9 +398,12 @@ type wording struct {
 	words    types.Words
 	unit     string
 	decimals int
-	def      score.Definition
-	shape    score.Shape
-	isTick   bool
+	// isMoney is that the unit is money: its sign goes before each number
+	// ("$186 of $300"), not after the last as the units of other goals do.
+	isMoney bool
+	def     score.Definition
+	shape   score.Shape
+	isTick  bool
 	// today is the day the goal is shown as of; a sentence names a day
 	// against its year.
 	today dates.Date
@@ -412,7 +415,8 @@ type wording struct {
 func wordsFor(g *scoredGoal) wording {
 	w := wording{
 		words: g.typ.Words, unit: g.row.UnitLabel, decimals: g.row.Decimals, def: g.def, shape: g.def.Shape, today: g.asOf,
-		isTick: g.def.Counting == score.CountDays || g.def.Shape == score.ShapeSteps,
+		isMoney: types.UnitKind(g.row.UnitKind) == types.UnitMoney,
+		isTick:  g.def.Counting == score.CountDays || g.def.Shape == score.ShapeSteps,
 	}
 	if w.shape == score.ShapeSteps {
 		w.unit, w.decimals = "steps", 0
@@ -421,14 +425,38 @@ func wordsFor(g *scoredGoal) wording {
 }
 
 // amount is a value as a sentence shows it.
-func (w wording) amount(q quantity.Quantity) string { return q.Text(w.decimals) }
+// Money shows cents only when there are some: "$186", "$186.50".
+func (w wording) amount(q quantity.Quantity) string {
+	if w.isMoney && q%quantity.Scale == 0 {
+		return q.Text(0)
+	}
+	return q.Text(w.decimals)
+}
+
+// say fills a template with its values and its unit. Money's sign goes before
+// each number and the template's "{unit}" is dropped; any other unit follows
+// its number, in the form that agrees with it.
+func (w wording) say(template string, values map[string]string, nums map[string]quantity.Quantity) string {
+	if !w.isMoney {
+		return fill(unitBeside(template, w.unit, nums), values)
+	}
+	signed := make(map[string]string, len(values))
+	for key, value := range values {
+		_, isNumber := nums[key]
+		if isNumber && value != "" {
+			value = w.unit + value
+		}
+		signed[key] = value
+	}
+	return fill(strings.ReplaceAll(template, " {unit}", ""), signed)
+}
 
 // line fills each form of a line: with the amount, in words, short.
 // nums holds the numbers the values were made from, so the unit agrees with
 // the one beside it ("1 pull-up of 2").
 func (w wording) line(l types.Line, values map[string]string, nums map[string]quantity.Quantity) (amount, inWords, short string) {
 	one := func(t string) string {
-		return fill(unitBeside(t, w.unit, nums), values)
+		return w.say(t, values, nums)
 	}
 	return one(l.Amount), one(l.InWords), one(l.Short)
 }
@@ -469,7 +497,7 @@ func (w wording) beside(current, of quantity.Quantity, hasTarget, headingDown bo
 		template = "heading to {of} {unit}"
 	}
 	nums := map[string]quantity.Quantity{"{done}": current, "{of}": of}
-	text := fill(unitBeside(template, w.unit, nums), map[string]string{"{done}": "", "{of}": w.amount(of)})
+	text := w.say(template, map[string]string{"{done}": "", "{of}": w.amount(of)}, nums)
 	return strings.TrimSpace(text)
 }
 
@@ -997,6 +1025,11 @@ func presentEntry(e entryRow, g goalRow, r entryReader, withGoal bool) wire.Goal
 	// name more of the module's own things than the reader may see there.
 	if len(out.Detail) == 0 || (e.Origin == originSource && !r.parent) {
 		out.Detail = []byte(`{}`)
+	}
+	// A money goal's log shows its amounts to a parent only (owner, q449).
+	if r.parent && types.UnitKind(g.UnitKind) == types.UnitMoney {
+		w := wording{unit: g.UnitLabel, decimals: g.Decimals, isMoney: true}
+		out.Amount = w.unit + w.amount(e.ValueMilli)
 	}
 	household := g.Audience == audienceHousehold
 	if household {
