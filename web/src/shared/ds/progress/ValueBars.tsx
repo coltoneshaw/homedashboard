@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useIsNumbersHidden } from '../base/numbersHidden';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { afterFonts } from '../layout/afterFonts';
 import classes from './ValueBars.module.css';
 import { barHeights, drawnValues } from './valueBarHeights';
 
@@ -73,8 +74,13 @@ function useRoom(signature: string) {
       setFit({ signature, isMeasured: false, isWordsOff: false, isMarksOff: false });
     });
     observer.observe(box);
+    // What was measured in the fallback font is measured again in the real one.
+    const stop = afterFonts(() => {
+      setFit({ signature, isMeasured: false, isWordsOff: false, isMarksOff: false });
+    });
     return () => {
       observer.disconnect();
+      stop();
     };
   }, [signature]);
   useLayoutEffect(() => {
