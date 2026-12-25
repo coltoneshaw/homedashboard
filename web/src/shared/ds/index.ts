@@ -61,6 +61,7 @@ export { holdArranging } from './layout/arranging';
 export type { DayStripTone } from './layout/DayStrip';
 export { ThemePreview } from './layout/ThemePreview';
 export { Tile } from './layout/Tile';
+export { CountDot } from './layout/CountDot';
 export { TileClaimContext, TileFrameContext } from './layout/tileFrame';
 export type { TileClaim, TileFrame } from './layout/tileFrame';
 export { everySize, tileSpan } from './layout/tileSize';
