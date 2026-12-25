@@ -1,11 +1,21 @@
+import { useQueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import type { VoiceConfirm, VoiceHear, VoiceProposal } from '@/lib/wire';
+import type { VoiceConfirm, VoiceConfirmed, VoiceHear, VoiceProposal } from '@/lib/wire';
 import { defineModule, SheetHost } from '@/shared/board';
 import { voiceModule } from './module';
+
+// The client the page runs under, so a test can look at what the caches hold.
+let held: QueryClient | undefined;
+
+function Probe() {
+  held = useQueryClient();
+  return null;
+}
 
 // Talk has no page of its own: a screen beside it opens its sheet, as the dock does.
 const HOST = defineModule({
@@ -17,6 +27,7 @@ const HOST = defineModule({
       Component: () => (
         <>
           <p>Wall</p>
+          <Probe />
           <SheetHost />
         </>
       ),
@@ -40,10 +51,11 @@ const proposal: VoiceProposal = {
 
 interface Served {
   onConfirm?: (body: VoiceConfirm) => void;
+  results?: (body: VoiceConfirm) => VoiceConfirmed['results'];
   hearing?: VoiceProposal | Response;
 }
 
-function show({ onConfirm, hearing = proposal }: Served = {}) {
+function show({ onConfirm, results, hearing = proposal }: Served = {}) {
   const heard: VoiceHear[] = [];
   renderModule(HOST, {
     at: AT,
@@ -56,6 +68,7 @@ function show({ onConfirm, hearing = proposal }: Served = {}) {
       },
       'POST /voice/confirm': ({ body }) => {
         onConfirm?.(body);
+        if (results) return { results: results(body) };
         return {
           results: body.items.map((item) => ({
             kind: item.kind,
@@ -121,5 +134,56 @@ describe('Talk', () => {
     await waitFor(() => {
       expect(screen.getByText('That is a lot of talking. Try again in a minute.')).toBeVisible();
     });
+  });
+
+  it("shows the server's own sentence for an item it refused, and the others still go", async () => {
+    show({
+      results: (body) =>
+        body.items.map((item) =>
+          item.kind === 'todo'
+            ? {
+                kind: item.kind,
+                isDone: false,
+                message: 'Only a parent can give a to-do to someone else.',
+              }
+            : { kind: item.kind, isDone: true, message: 'milk' },
+        ),
+    });
+    const user = await say('add milk, remind Wren to feed the dog');
+    await user.click(await screen.findByRole('button', { name: 'Add 2' }));
+    expect(
+      await screen.findByText('Only a parent can give a to-do to someone else.'),
+    ).toBeVisible();
+    expect(screen.getByText('milk')).toBeVisible();
+  });
+
+  it('keeps nothing once the sheet is closed, and sends nothing when it is closed unfinished', async () => {
+    const confirmed: VoiceConfirm[] = [];
+    show({
+      onConfirm: (body) => {
+        confirmed.push(body);
+      },
+    });
+    const user = await say('add milk');
+    expect(
+      await screen.findByRole('checkbox', { name: 'Add milk to the groceries' }),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Add milk to the groceries')).toBeNull();
+    });
+    expect(confirmed).toEqual([]);
+    // No cache of the page holds the sentence or what was made of it.
+    await waitFor(() => {
+      expect(held?.getMutationCache().getAll()).toEqual([]);
+    });
+    expect(
+      JSON.stringify(
+        held
+          ?.getQueryCache()
+          .getAll()
+          .map((each) => each.state.data),
+      ),
+    ).not.toContain('milk');
   });
 });

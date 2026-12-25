@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 /**
 `willAsk: false` takes the PIN pad away from a write: a 423 or a
 `parent_needed` 403 is thrown as it is. It is for a write nobody asked for,
-and it is two today: marking a log seen, and asking a goal type's module about a
-pick. A write a person did ask
+and it is three today: marking a log seen, asking a goal type's module about a
+pick, and asking Talk what a typed sentence means. A write a person did ask
 for must open the pad, so any other file that passes it fails here and has to
 be argued for in review, by adding itself to this list.
 
@@ -24,6 +24,10 @@ const ALLOWED = [
   // filled in), so a locked screen gets no answer and no PIN pad. Saving the goal is the write
   // a person asked for, and that one opens the pad.
   'modules/goals/api/useOfferCheck.ts',
+  // A POST that only asks what a typed sentence means: it changes nothing, and a locked wall may
+  // use it, so it never opens a PIN pad. Adding what was kept is the write a person asked for,
+  // and that one opens the pad.
+  'modules/voice/useVoice.ts',
   // Its tests.
   'lib/parentPin.test.ts',
   'lib/willAsk.test.ts',
