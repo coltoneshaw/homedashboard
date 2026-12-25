@@ -1,3 +1,5 @@
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,10 +27,17 @@ vi.mock('./wav', async (original) => ({
   toWav: () => Promise.resolve(new Uint8Array(4)),
 }));
 
+const client = vi.hoisted(() => ({ held: undefined as QueryClient | undefined }));
+
+function Probe() {
+  client.held = useQueryClient();
+  return <SheetHost />;
+}
+
 const HOST = defineModule({
   id: 'host',
   name: 'Host',
-  routes: [{ path: '/', Component: () => <SheetHost /> }],
+  routes: [{ path: '/', Component: Probe }],
 });
 
 const AT = '/?sheet=voice.talk&subject=1';
@@ -128,5 +137,43 @@ describe('Talk, the microphone', () => {
       expect(mic.cancel).toHaveBeenCalled();
     });
     expect(JSON.stringify(store.mock.calls)).not.toMatch(/audio|wav|RIFF/i);
+  });
+
+  it('holds no reference to the recording once the answer is in', async () => {
+    show(() => heard);
+    expect(await screen.findByText('“add milk and remind Wren to feed the dog”')).toBeVisible();
+    const writes = client.held?.getMutationCache().getAll() ?? [];
+    expect(writes.every((write) => write.state.variables === undefined)).toBe(true);
+  });
+
+  it('never queues the recording for a network that comes back after Close', async () => {
+    let sent = 0;
+    mic.record.mockResolvedValue(new Blob(['x']));
+    show(() => {
+      sent += 1;
+      return heard;
+    });
+    onlineManager.setOnline(false);
+    try {
+      const user = userEvent.setup();
+      expect(await screen.findByText('“add milk and remind Wren to feed the dog”')).toBeVisible();
+      expect(
+        client.held
+          ?.getMutationCache()
+          .getAll()
+          .some((write) => write.state.isPaused),
+      ).toBe(false);
+      await user.click(
+        within(screen.getByRole('dialog')).getByText('Close', { selector: 'button *' }),
+      );
+      const before = sent;
+      onlineManager.setOnline(true);
+      await waitFor(() => {
+        expect(client.held?.getMutationCache().getAll()).toEqual([]);
+      });
+      expect(sent).toBe(before);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

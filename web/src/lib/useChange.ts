@@ -38,6 +38,12 @@ interface ChangeOptions<R extends Route, Given, Held> {
   is thrown instead, and nothing is asked. Left out, it asks.
   */
   willAsk?: boolean;
+  /**
+  'always' for a write that must be tried now and fail now: with the network
+  down it fails at once instead of waiting to be sent when it comes back.
+  Left out, TanStack's default holds the write until the network returns.
+  */
+  networkMode?: 'always';
 }
 
 type Ask<R extends Route, Given> = (given: Given) => RouteInput<R>;
@@ -70,6 +76,7 @@ export function useChange<R extends Route, Given = void, Held = unknown>(
   const meanwhile = options?.meanwhile;
   const mutation = useMutation({
     ...(options?.gcTime !== undefined && { gcTime: options.gcTime }),
+    ...(options?.networkMode !== undefined && { networkMode: options.networkMode }),
     mutationFn: (given: Given) =>
       call(route, ask?.(given), options?.willAsk === undefined ? {} : { willAsk: options.willAsk }),
     onMutate: async (given: Given) => {
