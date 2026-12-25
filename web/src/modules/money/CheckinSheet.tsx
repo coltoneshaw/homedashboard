@@ -1,4 +1,4 @@
-import { SimpleGrid, Stack } from '@mantine/core';
+import { Box, SimpleGrid, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import type { SheetProperties } from '@/shared/board';
@@ -6,7 +6,7 @@ import { WidgetSlot } from '@/shared/board';
 import { FlowBar, Form, Notice, Panel, Sheet, Steps, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { MoneyCheckin } from '@/lib/wire';
-import { type CheckinStep, checkinMonthName, isCheckinStep } from './checkinNames';
+import { type CheckinStep, checkinMonthName, checkinOpensAt, isCheckinStep } from './checkinNames';
 import { useCheckin, useCheckinChanges } from './useCheckin';
 
 /**
@@ -75,23 +75,25 @@ function StepPage({
               <Text size="lg">{saved === '' ? 'No note.' : saved}</Text>
             </Stack>
           ) : (
-            <Form<Draft>
-              formId={formId}
-              isSubmittedFromBar
-              fields={[
-                {
-                  kind: 'textarea',
-                  key: 'body',
-                  label: 'Notes for next month',
-                  placeholder: 'Type a note',
-                  maxLength: 500,
-                  rows: isWide ? 32 : 8,
-                },
-              ]}
-              value={draft}
-              onChange={setDraft}
-              onSubmit={submit}
-            />
+            <Box data-note-field mah="55dvh" style={{ overflowY: 'auto' }}>
+              <Form<Draft>
+                formId={formId}
+                isSubmittedFromBar
+                fields={[
+                  {
+                    kind: 'textarea',
+                    key: 'body',
+                    label: 'Notes for next month',
+                    placeholder: 'Type a note',
+                    maxLength: 500,
+                    rows: isWide ? 32 : 8,
+                  },
+                ]}
+                value={draft}
+                onChange={setDraft}
+                onSubmit={submit}
+              />
+            </Box>
           )}
         </Stack>
       </SimpleGrid>
@@ -118,7 +120,7 @@ function StepPage({
 }
 
 function Walk({ checkin, onClose }: { checkin: MoneyCheckin; onClose: () => void }) {
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(() => checkinOpensAt(checkin));
   const steps = checkin.steps.filter(isCheckinStep);
   const step = steps[at] ?? steps[0] ?? 'goals';
   const isLast = at >= steps.length - 1;

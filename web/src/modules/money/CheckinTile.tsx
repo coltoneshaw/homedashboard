@@ -2,7 +2,7 @@ import { Stack } from '@mantine/core';
 import type { MoneyCheckin } from '@/lib/wire';
 import { useOpenSheet, WidgetTile } from '@/shared/board';
 import { Button, Text } from '@/shared/ds';
-import { CHECKIN_SHEET, checkinMonthName } from './checkinNames';
+import { CHECKIN_SHEET, checkinMonthName, checkinOpensAt } from './checkinNames';
 import { useCheckin } from './useCheckin';
 
 const STEP_WORDS: Record<string, string> = {
@@ -21,7 +21,7 @@ function startWord(data: MoneyCheckin | undefined): string {
 function bigWords(data: MoneyCheckin): string {
   if (data.finished) return 'Done';
   if (data.notes.length > 0) {
-    return `Step ${String(Math.min(data.notes.length + 1, data.steps.length))} of ${String(data.steps.length)}`;
+    return `Step ${String(checkinOpensAt(data) + 1)} of ${String(data.steps.length)}`;
   }
   return `${String(data.steps.length)} steps`;
 }

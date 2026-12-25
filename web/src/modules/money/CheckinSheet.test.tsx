@@ -13,6 +13,19 @@ describe('Check-in tile', () => {
   it.each([
     [{}, '4 steps', 'Start'],
     [{ notes: [{ step: 'goals', body: 'On track' }] }, 'Step 2 of 4', 'Continue'],
+    [{ notes: [{ step: 'budget', body: 'Tight' }] }, 'Step 1 of 4', 'Continue'],
+    [
+      {
+        notes: [
+          { step: 'goals', body: 'a' },
+          { step: 'budget', body: 'b' },
+          { step: 'savings', body: 'c' },
+          { step: 'waiting', body: 'd' },
+        ],
+      },
+      'Step 4 of 4',
+      'Continue',
+    ],
     [{ finished: true, readOnly: true }, 'Done', 'Read it'],
   ] satisfies [Partial<MoneyCheckin>, string, string][])(
     'with %j says %s and offers %s',
@@ -71,6 +84,25 @@ describe('Check-in sheet', () => {
     });
     expect(saved).toEqual(['goals:Fine']);
     expect(finished).toEqual(['2026-11']);
+  });
+
+  it('opens at the first step without a saved note', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/checkin': () => moneyCheckin({ notes: [{ step: 'goals', body: 'On track' }] }),
+    });
+    renderUi(<CheckinSheet subject="" onClose={() => undefined} />);
+    expect(await screen.findByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('');
+  });
+
+  it('keeps the note field inside the screen so the foot bar stays in view', async () => {
+    stubApi({ 'GET /session': parent, 'GET /money/checkin': () => moneyCheckin() });
+    renderUi(<CheckinSheet subject="" onClose={() => undefined} />);
+    const field = await screen.findByRole('textbox');
+    const box = field.closest<HTMLElement>('[data-note-field]');
+    expect(box?.getAttribute('style')).toContain('55dvh');
+    expect(box?.style.overflowY).toBe('auto');
   });
 
   it('shows a finished month read only', async () => {
