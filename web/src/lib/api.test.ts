@@ -262,14 +262,13 @@ describe('api, while a sign-out is on its way', () => {
     setLeaving(true);
     const answer = api('GET /health');
     let isSettled = false;
-    void answer.then(
-      () => {
+    void answer
+      .then(() => {
         isSettled = true;
-      },
-      () => {
+      })
+      .catch(() => {
         isSettled = true;
-      },
-    );
+      });
     await Promise.resolve();
     await Promise.resolve();
     expect(isSettled).toBe(false);

@@ -116,7 +116,7 @@ export function IdleHost() {
   // pictures.
   const [isRevealed, setIsRevealed] = useState(false);
   if (!isShown && isRevealed) setIsRevealed(false);
-  const album: IdleAlbum = asked.kind === 'loading' && isRevealed ? { kind: 'clock' } : asked;
+  const album: IdleAlbum = isRevealed && asked.kind === 'loading' ? { kind: 'clock' } : asked;
   // A wall wakes on Today: it goes there once the photos cover the screen, so the page
   // under them is Today, drawn and ready, when they lift, and it never changes under a
   // screen that still shows the wall.

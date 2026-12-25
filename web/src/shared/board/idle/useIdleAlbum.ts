@@ -62,6 +62,5 @@ export function useIdleAlbum(isIdle: boolean, isHeldBack = false): IdleAlbum {
     select: albumOf,
   });
   // While a person is signed in or being signed out, nothing of theirs is drawn: the clock.
-  if (isHeldBack) return { kind: 'clock' };
-  return query.data ?? { kind: 'loading' };
+  return isHeldBack ? { kind: 'clock' } : (query.data ?? { kind: 'loading' });
 }
