@@ -89,6 +89,7 @@ picture's height (PosterList). The list takes all the room the tile has left.
 
 /* The picture takes the planned height and its width at 2:3, at its caption's start; outside a plan, its card's width. */
 .poster {
+  width: var(--fit-poster-w, auto);
   height: var(--fit-poster-h, auto);
   aspect-ratio: 2 / 3;
   max-width: 100%;

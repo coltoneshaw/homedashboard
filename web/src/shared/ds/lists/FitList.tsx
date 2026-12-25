@@ -283,6 +283,7 @@ function PosterList<Item>({
         className={pick(classes, 'posters')}
         style={{
           '--fit-poster-h': `${String(plan?.posterHeight ?? 0)}px`,
+          '--fit-poster-w': `${String(((plan?.posterHeight ?? 0) * 2) / 3)}px`,
           '--fit-poster-row': plan ? `${String(plan.rowHeight)}px` : 'auto',
           '--fit-poster-columns': String(plan?.columns ?? 1),
         }}
