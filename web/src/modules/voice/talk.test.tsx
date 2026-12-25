@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { useEffect } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { VoiceConfirm, VoiceConfirmed, VoiceHear, VoiceProposal } from '@/lib/wire';
@@ -10,11 +11,18 @@ import { defineModule, SheetHost } from '@/shared/board';
 import { voiceModule } from './module';
 
 // The client the page runs under, so a test can look at what the caches hold.
-let held: QueryClient | undefined;
+const sawClient = vi.fn<(client: QueryClient) => void>();
 
 function Probe() {
-  held = useQueryClient();
+  const client = useQueryClient();
+  useEffect(() => {
+    sawClient(client);
+  }, [client]);
   return null;
+}
+
+function held(): QueryClient | undefined {
+  return sawClient.mock.calls.at(-1)?.[0];
 }
 
 // Talk has no page of its own: a screen beside it opens its sheet, as the dock does.
@@ -175,11 +183,11 @@ describe('Talk', () => {
     expect(confirmed).toEqual([]);
     // No cache of the page holds the sentence or what was made of it.
     await waitFor(() => {
-      expect(held?.getMutationCache().getAll()).toEqual([]);
+      expect(held()?.getMutationCache().getAll()).toEqual([]);
     });
     expect(
       JSON.stringify(
-        held
+        held()
           ?.getQueryCache()
           .getAll()
           .map((each) => each.state.data),
