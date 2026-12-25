@@ -22,7 +22,13 @@ type Settings struct {
 	// Latitude and Longitude are the household's place in degrees, north and
 	// east positive. Both are nil until a parent enters them in Admin.
 	Latitude, Longitude *float64
-	UpdatedAt           time.Time
+	// HouseholdName is what a parent calls the household, 1 to 40 characters,
+	// or empty until it is set.
+	HouseholdName string
+	// OnboardingStep is where first-time setup stands: "household", "family",
+	// "screen" or "done". Done is final.
+	OnboardingStep string
+	UpdatedAt      time.Time
 }
 
 // Location is the household's timezone. A name that no longer loads (the zone
@@ -44,14 +50,27 @@ type SettingsParams struct {
 	IdleSeconds  int
 	// Latitude and Longitude are both set or both nil.
 	Latitude, Longitude *float64
+	// HouseholdName is clean already: trimmed, at most 40 characters.
+	HouseholdName string
+	// OnboardingStep is the step to store; SettingsChange only. SettingsUpdate
+	// leaves the step as it is.
+	OnboardingStep string
 }
 
-const settingsColumns = `timezone, reset_weekday, dinner_time, idle_seconds, latitude_microdeg, longitude_microdeg, updated_at`
+// The steps of first-time setup, in order. OnboardingDone is final.
+const (
+	OnboardingHousehold = "household"
+	OnboardingFamily    = "family"
+	OnboardingScreen    = "screen"
+	OnboardingDone      = "done"
+)
+
+const settingsColumns = `timezone, reset_weekday, dinner_time, idle_seconds, latitude_microdeg, longitude_microdeg, household_name, onboarding_step, updated_at`
 
 func scanSettings(row Row) (Settings, error) {
 	var s Settings
 	var lat, lon *int32
-	err := row.Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &lat, &lon, &s.UpdatedAt)
+	err := row.Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &lat, &lon, &s.HouseholdName, &s.OnboardingStep, &s.UpdatedAt)
 	s.Latitude, s.Longitude = fromMicro(lat), fromMicro(lon)
 	return s, err
 }
@@ -67,10 +86,10 @@ func (db *DB) SettingsGet(ctx context.Context) (Settings, error) {
 func (db *DB) SettingsUpdate(ctx context.Context, p SettingsParams) (Settings, error) {
 	return QueryOne(ctx, db, "update settings", scanSettings, `
 		UPDATE household_settings
-		SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, latitude_microdeg = $5, longitude_microdeg = $6, updated_at = $7
+		SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, latitude_microdeg = $5, longitude_microdeg = $6, household_name = $7, updated_at = $8
 		WHERE id = 1
 		RETURNING `+settingsColumns,
-		p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), db.Now())
+		p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), p.HouseholdName, db.Now())
 }
 
 // SettingsChange reads the settings row under a lock, lets change turn it
@@ -92,10 +111,10 @@ func (db *DB) SettingsChange(ctx context.Context, change func(cur Settings) (Set
 		}
 		out, err = QueryOne(ctx, tx, "update settings", scanSettings, `
 			UPDATE household_settings
-			SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, latitude_microdeg = $5, longitude_microdeg = $6, updated_at = $7
+			SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, latitude_microdeg = $5, longitude_microdeg = $6, household_name = $7, onboarding_step = CASE WHEN onboarding_step = 'done' THEN 'done' ELSE $8 END, updated_at = $9
 			WHERE id = 1
 			RETURNING `+settingsColumns,
-			p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), db.Now())
+			p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), p.HouseholdName, p.OnboardingStep, db.Now())
 		return err
 	})
 	return out, err
@@ -105,6 +124,15 @@ func (db *DB) SettingsChange(ctx context.Context, change func(cur Settings) (Set
 func (db *DB) SettingsSetTimezoneTx(ctx context.Context, tx Tx, zone string) error {
 	return ExecOne(ctx, tx, "set timezone", `
 		UPDATE household_settings SET timezone = $1, updated_at = $2 WHERE id = 1`, zone, db.Now())
+}
+
+// SettingsSetupTx writes what first-time setup was given, in the transaction
+// that makes the first parent and the screen: the name when one was given
+// (already cleaned), and the step it leaves the household on.
+func (db *DB) SettingsSetupTx(ctx context.Context, tx Tx, name, step string) error {
+	return ExecOne(ctx, tx, "set up the household", `
+		UPDATE household_settings SET household_name = $1, onboarding_step = $2, updated_at = $3 WHERE id = 1`,
+		name, step, db.Now())
 }
 
 // The place is kept in millionths of a degree, because the schema holds no

@@ -1177,7 +1177,7 @@ export interface FitnessWorkout {
   id: number /* int64 */;
   personId: number /* int64 */;
   day: string;
-  kind: 'run' | 'lift';
+  kind: 'run' | 'lift' | 'other';
   title: string;
   hundredthMiles?: number /* int */;
   seconds?: number /* int */;
@@ -1186,6 +1186,8 @@ export interface FitnessWorkout {
   tenthPoundsLifted?: number /* int64 */;
   note: string;
   regularId?: number /* int64 */;
+  minutes?: number /* int */;
+  countsTowardPlan: boolean;
   isFromStrava: boolean;
 }
 /**
@@ -1221,8 +1223,10 @@ export interface FitnessWorkoutDetail {
 export interface FitnessWorkoutInput {
   personId: number /* int64 */;
   day: string;
-  kind: 'run' | 'lift';
+  kind: 'run' | 'lift' | 'other';
   title?: string;
+  minutes?: number /* int */;
+  countsTowardPlan?: boolean;
   hundredthMiles?: number /* int */;
   seconds?: number /* int */;
   splits?: number /* int */[];
@@ -1240,6 +1244,8 @@ export interface FitnessWorkoutInput {
 export interface FitnessWorkoutEdit {
   day: string;
   title?: string;
+  minutes?: number /* int */;
+  countsTowardPlan?: boolean;
   hundredthMiles?: number /* int */;
   seconds?: number /* int */;
   splits?: number /* int */[];
@@ -4920,6 +4926,22 @@ export interface Session {
    */
   timezone: string;
   /**
+   * HouseholdName is what the household is called. Sent to any enrolled
+   * screen or signed-in reader (empty until a parent sets it), and left out
+   * altogether for a browser nobody has set up.
+   */
+  householdName?: string;
+  /**
+   * OnboardingStep is where first-time setup stands: household, family,
+   * screen or done. Sent to a parent's session only.
+   */
+  onboardingStep?: 'household' | 'family' | 'screen' | 'done';
+  /**
+   * OnboardingPending is true while the step is not done. A parent's
+   * session only.
+   */
+  onboardingPending?: boolean;
+  /**
    * IdleSeconds is how long this device waits before going home: its own
    * value, or the household's.
    */
@@ -4981,6 +5003,10 @@ export interface StartFaceSession {
 export interface Settings {
   timezone: string;
   /**
+   * HouseholdName is what the household is called, empty until it is set.
+   */
+  householdName: string;
+  /**
    * ResetWeekday is the ISO weekday of the weekly reset: 1 is Monday, 7 is
    * Sunday.
    */
@@ -5020,6 +5046,17 @@ export interface SettingsInput {
    */
   latitude?: number | null;
   longitude?: number | null;
+  /**
+   * HouseholdName is what the household is called: 1 to 40 characters after
+   * it is cleaned (outer spaces cut, inner runs of spaces made one), or ""
+   * to clear it. Left out, it is kept.
+   */
+  householdName?: string;
+  /**
+   * OnboardingStep moves first-time setup: among household, family and
+   * screen either way, and to done, which is final.
+   */
+  onboardingStep?: 'household' | 'family' | 'screen' | 'done';
   /**
    * ClearPlace removes the stored place. It cannot be sent with a place.
    */
@@ -5079,6 +5116,13 @@ export interface SetupInput {
    * default stays. Ignored when a parent already exists.
    */
   timezone?: string;
+  /**
+   * HouseholdName is what the household is called, cleaned as for PUT
+   * /settings. Sent when firstParent is new; ignored otherwise, so a screen
+   * joining a household never renames it. Over 40 characters or with no
+   * letter or digit is a 422, answered before the code is looked at.
+   */
+  householdName?: string;
   /**
    * PIN is the new parent's PIN when firstParent is new, or an existing
    * parent's PIN when it is existing.

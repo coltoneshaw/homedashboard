@@ -89,6 +89,19 @@ function isProblem(value: unknown): value is Problem {
 }
 
 /**
+A PIN pad was put up for a change and closed without a PIN. That is the person's own choice, not a
+failure: nothing is said about it. It is still thrown, so the change is known not to have been made
+(a dialog stays open with what was typed), and `useChange` keeps it out of `error` and the
+callbacks. Its message is empty and its status is the refusal that asked for the pad.
+*/
+export class PadClosed extends ApiError {
+  constructor(status: number) {
+    super(status, '');
+    this.name = 'PadClosed';
+  }
+}
+
+/**
 What a failed tile says when the server sent no sentence of its own.
 */
 const SERVER_SILENT = 'The server did not answer.';
@@ -170,8 +183,8 @@ Asks for a parent's PIN and sends the write again with it, once per PIN
 typed. A wrong PIN, or one that is not a parent's, shows the server's
 sentence on the pad for another try; a screen that takes no PIN for a while
 shows its sentence and takes no more. The answer is the write's own once a
-PIN let it through, or the first refusal, unchanged, when nobody got
-through.
+PIN let it through. A pad closed without one is `PadClosed`; with no pad to
+put up, it is the first refusal, unchanged.
 */
 async function asParent(
   write: (pin: string) => Promise<Response>,
@@ -179,7 +192,7 @@ async function asParent(
 ): Promise<Response> {
   let answer: Response | undefined;
   let failure: { error: unknown } | undefined;
-  await throughParent(async (pin) => {
+  const { isAsked } = await throughParent(async (pin) => {
     let response: Response;
     try {
       response = await write(pin);
@@ -197,7 +210,10 @@ async function asParent(
     return { outcome: 'done' };
   });
   if (failure) throw failure.error;
-  return answer ?? refused;
+  if (answer) return answer;
+  // Nobody got through: a pad that was put up and closed says nothing; no pad is the refusal.
+  if (isAsked) throw new PadClosed(refused.status);
+  return refused;
 }
 
 async function send(
@@ -228,6 +244,7 @@ async function send(
     // Kid lock: ask for a parent's PIN and make the change again with it.
     const again = await throughLock(attempt);
     if (again.isOpen) response = again.value;
+    else if (again.isAsked) throw new PadClosed(response.status);
   }
   if (willAsk && canCarryParentPin(method, path) && (await isParentNeeded(response))) {
     // Only a parent may: ask for a parent's PIN and send this one write with it.

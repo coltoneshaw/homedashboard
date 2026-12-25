@@ -3,7 +3,10 @@ package events
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // Channel is the Postgres channel the copies of the app talk on.
@@ -56,6 +59,7 @@ type message struct {
 	Parents bool     `json:"a,omitempty"`
 	People  []int64  `json:"u"`
 	Private bool     `json:"r,omitempty"`
+	Subject string   `json:"s,omitempty"`
 }
 
 // State is what a bridge tells its owner through OnChange.
@@ -164,7 +168,7 @@ func (b *Bus) endStreams() {
 // tell sends e to the other copies. A failure is logged: the local copy has
 // already heard it.
 func (b *Bus) tell(ctx context.Context, t Transport, e Event) {
-	m := message{V: version, Origin: b.origin, Type: e.Type, Topics: e.Topics, Parents: e.Parents, People: e.People, Private: e.Private}
+	m := message{V: version, Origin: b.origin, Type: e.Type, Topics: e.Topics, Parents: e.Parents, People: e.People, Private: e.Private, Subject: e.Subject}
 	p, err := json.Marshal(m)
 	if err != nil || len(p) > maxPayload {
 		// Bare: a resync's audience is never read, and a long list is what
@@ -178,6 +182,11 @@ func (b *Bus) tell(ctx context.Context, t Transport, e Event) {
 	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), notifyWithin)
 	defer cancel()
 	if err := t.Notify(sendCtx, Channel, string(p)); err != nil {
+		if errors.Is(err, store.ErrReadOnly) {
+			// A request that may only read cannot notify. That is no miss of
+			// the database's, and it forces no resync of the other copies.
+			return
+		}
 		b.missed.Store(true)
 		b.log.Error("events: could not tell the other copies", "type", e.Type, "error", err)
 	}
@@ -217,6 +226,6 @@ func (b *Bus) heard(ctx context.Context, payload string) {
 		return
 	}
 	b.deliver(ctx, Event{
-		Type: m.Type, Topics: m.Topics, Parents: m.Parents, People: m.People, Private: m.Private,
+		Type: m.Type, Topics: m.Topics, Parents: m.Parents, People: m.People, Private: m.Private, Subject: m.Subject, Remote: true,
 	}, false)
 }

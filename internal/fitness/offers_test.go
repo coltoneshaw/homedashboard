@@ -8,6 +8,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/home/offertest"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 // Both offers hold the read contract over runs and lifts written through the
@@ -21,6 +22,7 @@ func TestTheOffersHoldTheContract(t *testing.T) {
 	logAs(t, parent, runOf(alex, day(2), 250, 2000))
 	logAs(t, parent, liftOf(alex, day(2), "Squat", 2250))
 	logAs(t, parent, runOf(jo, day(1), 400, 3600))
+	logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(3), Kind: "other", Title: "Yoga", Minutes: 45})
 
 	offers := fitness.New(env.Modules.Deps().For("fitness")).GoalOffers()
 	if len(offers) != 2 || offers[0].Key != "fitness.miles" || offers[1].Key != "fitness.workouts" {
@@ -53,8 +55,8 @@ func TestTheOffersHoldTheContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(days.Readings) != 4 {
-		t.Errorf("workouts: %d readings, want 4", len(days.Readings))
+	if len(days.Readings) != 5 {
+		t.Errorf("workouts: %d readings, want 5 (an other session counts, and adds no miles)", len(days.Readings))
 	}
 	if _, err := offers[0].Read(t.Context(), home.GoalAsk{People: []int64{alex}, From: from, To: from.AddDays(home.GoalAskMaxDays)}); err == nil {
 		t.Error("a range past the most Goals asks for was answered")

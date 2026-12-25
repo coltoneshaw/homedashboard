@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,6 +28,13 @@ const (
 	// copy of the server that runs the timer jobs (internal/leader).
 	LockJobsLeader LockName = "jobs-leader"
 )
+
+// LockPinGuess is the lock a device's PIN guess holds from the moment it is
+// admitted until its result is recorded, in every copy of the server, so one
+// guess per device is in flight in the whole household (internal/auth).
+func LockPinGuess(deviceID int64) LockName {
+	return LockName("pin-guess:" + strconv.FormatInt(deviceID, 10))
+}
 
 // LockSync is the lock one integration's runs take: one run of a sync or a
 // check at a time, across every copy of the server.

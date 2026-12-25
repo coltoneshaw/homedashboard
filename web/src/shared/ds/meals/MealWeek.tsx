@@ -1,4 +1,4 @@
-import { Box, Group, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Box, Group, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { isDay, weekdayName } from '@/lib/dates';
 import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
@@ -7,10 +7,8 @@ import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
-import { MoreLine } from '../layout/MoreLine';
-import { useFitting } from '../layout/useFitting';
+import { FitList } from '../lists/FitList';
 import { Tile } from '../layout/Tile';
-import classes from '../layout/fit.module.css';
 import press from '../internal/press.module.css';
 
 interface MealDay {
@@ -50,15 +48,18 @@ not here. A day with nothing planned is a dashed row, and tapping it plans one.
 */
 export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties) {
   const reading = useReading();
-  const { ref, shown } = useFitting<HTMLDivElement>(
-    1,
-    days.map((day) => `${day.date}${day.dinner?.title ?? ''}`).join('|'),
-  );
-  const count = shown ?? days.length;
   return (
     <Tile label="Dinners this week" {...(onOpen ? { onOpen } : {})}>
-      <Stack gap="xs" ref={ref} className={pick(classes, 'room')}>
-        {days.slice(0, count).map((day) => {
+      <FitList
+        label="Dinners this week"
+        noun="dinners"
+        singular="dinner"
+        items={days}
+        keyOf={(day) => day.date}
+        signature={days.map((day) => day.dinner?.title ?? '').join('|')}
+        {...(onOpen ? { onMore: onOpen } : {})}
+      >
+        {(day) => {
           const { dinner } = day;
           const dayName = isDay(day.date) ? weekdayName(day.date) : day.weekday;
           const says = dinner ? `On ${dayName}, dinner is ${dinner.title}.` : undefined;
@@ -88,7 +89,6 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
           // Read on: the words read, so the row is not also a button that plans.
           return onPlanDay && (!dinner || day.canChange) && !isReadable(reading, says) ? (
             <UnstyledButton
-              key={day.date}
               onClick={() => {
                 onPlanDay(day.date);
               }}
@@ -98,13 +98,10 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
               <VisuallyHidden>{dinner ? ' Change the dinner' : ' Plan a dinner'}</VisuallyHidden>
             </UnstyledButton>
           ) : (
-            <Box key={day.date}>{row}</Box>
+            <Box>{row}</Box>
           );
-        })}
-        {count < days.length ? (
-          <MoreLine count={days.length - count} {...(onOpen ? { onOpen } : {})} />
-        ) : null}
-      </Stack>
+        }}
+      </FitList>
       {onPlan ? (
         <Group mt="auto">
           <Button kind="quiet" size="sm" className={pick(press, 'tall')} onClick={onPlan}>

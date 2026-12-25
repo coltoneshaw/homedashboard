@@ -295,19 +295,24 @@ describe('when the server says no', () => {
       answer: () => refuse(423, "This screen is locked. It needs a parent's PIN."),
       item: /Milk/,
       isTicked: false,
-      words: "This screen is locked. It needs a parent's PIN.",
+      words: undefined,
       hasPad: true,
     },
-  ])("$name shows the server's words and leaves the row as it was", async (row) => {
-    const { api } = groceryServer();
-    show({ ...api, [row.route]: row.answer }, row.hasPad ? 'wall' : 'kid');
-    await userEvent.click(await screen.findByRole('checkbox', { name: row.item }));
-    if (row.hasPad) await closePad();
-    expect(await screen.findByText(row.words)).toBeVisible();
-    const box = screen.getByRole('checkbox', { name: row.item });
-    if (row.isTicked) expect(box).toBeChecked();
-    else expect(box).not.toBeChecked();
-  });
+  ])(
+    "$name shows the server's words, or none for a closed pad, and leaves the row as it was",
+    async (row) => {
+      const { api } = groceryServer();
+      show({ ...api, [row.route]: row.answer }, row.hasPad ? 'wall' : 'kid');
+      await userEvent.click(await screen.findByRole('checkbox', { name: row.item }));
+      if (row.hasPad) await closePad();
+      if (row.words === undefined) {
+        expect(screen.queryByText(/needs a parent/)).toBeNull();
+      } else expect(await screen.findByText(row.words)).toBeVisible();
+      const box = screen.getByRole('checkbox', { name: row.item });
+      if (row.isTicked) expect(box).toBeChecked();
+      else expect(box).not.toBeChecked();
+    },
+  );
 
   it('refuses a name the server will not take, with the form kept open', async () => {
     const { api } = groceryServer();
@@ -333,7 +338,7 @@ describe('when the server says no', () => {
     expect(server.writes).toEqual([]);
   });
 
-  it('clears nothing on a wrong PIN, shows why, and forgets it when the question is asked again', async () => {
+  it('clears nothing on a wrong PIN and a closed pad, and says nothing more', async () => {
     const server = groceryServer({ needsPin: true });
     show(server.api, 'wall');
     await userEvent.click(await screen.findByRole('button', { name: 'Clear ticked' }));
@@ -344,7 +349,7 @@ describe('when the server says no', () => {
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
     expect(await within(pad).findByText('Wrong PIN. 3 tries left.')).toBeVisible();
     await closePad();
-    expect(await within(ask).findByText('This needs a parent.')).toBeVisible();
+    expect(within(ask).queryByText('This needs a parent.')).toBeNull();
     expect(server.writes).toEqual([]);
     expect(screen.getByRole('checkbox', { name: /Eggs/ })).toBeVisible();
     await userEvent.click(within(ask).getByRole('button', { name: 'Keep them' }));

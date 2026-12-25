@@ -199,9 +199,13 @@ func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.
 		DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: PublicURL, Version: "test",
 		Secrets: cfg.secrets, Outside: runtime,
 	}
-	set := modules.New(deps)
+	// One registry only: each hangs its own sinks on the bus, so a second
+	// one built and thrown away would hear everything twice.
+	var set *modules.Registry
 	if cfg.modules != nil {
 		set = modules.Of(deps, cfg.modules(deps))
+	} else {
+		set = modules.New(deps)
 	}
 	authCfg := auth.Config{PublicURL: PublicURL, Params: Params}
 	for _, adjust := range cfg.auth {
@@ -552,8 +556,23 @@ func WantProblem(t *testing.T, resp *http.Response, status int) string {
 }
 
 // Published subscribes to the bus and returns a function that reports the
-// events published since it was last called, as "type: topic,topic".
+// events this copy published since it was last called, as "type:
+// topic,topic". An event another copy published and the bridge brought here
+// is not counted: with a twin it arrives when the notify does, which a test
+// cannot order. Heard counts those too.
 func (ts *Env) Published(t *testing.T) func() []string {
+	t.Helper()
+	return ts.listen(t, false)
+}
+
+// Heard is Published for what this copy hears from the other copies as well:
+// the test of the bridge, which waits for an event from the twin.
+func (ts *Env) Heard(t *testing.T) func() []string {
+	t.Helper()
+	return ts.listen(t, true)
+}
+
+func (ts *Env) listen(t *testing.T, remote bool) func() []string {
 	t.Helper()
 	ch, cancel := ts.Bus.Subscribe()
 	t.Cleanup(cancel)
@@ -562,7 +581,9 @@ func (ts *Env) Published(t *testing.T) func() []string {
 		for {
 			select {
 			case e := <-ch:
-				out = append(out, e.Type+": "+strings.Join(e.Topics, ","))
+				if remote || !e.Remote {
+					out = append(out, e.Type+": "+strings.Join(e.Topics, ","))
+				}
 			default:
 				return out
 			}
