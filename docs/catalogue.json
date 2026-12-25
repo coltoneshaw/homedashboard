@@ -1133,7 +1133,9 @@
           "settings": [],
           "isPersonal": false,
           "isParentsOnly": true,
-          "notices": []
+          "notices": [
+            "money.waiting"
+          ]
         },
         {
           "id": "money.coming",

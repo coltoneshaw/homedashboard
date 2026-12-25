@@ -118,7 +118,40 @@ func (s *Service) pull(ctx context.Context, app source.App, key string, conn *ou
 	if err := l.transactions(ctx, oldest, accounts); err != nil {
 		return report, err
 	}
-	return report, l.scheduled(ctx)
+	if err := l.scheduled(ctx); err != nil {
+		return report, err
+	}
+	return report, s.noteWaiting(ctx)
+}
+
+// noticeWaiting is raised, for parents, while transactions wait for one of
+// them: unapproved, or with no category. It carries how many and no
+// amounts, and is cleared when none wait.
+const noticeWaiting = ID + ".waiting"
+
+// noteWaiting makes the parents' notice match what waits now. Money has no
+// way to approve in the app, so it is read after each sync.
+func (s *Service) noteWaiting(ctx context.Context) error {
+	w, err := countWaiting(ctx, s.deps.DB)
+	if err != nil {
+		return fmt.Errorf("money: count what waits: %w", err)
+	}
+	n := w.Unapproved + w.Uncategorized
+	if n == 0 {
+		if err := kit.Clear(ctx, s.deps, noticeWaiting, ""); err != nil {
+			return fmt.Errorf("money: clear the waiting notice: %w", err)
+		}
+		return nil
+	}
+	title := "Waiting for a parent"
+	detail := fmt.Sprintf("%d transactions need a look.", n)
+	if n == 1 {
+		detail = "1 transaction needs a look."
+	}
+	if _, err := kit.Raise(ctx, s.deps, store.NoticeParams{Type: noticeWaiting, Title: title, Detail: detail, Count: n}, kit.ForParents()); err != nil {
+		return fmt.Errorf("money: raise the waiting notice: %w", err)
+	}
+	return nil
 }
 
 // pullMonth reads one month's categories and makes its rows match.

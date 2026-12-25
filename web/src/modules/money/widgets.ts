@@ -172,6 +172,7 @@ export const waitingWidget = defineWidget({
   isParentsOnly: true,
   needs: BUDGET,
   name: 'Waiting for a parent',
+  notices: ['money.waiting'],
   sizes: ['1x1', '2x1'],
   parse: noSettings,
   emptyState: {

@@ -82,8 +82,14 @@ func TestSeveralBudgetsAndNonePickedIsAStateNotAFailure(t *testing.T) {
 			if failed.State != "failing" || failed.Failures != 1 || failed.FailureKind != "unreachable" || failed.Needs != nil {
 				t.Fatalf("a real failure: %+v", failed)
 			}
-			if n := len(apitest.Decode[wire.NoticeList](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/notices", nil)).Notices); n != 1 {
-				t.Fatalf("notices after a real failure: %d", n)
+			failures := 0
+			for _, n := range apitest.Decode[wire.NoticeList](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/notices", nil)).Notices {
+				if n.Type != "money.waiting" {
+					failures++
+				}
+			}
+			if failures != 1 {
+				t.Fatalf("notices after a real failure: %d", failures)
 			}
 			if n := len(errorLines(t, env)); n == 0 {
 				t.Fatal("a real failure left no error in the log")
