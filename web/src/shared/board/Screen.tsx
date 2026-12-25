@@ -152,11 +152,12 @@ export function Screen({ children, people, ...frame }: Frame) {
             },
           }}
           {...(readingDock && { reading: readingDock })}
-          {...(talk !== undefined && canListen && {
-            onTalk: () => {
-              open(talk);
-            },
-          })}
+          {...(talk !== undefined &&
+            canListen && {
+              onTalk: () => {
+                open(talk);
+              },
+            })}
           {...frame}
         >
           <SoundHost />

@@ -28,9 +28,7 @@ describe('api', () => {
     const sent = vi.fn<(init: RequestInit | undefined) => void>();
     vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
       sent(init);
-      return Promise.resolve(
-        Response.json({ heard: '', items: [], unclear: [] }),
-      );
+      return Promise.resolve(Response.json({ heard: '', items: [], unclear: [] }));
     });
     const recording = new Blob(['x'], { type: 'audio/wav' });
     await api('POST /voice/listen', { body: recording });

@@ -36,7 +36,12 @@ const AT = '/?sheet=voice.talk&subject=1';
 const heard: VoiceHeard = {
   heard: 'add milk and remind Wren to feed the dog',
   items: [
-    { kind: 'grocery', summary: 'Add milk to the groceries', fields: { name: 'milk' }, isSure: true },
+    {
+      kind: 'grocery',
+      summary: 'Add milk to the groceries',
+      fields: { name: 'milk' },
+      isSure: true,
+    },
     {
       kind: 'todo',
       summary: 'Feed the dog for Wren',
@@ -116,7 +121,9 @@ describe('Talk, the microphone', () => {
     show(() => heard);
     const user = userEvent.setup();
     await screen.findByText('Listening');
-    await user.click(within(screen.getByRole('dialog')).getByText('Close', { selector: 'button *' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByText('Close', { selector: 'button *' }),
+    );
     await waitFor(() => {
       expect(mic.cancel).toHaveBeenCalled();
     });

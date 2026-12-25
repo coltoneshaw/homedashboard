@@ -35,7 +35,12 @@ describe('encodeWav', () => {
 describe('endOfSpeech', () => {
   it('does not end before anything is said, however long it is quiet', () => {
     const hasEnded = endOfSpeech();
-    expect([0, 1000, 5000, 20_000].map((at) => hasEnded(0, at))).toEqual([false, false, false, false]);
+    expect([0, 1000, 5000, 20_000].map((at) => hasEnded(0, at))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('ends after a quiet spell that follows speech, and speech restarts the wait', () => {

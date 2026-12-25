@@ -128,7 +128,9 @@ function Mic({ onClose }: { onClose: () => void }) {
             </Text>
           ))}
         </Stack>
-        <Button size="lg" onClick={onClose}>Close</Button>
+        <Button size="lg" onClick={onClose}>
+          Close
+        </Button>
       </Stack>
     );
   }
@@ -146,7 +148,9 @@ function Mic({ onClose }: { onClose: () => void }) {
           {moment.message}
         </Callout>
         <Group gap="sm" wrap="wrap">
-          <Button size="lg" onClick={again}>Try again</Button>
+          <Button size="lg" onClick={again}>
+            Try again
+          </Button>
           <Button size="lg" kind="quiet" onClick={onClose}>
             Close
           </Button>
@@ -175,7 +179,9 @@ function Mic({ onClose }: { onClose: () => void }) {
           </Callout>
         ) : null}
         {answer.items.length === 0 ? (
-          <Text size="lg" tone="quiet">Nothing to add.</Text>
+          <Text size="lg" tone="quiet">
+            Nothing to add.
+          </Text>
         ) : (
           <Stack gap="xs" role="list" w="100%">
             {answer.items.map((item, index) => {
@@ -207,7 +213,11 @@ function Mic({ onClose }: { onClose: () => void }) {
             })}
           </Stack>
         )}
-        {confirm.error ? <Text size="lg" tone="attention">{confirm.error.message}</Text> : null}
+        {confirm.error ? (
+          <Text size="lg" tone="attention">
+            {confirm.error.message}
+          </Text>
+        ) : null}
         <Group gap="sm" wrap="wrap">
           {answer.items.length > 0 ? (
             <Button

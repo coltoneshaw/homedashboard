@@ -2,9 +2,9 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: min(14rem, 60vw);
+  width: min(calc(var(--mantine-spacing-xl) * 7), 60vw);
   aspect-ratio: 1;
-  margin-block: 1rem 0.5rem;
+  margin-block: var(--mantine-spacing-md) var(--mantine-spacing-xs);
 }
 
 .ring {
@@ -19,7 +19,11 @@
 }
 
 .track {
-  stroke: color-mix(in srgb, var(--mantine-color-coral-filled, var(--mantine-color-orange-filled)) 28%, transparent);
+  stroke: color-mix(
+    in srgb,
+    var(--mantine-color-coral-filled, var(--mantine-color-orange-filled)) 28%,
+    transparent
+  );
 }
 
 .close {

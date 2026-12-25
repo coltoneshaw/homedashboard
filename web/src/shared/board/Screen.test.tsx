@@ -260,7 +260,9 @@ A page that can (or cannot) open a microphone.
 */
 function hasMicrophone(canOpen: boolean) {
   vi.stubGlobal('isSecureContext', canOpen);
-  vi.stubGlobal('navigator', { mediaDevices: canOpen ? { getUserMedia: () => Promise.resolve() } : undefined });
+  vi.stubGlobal('navigator', {
+    mediaDevices: canOpen ? { getUserMedia: () => Promise.resolve() } : undefined,
+  });
 }
 
 function hearing(state: 'ready' | 'connected' | 'needs_setup' | 'failing') {

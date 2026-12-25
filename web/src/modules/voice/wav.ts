@@ -17,7 +17,8 @@ export function encodeWav(samples: Float32Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(44 + bytes);
   const view = new DataView(out.buffer);
   const text = (at: number, word: string) => {
-    for (let index = 0; index < word.length; index += 1) view.setUint8(at + index, word.codePointAt(index) ?? 0);
+    for (let index = 0; index < word.length; index += 1)
+      view.setUint8(at + index, word.codePointAt(index) ?? 0);
   };
   text(0, 'RIFF');
   view.setUint32(4, 36 + bytes, true);
