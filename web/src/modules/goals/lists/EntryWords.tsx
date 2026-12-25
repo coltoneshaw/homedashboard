@@ -8,7 +8,7 @@ What an entry added: its note, else the amount with its unit ("10 min", "+1 book
 export function EntryWords({ entry, goal }: { entry: GoalEntry; goal: Goal | undefined }) {
   if (entry.note !== '') return entry.note;
   if (goal?.unit.kind === 'money') return entry.amount ?? null;
-  if (!goal || goal.unit.kind === 'money' || goal.unit.kind === 'none') return null;
+  if (!goal || goal.unit.kind === 'none') return null;
   const { decimals, label, kind } = goal.unit;
   const sign = kind === 'count' && entry.valueMilli > 0 ? '+' : '';
   return (

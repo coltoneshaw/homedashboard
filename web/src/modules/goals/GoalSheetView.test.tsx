@@ -187,7 +187,13 @@ describe('GoalSheetView', () => {
       ),
       'GET /goals/{id}/entries': () =>
         goalEntryList({
-          entries: [goalEntry({ note: '', valueMilli: 62_000, ...(amount ? { amount } : {}) })],
+          entries: [
+            goalEntry({
+              note: '',
+              valueMilli: 62_000,
+              ...(amount !== undefined && { amount }),
+            }),
+          ],
         }),
     });
     renderUi(sheet('1'));
