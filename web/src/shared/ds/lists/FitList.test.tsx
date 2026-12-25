@@ -14,7 +14,7 @@ import { Tile } from '../layout/Tile';
 import { TileFrameContext } from '../layout/tileFrame';
 import { TaskListBlock } from '../tasks/TaskListBlock';
 import { TickRow } from '../tasks/TickRow';
-import { FitList } from './FitList';
+import { FitCard, FitList, FitPoster } from './FitList';
 import { ListRow } from './ListRow';
 import { RowList } from './RowList';
 
@@ -595,5 +595,50 @@ describe('a list of posters fills its room', () => {
     ).toEqual(films.slice(0, shown));
     if (more) expect(items.at(-1)).toHaveTextContent(more);
     else expect(screen.queryByText(/more$/)).toBeNull();
+  });
+});
+
+describe('a card beside its words', () => {
+  const films = [
+    'Moon Kite',
+    'Paper Fox',
+    'Rain Garden',
+    'Tin Lantern',
+    'Owl Harbor',
+    'Salt Road',
+    'Fern Hill',
+    'Glass Bay',
+  ];
+
+  it.each([
+    {
+      name: 'a wide row of few posters lays the words beside',
+      width: 1800,
+      height: 200,
+      beside: true,
+    },
+    { name: 'a room of whole rows keeps the words under', width: 600, height: 500, beside: false },
+  ])('$name', ({ width, height, beside }) => {
+    posterLayout(width, height);
+    renderUi(
+      <FitList
+        label="The list"
+        noun="films"
+        items={films}
+        keyOf={(film) => film}
+        isCards
+        cardWidth="poster"
+      >
+        {(film) => (
+          <FitCard picture={<FitPoster>{film}</FitPoster>}>
+            <Text>{`${film} words`}</Text>
+          </FitCard>
+        )}
+      </FitList>,
+    );
+    const list = screen.getByRole('list', { name: 'The list' });
+    expect(list.dataset['beside'] !== undefined).toBe(beside);
+    expect(within(list).getByText('Moon Kite')).toBeInTheDocument();
+    expect(within(list).getByText('Moon Kite words')).toBeInTheDocument();
   });
 });

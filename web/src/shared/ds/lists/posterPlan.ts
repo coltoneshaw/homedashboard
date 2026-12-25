@@ -18,6 +18,11 @@ export interface PosterPlan {
   */
   shown: number;
   hasMore: boolean;
+  /**
+  Whether a cell is twice a picture wide or more, so a card lays its words
+  beside its picture (FitCard) instead of under it.
+  */
+  isBeside: boolean;
 }
 
 /**
@@ -56,6 +61,7 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
       rowHeight: height,
       shown: count,
       hasMore: false,
+      isBeside: false,
     };
   }
   // Too short for one caption and the least picture: no poster would be whole,
@@ -68,6 +74,7 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
       rowHeight: height,
       shown: 0,
       hasMore: count > 0,
+      isBeside: false,
     };
   }
   const most = Math.max(1, Math.floor((height + gap) / (caption + least + gap)));
@@ -90,9 +97,20 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
     // With cells to spare, the posters spread over every row evenly, not
     // packed into the first: a two-row tile shows two rows.
     const spread = hasMore ? columns : Math.max(1, Math.ceil(shown / rows));
-    best = { rows, columns: spread, posterHeight, rowHeight, shown, hasMore };
+    // A cell twice a picture wide or more lays the words beside the picture.
+    const cell = (width - (spread - 1) * gap) / spread;
+    const isBeside = posterHeight > 0 && cell >= (posterHeight * 4) / 3;
+    best = { rows, columns: spread, posterHeight, rowHeight, shown, hasMore, isBeside };
   }
   return (
-    best ?? { rows: 1, columns: 1, posterHeight: 0, rowHeight: height, shown: 0, hasMore: false }
+    best ?? {
+      rows: 1,
+      columns: 1,
+      posterHeight: 0,
+      rowHeight: height,
+      shown: 0,
+      hasMore: false,
+      isBeside: false,
+    }
   );
 }

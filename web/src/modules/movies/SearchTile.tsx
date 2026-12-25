@@ -2,8 +2,10 @@ import { Box, Group, Stack, TextInput, UnstyledButton } from '@mantine/core';
 import { IconSearch, IconX } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useOpenSheet } from '@/shared/board';
-import { Callout, FitList, Icon, IconButton, Text, Tile } from '@/shared/ds';
+import type { WidgetProperties } from '@/shared/board';
+import { Button, Callout, FitList, Icon, IconButton, Text, Tile } from '@/shared/ds';
 import type { Film } from '@/lib/wire';
+import { countOf } from '@/lib/words';
 import { QueryState } from '@/shared/ui/QueryState';
 import { AskButton } from './AskButton';
 import { FilmPoster } from './FilmPoster';
@@ -50,21 +52,23 @@ function SearchRow({ film }: { film: Film }) {
 }
 
 /**
-The search box, and under it the films the server finds for what is typed.
+The search box in its tile, and under it the films the server finds for what
+is typed.
 */
-export function SearchTile() {
+export function SearchTile({ size }: WidgetProperties<Record<string, never>>) {
+  const isRow = size === '2x1';
   const [typed, setTyped] = useState('');
   const box = useRef<HTMLInputElement>(null);
   const { query, isSearching, isLoading, searched, heldSentence } = useFilmSearch(typed);
   const { open } = useOpenSheet();
   const hasAnswer = query.data !== undefined || (query.isError && !heldSentence);
   return (
-    <Tile tone="group" name="Search for a film">
+    <Tile label="Search for a film">
       <TextInput
         ref={box}
         size="lg"
         aria-label="Search for a film"
-        placeholder="Search for a film"
+        placeholder="Film name"
         maxLength={MOST_LETTERS}
         leftSection={<Icon of={IconSearch} />}
         rightSection={
@@ -82,6 +86,11 @@ export function SearchTile() {
         value={typed}
         onChange={(event) => {
           setTyped(event.currentTarget.value);
+        }}
+        onKeyDown={(event) => {
+          if (isRow && event.key === 'Enter' && typed.trim() !== '') {
+            open('movies.shelf', `q:${typed.trim()}`);
+          }
         }}
       />
       {heldSentence ? (
@@ -102,6 +111,21 @@ export function SearchTile() {
                 </Text>
               );
             }
+            if (isRow) {
+              // A row has no room for results: they open in the shelf sheet.
+              return (
+                <Group>
+                  <Button
+                    kind="primary"
+                    onClick={() => {
+                      open('movies.shelf', `q:${searched}`);
+                    }}
+                  >
+                    {`Show ${countOf(films.length, 'film')}`}
+                  </Button>
+                </Group>
+              );
+            }
             return (
               <FitList
                 label="Search results"
@@ -120,5 +144,35 @@ export function SearchTile() {
         </QueryState>
       ) : null}
     </Tile>
+  );
+}
+
+/**
+A search box for a tile's head: type a film's name and press Enter, and the
+results open in the shelf sheet.
+*/
+export function HeadSearch() {
+  const [typed, setTyped] = useState('');
+  const { open } = useOpenSheet();
+  const search = () => {
+    const text = typed.trim();
+    if (text !== '') open('movies.shelf', `q:${text}`);
+  };
+  return (
+    <TextInput
+      size="sm"
+      w="16em"
+      aria-label="Search for a film"
+      placeholder="Search for a film"
+      maxLength={MOST_LETTERS}
+      leftSection={<Icon of={IconSearch} />}
+      value={typed}
+      onChange={(event) => {
+        setTyped(event.currentTarget.value);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') search();
+      }}
+    />
   );
 }

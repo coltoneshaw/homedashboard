@@ -43,8 +43,10 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   on a board that fits its window (`fits`), where no tile ends under a fade.
   Cards (`isCards`) are wide by default, for a card of words. A picture
   with a title is `cardWidth="narrow"`, two across on a phone. A poster, a
-  picture of a fixed shape, is `cardWidth="poster"`: 9 to 12em wide, packed from
-  the left, never stretched across the row. Cards of a short name and a state,
+  picture of a fixed shape, is `cardWidth="poster"`: the cells share the row's
+  width, so the rows reach the tile's far edge, and the picture keeps its shape.
+  Its card is a `FitCard`: the picture (a `FitPoster`) over its words, or beside
+  them when the cell is twice a picture wide or more. Cards of a short name and a state,
   such as rooms, are `cardWidth="pair"`: two across while each has 10em, else
   one. Never set a font size around a list to fit more cards.
 - **Words are whole, or one press from whole.** A name or title wraps; it is

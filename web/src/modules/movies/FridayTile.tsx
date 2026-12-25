@@ -23,7 +23,12 @@ export function FridayTile({ size }: { size: TileSize }) {
   const [isPicking, setIsPicking] = useState(false);
   return (
     <>
-      <Tile label="Family movie night" hint="This Friday" tone="sun" isRaised>
+      <Tile
+        label="Family movie night"
+        hint={size.startsWith('1x') ? 'Friday' : 'This Friday'}
+        tone="sun"
+        isRaised
+      >
         <QueryState query={query} errorTitle="Could not load Friday's film">
           {(friday) => (
             <FridayBody

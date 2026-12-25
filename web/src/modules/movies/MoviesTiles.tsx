@@ -1,8 +1,9 @@
 import { SimpleGrid, Stack } from '@mantine/core';
 import { useOpenSheet } from '@/shared/board';
-import type { SheetProperties } from '@/shared/board';
-import { Sheet, Text, Tile } from '@/shared/ds';
+import type { SheetProperties, WidgetProperties } from '@/shared/board';
+import { Sheet, Text, Tile, tileSpan } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
+import { HeadSearch } from './SearchTile';
 import { HomeShelf, NewShelf, Queue, QueueRow, ShelfFilm } from './ServerShelf';
 import { MOST_LETTERS, useFilmSearch } from './useFilmSearch';
 import { useShelf } from './useShelf';
@@ -58,12 +59,14 @@ export function HomeShelfTile() {
 /**
 New releases the children can ask for.
 */
-export function NewShelfTile() {
+export function NewShelfTile({ size }: WidgetProperties<Record<string, never>>) {
   const { open } = useOpenSheet();
+  // Three columns or more have room for a search box in the head.
+  const isWide = tileSpan(size).cols >= 3;
   return (
     <Tile
       label="New releases"
-      hint="Tap a film"
+      {...(isWide ? { actions: <HeadSearch /> } : { hint: 'Tap a film' })}
       onOpen={() => {
         open(SHELF, 'new');
       }}

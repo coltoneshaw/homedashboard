@@ -44,10 +44,9 @@
 ### FitList, posters
 <FitList label="New releases" noun="films" items={films} keyOf={(film) => String(film.id)} isCards cardWidth="poster">
   {(film) => (
-    <Stack gap="xs">
-      <FitPoster><FilmPoster film={film} /></FitPoster>
+    <FitCard picture={<FitPoster><FilmPoster film={film} /></FitPoster>}>
       <Text kind="strong" lineClamp={2}>{film.title}</Text>
-    </Stack>
+    </FitCard>
   )}
 </FitList>
 

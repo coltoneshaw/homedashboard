@@ -2,7 +2,7 @@ import { Box, Group, SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
 import { useElementSize, useMediaQuery } from '@mantine/hooks';
 import type { Film } from '@/lib/wire';
 import { useFamily, useOpenSheet } from '@/shared/board';
-import { FIT_QUERY, FitList, FitPoster, PersonAvatar, Text, Tile } from '@/shared/ds';
+import { FIT_QUERY, FitCard, FitList, FitPoster, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { AnswerButtons } from './AnswerButtons';
 import { FilmPoster } from './FilmPoster';
@@ -28,18 +28,21 @@ export function ShelfFilm({ film }: { film: Film }) {
         open(FILM, String(film.id));
       }}
     >
-      <Stack gap="xs">
-        {/* In a shelf of posters the picture takes its height from the room. */}
-        <FitPoster>
-          <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
-        </FitPoster>
+      {/* In a shelf of posters the picture takes its height from the room. */}
+      <FitCard
+        picture={
+          <FitPoster>
+            <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
+          </FitPoster>
+        }
+      >
         <Text kind="strong" lineClamp={2}>
           {film.title}
         </Text>
         <Text size="sm" tone="quiet">
           {word ? `${ageWords[film.age]} · ${word}` : ageWords[film.age]}
         </Text>
-      </Stack>
+      </FitCard>
     </UnstyledButton>
   );
 }

@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Film, Friday } from '@/lib/wire';
 import { posterLayout } from '@/test/fitLayout';
 import { renderModule } from '@/test/renderModule';
-import { filmDetail } from '@/test/wireFixtures';
+import type { TileSize } from '@/shared/ds';
+import { board, filmDetail } from '@/test/wireFixtures';
 import { refuse } from '@/test/stubApi';
 import { moviesModule } from './module';
 
@@ -64,7 +65,7 @@ describe('MoviesPage', () => {
     });
     expect(screen.getByRole('heading', { name: 'Movies' })).toBeVisible();
     expect(await screen.findByText('Family movie night')).toBeVisible();
-    expect(await screen.findByRole('heading', { level: 2, name: 'The Night Kite' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();
     expect(screen.getByText('Ready to watch at home')).toBeVisible();
     expect(screen.getByText('New releases')).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Drawn film 1' })).toBeVisible();
@@ -219,5 +220,47 @@ describe('the shelves in a short tile', () => {
     await userEvent.click(within(holder).getByRole('button', { name: /Show all 6 films/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Ready to watch at home' });
     expect(within(sheet).getAllByRole('button', { name: /Drawn film/ })).toHaveLength(6);
+  });
+});
+
+// The Movies board saved with these tiles.
+const boardOf = (items: { id: string; widget: string; size: TileSize }[]) =>
+  renderModule(moviesModule, {
+    at: '/movies',
+    api: {
+      ...shelves({ new: [queued('Paddington 2', { id: 302, state: 'available' })] }),
+      'GET /boards/{key}': () => board({ key: 'movies', isArranged: true, items }),
+      'GET /movies/films/{id}': () => filmDetail({ id: 302, title: 'Paddington 2' }),
+    },
+  });
+
+describe('the Movies board as it starts', () => {
+  it.each([
+    { size: '3x2' as const, hasBox: true },
+    { size: '4x2' as const, hasBox: true },
+    { size: '2x2' as const, hasBox: false },
+  ])('New releases at $size has a search box in its head: $hasBox', async ({ size, hasBox }) => {
+    boardOf([{ id: 'movies.new', widget: 'movies.new', size }]);
+    expect(await screen.findByText('Paddington 2')).toBeVisible();
+    expect(screen.queryByRole('textbox', { name: 'Search for a film' }) !== null).toBe(hasBox);
+    expect(screen.queryByText('Tap a film') !== null).toBe(!hasBox);
+  });
+
+  it('opens what the head search finds in the shelf sheet', async () => {
+    boardOf([{ id: 'movies.new', widget: 'movies.new', size: '3x2' }]);
+    const user = userEvent.setup();
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Search for a film' }),
+      'paddington{Enter}',
+    );
+    expect(await screen.findByRole('dialog', { name: 'Search: paddington' })).toBeVisible();
+  });
+
+  it.each([
+    { size: '1x2' as const, head: 'Friday' },
+    { size: '2x2' as const, head: 'This Friday' },
+  ])('Friday at $size says $head in its head', async ({ size, head }) => {
+    boardOf([{ id: 'movies.friday', widget: 'movies.friday', size }]);
+    expect(await screen.findByText(head)).toBeVisible();
   });
 });
