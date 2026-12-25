@@ -452,6 +452,10 @@ func Of(deps home.Deps, list []Module) *Registry {
 	}
 	r := &Registry{deps: deps, list: list, log: log, running: map[string]bool{}, widgets: map[string]seenBy{}}
 	r.connect()
+	if deps.Bus != nil {
+		// A change a parent made through another copy reaches this copy's watchers.
+		deps.Bus.AddSink(kit.RemoteWatchers(r.deps))
+	}
 	for m := range list {
 		for _, w := range list[m].Widgets {
 			by := seenBy{everyone: w.Seen == "", of: list[m]}

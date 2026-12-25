@@ -1,5 +1,4 @@
 import { createContext, use } from 'react';
-import type { PointerEvent } from 'react';
 import type { TileSize } from '@/shared/ds';
 import type { Placement } from './widget';
 
@@ -82,13 +81,10 @@ export interface Frame {
   */
   onSchedule?: (from?: TileBox) => void;
   /**
-  Picks the tile up to drag it somewhere else: what its grip does when pressed.
+  Asks to take it off the board, by the name the tile shows: the board asks
+  before it does. Left out on a board whose tiles follow its data.
   */
-  onGrab: (event: PointerEvent) => void;
-  /**
-  Takes it off the board. Left out on a board whose tiles follow its data.
-  */
-  onRemove?: () => void;
+  onRemove?: (name: string) => void;
 }
 
 export const FrameContext = createContext<Frame | undefined>(undefined);

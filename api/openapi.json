@@ -1520,8 +1520,7 @@
         },
         "required": [
           "weekStart",
-          "stars",
-          "place"
+          "stars"
         ],
         "type": "object"
       },
@@ -3096,6 +3095,10 @@
       "FitnessWorkout": {
         "additionalProperties": false,
         "properties": {
+          "countsTowardPlan": {
+            "description": "For an other session: whether it stands in for its day's planned session. Always false for a run or a lift.",
+            "type": "boolean"
+          },
           "day": {
             "description": "YYYY-MM-DD.",
             "type": "string"
@@ -3116,11 +3119,17 @@
           "kind": {
             "enum": [
               "run",
-              "lift"
+              "lift",
+              "other"
             ],
             "type": "string"
           },
           "liftCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "minutes": {
+            "description": "How long, for an other session.",
             "format": "int64",
             "type": "integer"
           },
@@ -3152,7 +3161,7 @@
             "type": "integer"
           },
           "title": {
-            "description": "What the person called it. Empty when they did not.",
+            "description": "What the person called it. Empty when they did not. For an other session, its name.",
             "type": "string"
           }
         },
@@ -3163,6 +3172,7 @@
           "kind",
           "title",
           "note",
+          "countsTowardPlan",
           "isFromStrava"
         ],
         "type": "object"
@@ -3205,6 +3215,10 @@
       "FitnessWorkoutEdit": {
         "additionalProperties": false,
         "properties": {
+          "countsTowardPlan": {
+            "description": "For an other session. Left out, off.",
+            "type": "boolean"
+          },
           "day": {
             "description": "YYYY-MM-DD, today or an earlier day.",
             "type": "string"
@@ -3224,6 +3238,13 @@
               "array",
               "null"
             ]
+          },
+          "minutes": {
+            "description": "For an other session.",
+            "format": "int64",
+            "maximum": 2880,
+            "minimum": 0,
+            "type": "integer"
           },
           "note": {
             "maxLength": 500,
@@ -3266,6 +3287,10 @@
       "FitnessWorkoutInput": {
         "additionalProperties": false,
         "properties": {
+          "countsTowardPlan": {
+            "description": "Only for an other session: it stands in for that day's planned session. Default false.",
+            "type": "boolean"
+          },
           "day": {
             "description": "YYYY-MM-DD, today or an earlier day.",
             "type": "string"
@@ -3279,7 +3304,8 @@
           "kind": {
             "enum": [
               "run",
-              "lift"
+              "lift",
+              "other"
             ],
             "type": "string"
           },
@@ -3292,6 +3318,13 @@
               "array",
               "null"
             ]
+          },
+          "minutes": {
+            "description": "How long, for an other session, which needs it. Nothing else has minutes.",
+            "format": "int64",
+            "maximum": 2880,
+            "minimum": 0,
+            "type": "integer"
           },
           "note": {
             "maxLength": 500,
@@ -3327,6 +3360,7 @@
             ]
           },
           "title": {
+            "description": "For an other session, its name, which it needs.",
             "maxLength": 60,
             "type": "string"
           }
@@ -6538,6 +6572,20 @@
           "color": {
             "pattern": "^#[0-9a-f]{6}$",
             "type": "string"
+          },
+          "focusX": {
+            "description": "Left to right, 0 to 1. Absent when no face was found.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "focusY": {
+            "description": "Top to bottom, 0 to 1. Absent when no face was found.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
           },
           "height": {
             "format": "int64",
@@ -10417,6 +10465,9 @@
           "deviceName": {
             "type": "string"
           },
+          "householdName": {
+            "type": "string"
+          },
           "idleSeconds": {
             "format": "int64",
             "type": "integer"
@@ -10439,6 +10490,18 @@
               "auto",
               "canvas",
               "stack"
+            ],
+            "type": "string"
+          },
+          "onboardingPending": {
+            "type": "boolean"
+          },
+          "onboardingStep": {
+            "enum": [
+              "household",
+              "family",
+              "screen",
+              "done"
             ],
             "type": "string"
           },
@@ -10586,6 +10649,9 @@
           "dinnerTime": {
             "type": "string"
           },
+          "householdName": {
+            "type": "string"
+          },
           "idleSeconds": {
             "format": "int64",
             "type": "integer"
@@ -10617,6 +10683,7 @@
         },
         "required": [
           "timezone",
+          "householdName",
           "resetWeekday",
           "dinnerTime",
           "idleSeconds",
@@ -10634,6 +10701,10 @@
           },
           "dinnerTime": {
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "householdName": {
+            "maxLength": 200,
             "type": "string"
           },
           "idleSeconds": {
@@ -10659,6 +10730,15 @@
               "number",
               "null"
             ]
+          },
+          "onboardingStep": {
+            "enum": [
+              "household",
+              "family",
+              "screen",
+              "done"
+            ],
+            "type": "string"
           },
           "resetWeekday": {
             "format": "int64",
@@ -10714,6 +10794,10 @@
           "deviceName": {
             "maxLength": 60,
             "minLength": 1,
+            "type": "string"
+          },
+          "householdName": {
+            "maxLength": 200,
             "type": "string"
           },
           "kind": {
@@ -16264,7 +16348,7 @@
     },
     "/goal-types": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them: the built-in types, then each type a module offers while that module is on, with what a parent picks for it. A type whose goals only parents may see is not listed yet.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them: the built-in types, then each type a module offers while that module is on, with what a parent picks for it. A type whose goals only parents may see is listed for a parent alone.",
         "operationId": "list-goal-types",
         "responses": {
           "200": {
@@ -16303,8 +16387,7 @@
         "tags": [
           "Goals"
         ],
-        "x-module": "goals",
-        "x-same-for-everyone": true
+        "x-module": "goals"
       }
     },
     "/goal-types/{key}/check": {

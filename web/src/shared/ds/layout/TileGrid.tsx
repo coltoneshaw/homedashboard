@@ -407,19 +407,26 @@ function FittedGrid({
     : { order: own.map((_, at) => at), sizes: [...own] };
   const sizes = plan.order.map((at) => plan.sizes[at] ?? own[at] ?? '1x1');
   const tiles = Children.toArray(children);
+  // Whatever follows the tiles (the free place a picked tile is moved to, the
+  // add square) is drawn as it is. It is there or not as arranging goes, and
+  // must not change how the tiles before it are wrapped: that would draw them
+  // again, and a tile just picked would lose the focus.
   const drawn =
-    tiles.length === own.length
-      ? plan.order.map((at, step) => {
-          const tile = tiles[at];
-          const size = plan.sizes[at];
-          return isValidElement(tile) ? (
-            <FittedSizeContext key={tile.key} value={size}>
-              <TilePlaceContext value={step}>{tile}</TilePlaceContext>
-            </FittedSizeContext>
-          ) : (
-            tile
-          );
-        })
+    tiles.length >= own.length
+      ? [
+          ...plan.order.map((at, step) => {
+            const tile = tiles[at];
+            const size = plan.sizes[at];
+            return isValidElement(tile) ? (
+              <FittedSizeContext key={tile.key} value={size}>
+                <TilePlaceContext value={step}>{tile}</TilePlaceContext>
+              </FittedSizeContext>
+            ) : (
+              tile
+            );
+          }),
+          ...tiles.slice(own.length),
+        ]
       : tiles;
   // More columns, only narrower, when as many as the width counts would drop
   // a wide tile under a tall one and leave the room beside it empty: the

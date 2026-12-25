@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -223,14 +224,25 @@ const changedWithin = 2 * time.Second
 // (a refreshed token, a status that flipped after a check) is not a change
 // and never calls it.
 //
-// It is in this process only. With several copies of the server a change
-// saved on one tells that copy's modules and no other: what another copy
-// keeps is not dropped until it expires. That is work for the several-copies
-// goal (issue 266), whose event bus can carry it.
+// It is told on every copy of the server: the change is also published on the
+// bus as IntegrationWatched with the key, and each other copy calls its own
+// watchers when it hears it (RemoteWatchers).
 func Changed(ctx context.Context, d home.Deps, key string) {
+	if callWatchers(ctx, d, key) && d.Bus != nil {
+		d.Bus.Publish(ctx, events.Event{Type: IntegrationWatched, Subject: key})
+	}
+}
+
+// IntegrationWatched is the bus event that tells the other copies of the
+// server that a parent changed an integration; its Subject is the key.
+const IntegrationWatched = "integration.watched"
+
+// callWatchers calls the watchers of the module that declares key and says
+// whether the integration belongs to a module.
+func callWatchers(ctx context.Context, d home.Deps, key string) bool {
 	integration, ok := IntegrationOf(d, key)
 	if !ok || integration.Module == "" {
-		return
+		return false
 	}
 	for i := range d.Src.Watchers {
 		w := d.Src.Watchers[i]
@@ -238,6 +250,22 @@ func Changed(ctx context.Context, d home.Deps, key string) {
 			tell(ctx, d, w, key)
 		}
 	}
+	return true
+}
+
+// RemoteWatchers is the sink that tells this copy's watchers of a change a
+// parent made through another copy. It acts only on what another copy
+// published: this copy's own change was told in line by Changed.
+func RemoteWatchers(d home.Deps) events.Sink { return remoteWatchers{d} }
+
+type remoteWatchers struct{ d home.Deps }
+
+// Handle calls the watchers for a remote IntegrationWatched.
+func (r remoteWatchers) Handle(ctx context.Context, e events.Event) error {
+	if e.Remote && e.Type == IntegrationWatched && e.Subject != "" {
+		callWatchers(ctx, r.d, e.Subject)
+	}
+	return nil
 }
 
 func tell(ctx context.Context, d home.Deps, w home.ModuleWatcher, key string) {

@@ -65,12 +65,35 @@ export class ApiError extends Error {
   */
   readonly problemType?: string;
 
-  constructor(status: number, message: string, retryAfterSeconds?: number, problemType?: string) {
+  /**
+  The field a validation error is about, as the server located it:
+  `body.householdName`. A form puts `sentence` under that field.
+  */
+  readonly field?: string;
+
+  /**
+  The sentence alone, without the field it is about: what a form shows under
+  the field. `message` keeps the field in front for a screen that shows one line.
+  */
+  readonly sentence: string;
+
+  constructor(
+    status: number,
+    message: string,
+    {
+      retryAfterSeconds,
+      problemType,
+      field,
+      sentence = message,
+    }: { retryAfterSeconds?: number; problemType?: string; field?: string; sentence?: string } = {},
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.sentence = sentence;
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
     if (problemType !== undefined) this.problemType = problemType;
+    if (field !== undefined) this.field = field;
   }
 }
 
@@ -86,6 +109,19 @@ interface Problem {
 
 function isProblem(value: unknown): value is Problem {
   return typeof value === 'object' && value !== null;
+}
+
+/**
+A PIN pad was put up for a change and closed without a PIN. That is the person's own choice, not a
+failure: nothing is said about it. It is still thrown, so the change is known not to have been made
+(a dialog stays open with what was typed), and `useChange` keeps it out of `error` and the
+callbacks. Its message is empty and its status is the refusal that asked for the pad.
+*/
+export class PadClosed extends ApiError {
+  constructor(status: number) {
+    super(status, '');
+    this.name = 'PadClosed';
+  }
 }
 
 /**
@@ -137,6 +173,27 @@ async function problemTypeOf(response: Response): Promise<string | undefined> {
 }
 
 /**
+The field a validation error is about and its bare sentence, when the
+server located the first one.
+*/
+async function fieldOf(response: Response): Promise<{ field?: string; sentence?: string }> {
+  try {
+    const body: unknown = await response.json();
+    const errors: unknown = isProblem(body) ? body.errors : undefined;
+    const first: unknown = Array.isArray(errors) ? errors[0] : undefined;
+    // Only words reach a field or a sentence: a number, an object or null from
+    // the body is no location and no message.
+    if (typeof first !== 'object' || first === null) return {};
+    const { location, message } = first as Record<string, unknown>;
+    return typeof location === 'string' && typeof message === 'string'
+      ? { field: location, sentence: message }
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
 A Retry-After header as whole seconds. Only the seconds form is read.
 */
 function secondsToWait(header: string | null): number | undefined {
@@ -170,8 +227,8 @@ Asks for a parent's PIN and sends the write again with it, once per PIN
 typed. A wrong PIN, or one that is not a parent's, shows the server's
 sentence on the pad for another try; a screen that takes no PIN for a while
 shows its sentence and takes no more. The answer is the write's own once a
-PIN let it through, or the first refusal, unchanged, when nobody got
-through.
+PIN let it through. A pad closed without one is `PadClosed`; with no pad to
+put up, it is the first refusal, unchanged.
 */
 async function asParent(
   write: (pin: string) => Promise<Response>,
@@ -179,7 +236,7 @@ async function asParent(
 ): Promise<Response> {
   let answer: Response | undefined;
   let failure: { error: unknown } | undefined;
-  await throughParent(async (pin) => {
+  const { isAsked } = await throughParent(async (pin) => {
     let response: Response;
     try {
       response = await write(pin);
@@ -197,7 +254,10 @@ async function asParent(
     return { outcome: 'done' };
   });
   if (failure) throw failure.error;
-  return answer ?? refused;
+  if (answer) return answer;
+  // Nobody got through: a pad that was put up and closed says nothing; no pad is the refusal.
+  if (isAsked) throw new PadClosed(refused.status);
+  return refused;
 }
 
 async function send(
@@ -228,6 +288,7 @@ async function send(
     // Kid lock: ask for a parent's PIN and make the change again with it.
     const again = await throughLock(attempt);
     if (again.isOpen) response = again.value;
+    else if (again.isAsked) throw new PadClosed(response.status);
   }
   if (willAsk && canCarryParentPin(method, path) && (await isParentNeeded(response))) {
     // Only a parent may: ask for a parent's PIN and send this one write with it.
@@ -235,6 +296,7 @@ async function send(
   }
   if (!response.ok) {
     const problemType = await problemTypeOf(response.clone());
+    const about = await fieldOf(response.clone());
     const sentence = await problemMessage(response);
     if (sentence === SERVER_SILENT || sentence === REFUSED_SILENT) {
       // The wall's console is read when something goes wrong: the family read the plain
@@ -243,12 +305,12 @@ async function send(
         `${method} ${path.split('?', 1)[0] ?? path} answered ${String(response.status)}`,
       );
     }
-    throw new ApiError(
-      response.status,
-      sentence,
-      secondsToWait(response.headers.get('Retry-After')),
-      problemType,
-    );
+    const retryAfterSeconds = secondsToWait(response.headers.get('Retry-After'));
+    throw new ApiError(response.status, sentence, {
+      ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
+      ...(problemType !== undefined && { problemType }),
+      ...about,
+    });
   }
   return response;
 }

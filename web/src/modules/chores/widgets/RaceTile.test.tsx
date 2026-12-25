@@ -84,6 +84,45 @@ describe('RaceTile', () => {
     expect(screen.queryByText('Wren')).toBeNull();
   });
 
+  // A kid's reader is sent stars and no place: the race is then a list of stars, not a ranking.
+  it.each([
+    { size: '1x1' as const, shown: '8 ★' },
+    { size: '2x1' as const, shown: '8 ★' },
+    { size: '4x1' as const, shown: '8 ★' },
+  ])('draws stars and no place when the server sends none, at $size', async ({ size, shown }) => {
+    show(size, {
+      ...choresStubs(),
+      'GET /chores': () =>
+        choresBoard({
+          people: [
+            { ...start(2), starsThisWeek: 9 },
+            { ...start(3), starsThisWeek: 8 },
+          ],
+        }),
+    });
+    expect(await screen.findByText(shown)).toBeVisible();
+    expect(screen.getByText('9 ★')).toBeVisible();
+    expect(screen.queryByText('No stars yet')).toBeNull();
+    expect(screen.queryByText(/leads|tie/)).toBeNull();
+    expect(screen.queryByText(/does not lower a place/)).toBeNull();
+    expect(screen.queryByRole('img', { name: /^\d+(st|nd|rd|th)$/ })).toBeNull();
+  });
+
+  it('keeps the order sent when no place is sent, and never orders by stars', async () => {
+    show('2x1', {
+      ...choresStubs(),
+      'GET /chores': () =>
+        choresBoard({
+          people: [
+            { ...start(3), starsThisWeek: 2 },
+            { ...start(2), starsThisWeek: 9 },
+          ],
+        }),
+    });
+    const rows = await screen.findByRole('list', { name: 'Places' });
+    expect(rows.textContent).toMatch(/Fi.*2 ★.*Jo.*9 ★/);
+  });
+
   it('names the leader and the gap', async () => {
     show('1x1', {
       ...choresStubs(),
@@ -275,5 +314,49 @@ describe('RaceTile', () => {
   it('says so when the race cannot be read', async () => {
     show('2x1', { ...choresStubs(), 'GET /chores': () => refuse(500, 'Down') });
     expect(await screen.findByText('Could not load the race')).toBeVisible();
+  });
+
+  // The closing line names last week's winner only when the server sent one.
+  it.each([
+    { name: 'places and no winner', placed: true, line: 'Spending stars does not lower a place.' },
+    { name: 'no places and no winner', placed: false, line: null },
+  ])('draws the closing line for $name at 4x1', async ({ placed, line }) => {
+    show('4x1', {
+      ...choresStubs(),
+      'GET /chores': () =>
+        choresBoard({
+          people: [
+            { ...start(2), starsThisWeek: 9, ...(placed && { place: 1 }) },
+            { ...start(3), starsThisWeek: 8, ...(placed && { place: 2 }) },
+          ],
+        }),
+    });
+    expect(await screen.findByText('9 ★')).toBeVisible();
+    expect(screen.queryByText(/Last week .* won/)).toBeNull();
+    if (line) expect(screen.getByText(line)).toBeVisible();
+    else expect(screen.queryByText(/does not lower a place/)).toBeNull();
+  });
+
+  // With no places sent, the person looking leads, so a short tile still shows their stars.
+  it.each([
+    { name: 'a kid leads their own race', who: 'kid' as const, first: /Fi.*2 ★.*Jo.*9 ★/ },
+    { name: 'a bare wall keeps the family order', who: undefined, first: /Jo.*9 ★.*Fi.*2 ★/ },
+  ])('$name', async ({ who, first }) => {
+    show(
+      '2x1',
+      {
+        ...choresStubs(),
+        'GET /chores': () =>
+          choresBoard({
+            people: [
+              { ...start(2), starsThisWeek: 9 },
+              { ...start(3), starsThisWeek: 2 },
+            ],
+          }),
+      },
+      who,
+    );
+    const rows = await screen.findByRole('list', { name: 'Places' });
+    expect(rows.textContent).toMatch(first);
   });
 });

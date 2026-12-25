@@ -307,10 +307,11 @@ export function Tile({
     );
   }
   const arranging = frame?.arranging;
-  // A tile that is off right now stays on the page, dashed, whatever it is otherwise.
+  // The picked tile's own controls take its top right corner, so what is usually there steps aside.
+  const isPicked = arranging?.drag['data-picked'] === true;
+  // A tile that is off right now stays on the page while arranging, faded, whatever it is otherwise.
   const isOff = frame?.when?.isOff === true;
-  const owned = color ? 'fill' : variants[tone];
-  const surface = isOff ? 'dashed' : owned;
+  const surface = color ? 'fill' : variants[tone];
   const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
   const panel = (
@@ -328,7 +329,7 @@ export function Tile({
       ]
         .filter(Boolean)
         .join(' ')}
-      {...(color && !isOff ? { bg: color } : {})}
+      {...(color ? { bg: color } : {})}
       {...(isRaised && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
     >
       {/* What is inside a tile is not in the board's place; only the tile is. */}
@@ -360,7 +361,15 @@ export function Tile({
               >
                 {shortLabel ?? label}
               </Text>
-              <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0} ml="auto">
+              <Group
+                gap="sm"
+                wrap="nowrap"
+                flex="0 1 auto"
+                miw={0}
+                ml="auto"
+                className={pick(classes, 'tools')}
+                mod={{ aside: isPicked }}
+              >
                 {roomyHint ? (
                   <Text size="sm" tone="quiet" truncate="end">
                     {roomyHint}
@@ -422,7 +431,6 @@ export function Tile({
             children
           )}
           {arranging?.controls(name)}
-          {arranging?.corner(name)}
         </Stack>
       </TileFrameContext>
     </Panel>
@@ -438,6 +446,7 @@ export function Tile({
         tile: true,
         sized: size !== undefined,
         grows: isGrowing,
+        unscheduled: isOff,
         place: place === undefined ? undefined : String(place),
       }}
       {...(isGrowing ? { mih: 'min-content' } : {})}

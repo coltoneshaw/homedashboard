@@ -16,6 +16,10 @@ type IdlePhoto struct {
 	Color string `json:"color" pattern:"^#[0-9a-f]{6}$"`
 	// URL is where the bytes are. Add ?size=small, medium or large.
 	URL string `json:"url" doc:"Add ?size=small|medium|large."`
+	// FocusX and FocusY are where the photo's main face is, as fractions of its width and height, when the photo
+	// service knows. A slot that crops the photo keeps this point in view. Both are set or neither is.
+	FocusX *float64 `json:"focusX,omitempty" minimum:"0" maximum:"1" doc:"Left to right, 0 to 1. Absent when no face was found."`
+	FocusY *float64 `json:"focusY,omitempty" minimum:"0" maximum:"1" doc:"Top to bottom, 0 to 1. Absent when no face was found."`
 }
 
 // IdleSettings is what a parent sets for the idle wall.

@@ -151,8 +151,8 @@ describe('who can set a day, and what is sent', () => {
       });
       expect(server.writes).toEqual([fajitas]);
     } else {
-      // Nothing was saved, the day is as it was and the picker waits with the server's words.
-      expect(await within(picker).findByText('This needs a parent.')).toBeVisible();
+      // Nothing was saved, the day is as it was and the picker waits, saying nothing: the pad was closed.
+      expect(within(picker).queryByText('This needs a parent.')).toBeNull();
       expect(server.writes).toEqual([]);
       expect(screen.queryByRole('heading', { name: 'Chicken fajitas' })).toBeNull();
       expect(screen.getAllByText('Not planned yet').length).toBeGreaterThan(0);

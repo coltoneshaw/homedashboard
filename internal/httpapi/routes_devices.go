@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -193,7 +194,7 @@ func (s *Server) createDevice(ctx context.Context, in *deviceInput) (*deviceCrea
 		return nil, err
 	}
 	device, code, err := s.auth.DeviceAdd(ctx, params)
-	if err != nil {
+	if err = deviceNameTaken(err); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return s.deviceCreated(ctx, device, code)
@@ -208,13 +209,23 @@ type deviceOutput struct {
 	Body wire.Device
 }
 
+// deviceNameTaken gives a name another live screen has its own sentence and
+// problem type, so a screen puts it under the name without reading the words.
+// Any other error passes through.
+func deviceNameTaken(err error) error {
+	if errors.Is(err, store.ErrDeviceNameTaken) {
+		return kit.RefuseAs("device_name_taken", "Another screen already has that name.")
+	}
+	return err
+}
+
 func (s *Server) updateDevice(ctx context.Context, in *updateDeviceInput) (*deviceOutput, error) {
 	params, err := deviceParams(in.Body)
 	if err != nil {
 		return nil, err
 	}
 	device, err := s.db.DeviceUpdate(ctx, in.ID, params)
-	if err != nil {
+	if err = deviceNameTaken(err); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	// "session" too: the device's own idle time, layout and scheme ride in it.

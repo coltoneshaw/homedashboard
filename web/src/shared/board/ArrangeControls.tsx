@@ -1,101 +1,149 @@
-import { Box, Group } from '@mantine/core';
-import {
-  IconAdjustmentsHorizontal,
-  IconArrowLeft,
-  IconArrowRight,
-  IconArrowsDiagonal,
-  IconClock,
-  IconGripVertical,
-  IconX,
-} from '@tabler/icons-react';
+import { Box, UnstyledButton } from '@mantine/core';
+import { IconAdjustmentsHorizontal, IconMinus, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useRef } from 'react';
-import type { PointerEvent } from 'react';
-import { IconButton, Panel, pick, tileSpan, Icon } from '@/shared/ds';
+import type { KeyboardEvent, PointerEvent } from 'react';
+import { IconButton, Text, pick, tileSpan } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import type { Frame } from './frame';
+import { sizeWords, stepSize } from './sizeSteps';
 
 /**
-The handle a tile wears while its board is being arranged: a grip to drag
-it by, one place earlier, one place later, and off the board. It floats
-in the middle of the tile, over what is in it, so nothing moves to make room.
+What the board gives a tile's controls while it is being arranged: whether
+it is the picked one, and what pressing it and its keys do.
 */
-export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
+export interface Picking {
+  isPicked: boolean;
+  /**
+  Picks the tile, or puts it down when it is the picked one.
+  */
+  onPick: (name: string) => void;
+  /**
+  A key pressed on the tile: on the picked one arrows move it, plus and minus size it.
+  */
+  onKey: (event: KeyboardEvent<HTMLButtonElement>, name: string) => void;
+  /**
+  The id of the words that say what the keys do.
+  */
+  hintId: string;
+}
+
+/**
+Where the box for a tile's editor comes from: the place on the grid the
+control sits in.
+*/
+function boxOf(element: Element) {
+  const box = element.closest('[data-sized]')?.getBoundingClientRect();
+  return box && box.width > 0 ? { width: box.width, height: box.height } : undefined;
+}
+
+/**
+What arranging lays over a tile. Every tile is one press that picks it. The
+picked tile gets small quiet controls inside its corners: its settings and
+remove at the top right, the size steps at the bottom left, and a grip to
+drag its size at the bottom right. Each is drawn small and pressed across a
+larger area that grows with the screen; neighbors' areas never overlap.
+Other tiles show nothing extra.
+*/
+export function TileControls({
+  frame,
+  name,
+  picking,
+}: {
+  frame: Frame;
+  name: string;
+  picking: Picking;
+}) {
+  const { size } = frame.placement;
+  const smaller = stepSize(frame.sizes, size, -1);
+  const bigger = stepSize(frame.sizes, size, 1);
   return (
-    <Panel className={pick(classes, 'handle')} radius="xl" shadow="sm" data-own-drag>
-      <Group gap={0} wrap="nowrap">
-        <Box
-          className={pick(classes, 'grip')}
-          role="img"
-          aria-label={`Drag to move ${name}`}
-          data-own-drag
-          onPointerDown={frame.onGrab}
-        >
-          <Icon of={IconGripVertical} />
-        </Box>
-        <IconButton
-          kind="ghost"
-          isTouchSized
-          label={`Move ${name} earlier`}
-          disabled={!frame.onBack}
-          onClick={frame.onBack}
-          icon={IconArrowLeft}
-        />
-        <IconButton
-          kind="ghost"
-          isTouchSized
-          label={`Move ${name} later`}
-          disabled={!frame.onForward}
-          onClick={frame.onForward}
-          icon={IconArrowRight}
-        />
-        {frame.onEdit ? (
-          <IconButton
-            kind="ghost"
-            isTouchSized
-            label={`Settings for ${name}`}
-            onClick={(event) => {
-              // The handle is inside the tile it belongs to: its place on the grid.
-              const box = event.currentTarget.closest('[data-sized]')?.getBoundingClientRect();
-              frame.onEdit?.(
-                box && box.width > 0 ? { width: box.width, height: box.height } : undefined,
-              );
-            }}
-            icon={IconAdjustmentsHorizontal}
-          />
-        ) : null}
-        {frame.onSchedule ? (
-          <IconButton
-            kind="ghost"
-            isTouchSized
-            label={`When ${name} shows`}
-            onClick={(event) => {
-              const box = event.currentTarget.closest('[data-sized]')?.getBoundingClientRect();
-              frame.onSchedule?.(
-                box && box.width > 0 ? { width: box.width, height: box.height } : undefined,
-              );
-            }}
-            icon={IconClock}
-          />
-        ) : null}
-        {frame.onRemove ? (
-          <IconButton
-            kind="ghost"
-            isTouchSized
-            label={`Take ${name} off this page`}
-            onClick={frame.onRemove}
-            icon={IconX}
-          />
-        ) : null}
-      </Group>
-    </Panel>
+    <>
+      <UnstyledButton
+        className={pick(classes, 'pick')}
+        aria-label={name}
+        aria-pressed={picking.isPicked}
+        aria-describedby={picking.hintId}
+        data-pick
+        onClick={() => {
+          picking.onPick(name);
+        }}
+        onKeyDown={(event) => {
+          picking.onKey(event, name);
+        }}
+      />
+      {picking.isPicked ? (
+        <>
+          <Box className={pick(classes, 'topRight')}>
+            {frame.onEdit ? (
+              <IconButton
+                kind="float"
+                label={`Settings for ${name}`}
+                onClick={(event) => {
+                  frame.onEdit?.(boxOf(event.currentTarget));
+                }}
+                icon={IconAdjustmentsHorizontal}
+              />
+            ) : null}
+            {frame.onSchedule ? (
+              <IconButton
+                kind="float"
+                label={`When ${name} shows`}
+                onClick={(event) => {
+                  frame.onSchedule?.(boxOf(event.currentTarget));
+                }}
+                icon={IconAdjustmentsHorizontal}
+              />
+            ) : null}
+            {frame.onRemove ? (
+              <IconButton
+                kind="float-danger"
+                label={`Take ${name} off this page`}
+                onClick={() => {
+                  frame.onRemove?.(name);
+                }}
+                icon={IconTrash}
+              />
+            ) : null}
+          </Box>
+          {frame.sizes.length > 1 ? (
+            <Box className={pick(classes, 'steps')}>
+              <IconButton
+                kind="float"
+                label={`Make ${name} smaller`}
+                disabled={!smaller}
+                onClick={() => {
+                  if (smaller) frame.onResize(smaller);
+                }}
+                icon={IconMinus}
+              />
+              <Text size="sm" className={pick(classes, 'size')}>
+                {sizeWords(size)}
+              </Text>
+              <IconButton
+                kind="float"
+                label={`Make ${name} bigger`}
+                disabled={!bigger}
+                onClick={() => {
+                  if (bigger) frame.onResize(bigger);
+                }}
+                icon={IconPlus}
+              />
+            </Box>
+          ) : null}
+          <ResizeGrip frame={frame} name={name} />
+        </>
+      ) : null}
+    </>
   );
 }
 
 /**
-The corner of a tile being arranged: drag it out or in and the tile takes
-more or fewer cells, among the shapes its widget allows.
+The picked tile's bottom right corner: three short lines drawn small, inside
+a large corner that takes the drag. Drag it out or in and the tile takes
+more or fewer cells, among the shapes its widget allows. The size steps and
+the plus and minus keys do the same without a pointer.
 */
-export function ResizeCorner({ frame, name }: { frame: Frame; name: string }) {
+function ResizeGrip({ frame, name }: { frame: Frame; name: string }) {
   const { size } = frame.placement;
   const cell = useRef<{ left: number; top: number; width: number; height: number }>(undefined);
   if (frame.sizes.length < 2) return null;
@@ -122,7 +170,7 @@ export function ResizeCorner({ frame, name }: { frame: Frame; name: string }) {
   };
   return (
     <Box
-      className={pick(classes, 'corner')}
+      className={pick(classes, 'grip')}
       role="img"
       aria-label={`Drag to resize ${name}`}
       data-own-drag
@@ -135,7 +183,9 @@ export function ResizeCorner({ frame, name }: { frame: Frame; name: string }) {
         cell.current = undefined;
       }}
     >
-      <Icon of={IconArrowsDiagonal} />
+      <svg viewBox="0 0 12 12" aria-hidden className={pick(classes, 'gripLines')}>
+        <path d="M11 3 3 11M11 6.5 6.5 11M11 10 10 11" />
+      </svg>
     </Box>
   );
 }

@@ -1,21 +1,27 @@
-import { use, useState } from 'react';
-import type { ComponentProps } from 'react';
+import { UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { use, useEffect, useId, useRef, useState } from 'react';
+import type { ComponentProps, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import type { Day } from '@/lib/dates';
 import {
   Button,
-  DayStrip,
+  ConfirmDialog,
   FittedSizeContext,
   Notice,
   Tile,
   TileFrameContext,
   TileGrid,
+  pick,
   tileSpan,
 } from '@/shared/ds';
-import type { DayStripBar, Offer, TileFrame } from '@/shared/ds';
+import type { Offer, TileFrame } from '@/shared/ds';
 import { AddSquare } from './AddSquare';
-import { MoveControls, ResizeCorner } from './ArrangeControls';
+import { TileControls } from './ArrangeControls';
 import { BoardPages } from './BoardPages';
+import { sizeWords, stepSize } from './sizeSteps';
+import type { Picking } from './ArrangeControls';
+import classes from './ArrangeControls.module.css';
+import { isInOtherLayer } from './arrangeKeys';
 import type { BoardLayout } from './boardStore';
 import { FrameContext, framedSubject, subjectOf } from './frame';
 import { offeredOn } from './offers';
@@ -23,7 +29,7 @@ import { useNotices } from './useNotices';
 import type { BoardSubject, Frame, TileBox } from './frame';
 import { fitOffers } from './fitOffers';
 import { useRegistry } from './registry';
-import { hoursOn, isOn, scheduleWords, shownAt } from './schedule';
+import { isOn, scheduleWords, shownAt } from './schedule';
 import { ScheduleDialog } from './ScheduleDialog';
 import { TileNames } from './TileNames';
 import { TileEditor } from './TileEditor';
@@ -44,8 +50,8 @@ interface BoardProperties {
   */
   fits?: boolean;
   /**
-  A parent is arranging: tiles show their handle and resize corner over
-  themselves and can be dragged. Nothing on the board moves to make room.
+  A parent is arranging: a tap picks a tile and shows its controls in its
+  corners, and tiles can be dragged. Nothing on the board moves to make room.
   */
   isArranging?: boolean;
   /**
@@ -91,6 +97,30 @@ interface BoardProperties {
 type Drag = NonNullable<TileFrame['arranging']>['drag'];
 
 /**
+The keys that move the picked tile one place earlier or later, and those
+that make it one size smaller or bigger.
+*/
+const MOVES = new Map<string, -1 | 1>([
+  ['ArrowLeft', -1],
+  ['ArrowUp', -1],
+  ['ArrowRight', 1],
+  ['ArrowDown', 1],
+]);
+const STEPS = new Map<string, -1 | 1>([
+  ['+', 1],
+  ['=', 1],
+  ['-', -1],
+  ['_', -1],
+]);
+
+/**
+Where a tile is, for a screen reader: "place 2 of 5".
+*/
+function placeWords(at: number, count: number): string {
+  return `place ${at + 1} of ${count}`;
+}
+
+/**
 One tile's place on the board. A tile whose choice has gone (the goal was
 removed) is left off. The first Tile the widget draws takes the place's
 shape and, while arranging, its controls.
@@ -99,12 +129,14 @@ function Slot({
   widget,
   frame,
   drag,
+  picking,
   today,
   minutes,
 }: {
   widget: Widget;
   frame: Frame;
   drag: Drag;
+  picking: Picking;
   today: Day;
   minutes: number;
 }) {
@@ -141,8 +173,7 @@ function Slot({
     ...(frame.isArranging && {
       arranging: {
         drag,
-        controls: (name) => <MoveControls frame={frame} name={name} />,
-        corner: (name) => <ResizeCorner frame={frame} name={name} />,
+        controls: (name) => <TileControls frame={frame} name={name} picking={picking} />,
       },
     }),
   };
@@ -224,27 +255,31 @@ export function Board({
   isParentsBoard = false,
 }: BoardProperties) {
   const registry = useRegistry();
-  const { dragOf, grabOf } = useTileDrag(layout);
   const { items } = layout;
+  const [pickedId, setPickedId] = useState<string>();
+  // What was last done, said to a screen reader.
+  const [said, setSaid] = useState('');
+  // The tile whose press takes the focus back once the board has moved it.
+  const focusOn = useRef<string>(undefined);
+  const hintId = useId();
+  // Only while arranging, and only a tile that is still there, is picked.
+  const picked = isArranging ? items.find((placement) => placement.id === pickedId) : undefined;
+  const { dragOf, wasDragged } = useTileDrag(layout, {
+    pickedId: picked?.id,
+    onDrop: (id) => {
+      setPickedId(id);
+      focusOn.current = id;
+    },
+  });
   const now = useNow();
   // What is on right now. Arranging keeps every tile, so an off one cannot get lost.
   const shown = shownAt(items, now.today, now.minutes, isArranging);
-  const bars = items
-    .filter((placement) => placement.schedule && registry.widget(placement.widget))
-    .map((placement): DayStripBar => {
-      const widget = registry.widget(placement.widget);
-      return {
-        id: placement.id,
-        label: widget?.name ?? placement.id,
-        ...(widget?.tone && { tone: widget.tone }),
-        runs: placement.schedule ? hoursOn(placement.schedule, now.today) : [],
-      };
-    });
   const [editing, setEditing] = useState<{
     id: string;
     box?: TileBox;
     isOnlyTimes?: boolean;
   }>();
+  const [removing, setRemoving] = useState<{ id: string; name: string }>();
   const [isPicking, setIsPicking] = useState(false);
   const about = subjectOf(subject, personId);
   const framed = framedSubject(about);
@@ -259,6 +294,89 @@ export function Board({
   // answered for this board, no tile is mounted and nothing is added.
   const isHeld = !registry.isWidgetsKnown || !layout.isAnswered;
   const canAdd = !isHeld && layout.canArrange && !isFixed && !layout.isFollowing && hasRoom;
+
+  // Escape puts the picked tile down, and a tap on bare background does too.
+  // Escape with nothing picked is the arrange pill's: it leaves arranging.
+  useEffect(() => {
+    if (!picked) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isInOtherLayer(event.target)) return;
+      event.preventDefault();
+      setPickedId(undefined);
+      setSaid('Put down');
+    };
+    const onTap = (event: MouseEvent) => {
+      // The tap a browser sends on letting go of a drag is not a tap on the background.
+      if (wasDragged()) return;
+      const { target } = event;
+      const isBare =
+        target instanceof Element &&
+        target.isConnected &&
+        !target.closest('[data-placement], [data-arrange-keep]') &&
+        !isInOtherLayer(target);
+      if (isBare) setPickedId(undefined);
+    };
+    // Caught on the way down, so the pill's Escape (leave arranging) never sees it.
+    document.addEventListener('keydown', onKey, { capture: true });
+    document.addEventListener('click', onTap);
+    return () => {
+      document.removeEventListener('keydown', onKey, { capture: true });
+      document.removeEventListener('click', onTap);
+    };
+  }, [picked, wasDragged]);
+
+  // A tile the keys moved keeps the focus on its press, wherever it went.
+  useEffect(() => {
+    const id = focusOn.current;
+    if (id === undefined) return;
+    focusOn.current = undefined;
+    document
+      .querySelector<HTMLElement>(`[data-placement="${CSS.escape(id)}"] [data-pick]`)
+      ?.focus();
+  });
+
+  const pickingOf = (placement: Placement, frame: Frame): Picking => ({
+    isPicked: picked?.id === placement.id,
+    hintId,
+    onPick: (name) => {
+      if (wasDragged()) return;
+      if (picked?.id === placement.id) {
+        setPickedId(undefined);
+        setSaid(`${name} put down`);
+        return;
+      }
+      setPickedId(placement.id);
+      const at = items.indexOf(placement);
+      setSaid(`${name} picked, ${placeWords(at, items.length)}, ${sizeWords(placement.size)}`);
+    },
+    onKey: (event: KeyboardEvent<HTMLButtonElement>, name) => {
+      if (picked?.id !== placement.id) return;
+      const way = MOVES.get(event.key);
+      const step = STEPS.get(event.key);
+      const at = items.indexOf(placement);
+      if (way !== undefined) {
+        event.preventDefault();
+        const move = way < 0 ? frame.onBack : frame.onForward;
+        if (!move) {
+          setSaid(`${name} is already ${placeWords(at, items.length)}`);
+          return;
+        }
+        move();
+        focusOn.current = placement.id;
+        setSaid(`${name} moved to ${placeWords(at + way, items.length)}`);
+        return;
+      }
+      if (step === undefined) return;
+      event.preventDefault();
+      const next = stepSize(frame.sizes, placement.size, step);
+      if (!next) {
+        setSaid(`${name} is ${sizeWords(placement.size)}, as far as it goes`);
+        return;
+      }
+      frame.onResize(next);
+      setSaid(`${name} is ${sizeWords(next)}`);
+    },
+  });
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
     const after = items[index + 1];
@@ -295,11 +413,10 @@ export function Board({
               });
             },
           }),
-      onGrab: grabOf(placement.id),
       ...(!layout.isFollowing &&
         !layout.isKept(placement.id) && {
-          onRemove: () => {
-            layout.remove(placement.id);
+          onRemove: (name: string) => {
+            setRemoving({ id: placement.id, name });
           },
         }),
     };
@@ -311,11 +428,22 @@ export function Board({
 
   const hidden = items.flatMap((placement) => registry.waiting.get(placement.widget) ?? []);
   const isAllWaiting = items.length > 0 && items.every((each) => registry.waiting.has(each.widget));
+  // With a tile picked, the free place at the end of the board is a slot a tap moves it to.
+  const isLast = picked !== undefined && items.at(-1)?.id === picked.id;
 
   return (
     <>
       {isAllWaiting ? <NothingConnected names={hidden} /> : null}
-      {isArranging && bars.length > 0 ? <DayStrip bars={bars} now={now.minutes} /> : null}
+      {isArranging ? (
+        <>
+          <VisuallyHidden id={hintId}>
+            Arrow keys move it, plus and minus change its size, Escape puts it down.
+          </VisuallyHidden>
+          <VisuallyHidden role="status" aria-live="polite">
+            {said}
+          </VisuallyHidden>
+        </>
+      ) : null}
       <TileGrid
         fits={fits}
         isArranging={isArranging}
@@ -361,18 +489,42 @@ export function Board({
           }
           const index = items.indexOf(placement);
           const widget = registry.widget(placement.widget);
+          if (!widget) return null;
+          const frame = frameOf(placement, index, widget);
+          const drag = dragOf(placement.id);
           // A tile from a module that is switched off is skipped, and kept in the layout.
-          return widget ? (
+          return (
             <Slot
               key={placement.id}
               widget={widget}
-              frame={frameOf(placement, index, widget)}
-              drag={dragOf(placement.id)}
+              frame={frame}
+              drag={{
+                ...drag,
+                ...(picked?.id === placement.id && { 'data-picked': true }),
+                ...(picked && picked.id !== placement.id && { 'data-resting': true }),
+              }}
+              picking={pickingOf(placement, frame)}
               today={now.today}
               minutes={now.minutes}
             />
-          ) : null;
+          );
         })}
+        {picked && !isLast ? (
+          <UnstyledButton
+            className={pick(classes, 'slot')}
+            aria-label="Move here"
+            data-arrange-keep
+            __vars={{
+              '--tile-cols': String(tileSpan(picked.size).cols),
+              '--tile-rows': String(tileSpan(picked.size).rows),
+            }}
+            onClick={() => {
+              layout.moveBefore(picked.id, undefined);
+              focusOn.current = picked.id;
+              setSaid(`Moved to place ${items.length} of ${items.length}`);
+            }}
+          />
+        ) : null}
         {canAdd && layout.grid ? (
           <AddSquare
             onOpen={() => {
@@ -381,6 +533,7 @@ export function Board({
           />
         ) : null}
       </TileGrid>
+      {isArranging ? <div className={pick(classes, 'room')} aria-hidden /> : null}
       {canAdd ? (
         <TilePicker
           isOpen={isPicking}
@@ -394,6 +547,23 @@ export function Board({
           {...(suggests && { suggests })}
         />
       ) : null}
+      <ConfirmDialog
+        opened={isArranging && removing !== undefined}
+        title={`Take ${removing?.name ?? 'this tile'} off this page?`}
+        confirmLabel="Take it off"
+        kind="danger"
+        onClose={() => {
+          setRemoving(undefined);
+        }}
+        onConfirm={() => {
+          if (removing) layout.remove(removing.id);
+          setRemoving(undefined);
+          setPickedId(undefined);
+          setSaid('Taken off this page');
+        }}
+      >
+        Its settings go with it.
+      </ConfirmDialog>
       {isArranging && edited && editedWidget ? (
         <TileNames items={items} widgets={registry.widget}>
           {(tiles) =>

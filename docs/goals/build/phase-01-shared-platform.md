@@ -357,7 +357,7 @@ Edge cases: a template whose tiles name a widget from a module that is off draws
 | A module publishes by giving `metrics?: MetricSource` on its manifest: `{ queryKey, read: () => Promise<readonly Metric[]> }`, a query key under its own id and a `read` that asks its server | `web/src/shared/board/metric.ts`, `module.ts` |
 | `Registry.metrics` is the list of sources; `useFollowable(isWanted)` fetches every source with `useQueries` the first time something asks, and `useFollowed(id)` finds one number | `registry.ts`, `useFollowed.ts` |
 | Who is sent a number is the server's answer. `Metric.isParentsOnly` and `Frame.isParentsBoard` are gone; a tile linked to a number its reader is not sent shows what was typed in | `useFollowed.ts`, `frame.ts`, `docs/widgets.md` "Linking a tile to data" |
-| The catalogue says only whether a module publishes (`hasMetrics`), because which numbers is per reader | `catalogue.ts`, `docs/catalogue.json` |
+| The catalog says only whether a module publishes (`hasMetrics`), because which numbers is per reader | `catalogue.ts`, `docs/catalogue.json` |
 | Money publishes each budget category its reader is sent, from `GET /money/budget` | `web/src/modules/money/metrics.ts` |
 
 So there is no `useMetrics` hook, no `MetricsHost`, no `publishes` list, and nothing in `registry.ts`, `module.ts`, `RegistryProvider.tsx` or `catalogue.ts` for this step to change. What is left is that `Metric` still extends a goal type.

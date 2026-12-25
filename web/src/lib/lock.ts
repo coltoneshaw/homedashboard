@@ -21,7 +21,11 @@ whoever was asked walked away.
 */
 type AskForPin = () => Promise<Finish | undefined>;
 
-type Passed<Value> = { isOpen: true; value: Value } | { isOpen: false };
+/**
+`isAsked` is false when no pad could be put up at all, and true when one was and was closed without
+a PIN: the second is a person's own choice, and says nothing.
+*/
+type Passed<Value> = { isOpen: true; value: Value } | { isOpen: false; isAsked: boolean };
 
 const lock = {
   isHeld: false,
@@ -68,7 +72,7 @@ async function takeTurn<Value>(
 ): Promise<Passed<Value>> {
   await before;
   const finish = await ask();
-  if (!finish) return { isOpen: false };
+  if (!finish) return { isOpen: false, isAsked: true };
   try {
     return { isOpen: true, value: await run() };
   } finally {
@@ -90,7 +94,7 @@ export function throughLock<Value>(run: () => Promise<Value>): Promise<Passed<Va
         "A change on a locked screen needs a parent's PIN and no shell holds the PIN pad.",
       );
     }
-    return Promise.resolve({ isOpen: false });
+    return Promise.resolve({ isOpen: false, isAsked: false });
   }
   const turn = takeTurn(lock.turn, ask, run);
   lock.turn = over(turn);
