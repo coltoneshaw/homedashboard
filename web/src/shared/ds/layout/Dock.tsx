@@ -580,7 +580,7 @@ export function Dock({
               </Popover.Dropdown>
             </Popover>
           )}
-          {hasFolded(DOCK_STEPS.voiceInMore) || !hasVoice ? null : (
+          {!hasVoice || hasFolded(DOCK_STEPS.voiceInMore) ? null : (
             <Group ref={voiceReference} gap="xs" wrap="nowrap">
               {talk}
               {read}

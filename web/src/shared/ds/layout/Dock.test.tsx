@@ -633,6 +633,10 @@ describe('Dock and boards a parent made', () => {
   });
 });
 
+const isAfter = (first: Element, second: Element) =>
+  // eslint-disable-next-line no-bitwise -- compareDocumentPosition answers in bit flags
+  (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
 describe('Dock voice buttons and More', () => {
   it('draws Talk to me and Read to me only when the screen gives them something to do', () => {
     renderUi(
@@ -676,11 +680,9 @@ describe('Dock voice buttons and More', () => {
     const read = screen.getByRole('button', { name: 'Read to me' });
     const lastTab = screen.getByRole('link', { name: /Chores/ });
     const face = screen.getByRole('button', { name: family[0]?.name ?? '' });
-    const follows = (first: Element, second: Element) =>
-      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    expect(follows(lastTab, talk)).toBe(true);
-    expect(follows(talk, read)).toBe(true);
-    expect(follows(read, face)).toBe(true);
+    expect(isAfter(lastTab, talk)).toBe(true);
+    expect(isAfter(talk, read)).toBe(true);
+    expect(isAfter(read, face)).toBe(true);
   });
 
   it('puts More after the last tab and before the faces', () => {
