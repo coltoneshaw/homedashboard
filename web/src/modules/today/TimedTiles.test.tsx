@@ -107,7 +107,7 @@ describe('TomorrowsPlan', () => {
     expect(screen.getByText('All day')).toBeVisible();
     expect(screen.getByText('8:00 AM')).toBeVisible();
     expect(screen.getByText('3:30 PM')).toBeVisible();
-    expect(screen.getByText('+ 2 more')).toBeVisible();
+    expect(screen.getByText('And 2 more')).toBeVisible();
   });
 
   it('shows only whole rows at 2x1 and adds the hidden ones to the count', async () => {
@@ -127,7 +127,7 @@ describe('TomorrowsPlan', () => {
     renderUi(<TomorrowsPlan size="2x1" />);
     expect(await screen.findByText('Three')).toBeVisible();
     expect(screen.queryByText('Four')).toBeNull();
-    expect(screen.getByText('+ 3 more')).toBeVisible();
+    expect(screen.getByText('And 3 more')).toBeVisible();
   });
 
   it('says nothing is planned', async () => {
