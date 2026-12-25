@@ -241,9 +241,10 @@ export function BudgetUsedPreview() {
   );
 }
 export function FlowPreview() {
+  const size = useSize();
   return (
     <Sampled>
-      <FlowTile />
+      <FlowTile settings={undefined} size={size} />
     </Sampled>
   );
 }
