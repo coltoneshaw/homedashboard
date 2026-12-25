@@ -1,0 +1,15 @@
+.art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+
+/* The drawing's main shapes: the text color of whatever it sits on, at 8%. */
+.rim {
+  fill: color-mix(in srgb, currentcolor 8%, transparent);
+}
+
+/* The plate's well and a pot's lid: a step lighter than the rim, so the shapes read apart. */
+.well {
+  fill: color-mix(in srgb, currentcolor 4%, transparent);
+}
