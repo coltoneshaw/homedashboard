@@ -148,8 +148,8 @@ function Slot({
   // A tile that can be repeated is named by the board, not by what it shows.
   const isChoosing = widget.isDrawnWhileChoosing && choices.length === 0;
   if (
-    !widget.isRepeatable &&
     !isChoosing &&
+    !widget.isRepeatable &&
     choices.every((choice) => choice.id !== frame.placement.id)
   )
     return null;
