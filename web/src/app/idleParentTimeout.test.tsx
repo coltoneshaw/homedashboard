@@ -165,6 +165,10 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
       });
       expect(screen.queryByText('Could not load the screens')).toBeNull();
       expect(screen.queryByText('The server cannot be reached.')).toBeNull();
+      // The photos do not lift while the parent is still being signed out under them.
+      if (document.querySelector('section[aria-label="Idle wall"]') === null) {
+        expect(server.isParent).toBe(false);
+      }
     }
     expect(server.isParent).toBe(false);
   });
