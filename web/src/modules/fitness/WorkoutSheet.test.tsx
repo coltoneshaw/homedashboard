@@ -15,7 +15,7 @@ const lift: FitnessWorkoutDetail = {
     kind: 'lift',
     title: 'Workout A',
     liftCount: 2,
-    tenthPoundsLifted: 102_500,
+    tenthsLifted: 102_500,
     note: '',
     isFromStrava: false,
     countsTowardPlan: false,
@@ -23,12 +23,12 @@ const lift: FitnessWorkoutDetail = {
   },
   splits: [],
   lifts: [
-    { name: 'Squat', sets: Array.from({ length: 5 }, () => ({ reps: 5, tenthPounds: 2450 })) },
+    { name: 'Squat', sets: Array.from({ length: 5 }, () => ({ reps: 5, tenths: 2450 })) },
     {
       name: 'Plank',
       sets: [
-        { seconds: 60, tenthPounds: 0 },
-        { seconds: 45, tenthPounds: 0 },
+        { seconds: 60, tenths: 0 },
+        { seconds: 45, tenths: 0 },
       ],
     },
   ],

@@ -109,8 +109,8 @@ function LiftBody({ detail }: { detail: FitnessWorkoutDetail }) {
           </Stack>
         );
       })}
-      {workout.tenthPoundsLifted === undefined || workout.tenthPoundsLifted === 0 ? null : (
-        <Text tone="quiet">{poundsText(workout.tenthPoundsLifted)} lb lifted</Text>
+      {workout.tenthsLifted === undefined || workout.tenthsLifted === 0 ? null : (
+        <Text tone="quiet">{poundsText(workout.tenthsLifted)} lb lifted</Text>
       )}
     </Stack>
   );

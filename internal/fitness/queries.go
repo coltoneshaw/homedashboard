@@ -131,9 +131,9 @@ type lift struct {
 	Sets []set
 }
 
-// set is one set: reps at a weight in tenths of a pound, or for a timed set
+// set is one set: reps at a weight in tenths of the unit, or for a timed set
 // the seconds held (Reps is then 0).
-type set struct{ Reps, Seconds, TenthLb int }
+type set struct{ Reps, Seconds, Tenths int }
 
 // createWorkout keeps a workout, its splits and its sets together, and
 // returns it as a list reads it. ErrReferenced when the person is gone.
@@ -189,7 +189,7 @@ func keepContents(ctx context.Context, q store.Querier, id int64, n newWorkout) 
 		for j, s := range l.Sets {
 			if err := store.Exec(ctx, q, "keep fitness set", `
 				INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb)
-				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7)`, id, i+1, l.Name, j+1, s.Reps, s.Seconds, s.TenthLb); err != nil {
+				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7)`, id, i+1, l.Name, j+1, s.Reps, s.Seconds, s.Tenths); err != nil {
 				return err
 			}
 		}
@@ -254,12 +254,12 @@ type setRow struct {
 	Name    string
 	Reps    *int
 	Seconds *int
-	TenthLb int
+	Tenths  int
 }
 
 func scanSetRow(row store.Row) (setRow, error) {
 	var s setRow
-	err := row.Scan(&s.Order, &s.Name, &s.Reps, &s.Seconds, &s.TenthLb)
+	err := row.Scan(&s.Order, &s.Name, &s.Reps, &s.Seconds, &s.Tenths)
 	return s, err
 }
 
@@ -278,7 +278,7 @@ func listLifts(ctx context.Context, q store.Querier, id int64) ([]lift, error) {
 			out = append(out, lift{Name: r.Name})
 			last = r.Order
 		}
-		out[len(out)-1].Sets = append(out[len(out)-1].Sets, set{Reps: deref(r.Reps), Seconds: deref(r.Seconds), TenthLb: r.TenthLb})
+		out[len(out)-1].Sets = append(out[len(out)-1].Sets, set{Reps: deref(r.Reps), Seconds: deref(r.Seconds), Tenths: r.Tenths})
 	}
 	return out, nil
 }

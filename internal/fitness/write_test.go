@@ -89,7 +89,7 @@ func TestAWorkoutIsRefusedWithItsSentence(t *testing.T) {
 		{"a lift with no exercise", bad(func(in *wire.FitnessWorkoutInput) { in.Lifts = nil }), "A lift needs at least one exercise."},
 		{"an exercise named only in control characters", bad(func(in *wire.FitnessWorkoutInput) { in.Lifts[0].Name = "\u202e\u200b\t" }), "An exercise needs a name."},
 		{"an exercise twice, once with a bidi mark", bad(func(in *wire.FitnessWorkoutInput) {
-			in.Lifts = append(in.Lifts, wire.FitnessLift{Name: "squat\u202e", Sets: []wire.FitnessSet{{Reps: 5, TenthPound: 100}}})
+			in.Lifts = append(in.Lifts, wire.FitnessLift{Name: "squat\u202e", Sets: []wire.FitnessSet{{Reps: 5, Tenths: 100}}})
 		}), "An exercise is listed twice."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -141,19 +141,19 @@ func TestAWorkoutIsKeptCleanAndReadBackWhole(t *testing.T) {
 	}
 
 	lifted := logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(2), Kind: "lift", Lifts: []wire.FitnessLift{
-		{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, TenthPound: 2250}, {Reps: 5, TenthPound: 2300}}},
-		{Name: "Bench press", Sets: []wire.FitnessSet{{Reps: 8, TenthPound: 0}}},
+		{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, Tenths: 2250}, {Reps: 5, Tenths: 2300}}},
+		{Name: "Bench press", Sets: []wire.FitnessSet{{Reps: 8, Tenths: 0}}},
 	}})
 	got = apitest.Decode[wire.FitnessWorkoutDetail](t, apitest.Do(t, parent, http.MethodGet, base+"/workouts/"+itoa(lifted.Workout.ID), nil))
-	if len(got.Lifts) != 2 || got.Lifts[0].Name != "Squat" || got.Lifts[0].Sets[1].TenthPound != 2300 || got.Lifts[1].Sets[0].Reps != 8 || len(got.Splits) != 0 {
+	if len(got.Lifts) != 2 || got.Lifts[0].Name != "Squat" || got.Lifts[0].Sets[1].Tenths != 2300 || got.Lifts[1].Sets[0].Reps != 8 || len(got.Splits) != 0 {
 		t.Errorf("lift read back %+v", got)
 	}
-	if lifted.Workout.TenthPoundsLifted == nil || *lifted.Workout.TenthPoundsLifted != 5*2250+5*2300 {
-		t.Errorf("lifted %v", lifted.Workout.TenthPoundsLifted)
+	if lifted.Workout.TenthsLifted == nil || *lifted.Workout.TenthsLifted != 5*2250+5*2300 {
+		t.Errorf("lifted %v", lifted.Workout.TenthsLifted)
 	}
 
 	strength := apitest.Decode[wire.FitnessStrengthList](t, apitest.Do(t, parent, http.MethodGet, base+"/strength", nil))
-	if len(strength.Lifts) != 2 || strength.Lifts[0].Lift != "Bench press" || strength.Lifts[1].BestTenthPound != 2300 || strength.Lifts[1].LastTenthPound != 2300 {
+	if len(strength.Lifts) != 2 || strength.Lifts[0].Lift != "Bench press" || strength.Lifts[1].BestTenths != 2300 || strength.Lifts[1].LastTenths != 2300 {
 		t.Errorf("strength %+v", strength.Lifts)
 	}
 }

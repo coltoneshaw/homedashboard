@@ -15,9 +15,7 @@ A set as words: "5 reps at 245 lb", "60 s, body weight", "0 reps".
 export function setWords(set: FitnessSet): string {
   const done =
     set.seconds === undefined ? `${String(set.reps ?? 0)} reps` : `${String(set.seconds)} s`;
-  return set.tenthPounds === 0
-    ? `${done}, body weight`
-    : `${done} at ${poundsText(set.tenthPounds)} lb`;
+  return set.tenths === 0 ? `${done}, body weight` : `${done} at ${poundsText(set.tenths)} lb`;
 }
 
 /**
@@ -28,14 +26,11 @@ export function liftSummary(lift: FitnessLift): string | undefined {
   if (!first) return undefined;
   const isSame = rest.every(
     (set) =>
-      set.reps === first.reps &&
-      set.seconds === first.seconds &&
-      set.tenthPounds === first.tenthPounds,
+      set.reps === first.reps && set.seconds === first.seconds && set.tenths === first.tenths,
   );
   if (!isSame) return undefined;
   const each = first.seconds === undefined ? String(first.reps ?? 0) : `${String(first.seconds)} s`;
-  const weight =
-    first.tenthPounds === 0 ? ', body weight' : ` at ${poundsText(first.tenthPounds)} lb`;
+  const weight = first.tenths === 0 ? ', body weight' : ` at ${poundsText(first.tenths)} lb`;
   return `${String(lift.sets.length)} x ${each}${weight}`;
 }
 

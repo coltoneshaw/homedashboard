@@ -10,7 +10,7 @@ import (
 func fivesAt(weight int, reps ...int) []set {
 	out := make([]set, 0, len(reps))
 	for _, r := range reps {
-		out = append(out, set{Reps: r, TenthLb: weight})
+		out = append(out, set{Reps: r, Tenths: weight})
 	}
 	return out
 }
@@ -19,7 +19,7 @@ func fivesAt(weight int, reps ...int) []set {
 // more. It is the one rule the next weight and the strength answer share.
 func TestDoneAsPlanned(t *testing.T) {
 	t.Parallel()
-	squat := regularLift{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 2250, StepLb: 50}
+	squat := regularLift{Exercise: "Squat", Sets: 5, Reps: 5, Tenths: 2250, StepTenths: 50}
 	plank := regularLift{Exercise: "Plank", Sets: 3, Seconds: 60}
 	for _, tc := range []struct {
 		name    string
@@ -53,10 +53,10 @@ func TestDoneAsPlanned(t *testing.T) {
 // ever taken off.
 func TestNextWeight(t *testing.T) {
 	t.Parallel()
-	squat := &regularLift{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 2250, StepLb: 50}
-	deadlift := &regularLift{Exercise: "Deadlift", Sets: 1, Reps: 5, TenthLb: 3050, StepLb: 100}
-	body := &regularLift{Exercise: "Pull-up", Sets: 3, Reps: 8, TenthLb: 0, StepLb: 0}
-	heavy := &regularLift{Exercise: "Squat", Sets: 1, Reps: 1, TenthLb: 29900, StepLb: 500}
+	squat := &regularLift{Exercise: "Squat", Sets: 5, Reps: 5, Tenths: 2250, StepTenths: 50}
+	deadlift := &regularLift{Exercise: "Deadlift", Sets: 1, Reps: 5, Tenths: 3050, StepTenths: 100}
+	body := &regularLift{Exercise: "Pull-up", Sets: 3, Reps: 8, Tenths: 0, StepTenths: 0}
+	heavy := &regularLift{Exercise: "Squat", Sets: 1, Reps: 1, Tenths: 29900, StepTenths: 500}
 	last := func(sets []set) *liftSession { return &liftSession{Day: dates.MustParse("2026-12-10"), Sets: sets} }
 	for _, tc := range []struct {
 		name   string
@@ -76,7 +76,7 @@ func TestNextWeight(t *testing.T) {
 		{"a 315 lb deadlift steps to 325", deadlift, last(fivesAt(3150, 5)), 3250, true},
 		{"body weight with no step stays", body, last(fivesAt(0, 8, 8, 8)), 0, true},
 		{"not planned repeats the weight used", nil, last(fivesAt(1550, 5, 5)), 1550, false},
-		{"the heaviest set is the weight used", squat, last([]set{{Reps: 5, TenthLb: 2200}, {Reps: 5, TenthLb: 2250}, {Reps: 5, TenthLb: 2250}, {Reps: 5, TenthLb: 2250}, {Reps: 5, TenthLb: 2250}}), 2300, true},
+		{"the heaviest set is the weight used", squat, last([]set{{Reps: 5, Tenths: 2200}, {Reps: 5, Tenths: 2250}, {Reps: 5, Tenths: 2250}, {Reps: 5, Tenths: 2250}, {Reps: 5, Tenths: 2250}}), 2300, true},
 		{"never past the heaviest a set holds", heavy, last(fivesAt(29900, 1)), 30000, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -89,13 +89,13 @@ func TestNextWeight(t *testing.T) {
 	}
 }
 
-func TestTheLastSessionAndTheRecentFive(t *testing.T) {
+func TestTheLastSessionAndTheRecentEight(t *testing.T) {
 	t.Parallel()
 	sessions := make([]liftSession, 0, 7)
-	for i := range 7 {
+	for i := range 10 {
 		sessions = append(sessions, liftSession{Day: dates.MustParse("2026-12-01").AddDays(i * 2), Sets: fivesAt(2000+i*50, 5)})
 	}
-	if last := lastSession(sessions); last == nil || last.Day.String() != "2026-12-13" {
+	if last := lastSession(sessions); last == nil || last.Day.String() != "2026-12-19" {
 		t.Errorf("last %+v", last)
 	}
 	if last := lastSession(nil); last != nil {
@@ -106,7 +106,9 @@ func TestTheLastSessionAndTheRecentFive(t *testing.T) {
 	for _, r := range recent {
 		days = append(days, r.Day)
 	}
-	if !slices.Equal(days, []string{"2026-12-05", "2026-12-07", "2026-12-09", "2026-12-11", "2026-12-13"}) || recent[4].TenthPound != 2300 {
+	if !slices.Equal(days, []string{
+		"2026-12-05", "2026-12-07", "2026-12-09", "2026-12-11", "2026-12-13", "2026-12-15", "2026-12-17", "2026-12-19",
+	}) || recent[7].Tenths != 2450 {
 		t.Errorf("recent %+v", recent)
 	}
 	if got := recentOf(sessions[:2]); len(got) != 2 {
@@ -120,14 +122,14 @@ func TestTheLastSessionAndTheRecentFive(t *testing.T) {
 func TestPlannedLiftAndStep(t *testing.T) {
 	t.Parallel()
 	regulars := []regular{
-		{PersonID: 1, Lifts: []regularLift{{Exercise: "Squat", StepLb: 25}}},
-		{PersonID: 2, Lifts: []regularLift{{Exercise: "SQUAT", StepLb: 75}}},
-		{PersonID: 1, Lifts: []regularLift{{Exercise: "Squat", StepLb: 99}, {Exercise: "Deadlift", StepLb: 100}}},
+		{PersonID: 1, Lifts: []regularLift{{Exercise: "Squat", StepTenths: 25}}},
+		{PersonID: 2, Lifts: []regularLift{{Exercise: "SQUAT", StepTenths: 75}}},
+		{PersonID: 1, Lifts: []regularLift{{Exercise: "Squat", StepTenths: 99}, {Exercise: "Deadlift", StepTenths: 100}}},
 	}
-	if got := plannedLift(regulars, 1, "squat"); got == nil || got.StepLb != 25 {
+	if got := plannedLift(regulars, 1, "squat"); got == nil || got.StepTenths != 25 {
 		t.Errorf("person 1's squat %+v, want the first regular's", got)
 	}
-	if got := plannedLift(regulars, 2, "Squat"); got == nil || got.StepLb != 75 {
+	if got := plannedLift(regulars, 2, "Squat"); got == nil || got.StepTenths != 75 {
 		t.Errorf("person 2's squat %+v", got)
 	}
 	if got := plannedLift(regulars, 2, "Deadlift"); got != nil {

@@ -2,6 +2,7 @@ package fitness_test
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,8 +26,8 @@ func decodeNext(t *testing.T, c *apitest.Client, query string) wire.FitnessNext 
 // a deadlift with a 10 lb step, and a timed plank.
 func workoutA(person int64) wire.FitnessRegularInput {
 	return wire.FitnessRegularInput{PersonID: person, Name: "Workout A", Kind: "lift", Lifts: []wire.FitnessRegularLift{
-		{Exercise: "Squat", Sets: 5, Reps: 5, TenthPound: 2250},
-		{Exercise: "Deadlift", Sets: 1, Reps: 5, TenthPound: 3050},
+		{Exercise: "Squat", Sets: 5, Reps: 5, Tenths: 2250},
+		{Exercise: "Deadlift", Sets: 1, Reps: 5, Tenths: 3050},
 		{Exercise: "Plank", Sets: 3, Seconds: 60},
 	}}
 }
@@ -34,7 +35,7 @@ func workoutA(person int64) wire.FitnessRegularInput {
 func sets(n, reps, weight int) []wire.FitnessSet {
 	out := make([]wire.FitnessSet, 0, n)
 	for range n {
-		out = append(out, wire.FitnessSet{Reps: reps, TenthPound: weight})
+		out = append(out, wire.FitnessSet{Reps: reps, Tenths: weight})
 	}
 	return out
 }
@@ -57,8 +58,8 @@ func TestTheNextLiftIsFilledFromThePlan(t *testing.T) {
 	if !got.IsPlanned || got.RegularID == nil || *got.RegularID != a.ID || got.Name != "Workout A" || got.Day != day(2) || got.Last != nil {
 		t.Fatalf("never done: %+v", got)
 	}
-	if len(got.Lifts) != 3 || got.Lifts[0].TenthPound != 2250 || got.Lifts[1].TenthPound != 3050 || got.Lifts[1].StepTenthPound != 100 ||
-		got.Lifts[2].Seconds != 60 || got.Lifts[0].LastTenthPound != nil || got.Lifts[0].IsAsPlanned {
+	if len(got.Lifts) != 3 || got.Lifts[0].Tenths != 2250 || got.Lifts[1].Tenths != 3050 || got.Lifts[1].StepTenths != 100 ||
+		got.Lifts[2].Seconds != 60 || got.Lifts[0].LastTenths != nil || got.Lifts[0].IsAsPlanned {
 		t.Errorf("starting lifts %+v", got.Lifts)
 	}
 
@@ -70,13 +71,13 @@ func TestTheNextLiftIsFilledFromThePlan(t *testing.T) {
 	}})
 	got = decodeNext(t, parent, q)
 	squat, dead, plank := got.Lifts[0], got.Lifts[1], got.Lifts[2]
-	if squat.TenthPound != 2500 || !squat.IsAsPlanned || *squat.LastTenthPound != 2450 || squat.LastDay != day(0) {
+	if squat.Tenths != 2500 || !squat.IsAsPlanned || *squat.LastTenths != 2450 || squat.LastDay != day(0) {
 		t.Errorf("squat after a full session at 245: %+v", squat)
 	}
-	if dead.TenthPound != 3150 || !dead.IsAsPlanned {
+	if dead.Tenths != 3150 || !dead.IsAsPlanned {
 		t.Errorf("deadlift steps by 10 lb: %+v", dead)
 	}
-	if plank.TenthPound != 0 || plank.IsAsPlanned || plank.StepTenthPound != 50 {
+	if plank.Tenths != 0 || plank.IsAsPlanned || plank.StepTenths != 50 {
 		t.Errorf("a plank cut short repeats: %+v", plank)
 	}
 	if got.Last == nil || got.Last.Kind != "lift" {
@@ -87,24 +88,24 @@ func TestTheNextLiftIsFilledFromThePlan(t *testing.T) {
 	// missed rep repeats what was used.
 	logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(1), Kind: "lift", Lifts: []wire.FitnessLift{
 		{Name: "Squat", Sets: sets(5, 5, 2000)},
-		{Name: "Deadlift", Sets: []wire.FitnessSet{{Reps: 3, TenthPound: 3150}}},
+		{Name: "Deadlift", Sets: []wire.FitnessSet{{Reps: 3, Tenths: 3150}}},
 	}})
 	got = decodeNext(t, parent, q)
-	if got.Lifts[0].TenthPound != 2050 || !got.Lifts[0].IsAsPlanned {
+	if got.Lifts[0].Tenths != 2050 || !got.Lifts[0].IsAsPlanned {
 		t.Errorf("a lighter day done in full: %+v", got.Lifts[0])
 	}
-	if got.Lifts[1].TenthPound != 3150 || got.Lifts[1].IsAsPlanned {
+	if got.Lifts[1].Tenths != 3150 || got.Lifts[1].IsAsPlanned {
 		t.Errorf("a missed rep: %+v", got.Lifts[1])
 	}
 
 	// Asked for an earlier day it is the session before that day; a day ahead
 	// is filled from the last session, up to 13 days on, and no further;
 	// sessions of the day itself are not "last".
-	if got := decodeNext(t, parent, q+"&regularId="+itoa(a.ID)+"&day="+day(0)); got.Lifts[0].TenthPound != 2250 || got.Lifts[0].LastTenthPound != nil {
+	if got := decodeNext(t, parent, q+"&regularId="+itoa(a.ID)+"&day="+day(0)); got.Lifts[0].Tenths != 2250 || got.Lifts[0].LastTenths != nil {
 		t.Errorf("the day of the first session: %+v", got.Lifts[0])
 	}
 	for _, ahead := range []int{5, 2 + 13} {
-		if got := decodeNext(t, parent, q+"&regularId="+itoa(a.ID)+"&day="+day(ahead)); got.Day != day(ahead) || got.Lifts[0].LastTenthPound == nil {
+		if got := decodeNext(t, parent, q+"&regularId="+itoa(a.ID)+"&day="+day(ahead)); got.Day != day(ahead) || got.Lifts[0].LastTenths == nil {
 			t.Errorf("%d days on: %+v", ahead-2, got)
 		}
 	}
@@ -210,7 +211,7 @@ func TestWhoSeesTheNextSession(t *testing.T) {
 	}
 }
 
-// The strength answer sends the last five sessions of a lift, oldest first,
+// The strength answer sends the last eight sessions of a lift, oldest first,
 // the next weight and the step.
 func TestStrengthHasRecentNextAndStep(t *testing.T) {
 	t.Parallel()
@@ -218,15 +219,15 @@ func TestStrengthHasRecentNextAndStep(t *testing.T) {
 	parent := env.AsParent(t)
 	alex := env.Person(t, "Alex").ID
 	makeRegular(t, parent, workoutA(alex))
-	for i, w := range []int{2000, 2050, 2100, 2150, 2200, 2250} {
-		logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(i), Kind: "lift", Lifts: []wire.FitnessLift{
+	for i, w := range []int{2000, 2050, 2100, 2150, 2200, 2250, 2300, 2350} {
+		logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(i - 2), Kind: "lift", Lifts: []wire.FitnessLift{
 			{Name: "Squat", Sets: sets(5, 5, w)},
 			{Name: "Curl", Sets: sets(3, 10, 300)},
 		}})
 	}
 	// The last squat session had a short set, so the weight repeats.
 	logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(6), Kind: "lift", Lifts: []wire.FitnessLift{
-		{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, TenthPound: 2300}, {Reps: 3, TenthPound: 2300}}},
+		{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, Tenths: 2300}, {Reps: 3, Tenths: 2300}}},
 	}})
 	resp := apitest.Do(t, parent, http.MethodGet, base+"/strength?personId="+itoa(alex), nil)
 	apitest.WantStatus(t, resp, http.StatusOK)
@@ -238,16 +239,17 @@ func TestStrengthHasRecentNextAndStep(t *testing.T) {
 	days := make([]string, 0, len(squat.Recent))
 	tops := make([]int, 0, len(squat.Recent))
 	for _, r := range squat.Recent {
-		days, tops = append(days, r.Day), append(tops, r.TenthPound)
+		days, tops = append(days, r.Day), append(tops, r.Tenths)
 	}
-	if strings.Join(days, ",") != strings.Join([]string{day(2), day(3), day(4), day(5), day(6)}, ",") || tops[0] != 2100 || tops[4] != 2300 {
+	want := []string{day(-1), day(0), day(1), day(2), day(3), day(4), day(5), day(6)}
+	if strings.Join(days, ",") != strings.Join(want, ",") || tops[0] != 2050 || tops[7] != 2300 {
 		t.Errorf("recent squat %v %v", days, tops)
 	}
-	if squat.NextTenthPound != 2300 || squat.StepTenthPound != 50 {
-		t.Errorf("squat next %d step %d, want the short set repeated and 5 lb", squat.NextTenthPound, squat.StepTenthPound)
+	if squat.NextTenths != 2300 || squat.StepTenths != 50 {
+		t.Errorf("squat next %d step %d, want the short set repeated and 5 lb", squat.NextTenths, squat.StepTenths)
 	}
 	// A lift no regular plans repeats the weight used, with the default step.
-	if curl := by["Curl"]; curl.NextTenthPound != 300 || curl.StepTenthPound != 50 || len(curl.Recent) != 5 {
+	if curl := by["Curl"]; curl.NextTenths != 300 || curl.StepTenths != 50 || len(curl.Recent) != 8 {
 		t.Errorf("curl %+v", curl)
 	}
 	// The same answer for a hidden person is nothing, and a lift with no
@@ -272,7 +274,7 @@ func TestWhatAnEnteredSessionWouldMean(t *testing.T) {
 	a := makeRegular(t, parent, workoutA(alex))
 	entered := []wire.FitnessLift{
 		{Name: "Squat", Sets: sets(5, 5, 2500)},
-		{Name: "Deadlift", Sets: []wire.FitnessSet{{Reps: 3, TenthPound: 3150}}},
+		{Name: "Deadlift", Sets: []wire.FitnessSet{{Reps: 3, Tenths: 3150}}},
 		{Name: " plank ", Sets: []wire.FitnessSet{{Seconds: 60}, {Seconds: 60}, {Seconds: 90}}},
 		{Name: "Curl", Sets: sets(3, 10, 300)},
 	}
@@ -281,13 +283,13 @@ func TestWhatAnEnteredSessionWouldMean(t *testing.T) {
 		apitest.WantStatus(t, resp, http.StatusOK)
 		got := apitest.Decode[wire.FitnessNextAfter](t, resp).Lifts
 		want := []wire.FitnessNextAfterLift{
-			{Exercise: "Squat", IsAsPlanned: true, NextTenthPound: 2550},
-			{Exercise: "Deadlift", IsAsPlanned: false, NextTenthPound: 3150},
-			{Exercise: "plank", IsAsPlanned: true, NextTenthPound: 50},
-			{Exercise: "Curl", IsAsPlanned: false, NextTenthPound: 300},
+			{Exercise: "Squat", IsAsPlanned: true, NextTenths: 2550},
+			{Exercise: "Deadlift", IsAsPlanned: false, NextTenths: 3150},
+			{Exercise: "plank", IsAsPlanned: true, NextTenths: 50},
+			{Exercise: "Curl", IsAsPlanned: false, NextTenths: 300},
 		}
 		if name == "against the one asked for" {
-			want[3] = wire.FitnessNextAfterLift{Exercise: "Curl", NextTenthPound: 300}
+			want[3] = wire.FitnessNextAfterLift{Exercise: "Curl", NextTenths: 300}
 		}
 		if len(got) != len(want) {
 			t.Fatalf("%s: %+v", name, got)
@@ -301,7 +303,7 @@ func TestWhatAnEnteredSessionWouldMean(t *testing.T) {
 	// It is the same answer the next session gives once the session is logged.
 	logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(0), Kind: "lift", Lifts: entered[:2]})
 	next := decodeNext(t, parent, "personId="+itoa(alex)+"&kind=lift&regularId="+itoa(a.ID))
-	if next.Lifts[0].TenthPound != 2550 || next.Lifts[1].TenthPound != 3150 {
+	if next.Lifts[0].Tenths != 2550 || next.Lifts[1].Tenths != 3150 {
 		t.Errorf("the next session after logging it: %+v", next.Lifts)
 	}
 }
@@ -427,14 +429,14 @@ func TestOneDefinitionOfTheLastSession(t *testing.T) {
 	strength := lifts[0]
 	next := decodeNext(t, parent, "personId="+itoa(alex)+"&kind=lift&regularId="+itoa(a.ID))
 	squat := next.Lifts[0]
-	if strength.LastTenthPound != 2000 || strength.Lift != "squat" || len(strength.Recent) != 2 || strength.BestTenthPound != 2500 {
+	if strength.LastTenths != 2000 || strength.Lift != "squat" || len(strength.Recent) != 2 || strength.BestTenths != 2500 {
 		t.Errorf("strength %+v", strength)
 	}
-	if squat.LastTenthPound == nil || *squat.LastTenthPound != strength.LastTenthPound || squat.TenthPound != strength.NextTenthPound {
-		t.Errorf("next says last %v next %d, strength says last %d next %d", squat.LastTenthPound, squat.TenthPound, strength.LastTenthPound, strength.NextTenthPound)
+	if squat.LastTenths == nil || *squat.LastTenths != strength.LastTenths || squat.Tenths != strength.NextTenths {
+		t.Errorf("next says last %v next %d, strength says last %d next %d", squat.LastTenths, squat.Tenths, strength.LastTenths, strength.NextTenths)
 	}
-	if strength.NextTenthPound != 2050 {
-		t.Errorf("next after a lighter session done in full is %d, want 2050", strength.NextTenthPound)
+	if strength.NextTenths != 2050 {
+		t.Errorf("next after a lighter session done in full is %d, want 2050", strength.NextTenths)
 	}
 }
 
@@ -456,7 +458,7 @@ func TestStrengthKeepsLiftsWithNonASCIICapitals(t *testing.T) {
 			parent := env.AsParent(t)
 			alex := env.Person(t, "Alex").ID
 			makeRegular(t, parent, wire.FitnessRegularInput{PersonID: alex, Name: "Day", Kind: "lift", Lifts: []wire.FitnessRegularLift{
-				{Exercise: tc.again, Sets: 5, Reps: 5, TenthPound: 1000},
+				{Exercise: tc.again, Sets: 5, Reps: 5, Tenths: 1000},
 			}})
 			logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(1), Kind: "lift", Lifts: []wire.FitnessLift{{Name: tc.name, Sets: sets(5, 5, 1000)}}})
 			logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(2), Kind: "lift", Lifts: []wire.FitnessLift{{Name: tc.again, Sets: sets(5, 5, 1100)}}})
@@ -467,8 +469,60 @@ func TestStrengthKeepsLiftsWithNonASCIICapitals(t *testing.T) {
 				t.Fatalf("one lift typed in two cases is %d: %+v", len(lifts), lifts)
 			}
 			l := lifts[0]
-			if l.Lift != tc.again || l.BestTenthPound != 1100 || l.LastTenthPound != 1100 || len(l.Recent) != 2 || l.NextTenthPound != 1150 {
+			if l.Lift != tc.again || l.BestTenths != 1100 || l.LastTenths != 1100 || len(l.Recent) != 2 || l.NextTenths != 1150 {
 				t.Errorf("strength %+v", l)
+			}
+		})
+	}
+}
+
+// A barbell lift says its unit, its bar and the plates on each side of the
+// next weight; any other lift sends no bar and no plates.
+func TestStrengthDrawsTheBar(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		settings  map[string]any
+		equipment string
+		weight    int
+		unit      string
+		bar       int
+		plates    []int
+	}{
+		{name: "a barbell in pounds", equipment: "barbell", weight: 1600, unit: "lb", bar: 450, plates: []int{4500, 1000, 250}},
+		{name: "the bar alone", equipment: "barbell", weight: 450, unit: "lb", bar: 450, plates: []int{}},
+		{name: "lighter than the bar", equipment: "barbell", weight: 300, unit: "lb", bar: 450, plates: []int{}},
+		{name: "a dumbbell", equipment: "dumbbell", weight: 1600, unit: "lb", plates: []int{}},
+		{name: "nobody said", weight: 1600, unit: "lb", plates: []int{}},
+		{
+			name: "kilograms on the household's own bar", settings: map[string]any{"weightUnit": "kg", "barTenth": 150},
+			equipment: "barbell", weight: 625, unit: "kg", bar: 150, plates: []int{2000, 250, 125},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := world(t, 7)
+			parent := env.AsParent(t)
+			alex := env.Person(t, "Alex").ID
+			if tc.settings != nil {
+				apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/fitness/settings", map[string]any{"settings": tc.settings}), http.StatusOK)
+			}
+			makeRegular(t, parent, wire.FitnessRegularInput{PersonID: alex, Name: "Workout A", Kind: "lift", Lifts: []wire.FitnessRegularLift{
+				{Exercise: "Squat", Sets: 3, Reps: 5, Tenths: tc.weight, StepTenths: new(int), Equipment: tc.equipment},
+			}})
+			logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(0), Kind: "lift", Lifts: []wire.FitnessLift{
+				{Name: "Squat", Sets: sets(3, 5, tc.weight)},
+			}})
+			resp := apitest.Do(t, parent, http.MethodGet, base+"/strength?personId="+itoa(alex), nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			lifts := apitest.Decode[wire.FitnessStrengthList](t, resp).Lifts
+			if len(lifts) != 1 {
+				t.Fatalf("lifts %+v", lifts)
+			}
+			got := lifts[0]
+			if got.Unit != tc.unit || got.BarTenth != tc.bar || !slices.Equal(got.PlatesPerSide, tc.plates) {
+				t.Errorf("unit %q bar %d plates %v, want %q %d %v", got.Unit, got.BarTenth, got.PlatesPerSide, tc.unit, tc.bar, tc.plates)
 			}
 		})
 	}

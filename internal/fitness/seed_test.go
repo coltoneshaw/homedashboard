@@ -42,7 +42,7 @@ func TestTheSeedLooksLikeRealTraining(t *testing.T) {
 			t.Errorf("a regular run with no planned distance: %+v", r)
 		}
 		for _, l := range r.Lifts {
-			if l.StepTenthPound == nil || l.Sets < 1 || (l.Reps == 0) == (l.Seconds == 0) {
+			if l.StepTenths == nil || l.Sets < 1 || (l.Reps == 0) == (l.Seconds == 0) {
 				t.Errorf("a regular exercise that is not whole: %+v", l)
 			}
 		}

@@ -44,7 +44,7 @@ func TestEditingAWorkoutReplacesItWhole(t *testing.T) {
 		t.Errorf("the title was not cleaned: %q", got.Workout.Title)
 	}
 	if len(got.Lifts) != 2 || got.Lifts[0].Name != "Pull-up" || len(got.Lifts[0].Sets) != 3 || got.Lifts[0].Sets[2].Reps != 5 ||
-		got.Lifts[0].Sets[0].TenthPound != 0 || got.Lifts[1].Sets[0].Seconds != 60 || got.Lifts[1].Sets[0].Reps != 0 {
+		got.Lifts[0].Sets[0].Tenths != 0 || got.Lifts[1].Sets[0].Seconds != 60 || got.Lifts[1].Sets[0].Reps != 0 {
 		t.Errorf("the lifts are %+v", got.Lifts)
 	}
 	if got.Workout.LiftCount == nil || *got.Workout.LiftCount != 2 {
@@ -89,7 +89,7 @@ func TestAnEditIsRefusedWithItsSentence(t *testing.T) {
 	alex := env.Person(t, "Alex").ID
 	lift := logAs(t, parent, liftOf(alex, day(0), "Squat", 2250))
 	run := logAs(t, parent, runOf(alex, day(0), 300, 2700))
-	squat := wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, TenthPound: 2250}}}
+	squat := wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, Tenths: 2250}}}
 	for _, tc := range []struct {
 		name string
 		id   int64
@@ -101,7 +101,7 @@ func TestAnEditIsRefusedWithItsSentence(t *testing.T) {
 		{"a lift with no exercise", lift.Workout.ID, editOf(day(0)), "A lift needs at least one exercise."},
 		{"a lift with a distance", lift.Workout.ID, wire.FitnessWorkoutEdit{Day: day(0), HundredthMiles: 100, Lifts: []wire.FitnessLift{squat}}, "A lift has no distance, time or miles."},
 		{"a set with reps and seconds", lift.Workout.ID, editOf(day(0), wire.FitnessLift{Name: "Plank", Sets: []wire.FitnessSet{{Reps: 5, Seconds: 30}}}), "A set has reps or seconds, not both and not neither."},
-		{"a set with neither", lift.Workout.ID, editOf(day(0), wire.FitnessLift{Name: "Plank", Sets: []wire.FitnessSet{{TenthPound: 100}}}), "A set has reps or seconds, not both and not neither."},
+		{"a set with neither", lift.Workout.ID, editOf(day(0), wire.FitnessLift{Name: "Plank", Sets: []wire.FitnessSet{{Tenths: 100}}}), "A set has reps or seconds, not both and not neither."},
 		{"an exercise twice", lift.Workout.ID, editOf(day(0), squat, wire.FitnessLift{Name: " squat ", Sets: squat.Sets}), "An exercise is listed twice."},
 		{"a run with no time", run.Workout.ID, wire.FitnessWorkoutEdit{Day: day(0), HundredthMiles: 300}, "A run needs a distance and a time."},
 		{"a run with a lift", run.Workout.ID, wire.FitnessWorkoutEdit{Day: day(0), HundredthMiles: 300, Seconds: 2700, Lifts: []wire.FitnessLift{squat}}, "A run has no lifts."},
@@ -143,10 +143,10 @@ func TestWhoMayEditATraining(t *testing.T) {
 			env := world(t, 3)
 			alex := env.Person(t, "Alex").ID
 			made := logAs(t, env.AsParent(t), liftOf(alex, day(0), "Squat", 2250))
-			resp := put(t, tc.as(t, env), made.Workout.ID, editOf(day(0), wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, TenthPound: 2300}}}))
+			resp := put(t, tc.as(t, env), made.Workout.ID, editOf(day(0), wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, Tenths: 2300}}}))
 			apitest.WantStatus(t, resp, tc.want)
 			got := apitest.Decode[wire.FitnessWorkoutDetail](t, apitest.Do(t, env.AsParent(t), http.MethodGet, base+"/workouts/"+itoa(made.Workout.ID), nil))
-			changed := got.Lifts[0].Sets[0].TenthPound == 2300
+			changed := got.Lifts[0].Sets[0].Tenths == 2300
 			if changed != (tc.want == http.StatusOK) {
 				t.Errorf("changed = %v after a %d", changed, tc.want)
 			}
@@ -262,7 +262,7 @@ func TestEditingWhatStravaBrought(t *testing.T) {
 	if got := apitest.Decode[wire.FitnessWorkoutDetail](t, resp); got.Workout.Note != "Heavy day" || len(got.Lifts) != 0 {
 		t.Errorf("the note-only edit of Strava's lift: %+v", got)
 	}
-	lifted := editOf(weights.Day, wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, TenthPound: 1350}}})
+	lifted := editOf(weights.Day, wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, Tenths: 1350}}})
 	lifted.Title = weights.Title
 	apitest.WantStatus(t, put(t, parent, weights.ID, lifted), http.StatusOK)
 	// The typed run that took Strava's id is the person's: its day moves freely.
@@ -295,8 +295,8 @@ func TestTwoEditsAtOnceLeaveOneWholeSession(t *testing.T) {
 	parent := env.AsParent(t)
 	alex := env.Person(t, "Alex").ID
 	made := logAs(t, parent, liftOf(alex, day(0), "Squat", 2250))
-	one := editOf(day(0), wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, TenthPound: 2300}, {Reps: 5, TenthPound: 2300}, {Reps: 5, TenthPound: 2300}}})
-	two := editOf(day(0), wire.FitnessLift{Name: "Bench press", Sets: []wire.FitnessSet{{Reps: 8, TenthPound: 1550}}})
+	one := editOf(day(0), wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, Tenths: 2300}, {Reps: 5, Tenths: 2300}, {Reps: 5, Tenths: 2300}}})
+	two := editOf(day(0), wire.FitnessLift{Name: "Bench press", Sets: []wire.FitnessSet{{Reps: 8, Tenths: 1550}}})
 	done := make(chan int, 8)
 	for i := range 8 {
 		go func() {

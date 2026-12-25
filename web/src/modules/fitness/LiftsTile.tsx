@@ -21,9 +21,9 @@ function LiftRow({ lift }: { lift: FitnessStrength }) {
         </Text>
       </Stack>
       <Stack gap={0} align="flex-end">
-        <Text kind="strong">{poundsText(lift.lastTenthPounds)} lb</Text>
+        <Text kind="strong">{poundsText(lift.lastTenths)} lb</Text>
         <Text size="sm" tone="quiet">
-          Best {poundsText(lift.bestTenthPounds)}
+          Best {poundsText(lift.bestTenths)}
         </Text>
       </Stack>
     </Group>

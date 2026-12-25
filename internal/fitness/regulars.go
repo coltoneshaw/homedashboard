@@ -33,8 +33,8 @@ const (
 // mostRegulars is how many regular workouts one person keeps.
 const mostRegulars = 30
 
-// Default steps when a lift is added without one: 5 lb, and 10 lb for a
-// deadlift.
+// Default steps when a lift is added without one, in tenths of the unit: 5,
+// and 10 for a deadlift.
 const (
 	stepDefault  = 50
 	stepDeadlift = 100
@@ -52,12 +52,14 @@ type regular struct {
 
 // regularLift is one exercise of a regular lift.
 type regularLift struct {
-	Exercise string
-	Sets     int
-	Reps     int
-	Seconds  int
-	TenthLb  int
-	StepLb   int
+	Exercise   string
+	Sets       int
+	Reps       int
+	Seconds    int
+	Tenths     int
+	StepTenths int
+	// Equipment is what it is done with: barbell, dumbbell or other.
+	Equipment string
 }
 
 func scanRegular(row store.Row) (regular, error) {
@@ -91,11 +93,11 @@ func listRegulars(ctx context.Context, q store.Querier, people []int64) ([]regul
 	lifts, err := store.QueryAll(ctx, q, "list fitness regulars' lifts", func(row store.Row) (liftRow, error) {
 		var r liftRow
 		var reps, seconds *int
-		err := row.Scan(&r.regularID, &r.lift.Exercise, &r.lift.Sets, &reps, &seconds, &r.lift.TenthLb, &r.lift.StepLb)
+		err := row.Scan(&r.regularID, &r.lift.Exercise, &r.lift.Sets, &reps, &seconds, &r.lift.Tenths, &r.lift.StepTenths, &r.lift.Equipment)
 		r.lift.Reps, r.lift.Seconds = deref(reps), deref(seconds)
 		return r, err
 	}, `
-		SELECT regular_id, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb FROM fitness_regular_lifts
+		SELECT regular_id, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb, equipment FROM fitness_regular_lifts
 		WHERE regular_id = ANY($1) ORDER BY regular_id, position`, ids)
 	if err != nil {
 		return nil, err
@@ -121,14 +123,14 @@ func getRegular(ctx context.Context, q store.Querier, id int64) (regular, error)
 func scanRegularLift(row store.Row) (regularLift, error) {
 	var l regularLift
 	var reps, seconds *int
-	err := row.Scan(&l.Exercise, &l.Sets, &reps, &seconds, &l.TenthLb, &l.StepLb)
+	err := row.Scan(&l.Exercise, &l.Sets, &reps, &seconds, &l.Tenths, &l.StepTenths, &l.Equipment)
 	l.Reps, l.Seconds = deref(reps), deref(seconds)
 	return l, err
 }
 
 func listRegularLifts(ctx context.Context, q store.Querier, id int64) ([]regularLift, error) {
 	return store.QueryAll(ctx, q, "list fitness regular lifts", scanRegularLift, `
-		SELECT exercise, sets, reps, seconds, tenth_lb, step_tenth_lb FROM fitness_regular_lifts
+		SELECT exercise, sets, reps, seconds, tenth_lb, step_tenth_lb, equipment FROM fitness_regular_lifts
 		WHERE regular_id = $1 ORDER BY position`, id)
 }
 
@@ -136,9 +138,9 @@ func listRegularLifts(ctx context.Context, q store.Querier, id int64) ([]regular
 func writeRegularLifts(ctx context.Context, q store.Querier, id int64, lifts []regularLift) error {
 	for i, l := range lifts {
 		if err := store.Exec(ctx, q, "keep fitness regular lift", `
-			INSERT INTO fitness_regular_lifts (regular_id, position, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb)
-			VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7, $8)`,
-			id, i+1, l.Exercise, l.Sets, l.Reps, l.Seconds, l.TenthLb, l.StepLb); err != nil {
+			INSERT INTO fitness_regular_lifts (regular_id, position, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb, equipment)
+			VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7, $8, $9)`,
+			id, i+1, l.Exercise, l.Sets, l.Reps, l.Seconds, l.Tenths, l.StepTenths, equipmentOf(l.Equipment)); err != nil {
 			return err
 		}
 	}
@@ -236,9 +238,10 @@ func regularWire(r regular) wire.FitnessRegular {
 		Lifts: make([]wire.FitnessRegularLift, 0, len(r.Lifts)),
 	}
 	for _, l := range r.Lifts {
-		step := l.StepLb
+		step := l.StepTenths
 		out.Lifts = append(out.Lifts, wire.FitnessRegularLift{
-			Exercise: l.Exercise, Sets: l.Sets, Reps: l.Reps, Seconds: l.Seconds, TenthPound: l.TenthLb, StepTenthPound: &step,
+			Exercise: l.Exercise, Sets: l.Sets, Reps: l.Reps, Seconds: l.Seconds, Tenths: l.Tenths, StepTenths: &step,
+			Equipment: equipmentOf(l.Equipment),
 		})
 	}
 	return out
@@ -313,10 +316,10 @@ func regularOf(personID int64, kind, name string, miles int, lifts []wire.Fitnes
 			if key == "deadlift" {
 				step = stepDeadlift
 			}
-			if l.StepTenthPound != nil {
-				step = *l.StepTenthPound
+			if l.StepTenths != nil {
+				step = *l.StepTenths
 			}
-			r.Lifts = append(r.Lifts, regularLift{Exercise: name, Sets: l.Sets, Reps: l.Reps, Seconds: l.Seconds, TenthLb: l.TenthPound, StepLb: step})
+			r.Lifts = append(r.Lifts, regularLift{Exercise: name, Sets: l.Sets, Reps: l.Reps, Seconds: l.Seconds, Tenths: l.Tenths, StepTenths: step, Equipment: equipmentOf(l.Equipment)})
 		}
 	}
 	return r, nil
@@ -408,4 +411,22 @@ func (s *Service) regularFor(ctx context.Context, q store.Querier, id, personID 
 		return regular{}, kit.Invalid(sentenceRegularNotYou)
 	}
 	return r, nil
+}
+
+// The things a lift is done with.
+const (
+	equipmentBarbell  = "barbell"
+	equipmentDumbbell = "dumbbell"
+	equipmentOther    = "other"
+)
+
+// equipmentOf is what a lift is done with: what was said, else other. Plates
+// are drawn only for a lift someone said is a barbell lift.
+func equipmentOf(said string) string {
+	switch said {
+	case equipmentBarbell, equipmentDumbbell:
+		return said
+	default:
+		return equipmentOther
+	}
 }
