@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { MOST_SAID, ReadingContext } from '../base/readingContext';
 import { MealCard } from './MealCard';
 
 const meal = {
@@ -85,5 +86,35 @@ describe('MealCard', () => {
     expect(screen.getByText('Nothing was planned')).toBeVisible();
     expect(screen.queryByText('Not planned yet')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('MealCard in reading mode', () => {
+  it.each([
+    {
+      name: 'a planned day',
+      card: { day: 'Tue 22', meal, says: 'On Tuesday, dinner is Pasta bake.' },
+      speaker: 'Read aloud: Tue 22: Pasta bake',
+    },
+    {
+      name: 'a day with nothing planned',
+      card: { day: 'Sat 26', says: 'Saturday: nothing is planned yet.' },
+      speaker: 'Read aloud: Sat 26: nothing planned',
+    },
+  ])('puts one speaker on $name and reads its sentence', async ({ card, speaker }) => {
+    const read = vi.fn();
+    renderUi(
+      <ReadingContext value={{ isOn: true, current: undefined, read }}>
+        <MealCard {...card} {...(card.meal ? { onOpen: vi.fn() } : {})} />
+      </ReadingContext>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: speaker }));
+    expect(read).toHaveBeenCalledExactlyOnceWith(card.says);
+    expect(card.says.length).toBeLessThanOrEqual(MOST_SAID);
+  });
+
+  it('has no speaker with Read off', () => {
+    renderUi(<MealCard day="Tue 22" meal={meal} says="On Tuesday, dinner is Pasta bake." />);
+    expect(screen.queryByRole('button', { name: /^Read aloud/ })).not.toBeInTheDocument();
   });
 });
