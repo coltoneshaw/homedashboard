@@ -284,7 +284,7 @@ func (s *Service) detail(ctx context.Context, w workout) (wire.FitnessWorkoutDet
 	for _, l := range lifts {
 		item := wire.FitnessLift{Name: l.Name, Sets: make([]wire.FitnessSet, 0, len(l.Sets))}
 		for _, st := range l.Sets {
-			item.Sets = append(item.Sets, wire.FitnessSet{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths})
+			item.Sets = append(item.Sets, wire.FitnessSet{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, IsWarmup: st.Warmup})
 		}
 		out.Lifts = append(out.Lifts, item)
 	}
@@ -496,7 +496,7 @@ func checkedWorkout(in wire.FitnessWorkoutInput, today dates.Date, noLifts bool)
 				if (st.Reps > 0) == (st.Seconds > 0) {
 					return newWorkout{}, kit.Invalid(sentenceSet)
 				}
-				item.Sets = append(item.Sets, set{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths})
+				item.Sets = append(item.Sets, set{Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Warmup: st.IsWarmup})
 			}
 			n.Lifts = append(n.Lifts, item)
 		}

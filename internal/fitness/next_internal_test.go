@@ -15,6 +15,14 @@ func fivesAt(weight int, reps ...int) []set {
 	return out
 }
 
+func warmupsAt(weight int, reps ...int) []set {
+	out := fivesAt(weight, reps...)
+	for i := range out {
+		out[i].Warmup = true
+	}
+	return out
+}
+
 // Done as planned is every planned set at its planned reps or seconds or
 // more. It is the one rule the next weight and the strength answer share.
 func TestDoneAsPlanned(t *testing.T) {
@@ -78,6 +86,9 @@ func TestNextWeight(t *testing.T) {
 		{"not planned repeats the weight used", nil, last(fivesAt(1550, 5, 5)), 1550, false},
 		{"the heaviest set is the weight used", squat, last([]set{{Reps: 5, Tenths: 2200}, {Reps: 5, Tenths: 2250}, {Reps: 5, Tenths: 2250}, {Reps: 5, Tenths: 2250}, {Reps: 5, Tenths: 2250}}), 2300, true},
 		{"never past the heaviest a set holds", heavy, last(fivesAt(29900, 1)), 30000, true},
+		{"warmups are not the weight used", squat, last(append(warmupsAt(2500, 5), fivesAt(2250, 5, 5, 5, 5, 5)...)), 2300, true},
+		{"warmups do not make the sets as planned", squat, last(append(warmupsAt(1350, 5, 5), fivesAt(2250, 5, 5, 5)...)), 2250, false},
+		{"warmups do not miss the plan", squat, last(append(warmupsAt(450, 1), fivesAt(2250, 5, 5, 5, 5, 5)...)), 2300, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

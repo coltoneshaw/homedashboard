@@ -37,11 +37,13 @@ type FitnessWorkout struct {
 
 // FitnessSet is one set of a lift: how many reps at what weight, or for a
 // timed move (a plank) how many seconds. A set has reps or seconds, never
-// both and never neither. A set not finished is its reps as done.
+// both and never neither. A set not finished is its reps as done. A
+// warmup set is kept with the rest and counts for nothing.
 type FitnessSet struct {
-	Reps    int `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps done. Left out for a timed set."`
-	Seconds int `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds held, in place of reps. Left out for a set of reps."`
-	Tenths  int `json:"tenths" minimum:"0" maximum:"30000" doc:"The weight in tenths of the unit (the household's Weight unit); 0 for body weight."`
+	Reps     int  `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps done. Left out for a timed set."`
+	Seconds  int  `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds held, in place of reps. Left out for a set of reps."`
+	Tenths   int  `json:"tenths" minimum:"0" maximum:"30000" doc:"The weight in tenths of the unit (the household's Weight unit); 0 for body weight."`
+	IsWarmup bool `json:"isWarmup,omitempty" doc:"A warmup set: kept, but left out of the weight lifted, of whether the lift went as planned and of the next load."`
 }
 
 // FitnessLift is one exercise of a lift workout and its sets, in order.
@@ -70,11 +72,12 @@ type FitnessSessionLift struct {
 // FitnessSessionSet is one set of a live session. N counts the session's
 // sets from 1 across every exercise, and names the set to change.
 type FitnessSessionSet struct {
-	N       int  `json:"n"`
-	Reps    int  `json:"reps,omitempty" doc:"Reps. Left out for a timed set."`
-	Seconds int  `json:"seconds,omitempty" doc:"Seconds held, in place of reps."`
-	Tenths  int  `json:"tenths" doc:"The weight in tenths of the unit; 0 for body weight."`
-	Done    bool `json:"done"`
+	N        int  `json:"n"`
+	Reps     int  `json:"reps,omitempty" doc:"Reps. Left out for a timed set."`
+	Seconds  int  `json:"seconds,omitempty" doc:"Seconds held, in place of reps."`
+	Tenths   int  `json:"tenths" doc:"The weight in tenths of the unit; 0 for body weight."`
+	Done     bool `json:"done"`
+	IsWarmup bool `json:"isWarmup" doc:"A warmup set: it does not count toward the next load."`
 }
 
 // FitnessSessions is the live sessions a reader may see.
@@ -93,10 +96,11 @@ type FitnessSessionInput struct {
 
 // FitnessSessionSetInput replaces one set of a live session whole.
 type FitnessSessionSetInput struct {
-	Reps    int  `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps. Left out for a timed set."`
-	Seconds int  `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds held, in place of reps."`
-	Tenths  int  `json:"tenths" minimum:"0" maximum:"30000" doc:"The weight in tenths of the unit; 0 for body weight."`
-	Done    bool `json:"done"`
+	Reps     int  `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps. Left out for a timed set."`
+	Seconds  int  `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds held, in place of reps."`
+	Tenths   int  `json:"tenths" minimum:"0" maximum:"30000" doc:"The weight in tenths of the unit; 0 for body weight."`
+	Done     bool `json:"done"`
+	IsWarmup bool `json:"isWarmup,omitempty" doc:"A warmup set."`
 }
 
 // FitnessWorkoutDetail is one workout whole: a run's miles one by one and a

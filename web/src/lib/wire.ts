@@ -1199,12 +1199,14 @@ export interface FitnessWorkout {
 /**
  * FitnessSet is one set of a lift: how many reps at what weight, or for a
  * timed move (a plank) how many seconds. A set has reps or seconds, never
- * both and never neither. A set not finished is its reps as done.
+ * both and never neither. A set not finished is its reps as done. A
+ * warmup set is kept with the rest and counts for nothing.
  */
 export interface FitnessSet {
   reps?: number /* int */;
   seconds?: number /* int */;
   tenths: number /* int */;
+  isWarmup?: boolean;
 }
 /**
  * FitnessLift is one exercise of a lift workout and its sets, in order.
@@ -1242,6 +1244,7 @@ export interface FitnessSessionSet {
   seconds?: number /* int */;
   tenths: number /* int */;
   done: boolean;
+  isWarmup: boolean;
 }
 /**
  * FitnessSessions is the live sessions a reader may see.
@@ -1267,6 +1270,7 @@ export interface FitnessSessionSetInput {
   seconds?: number /* int */;
   tenths: number /* int */;
   done: boolean;
+  isWarmup?: boolean;
 }
 /**
  * FitnessWorkoutDetail is one workout whole: a run's miles one by one and a

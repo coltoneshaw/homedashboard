@@ -81,7 +81,7 @@ type workout struct {
 
 const workoutColumns = `w.id, w.person_id, w.day, w.kind, w.title, w.hundredth_miles, w.seconds, w.note, w.regular_id, w.source = 'strava', w.counts_toward_plan,
 	(SELECT COUNT(DISTINCT s.lift_order) FROM fitness_sets s WHERE s.workout_id = w.id),
-	(SELECT COALESCE(SUM(s.reps::bigint * s.tenths), 0) FROM fitness_sets s WHERE s.workout_id = w.id)`
+	(SELECT COALESCE(SUM(s.reps::bigint * s.tenths), 0) FROM fitness_sets s WHERE s.workout_id = w.id AND NOT s.is_warmup)`
 
 func scanWorkout(row store.Row) (workout, error) {
 	var w workout
@@ -132,8 +132,23 @@ type lift struct {
 }
 
 // set is one set: reps at a weight in tenths of the unit, or for a timed set
-// the seconds held (Reps is then 0).
-type set struct{ Reps, Seconds, Tenths int }
+// the seconds held (Reps is then 0). A warmup set is kept and shown but
+// counts for nothing: not the weight lifted, not as planned, not the next load.
+type set struct {
+	Reps, Seconds, Tenths int
+	Warmup                bool
+}
+
+// working is the sets that are not warmups, in order.
+func working(sets []set) []set {
+	out := make([]set, 0, len(sets))
+	for _, s := range sets {
+		if !s.Warmup {
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
 // createWorkout keeps a workout, its splits and its sets together, and
 // returns it as a list reads it. ErrReferenced when the person is gone.
@@ -188,8 +203,8 @@ func keepContents(ctx context.Context, q store.Querier, id int64, n newWorkout) 
 	for i, l := range n.Lifts {
 		for j, s := range l.Sets {
 			if err := store.Exec(ctx, q, "keep fitness set", `
-				INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenths)
-				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7)`, id, i+1, l.Name, j+1, s.Reps, s.Seconds, s.Tenths); err != nil {
+				INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenths, is_warmup)
+				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7, $8)`, id, i+1, l.Name, j+1, s.Reps, s.Seconds, s.Tenths, s.Warmup); err != nil {
 				return err
 			}
 		}
@@ -255,18 +270,19 @@ type setRow struct {
 	Reps    *int
 	Seconds *int
 	Tenths  int
+	Warmup  bool
 }
 
 func scanSetRow(row store.Row) (setRow, error) {
 	var s setRow
-	err := row.Scan(&s.Order, &s.Name, &s.Reps, &s.Seconds, &s.Tenths)
+	err := row.Scan(&s.Order, &s.Name, &s.Reps, &s.Seconds, &s.Tenths, &s.Warmup)
 	return s, err
 }
 
 // listLifts returns a lift workout's exercises with their sets, in order.
 func listLifts(ctx context.Context, q store.Querier, id int64) ([]lift, error) {
 	rows, err := store.QueryAll(ctx, q, "list fitness sets", scanSetRow, `
-		SELECT lift_order, lift, reps, seconds, tenths FROM fitness_sets
+		SELECT lift_order, lift, reps, seconds, tenths, is_warmup FROM fitness_sets
 		WHERE workout_id = $1 ORDER BY lift_order, set_no`, id)
 	if err != nil {
 		return nil, err
@@ -278,7 +294,7 @@ func listLifts(ctx context.Context, q store.Querier, id int64) ([]lift, error) {
 			out = append(out, lift{Name: r.Name})
 			last = r.Order
 		}
-		out[len(out)-1].Sets = append(out[len(out)-1].Sets, set{Reps: deref(r.Reps), Seconds: deref(r.Seconds), Tenths: r.Tenths})
+		out[len(out)-1].Sets = append(out[len(out)-1].Sets, set{Reps: deref(r.Reps), Seconds: deref(r.Seconds), Tenths: r.Tenths, Warmup: r.Warmup})
 	}
 	return out, nil
 }
@@ -309,7 +325,7 @@ func listStrength(ctx context.Context, q store.Querier, people []int64) ([]stren
 	}, `
 		SELECT w.person_id, s.lift, MAX(s.tenths)
 		FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
-		WHERE w.person_id = ANY($1)
+		WHERE w.person_id = ANY($1) AND NOT s.is_warmup
 		GROUP BY w.person_id, s.lift`, people)
 	if err != nil {
 		return nil, err
