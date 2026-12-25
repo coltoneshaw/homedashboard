@@ -41,7 +41,10 @@ function measureGrowing(
     const size = sizes[at];
     if (!tile || size === undefined || height <= 0 || tile.dataset['grows'] === undefined) continue;
     const base = tileSpan(size).rows;
-    const need = tile.firstElementChild?.scrollHeight ?? 0;
+    // The tile's whole height: scrollHeight leaves its border out.
+    const body = tile.firstElementChild;
+    const need =
+      body instanceof HTMLElement ? body.scrollHeight + body.offsetHeight - body.clientHeight : 0;
     const tall = Math.max(growRows({ base, need, height, gap }), least[at] ?? 0);
     if (tall <= base) continue;
     next[at] = tall;
