@@ -22,7 +22,7 @@ import {
 import type { Session } from './nextSessions';
 import { previewNext } from './previewWeek';
 import classes from './NextTile.module.css';
-import { useFitnessNext } from './useFitnessNext';
+import { useFitnessNext, useFitnessNexts } from './useFitnessNext';
 
 function sessionName(next: FitnessNext): string {
   return next.name === undefined || next.name === '' ? kindWord(next.kind) : next.name;
@@ -77,7 +77,15 @@ function LiftRow({ lift }: { lift: FitnessNextLift }) {
 The session first in line, in full: its name and, for a lift, each lift's last
 weight and the next one the server worked out; for a run, its distance.
 */
-function FirstSession({ next, today }: { next: FitnessNext; today: string }) {
+function FirstSession({
+  next,
+  today,
+  isInList = false,
+}: {
+  next: FitnessNext;
+  today: string;
+  isInList?: boolean;
+}) {
   const last = lastText(next);
   return (
     <Stack gap="xs" flex={1} miw={0} mih={0}>
@@ -98,9 +106,19 @@ function FirstSession({ next, today }: { next: FitnessNext; today: string }) {
               Next lb
             </Text>
           </div>
-          <FitList label="Lifts" items={next.lifts} keyOf={(lift) => lift.exercise} noun="lifts">
-            {(lift) => <LiftRow lift={lift} />}
-          </FitList>
+          {isInList ? (
+            <Stack gap={0} role="list" aria-label="Lifts">
+              {next.lifts.map((lift) => (
+                <div key={lift.exercise} role="listitem">
+                  <LiftRow lift={lift} />
+                </div>
+              ))}
+            </Stack>
+          ) : (
+            <FitList label="Lifts" items={next.lifts} keyOf={(lift) => lift.exercise} noun="lifts">
+              {(lift) => <LiftRow lift={lift} />}
+            </FitList>
+          )}
         </Stack>
       ) : null}
       {next.plannedHundredthMiles === undefined ? null : (
@@ -150,21 +168,60 @@ function Fetched({
   return <QueryState query={next}>{children}</QueryState>;
 }
 
+// How many sessions the tall tile looks for: the rest of this week and next.
+const COMING = 14;
+
+/**
+The tall tile: the coming sessions packed from the top, the first in full and
+each later one as a row, ending in "+N more" when they do not all fit.
+*/
+function ComingSessions({
+  person,
+  first,
+  rest,
+}: {
+  person: FitnessPerson;
+  first: Session;
+  rest: readonly Session[];
+}) {
+  const { today } = useNow();
+  // The later rows join as their answers come; one that fails is left out.
+  const answers = useFitnessNexts(person.personId, rest);
+  const later = rest
+    .map((session, index) => ({ key: `${session.day}:${session.kind}`, next: answers[index] }))
+    .filter((row): row is { key: string; next: FitnessNext } => row.next !== undefined);
+  return (
+    <Fetched personId={person.personId} session={first}>
+      {(next) => (
+        <FitList
+          label="Coming up"
+          items={[{ key: 'first', next }, ...later]}
+          keyOf={(row) => row.key}
+          noun="sessions"
+          signature={String(later.length)}
+        >
+          {(row) =>
+            row.key === 'first' ? (
+              <FirstSession next={row.next} today={today} isInList />
+            ) : (
+              <LaterSession next={row.next} today={today} />
+            )
+          }
+        </FitList>
+      )}
+    </Fetched>
+  );
+}
+
 function NextBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
   const { today } = useNow();
-  const [first, later] = nextSessions(person, 2);
+  const [first, ...rest] = nextSessions(person, size === '2x2' ? COMING : 1);
   if (!first) return null;
+  if (size === '2x2') return <ComingSessions person={person} first={first} rest={rest} />;
   return (
-    <Stack gap="md" flex={1} miw={0} mih={0}>
-      <Fetched personId={person.personId} session={first}>
-        {(next) => <FirstSession next={next} today={today} />}
-      </Fetched>
-      {size === '2x2' && later ? (
-        <Fetched personId={person.personId} session={later}>
-          {(next) => <LaterSession next={next} today={today} />}
-        </Fetched>
-      ) : null}
-    </Stack>
+    <Fetched personId={person.personId} session={first}>
+      {(next) => <FirstSession next={next} today={today} />}
+    </Fetched>
   );
 }
 

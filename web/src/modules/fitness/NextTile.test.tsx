@@ -64,13 +64,14 @@ function draw({
     'GET /people': () => personList(),
     'GET /fitness/week': () =>
       fitnessWeek({ people: sent.map((id) => ({ ...person, personId: id })), isKept }),
-    'GET /fitness/next': ({ query }) => (query.get('kind') === 'lift' ? lift : run),
+    'GET /fitness/next': ({ query }) =>
+      query.get('kind') === 'lift' ? lift : { ...run, day: query.get('day') ?? run.day },
   });
   renderUi(<NextTile settings={{ personId }} size={size} />);
 }
 
 describe('NextTile', () => {
-  it("draws today's lift with each lift's last and next weight, and the run after it", async () => {
+  it("lists the coming sessions from the top: today's lift in full, then each later one", async () => {
     draw({});
     expect(await screen.findByRole('heading', { name: 'Today: Workout B' })).toBeVisible();
     const rows = within(screen.getByRole('list', { name: 'Lifts' })).getAllByRole('listitem');
@@ -79,7 +80,14 @@ describe('NextTile', () => {
       'Deadlift 1 x 5last: newNewnext 315 pounds315',
     ]);
     expect(await screen.findByText('Tomorrow: Run')).toBeVisible();
-    expect(screen.getByText('Last Thu, Dec 10: 3.04 mi · 27:25 · 9:01 /mi')).toBeVisible();
+    const coming = within(screen.getByRole('list', { name: 'Coming up' }));
+    const sessions = coming
+      .getAllByRole('listitem')
+      .filter((row) => row.closest('[aria-label="Coming up"]') === row.parentElement);
+    expect(sessions[0]).toHaveTextContent(/^Today: Workout B/);
+    expect(sessions[1]).toHaveTextContent(
+      'Tomorrow: RunLast Thu, Dec 10: 3.04 mi · 27:25 · 9:01 /mi',
+    );
   });
 
   it('leaves the later session off the short tile', async () => {

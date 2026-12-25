@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { Session } from './nextSessions';
 import { fitnessKeys } from './useFitnessWeek';
@@ -20,4 +20,15 @@ What a person's coming session is filled from.
 */
 export function useFitnessNext(personId: number, session: Session) {
   return useQuery(nextQuery(personId, session));
+}
+
+/**
+What each of a person's coming sessions is filled from, in order: the answer,
+or undefined while it is coming or when it failed.
+*/
+export function useFitnessNexts(personId: number, sessions: readonly Session[]) {
+  return useQueries({
+    queries: sessions.map((session) => nextQuery(personId, session)),
+    combine: (results) => results.map((result) => result.data),
+  });
 }
