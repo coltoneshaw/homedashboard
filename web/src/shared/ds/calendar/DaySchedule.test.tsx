@@ -348,7 +348,8 @@ describe('hours out of sight in a day that scrolls', () => {
     { scrolled: 0, earlier: null, later: 'Later, 2 events' },
     { scrolled: 200, earlier: 'Earlier, 2 events', later: 'Later' },
     { scrolled: 500, earlier: 'Earlier, 3 events', later: null },
-    { scrolled: 5, earlier: null, later: 'Later, 2 events' },
+    { scrolled: 1, earlier: null, later: 'Later, 2 events' },
+    { scrolled: 5, earlier: 'Earlier', later: 'Later, 2 events' },
   ])(
     'scrolled to $scrolled shows $earlier above and $later below',
     ({ scrolled, earlier, later }) => {

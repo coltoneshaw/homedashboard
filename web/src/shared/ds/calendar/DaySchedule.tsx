@@ -409,7 +409,7 @@ export function DaySchedule({
   const readBelow = useCallback(() => {
     const box = root.current;
     if (!box || hour === undefined) return;
-    // Out of sight is at least half an hour of the day, so a sliver says nothing.
+    // Any hour label cut off is out of sight, so more than a pixel hidden says so.
     const hidden = {
       above: box.scrollTop,
       below: box.scrollHeight - box.clientHeight - box.scrollTop,
@@ -419,8 +419,8 @@ export function DaySchedule({
     const foot = fromHour * 60 + minutes(box.scrollTop + box.clientHeight - lead.current);
     const all = people.flatMap((person) => person.events);
     setOut({
-      isAbove: hidden.above >= hour / 2,
-      isBelow: hidden.below >= hour / 2,
+      isAbove: hidden.above > 1,
+      isBelow: hidden.below > 1,
       above: all.filter((event) => event.end <= top).length,
       below: all.filter((event) => event.start >= foot).length,
     });
