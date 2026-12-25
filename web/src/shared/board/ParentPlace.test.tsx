@@ -254,6 +254,8 @@ describe('a touch while a sign-out is on its way', () => {
     const reads = server.peopleReads;
     touch();
     await wait(touchLeaveMs / SECOND + 1);
+    // The photos lift a turn after the touch's answer.
+    await wait(1);
     expect(idle()).toBeNull();
     expect(screen.getByText('Today')).toBeVisible();
     // Nothing can be read: the people were never asked for again.
