@@ -9,6 +9,8 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
 import { AlertHost } from '../AlertHost';
 import { IdleHost } from './IdleHost';
+import { useTestDinner } from '@/test/useTestDinner';
+import { whenCovered } from './idleState';
 import { IdleRoot, IdleSeat } from './IdleSeat';
 import type { IdleAlbum } from './IdleScreen';
 import { everyPace } from './collage';
@@ -29,6 +31,9 @@ vi.mock('./useIdleAlbum', () => ({
 // A test about time: fake timers, moved by hand.
 const SECOND = 1000;
 const IDLE = 90;
+// Two animation frames, with room.
+const FRAMES_MS = 40;
+const SLOW_ANSWER_MS = 3000;
 
 function make(shape: Shape, count: number): Photo[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -43,10 +48,25 @@ function photos(): Photo[] {
   return [...make('wide', 9), ...make('tall', 6), ...make('square', 9)];
 }
 
+/** Reads something nobody has read yet, as a page does: its first answer is the page's first load. */
+function Reader() {
+  useTestDinner();
+  return null;
+}
+
 function Wall() {
   const [pressed, setPressed] = useState(0);
+  const [isLoaded, setIsLoaded] = useState(false);
   return (
     <>
+      <Button
+        onClick={() => {
+          setIsLoaded(true);
+        }}
+      >
+        Page under the idle screen loads
+      </Button>
+      {isLoaded ? <Reader /> : null}
       <Button
         onClick={() => {
           setPressed((n) => n + 1);
@@ -215,6 +235,49 @@ describe('the idle wall', () => {
     expect(screen.getByText('Pressed 0')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Under the idle screen' }));
     expect(screen.getByText('Pressed 1')).toBeInTheDocument();
+  });
+
+  it('tells a due run the screen is covered only after two painted frames', async () => {
+    serve();
+    album.current = { kind: 'none' };
+    renderUi(<Wall />);
+    await screen.findByRole('button', { name: 'Under the idle screen' });
+    while (idle() === null) await wait(5);
+    const run = vi.fn();
+    whenCovered(run);
+    await wait(1);
+    expect(idle()).not.toBeNull();
+    expect(run).not.toHaveBeenCalled();
+    await wait(FRAMES_MS);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the photos up after a touch until the page under them has its first answers', async () => {
+    stubApi({
+      'GET /session': () => session({ idleSeconds: IDLE }),
+      'GET /notices': () => ({ notices: [] }),
+      // The page's first answer comes a few seconds after the touch.
+      'GET /modules/{id}/settings': () =>
+        new Promise<{ settings: { dishes: string[] } }>((resolve) => {
+          setTimeout(() => {
+            resolve({ settings: { dishes: [] } });
+          }, SLOW_ANSWER_MS);
+        }),
+    });
+    album.current = { kind: 'none' };
+    renderUi(<Wall />);
+    await screen.findByRole('button', { name: 'Under the idle screen' });
+    await wait((IDLE + 1) * SECOND);
+    expect(idle()).not.toBeNull();
+    // The page under the photos starts to load as the wall wakes (it goes to Today).
+    fireEvent.click(screen.getByRole('button', { name: 'Page under the idle screen loads' }));
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole('button', { name: 'Open the wall' }));
+    await wait(SECOND);
+    expect(idle()).not.toBeNull();
+    await wait(SLOW_ANSWER_MS);
+    expect(idle()).toBeNull();
   });
 
   it('wakes on a key and does not type into the screen under it', async () => {
