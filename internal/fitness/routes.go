@@ -297,43 +297,40 @@ func (s *Service) strength(ctx context.Context, in *strengthInput) (*strengthOut
 	if err != nil {
 		return fail(err)
 	}
-	var only *int64
+	ids := peopleIDs(people)
 	if id, ok := in.Person(); ok {
 		if !canSee(people, id) {
 			return fail(fmt.Errorf("fitness: strength of %d: %w", id, store.ErrNotFound))
 		}
-		only = &id
+		ids = []int64{id}
 	}
-	rows, err := listStrength(ctx, s.deps.DB, only)
+	bests, err := listStrength(ctx, s.deps.DB, ids)
 	if err != nil {
 		return fail(fmt.Errorf("fitness: strength: %w", err))
 	}
-	sessions, err := listLiftSessions(ctx, s.deps.DB, only)
+	sessions, err := listLiftSessions(ctx, s.deps.DB, ids, nil, recentSessions)
 	if err != nil {
 		return fail(fmt.Errorf("fitness: strength: %w", err))
 	}
-	regulars, err := listRegulars(ctx, s.deps.DB, only)
+	regulars, err := listRegulars(ctx, s.deps.DB, ids)
 	if err != nil {
 		return fail(fmt.Errorf("fitness: strength: %w", err))
 	}
 	out := wire.FitnessStrengthList{Lifts: []wire.FitnessStrength{}, IsKept: sight.Kept()}
-	for _, r := range rows {
-		if !canSee(people, r.PersonID) {
+	for _, r := range bests {
+		mine := sessions[r.PersonID][r.Key]
+		last := lastSession(mine)
+		if last == nil {
 			continue
 		}
-		mine := sessions[r.PersonID][liftKey(r.Lift)]
-		planned := plannedLift(regulars, r.PersonID, r.Lift)
-		var last *liftSession
-		if len(mine) > 0 {
-			last = &mine[len(mine)-1]
-		}
+		planned := plannedLift(regulars, r.PersonID, r.Key)
 		next, _ := nextWeight(planned, last)
-		step := stepFor(r.Lift)
+		step := stepFor(r.Key)
 		if planned != nil {
 			step = planned.StepLb
 		}
 		out.Lifts = append(out.Lifts, wire.FitnessStrength{
-			PersonID: r.PersonID, Lift: r.Lift, BestTenthPound: r.Best, LastTenthPound: r.Last, LastDay: r.LastDay.String(),
+			PersonID: r.PersonID, Lift: last.Name, BestTenthPound: r.Best, LastTenthPound: topWeight(last.Sets), LastDay: last.Day.String(),
 			Recent: recentOf(mine), NextTenthPound: next, StepTenthPound: step,
 		})
 	}

@@ -1,13 +1,11 @@
-import { Box, Group, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Box, Group, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
-import { MoreLine } from '../layout/MoreLine';
-import { useFitting } from '../layout/useFitting';
+import { FitList } from '../lists/FitList';
 import { Tile } from '../layout/Tile';
-import classes from '../layout/fit.module.css';
 import press from '../internal/press.module.css';
 
 interface MealDay {
@@ -46,15 +44,18 @@ marked in yellow. Anything to do ahead of a dinner belongs in the calendar,
 not here. A day with nothing planned is a dashed row, and tapping it plans one.
 */
 export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties) {
-  const { ref, shown } = useFitting<HTMLDivElement>(
-    1,
-    days.map((day) => `${day.date}${day.dinner?.title ?? ''}`).join('|'),
-  );
-  const count = shown ?? days.length;
   return (
     <Tile label="Dinners this week" {...(onOpen ? { onOpen } : {})}>
-      <Stack gap="xs" ref={ref} className={pick(classes, 'room')}>
-        {days.slice(0, count).map((day) => {
+      <FitList
+        label="Dinners this week"
+        noun="dinners"
+        singular="dinner"
+        items={days}
+        keyOf={(day) => day.date}
+        signature={days.map((day) => day.dinner?.title ?? '').join('|')}
+        {...(onOpen ? { onMore: onOpen } : {})}
+      >
+        {(day) => {
           const { dinner } = day;
           const row = (
             <Panel
@@ -75,7 +76,6 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
           );
           return onPlanDay && (!dinner || day.canChange) ? (
             <UnstyledButton
-              key={day.date}
               onClick={() => {
                 onPlanDay(day.date);
               }}
@@ -85,13 +85,10 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
               <VisuallyHidden>{dinner ? ' Change the dinner' : ' Plan a dinner'}</VisuallyHidden>
             </UnstyledButton>
           ) : (
-            <Box key={day.date}>{row}</Box>
+            <Box>{row}</Box>
           );
-        })}
-        {count < days.length ? (
-          <MoreLine count={days.length - count} {...(onOpen ? { onOpen } : {})} />
-        ) : null}
-      </Stack>
+        }}
+      </FitList>
       {onPlan ? (
         <Group mt="auto">
           <Button kind="quiet" size="sm" className={pick(press, 'tall')} onClick={onPlan}>

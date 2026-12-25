@@ -510,6 +510,9 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	// written back from what is there now.
 	var moved bool // the goal's series moves to another container
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := lockSeries(ctx, tx, g.row.SeriesID); err != nil {
+			return err
+		}
 		row, err := lockGoal(ctx, tx, id)
 		if err != nil {
 			return err
@@ -588,6 +591,9 @@ func (s *Service) deleteGoal(ctx context.Context, id int64) error {
 		return kit.Refuse("Another goal continues this one.")
 	}
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := lockSeries(ctx, tx, g.row.SeriesID); err != nil {
+			return err
+		}
 		if _, err := lockGoal(ctx, tx, id); err != nil {
 			return err
 		}

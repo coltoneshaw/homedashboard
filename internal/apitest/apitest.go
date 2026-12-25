@@ -199,9 +199,13 @@ func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.
 		DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: PublicURL, Version: "test",
 		Secrets: cfg.secrets, Outside: runtime,
 	}
-	set := modules.New(deps)
+	// One registry only: each hangs its own sinks on the bus, so a second
+	// one built and thrown away would hear everything twice.
+	var set *modules.Registry
 	if cfg.modules != nil {
 		set = modules.Of(deps, cfg.modules(deps))
+	} else {
+		set = modules.New(deps)
 	}
 	authCfg := auth.Config{PublicURL: PublicURL, Params: Params}
 	for _, adjust := range cfg.auth {
