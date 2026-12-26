@@ -9,7 +9,7 @@ import {
   Pill,
   Switch,
 } from '@mantine/core';
-import { surfaces } from './tokens';
+import { coral, surfaces } from './tokens';
 import { CLOSE_LABEL, touchClasses } from './touchClasses';
 
 /**
@@ -21,6 +21,8 @@ export const adminTheme = createTheme({
   // so a page of names does not read as heavier than what can be pressed on it.
   black: DEFAULT_THEME.colors.gray[8],
   defaultRadius: 'md',
+  // The two colors a message can ask for that stock Mantine has no name for.
+  colors: { coral, sun: DEFAULT_THEME.colors.yellow },
   components: {
     // A person's color is a pale fill, so under stock Mantine's light variant the initial is
     // that same pale color on a faint tint. Admin draws the fill itself, with dark initials.
