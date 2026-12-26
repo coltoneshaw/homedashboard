@@ -55,6 +55,17 @@ describe('NewsTile', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(rows);
   });
 
+  it.each<[TileSize, number, string]>([
+    ['1x1', 1, '3'],
+    ['1x1', 2, '2'],
+    ['2x1', 1, '2'],
+  ])('lets the headline wrap at %s with %i story to %s lines', async (size, count, lines) => {
+    stubApi(answer());
+    renderUi(<NewsTile settings={{ ...settings, count }} size={size} />);
+    const headline = await screen.findByText('Council confirms new library hours');
+    expect(headline.style.getPropertyValue('--text-line-clamp')).toBe(lines);
+  });
+
   it('drops the age when asked and never names a provider', async () => {
     stubApi(answer());
     renderUi(<NewsTile settings={{ ...settings, showAge: false }} size="2x2" />);

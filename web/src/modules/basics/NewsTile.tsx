@@ -51,6 +51,8 @@ function NewsFace({
   );
   const shown = asked.slice(0, asked.length - level);
   const { cols, rows } = tileSpan(size);
+  // One cell showing one story has room for a third line before the ellipsis.
+  const lineClamp = cols === 1 && rows === 1 && shown.length === 1 ? 3 : 2;
   let bodySize: 'md' | 'lg' | 'xl' = 'md';
   if (cols >= 3 && rows >= 2) bodySize = 'xl';
   else if (cols >= 3) bodySize = 'lg';
@@ -75,7 +77,7 @@ function NewsFace({
               ) : undefined
             }
           >
-            <Text kind="strong" size={bodySize} lineClamp={2}>
+            <Text kind="strong" size={bodySize} lineClamp={lineClamp}>
               {line.title}
             </Text>
           </ListRow>
