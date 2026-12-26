@@ -34,7 +34,15 @@ function totalWords(used: number, gone: number): string {
   return used > gone ? 'Spending fast' : 'Spending slowly';
 }
 
-function Headline({ data, isBadged = true }: { data: MoneyBudget; isBadged?: boolean }) {
+function Headline({
+  data,
+  isBadged = true,
+  isPacked = false,
+}: {
+  data: MoneyBudget;
+  isBadged?: boolean;
+  isPacked?: boolean;
+}) {
   const used = data.total?.percent ?? 0;
   const money = totalCents(data);
   const isAhead = used > data.gone;
@@ -78,7 +86,7 @@ function Headline({ data, isBadged = true }: { data: MoneyBudget; isBadged?: boo
     <Stack
       ref={ref}
       gap={level > 0 ? 'xs' : 'sm'}
-      justify="space-between"
+      justify={isPacked ? 'flex-start' : 'space-between'}
       h="100%"
       mih={0}
       style={{ overflow: 'hidden' }}
@@ -98,31 +106,6 @@ function MonthBadge({ data }: { data: MoneyBudget }) {
     <Badge size="md" tone={used > data.gone ? 'attention' : 'plain'}>
       {totalWords(used, data.gone)}
     </Badge>
-  );
-}
-
-function remaining(data: MoneyBudget) {
-  const used = data.total?.percent ?? 0;
-  const left = Math.max(0, 100 - used);
-  const toGo = daysToGo(data);
-  const money = totalCents(data);
-  const leftCents = money ? Math.max(0, money.limit - money.spent) : 0;
-  const perDayShare = `${Math.round((left / toGo) * 10) / 10}%`;
-  const perDayAmount = money ? <Cents cents={leftCents / toGo} /> : perDayShare;
-  const perDay = toGo === 0 ? undefined : perDayAmount;
-  return (
-    <Stack gap="md" justify="space-around" flex={1}>
-      <Stack gap={0}>
-        <Title order={3}>{money ? <Cents cents={leftCents} /> : `${left}%`}</Title>
-        <Text size="md">{`left for ${toGo} ${toGo === 1 ? 'day' : 'days'}`}</Text>
-      </Stack>
-      {perDay === undefined ? null : (
-        <Stack gap={0}>
-          <Title order={3}>{perDay}</Title>
-          <Text size="md">a day keeps to the budget</Text>
-        </Stack>
-      )}
-    </Stack>
   );
 }
 
@@ -148,8 +131,8 @@ function MonthLine({ data, isCompact = false }: { data: MoneyBudget; isCompact?:
           { name: 'pace', label: 'Even pace', color: seriesColour.pace },
         ]}
         curveType="monotone"
-        strokeWidth={3}
-        fillOpacity={0.35}
+        strokeWidth={4.5}
+        fillOpacity={0.14}
         withDots={false}
         withTooltip={false}
         withYAxis
@@ -217,6 +200,10 @@ function stats(data: MoneyBudget, size: 'sm' | 'md' = 'md', direction: 'row' | '
 The width of a 2x1 body, in pixels, under which the title has no room for the month's word beside it.
 */
 const NARROW = 340;
+/**
+Below this the headline and the chart stack instead of sitting side by side.
+*/
+const STACK = 480;
 
 /**
 How much of the month's spending money is used: a big
@@ -231,10 +218,13 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
   const { ref, width } = useElementSize();
   // Too narrow for the title and the word beside it: the word goes under the bar.
   const isNarrow = width > 0 && width < NARROW;
+  const isStacked = width > 0 && width < STACK;
+  const isWide = width >= STACK;
   return (
     <WidgetTile
       label="Budget used"
       owner="family"
+      isLight
       query={budget}
       isEmpty={(data) => data.total === undefined}
       {...(!isNarrow && rows === 1 && cols > 1 && budget.data
@@ -252,43 +242,57 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
         const money = totalCents(data);
         if (rows === 1) {
           return (
-            <Box ref={ref} className={pick(classes, 'usedWide')}>
-              <Box className={pick(classes, 'usedCols')}>
-                <Box miw={0}>{<Headline data={data} isBadged={isNarrow} />}</Box>
-                <Box miw={0}>{stats(data, 'sm', 'column')}</Box>
-                <Box className={pick(classes, 'usedChart')}>
-                  <MonthLine data={data} isCompact />
-                </Box>
+            <Flex ref={ref} flex={1} mih={0} gap="xl" align="stretch">
+              <Box flex={1} miw={0}>
+                <Headline data={data} isBadged={isNarrow} />
               </Box>
-            </Box>
+              {isWide ? (
+                <Stack flex={2} miw={0} gap="sm">
+                  <Flex flex={1} mih={0}>
+                    <MonthLine data={data} isCompact />
+                  </Flex>
+                  {stats(data, 'sm', 'row')}
+                </Stack>
+              ) : (
+                <Box flex={1} miw={0}>
+                  {stats(data, 'sm', 'column')}
+                </Box>
+              )}
+            </Flex>
           );
         }
         return (
-          <Stack flex={1} gap="lg" mih={0}>
-            <Flex gap="xl" align="stretch">
-              <Box flex={1}>
-                <Headline data={data} />
+          <Stack ref={ref} flex={1} gap="lg" mih={0}>
+            <Flex
+              gap="xl"
+              align="stretch"
+              flex={1}
+              mih={0}
+              direction={isStacked ? 'column' : 'row'}
+            >
+              <Box flex={isStacked ? 'none' : 1} miw={0}>
+                <Headline data={data} isPacked />
               </Box>
-              <Box flex={1} style={{ display: 'flex' }}>
-                {remaining(data)}
-              </Box>
-            </Flex>
-            {rows === 1 ? null : (
-              <>
+              <Flex
+                flex={isStacked ? 1 : 2}
+                miw={0}
+                mih={isStacked ? 'calc(var(--mantine-spacing-xl) * 5)' : 0}
+              >
                 <MonthLine data={data} />
-                {projected === undefined ? null : (
-                  <Text size="md">
-                    {'At this rate the month ends at '}
-                    <Text span kind="strong" inherit>
-                      {money ? (
-                        <Figure value={formatCents((money.limit * projected) / 100)} />
-                      ) : (
-                        `${projected}%`
-                      )}
-                    </Text>
-                  </Text>
-                )}
-              </>
+              </Flex>
+            </Flex>
+            {stats(data, 'md', 'row')}
+            {projected === undefined ? null : (
+              <Text size="md">
+                {'At this rate the month ends at '}
+                <Text span kind="strong" inherit>
+                  {money ? (
+                    <Figure value={formatCents((money.limit * projected) / 100)} />
+                  ) : (
+                    `${projected}%`
+                  )}
+                </Text>
+              </Text>
             )}
           </Stack>
         );

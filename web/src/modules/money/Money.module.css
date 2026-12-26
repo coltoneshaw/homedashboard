@@ -136,42 +136,6 @@ the height, so five or six weeks fit at any width and never spill.
   grid-template-columns: minmax(0, 11fr) minmax(0, 8fr) calc(var(--mantine-spacing-xs) * 12);
 }
 
-/*
-Budget used at two across by one down. Two columns, the number and the
-facts, in any tile; with room for it (the tile's own width, not the
-window's) the month as a line comes in as a third. The query reads the
-outer box and styles the grid inside it.
-*/
-.usedWide {
-  flex: 1;
-  min-height: 0;
-  container-type: inline-size;
-  display: flex;
-}
-
-.usedCols {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: var(--mantine-spacing-lg);
-}
-
-.usedChart {
-  display: none;
-  min-width: 0;
-}
-
-@container (min-width: 30em) {
-  .usedCols {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 1.1fr);
-  }
-
-  .usedChart {
-    display: flex;
-  }
-}
-
 /* One limit: its name, how it is doing in words and what it spent, each in a column every row of
    the tile shares, then its bar across the whole width. The amount's "of" lines up down the tile. */
 .limit {
