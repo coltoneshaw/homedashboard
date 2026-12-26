@@ -23,6 +23,7 @@ import { useWarm } from './useWarm';
 import { useNotices } from './useNotices';
 import { useNumbersHidden } from './useNumbersHidden';
 import { SheetHost } from './SheetHost';
+import { TryBar } from './TryBar';
 import { useWallPreset } from './useThemes';
 
 type Counts = Readonly<Record<number, number>>;
@@ -172,6 +173,7 @@ export function Screen({ children, people, ...frame }: Frame) {
         >
           <SoundHost />
           <AlertHost />
+          <TryBar />
           {children}
           <SheetHost />
           <IdleSeat />

@@ -63,6 +63,7 @@ export { useMadeBoards } from './useMadeBoards';
 export { useShouldShowParentButtons } from './useShouldShowParentButtons';
 export { KidGate } from './KidGate';
 export { useThemes } from './useThemes';
+export { tryTheme } from './triedTheme';
 export { defineWidget, noSettings, tileRead } from './widget';
 export type { Placement, WidgetProperties } from './widget';
 export { WidgetSlot } from './WidgetSlot';

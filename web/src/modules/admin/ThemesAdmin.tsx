@@ -2,7 +2,7 @@ import { ColorSwatch, Group, NativeSelect, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { MONTHS } from '@/lib/dates';
 import type { MonthDay, ThemeRun, Themes } from '@/lib/wire';
-import { useThemes } from '@/shared/board';
+import { tryTheme, useThemes } from '@/shared/board';
 import {
   Badge,
   Button,
@@ -265,6 +265,16 @@ export function ThemesAdmin() {
                         Dates
                       </Button>
                     )}
+                    <Button
+                      size="compact-sm"
+                      kind="quiet"
+                      aria-label={`Try ${preset.name} on this screen`}
+                      onClick={() => {
+                        tryTheme(preset);
+                      }}
+                    >
+                      Try on this screen
+                    </Button>
                     {preset.key === state.active ? (
                       <Badge tone="good">Showing now</Badge>
                     ) : (
