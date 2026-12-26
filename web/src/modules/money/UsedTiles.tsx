@@ -1,7 +1,7 @@
 import { AreaChart } from '@mantine/charts';
 import { Box, Flex, Stack } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import {
@@ -22,13 +22,20 @@ import { Cents, formatCents } from './amounts';
 import { climb, daysToGo, projectedPercent, totalCents } from './budgetFacts';
 import { axisWords, isOverLimit } from './budgetWords';
 import classes from './Money.module.css';
-import { FAINT, INK, TICK } from './colors';
+import { TICK } from './colors';
 import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 /**
 How the whole budget is going against the month, in words.
 */
+function dayStyle(index: number, today: number): CSSProperties {
+  if (index < today - 1) return { background: ACTIVE };
+  if (index === today - 1)
+    return { boxShadow: `inset 0 0 0 calc(var(--mantine-spacing-xs) * 0.5) ${ACTIVE}` };
+  return { background: `color-mix(in srgb, ${ACTIVE} 22%, transparent)` };
+}
+
 function totalWords(used: number, gone: number): string {
   if (used >= 100) return 'Nothing left this month';
   return used > gone ? 'Spending fast' : 'Spending slowly';
@@ -301,6 +308,8 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
 What the Days left tile draws. A short tile draws the count smaller, then
 drops the sentences under the strip whole.
 */
+const ACTIVE = 'var(--wall-active, var(--mantine-primary-color-filled))';
+
 function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next: string }) {
   const money = totalCents(data);
   const perDay = data.perDayCents;
@@ -320,11 +329,7 @@ function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next:
       style={{ gridTemplateColumns: `repeat(${data.days}, 1fr)` }}
     >
       {Array.from({ length: data.days }, (_, index) => (
-        <Box
-          key={index}
-          className={pick(classes, 'day')}
-          style={{ background: index < data.day ? INK : FAINT }}
-        />
+        <Box key={index} className={pick(classes, 'day')} style={dayStyle(index, data.day)} />
       ))}
     </Box>,
     <Stack key="words" gap="xs">

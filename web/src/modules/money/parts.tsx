@@ -38,7 +38,9 @@ export function ThinBar({
   color,
   marks = [],
   label,
+  track,
 }: {
+  track?: string;
   value: number;
   scale?: number;
   color: string;
@@ -46,7 +48,12 @@ export function ThinBar({
   label: string;
 }) {
   return (
-    <Box className={pick(classes, 'bar')} role="img" aria-label={label}>
+    <Box
+      className={pick(classes, 'bar')}
+      role="img"
+      aria-label={label}
+      style={{ ['--track' as string]: track ?? `color-mix(in srgb, ${color} 22%, transparent)` }}
+    >
       <Box
         className={pick(classes, 'fill')}
         style={{ width: `${(Math.min(value, scale) / scale) * 100}%`, background: color }}
