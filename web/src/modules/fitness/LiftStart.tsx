@@ -1,4 +1,4 @@
-import { Group, SimpleGrid, Stack } from '@mantine/core';
+import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
@@ -202,10 +202,23 @@ function PlannedCard({ planned, isStarting, onStart }: PlannedCardProperties) {
         </Group>
         <Stack gap="xs" role="list" aria-label={`${name} lifts`}>
           {planned.lifts.map((lift) => (
-            <Group key={lift.exercise} justify="space-between" wrap="nowrap" role="listitem">
-              <Text {...size} truncate="end">
-                {lift.exercise}
-              </Text>
+            <Group
+              key={lift.exercise}
+              justify="space-between"
+              align="flex-start"
+              wrap="nowrap"
+              role="listitem"
+            >
+              <Box miw={0}>
+                <Text {...size} truncate="end">
+                  {lift.exercise}
+                </Text>
+                {lift.warmups > 0 && (
+                  <Text size="sm" tone="quiet">
+                    {warmupsText(lift.warmups)}
+                  </Text>
+                )}
+              </Box>
               <Text {...size} tone="quiet">
                 {plannedText(lift, unit)}
               </Text>
@@ -254,6 +267,14 @@ function loadText(lift: FitnessNextLift, unit: string): string {
 }
 
 /**
+warmupsText says how many warmup sets come before a lift's work sets.
+*/
+function warmupsText(count: number): string {
+  return count === 1 ? '1 warmup' : `${String(count)} warmups`;
+}
+
+/**
+plannedText is a planned lift's sets and load, such as
 "3 x 5  250 lb", or "3 x 60 s" for a held lift with no weight.
 */
 function plannedText(lift: FitnessNextLift, unit: string): string {

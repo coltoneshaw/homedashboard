@@ -26,7 +26,7 @@ const planned: FitnessNext = {
       tenths: 2500,
       stepTenths: 50,
       isAsPlanned: true,
-      warmups: 0,
+      warmups: 3,
     },
     {
       exercise: 'Deadlift',
@@ -222,7 +222,7 @@ describe('LiftPage', () => {
       within(lifts)
         .getAllByRole('listitem')
         .map((row) => row.textContent),
-    ).toEqual(['Squat5 x 5  250 lb', 'Deadlift1 x 5  315 lb']);
+    ).toEqual(['Squat3 warmups5 x 5  250 lb', 'Deadlift1 x 5  315 lb']);
   });
 
   it.each([
