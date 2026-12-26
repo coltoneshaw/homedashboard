@@ -18,6 +18,7 @@ import { Panel } from '../base/Panel';
 import { IconButton } from '../base/IconButton';
 import { pick } from '../internal/pick';
 import { afterFonts } from './afterFonts';
+import { measureInSteps } from './measureQueue';
 import classes from './Tile.module.css';
 import headingClasses from './TileLabel.module.css';
 import { TilePlaceContext } from './fittedSize';
@@ -157,22 +158,32 @@ function useOverflow(isPlaced: boolean) {
 }
 
 /**
-How many lines `label` takes at `width`, its words whole: drawn hidden,
-unclamped, beside one line of a single letter for the height of a line.
+Draws `label` again, hidden and unclamped, `width` wide with `words` in it,
+beside the label. Read it with `sizeOf`, then take it away.
 */
-function linesAt(label: HTMLElement, width: number, words = label.textContent): number {
-  const draw = (text: string | null) => {
-    const copy = label.cloneNode(false);
-    if (!(copy instanceof HTMLElement)) return { height: 0, isWide: false };
-    copy.textContent = text;
-    copy.style.cssText = `position:absolute;visibility:hidden;display:block;width:${String(width)}px;-webkit-line-clamp:none;`;
-    label.after(copy);
-    const drawn = { height: copy.scrollHeight, isWide: copy.scrollWidth > width + 1 };
-    copy.remove();
-    return drawn;
-  };
-  const line = draw('M').height;
-  const drawn = draw(words);
+function drawLabel(label: HTMLElement, width: number, words: string | null): HTMLElement | null {
+  const copy = label.cloneNode(false);
+  if (!(copy instanceof HTMLElement)) return null;
+  copy.textContent = words;
+  copy.style.cssText = `position:absolute;visibility:hidden;display:block;width:${String(width)}px;-webkit-line-clamp:none;`;
+  label.after(copy);
+  return copy;
+}
+
+/**
+The height of a drawn copy, and whether a word of it is wider than `width`.
+*/
+function sizeOf(copy: HTMLElement | null | undefined, width: number) {
+  return copy
+    ? { height: copy.scrollHeight, isWide: copy.scrollWidth > width + 1 }
+    : { height: 0, isWide: false };
+}
+
+/**
+How many lines a drawn size takes, its words whole, against the height of one
+line (a single letter).
+*/
+function linesIn(drawn: { height: number; isWide: boolean }, line: number): number {
   // A word wider than the width does not fit at any count of lines.
   if (drawn.isWide) return Infinity;
   return line > 0 ? Math.round(drawn.height / line) : 1;
@@ -180,44 +191,129 @@ function linesAt(label: HTMLElement, width: number, words = label.textContent): 
 
 /**
 Whether the label needs more than its two lines beside the controls. Off a
-board it then has the row to itself and the controls go under it: a title is
+board it then has the row to itself and the controls isLive under it: a title is
 never cut. On a board a row is room a list needs: it takes the row only when
 that costs no more lines than two beside the controls; else the controls stay
 beside it and it shows the words that fit two lines and an ellipsis (short),
 never a word cut; its whole words stay its accessible name and show on hover. Measured at the width it
-would have beside them, so moving them does not change the answer.
+would have beside them, so moving them does not change the answer. Every label
+drawn in one commit is measured together (`measureInSteps`): the copies of
+all of them are drawn, then all are read.
 */
 function useLabelFit(header: RefObject<HTMLDivElement | null>, text: string | undefined) {
   const [fit, setFit] = useState<{ isAlone: boolean; short?: string }>({ isAlone: false });
   useLayoutEffect(() => {
     const box = header.current;
     if (!box) return undefined;
-    const read = () => {
-      const label = box.firstElementChild;
-      const controls = label?.nextElementSibling;
-      if (!(label instanceof HTMLElement) || !(controls instanceof HTMLElement)) return;
-      const gap = Number(getComputedStyle(box).columnGap.replace('px', '')) || 0;
-      const beside = box.clientWidth - controls.offsetWidth - gap;
-      const isLong = controls.offsetWidth > 0 && linesAt(label, beside, text ?? '') > 2;
-      const isOnBoard = box.closest('[data-board]') !== null;
-      // The most whole words that fit two lines with the ellipsis; at least the first.
-      const words = (text ?? '').split(' ');
-      const isRowCheap = isLong && linesAt(label, box.clientWidth, text ?? '') + 1 <= 2;
-      const kept =
-        isLong && isOnBoard && !isRowCheap
-          ? words
-              .map((_, at) => `${words.slice(0, words.length - at).join(' ')}…`)
-              .slice(1)
-              .find((tried) => linesAt(label, beside, tried) <= 2)
-          : undefined;
-      const next = { isAlone: isLong && !kept, ...(kept && { short: kept }) };
+    let isStopped = false;
+    let isPending = false;
+    let copies: (HTMLElement | null)[] = [];
+    const clear = () => {
+      for (const copy of copies) copy?.remove();
+      copies = [];
+    };
+    const settle = (next: { isAlone: boolean; short?: string }) => {
       setFit((was) => (was.isAlone === next.isAlone && was.short === next.short ? was : next));
     };
-    const observer = new ResizeObserver(read);
+    const words = (text ?? '').split(' ');
+    const tries = words.map((_, at) => `${words.slice(0, words.length - at).join(' ')}…`).slice(1);
+    // What the first read found; undefined ends the job.
+    let seen:
+      | {
+          label: HTMLElement;
+          beside: number;
+          width: number;
+          isOnBoard: boolean;
+          isLong: boolean;
+        }
+      | undefined;
+    const isLive = () => !isStopped && box.isConnected;
+    const ask = () => {
+      if (isPending || isStopped) return;
+      isPending = true;
+      seen = undefined;
+      measureInSteps(
+        // Read the label, its controls and the room beside them.
+        () => {
+          isPending = false;
+          if (!isLive()) return;
+          const label = box.firstElementChild;
+          const controls = label?.nextElementSibling;
+          if (!(label instanceof HTMLElement) || !(controls instanceof HTMLElement)) return;
+          const gap = Number(getComputedStyle(box).columnGap.replace('px', '')) || 0;
+          seen = {
+            label,
+            beside: box.clientWidth - controls.offsetWidth - gap,
+            width: box.clientWidth,
+            isOnBoard: box.closest('[data-board]') !== null,
+            isLong: controls.offsetWidth > 0,
+          };
+        },
+        // Draw a line and the text beside the controls.
+        () => {
+          if (!seen || !isLive()) return;
+          if (!seen.isLong) {
+            settle({ isAlone: false });
+            seen = undefined;
+            return;
+          }
+          copies = [
+            drawLabel(seen.label, seen.beside, 'M'),
+            drawLabel(seen.label, seen.beside, text ?? ''),
+          ];
+        },
+        // Read them.
+        () => {
+          if (!seen || !isLive()) return;
+          const [line, drawn] = copies;
+          seen.isLong = linesIn(sizeOf(drawn, seen.beside), sizeOf(line, seen.beside).height) > 2;
+        },
+        // Put them away. A label that is not long, or off a board, is settled;
+        // else draw it again as it would be with the row to itself and each
+        // shortening of it beside the controls.
+        () => {
+          clear();
+          if (!seen || !isLive()) return;
+          if (!seen.isLong || !seen.isOnBoard) {
+            settle({ isAlone: seen.isLong });
+            seen = undefined;
+            return;
+          }
+          const { label, beside, width } = seen;
+          copies = [
+            drawLabel(label, beside, 'M'),
+            drawLabel(label, width, 'M'),
+            drawLabel(label, width, text ?? ''),
+            ...tries.map((tried) => drawLabel(label, beside, tried)),
+          ];
+        },
+        // Read them, put them away and settle.
+        () => {
+          if (!seen || !isLive()) {
+            clear();
+            return;
+          }
+          const { beside, width } = seen;
+          const [lineBeside, lineRow, row, ...shortened] = copies;
+          const besideLine = sizeOf(lineBeside, beside).height;
+          const isRowCheap = linesIn(sizeOf(row, width), sizeOf(lineRow, width).height) + 1 <= 2;
+          // The most whole words that fit two lines with the ellipsis; at least the first.
+          const kept = isRowCheap
+            ? undefined
+            : tries.find((_, at) => linesIn(sizeOf(shortened[at], beside), besideLine) <= 2);
+          clear();
+          settle({ isAlone: !kept, ...(kept && { short: kept }) });
+          seen = undefined;
+        },
+      );
+    };
+    const observer = new ResizeObserver(ask);
     observer.observe(box);
-    read();
-    const stop = afterFonts(read);
+    ask();
+    const stop = afterFonts(ask);
     return () => {
+      isStopped = true;
+      clear();
       observer.disconnect();
       stop();
     };
@@ -227,7 +323,7 @@ function useLabelFit(header: RefObject<HTMLDivElement | null>, text: string | un
 
 /**
 Whether the label has all its words on one line with the hint beside it.
-When it does not, the hint is the first thing to go: then the label wraps.
+When it does not, the hint is the first thing to isLive: then the label wraps.
 */
 function useHintRoom(hint: string | undefined) {
   const header = useRef<HTMLDivElement>(null);

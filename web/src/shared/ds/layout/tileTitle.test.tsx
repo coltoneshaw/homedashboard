@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { Tile } from './Tile';
@@ -54,7 +54,7 @@ describe('a tile title', () => {
   it.each([
     { lines: 2, flex: '1 1 0px' },
     { lines: 3, flex: '1 1 100%' },
-  ])('needing $lines lines beside the controls takes flex $flex', ({ lines, flex }) => {
+  ])('needing $lines lines beside the controls takes flex $flex', async ({ lines, flex }) => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
     // A line of words is 20 tall: the one-letter copy is one line.
@@ -68,6 +68,8 @@ describe('a tile title', () => {
         <p>Inside</p>
       </Tile>,
     );
+    // The labels of a page are measured together, just after it is drawn.
+    await act(() => Promise.resolve());
     const title = screen.getByText('Dinners this week');
     expect(title.style.flex).toBe(flex);
     expect(title).toHaveAttribute('data-line-clamp');
@@ -84,7 +86,7 @@ describe('a tile title', () => {
   it.each([
     { lines: 2, clamped: false },
     { lines: 3, clamped: true },
-  ])('on a board, needing $lines lines, is clamped: $clamped', ({ lines, clamped }) => {
+  ])('on a board, needing $lines lines, is clamped: $clamped', async ({ lines, clamped }) => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
     // The whole label needs `lines`; with an ellipsis, 'Dinners this…' needs
@@ -101,6 +103,8 @@ describe('a tile title', () => {
         </Tile>
       </div>,
     );
+    // The labels of a page are measured together, just after it is drawn.
+    await act(() => Promise.resolve());
     const title = screen.getByRole('heading', { name: 'Dinners this week' });
     expect(title.style.flex).toBe('1 1 0px');
     expect(title.dataset['clamped'] !== undefined).toBe(clamped);
@@ -114,7 +118,7 @@ describe('a tile title', () => {
 
   // A light family tile keeps its dot, and the label fits the same two lines
   // beside the controls: the dot is the label's padding, not one of its words.
-  it('a light family tile on a board keeps its dot and its clamped label', () => {
+  it('a light family tile on a board keeps its dot and its clamped label', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
@@ -129,6 +133,8 @@ describe('a tile title', () => {
         </Tile>
       </div>,
     );
+    // The labels of a page are measured together, just after it is drawn.
+    await act(() => Promise.resolve());
     const title = screen.getByRole('heading', { name: 'Dinners this week' });
     expect(title).toHaveAttribute('data-dot');
     expect(title).toHaveAttribute('data-clamped');
