@@ -23625,7 +23625,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the whole object, except that `phone`, which of the module's notices go to phones, is kept when it is left out. It is for configuration that does not deserve a table of its own.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nMerges at the top level: a key that is sent replaces the one kept, a key sent as null is removed, and a key that is not sent is kept. It is for configuration that does not deserve a table of its own.",
         "operationId": "update-module-settings",
         "parameters": [
           {
