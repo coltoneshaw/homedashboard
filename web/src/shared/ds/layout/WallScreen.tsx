@@ -63,6 +63,11 @@ interface WallScreenProperties {
   */
   onAdd?: () => void;
   /**
+  What the person signed in can set for this screen, under More in the dock.
+  Left out, nothing.
+  */
+  personControls?: ReactNode;
+  /**
   Controls for the far end of the header, whichever header the screen uses.
   They fold under More when the header is narrow.
   */
@@ -105,6 +110,7 @@ export function WallScreen({
   reading,
   onTalk,
   onAdd,
+  personControls,
   tools,
   says,
   spare,
@@ -142,6 +148,7 @@ export function WallScreen({
             {...(reading ?? {})}
             {...(onTalk && { onTalk })}
             {...(onAdd && { onAdd })}
+            {...(personControls !== undefined && { personControls })}
           />
         </Box>
       </Stack>

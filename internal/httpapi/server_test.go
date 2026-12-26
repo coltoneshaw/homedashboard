@@ -120,7 +120,7 @@ func TestFramingHeaders(t *testing.T) {
 func TestSecurityHeaders(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	for _, path := range []string{"/", "/api/v1/health", "/assets/app.js"} {
+	for _, path := range []string{"/", "/api/v1/health", "/assets/app.js", "/sw.js"} {
 		resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, path, nil)
 		csp := resp.Header.Get("Content-Security-Policy")
 		for _, want := range []string{

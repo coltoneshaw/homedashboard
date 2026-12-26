@@ -23,6 +23,10 @@ var webuiFS embed.FS
 // names the fix, because the binary is otherwise healthy.
 const uiNotBuilt = "ui not built: this binary embeds only the placeholder; build it with `make build`"
 
+// noCache is the files outside assets/ a browser must check on every use: the
+// service worker (web/public/sw.js) and the web app manifest. Nothing else.
+var noCache = map[string]bool{"sw.js": true, "manifest.webmanifest": true}
+
 func (s *Server) uiFS() fs.FS {
 	if s.ui != nil {
 		return s.ui
@@ -55,6 +59,11 @@ func (s *Server) handleUI(w http.ResponseWriter, r *http.Request) {
 			// cached forever; a new build has new names.
 			if strings.HasPrefix(name, "assets/") {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+			// The phone notices worker and the manifest keep their names
+			// across builds, so a phone asks again before it uses a copy.
+			if noCache[name] {
+				w.Header().Set("Cache-Control", "no-cache")
 			}
 			// name is path.Clean of an absolute URL path, so it carries no
 			// "..", and ui is an fs.FS, which refuses any path outside its

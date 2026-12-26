@@ -57,6 +57,7 @@ func startTestServer(t *testing.T, options []apitest.Option) *testServer {
 			UI: fstest.MapFS{
 				"index.html":    {Data: []byte(`<html><head></head><script src="/assets/app.js"></script></html>`)},
 				"assets/app.js": {Data: []byte("console.log(1)")},
+				"sw.js":         {Data: []byte("'use strict';")},
 			},
 		})
 		ts.Handler = ts.Server.Handler()

@@ -1,0 +1,9 @@
+{
+  "name": "Home dashboard",
+  "short_name": "Home",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f0fa",
+  "theme_color": "#f2f0fa"
+}
