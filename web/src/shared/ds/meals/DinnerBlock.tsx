@@ -140,7 +140,7 @@ export function DinnerBlock({
           <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
             <Title
               order={2}
-              lineClamp={2}
+              lineClamp={3}
               className={`${pick(classes, 'title')} ${title && (isNameSmall || title.length > LONG_TITLE) ? pick(classes, 'long') : ''}`}
             >
               {title ? (

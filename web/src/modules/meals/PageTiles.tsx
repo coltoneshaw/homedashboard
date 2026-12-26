@@ -1,5 +1,5 @@
 import { useMediaQuery } from '@mantine/hooks';
-import { useLocation, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { useState } from 'react';
 import {
   OffBoard,
@@ -154,8 +154,6 @@ export function GroceriesTile() {
   const clear = useClearGroceries();
   const [isAdding, setAdding] = useState(false);
   const [isClearing, setClearing] = useState(false);
-  // On the Meals screen the list scrolls in its tile; elsewhere it leads there.
-  const isHere = useLocation().pathname === '/meals';
   // A phone scrolls the page as a whole: the list grows to show every row.
   const isPhone = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false });
   // Only the latest tap's failure shows: starting one clears the others'.
@@ -181,7 +179,6 @@ export function GroceriesTile() {
               isGot: item.isGot,
               canRemove: item.canRemove,
             }))}
-            isScrolling={isHere && !isPhone}
             isGrowing={isPhone}
             {...(canOpen && {
               onOpen: () => {
