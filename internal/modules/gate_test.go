@@ -305,6 +305,7 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 		"DayBound":    "names topics once; a topic of an off module refreshes nothing",
 		"GoalOfferer": "a list of declared offers, which home.LiveGoalOffers cuts to modules that are on",
 		"Sayable":     "a list of declared sayings, which home.LiveSayings cuts to modules that are on",
+		"PushLiner":   "a list of declared lines, which home.LivePushLines cuts to modules that are on",
 		"Integrator":  "a list of declared integrations, which Admin lists for every module",
 		"IntegrationWatcher": "not gated on purpose: a change to an integration, a disconnect above all, must be heard " +
 			"whether the module is on or off, so what it holds can be let go",

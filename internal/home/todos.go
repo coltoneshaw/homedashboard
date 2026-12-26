@@ -132,7 +132,11 @@ func TodoListsFor(ctx context.Context, d Deps, today dates.Date, viewer auth.Pri
 // sources once. Notices of a module a parent has switched off do not count,
 // as the screen shows none of them.
 func TodoListsFrom(ctx context.Context, d Deps, todos []Todo, today dates.Date, viewer auth.Principal) (map[int64]*TodoLists, error) {
-	notices, err := d.DB.NoticeList(ctx, viewer.NoticeReader())
+	reader, err := NoticeReaderFor(ctx, d, viewer)
+	if err != nil {
+		return nil, err
+	}
+	notices, err := d.DB.NoticeList(ctx, reader)
 	if err != nil {
 		return nil, fmt.Errorf("home: list notices for todos: %w", err)
 	}
