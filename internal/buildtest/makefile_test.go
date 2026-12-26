@@ -573,3 +573,41 @@ func TestK8sSchemaTargetsTakeNothingFromOutside(t *testing.T) {
 		}
 	}
 }
+
+func TestAPIWalk(t *testing.T) {
+	t.Parallel()
+	const pin = "WALKPIN4821"
+	walk := []string{"WALK_STATE=/tmp/state.json", "WALK_PERSON=Parent", "WALK_PIN=" + pin}
+	for _, tc := range []struct {
+		name   string
+		args   []string
+		refuse string
+		want   string
+	}{
+		{"needs WALK_STATE", []string{"WORKER=3", "WALK_PERSON=Parent", "WALK_PIN=" + pin}, "needs WALK_STATE set", ""},
+		{"needs WALK_PERSON", []string{"WORKER=3", "WALK_STATE=/tmp/s.json", "WALK_PIN=" + pin}, "needs WALK_PERSON set", ""},
+		{"needs WALK_PIN", []string{"WORKER=3", "WALK_STATE=/tmp/s.json", "WALK_PERSON=Parent"}, "needs WALK_PIN set", ""},
+		{"refuses the household's server", append([]string{"LISTEN_ADDR=127.0.0.1:8080"}, walk...), "refuses the household's server", ""},
+		{"refuses a malformed address", append([]string{"LISTEN_ADDR=nope"}, walk...), "LISTEN_ADDR must be a host and a port", ""},
+		{"refuses a leading zero", append([]string{"LISTEN_ADDR=127.0.0.1:08080"}, walk...), "LISTEN_ADDR must be a host and a port", ""},
+		{"follows WORKER", append([]string{"WORKER=3"}, walk...), "", "go run ./cmd/homedashboard-walk -base http://127.0.0.1:8403"},
+		{"the owner may name the household", append([]string{"LISTEN_ADDR=127.0.0.1:8080", "HOUSEHOLD_OK=yes"}, walk...), "", "-base http://127.0.0.1:8080"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMake(t, nil, append([]string{"api-walk"}, tc.args...)...)
+			if strings.Contains(out, pin) {
+				t.Fatalf("the PIN was printed:\n%s", out)
+			}
+			if tc.refuse != "" {
+				if err == nil || !strings.Contains(out, tc.refuse) {
+					t.Fatalf("want a refusal with %q (%v):\n%s", tc.refuse, err, out)
+				}
+				return
+			}
+			if err != nil || !strings.Contains(out, tc.want) {
+				t.Fatalf("want %q (%v):\n%s", tc.want, err, out)
+			}
+		})
+	}
+}
