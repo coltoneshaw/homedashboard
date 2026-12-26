@@ -1,7 +1,7 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { IconVideoOff } from '@tabler/icons-react';
 import { useIsIdle } from '@/shared/board';
-import { Icon, Panel, Text } from '@/shared/ds';
+import { Badge, Icon, Panel, Text } from '@/shared/ds';
 import { useCameraPicture, usePictureOn } from './useCameraPicture';
 import { useOnScreen } from './useOnScreen';
 
@@ -35,8 +35,8 @@ export function CameraPlaceholder({
     <Panel
       kind="contrast"
       p="xs"
-      mih={0}
-      h={isShort ? CAMERA_SHORT : CAMERA_HEIGHT}
+      h="100%"
+      mih={isShort ? CAMERA_SHORT : CAMERA_HEIGHT}
       style={{ overflow: 'hidden' }}
     >
       <Stack gap="xs" h="100%" justify="center" miw={0}>
@@ -77,19 +77,20 @@ export function CameraFrame({
   const image = usePictureOn(shown);
   if (picture.isError) {
     return (
-      <Box ref={reference}>
+      <Box ref={reference} h="100%">
         <CameraPlaceholder name={name} sentence={picture.error.message} isShort={isShort} />
       </Box>
     );
   }
   return (
-    <Box ref={reference}>
+    <Box ref={reference} h="100%">
       {shown ? (
         <Panel
           kind="contrast"
           p={0}
-          mih={0}
-          h={isShort ? CAMERA_SHORT : CAMERA_HEIGHT}
+          pos="relative"
+          h="100%"
+          mih={isShort ? CAMERA_SHORT : CAMERA_HEIGHT}
           style={{ overflow: 'hidden' }}
         >
           <img
@@ -97,6 +98,15 @@ export function CameraFrame({
             alt={name}
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
           />
+          <Badge
+            tone="plain"
+            pos="absolute"
+            bottom="xs"
+            left="xs"
+            maw="calc(100% - 2 * var(--mantine-spacing-xs))"
+          >
+            {name}
+          </Badge>
         </Panel>
       ) : (
         <CameraPlaceholder name={name} isShort={isShort} />

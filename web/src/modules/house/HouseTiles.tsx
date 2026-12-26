@@ -442,6 +442,7 @@ function CamerasBody({
       isCards
       cardWidth="narrow"
       levels={2}
+      isSpread
       {...(onMore && { onMore })}
     >
       {(camera, level) => <CameraCard camera={camera} isLive={isLive} isShort={level > 0} />}
