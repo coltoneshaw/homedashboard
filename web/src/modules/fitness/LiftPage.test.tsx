@@ -91,7 +91,8 @@ function draw(
       }),
       'PATCH /fitness/sessions/{id}/sets/{n}': ({ path, body }) => {
         sent.push({ n: Number(path['n']), body });
-        return writeRefused === undefined ? fitnessSession() : refuse(404, writeRefused);
+        if (writeRefused !== undefined) return refuse(404, writeRefused);
+        return sessions[0]?.kind === 'run' ? sessions[0] : fitnessSession();
       },
       'POST /fitness/sessions/{id}/finish': ({ path }) => {
         finished.push(Number(path['id']));
@@ -113,6 +114,14 @@ function draw(
           { id: 2, personId: 1, name: 'Workout B', kind: 'lift', lifts: [] },
           { id: 3, personId: 1, name: 'Workout A', kind: 'lift', lifts: [] },
           { id: 4, personId: 2, name: 'Upper', kind: 'lift', lifts: [] },
+          {
+            id: 5,
+            personId: 2,
+            name: 'Easy run',
+            kind: 'run',
+            plannedHundredthMiles: 300,
+            lifts: [],
+          },
         ],
         isKept: false,
       }),
@@ -153,6 +162,17 @@ function draw(
   });
   return { sent, finished, thrown, added, removed, started, lifts, moved };
 }
+
+const run = fitnessSession({
+  kind: 'run',
+  title: 'Easy run',
+  lifts: [
+    fitnessSessionLift({
+      name: 'Run',
+      sets: [{ n: 1, seconds: 1800, hundredthMiles: 300, tenths: 0, done: false, isWarmup: false }],
+    }),
+  ],
+});
 
 const threeLifts = fitnessSession({
   lifts: [
@@ -341,6 +361,15 @@ describe('LiftPage', () => {
       body: { personId: 2, regularId: 4 },
     },
     {
+      name: 'a run begins that run',
+      press: async () =>
+        within(await screen.findByRole('list', { name: 'Other lifts for Jo' })).findByRole(
+          'button',
+          { name: /Open Easy run/ },
+        ),
+      body: { personId: 2, regularId: 5 },
+    },
+    {
       name: 'Blank lift begins an empty one',
       press: async () =>
         within(await screen.findByRole('list', { name: 'Other lifts for Jo' })).findByRole(
@@ -475,5 +504,36 @@ describe('LiftPage', () => {
     expect(await screen.findByText('Fitness is for the parents.')).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Set 1/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
+  });
+
+  it('draws a run as one card with its time and miles and no sets to add', async () => {
+    draw([run]);
+    const card = await screen.findByRole('region', { name: 'Easy run' });
+    expect(within(card).getByText('3.00 mi in 30:00')).toBeVisible();
+    expect(screen.queryByRole('radiogroup', { name: 'Sets' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add exercise' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
+  });
+
+  it.each([
+    { press: 'More time', body: { seconds: 1830, hundredthMiles: 300, done: false } },
+    { press: 'Less time', body: { seconds: 1770, hundredthMiles: 300, done: false } },
+    { press: 'More miles', body: { seconds: 1800, hundredthMiles: 305, done: false } },
+    { press: 'Less miles', body: { seconds: 1800, hundredthMiles: 295, done: false } },
+    { press: 'Mark done', body: { seconds: 1800, hundredthMiles: 300, done: true } },
+  ])('$press changes the run', async ({ press, body }) => {
+    const { sent } = draw([run]);
+    await userEvent.click(await screen.findByRole('button', { name: press }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ n: 1, body: { ...body, tenths: 0 } }]);
+    });
+  });
+
+  it('finishes a run', async () => {
+    const { finished } = draw([run]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Finish' }));
+    await waitFor(() => {
+      expect(finished).toEqual([7]);
+    });
   });
 });

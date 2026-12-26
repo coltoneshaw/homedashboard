@@ -1228,7 +1228,7 @@ export interface FitnessLift {
 export interface FitnessSession {
   id: number /* int64 */;
   personId: number /* int64 */;
-  kind: string;
+  kind: 'lift' | 'run';
   regularId?: number /* int64 */;
   title: string;
   startedAt: string /* RFC3339 */;

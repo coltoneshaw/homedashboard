@@ -58,7 +58,7 @@ type FitnessLift struct {
 type FitnessSession struct {
 	ID        int64                `json:"id"`
 	PersonID  int64                `json:"personId"`
-	Kind      string               `json:"kind" enum:"lift,run"`
+	Kind      string               `json:"kind" enum:"lift,run" tstype:"'lift' | 'run'"`
 	RegularID *int64               `json:"regularId,omitempty" doc:"The regular workout it was started from, while it is there."`
 	Title     string               `json:"title"`
 	StartedAt time.Time            `json:"startedAt"`
