@@ -59,6 +59,10 @@ interface WallScreenProperties {
   */
   onTalk?: () => void;
   /**
+  To-do in the dock: what pressing it does. Left out, the dock has none.
+  */
+  onAdd?: () => void;
+  /**
   Controls for the far end of the header, whichever header the screen uses.
   They fold under More when the header is narrow.
   */
@@ -100,6 +104,7 @@ export function WallScreen({
   here,
   reading,
   onTalk,
+  onAdd,
   tools,
   says,
   spare,
@@ -136,6 +141,7 @@ export function WallScreen({
             {...(here ? { here } : {})}
             {...(reading ?? {})}
             {...(onTalk && { onTalk })}
+            {...(onAdd && { onAdd })}
           />
         </Box>
       </Stack>

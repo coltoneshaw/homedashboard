@@ -1,5 +1,7 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { IconPlus } from '@tabler/icons-react';
+import { IconButton } from '../base/IconButton';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
@@ -47,6 +49,10 @@ interface PersonCardProperties {
   it, and "+N more" still opens the whole list.
   */
   onOpenPage?: () => void;
+  /**
+  Adds a to-do for this person: a small plus beside their name.
+  */
+  onAdd?: () => void;
 }
 
 /**
@@ -65,6 +71,7 @@ export function PersonCard({
   empty,
   onOpen,
   onOpenPage,
+  onAdd,
 }: PersonCardProperties) {
   const left = leftToday ?? todos.filter((todo) => !todo.isDone).length;
   const who = (
@@ -98,7 +105,12 @@ export function PersonCard({
     <Tile color={color} name={name}>
       {/* The name line sits close over the list: the list's room is the card's to give. */}
       <Stack gap="xs" flex={1} mih={0}>
-        {opener}
+        <Group gap="xs" wrap="nowrap" justify="space-between" align="flex-start">
+          {opener}
+          {onAdd ? (
+            <IconButton icon={IconPlus} label={`Add a to-do for ${name}`} onClick={onAdd} />
+          ) : null}
+        </Group>
         {empty && todos.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
         <FitList
           label={`${name}'s list`}
