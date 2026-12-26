@@ -1,5 +1,79 @@
 # Changelog
 
+## [0.14.0](https://github.com/coltoneshaw/homedashboard/compare/v0.13.0...v0.14.0) (2026-12-26)
+
+
+### Features
+
+* a calendar kept here raises the leave alert ([#1212](https://github.com/coltoneshaw/homedashboard/issues/1212)) ([2bd0786](https://github.com/coltoneshaw/homedashboard/commit/2bd0786aa169e95e9cfe35b644f3de90aed68eb3))
+* a dismissed notice stays down until its source clears it ([#1198](https://github.com/coltoneshaw/homedashboard/issues/1198)) ([5c2fd21](https://github.com/coltoneshaw/homedashboard/commit/5c2fd21a415e06870ad2e8fea85417273aef8779))
+* a parent asks Seerr again for a film it could not get ([#1206](https://github.com/coltoneshaw/homedashboard/issues/1206)) ([d3a47d3](https://github.com/coltoneshaw/homedashboard/commit/d3a47d33413dd3b5be00cf9559ff744bcb5d5753))
+* add a set from the lift screen ([#1199](https://github.com/coltoneshaw/homedashboard/issues/1199)) ([dae4c44](https://github.com/coltoneshaw/homedashboard/commit/dae4c44931236b06006cc316930ece3d22a94df1))
+* add a set to a lift going on ([#1168](https://github.com/coltoneshaw/homedashboard/issues/1168)) ([8c21677](https://github.com/coltoneshaw/homedashboard/commit/8c216779af7c29bb1b1e4b3a78c3238095721423))
+* add a to-do from the dock and from each person's tile ([#1211](https://github.com/coltoneshaw/homedashboard/issues/1211)) ([e668786](https://github.com/coltoneshaw/homedashboard/commit/e668786b1a027a12f634110f82777be0c35dc34c))
+* add an exercise to a live session ([#1264](https://github.com/coltoneshaw/homedashboard/issues/1264)) ([fc96040](https://github.com/coltoneshaw/homedashboard/commit/fc96040d0511f573922b2f19254001115cd1305d))
+* goal entries say canVoid from the void rule ([#1193](https://github.com/coltoneshaw/homedashboard/issues/1193)) ([7951e23](https://github.com/coltoneshaw/homedashboard/commit/7951e231f408624ba332e58f97ba0ff1c172ebc5)), refs [#1185](https://github.com/coltoneshaw/homedashboard/issues/1185)
+* ListRow can keep its name at body size on a phone ([#1200](https://github.com/coltoneshaw/homedashboard/issues/1200)) ([8e7085a](https://github.com/coltoneshaw/homedashboard/commit/8e7085a9d496d21656db112b3ca806260b30f0c4))
+* move and remove an exercise in a live session ([#1265](https://github.com/coltoneshaw/homedashboard/issues/1265)) ([48cf89f](https://github.com/coltoneshaw/homedashboard/commit/48cf89f5970121b31f0b4491cb2383c70704819f))
+* next and coming lifts say how many warmups the session gets ([#1252](https://github.com/coltoneshaw/homedashboard/issues/1252)) ([48c97d1](https://github.com/coltoneshaw/homedashboard/commit/48c97d137b32c9fc6d5e47b688fc0778048e4935))
+* PeoplePicker, the shared faces of a form people field ([#1227](https://github.com/coltoneshaw/homedashboard/issues/1227)) ([2637a23](https://github.com/coltoneshaw/homedashboard/commit/2637a232f231c124e66d97e4273e163a486ed0be))
+* remove a set in a live session ([#1263](https://github.com/coltoneshaw/homedashboard/issues/1263)) ([3816512](https://github.com/coltoneshaw/homedashboard/commit/38165121911ec7fc1fdab02494e3b71cf9dc7fb6))
+* seed --reset names the database it empties ([#1236](https://github.com/coltoneshaw/homedashboard/issues/1236)) ([376ec9a](https://github.com/coltoneshaw/homedashboard/commit/376ec9a4de4405157c57a841dc8beb0a79c40a0f))
+* seed a custom theme and a second made board ([#1219](https://github.com/coltoneshaw/homedashboard/issues/1219)) ([6a48cf6](https://github.com/coltoneshaw/homedashboard/commit/6a48cf654b87201fa2a06cf004811a496dd15d2b))
+* show the warmup count on the planned lift ([#1262](https://github.com/coltoneshaw/homedashboard/issues/1262)) ([6854627](https://github.com/coltoneshaw/homedashboard/commit/68546272bac7d9f0e47e690509eb77bfc571d292))
+* start a lift from the Lift page, prefilled ([#1253](https://github.com/coltoneshaw/homedashboard/issues/1253)) ([2341043](https://github.com/coltoneshaw/homedashboard/commit/23410432179613697eab1dc95a7379ebf6bf777a))
+* the Chores seed gives five weeks of done jobs ([#1214](https://github.com/coltoneshaw/homedashboard/issues/1214)) ([eb37af4](https://github.com/coltoneshaw/homedashboard/commit/eb37af4437e9084ae1061e562017b4565b784d19))
+* the fitness seed fills six weeks of lifts and every table ([#1207](https://github.com/coltoneshaw/homedashboard/issues/1207)) ([2c60a6b](https://github.com/coltoneshaw/homedashboard/commit/2c60a6b07857495c216e758c05bcc2fd59698e9b))
+* the lift session screen ([#1184](https://github.com/coltoneshaw/homedashboard/issues/1184)) ([a765303](https://github.com/coltoneshaw/homedashboard/commit/a7653034148d2367bedca9074ad6325490f6d434))
+* the Meals seed leaves recipes and the plan to a live Mealie ([#1228](https://github.com/coltoneshaw/homedashboard/issues/1228)) ([907a4c3](https://github.com/coltoneshaw/homedashboard/commit/907a4c395fa3fd1b311522bc8dfc5ae36fefb870))
+* the seed fills every Goals and Rewards table ([#1210](https://github.com/coltoneshaw/homedashboard/issues/1210)) ([115651b](https://github.com/coltoneshaw/homedashboard/commit/115651bdf58968ffb4471d26e60d399e79d3c689))
+* the seed fills every Money table ([#1204](https://github.com/coltoneshaw/homedashboard/issues/1204)) ([6346077](https://github.com/coltoneshaw/homedashboard/commit/63460772e8b88bf6f5950ffb1cef6a30b40d466d))
+* the seed fills notices, seen marks and movie asks ([#1222](https://github.com/coltoneshaw/homedashboard/issues/1222)) ([323cdae](https://github.com/coltoneshaw/homedashboard/commit/323cdaeda7f1c89b7c7ddbe231a0c2c85ca06e2d))
+* the Seerr sync keeps posters so Movies opens with them ([#1226](https://github.com/coltoneshaw/homedashboard/issues/1226)) ([e1ecda4](https://github.com/coltoneshaw/homedashboard/commit/e1ecda4d664682e484ede96da2efeb402ae8ef63))
+* try again on a failed film and dismiss its notice ([#1221](https://github.com/coltoneshaw/homedashboard/issues/1221)) ([31879ba](https://github.com/coltoneshaw/homedashboard/commit/31879baf99afa1f7514c83f4297b4127178e56f1))
+* who asked for a film is a family member only ([#1232](https://github.com/coltoneshaw/homedashboard/issues/1232)) ([6ba98fb](https://github.com/coltoneshaw/homedashboard/commit/6ba98fb9fd1609a00808092224a258cd38a7e369))
+
+
+### Fixes
+
+* a child's stars tile fits its others on one row ([#1247](https://github.com/coltoneshaw/homedashboard/issues/1247)) ([742dfff](https://github.com/coltoneshaw/homedashboard/commit/742dfffee5e3240c19fafabf3388123f8f0d6971))
+* a film's title is said once on its poster, and a requester's name starts with a capital ([#1173](https://github.com/coltoneshaw/homedashboard/issues/1173)) ([292ac3b](https://github.com/coltoneshaw/homedashboard/commit/292ac3b696c9360813a794886dd920a69219751b))
+* a logged goal entry can be undone from the reopened sheet ([#1185](https://github.com/coltoneshaw/homedashboard/issues/1185)) ([9d3fe57](https://github.com/coltoneshaw/homedashboard/commit/9d3fe5725014e152d37f28837af2da76d66603ea))
+* a page title keeps its room on a phone with someone signed in ([#1183](https://github.com/coltoneshaw/homedashboard/issues/1183)) ([06e9b9c](https://github.com/coltoneshaw/homedashboard/commit/06e9b9c8506fee434fe45a2aa669ac3d6331bb2b))
+* a short wide poster room shows its films with the words beside ([#1244](https://github.com/coltoneshaw/homedashboard/issues/1244)) ([38355d1](https://github.com/coltoneshaw/homedashboard/commit/38355d1dfe72382565ef5a42bddc7e26516a271a))
+* Admin Fitness and Needs a PIN open with a section header ([#1179](https://github.com/coltoneshaw/homedashboard/issues/1179)) ([9c8e907](https://github.com/coltoneshaw/homedashboard/commit/9c8e9077e146f354c1c38448189bf047acbf0b99))
+* Admin's sections fit the laptop without a cut card ([#1250](https://github.com/coltoneshaw/homedashboard/issues/1250)) ([11a376d](https://github.com/coltoneshaw/homedashboard/commit/11a376de6cdaa693890bd8cb94dceb85423d1e25))
+* an empty header box leaves the row, so the phone keeps its date ([#1237](https://github.com/coltoneshaw/homedashboard/issues/1237)) ([5dbf66c](https://github.com/coltoneshaw/homedashboard/commit/5dbf66cd668a07b1645feee30895d54885ea3170))
+* Chores, Kitchen and Meals tiles fit their rows ([#1249](https://github.com/coltoneshaw/homedashboard/issues/1249)) ([602e586](https://github.com/coltoneshaw/homedashboard/commit/602e58697d533d65ec0973781840f4175405d68f))
+* Everyone's day shows Later when hours are cut; Add event links to Admin, Calendar ([#1175](https://github.com/coltoneshaw/homedashboard/issues/1175)) ([521adfc](https://github.com/coltoneshaw/homedashboard/commit/521adfc12a53ba455d79054580fbbc12b8a68951))
+* House tiles fit the wall sizes ([#1261](https://github.com/coltoneshaw/homedashboard/issues/1261)) ([438e43d](https://github.com/coltoneshaw/homedashboard/commit/438e43d1d15c85d4a9d529bef4cbe8d502a6f496))
+* lists fit the room on a board drawn at a scale ([#1172](https://github.com/coltoneshaw/homedashboard/issues/1172)) ([4dea6c5](https://github.com/coltoneshaw/homedashboard/commit/4dea6c5ded6cc41766d36315e9747583809304bc))
+* Movies posters fill a wall tile and one film reads as one film ([#1256](https://github.com/coltoneshaw/homedashboard/issues/1256)) ([913bfae](https://github.com/coltoneshaw/homedashboard/commit/913bfaedfdc207a89edf2d80ea8c6d25a983c455))
+* Movies shelf titles that clamp open whole on tap ([#1208](https://github.com/coltoneshaw/homedashboard/issues/1208)) ([8d61371](https://github.com/coltoneshaw/homedashboard/commit/8d613714ac4fb8808a6153df5163cbd20268f385))
+* poster shelves spread to both edges ([#1218](https://github.com/coltoneshaw/homedashboard/issues/1218)) ([11eefbb](https://github.com/coltoneshaw/homedashboard/commit/11eefbb4472b024c9b46dd2dcb243a628818f5ac))
+* sample cameras show a drawn scene each ([#1220](https://github.com/coltoneshaw/homedashboard/issues/1220)) ([124d624](https://github.com/coltoneshaw/homedashboard/commit/124d624a792198ecd94ef69b9ab935adcfc3ecf2))
+* the header measures again once fonts load and when its words change ([#1224](https://github.com/coltoneshaw/homedashboard/issues/1224)) ([89cf3fb](https://github.com/coltoneshaw/homedashboard/commit/89cf3fbfcc97abd18a970425a2dffe79e91d1da8))
+* the lift chart keeps only the next weight when it is narrow ([#1246](https://github.com/coltoneshaw/homedashboard/issues/1246)) ([68180c4](https://github.com/coltoneshaw/homedashboard/commit/68180c47f3cf509370be8f3a4cdc8097eb5d779c))
+* the lift tile's line fits a short trend box at the wall ([#1233](https://github.com/coltoneshaw/homedashboard/issues/1233)) ([31e9c02](https://github.com/coltoneshaw/homedashboard/commit/31e9c0212e8c8181ddd4abfd1e0c1588ff1d4fee))
+* the mock's all stand-in forwards the camera picture ([#1201](https://github.com/coltoneshaw/homedashboard/issues/1201)) ([0e1eebe](https://github.com/coltoneshaw/homedashboard/commit/0e1eebe006659625aae3193a55276e52f912c845))
+* the Movies failed notice opens the film and says it could not be got ([#1196](https://github.com/coltoneshaw/homedashboard/issues/1196)) ([e46f459](https://github.com/coltoneshaw/homedashboard/commit/e46f4595ae17ee00d798975684ae633dfdc487fa))
+* the name in Where the money went fits on the phone ([#1178](https://github.com/coltoneshaw/homedashboard/issues/1178)) ([79c06ab](https://github.com/coltoneshaw/homedashboard/commit/79c06ab0422fdbb3b610059e8b8130d60c2673dc))
+* the now line starts at the lanes, not through the hour labels ([#1245](https://github.com/coltoneshaw/homedashboard/issues/1245)) ([e9a69e4](https://github.com/coltoneshaw/homedashboard/commit/e9a69e4f6e41a430a44509315ab39b4dbff9f428))
+* the phone header always shows the short date; the long form needs half a rem to spare ([#1255](https://github.com/coltoneshaw/homedashboard/issues/1255)) ([5205122](https://github.com/coltoneshaw/homedashboard/commit/52051222f0648a7a0440d2069410b35d2d51b600))
+* the port 80 redirect names the published https port ([#1182](https://github.com/coltoneshaw/homedashboard/issues/1182)) ([467ee22](https://github.com/coltoneshaw/homedashboard/commit/467ee2265d0177653d30d440f250e29841281aa7))
+* the seeded Kitchen board draws its tiles ([#1169](https://github.com/coltoneshaw/homedashboard/issues/1169)) ([d63c24a](https://github.com/coltoneshaw/homedashboard/commit/d63c24aea0d5fbcc8ae5437f9b45b7716d1caac5))
+* the sound chip draws nothing while sound is on ([#1194](https://github.com/coltoneshaw/homedashboard/issues/1194)) ([a3ba985](https://github.com/coltoneshaw/homedashboard/commit/a3ba98583b8fd5c3d65509e8228f7c726839a712))
+* the sound pill is a small speaker icon in the top bar ([#1251](https://github.com/coltoneshaw/homedashboard/issues/1251)) ([e3c290b](https://github.com/coltoneshaw/homedashboard/commit/e3c290b2a3291bd11b4fd90ada75f1dd887ba1df))
+* Today's to-do lists are held ahead and drawn at once ([#1197](https://github.com/coltoneshaw/homedashboard/issues/1197)) ([d326b44](https://github.com/coltoneshaw/homedashboard/commit/d326b44c191ef36d7093ade1639d64b86ebb90ed))
+* Tomorrow's plan shows only the rows its tile has room for ([#1223](https://github.com/coltoneshaw/homedashboard/issues/1223)) ([45f6633](https://github.com/coltoneshaw/homedashboard/commit/45f6633b964be889ad87e5c64abd7e47dc2fc5c7))
+* workout set words wrap inside the row; SectionHeader and nameWraps docs ([#1229](https://github.com/coltoneshaw/homedashboard/issues/1229)) ([7b74169](https://github.com/coltoneshaw/homedashboard/commit/7b74169f40b66c8b2704c68e27d9883cb77243c5))
+
+
+### Docs
+
+* House and Movies size sheets ([#1254](https://github.com/coltoneshaw/homedashboard/issues/1254)) ([8ed5f8d](https://github.com/coltoneshaw/homedashboard/commit/8ed5f8d0ce0884ed29a102f839d28e0ce445ba73))
+* seed rules say what differs per run; seed test wording ([#1238](https://github.com/coltoneshaw/homedashboard/issues/1238)) ([bb6a6b7](https://github.com/coltoneshaw/homedashboard/commit/bb6a6b7422d0d90c7ea1deae681a3146659ec745))
+
 ## [0.13.0](https://github.com/coltoneshaw/homedashboard/compare/v0.12.0...v0.13.0) (2026-12-26)
 
 
