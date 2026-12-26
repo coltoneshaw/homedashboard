@@ -5060,6 +5060,86 @@ export interface PersonLogSeen {
 }
 
 //////////
+// source: push.go
+
+/**
+ * Push is the response of GET and PUT /api/v1/push...: whether phones can get
+ * notices, and whether this one does.
+ */
+export interface Push {
+  /**
+   * Enabled is false when the server is not set up to send to phones.
+   */
+  enabled: boolean;
+  /**
+   * PublicKey is what a browser subscribes with (applicationServerKey),
+   * base64url. It is not a secret. Absent when not enabled.
+   */
+  publicKey?: string;
+  /**
+   * ThisPhone is the device that asked.
+   */
+  thisPhone: PushThisPhone;
+}
+/**
+ * PushThisPhone is where the asking device stands.
+ */
+export interface PushThisPhone {
+  /**
+   * Subscribed is true when notices are on here for the person signed in,
+   * or for anyone when nobody is.
+   */
+  subscribed: boolean;
+}
+/**
+ * PushSubscribe is the request body for PUT /api/v1/push/subscription: what
+ * the browser's PushSubscription.toJSON() gives, without expirationTime.
+ */
+export interface PushSubscribe {
+  endpoint: string;
+  keys: PushKeys;
+}
+/**
+ * PushKeys are the browser's keys for one subscription, base64url.
+ */
+export interface PushKeys {
+  p256dh: string;
+  auth: string;
+}
+/**
+ * PushPhone is a phone that gets notices, as Admin lists it. Its address at
+ * the push service is never sent.
+ */
+export interface PushPhone {
+  id: number /* int64 */;
+  personId: number /* int64 */;
+  person: string;
+  deviceId: number /* int64 */;
+  device: string;
+  service: 'apple' | 'google' | 'mozilla';
+  /**
+   * NeedsTurningOnAgain is true when the server's key changed since: the
+   * phone gets nothing until its person turns notices on again.
+   */
+  needsTurningOnAgain: boolean;
+  createdAt: string /* RFC3339 */;
+  updatedAt: string /* RFC3339 */;
+  lastSentAt?: string /* RFC3339 */;
+}
+/**
+ * PushPhones is the response of GET /api/v1/push/subscriptions.
+ */
+export interface PushPhones {
+  enabled: boolean;
+  /**
+   * Missing says what the server needs before phones can get notices, one
+   * fixed sentence each. Empty when enabled.
+   */
+  missing: string[];
+  phones: PushPhone[];
+}
+
+//////////
 // source: rewards.go
 
 /**

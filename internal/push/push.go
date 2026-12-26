@@ -43,7 +43,7 @@ type Service struct {
 
 // New builds the service.
 func New(deps home.Deps) *Service {
-	return &Service{deps: deps, writes: newLimiter(deps.Clock.Now)}
+	return &Service{deps: deps, writes: newLimiter(func() time.Time { return deps.Clock.Now() })}
 }
 
 // Integrations declares the push services as one outside system.

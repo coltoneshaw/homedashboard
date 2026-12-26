@@ -18,7 +18,7 @@ const (
 	IntegrationKey = "webpush"
 	// SecretVAPIDKey is the name of its one secret, which is
 	// INTEGRATION_WEBPUSH_VAPID_KEY in the environment.
-	SecretVAPIDKey = "vapid_key"
+	SecretVAPIDKey = "VAPID_KEY"
 
 	// PayloadSize is the size every message is padded to before it is
 	// encrypted, so its length says nothing.
