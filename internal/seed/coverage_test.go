@@ -48,22 +48,35 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"example_plants":    {"example", design + "the pattern for a new module, not a feature"},
 	"example_waterings": {"example", design + "the pattern for a new module, not a feature"},
 
+	// Gaps: fitness.
 	"fitness_sessions":     {"fitness", gap},
 	"fitness_session_sets": {"fitness", gap},
+
+	// Gaps: money.
 	"money_payees":         {"money", gap},
 	"money_category_kinds": {"money", gap},
 	"money_checkins":       {"money", gap},
 	"money_checkin_notes":  {"money", gap},
-	"goal_revisions":       {"goals", gap},
-	"goal_skips":           {"goals", gap},
-	"goal_sources":         {"goals", gap},
-	"movie_asks":           {"movies", gap},
-	"movie_answered":       {"movies", gap},
-	"reward_redemptions":   {"rewards", gap},
-	"theme_custom":         {"themes", gap},
-	"notices":              {"platform", gap},
-	"notice_people":        {"platform", gap},
-	"person_log_seens":     {"platform", gap},
+
+	// Gaps: goals.
+	"goal_revisions": {"goals", gap},
+	"goal_skips":     {"goals", gap},
+	"goal_sources":   {"goals", gap},
+
+	// Gaps: rewards.
+	"reward_redemptions": {"rewards", gap},
+
+	// Gaps: themes.
+	"theme_custom": {"themes", gap},
+
+	// Gaps: movies.
+	"movie_asks":     {"movies", gap},
+	"movie_answered": {"movies", gap},
+
+	// Gaps: platform.
+	"notices":          {"platform", gap},
+	"notice_people":    {"platform", gap},
+	"person_log_seens": {"platform", gap},
 }
 
 // TestSeedFillsEveryTable runs the whole seed, as `make seed` does, and
