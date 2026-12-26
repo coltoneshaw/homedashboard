@@ -430,7 +430,10 @@ export function Tile({
   const isPicked = arranging?.drag['data-picked'] === true;
   // A tile that is off right now stays on the page while arranging, faded, whatever it is otherwise.
   const isOff = frame?.when?.isOff === true;
-  const surface = isPictured ? 'contrast' : color ? 'fill' : variants[tone];
+  // A picture is drawn on the dark surface, a color as a fill, else the tone's own kind.
+  let surface: (typeof variants)[keyof typeof variants] | 'fill' = variants[tone];
+  if (color) surface = 'fill';
+  if (isPictured) surface = 'contrast';
   const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
   const panel = (
