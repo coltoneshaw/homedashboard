@@ -20,6 +20,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -138,6 +139,10 @@ var realSystems = []string{
 	"https://feeds.npr.org", "https://feeds.bbci.co.uk", "https://www.pbs.org",
 	"https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com",
 }
+
+// RealSystems are the outside addresses every test server answers with a
+// 503 unless a test routes one to a fake: a copy, so a test can route all.
+func RealSystems() []string { return slices.Clone(realSystems) }
 
 // SealKey is the INTEGRATIONS_SEAL_KEY every test server is started with.
 const SealKey = "dGVzdC1zZWFsLWtleS10ZXN0LXNlYWwta2V5LTEyMzQ="

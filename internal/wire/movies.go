@@ -48,6 +48,10 @@ type Film struct {
 	// Yes and Not this one: a parent, or a screen where a parent can enter a
 	// PIN. False for a kid, a token and any film that is not waiting.
 	CanAnswer bool `json:"canAnswer"`
+	// CanRetry is true when Seerr could not get the film and this reader is a
+	// parent who may ask it again. False for everyone else and every other
+	// film.
+	CanRetry bool `json:"canRetry"`
 	// IsFriday says the film is this Friday's pick. False until the Friday
 	// pick exists.
 	IsFriday bool `json:"isFriday"`

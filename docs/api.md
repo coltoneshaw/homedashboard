@@ -551,6 +551,14 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **Log and tells.** Tells `movies.answered` on topics `movies` and `notices`. Admin, Logs has "Said yes to ..." or "Said not this one to ..." with the person who did it, when this call made the answer.
 - **A declined film asks again.** Seerr allows a new request for a film whose request was declined (checked in Seerr's source, `MediaRequest.request`: a duplicate is refused only when an existing request is not declined or completed; not a live run). So `POST /movies/films/{id}/ask` works on a `declined` film: it files a new request, the film is `waiting` again with `seerrStatus` `pendingApproval`, and the Sync, which keeps the request furthest along for a film, shows the new one. Until then a declined film shows `state` `declined` and `seerrStatus` `declined`, on no shelf.
 
+`POST /movies/films/{id}/retry` (no body) asks Seerr again for a film whose request failed (`POST /request/{id}/retry`, with the wall's own key). The answer is the film as Seerr now says it: `coming` with `seerrStatus` `approved` when Seerr took it. `canRetry` on a `FilmDetail` is true only for a parent reading a failed film.
+
+- **Who may.** The same as yes and no: a parent with a typed PIN behind it.
+- **Not failed.** A film whose request has not failed is answered with its state and no call to Seerr.
+- **How often.** 6 a minute for the household; the 7th is 429 "Seerr can be asked again 6 times a minute. Try again in a minute."
+- **Refusals** are the same sentences as yes and no.
+- **The notice.** The film's `movies.failed` notice is cleared when Seerr takes it. Admin, Logs has "Asked Seerr again for ..." with the person who did it. Tells `movies.answered` on `movies` and `notices`.
+
 ### Friday
 
 `GET /movies/friday` answers `{on, isPicked, film?, pickedBy?}`: the film picked for the coming Friday, which is today when it is Friday in the household's zone and else the next one (so after Friday night it is next week's). `isPicked` is true when that Friday has a pick even if this reader may not see the film; then `film` and `pickedBy` are left out and no title is sent. `film` is also left out, and `isPicked` is false, once the film is no longer at home. `pickedBy` is left out when that person was removed or is not active.

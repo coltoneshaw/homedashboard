@@ -49,3 +49,28 @@ func TestSeedGivesTheFamilyATripThisWeekAndOneBehind(t *testing.T) {
 		t.Fatalf("%d trips, want this week's and one behind: %+v", len(trips), trips)
 	}
 }
+
+// After a seed the done list reaches back five weeks, with every daily job
+// ticked on most of those days, so stars, streaks and the history have
+// something to show.
+func TestSeedGivesWeeksOfDoneJobs(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	env.Seeded(t)
+	w := &world{env: env, parent: env.AsParent(t)}
+	today := dates.Of(apitest.Now.In(time.UTC))
+	from := today.AddDays(-50)
+	ticks := w.done(t, w.parent, "?from="+from.String()+"&to="+today.String(), http.StatusOK)
+
+	oldest := today.String()
+	days := map[string]bool{}
+	for _, tk := range ticks {
+		days[tk.TickedOn] = true
+		if tk.TickedOn < oldest {
+			oldest = tk.TickedOn
+		}
+	}
+	if oldest > today.AddDays(-28).String() || len(days) < 28 {
+		t.Fatalf("%d ticks on %d days, oldest %s; want five weeks of them", len(ticks), len(days), oldest)
+	}
+}

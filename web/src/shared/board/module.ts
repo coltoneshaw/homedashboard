@@ -68,6 +68,11 @@ export interface Module {
   */
   talk?: string;
   /**
+  The id of its own sheet that the dock's To-do button opens: adding a to-do
+  from any screen. Only one module offers it.
+  */
+  add?: string;
+  /**
   Its sections in Admin.
   */
   admin?: readonly AdminSection[];

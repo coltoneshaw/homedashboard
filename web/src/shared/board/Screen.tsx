@@ -92,7 +92,7 @@ ringed face, what a tap on one does, My page and Done), and all of it in the
 theme the server says is on.
 */
 export function Screen({ children, people, ...frame }: Frame) {
-  const { nav, modules, talk } = useRegistry();
+  const { nav, modules, talk, add } = useRegistry();
   const canListen = useCanListen();
   const notices = useNotices();
   const family = useFamily();
@@ -163,6 +163,11 @@ export function Screen({ children, people, ...frame }: Frame) {
                 open(talk);
               },
             })}
+          {...(add !== undefined && {
+            onAdd: () => {
+              open(add);
+            },
+          })}
           {...frame}
         >
           <SoundHost />

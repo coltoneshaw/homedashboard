@@ -29,6 +29,7 @@ function renderDock({
   const onIntent = vi.fn<(to: string) => void>();
   const onToggleReading = vi.fn();
   const onTalk = vi.fn();
+  const onAdd = vi.fn();
   const onFace = vi.fn<DockHere['onFace']>();
   const onDone = vi.fn();
   renderUi(
@@ -44,13 +45,14 @@ function renderDock({
         isReading={isReading}
         onToggleReading={onToggleReading}
         onTalk={onTalk}
+        onAdd={onAdd}
         here={{ onFace, onDone, ...here }}
       />
       <Where />
     </>,
     { route: '/goals' },
   );
-  return { onIntent, onToggleReading, onTalk, onFace, onDone };
+  return { onIntent, onToggleReading, onTalk, onAdd, onFace, onDone };
 }
 
 // What the controls beside the links take at each fold step: the wider the
@@ -206,6 +208,12 @@ describe('Dock', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Talk to me' }));
     expect(onToggleReading).toHaveBeenCalledOnce();
     expect(onTalk).toHaveBeenCalledOnce();
+  });
+
+  it('opens the add box from its own button', async () => {
+    const { onAdd } = renderDock();
+    await userEvent.click(screen.getByRole('button', { name: 'Add a to-do' }));
+    expect(onAdd).toHaveBeenCalledOnce();
   });
 
   it('leads a face where the screen says, and marks whose page it is', async () => {

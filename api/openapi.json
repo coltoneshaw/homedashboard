@@ -2182,6 +2182,9 @@
           "canAnswer": {
             "type": "boolean"
           },
+          "canRetry": {
+            "type": "boolean"
+          },
           "certification": {
             "type": "string"
           },
@@ -2233,6 +2236,7 @@
           "age",
           "state",
           "canAnswer",
+          "canRetry",
           "isFriday"
         ],
         "type": "object"
@@ -2256,6 +2260,9 @@
             "type": "string"
           },
           "canAnswer": {
+            "type": "boolean"
+          },
+          "canRetry": {
             "type": "boolean"
           },
           "certification": {
@@ -2312,6 +2319,7 @@
           "age",
           "state",
           "canAnswer",
+          "canRetry",
           "isFriday"
         ],
         "type": "object"
@@ -23732,6 +23740,70 @@
           "Movies"
         ],
         "x-module": "movies"
+      }
+    },
+    "/movies/films/{id}/retry": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film Seerr could not get (`seerrStatus` `failed`, which only a parent is told; `canRetry` says so): asks Seerr to try the request again, and clears the film's failed notice. The answer is the film as Seerr now says it, with no wait for the Sync: `coming` with `seerrStatus` `approved` while Seerr tries. No body. Seerr is asked with the wall's own key. Only a parent, as for an answer (403 for a kid, a bare wall or a service token; 403 `parent_needed` without a parent's sign-in or PIN). A film that has not failed answers its state with no call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film or would not take it; 429 past 6 a minute for the house; 502 when Seerr did not answer. The log (Admin, Logs) says who asked.",
+        "operationId": "retry-movie-film",
+        "parameters": [
+          {
+            "description": "TMDB's id for the film.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "TMDB's id for the film.",
+              "format": "int64",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Ask Seerr again for a film it could not get",
+        "tags": [
+          "Movies"
+        ],
+        "x-event": "movies.answered",
+        "x-module": "movies",
+        "x-topics": [
+          "movies",
+          "notices"
+        ]
       }
     },
     "/movies/films/{id}/yes": {
