@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -11,7 +12,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
-
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -130,7 +131,7 @@ func TestBoardSchedule(t *testing.T) {
 		return h
 	}
 	tile := func(id string, s *wire.Schedule) wire.BoardItem {
-		return wire.BoardItem{ID: id, Widget: "chores.mine", Size: "1x1", Schedule: s}
+		return wire.BoardItem{ID: id, Widget: "basics.note", Size: "1x1", Schedule: s}
 	}
 	put := func(board *wire.Schedule, items ...wire.BoardItem) *http.Response {
 		return apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/today", wire.BoardInput{Items: items, Schedule: board})
@@ -219,5 +220,47 @@ func TestBoardSavedAt(t *testing.T) {
 		if later == first {
 			t.Fatalf("%s: a later PUT left savedAt at %q", key, first)
 		}
+	}
+}
+
+// A widget that goes on a board once is kept only under its own id, or the
+// screen would draw nothing for it. A tile stored before the rule stays.
+func TestATileIsNamedSoTheScreenCanDrawIt(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parent := ts.AsParent(t)
+	old := store.BoardItem{ID: "old", Widget: "calendar.week", Cols: 1, Rows: 1}
+	tile := func(id, widget string) wire.BoardItem { return wire.BoardItem{ID: id, Widget: widget, Size: "1x1"} }
+	for _, tc := range []struct {
+		name  string
+		items []wire.BoardItem
+		says  string
+	}{
+		{"once, under another id", []wire.BoardItem{tile("x", "calendar.day")}, "the tile x must be named calendar.day"},
+		{"a stored id on another widget", []wire.BoardItem{tile("old", "calendar.month")}, "the tile old must be named calendar.month"},
+		{"one bad among good", []wire.BoardItem{tile("calendar.day", "calendar.day"), tile("y", "calendar.week")}, "the tile y must be named calendar.week"},
+		{"once, under its own id", []wire.BoardItem{tile("calendar.day", "calendar.day")}, ""},
+		{"repeatable", []wire.BoardItem{tile("note-1", "basics.note"), tile("note-2", "basics.note")}, ""},
+		{"named by what it shows", []wire.BoardItem{tile("goals.goal:3", "goals.goal")}, ""},
+		{"a widget no module has", []wire.BoardItem{tile("z", "gone.widget")}, ""},
+		{"stored before the rule", []wire.BoardItem{tile(old.ID, old.Widget)}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Each case starts from a board holding one tile stored before
+			// the rule.
+			if _, _, err := ts.DB.BoardChange(context.Background(), "today", func(*store.Board) (*store.Board, error) {
+				return &store.Board{Items: []store.BoardItem{old}}, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/today", wire.BoardInput{Items: tc.items})
+			if tc.says != "" {
+				if got := apitest.WantProblem(t, resp, http.StatusUnprocessableEntity); got != tc.says {
+					t.Errorf("detail %q, want %q", got, tc.says)
+				}
+				return
+			}
+			apitest.WantStatus(t, resp, http.StatusOK)
+		})
 	}
 }

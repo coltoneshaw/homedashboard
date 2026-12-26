@@ -245,6 +245,9 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 		}
 	}
 	b, _, err := s.db.BoardChange(ctx, in.Key, func(stored *store.Board) (*store.Board, error) {
+		if err := s.tileNames(stored, items); err != nil {
+			return nil, err
+		}
 		// What the writer was not sent, they cannot have meant to take off.
 		return &store.Board{Items: mergeHidden(stored, items, sees), Grid: grid, Schedule: fromWireSchedule(in.Body.Schedule)}, nil
 	})
@@ -259,6 +262,25 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &boardOutput{Body: s.boardFor(sees, b, true, locked)}, nil
+}
+
+// tileNames refuses a tile the screen could not draw: one of a widget that
+// goes on a board once, under an id that is not the widget's. A tile already
+// stored under that id is let through, so no board saved before the rule is
+// refused on its next save.
+func (s *Server) tileNames(stored *store.Board, items []store.BoardItem) error {
+	kept := map[[2]string]bool{}
+	if stored != nil {
+		for _, it := range stored.Items {
+			kept[[2]string{it.ID, it.Widget}] = true
+		}
+	}
+	for _, it := range items {
+		if it.ID != it.Widget && s.mods.PlacedOnce(it.Widget) && !kept[[2]string{it.ID, it.Widget}] {
+			return kit.Invalid("the tile " + it.ID + " must be named " + it.Widget)
+		}
+	}
+	return nil
 }
 
 func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, error) {

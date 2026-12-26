@@ -247,6 +247,10 @@ export interface Widget {
   lastSizes?: readonly TileSize[];
   isRepeatable: boolean;
   /**
+  Its tiles are named by what they show (`useChoices`), not by the widget.
+  */
+  hasChoices: boolean;
+  /**
   The settings it is drawn with in the gallery, when it has some of its own for that.
   */
   preview?: unknown;
@@ -315,6 +319,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     sizes: spec.sizes,
     ...(spec.lastSizes && { lastSizes: spec.lastSizes }),
     isRepeatable: spec.isRepeatable ?? false,
+    hasChoices: spec.useChoices !== undefined,
     ...(spec.emptyState && { emptyState: spec.emptyState }),
     ...(spec.preview !== undefined && { preview: spec.preview }),
     fields: (spec.fields ?? []).map(({ key, label, kind }) => ({ key, label, kind })),

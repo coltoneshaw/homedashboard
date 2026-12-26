@@ -35,10 +35,15 @@ func TestAHiddenIdMovesAsideOnACharacterBoundary(t *testing.T) {
 			fi := ts.Person(t, "Fi")
 			key := fmt.Sprintf("me.%d", fi.ID)
 			parent, kid := ts.AsParent(t), ts.AsPerson(t, fi.ID)
-			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/"+key,
-				wire.BoardInput{Items: []wire.BoardItem{tile(tc.id, "money.used")}}), http.StatusOK)
+			// The screen names a once-placed tile by its widget, so a long
+			// id on one is planted as a board stored before that rule.
+			if _, _, err := ts.DB.BoardChange(t.Context(), key, func(*store.Board) (*store.Board, error) {
+				return &store.Board{Key: key, Items: []store.BoardItem{{ID: tc.id, Widget: "money.used", Cols: 2, Rows: 1}}}, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
 			apitest.WantStatus(t, apitest.Do(t, kid, http.MethodPut, "/api/v1/boards/"+key,
-				wire.BoardInput{Items: []wire.BoardItem{tile(tc.id, "chores.mine")}}), http.StatusOK)
+				wire.BoardInput{Items: []wire.BoardItem{tile(tc.id, "basics.note")}}), http.StatusOK)
 			got := boardIDs(readBoard(t, parent, key))
 			// The hidden tile keeps its place and moves to a fresh id; the
 			// kid's tile has the id they sent.
@@ -73,7 +78,7 @@ func TestAnOffModulesWidgetsAreLeftOutForWhoIsNotAParent(t *testing.T) {
 			key := fmt.Sprintf("me.%d", fi.ID)
 			parent := ts.AsParent(t)
 			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/"+key, wire.BoardInput{Items: []wire.BoardItem{
-				tile("c", "chores.week"), tile("t", "today.plan"),
+				tile("chores.week", "chores.week"), tile("today.plan", "today.plan"),
 			}}), http.StatusOK)
 			if tc.off {
 				apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/chores", wire.ModuleInput{IsEnabled: false}), http.StatusOK)
@@ -83,9 +88,9 @@ func TestAnOffModulesWidgetsAreLeftOutForWhoIsNotAParent(t *testing.T) {
 				"the wall": ts.AsDevice(t), "a read token": ts.AsService(t, auth.ScopeRead),
 			}
 			for name, c := range readers {
-				want := []string{"t"}
+				want := []string{"today.plan"}
 				if tc.want[name] {
-					want = []string{"c", "t"}
+					want = []string{"chores.week", "today.plan"}
 				}
 				if got := boardIDs(readBoard(t, c, key)); !slices.Equal(got, want) {
 					t.Errorf("%s is sent %v, want %v", name, got, want)
@@ -102,8 +107,8 @@ func TestAnOffModulesWidgetsAreLeftOutForWhoIsNotAParent(t *testing.T) {
 			if tc.off {
 				kid := readers["a kid"]
 				apitest.WantStatus(t, apitest.Do(t, kid, http.MethodPut, "/api/v1/boards/"+key,
-					wire.BoardInput{Items: []wire.BoardItem{tile("t", "today.plan")}}), http.StatusOK)
-				if got := boardIDs(readBoard(t, parent, key)); !slices.Equal(got, []string{"c", "t"}) {
+					wire.BoardInput{Items: []wire.BoardItem{tile("today.plan", "today.plan")}}), http.StatusOK)
+				if got := boardIDs(readBoard(t, parent, key)); !slices.Equal(got, []string{"chores.week", "today.plan"}) {
 					t.Errorf("the parent reads %v after the kid's save", got)
 				}
 			}
@@ -135,7 +140,7 @@ func TestAnOffModulesTiedWidgetIsLeftOutEvenWhenItsPageIsOpen(t *testing.T) {
 				t.Fatal(err)
 			}
 			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/"+key, wire.BoardInput{Items: []wire.BoardItem{
-				tile("m", "money.used"), tile("t", "today.plan"),
+				tile("money.used", "money.used"), tile("today.plan", "today.plan"),
 			}}), http.StatusOK)
 			if tc.off {
 				apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/money", wire.ModuleInput{IsEnabled: false}), http.StatusOK)
@@ -144,9 +149,9 @@ func TestAnOffModulesTiedWidgetIsLeftOutEvenWhenItsPageIsOpen(t *testing.T) {
 				"a parent": parent, "a kid": ts.AsPerson(t, fi.ID), "the wall": ts.AsDevice(t), "a read token": ts.AsService(t, auth.ScopeRead),
 			}
 			for name, c := range readers {
-				want := []string{"t"}
+				want := []string{"today.plan"}
 				if tc.want[name] {
-					want = []string{"m", "t"}
+					want = []string{"money.used", "today.plan"}
 				}
 				if got := boardIDs(readBoard(t, c, key)); !slices.Equal(got, want) {
 					t.Errorf("%s is sent %v, want %v", name, got, want)
@@ -174,14 +179,14 @@ func TestAnOffModulesTileIsHiddenFromAKidsWritesLikeAnyOther(t *testing.T) {
 	parent := ts.AsParent(t)
 	week := []int{1, 1, 1, 1, 1, 1, 1}
 	settings := json.RawMessage(`{"rows":3}`)
-	off := tile("m", "chores.week")
+	off := tile("chores.week", "chores.week")
 	off.Settings = settings
-	off.Schedule = &wire.Schedule{Hours: week, WhileOff: "replace", ReplaceWith: "a"}
+	off.Schedule = &wire.Schedule{Hours: week, WhileOff: "replace", ReplaceWith: "today.plan"}
 	keyOf := func(id int64) string { return fmt.Sprintf("me.%d", id) }
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/"+keyOf(fi.ID),
-		wire.BoardInput{Items: []wire.BoardItem{tile("a", "today.plan"), off, tile("b", "today.leave")}}), http.StatusOK)
+		wire.BoardInput{Items: []wire.BoardItem{tile("today.plan", "today.plan"), off, tile("today.leave", "today.leave")}}), http.StatusOK)
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/"+keyOf(wren.ID),
-		wire.BoardInput{Items: []wire.BoardItem{tile("a", "today.plan"), tile("b", "today.leave")}}), http.StatusOK)
+		wire.BoardInput{Items: []wire.BoardItem{tile("today.plan", "today.plan"), tile("today.leave", "today.leave")}}), http.StatusOK)
 	stored := func() store.Board {
 		t.Helper()
 		b, err := ts.DB.BoardGet(t.Context(), keyOf(fi.ID))
@@ -220,11 +225,11 @@ func TestAnOffModulesTileIsHiddenFromAKidsWritesLikeAnyOther(t *testing.T) {
 		body   any
 	}{
 		{"read", http.MethodGet, nil},
-		{"send it back", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("a", "today.plan"), tile("b", "today.leave")}}},
+		{"send it back", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("today.plan", "today.plan"), tile("today.leave", "today.leave")}}},
 		{"read again", http.MethodGet, nil},
-		{"the off module's widget", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("u", "chores.week")}}},
+		{"the off module's widget", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("chores.week", "chores.week")}}},
 		{"a widget nobody has", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("u", "gone.widget")}}},
-		{"take the hidden tile's id", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("m", "today.plan"), tile("b", "today.leave")}}},
+		{"take the hidden tile's id", http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("chores.week", "basics.note"), tile("today.leave", "today.leave")}}},
 		{"read after the id", http.MethodGet, nil},
 		{"put back", http.MethodDelete, nil},
 		{"read after putting back", http.MethodGet, nil},
@@ -236,7 +241,7 @@ func TestAnOffModulesTileIsHiddenFromAKidsWritesLikeAnyOther(t *testing.T) {
 		}
 	}
 	// The off module's widget is refused with the sentence of an unknown one.
-	offTry := answer(kids[0], http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("u", "chores.week")}})
+	offTry := answer(kids[0], http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("chores.week", "chores.week")}})
 	missingTry := answer(kids[0], http.MethodPut, wire.BoardInput{Items: []wire.BoardItem{tile("u", "gone.widget")}})
 	if offTry != missingTry {
 		t.Errorf("an off module's widget is answered %s, an unknown one %s", offTry, missingTry)
