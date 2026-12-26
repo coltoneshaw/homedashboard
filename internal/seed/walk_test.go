@@ -64,16 +64,17 @@ var ids = map[string]map[string]pick{
 // the parameter's name. A required one not here fails the walk; an optional
 // one here is sent too, so the route reads the seeded rows.
 var queries = map[string]map[string]pick{
-	"/fitness/coming":  {"personId": lifter},
-	"/fitness/history": {"personId": lifter, "exercise": row(`SELECT lift FROM fitness_sets ORDER BY workout_id, lift_order LIMIT 1`)},
-	"/fitness/next":    {"personId": lifter, "kind": fixed("lift")},
-	"/fitness/plates":  {"tenths": fixed("1350")},
-	"/goal-series":     {"ids": row(`SELECT string_agg(id::text, ',') FROM (SELECT id FROM goal_series ORDER BY id LIMIT 5) s`)},
-	"/goal-skips":      {"goalId": row(`SELECT goal_id::text FROM goal_skips ORDER BY id LIMIT 1`)},
-	"/log":             {"personId": kid},
-	"/meals/plan":      {"from": row(`SELECT min(on_date)::text FROM meal_plan`), "to": row(`SELECT (min(on_date) + 13)::text FROM meal_plan`)},
-	"/money/kid":       {"personId": kid},
-	"/today/day":       {"personId": kid},
+	"/fitness/coming":    {"personId": lifter},
+	"/fitness/exercises": {"personId": lifter},
+	"/fitness/history":   {"personId": lifter, "exercise": row(`SELECT lift FROM fitness_sets ORDER BY workout_id, lift_order LIMIT 1`)},
+	"/fitness/next":      {"personId": lifter, "kind": fixed("lift")},
+	"/fitness/plates":    {"tenths": fixed("1350")},
+	"/goal-series":       {"ids": row(`SELECT string_agg(id::text, ',') FROM (SELECT id FROM goal_series ORDER BY id LIMIT 5) s`)},
+	"/goal-skips":        {"goalId": row(`SELECT goal_id::text FROM goal_skips ORDER BY id LIMIT 1`)},
+	"/log":               {"personId": kid},
+	"/meals/plan":        {"from": row(`SELECT min(on_date)::text FROM meal_plan`), "to": row(`SELECT (min(on_date) + 13)::text FROM meal_plan`)},
+	"/money/kid":         {"personId": kid},
+	"/today/day":         {"personId": kid},
 }
 
 // rows names the list routes a seeded household fills, by the array in the
