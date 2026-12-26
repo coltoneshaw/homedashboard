@@ -3,6 +3,7 @@ import { NumbersHiddenContext, ReadingContext, SchemeToggle, WallScreen } from '
 import { AlertHost } from './AlertHost';
 import { HereHost } from './HereHost';
 import { IdleSeat } from './idle/IdleSeat';
+import { AwayButton } from './AwayButton';
 import { LockButton } from './LockButton';
 import { UpdateButton } from './UpdateButton';
 import { LockHost } from './LockHost';
@@ -162,6 +163,7 @@ export function Screen({ children, people, ...frame }: Frame) {
             <>
               <ParentButton />
               <LockButton />
+              <AwayButton />
             </>
           }
           people={faces}

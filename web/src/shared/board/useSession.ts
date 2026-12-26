@@ -60,13 +60,24 @@ export function useSession() {
     staleTime: SESSION_SHARED_MS,
     // While a PIN, a parent's or a kid's, is on the screen, ask again: it runs out on the
     // server's clock, and nothing else tells the screen (see useSessionEnds).
-    refetchInterval: (query) => (isPinAtScreen(query.state.data) ? ASK_WHILE_PIN : false),
+    refetchInterval: (query) => askAgainIn(query.state.data),
     // A sign-out on its way: the screen acts as nobody until the server agrees.
     ...(isLeaving && { select: asLeft }),
   });
 }
 
 const ASK_WHILE_PIN = 15_000;
+
+/**
+How often an away wall asks whether it is still away, besides the event: a missed event never
+leaves the house shut for long.
+*/
+const ASK_WHILE_AWAY = 30_000;
+
+function askAgainIn(session: Session | undefined) {
+  if (isPinAtScreen(session)) return ASK_WHILE_PIN;
+  return session?.away ? ASK_WHILE_AWAY : false;
+}
 
 /**
 How long one answer to "who is here" serves every part that mounts: the parts of one screen

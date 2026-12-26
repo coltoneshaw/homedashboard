@@ -56,6 +56,8 @@ export { useIdle, useIdleSeconds } from './useIdle';
 export { ParentOnly } from './ParentOnly';
 export { ParentPlace, ShellRules } from './ParentPlace';
 export { resetIdle, setIdle, useIsIdle } from './idle/idleState';
+export { AwayScreen } from './away/AwayScreen';
+export { useAway, useCanSetAway, useIsAwayWall, useSetAway } from './away/useAway';
 export { IdleRoot } from './idle/IdleSeat';
 export { resetLeaving } from './leaving';
 export {

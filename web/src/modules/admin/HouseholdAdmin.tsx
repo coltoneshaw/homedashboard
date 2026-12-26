@@ -6,6 +6,7 @@ import type { Settings } from '@/lib/wire';
 import { Button, Callout, FailCallout, NumberField, Text } from '@/shared/ds';
 import { SectionHeader } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
+import { AwayAdmin } from './AwayAdmin';
 import { useHousehold, useSaveHousehold } from './useHousehold';
 
 /**
@@ -183,6 +184,7 @@ export function HouseholdAdmin() {
         title="Household"
         about="The household’s name, time zone, the weekly reset, dinner time and place."
       />
+      <AwayAdmin />
       <QueryState query={household} errorTitle="Could not load the settings">
         {(settings) => <HouseholdForm settings={settings} />}
       </QueryState>
