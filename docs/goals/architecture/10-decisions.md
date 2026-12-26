@@ -20,6 +20,7 @@ Contents:
 6. Open questions
 7. Not verified
 8. Build corrections
+9. The build notes, frozen
 
 ---
 
@@ -630,3 +631,21 @@ A building agent that finds a doc wrong fixes the doc in the same change as the 
 | P2.1 | build/phase-02 P2.1 (`Format`, `MulDiv`, `parseQuantity`) | `MulDiv` silent on overflow; nothing on negative zero; the web parses `int64`'s range | `MulDiv` saturates at the `int64` ends; a value that rounds to nothing prints without a minus; `parseQuantity`'s range is the safe integers | As built; a JavaScript number cannot hold every `int64` |
 | P2.2 | 03 section 5 (Level); build/phase-02 P2.2 | `best` is the reading nearest the target | The reading furthest toward the target, overshoot counts; owner to confirm (section 6, question 38) | As built in `score.Best` |
 | P6.3 | 07 section 8.2 and section 17 open point 1; build/phase-06 P6.3 | `home.Todo` has one `PersonID` and a `HelperIDs` list for a lead and helpers; what the platform's to-do carries for equal owners was open | `home.Todo` carries `OwnerIDs` (`ownerIds` on the wire, beside `isPersonNeeded`): the people a to-do belongs to equally; `PersonID` only places the row; `SetDone` gains `personID`. Settled | A shared goal's ask belongs to everyone equally; a lead with helpers does not fit it. Code merged in PR #133 |
+
+## 9. The build notes, frozen
+
+On 26 Dec 2026 the phase plans in [../build/](../build/README.md) were frozen as history. Goals was built in slices on main, not phase by phase, so the plans no longer say what exists. Nothing was deleted. The rows below are the decisions from those plans that still hold, and where each one lives now. Anything in the plans not listed here is history: do not build from it.
+
+| Id | Decision | Lives now in |
+|---|---|---|
+| F1 | Shared first: a part a second module could use unchanged, with no goal word in it, is a platform part and is never written inside a Goals change | `CLAUDE.md` (layering) and [08](08-shared-platform.md) section 1 |
+| F2 | Goals works with every other module off. The hand-logged types need no plug-in | [01](01-overview.md) |
+| F3 | The seam is Go declarations a module implements to offer goals. Goals reads the offers, and Money proves the seam | [04](04-plugin-seam.md), [09](09-plugins.md) section 1, `internal/goals/offered.go` |
+| F4 | Nothing old is kept alive: a sample store, stub or draft part goes in the change that replaces it | The owner's rule of no backward compatibility |
+| F5 | A change that finds a design doc wrong fixes the doc in the same change and adds a line to section 8. The frozen plans are not corrected | Section 8 |
+| F6 | What only a person at the wall can judge is written into [../build/wall-checks.md](../build/wall-checks.md) and blocks nothing | `wall-checks.md`, which stays a live list |
+| F7 | The eight facts a tile reads (phase 4, G1 to G8) are part of the read contract | [07](07-backend-and-api.md) sections 5.1, 10.1 and 10.3, and the generated types |
+| F8 | A write that changes a goal, a series or a container locks its row first | As built: `FOR UPDATE` in `internal/goals/queries.go` |
+| F9 | Whether reading a goal made from a Money offer needs a fresh parent PIN is open. Until it is decided, the Money README's rule stands | [../../money/README.md](../../money/README.md) |
+
+What the plans held that is dropped: the phase order, one agent and one worktree per step, phase branches and exit steps. Work is now tracked on the team board, one small pull request at a time.
