@@ -20,9 +20,11 @@ func seedJobs(env *seed.Env) []job {
 	grab := func(title, note, cadence string, stars int) job {
 		return job{Title: title, Note: note, Cadence: cadence, Stars: stars, DayPart: home.DayPartAnytime}
 	}
-	thursday := 4
+	thursday, sheetDay := 4, 5
 	vacuum := own("Fi", "Vacuum the stairs", "weekly", 2, home.DayPartAnytime)
 	vacuum.DueWeekday = &thursday
+	sheets := own("Jo", "Change the sheets", "weekly", 3, home.DayPartAnytime)
+	sheets.DueWeekday = &sheetDay
 	friday := env.Day(4)
 	once := grab("Take the old desk to the dump", "", "once", 4)
 	once.DueOn = &friday
@@ -30,7 +32,7 @@ func seedJobs(env *seed.Env) []job {
 		own("Alex", "Take out the bins", "weekly", 2, home.DayPartEvening),
 		own("Alex", "Water the garden", "daily", 1, home.DayPartMorning),
 		own("Jo", "Wipe the kitchen counters", "daily", 1, home.DayPartEvening),
-		own("Jo", "Change the sheets", "weekly", 3, home.DayPartAnytime),
+		sheets,
 		own("Fi", "Feed the dogs", "daily", 1, home.DayPartMorning),
 		vacuum,
 		own("Fi", "Tidy the toy bins", "monthly", 3, home.DayPartAnytime),
@@ -44,8 +46,8 @@ func seedJobs(env *seed.Env) []job {
 	}
 }
 
-// seedTrips are Jo's two trips: one that ends this week, Friday to Sunday,
-// with her counters handed to Alex and her sheets left, and one three weeks
+// seedTrips are Jo's two trips: one this week, Friday and Saturday, so she is
+// back for the Sunday reset, with her counters handed to Alex and her sheets left, and one three weeks
 // ago, so the year already has a line. Days are from the seed's Monday, so a
 // trip always falls in the week the seed was run.
 func seedTrips(env *seed.Env, made map[string]int64) []trip {
@@ -53,7 +55,7 @@ func seedTrips(env *seed.Env, made map[string]int64) []trip {
 	counters, sheets := made["Jo/Wipe the kitchen counters"], made["Jo/Change the sheets"]
 	return []trip{
 		{
-			PersonID: &jo, Title: "Lake house", FirstDay: env.Day(4), LastDay: env.Day(6), CreatedByID: &jo,
+			PersonID: &jo, Title: "Lake house", FirstDay: env.Day(4), LastDay: env.Day(5), CreatedByID: &jo,
 			Jobs: []tripJob{{JobID: counters, StandInID: &alex}, {JobID: sheets}},
 		},
 		{
@@ -92,7 +94,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	return nil
 }
 
-// seedDone is what the family got done: a few jobs this week, so far, a
+// seedDone is what the family got done: this week up to yesterday, a
 // fuller week behind and four more weeks before it, with Alex ahead in the
 // star race. Days count from the
 // seed's Monday; a row for today is stamped no later than the clock.
@@ -111,6 +113,7 @@ func seedDone(ctx context.Context, env *seed.Env, made map[string]int64) error {
 		done{"Wren", "Feed the dogs", 0}, done{"Wren", "Set the table", 0},
 	)
 	all = append(all, seedEarlier()...)
+	all = append(all, seedThisWeek(env)...)
 	at := env.Clock.Now()
 	for _, d := range all {
 		id, ok := made[d.who+"/"+d.title]
@@ -153,21 +156,51 @@ type done struct {
 	day        int
 }
 
+// seedDailies are the daily jobs, each missed every so many days.
+var seedDailies = []struct {
+	who, title string
+	miss       int
+}{
+	{"Alex", "Water the garden", 6},
+	{"Jo", "Wipe the kitchen counters", 5},
+	{"Fi", "Feed the dogs", 9},
+	{"Wren", "Feed the dogs", 4},
+	{"Wren", "Set the table", 3},
+}
+
+// missed says whether the i-th daily job was missed on a day.
+func missed(day, i, every int) bool { return (-day+i)%every == 0 }
+
+// seedThisWeek is the days of the seed's week already past, after the Monday
+// seedDone lists itself: nothing on a Monday. Jo's counters are done up to
+// Thursday, before the trip, and the sheets are left for it.
+func seedThisWeek(env *seed.Env) []done {
+	var all []done
+	for day := 1; env.Day(day).Before(env.Today); day++ {
+		for i, d := range seedDailies {
+			if d.who == "Jo" {
+				if day <= 3 {
+					all = append(all, done{d.who, d.title, day})
+				}
+			} else if !missed(day, i, d.miss) {
+				all = append(all, done{d.who, d.title, day})
+			}
+		}
+		switch day {
+		case 3:
+			all = append(all, done{"Fi", "Vacuum the stairs", day})
+		case 5:
+			all = append(all, done{"Wren", "Sort the shoes", day})
+		}
+	}
+	return all
+}
+
 // seedEarlier is the four weeks before last: the daily jobs done most days
 // with a miss now and then, so a streak has a start and a break; each weekly
 // job once a week; each monthly job once. Jo's counters stop while she is
 // away (days -21 to -19).
 func seedEarlier() []done {
-	daily := []struct {
-		who, title string
-		miss       int
-	}{
-		{"Alex", "Water the garden", 6},
-		{"Jo", "Wipe the kitchen counters", 5},
-		{"Fi", "Feed the dogs", 9},
-		{"Wren", "Feed the dogs", 4},
-		{"Wren", "Set the table", 3},
-	}
 	weekly := []struct {
 		who, title string
 		on         int
@@ -179,9 +212,9 @@ func seedEarlier() []done {
 	}
 	var all []done
 	for day := -35; day <= -8; day++ {
-		for i, d := range daily {
+		for i, d := range seedDailies {
 			away := d.who == "Jo" && day >= -21 && day <= -19
-			if away || (-day+i)%d.miss == 0 {
+			if away || missed(day, i, d.miss) {
 				continue
 			}
 			all = append(all, done{d.who, d.title, day})

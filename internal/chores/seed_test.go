@@ -2,6 +2,7 @@ package chores_test
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -39,8 +40,8 @@ func TestSeedGivesTheFamilyATripThisWeekAndOneBehind(t *testing.T) {
 			}
 		}
 	}
-	if awayDays != 3 || handed != 3 || excused != 1 {
-		t.Fatalf("Jo away %d days, %d handed to Alex, %d excused; want 3, 3, 1", awayDays, handed, excused)
+	if awayDays != 2 || handed != 2 || excused != 1 {
+		t.Fatalf("Jo away %d days, %d handed to Alex, %d excused; want 2, 2, 1", awayDays, handed, excused)
 	}
 
 	resp := apitest.Do(t, w.parent, http.MethodGet, tripsPath+"?from="+today.AddDays(-60).String(), nil)
@@ -72,5 +73,46 @@ func TestSeedGivesWeeksOfDoneJobs(t *testing.T) {
 	}
 	if oldest > today.AddDays(-28).String() || len(days) < 28 {
 		t.Fatalf("%d ticks on %d days, oldest %s; want five weeks of them", len(ticks), len(days), oldest)
+	}
+}
+
+// The seed ticks the days of its week already past, so the Sunday reset has a
+// week to show, and Jo is home for it.
+func TestSeedTicksTheWeekSoFar(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		now  time.Time
+		want map[string]int
+	}{
+		{"Monday", time.Date(2026, 12, 28, 19, 0, 0, 0, time.UTC), map[string]int{"Alex": 2, "Jo": 1, "Fi": 1, "Wren": 2}},
+		{"Wednesday", time.Date(2026, 12, 30, 19, 0, 0, 0, time.UTC), map[string]int{"Alex": 3, "Jo": 2, "Fi": 2, "Wren": 3}},
+		{"Sunday", time.Date(2027, 1, 3, 19, 0, 0, 0, time.UTC), map[string]int{"Alex": 7, "Jo": 4, "Fi": 6, "Wren": 10}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			env := moduletest.New(t)
+			env.Clock.Set(c.now)
+			env.Seeded(t)
+			w := &world{env: env, parent: env.AsParent(t)}
+			today := dates.Of(c.now)
+			ticks := w.done(t, w.parent, "?from="+today.Monday().String()+"&to="+today.String(), http.StatusOK)
+			got := map[int64]int{}
+			for _, tk := range ticks {
+				got[tk.PersonID]++
+			}
+			for name, want := range c.want {
+				if n := got[env.Person(t, name).ID]; n != want {
+					t.Errorf("%s has %d ticks this week, want %d", name, n, want)
+				}
+			}
+			jo := env.Person(t, "Jo").ID
+			for _, d := range w.tripWeek(t, w.parent, "?from="+today.String()).Days {
+				if d.Day == today.String() && slices.Contains(d.Away, jo) {
+					t.Errorf("Jo is away on %s", d.Day)
+				}
+			}
+		})
 	}
 }
