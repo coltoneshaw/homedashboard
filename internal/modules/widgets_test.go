@@ -18,6 +18,8 @@ import (
 type catalogueWidget struct {
 	ID            string `json:"id"`
 	IsParentsOnly bool   `json:"isParentsOnly"`
+	IsRepeatable  bool   `json:"isRepeatable"`
+	HasChoices    bool   `json:"hasChoices"`
 }
 
 func readCatalogueWidgets(t *testing.T) map[string][]catalogueWidget {
@@ -295,5 +297,23 @@ func TestALockedRuleKeepsATiedWidgetForTheParents(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The server knows which widgets go on a board once, as the screen does: a
+// tile of one is refused under any other id, so a widget wrongly counted
+// would be refused a board the screen could draw.
+func TestTheWidgetsPlacedOnceMatchTheFrontend(t *testing.T) {
+	t.Parallel()
+	reg := modules.New(home.Deps{})
+	for _, list := range readCatalogueWidgets(t) {
+		for _, w := range list {
+			if want := !w.IsRepeatable && !w.HasChoices; reg.PlacedOnce(w.ID) != want {
+				t.Errorf("%s: PlacedOnce is %v, the manifest says %v", w.ID, !want, want)
+			}
+		}
+	}
+	if reg.PlacedOnce("nobody.has") {
+		t.Error("a widget no module lists is not known to be placed once")
 	}
 }

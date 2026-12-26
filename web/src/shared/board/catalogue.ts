@@ -22,6 +22,7 @@ export interface CatalogueEntry {
     True for a widget a board can hold many of, each with its own settings.
     */
     isRepeatable: boolean;
+    hasChoices: boolean;
     /**
     What a parent can set on one tile: each field's key and what it asks.
     */
@@ -94,6 +95,7 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       name: widget.name,
       sizes: widget.sizes,
       isRepeatable: widget.isRepeatable,
+      hasChoices: widget.hasChoices,
       settings: widget.fields,
       ...(widget.subject !== undefined && { subject: widget.subject }),
       isPersonal: widget.isPersonal,
