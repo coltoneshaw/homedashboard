@@ -122,7 +122,8 @@ func plainText(s string, limit int) string { return kit.PlainTextMax(s, limit) }
 // textOK is whether Postgres will keep this text: valid UTF-8 and no NUL.
 func textOK(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }
 
-// pull is the Sync. Each run reads Seerr's requests and keeps which films are
+// pull is the Sync. It first clears the films a seed wrote, so a real
+// Seerr never shows one beside its own. Each run reads Seerr's requests and keeps which films are
 // at home, on their way, waiting and declined (pullMirror); when the shelf is
 // six hours old it also reads what is just out and what is coming
 // (pullShelf). A run that fails anywhere leaves what it had as it was.
@@ -130,6 +131,9 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	root, err := base(conn)
 	if err != nil {
 		return home.SyncReport{}, err
+	}
+	if err := deleteSampleFilms(ctx, s.deps.DB); err != nil {
+		return home.SyncReport{}, fmt.Errorf("movies: clear seeded films: %w", err)
 	}
 	now := s.deps.Clock.Now()
 	report, err := s.pullMirror(ctx, conn, root, now)
