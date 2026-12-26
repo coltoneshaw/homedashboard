@@ -24,6 +24,7 @@ export { presetOfLook, presetOfTheme } from './theme/customPreset';
 export { framedParameter } from './theme/framedParameter';
 export { Expander } from './base/Expander';
 export { lookColors, shadesOf } from './theme/lookColors';
+export { illegible } from './theme/legible';
 export { Filters } from './base/Filters';
 export type { FilterField } from './base/Filters';
 export { SidePanel } from './base/SidePanel';
