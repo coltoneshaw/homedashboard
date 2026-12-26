@@ -6,6 +6,7 @@ import { IconButton } from '../base/IconButton';
 import { pick } from '../internal/pick';
 import { afterFonts } from './afterFonts';
 import { foldFor, px } from './headerFold';
+import { measureAfter } from './measureQueue';
 import classes from './HeaderRow.module.css';
 
 interface HeaderRowProperties {
@@ -123,7 +124,11 @@ export function HeaderRow({
   useLayoutEffect(() => {
     const line = row.current;
     if (!line) return undefined;
-    const read = () => {
+    let isStopped = false;
+    let isPending = false;
+    const measure = () => {
+      isPending = false;
+      if (isStopped || !line.isConnected) return;
       const gap = px(getComputedStyle(line).columnGap);
       const rem = px(getComputedStyle(document.documentElement).fontSize) || 16;
       const inner = px(getComputedStyle(folding.current ?? line).columnGap);
@@ -163,6 +168,13 @@ export function HeaderRow({
       else if (canFit(parts.whole)) setCramped('some');
       else setCramped('all');
     };
+    // Every cause asks once; the queue reads after the commit with the other
+    // measurers, so one batch of changes is one read.
+    const read = () => {
+      if (isPending || isStopped) return;
+      isPending = true;
+      measureAfter(measure);
+    };
     read();
     const sizes = new ResizeObserver(read);
     const watch = () => {
@@ -189,6 +201,7 @@ export function HeaderRow({
     changes.observe(line, { childList: true, subtree: true, characterData: true });
     const stopFonts = afterFonts(read);
     return () => {
+      isStopped = true;
       stopFonts();
       sizes.disconnect();
       changes.disconnect();
