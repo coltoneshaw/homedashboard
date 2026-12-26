@@ -1606,6 +1606,21 @@ export interface FitnessExercises {
 export interface FitnessSessionLiftMove {
   to: number /* int */;
 }
+/**
+ * FitnessWorkoutImport is a finished workout from outside the app. A run needs
+ * hundredthMiles and an other session needs a title; distance is kept only for
+ * a run, and a lift's time is not kept.
+ */
+export interface FitnessWorkoutImport {
+  personId: number /* int64 */;
+  kind: 'run' | 'lift' | 'other';
+  start: string /* RFC3339 */;
+  seconds: number /* int */;
+  hundredthMiles?: number /* int */;
+  title?: string;
+  sourceId: string;
+  lifts?: FitnessLift[];
+}
 
 //////////
 // source: goals.go

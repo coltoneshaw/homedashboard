@@ -118,7 +118,7 @@ type newWorkout struct {
 	RegularID      *int64
 	// CountsTowardPlan is for an other session only.
 	CountsTowardPlan bool
-	// Source is where it came from: sourceHand, sourceStrava or 'health'.
+	// Source is where it came from: sourceHand, sourceStrava or sourceHealth.
 	// One from outside has the SourceID it has there. Seeded marks sample
 	// content.
 	Source   string
@@ -380,6 +380,7 @@ func hasWorkouts(ctx context.Context, q store.Querier) (bool, error) {
 // The places a workout comes from.
 const (
 	sourceHand   = "hand"
+	sourceHealth = "health"
 	sourceStrava = "strava"
 )
 
@@ -405,6 +406,12 @@ const knownColumns = `w.id, w.source, w.hundredth_miles, (SELECT COUNT(*) FROM f
 func getByStrava(ctx context.Context, q store.Querier, personID int64, stravaID string) (known, error) {
 	return store.QueryOne(ctx, q, "get fitness workout by strava id", scanKnown,
 		`SELECT `+knownColumns+` FROM fitness_workouts w WHERE w.person_id = $1 AND w.source <> 'health' AND w.source_id = $2`, personID, stravaID)
+}
+
+// getBySource returns the person's workout filed from a source under an id.
+func getBySource(ctx context.Context, q store.Querier, personID int64, source, sourceID string) (workout, error) {
+	return store.QueryOne(ctx, q, "get fitness workout by source id", scanWorkout,
+		`SELECT `+workoutColumns+` FROM fitness_workouts w WHERE w.person_id = $1 AND w.source = $2 AND w.source_id = $3`, personID, source, sourceID)
 }
 
 // handMatches returns the person's hand workouts of a kind on a day that

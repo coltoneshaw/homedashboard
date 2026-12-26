@@ -3787,6 +3787,70 @@
         ],
         "type": "object"
       },
+      "FitnessWorkoutImport": {
+        "additionalProperties": false,
+        "properties": {
+          "hundredthMiles": {
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "run",
+              "lift",
+              "other"
+            ],
+            "type": "string"
+          },
+          "lifts": {
+            "description": "The exercises of a lift, if known.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessLift"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "seconds": {
+            "format": "int64",
+            "maximum": 172800,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sourceId": {
+            "description": "The workout's id where it came from. The same id again answers the workout already filed.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "start": {
+            "description": "When it began. Its day in the household's zone is the day it is filed under.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "kind",
+          "start",
+          "seconds",
+          "sourceId"
+        ],
+        "type": "object"
+      },
       "FitnessWorkoutInput": {
         "additionalProperties": false,
         "properties": {
@@ -17094,6 +17158,64 @@
           }
         ],
         "summary": "Log a run or a lift",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.logged",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/workouts/import": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFiles a finished workout for one person. The same sourceId again for that person answers the workout already filed and changes nothing.",
+        "operationId": "import-fitness-workout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessWorkoutImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessWorkoutDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "File a finished workout from outside",
         "tags": [
           "Fitness"
         ],

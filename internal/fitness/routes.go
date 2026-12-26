@@ -66,6 +66,7 @@ const historyDays = 28
 // Routes registers the module's endpoints.
 func (s *Service) Routes(api huma.API) {
 	s.regularRoutes(api)
+	s.importRoutes(api)
 	s.sessionRoutes(api)
 	s.nextRoutes(api)
 	s.plateRoutes(api)
@@ -409,6 +410,16 @@ func (s *Service) log(ctx context.Context, in *logInput) (*logOutput, error) {
 	if err != nil {
 		return fail(regularGone(n, fmt.Errorf("fitness: log: %w", err)))
 	}
+	logged(ctx, w)
+	out, err := s.detail(ctx, w)
+	if err != nil {
+		return fail(err)
+	}
+	return &logOutput{Body: out}, nil
+}
+
+// logged writes the log line for a workout just filed.
+func logged(ctx context.Context, w workout) {
 	title := "Logged a lift"
 	switch w.Kind {
 	case kindRun:
@@ -417,11 +428,6 @@ func (s *Service) log(ctx context.Context, in *logInput) (*logOutput, error) {
 		title = "Logged an other session, " + w.Title
 	}
 	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "logged", Title: title, Thing: personThing(w.PersonID)})
-	out, err := s.detail(ctx, w)
-	if err != nil {
-		return fail(err)
-	}
-	return &logOutput{Body: out}, nil
 }
 
 // newWorkoutOf checks a request and turns it into what is kept: every
