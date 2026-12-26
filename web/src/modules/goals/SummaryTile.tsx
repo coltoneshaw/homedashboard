@@ -1,7 +1,7 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { useFamily, WidgetTile } from '@/shared/board';
 import type { FamilyPerson } from '@/shared/board';
-import { Badge, BigNumber, Figure, PersonAvatar, pick, Text } from '@/shared/ds';
+import { Badge, BigNumber, FaceRow, Figure, PersonAvatar, pick, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Goal, GoalList } from '@/lib/wire';
@@ -27,16 +27,6 @@ function Squares({ tones }: { tones: readonly ('good' | 'quiet' | 'attention')[]
         <Box key={`${tone}${String(index)}`} className={pick(classes, 'square')} data-tone={tone} />
       ))}
     </Box>
-  );
-}
-
-function Faces({ people }: { people: readonly FamilyPerson[] }) {
-  return (
-    <Group gap="xs" wrap="nowrap">
-      {people.map((person) => (
-        <PersonAvatar key={person.id} name={person.name} color={person.color} size="sm" />
-      ))}
-    </Group>
   );
 }
 
@@ -79,7 +69,7 @@ function LookRows({
       <Stack gap="xs" role="list" aria-label="Need a look" className={pick(classes, 'ruled')}>
         {needing.slice(0, rows).map((goal) => (
           <Group key={goal.id} gap="sm" wrap="nowrap" role="listitem" miw={0}>
-            <Faces people={ownersOf(goal, people)} />
+            <FaceRow people={ownersOf(goal, people)} />
             <Stack gap={0} miw={0} flex="1 1 0">
               <Text kind="strong">{goal.title}</Text>
               <Text size="sm" tone="quiet">

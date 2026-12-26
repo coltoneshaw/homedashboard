@@ -1,24 +1,13 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { IconFlame } from '@tabler/icons-react';
 import { useFamily, useFrame, WidgetTile } from '@/shared/board';
-import type { FamilyPerson } from '@/shared/board';
-import { Badge, BigNumber, Icon, PersonAvatar, Text } from '@/shared/ds';
+import { Badge, BigNumber, FaceRow, Icon, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { Fit } from './Fit';
 import { useGoalList } from './api/useGoalList';
 import { streaksOf } from './goalSummary';
 import type { Streak } from './goalSummary';
 import { previewList, previewPeople } from './previewGoals';
-
-function Faces({ people }: { people: readonly FamilyPerson[] }) {
-  return (
-    <Group gap="xs" wrap="nowrap">
-      {people.map((person) => (
-        <PersonAvatar key={person.id} name={person.name} color={person.color} size="sm" />
-      ))}
-    </Group>
-  );
-}
 
 function StreaksView({ streaks, size }: { streaks: readonly Streak[]; size: TileSize }) {
   const [top] = streaks;
@@ -36,7 +25,7 @@ function StreaksView({ streaks, size }: { streaks: readonly Streak[]; size: Tile
             </Group>
             {level >= 1 ? (
               <Group gap="xs" wrap="nowrap">
-                <Faces people={top.owners} />
+                <FaceRow people={top.owners} />
                 <Text kind="strong">
                   {[top.owners.map((o) => o.name).join(' and '), top.title.toLowerCase()]
                     .filter((part) => part !== '')
@@ -69,7 +58,7 @@ function StreaksView({ streaks, size }: { streaks: readonly Streak[]; size: Tile
                 <Text kind="strong" flex="none">
                   {streak.label}
                 </Text>
-                <Faces people={streak.owners} />
+                <FaceRow people={streak.owners} />
                 <Text miw={0} flex="1 1 0">
                   {streak.title}
                 </Text>
