@@ -87,4 +87,38 @@ describe('ComingUpBell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open: Waiting on you' }));
     expect(screen.queryByRole('listitem')).toBeNull();
   });
+
+  it('a standing notice its module lets go shows Dismiss, and Dismiss clears it', async () => {
+    let cleared = 0;
+    stubApi({
+      'GET /calendar/sounds': () => sounds({}),
+      'GET /calendar/events': () => ({ events: [] }),
+      'GET /notices': () => ({
+        notices: [
+          {
+            id: 9,
+            type: 'movies.failed',
+            module: 'movies',
+            subject: '101',
+            kind: 'standing',
+            level: 'attention',
+            title: 'Could not get Dune',
+            detail: 'Seerr could not get it.',
+            count: 1,
+            createdAt: '2026-12-25T10:00:00Z',
+          },
+        ],
+      }),
+      'DELETE /notices/{id}': () => {
+        cleared += 1;
+        return undefined;
+      },
+    });
+    renderUi(<ComingUpBell />);
+    await userEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Dismiss: Could not get Dune' }),
+    );
+    expect(cleared).toBe(1);
+  });
 });
