@@ -152,9 +152,8 @@ if curl -sf $front/api/v1/health -o /dev/null; then fail "trusted without the ro
 
 say "port 80 redirects to https"
 loc=$(curl -sI "http://localhost:$http_port/admin?x=1" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}')
-# What the product sends today: the redirect names no port, so on an https
-# port other than 443 it is wrong. Task t813 makes it name the published port.
-[ "$loc" = "https://localhost/admin?x=1" ] || fail "port 80 sent location $loc"
+# The https port here is not 443, so the redirect names it.
+[ "$loc" = "https://localhost:$https_port/admin?x=1" ] || fail "port 80 sent location $loc"
 
 say "the origin check"
 claim() { curl -s "${ca[@]}" -o /dev/null -w '%{http_code}' -X POST -H "Origin: $1" -H 'Content-Type: application/json' -d '{}' $front/api/v1/session/claim; }

@@ -1,6 +1,7 @@
 # The https front door (deploy/compose.https.yml): Caddy ends TLS and passes
 # every request to the app over the compose network. HTTPS_SITE is the
-# address the screens type: a name or the host's LAN address. HTTPS_TLS is
+# address the screens type: a name or the host's LAN address, never a port
+# (the port is HTTPS_PORT, which compose publishes). HTTPS_TLS is
 # "internal" (Caddy's own certificate authority, the default: put its root
 # on each phone once) or an email address for a public certificate from
 # Let's Encrypt, which needs a public name and port 80 reachable from the internet.
@@ -26,5 +27,12 @@
 }
 
 http://{$HTTPS_SITE} {
-	redir https://{host}{uri} permanent
+	# The published https port, from HTTPS_PORT (443, 8443 or
+	# 192.168.x.y:8443), named in the redirect unless it is 443.
+	map {$HTTPS_PORT:443} {https_port_suffix} {
+		~^(?:.*:)?443$ ""
+		~^(?:.*:)?([0-9]+)$ ":${1}"
+		default ""
+	}
+	redir https://{host}{https_port_suffix}{uri} permanent
 }
