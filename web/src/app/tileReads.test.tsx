@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useNow } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList, session } from '@/test/wireFixtures';
+import { personList, session, todoList } from '@/test/wireFixtures';
 import { modules } from './modules';
 
 /**
@@ -59,6 +59,10 @@ function countingServer() {
       note('GET /meals/stock', query);
       return { items: [] };
     },
+    'GET /todos': ({ query }) => {
+      note('GET /todos', query);
+      return todoList();
+    },
     'GET /fitness/week': ({ query }) => {
       note('GET /fitness/week', query);
       return { weekOf: '2026-12-14', people: [], isKept: false };
@@ -108,6 +112,7 @@ const rows = [
   { id: 'meals.days', size: '6x1', also: 0 },
   { id: 'meals.groceries', size: '4x2', also: 0 },
   { id: 'meals.stock', size: '2x2', also: 0 },
+  { id: 'me.person', size: '2x2', also: 0 },
   { id: 'fitness.done', size: '1x1', also: 0 },
   { id: 'fitness.week', size: '3x1', also: 0 },
   { id: 'fitness.log', size: '2x1', also: 0 },
