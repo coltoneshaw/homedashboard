@@ -10,8 +10,12 @@ import {
   Dialog,
   Filling,
   FitList,
+  GlanceLines,
+  GlanceNumber,
+  GlanceRing,
   Notice,
   Ring,
+  Segments,
   Text,
   tileSpan,
   Title,
@@ -29,6 +33,20 @@ export interface NoteSettings {
 }
 
 /**
+From two rows up the tile holds one thing as large as it can be.
+*/
+function isTall(size: TileSize) {
+  return tileSpan(size).rows > 1;
+}
+
+/**
+At four columns and wider the words go beside the thing.
+*/
+function isWide(size: TileSize) {
+  return tileSpan(size).cols >= 4;
+}
+
+/**
 From two rows up a drawing grows with its tile; one row keeps it at its own size.
 */
 function Grow({ size, children }: { size: TileSize; children: ReactNode }) {
@@ -43,6 +61,28 @@ export function NoteTile({ settings, size }: WidgetProperties<NoteSettings>) {
   const [isOpen, setIsOpen] = useState(false);
   const lines = settings.words.split('\n').filter((line) => line.trim() !== '');
   const rows = lines.map((line, index) => ({ key: String(index), line }));
+  const written = isTall(size) ? (
+    <GlanceLines lines={lines} label={settings.title} />
+  ) : (
+    <Grow size={size}>
+      <FitList
+        label={settings.title}
+        noun="lines"
+        singular="line"
+        items={rows}
+        keyOf={(row) => row.key}
+        onMore={() => {
+          setIsOpen(true);
+        }}
+      >
+        {(row) => (
+          <Text size="lg" lineClamp={2} data-grows="detail">
+            {row.line}
+          </Text>
+        )}
+      </FitList>
+    </Grow>
+  );
   return (
     <>
       <WidgetTile
@@ -57,24 +97,7 @@ export function NoteTile({ settings, size }: WidgetProperties<NoteSettings>) {
         {lines.length === 0 ? (
           <Notice kind="empty" title="Nothing written yet" detail="Arrange this page to write it" />
         ) : (
-          <Grow size={size}>
-            <FitList
-              label={settings.title}
-              noun="lines"
-              singular="line"
-              items={rows}
-              keyOf={(row) => row.key}
-              onMore={() => {
-                setIsOpen(true);
-              }}
-            >
-              {(row) => (
-                <Text size="lg" lineClamp={2} data-grows="detail">
-                  {row.line}
-                </Text>
-              )}
-            </FitList>
-          </Grow>
+          written
         )}
       </WidgetTile>
       <OffBoard>
@@ -123,16 +146,36 @@ export function CountdownTile({ settings, size }: WidgetProperties<CountdownSett
     );
   }
   const left = daysBetween(today, settings.day);
+  const counting = isTall(size) ? (
+    <GlanceNumber
+      top={longDay(settings.day)}
+      topAlign="end"
+      value={String(left)}
+      unit={left === 1 ? 'sleep' : 'sleeps'}
+      words={`until ${settings.title}`}
+      isWide={isWide(size)}
+      foot={
+        <Segments
+          total={Math.min(Math.ceil(left / 7), 30)}
+          filled={Math.min(Math.ceil(left / 7), 30)}
+          label="Weeks to go"
+          size="xl"
+        />
+      }
+    />
+  ) : (
+    <Grow size={size}>
+      <Countdown
+        count={left}
+        unit={left === 1 ? 'sleep' : 'sleeps'}
+        until={`until ${settings.title}`}
+      />
+    </Grow>
+  );
   return (
     <WidgetTile label="Countdown" hint={longDay(settings.day)}>
       {left > 0 ? (
-        <Grow size={size}>
-          <Countdown
-            count={left}
-            unit={left === 1 ? 'sleep' : 'sleeps'}
-            until={`until ${settings.title}`}
-          />
-        </Grow>
+        counting
       ) : (
         <Stack gap={0}>
           <Title order={2}>{left === 0 ? 'Today' : 'Done'}</Title>
@@ -178,22 +221,23 @@ export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>)
   const followed = useFollowed(settings.follow);
   const title = settings.title.trim();
   const metric = followed.state === 'ready' ? followed.metric : undefined;
+  const name = title || (metric?.name ?? 'Number');
+  const show = (big: string, small: string) =>
+    isTall(size) ? (
+      <GlanceNumber top={name} value={big} words={small} isWide={isWide(size)} />
+    ) : (
+      <Grow size={size}>
+        <BigNumber big={big} small={small} />
+      </Grow>
+    );
   return (
     <WidgetTile
-      label={title || (metric?.name ?? 'Number')}
+      label={name}
       {...(metric && { hint: metric.group, ...statusOf(metric.reading) })}
       followed={followed}
-      ifUnlinked={
-        <Grow size={size}>
-          <BigNumber big={String(settings.value)} small={settings.caption} />
-        </Grow>
-      }
+      ifUnlinked={show(String(settings.value), settings.caption)}
     >
-      {({ reading }) => (
-        <Grow size={size}>
-          <BigNumber big={reading.big} small={reading.small} />
-        </Grow>
-      )}
+      {({ reading }) => show(reading.big, reading.small)}
     </WidgetTile>
   );
 }
@@ -224,7 +268,29 @@ export function ProgressTile({ settings, size }: WidgetProperties<ProgressSettin
   const followed = useFollowed(settings.follow);
   const metric = followed.state === 'ready' ? followed.metric : undefined;
   const title = settings.title.trim() || (metric?.name ?? 'Progress');
-  const draw = (percent: number, standing: string, isLinked: boolean) =>
+  // A box for each one counts at a glance up to thirty; past that the ring says it.
+  const foot =
+    of > 0 && of <= 30 ? (
+      <Segments total={of} filled={Math.min(done, of)} label={title} size="xl" />
+    ) : undefined;
+  const tall = (percent: number, standing: string, isLinked: boolean) =>
+    drawing === 'ring' ? (
+      <GlanceRing
+        value={percent}
+        label={title}
+        standing={standing}
+        isWide={isWide(size)}
+        {...(!isLinked && foot && { foot })}
+      />
+    ) : (
+      <GlanceNumber
+        value={`${percent}%`}
+        words={standing}
+        isWide={isWide(size)}
+        {...(!isLinked && foot && { foot })}
+      />
+    );
+  const flat = (percent: number, standing: string, isLinked: boolean) =>
     drawing === 'ring' ? (
       <Stack gap="xs" flex={1} mih={0}>
         <Grow size={size}>
@@ -237,6 +303,8 @@ export function ProgressTile({ settings, size }: WidgetProperties<ProgressSettin
         <BigNumber big={`${percent}%`} small={standing} />
       </Grow>
     );
+  const draw = (percent: number, standing: string, isLinked: boolean) =>
+    isTall(size) ? tall(percent, standing, isLinked) : flat(percent, standing, isLinked);
   const handStanding = `${done} of ${of}`;
   const hint = metric?.group ?? (followed.state === 'unlinked' ? handStanding : '');
   return (
