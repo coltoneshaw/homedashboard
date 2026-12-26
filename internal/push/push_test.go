@@ -18,6 +18,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/webpush"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
+	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
 const (
@@ -483,18 +484,25 @@ func TestOnlyAParentSeesAndStopsOtherPhones(t *testing.T) {
 	}
 }
 
-func sweep(t *testing.T, ts *apitest.Env) {
+func jobOf(t *testing.T, ts *apitest.Env, name string) worker.Job {
 	t.Helper()
 	for _, job := range ts.Modules.Jobs() {
-		if job.Name == "push.sweep" {
-			if err := job.Run(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			return
+		if job.Name == name {
+			return job
 		}
 	}
-	t.Fatal("no job push.sweep")
+	t.Fatalf("no job %s", name)
+	return worker.Job{}
 }
+
+func runJob(t *testing.T, ts *apitest.Env, name string) {
+	t.Helper()
+	if err := jobOf(t, ts, name).Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func sweep(t *testing.T, ts *apitest.Env) { t.Helper(); runJob(t, ts, "push.sweep") }
 
 func TestTheSweep(t *testing.T) {
 	t.Parallel()
