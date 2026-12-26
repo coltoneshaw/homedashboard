@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { PushPhone, PushPhones } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { session, settings } from '@/test/wireFixtures';
+import { phoneQuietHours, session, settings } from '@/test/wireFixtures';
 import { PhonesAdmin } from './PhonesAdmin';
 
 function phone(over: Partial<PushPhone> = {}): PushPhone {
@@ -102,5 +102,46 @@ describe('PhonesAdmin', () => {
       expect(removed).toEqual(['1']);
     });
     expect(await screen.findByText('No phone gets notices yet.')).toBeVisible();
+  });
+});
+
+describe('PhonesAdmin settings', () => {
+  it('shows the quiet hours and the kinds of notice sent to phones', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, deviceId: 1 }),
+      'GET /settings': () => settings({ phoneQuietHours: phoneQuietHours() }),
+      'GET /push/subscriptions': () => ({
+        enabled: true,
+        missing: [],
+        phones: [],
+        types: [{ type: 'calendar.leave', module: 'calendar', line: 'Time to leave', phone: true }],
+      }),
+    });
+    renderUi(<PhonesAdmin />, { surface: 'admin' });
+    expect(await screen.findByRole('switch', { name: 'Quiet hours' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Time to leave' })).toBeChecked();
+  });
+
+  it('turns quiet hours off, then shows the usual night grayed and nothing to save', async () => {
+    let held = settings({ phoneQuietHours: phoneQuietHours({ start: '23:00', end: '07:00' }) });
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, deviceId: 1 }),
+      'GET /settings': () => held,
+      'PUT /settings': () => {
+        held = settings({ phoneQuietHours: phoneQuietHours({ enabled: false }) });
+        return held;
+      },
+      'GET /push/subscriptions': () => ({ enabled: true, missing: [], phones: [], types: [] }),
+    });
+    renderUi(<PhonesAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('switch', { name: 'Quiet hours' }));
+    expect(screen.getByLabelText(/From/)).toHaveValue('22:00');
+    expect(screen.getByLabelText(/To/)).toHaveValue('06:00');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+    expect(screen.getByRole('switch', { name: 'Quiet hours' })).not.toBeChecked();
+    expect(screen.getByLabelText(/From/)).toBeDisabled();
   });
 });
