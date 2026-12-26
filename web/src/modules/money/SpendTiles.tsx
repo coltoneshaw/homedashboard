@@ -109,7 +109,6 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
             <Stack flex={1} gap="xs" justify="space-between" mih={0}>
               <BigNumber
                 layout="beside"
-                isAmount={false}
                 big={String(bigThisWeek)}
                 small={bigThisWeek === 1 ? 'big day this week' : 'big days this week'}
               />
@@ -141,12 +140,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
                 <Month data={data} />
               </Box>
               <Stack gap="xs" justify="space-between" flex={1} miw={0}>
-                <BigNumber
-                  layout="beside"
-                  isAmount={false}
-                  big={String(bigDays)}
-                  small={bigDaysWords}
-                />
+                <BigNumber layout="beside" big={String(bigDays)} small={bigDaysWords} />
                 <FitList
                   label="About the month"
                   items={facts}
@@ -168,12 +162,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
           <Stack flex={1} gap="lg" mih={0} justify="space-between">
             <Month data={data} />
             <Group justify="space-between" wrap="nowrap" align="flex-end">
-              <BigNumber
-                layout="beside"
-                isAmount={false}
-                big={String(bigDays)}
-                small={bigDaysWords}
-              />
+              <BigNumber layout="beside" big={String(bigDays)} small={bigDaysWords} />
               <Stack gap={0} align="flex-end">
                 {facts.slice(0, 2).map((fact) => (
                   <Text key={fact} size="md">
@@ -253,12 +242,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
               <Text size="md" kind="strong" truncate="end">
                 {biggest.name}
               </Text>
-              <BigNumber
-                layout="beside"
-                isAmount={false}
-                big={`${biggest.percent}%`}
-                small="of what was spent"
-              />
+              <BigNumber layout="beside" big={`${biggest.percent}%`} small="of what was spent" />
               <Text size="sm" tone="quiet">
                 {spent === undefined ? 'The biggest share' : <Cents cents={spent} />}
               </Text>

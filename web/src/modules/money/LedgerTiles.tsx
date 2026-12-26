@@ -129,7 +129,7 @@ export function WaitingTile({ size }: { size?: TileSize }) {
         }
         return (
           <Stack gap="sm" flex={1} justify="space-between">
-            <BigNumber layout="beside" isAmount={false} big={String(waiting)} small="waiting" />
+            <BigNumber layout="beside" big={String(waiting)} small="waiting" />
             <Stack gap="xs">
               <Text size="sm">{`${data.unapproved} to approve`}</Text>
               <Text size="sm">{`${data.uncategorized} with no category`}</Text>

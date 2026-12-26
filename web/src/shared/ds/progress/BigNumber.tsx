@@ -28,11 +28,6 @@ interface BigNumberProperties {
   `beside` only: a smaller number, for a tile short on room.
   */
   isCompact?: boolean;
-  /**
-  `beside` only. An amount hides with the screen's numbers; `false` is a
-  percent or a count, which stays as written. Default `true`.
-  */
-  isAmount?: boolean;
 }
 
 /**
@@ -45,13 +40,12 @@ export function BigNumber({
   stacked,
   layout = 'inline',
   isCompact = false,
-  isAmount = true,
 }: BigNumberProperties) {
   if (layout === 'beside' && !stacked) {
     return (
       <Group gap="sm" align="baseline" wrap="nowrap" data-layout="beside">
         <Box className={pick(classes, 'beside')} mod={{ compact: isCompact }}>
-          {isAmount ? <Figure value={big} /> : big}
+          <Figure value={big} />
         </Box>
         {small === '' ? null : (
           <Text kind="strong" size="md">

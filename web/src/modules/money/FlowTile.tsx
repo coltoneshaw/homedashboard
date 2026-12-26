@@ -76,7 +76,6 @@ export function FlowTile({ size }: WidgetProperties<unknown>) {
             <Stack ref={reference} gap="sm" flex={1} mih={0}>
               <BigNumber
                 layout="beside"
-                isAmount={false}
                 big={`${percent}%`}
                 small={percent > 100 ? 'out against 100 in' : 'of what came in went out'}
               />
@@ -95,7 +94,6 @@ export function FlowTile({ size }: WidgetProperties<unknown>) {
           <Stack ref={reference} gap="sm" flex={1} mih={0} justify="space-between">
             <BigNumber
               layout="beside"
-              isAmount={false}
               big={`${percent}%`}
               small={percent > 100 ? 'out against 100 in' : 'of what came in went out'}
             />
