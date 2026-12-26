@@ -34,7 +34,7 @@ interface PageBarProperties {
   crumbs?: readonly { label: string; onOpen: () => void }[];
   /**
   Controls beside the title: a view switcher and the period it shows. On
-  a phone they drop under the title, one to a line.
+  a phone they drop under the title and wrap; the way back stays beside it.
   */
   controls?: ReactNode;
   /**
@@ -84,58 +84,60 @@ export function PageBar({
           miw={0}
           className={controls ? pick(classes, 'stacked') : undefined}
         >
-          {face ? (
-            <Box data-detail="last" className={pick(classes, 'face')}>
-              {face}
-            </Box>
-          ) : null}
-          {onBack ? (
-            // With a crumb above the title the way back is there too: on a short row the
-            // arrow goes, after the controls have folded, and the title keeps its room.
-            <Box
-              className={pick(classes, 'face')}
-              {...(crumbs.length > 0 ? { 'data-detail': 'last' } : {})}
-            >
-              <IconButton
-                kind="quiet"
-                size="lg"
-                label="Back"
-                onClick={onBack}
-                icon={IconArrowLeft}
-              />
-            </Box>
-          ) : null}
-          <Stack gap={0} miw={0}>
-            {crumbs.length > 0 ? (
-              <Breadcrumbs component="nav" aria-label="You are in" separator="›">
-                {crumbs.map((crumb) => (
-                  <UnstyledButton
-                    key={crumb.label}
-                    className={pick(press, 'hit')}
-                    onClick={crumb.onOpen}
-                  >
-                    <Text size="sm" tone="quiet" truncate="end">
-                      {crumb.label}
-                    </Text>
-                  </UnstyledButton>
-                ))}
-              </Breadcrumbs>
+          <div className={pick(classes, 'titled')}>
+            {face ? (
+              <Box data-detail="last" className={pick(classes, 'face')}>
+                {face}
+              </Box>
             ) : null}
-            {detail ? (
-              <Title order={1} size="h2" phone="pageTitle" {...focus}>
-                <span className={pick(classes, 'named')}>
-                  <span className={pick(classes, 'name')}>{title}</span>
-                  <span className={pick(classes, 'detail')} data-detail>
-                    {` · ${detail}`}
+            {onBack ? (
+              // With a crumb above the title the way back is there too: on a short row the
+              // arrow goes, after the controls have folded, and the title keeps its room.
+              <Box
+                className={pick(classes, 'face')}
+                {...(crumbs.length > 0 ? { 'data-detail': 'last' } : {})}
+              >
+                <IconButton
+                  kind="quiet"
+                  size="lg"
+                  label="Back"
+                  onClick={onBack}
+                  icon={IconArrowLeft}
+                />
+              </Box>
+            ) : null}
+            <Stack gap={0} miw={0}>
+              {crumbs.length > 0 ? (
+                <Breadcrumbs component="nav" aria-label="You are in" separator="›">
+                  {crumbs.map((crumb) => (
+                    <UnstyledButton
+                      key={crumb.label}
+                      className={pick(press, 'hit')}
+                      onClick={crumb.onOpen}
+                    >
+                      <Text size="sm" tone="quiet" truncate="end">
+                        {crumb.label}
+                      </Text>
+                    </UnstyledButton>
+                  ))}
+                </Breadcrumbs>
+              ) : null}
+              {detail ? (
+                <Title order={1} size="h2" phone="pageTitle" {...focus}>
+                  <span className={pick(classes, 'named')}>
+                    <span className={pick(classes, 'name')}>{title}</span>
+                    <span className={pick(classes, 'detail')} data-detail>
+                      {` · ${detail}`}
+                    </span>
                   </span>
-                </span>
-              </Title>
-            ) : (
-              <Title order={1} size="h2" phone="pageTitle" lineClamp={1} {...focus}>
-                {title}
-              </Title>
-            )}
-          </Stack>
+                </Title>
+              ) : (
+                <Title order={1} size="h2" phone="pageTitle" lineClamp={1} {...focus}>
+                  {title}
+                </Title>
+              )}
+            </Stack>
+          </div>
           {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
         </Group>
       }
