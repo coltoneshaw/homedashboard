@@ -1,4 +1,9 @@
 .sheet {
   border-top-left-radius: var(--mantine-radius-xl);
   border-top-right-radius: var(--mantine-radius-xl);
+  /* As tall as what it holds, never past the top of the screen. */
+  flex: none;
+  width: 100%;
+  height: auto;
+  max-height: 90dvh;
 }
