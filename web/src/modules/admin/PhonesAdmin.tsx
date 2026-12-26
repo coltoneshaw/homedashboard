@@ -108,7 +108,7 @@ when the phone's service turned it away, off for all while the server cannot sen
 */
 function NoticesBadge({ phone, canSend }: { phone: PushPhone; canSend: boolean }) {
   if (phone.needsTurningOnAgain) {
-    return <Badge tone="attention">Off until turned on again on the phone</Badge>;
+    return <Badge tone="attention">Needs turning on again</Badge>;
   }
   return canSend ? <Badge tone="good">On</Badge> : <Badge tone="plain">Off</Badge>;
 }

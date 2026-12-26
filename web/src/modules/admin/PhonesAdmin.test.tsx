@@ -55,7 +55,7 @@ describe('PhonesAdmin', () => {
       name: 'a phone its service turned away',
       row: phone({ service: 'google', needsTurningOnAgain: true }),
       enabled: true,
-      seen: /Google.*Off until turned on again on the phone/,
+      seen: /Google.*Needs turning on again/,
     },
     {
       name: 'a phone while the server cannot send',
