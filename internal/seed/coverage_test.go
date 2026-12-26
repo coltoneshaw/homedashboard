@@ -46,6 +46,7 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	// No row is the default.
 	"module_switches": {"platform", design + "no row means on; a row would switch a feature off"},
 	"theme_shown":     {"themes", design + "no row means the dates pick the theme"},
+	"plus_actions":    {"platform", design + "no row means the screen's own list; a parent arranges it"},
 	// The pattern module, never on the wall.
 	"example_plants":    {"example", design + "the pattern for a new module, not a feature"},
 	"example_waterings": {"example", design + "the pattern for a new module, not a feature"},
