@@ -303,7 +303,7 @@ export function WeekAhead({
   // The week needs room for a day's first line and its "+N more". A tile too short for that
   // (this height, these events) shows the agenda instead: whole rows and "+N more".
   const [isShort, setIsShort] = useState(false);
-  const needs = useRef({ key: '', height: 0 });
+  const needs = useRef({ key: '', height: 0, tried: 0 });
   const key = `${days.map((day) => day.lines.map((line) => line.id).join(',')).join('|')}/${String(spans.length)}`;
   const isNarrow = (width > 0 && width < weekWidth) || isShort;
   const isWide = width > 0 && width >= weekWidth;
@@ -312,18 +312,27 @@ export function WeekAhead({
     if (!group || onOpen === undefined) return undefined;
     const check = () => {
       if (needs.current.key !== key) {
-        needs.current = { key, height: 0 };
+        needs.current = { key, height: 0, tried: 0 };
         setIsShort(false);
       }
       if (isShort) {
-        if (group.clientHeight >= needs.current.height) setIsShort(false);
+        // Back to the week only for a tile taller than the one that sent it away
+        // (measured as the agenda): the week and the agenda can draw the tile
+        // at different heights, and comparing across them flips for ever.
+        if (
+          group.clientHeight >= needs.current.height &&
+          group.clientHeight > needs.current.tried
+        ) {
+          needs.current.tried = group.clientHeight;
+          setIsShort(false);
+        }
         return;
       }
       const box = weekBox.current;
       if (!box) return;
       const over = box.scrollHeight - box.clientHeight;
       if (over <= 1) return;
-      needs.current = { key, height: group.clientHeight + over };
+      needs.current = { key, height: group.clientHeight + over, tried: needs.current.tried };
       setIsShort(true);
     };
     check();
