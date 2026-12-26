@@ -53,11 +53,14 @@ describe('WeatherTile', () => {
     ['1x2', true],
     ['2x1', false],
     ['3x2', false],
-  ])('stacks the icon and temperature at %s only when one cell wide and tall', async (size, stacked) => {
-    renderUi(<WeatherTile settings={settings} size={size} />);
-    const hero = await screen.findByTestId('weather-hero');
-    expect(hero.dataset['stacked'] === 'true').toBe(stacked);
-  });
+  ])(
+    'stacks the icon and temperature at %s only when one cell wide and tall',
+    async (size, stacked) => {
+      renderUi(<WeatherTile settings={settings} size={size} />);
+      const hero = await screen.findByTestId('weather-hero');
+      expect(hero.dataset['stacked'] === 'true').toBe(stacked);
+    },
+  );
 
   it('shows Celsius and hides the days when asked', async () => {
     renderUi(
