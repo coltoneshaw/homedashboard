@@ -143,15 +143,19 @@ func TestOnlyKnownCamerasHavePictures(t *testing.T) {
 	t.Parallel()
 	h := homeassistant.New(time.Now)
 	for _, tc := range []struct {
+		name string
 		path string
 		want int
 	}{
-		{"/api/camera_proxy/camera.nowhere", http.StatusNotFound},
-		{"/api/camera_proxy/light.kitchen", http.StatusNotFound},
-		{"/api/camera_proxy/camera.driveway", http.StatusOK},
+		{"unknown camera", "/api/camera_proxy/camera.nowhere", http.StatusNotFound},
+		{"known light is not a camera", "/api/camera_proxy/light.kitchen_ceiling", http.StatusNotFound},
+		{"known camera", "/api/camera_proxy/camera.driveway", http.StatusOK},
 	} {
-		if got := call(t, h, homeassistant.Token, http.MethodGet, tc.path, "").Code; got != tc.want {
-			t.Errorf("%s: %d, want %d", tc.path, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := call(t, h, homeassistant.Token, http.MethodGet, tc.path, "").Code; got != tc.want {
+				t.Errorf("%s: %d, want %d", tc.path, got, tc.want)
+			}
+		})
 	}
 }
