@@ -1,0 +1,227 @@
+package seed_test
+
+import (
+	"net/http"
+	"net/url"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/calendar"
+	"github.com/coltoneshaw/homedashboard/internal/moduletest"
+	moneyynab "github.com/coltoneshaw/homedashboard/internal/money/ynab"
+	"github.com/coltoneshaw/homedashboard/internal/movies"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// pick fills one path parameter: from a query that picks one seeded row, or
+// a fixed value for a key the code names.
+type pick struct {
+	query string
+	fixed string
+}
+
+// row picks the first seeded row a query finds, as text.
+func row(query string) pick { return pick{query: query} }
+
+// fixed is a key the code names, not a row.
+func fixed(value string) pick { return pick{fixed: value} }
+
+// ids fill every path parameter of every GET route, by the route's path and
+// the parameter's name. A route with a parameter not here fails the walk:
+// add a row for it.
+var ids = map[string]map[string]pick{
+	"/boards/{key}":                            {"key": row(`SELECT key FROM boards ORDER BY key LIMIT 1`)},
+	"/calendar/events/{id}":                    {"id": row(`SELECT id::text FROM calendar_events ORDER BY id LIMIT 1`)},
+	"/fitness/workouts/{id}":                   {"id": row(`SELECT id::text FROM fitness_workouts ORDER BY id LIMIT 1`)},
+	"/goal-containers/{id}":                    {"id": row(`SELECT id::text FROM goal_containers ORDER BY id LIMIT 1`)},
+	"/goal-containers/{id}/entries":            {"id": row(`SELECT id::text FROM goal_containers ORDER BY id LIMIT 1`)},
+	"/goal-series/{id}":                        {"id": row(`SELECT id::text FROM goal_series ORDER BY id LIMIT 1`)},
+	"/goal-types/{key}/fields/{field}/choices": {"key": fixed("money.balance"), "field": fixed("account")},
+	"/goals/{id}":                              {"id": row(`SELECT id::text FROM goals ORDER BY id LIMIT 1`)},
+	"/goals/{id}/entries":                      {"id": row(`SELECT id::text FROM goals ORDER BY id LIMIT 1`)},
+	"/house/cameras/{id}/snapshot":             {"id": row(`SELECT entity_key FROM house_devices WHERE kind = 'camera' ORDER BY entity_key LIMIT 1`)},
+	"/idle/photos/{id}/image":                  {"id": row(`SELECT asset_id FROM idle_immich_photos ORDER BY asset_id LIMIT 1`)},
+	"/integrations/immich/albums/{id}/preview": {"id": row(`SELECT album_id FROM idle_immich_albums ORDER BY id LIMIT 1`)},
+	"/integrations/immich/albums/{id}/preview/photos/{photoId}/image": {
+		"id":      row(`SELECT album_id FROM idle_immich_albums ORDER BY id LIMIT 1`),
+		"photoId": row(`SELECT asset_id FROM idle_immich_photos ORDER BY asset_id LIMIT 1`),
+	},
+	"/integrations/{key}/authorize/callback":     {"key": fixed(calendar.Google)},
+	"/integrations/{key}/fields/{field}/choices": {"key": fixed(movies.SeerrKey), "field": fixed("request_user_id")},
+	"/integrations/{key}/holds/{id}":             {"key": fixed(moneyynab.Key), "id": fixed("months")},
+	"/meals/recipes/{id}":                        {"id": row(`SELECT id::text FROM meal_recipes ORDER BY id LIMIT 1`)},
+	"/meals/recipes/{id}/image":                  {"id": row(`SELECT id::text FROM meal_recipes ORDER BY id LIMIT 1`)},
+	"/modules/{id}/settings":                     {"id": fixed("money")},
+	"/movies/films/{id}":                         {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
+	"/movies/films/{id}/poster":                  {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
+}
+
+// param is one {name} in a route's path.
+// queries fill the query parameters of a GET route, by the route's path and
+// the parameter's name. A required one not here fails the walk; an optional
+// one here is sent too, so the route reads the seeded rows.
+var queries = map[string]map[string]pick{
+	"/fitness/coming":  {"personId": lifter},
+	"/fitness/history": {"personId": lifter, "exercise": row(`SELECT lift FROM fitness_sets ORDER BY workout_id, lift_order LIMIT 1`)},
+	"/fitness/next":    {"personId": lifter, "kind": fixed("lift")},
+	"/fitness/plates":  {"tenths": fixed("1350")},
+	"/goal-series":     {"ids": row(`SELECT string_agg(id::text, ',') FROM (SELECT id FROM goal_series ORDER BY id LIMIT 5) s`)},
+	"/goal-skips":      {"goalId": row(`SELECT goal_id::text FROM goal_skips ORDER BY id LIMIT 1`)},
+	"/log":             {"personId": kid},
+	"/meals/plan":      {"from": row(`SELECT min(on_date)::text FROM meal_plan`), "to": row(`SELECT (min(on_date) + 13)::text FROM meal_plan`)},
+	"/money/kid":       {"personId": kid},
+	"/today/day":       {"personId": kid},
+}
+
+// lifter is the person with the most seeded workouts; kid is the first kid.
+var (
+	lifter = row(`SELECT person_id::text FROM fitness_workouts GROUP BY person_id ORDER BY count(*) DESC, person_id LIMIT 1`)
+	kid    = row(`SELECT id::text FROM people WHERE role = 'kid' ORDER BY sort_order, id LIMIT 1`)
+)
+
+var param = regexp.MustCompile(`\{([A-Za-z]+)\}`)
+
+// TestEveryReadAnswersOverTheSeed walks every GET route the server
+// documents, over the seeded household with every integration connected to
+// its stand-in and every job run once, as a parent and as a kid. No answer
+// may be a 5xx: a kid may be refused, never failed. The stand-ins are
+// guarded, so a read that writes to an outside system fails here too.
+func TestEveryReadAnswersOverTheSeed(t *testing.T) {
+	t.Parallel()
+	o := &outward{t: t}
+	env := moduletest.New(t, o.connected()...)
+	env.Seeded(t)
+	for _, job := range env.Modules.Jobs() {
+		// A job may fail against a stand-in; the reads after it are tested.
+		if err := job.Run(t.Context()); err != nil {
+			t.Logf("%s: %v", job.Name, err)
+		}
+	}
+
+	parent := env.AsParent(t)
+	resp := apitest.Do(t, parent, http.MethodGet, "/api/v1/openapi.json", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	doc := apitest.Decode[struct {
+		Paths map[string]map[string]operation `json:"paths"`
+	}](t, resp)
+
+	var paths []string
+	for path, ops := range doc.Paths {
+		if op, ok := ops["get"]; ok {
+			paths = append(paths, path)
+			for _, p := range op.Parameters {
+				if p.In == "query" && p.Required {
+					if _, ok := queries[path][p.Name]; !ok {
+						t.Errorf("GET %s: no pick for the required query %q: add one to queries", path, p.Name)
+					}
+				}
+			}
+		}
+	}
+	sort.Strings(paths)
+	if len(paths) < 50 {
+		t.Fatalf("the document has %d GET routes: the walk is not looking at the server", len(paths))
+	}
+
+	readers := []struct {
+		name   string
+		client *apitest.Client
+	}{
+		{"a parent", parent},
+		{"a kid", env.AsPerson(t, env.Person(t, "Fi").ID)},
+	}
+	for _, path := range paths {
+		at, ok := fill(t, env.DB, path)
+		if !ok {
+			continue
+		}
+		for _, r := range readers {
+			if status := get(t, env.URL+"/api/v1"+at, r.client); status >= http.StatusInternalServerError {
+				t.Errorf("GET %s as %s: %d", at, r.name, status)
+			}
+		}
+	}
+}
+
+// operation is the part of a route in the document the walk reads.
+type operation struct {
+	Parameters []struct {
+		Name     string `json:"name"`
+		In       string `json:"in"`
+		Required bool   `json:"required"`
+	} `json:"parameters"`
+}
+
+// fill puts a seeded value in each of path's parameters. It fails the test
+// and says false when a parameter has no pick, or its query finds no row.
+func fill(t *testing.T, db *store.DB, path string) (string, bool) {
+	t.Helper()
+	at := path
+	for _, m := range param.FindAllStringSubmatch(path, -1) {
+		p, ok := ids[path][m[1]]
+		if !ok {
+			t.Errorf("GET %s: no pick for {%s}: add one to ids", path, m[1])
+			return "", false
+		}
+		value, ok := p.value(t, db, path, m[1])
+		if !ok {
+			return "", false
+		}
+		at = strings.Replace(at, m[0], url.PathEscape(value), 1)
+	}
+	q := url.Values{}
+	for name, p := range queries[path] {
+		value, ok := p.value(t, db, path, name)
+		if !ok {
+			return "", false
+		}
+		q.Set(name, value)
+	}
+	if len(q) > 0 {
+		at += "?" + q.Encode()
+	}
+	return at, true
+}
+
+// value is the pick's text: its fixed value, or the row its query finds.
+func (p pick) value(t *testing.T, db *store.DB, path, name string) (string, bool) {
+	t.Helper()
+	if p.query == "" {
+		return p.fixed, true
+	}
+	v, err := store.QueryOne(t.Context(), db, "pick a seeded row", store.Value[string], p.query)
+	if err != nil {
+		t.Errorf("GET %s: %s: %v", path, name, err)
+		return "", false
+	}
+	return v, true
+}
+
+// noFollow answers a redirect itself rather than following it: a callback
+// sends the browser on to the wall's own address, which a test cannot reach.
+var noFollow = &http.Client{
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+// get asks for address as the client and says the status. It returns at the
+// headers and closes the body at once, so a stream such as /events is
+// opened and let go.
+func get(t *testing.T, address string, c *apitest.Client) int {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Sign(req)
+	resp, err := noFollow.Do(req)
+	if err != nil {
+		t.Fatalf("GET %s: %v", address, err)
+	}
+	if err := resp.Body.Close(); err != nil {
+		t.Errorf("GET %s: close: %v", address, err)
+	}
+	return resp.StatusCode
+}
