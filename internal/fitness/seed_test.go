@@ -9,7 +9,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// The seed gives each parent a plan and three weeks of training up to today,
+// The seed gives each parent a plan and six weeks of training up to today,
 // none of it in the future, and seeding again adds nothing.
 func TestTheSeedLooksLikeRealTraining(t *testing.T) {
 	t.Parallel()
