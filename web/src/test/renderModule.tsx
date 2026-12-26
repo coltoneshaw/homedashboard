@@ -60,6 +60,7 @@ function quietServer(who: Who, personId?: number): Stubs {
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
+    'GET /plus': () => ({ actions: [] }),
     'GET /boards/{key}': ({ path }) => {
       const key = path['key'] ?? '';
       return who === 'nobody'

@@ -31,6 +31,8 @@ export { NoticeFaces } from './NoticeFaces';
 export { offeredOn } from './offers';
 export { createRegistry, useRegistry } from './registry';
 export { useAddList } from './useAddList';
+export { fullPlusList, movedPlusList, switchedPlusList } from './plusOrder';
+export { usePlusList, useSavePlusList } from './usePlusList';
 export { RegistryProvider } from './RegistryProvider';
 export { ServerlessContext } from './serverless';
 export { defineSheet } from './sheet';
