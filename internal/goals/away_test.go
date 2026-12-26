@@ -97,8 +97,9 @@ func TestATripToComeIsNotTold(t *testing.T) {
 	}
 }
 
-// While Chores is switched off its trips count for nobody.
-func TestTimeAwayWhileChoresIsOff(t *testing.T) {
+// While Chores is switched off, trips before today still count: a switch
+// does not take back what a goal forgave.
+func TestPastTimeAwayWhileChoresIsOff(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
 	each := goals.AHabit(t, w.db, goals.ForEach(w.fi))
@@ -110,8 +111,8 @@ func TestTimeAwayWhileChoresIsOff(t *testing.T) {
 	if err := w.db.ModuleSwitch(t.Context(), "chores", false); err != nil {
 		t.Fatal(err)
 	}
-	if got := yearMark(t, parent, each.Goal.ID, 0, feb15); got != "missed" {
-		t.Errorf("with Chores off the week reads %s, want missed", got)
+	if got := yearMark(t, parent, each.Goal.ID, 0, feb15); got != "away" {
+		t.Errorf("with Chores off the week reads %s, want away", got)
 	}
 }
 
