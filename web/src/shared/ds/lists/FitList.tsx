@@ -261,9 +261,9 @@ function usePosterPlan(signature: string, count: number) {
       height: list.clientHeight,
       gap: Number(style.rowGap.replace('px', '')) || 0,
       caption,
-      // The wall's larger type must not demand larger posters: the laptop's least is enough, so a
-      // wall tile fits as many posters as a laptop tile does.
-      least: Math.min(6 * em, 96),
+      // Posters at least 3.7 em wide, so titles wrap on two lines and the
+      // age on one, at the wall's type as at the laptop's.
+      least: 5.5 * em,
     };
     setState({ signature, caption, plan: planPosters(room, count) });
   }, [count, plan, known, signature]);
