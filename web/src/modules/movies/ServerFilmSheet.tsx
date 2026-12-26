@@ -5,6 +5,7 @@ import { Badge, PersonAvatar, Sheet, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { AnswerButtons } from './AnswerButtons';
 import { AskButton } from './AskButton';
+import { RetryButton } from './RetryButton';
 import { FilmPoster } from './FilmPoster';
 import { TmdbCredit } from './TmdbCredit';
 import { useFilm } from './useFilm';
@@ -82,6 +83,7 @@ function FilmBody({ film }: { film: FilmDetail }) {
           ) : null}
           <AskButton film={film} size="lg" />
           <AnswerButtons film={film} />
+          <RetryButton film={film} />
         </Stack>
       </Stack>
     </Flex>

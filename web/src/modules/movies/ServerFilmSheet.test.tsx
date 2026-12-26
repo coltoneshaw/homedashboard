@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { FilmDetail } from '@/lib/wire';
 import { filmDetail } from '@/test/wireFixtures';
@@ -94,5 +95,36 @@ describe('the film sheet from the server', () => {
     [45, '45 min'],
   ])('writes %i minutes as %s', (minutes, words) => {
     expect(runtimeWords(minutes)).toBe(words);
+  });
+
+  it.each([
+    { canRetry: true, shown: true },
+    { canRetry: false, shown: false },
+  ])(
+    'Try again shows only when the server says canRetry ($canRetry)',
+    async ({ canRetry, shown }) => {
+      open(() => filmDetail({ state: 'coming', seerrStatus: 'failed', canRetry }));
+      await screen.findByText('Could not get it.');
+      const button = screen.queryByRole('button', { name: /^Try again/ });
+      expect(button !== null).toBe(shown);
+    },
+  );
+
+  it('Try again asks once and shows the refusal in words', async () => {
+    let calls = 0;
+    renderModule(moviesModule, {
+      at: '/movies?sheet=movies.film&subject=101',
+      api: {
+        'GET /movies/films/{id}': () =>
+          filmDetail({ state: 'coming', seerrStatus: 'failed', canRetry: true }),
+        'POST /movies/films/{id}/retry': () => {
+          calls += 1;
+          return refuse(409, 'Seerr is not answering.');
+        },
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^Try again/ }));
+    expect(await screen.findByText('Seerr is not answering.')).toBeVisible();
+    expect(calls).toBe(1);
   });
 });

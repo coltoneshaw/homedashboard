@@ -31,6 +31,7 @@ export const moviesModule = defineModule({
   ],
   sheets: [filmSheet, shelfSheet],
   noticeSheets: { 'movies.failed': 'movies.film' },
+  dismissibleNotices: ['movies.failed'],
   admin: [
     {
       path: 'seerr-users',
