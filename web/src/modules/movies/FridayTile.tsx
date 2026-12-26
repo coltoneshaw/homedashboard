@@ -108,7 +108,10 @@ function PictureBody({
         </Group>
       )}
       <Box>
-        <Button onClick={onPick}>Change the film</Button>
+        {/* The family's own button: it stands out on the dark shade where the plain one would not. */}
+        <Button kind="family" onClick={onPick}>
+          Change the film
+        </Button>
       </Box>
     </Stack>
   );
