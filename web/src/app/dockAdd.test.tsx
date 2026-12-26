@@ -41,8 +41,8 @@ describe("the dock's Add list", () => {
       'GET /notices': () => ({ notices: [] }),
     });
     renderUi(<App />, { route: '/today' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
-    const list = await screen.findByRole('dialog', { name: 'Add' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add new' }));
+    const list = await screen.findByRole('dialog', { name: 'Add new' });
     await expect
       .poll(() =>
         within(list)

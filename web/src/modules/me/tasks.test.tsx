@@ -117,17 +117,10 @@ const host = defineModule({
   routes: [{ path: '/cards', Component: Card }],
 });
 
-// The dock has an Add of its own: the to-do form's is the one in the field's form.
-function addOf(field: HTMLElement) {
-  const form = field.closest('form');
-  if (!form) throw new Error('the field is not in a form');
-  return within(form).getByRole('button', { name: 'Add' });
-}
-
 async function typeAndAdd(title: string, within_ = within(document.body)) {
   const field = await within_.findByRole('textbox', { name: 'New to-do' });
   await userEvent.type(field, title);
-  await userEvent.click(addOf(field));
+  await userEvent.click(within_.getByRole('button', { name: 'Add' }));
   return field;
 }
 
@@ -239,7 +232,7 @@ describe("the server's refusals", () => {
     const sent = serve({ who: 'parent', me: 1, add: () => held });
     const field = await screen.findByRole('textbox', { name: 'New to-do' });
     await userEvent.type(field, 'Call the vet{Enter}{Enter}{Enter}');
-    await userEvent.dblClick(addOf(field));
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Add' }));
     expect(sent.added).toHaveLength(1);
     expect(field).toHaveValue('Call the vet');
     answer?.(task({ title: 'Call the vet' }));

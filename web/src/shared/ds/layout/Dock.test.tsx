@@ -237,10 +237,10 @@ describe('Dock', () => {
       dispatchEvent: vi.fn(),
     }));
     const { onAdd } = renderDock();
-    const add = screen.getByRole('button', { name: 'Add' });
+    const add = screen.getByRole('button', { name: 'Add new' });
     expect(add).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(add);
-    const list = await screen.findByRole('dialog', { name: 'Add' });
+    const list = await screen.findByRole('dialog', { name: /^Add( new)?$/ });
     expect(
       within(list)
         .getAllByRole('button')
@@ -249,13 +249,13 @@ describe('Dock', () => {
     await userEvent.click(within(list).getByRole('button', { name: 'Grocery item' }));
     expect(onAdd).toHaveBeenCalledExactlyOnceWith('Grocery item');
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Add' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: /^Add( new)?$/ })).not.toBeInTheDocument();
     });
   });
 
   it('has no Add when nothing can be added', () => {
     renderDock({ addLabels: [] });
-    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add new' })).not.toBeInTheDocument();
   });
 
   it('leads a face where the screen says, and marks whose page it is', async () => {

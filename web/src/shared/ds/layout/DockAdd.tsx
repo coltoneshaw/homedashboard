@@ -59,7 +59,7 @@ export function DockAddButton({
   );
   const face = (
     <UnstyledButton
-      aria-label="Add"
+      aria-label="Add new"
       aria-expanded={isOpen}
       className={pick(classes, 'item')}
       onClick={() => {
