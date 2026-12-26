@@ -26,13 +26,6 @@ import { TileClaimContext, TileFrameContext } from './tileFrame';
 import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
 
-// A picture is drawn on the dark surface, a color as a fill, else the tone's own kind.
-function surfaceOf(isPictured: boolean, isColored: boolean, tone: keyof typeof variants) {
-  if (isPictured) return 'contrast';
-  if (isColored) return 'fill';
-  return variants[tone];
-}
-
 const variants = {
   plain: 'surface',
   quiet: 'lane',
@@ -42,6 +35,13 @@ const variants = {
   empty: 'dashed',
   group: 'group',
 } as const;
+
+// A picture is drawn on the dark surface, a color as a fill, else the tone's own kind.
+function surfaceOf(isPictured: boolean, isColored: boolean, tone: keyof typeof variants) {
+  if (isPictured) return 'contrast';
+  if (isColored) return 'fill';
+  return variants[tone];
+}
 
 interface TileProperties extends Pick<PaperProps, 'h'> {
   /**
@@ -437,7 +437,7 @@ export function Tile({
   const isPicked = arranging?.drag['data-picked'] === true;
   // A tile that is off right now stays on the page while arranging, faded, whatever it is otherwise.
   const isOff = frame?.when?.isOff === true;
-  const surface = surfaceOf(isPictured, color !== undefined, tone);
+  const surface = surfaceOf(isPictured, Boolean(color), tone);
   const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
   const panel = (
