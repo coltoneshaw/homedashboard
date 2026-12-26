@@ -18,3 +18,17 @@ readable width, and wrap onto their own row on a narrow screen.
 .icon {
   flex: none;
 }
+
+/* The band while the idle screen or a sheet is up. Mantine's overlay layer,
+   where the idle screen sits above every sheet, is 400; the band is above it. */
+.over {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 450;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-md);
+}

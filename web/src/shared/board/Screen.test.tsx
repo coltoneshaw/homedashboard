@@ -127,6 +127,40 @@ describe('Screen and the notices', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('draws the alerts above an open sheet, by height and not by order', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /modules': () => moduleList(),
+      'GET /notices': () => ({
+        notices: [
+          {
+            ...notice,
+            id: 5,
+            type: 'house.doorbell',
+            module: 'house',
+            kind: 'event',
+            title: 'Someone is at the front door',
+          },
+        ],
+      }),
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <p>The page</p>
+      </Screen>,
+      { route: '/today?sheet=voice.talk&subject=' },
+    );
+    const band = await screen.findByRole('region', { name: 'Alerts' });
+    // Over the page, not in it, and above every overlay layer.
+    expect(screen.getByText('The page').parentElement?.contains(band)).toBe(false);
+    expect(Number(getComputedStyle(band).zIndex)).toBeGreaterThan(400); // Mantine overlay layer
+    expect(getComputedStyle(band).position).toBe('fixed');
+    expect(screen.getAllByRole('region', { name: 'Alerts' })).toHaveLength(1);
+    expect(
+      within(band).getByRole('button', { name: 'Got it: Someone is at the front door' }),
+    ).toBeVisible();
+  });
+
   it('draws an urgent notice as an alert, whatever kind it is', async () => {
     stubApi({
       'GET /people': () => personList(),
