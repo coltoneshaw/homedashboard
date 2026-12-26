@@ -199,6 +199,7 @@ func (s *Service) read(ctx context.Context, conn *outside.Conn, p auth.Principal
 		kit.Log(ctx, s.deps.Log).WarnContext(ctx, "voice: the read integration is not in-house")
 		return nil, nil, kit.Unavailable(typeReaderDown, sayReaderDown, errors.New("voice: read: not in-house"))
 	}
+	s.stopWarming()
 	select {
 	case s.reading <- struct{}{}:
 	default:
@@ -215,7 +216,7 @@ func (s *Service) read(ctx context.Context, conn *outside.Conn, p auth.Principal
 		go func() {
 			defer func() { <-s.reading }()
 			defer cancel()
-			s.prime(primeCtx, conn, sys)
+			s.prime(primeCtx, conn, sys, s.primeFor)
 		}()
 	} else {
 		<-s.reading
@@ -251,7 +252,7 @@ func (s *Service) ask(ctx context.Context, conn *outside.Conn, sys, grammar, sai
 	defer cancel()
 	raw, err := conn.Bytes(callCtx, outside.Call{
 		Method: http.MethodPost, URL: conn.Setting("address") + "/v1/chat/completions",
-		Raw: body, ContentType: "application/json", NoNote: true, Most: readMost,
+		Raw: body, ContentType: "application/json", NoNote: true, Most: readMost, Timeout: s.readFor,
 	})
 	if err != nil {
 		return "", false, s.readRefusal(ctx, callCtx, err)
@@ -268,24 +269,26 @@ func (s *Service) ask(ctx context.Context, conn *outside.Conn, sys, grammar, sai
 }
 
 // prime sends the instruction alone, one token long, so the reader keeps it
-// cached for the next sentence. ctx carries its deadline. It is never
-// retried, and a failure only makes the next sentence slower; it logs no
-// words.
-func (s *Service) prime(ctx context.Context, conn *outside.Conn, sys string) {
+// cached for the next sentence, and says whether it did. ctx carries its
+// deadline and limit is how long the call itself may take. It is not retried
+// here, and a failure only makes the next sentence slower; it logs no words.
+func (s *Service) prime(ctx context.Context, conn *outside.Conn, sys string, limit time.Duration) bool {
 	body, err := json.Marshal(readBody{
 		Messages:    []readMessage{{Role: "system", Content: sys}, {Role: "user", Content: "ok"}},
 		MaxTokens:   1,
 		CachePrompt: true,
 	})
 	if err != nil {
-		return
+		return false
 	}
 	if _, err := conn.Bytes(ctx, outside.Call{
 		Method: http.MethodPost, URL: conn.Setting("address") + "/v1/chat/completions",
-		Raw: body, ContentType: "application/json", NoNote: true, Most: readMost,
+		Raw: body, ContentType: "application/json", NoNote: true, Most: readMost, Timeout: limit,
 	}); err != nil {
 		kit.Log(ctx, s.deps.Log).DebugContext(ctx, "voice: the reader was not primed")
+		return false
 	}
+	return true
 }
 
 func (s *Service) cut(ctx context.Context, kind string, length int) error {
