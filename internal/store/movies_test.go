@@ -25,8 +25,8 @@ func init() {
 		t.Helper()
 		foundationExec(ctx, t, db, `INSERT INTO movie_shelves (shelf_key, synced_at) VALUES ('home', $1)`, foundationAt)
 		foundationExec(ctx, t, db, `
-			INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position)
-			VALUES (1, 'coming', 'approved', 'tern', 0)`)
+			INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, position)
+			VALUES (1, 'coming', 'approved', 0)`)
 		foundationExec(ctx, t, db, `INSERT INTO movie_seerr_unread (tmdb_key, position, attempts, tried_at) VALUES (2, 0, 2, now())`)
 	})
 }
@@ -38,8 +38,8 @@ func init() {
 			INSERT INTO movie_films (tmdb_key, title, age, fetched_at) VALUES (3, 'Asked film', 'everyone', $1)`, foundationAt)
 		foundationExec(ctx, t, db, `INSERT INTO movie_asks (tmdb_key, person_id, asked_at, seerr_request) VALUES (3, NULL, $1, 7)`, foundationAt)
 		foundationExec(ctx, t, db, `
-			INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request)
-			VALUES (3, 'waiting', 'pendingApproval', NULL, 1, 7)`)
+			INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, position, seerr_request)
+			VALUES (3, 'waiting', 'pendingApproval', 1, 7)`)
 	})
 }
 

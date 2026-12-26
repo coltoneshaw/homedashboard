@@ -40,9 +40,9 @@ var sampleFilms = []sampleFilm{
 // sync against it finds the same films.
 type sampleRequest struct {
 	sampleFilm
-	state, status, by string
+	state, status string
 	// user is the stand-in Seerr's id for who filed it (internal/mock/seerr),
-	// 0 for none; by is that user's name there.
+	// 0 for none.
 	user int64
 }
 
@@ -54,12 +54,12 @@ const (
 )
 
 var sampleRequests = []sampleRequest{
-	{sampleFilm{1003, "Finding Nemo", -8400, 100, "G", "A worried clownfish crosses the ocean to find his lost son."}, stateHome, seerrAvailable, "", 0},
-	{sampleFilm{1002, "The Lion King", -11800, 88, "G", "A lion cub must grow up and take his place as king."}, stateHome, seerrAvailable, "", 0},
-	{sampleFilm{1001, "Toy Story", -10950, 81, "G", "Toys that live when nobody is looking learn to share a bedroom."}, stateHome, seerrAvailable, "", 0},
-	{sampleFilm{1010, "Paddington 2", -3300, 103, "PG", "A polite bear takes odd jobs to buy a gift and is blamed for a theft."}, stateComing, seerrApproved, "heron", seerrHeron},
-	{sampleFilm{1008, "Matilda", -10300, 98, "PG", "A small girl who loves books finds she can move things with her mind."}, stateWaiting, seerrPending, "tern", seerrTern},
-	{sampleFilm{1006, "E.T. the Extra-Terrestrial", -16000, 115, "PG", "A boy hides a visitor from space in his closet and helps him get home."}, stateDeclined, seerrDeclined, "tern", seerrTern},
+	{sampleFilm{1003, "Finding Nemo", -8400, 100, "G", "A worried clownfish crosses the ocean to find his lost son."}, stateHome, seerrAvailable, 0},
+	{sampleFilm{1002, "The Lion King", -11800, 88, "G", "A lion cub must grow up and take his place as king."}, stateHome, seerrAvailable, 0},
+	{sampleFilm{1001, "Toy Story", -10950, 81, "G", "Toys that live when nobody is looking learn to share a bedroom."}, stateHome, seerrAvailable, 0},
+	{sampleFilm{1010, "Paddington 2", -3300, 103, "PG", "A polite bear takes odd jobs to buy a gift and is blamed for a theft."}, stateComing, seerrApproved, seerrHeron},
+	{sampleFilm{1008, "Matilda", -10300, 98, "PG", "A small girl who loves books finds she can move things with her mind."}, stateWaiting, seerrPending, seerrTern},
+	{sampleFilm{1006, "E.T. the Extra-Terrestrial", -16000, 115, "PG", "A boy hides a visitor from space in his closet and helps him get home."}, stateDeclined, seerrDeclined, seerrTern},
 }
 
 // keepSample writes one seeded film and its drawn poster, kept as the poster
@@ -163,10 +163,6 @@ func (s *Service) seedMirror(ctx context.Context, env *seed.Env) error {
 			return err
 		}
 		m := mirrored{ID: r.id, State: r.state, Seerr: r.status, SeerrUser: r.user}
-		if r.by != "" {
-			name := r.by
-			m.Name = &name
-		}
 		sets = append(sets, m)
 	}
 	_, err = replaceMirror(ctx, env.DB, sets, nil, true, env.Clock.Now())

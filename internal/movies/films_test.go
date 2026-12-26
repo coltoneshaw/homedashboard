@@ -279,7 +279,7 @@ func TestAFilmIsReadOnceThenServedFromItsRow(t *testing.T) {
 		if got.ID != toyStory || got.Title != "Toy Story" || got.Age != "everyone" || got.State != "home" || got.IsFriday ||
 			got.RuntimeMin == nil || *got.RuntimeMin != 81 || got.Certification == nil || *got.Certification != "G" ||
 			got.ReleaseDate == nil || *got.ReleaseDate != "1995-11-22" || got.Overview == nil ||
-			got.PosterVersion == nil || len(*got.PosterVersion) != 8 || got.AskedBy != nil || got.AskedByName != nil {
+			got.PosterVersion == nil || len(*got.PosterVersion) != 8 || got.AskedBy != nil {
 			t.Fatalf("film = %+v", got)
 		}
 	}

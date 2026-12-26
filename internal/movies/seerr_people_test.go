@@ -120,9 +120,6 @@ func TestAMappedSeerrUserShowsAFaceOnTheirRequestsAtOnce(t *testing.T) {
 			if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
 				t.Fatalf("askedBy %v, want %v", got, tc.want)
 			}
-			if name := readFilm(t, parent, tc.film).AskedByName; name == nil || *name != "tern" {
-				t.Errorf("the name is the fallback and stays: %v", name)
-			}
 		})
 	}
 }
@@ -247,8 +244,5 @@ func TestAnInactivePersonShowsNoFaceOnTheirRequests(t *testing.T) {
 	film := readFilm(t, parent, 1008)
 	if film.AskedBy != nil {
 		t.Fatalf("an inactive person still shows: %d", *film.AskedBy)
-	}
-	if film.AskedByName == nil || *film.AskedByName != "tern" {
-		t.Errorf("the name is the fallback: %v", film.AskedByName)
 	}
 }

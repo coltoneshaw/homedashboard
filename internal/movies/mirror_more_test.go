@@ -92,54 +92,6 @@ func TestTheSummarySaysWhenALibraryOrRequestListWasCut(t *testing.T) {
 	}
 }
 
-func TestWhoAskedIsPlainTextOrNothing(t *testing.T) {
-	t.Parallel()
-	seer := newStand(t)
-	env := seerrEnv(t, seer.URL, seerr.APIKey)
-	tern := "tern"
-	for _, tc := range []struct {
-		name    string
-		film    float64
-		display string
-		user    string
-		want    *string
-	}{
-		{"controls, bidi and zero width are dropped", 1008, "t\u202Ee\nr\u200Bn\t", "x", &tern},
-		{"only invisible characters falls to the user name", 1010, "\u200B\n\u2066", "heron", ptr("heron")},
-		{"an email address as the user name is no name", 1009, "", "heron@example.com", nil},
-		{"nothing left of either is no name", 1006, "\r\n\u202E", "\u200B", nil},
-	} {
-		seer.set(func(s *stand) {
-			prev := s.mirrorEdit
-			s.mirrorEdit = func(path string, m map[string]any) {
-				if prev != nil {
-					prev(path, m)
-				}
-				editRequests(func(row map[string]any) {
-					if _, ok := requestFor(row, tc.film); ok {
-						row["requestedBy"] = map[string]any{"id": 2, "username": tc.user, "displayName": tc.display}
-					}
-				})(path, m)
-			}
-		})
-	}
-	syncSeerr(t, env)
-	parent := env.AsParent(t)
-	for _, tc := range []struct {
-		film int
-		want *string
-	}{{1008, &tern}, {1010, ptr("heron")}, {1009, nil}, {1006, nil}} {
-		resp := apitest.Do(t, parent, http.MethodGet, filmPath(tc.film, ""), nil)
-		apitest.WantStatus(t, resp, http.StatusOK)
-		got := apitest.Decode[wire.Film](t, resp).AskedByName
-		if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
-			t.Errorf("film %d: name %v, want %v", tc.film, got, tc.want)
-		}
-	}
-}
-
-func ptr(s string) *string { return &s }
-
 func TestAKidAndTheWallNeverGetAGrownUpsFilmOnComingOrWaiting(t *testing.T) {
 	t.Parallel()
 	seer := newStand(t)

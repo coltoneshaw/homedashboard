@@ -4551,8 +4551,7 @@ export interface MoneyCheckinNoteInput {
  * asked for that waits for a yes in Seerr is waiting, a request Seerr turned
  * down is declined and any other film is available. Before Seerr's requests
  * are first read, it comes from the film's media status alone (5 is home, 2
- * and 3 are coming). askedByName is the Seerr user's name for a request made
- * in Seerr, and askedBy the person a parent mapped that Seerr user to;
+ * and 3 are coming). askedBy is the person who asked for the film;
  * isFriday is false until the Friday pick exists.
  */
 export interface Film {
@@ -4596,11 +4595,6 @@ export interface Film {
    * an ask from a bare wall with nobody signed in.
    */
   askedBy?: number /* int64 */;
-  /**
-   * AskedByName is the Seerr user's name for a request filed in Seerr, plain
-   * text and never an email address; left out for a film nobody asked for.
-   */
-  askedByName?: string;
   /**
    * CanAnswer is true when the film is waiting and this reader may be offered
    * Yes and Not this one: a parent, or a screen where a parent can enter a

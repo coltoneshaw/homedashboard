@@ -12,7 +12,7 @@ const yesName = 'Yes to The Night Kite';
 const noName = 'Not this one for The Night Kite';
 
 const waiting = (canAnswer: boolean): FilmDetail =>
-  filmDetail({ state: 'waiting', seerrStatus: 'pendingApproval', askedByName: 'Fi', canAnswer });
+  filmDetail({ state: 'waiting', seerrStatus: 'pendingApproval', askedBy: 3, canAnswer });
 
 describe('a parent answering from the film sheet', () => {
   it.each([
@@ -34,21 +34,21 @@ describe('a parent answering from the film sheet', () => {
     {
       name: 'yes moves the film to on its way',
       press: yesName,
-      answer: filmDetail({ state: 'coming', seerrStatus: 'approved', askedByName: 'Fi' }),
+      answer: filmDetail({ state: 'coming', seerrStatus: 'approved', askedBy: 3 }),
       words: 'On its way.',
       route: 'POST /movies/films/{id}/yes',
     },
     {
       name: 'not this one turns it down',
       press: noName,
-      answer: filmDetail({ state: 'declined', seerrStatus: 'declined', askedByName: 'Fi' }),
+      answer: filmDetail({ state: 'declined', seerrStatus: 'declined', askedBy: 3 }),
       words: 'A parent said not this one.',
       route: 'POST /movies/films/{id}/no',
     },
     {
       name: 'an answer already given in Seerr redraws the real state',
       press: yesName,
-      answer: filmDetail({ state: 'declined', seerrStatus: 'declined', askedByName: 'Fi' }),
+      answer: filmDetail({ state: 'declined', seerrStatus: 'declined', askedBy: 3 }),
       words: 'A parent said not this one.',
       route: 'POST /movies/films/{id}/yes',
     },
@@ -140,7 +140,7 @@ const queued = (id: number, title: string, canAnswer: boolean): Film => {
     id,
     title,
     state: 'waiting',
-    askedByName: 'Fi',
+    askedBy: 3,
     canAnswer,
   });
   return film;

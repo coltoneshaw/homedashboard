@@ -68,20 +68,17 @@ func TestTheSyncKeepsWhatIsAtHomeOnItsWayAndWaiting(t *testing.T) {
 		shelf string
 		want  []int64
 		state string
-		names map[int64]string
 	}{
-		{"home", standHome, "home", map[int64]string{1011: "marlow"}},
-		{"coming", standComing, "coming", map[int64]string{1010: "heron"}},
-		{"waiting", standWaiting, "waiting", map[int64]string{1008: "tern"}},
+		{"home", standHome, "home"},
+		{"coming", standComing, "coming"},
+		{"waiting", standWaiting, "waiting"},
 	} {
 		got := readSet(t, parent, tc.shelf, "&limit=100")
 		if !slices.Equal(shelfIDs(got), tc.want) || got.SyncedAt == nil || !got.SyncedAt.Equal(apitest.Now) || got.Kept {
 			t.Fatalf("%s: %v at %v kept %v, want %v", tc.shelf, shelfIDs(got), got.SyncedAt, got.Kept, tc.want)
 		}
 		for _, f := range got.Films {
-			name, asked := tc.names[f.ID]
-			if f.State != tc.state || f.AskedBy != nil || f.IsFriday ||
-				asked != (f.AskedByName != nil) || (asked && *f.AskedByName != name) {
+			if f.State != tc.state || f.AskedBy != nil || f.IsFriday {
 				t.Errorf("%s %d: %+v", tc.shelf, f.ID, f)
 			}
 		}
@@ -92,7 +89,7 @@ func TestTheSyncKeepsWhatIsAtHomeOnItsWayAndWaiting(t *testing.T) {
 	failed := make([]int64, 0, len(coming.Failed))
 	for _, f := range coming.Failed {
 		failed = append(failed, f.ID)
-		if f.SeerrStatus == nil || *f.SeerrStatus != "failed" || f.AskedByName == nil || *f.AskedByName != "heron" {
+		if f.SeerrStatus == nil || *f.SeerrStatus != "failed" {
 			t.Errorf("failed %d: %+v", f.ID, f)
 		}
 	}
