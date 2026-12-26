@@ -662,6 +662,7 @@ export function session(overrides: Partial<Session> = {}): Session {
     deviceKind: 'wall',
     isLocked: false,
     canAdmin: false,
+    away: false,
     serverTime: NOW,
     clockFrozen: true,
     timezone: 'America/Chicago',
