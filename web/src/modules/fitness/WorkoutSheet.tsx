@@ -124,7 +124,7 @@ function LiftBody({ detail }: { detail: FitnessWorkoutDetail }) {
                     key={String(number)}
                     name={`Set ${String(number + 1)}`}
                     nameSize="regular"
-                    value={<Text>{setWords(set, unit)}</Text>}
+                    value={<Text ta="right">{setWords(set, unit)}</Text>}
                   />
                 ))}
               </RowList>
