@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { IconPencil } from '@tabler/icons-react';
 import { renderUi } from '@/test/renderUi';
-import { arrangePx, touchPx } from './theme/tokens';
+import { arrangePx, touchCoarsePx, touchPx } from './theme/tokens';
 import { Callout } from './base/Callout';
 import { Expander } from './base/Expander';
 import { IconButton } from './base/IconButton';
@@ -107,6 +107,15 @@ describe('touch size', () => {
     expect(css).toMatch(/@media \(pointer: coarse\) \{[^}]*\{[^}]*--press: var\(--wall-touch\);/);
     expect(css).toContain(':global(:root[data-wall]) :is(.press, .tall, .hit)');
     expect(css).toContain('min-height: var(--press);');
+  });
+
+  it('gives a touch screen at least the coarse touch size, and a mouse the token as it grows', () => {
+    const css = source('theme/wallSurface.css');
+    expect(css).toMatch(
+      new RegExp(
+        String.raw`@media \(pointer: coarse\) \{\s*:root:root \{\s*--wall-touch: max\(${String(touchPx / 16)}rem, ${String(touchCoarsePx)}px\);`,
+      ),
+    );
   });
 
   it('a float is pressed across at least a touch target, and floats in a row are given the gap that keeps their hit areas apart', () => {

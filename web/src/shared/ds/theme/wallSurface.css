@@ -6,3 +6,14 @@ value comes from the theme (wallVariables.ts); Admin does not set it.
 :root {
   font-size: var(--wall-root-font-size, 100%);
 }
+
+/*
+A thumb's target is at least 48 px on a touch screen (touchCoarsePx in tokens.ts): the
+wall's root size already carries it there, a phone's 16 px root does not. A mouse keeps the
+compact size. Twice :root, so it wins over the variables Mantine writes on :root after this file.
+*/
+@media (pointer: coarse) {
+  :root:root {
+    --wall-touch: max(2.75rem, 48px);
+  }
+}
