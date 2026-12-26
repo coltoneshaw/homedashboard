@@ -74,4 +74,14 @@ describe('MealsPage', () => {
       expect(sent).toEqual([{ name: 'Lasagna', isMeal: true }]);
     });
   });
+
+  it('reaches the last item of a long grocery list on the page', async () => {
+    show({
+      'GET /meals/groceries': () =>
+        mealGroceryList(
+          Array.from({ length: 40 }, (_, n) => mealGroceryItem({ id: n + 1, name: `Item ${n + 1}` })),
+        ),
+    });
+    expect(await screen.findByText('Item 40')).toBeInTheDocument();
+  });
 });

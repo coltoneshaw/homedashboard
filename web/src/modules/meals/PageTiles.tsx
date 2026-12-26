@@ -1,5 +1,5 @@
 import { useMediaQuery } from '@mantine/hooks';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useState } from 'react';
 import {
   OffBoard,
@@ -15,6 +15,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import {
   FailCallout,
   ConfirmDialog,
+  Dialog,
   DayCards,
   GroceryList,
   MealCard,
@@ -146,6 +147,7 @@ export function GroceriesTile() {
   const groceries = useGroceries();
   const { today } = useNow();
   const navigate = useNavigate();
+  const isHere = useLocation().pathname === '/meals';
   const canOpen = useCanOpen('/meals');
   const isParent = useShouldShowParentButtons();
   const tick = useTickGrocery();
@@ -154,6 +156,7 @@ export function GroceriesTile() {
   const clear = useClearGroceries();
   const [isAdding, setAdding] = useState(false);
   const [isClearing, setClearing] = useState(false);
+  const [isAll, setAll] = useState(false);
   // A phone scrolls the page as a whole: the list grows to show every row.
   const isPhone = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false });
   // Only the latest tap's failure shows: starting one clears the others'.
@@ -169,38 +172,58 @@ export function GroceriesTile() {
   return (
     <>
       <QueryState query={groceries} errorTitle="Could not load the grocery list">
-        {(items) => (
-          <GroceryList
-            items={items.map((item) => ({
-              id: String(item.id),
-              name: item.name,
-              detail: groceryDetail(item, today),
-              store: item.store,
-              isGot: item.isGot,
-              canRemove: item.canRemove,
-            }))}
-            isGrowing={isPhone}
-            {...(canOpen && {
-              onOpen: () => {
-                void navigate('/meals#groceries');
-              },
-            })}
-            onToggle={(id, isGot) => {
-              change(isGot ? tick : untick, id);
-            }}
-            onRemove={(id) => {
-              change(remove, id);
-            }}
-            onAdd={() => {
-              setAdding(true);
-            }}
-            {...(isParent && {
-              onClear: () => {
-                setClearing(true);
-              },
-            })}
-          />
-        )}
+        {(items) => {
+          const list = (isInside: boolean) => (
+            <GroceryList
+              items={items.map((item) => ({
+                id: String(item.id),
+                name: item.name,
+                detail: groceryDetail(item, today),
+                store: item.store,
+                isGot: item.isGot,
+                canRemove: item.canRemove,
+              }))}
+              isGrowing={isPhone || isInside}
+              {...(!isInside &&
+                (isHere || canOpen) && {
+                  onOpen: () => {
+                    if (isHere) setAll(true);
+                    else void navigate('/meals#groceries');
+                  },
+                })}
+              onToggle={(id, isGot) => {
+                change(isGot ? tick : untick, id);
+              }}
+              onRemove={(id) => {
+                change(remove, id);
+              }}
+              onAdd={() => {
+                setAdding(true);
+              }}
+              {...(isParent && {
+                onClear: () => {
+                  setClearing(true);
+                },
+              })}
+            />
+          );
+          return (
+            <>
+              {list(false)}
+              <OffBoard>
+                <Dialog
+                  opened={isAll}
+                  onClose={() => {
+                    setAll(false);
+                  }}
+                  title="Groceries"
+                >
+                  {list(true)}
+                </Dialog>
+              </OffBoard>
+            </>
+          );
+        }}
       </QueryState>
       <FailCallout error={failure} />
       <OffBoard>
