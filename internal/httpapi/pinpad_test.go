@@ -534,6 +534,7 @@ func TestASessionDoesNotTouchTheWrongPINCount(t *testing.T) {
 var pinSides = map[string]kit.PINAsk{
 	"set-integration-secret":   kit.SessionOrPIN,
 	"clear-integration-secret": kit.SessionOrPIN,
+	"put-away":                 kit.SessionOrPIN, // on; off is EveryTime, in requirePINs
 	"set-person-pin":           kit.EveryTime,
 	"clear-person-pin":         kit.EveryTime,
 	"create-api-token":         kit.EveryTime,
@@ -549,6 +550,7 @@ var requirePINs = map[string]struct {
 	ask   kit.PINAsk
 }{
 	"internal/httpapi/routes_integrations.go": {1, kit.SessionOrPIN},
+	"internal/httpapi/routes_away.go":         {1, kit.EveryTime},
 	"internal/house/pin.go":                   {1, kit.SessionOrPIN},
 	"internal/push/routes.go":                 {1, kit.EveryTime},
 	"internal/house/loosen.go":                {1, kit.EveryTime},

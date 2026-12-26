@@ -25,6 +25,7 @@ func (s *Server) areas() []area {
 	list := []area{
 		{"", s.registerSystem},
 		{"", s.registerSession},
+		{"", s.registerAway},
 		{"", s.registerSettings},
 		{"", s.registerPlus},
 		{"", s.registerPeople},

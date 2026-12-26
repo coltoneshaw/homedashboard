@@ -23,6 +23,9 @@ type Session struct {
 	// CanAdmin is true for a parent, however they signed in, and for a
 	// service token with the admin scope.
 	CanAdmin bool `json:"canAdmin"`
+	// Away is true while the household is away. False, whatever it is, for a
+	// browser nobody has set up.
+	Away bool `json:"away"`
 	// PinExpiresAt is when the PIN session ends whatever happens.
 	PinExpiresAt *time.Time `json:"pinExpiresAt,omitempty"`
 	// ServerTime drives the client clock.

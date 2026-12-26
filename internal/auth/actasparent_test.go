@@ -269,6 +269,59 @@ func TestUnlockRacingThePadMakesNoError(t *testing.T) {
 	}
 }
 
+// Away mode going on and off while the pad is used, the screen is locked and
+// unlocked, and the PIN of whoever turns it changes: the lock order at the top
+// of pinsession.go holds for all of them, so none is ever the one a deadlock
+// aborts. A wrong or locked answer from the pad is fine; any other error is
+// not.
+func TestAwayRacingSignInsMakesNoError(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	parent := f.alex.ID
+	const rounds = 40
+	for round := range rounds {
+		if _, err := f.db.DeviceSetLocked(ctx, f.device.ID, false); err != nil {
+			t.Fatal(err)
+		}
+		id := f.resolve(t, auth.Request{DeviceToken: f.deviceToken})
+		away := func(on bool) func() error {
+			return func() error {
+				_, err := f.db.AwaySet(ctx, store.AwayParams{Away: on, ByID: parent, DeviceID: f.device.ID})
+				return err
+			}
+		}
+		pad := func() error {
+			// The PIN is hashed anew beside this, so a right one may be wrong
+			// by the time it is recorded.
+			_, _, err := f.svc.ActAsParent(ctx, id, "1234")
+			if _, refused := errors.AsType[*auth.PinError](err); refused {
+				return nil
+			}
+			return err
+		}
+		work := []func() error{
+			away(true), away(false), away(true),
+			pad, pad,
+			func() error { _, err := f.db.DeviceSetLocked(ctx, f.device.ID, true); return err },
+			func() error { return f.svc.SetPIN(ctx, parent, "1234") },
+		}
+		var wg sync.WaitGroup
+		errs := make([]error, len(work))
+		for i, do := range work {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				errs[i] = do()
+			}()
+		}
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			t.Fatalf("round %d: %v", round, err)
+		}
+	}
+}
+
 // A PIN change for a person racing PIN sign-ins and pad writes on a screen
 // where that person has a session open. The change takes the throttle rows
 // before it ends sessions, as a sign-in does, so neither side is ever the one
