@@ -13,7 +13,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// awayEvent is told when away mode is turned on or off.
+// awayEvent is what PUT /away tells when away mode is turned on or off.
 const awayEvent = "away.changed"
 
 // streamInput is what the event stream reads of its request: the device
