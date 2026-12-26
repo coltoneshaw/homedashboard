@@ -24,6 +24,7 @@ const lift: FitnessNext = {
       lastTenths: 2450,
       lastDay: '2026-12-14',
       isAsPlanned: true,
+      warmups: 0,
     },
     {
       exercise: 'Deadlift',
@@ -32,6 +33,7 @@ const lift: FitnessNext = {
       tenths: 3150,
       stepTenths: 100,
       isAsPlanned: false,
+      warmups: 0,
     },
   ],
 };

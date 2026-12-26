@@ -294,6 +294,9 @@ type FitnessNextLift struct {
 	LastTenths  *int   `json:"lastTenths,omitempty" doc:"The heaviest weight of the last session of this lift, before the day asked for. Left out when never done."`
 	LastDay     string `json:"lastDay,omitempty" doc:"YYYY-MM-DD of that session."`
 	IsAsPlanned bool   `json:"isAsPlanned" doc:"Whether the last session went as planned: every planned set at its planned reps or seconds. False when never done."`
+	// Warmups is how many warmup sets a session started from this regular
+	// is filled with before the working sets.
+	Warmups int `json:"warmups" minimum:"0" doc:"The warmup sets a session started from the regular gets before this exercise's working sets: a barbell move's ramp up to the weight to lift. 0 when none."`
 }
 
 // FitnessComing is every session a person's plan has from today through 13

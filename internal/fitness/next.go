@@ -387,7 +387,11 @@ func (s *Service) next(ctx context.Context, in *nextInput) (*nextOutput, error) 
 	if err != nil {
 		return fail(fmt.Errorf("fitness: next: %w", err))
 	}
-	out, err := h.fill(in.PersonID, day, in.Kind, isPlanned, regularID)
+	set, err := kit.Settings(ctx, s.deps.DB, moduleID, defaults())
+	if err != nil {
+		return fail(fmt.Errorf("fitness: next: %w", err))
+	}
+	out, err := h.fill(in.PersonID, day, in.Kind, isPlanned, regularID, set)
 	if err != nil {
 		return fail(err)
 	}
@@ -396,9 +400,10 @@ func (s *Service) next(ctx context.Context, in *nextInput) (*nextOutput, error) 
 
 // fill is the session of kind for the person on day, filled for the form that
 // logs it: from regularID when there is one, each lift's weight to lift and
-// the last session before that day. 422 for a regular that is not the
+// the last session before that day, and the warmups a session started from
+// it is filled with (set is the household's unit and bar). 422 for a regular that is not the
 // person's or not that kind.
-func (h *history) fill(personID int64, day dates.Date, kind string, isPlanned bool, regularID *int64) (wire.FitnessNext, error) {
+func (h *history) fill(personID int64, day dates.Date, kind string, isPlanned bool, regularID *int64, set Settings) (wire.FitnessNext, error) {
 	out := wire.FitnessNext{PersonID: personID, Day: day.String(), Kind: kind, IsPlanned: isPlanned, Lifts: []wire.FitnessNextLift{}}
 	var reg *regular
 	if regularID != nil {
@@ -416,6 +421,7 @@ func (h *history) fill(personID int64, day dates.Date, kind string, isPlanned bo
 			item := wire.FitnessNextLift{
 				Exercise: planned.Exercise, Sets: planned.Sets, Reps: planned.Reps, Seconds: planned.Seconds,
 				Tenths: weight, StepTenths: planned.StepTenths, IsAsPlanned: asPlanned,
+				Warmups: len(warmupsOf(&planned, weight, set)),
 			}
 			if last != nil {
 				top := topWeight(last.Sets)
@@ -466,6 +472,10 @@ func (s *Service) coming(ctx context.Context, in *comingInput) (*comingOutput, e
 	if err != nil {
 		return fail(fmt.Errorf("fitness: coming: %w", err))
 	}
+	set, err := kit.Settings(ctx, s.deps.DB, moduleID, defaults())
+	if err != nil {
+		return fail(fmt.Errorf("fitness: coming: %w", err))
+	}
 	out := wire.FitnessComing{PersonID: in.PersonID, Sessions: []wire.FitnessNext{}}
 	for ahead := 0; ahead <= nextDaysAhead; ahead++ {
 		day := today.AddDays(ahead)
@@ -473,7 +483,7 @@ func (s *Service) coming(ctx context.Context, in *comingInput) (*comingOutput, e
 			if p.Weekday != day.Weekday() || (ahead == 0 && h.doneOn(day, p.Kind)) {
 				continue
 			}
-			next, err := h.fill(in.PersonID, day, p.Kind, true, p.RegularID)
+			next, err := h.fill(in.PersonID, day, p.Kind, true, p.RegularID, set)
 			if err != nil {
 				return fail(err)
 			}

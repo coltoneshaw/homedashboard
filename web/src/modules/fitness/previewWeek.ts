@@ -156,6 +156,7 @@ export const previewNext: FitnessNext = {
       lastTenths: 2450,
       lastDay: '2026-12-21',
       isAsPlanned: true,
+      warmups: 0,
     },
     {
       exercise: 'Overhead press',
@@ -166,6 +167,7 @@ export const previewNext: FitnessNext = {
       lastTenths: 1100,
       lastDay: '2026-12-18',
       isAsPlanned: false,
+      warmups: 0,
     },
     {
       exercise: 'Deadlift',
@@ -176,6 +178,7 @@ export const previewNext: FitnessNext = {
       lastTenths: 3050,
       lastDay: '2026-12-18',
       isAsPlanned: true,
+      warmups: 0,
     },
   ],
 };

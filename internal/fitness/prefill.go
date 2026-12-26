@@ -54,6 +54,16 @@ func warmupsFor(unit string, workTenth, barTenth int) []wire.FitnessSet {
 	return out
 }
 
+// warmupsOf is the warmup sets before a planned exercise's working sets at
+// weight: the ramp for a barbell move counted in reps, else none. The start
+// card counts them and a prefilled session holds them, so both read it here.
+func warmupsOf(planned *regularLift, weight int, set Settings) []wire.FitnessSet {
+	if planned.Reps > 0 && equipmentOf(planned.Equipment) == equipmentBarbell {
+		return warmupsFor(set.WeightUnit, weight, set.bar())
+	}
+	return []wire.FitnessSet{}
+}
+
 // prefill is a regular's exercises filled to start a session with: each
 // one's working sets from its next weight (sets x reps or seconds), and on a
 // bar a warmup ramp before them.
@@ -62,10 +72,7 @@ func prefill(h *history, reg *regular, day dates.Date, set Settings) []wire.Fitn
 	for i := range reg.Lifts {
 		planned := reg.Lifts[i]
 		weight, _ := nextWeight(&planned, h.lastLift(planned.Exercise, day))
-		sets := []wire.FitnessSet{}
-		if planned.Reps > 0 && equipmentOf(planned.Equipment) == equipmentBarbell {
-			sets = warmupsFor(set.WeightUnit, weight, set.bar())
-		}
+		sets := warmupsOf(&planned, weight, set)
 		for range planned.Sets {
 			sets = append(sets, wire.FitnessSet{Reps: planned.Reps, Seconds: planned.Seconds, Tenths: weight})
 		}
