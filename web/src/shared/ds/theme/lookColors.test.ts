@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { apart, contrast, luminance, over, READABLE } from './legible';
 import { lookColors, shadesOf } from './lookColors';
 import { FILL_SHADE, personColours, surfaces } from './tokens';
 
@@ -7,56 +8,12 @@ The rules the server holds a custom theme to (internal/themes/legible.go),
 written once here for one color at a time: a color a parent is offered must
 pass its own, whatever else they pick.
 */
-const READABLE = 4.5;
 const APART = 60;
 const attentionOn = '#a8412a';
 const attentionDim = '#ffad9a';
 const darkSurface = '#23222c';
 const nightLight = '#d6d3e6';
 const fills = { red: '#ff6b6b', coral: '#ff8a70', yellow: '#ffe37a' };
-
-function channel(hex: string, at: number): number {
-  return Number.parseInt(hex.slice(at, at + 2), 16);
-}
-
-function luminance(hex: string): number {
-  const linear = (at: number) => {
-    const value = channel(hex, at) / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5);
-}
-
-function contrast(one: string, other: string): number {
-  const light = Math.max(luminance(one), luminance(other));
-  const dark = Math.min(luminance(one), luminance(other));
-  return (light + 0.05) / (dark + 0.05);
-}
-
-function hue(hex: string): number {
-  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => channel(hex, at) / 255);
-  const most = Math.max(red, green, blue);
-  const spread = most - Math.min(red, green, blue);
-  if (spread === 0) return 0;
-  if (most === red) return (60 * ((green - blue) / spread) + 360) % 360;
-  if (most === green) return 60 * ((blue - red) / spread) + 120;
-  return 60 * ((red - green) / spread) + 240;
-}
-
-function apart(one: string, other: string): number {
-  const between = Math.abs(hue(one) - hue(other));
-  return Math.min(between, 360 - between);
-}
-
-function over(top: string, under: string, strength: number): string {
-  return `#${[1, 3, 5]
-    .map((at) =>
-      Math.round(channel(top, at) * strength + channel(under, at) * (1 - strength))
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')}`;
-}
 
 const { text, dimmed, surface } = surfaces.light;
 const dark = surfaces.dark;
