@@ -2,7 +2,7 @@ import { Box } from '@mantine/core';
 import { useElementSize, useMergedRef } from '@mantine/hooks';
 import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
-import { flowColour, pick, Text } from '@/shared/ds';
+import { Figure, flowColour, pick, Text } from '@/shared/ds';
 import type { MoneyFlowMonth } from '@/lib/wire';
 import { formatCents, formatCentsShort } from './amounts';
 import { monthShort } from './budgetWords';
@@ -50,11 +50,15 @@ function LeftOver({ left }: { left: number }) {
   const full = leftOver(left, formatCents);
   const brief = leftOver(left, formatCentsShort);
   return brief === full ? (
-    full
+    <Figure value={full} />
   ) : (
     <>
-      <span data-full>{full}</span>
-      <span data-brief>{brief}</span>
+      <span data-full>
+        <Figure value={full} />
+      </span>
+      <span data-brief>
+        <Figure value={brief} />
+      </span>
     </>
   );
 }

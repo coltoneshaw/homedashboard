@@ -164,12 +164,12 @@ function Stat({
   size = 'md',
 }: {
   value: ReactNode;
-  words: string;
+  words: ReactNode;
   size?: 'sm' | 'md';
 }) {
   return (
     <Stack gap={0} flex={1} miw={0}>
-      <Title order={3}>{value}</Title>
+      <Title order={3}>{typeof value === 'string' ? <Figure value={value} /> : value}</Title>
       <Text size={size}>{words}</Text>
     </Stack>
   );
@@ -190,7 +190,11 @@ function stats(data: MoneyBudget, size: 'sm' | 'md' = 'md', className?: string) 
     <Flex align="flex-start" {...(className ? { className } : {})}>
       <Stat
         value={money ? <Cents cents={leftCents} /> : `${left}%`}
-        words={`left for ${toGo} ${toGo === 1 ? 'day' : 'days'}`}
+        words={
+          <>
+            left for <Figure value={String(toGo)} /> {toGo === 1 ? 'day' : 'days'}
+          </>
+        }
         size={size}
       />
       {toGo === 0 ? null : <Stat value={perDay} words="a day keeps to the budget" size={size} />}
@@ -268,7 +272,7 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
                   {money ? (
                     <Figure value={formatCents((money.limit * projected) / 100)} />
                   ) : (
-                    `${projected}%`
+                    <Figure value={`${projected}%`} />
                   )}
                 </Text>
               </Text>
@@ -332,9 +336,14 @@ function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next:
       )}
       <Text size="sm">{`Starts again on ${next}`}</Text>
       <Text size="sm" kind="strong">
-        {over === 0
-          ? 'No category over its limit'
-          : `${over} ${over === 1 ? 'category' : 'categories'} over ${over === 1 ? 'its' : 'their'} limit`}
+        {over === 0 ? (
+          'No category over its limit'
+        ) : (
+          <>
+            <Figure value={String(over)} /> {over === 1 ? 'category' : 'categories'} over{' '}
+            {over === 1 ? 'its' : 'their'} limit
+          </>
+        )}
       </Text>
     </Stack>,
   ];

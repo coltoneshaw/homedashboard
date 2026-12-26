@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, moneyComing, moneyGroup, moneyReview, session } from '@/test/wireFixtures';
+import { sentence } from '@/test/sentence';
 import { ComingTile, WaitingSheet, WaitingTile } from './LedgerTiles';
 import { DaysLeftTile } from './UsedTiles';
 
@@ -28,7 +29,7 @@ describe('Waiting for a parent', () => {
       'GET /money/review': () => moneyReview({ isMoreForParents: true }),
     });
     renderUi(<WaitingTile />);
-    expect(await screen.findByText('6 to approve')).toBeInTheDocument();
+    expect(await screen.findByText(sentence('6 to approve'))).toBeInTheDocument();
     expect(screen.getByText(/More for parents/)).toBeInTheDocument();
   });
 
@@ -36,7 +37,7 @@ describe('Waiting for a parent', () => {
     const { link: _link, linkLabel: _label, ...counts } = moneyReview();
     stubApi({ 'GET /session': parent, 'GET /money/review': () => counts });
     renderUi(<WaitingTile />);
-    expect(await screen.findByText('6 to approve')).toBeInTheDocument();
+    expect(await screen.findByText(sentence('6 to approve'))).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
@@ -50,7 +51,7 @@ describe('Waiting for a parent', () => {
   ])('shows %s', async (_name, review, words) => {
     stubApi({ 'GET /session': parent, 'GET /money/review': () => review });
     renderUi(<WaitingTile />);
-    for (const word of words) expect(await screen.findByText(word)).toBeInTheDocument();
+    for (const word of words) expect(await screen.findByText(sentence(word))).toBeInTheDocument();
   });
 
   it('links to the budget app', async () => {
@@ -220,7 +221,7 @@ describe('Waiting for a parent, as a list', () => {
         moneyReview({ items: waitingItems, unapproved: 3, uncategorized: 1 }),
     });
     renderUi(<WaitingTile size="1x1" />);
-    expect(await screen.findByText('3 to approve')).toBeInTheDocument();
+    expect(await screen.findByText(sentence('3 to approve'))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sort by amount' })).toBeNull();
   });
 });

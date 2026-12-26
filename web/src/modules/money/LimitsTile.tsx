@@ -63,11 +63,9 @@ function CategoryRow({
           </Text>
         </>
       ) : (
-        <Text
-          size="md"
-          kind="strong"
-          className={pick(classes, 'spent')}
-        >{`${category.percent}%`}</Text>
+        <Text size="md" kind="strong" className={pick(classes, 'spent')}>
+          <Figure value={`${category.percent}%`} />
+        </Text>
       )}
       <Box className={pick(classes, 'limitBar')}>
         <PaceBar
@@ -99,7 +97,9 @@ function Worst({ data, worst }: { data: MoneyBudget; worst: MoneyCategory }) {
           <Figure value={worstAmounts} />
         )}
       </Text>
-      <Text size="sm">{`${over} over · ${close} close`}</Text>
+      <Text size="sm">
+        <Figure value={String(over)} /> over · <Figure value={String(close)} /> close
+      </Text>
     </Stack>
   );
 }

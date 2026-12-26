@@ -3,15 +3,9 @@ import { weekdayOf } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { FitList, heatColour, pick, Text, tileSpan, BigNumber, PaceBar } from '@/shared/ds';
+import { Figure, FitList, heatColour, pick, Text, tileSpan, BigNumber, PaceBar } from '@/shared/ds';
 import { Cents } from './amounts';
-import {
-  againstLastWeek,
-  bigDayCount,
-  biggestDay,
-  dearestWeekday,
-  wentSentence,
-} from './budgetFacts';
+import { againstLastWeek, bigDayCount, biggestDay, dearestWeekday } from './budgetFacts';
 import classes from './Money.module.css';
 import { FAINT } from './colors';
 import { useBudget } from './useBudget';
@@ -202,7 +196,9 @@ function RankedRow({
         color={RANKED}
         label={`${share.name}: ${share.percent} percent of what was spent`}
       />
-      <Text size="md" tone="quiet" className={pick(classes, 'percent')}>{`${share.percent}%`}</Text>
+      <Text size="md" tone="quiet" className={pick(classes, 'percent')}>
+        <Figure value={`${share.percent}%`} />
+      </Text>
       {cents === undefined ? null : (
         <Text size="md" kind="strong" className={pick(classes, 'amount')}>
           <Cents cents={cents} />
@@ -265,7 +261,12 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
         return (
           <Stack flex={1} gap="xs" mih={0}>
             <Text size="md" kind="strong">
-              {wentSentence(data.went)}
+              {data.went[0] === undefined ? null : (
+                <>
+                  {data.went[0].name} took the most: <Figure value={`${data.went[0].percent}%`} />{' '}
+                  of what was spent.
+                </>
+              )}
             </Text>
             {list}
           </Stack>

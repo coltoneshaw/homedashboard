@@ -33,7 +33,11 @@ function monthStep(last: MoneySavings, before: MoneySavings | undefined): ReactN
   }
   const points = share(last) - share(before);
   if (points === 0) return 'Level this month';
-  return points > 0 ? `Up ${points} points this month` : `Down ${-points} points this month`;
+  return (
+    <>
+      {points > 0 ? 'Up' : 'Down'} <Figure value={String(Math.abs(points))} /> points this month
+    </>
+  );
 }
 
 /**
