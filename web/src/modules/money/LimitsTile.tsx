@@ -91,7 +91,7 @@ function Worst({ data, worst }: { data: MoneyBudget; worst: MoneyCategory }) {
       <Text size="md" kind="strong">
         {worst.name}
       </Text>
-      <BigNumber layout="beside" big={`${worst.percent}%`} small="of limit" />
+      <BigNumber layout="beside" isAmount={false} big={`${worst.percent}%`} small="of limit" />
       <Text size="sm" kind="strong" tone={worst.percent >= 100 ? 'attention' : 'quiet'}>
         {worstAmounts === undefined ? (
           categoryWords(worst.percent, data.gone)

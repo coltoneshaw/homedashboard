@@ -54,7 +54,14 @@ function Headline({
     false,
   );
   const parts = [
-    <BigNumber layout="beside" key="big" big={`${used}%`} small="used" isCompact={level > 0} />,
+    <BigNumber
+      layout="beside"
+      isAmount={false}
+      key="big"
+      big={`${used}%`}
+      small="used"
+      isCompact={level > 0}
+    />,
     <Stack key="bar" gap="xs">
       <Flex justify="space-between" wrap="wrap" columnGap="sm">
         <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
@@ -308,6 +315,7 @@ function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next:
   const parts = [
     <BigNumber
       layout="beside"
+      isAmount={false}
       key="big"
       big={String(daysToGo(data))}
       small="days to go"

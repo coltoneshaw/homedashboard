@@ -69,6 +69,7 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
           <Stack gap="sm" justify="space-between" h="100%">
             <BigNumber
               layout="beside"
+              isAmount={false}
               big={`${share(last)}%`}
               small={last.ofTarget === undefined ? 'of best month' : 'saved'}
             />

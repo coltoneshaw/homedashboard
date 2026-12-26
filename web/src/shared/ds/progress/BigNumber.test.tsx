@@ -43,4 +43,17 @@ describe('BigNumber hides with the screen', () => {
     expect(getByRole('img', { name: 'Hidden' })).toBeInTheDocument();
     expect(queryByText('71%')).not.toBeInTheDocument();
   });
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])('a beside number with isAmount %s is hidden: %s', (isAmount, isHidden) => {
+    const { queryByRole, queryByText } = renderUi(
+      <NumbersHiddenContext value={true}>
+        <BigNumber big="71%" small="used" layout="beside" isAmount={isAmount} />
+      </NumbersHiddenContext>,
+    );
+    expect(queryByRole('img', { name: 'Hidden' }) !== null).toBe(isHidden);
+    expect(queryByText('71%') !== null).toBe(!isHidden);
+  });
 });
