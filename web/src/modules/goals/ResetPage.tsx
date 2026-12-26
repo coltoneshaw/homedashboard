@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { Badge, Button, Notice, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { Page, useFamily, useNow, WidgetSlot } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
-import { addDays, weekdayShortDay } from '@/lib/dates';
+import { addDays, weekdayOf, weekdayShortDay } from '@/lib/dates';
 import type { Goal } from '@/lib/wire';
 import { useGoalList } from './api/useGoalList';
 import { GoalStatus } from './parts/GoalStatus';
@@ -93,6 +93,9 @@ export function ResetPage() {
   const { people: family } = useFamily();
   const navigate = useNavigate();
   const query = useGoalList({ state: 'active' });
+  const { today } = useNow();
+  // On Monday the week that just closed is yesterday's; any other day it is this one.
+  const lastWeek = weekdayOf(today) === 1 ? addDays(today, -1) : undefined;
 
   return (
     <Page
@@ -106,7 +109,11 @@ export function ResetPage() {
       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={{ base: '0 0 auto', md: 1 }} miw={0}>
         {/* Stacked, the week has most of a screen to fit its list into: a list needs a height to fit. */}
         <Tile label="1 · How did last week go?" isRaised h={{ base: '75dvh', md: '100%' }}>
-          <WidgetSlot widget="chores.week" isEmbedded />
+          <WidgetSlot
+            widget="chores.week"
+            isEmbedded
+            settings={lastWeek === undefined ? undefined : { date: lastWeek }}
+          />
         </Tile>
         <Tile label="2 · Check in on goals" isRaised h="100%">
           <QueryState query={query}>
