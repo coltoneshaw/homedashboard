@@ -820,6 +820,15 @@ func insertSkip(ctx context.Context, q store.Querier, r skipRow, at time.Time) (
 		r.GoalID, r.PersonID, r.FromOn, r.ToOn, r.Reason, r.CreatedByID, at)
 }
 
+// insertPausedGap writes the days a goal's source was not read as a paused
+// gap, everyone's and nobody's doing. The same window again writes nothing.
+func insertPausedGap(ctx context.Context, q store.Querier, goalID int64, from, to dates.Date, at time.Time) error {
+	return store.Exec(ctx, q, fmt.Sprintf("insert goal %d paused gap", goalID), `
+		INSERT INTO goal_skips (goal_id, from_on, to_on, kind, created_at)
+		VALUES ($1, $2, $3, 'paused', $4)
+		ON CONFLICT DO NOTHING`, goalID, from, to, at)
+}
+
 // getSkip reads one skip.
 func getSkip(ctx context.Context, q store.Querier, id int64) (skipRow, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("get goal skip %d", id), scanSkip, `

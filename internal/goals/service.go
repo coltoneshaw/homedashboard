@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -68,6 +69,7 @@ func (s *Service) Routes(api huma.API) {
 type view struct {
 	sight  kit.Sight
 	today  dates.Date
+	loc    *time.Location // the household's zone
 	tree   containerTree
 	set    Settings
 	people []store.Person // everyone, those no longer active included, in family order
@@ -102,7 +104,7 @@ func (s *Service) open(ctx context.Context) (*view, error) {
 		return nil, fmt.Errorf("goals: open: %w", err)
 	}
 	return &view{
-		sight: sight, today: local.Today, tree: newContainerTree(rows), set: set, people: people,
+		sight: sight, today: local.Today, loc: local.Loc, tree: newContainerTree(rows), set: set, people: people,
 		who: auth.From(ctx),
 	}, nil
 }
@@ -151,10 +153,14 @@ type scoredGoal struct {
 	// source is the goal's live source, and offer the offer it reads, for a
 	// goal made from a module's offer; offer is nil when it is gone from code.
 	// paused is true while the offer is not live: its module is off, or the
-	// offer is gone. Nothing reads it then.
+	// offer is gone. Nothing reads it then, and the goal is scored as of the
+	// day of the source's last read (pausedOn).
 	source *sourceRow
 	offer  *home.GoalOffer
 	paused bool
+	// stoppedOn is the day the goal was closed or put away, the earlier;
+	// zero while neither. def.ScoreUntil is this or the paused day.
+	stoppedOn dates.Date
 	// skips are the goal's goal_skips rows, by first day.
 	skips []skipRow
 }
@@ -516,7 +522,8 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		if err != nil {
 			return nil, err
 		}
-		g.def = def
+		g.def, g.stoppedOn = def, def.ScoreUntil
+		g.def.ScoreUntil = earliest(def.ScoreUntil, pausedOn(g, v.loc))
 		for _, t := range g.tracks {
 			if err := score.Validate(def, t.trk); err != nil {
 				return nil, fmt.Errorf("goals: goal %d: track %d: %w", g.row.ID, t.row.ID, err)
@@ -581,6 +588,16 @@ func definitionOf(g goalRow, steps []stepRow, t types.Type, v *view) (score.Defi
 	until, _ := v.tree.PutAwayOn(g.ContainerID)
 	d.ScoreUntil = earliest(g.ClosedOn, until)
 	return d, nil
+}
+
+// pausedOn is the day a paused goal is scored as of: the household's day
+// of its source's last read. Zero for a goal that is not paused, or whose
+// source was never read.
+func pausedOn(g *scoredGoal, loc *time.Location) dates.Date {
+	if !g.paused || g.source == nil || g.source.LastReadAt == nil {
+		return dates.Date{}
+	}
+	return dates.Of(g.source.LastReadAt.In(loc))
 }
 
 // weekBound reports whether a list of steps belongs to weeks: it is a list,

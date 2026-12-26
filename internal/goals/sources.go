@@ -92,6 +92,11 @@ func (s *Service) readSource(ctx context.Context, sourceID int64, offer home.Goa
 		}
 		tracks = slices.DeleteFunc(tracks, func(t trackRow) bool { return !t.EndedOn.IsZero() })
 		picked := pickedOf(src.Picked)
+		if from, to, ok := pausedGap(src, local); ok {
+			if err := insertPausedGap(ctx, tx, goal.ID, from, to, s.deps.Clock.Now()); err != nil {
+				return err
+			}
+		}
 
 		from, to := src.ReadsFrom, local.Today
 		if !src.EndedOn.IsZero() && src.EndedOn.Before(to) {
@@ -110,7 +115,9 @@ func (s *Service) readSource(ctx context.Context, sourceID int64, offer home.Goa
 			}
 		}
 		if from.After(to) {
-			return nil
+			// Nothing to ask, but the source was live now: the next read
+			// counts its days off from here.
+			return setSourceRead(ctx, tx, src.ID, src.State, src.StateDetail, s.deps.Clock.Now())
 		}
 		answer, err := ask(ctx, offer, picked, peopleOf(tracks), from, to, goal.Shape == "level")
 		if err != nil {
@@ -126,6 +133,23 @@ func (s *Service) readSource(ctx context.Context, sourceID int64, offer home.Goa
 		return readCounts{}, fmt.Errorf("goals: read source %d: %w", sourceID, err)
 	}
 	return counts, nil
+}
+
+// pausedGap is the days a source was not read, whole days in the
+// household's zone: from the day after its last read to the day before this
+// one, inside the days it reads. Its module was off or could not answer, so
+// those days are a paused gap and not misses. ok is false for a source never
+// read, or one read yesterday or today.
+func pausedGap(src sourceRow, local home.Local) (from, to dates.Date, ok bool) {
+	if src.LastReadAt == nil {
+		return dates.Date{}, dates.Date{}, false
+	}
+	from = later(dates.Of(src.LastReadAt.In(local.Loc)).AddDays(1), src.ReadsFrom)
+	to = local.Today.AddDays(-1)
+	if !src.EndedOn.IsZero() && src.EndedOn.Before(to) {
+		to = src.EndedOn
+	}
+	return from, to, !from.After(to)
 }
 
 // peopleOf is whose numbers a goal's live tracks are: a person's id, or zero
