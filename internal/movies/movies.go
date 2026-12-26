@@ -39,6 +39,8 @@ type Service struct {
 	slots chan struct{}
 	// asks is the allowance for asking for films.
 	asks askState
+	// retries is the allowance for asking Seerr again for failed films.
+	retries retryState
 	// names are Seerr's users as Admin last read them, for the picked ones.
 	names userNames
 	// turnWait is how long a second answer to a film waits for the first.

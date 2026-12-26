@@ -378,7 +378,7 @@ func versionOf(path string) string {
 func toFilm(f Film) wire.Film {
 	out := wire.Film{
 		ID: f.ID, Title: f.Title, RuntimeMin: f.RuntimeMin, Age: string(f.Age), Certification: f.Certification,
-		State: f.State, AskedByName: f.AskedByName, CanAnswer: f.CanAnswer, IsFriday: f.IsFriday,
+		State: f.State, AskedByName: f.AskedByName, CanAnswer: f.CanAnswer, CanRetry: f.CanRetry, IsFriday: f.IsFriday,
 	}
 	if f.AskedBy != 0 {
 		by := f.AskedBy

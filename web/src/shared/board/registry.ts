@@ -21,6 +21,10 @@ export interface Registry {
   */
   talk: string | undefined;
   /**
+  The sheet the dock's To-do button opens, if a module that is on offers it.
+  */
+  add: string | undefined;
+  /**
   The sheet each notice type opens from the bell, by type, from every module's manifest.
   */
   noticeSheets: ReadonlyMap<string, string>;
@@ -118,6 +122,14 @@ export function createRegistry(
   if (talk !== undefined && !talking[0]?.sheets?.some((sheet) => sheet.id === talk)) {
     throw new Error(`The talk sheet "${talk}" is not a sheet of its module`);
   }
+  const adding = modules.flatMap((module) => (module.add === undefined ? [] : [module]));
+  if (adding.length > 1) {
+    throw new Error(`Two modules offer add: ${adding.map((module) => module.id).join(', ')}`);
+  }
+  const add = adding[0]?.add;
+  if (add !== undefined && !adding[0]?.sheets?.some((sheet) => sheet.id === add)) {
+    throw new Error(`The add sheet "${add}" is not a sheet of its module`);
+  }
   const noticeSheets = new Map<string, string>();
   for (const module of modules) {
     const own = Object.entries(module.noticeSheets ?? {});
@@ -154,6 +166,7 @@ export function createRegistry(
     widgets,
     sheets,
     talk,
+    add,
     noticeSheets,
     metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),
     goalOffers,
