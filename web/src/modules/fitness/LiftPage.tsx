@@ -1,5 +1,12 @@
 import { Container, Group, Menu, Stack } from '@mantine/core';
-import { IconArrowDown, IconArrowUp, IconDots, IconMinus, IconPlus, IconTrash } from '@tabler/icons-react';
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconDots,
+  IconMinus,
+  IconPlus,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { FitnessSession, FitnessSessionLift } from '@/lib/wire';
