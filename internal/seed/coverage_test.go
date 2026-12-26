@@ -31,6 +31,9 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"integration_secrets":        {"platform", design + "sealed secrets of an outside system"},
 	"integration_accounts":       {"platform", design + "sealed OAuth refresh tokens"},
 	"integration_authorizations": {"platform", design + "an OAuth sign-in in progress"},
+	"push_subscriptions":         {"platform", design + "a phone someone turned notices on for; a seeded one would be sent to"},
+	"push_deliveries":            {"platform", design + "a notice on its way to a phone"},
+	"push_state":                 {"platform", design + "the row the sending job makes"},
 	"integrations":               {"platform", design + "a connected outside system would be called; nothing is sent out"},
 	// State only a running server's jobs keep.
 	"worker_state":       {"platform", design + "the job runner's own state"},

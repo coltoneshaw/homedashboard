@@ -5897,13 +5897,13 @@ export interface Integration {
   oauth?: IntegrationOAuth;
   /**
    * CanTypeSecrets is whether a parent may type its keys here at all: it
-   * declares some and the server can seal them. Each key's own canType says
+   * declares one that may be typed and the server can seal it. Each key's own canType says
    * whether that one may be typed now (the environment may hold it).
    */
   canTypeSecrets: boolean;
   /**
-   * CannotTypeSecretsBecause says why not when it declares keys and the
-   * server has no seal key.
+   * CannotTypeSecretsBecause says why not when it declares keys that may be typed
+   * and the server has no seal key.
    */
   cannotTypeSecretsBecause?: 'no_seal_key';
   /**
@@ -6015,9 +6015,10 @@ export interface IntegrationSecret {
   canType: boolean;
   /**
    * CannotTypeBecause says why not, only when CanType is false: the
-   * environment holds it, or the server has no seal key.
+   * environment holds it, the server has no seal key, or it may be set
+   * nowhere but the environment.
    */
-  cannotTypeBecause?: 'environment' | 'no_seal_key';
+  cannotTypeBecause?: 'environment' | 'no_seal_key' | 'environment_only';
   /**
    * Failure is set when a typed one no longer opens (the seal key
    * changed): it has to be typed again.

@@ -4,6 +4,7 @@
 //	homedashboard              serve (the default)
 //	homedashboard healthcheck  exit 0 when the local server answers /healthz
 //	homedashboard version      print the build version
+//	homedashboard push-key     make a key for notices on phones and print it, once
 //
 // and, on the host, straight against the database:
 //
@@ -22,6 +23,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -36,6 +38,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/app"
 	"github.com/coltoneshaw/homedashboard/internal/config"
+	"github.com/coltoneshaw/homedashboard/internal/webpush"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -57,17 +60,32 @@ func main() {
 		err = healthcheck(ctx)
 	case cmd == "version":
 		fmt.Println(version)
+	case cmd == "push-key":
+		err = pushKey(os.Stdout)
 	case app.Handles(args):
 		cli := app.CLI{Version: version, Log: newLogger("text"), In: os.Stdin, Out: os.Stdout}
 		err = cli.Run(ctx, args)
 	default:
-		err = fmt.Errorf("unknown command %q; want serve, healthcheck, version, or one of:\n%s", cmd, app.Usage)
+		err = fmt.Errorf("unknown command %q; want serve, healthcheck, version, push-key, or one of:\n%s", cmd, app.Usage)
 	}
 	stop()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "homedashboard:", err)
 		os.Exit(1)
 	}
+}
+
+// pushKey prints a fresh INTEGRATION_WEBPUSH_VAPID_KEY. It is kept nowhere and
+// goes to no log: whoever ran the command copies it into the environment.
+func pushKey(out io.Writer) error {
+	key, err := webpush.NewKey()
+	if err != nil {
+		return fmt.Errorf("push-key: %w", err)
+	}
+	if _, err := fmt.Fprintln(out, key); err != nil {
+		return fmt.Errorf("push-key: %w", err)
+	}
+	return nil
 }
 
 func newLogger(format string) *slog.Logger {
