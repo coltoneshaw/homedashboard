@@ -1,7 +1,7 @@
 import { Group, Stack } from '@mantine/core';
 import type { ChoresBoard, ChorePerson } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { Badge, Notice, PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
+import { Notice, PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
 import { useFamily } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { ordinal } from '../parts/ordinal';
@@ -66,11 +66,11 @@ function Wide(properties: ViewProperties) {
     <Group align="stretch" gap="lg" wrap="nowrap" flex={1}>
       <Stack justify="space-between" flex={1} miw={0}>
         <Headline {...properties} />
-        <Group gap="md" wrap="wrap" align="flex-start">
+        <Group gap="xs" wrap="wrap" align="flex-start">
           {others.map((other) => (
             <Stack key={other.name} gap={0} align="center">
-              <PersonAvatar name={other.name} color={other.color} size="md" />
-              <Text kind="strong">
+              <PersonAvatar name={other.name} color={other.color} size="sm" />
+              <Text kind="strong" size="sm">
                 {other.place === undefined
                   ? other.stars
                   : `${ordinal(other.place)} · ${other.stars}`}
@@ -84,13 +84,10 @@ function Wide(properties: ViewProperties) {
           {last === undefined ? 'First week of stars' : `${last} stars last week`}
         </Text>
         {person.leftThisWeek > 0 ? (
-          <Group justify="space-between" wrap="nowrap" align="flex-start">
-            <Stack gap={0}>
-              <Text kind="strong">{`${person.leftThisWeek} ${person.leftThisWeek === 1 ? 'job' : 'jobs'} left this week`}</Text>
-              <Text size="sm" tone="quiet">{`Up to ${person.leftStars} more`}</Text>
-            </Stack>
-            <Badge tone="family">{`${person.leftStars} ★`}</Badge>
-          </Group>
+          <Stack gap={0}>
+            <Text kind="strong">{`${person.leftThisWeek} ${person.leftThisWeek === 1 ? 'job' : 'jobs'} left this week`}</Text>
+            <Text size="sm" tone="quiet">{`Up to ${person.leftStars} ★ more`}</Text>
+          </Stack>
         ) : null}
       </Stack>
     </Group>
