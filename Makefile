@@ -708,7 +708,7 @@ compose-smoke: smoke-guard ## The deploy stack end to end: first boot, claim, co
 # the plain stack beside it, then compose.https.yml and its proofs. For CI:
 # it binds 80, 443 and 8080 on the host.
 compose-https-proof: ## The https overlay beside a decoy network, then its proofs (CI only; binds 80, 443, 8080)
-	env -u COMPOSE_PROJECT_NAME -u COMPOSE_FILE bash .github/compose-https-proof.sh
+	$(if $(filter true,$(CI)),,$(error compose-https-proof runs only in CI (CI=true): it builds images and binds 80, 443 and 8080, which on a household's box are the household's))env -u COMPOSE_PROJECT_NAME -u COMPOSE_FILE bash .github/compose-https-proof.sh
 
 docker-build: ## Build the container image ($(IMAGE))
 	docker build --build-arg VERSION=$(VERSION) -t $(IMAGE) .

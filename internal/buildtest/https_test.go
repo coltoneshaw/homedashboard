@@ -132,16 +132,40 @@ func TestHTTPSIsTurnedOnByComposeFile(t *testing.T) {
 }
 
 // TestHTTPSProofRunsOnlyItsScript checks make compose-https-proof by dry run:
-// it runs the proof script with the household's COMPOSE_FILE and project name
-// taken away, so it never joins a stack it did not make.
+// in CI it runs the proof script with the household's COMPOSE_FILE and project
+// name taken away, so it never joins a stack it did not make; anywhere else it
+// refuses, since it builds images and binds 80, 443 and 8080.
 func TestHTTPSProofRunsOnlyItsScript(t *testing.T) {
 	t.Parallel()
-	out, err := runMake(t, nil, "-n", "compose-https-proof")
-	if err != nil {
-		t.Fatalf("make -n compose-https-proof: %v\n%s", err, out)
+	tests := []struct {
+		name    string
+		env     []string
+		wantErr bool
+		want    string
+	}{
+		{"in CI", []string{"CI=true"}, false, "env -u COMPOSE_PROJECT_NAME -u COMPOSE_FILE bash .github/compose-https-proof.sh"},
+		{"outside CI", nil, true, "runs only in CI"},
+		{"CI set to something else", []string{"CI=1"}, true, "runs only in CI"},
 	}
-	want := "env -u COMPOSE_PROJECT_NAME -u COMPOSE_FILE bash .github/compose-https-proof.sh"
-	if strings.TrimSpace(out) != want {
-		t.Errorf("make -n compose-https-proof printed\n%s\nwant\n%s", out, want)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMake(t, tc.env, "-n", "compose-https-proof")
+			if tc.wantErr {
+				if err == nil || !strings.Contains(out, tc.want) {
+					t.Fatalf("make -n compose-https-proof: err %v, want a refusal naming %q\n%s", err, tc.want, out)
+				}
+				if strings.Contains(out, "bash .github") {
+					t.Errorf("the refusal still printed the script:\n%s", out)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("make -n compose-https-proof: %v\n%s", err, out)
+			}
+			if strings.TrimSpace(out) != tc.want {
+				t.Errorf("make -n compose-https-proof printed\n%s\nwant\n%s", out, tc.want)
+			}
+		})
 	}
 }
