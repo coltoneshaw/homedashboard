@@ -291,7 +291,7 @@ func TestWhoIsSentANotice(t *testing.T) {
 	t.Parallel()
 	named := func(t *testing.T, ts *apitest.Env, names ...string) []int64 {
 		t.Helper()
-		var ids []int64
+		ids := make([]int64, 0, len(names))
 		for _, name := range names {
 			ids = append(ids, ts.Person(t, name).ID)
 		}
@@ -380,8 +380,9 @@ func TestWhoIsSentANotice(t *testing.T) {
 			tc.do(t, ts)
 			run(t, ts)
 			run(t, ts)
-			var got []string
-			for _, p := range s.got() {
+			posts := s.got()
+			got := make([]string, 0, len(posts))
+			for _, p := range posts {
 				got = append(got, whose[p.path])
 			}
 			slices.Sort(got)
@@ -754,8 +755,9 @@ func TestSendingShowsNoSecret(t *testing.T) {
 	ts := moduletest.New(t, withKey(key), withHTTPS(), apitest.WithOutside(appleHost, s.url),
 		apitest.WithLog(slog.New(slog.NewTextHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug}))))
 	fi := turnedOn(t, ts, "Fi")
-	var tokens []string
-	for i, status := range []int{http.StatusCreated, http.StatusFound, http.StatusForbidden, http.StatusServiceUnavailable, http.StatusCreated, http.StatusGone} {
+	answers := []int{http.StatusCreated, http.StatusFound, http.StatusForbidden, http.StatusServiceUnavailable, http.StatusCreated, http.StatusGone}
+	tokens := make([]string, 0, len(answers))
+	for i, status := range answers {
 		s.answer(status)
 		leave(t, ts, fmt.Sprint(i))
 		run(t, ts)

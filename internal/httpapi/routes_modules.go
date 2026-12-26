@@ -252,7 +252,12 @@ func (s *Server) keepPhoneSwitches(
 		return nil, err
 	}
 	var kept map[string]json.RawMessage
-	if json.Unmarshal(stored, &kept) != nil || kept[phoneKey] == nil {
+	if len(stored) > 0 {
+		if err := json.Unmarshal(stored, &kept); err != nil {
+			return nil, fmt.Errorf("httpapi: stored module settings: %w", err)
+		}
+	}
+	if kept[phoneKey] == nil {
 		return raw, nil
 	}
 	sent[phoneKey] = kept[phoneKey]
