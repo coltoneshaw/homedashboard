@@ -39,6 +39,11 @@ interface ListRowProperties {
   size; `regular` keeps body text, for a tile that fits many rows.
   */
   nameSize?: 'item' | 'regular';
+  /**
+  The name wraps onto more lines instead of being cut, for a list whose names
+  are sentences.
+  */
+  nameWraps?: boolean;
 }
 
 /**
@@ -54,6 +59,7 @@ export function ListRow({
   children,
   onOpen,
   nameSize = 'item',
+  nameWraps = false,
 }: ListRowProperties) {
   const isMarked = use(InListItem);
   return (
@@ -62,11 +68,11 @@ export function ListRow({
         {lead}
         {onOpen ? (
           <PressRow onClick={onOpen} aria-label={`Open ${name}`} miw={0} flex="1 1 0" ta="left">
-            <Named name={name} secondLine={secondLine} nameSize={nameSize} />
+            <Named name={name} secondLine={secondLine} nameSize={nameSize} nameWraps={nameWraps} />
           </PressRow>
         ) : (
           <Box miw={0} flex="1 1 0">
-            <Named name={name} secondLine={secondLine} nameSize={nameSize} />
+            <Named name={name} secondLine={secondLine} nameSize={nameSize} nameWraps={nameWraps} />
           </Box>
         )}
         <Group gap="sm" wrap="nowrap" flex="0 0 auto" maw="60%">
@@ -87,18 +93,19 @@ function Named({
   name,
   secondLine,
   nameSize,
+  nameWraps,
 }: {
   name: string;
   secondLine?: string | undefined;
   nameSize: 'item' | 'regular';
+  nameWraps: boolean;
 }) {
   return (
     <Stack gap={0} miw={0}>
       <Text
         kind="strong"
         {...(nameSize === 'item' && { phone: 'itemName' as const })}
-        truncate="end"
-        title={name}
+        {...(!nameWraps && { truncate: 'end' as const, title: name })}
       >
         {name}
       </Text>

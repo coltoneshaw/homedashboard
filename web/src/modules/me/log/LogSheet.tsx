@@ -44,6 +44,7 @@ function Row({
     <ListRow
       name={entry.title}
       nameSize="regular"
+      nameWraps
       lead={
         <Group gap="sm" wrap="nowrap" flex="none">
           <Box w="var(--mantine-spacing-md)" flex="none" display="flex">
@@ -59,7 +60,7 @@ function Row({
         </Group>
       }
       value={
-        entry.isParents || by ? (
+        by || entry.isParents ? (
           <>
             {entry.isParents ? <Badge tone="plain">Parents</Badge> : null}
             {by ? <PersonAvatar name={by.name} color={by.color} size="sm" /> : null}
