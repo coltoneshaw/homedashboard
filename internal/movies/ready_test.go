@@ -26,6 +26,15 @@ func arrives(seer *stand, films ...float64) {
 	})
 }
 
+// refile makes the request for one film a request for another.
+func refile(row map[string]any, from, to float64) (map[string]any, bool) {
+	media, ok := requestFor(row, from)
+	if ok {
+		media["tmdbId"] = to
+	}
+	return media, ok
+}
+
 func readyNotices(t *testing.T, c *apitest.Client) []wire.Notice {
 	t.Helper()
 	resp := apitest.Do(t, c, http.MethodGet, "/api/v1/notices", nil)
@@ -52,6 +61,8 @@ func TestAFilmSomebodyAskedForTellsWhenItIsReady(t *testing.T) {
 		// mapped is who Seerr's user 3 is.
 		mapped string
 		film   int
+		// open is who a parent has opened Grown-ups to.
+		open string
 		// told and not are who reads the notice and who does not.
 		told, not []string
 	}{
@@ -59,6 +70,8 @@ func TestAFilmSomebodyAskedForTellsWhenItIsReady(t *testing.T) {
 		{name: "a parent asked", asker: "Alex", film: askable, told: []string{"Alex", "Jo"}, not: []string{"Fi", wall}},
 		{name: "asked at the bare wall", asker: wall, film: askable, told: []string{"Alex"}, not: []string{"Fi", wall}},
 		{name: "a kid asked in Seerr", mapped: "Wren", film: inSeerr, told: []string{"Wren", "Alex"}, not: []string{"Fi", wall}},
+		{name: "a kid asked in Seerr for a Grown-ups film", mapped: "Wren", film: alien, told: []string{"Alex"}, not: []string{"Wren", wall}},
+		{name: "a kid with Grown-ups open to them", mapped: "Wren", film: alien, open: "Wren", told: []string{"Wren", "Alex"}, not: []string{"Fi", wall}},
 		{name: "asked in Seerr by nobody in the family", film: inSeerr, not: []string{"Alex", "Fi", wall}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -76,6 +89,16 @@ func TestAFilmSomebodyAskedForTellsWhenItIsReady(t *testing.T) {
 					wire.SeerrUserMap{PersonID: new(env.Person(t, tc.mapped).ID)})
 				apitest.WantStatus(t, resp, http.StatusOK)
 			}
+			if tc.film == alien {
+				// The stand-in's request on its way is for Alien instead.
+				seer.set(func(s *stand) {
+					s.mirrorEdit = editRequests(func(row map[string]any) { refile(row, inSeerr, alien) })
+				})
+			}
+			if tc.open != "" {
+				setRule(t, env, "movies.films.grownups",
+					wire.VisibilityInput{Audience: "people", PersonIDs: []int64{env.Person(t, tc.open).ID}})
+			}
 			syncSeerr(t, env)
 			if tc.asker != "" {
 				ask(t, as(tc.asker), tc.film)
@@ -84,7 +107,18 @@ func TestAFilmSomebodyAskedForTellsWhenItIsReady(t *testing.T) {
 			if n := readyNotices(t, env.AsParent(t)); len(n) != 0 {
 				t.Fatalf("before it is ready: %+v", n)
 			}
-			arrives(seer, float64(tc.film))
+			if tc.film == alien {
+				seer.set(func(s *stand) {
+					s.mirrorEdit = editRequests(func(row map[string]any) {
+						if media, ok := refile(row, inSeerr, alien); ok {
+							row["status"] = 2
+							media["status"] = 5
+						}
+					})
+				})
+			} else {
+				arrives(seer, float64(tc.film))
+			}
 			env.Clock.Advance(5 * time.Minute)
 			syncSeerr(t, env)
 			for _, who := range tc.told {

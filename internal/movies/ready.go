@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // noticeReady is raised when a film somebody asked for is now at home: for
-// the person who asked and the parents, or the parents alone when it was
-// asked for here and no person is known. Its subject is the film.
+// the person who asked and the parents, or the parents alone when no person
+// is known or the asker may not see a film of its age. Its subject is the film.
 const noticeReady = ID + ".ready"
 
 // tellReady raises a ready notice for each film in sets that is at home now
@@ -31,19 +32,32 @@ func (s *Service) tellReady(ctx context.Context, sets []mirrored) error {
 	if err != nil {
 		return fmt.Errorf("movies: read what the films at home were: %w", err)
 	}
+	kept, err := getFilms(ctx, s.deps.DB, atHome)
+	if err != nil {
+		return fmt.Errorf("movies: read the ages of the films at home: %w", err)
+	}
+	ages := make(map[int64]Age, len(kept))
+	for i := range kept {
+		ages[kept[i].ID] = kept[i].Age
+	}
 	for _, m := range sets {
 		was, ok := before[m.ID]
 		if !ok || (was.State != stateWaiting && was.State != stateComing) {
 			continue
 		}
-		var to kit.RaiseOption
-		switch {
-		case was.AskedBy != 0:
-			to = kit.For(was.AskedBy)
-		case was.AskedHere:
-			to = kit.ForParents()
-		default:
+		if was.AskedBy == 0 && !was.AskedHere {
 			continue
+		}
+		to := kit.ForParents()
+		if was.AskedBy != 0 {
+			// A film with no details kept has no age, which is Grown-ups.
+			sees, err := s.personMay(ctx, was.AskedBy, ages[m.ID])
+			if err != nil {
+				return err
+			}
+			if sees {
+				to = kit.For(was.AskedBy)
+			}
 		}
 		_, err := kit.Raise(ctx, s.deps, store.NoticeParams{
 			Type: noticeReady, Subject: strconv.FormatInt(m.ID, 10), Kind: "event",
@@ -54,4 +68,17 @@ func (s *Service) tellReady(ctx context.Context, sets []mirrored) error {
 		}
 	}
 	return nil
+}
+
+// personMay says whether this person may see a film of this age.
+func (s *Service) personMay(ctx context.Context, id int64, age Age) (bool, error) {
+	person, err := kit.ActivePerson(ctx, s.deps.DB, id)
+	if err != nil {
+		return false, fmt.Errorf("movies: read who asked: %w", err)
+	}
+	sight, err := kit.SeesAs(ctx, s.deps.DB, auth.Principal{Kind: auth.KindPIN, Role: person.Role, PersonID: person.ID})
+	if err != nil {
+		return false, fmt.Errorf("movies: read what they see: %w", err)
+	}
+	return may(sight, age), nil
 }
