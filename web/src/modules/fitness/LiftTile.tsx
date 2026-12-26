@@ -46,6 +46,11 @@ function loadOf(lift: FitnessStrength): { bar?: ReactNode; words?: string } {
   };
 }
 
+// When the lift was last done and its weight: a narrow line shows only the next one.
+function lastWords(lift: FitnessStrength): string {
+  return `${shortDay(lift.lastDay)} · ${tenthsText(lift.lastTenths)} ${lift.unit}`;
+}
+
 function Next({ lift }: { lift: FitnessStrength }) {
   const isUp = lift.nextTenths > lift.lastTenths;
   return (
@@ -130,7 +135,7 @@ export function LiftTile({ settings }: WidgetProperties<LiftSettings>) {
   return (
     <WidgetTile
       label={isSent ? settings.lift : 'Lift'}
-      {...(found && isSent && { hint: shortDay(found.lastDay) })}
+      {...(found && isSent && { hint: lastWords(found) })}
       {...frame}
       query={strength}
       isEmpty={(data) => isSent && (settings.lift === '' || find(data.lifts) === undefined)}
@@ -147,7 +152,7 @@ export function LiftTile({ settings }: WidgetProperties<LiftSettings>) {
 export function LiftPreview() {
   const lift = previewLifts[0];
   return lift ? (
-    <Tile label={lift.lift} hint={shortDay(lift.lastDay)}>
+    <Tile label={lift.lift} hint={lastWords(lift)}>
       <LiftBody lift={lift} />
     </Tile>
   ) : null;
