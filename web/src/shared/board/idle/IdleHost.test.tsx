@@ -143,6 +143,12 @@ function setShown(isShown: boolean) {
 }
 
 /**
+Mantine's overlay layer, where the idle screen is drawn. jsdom cannot resolve
+its variable.
+*/
+const MANTINE_OVERLAY = 400;
+
+/**
 How high an element is drawn, from the compiled CSS.
 */
 function depth(element: Element) {
@@ -497,8 +503,13 @@ describe('the idle wall', () => {
     const alert = screen.getByRole('region', { name: 'Alerts' });
     expect(idle()).not.toBeNull();
     expect(alert).toHaveTextContent('Someone is at the door');
-    // The alert comes after the photos, so it is drawn over them.
-    expect(idle()?.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // The alert is drawn above the idle screen by its height, not by where it
+    // sits in the page.
+    const screenLayer = idle();
+    if (!screenLayer) throw new Error('no idle screen');
+    expect(screenLayer.contains(alert)).toBe(false);
+    // The idle screen is on Mantine's overlay layer, 400.
+    expect(depth(alert)).toBeGreaterThan(MANTINE_OVERLAY);
   });
 });
 
@@ -1106,7 +1117,7 @@ describe('dimming', () => {
     const hint = screen.getByText('Touch anywhere to open the wall');
     expect(depth(hint)).toBeGreaterThan(depth(layer));
     expect(layer.contains(alert)).toBe(false);
-    expect(layer.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(depth(alert)).toBeGreaterThan(depth(layer));
   });
 });
 

@@ -171,10 +171,10 @@ export function Screen({ children, people, ...frame }: Frame) {
           {...frame}
         >
           <SoundHost />
+          <AlertHost />
           {children}
           <SheetHost />
           <IdleSeat />
-          <AlertHost />
           <LockHost />
           <HereHost />
           {made.dialog}
