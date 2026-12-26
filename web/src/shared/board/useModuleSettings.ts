@@ -29,8 +29,9 @@ export function moduleSettingsQuery(moduleId: string) {
 }
 
 /**
-Saves one module's settings, whole. A parent's session is needed; the
-mutation's error says so when there is none.
+Saves one module's settings. The server merges at the top level: a key sent
+replaces the stored one, a key left out is kept, and null removes it. A
+parent's session is needed; the mutation's error says so when there is none.
 */
 export function useSaveModuleSettings<Settings extends object>(moduleId: string) {
   const client = useQueryClient();

@@ -11,8 +11,8 @@ The unit said aloud: "pounds", "kilograms".
 export const heardUnit: Record<WeightUnit, string> = { lb: 'pounds', kg: 'kilograms' };
 
 /**
-What a parent chose for Fitness. The server keeps the whole object, so a save
-sends all of it back.
+What a parent chose for Fitness. A save replaces each key it sends and keeps
+the rest.
 */
 export interface FitnessSettings {
   /**
