@@ -14,6 +14,7 @@ import {
   goalTrack,
   goalTrackCan,
   goalUnit,
+  session,
 } from '@/test/wireFixtures';
 import { goalsModule } from './module';
 
@@ -48,6 +49,21 @@ const dateNight = goal({
   ],
   can: goalCan({ canLogByHand: false }),
 });
+
+function tracked(id: number, ask: string, next: string) {
+  return goal({
+    id,
+    title: `Goal ${String(id)}`,
+    tracks: [
+      goalTrack({
+        trackId: id * 10,
+        ask: goalAsk({ by: ask }),
+        nextAsk: goalAsk({ by: next }),
+        can: goalTrackCan({ canLog: false, logPersonIds: [] }),
+      }),
+    ],
+  });
+}
 
 function reset(api: Parameters<typeof renderModule>[1]['api'] = {}) {
   return renderModule(goalsModule, {
@@ -95,6 +111,38 @@ describe('ResetPage', () => {
     if (words) expect(await screen.findByText(words)).toBeVisible();
     else expect(await screen.findByText('Nothing is asked this week')).toBeVisible();
     expect(screen.queryByText('Overdue') !== null).toBe(overdue);
+  });
+
+  // Sunday evening and Monday morning, in the household's zone.
+  it.each([
+    {
+      name: 'Sunday 19:00 lists next Monday to Sunday, not what is due today',
+      at: '2026-12-21T01:00:00Z',
+      due: '2026-12-20',
+      words: ['Due Mon, Dec 21', 'Due Sun, Dec 27'],
+      absent: ['Due Sun, Dec 20', 'Due Mon, Dec 28'],
+    },
+    {
+      name: 'Monday 08:00 lists the week that began today',
+      at: '2026-12-21T14:00:00Z',
+      due: '2026-12-21',
+      words: ['Due Mon, Dec 21', 'Due Sun, Dec 27'],
+      absent: ['Due Mon, Dec 28'],
+    },
+  ])('$name', async ({ at, due, words, absent }) => {
+    const goals = [
+      tracked(1, due, '2026-12-21'),
+      tracked(2, '2026-12-27', '2026-12-27'),
+      tracked(3, '2026-12-28', '2026-12-28'),
+    ];
+    reset({
+      'GET /session': () =>
+        session({ kind: 'pin', canAdmin: true, role: 'parent', serverTime: at }),
+      'GET /goals': () => goalList({ goals }),
+    });
+    await screen.findByRole('heading', { name: 'Sunday reset' });
+    for (const word of words) expect(await screen.findByText(word)).toBeVisible();
+    for (const word of absent) expect(screen.queryByText(word)).toBeNull();
   });
 
   it('logs a goal for real, once for a double tap', async () => {
