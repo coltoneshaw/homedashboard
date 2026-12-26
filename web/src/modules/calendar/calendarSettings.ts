@@ -1,8 +1,8 @@
 import { useModuleSettings, useSaveModuleSettings } from '@/shared/board';
 
 /**
-What a parent chose for the calendar. The server keeps the whole object, so a
-save sends all of it back.
+What a parent chose for the calendar. A save replaces each key it sends and
+keeps the rest.
 */
 export interface CalendarSettings {
   /**

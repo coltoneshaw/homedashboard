@@ -35,8 +35,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /**
 Turns one notice type on or off for phones. The switch lives in its module's
-settings, under `phone`, and the server keeps a module's settings whole: the
-stored ones are read fresh and sent back with only this switch changed.
+settings, under `phone`. The server merges at the top level, so `phone` is
+one key it replaces whole: the stored switches are read fresh and sent back
+with only this one changed.
 */
 export function useSwitchPhoneType() {
   const client = useQueryClient();

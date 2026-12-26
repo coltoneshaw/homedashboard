@@ -39,8 +39,8 @@ export function useSaveIdleSeconds() {
 }
 
 /**
-Saves the household's settings. The server replaces the whole record, so
-the caller always sends every field, the place included.
+Saves the household's settings. The server keeps any field left out, so
+sending every field, the place included, also works.
 */
 export function useSaveHousehold() {
   return useChange('PUT /settings', (body: SettingsInput) => ({ body }));
