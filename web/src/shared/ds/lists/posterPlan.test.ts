@@ -102,8 +102,17 @@ describe('posters fill their room', () => {
     });
   });
 
+  it('a short wide room with more films than cells keeps a count', () => {
+    expect(planPosters({ ...room, width: 1400, height: 150 }, 10)).toMatchObject({
+      isBeside: true,
+      shown: 3,
+      hasMore: true,
+    });
+  });
+
   it.each([
     { name: 'shorter than the least picture', height: 95 },
+    { name: 'one cell wide with many films', height: 155 },
     { name: 'the height of the line', height: 24 },
   ])('a room $name shows the count alone', ({ height }) => {
     expect(planPosters({ ...room, width: 600, height }, 6)).toMatchObject({

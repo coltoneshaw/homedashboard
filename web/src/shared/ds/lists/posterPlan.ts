@@ -151,7 +151,8 @@ function planBeside(room: PosterRoom, count: number): PosterPlan | undefined {
   // A cell is the picture and words twice as wide: twice the picture's height, so a title has room.
   const cellWidth = posterHeight * 2;
   const across = Math.floor((width + gap) / (cellWidth + gap));
-  if (across < 1) return undefined;
+  // One cell alone would drop the rest without a count: fall back to the count.
+  if (across < 1 || (across < 2 && count > 1)) return undefined;
   const hasMore = count > across && across > 1;
   const shown = hasMore ? across - 1 : Math.min(count, across);
   return {
