@@ -70,3 +70,28 @@ func runOnce(ctx context.Context, job Job, log *slog.Logger) {
 		log.Error("worker: job failed", "job", job.Name, "error", err)
 	}
 }
+
+// Gate returns the jobs changed so that each run first asks ready, and
+// skips that run quietly when it says no. The server gates every job on the
+// schema being at its build's version, so a job never runs against a schema
+// that is moving under it. A ready that fails fails the run.
+func Gate(jobs []Job, ready func(ctx context.Context) (bool, error)) []Job {
+	out := make([]Job, len(jobs))
+	for i, job := range jobs {
+		run := job.Run
+		if run != nil {
+			job.Run = func(ctx context.Context) error {
+				ok, err := ready(ctx)
+				if err != nil {
+					return fmt.Errorf("worker: ask whether to run: %w", err)
+				}
+				if !ok {
+					return nil
+				}
+				return run(ctx)
+			}
+		}
+		out[i] = job
+	}
+	return out
+}

@@ -197,6 +197,35 @@ func (db *DB) HasPending(ctx context.Context) (bool, error) {
 	return pending, err
 }
 
+// SchemaAtBuild reports whether the database has exactly this binary's
+// migrations: none pending and none newer. The background jobs ask it before
+// each run, because the schema can move under a running server (seed with
+// --reset unwinds it and builds it again) and a job must not read a column
+// that is not there yet.
+func (db *DB) SchemaAtBuild(ctx context.Context) (bool, error) {
+	var at bool
+	err := db.withProvider(ctx, nil, func(ctx context.Context, p *goose.Provider) error {
+		applied, err := p.GetDBVersion(ctx)
+		if err != nil {
+			return fmt.Errorf("store: read schema version: %w", err)
+		}
+		var known int64
+		for _, s := range p.ListSources() {
+			known = max(known, s.Version)
+		}
+		if applied != known {
+			return nil
+		}
+		pending, err := p.HasPending(ctx)
+		if err != nil {
+			return fmt.Errorf("store: check pending migrations: %w", err)
+		}
+		at = !pending
+		return nil
+	})
+	return at, err
+}
+
 // ErrSchemaAhead is what CheckSchemaNotAhead returns, wrapped in a
 // *SchemaAheadError, when the database has migrations this binary lacks.
 var ErrSchemaAhead = errors.New("store: the database schema is newer than this build")

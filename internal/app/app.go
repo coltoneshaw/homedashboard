@@ -31,6 +31,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
 // App is the assembled process, before anything is listening.
@@ -316,8 +317,10 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	jobsDone := make(chan struct{})
 	go func() {
 		defer close(jobsDone)
-		leader.Run(ctx, a.DB, append(a.Modules.Jobs(), auth.SetupJob(a.Auth, a.SetupOut)),
-			leader.Options{Log: a.Log, OnChange: a.leaderChanged})
+		// A job runs only while the schema is this build's: seed --reset can
+		// unwind and rebuild it under a running server.
+		jobs := worker.Gate(append(a.Modules.Jobs(), auth.SetupJob(a.Auth, a.SetupOut)), a.DB.SchemaAtBuild)
+		leader.Run(ctx, a.DB, jobs, leader.Options{Log: a.Log, OnChange: a.leaderChanged})
 	}()
 
 	errc := make(chan error, 1)
