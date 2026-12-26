@@ -39,7 +39,7 @@ func (s *Server) registerModules(api huma.API) {
 	huma.Register(api, kit.Op("update-module-settings", http.MethodPut, "/modules/{id}/settings",
 		"Set a module's settings", "Modules", auth.CapParent,
 		kit.Describe("Replaces the whole object, except that `phone`, which of the module's notices go to phones, is kept when it is left out. "+
-			"It is for configuration that does not deserve a table of its own."), kit.Tells("module.settings.updated", "modules")),
+			"It is for configuration that does not deserve a table of its own."), kit.Tells("module.settings.updated", "modules", "push")),
 		s.updateModuleSettings)
 }
 

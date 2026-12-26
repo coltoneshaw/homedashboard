@@ -111,7 +111,7 @@ func TestModuleSettings(t *testing.T) {
 	if got := compactJSON(t, apitest.Decode[wire.ModuleSettings](t, resp).Settings); got != `{"days":[1,4],"store":"Costco"}` {
 		t.Fatalf("what came back: %s", got)
 	}
-	if got := events(); !slices.Equal(got, []string{"module.settings.updated: modules"}) {
+	if got := events(); !slices.Equal(got, []string{"module.settings.updated: modules,push"}) {
 		t.Fatalf("events: %v", got)
 	}
 	// The whole object is replaced, and each module keeps its own.
@@ -274,6 +274,29 @@ func TestAnOffModuleSendsNoOpenSettings(t *testing.T) {
 			apitest.WantStatus(t, resp, http.StatusOK)
 			if got := compactJSON(t, apitest.Decode[wire.ModuleSettings](t, resp).Settings); got != c.want {
 				t.Errorf("got %s, want %s", got, c.want)
+			}
+		})
+	}
+}
+
+// The Admin phones section reads a module's per-type switches under the
+// 'push' topic, so every settings write is told there too.
+func TestASettingsWriteIsToldToModulesAndPush(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, module, settings string }{
+		{"a module's own settings", "meals", `{"store":"Costco"}`},
+		{"which notices go to phones", "chores", `{"phone":{}}`},
+		{"nothing set", "meals", `{}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := newTestServer(t)
+			parent := ts.AsParent(t)
+			events := ts.Published(t)
+			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/"+tc.module+"/settings",
+				map[string]json.RawMessage{"settings": json.RawMessage(tc.settings)}), http.StatusOK)
+			if got, want := events(), []string{"module.settings.updated: modules,push"}; !slices.Equal(got, want) {
+				t.Errorf("events: %v, want %v", got, want)
 			}
 		})
 	}

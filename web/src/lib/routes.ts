@@ -583,7 +583,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /meals/stock': ['meals'],
   'PUT /meals/stock/{id}/count': ['meals'],
   'PUT /modules/{id}': ['modules', 'todos', 'people'],
-  'PUT /modules/{id}/settings': ['modules'],
+  'PUT /modules/{id}/settings': ['modules', 'push'],
   'PUT /money/categories/{ref}/kind': ['money'],
   'POST /money/checkin/{month}/finish': ['money'],
   'PUT /money/checkin/{month}/notes/{step}': ['money'],
