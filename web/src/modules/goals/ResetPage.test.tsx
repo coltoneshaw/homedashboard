@@ -119,14 +119,14 @@ describe('ResetPage', () => {
       name: 'Sunday 19:00 lists next Monday to Sunday, not what is due today',
       at: '2026-12-21T01:00:00Z',
       due: '2026-12-20',
-      words: ['Due Mon, Dec 21', 'Due Sun, Dec 27'],
+      words: ['Due Mon, Dec 21', 'Due Sun, Dec 27', 'Overdue', 'Was due Fri, Dec 4'],
       absent: ['Due Sun, Dec 20', 'Due Mon, Dec 28'],
     },
     {
       name: 'Monday 08:00 lists the week that began today',
       at: '2026-12-21T14:00:00Z',
       due: '2026-12-21',
-      words: ['Due Mon, Dec 21', 'Due Sun, Dec 27'],
+      words: ['Due Mon, Dec 21', 'Due Sun, Dec 27', 'Overdue', 'Was due Fri, Dec 4'],
       absent: ['Due Mon, Dec 28'],
     },
   ])('$name', async ({ at, due, words, absent }) => {
@@ -134,6 +134,7 @@ describe('ResetPage', () => {
       tracked(1, due, '2026-12-21'),
       tracked(2, '2026-12-27', '2026-12-27'),
       tracked(3, '2026-12-28', '2026-12-28'),
+      tracked(4, '2026-12-04', '2026-12-26'),
     ];
     reset({
       'GET /session': () =>
