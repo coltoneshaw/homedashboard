@@ -58,14 +58,6 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"money_checkins":       {"money", gap},
 	"money_checkin_notes":  {"money", gap},
 
-	// Gaps: goals.
-	"goal_revisions": {"goals", gap},
-	"goal_skips":     {"goals", gap},
-	"goal_sources":   {"goals", gap},
-
-	// Gaps: rewards.
-	"reward_redemptions": {"rewards", gap},
-
 	// Gaps: themes.
 	"theme_custom": {"themes", gap},
 
