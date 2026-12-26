@@ -97,11 +97,30 @@ func (s *Server) eventSeen(ctx context.Context, opened auth.Identity, e *events.
 	return true
 }
 
+// hears is what a stream sends its reader of an event, nil for nothing.
+func (s *Server) hears(ctx context.Context, opened auth.Identity, e *events.Event) *wire.LiveChange {
+	if !s.eventSeen(ctx, opened, e) {
+		return nil
+	}
+	topics := e.Topics
+	if topics == nil {
+		topics = []string{}
+	}
+	return &wire.LiveChange{Type: e.Type, Topics: topics}
+}
+
 // streamEvents holds one browser's event stream open. It says nothing about
 // what changed beyond the topics, so nothing private crosses the stream: each
-// client refetches with its own permissions.
-func (s *Server) streamEvents(ctx context.Context, _ *struct{}, send sse.Sender) {
+// client refetches with its own permissions. Whether it is a wall's is settled
+// when it opens, whether or not anybody is away then: see wallHears.
+func (s *Server) streamEvents(ctx context.Context, in *streamInput, send sse.Sender) {
 	opened := auth.IdentityFrom(ctx)
+	isWall, err := s.onAWall(ctx, in.device)
+	if err != nil {
+		// Not knowing, it says nothing: the browser connects again.
+		s.log.Warn("stream: could not tell what screen this is", "error", err)
+		return
+	}
 	changes, cancel := s.bus.Subscribe()
 	defer cancel()
 
@@ -122,14 +141,7 @@ func (s *Server) streamEvents(ctx context.Context, _ *struct{}, send sse.Sender)
 				// response makes the browser reconnect and refetch everything.
 				return
 			}
-			if !s.eventSeen(ctx, opened, &e) {
-				continue
-			}
-			topics := e.Topics
-			if topics == nil {
-				topics = []string{}
-			}
-			if send.Data(wire.LiveChange{Type: e.Type, Topics: topics}) != nil {
+			if !s.sendEvent(ctx, opened, isWall, &e, send) {
 				return
 			}
 		case <-ping.C:
@@ -138,4 +150,22 @@ func (s *Server) streamEvents(ctx context.Context, _ *struct{}, send sse.Sender)
 			}
 		}
 	}
+}
+
+// sendEvent sends an event to a stream that may hear it, and is whether the
+// stream goes on. A wall whose away state cannot be read hears nothing more.
+func (s *Server) sendEvent(ctx context.Context, opened auth.Identity, isWall bool, e *events.Event, send sse.Sender) bool {
+	if !isWall {
+		change := s.hears(ctx, opened, e)
+		return change == nil || send.Data(*change) == nil
+	}
+	change, last, err := s.wallHears(ctx, opened, e)
+	if err != nil {
+		s.log.Warn("stream: could not tell whether the wall is away", "error", err)
+		return false
+	}
+	if change != nil && send.Data(*change) != nil {
+		return false
+	}
+	return !last
 }

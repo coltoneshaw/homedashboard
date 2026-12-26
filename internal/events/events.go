@@ -49,6 +49,9 @@ type Event struct {
 	// Non-nil is the mark, and an empty list is for parents alone. A webhook
 	// still gets it.
 	People []int64
+	// Urgent marks an event about an urgent notice for everyone, which a wall
+	// is told of even while the household is away.
+	Urgent bool
 	// Subject names what the event is about when its type needs one: an
 	// integration's key. It is short and holds no secret, so it crosses to
 	// the other copies with the event. Empty for most events.

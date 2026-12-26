@@ -60,6 +60,7 @@ type message struct {
 	People  []int64  `json:"u"`
 	Private bool     `json:"r,omitempty"`
 	Subject string   `json:"s,omitempty"`
+	Urgent  bool     `json:"g,omitempty"`
 }
 
 // State is what a bridge tells its owner through OnChange.
@@ -168,7 +169,7 @@ func (b *Bus) endStreams() {
 // tell sends e to the other copies. A failure is logged: the local copy has
 // already heard it.
 func (b *Bus) tell(ctx context.Context, t Transport, e Event) {
-	m := message{V: version, Origin: b.origin, Type: e.Type, Topics: e.Topics, Parents: e.Parents, People: e.People, Private: e.Private, Subject: e.Subject}
+	m := message{V: version, Origin: b.origin, Type: e.Type, Topics: e.Topics, Parents: e.Parents, People: e.People, Private: e.Private, Subject: e.Subject, Urgent: e.Urgent}
 	p, err := json.Marshal(m)
 	if err != nil || len(p) > maxPayload {
 		// Bare: a resync's audience is never read, and a long list is what
@@ -226,6 +227,6 @@ func (b *Bus) heard(ctx context.Context, payload string) {
 		return
 	}
 	b.deliver(ctx, Event{
-		Type: m.Type, Topics: m.Topics, Parents: m.Parents, People: m.People, Private: m.Private, Subject: m.Subject, Remote: true,
+		Type: m.Type, Topics: m.Topics, Parents: m.Parents, People: m.People, Private: m.Private, Subject: m.Subject, Urgent: m.Urgent, Remote: true,
 	}, false)
 }
