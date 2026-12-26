@@ -36,6 +36,10 @@ func (s *Service) sessionRoutes(api huma.API) {
 		kit.Tells(eventSession, ID),
 		kit.Describe("Replaces one set's reps or seconds, weight and done mark. `n` counts the session's sets from 1. "+
 			"404 for no such session or set.")), s.changeSessionSet)
+	huma.Register(api, kit.Op("add-fitness-session-set", http.MethodPost, "/fitness/sessions/{id}/lifts/{name}/sets", "Add a set to a lift going on", "Fitness", auth.CapParent,
+		kit.Status(http.StatusCreated), kit.Tells(eventSession, ID),
+		kit.Describe("Adds a set after the last set of the exercise `name`, with that set's reps or seconds and weight, not done. "+
+			"The sets after it move down one. 404 for no such session or exercise; 422 when the session holds 400 sets.")), s.addSessionSet)
 	huma.Register(api, kit.Op("finish-fitness-session", http.MethodPost, "/fitness/sessions/{id}/finish", "Finish a lift", "Fitness", auth.CapParent,
 		kit.Tells(eventLogged, ID),
 		kit.Describe("Logs the session as a lift for today with only the sets marked done, adds \"Logged a lift\" to the person's log "+
@@ -229,6 +233,63 @@ func (s *Service) changeSessionSet(ctx context.Context, in *changeSessionSetInpu
 	})
 	if err != nil {
 		return fail(fmt.Errorf("fitness: change session set: %w", err))
+	}
+	return &sessionOutput{Body: sessionWire(out)}, nil
+}
+
+type addSessionSetInput struct {
+	ID   int64  `path:"id" minimum:"1"`
+	Name string `path:"name" minLength:"1" maxLength:"40"`
+}
+
+// addSessionSet copies the exercise's last set to just after it. The primary
+// key is checked row by row, so the sets after it move down one at a time
+// from the end.
+func (s *Service) addSessionSet(ctx context.Context, in *addSessionSetInput) (*sessionOutput, error) {
+	fail := func(err error) (*sessionOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	if err := s.sessionKeeper(ctx, in.ID); err != nil {
+		return fail(err)
+	}
+	var out session
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		ss, err := getSession(ctx, tx, in.ID, true)
+		if err != nil {
+			return err
+		}
+		last := 0
+		for _, st := range ss.Sets {
+			if strings.EqualFold(st.Lift, plainText(in.Name)) {
+				last = st.N
+			}
+		}
+		if last == 0 {
+			return fmt.Errorf("fitness session %d has no %q: %w", in.ID, in.Name, store.ErrNotFound)
+		}
+		if len(ss.Sets) >= maxSessionSets {
+			return kit.Invalid(sentenceSessionMany)
+		}
+		for n := ss.Sets[len(ss.Sets)-1].N; n > last; n-- {
+			if err := store.ExecOne(ctx, tx, fmt.Sprintf("move fitness session %d set %d", in.ID, n),
+				`UPDATE fitness_session_sets SET set_no = set_no + 1 WHERE session_id = $1 AND set_no = $2`, in.ID, n); err != nil {
+				return err
+			}
+		}
+		if err := store.ExecOne(ctx, tx, fmt.Sprintf("add fitness session %d set %d", in.ID, last+1), `
+			INSERT INTO fitness_session_sets (session_id, set_no, lift_order, lift, reps, seconds, tenths, done, is_warmup)
+			SELECT session_id, $3, lift_order, lift, reps, seconds, tenths, false, is_warmup
+			FROM fitness_session_sets WHERE session_id = $1 AND set_no = $2`,
+			in.ID, last, last+1); err != nil {
+			return err
+		}
+		if err := store.ExecOne(ctx, tx, fmt.Sprintf("touch fitness session %d", in.ID),
+			`UPDATE fitness_sessions SET touched_at = $2 WHERE id = $1`, in.ID, s.deps.Clock.Now()); err != nil {
+			return err
+		}
+		out, err = getSession(ctx, tx, in.ID, false)
+		return err
+	})
+	if err != nil {
+		return fail(fmt.Errorf("fitness: add session set: %w", err))
 	}
 	return &sessionOutput{Body: sessionWire(out)}, nil
 }

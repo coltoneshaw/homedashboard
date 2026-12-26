@@ -72,6 +72,9 @@ func TestWhoMayRunALiveSession(t *testing.T) {
 		{"change a set", http.StatusOK, true, func(t *testing.T, c *apitest.Client, _ int64, s wire.FitnessSession) *http.Response {
 			return apitest.Do(t, c, http.MethodPatch, setPath(s.ID, 1), wire.FitnessSessionSetInput{Reps: 5, Tenths: 2250, Done: true})
 		}},
+		{"add a set", http.StatusCreated, true, func(t *testing.T, c *apitest.Client, _ int64, s wire.FitnessSession) *http.Response {
+			return apitest.Do(t, c, http.MethodPost, base+"/sessions/"+itoa(s.ID)+"/lifts/Squat/sets", nil)
+		}},
 		{"finish", http.StatusOK, true, func(t *testing.T, c *apitest.Client, _ int64, s wire.FitnessSession) *http.Response {
 			return apitest.Do(t, c, http.MethodPost, base+"/sessions/"+itoa(s.ID)+"/finish", nil)
 		}},
@@ -234,6 +237,55 @@ func TestChangeASet(t *testing.T) {
 			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPatch, tc.path, tc.in), tc.want)
 		})
 	}
+}
+
+// A set added to an exercise copies its last set, not done, and the sets after
+// it move down one.
+func TestAddASet(t *testing.T) {
+	t.Parallel()
+	env := world(t, 3)
+	parent := env.AsParent(t)
+	s := start(t, parent, sessionOf(env.Person(t, "Alex").ID))
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPatch, setPath(s.ID, 2), wire.FitnessSessionSetInput{Reps: 4, Tenths: 2300, Done: true}), http.StatusOK)
+	events := env.Published(t)
+	resp := apitest.Do(t, parent, http.MethodPost, base+"/sessions/"+itoa(s.ID)+"/lifts/squat/sets", nil)
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	got := apitest.Decode[wire.FitnessSession](t, resp)
+	squat := []wire.FitnessSessionSet{{N: 1, Reps: 5, Tenths: 2250}, {N: 2, Reps: 4, Tenths: 2300, Done: true}, {N: 3, Reps: 4, Tenths: 2300}}
+	if len(got.Lifts) != 2 || !slices.Equal(got.Lifts[0].Sets, squat) {
+		t.Fatalf("lifts = %+v, want squat %+v", got.Lifts, squat)
+	}
+	if want := []wire.FitnessSessionSet{{N: 4, Seconds: 60}}; !slices.Equal(got.Lifts[1].Sets, want) {
+		t.Errorf("plank = %+v, want %+v", got.Lifts[1].Sets, want)
+	}
+	if e := events(); !slices.Contains(e, "fitness.session: fitness") {
+		t.Errorf("published %v", e)
+	}
+	for _, tc := range []struct {
+		name string
+		path string
+	}{
+		{"no such exercise", base + "/sessions/" + itoa(s.ID) + "/lifts/Bench/sets"},
+		{"no such session", base + "/sessions/99999/lifts/Squat/sets"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, tc.path, nil), http.StatusNotFound)
+		})
+	}
+}
+
+// A session holding 400 sets takes no more.
+func TestAddASetPastTheCap(t *testing.T) {
+	t.Parallel()
+	env := world(t, 3)
+	parent := env.AsParent(t)
+	lifts := make([]wire.FitnessLift, 20)
+	for i := range lifts {
+		lifts[i] = wire.FitnessLift{Name: "Lift " + itoa(int64(i+1)), Sets: sets(20, 5, 1000)}
+	}
+	s := start(t, parent, sessionOf(env.Person(t, "Alex").ID, lifts...))
+	apitest.WantProblem(t, apitest.Do(t, parent, http.MethodPost, base+"/sessions/"+itoa(s.ID)+"/lifts/Lift%201/sets", nil), http.StatusUnprocessableEntity)
 }
 
 // Finishing keeps the sets marked done, as a lift for today, and the session

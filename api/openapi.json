@@ -16222,6 +16222,76 @@
         ]
       }
     },
+    "/fitness/sessions/{id}/lifts/{name}/sets": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAdds a set after the last set of the exercise `name`, with that set's reps or seconds and weight, not done. The sets after it move down one. 404 for no such session or exercise; 422 when the session holds 400 sets.",
+        "operationId": "add-fitness-session-set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessSession"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add a set to a lift going on",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.session",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
     "/fitness/sessions/{id}/sets/{n}": {
       "patch": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces one set's reps or seconds, weight and done mark. `n` counts the session's sets from 1. 404 for no such session or set.",
