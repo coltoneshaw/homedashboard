@@ -295,7 +295,7 @@ DB_ADMIN := docker compose exec -T db
 port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
 
-.PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check ui-e2e-shards-check ui-e2e-browser tools print-tool-versions \
+.PHONY: help api-walk check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check ui-e2e-shards-check ui-e2e-browser tools print-tool-versions \
         k8s-check k8s-schemas-refresh fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e ui-layout-report webui-check ui-check \
         build build-bundled build-linux run dev dev-backend dev-frontend \
@@ -836,6 +836,18 @@ dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /a
 run: worker-guard ## Run the server once against the dev database, on LISTEN_ADDR
 	@$(worker-check)$(call layout-day-check,run)$(mock-addr-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
+
+# api-walk reads every GET route of a running sample home and fails on a 5xx.
+# The screen's sign-in is the storage-state file WALK_STATE names (as team
+# preview --browser writes it); WALK_PERSON and WALK_PIN make its one POST,
+# the parent's PIN sign-in. They reach the walker through the environment and
+# are never printed. The walker refuses every other write and prints routes
+# and statuses only. It refuses the household's server on 8080 unless the
+# owner passes HOUSEHOLD_OK=yes on the command line.
+override api-walk-check = $(if $(call is-addr,$(LISTEN_ADDR)),,$(error LISTEN_ADDR must be a host and a port, got '$(LISTEN_ADDR)'. Unset it, see make ports))$(if $(household-in-env),$(error The environment sets make up to skip this check: MAKEFLAGS or GNUMAKEFLAGS has a variable assignment, --, an eval, the environment-overrides flag or a backslash, or MAKEFILES is set. Unset it: the opt-in is HOUSEHOLD_OK=yes on the make command line only))$(if $(filter 8080,$(LISTEN_PORT)),$(if $(and $(findstring command line,$(origin HOUSEHOLD_OK)),$(filter yes,$(HOUSEHOLD_OK))),,$(error make api-walk refuses the household's server on 8080: it is for a seeded sample home. Use WORKER=N; the owner can pass HOUSEHOLD_OK=yes on the command line)))$(foreach v,WALK_STATE WALK_PERSON WALK_PIN,$(if $(strip $($(v))),,$(error make api-walk needs $(v) set)))
+
+api-walk: worker-guard ## Walk every GET route of a running seeded sample home (WALK_STATE, WALK_PERSON, WALK_PIN)
+	@$(worker-check)$(api-walk-check)go run ./cmd/homedashboard-walk -base http://$(LISTEN_ADDR)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
 # The enroll link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
