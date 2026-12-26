@@ -41,16 +41,23 @@ const pinPath = prefix + "/session/pin"
 func main() {
 	base := flag.String("base", "http://127.0.0.1:8080", "the running server")
 	flag.Parse()
+	os.Exit(walk(*base))
+}
+
+// walk runs the walk and gives the exit code: 2 when it could not start,
+// 1 when a route failed.
+func walk(base string) int {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	failed, err := run(ctx, os.Stdout, *base, os.Getenv)
+	failed, err := run(ctx, os.Stdout, base, os.Getenv)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "homedashboard-walk:", err)
-		os.Exit(2)
+		return 2
 	}
 	if failed > 0 {
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 // run signs in and walks every GET route, writing one line a route. It
@@ -150,6 +157,7 @@ func newWalker(root *url.URL, path string) (*walker, error) {
 		if p == "" {
 			p = "/"
 		}
+		//nolint:gosec // G124: a copy of the server's own cookie in this client's jar for a loopback walk; the attributes are the server's to set
 		cookies = append(cookies, &http.Cookie{Name: c.Name, Value: c.Value, Path: p})
 	}
 	if len(cookies) == 0 {
@@ -253,7 +261,7 @@ func (w *walker) walk(ctx context.Context, out io.Writer) (int, error) {
 		target, ok := w.fill(ctx, route, op)
 		if !ok {
 			skipped++
-			fmt.Fprintf(out, "not walked %s\n", route)
+			_, _ = fmt.Fprintf(out, "not walked %s\n", route)
 			continue
 		}
 		walked++
@@ -261,15 +269,15 @@ func (w *walker) walk(ctx context.Context, out io.Writer) (int, error) {
 		switch {
 		case err != nil:
 			failed++
-			fmt.Fprintf(out, "ERR %s\n", route)
+			_, _ = fmt.Fprintf(out, "ERR %s\n", route)
 		case status >= 500:
 			failed++
-			fmt.Fprintf(out, "%d %s FAILED\n", status, route)
+			_, _ = fmt.Fprintf(out, "%d %s FAILED\n", status, route)
 		default:
-			fmt.Fprintf(out, "%d %s\n", status, route)
+			_, _ = fmt.Fprintf(out, "%d %s\n", status, route)
 		}
 	}
-	fmt.Fprintf(out, "walked %d, not walked %d, failed %d\n", walked, skipped, failed)
+	_, _ = fmt.Fprintf(out, "walked %d, not walked %d, failed %d\n", walked, skipped, failed)
 	return failed, nil
 }
 
@@ -366,7 +374,7 @@ func (w *walker) date(ctx context.Context) time.Time {
 		return w.today
 	}
 	w.today = time.Now().UTC()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, w.root.String()+prefix+"/health", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, w.root.String()+prefix+"/health", http.NoBody)
 	if err != nil {
 		return w.today
 	}
@@ -382,7 +390,7 @@ func (w *walker) date(ctx context.Context) time.Time {
 // status GETs target and returns the status, without reading the body: a
 // stream (GET /events) answers its headers and is closed.
 func (w *walker) status(ctx context.Context, target string) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
 	if err != nil {
 		return 0, fmt.Errorf("walk: %w", err)
 	}
@@ -396,7 +404,7 @@ func (w *walker) status(ctx context.Context, target string) (int, error) {
 
 // getJSON GETs path and decodes a 200 answer into v.
 func (w *walker) getJSON(ctx context.Context, path string, v any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, w.root.String()+path, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, w.root.String()+path, http.NoBody)
 	if err != nil {
 		return fmt.Errorf("get %s: %w", path, err)
 	}
