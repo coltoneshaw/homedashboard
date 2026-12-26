@@ -1,5 +1,76 @@
 # Changelog
 
+## [0.15.0](https://github.com/coltoneshaw/homedashboard/compare/v0.14.0...v0.15.0) (2026-12-26)
+
+
+### Features
+
+* a look's hard-to-read colors are found with the server's rule ([#1314](https://github.com/coltoneshaw/homedashboard/issues/1314)) ([cac917b](https://github.com/coltoneshaw/homedashboard/commit/cac917ba495d09d17c9442009753828e54d6392d))
+* a phone is told when a film is ready ([#1323](https://github.com/coltoneshaw/homedashboard/issues/1323)) ([434ef90](https://github.com/coltoneshaw/homedashboard/commit/434ef9028dc7d6c89b4373974cc411a1b6c9c878))
+* a worker can run its dev server at a day it names ([#1282](https://github.com/coltoneshaw/homedashboard/issues/1282)) ([86a108d](https://github.com/coltoneshaw/homedashboard/commit/86a108de41871e0a1ae43dd7a994d093aba5feee))
+* Admin lists the phones that get notices ([#1330](https://github.com/coltoneshaw/homedashboard/issues/1330)) ([9802c85](https://github.com/coltoneshaw/homedashboard/commit/9802c852277e64241c7873fd044cea38700ddf75))
+* Admin sets phones' quiet hours and which notices reach them ([#1335](https://github.com/coltoneshaw/homedashboard/issues/1335)) ([a3bf3f5](https://github.com/coltoneshaw/homedashboard/commit/a3bf3f5a7db981625b024bb522bcfcc5b2d8f6d8))
+* alerts stand in a band under the top bar ([#1271](https://github.com/coltoneshaw/homedashboard/issues/1271)) ([c83deb3](https://github.com/coltoneshaw/homedashboard/commit/c83deb3cdb0ab1e2aca2151db5ec83980da449fb))
+* anyone may read last week's chores board ([#1306](https://github.com/coltoneshaw/homedashboard/issues/1306)) ([8d0bcd6](https://github.com/coltoneshaw/homedashboard/commit/8d0bcd6a5fb94267d1633b3965a8bae893b1d3cf)), refs [#1276](https://github.com/coltoneshaw/homedashboard/issues/1276)
+* budget used: bigger chart, figures under it, plain white tile ([#1283](https://github.com/coltoneshaw/homedashboard/issues/1283)) ([6311837](https://github.com/coltoneshaw/homedashboard/commit/6311837bb28ebc9343f774cc709ed390e58d4097))
+* budget used: layout follows its own width in CSS ([#1299](https://github.com/coltoneshaw/homedashboard/issues/1299)) ([821e266](https://github.com/coltoneshaw/homedashboard/commit/821e2669ec939bdb1abcf78ee6de4e4c87914240))
+* file a finished workout from outside ([#1278](https://github.com/coltoneshaw/homedashboard/issues/1278)) ([174a08d](https://github.com/coltoneshaw/homedashboard/commit/174a08df03e298611b219823e4013bd4e05a7b76))
+* GET /goals gives each goal's ask for next week ([#1310](https://github.com/coltoneshaw/homedashboard/issues/1310)) ([7be17a5](https://github.com/coltoneshaw/homedashboard/commit/7be17a55e8be10d13701cb16aeae041f9a92717b))
+* give workouts a general source id in place of the Strava activity id ([#1273](https://github.com/coltoneshaw/homedashboard/issues/1273)) ([6c28b2e](https://github.com/coltoneshaw/homedashboard/commit/6c28b2e90b73c956e8220a9e2c599865f6570d8f))
+* log a run in a live session ([#1285](https://github.com/coltoneshaw/homedashboard/issues/1285)) ([b851495](https://github.com/coltoneshaw/homedashboard/commit/b851495d4811c656272a4e2fef2cb714d0774d69))
+* money tiles: thicker tinted bars, bigger type, one block per day ([#1272](https://github.com/coltoneshaw/homedashboard/issues/1272)) ([e236fc8](https://github.com/coltoneshaw/homedashboard/commit/e236fc8f413dd43241b266f97282ea4754718caf))
+* Movies tells the asker and the parents when a film is ready ([#1319](https://github.com/coltoneshaw/homedashboard/issues/1319)) ([7b4ff45](https://github.com/coltoneshaw/homedashboard/commit/7b4ff45aa1437f76da95c9d0caa0223cd8c59297))
+* notify this phone from the person's menu ([#1324](https://github.com/coltoneshaw/homedashboard/issues/1324)) ([cb3b37c](https://github.com/coltoneshaw/homedashboard/commit/cb3b37c1ae621044e07a339388d539108b7688cb))
+* PaceBar band and BigNumber beside, for Money's bars and numbers ([#1318](https://github.com/coltoneshaw/homedashboard/issues/1318)) ([bbe7f61](https://github.com/coltoneshaw/homedashboard/commit/bbe7f61d55d8784c84b785c7676cf38f416b6d3c))
+* ready themes, server part with an Easter run ([#1303](https://github.com/coltoneshaw/homedashboard/issues/1303)) ([80baa81](https://github.com/coltoneshaw/homedashboard/commit/80baa818366aa0c22461860b2266a594d1f987c4))
+* send notices to phones ([#1320](https://github.com/coltoneshaw/homedashboard/issues/1320)) ([be9050d](https://github.com/coltoneshaw/homedashboard/commit/be9050d7db6802b972f4aa743704ea1962b1c2cd))
+* Send to my phone shows a code for the grocery list ([#1288](https://github.com/coltoneshaw/homedashboard/issues/1288)) ([40839db](https://github.com/coltoneshaw/homedashboard/commit/40839db6a73cd4c6e51a32e0bf20f7a85c00b12c))
+* tall basic tiles fill their tile; the ring's track is a tint of its color ([#1302](https://github.com/coltoneshaw/homedashboard/issues/1302)) ([23fbbb0](https://github.com/coltoneshaw/homedashboard/commit/23fbbb07f2c0e8fb876ff8b00e0f57672b23eb2d))
+* tapping a film-ready notice opens the film ([#1322](https://github.com/coltoneshaw/homedashboard/issues/1322)) ([60f69b9](https://github.com/coltoneshaw/homedashboard/commit/60f69b98465f124940ece04e4509ed98269c70d8))
+* the editor starts a copy from any ready theme ([#1331](https://github.com/coltoneshaw/homedashboard/issues/1331)) ([b02876a](https://github.com/coltoneshaw/homedashboard/commit/b02876a7509d0e22e1b359e938854e9c71e378c7))
+* the editor warns when a look has colors that cannot be read ([#1327](https://github.com/coltoneshaw/homedashboard/issues/1327)) ([d468479](https://github.com/coltoneshaw/homedashboard/commit/d468479d49fe77c0d49442ff0d35b57d87825b54))
+* the ground for notices on phones ([#1294](https://github.com/coltoneshaw/homedashboard/issues/1294)) ([16d4090](https://github.com/coltoneshaw/homedashboard/commit/16d40900ffbf79c5ebac32575f97bdddd534dc45))
+* the PIN pad takes 4 to 8 digits and an OK key ([#1292](https://github.com/coltoneshaw/homedashboard/issues/1292)) ([1f7518e](https://github.com/coltoneshaw/homedashboard/commit/1f7518e1cc5892eaecc9fd4bab2d0d22b884dc00))
+* the seed raises its leave alert again ([#1295](https://github.com/coltoneshaw/homedashboard/issues/1295)) ([b8034c0](https://github.com/coltoneshaw/homedashboard/commit/b8034c0ba89fb3f4f37610f7c8234602ff64bcd7))
+* the wall may frame its own theme preview address and nothing else ([#1316](https://github.com/coltoneshaw/homedashboard/issues/1316)) ([2630af0](https://github.com/coltoneshaw/homedashboard/commit/2630af0208d00b68f57515f53055806d4708b483))
+* theme editor as a page with a live preview ([#1304](https://github.com/coltoneshaw/homedashboard/issues/1304)) ([342e0b0](https://github.com/coltoneshaw/homedashboard/commit/342e0b03366499f57d7b70d9fd68dab1c7c8eda7))
+* try a theme on this screen only ([#1309](https://github.com/coltoneshaw/homedashboard/issues/1309)) ([da93253](https://github.com/coltoneshaw/homedashboard/commit/da932531b9c76c8bca24575932617478ca817f74))
+* turn notices on and off on a phone ([#1311](https://github.com/coltoneshaw/homedashboard/issues/1311)) ([105b62d](https://github.com/coltoneshaw/homedashboard/commit/105b62d70d2f8fb1a09efb83f764dba6e50dc478))
+
+
+### Fixes
+
+* a phone page keeps its place when Arrange starts ([#1301](https://github.com/coltoneshaw/homedashboard/issues/1301)) ([5fd120e](https://github.com/coltoneshaw/homedashboard/commit/5fd120edf104da1bd45fa3841ca0758c6eb16cab)), refs [#6](https://github.com/coltoneshaw/homedashboard/issues/6)
+* a PIN of any length typed to be checked is one guess like any other ([#1291](https://github.com/coltoneshaw/homedashboard/issues/1291)) ([ae3b738](https://github.com/coltoneshaw/homedashboard/commit/ae3b73815f1489dc1e05cbeab8a350e327043dd7))
+* a wholly skipped week shows the goal's own target, not 0 ([#1300](https://github.com/coltoneshaw/homedashboard/issues/1300)) ([4ccc475](https://github.com/coltoneshaw/homedashboard/commit/4ccc475e922cf859a27fe9ff71801f9962a105c3))
+* fixed weekdays on a goal need the rhythm each, in the schema ([#1313](https://github.com/coltoneshaw/homedashboard/issues/1313)) ([ef0b05b](https://github.com/coltoneshaw/homedashboard/commit/ef0b05b7e6e226697889668b58e7e6968b24be62))
+* keep quiet hours on in a seeded household ([#1337](https://github.com/coltoneshaw/homedashboard/issues/1337)) ([21ed567](https://github.com/coltoneshaw/homedashboard/commit/21ed56709cd614999477b538554c3d7c0d030a79))
+* money tiles fit a short cell when the alert band takes room ([#1307](https://github.com/coltoneshaw/homedashboard/issues/1307)) ([b2104bd](https://github.com/coltoneshaw/homedashboard/commit/b2104bd3a5ab85a478a252d6da1e14e22e3a7ca7))
+* phone page header keeps the way back beside the title ([#1308](https://github.com/coltoneshaw/homedashboard/issues/1308)) ([d77307d](https://github.com/coltoneshaw/homedashboard/commit/d77307d9c263c50bc5c0015632224298dd977dc3))
+* refuse a board tile the screen could not draw ([#1334](https://github.com/coltoneshaw/homedashboard/issues/1334)) ([5897d29](https://github.com/coltoneshaw/homedashboard/commit/5897d29cef1feff343a580d1cb071ca26eb11e3a))
+* show a failed write on the live card and count only work sets ([#1266](https://github.com/coltoneshaw/homedashboard/issues/1266)) ([4ceda4c](https://github.com/coltoneshaw/homedashboard/commit/4ceda4cc21ed6f26762ccd4dca515ad8f048eb07))
+* tell the push topic when a module's settings change ([#1336](https://github.com/coltoneshaw/homedashboard/issues/1336)) ([24c00e8](https://github.com/coltoneshaw/homedashboard/commit/24c00e8e78c3c3cf568a052a92446507f984387e))
+* the chores seed fills the week so far for the Sunday reset ([#1298](https://github.com/coltoneshaw/homedashboard/issues/1298)) ([803a726](https://github.com/coltoneshaw/homedashboard/commit/803a726134b41ac243cd32753dbd7f79e392e176))
+* the four basic tiles grow with their tile; the note shows the lines that fit ([#1248](https://github.com/coltoneshaw/homedashboard/issues/1248)) ([69cce1c](https://github.com/coltoneshaw/homedashboard/commit/69cce1c2cea493148c99a98369aff0d0d0da57ba))
+* the movies sync log counts the films Seerr did not give this run ([#1297](https://github.com/coltoneshaw/homedashboard/issues/1297)) ([6b826d4](https://github.com/coltoneshaw/homedashboard/commit/6b826d4c3f063ad0f81cf16d1280b2103d40799f))
+* the phone header shows the short date by width, not by a measurement ([#1284](https://github.com/coltoneshaw/homedashboard/issues/1284)) ([a1616f6](https://github.com/coltoneshaw/homedashboard/commit/a1616f66454686b758c51ec595b06e2591f0eb9b))
+* the reset page shows last week's chores on Monday ([#1317](https://github.com/coltoneshaw/homedashboard/issues/1317)) ([77699ea](https://github.com/coltoneshaw/homedashboard/commit/77699eadc7769c54559fe8804a07f3a077a17c08))
+* the week to come on the reset lists next Monday to Sunday ([#1328](https://github.com/coltoneshaw/homedashboard/issues/1328)) ([fa3f276](https://github.com/coltoneshaw/homedashboard/commit/fa3f2765195864fe03a7d4ee364a59b61e56ee39))
+* weather one cell shows the temperature, news rows name only their section ([#1329](https://github.com/coltoneshaw/homedashboard/issues/1329)) ([cd56f54](https://github.com/coltoneshaw/homedashboard/commit/cd56f54d0b72883d19f70731bbb859d88b61510c))
+
+
+### Performance
+
+* measure tile label fits in steps, not one reflow per tile ([#1239](https://github.com/coltoneshaw/homedashboard/issues/1239)) ([46c98c6](https://github.com/coltoneshaw/homedashboard/commit/46c98c60dc605fb96ce0bc0655929d60302288b8))
+
+
+### Docs
+
+* every module works like a plugin ([#1342](https://github.com/coltoneshaw/homedashboard/issues/1342)) ([d360e6b](https://github.com/coltoneshaw/homedashboard/commit/d360e6b6f19c28dd0f0713569072d360912a3269))
+* freeze the goals build notes as history ([#1340](https://github.com/coltoneshaw/homedashboard/issues/1340)) ([a6f0680](https://github.com/coltoneshaw/homedashboard/commit/a6f0680454f4221383d6458229fe27ab4abe0419))
+* size sheets for the clock, weather, news and stocks tiles ([#1325](https://github.com/coltoneshaw/homedashboard/issues/1325)) ([f7b65a5](https://github.com/coltoneshaw/homedashboard/commit/f7b65a5f4e0a088d047f8a4e74d3cd954189d9a0))
+* state the wrong PIN rule as it is built ([#1296](https://github.com/coltoneshaw/homedashboard/issues/1296)) ([bdd694d](https://github.com/coltoneshaw/homedashboard/commit/bdd694de5f14186b53f3b093b238fda5d7decccf))
+
 ## [0.14.0](https://github.com/coltoneshaw/homedashboard/compare/v0.13.0...v0.14.0) (2026-12-26)
 
 
