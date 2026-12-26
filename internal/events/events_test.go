@@ -131,3 +131,41 @@ func TestCancelStopsDelivery(t *testing.T) {
 		t.Fatal("a canceled subscription still received an event")
 	}
 }
+
+// Under Quiet an event reaches the sinks and the screens without its Data and
+// marked Private, so no webhook, push or mail carries it.
+func TestQuietKeepsAnEventInsideTheHouse(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name        string
+		quiet       bool
+		wantData    bool
+		wantPrivate bool
+	}{
+		{name: "ordinary", wantData: true},
+		{name: "quiet", quiet: true, wantPrivate: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			b := NewBus(clock.Fixed(testAt), nil)
+			sink := &recordingSink{}
+			b.AddSink(sink)
+			ctx := t.Context()
+			if tc.quiet {
+				ctx = Quiet(ctx)
+			}
+			if IsQuiet(ctx) != tc.quiet {
+				t.Fatalf("IsQuiet %v, want %v", IsQuiet(ctx), tc.quiet)
+			}
+			b.Publish(ctx, Event{Type: "notice.raised", Topics: []string{"notices"}, Data: "body"})
+			if len(sink.got) != 1 {
+				t.Fatalf("the sink heard %d events, want 1", len(sink.got))
+			}
+			e := sink.got[0]
+			if (e.Data != nil) != tc.wantData || e.Private != tc.wantPrivate || len(e.Topics) != 1 {
+				t.Errorf("got %+v", e)
+			}
+		})
+	}
+}

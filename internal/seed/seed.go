@@ -22,6 +22,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -150,6 +151,9 @@ func Run(
 	ctx context.Context, db *store.DB, clk clock.Clock, authSvc *auth.Service, log *slog.Logger, opts Options,
 	steps []Step,
 ) (Result, error) {
+	// A seed pings nobody: what its steps raise reaches the screens, never a
+	// webhook, a push or a mail.
+	ctx = events.Quiet(ctx)
 	if opts.Reset {
 		if err := db.MigrateDownTo(ctx, log, 0); err != nil {
 			return Result{}, fmt.Errorf("seed: reset: %w", err)
@@ -179,6 +183,15 @@ func Run(
 	slices.SortStableFunc(env.logs, func(a, b store.PersonLogEntry) int { return a.At.Compare(b.At) })
 	if err := db.PersonLogAdd(ctx, env.logs); err != nil {
 		return Result{}, fmt.Errorf("seed: log: %w", err)
+	}
+	// Alex last read the log last night, so what came since shows as new.
+	// A mark already there is left as it is.
+	if _, seen, err := db.PersonLogSeen(ctx, env.P("Alex")); err != nil {
+		return Result{}, fmt.Errorf("seed: log seen: %w", err)
+	} else if !seen {
+		if _, err := db.PersonLogSeenSet(ctx, env.P("Alex"), env.At(env.Day(-1), 21, 0)); err != nil {
+			return Result{}, fmt.Errorf("seed: log seen: %w", err)
+		}
 	}
 	return result, nil
 }

@@ -83,11 +83,11 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.goto('/admin/logs?level=error');
   await expect(page.getByText('Nothing matches', { exact: true })).toBeVisible();
   await page.goto('/admin/calendar');
-  // The seeded family has four calendars: one each for its two parents, a health one and Fi's, which is hidden. They
-  // are named when seeded, before the house personas rename the people.
+  // The seeded family has five calendars: one each for its two parents, a health one, Fi's school one, which is hidden,
+  // and Fi's own. They are named when seeded, before the house personas rename the people.
   // A row on a wide screen, a card on a phone.
   await expect(
     page.getByRole('rowheader').or(page.locator('main [role="list"] > [role="listitem"]')),
-  ).toHaveCount(4);
+  ).toHaveCount(5);
   await expect(page.getByText('No calendars yet.')).toHaveCount(0);
 });

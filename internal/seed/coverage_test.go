@@ -53,14 +53,10 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"fitness_sessions":     {"fitness", design + "only a lift session going on, started at the gym"},
 	"fitness_session_sets": {"fitness", design + "the sets of a lift session going on"},
 
-	// Gaps: movies.
-	"movie_asks":     {"movies", gap},
-	"movie_answered": {"movies", gap},
-
-	// Gaps: platform.
-	"notices":          {"platform", gap},
-	"notice_people":    {"platform", gap},
-	"person_log_seens": {"platform", gap},
+	// Gaps: platform. The seed raises no alert until the alert's layout fault
+	// is fixed: it is drawn over a page's controls.
+	"notices":       {"platform", gap},
+	"notice_people": {"platform", gap},
 }
 
 // TestSeedFillsEveryTable runs the whole seed, as `make seed` does, and
