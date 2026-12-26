@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { Badge, Button, Notice, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { Page, useFamily, useNow, WidgetSlot } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
-import { addDays, weekdayShortDay } from '@/lib/dates';
+import { addDays, weekdayOf, weekdayShortDay } from '@/lib/dates';
 import type { Goal } from '@/lib/wire';
 import { useGoalList } from './api/useGoalList';
 import { GoalStatus } from './parts/GoalStatus';
@@ -43,14 +43,14 @@ What is asked of the family in the week to come, from each goal's own ask.
 */
 function Asked({ goals }: { goals: readonly Goal[] }) {
   const { today } = useNow();
-  // The week to come is today and the six days after it.
-  const firstDayOut = addDays(today, 7);
+  // The week to come starts tomorrow: what is due today shows with today's own goals.
+  const lastDayOut = addDays(today, 7);
   const asks = goals
     .map((goal) => ({ id: goal.id, title: goal.title, by: trackOf(goal, undefined)?.ask?.by }))
     .filter((ask): ask is { id: number; title: string; by: string } => ask.by !== undefined)
     .toSorted((a, b) => a.by.localeCompare(b.by));
   // What is still ahead this week, and what was due before today and is still open.
-  const coming = asks.filter((ask) => ask.by >= today && ask.by < firstDayOut);
+  const coming = asks.filter((ask) => ask.by > today && ask.by <= lastDayOut);
   const overdue = asks.filter((ask) => ask.by < today);
   if (coming.length === 0 && overdue.length === 0)
     return <Notice kind="empty" title="Nothing is asked this week" />;
@@ -93,6 +93,9 @@ export function ResetPage() {
   const { people: family } = useFamily();
   const navigate = useNavigate();
   const query = useGoalList({ state: 'active' });
+  const { today } = useNow();
+  // On Monday the week that just closed is yesterday's; any other day it is this one.
+  const lastWeek = weekdayOf(today) === 1 ? addDays(today, -1) : undefined;
 
   return (
     <Page
@@ -106,7 +109,11 @@ export function ResetPage() {
       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={{ base: '0 0 auto', md: 1 }} miw={0}>
         {/* Stacked, the week has most of a screen to fit its list into: a list needs a height to fit. */}
         <Tile label="1 · How did last week go?" isRaised h={{ base: '75dvh', md: '100%' }}>
-          <WidgetSlot widget="chores.week" isEmbedded />
+          <WidgetSlot
+            widget="chores.week"
+            isEmbedded
+            settings={lastWeek === undefined ? undefined : { date: lastWeek }}
+          />
         </Tile>
         <Tile label="2 · Check in on goals" isRaised h="100%">
           <QueryState query={query}>

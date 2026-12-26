@@ -260,8 +260,13 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
 /**
 How the week's jobs went: how many are done, the stars that earned, and each person's share. Bigger tiles add the week's days and what is still open.
 */
-export function WeekTile({ size }: Pick<WidgetProperties<unknown>, 'size'>) {
-  const query = useChoresBoard();
+export function WeekTile({
+  size,
+  settings,
+}: Pick<WidgetProperties<{ date?: string }>, 'size'> & {
+  settings?: { date?: string } | undefined;
+}) {
+  const query = useChoresBoard(settings?.date);
   return (
     <QueryState query={query}>
       {(board) =>
