@@ -92,8 +92,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 }
 
 // seedLeave turns the time-to-leave alert on, half an hour before. The
-// seeded calendars are not connected, so it alerts once a parent connects
-// a calendar that is read.
+// seeded calendars are kept here, so their events with a place alert.
 func seedLeave(ctx context.Context, env *seed.Env) error {
 	raw, err := json.Marshal(Settings{LeaveAlert: true, LeaveMinutes: leaveMinutesDefault})
 	if err != nil {
