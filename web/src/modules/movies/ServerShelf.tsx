@@ -36,7 +36,7 @@ export function ShelfFilm({ film }: { film: Film }) {
           </FitPoster>
         }
       >
-        <Text kind="strong" lineClamp={2}>
+        <Text kind="strong" lineClamp={2} isWholeOnTap>
           {film.title}
         </Text>
         <Text size="sm" tone="quiet">
