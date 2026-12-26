@@ -71,7 +71,14 @@ func TestSameForEveryoneIsTheSameForEveryone(t *testing.T) {
 		Name: wren.Name, Initial: wren.Initial, Color: wren.Color, Role: wren.Role,
 		SortOrder: wren.SortOrder, Active: true, BoardLocked: true,
 	}), http.StatusOK)
-	things := apitest.Decode[wire.Visibility](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/visibility", nil)).Things
+	// A locked thing is the parents' for good and takes no rule, so only the
+	// open ones are given each audience.
+	var things []wire.VisibleThing
+	for _, thing := range apitest.Decode[wire.Visibility](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/visibility", nil)).Things {
+		if thing.Rule == nil || !thing.Rule.IsLocked {
+			things = append(things, thing)
+		}
+	}
 	if len(things) < 3 {
 		t.Fatalf("the seeded family has %d things to hide; want some of each kind", len(things))
 	}
