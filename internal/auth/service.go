@@ -80,6 +80,9 @@ type Service struct {
 	cfg Config
 	// setupTicked is whether this copy has run the setup tick yet.
 	setupTicked atomic.Bool
+	// forwardIgnored is set the first time a peer outside TrustedProxies
+	// sends X-Forwarded-For, so that is said once in the log, not per request.
+	forwardIgnored atomic.Bool
 	// gate queues PIN guesses per device in this copy (holdGuess).
 	gate *pinGate
 
@@ -253,7 +256,15 @@ func (s *Service) ClientIP(remoteAddr string, header func(name string) []string)
 	if err != nil {
 		host = remoteAddr
 	}
-	if header == nil || !s.trusted(remoteAddr) {
+	if header == nil {
+		return host
+	}
+	if !s.trusted(remoteAddr) {
+		if len(header("X-Forwarded-For")) > 0 && s.forwardIgnored.CompareAndSwap(false, true) {
+			// No values: the line says a proxy may be half set up (the https
+			// profile on without AUTH_TRUSTED_PROXIES), never who sent what.
+			s.log.Warn("auth: X-Forwarded-For came from a peer outside AUTH_TRUSTED_PROXIES and is ignored; said once")
+		}
 		return host
 	}
 	entries := strings.Split(strings.Join(header("X-Forwarded-For"), ","), ",")
@@ -405,6 +416,11 @@ func (s *Service) stale(last *time.Time) bool {
 // Secure follows COOKIE_SECURE rather than being always on: the kiosk reaches
 // the app over plain HTTP on the home network, where a Secure cookie would
 // never be sent back.
+//
+// The name has no __Host- prefix, and must not get one without a plan for the
+// move from http to https: a browser sends this cookie to the same host name
+// over either, so an enrolled screen stays enrolled across the switch, and a
+// new name would leave every screen to enroll again.
 func (s *Service) DeviceCookie(token string) *http.Cookie {
 	return &http.Cookie{ //nolint:gosec // G124: Secure is COOKIE_SECURE, see above; HttpOnly and SameSite are set
 		Name:     DeviceCookieName,

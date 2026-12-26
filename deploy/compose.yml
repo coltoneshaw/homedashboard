@@ -73,16 +73,22 @@ services:
       AUTH_SSO_ENABLED: ${AUTH_SSO_ENABLED:-false}
       # The networks a reverse proxy connects from (CIDRs, comma-separated).
       # Empty: X-Forwarded-For is ignored and the proxy's own address is the
-      # client's. Set it when a proxy is in front. Needed for SSO too.
+      # client's. Set it when a proxy is in front. Needed for SSO too. With
+      # the https profile it is REQUIRED and is exactly the front door's /32
+      # (HTTPS_PROXY_IP/32, 172.31.240.10/32 by default), never a subnet:
+      # any address in it may say who the client is.
       AUTH_TRUSTED_PROXIES: ${AUTH_TRUSTED_PROXIES:-}
       AUTH_SSO_PROXY_SECRET: ${AUTH_SSO_PROXY_SECRET:-}
       AUTH_SSO_PARENT_GROUP: ${AUTH_SSO_PARENT_GROUP:-dashboard-parents}
     ports:
+      # With the https profile, publish this on loopback only
+      # (APP_PORT=127.0.0.1:8080) so no screen can reach the app around the
+      # front door.
       - "${APP_PORT:-8080}:8080"
-    # default: the database, the proxy and the optional services. hear and
-    # read: the hearing and reading services' own internal networks, which
-    # only the app joins.
-    networks: [default, hear, read]
+    # default: the database and the optional services. front: the https
+    # front door's own network. hear and read: the hearing and reading
+    # services' own internal networks, which only the app joins.
+    networks: [default, front, hear, read]
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -247,7 +253,73 @@ services:
     # kept. The app's integration check also calls GET /health every 5
     # minutes.
 
+  # Optional: the https front door (profile https). Caddy ends TLS on 443
+  # and passes every request to the app; 80 only redirects (and answers
+  # Let's Encrypt). A phone's browser gives the microphone (Talk) only to an
+  # https page. Set HTTPS_SITE to the address the screens use; HTTPS_TLS is
+  # "internal" (Caddy's own authority, whose root each phone trusts once) or
+  # an email for a public certificate. Set PUBLIC_URL to https://HTTPS_SITE,
+  # COOKIE_SECURE=true, APP_PORT=127.0.0.1:8080 and AUTH_TRUSTED_PROXIES to
+  # exactly HTTPS_PROXY_IP/32 (required: without it every client looks like
+  # this proxy, and the sign-in claim limit counts the whole house as one
+  # address). The certificates and the local root key are in the https-data
+  # volume: keep it and its backups as secret as a password. Ports 443 and 80
+  # are open to the whole home network; never forward them on the router
+  # unless you mean to (the README's path c). See the README's "https
+  # (optional)".
+  https:
+    profiles: ["https"]
+    image: caddy:2.11.2@sha256:25cdc846626b62d05f6b633b9b40c2c9f6ef89b515dc76133cefd920f7dbe562
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_started
+    environment:
+      HTTPS_SITE: ${HTTPS_SITE:-localhost}
+      HTTPS_TLS: ${HTTPS_TLS:-internal}
+    ports:
+      # HTTPS_PORT=192.168.x.y:443 binds one address of the host instead of
+      # all of them.
+      - "${HTTPS_PORT:-443}:8443"
+      - "${HTTPS_HTTP_PORT:-80}:8080"
+    # A fixed address the app trusts. It is outside front's ip_range, so
+    # Docker never hands it to another container, and it is not .1, the
+    # gateway's.
+    networks:
+      front:
+        ipv4_address: ${HTTPS_PROXY_IP:-172.31.240.10}
+    volumes:
+      - ./https/Caddyfile:/etc/caddy/Caddyfile:ro
+      - https-data:/data
+      - https-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # Caddy's binary carries this file capability and will not start
+    # without it, though it listens on 8080 and 8443. It runs as root: a
+    # new named volume is owned by root, and the image has no other user
+    # that can write /data and /config. With every other capability dropped,
+    # root here cannot read or write what it does not own.
+    cap_add: [NET_BIND_SERVICE]
+    pids_limit: 128
+    mem_limit: 256m
+
 networks:
+  # front: the app and the https front door. Its subnet is pinned so the
+  # front door's address can be fixed and trusted: containers are given
+  # addresses only from ip_range (the upper half), and HTTPS_PROXY_IP sits
+  # below it and is never the gateway (.1). Change all three together if
+  # the subnet clashes with a network of yours, or if a second copy (a
+  # staging stack) runs on the same host.
+  front:
+    ipam:
+      config:
+        - subnet: ${HTTPS_SUBNET:-172.31.240.0/24}
+          ip_range: ${HTTPS_IP_RANGE:-172.31.240.128/25}
+          gateway: ${HTTPS_GATEWAY:-172.31.240.1}
   hear:
     internal: true
   read:
@@ -257,3 +329,5 @@ volumes:
   pgdata:
   mealie-data:
   speech-data:
+  https-data:
+  https-config:
