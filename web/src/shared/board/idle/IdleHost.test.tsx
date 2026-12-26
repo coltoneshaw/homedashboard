@@ -16,7 +16,7 @@ import { IdleHost } from './IdleHost';
 import { whenCovered } from './idleState';
 import { IdleRoot, IdleSeat } from './IdleSeat';
 import type { IdleAlbum } from './IdleScreen';
-import { everyPace } from './collage';
+import { everyPace, slots } from './collage';
 import { motion } from './motion';
 import type { Photo, Shape } from './collage';
 
@@ -104,6 +104,9 @@ function serve(overrides: Parameters<typeof session>[0] = {}, notices: unknown[]
     'GET /notices': () => ({ notices: notices as Notice[] }),
   });
 }
+
+// How long the photos take to deal in and cover the screen.
+const dealt = slots.length * motion.dealStaggerMs + motion.dealMs;
 
 async function goIdle() {
   await screen.findByRole('button', { name: 'Under the idle screen' });
@@ -618,13 +621,26 @@ describe('the photos across the wall going to Today', () => {
     expect(shown).not.toBeNull();
     // It goes to Today once the photos cover the screen: a page drawn again under it must not
     // draw the photos again, or they blink off and come back.
-    await wait(motion.wakeMs + 50);
+    expect(screen.getByText('Elsewhere page')).toBeInTheDocument();
+    await wait(dealt + 50);
     expect(screen.getByText('Today page')).toBeInTheDocument();
     expect(screen.queryByText('Elsewhere page')).toBeNull();
     expect(idle()).toBe(shown);
     expect(shown?.isConnected).toBe(true);
     await wait(10);
     expect(idle()).toBe(shown);
+  });
+
+  it('a wall with no photos coming goes to Today at once, with nothing to wait for', async () => {
+    serve({ deviceKind: 'wall' });
+    album.current = { kind: 'none' };
+    renderUi(<SeatedPages />, { route: '/elsewhere' });
+    await screen.findByText('Elsewhere page');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync((IDLE + 1) * SECOND);
+    });
+    expect(screen.getByText('Today page')).toBeInTheDocument();
+    expect(screen.queryByText('Elsewhere page')).toBeNull();
   });
 });
 
@@ -658,6 +674,7 @@ describe('waking', () => {
     renderUi(<Pages />, { route: '/elsewhere' });
     await goIdle();
     // Not yet woken: the page under the photos is already the one it wakes to.
+    await wait(dealt + 50);
     expect(idle()).not.toBeNull();
     expect(screen.getByText(page)).toBeInTheDocument();
   });

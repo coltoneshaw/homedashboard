@@ -8,6 +8,7 @@ import { useSession } from '../useSession';
 import { useIsPhone } from '../useIsPhone';
 import { leaveOnTouch, useIsLeaving } from '../leaving';
 import { isSettlingNow, useIsSettling } from '../settling';
+import { slots } from './collage';
 import { IdleScreen } from './IdleScreen';
 import type { IdleAlbum } from './IdleScreen';
 import { setCovered, setIdle, useIsIdle } from './idleState';
@@ -163,9 +164,25 @@ export function IdleHost() {
       setCovered(false);
     };
   }, [isShown, isRevealed]);
+  const isPhotos = asked.kind === 'photos';
   useEffect(() => {
-    if (isShown && isRevealed && isWall && pathname !== '/today') void navigate('/today');
-  }, [isShown, isRevealed, isWall, pathname, navigate]);
+    if (!isShown || !isRevealed || !isWall || pathname === '/today') return;
+    // Only once the photos cover the screen: they deal in one after another from the reveal, and
+    // until the last has landed the page under them is seen, and the jump to Today with it.
+    if (!isPhotos) {
+      void navigate('/today');
+      return;
+    }
+    const timer = setTimeout(
+      () => {
+        void navigate('/today');
+      },
+      slots.length * motion.dealStaggerMs + motion.dealMs,
+    );
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isShown, isRevealed, isPhotos, isWall, pathname, navigate]);
   // The collage that is lifting away after a wake, drawn for its last moment.
   const [isLeaving, setIsLeaving] = useState(false);
   const [wasShown, setWasShown] = useState(isShown);
