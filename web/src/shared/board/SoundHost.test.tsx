@@ -74,13 +74,15 @@ describe('SoundHost', () => {
     expect(played.count).toBe(0);
   });
 
-  it('after a touch the pill says sound is on and the chime sounds once', async () => {
+  it('after a touch the pill goes and the chime sounds once', async () => {
     serve();
     ui();
     await screen.findByText('Tap anywhere to turn on sound');
     await userEvent.click(document.body);
-    expect(await screen.findByText('Sound on')).toBeVisible();
-    expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
+    await vi.waitFor(() => {
+      expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
+    });
+    expect(screen.queryByRole('status')).toBeNull();
     await vi.waitFor(() => {
       expect(played.count).toBeGreaterThan(0);
     });
@@ -109,7 +111,9 @@ describe('SoundHost', () => {
     });
     expect(screen.getByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeVisible();
     await userEvent.click(document.body);
-    expect(await screen.findByText('Sound on')).toBeVisible();
+    await vi.waitFor(() => {
+      expect(screen.queryByRole('status')).toBeNull();
+    });
   });
 
   it('muted: no Tap anywhere card', async () => {
