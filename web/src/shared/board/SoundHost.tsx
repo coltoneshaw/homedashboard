@@ -1,5 +1,5 @@
 import { Box } from '@mantine/core';
-import { IconBellOff, IconVolume, IconVolumeOff } from '@tabler/icons-react';
+import { IconBellOff, IconVolumeOff } from '@tabler/icons-react';
 import { useEffect, useRef } from 'react';
 import { Badge, Icon, pick, soundBorder, Text } from '@/shared/ds';
 import {
@@ -17,7 +17,7 @@ import { useDueChimes } from './useDueChimes';
 The pill in the header row that says whether the wall can sound, and until
 someone touches the screen, that a tap turns it on. On a phone it is only its
 icon, and so is the long "tap" pill below a wide window, so the page's
-controls keep their row. Nothing until the server has said (a screen with no server has no
+controls keep their row. Nothing while sound is on, and nothing until the server has said (a screen with no server has no
 sound settings).
 */
 export function SoundChip() {
@@ -54,19 +54,8 @@ export function SoundChip() {
       </Badge>
     );
   }
-  return (
-    <Badge
-      tone="good"
-      size="lg"
-      role="status"
-      aria-label="Sound on"
-      leftSection={<Icon of={IconVolume} size="xs" />}
-    >
-      <Text span inherit visibleFrom="sm">
-        Sound on
-      </Text>
-    </Badge>
-  );
+  // Sound on is the quiet state: nothing to draw.
+  return null;
 }
 
 /**
