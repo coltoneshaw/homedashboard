@@ -64,11 +64,15 @@ export function usePush(isAsked: boolean) {
   });
   const key = server.data?.publicKey;
   const browser = useThisBrowser(support, key);
-  // What it sends is the phone's address and keys: nothing is kept after.
+  /*
+  What it sends is the phone's address and keys: nothing is kept after. Both
+  go now or fail now, never held offline to be sent later under another reader.
+  */
   const subscribe = useChange('PUT /push/subscription', (body: PushSubscribe) => ({ body }), {
     gcTime: 0,
+    networkMode: 'always',
   });
-  const unsubscribe = useChange('DELETE /push/subscription');
+  const unsubscribe = useChange('DELETE /push/subscription', undefined, { networkMode: 'always' });
 
   const state = ((): PhoneState => {
     if (!isAsked || support === 'no' || server.data?.enabled !== true) return 'none';

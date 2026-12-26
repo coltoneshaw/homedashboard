@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -187,6 +188,28 @@ describe('phone notices', () => {
     expect(sent.deletes).toBe(1);
     expect(await inMore('Notify this phone')).toBeVisible();
   });
+
+  it.each([
+    { action: 'Notify this phone', held: undefined, permission: 'default' },
+    { action: 'Stop notices on this phone', held: KEY_BYTES, permission: 'granted' },
+  ] as const)(
+    'sends at once even when the browser thinks it is offline: $action',
+    async ({ action, held, permission }) => {
+      pushBrowser({ permission, held: held ? [...held] : undefined });
+      const sent = server({ subscribed: held !== undefined });
+      draw();
+      const button = await inMore(action);
+      onlineManager.setOnline(false);
+      try {
+        await userEvent.click(button);
+        await waitFor(() => {
+          expect(sent.put.length + sent.deletes).toBe(1);
+        });
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    },
+  );
 
   it('offers Notify this phone again when the server key changed, and makes a new one', async () => {
     const browser = pushBrowser({ permission: 'granted', held: OLD_KEY_BYTES });
