@@ -18,6 +18,7 @@ const lift = (overrides: Partial<FitnessNextLift> = {}): FitnessNextLift => ({
   stepTenths: 50,
   lastTenths: 2450,
   isAsPlanned: true,
+  warmups: 0,
   ...overrides,
 });
 

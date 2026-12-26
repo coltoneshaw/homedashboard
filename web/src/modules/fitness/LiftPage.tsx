@@ -7,7 +7,6 @@ import { Page, useFamily } from '@/shared/board';
 import {
   Badge,
   Button,
-  Callout,
   ConfirmDialog,
   IconButton,
   ListRow,
@@ -21,6 +20,7 @@ import {
 import { QueryState } from '@/shared/ui/QueryState';
 import { useWeightUnit } from './fitnessSettings';
 import { clockOfSeconds, tenthsText } from './fitnessWords';
+import { LiftStart } from './LiftStart';
 import { LiftWeight } from './LiftWeight';
 import classes from './LiftPage.module.css';
 import { nextSet, nextText, roundText, setLabel, setsOf, tapped, type Round } from './sessionWords';
@@ -101,7 +101,11 @@ export function LiftPage() {
               </Stack>
             </Container>
           ) : (
-            <Callout kind="info" title="No lift started" />
+            <LiftStart
+              onStarted={(id) => {
+                setSearch({ person: String(id) });
+              }}
+            />
           )
         }
       </QueryState>

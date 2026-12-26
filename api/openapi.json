@@ -2686,6 +2686,12 @@
             "description": "The weight to lift: the weight last used plus the step when the last session went as planned, else the weight last used again; the regular's starting weight when the lift was never done.",
             "format": "int64",
             "type": "integer"
+          },
+          "warmups": {
+            "description": "The warmup sets a session started from the regular gets before this exercise's working sets: a barbell move's ramp up to the weight to lift. 0 when none.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -2693,7 +2699,8 @@
           "sets",
           "tenths",
           "stepTenths",
-          "isAsPlanned"
+          "isAsPlanned",
+          "warmups"
         ],
         "type": "object"
       },

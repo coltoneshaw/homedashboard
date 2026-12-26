@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import type { stubApi } from '@/test/renderUi';
 import { planStub, recipeDay } from '@/test/mealsPlan';
@@ -29,6 +29,10 @@ function show(extra: Parameters<typeof stubApi>[0] = {}) {
     },
   });
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('MealsPage', () => {
   it('shows the week of dinners, the groceries by store and the freezer', async () => {
@@ -73,5 +77,29 @@ describe('MealsPage', () => {
     await waitFor(() => {
       expect(sent).toEqual([{ name: 'Lasagna', isMeal: true }]);
     });
+  });
+
+  it('opens the whole grocery list from "+N more" on the page itself', async () => {
+    // jsdom has no layout: every box is 80 tall and each row 40, so two rows fit.
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(80);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
+      return { top: 0, bottom: place < 0 ? 80 : (place + 1) * 40, height: 40 } as DOMRect;
+    });
+    show({
+      'GET /meals/groceries': () =>
+        mealGroceryList(
+          Array.from({ length: 40 }, (_, n) =>
+            mealGroceryItem({ id: n + 1, name: `Item ${n + 1}` }),
+          ),
+        ),
+    });
+    const more = await screen.findByRole('button', { name: /^show all 40 groceries$/i });
+    expect(screen.queryByText('Item 40')).not.toBeInTheDocument();
+    await userEvent.click(more);
+    const all = await screen.findByRole('dialog', { name: 'Groceries' });
+    expect(within(all).getByText('Item 40')).toBeInTheDocument();
   });
 });

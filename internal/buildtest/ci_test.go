@@ -165,32 +165,35 @@ func TestCIShardsMatchTheMakefile(t *testing.T) {
 	}
 }
 
-// SHARD reaches playwright's command line only as i/N.
+// SHARD is taken only as i/N, a job of E2E_SHARDS, and runs that job's files.
 func TestE2EShardIsChecked(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		shard string
-		ok    bool
+		files string // what playwright is given; empty when SHARD is refused
 	}{
-		{"1/3", true},
-		{"3/3", true},
-		{"12/40", true},
-		{"2", false},
-		{"1//3", false},
-		{"01/3", false},
-		{"0/3", false},
-		{"1/0", false},
-		{"1/3 x", false},
-		{"1/3;true", false},
-		{"a/3", false},
-		{"/3", false},
+		{"1/3", "e2e/layoutDays.spec.ts"},
+		{"2/3", "e2e/layout.spec.ts "},
+		{"3/3", "e2e/loadAgain.spec.ts "},
+		{shard: "4/3"},
+		{shard: "1/4"},
+		{shard: "12/40"},
+		{shard: "2"},
+		{shard: "1//3"},
+		{shard: "01/3"},
+		{shard: "0/3"},
+		{shard: "1/0"},
+		{shard: "1/3 x"},
+		{shard: "1/3;true"},
+		{shard: "a/3"},
+		{shard: "/3"},
 	} {
 		t.Run(tc.shard, func(t *testing.T) {
 			t.Parallel()
 			out, err := runMake(t, nil, "ui-e2e", "SHARD="+tc.shard)
-			if tc.ok {
-				if err != nil || !strings.Contains(out, "test:e2e --shard="+tc.shard+";") {
-					t.Errorf("want playwright run with --shard=%s: %v\n%s", tc.shard, err, out)
+			if tc.files != "" {
+				if err != nil || !strings.Contains(out, "test:e2e "+tc.files) {
+					t.Errorf("want playwright run on %s: %v\n%s", tc.files, err, out)
 				}
 				return
 			}
@@ -219,9 +222,9 @@ func TestCITargetsAreInTheLocalGate(t *testing.T) {
 		{"the static group needs no database", []string{"test-static"}, []string{"-race -cover -count=1 ./internal/buildtest"}, []string{"test-db", "docker compose"}},
 		{"test-b leaves the static group out", []string{"test-b"}, []string{"<(go list ./internal/httpapi ", " ./internal/buildtest | sort)"}, nil},
 		{"web-static has no unit tests", []string{"ci-web-static"}, []string{"vitest list --filesOnly", "vite build", "yarn deadcode"}, []string{"yarn test", "yarn vitest run"}},
-		{"web-static checks the browser test shards", []string{"ci-web-static"}, []string{"playwright test --list --shard="}, nil},
-		{"check checks the browser test shards", []string{"check"}, []string{"playwright test --list --shard="}, nil},
-		{"no browser test shard", []string{"ui-e2e"}, []string{"test:e2e ;"}, []string{"--shard"}},
+		{"web-static checks the browser test jobs", []string{"ci-web-static"}, []string{"playwright test --list e2e/"}, nil},
+		{"check checks the browser test jobs", []string{"check"}, []string{"playwright test --list e2e/"}, nil},
+		{"no browser test shard runs every file", []string{"ui-e2e"}, []string{"test:e2e ;"}, []string{"--shard", ".spec.ts"}},
 		{"the browser test builds without the type check", []string{"ui-e2e"}, []string{"vite build", "go build -trimpath"}, []string{"yarn build", "typecheck", "tsc"}},
 		{"build keeps the type check", []string{"build"}, []string{"yarn build", "go build -trimpath"}, nil},
 		{"a shard", []string{"ui-test", "SHARD=2/4"}, []string{"yarn test --shard=2/4"}, nil},
@@ -325,23 +328,50 @@ func TestGoGroupsCheckFailsOnABadGroupA(t *testing.T) {
 	}
 }
 
-// ui-e2e-shards-check runs for real against a stand-in for yarn: a shard that
-// lists no tests must fail it, because playwright passes an empty shard.
-func TestE2EShardsCheckFailsOnAnEmptyShard(t *testing.T) {
+// ui-e2e-shards-check runs for real over two made-up spec files and a stand-in
+// for yarn: a file in no job, in two or gone, and a job that lists no tests,
+// each fail it.
+func TestE2EShardsCheckHoldsEveryFileInOneJob(t *testing.T) {
 	t.Parallel()
-	fake := filepath.Join(t.TempDir(), "yarn")
-	script := "#!/usr/bin/env bash\ncase \"$*\" in\n" +
-		"  *--shard=2/2*) echo 'Total: 0 tests in 0 files' ;;\n" +
-		"  *) echo '  [wall] › a.spec.ts:1:1 › one'; echo 'Total: 1 test in 1 file' ;;\nesac\n"
+	web := t.TempDir()
+	if err := os.Mkdir(filepath.Join(web, "e2e"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"e2e/a.spec.ts", "e2e/b.spec.ts"} {
+		if err := os.WriteFile(filepath.Join(web, f), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// "playwright test --list [files]": one test a file, none for FAKE_EMPTY.
+	fake := filepath.Join(web, "yarn")
+	script := "#!/usr/bin/env bash\nshift 3\ntest $# -gt 0 || set -- e2e/a.spec.ts e2e/b.spec.ts\n" +
+		"for f; do test \"$f\" = \"$FAKE_EMPTY\" || echo \"  [wall] › $f:1:1 › one\"; done\n"
 	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	out, err := runMakeReal(t, "ui-e2e-shards-check", "E2E_SHARDS=2", "YARN="+fake)
-	if err == nil || !strings.Contains(out, "shard 2/2 lists no tests") {
-		t.Errorf("an empty shard must fail the check: %v\n%s", err, out)
-	}
-	out, err = runMakeReal(t, "ui-e2e-shards-check", "E2E_SHARDS=1", "YARN="+fake)
-	if err != nil {
-		t.Errorf("one shard with every test must pass: %v\n%s", err, out)
+	for _, tc := range []struct {
+		name            string
+		one, two, empty string
+		fails           bool
+		want            string
+	}{
+		{name: "each in one job", one: "e2e/a.spec.ts", two: "e2e/b.spec.ts", want: "2 browser test jobs cover 2 tests"},
+		{name: "a file in no job", one: "e2e/a.spec.ts", two: "e2e/a.spec.ts", fails: true, want: "in no browser test job (add to an E2E_FILES list in the Makefile): e2e/b.spec.ts"},
+		{name: "a file in two jobs", one: "e2e/a.spec.ts e2e/b.spec.ts", two: "e2e/b.spec.ts", fails: true, want: "in two browser test jobs: e2e/b.spec.ts"},
+		{name: "a file that is gone", one: "e2e/a.spec.ts e2e/b.spec.ts", two: "e2e/c.spec.ts", fails: true, want: "no such file: e2e/c.spec.ts"},
+		{name: "a job with no files", one: "e2e/a.spec.ts e2e/b.spec.ts", fails: true, want: "job 2/2 lists no tests"},
+		{name: "a job that lists no tests", one: "e2e/a.spec.ts", two: "e2e/b.spec.ts", empty: "e2e/b.spec.ts", fails: true, want: "job 2/2 lists no tests"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMakeReal(t, "ui-e2e-shards-check", "E2E_SHARDS=2", "WEB_DIR="+web, "YARN="+fake,
+				"E2E_FILES_1="+tc.one, "E2E_FILES_2="+tc.two, "FAKE_EMPTY="+tc.empty)
+			if (err != nil) != tc.fails {
+				t.Fatalf("error = %v, want error %v:\n%s", err, tc.fails, out)
+			}
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("output lacks %q:\n%s", tc.want, out)
+			}
+		})
 	}
 }

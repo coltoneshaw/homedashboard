@@ -1,4 +1,5 @@
 import { Box, Group, Stack } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { Button } from '../base/Button';
 import { ReadWords } from '../base/Reading';
 import { Text } from '../base/Text';
@@ -83,6 +84,7 @@ export function DinnerBlock({
 }: DinnerBlockProperties) {
   // When the tile is too short, it gives up whole things, not lines: first the
   // button (the tile opens the recipe too), then the name steps down a size, then the gaps close.
+  const isPhone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const { ref: columnReference, level } = useDropsWhenCut<HTMLDivElement>(
     [
       title,
@@ -140,7 +142,7 @@ export function DinnerBlock({
           <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
             <Title
               order={2}
-              lineClamp={2}
+              lineClamp={isPhone ? 3 : 2}
               className={`${pick(classes, 'title')} ${title && (isNameSmall || title.length > LONG_TITLE) ? pick(classes, 'long') : ''}`}
             >
               {title ? (

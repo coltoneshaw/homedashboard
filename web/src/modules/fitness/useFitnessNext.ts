@@ -32,3 +32,13 @@ export function useFitnessComing(personId: number) {
     queryFn: () => api('GET /fitness/coming', { query: { personId } }),
   });
 }
+
+/**
+What one of a person's lift regulars would be filled with if started today.
+*/
+export function useFitnessNextRegular(personId: number, regularId: number) {
+  return useQuery({
+    queryKey: fitnessKeys.sub('next', { personId, kind: 'lift', regularId }),
+    queryFn: () => api('GET /fitness/next', { query: { personId, kind: 'lift', regularId } }),
+  });
+}
