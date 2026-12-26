@@ -113,10 +113,6 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
             <QueryState query={entries} errorTitle="Could not load what was logged">
               {(list) => {
                 const track = trackOrBare(goal, undefined);
-                const canUndo =
-                  track.can.canLog &&
-                  (goal.state !== 'closed' ||
-                    shouldShowGoalEdits(goal.can, isShowingParentButtons));
                 const kind = blurbOf(types.data?.types, goal.typeKey);
                 return (
                   <GoalSheetBody
@@ -129,12 +125,10 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                         },
                         isGateTickable: shouldShowGoalEdits(goal.can, isShowingParentButtons),
                       })}
-                    {...(canUndo && {
-                      onUndo: (entryId: string) => {
-                        if (voidEntry.isPending) return;
-                        voidEntry.mutate(Number(entryId));
-                      },
-                    })}
+                    onUndo={(entryId: string) => {
+                      if (voidEntry.isPending) return;
+                      voidEntry.mutate(Number(entryId));
+                    }}
                     {...(shouldShowGoalEdits(goal.can, isShowingParentButtons) && {
                       ...(goal.state !== 'closed' && {
                         onEdit: () => {
@@ -194,7 +188,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                           when: shortDay(entry.on),
                           text: entryText(entry, goal),
                           ...(takenBack !== undefined && { takenBack }),
-                          isUndoable: takenBack === undefined && entry.origin !== 'source',
+                          isUndoable: entry.canVoid,
                         };
                       }),
                     }}

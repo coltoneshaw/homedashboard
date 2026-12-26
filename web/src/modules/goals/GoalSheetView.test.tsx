@@ -230,9 +230,9 @@ describe('GoalSheetView', () => {
       'GET /goals/{id}/entries': () =>
         goalEntryList({
           entries: [
-            goalEntry({ id: 41, note: '', valueMilli: 1000 }),
-            goalEntry({ id: 42, note: '', valueMilli: 2000, isVoided: true }),
-            goalEntry({ id: 43, note: '', valueMilli: 3000, origin: 'source' }),
+            goalEntry({ id: 41, note: '', valueMilli: 1000, canVoid: true }),
+            goalEntry({ id: 42, note: '', valueMilli: 2000, isVoided: true, canVoid: false }),
+            goalEntry({ id: 43, note: '', valueMilli: 3000, origin: 'source', canVoid: false }),
           ],
         }),
       'DELETE /goal-entries/{id}': ({ path }) => {
