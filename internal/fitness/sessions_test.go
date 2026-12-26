@@ -55,8 +55,9 @@ var sessionWriters = []struct {
 	{"a write token", func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsService(t, "write") }, false},
 }
 
-// Who may start, change, finish and drop a lift going on: parents and the
-// admin token, under kit.ActFor; a reader who is no one is a 401.
+// Who may start, change, add and remove sets and exercises in, finish and
+// drop a lift going on: parents and the admin token, under kit.ActFor; a
+// reader who is no one is a 401.
 func TestWhoMayRunALiveSession(t *testing.T) {
 	t.Parallel()
 	type step struct {
@@ -77,6 +78,15 @@ func TestWhoMayRunALiveSession(t *testing.T) {
 		}},
 		{"remove a set", http.StatusOK, true, func(t *testing.T, c *apitest.Client, _ int64, s wire.FitnessSession) *http.Response {
 			return apitest.Do(t, c, http.MethodDelete, setPath(s.ID, 1), nil)
+		}},
+		{"add an exercise", http.StatusCreated, true, func(t *testing.T, c *apitest.Client, _ int64, s wire.FitnessSession) *http.Response {
+			return apitest.Do(t, c, http.MethodPost, base+"/sessions/"+itoa(s.ID)+"/lifts", wire.FitnessSessionLiftInput{Name: "Bench", Sets: 1, Reps: 5})
+		}},
+		{"remove an exercise", http.StatusOK, true, func(t *testing.T, c *apitest.Client, _ int64, s wire.FitnessSession) *http.Response {
+			return apitest.Do(t, c, http.MethodDelete, base+"/sessions/"+itoa(s.ID)+"/lifts/2", nil)
+		}},
+		{"move an exercise", http.StatusOK, true, func(t *testing.T, c *apitest.Client, _ int64, s wire.FitnessSession) *http.Response {
+			return apitest.Do(t, c, http.MethodPost, base+"/sessions/"+itoa(s.ID)+"/lifts/2/move", wire.FitnessSessionLiftMove{To: 1})
 		}},
 		{"finish", http.StatusOK, true, func(t *testing.T, c *apitest.Client, _ int64, s wire.FitnessSession) *http.Response {
 			return apitest.Do(t, c, http.MethodPost, base+"/sessions/"+itoa(s.ID)+"/finish", nil)
