@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -14,6 +15,14 @@ import (
 // the person who asked and the parents, or the parents alone when no person
 // is known or the asker may not see a film of its age. Its subject is the film.
 const noticeReady = ID + ".ready"
+
+// readyPushLine is all a phone is told of a film that is ready: never which.
+const readyPushLine = "A film is ready"
+
+// PushLines is what a phone is told of the movies' notices.
+func (s *Service) PushLines() []home.PushLine {
+	return []home.PushLine{{Type: noticeReady, Line: readyPushLine}}
+}
 
 // tellReady raises a ready notice for each film in sets that is at home now
 // and was waiting or on its way at the last Sync. Only that change tells

@@ -114,7 +114,7 @@ A phone that gets notices belongs to one person, and only that person, signed in
 
 ### What a phone says
 
-A phone draws a notice on its lock screen, where anyone who picks it up can read it, signed in or not. So a phone is never told what a notice says. A service gives each type of notice it wants on phones one fixed line (`home.PushLiner`), and a type with no line never leaves the house. The registry refuses a line with a number, a place for a value or a line break at start. The one line today is the calendar's: "Time to leave".
+A phone draws a notice on its lock screen, where anyone who picks it up can read it, signed in or not. So a phone is never told what a notice says. A service gives each type of notice it wants on phones one fixed line (`home.PushLiner`), and a type with no line never leaves the house. The registry refuses a line with a number, a place for a value or a line break at start. The lines today are the calendar's, "Time to leave", and the movies', "A film is ready": never which film, or who asked for it.
 
 **Sensitive: every new entry in a `PushLines()` needs a security review.** Ask of the line, and of the fact that it comes at all: is it fine for anyone in the house to see on a lock screen? `TestEveryLineForPhones` lists every one, so a new line cannot come in without a change there.
 

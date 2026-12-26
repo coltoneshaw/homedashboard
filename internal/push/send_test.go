@@ -795,10 +795,16 @@ func TestTheTypesPhonesAreTold(t *testing.T) {
 	t.Parallel()
 	ts := ready(t)
 	parent := ts.AsParent(t)
-	want := wire.PushType{Type: calendar.LeaveNotice, Module: "calendar", Line: theLine, Phone: true}
-	if got := phones(t, ts).Types; len(got) != 1 || got[0] != want {
-		t.Fatalf("types %+v, want %+v", got, want)
+	film := wire.PushType{Type: "movies.ready", Module: "movies", Line: "A film is ready", Phone: true}
+	// wantLeave holds the calendar's switch, and the movies' never moves with it.
+	wantLeave := func(on bool) {
+		t.Helper()
+		leave := wire.PushType{Type: calendar.LeaveNotice, Module: "calendar", Line: theLine, Phone: on}
+		if got := phones(t, ts).Types; len(got) != 2 || !slices.Contains(got, leave) || !slices.Contains(got, film) {
+			t.Fatalf("types %+v, want %+v and %+v", got, leave, film)
+		}
 	}
+	wantLeave(true)
 	put := func(body string) {
 		t.Helper()
 		send(t, parent, http.MethodPut, "/api/v1/modules/calendar/settings", json.RawMessage(body), http.StatusOK)
@@ -806,12 +812,7 @@ func TestTheTypesPhonesAreTold(t *testing.T) {
 	put(`{"settings":{"phone":{"calendar.leave":false}}}`)
 	// Another form of the same module, which knows nothing of phones.
 	put(`{"settings":{"leaveMinutes":20}}`)
-	want.Phone = false
-	if got := phones(t, ts).Types; len(got) != 1 || got[0] != want {
-		t.Fatalf("types %+v, want it still off", got)
-	}
+	wantLeave(false)
 	put(`{"settings":{"phone":{}}}`)
-	if got := phones(t, ts).Types; len(got) != 1 || !got[0].Phone {
-		t.Fatalf("types %+v, want it on again", got)
-	}
+	wantLeave(true)
 }
