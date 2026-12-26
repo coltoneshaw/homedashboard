@@ -72,7 +72,7 @@ describe('DinnerBlock with a long name', () => {
     expect(screen.getByRole('button', { name: 'Recipe' })).toBeVisible();
   });
 
-  it('clamps to two lines with an ellipsis, and steps down a size when long', () => {
+  it('clamps to two lines (three on a phone) with an ellipsis, and steps down a size when long', () => {
     renderUi(<DinnerBlock title="Slow roasted sheet pan chicken with peppers and rice" />);
     const heading = screen.getByRole('heading', {
       name: 'Slow roasted sheet pan chicken with peppers and rice',

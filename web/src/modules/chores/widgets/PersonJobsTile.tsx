@@ -1,4 +1,5 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { Link, useNavigate } from 'react-router';
 import type { ChorePerson } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
@@ -173,6 +174,8 @@ function JobList({
   rows: number;
   onMore?: () => void;
 }) {
+  // A phone scrolls the page, so rows sit together instead of spreading over the tile.
+  const isPhone = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false });
   if (person.jobs.length === 0) return <Notice kind="empty" title="No jobs this week" />;
   // As many jobs as the tile has room for, then how many were left out.
   return (
@@ -183,7 +186,7 @@ function JobList({
       keyOf={(job) => String(job.id)}
       signature={`${person.canTick}:${person.jobs.map((job) => (job.isDone ? 'd' : '')).join(',')}`}
       levels={2}
-      isSpread={rows > 1}
+      isSpread={rows > 1 && !isPhone}
       {...(onMore ? { onMore } : {})}
     >
       {(job, level) => (
