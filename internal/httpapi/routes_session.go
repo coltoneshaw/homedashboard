@@ -22,7 +22,9 @@ import (
 func (s *Server) registerSession(api huma.API) {
 	huma.Register(api, kit.Op("get-session", http.MethodGet, "/session", "Who is asking, and what the shell needs to draw",
 		"Session", auth.CapPublic,
-		kit.Describe("Also renews the device cookie, so an enrolled screen that is opened now and then stays enrolled.")),
+		kit.Describe("Also renews the device cookie, so an enrolled screen that is opened now and then stays enrolled. "+
+			"A wall while the household is away is sent only `authenticated`, `kind`, `deviceId`, `deviceKind`, `isLocked`, "+
+			"`canAdmin`, `away`, `serverTime`, `timezone`, `idleSeconds`, `pinIdleSeconds`, `layoutMode`, `colorScheme` and `version`.")),
 		s.getSession)
 
 	huma.Register(api, kit.Op("enroll-device", http.MethodPost, "/session/device", "Enroll this browser as a device",
