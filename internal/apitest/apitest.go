@@ -139,6 +139,7 @@ var realSystems = []string{
 	"https://accounts.google.com", "https://oauth2.googleapis.com", "https://www.googleapis.com", "https://www.strava.com",
 	"https://feeds.npr.org", "https://feeds.bbci.co.uk", "https://www.pbs.org",
 	"https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com",
+	"https://fcm.googleapis.com", "https://updates.push.services.mozilla.com", "https://web.push.apple.com", "https://api.push.apple.com",
 }
 
 // RealSystems are the outside addresses every test server answers with a

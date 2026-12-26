@@ -20,6 +20,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/mock/homeassistant"
 	"github.com/coltoneshaw/homedashboard/internal/mock/immich"
 	"github.com/coltoneshaw/homedashboard/internal/mock/mealie"
+	"github.com/coltoneshaw/homedashboard/internal/mock/push"
 	"github.com/coltoneshaw/homedashboard/internal/mock/read"
 	"github.com/coltoneshaw/homedashboard/internal/mock/seerr"
 	"github.com/coltoneshaw/homedashboard/internal/mock/speech"
@@ -30,7 +31,9 @@ import (
 	moneyynab "github.com/coltoneshaw/homedashboard/internal/money/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/movies"
 	speechmod "github.com/coltoneshaw/homedashboard/internal/speech"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/voice"
+	"github.com/coltoneshaw/homedashboard/internal/webpush"
 )
 
 // standIns are the stand-in each integration's calls go to in this test,
@@ -123,6 +126,19 @@ func (o *outward) connected() []apitest.Option {
 		}
 		secrets[in.Key] = in.Secrets
 	}
+	// The push services, and the key that makes the sending job run. A push is
+	// a POST, so the guard fails the test on the first one.
+	srv := httptest.NewServer(o.guard("a push service", push.New(now)))
+	t.Cleanup(srv.Close)
+	for _, address := range push.Addresses() {
+		opts = append(opts, apitest.WithOutside(address, srv.URL))
+		routed[address] = true
+	}
+	key, err := webpush.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	secrets[webpush.IntegrationKey] = map[string]string{webpush.SecretVAPIDKey: key}
 	// Every other address a test server can call answers 503, but is
 	// still guarded: a call from a sync, a job or a read to one fails the
 	// test too.
@@ -135,7 +151,21 @@ func (o *outward) connected() []apitest.Option {
 			opts = append(opts, apitest.WithOutside(real, closed.URL))
 		}
 	}
-	return append(opts, apitest.WithSecrets(secrets))
+	return append(opts, apitest.WithSecrets(secrets), apitest.WithPublicURL("https://dash.example.test"))
+}
+
+// noPhones fails the test when a phone has notices on or a push was written:
+// the seed turns them on for nobody, so no job has anyone to send to.
+func noPhones(t *testing.T, db *store.DB, after string) {
+	t.Helper()
+	n, err := store.QueryOne(t.Context(), db, "count phones", store.Value[int],
+		`SELECT (SELECT count(*) FROM push_subscriptions) + (SELECT count(*) FROM push_deliveries)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Errorf("%d phones and pushes after %s, want none", n, after)
+	}
 }
 
 // TestSeedSyncsAndJobsWriteNothingOutside seeds the household with every
@@ -151,6 +181,7 @@ func TestSeedSyncsAndJobsWriteNothingOutside(t *testing.T) {
 	hook := &webhook{t: t, seeding: true}
 	env.Bus.AddSink(hook)
 	env.Seeded(t)
+	noPhones(t, env.DB, "the seed")
 	// The seed itself calls nothing outside, a read included, and sends no
 	// webhook; the syncs and jobs below may read, and a job's notice may go
 	// to the webhook.
@@ -165,6 +196,11 @@ func TestSeedSyncsAndJobsWriteNothingOutside(t *testing.T) {
 		if err := job.Run(t.Context()); err != nil {
 			t.Logf("%s: %v", job.Name, err)
 		}
+		noPhones(t, env.DB, job.Name)
+	}
+	// The sending job writes its place in the notices only when it can send.
+	if n, err := store.QueryOne(t.Context(), env.DB, "count rows", store.Value[int], `SELECT count(*) FROM push_state`); err != nil || n != 1 {
+		t.Errorf("the job that sends to phones did not run: %d rows, %v", n, err)
 	}
 	if o.calls == 0 {
 		t.Fatal("no call reached a stand-in: the test is not looking at anything")

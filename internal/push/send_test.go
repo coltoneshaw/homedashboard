@@ -316,7 +316,7 @@ func TestWhoIsSentANotice(t *testing.T) {
 		}, "Alex Fi"},
 		{"a page only the parents may open", func(t *testing.T, ts *apitest.Env) {
 			t.Helper()
-			if err := ts.DB.VisibilityPut(t.Context(), store.VisibilityRule{Thing: "page./calendar", Audience: store.AudienceParents}); err != nil {
+			if err := ts.DB.VisibilityPut(t.Context(), store.VisibilityRule{Thing: "calendar.page", Audience: store.AudienceParents}); err != nil {
 				t.Fatal(err)
 			}
 			leave(t, ts, "a")
@@ -330,7 +330,7 @@ func TestWhoIsSentANotice(t *testing.T) {
 		}, ""},
 		{"a module that is off", func(t *testing.T, ts *apitest.Env) {
 			t.Helper()
-			send(t, ts.AsParent(t), http.MethodPut, "/api/v1/modules/calendar", wire.ModuleSwitch{Enabled: false}, http.StatusOK)
+			send(t, ts.AsParent(t), http.MethodPut, "/api/v1/modules/calendar", wire.ModuleInput{IsEnabled: false}, http.StatusOK)
 			leave(t, ts, "a")
 		}, ""},
 		{"one that ended", func(t *testing.T, ts *apitest.Env) {

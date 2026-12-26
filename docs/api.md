@@ -325,15 +325,16 @@ POST /api/v1/notices
 
 ### Notices on a phone
 
-A person can turn on notices on their own phone, sent through the browser's push service (Apple, Google or Mozilla). `internal/push` holds who gets them; sending comes in a later change. A phone is a device of kind `browser`, and one device gets one person's notices.
+A person can turn on notices on their own phone, sent through the browser's push service (Apple, Google or Mozilla). `internal/push` holds who gets them and sends them. A phone is a device of kind `browser`, and one device gets one person's notices.
 
 | Endpoint | Who | What |
 |---|---|---|
 | `GET /push` | the wall | `{enabled, publicKey?, thisPhone: {subscribed}}`. `publicKey` is what the browser subscribes with and is no secret. `enabled` is false, with no key, when the server cannot send |
 | `PUT /push/subscription` | a person signed in on this device by face or PIN, for themselves | `{endpoint, keys: {p256dh, auth}}`; answers as `GET /push`. The same person again replaces what was there. A parent's takes their PIN on the request every time (`kit.RequirePIN(ctx, kit.EveryTime)`); a kid's takes none |
 | `DELETE /push/subscription` | the person it is for, or a parent | 204. 404 when notices are not on here |
-| `GET /push/subscriptions` | parents | `{enabled, missing, phones}`: each phone's person, device, service and times. `missing` says what the server lacks: the key, the seal key or an https `PUBLIC_URL` |
+| `GET /push/subscriptions` | parents | `{enabled, missing, phones, types}`: each phone's person, device, service and times. `missing` says what the server lacks: the key, the seal key or an https `PUBLIC_URL`. `types` is each type of notice a phone can be told of: `{type, module, line, phone}`, `phone` false when a parent switched it off |
 | `DELETE /push/subscriptions/{id}` | parents | 204 |
+| `POST /push/deliveries` | the phone a push went to, signed in or not | `{token}`; answers `{line}`, never cached. 404 for any other device or token, and an hour after it was sent |
 
 - **Refused with 403:** a screen with nobody signed in, the household's sign-in, a service token, a wall, and a parent's PIN typed over someone else's session (it would put one person's notices on another's phone).
 - **Refused with 409:** notices not set up; a phone that is on for someone else; an address another device already holds. The last says the same whoever holds it, and moves nothing. A device that was removed, or whose person is inactive, does not count as holding one.
@@ -342,6 +343,12 @@ A person can turn on notices on their own phone, sent through the browser's push
 - **Kid lock** holds for all of them: a locked screen answers 423.
 - **The address is a secret.** Whoever has it can find the phone at its push service. It and the browser's keys are sealed, each bound to its column and device, and are in no answer, log, error or notice. `TestAnAddressIsNeverShown` holds it.
 - **When they end by themselves.** In the same transaction as the change: the device is removed, made a wall, given a new token by a parent, enrolled again with a link or claimed; or the person is removed. The `push.sweep` job takes away those of an inactive person, those the seal key no longer opens, and those made with another `VAPID_KEY` that nobody renewed in 30 days. Signing out and the PIN running out end nothing, and neither does a key missing from the server.
+- **What leaves the house.** `push.send` runs every 10 seconds on one copy. For each new notice it writes one delivery for each phone whose person `GET /notices` would send the notice to, and only when the notice's type has a line (`home.PushLiner`; `docs/visibility.md`, "What a phone says"). The push is a random token, encrypted to that one browser and padded to one size. The push service learns that a phone got something, when, and whether it was urgent.
+- **What the phone shows.** Its service worker trades the token for the line. Who may read the notice is asked again then, so a notice that ended, or is not for that person now, answers "Something new on the wall." A locked screen answers 423, and the worker shows that same line by itself.
+- **What is dropped, never held.** A notice older than 10 minutes. One that ended before it was sent. A push past six in an hour or thirty in a day for one phone. All but urgent ones in the quiet hours: `phoneQuietHours: {enabled, start, end}` in `GET` and `PUT /settings`, a parent's to read and set, 22:00 to 06:00 at first. A change of a notice's count is not a new notice.
+- **Switches.** A module's settings carry `phone: {"<type>": false}` for a type no phone is told of. A save that leaves `phone` out keeps it. A module that is off tells no phone anything.
+- **When a push fails.** 429, a 5xx or no answer is tried again after 30 seconds, 2 minutes and 10 minutes, each with a new token. 404 and 410 remove the phone. 400, 401 and 403 count against it, and five in a row over a day remove it. A redirect is never followed.
+- **What Admin's log says.** One line for a run that sent or removed something, with the two numbers. Never an address, a token, a key or the notice.
 - **The log.** Turning them on or off is a line in the person's own log (private), naming the device and who did it.
 
 ### A person's log
