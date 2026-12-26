@@ -169,7 +169,7 @@ describe('Screen and its header', () => {
     { muted: false, pill: 'Tap anywhere to turn on sound' },
     { muted: true, pill: 'Muted' },
   ])(
-    'on a phone the sound pill stays in the row, never under More: $pill',
+    'on a phone the bell stays in the row and the sound pill folds under More: $pill',
     async ({ muted, pill }) => {
       lockAudio();
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
@@ -186,10 +186,11 @@ describe('Screen and its header', () => {
         </Screen>,
         { route: '/goals' },
       );
-      const status = await screen.findByRole('status', { name: pill });
-      const more = screen.getByRole('button', { name: 'More controls' });
-      await userEvent.click(more);
-      expect(screen.getByRole('group', { name: 'More controls' })).not.toContainElement(status);
+      const bell = await screen.findByRole('button', { name: /^Notifications/ });
+      await userEvent.click(screen.getByRole('button', { name: 'More controls' }));
+      const more = screen.getByRole('group', { name: 'More controls' });
+      expect(more).not.toContainElement(bell);
+      expect(more).toContainElement(await screen.findByRole('status', { name: pill }));
     },
   );
 

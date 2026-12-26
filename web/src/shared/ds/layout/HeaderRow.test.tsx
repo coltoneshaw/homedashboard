@@ -78,9 +78,9 @@ describe('HeaderRow', () => {
   it.each([
     // name, row width, Add goal in the row, Arrange in the row
     ['wide: everything in the row', 1400, true, true],
-    ['the lead would be cut: the controls fold, the action stays', 500, true, false],
+    ['the lead would be cut: the controls fold, the action stays', 620, true, false],
     ['the lead would get less than its room: the action folds too', 400, false, false],
-  ])('%s; the lock and PIN never fold', (_name, row, isActionShown, isArrangeShown) => {
+  ])('%s; the lock and PIN fold with the action', (_name, row, isActionShown, isArrangeShown) => {
     widths(row);
     renderUi(
       <HeaderRow
@@ -96,11 +96,58 @@ describe('HeaderRow', () => {
         tools={<Button>Arrange</Button>}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Lock' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'PIN' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Lock' }) !== null).toBe(isActionShown);
+    expect(screen.queryByRole('button', { name: 'PIN' }) !== null).toBe(isActionShown);
     expect(screen.queryByRole('button', { name: 'Add goal' }) !== null).toBe(isActionShown);
     expect(screen.queryByRole('button', { name: 'Arrange' }) !== null).toBe(isArrangeShown);
   });
+
+  it.each([
+    // name, row width less its padding, the sound pill in the row
+    ['390: title, bell and sound fit, so both stay', 358, true],
+    ['320: the bell wins and the sound folds', 288, false],
+  ])(
+    'a phone with someone signed in keeps the title its room and the bell in the row; %s',
+    async (_name, row, isSoundShown) => {
+      // Buttons 44 each and the sound pill 80, the title 260, a box the sum of what is in it.
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(row);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function width(
+        this: HTMLElement,
+      ): number {
+        if (this.tagName === 'BUTTON') return this.textContent === 'Sound' ? 80 : 44;
+        if (this.tagName === 'H1') return 260;
+        return [...this.children].reduce(
+          (total, child) => total + (child instanceof HTMLElement ? child.offsetWidth : 0),
+          0,
+        );
+      });
+      renderUi(
+        <HeaderRow
+          room={9}
+          lead={<h1>What we have</h1>}
+          says={<Button>Coming up</Button>}
+          spare={<Button>Sound</Button>}
+          status={
+            <>
+              <Button>Signed in</Button>
+              <Button>Lock</Button>
+            </>
+          }
+          tools={<Button>Arrange</Button>}
+        />,
+      );
+      expect(screen.getByRole('heading', { name: 'What we have' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Coming up' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Sound' }) !== null).toBe(isSoundShown);
+      expect(screen.queryByRole('button', { name: 'Lock' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'More controls' }));
+      const more = screen.getByRole('group', { name: 'More controls' });
+      expect(more).toContainElement(screen.getByRole('button', { name: 'Lock' }));
+      expect(more).not.toContainElement(screen.getByRole('button', { name: 'Coming up' }));
+      if (!isSoundShown)
+        expect(more).toContainElement(screen.getByRole('button', { name: 'Sound' }));
+    },
+  );
 
   it.each([
     ['a wide row shows the range beside the title', 1400, true],

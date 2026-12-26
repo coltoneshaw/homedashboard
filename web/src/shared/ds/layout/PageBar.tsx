@@ -139,6 +139,8 @@ export function PageBar({
           {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
         </Group>
       }
+      says={shell.says}
+      spare={shell.spare}
       status={shell.status}
       actions={actions}
       tools={

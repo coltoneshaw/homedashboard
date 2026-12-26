@@ -68,7 +68,7 @@ export function WallHeader({
 }: WallHeaderProperties) {
   const preset = useMantineTheme().other.preset;
   const shell = useHeaderTools();
-  const hasStatus = pills.length > 0 || shell.status !== undefined;
+  const hasSays = pills.length > 0 || shell.says !== undefined;
   return (
     <Stack gap="xs">
       {preset?.decoration === 'lights' ? <Lights /> : null}
@@ -105,8 +105,8 @@ export function WallHeader({
             </Stack>
           </Group>
         }
-        {...(hasStatus && {
-          status: (
+        {...(hasSays && {
+          says: (
             <Group gap="sm" wrap="nowrap">
               {pills.map((pill) => (
                 <Badge
@@ -120,10 +120,12 @@ export function WallHeader({
                   </Text>
                 </Badge>
               ))}
-              {shell.status}
+              {shell.says}
             </Group>
           ),
         })}
+        {...(shell.spare !== undefined && { spare: shell.spare })}
+        {...(shell.status !== undefined && { status: shell.status })}
         actions={actions}
         tools={
           <>

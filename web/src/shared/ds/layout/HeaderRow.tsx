@@ -18,8 +18,19 @@ interface HeaderRowProperties {
   */
   room: number;
   /**
-  What the screen says about itself, kept in the row at every width: the
-  sound pill, a parent's PIN, the lock.
+  What wants the household's attention (the bell and its count, an old
+  page). It never folds.
+  */
+  says?: ReactNode;
+  /**
+  What the screen shows of itself and can spare (the sound pill). It stays
+  in the row unless even alone it would leave the lead less than `room`,
+  then folds into More last.
+  */
+  spare?: ReactNode;
+  /**
+  The screen's own keys: a parent's PIN, the lock. They fold into More with
+  the page's actions.
   */
   status?: ReactNode;
   /**
@@ -71,24 +82,37 @@ function naturalWidth(row: HTMLElement, lead: HTMLElement | null, hide?: string)
 }
 
 /**
-The top line of a screen, one row at every width: the lead, the status, the
-page's actions, then the controls. The controls fold under one More button
-as soon as the lead would be cut; the actions join them only when the lead
-would get less than `room`; the status never folds. Nothing wraps onto a
-second line, and a lead with less room than it needs is cut at its own box.
+The top line of a screen, one row at every width: the lead, what the screen
+says (never folded), what it can spare, its keys and the page's actions, then
+the controls. The controls fold under one More button as soon as the lead
+would be cut; the keys and the actions join them only when the lead would
+get less than `room`; what it can spare last, when even alone it would
+leave the lead less than `room`, so a title on a phone keeps its room with
+someone signed in. Nothing wraps onto a second line, and a lead with less
+room than it needs is cut at its own box.
 */
-export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowProperties) {
+export function HeaderRow({
+  lead,
+  room,
+  says,
+  spare,
+  status,
+  actions,
+  tools,
+}: HeaderRowProperties) {
   const row = useRef<HTMLDivElement>(null);
   const leading = useRef<HTMLDivElement>(null);
+  const told = useRef<HTMLDivElement>(null);
   const kept = useRef<HTMLDivElement>(null);
   const acting = useRef<HTMLDivElement>(null);
   const folding = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
-  const [fold, setFold] = useState<'none' | 'tools' | 'all'>('none');
+  const [fold, setFold] = useState<'none' | 'tools' | 'all' | 'status'>('none');
   const [cramped, setCramped] = useState<'none' | 'some' | 'all'>('none');
   const [isOpen, setIsOpen] = useState(false);
   const panelId = useId();
   const isFolded = fold !== 'none';
+  const isActing = fold === 'none' || fold === 'tools';
 
   // Measured on size and on what is in the row changing, not on every render:
   // a wall's clock ticks.
@@ -106,7 +130,8 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
         // A title's range (data-detail) goes before anything folds; one
         // marked data-detail="last" (Today's date) only after the controls.
         whole: naturalWidth(line, leading.current, '[data-detail]:not([data-detail="last"])'),
-        status: kept.current?.offsetWidth ?? 0,
+        says: told.current?.offsetWidth ?? 0,
+        spare: kept.current?.offsetWidth ?? 0,
         actions: rowWidth(acting.current, inner),
         tools: rowWidth(folding.current, inner),
         // The More button before it is drawn: a md icon button.
@@ -116,8 +141,9 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
       setFold(next);
       // What the lead gets once that has folded: its details show only if they fit whole.
       const beside = [
-        parts.status,
-        next === 'all' ? 0 : parts.actions,
+        parts.says,
+        next === 'status' ? 0 : parts.spare,
+        next === 'all' || next === 'status' ? 0 : parts.actions,
         next === 'none' ? parts.tools : parts.more,
       ].filter((width) => width > 0);
       const left =
@@ -135,7 +161,13 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
     const watch = () => {
       sizes.disconnect();
       sizes.observe(line);
-      for (const box of [leading.current, kept.current, acting.current, folding.current]) {
+      for (const box of [
+        leading.current,
+        told.current,
+        kept.current,
+        acting.current,
+        folding.current,
+      ]) {
         if (!box) continue;
         sizes.observe(box);
         for (const child of box.children) sizes.observe(child);
@@ -173,9 +205,20 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
     };
   }, [isShown]);
 
-  const doing = actions ? (
-    <Box ref={acting} className={pick(classes, 'actions')} data-part="actions">
-      {actions}
+  const doing =
+    status || actions ? (
+      <Box ref={acting} className={pick(classes, 'actions')} data-part="actions">
+        {status}
+        {actions}
+      </Box>
+    ) : null;
+  const saying = spare ? (
+    <Box
+      ref={kept}
+      className={pick(classes, 'status')}
+      {...(fold === 'status' && { 'data-part': 'status' })}
+    >
+      {spare}
     </Box>
   ) : null;
   return (
@@ -187,12 +230,13 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
       <Box ref={leading} className={pick(classes, 'lead')}>
         {lead}
       </Box>
-      {status ? (
-        <Box ref={kept} className={pick(classes, 'status')}>
-          {status}
+      {says ? (
+        <Box ref={told} className={pick(classes, 'status')}>
+          {says}
         </Box>
       ) : null}
-      {fold === 'all' ? null : doing}
+      {fold === 'status' ? null : saying}
+      {isActing ? doing : null}
       {isFolded ? (
         <IconButton
           ref={more}
@@ -228,7 +272,8 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
           more.current?.focus();
         }}
       >
-        {fold === 'all' ? doing : null}
+        {fold === 'status' ? saying : null}
+        {isActing ? null : doing}
         {tools}
       </Box>
     </Box>
