@@ -1,6 +1,7 @@
 import { MantineProvider } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { Callout } from '../base/Callout';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { adminTheme } from './adminTheme';
 import { personColours, surfaces } from './tokens';
@@ -33,5 +34,21 @@ describe('a face in Admin', () => {
     expect(face).toHaveAttribute('data-variant', 'filled');
     expect(face).toHaveStyle({ '--avatar-color': surfaces.light.text });
     expect(contrast(surfaces.light.text, value)).toBeGreaterThanOrEqual(READABLE);
+  });
+});
+
+describe('a message in Admin', () => {
+  it.each(['attention', 'family'] as const)('is drawn in color for %s', (kind) => {
+    render(
+      <MantineProvider theme={adminTheme}>
+        <Callout kind={kind} title="Look">
+          Words
+        </Callout>
+      </MantineProvider>,
+    );
+    const box = screen.getByRole('status');
+    // A color Admin does not know falls back to gray, which reads as nothing at all.
+    expect(box.getAttribute('style') ?? '').not.toMatch(/gray/);
+    expect(adminTheme.colors).toHaveProperty(kind === 'attention' ? 'coral' : 'sun');
   });
 });

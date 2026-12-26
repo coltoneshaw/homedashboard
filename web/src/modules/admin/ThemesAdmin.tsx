@@ -392,11 +392,15 @@ export function ThemesAdmin() {
                   <ThemeEditor
                     key={preset.key}
                     from={preset}
+                    ready={presets.map((ready) => ({
+                      preset: ready,
+                      runs: runWords(ready, customOf(ready.key)?.run),
+                    }))}
                     name={`${preset.name} copy`}
                     isNew
                     error={admin.copy.error?.message}
-                    onSave={async (name, look) => {
-                      await admin.copy.mutateAsync({ copiedFrom: preset.key, name, look });
+                    onSave={async (name, look, startedFrom) => {
+                      await admin.copy.mutateAsync({ copiedFrom: startedFrom, name, look });
                       setCopying(undefined);
                     }}
                     onClose={() => {
