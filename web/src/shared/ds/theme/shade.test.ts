@@ -6,8 +6,6 @@ import { presets } from './presets';
 import { chalk, ink, sun, surfaces } from './tokens';
 import { wallVariables } from './wallVariables';
 
-const PERCENT = /^color-mix\(in srgb, (#[\da-f]{6}) (\d+)%, transparent\)$/;
-
 // A theme a parent made with a pale page color as its dark surface: the shade must still hold.
 const pale = presetOfLook(
   {
@@ -20,6 +18,8 @@ const pale = presetOfLook(
   { key: 'pale', name: 'Pale' },
 );
 if (!pale) throw new Error('shade.test: the pale theme did not build');
+
+const PERCENT = /^color-mix\(in srgb, (#[\da-f]{6}) (\d+)%, transparent\)$/;
 
 describe('the shade under words on a picture', () => {
   it.each([...presets, pale].map((preset) => [preset.name, preset] as const))(

@@ -5,7 +5,8 @@ import { OffBoard, useAskWho, useFamily, useOpenSheet } from '@/shared/board';
 import { Button, Dialog, FailCallout, Notice, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import { FilmPoster, posterUrl } from './FilmPoster';
+import { FilmPoster } from './FilmPoster';
+import { posterUrl } from './posterUrl';
 import { ageWords, runtimeWords } from './filmWords';
 import { PICKER_PAGE, useFriday, useFridayFilms, usePickFriday } from './useFriday';
 
@@ -47,7 +48,7 @@ export function FridayTile({ size }: { size: TileSize }) {
       >
         <QueryState query={query} errorTitle="Could not load Friday's film">
           {(friday) =>
-            friday.film && picture ? (
+            picture && friday.film ? (
               <PictureBody
                 friday={friday}
                 film={friday.film}
@@ -81,7 +82,9 @@ function shapeOf(size: TileSize): Shape {
   return size.startsWith('1x') ? 'column' : 'tall';
 }
 
-/** The words over a poster that fills the tile: the title, who picked it and the change. */
+/**
+The words over a poster that fills the tile: the title, who picked it and the change.
+*/
 function PictureBody({
   friday,
   film,

@@ -415,7 +415,6 @@ export function Tile({
   const { header, hint: roomyHint } = useHintRoom(hint);
   const { isAlone: isLabelAlone, short: shortLabel } = useLabelFit(header, label);
   const [broken, setBroken] = useState<string>();
-  const isPictured = picture !== undefined && picture !== broken;
   if (frame?.isEmbedded) {
     return (
       <TileFrameContext value={undefined}>
@@ -425,6 +424,7 @@ export function Tile({
       </TileFrameContext>
     );
   }
+  const isPictured = picture !== undefined && picture !== broken;
   const arranging = frame?.arranging;
   // The picked tile's own controls take its top right corner, so what is usually there steps aside.
   const isPicked = arranging?.drag['data-picked'] === true;
