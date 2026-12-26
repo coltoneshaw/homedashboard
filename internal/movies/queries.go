@@ -322,6 +322,9 @@ type mirrorRow struct {
 	State   string
 	Status  string
 	AskedBy int64
+	// AskedHere says the film was asked for through the dashboard, by a
+	// person or at a bare wall.
+	AskedHere bool
 }
 
 // mirrorStates reads what Seerr last said of these films, and whether it
@@ -330,14 +333,15 @@ func mirrorStates(ctx context.Context, q store.Querier, ids []int64) (rows map[i
 	list, err := store.QueryAll(ctx, q, "get mirrored movie states", func(row store.Row) (mirrorRow, error) {
 		var m mirrorRow
 		var by *int64
-		err := row.Scan(&m.ID, &m.State, &m.Status, &by)
+		err := row.Scan(&m.ID, &m.State, &m.Status, &by, &m.AskedHere)
 		if by != nil {
 			m.AskedBy = *by
 		}
 		return m, err
 	}, `
 SELECT m.tmdb_key, m.state, m.seerr_status,
-       CASE WHEN a.tmdb_key IS NULL THEN sp.person_id ELSE ap.id END
+       CASE WHEN a.tmdb_key IS NULL THEN sp.person_id ELSE ap.id END,
+       a.tmdb_key IS NOT NULL
 FROM movie_seerr_films m LEFT JOIN movie_asks a ON a.tmdb_key = m.tmdb_key
 LEFT JOIN people ap ON ap.id = a.person_id AND ap.active
 LEFT JOIN (SELECT sp.seerr_user, sp.person_id FROM movie_seerr_people sp
