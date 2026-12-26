@@ -84,7 +84,7 @@ export function PageBar({
           miw={0}
           className={controls ? pick(classes, 'stacked') : undefined}
         >
-          <Group gap="md" wrap="nowrap" miw={0} maw="100%">
+          <div className={pick(classes, 'titled')}>
             {face ? (
               <Box data-detail="last" className={pick(classes, 'face')}>
                 {face}
@@ -137,7 +137,7 @@ export function PageBar({
                 </Title>
               )}
             </Stack>
-          </Group>
+          </div>
           {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
         </Group>
       }
