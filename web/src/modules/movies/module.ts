@@ -30,7 +30,7 @@ export const moviesModule = defineModule({
     comingWidget,
   ],
   sheets: [filmSheet, shelfSheet],
-  noticeSheets: { 'movies.failed': 'movies.film' },
+  noticeSheets: { 'movies.failed': 'movies.film', 'movies.ready': 'movies.film' },
   dismissibleNotices: ['movies.failed'],
   admin: [
     {

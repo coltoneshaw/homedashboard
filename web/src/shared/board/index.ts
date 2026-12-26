@@ -44,6 +44,7 @@ export { useFollowed } from './useFollowed';
 export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
 export { SheetHost } from './SheetHost';
+export { ComingUpBell } from './notifications/ComingUpBell';
 export { useOpenSheet } from './useOpenSheet';
 export { useNow } from './useNow';
 export { useIdle, useIdleSeconds } from './useIdle';
