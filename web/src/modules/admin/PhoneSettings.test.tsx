@@ -32,7 +32,7 @@ describe('PhoneQuietHours', () => {
       act: async () => {
         await userEvent.click(screen.getByRole('switch', { name: 'Quiet hours' }));
       },
-      sent: { enabled: false, start: '23:00', end: '07:00' },
+      sent: { enabled: false, start: '22:00', end: '06:00' },
     },
   ])('$name, and sends the other settings back as read', async ({ from, act, sent }) => {
     const put: SettingsInput[] = [];
@@ -63,7 +63,7 @@ describe('PhoneQuietHours', () => {
     });
   });
 
-  it('keeps the times while quiet hours are off, and does not let them be typed', () => {
+  it('shows the usual night grayed while quiet hours are off', () => {
     stubApi({ 'GET /session': () => session({ kind: 'pin', canAdmin: true }) });
     renderUi(
       <PhoneQuietHours settings={settings()} hours={phoneQuietHours({ enabled: false })} />,

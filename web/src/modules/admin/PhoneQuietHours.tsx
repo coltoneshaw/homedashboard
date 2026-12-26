@@ -6,20 +6,27 @@ import { useSaveQuietHours } from './usePhoneSettings';
 
 /**
 The household's quiet hours for phones: inside the window only urgent notices
-are sent. It may pass midnight.
+are sent. It may pass midnight. The server keeps no times while they are off,
+so off shows the usual night, grayed, and only the switch counts as a change.
 */
+const USUAL = { start: '22:00', end: '06:00' };
+
 export function PhoneQuietHours({ settings, hours }: { settings: Settings; hours: Hours }) {
   const save = useSaveQuietHours();
   const [enabled, setEnabled] = useState(hours.enabled);
   const [start, setStart] = useState(hours.start);
   const [end, setEnd] = useState(hours.end);
-  const isChanged = enabled !== hours.enabled || start !== hours.start || end !== hours.end;
+  const isChanged =
+    enabled !== hours.enabled || (enabled && (start !== hours.start || end !== hours.end));
   return (
     <Panel kind="outlined" p="md">
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          save.mutate({ held: settings, hours: { enabled, start, end } });
+          save.mutate({
+            held: settings,
+            hours: enabled ? { enabled, start, end } : { enabled, ...USUAL },
+          });
         }}
       >
         <Stack gap="sm">
@@ -34,7 +41,11 @@ export function PhoneQuietHours({ settings, hours }: { settings: Settings; hours
               aria-label="Quiet hours"
               checked={enabled}
               onChange={(event) => {
-                setEnabled(event.currentTarget.checked);
+                const isOn = event.currentTarget.checked;
+                setEnabled(isOn);
+                if (isOn) return;
+                setStart(USUAL.start);
+                setEnd(USUAL.end);
               }}
             />
           </Group>
