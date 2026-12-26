@@ -39,6 +39,7 @@ import { useHouse } from './useHouse';
 import { useHouseActions } from './useHouseActions';
 import type { HouseActions } from './useHouseActions';
 import { roomsOf } from './rooms';
+import classes from './HouseTiles.module.css';
 
 /**
 The id the lights' sheet goes by.
@@ -240,8 +241,7 @@ function SceneButton({
       kind="quiet"
       disabled={actions.isBusy}
       leftSection={<Icon of={IconPlayerPlay} size="xl" />}
-      // A long name goes onto a second line rather than being cut in a small tile.
-      styles={{ label: { whiteSpace: 'normal', textAlign: 'start' } }}
+      className={classes['wraps']}
       {...(scene.needsPin && { rightSection: <NeedsPin /> })}
       onClick={() => {
         actions.runScene(scene.id);

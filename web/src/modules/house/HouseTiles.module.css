@@ -1,0 +1,5 @@
+/* A long scene name goes onto a second line rather than being cut in a small tile. */
+.wraps :global(.mantine-Button-label) {
+  white-space: normal;
+  text-align: start;
+}

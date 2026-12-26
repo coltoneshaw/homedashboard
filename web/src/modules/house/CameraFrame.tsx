@@ -1,4 +1,4 @@
-import { Box, Group, Stack } from '@mantine/core';
+import { Box, Group, Stack, VisuallyHidden } from '@mantine/core';
 import { IconVideoOff } from '@tabler/icons-react';
 import { useIsIdle } from '@/shared/board';
 import { Badge, Icon, Panel, Text } from '@/shared/ds';
@@ -51,6 +51,7 @@ export function CameraPlaceholder({
             {sentence}
           </Text>
         ) : null}
+        {sentence && isShort ? <VisuallyHidden role="alert">{sentence}</VisuallyHidden> : null}
       </Stack>
     </Panel>
   );
@@ -96,7 +97,14 @@ export function CameraFrame({
           <img
             ref={image}
             alt={name}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block',
+            }}
           />
           <Badge
             tone="plain"
