@@ -196,6 +196,12 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err := seedBills(ctx, env, now); err != nil {
 		return err
 	}
+	if err := seedPayees(ctx, env, now); err != nil {
+		return err
+	}
+	if err := seedCheckin(ctx, env, now); err != nil {
+		return err
+	}
 	if err := seedAccounts(ctx, env, now); err != nil {
 		return err
 	}
@@ -240,6 +246,58 @@ func seedBills(ctx context.Context, env *seed.Env, now time.Time) error {
 		if err := saveScheduled(ctx, env.DB, &s, now); err != nil {
 			return fmt.Errorf("money: seed: %w", err)
 		}
+	}
+	return nil
+}
+
+// seedPayees writes who the household pays: every bill's payee and the
+// limits the spending goes to.
+func seedPayees(ctx context.Context, env *seed.Env, now time.Time) error {
+	seen := map[string]bool{}
+	names := make([]string, 0, len(sampleBills)+len(sampleLimits))
+	for _, b := range sampleBills {
+		names = append(names, b.payee)
+	}
+	for i := range sampleLimits {
+		names = append(names, sampleLimits[i].name)
+	}
+	for n, name := range names {
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		p := payee{Ref: fmt.Sprintf("s-payee-%d", n+1), Name: name}
+		if err := savePayee(ctx, env.DB, &p, now); err != nil {
+			return fmt.Errorf("money: seed: %w", err)
+		}
+	}
+	return nil
+}
+
+// sampleCheckinNotes is what a parent wrote last month, step by step.
+var sampleCheckinNotes = []struct{ step, body string }{
+	{"goals", "Summer camp is on track. Move $250 a month until June."},
+	{"budget", "Groceries ran over. Raise the limit by $50."},
+	{"savings", "Emergency fund grew by $500."},
+	{"waiting", "Waiting on the insurance refund."},
+}
+
+// seedCheckin writes the check-in before the one that is due: finished,
+// with a note on each step, so the month just ended shows what was said
+// last time. The month just ended is left open.
+func seedCheckin(ctx context.Context, env *seed.Env, now time.Time) error {
+	month := previousMonth(checkinMonth(env.Today))
+	id, err := startCheckin(ctx, env.DB, month, nil, now)
+	if err != nil {
+		return fmt.Errorf("money: seed: %w", err)
+	}
+	for _, n := range sampleCheckinNotes {
+		if err := setCheckinNote(ctx, env.DB, id, n.step, n.body, nil, now); err != nil {
+			return fmt.Errorf("money: seed: %w", err)
+		}
+	}
+	if err := finishCheckin(ctx, env.DB, id, nil, now); err != nil {
+		return fmt.Errorf("money: seed: %w", err)
 	}
 	return nil
 }

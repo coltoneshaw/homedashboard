@@ -11,6 +11,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/money"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -114,5 +115,53 @@ func TestSeedGivesComingUpBillsAndAPayDay(t *testing.T) {
 	}
 	if _, kid := decodeRaw[wire.MoneyComing](t, apitest.Do(t, env.AsPerson(t, env.Person(t, "Fi").ID), http.MethodGet, "/api/v1/money/coming", nil)); kid.Items != nil {
 		t.Fatalf("a kid is sent coming up after a seed: %+v", kid)
+	}
+}
+
+// After a seed every table Money keeps has rows, and the pages a parent
+// opens answer with them: the accounts and their balances, the bills and pay
+// day coming up, the payees, what came in each month, and last month's
+// check-in with a note on each step.
+func TestSeedFillsEveryMoneyTableAndEveryReadAnswersWithRows(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	env.People(t)
+	today := dates.Of(apitest.Now.In(time.UTC))
+	senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
+	if err := new(money.Service).Seed(t.Context(), senv); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{
+		"money_categories", "money_income", "money_accounts", "money_payees", "money_transactions",
+		"money_scheduled", "money_checkins", "money_checkin_notes",
+	} {
+		n, err := store.QueryOne(t.Context(), env.DB, "count "+table, store.Value[int],
+			"SELECT count(*) FROM "+table)
+		if err != nil || n == 0 {
+			t.Errorf("%s after a seed: %d rows, %v", table, n, err)
+		}
+	}
+	parent := env.AsParent(t)
+	if _, accounts := decodeRaw[wire.MoneyAccounts](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/money/accounts", nil)); len(accounts.Accounts) < 4 {
+		t.Errorf("accounts after a seed: %+v", accounts)
+	}
+	if _, budget := readBudget(t, parent); len(budget.Categories) == 0 {
+		t.Errorf("budget after a seed: no categories")
+	}
+	if _, kinds := decodeRaw[wire.MoneyCategoryKinds](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/money/categories", nil)); len(kinds.Categories) == 0 {
+		t.Errorf("categories after a seed: none")
+	}
+	if _, coming := decodeRaw[wire.MoneyComing](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/money/coming", nil)); coming.Items == nil || len(*coming.Items) == 0 {
+		t.Errorf("coming up after a seed: none")
+	}
+	if _, review := decodeRaw[wire.MoneyReview](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/money/review", nil)); review.Unapproved == nil {
+		t.Errorf("review after a seed: not sent to a parent")
+	}
+	_, checkin := decodeRaw[wire.MoneyCheckin](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/money/checkin", nil))
+	if len(checkin.Last) != 4 || checkin.Finished {
+		t.Errorf("check-in after a seed: %+v", checkin)
+	}
+	if kid, _ := readKid(t, env.AsPerson(t, env.Person(t, "Fi").ID)); kid.Goal == nil {
+		t.Errorf("a kid's page after a seed has no goal")
 	}
 }
