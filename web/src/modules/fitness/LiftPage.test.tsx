@@ -6,6 +6,7 @@ import type {
   FitnessNext,
   FitnessSession,
   FitnessSessionInput,
+  FitnessSessionLiftInput,
   FitnessSessionSetInput,
 } from '@/lib/wire';
 import { fitnessSession, fitnessStrength, fitnessWorkoutDetail } from './fitnessFixtures';
@@ -46,6 +47,7 @@ function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: st
   const thrown: number[] = [];
   const added: string[] = [];
   const started: FitnessSessionInput[] = [];
+  const lifts: FitnessSessionLiftInput[] = [];
   renderModule(fitnessModule, {
     at: '/fitness/lift',
     api: {
@@ -100,13 +102,24 @@ function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: st
         isPlanned: false,
         regularId: Number(query.get('regularId')),
       }),
+      'GET /fitness/exercises': () => ({
+        exercises: [
+          { name: 'Squat', sets: 5, reps: 5, tenths: 2500 },
+          { name: 'Bench press', sets: 3, reps: 8, tenths: 1350 },
+          { name: 'Plank', sets: 3, seconds: 60, tenths: 0 },
+        ],
+      }),
+      'POST /fitness/sessions/{id}/lifts': ({ body }) => {
+        lifts.push(body);
+        return fitnessSession();
+      },
       'POST /fitness/sessions': ({ body }) => {
         started.push(body);
         return startRefused === undefined ? fitnessSession() : refuse(409, startRefused);
       },
     },
   });
-  return { sent, finished, thrown, added, started };
+  return { sent, finished, thrown, added, started, lifts };
 }
 
 describe('LiftPage', () => {
@@ -277,6 +290,32 @@ describe('LiftPage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Throw away' }));
     await waitFor(() => {
       expect(thrown).toEqual([7]);
+    });
+  });
+
+  it('fills a known exercise with its next weight and adds it', async () => {
+    const { lifts } = draw();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add exercise' }));
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Exercise' }), 'bench press');
+    await userEvent.tab();
+    expect(screen.getByRole('textbox', { name: /^Weight/ })).toHaveValue('135');
+    await userEvent.click(screen.getByRole('button', { name: 'Add exercise' }));
+    await waitFor(() => {
+      expect(lifts).toEqual([{ name: 'Bench press', sets: 3, reps: 8, tenths: 1350 }]);
+    });
+  });
+
+  it.each([
+    ['a timed known exercise', 'Plank', { name: 'Plank', sets: 3, seconds: 60, tenths: 0 }],
+    ['a new name', 'Lunge', { name: 'Lunge', sets: 3, reps: 5, tenths: 0 }],
+  ])('adds %s', async (_what, name, want) => {
+    const { lifts } = draw();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add exercise' }));
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Exercise' }), name);
+    await userEvent.tab();
+    await userEvent.click(screen.getByRole('button', { name: 'Add exercise' }));
+    await waitFor(() => {
+      expect(lifts).toEqual([want]);
     });
   });
 

@@ -31,6 +31,7 @@ import {
   useFinishSession,
   useFitnessSessions,
 } from './useFitnessSessions';
+import { SessionAddLift } from './SessionAddLift';
 import { useStrength } from './useStrength';
 
 const rounds: { value: Round; label: string }[] = [
@@ -142,6 +143,7 @@ function Session({ session, round }: { session: FitnessSession; round: Round }) 
       {session.lifts.map((lift) => (
         <LiftCard key={lift.name} session={session} lift={lift} round={round} />
       ))}
+      {round === 'workout' && <SessionAddLift session={session} />}
       <div className={pick(classes, 'foot')}>
         <Button
           kind="primary"
