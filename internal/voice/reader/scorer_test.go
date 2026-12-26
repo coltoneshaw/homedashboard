@@ -280,41 +280,12 @@ type run struct {
 // of the set, as score.py does: a row with no answer is not understood.
 func scoreRun(expectedPath, runPath string) (tally, []float64, error) {
 	var t tally
-	b, err := os.ReadFile(expectedPath)
+	rows, walls, err := scoreRows(expectedPath, runPath)
 	if err != nil {
-		return t, nil, fmt.Errorf("reader: %w", err)
+		return t, nil, err
 	}
-	var expected map[string]json.RawMessage
-	if err := json.Unmarshal(b, &expected); err != nil {
-		return t, nil, fmt.Errorf("reader: %s: %w", expectedPath, err)
-	}
-	b, err = os.ReadFile(runPath)
-	if err != nil {
-		return t, nil, fmt.Errorf("reader: %w", err)
-	}
-	runs := map[string]run{}
-	var walls []float64
-	for line := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
-		var r run
-		if err := json.Unmarshal([]byte(line), &r); err != nil {
-			return t, nil, fmt.Errorf("reader: %s: %w", runPath, err)
-		}
-		runs[r.ID] = r
-		walls = append(walls, r.Wall)
-	}
-	for id, raw := range expected {
-		alts, err := alternatives(raw)
-		if err != nil {
-			return t, nil, fmt.Errorf("reader: %s row %s: %w", expectedPath, id, err)
-		}
-		var p *proposal
-		if r, ok := runs[id]; ok && len(r.Proposal) > 0 && string(r.Proposal) != "null" {
-			p = &proposal{}
-			if err := json.Unmarshal(r.Proposal, p); err != nil {
-				return t, nil, fmt.Errorf("reader: %s row %s: %w", runPath, id, err)
-			}
-		}
-		switch score(alts, p) {
+	for _, v := range rows {
+		switch v {
 		case right:
 			t.right++
 		case notUnderstood:
@@ -324,4 +295,46 @@ func scoreRun(expectedPath, runPath string) (tally, []float64, error) {
 		}
 	}
 	return t, walls, nil
+}
+
+// scoreRows is each row's verdict, by row id, and every answer's time.
+func scoreRows(expectedPath, runPath string) (map[string]verdict, []float64, error) {
+	b, err := os.ReadFile(expectedPath)
+	if err != nil {
+		return nil, nil, fmt.Errorf("reader: %w", err)
+	}
+	var expected map[string]json.RawMessage
+	if err := json.Unmarshal(b, &expected); err != nil {
+		return nil, nil, fmt.Errorf("reader: %s: %w", expectedPath, err)
+	}
+	b, err = os.ReadFile(runPath)
+	if err != nil {
+		return nil, nil, fmt.Errorf("reader: %w", err)
+	}
+	runs := map[string]run{}
+	var walls []float64
+	for line := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
+		var r run
+		if err := json.Unmarshal([]byte(line), &r); err != nil {
+			return nil, nil, fmt.Errorf("reader: %s: %w", runPath, err)
+		}
+		runs[r.ID] = r
+		walls = append(walls, r.Wall)
+	}
+	rows := make(map[string]verdict, len(expected))
+	for id, raw := range expected {
+		alts, err := alternatives(raw)
+		if err != nil {
+			return nil, nil, fmt.Errorf("reader: %s row %s: %w", expectedPath, id, err)
+		}
+		var p *proposal
+		if r, ok := runs[id]; ok && len(r.Proposal) > 0 && string(r.Proposal) != "null" {
+			p = &proposal{}
+			if err := json.Unmarshal(r.Proposal, p); err != nil {
+				return nil, nil, fmt.Errorf("reader: %s row %s: %w", runPath, id, err)
+			}
+		}
+		rows[id] = score(alts, p)
+	}
+	return rows, walls, nil
 }

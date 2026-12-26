@@ -51,6 +51,14 @@ The runs are the measuring run's output, trimmed to `id`, `wall`, `parse_fail` a
 - `runs/set58.jsonl` from `A-58.jsonl`, sha256 `1c2e28cbfeff269a7bc225b7b12de0de2ee82095eb99062cf1b5572de3fd4765`
 - `runs/holdout3.jsonl` from `A-holdout3.jsonl`, sha256 `7da56414d15b54cc81ea6ea829c83dbfb0c0c680ff15bb7a0e169951eddce321`
 
+`scorer/` checks the scorer, not the reader. It holds the other setting's runs, trimmed the same way:
+
+- `scorer/S-58.jsonl` from `S-58.jsonl`, sha256 `232133f299a9bc76fb31a7631721b220a8cdff8fbe60c9682d1dcc66e6646b6c`
+- `scorer/S-holdout3.jsonl` from `S-holdout3.jsonl`, sha256 `e8b52166ac9040ebc6101024c56f39b9103c37e2d6d40a7ef5bfac2420cdd6a8`
+
+`scorer/verdicts.json` is what `score.py` said for each row of all four runs, by row id.
+`rows_test.go` scores each run in Go and holds every row to it.
+
 ## The sets are seen now
 
 holdout1, holdout2 and holdout3 were unseen when the reader was measured. They are in this
