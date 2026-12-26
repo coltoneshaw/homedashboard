@@ -133,4 +133,10 @@ describe('posters fill their room', () => {
     expect(plan.rows).toBe(1);
     expect(plan.posterHeight).toBeGreaterThanOrEqual(room.least);
   });
+
+  it('fits seven posters in a wall-sized tile as it does in a laptop one', () => {
+    // The wall's type is larger (caption 58, gap 11.5) but the least picture stays 96.
+    const plan = planPosters({ width: 560, height: 360, gap: 11.5, caption: 58, least: 96 }, 7);
+    expect(plan).toMatchObject({ shown: 7, hasMore: false });
+  });
 });

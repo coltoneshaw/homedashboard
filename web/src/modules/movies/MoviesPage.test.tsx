@@ -211,6 +211,13 @@ describe('the shelves in a short tile', () => {
     },
   );
 
+  it('says "1 film" for one film too many for the room', async () => {
+    posterLayout(600, 24);
+    renderModule(moviesModule, { at: '/movies', api: shelf(newFilms(1)) });
+    const list = await screen.findByRole('list', { name: 'New releases' });
+    expect(within(list).getByText('1 film')).toBeVisible();
+  });
+
   it('opens every film on the shelf from the line', async () => {
     posterLayout(600, 300);
     renderModule(moviesModule, { at: '/movies', api: shelves({ home: newFilms(30) }) });
