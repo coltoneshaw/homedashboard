@@ -26,6 +26,7 @@ import { JobRow } from '../parts/JobRow';
 import { PlaceBadge } from '../parts/PlaceBadge';
 import { ordinal } from '../parts/ordinal';
 import { changeWords } from './change';
+import { useLeanSummary } from './useLeanSummary';
 
 interface PersonJobsProperties {
   name: string;
@@ -114,12 +115,12 @@ function Glance({ person, onMore }: { person: ChorePerson; onMore?: () => void }
 /**
 The last four weeks and this one, for the 2x2 view.
 */
-function Summary({ person }: { person: ChorePerson }) {
+function Summary({ person, isLean }: { person: ChorePerson; isLean: boolean }) {
   const weeks = person.weeks ?? [];
   const stars = person.starsThisWeek;
   return (
     <Stack gap="xs">
-      {weeks.length > 0 ? (
+      {!isLean && weeks.length > 0 ? (
         <>
           <Text kind="label">Last four weeks</Text>
           <Group gap="md" align="flex-start" wrap="wrap">
@@ -212,6 +213,7 @@ function PersonJobs({
   const { cols, rows } = tileSpan(size);
   const isGlance = cols === 1;
   const navigate = useNavigate();
+  const { reference, isLean } = useLeanSummary(person.jobs.length);
   // "+N more" opens the person's own page, where every job is, when the reader may.
   const more = href
     ? {
@@ -227,9 +229,16 @@ function PersonJobs({
       {isGlance ? (
         <Glance person={person} {...more} />
       ) : (
-        <JobList name={name} person={person} rows={rows} onTick={onTick} {...more} />
+        <Box
+          ref={reference}
+          flex="1 1 0"
+          mih={0}
+          style={{ display: 'flex', flexDirection: 'column' }}
+        >
+          <JobList name={name} person={person} rows={rows} onTick={onTick} {...more} />
+        </Box>
       )}
-      {rows > 1 && cols > 1 ? <Summary person={person} /> : null}
+      {rows > 1 && cols > 1 ? <Summary person={person} isLean={isLean} /> : null}
     </Tile>
   );
 }
