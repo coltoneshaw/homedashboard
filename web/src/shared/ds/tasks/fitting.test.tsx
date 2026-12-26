@@ -2,6 +2,7 @@ import { act } from 'react';
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubResizeObservers } from '@/test/resizeObservers';
+import { flushMeasures } from '@/shared/ds/layout/measureQueue';
 import { renderUi } from '@/test/renderUi';
 import { PersonCard } from '../people/PersonCard';
 
@@ -121,6 +122,7 @@ describe('a person card whose rows grow after it settled', () => {
     act(() => {
       observers.sized();
     });
+    act(flushMeasures);
     expectRows(['Bins'], '+3 more');
   });
 });

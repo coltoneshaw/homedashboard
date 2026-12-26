@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { modules } from '@/app/modules';
 import { RegistryProvider, ServerlessContext } from '@/shared/board';
 import type { Module } from '@/shared/board';
-import { everyday, ThemedMantine } from '@/shared/ds';
+import { everyday, flushMeasures, ThemedMantine } from '@/shared/ds';
 
 /**
 Renders a component inside every provider the app has, with a fresh query
@@ -45,6 +45,8 @@ export function renderUi(
       </ThemedMantine>
     </QueryClientProvider>,
   );
+  // Tiles measure after the commit; a test reads the screen at once.
+  act(flushMeasures);
   return Object.assign(result, { client });
 }
 

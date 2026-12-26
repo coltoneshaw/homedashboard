@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
+import { measureInSteps } from './measureQueue';
 
 /**
 The least rows a list shows: where the tile grows to hold them, and where
@@ -38,31 +39,20 @@ function isGrowing(list: HTMLElement, room: number): boolean {
 }
 
 /**
-Whether the tile a list is in can grow to give it `asked` pixels: the tile,
-with the list that tall, fits the board's page (the room, inside its edge).
-Off a board there is no page to fit.
+What one list read for its floor, and what it decided.
 */
-function canHold(list: HTMLElement, asked: number, room: number): boolean {
-  const page = list.closest<HTMLElement>('[data-board]');
-  const tile = list.closest('[data-tile]');
-  if (!page || !tile) return true;
-  const style = getComputedStyle(page);
-  const inside = page.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom);
-  const rest = tile.getBoundingClientRect().height - room;
-  return rest + asked <= inside + 1;
-}
-
-/**
-How tall the "+N more" line is: a finger.
-*/
-function lineHeight(list: HTMLElement): number {
-  const probe = document.createElement('div');
-  probe.style.setProperty('height', 'var(--wall-touch)');
-  probe.style.setProperty('flex', 'none');
-  list.append(probe);
-  const height = probe.getBoundingClientRect().height;
-  probe.remove();
-  return height;
+interface Look {
+  holder: Element;
+  room: number;
+  before: number;
+  tops: number[];
+  top: number;
+  rowGap: number;
+  tile: number;
+  inside: number | null;
+  probe: HTMLElement;
+  finger: number;
+  isGrowthSeen: boolean;
 }
 
 /**
@@ -71,7 +61,9 @@ drawn, so it never shows fewer than its least: in a tile that grows, the
 tile grows to hold `least.growing`. Where something fixes the tile's height the floor
 is one row and its line, and none when the room cannot hold them: then the
 list shows no row and the layout report says so. Set on the two boxes the
-list owns, after each draw.
+list owns, after each draw. Every list drawn in one commit is measured
+together (`measureInSteps`), so the page is laid out a few times, not once
+for each list.
 */
 export function useFloor(
   reference: RefObject<HTMLElement | null>,
@@ -84,36 +76,102 @@ export function useFloor(
     const box = reference.current;
     const list = box?.parentElement;
     if (!box || !list) return;
-    if (isAllDrawn) {
-      box.style.removeProperty('min-height');
-      list.style.removeProperty('min-height');
-      const room = list.getBoundingClientRect().height;
-      const canGrow = isGrowing(list, room);
-      const drawn = [...box.children];
-      const top = box.getBoundingClientRect().top;
-      const last = drawn.slice(0, canGrow ? least.growing : least.fixed).at(-1);
-      const rows = last ? last.getBoundingClientRect().bottom - top : 0;
-      // Cards side by side: a row of the floor can hold more than one.
-      const within = drawn.filter((row) => row.getBoundingClientRect().bottom - top <= rows + 1);
-      // Room for the line is kept whenever the floor cannot hold every row,
-      // so the line never has to take a row back.
-      const line =
-        within.length < drawn.length ? pixels(getComputedStyle(list).rowGap) + lineHeight(list) : 0;
-      // A growing tile on a fitted board (data-grows) takes more rows for
-      // what it holds: the floor is what it asks for, so it is kept, where
-      // the tile can grow to hold it (no tile is taller than a page).
-      const isAsked = list.closest('[data-grows]') !== null && canHold(list, rows + line, room);
-      const isRoomy = canGrow || isAsked || rows + line <= room + 1;
-      floor.current = isRoomy ? { signature, rows, line } : { signature, rows: 0, line: 0 };
+    const apply = () => {
+      const { rows, line } =
+        floor.current.signature === signature ? floor.current : { rows: 0, line: 0 };
+      if (rows > 0) {
+        box.style.setProperty('min-height', `${String(rows)}px`);
+        list.style.setProperty('min-height', `${String(rows + line)}px`);
+      } else {
+        box.style.removeProperty('min-height');
+        list.style.removeProperty('min-height');
+      }
+    };
+    if (!isAllDrawn) {
+      apply();
+      return;
     }
-    const { rows, line } =
-      floor.current.signature === signature ? floor.current : { rows: 0, line: 0 };
-    if (rows > 0) {
-      box.style.setProperty('min-height', `${String(rows)}px`);
-      list.style.setProperty('min-height', `${String(rows + line)}px`);
-    } else {
-      box.style.removeProperty('min-height');
-      list.style.removeProperty('min-height');
-    }
+    let isStopped = false;
+    const isLive = () => !isStopped && box.isConnected && list.isConnected;
+    let look: Look | undefined;
+    measureInSteps(
+      // Write: the floors come off, so the rows are read as they are.
+      () => {
+        if (!isLive()) return;
+        box.style.removeProperty('min-height');
+        list.style.removeProperty('min-height');
+      },
+      // Read what is needed before anything is tried.
+      () => {
+        if (!isLive()) return;
+        const holder = list.closest('[data-tile]') ?? list.parentElement ?? list;
+        const page = list.closest<HTMLElement>('[data-board]');
+        const tile = list.closest('[data-tile]');
+        const room = list.getBoundingClientRect().height;
+        const style = page ? getComputedStyle(page) : null;
+        look = {
+          holder,
+          room,
+          before: holder.getBoundingClientRect().height,
+          tops: [...box.children].map((row) => row.getBoundingClientRect().bottom),
+          top: box.getBoundingClientRect().top,
+          rowGap: pixels(getComputedStyle(list).rowGap),
+          tile: tile ? tile.getBoundingClientRect().height : 0,
+          inside:
+            page && tile && style
+              ? page.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom)
+              : null,
+          probe: document.createElement('div'),
+          finger: 0,
+          isGrowthSeen: false,
+        };
+      },
+      // Write: ask for far more room, and put a finger-high probe in.
+      () => {
+        if (!look) return;
+        look.probe.style.setProperty('height', 'var(--wall-touch)');
+        look.probe.style.setProperty('flex', 'none');
+        list.style.setProperty('min-height', `${String(look.room + TRY)}px`);
+        list.append(look.probe);
+      },
+      // Read what the asking did.
+      () => {
+        if (!look) return;
+        look.finger = look.probe.getBoundingClientRect().height;
+        look.isGrowthSeen = look.holder.getBoundingClientRect().height - look.before >= TRY - 1;
+      },
+      // Write: put it back.
+      () => {
+        if (!look) return;
+        list.style.removeProperty('min-height');
+        look.probe.remove();
+      },
+      // A tile that grew may have been stretched by a neighbor asking in the
+      // same row, so those are asked again, one by one. Then the floors are set.
+      () => {
+        if (!look) return;
+        const { room, tops, top, rowGap, tile, inside } = look;
+        const canGrow = look.isGrowthSeen && isGrowing(list, room);
+        const last = tops.slice(0, canGrow ? least.growing : least.fixed).at(-1);
+        const rows = last === undefined ? 0 : last - top;
+        // Cards side by side: a row of the floor can hold more than one.
+        const within = tops.filter((bottom) => bottom - top <= rows + 1);
+        // Room for the line is kept whenever the floor cannot hold every row,
+        // so the line never has to take a row back.
+        const line = within.length < tops.length ? rowGap + look.finger : 0;
+        // A growing tile on a fitted board (data-grows) takes more rows for
+        // what it holds: the floor is what it asks for, so it is kept, where
+        // the tile can grow to hold it (no tile is taller than a page).
+        const isAsked =
+          list.closest('[data-grows]') !== null &&
+          (inside === null || tile - room + (rows + line) <= inside + 1);
+        const isRoomy = canGrow || isAsked || rows + line <= room + 1;
+        floor.current = isRoomy ? { signature, rows, line } : { signature, rows: 0, line: 0 };
+        apply();
+      },
+    );
+    return () => {
+      isStopped = true;
+    };
   }, [reference, isAllDrawn, signature, least.growing, least.fixed]);
 }
