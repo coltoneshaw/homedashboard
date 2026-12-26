@@ -80,6 +80,18 @@ describe('posters fill their room', () => {
   );
 
   it.each([
+    { name: 'a full row', width: 600, height: 300, count: 4, isSpread: true },
+    { name: 'a few posters in a wide room', width: 1800, height: 200, count: 3, isSpread: false },
+    { name: 'posters left out', width: 600, height: 300, count: 30, isSpread: true },
+    { name: 'one column', width: 100, height: 300, count: 3, isSpread: true },
+  ])(
+    'the columns spread to both edges in $name: $isSpread',
+    ({ width, height, count, isSpread }) => {
+      expect(planPosters({ ...room, width, height }, count).isSpread).toBe(isSpread);
+    },
+  );
+
+  it.each([
     { name: 'shorter than the least picture', height: 60 + 95 },
     { name: 'the height of the line', height: 24 },
   ])('a room $name shows the count alone', ({ height }) => {
