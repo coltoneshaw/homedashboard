@@ -1,0 +1,53 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { useChange } from '@/lib/useChange';
+import type { FitnessSessionSetInput } from '@/lib/wire';
+import { fitnessKeys } from './useFitnessWeek';
+
+/**
+The lifts in progress the reader may see, one for each parent at most.
+*/
+export function useFitnessSessions() {
+  return useQuery({
+    queryKey: fitnessKeys.sub('sessions'),
+    queryFn: () => api('GET /fitness/sessions'),
+  });
+}
+
+/**
+One set of a lift in progress, replaced whole.
+*/
+export function useChangeSessionSet() {
+  return useChange(
+    'PATCH /fitness/sessions/{id}/sets/{n}',
+    ({ id, n, set }: { id: number; n: number; set: FitnessSessionSetInput }) => ({
+      path: { id, n },
+      body: set,
+    }),
+  );
+}
+
+/**
+Saves a lift in progress as a workout.
+*/
+export function useFinishSession() {
+  return useChange('POST /fitness/sessions/{id}/finish', (id: number) => ({ path: { id } }));
+}
+
+/**
+Throws a lift in progress away.
+*/
+export function useDropSession() {
+  return useChange('DELETE /fitness/sessions/{id}', (id: number) => ({ path: { id } }));
+}
+
+/**
+The plates on each side of the bar for a weight, heaviest first.
+*/
+export function useFitnessPlates(tenths: number) {
+  return useQuery({
+    queryKey: fitnessKeys.sub('plates', { tenths }),
+    queryFn: () => api('GET /fitness/plates', { query: { tenths } }),
+    placeholderData: keepPreviousData,
+  });
+}

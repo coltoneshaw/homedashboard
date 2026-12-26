@@ -701,7 +701,8 @@
       "name": "Fitness",
       "dock": "/fitness",
       "pages": [
-        "/fitness"
+        "/fitness",
+        "/fitness/lift"
       ],
       "widgets": [
         {

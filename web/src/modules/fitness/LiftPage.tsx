@@ -1,0 +1,241 @@
+import { Container, Stack } from '@mantine/core';
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import type { FitnessSession, FitnessSessionLift } from '@/lib/wire';
+import { Page, useFamily } from '@/shared/board';
+import {
+  Badge,
+  Button,
+  Callout,
+  ConfirmDialog,
+  ListRow,
+  pick,
+  Panel,
+  PersonAvatar,
+  PressRow,
+  Text,
+  ViewSwitcher,
+} from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
+import { useWeightUnit } from './fitnessSettings';
+import { clockOfSeconds, tenthsText } from './fitnessWords';
+import { LiftWeight } from './LiftWeight';
+import classes from './LiftPage.module.css';
+import { nextSet, nextText, roundText, setLabel, setsOf, tapped, type Round } from './sessionWords';
+import {
+  useChangeSessionSet,
+  useDropSession,
+  useFinishSession,
+  useFitnessSessions,
+} from './useFitnessSessions';
+import { useStrength } from './useStrength';
+
+const rounds: { value: Round; label: string }[] = [
+  { value: 'workout', label: 'Workout' },
+  { value: 'warmup', label: 'Warmup' },
+];
+
+/**
+A lift in progress, set by set: tap a set when it is done, tap again for a rep
+fewer, then Finish saves it as a workout. Parents only.
+*/
+export function LiftPage() {
+  const sessions = useFitnessSessions();
+  const [search, setSearch] = useSearchParams();
+  const { people } = useFamily();
+  const [round, setRound] = useState<Round>('workout');
+  const [isDropping, setIsDropping] = useState(false);
+  const navigate = useNavigate();
+  const drop = useDropSession();
+  const list = sessions.data?.sessions ?? [];
+  const wanted = search.get('person');
+  const session = list.find((each) => String(each.personId) === wanted) ?? list[0];
+  const person = people.find((each) => each.id === session?.personId);
+  const others = list.length > 1 ? list : [];
+  return (
+    <Page
+      title="Lift"
+      parent="/fitness"
+      {...(person && {
+        lead: <PersonAvatar name={person.name} color={person.color} size="lg" />,
+      })}
+      {...(others.length > 0 &&
+        session && {
+          controls: (
+            <ViewSwitcher
+              label="Whose lift"
+              options={others.map((each) => ({
+                value: String(each.personId),
+                label: people.find((p) => p.id === each.personId)?.name ?? each.title,
+              }))}
+              value={String(session.personId)}
+              onChange={(id) => {
+                setSearch({ person: id });
+              }}
+            />
+          ),
+        })}
+      {...(session && {
+        actions: (
+          <Button
+            kind="bare"
+            onClick={() => {
+              setIsDropping(true);
+            }}
+          >
+            Throw away
+          </Button>
+        ),
+      })}
+    >
+      <QueryState query={sessions} errorTitle="Could not load the lift">
+        {() =>
+          session ? (
+            <Container size="xs" px={0} w="100%">
+              <Stack gap="md">
+                <ViewSwitcher label="Sets" options={rounds} value={round} onChange={setRound} />
+                <Session key={session.id} session={session} round={round} />
+              </Stack>
+            </Container>
+          ) : (
+            <Callout kind="info" title="No lift started" />
+          )
+        }
+      </QueryState>
+      {session && (
+        <ConfirmDialog
+          opened={isDropping}
+          title="Throw this lift away?"
+          confirmLabel="Throw away"
+          kind="danger"
+          onConfirm={() => {
+            drop.mutate(session.id, {
+              onSuccess: () => {
+                void navigate('/fitness');
+              },
+            });
+          }}
+          onClose={() => {
+            setIsDropping(false);
+          }}
+        >
+          The sets are not kept.
+        </ConfirmDialog>
+      )}
+    </Page>
+  );
+}
+
+function Session({ session, round }: { session: FitnessSession; round: Round }) {
+  const navigate = useNavigate();
+  const finish = useFinishSession();
+  const isAnyDone = session.lifts.some((lift) => lift.sets.some((set) => set.done));
+  return (
+    <>
+      {session.lifts.map((lift) => (
+        <LiftCard key={lift.name} session={session} lift={lift} round={round} />
+      ))}
+      <div className={pick(classes, 'foot')}>
+        <Button
+          kind="primary"
+          size="lg"
+          fullWidth
+          disabled={!isAnyDone}
+          loading={finish.isPending}
+          onClick={() => {
+            finish.mutate(session.id, {
+              onSuccess: () => {
+                void navigate('/fitness');
+              },
+            });
+          }}
+        >
+          Finish
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function LiftCard({
+  session,
+  lift,
+  round,
+}: {
+  session: FitnessSession;
+  lift: FitnessSessionLift;
+  round: Round;
+}) {
+  const unit = useWeightUnit();
+  const strength = useStrength().data?.lifts.find(
+    (each) => each.personId === session.personId && each.lift === lift.name,
+  );
+  const change = useChangeSessionSet();
+  const [open, setOpen] = useState<number>();
+  const sets = setsOf(lift, round);
+  if (sets.length === 0) return null;
+  const next = nextSet(sets);
+  const line = nextText(sets, unit);
+  const shown = sets.find((set) => set.n === open);
+  const shownAt = shown ? sets.indexOf(shown) + 1 : 0;
+  return (
+    <Panel kind="surface" p="md">
+      <Stack gap="md">
+        <ListRow
+          name={lift.name}
+          {...(line && { secondLine: line })}
+          value={<Badge tone="plain">{roundText(sets)}</Badge>}
+        />
+        <div className={pick(classes, 'sets')}>
+          {sets.map((set, index) => (
+            <div key={set.n} className={pick(classes, 'set')}>
+              <PressRow
+                className={pick(classes, 'circle')}
+                data-state={set.done ? 'done' : 'open'}
+                data-next={set === next ? '' : undefined}
+                aria-label={setLabel(set, index + 1, unit)}
+                aria-pressed={set.done}
+                onClick={() => {
+                  change.mutate({ id: session.id, n: set.n, set: tapped(set, sets) });
+                }}
+              >
+                {set.seconds ? '✓' : String(set.reps ?? 0)}
+              </PressRow>
+              {set.tenths > 0 ? (
+                <PressRow
+                  className={pick(classes, 'weight')}
+                  aria-label={`Plates for set ${String(index + 1)}`}
+                  onClick={() => {
+                    setOpen(set.n);
+                  }}
+                >
+                  <Text size="sm" tone="quiet">
+                    {tenthsText(set.tenths)}
+                  </Text>
+                </PressRow>
+              ) : (
+                <Text size="sm" tone="quiet">
+                  Body
+                </Text>
+              )}
+            </div>
+          ))}
+        </div>
+      </Stack>
+      {shown && (
+        <LiftWeight
+          onClose={() => {
+            setOpen(undefined);
+          }}
+          title={`${lift.name} · set ${String(shownAt)}`}
+          reps={shown.seconds ? clockOfSeconds(shown.seconds) : `${String(shown.reps ?? 0)} reps`}
+          sessionId={session.id}
+          set={shown}
+          unit={strength?.unit ?? unit}
+          {...(strength && { stepTenths: strength.stepTenths })}
+          recent={strength?.recent ?? []}
+        />
+      )}
+    </Panel>
+  );
+}

@@ -27,3 +27,10 @@ The film sheet's subject is a server film id when it is all digits.
 export function serverFilmId(subject: string | undefined): number | undefined {
   return subject !== undefined && /^\d+$/.test(subject) ? Number(subject) : undefined;
 }
+
+/**
+A requester's name as Seerr sends it, with its first letter capitalized.
+*/
+export function requesterName(name: string): string {
+  return name.replace(/^./, (c) => c.toUpperCase());
+}

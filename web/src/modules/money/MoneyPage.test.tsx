@@ -8,6 +8,7 @@ import { board, moneyBudget, moneyCategory, moneyGroup, session } from '@/test/w
 import { moneyModule } from './module';
 import { MoneyPage } from './MoneyPage';
 import { moneyDefaults as defaults } from './moneyDefaults';
+import { BudgetTile } from './LimitsTile';
 import { YearSoFarTile } from './MoneyTiles';
 
 const currency = /[$£€¥₹¢]|\b(?:dollars?|cents?|usd|cad)\b/i;
@@ -126,6 +127,13 @@ describe('MoneyPage', () => {
     open(moneyBudget({ categories: [] }));
     expect(await screen.findByText('No budget to show')).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Budget by category' })).toBeNull();
+  });
+
+  it('says only that there is no budget on the smallest size', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget({ categories: [] }) });
+    renderUi(<BudgetTile size="1x1" settings={{}} />, { route: '/money' });
+    expect(await screen.findByText('No budget to show')).toBeVisible();
+    expect(screen.queryByText(/Visibility/)).toBeNull();
   });
 
   it('shows the year of the limit its tile follows, a mark a month', async () => {

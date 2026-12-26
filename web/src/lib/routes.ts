@@ -266,6 +266,7 @@ export interface Routes {
   'POST /fitness/sessions': { body: FitnessSessionInput; response: FitnessSession };
   'DELETE /fitness/sessions/{id}': { path: { id: number }; response: void };
   'POST /fitness/sessions/{id}/finish': { path: { id: number }; response: FitnessWorkoutDetail };
+  'POST /fitness/sessions/{id}/lifts/{name}/sets': { path: { id: number; name: string }; response: FitnessSession };
   'PATCH /fitness/sessions/{id}/sets/{n}': { path: { id: number; n: number }; body: FitnessSessionSetInput; response: FitnessSession };
   'GET /fitness/strength': { query?: { personId?: number }; response: FitnessStrengthList };
   'GET /fitness/week': { query?: { day?: string }; response: FitnessWeek };
@@ -503,6 +504,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /fitness/sessions': ['fitness'],
   'DELETE /fitness/sessions/{id}': ['fitness'],
   'POST /fitness/sessions/{id}/finish': ['fitness'],
+  'POST /fitness/sessions/{id}/lifts/{name}/sets': ['fitness'],
   'PATCH /fitness/sessions/{id}/sets/{n}': ['fitness'],
   'POST /fitness/workouts': ['fitness'],
   'DELETE /fitness/workouts/{id}': ['fitness'],

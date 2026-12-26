@@ -24,11 +24,7 @@ describe('StepList', () => {
     expect(screen.getByText('by Sat, Dec 20')).toBeVisible();
     expect(screen.getByText('Send the invites')).toBeVisible();
     expect(screen.queryByText('Order the cake')).not.toBeInTheDocument();
-    expect(
-      screen.getByText(
-        (_, element) => element?.tagName === 'P' && element.textContent === 'and 2 more',
-      ),
-    ).toBeVisible();
+    expect(screen.getByText('+2 more')).toBeVisible();
   });
 
   it('says nothing about more when everything fits', () => {
@@ -37,13 +33,13 @@ describe('StepList', () => {
     expect(screen.queryByText(/more/)).not.toBeInTheDocument();
   });
 
-  it('hides the count of more steps when numbers are hidden', () => {
+  it('keeps the count of more steps when numbers are hidden', () => {
     renderUi(
       <NumbersHiddenContext value={true}>
         <StepList steps={steps} label="Plan Fi's party" limit={1} />
       </NumbersHiddenContext>,
     );
-    expect(screen.getByRole('img', { name: 'Hidden' })).toBeVisible();
-    expect(screen.queryByText(/and 3 more/)).not.toBeInTheDocument();
+    expect(screen.getByText('+3 more')).toBeVisible();
+    expect(screen.queryByRole('img', { name: 'Hidden' })).not.toBeInTheDocument();
   });
 });

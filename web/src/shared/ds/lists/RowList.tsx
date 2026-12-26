@@ -1,7 +1,7 @@
 import { Stack } from '@mantine/core';
 import { Children } from 'react';
 import type { ReactNode } from 'react';
-import { Text } from '../base/Text';
+import { MoreLine } from '../layout/MoreLine';
 import { pick } from '../internal/pick';
 import classes from './RowList.module.css';
 
@@ -12,7 +12,7 @@ interface RowListProperties {
   label: string;
   /**
   How many rows there are in all, when only some are drawn. The rest
-  become "And N more".
+  become "+N more" (MoreLine).
   */
   total?: number;
   /**
@@ -30,7 +30,7 @@ interface RowListProperties {
 }
 
 /**
-The list in a list tile, and "And N more" under it when rows were left out.
+The list in a list tile, and "+N more" under it when rows were left out.
 Pass the rows that fit (see rowsForSize) and the full count as `total`.
 */
 export function RowList({
@@ -53,9 +53,7 @@ export function RowList({
       >
         {children}
       </Stack>
-      {hidden > 0 ? (
-        <Text size="sm" tone="quiet" truncate="end" flex="none">{`And ${hidden} more`}</Text>
-      ) : null}
+      {hidden > 0 ? <MoreLine count={hidden} /> : null}
     </>
   );
 }

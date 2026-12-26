@@ -109,7 +109,12 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
       query={budget}
       isEmpty={(data) => byAttention(data.categories).length === 0}
       emptyTitle="No budget to show"
-      emptyDetail="A parent connects the budget in Admin, and says who sees each part of it under Visibility."
+      {...(cols === 1 && rows === 1
+        ? {}
+        : {
+            emptyDetail:
+              'A parent connects the budget in Admin, and says who sees each part of it under Visibility.',
+          })}
       info="On each bar the dark mark is today. A bar turns coral as it nears its limit, and strongest when over."
     >
       {(data) => {

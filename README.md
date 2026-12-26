@@ -481,7 +481,7 @@ The menus move between versions: check yours for the exact place.
 
 **Public certificates.** An email address in `HTTPS_TLS` asks Let's Encrypt instead (path c). That needs a public name pointing at the host and ports 80 and 443 forwarded from the internet, which opens the dashboard to it; no device needs a root then. Only take it on purpose. HSTS stays off: a device that does not trust the root yet would have no way in. A household on path c may add it in the Caddyfile.
 
-**Ports.** 443 and 80 are published on every address of the host, so the whole home network can reach them. Never forward them on the router unless you take path c on purpose. To publish on one address only, name it: `HTTPS_PORT=192.168.x.y:443` and `HTTPS_HTTP_PORT=192.168.x.y:80`. With a port other than 443, `HTTPS_SITE` and `PUBLIC_URL` name it (`dashboard.home.arpa:8443`).
+**Ports.** 443 and 80 are published on every address of the host, so the whole home network can reach them. Never forward them on the router unless you take path c on purpose. To publish on one address only, name it: `HTTPS_PORT=192.168.x.y:443` and `HTTPS_HTTP_PORT=192.168.x.y:80`. With a port other than 443 (`HTTPS_PORT=8443`), `PUBLIC_URL` names it (`https://dashboard.home.arpa:8443`) and port 80 redirects to it; `HTTPS_SITE` stays the name alone.
 
 **Screens across the switch.** Keep the same host name and the screens stay enrolled: a browser sends a cookie to the same name over http and https. Move to a new name and every screen enrolls again. With the app on loopback (`APP_PORT=127.0.0.1:8080`) the old `http://` address stops answering, so every screen is moved to the `https://` address. (Browsers may one day keep http and https cookies apart; if so, every screen enrolls again once.)
 

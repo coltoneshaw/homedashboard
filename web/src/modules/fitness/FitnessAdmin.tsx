@@ -1,6 +1,7 @@
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
-import { Form, Text } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
+import { Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { barLeast, barMost, useFitnessSettings, useSaveFitnessSettings } from './fitnessSettings';
 import type { FitnessSettings } from './fitnessSettings';
@@ -41,10 +42,10 @@ function FitnessForm({ saved }: { saved: FitnessSettings }) {
   const [draft, setDraft] = useState(() => draftOf(saved));
   return (
     <Stack gap="xs">
-      <Text tone="quiet">
-        Every weight is kept in this unit. Changing it converts nothing. An empty bar is 45 lb or 20
-        kg.
-      </Text>
+      <SectionHeader
+        title="Fitness"
+        about="Every weight is kept in this unit. Changing it converts nothing. An empty bar is 45 lb or 20 kg."
+      />
       <Form
         fields={fields}
         value={draft}

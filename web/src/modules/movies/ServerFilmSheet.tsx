@@ -8,7 +8,7 @@ import { AskButton } from './AskButton';
 import { FilmPoster } from './FilmPoster';
 import { TmdbCredit } from './TmdbCredit';
 import { useFilm } from './useFilm';
-import { ageWords, runtimeWords } from './filmWords';
+import { ageWords, requesterName, runtimeWords } from './filmWords';
 
 /**
 The words for where a film stands.
@@ -39,7 +39,8 @@ export function ServerFilmSheet({ id, onClose }: { id: number; onClose: () => vo
 function FilmBody({ film }: { film: FilmDetail }) {
   const { people } = useFamily();
   const asker = film.askedBy === undefined ? undefined : people.find((p) => p.id === film.askedBy);
-  const askedBy = asker?.name ?? film.askedByName;
+  const askedBy =
+    asker?.name ?? (film.askedByName === undefined ? undefined : requesterName(film.askedByName));
   const year = film.releaseDate?.slice(0, 4);
   return (
     <Flex direction="row" gap={{ base: 'md', sm: 'xl' }} align="flex-start">
@@ -48,7 +49,7 @@ function FilmBody({ film }: { film: FilmDetail }) {
         flex={{ base: '0 0 40%', sm: '0 0 30%' }}
         maw="calc(var(--mantine-spacing-xl) * 12)"
       >
-        <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
+        <FilmPoster id={film.id} title={film.title} version={film.posterVersion} isLabeled />
         {film.posterVersion ? <TmdbCredit /> : null}
       </Stack>
       <Stack gap="lg" flex={1} miw={0} maw="calc(var(--mantine-spacing-xl) * 28)">

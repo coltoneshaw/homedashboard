@@ -7,7 +7,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { AnswerButtons } from './AnswerButtons';
 import { FilmPoster } from './FilmPoster';
 import { stateWord } from './filmState';
-import { ageWords } from './filmWords';
+import { ageWords, requesterName } from './filmWords';
 import { useQueue, useShelf } from './useShelf';
 
 const FILM = 'movies.film';
@@ -32,7 +32,7 @@ export function ShelfFilm({ film }: { film: Film }) {
       <FitCard
         picture={
           <FitPoster>
-            <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
+            <FilmPoster id={film.id} title={film.title} version={film.posterVersion} isLabeled />
           </FitPoster>
         }
       >
@@ -140,7 +140,8 @@ export function QueueRow({ film }: { film: Film }) {
   const { people } = useFamily();
   const { open } = useOpenSheet();
   const asker = film.askedBy === undefined ? undefined : people.find((p) => p.id === film.askedBy);
-  const askedBy = asker?.name ?? film.askedByName;
+  const askedBy =
+    asker?.name ?? (film.askedByName === undefined ? undefined : requesterName(film.askedByName));
   return (
     <Stack gap="xs">
       <UnstyledButton

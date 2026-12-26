@@ -4,10 +4,14 @@ import type { ReactNode } from 'react';
 /**
 What belongs at the top of every wall screen whatever the screen is: the
 shell gives it to WallScreen once, and whichever header the screen uses
-draws it. `status` stays in the row at every width (the sound pill, PIN and lock); `tools`
+draws it. `says` never folds (the bell, an old page). `status` (PIN and lock)
+folds under More with the page's actions; `spare` (the sound pill) goes there
+last, when even alone it would leave the title less than its room. `tools`
 are the controls, which fold under More when the row is narrow.
 */
 export interface ShellHeader {
+  says?: ReactNode;
+  spare?: ReactNode;
   status?: ReactNode;
   tools?: ReactNode;
 }

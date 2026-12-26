@@ -72,6 +72,34 @@ describe('a list in a tile that cannot grow', () => {
   );
 });
 
+describe('a list in a tile on a board drawn at a scale', () => {
+  // Layout says 80 tall; the board is drawn at a scale, so rows and box are measured in drawn pixels.
+  it.each([{ scale: 1 }, { scale: 1.05 }, { scale: 0.8 }])(
+    'at $scale the same two rows show',
+    ({ scale }) => {
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(80);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(80);
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        // The list is the one box with the rows inside it.
+        if (this.childElementCount > 1)
+          return { top: 0, bottom: 80 * scale, height: 80 * scale } as DOMRect;
+        const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : 0;
+        return { top: 0, bottom: (place + 1) * row * scale, height: row * scale } as DOMRect;
+      });
+      const names = ['Milk', 'Eggs', 'Rice', 'Beans'];
+      renderUi(
+        <GroceryList
+          items={names.map((item) => ({ id: item, name: item, isGot: false }))}
+          onToggle={() => undefined}
+        />,
+      );
+      expect(names.filter((item) => screen.queryByText(item) !== null)).toHaveLength(2);
+    },
+  );
+});
+
 describe('Dinner tonight in a short tile', () => {
   // Extras are 40 tall each: the sides, then the facts. None is cut.
   it.each([

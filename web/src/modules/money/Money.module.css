@@ -125,7 +125,7 @@ the height, so five or six weeks fit at any width and never spill.
    columns every row of the tile shares, right-aligned. */
 .ranked {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 9fr) calc(var(--mantine-spacing-xs) * 11) calc(
+  grid-template-columns: minmax(0, 11fr) minmax(0, 8fr) calc(var(--mantine-spacing-xs) * 11) calc(
       var(--mantine-spacing-xs) * 16
     );
   align-items: center;
@@ -133,7 +133,7 @@ the height, so five or six weeks fit at any width and never spill.
 }
 
 .ranked[data-no-amount] {
-  grid-template-columns: minmax(0, 7fr) minmax(0, 9fr) calc(var(--mantine-spacing-xs) * 11);
+  grid-template-columns: minmax(0, 11fr) minmax(0, 8fr) calc(var(--mantine-spacing-xs) * 11);
 }
 
 /*

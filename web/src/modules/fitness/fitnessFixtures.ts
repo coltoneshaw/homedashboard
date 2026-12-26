@@ -1,6 +1,9 @@
 import type {
   FitnessDay,
   FitnessPerson,
+  FitnessSession,
+  FitnessSessionLift,
+  FitnessSessionSet,
   FitnessStrength,
   FitnessWeek,
   FitnessWorkout,
@@ -128,6 +131,44 @@ export function fitnessStrength(overrides: Partial<FitnessStrength> = {}): Fitne
     equipment: 'barbell',
     barTenth: 450,
     platesPerSideHundredths: [4500, 4500, 1000, 250],
+    ...overrides,
+  };
+}
+
+export function fitnessSessionSet(overrides: Partial<FitnessSessionSet> = {}): FitnessSessionSet {
+  return { n: 1, reps: 5, tenths: 2400, done: false, isWarmup: false, ...overrides };
+}
+
+/**
+Alex's squat in progress: one warmup, then five work sets at 240 with two done.
+*/
+export function fitnessSession(overrides: Partial<FitnessSession> = {}): FitnessSession {
+  return {
+    id: 7,
+    personId: 1,
+    title: 'Workout A',
+    startedAt: '2026-12-16T07:00:00-06:00',
+    lifts: [fitnessSessionLift()],
+    ...overrides,
+  };
+}
+
+/**
+A squat: one warmup at 45, then five work sets at 240 with two done.
+*/
+export function fitnessSessionLift(
+  overrides: Partial<FitnessSessionLift> = {},
+): FitnessSessionLift {
+  return {
+    name: 'Squat',
+    sets: [
+      fitnessSessionSet({ n: 1, tenths: 450, isWarmup: true, done: true }),
+      fitnessSessionSet({ n: 2, done: true }),
+      fitnessSessionSet({ n: 3, done: true, reps: 4 }),
+      fitnessSessionSet({ n: 4 }),
+      fitnessSessionSet({ n: 5 }),
+      fitnessSessionSet({ n: 6 }),
+    ],
     ...overrides,
   };
 }

@@ -1,6 +1,6 @@
 import { Box } from '@mantine/core';
 import { IconCheck } from '@tabler/icons-react';
-import { Figure } from '../base/Figure';
+import { MoreLine } from '../layout/MoreLine';
 import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
@@ -32,7 +32,7 @@ interface StepListProperties {
   */
   label: string;
   /**
-  How many steps that are not done to draw; the rest are counted as "and N
+  How many steps that are not done to draw; the rest are counted as "+N
   more". Every finished step is always drawn.
   */
   limit?: number;
@@ -74,11 +74,7 @@ export function StepList({ steps, label, limit = 5 }: StepListProperties) {
           </Box>
         ))}
       </Box>
-      {more > 0 ? (
-        <Text size="sm" tone="quiet">
-          and <Figure value={String(more)} /> more
-        </Text>
-      ) : null}
+      {more > 0 ? <MoreLine count={more} /> : null}
     </Box>
   );
 }

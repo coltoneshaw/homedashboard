@@ -25,7 +25,7 @@ func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 		t.Fatalf("made boards: %+v", list.Boards)
 	}
 
-	all := []string{"plan", "week", "tonight", "grabs", "budget"}
+	all := []string{"today.plan", "calendar.week", "meals.tonight", "chores.grabs", "money.budget"}
 	got := readBoard(t, parent, key)
 	if !got.IsArranged || !slices.Equal(boardIDs(got), all) {
 		t.Fatalf("a parent is sent %v (arranged %v), want %v", boardIDs(got), got.IsArranged, all)
@@ -35,6 +35,9 @@ func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 	}
 	area := 0
 	for _, it := range got.Items {
+		if it.ID != it.Widget {
+			t.Errorf("tile %q is of widget %q: a widget placed once is named by its id, or the screen leaves it off", it.ID, it.Widget)
+		}
 		area += int(it.Size[0]-'0') * int(it.Size[2]-'0')
 	}
 	if area <= 18 {
@@ -42,7 +45,7 @@ func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 	}
 
 	for name, c := range map[string]*apitest.Client{"a kid": ts.AsPerson(t, ts.Person(t, "Fi").ID), "the wall": ts.AsDevice(t)} {
-		want := []string{"plan", "week", "tonight", "grabs"}
+		want := []string{"today.plan", "calendar.week", "meals.tonight", "chores.grabs"}
 		if g := readBoard(t, c, key); !g.IsArranged || !slices.Equal(boardIDs(g), want) {
 			t.Errorf("%s is sent %v, want %v", name, boardIDs(g), want)
 		}

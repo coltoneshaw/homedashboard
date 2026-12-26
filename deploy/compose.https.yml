@@ -34,6 +34,8 @@ services:
     environment:
       HTTPS_SITE: ${HTTPS_SITE:-localhost}
       HTTPS_TLS: ${HTTPS_TLS:-internal}
+      # The port 80 redirect names it when it is not 443.
+      HTTPS_PORT: ${HTTPS_PORT:-443}
     ports:
       # HTTPS_PORT=192.168.x.y:443 binds one address of the host instead of
       # all of them.

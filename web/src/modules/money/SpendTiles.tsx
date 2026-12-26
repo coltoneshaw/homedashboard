@@ -186,7 +186,7 @@ function RankedRow({
 }) {
   return (
     <Box className={pick(classes, 'ranked')} mod={{ 'no-amount': cents === undefined }}>
-      <Text size="sm" kind="strong" truncate="end">
+      <Text size="sm" kind="strong">
         {share.name}
       </Text>
       <ThinBar

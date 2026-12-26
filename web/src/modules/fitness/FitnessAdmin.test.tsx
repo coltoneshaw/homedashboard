@@ -39,6 +39,7 @@ describe('FitnessAdmin', () => {
   ])('shows what is saved: $name', async ({ saved, unit, bar }) => {
     renderAdmin(fitnessModule, 'fitness', { api: server(saved, []) });
     await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Fitness' })).toBeVisible();
       expect(screen.getByRole('combobox', { name: 'Weight unit' })).toHaveValue(unit);
       expect(screen.getByRole('textbox', { name: 'Bar' })).toHaveValue(bar);
     });

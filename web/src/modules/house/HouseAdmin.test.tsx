@@ -75,6 +75,7 @@ describe('Admin, House', () => {
       api: { 'GET /house/things': () => ({ things: things() }) },
     });
     expect(await screen.findByRole('switch', { name: 'Needs a PIN: Ceiling' })).not.toBeChecked();
+    expect(screen.getByRole('heading', { name: 'Needs a PIN' })).toBeVisible();
     expect(screen.getByRole('switch', { name: 'Needs a PIN: Front door' })).toBeChecked();
     expect(screen.getByText('Door lock')).toBeVisible();
     expect(screen.getByRole('switch', { name: 'Needs a PIN: Old scene' })).toBeDisabled();
