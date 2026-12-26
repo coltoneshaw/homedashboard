@@ -48,4 +48,6 @@ export const qk = {
   visibility: keysFor('visibility'),
   stars: keysFor('stars'),
   todos: keysFor('todos'),
+  // The dock's plus button (GET /plus).
+  plus: keysFor('plus'),
 };
