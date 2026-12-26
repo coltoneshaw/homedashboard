@@ -156,7 +156,7 @@ func TestPinSessionThroughTheAPI(t *testing.T) {
 	}
 
 	// Not a PIN at all.
-	apitest.WantStatus(t, pin(wall, "12"), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, pin(wall, ""), http.StatusUnprocessableEntity)
 	apitest.WantStatus(t, pin(wall, "abcd"), http.StatusUnprocessableEntity)
 
 	// Wrong.

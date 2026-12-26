@@ -24,14 +24,25 @@ type Params struct {
 }
 
 // DefaultParams is the OWASP-recommended argon2id setting: 19 MiB, two
-// passes, one thread. A 4-digit PIN is weak whatever it is hashed with; the
-// lockout and the device requirement carry the security, and the hash keeps
-// a copied database from giving the PINs away at a glance.
+// passes, one thread. A PIN of 4 to 8 digits is weak whatever it is hashed
+// with; the lockout and the device requirement carry the security, and the
+// hash keeps a copied database from giving the PINs away at a glance.
 var DefaultParams = Params{Memory: 19456, Time: 2, Threads: 1, KeyLen: 32, SaltLen: 16}
 
-// ValidPIN reports whether pin is 4 to 8 digits.
+// maxTypedPIN is the most digits taken as a guess. Argon2 reads a password
+// this long in the same one block as a short one, so the work is the same.
+const maxTypedPIN = 64
+
+// ValidPIN reports whether pin can be set as someone's PIN: 4 to 8 digits.
 func ValidPIN(pin string) bool {
-	if len(pin) < 4 || len(pin) > 8 {
+	return len(pin) >= 4 && len(pin) <= 8 && TypedPIN(pin)
+}
+
+// TypedPIN reports whether pin is digits, so a guess to be checked. It does
+// not ask whether anyone could have that PIN: a guess too short or too long to
+// be one is counted, hashed and answered like any other wrong PIN.
+func TypedPIN(pin string) bool {
+	if pin == "" || len(pin) > maxTypedPIN {
 		return false
 	}
 	for _, c := range pin {

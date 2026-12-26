@@ -5332,7 +5332,8 @@ export interface EnrollDevice {
  */
 export interface StartPinSession {
   /**
-   * PIN says who is there: no two people in the family share one.
+   * PIN says who is there: no two people in the family share one. It is
+   * what was typed: digits no PIN could be are a wrong guess like any other.
    */
   pin: string;
   /**
@@ -5484,7 +5485,8 @@ export interface SetupInput {
   householdName?: string;
   /**
    * PIN is the new parent's PIN when firstParent is new, or an existing
-   * parent's PIN when it is existing.
+   * parent's PIN when it is existing. A new one is 4 to 8 digits; for an
+   * existing parent any other digits are a wrong guess.
    */
   pin: string;
   /**
