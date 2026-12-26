@@ -238,6 +238,13 @@ the height, so five or six weeks fit at any width and never spill.
   white-space: nowrap;
 }
 
+/* The months' place in the tile: taken out when the tile is too short for them. */
+.flowHold {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 /* Money in and out, month by month: money in and out side by side, the months apart. */
 .flowFrame {
   display: flex;
@@ -323,4 +330,72 @@ the height, so five or six weeks fit at any width and never spill.
 
 .accountRow {
   min-width: 0;
+}
+
+/* Budget used: the layout follows the tile's own width, so nothing flips after the first paint. */
+.usedFrame {
+  flex: 1;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.usedStats {
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+}
+
+.usedRow {
+  gap: var(--mantine-spacing-lg);
+}
+
+.usedSide {
+  flex: 1;
+}
+
+.usedChart {
+  display: none;
+}
+
+.usedTop {
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.usedHead {
+  flex: none;
+}
+
+.usedPlot {
+  flex: 1;
+  min-height: calc(var(--mantine-spacing-xl) * 5);
+}
+
+@container (min-width: 30em) {
+  .usedSide {
+    flex: 2;
+  }
+
+  .usedChart {
+    display: flex;
+    flex: 1;
+  }
+
+  .usedStats {
+    flex-direction: row;
+    gap: var(--mantine-spacing-lg);
+  }
+
+  .usedTop {
+    flex-direction: row;
+  }
+
+  .usedHead {
+    flex: 1;
+  }
+
+  .usedPlot {
+    flex: 2;
+    min-height: 0;
+  }
 }
