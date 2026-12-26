@@ -67,9 +67,7 @@ describe('SoundHost', () => {
   it('before any touch a small speaker says sound is off and the chime is a picture only', async () => {
     serve();
     ui();
-    expect(
-      await screen.findByRole('button', { name: 'Sound is off. Tap to turn on' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Turn on sound' })).toBeVisible();
     expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
     expect(played.count).toBe(0);
   });
@@ -77,10 +75,10 @@ describe('SoundHost', () => {
   it('after a touch the speaker goes and the chime sounds once', async () => {
     serve();
     ui();
-    await screen.findByRole('button', { name: 'Sound is off. Tap to turn on' });
+    await screen.findByRole('button', { name: 'Turn on sound' });
     await userEvent.click(document.body);
     await vi.waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Sound is off. Tap to turn on' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Turn on sound' })).toBeNull();
     });
     await vi.waitFor(() => {
       expect(played.count).toBeGreaterThan(0);
@@ -104,14 +102,14 @@ describe('SoundHost', () => {
   it('the speaker stays until the click, so a tap on a tile is not moved out from under it', async () => {
     serve();
     ui();
-    await screen.findByRole('button', { name: 'Sound is off. Tap to turn on' });
+    await screen.findByRole('button', { name: 'Turn on sound' });
     act(() => {
       document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     });
-    expect(screen.getByRole('button', { name: 'Sound is off. Tap to turn on' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Turn on sound' })).toBeVisible();
     await userEvent.click(document.body);
     await vi.waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Sound is off. Tap to turn on' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Turn on sound' })).toBeNull();
     });
   });
 
@@ -119,7 +117,7 @@ describe('SoundHost', () => {
     serve({ muted: true });
     ui();
     await screen.findByRole('button', { name: 'Muted' });
-    expect(screen.queryByRole('button', { name: 'Sound is off. Tap to turn on' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Turn on sound' })).toBeNull();
   });
 
   it('muted says so in the header', async () => {

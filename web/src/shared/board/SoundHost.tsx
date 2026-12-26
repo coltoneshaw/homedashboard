@@ -31,7 +31,7 @@ export function SoundChip() {
       <IconButton
         kind="soft"
         size="md"
-        label="Sound is off. Tap to turn on"
+        label="Turn on sound"
         icon={IconVolumeOff}
         onClick={() => {
           unlockAudio();

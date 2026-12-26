@@ -166,7 +166,7 @@ describe('Screen and its header', () => {
 
   // jsdom lays nothing out: every control is 120px wide, the header 320.
   it.each([
-    { muted: false, pill: 'Sound is off. Tap to turn on' },
+    { muted: false, pill: 'Turn on sound' },
     { muted: true, pill: 'Muted' },
   ])(
     'on a phone the bell stays in the row and the sound speaker folds under More: $pill',
