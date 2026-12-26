@@ -1,7 +1,9 @@
 package homeassistant_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -107,5 +109,53 @@ func TestTheAreasAreTheOnesTheSeedHolds(t *testing.T) {
 	}
 	if got := call(t, h, homeassistant.Token, http.MethodPost, "/api/template", `{"template":"{{ 1 }}"}`).Code; got != http.StatusBadRequest {
 		t.Errorf("another template: %d", got)
+	}
+}
+
+func TestEachCameraShowsItsOwnDrawnScene(t *testing.T) {
+	t.Parallel()
+	h := homeassistant.New(time.Now)
+	cameras := []string{"camera.front_door", "camera.driveway", "camera.back_yard", "camera.playroom"}
+	seen := map[string]string{}
+	for _, id := range cameras {
+		rec := call(t, h, homeassistant.Token, http.MethodGet, "/api/camera_proxy/"+id, "")
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" {
+			t.Fatalf("%s: %d %q", id, rec.Code, rec.Header().Get("Content-Type"))
+		}
+		cfg, err := jpeg.DecodeConfig(bytes.NewReader(rec.Body.Bytes()))
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		if cfg.Width < 640 || cfg.Height < 360 || cfg.Width <= cfg.Height {
+			t.Errorf("%s: picture is %dx%d, want a normal wide picture", id, cfg.Width, cfg.Height)
+		}
+		if again := call(t, h, homeassistant.Token, http.MethodGet, "/api/camera_proxy/"+id, ""); !bytes.Equal(again.Body.Bytes(), rec.Body.Bytes()) {
+			t.Errorf("%s: two asks gave two pictures", id)
+		}
+		if other, dup := seen[rec.Body.String()]; dup {
+			t.Errorf("%s shows the same scene as %s", id, other)
+		}
+		seen[rec.Body.String()] = id
+	}
+}
+
+func TestOnlyKnownCamerasHavePictures(t *testing.T) {
+	t.Parallel()
+	h := homeassistant.New(time.Now)
+	for _, tc := range []struct {
+		name string
+		path string
+		want int
+	}{
+		{"unknown camera", "/api/camera_proxy/camera.nowhere", http.StatusNotFound},
+		{"known light is not a camera", "/api/camera_proxy/light.kitchen_ceiling", http.StatusNotFound},
+		{"known camera", "/api/camera_proxy/camera.driveway", http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := call(t, h, homeassistant.Token, http.MethodGet, tc.path, "").Code; got != tc.want {
+				t.Errorf("%s: %d, want %d", tc.path, got, tc.want)
+			}
+		})
 	}
 }

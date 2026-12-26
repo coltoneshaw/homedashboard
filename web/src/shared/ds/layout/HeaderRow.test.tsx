@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { Button } from '../base/Button';
@@ -27,6 +28,31 @@ function draw() {
         </>
       }
     />,
+  );
+}
+
+// A lead whose title changes in place, as a clock's minute or a date does.
+function Changing() {
+  const [title, setTitle] = useState('Meals');
+  return (
+    <HeaderRow
+      room={5}
+      lead={
+        <h1>
+          <span>{title}</span>
+          <span data-detail> · December 14 to 20</span>
+        </h1>
+      }
+      status={
+        <Button
+          onClick={() => {
+            setTitle('Meals for the whole week');
+          }}
+        >
+          Go
+        </Button>
+      }
+    />
   );
 }
 
@@ -169,5 +195,19 @@ describe('HeaderRow', () => {
     expect(screen.getByText('Meals')).toBeVisible();
     if (isRangeShown) expect(screen.getByText('· December 14 to 20')).toBeVisible();
     else expect(screen.getByText('· December 14 to 20')).not.toBeVisible();
+  });
+  it('measures again when the words of the lead change in place, with no size moved', async () => {
+    // Every box 10px a letter, so only the words decide.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function width(
+      this: HTMLElement,
+    ): number {
+      return this.textContent.length * 10;
+    });
+    renderUi(<Changing />);
+    expect(screen.getByText('· December 14 to 20')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(screen.getByText('Meals for the whole week')).toBeVisible();
+    expect(screen.getByText('· December 14 to 20')).not.toBeVisible();
   });
 });

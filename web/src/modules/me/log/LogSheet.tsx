@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { Box, Flex, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { IconCircleFilled } from '@tabler/icons-react';
 import { clockText, minutesOf } from '@/lib/dates';
 import type { PersonLog, PersonLogEntry } from '@/lib/wire';
 import type { SheetProperties } from '@/shared/board';
 import { useFamily, useNow, useOpenSheet, useSession } from '@/shared/board';
-import { Badge, Button, Icon, PersonAvatar, Sheet, Text, Title } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
+import {
+  Badge,
+  Button,
+  Icon,
+  ListRow,
+  Notice,
+  PersonAvatar,
+  RowList,
+  Sheet,
+  Text,
+} from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { daysOf } from './days';
 import { sheetFor } from './links';
@@ -29,43 +40,39 @@ function Row({
   const { open } = useOpenSheet();
   const by = entry.byId === undefined ? undefined : people.find((each) => each.id === entry.byId);
   const sheet = sheetFor(entry.link, entry.personId);
-  const body = (
-    <Group gap="sm" wrap="nowrap" align="center" w="100%">
-      <Box w="var(--mantine-spacing-md)" flex="none" display="flex">
-        {isNew ? (
-          <span role="img" aria-label="New">
-            <Icon of={IconCircleFilled} size="xs" tone="active" />
-          </span>
-        ) : null}
-      </Box>
-      <Text size="sm" tone="quiet" miw="5em" flex="none">
-        {timeOf(entry.at, timezone)}
-      </Text>
-      <Text size="md" kind="strong" flex={1} miw={0}>
-        {entry.title}
-      </Text>
-      {entry.isParents ? <Badge tone="plain">Parents</Badge> : null}
-      {by ? <PersonAvatar name={by.name} color={by.color} size="sm" /> : null}
-    </Group>
-  );
   return (
-    <Flex role="listitem" align="center" mih="calc(var(--mantine-spacing-xl) * 1.5)">
-      {sheet ? (
-        <UnstyledButton
-          display="block"
-          w="100%"
-          ta="left"
-          aria-label={entry.title}
-          onClick={() => {
-            open(sheet.id, sheet.subject);
-          }}
-        >
-          {body}
-        </UnstyledButton>
-      ) : (
-        body
-      )}
-    </Flex>
+    <ListRow
+      name={entry.title}
+      nameSize="regular"
+      nameWraps
+      lead={
+        <Group gap="sm" wrap="nowrap" flex="none">
+          <Box w="var(--mantine-spacing-md)" flex="none" display="flex">
+            {isNew ? (
+              <span role="img" aria-label="New">
+                <Icon of={IconCircleFilled} size="xs" tone="active" />
+              </span>
+            ) : null}
+          </Box>
+          <Text size="sm" tone="quiet" miw="5em">
+            {timeOf(entry.at, timezone)}
+          </Text>
+        </Group>
+      }
+      value={
+        by || entry.isParents ? (
+          <>
+            {entry.isParents ? <Badge tone="plain">Parents</Badge> : null}
+            {by ? <PersonAvatar name={by.name} color={by.color} size="sm" /> : null}
+          </>
+        ) : undefined
+      }
+      {...(sheet && {
+        onOpen: () => {
+          open(sheet.id, sheet.subject);
+        },
+      })}
+    />
   );
 }
 
@@ -111,13 +118,13 @@ function Entries({ personId }: { personId: number }) {
     <QueryState query={query} errorTitle="Could not load the log">
       {() =>
         entries.length === 0 ? (
-          <Text tone="quiet">Nothing yet</Text>
+          <Notice kind="empty" title="Nothing yet" />
         ) : (
           <Stack gap="lg" maw="calc(var(--mantine-spacing-xl) * 25)" mx="auto" w="100%">
             {days.map((day) => (
               <Stack key={day.day} gap="xs" component="section" aria-label={day.heading}>
-                <Title order={2}>{day.heading}</Title>
-                <Stack gap="sm" role="list">
+                <SectionHeader title={day.heading} />
+                <RowList label={day.heading}>
                   {day.entries.map((entry) => (
                     <Row
                       key={entry.id}
@@ -126,7 +133,7 @@ function Entries({ personId }: { personId: number }) {
                       timezone={now.timezone}
                     />
                   ))}
-                </Stack>
+                </RowList>
               </Stack>
             ))}
             {query.hasNextPage ? (

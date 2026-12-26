@@ -67,9 +67,6 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	// Gaps: rewards.
 	"reward_redemptions": {"rewards", gap},
 
-	// Gaps: themes.
-	"theme_custom": {"themes", gap},
-
 	// Gaps: movies.
 	"movie_asks":     {"movies", gap},
 	"movie_answered": {"movies", gap},

@@ -6,7 +6,7 @@
 //
 // Shapes follow Home Assistant's REST API (developers.home-assistant.io/docs/api/rest):
 // GET /api/config, GET /api/states, POST /api/template and
-// POST /api/services/{domain}/{service} and GET /api/camera_proxy/{entity}, a gray square. A call without the made-up token
+// POST /api/services/{domain}/{service} and GET /api/camera_proxy/{entity}, a drawn scene. A call without the made-up token
 // is a 401, as Home Assistant answers a missing or wrong one. The house is
 // kept in memory, so a service call shows in the next read until the
 // stand-in restarts. A scene sets the lights, the speakers and the locks the
@@ -15,8 +15,7 @@ package homeassistant
 
 import (
 	"encoding/json"
-	"image"
-	"image/jpeg"
+	"hash/fnv"
 	"net/http"
 	"slices"
 	"strings"
@@ -24,6 +23,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/house"
+	"github.com/coltoneshaw/homedashboard/internal/idle"
 )
 
 // Token is the only token the stand-in accepts. The app uses it in place of
@@ -67,22 +67,38 @@ func reply(w http.ResponseWriter, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// picture is a camera's picture: a plain gray square drawn here, never a
-// real camera's.
+// picture is a camera's picture: a drawn sample scene, a different one for
+// each camera, never a real camera's.
 func (s *server) picture(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("entity")
 	s.mu.Lock()
-	known := slices.ContainsFunc(s.entities, func(e house.Entity) bool { return e.ID == r.PathValue("entity") })
+	known := slices.ContainsFunc(s.entities, func(e house.Entity) bool { return e.ID == id })
 	s.mu.Unlock()
-	if !known || !strings.HasPrefix(r.PathValue("entity"), "camera.") {
+	if !known || !strings.HasPrefix(id, "camera.") {
 		http.NotFound(w, r)
 		return
 	}
-	img := image.NewGray(image.Rect(0, 0, 16, 16))
-	for i := range img.Pix {
-		img.Pix[i] = 0x90
+	b, err := idle.SampleImage(sceneFor(id), idle.Medium)
+	if err != nil {
+		http.Error(w, "no picture", http.StatusInternalServerError)
+		return
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
-	_ = jpeg.Encode(w, img, nil)
+	_, _ = w.Write(b)
+}
+
+// sceneFor picks a camera's sample scene from its id: the same camera always
+// shows the same wide scene, and different cameras mostly show different ones.
+func sceneFor(id string) int {
+	var wide []int
+	for n := range idle.SampleCount {
+		if p := idle.Sample(n); p.Width > p.Height {
+			wide = append(wide, n)
+		}
+	}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(id))
+	return wide[int(h.Sum32())%len(wide)]
 }
 
 func (s *server) config(w http.ResponseWriter, _ *http.Request) {

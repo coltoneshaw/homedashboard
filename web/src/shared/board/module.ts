@@ -98,6 +98,11 @@ export interface Module {
   own sheets ("money.waiting" to "money.waiting"). A type left out opens nothing.
   */
   noticeSheets?: Readonly<Record<string, string>>;
+  /**
+  The notice types a reader may dismiss from the bell although they stand until dealt with. The
+  bell shows "Dismiss" on their row.
+  */
+  dismissibleNotices?: readonly string[];
 }
 
 /**

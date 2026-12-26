@@ -379,6 +379,7 @@ export interface Routes {
   'POST /movies/films/{id}/ask': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/no': { path: { id: number }; response: FilmDetail };
   'GET /movies/films/{id}/poster': { path: { id: number }; response: Blob };
+  'POST /movies/films/{id}/retry': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/yes': { path: { id: number }; response: FilmDetail };
   'GET /movies/friday': { response: Friday };
   'PUT /movies/friday': { body: FridayInput; response: Friday };
@@ -562,6 +563,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /money/checkin/{month}/notes/{step}': ['money'],
   'POST /movies/films/{id}/ask': ['movies', 'notices'],
   'POST /movies/films/{id}/no': ['movies', 'notices'],
+  'POST /movies/films/{id}/retry': ['movies', 'notices'],
   'POST /movies/films/{id}/yes': ['movies', 'notices'],
   'PUT /movies/friday': ['movies'],
   'PUT /movies/seerr-users/{id}': ['movies'],
