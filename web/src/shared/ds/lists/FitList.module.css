@@ -88,6 +88,12 @@ picture's height (PosterList). The list takes all the room the tile has left.
   gap: var(--mantine-spacing-sm);
 }
 
+/* Words under the pictures: the columns are a picture wide and spread, so the rows reach both edges. */
+.posters[data-planned]:not([data-beside]) {
+  grid-template-columns: repeat(var(--fit-poster-columns), var(--fit-poster-w));
+  justify-content: space-between;
+}
+
 /* "+N more" as the last cell, in its middle. */
 .moreCell {
   display: flex;
