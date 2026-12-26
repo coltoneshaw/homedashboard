@@ -29,7 +29,10 @@ export function HouseAdmin() {
   const failed = !isUnsaid && set.error ? set.variables.id : undefined;
   return (
     <Stack gap="xs">
-      <SectionHeader title="Needs a PIN" about="Which things in the house ask for a parent’s PIN." />
+      <SectionHeader
+        title="Needs a PIN"
+        about="Which things in the house ask for a parent’s PIN."
+      />
       <QueryState query={things} errorTitle="Could not load the house">
         {(list) => (
           <DataTable
