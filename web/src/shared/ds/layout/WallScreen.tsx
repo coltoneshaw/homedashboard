@@ -11,7 +11,7 @@ import { pick } from '../internal/pick';
 import { Dock } from './Dock';
 import { HeaderTools } from './headerTools';
 import classes from './WallScreen.module.css';
-import type { DockFaces, DockHere, DockItem } from './Dock';
+import type { DockAdd, DockFaces, DockHere, DockItem } from './Dock';
 
 interface ScreenPerson {
   id: number;
@@ -59,9 +59,9 @@ interface WallScreenProperties {
   */
   onTalk?: () => void;
   /**
-  To-do in the dock: what pressing it does. Left out, the dock has none.
+  What the dock's Add list offers. Empty or left out, the dock has no Add.
   */
-  onAdd?: () => void;
+  adds?: readonly DockAdd[];
   /**
   What the person signed in can set for this screen, under More in the dock.
   Left out, nothing.
@@ -109,7 +109,7 @@ export function WallScreen({
   here,
   reading,
   onTalk,
-  onAdd,
+  adds,
   personControls,
   tools,
   says,
@@ -147,7 +147,7 @@ export function WallScreen({
             {...(here ? { here } : {})}
             {...(reading ?? {})}
             {...(onTalk && { onTalk })}
-            {...(onAdd && { onAdd })}
+            {...(adds && { adds })}
             {...(personControls !== undefined && { personControls })}
           />
         </Box>

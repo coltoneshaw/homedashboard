@@ -1,4 +1,4 @@
-import { IconRun } from '@tabler/icons-react';
+import { IconPlus, IconRun } from '@tabler/icons-react';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { moduleList } from '@/test/wireFixtures';
@@ -7,6 +7,7 @@ import { defineGoalOffer } from './goalOffer';
 import { defineGoalTemplate, templateProblems } from './goalTemplate';
 import type { TemplateTile } from './goalTemplate';
 import { defineModule } from './module';
+import type { AddAction } from './addAction';
 import { RegistryProvider } from './RegistryProvider';
 import { createRegistry, useRegistry } from './registry';
 import { defineSheet } from './sheet';
@@ -269,6 +270,56 @@ describe('the module that offers talk', () => {
       name: "its sheet is another module's",
       all: [talker('a', 'b.talk'), talker('b')],
       says: 'The talk sheet "b.talk" is not a sheet of its module',
+    },
+  ])('refuses when $name', ({ all, says }) => {
+    expect(() => createRegistry(all)).toThrow(says);
+  });
+});
+
+const adder = (id: string, adds: readonly Omit<AddAction, 'icon' | 'who'>[]) =>
+  defineModule({
+    id,
+    name: id,
+    sheets: [defineSheet({ id: `${id}.add`, Component: () => null })],
+    adds: adds.map((each) => ({ ...each, icon: IconPlus, who: 'anyone' })),
+  });
+
+describe("the dock's Add list", () => {
+  it("gathers every module's adds, lowest rank first", () => {
+    const registry = createRegistry([
+      adder('a', [{ id: 'a.late', label: 'Late', sheet: 'a.add', rank: 30 }]),
+      adder('b', [
+        { id: 'b.first', label: 'First', sheet: 'b.add', rank: 10 },
+        { id: 'b.middle', label: 'Middle', sheet: 'b.add', rank: 20 },
+      ]),
+      adder('c', []),
+    ]);
+    expect(ids(registry.adds)).toEqual(['b.first', 'b.middle', 'a.late']);
+  });
+
+  it.each([
+    {
+      name: "its id is not its module's",
+      all: [adder('a', [{ id: 'b.thing', label: 'Thing', sheet: 'a.add', rank: 1 }])],
+      says: 'The add "b.thing" is not one of "a"',
+    },
+    {
+      name: 'two have one id',
+      all: [
+        adder('a', [
+          { id: 'a.thing', label: 'Thing', sheet: 'a.add', rank: 1 },
+          { id: 'a.thing', label: 'Again', sheet: 'a.add', rank: 2 },
+        ]),
+      ],
+      says: 'Two adds are called "a.thing"',
+    },
+    {
+      name: "its sheet is another module's",
+      all: [
+        adder('a', [{ id: 'a.thing', label: 'Thing', sheet: 'b.add', rank: 1 }]),
+        adder('b', []),
+      ],
+      says: 'The add "a.thing" opens "b.add", which is not a sheet of its module',
     },
   ])('refuses when $name', ({ all, says }) => {
     expect(() => createRegistry(all)).toThrow(says);

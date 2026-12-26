@@ -1,4 +1,4 @@
-import { IconSun, IconTarget } from '@tabler/icons-react';
+import { IconPlus, IconSun, IconTarget } from '@tabler/icons-react';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
@@ -22,14 +22,18 @@ function Where() {
   return <span data-testid="where">{useLocation().pathname}</span>;
 }
 
+// What the Add list offers in these tests.
+const ADD_LABELS = ['To-do', 'Grocery item'];
+
 function renderDock({
   isReading = false,
   here = {},
-}: { isReading?: boolean; here?: Partial<DockHere> } = {}) {
+  addLabels = ADD_LABELS,
+}: { isReading?: boolean; here?: Partial<DockHere>; addLabels?: readonly string[] } = {}) {
   const onIntent = vi.fn<(to: string) => void>();
   const onToggleReading = vi.fn();
   const onTalk = vi.fn();
-  const onAdd = vi.fn();
+  const onAdd = vi.fn<(label: string) => void>();
   const onFace = vi.fn<DockHere['onFace']>();
   const onDone = vi.fn();
   renderUi(
@@ -45,7 +49,14 @@ function renderDock({
         isReading={isReading}
         onToggleReading={onToggleReading}
         onTalk={onTalk}
-        onAdd={onAdd}
+        adds={addLabels.map((label) => ({
+          id: label,
+          label,
+          icon: IconPlus,
+          onPick: () => {
+            onAdd(label);
+          },
+        }))}
         here={{ onFace, onDone, ...here }}
       />
       <Where />
@@ -210,10 +221,41 @@ describe('Dock', () => {
     expect(onTalk).toHaveBeenCalledOnce();
   });
 
-  it('opens the add box from its own button', async () => {
+  // A wall opens the list above the button; a phone, as a sheet from the bottom.
+  it.each([
+    { screenIs: 'a wall', isPhone: false },
+    { screenIs: 'a phone', isPhone: true },
+  ])('opens the Add list on $screenIs and starts the one picked', async ({ isPhone }) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: isPhone && query.includes('max-width'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
     const { onAdd } = renderDock();
-    await userEvent.click(screen.getByRole('button', { name: 'Add a to-do' }));
-    expect(onAdd).toHaveBeenCalledOnce();
+    const add = screen.getByRole('button', { name: 'Add' });
+    expect(add).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(add);
+    const list = await screen.findByRole('dialog', { name: 'Add' });
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(isPhone ? ['', ...ADD_LABELS] : ADD_LABELS);
+    await userEvent.click(within(list).getByRole('button', { name: 'Grocery item' }));
+    expect(onAdd).toHaveBeenCalledExactlyOnceWith('Grocery item');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Add' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('has no Add when nothing can be added', () => {
+    renderDock({ addLabels: [] });
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
   });
 
   it('leads a face where the screen says, and marks whose page it is', async () => {

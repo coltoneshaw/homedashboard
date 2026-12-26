@@ -1,5 +1,6 @@
 import { IconBarbell } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
+import { fitnessAdds, workoutAddSheet } from './adds';
 import { FitnessAdmin } from './FitnessAdmin';
 import { FitnessPage } from './FitnessPage';
 import { LiftPage } from './LiftPage';
@@ -26,7 +27,8 @@ export const fitnessModule = defineModule({
     { path: '/fitness/lift', Component: LiftPage, title: 'Lift', parent: '/fitness' },
   ],
   widgets: [doneWidget, weekWidget, logWidget, peopleWidget, liftsWidget, nextWidget, liftWidget],
-  sheets: [workoutSheet],
+  sheets: [workoutSheet, workoutAddSheet],
+  adds: fitnessAdds,
   admin: [
     {
       path: 'fitness',

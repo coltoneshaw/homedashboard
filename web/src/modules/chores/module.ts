@@ -1,5 +1,6 @@
 import { IconCircleCheck } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
+import { choreAddSheet, choresAdds } from './adds';
 import { ChoresPage } from './ChoresPage';
 import { TravelPage } from './travel/TravelPage';
 import { grabsSheet, grabsWidget } from './widgets/grabs';
@@ -37,7 +38,8 @@ export const choresModule = defineModule({
     weekWidget,
     travelWidget,
   ],
-  sheets: [grabsSheet, wheelSheet],
+  sheets: [grabsSheet, wheelSheet, choreAddSheet],
+  adds: choresAdds,
   admin: [
     {
       path: 'chores',
