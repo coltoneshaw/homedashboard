@@ -228,6 +228,8 @@ func TestSetupWithAParentAlreadyNeedsTheirPIN(t *testing.T) {
 	}{
 		{"the parent's PIN", "2468", http.StatusCreated, "Alex"},
 		{"a wrong PIN", "1111", http.StatusUnauthorized, ""},
+		{"a wrong PIN too short to be anyone's", "246", http.StatusUnauthorized, ""},
+		{"a wrong PIN too long to be anyone's", "246824682", http.StatusUnauthorized, ""},
 		{"a kid's PIN, which is right but not a parent's", "1357", http.StatusUnauthorized, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -570,6 +572,10 @@ func TestSetupFieldsAfterTheCode(t *testing.T) {
 		{"a blank name", func(in *wire.SetupInput) { in.Name = "   " }, http.StatusUnprocessableEntity},
 		{"no name for a new parent", func(in *wire.SetupInput) { in.Name = "" }, http.StatusUnprocessableEntity},
 		{"a PIN that is not digits", func(in *wire.SetupInput) { in.PIN = "12ab" }, http.StatusUnprocessableEntity},
+		{"a new PIN of three digits", func(in *wire.SetupInput) { in.PIN = "482" }, http.StatusUnprocessableEntity},
+		{"a new PIN of nine digits", func(in *wire.SetupInput) { in.PIN = "482148214" }, http.StatusUnprocessableEntity},
+		{"a new PIN of six digits", func(in *wire.SetupInput) { in.PIN = "482148" }, http.StatusCreated},
+		{"a new PIN of eight digits", func(in *wire.SetupInput) { in.PIN = "48214821" }, http.StatusCreated},
 		{"a kind that is not one", func(in *wire.SetupInput) { in.Kind = "phone" }, http.StatusUnprocessableEntity},
 		{"a screen name of spaces", func(in *wire.SetupInput) { in.DeviceName = "   " }, http.StatusUnprocessableEntity},
 		{"a code too short", func(in *wire.SetupInput) { in.SetupCode = "K7QM" }, http.StatusUnprocessableEntity},

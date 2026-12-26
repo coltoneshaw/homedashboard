@@ -66,6 +66,7 @@ Each wrong PIN on a screen is kept as a row of its own (`pin_misses`), not as a 
 
 - A kid's right PIN empties nothing, so knowing one PIN buys no guesses at another. A parent's right PIN empties the 15 minutes only, so a parent's own typos do not hold them up.
 - Every check of a PIN on a screen counts here: `POST /session/pin` (plain, with `parentOnly`, with `personId`), the `X-Parent-Pin` header, and the kid lock's question, which is the header. The setup code, claim codes and "that PIN is taken" when setting a PIN keep counts of their own.
+- A guess of any length (1 to 64 digits) is hashed, counted and answered the same, those too short or too long to be anyone's PIN included, so no answer says how long a PIN is. Only setting a PIN asks for 4 to 8 digits.
 - A person whose PIN matched but who was made inactive, or given a new PIN, before the result was recorded is a wrong PIN: the same answer and the same row.
 - Full: 429 with Retry-After until the first try opens, and the PIN is not looked at. The sentence is the same whatever PIN was sent, with the time in the household's zone: "Too many wrong PINs. Try again after 6:40 PM." for the 15 minutes, and "Too many wrong PINs on this screen. Try again after 6:40 PM, or unlock it from Admin on another device." for the day (with the day, "after 6:40 PM on Thu, Dec 24", when it is not today). The wrong PIN that fills a window is a 401 with the same sentence.
 - Guesses in flight count against the room before they are hashed (the hash runs with no row locked), so parallel guesses cannot pass either cap.
