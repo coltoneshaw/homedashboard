@@ -22,7 +22,7 @@ function fieldsFor(names: readonly string[], unit: string): readonly FormField<L
       kind: 'amount',
       key: 'reps',
       label: 'Reps',
-      min: 0,
+      min: 1,
       max: 100,
       isShown: (draft) => !draft.isTimed,
     },

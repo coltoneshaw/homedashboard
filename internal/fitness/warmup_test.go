@@ -84,3 +84,19 @@ func TestASessionKeepsItsWarmups(t *testing.T) {
 		t.Errorf("saved = %+v, want %+v", saved.Lifts, want)
 	}
 }
+
+// The only work set stays while warmups remain, and a warmup may go.
+func TestTheOnlyWorkSetStays(t *testing.T) {
+	t.Parallel()
+	env := world(t, 3)
+	parent := env.AsParent(t)
+	alex := env.Person(t, "Alex").ID
+	s := start(t, parent, sessionOf(alex, wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{warmup(5, 450), warmup(3, 1350), {Reps: 5, Tenths: 2250}}}))
+	if got := apitest.WantProblem(t, apitest.Do(t, parent, http.MethodDelete, setPath(s.ID, 3), nil), http.StatusUnprocessableEntity); got != "An exercise keeps at least one set." {
+		t.Errorf("only work set: %q", got)
+	}
+	got := apitest.Decode[wire.FitnessSession](t, apitest.Do(t, parent, http.MethodDelete, setPath(s.ID, 1), nil))
+	if sets := got.Lifts[0].Sets; len(sets) != 2 || !sets[0].IsWarmup || sets[1].IsWarmup {
+		t.Errorf("after removing a warmup: %+v", sets)
+	}
+}

@@ -15,6 +15,7 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  FailCallout,
   Icon,
   IconButton,
   ListRow,
@@ -201,6 +202,8 @@ function LiftCard({
   const change = useChangeSessionSet();
   const add = useAddSessionSet();
   const remove = useRemoveSessionSet();
+  const move = useMoveSessionLift();
+  const drop = useRemoveSessionLift();
   const [open, setOpen] = useState<number>();
   const [removing, setRemoving] = useState<number>();
   const sets = setsOf(lift, round);
@@ -210,8 +213,9 @@ function LiftCard({
   const shown = sets.find((set) => set.n === open);
   const shownAt = shown ? sets.indexOf(shown) + 1 : 0;
   const last = sets.at(-1);
+  const failed = [change, add, remove, move, drop].find((each) => each.isError)?.error;
   return (
-    <Panel kind="surface" p="md">
+    <Panel kind="surface" p="md" component="section" aria-label={lift.name}>
       <Stack gap="md">
         <ListRow
           name={lift.name}
@@ -219,7 +223,18 @@ function LiftCard({
           value={
             <Group gap="xs" wrap="nowrap">
               <Badge tone="plain">{roundText(sets)}</Badge>
-              {round === 'workout' && <LiftMenu session={session} lift={lift} count={count} />}
+              {round === 'workout' && (
+                <LiftMenu
+                  lift={lift}
+                  count={count}
+                  onMove={(to) => {
+                    move.mutate({ id: session.id, order: lift.order, to });
+                  }}
+                  onRemove={() => {
+                    drop.mutate({ id: session.id, order: lift.order });
+                  }}
+                />
+              )}
             </Group>
           }
         />
@@ -288,6 +303,7 @@ function LiftCard({
             </div>
           )}
         </div>
+        <FailCallout error={failed} />
       </Stack>
       <ConfirmDialog
         opened={removing !== undefined}
@@ -325,20 +341,17 @@ function LiftCard({
 // The quiet menu on a card: move the exercise, or take it out of the lift.
 // An exercise is named by its place in the lift, which the server keeps.
 function LiftMenu({
-  session,
   lift,
   count,
+  onMove,
+  onRemove,
 }: {
-  session: FitnessSession;
   lift: FitnessSessionLift;
   count: number;
+  onMove: (to: number) => void;
+  onRemove: () => void;
 }) {
-  const move = useMoveSessionLift();
-  const remove = useRemoveSessionLift();
   const [isRemoving, setIsRemoving] = useState(false);
-  const moveTo = (to: number) => {
-    move.mutate({ id: session.id, order: lift.order, to });
-  };
   return (
     <>
       <Menu position="bottom-end" shadow="md">
@@ -350,7 +363,7 @@ function LiftMenu({
             leftSection={<Icon of={IconArrowUp} />}
             disabled={lift.order <= 1}
             onClick={() => {
-              moveTo(lift.order - 1);
+              onMove(lift.order - 1);
             }}
           >
             Move up
@@ -359,7 +372,7 @@ function LiftMenu({
             leftSection={<Icon of={IconArrowDown} />}
             disabled={lift.order >= count}
             onClick={() => {
-              moveTo(lift.order + 1);
+              onMove(lift.order + 1);
             }}
           >
             Move down
@@ -381,7 +394,7 @@ function LiftMenu({
         confirmLabel="Remove"
         kind="danger"
         onConfirm={() => {
-          remove.mutate({ id: session.id, order: lift.order });
+          onRemove();
         }}
         onClose={() => {
           setIsRemoving(false);

@@ -55,7 +55,11 @@ function oneLift(...sets: FitnessSessionSet[]): FitnessSession[] {
   return [fitnessSession({ lifts: [fitnessSessionLift({ sets })] })];
 }
 
-function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: string) {
+function draw(
+  sessions: FitnessSession[] = [fitnessSession()],
+  startRefused?: string,
+  writeRefused?: string,
+) {
   const sent: { n: number; body: FitnessSessionSetInput }[] = [];
   const finished: number[] = [];
   const thrown: number[] = [];
@@ -87,7 +91,7 @@ function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: st
       }),
       'PATCH /fitness/sessions/{id}/sets/{n}': ({ path, body }) => {
         sent.push({ n: Number(path['n']), body });
-        return fitnessSession();
+        return writeRefused === undefined ? fitnessSession() : refuse(404, writeRefused);
       },
       'POST /fitness/sessions/{id}/finish': ({ path }) => {
         finished.push(Number(path['id']));
@@ -95,11 +99,11 @@ function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: st
       },
       'POST /fitness/sessions/{id}/lifts/{name}/sets': ({ path }) => {
         added.push(`${String(path['id'])} ${String(path['name'])}`);
-        return fitnessSession();
+        return writeRefused === undefined ? fitnessSession() : refuse(404, writeRefused);
       },
       'DELETE /fitness/sessions/{id}/sets/{n}': ({ path }) => {
         removed.push(Number(path['n']));
-        return fitnessSession();
+        return writeRefused === undefined ? fitnessSession() : refuse(422, writeRefused);
       },
       'DELETE /fitness/sessions/{id}': ({ path }) => {
         thrown.push(Number(path['id']));
@@ -139,7 +143,7 @@ function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: st
       },
       'POST /fitness/sessions/{id}/lifts/{order}/move': ({ path, body }) => {
         moved.push(`move ${String(path['order'])} to ${String(body.to)}`);
-        return fitnessSession();
+        return writeRefused === undefined ? fitnessSession() : refuse(404, writeRefused);
       },
       'POST /fitness/sessions': ({ body }) => {
         started.push(body);
@@ -244,6 +248,17 @@ describe('LiftPage', () => {
     await waitFor(() => {
       expect(removed).toEqual([2]);
     });
+  });
+
+  it.each([
+    ['a tapped set', 'Set 3, 5 reps at 240 lb'],
+    ['an added set', 'Add set'],
+    ['a removed set', 'Remove set'],
+  ])('shows why %s was refused on its card', async (_, name) => {
+    draw(undefined, undefined, 'That session is gone.');
+    const card = await screen.findByRole('region', { name: 'Squat' });
+    await userEvent.click(within(card).getByRole('button', { name }));
+    expect(await within(card).findByText('That session is gone.')).toBeVisible();
   });
 
   it('offers no remove on the only set of a lift', async () => {
@@ -401,6 +416,14 @@ describe('LiftPage', () => {
     await waitFor(() => {
       expect(moved).toEqual([want]);
     });
+  });
+
+  it('shows why a move was refused on its card', async () => {
+    draw([threeLifts], undefined, 'That session is gone.');
+    await userEvent.click(await screen.findByRole('button', { name: 'Squat options' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Move down' }));
+    const card = screen.getByRole('region', { name: 'Squat' });
+    expect(await within(card).findByText('That session is gone.')).toBeVisible();
   });
 
   it.each([

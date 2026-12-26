@@ -334,11 +334,11 @@ func (s *Service) removeSessionSet(ctx context.Context, in *removeSessionSetInpu
 			return fmt.Errorf("fitness session %d has no set %d: %w", in.ID, in.N, store.ErrNotFound)
 		}
 		for _, st := range ss.Sets {
-			if st.Lift == gone.Lift {
+			if st.Lift == gone.Lift && !st.Warmup {
 				same++
 			}
 		}
-		if same < 2 {
+		if !gone.Warmup && same < 2 {
 			return kit.Invalid(sentenceSessionLastSet)
 		}
 		if err := store.ExecOne(ctx, tx, fmt.Sprintf("remove fitness session %d set %d", in.ID, in.N),
