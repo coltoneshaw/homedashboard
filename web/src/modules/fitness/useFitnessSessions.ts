@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useChange } from '@/lib/useChange';
-import type { FitnessSessionSetInput } from '@/lib/wire';
+import type { FitnessSessionInput, FitnessSessionSetInput } from '@/lib/wire';
 import { fitnessKeys } from './useFitnessWeek';
 
 /**
@@ -60,4 +60,21 @@ export function useFitnessPlates(tenths: number) {
     queryFn: () => api('GET /fitness/plates', { query: { tenths } }),
     placeholderData: keepPreviousData,
   });
+}
+
+/**
+Every person's regular workouts, the ones a lift starts from.
+*/
+export function useFitnessRegulars() {
+  return useQuery({
+    queryKey: fitnessKeys.sub('regulars'),
+    queryFn: () => api('GET /fitness/regulars'),
+  });
+}
+
+/**
+Starts a lift: from a regular workout, filled with each next weight, or blank.
+*/
+export function useStartSession() {
+  return useChange('POST /fitness/sessions', (body: FitnessSessionInput) => ({ body }));
 }
