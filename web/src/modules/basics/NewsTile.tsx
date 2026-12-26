@@ -61,7 +61,11 @@ function NewsFace({
           <ListRow
             key={line.title}
             // The header names the feed: the row says only its section, and is never cut.
-            name={line.topic || sourceName(settings.source)}
+            name={
+              line.topic === undefined || line.topic === ''
+                ? sourceName(settings.source)
+                : line.topic
+            }
             nameWraps
             value={
               settings.showAge && line.publishedAt ? (
