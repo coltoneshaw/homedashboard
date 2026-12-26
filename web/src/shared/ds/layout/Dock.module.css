@@ -128,6 +128,15 @@ tile's, small enough to sit well inside the band's room below it.
 }
 
 /*
+Done at the last step, on a phone: narrower sides give a page link its room. Never narrower than a thumb.
+Twice the class, so it wins over the button's own padding.
+*/
+.done.done[data-quiet] {
+  min-width: var(--wall-touch);
+  padding-inline: var(--mantine-spacing-sm);
+}
+
+/*
 Past the last step (`data-last`), narrower than any phone the family uses: the faces scroll
 inside their own row so More, the pill and Done are never pushed off the screen.
 */

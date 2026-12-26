@@ -374,6 +374,12 @@ thickness of the ring that shows where the keyboard is.
 */
 export const touchPx = 44;
 /**
+The least a thumb's target is on a touch screen (q256: about 48 on the wall and the phone).
+`touchPx` grows with the wall's root size, so a wall is past this already; a phone keeps a
+16 px root and would get the bare 44. In CSS (wallSurface.css), under a coarse pointer.
+*/
+export const touchCoarsePx = 48;
+/**
 What a thing a mouse presses may be at the least, on a screen that is not a touch screen.
 */
 export const pressPx = 32;

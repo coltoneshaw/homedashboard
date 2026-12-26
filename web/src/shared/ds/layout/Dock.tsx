@@ -681,7 +681,13 @@ export function Dock({
               <Divider orientation="vertical" />
               {pill}
               {isArranging ? null : (
-                <Button size={areLinksQuiet ? 'md' : 'lg'} kind="primary" onClick={here.onDone}>
+                <Button
+                  size={areLinksQuiet ? 'md' : 'lg'}
+                  kind="primary"
+                  className={pick(classes, 'done')}
+                  data-quiet={areLinksQuiet || undefined}
+                  onClick={here.onDone}
+                >
                   Done
                 </Button>
               )}
