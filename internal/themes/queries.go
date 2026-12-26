@@ -18,17 +18,28 @@ import (
 // day. From after To is a run that crosses the new year.
 type run struct {
 	Theme     string
+	Kind      string
 	FromMonth int
 	FromDay   int
 	ToMonth   int
 	ToDay     int
+	// FromDays and ToDays are days from Easter Sunday.
+	FromDays int
+	ToDays   int
 }
 
-const runColumns = `theme, from_month, from_day, to_month, to_day`
+// The kinds of run.
+const (
+	byDates  = "dates"
+	byEaster = "easter"
+)
+
+const runColumns = `theme, kind, COALESCE(from_month, 0), COALESCE(from_day, 0),
+	COALESCE(to_month, 0), COALESCE(to_day, 0), COALESCE(from_days, 0), COALESCE(to_days, 0)`
 
 func scanRun(row store.Row) (run, error) {
 	var r run
-	err := row.Scan(&r.Theme, &r.FromMonth, &r.FromDay, &r.ToMonth, &r.ToDay)
+	err := row.Scan(&r.Theme, &r.Kind, &r.FromMonth, &r.FromDay, &r.ToMonth, &r.ToDay, &r.FromDays, &r.ToDays)
 	return r, err
 }
 
@@ -38,14 +49,23 @@ func listRuns(ctx context.Context, q store.Querier) ([]run, error) {
 		`SELECT `+runColumns+` FROM theme_runs ORDER BY theme`)
 }
 
-// setRun says when a theme runs by itself, replacing when it did.
+// setRun gives a theme its run, in place of any it had. Only the columns of
+// the run's kind are filled.
 func setRun(ctx context.Context, q store.Querier, r run, at time.Time) error {
+	var fromMonth, fromDay, toMonth, toDay, fromDays, toDays *int
+	if r.Kind == byEaster {
+		fromDays, toDays = &r.FromDays, &r.ToDays
+	} else {
+		fromMonth, fromDay, toMonth, toDay = &r.FromMonth, &r.FromDay, &r.ToMonth, &r.ToDay
+	}
 	return store.Exec(ctx, q, "set theme run", `
-		INSERT INTO theme_runs (theme, from_month, from_day, to_month, to_day, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (theme) DO UPDATE SET from_month = EXCLUDED.from_month, from_day = EXCLUDED.from_day,
-			to_month = EXCLUDED.to_month, to_day = EXCLUDED.to_day, updated_at = EXCLUDED.updated_at`,
-		r.Theme, r.FromMonth, r.FromDay, r.ToMonth, r.ToDay, at)
+		INSERT INTO theme_runs (theme, kind, from_month, from_day, to_month, to_day, from_days, to_days, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		ON CONFLICT (theme) DO UPDATE SET
+			kind = EXCLUDED.kind, from_month = EXCLUDED.from_month, from_day = EXCLUDED.from_day,
+			to_month = EXCLUDED.to_month, to_day = EXCLUDED.to_day,
+			from_days = EXCLUDED.from_days, to_days = EXCLUDED.to_days, updated_at = EXCLUDED.updated_at`,
+		r.Theme, r.Kind, fromMonth, fromDay, toMonth, toDay, fromDays, toDays, at)
 }
 
 // deleteRun stops a theme running by itself. One that never did is not an

@@ -25,8 +25,8 @@ func TestQueries(t *testing.T) {
 		t.Fatalf("no runs yet: %v, %v", runs, err)
 	}
 
-	december := run{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 12, ToDay: 26}
-	overNewYear := run{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
+	december := run{Kind: byDates, Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 12, ToDay: 26}
+	overNewYear := run{Kind: byDates, Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
 	for _, r := range []run{december, overNewYear} {
 		if err := setRun(ctx, db, r, db.Now()); err != nil {
 			t.Fatal(err)
@@ -37,7 +37,7 @@ func TestQueries(t *testing.T) {
 		t.Fatalf("setting a run again replaces it: %v, %v", runs, err)
 	}
 	// The schema refuses a day that is not one.
-	if err := setRun(ctx, db, run{Theme: "spring", FromMonth: 13, FromDay: 1, ToMonth: 1, ToDay: 1}, db.Now()); err == nil {
+	if err := setRun(ctx, db, run{Kind: byDates, Theme: "spring", FromMonth: 13, FromDay: 1, ToMonth: 1, ToDay: 1}, db.Now()); err == nil {
 		t.Fatal("month 13 was stored")
 	}
 

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -10,7 +11,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
-
+	"github.com/coltoneshaw/homedashboard/internal/themes"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -32,7 +33,8 @@ func TestThemes(t *testing.T) {
 	}
 	run := func(fromMonth, fromDay, toMonth, toDay int) wire.ThemeRun {
 		return wire.ThemeRun{
-			From: wire.MonthDay{Month: fromMonth, Day: fromDay}, To: wire.MonthDay{Month: toMonth, Day: toDay},
+			Kind: "dates",
+			From: &wire.MonthDay{Month: fromMonth, Day: fromDay}, To: &wire.MonthDay{Month: toMonth, Day: toDay},
 		}
 	}
 	on := func(month time.Month, day int) string {
@@ -46,7 +48,7 @@ func TestThemes(t *testing.T) {
 	if first.Active != "everyday" || first.Shown != "" {
 		t.Fatalf("nothing set: %+v", first)
 	}
-	if len(first.Themes) != 2 || first.Themes[0].Key != "everyday" || first.Themes[1].Run != nil {
+	if len(first.Themes) != 7 || first.Themes[0].Key != "everyday" || first.Themes[1].Run != nil {
 		t.Fatalf("the themes: %+v", first.Themes)
 	}
 
@@ -60,7 +62,7 @@ func TestThemes(t *testing.T) {
 	// A run decides by the date, both ends included, across the new year.
 	resp := apitest.Do(t, parent(), http.MethodPut, "/api/v1/themes/christmas/run", run(12, 1, 1, 1))
 	apitest.WantStatus(t, resp, http.StatusOK)
-	if got := apitest.Decode[wire.Themes](t, resp); got.Themes[1].Run == nil || *got.Themes[1].Run != run(12, 1, 1, 1) {
+	if got := apitest.Decode[wire.Themes](t, resp); got.Themes[1].Run == nil || !reflect.DeepEqual(*got.Themes[1].Run, run(12, 1, 1, 1)) {
 		t.Fatalf("the run as saved: %+v", got.Themes[1])
 	}
 	if got := events(); !slices.Equal(got, []string{"theme.changed: themes"}) {
@@ -112,12 +114,12 @@ func TestThemes(t *testing.T) {
 		body   any
 		want   int
 	}{
-		{"a theme that does not exist", http.MethodPut, "/api/v1/themes/shown", wire.ThemeShownInput{Theme: "easter"}, http.StatusUnprocessableEntity},
-		{"a run for one that does not exist", http.MethodPut, "/api/v1/themes/easter/run", run(4, 1, 4, 20), http.StatusNotFound},
+		{"a theme that does not exist", http.MethodPut, "/api/v1/themes/shown", wire.ThemeShownInput{Theme: "spring"}, http.StatusUnprocessableEntity},
+		{"a run for one that does not exist", http.MethodPut, "/api/v1/themes/spring/run", run(4, 1, 4, 20), http.StatusNotFound},
 		{"a run for Everyday", http.MethodPut, "/api/v1/themes/everyday/run", run(1, 1, 12, 31), http.StatusConflict},
 		{"February 30", http.MethodPut, "/api/v1/themes/christmas/run", run(2, 30, 3, 1), http.StatusUnprocessableEntity},
 		{"month 13", http.MethodPut, "/api/v1/themes/christmas/run", run(13, 1, 1, 1), http.StatusUnprocessableEntity},
-		{"stopping one that does not exist", http.MethodDelete, "/api/v1/themes/easter/run", nil, http.StatusNotFound},
+		{"stopping one that does not exist", http.MethodDelete, "/api/v1/themes/spring/run", nil, http.StatusNotFound},
 	} {
 		if resp := apitest.Do(t, parent(), c.method, c.path, c.body); resp.StatusCode != c.want {
 			t.Errorf("%s: %d, want %d", c.name, resp.StatusCode, c.want)
@@ -130,6 +132,66 @@ func TestThemes(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, parent(), http.MethodDelete, "/api/v1/themes/christmas/run", nil), http.StatusNoContent)
 	if got := themes(); got.Active != "everyday" || got.Themes[1].Run != nil {
 		t.Fatalf("with no run: %+v", got)
+	}
+}
+
+// Easter moves, so its run counts days from the Sunday of the year it is.
+func TestTheEasterRun(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parent := ts.AsParent(t)
+	days := func(from, to int) wire.ThemeRun {
+		return wire.ThemeRun{Kind: "easter", FromDays: &from, ToDays: &to}
+	}
+
+	resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/themes/easter/run", days(-7, 1))
+	apitest.WantStatus(t, resp, http.StatusOK)
+	i := slices.Index(themes.Keys, "easter")
+	if got := apitest.Decode[wire.Themes](t, resp).Themes[i].Run; got == nil || !reflect.DeepEqual(*got, days(-7, 1)) {
+		t.Fatalf("the run as saved: %+v", got)
+	}
+
+	// Easter Sunday is 28 March 2027 and 16 April 2028.
+	for _, c := range []struct {
+		day  time.Time
+		want string
+	}{
+		{time.Date(2027, 3, 20, 18, 0, 0, 0, time.UTC), "everyday"},
+		{time.Date(2027, 3, 21, 18, 0, 0, 0, time.UTC), "easter"},
+		{time.Date(2027, 3, 30, 18, 0, 0, 0, time.UTC), "everyday"},
+		{time.Date(2028, 4, 16, 18, 0, 0, 0, time.UTC), "easter"},
+	} {
+		ts.Clock.Set(c.day)
+		resp := apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/themes", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		if got := apitest.Decode[wire.Themes](t, resp).Active; got != c.want {
+			t.Errorf("%s: %s, want %s", c.day.Format(time.DateOnly), got, c.want)
+		}
+	}
+
+	// The clock is past the first session by now.
+	parent = ts.AsParent(t)
+	dates := wire.ThemeRun{Kind: "dates", From: &wire.MonthDay{Month: 4, Day: 1}, To: &wire.MonthDay{Month: 4, Day: 20}}
+	mixed := days(-7, 1)
+	mixed.From, mixed.To = dates.From, dates.To
+	noDays := wire.ThemeRun{Kind: "easter"}
+	noDates := wire.ThemeRun{Kind: "dates"}
+	for _, c := range []struct {
+		name string
+		run  wire.ThemeRun
+		want int
+	}{
+		{"both pairs", mixed, http.StatusUnprocessableEntity},
+		{"Easter with no days", noDays, http.StatusUnprocessableEntity},
+		{"dates with no dates", noDates, http.StatusUnprocessableEntity},
+		{"ends before it starts", days(1, -1), http.StatusUnprocessableEntity},
+		{"too far out", days(-61, 0), http.StatusUnprocessableEntity},
+		{"a kind there is not", wire.ThemeRun{Kind: "moon"}, http.StatusUnprocessableEntity},
+		{"fixed dates for Easter's theme", dates, http.StatusOK},
+	} {
+		if resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/themes/easter/run", c.run); resp.StatusCode != c.want {
+			t.Errorf("%s: %d, want %d", c.name, resp.StatusCode, c.want)
+		}
 	}
 }
 
@@ -167,10 +229,10 @@ func TestCustomThemes(t *testing.T) {
 	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/themes", copyOf("  Ours  "))
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	got := apitest.Decode[wire.Themes](t, resp)
-	if len(got.Themes) != 3 {
+	if len(got.Themes) != 8 {
 		t.Fatalf("after a copy: %+v", got.Themes)
 	}
-	ours := got.Themes[2]
+	ours := got.Themes[7]
 	if !ours.IsCustom || ours.Name != "Ours" || ours.CopiedFrom != "everyday" || ours.Look == nil ||
 		ours.Look.Active[8] != "#3b5bdb" || ours.Look.Banner != nil || got.Themes[0].IsCustom || got.Themes[0].Look != nil {
 		t.Fatalf("the copy: %+v", ours)
@@ -178,7 +240,7 @@ func TestCustomThemes(t *testing.T) {
 	if got := events(); !slices.Equal(got, []string{"theme.changed: themes"}) {
 		t.Fatalf("events after a copy: %v", got)
 	}
-	if listed := themes(); listed.Themes[2].Key != ours.Key || listed.Themes[2].Look == nil {
+	if listed := themes(); listed.Themes[7].Key != ours.Key || listed.Themes[7].Look == nil {
 		t.Fatalf("the wall reads: %+v", listed.Themes)
 	}
 	path := "/api/v1/themes/" + ours.Key
@@ -191,7 +253,7 @@ func TestCustomThemes(t *testing.T) {
 	}
 	resp = apitest.Do(t, parent, http.MethodPut, path, withBanner)
 	apitest.WantStatus(t, resp, http.StatusOK)
-	if got := apitest.Decode[wire.Themes](t, resp).Themes[2]; got.Look.Banner == nil || got.Look.Banner.Greeting != "Happy holidays" {
+	if got := apitest.Decode[wire.Themes](t, resp).Themes[7]; got.Look.Banner == nil || got.Look.Banner.Greeting != "Happy holidays" {
 		t.Fatalf("after a change: %+v", got.Look)
 	}
 
@@ -202,7 +264,7 @@ func TestCustomThemes(t *testing.T) {
 		t.Fatalf("shown: %+v", got)
 	}
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, path+"/run",
-		wire.ThemeRun{From: wire.MonthDay{Month: 3, Day: 1}, To: wire.MonthDay{Month: 3, Day: 31}}), http.StatusOK)
+		wire.ThemeRun{Kind: "dates", From: &wire.MonthDay{Month: 3, Day: 1}, To: &wire.MonthDay{Month: 3, Day: 31}}), http.StatusOK)
 
 	tooFaint := copyOf("Faint")
 	tooFaint.Look.Ground = "#333333"
@@ -218,7 +280,7 @@ func TestCustomThemes(t *testing.T) {
 	snow := copyOf("Snow")
 	snow.Look.Decoration = "snow"
 	fromNothing := copyOf("From nothing")
-	fromNothing.CopiedFrom = "easter"
+	fromNothing.CopiedFrom = "spring"
 	fromCustom := copyOf("From a copy")
 	fromCustom.CopiedFrom = ours.Key
 	greeting := func(words string) wire.ThemeCustomInput {
@@ -309,7 +371,7 @@ func TestCustomThemes(t *testing.T) {
 		{"a decoration the wall cannot draw", parent, http.MethodPost, "/api/v1/themes", snow, http.StatusUnprocessableEntity, ""},
 		{
 			"a preset that does not exist", parent, http.MethodPost, "/api/v1/themes", fromNothing, http.StatusUnprocessableEntity,
-			"there is no preset called easter",
+			"there is no preset called spring",
 		},
 		{"a copy of a copy", parent, http.MethodPost, "/api/v1/themes", fromCustom, http.StatusUnprocessableEntity, ""},
 		{
@@ -343,7 +405,7 @@ func TestCustomThemes(t *testing.T) {
 	if got := events(); !slices.Equal(got, []string{"theme.changed: themes"}) {
 		t.Fatalf("events after deleting: %v", got)
 	}
-	if got := themes(); len(got.Themes) != 2 {
+	if got := themes(); len(got.Themes) != 7 {
 		t.Fatalf("after deleting: %+v", got.Themes)
 	}
 
@@ -393,7 +455,7 @@ func TestCustomThemeRaces(t *testing.T) {
 		}},
 		{"giving it a run", func(key string) func() int {
 			return status(http.MethodPut, "/api/v1/themes/"+key+"/run",
-				wire.ThemeRun{From: wire.MonthDay{Month: 1, Day: 1}, To: wire.MonthDay{Month: 12, Day: 31}})
+				wire.ThemeRun{Kind: "dates", From: &wire.MonthDay{Month: 1, Day: 1}, To: &wire.MonthDay{Month: 12, Day: 31}})
 		}, func(key string) {
 			// Stopping a run for one that is gone is a 404, and that is fine.
 			_ = apitest.Do(t, parent, http.MethodDelete, "/api/v1/themes/"+key+"/run", nil).Body.Close()
@@ -435,8 +497,8 @@ func TestCustomThemeRaces(t *testing.T) {
 		}
 		resp := apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/themes", nil)
 		apitest.WantStatus(t, resp, http.StatusOK)
-		if got := len(apitest.Decode[wire.Themes](t, resp).Themes); got != 2+12 {
-			t.Fatalf("%d themes after the race, want the two presets and 12", got)
+		if got := len(apitest.Decode[wire.Themes](t, resp).Themes); got != 7+12 {
+			t.Fatalf("%d themes after the race, want the seven presets and 12", got)
 		}
 	})
 }

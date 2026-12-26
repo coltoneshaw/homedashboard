@@ -42,7 +42,10 @@ func lookOut(l *look) *wire.ThemeLook {
 // PresetNames are the presets' names, by key, as the design system writes
 // them. A test holds them to presets.ts. A custom theme may not take one, or
 // a preset's key, as its name: the screen would list two themes as one.
-var PresetNames = map[string]string{Everyday: "Everyday", "christmas": "Christmas"}
+var PresetNames = map[string]string{
+	Everyday: "Everyday", "christmas": "Christmas", "valentines": "Valentine's Day", "easter": "Easter",
+	"halloween": "Halloween", "thanksgiving": "Thanksgiving", "newyear": "New Year's",
+}
 
 // hidden reports whether text holds a character that is not drawn as
 // itself: a control character (NUL, a newline, a tab) or an invisible
