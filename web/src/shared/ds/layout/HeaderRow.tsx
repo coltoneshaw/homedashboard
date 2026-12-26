@@ -218,7 +218,7 @@ export function HeaderRow({
     const key = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setIsOpen(false);
-      more.current?.focus();
+      more.current?.focus({ preventScroll: true });
     };
     document.addEventListener('pointerdown', away);
     document.addEventListener('keydown', key);
@@ -291,8 +291,9 @@ export function HeaderRow({
           )
             return;
           setIsOpen(false);
-          // The control that had focus is about to be hidden: focus goes back to More.
-          more.current?.focus();
+          // The control that had focus is about to be hidden: focus goes back to More, and a
+          // phone page scrolled down stays where it was.
+          more.current?.focus({ preventScroll: true });
         }}
       >
         {fold === 'status' ? saying : null}

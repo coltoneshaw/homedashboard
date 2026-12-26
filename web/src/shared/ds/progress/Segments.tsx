@@ -13,7 +13,10 @@ interface SegmentsProperties {
   Fill color; the default is the primary color.
   */
   color?: string;
-  size?: 'sm' | 'md' | 'lg';
+  /**
+  How thick the boxes are. `xl` is the foot of a tile that fills the wall.
+  */
+  size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
 /**
