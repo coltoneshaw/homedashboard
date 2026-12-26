@@ -124,7 +124,8 @@ func (o *outward) connected() []apitest.Option {
 		secrets[in.Key] = in.Secrets
 	}
 	// Every other address a test server can call answers 503, but is
-	// still guarded: a webhook or a ping sent there fails the test too.
+	// still guarded: a call from a sync, a job or a read to one fails the
+	// test too.
 	closed := httptest.NewServer(o.guard("an outside address", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "no outside system in a test", http.StatusServiceUnavailable)
 	})))
@@ -139,10 +140,10 @@ func (o *outward) connected() []apitest.Option {
 
 // TestSeedSyncsAndJobsWriteNothingOutside seeds the household with every
 // integration connected to its stand-in, then runs one sync of each and one
-// run of every job. None of it may write to an outside system: a write
-// there, a webhook or a phone ping included, is only ever a person's own
-// action. Every address a test server can call is guarded, so a new
-// outward call fails here.
+// run of every job. None of it may write to an outside system. The seed
+// also sends no webhook; a job's notice may (see webhook below). Every
+// address a test server can call is guarded, so a new outward call fails
+// here.
 func TestSeedSyncsAndJobsWriteNothingOutside(t *testing.T) {
 	t.Parallel()
 	o := &outward{t: t}

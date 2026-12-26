@@ -74,7 +74,7 @@ For a few values a parent sets, do not make a table: use the module's settings (
 - Only the sample people: Alex and Jo (parents), Fi and Wren (kids), by `env.P(name)`.
 - Every date is relative to the seed's now (`env.Day`, `env.At`, laid out around this week's Monday), so the data never looks stale. Never `time.Now()` or a fixed date.
 - Nothing is sent to an outside service. A row an outside system would sync is written as if the sync had run.
-- The same seed twice gives the same rows: no random values. Only the salted PIN hashes and the enroll link differ.
+- The same seed twice gives the same rows: no random values. Every name, number, date, PIN and link between rows is the same on each run, relative to its now. Two things differ, and only because they are secrets: a PIN's stored hash, which is salted so two equal PINs never hash alike, and the enroll link, whose code is a fresh one-time secret like every enrollment code.
 
 `TestSeedFillsEveryTable` (`internal/seed`) runs the whole seed and fails on any table left empty that is not on its allow list. A new table is seeded, or added to the list with its owner and why. When a listed gap gets rows, the test fails until its line is removed.
 
