@@ -86,11 +86,15 @@ func TestTheSyncFillsTheShelf(t *testing.T) {
 		}
 		_ = resp.Body.Close()
 	}
-	// A shelf film's poster is asked for on first use, not by the sync.
-	if n := seer.count("poster"); n != 0 {
-		t.Fatalf("the sync fetched %d posters", n)
+	// The sync keeps a shelf film's poster, so a first open asks Seerr for none.
+	fetched := seer.count("poster")
+	if fetched == 0 {
+		t.Fatal("the sync kept no posters")
 	}
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodGet, filmPath(1201, "/poster"), nil), http.StatusOK)
+	if n := seer.count("poster"); n != fetched {
+		t.Fatalf("a first open of a shelf poster asked Seerr again: %d calls, want %d", n, fetched)
+	}
 }
 
 func TestEachReaderSeesTheFilmsTheyMay(t *testing.T) {

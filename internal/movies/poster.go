@@ -151,3 +151,42 @@ func matches(header, etag string) bool {
 	}
 	return false
 }
+
+// keepPosters fetches, one after another, the posters of the films the
+// Movies screens open with that have none fresh, so a first open finds them.
+// It is bounded so as to be polite to Seerr: at most postersPerSync a run,
+// within postersFor, and it stops after postersFailInARow failures in a row.
+// The rest wait for the next run or for someone to open them. A poster never
+// fails the sync. It says how many it kept.
+func (s *Service) keepPosters(ctx context.Context) int {
+	due, err := postersDue(ctx, s.deps.DB, s.deps.Clock.Now().Add(-posterFor))
+	if err == nil {
+		due = due[:min(len(due), postersPerSync)]
+	}
+	var films []Film
+	if err == nil {
+		films, err = getFilms(ctx, s.deps.DB, due)
+	}
+	if err != nil {
+		kit.Log(ctx, s.deps.Log).Warn("movies: could not list posters to keep", "error", err)
+		return 0
+	}
+	ctx, cancel := context.WithTimeout(ctx, postersFor)
+	defer cancel()
+	kept, failed := 0, 0
+	for _, f := range films {
+		if failed >= postersFailInARow || ctx.Err() != nil {
+			break
+		}
+		if f.PosterPath == nil || !posterPath.MatchString(*f.PosterPath) {
+			continue
+		}
+		if _, err := s.fetchPoster(ctx, f); err != nil {
+			failed++
+			continue
+		}
+		kept++
+		failed = 0
+	}
+	return kept
+}
