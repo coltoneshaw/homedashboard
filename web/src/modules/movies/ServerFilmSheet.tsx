@@ -40,7 +40,6 @@ export function ServerFilmSheet({ id, onClose }: { id: number; onClose: () => vo
 function FilmBody({ film }: { film: FilmDetail }) {
   const { people } = useFamily();
   const asker = film.askedBy === undefined ? undefined : people.find((p) => p.id === film.askedBy);
-  const askedBy = asker?.name;
   const year = film.releaseDate?.slice(0, 4);
   return (
     <Flex direction="row" gap={{ base: 'md', sm: 'xl' }} align="flex-start">
@@ -74,10 +73,10 @@ function FilmBody({ film }: { film: FilmDetail }) {
             {film.seerrStatus === 'failed' ? 'Could not get it.' : standsWords[film.state]}
           </Text>
           {film.seerrStatus === 'failed' ? <Text>Open Seerr to look at the request.</Text> : null}
-          {askedBy ? (
+          {asker ? (
             <Group gap="sm">
-              {asker ? <PersonAvatar name={asker.name} color={asker.color} size="sm" /> : null}
-              <Text>{`${askedBy} asked`}</Text>
+              <PersonAvatar name={asker.name} color={asker.color} size="sm" />
+              <Text>{`${asker.name} asked`}</Text>
             </Group>
           ) : null}
           <AskButton film={film} size="lg" />
