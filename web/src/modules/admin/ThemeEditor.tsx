@@ -217,7 +217,11 @@ export function ThemeEditor({
                     onClick={() => {
                       setFrom(preset);
                       setCustom('');
-                      setDraft((d) => ({ ...draftOf(preset, d.name), name: d.name }));
+                      setDraft((d) => ({
+                        ...draftOf(preset, d.name),
+                        // A name left as it was follows the theme picked.
+                        name: d.name === `${from.name} copy` ? `${preset.name} copy` : d.name,
+                      }));
                     }}
                     style={{
                       cursor: 'pointer',

@@ -301,7 +301,7 @@ describe('ThemesAdmin', () => {
       const everyday = within(group).getByRole('radio', { name: /^Everyday/ });
       await userEvent.click(everyday);
       expect(everyday).toBeChecked();
-      expect(dialog.getByLabelText(/Name/)).toHaveValue('Christmas copy');
+      expect(dialog.getByLabelText(/Name/)).toHaveValue('Everyday copy');
       await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
       await waitFor(() => {
         expect(sent.copy?.copiedFrom).toBe('everyday');
