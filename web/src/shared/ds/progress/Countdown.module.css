@@ -25,3 +25,16 @@ tall as its digits draw, so a number at the foot of a tile is never cut.
   font-size: min(var(--mantine-h2-font-size), 13cqi);
   white-space: nowrap;
 }
+
+/* BigNumber beside its word, as a Money tile reads: the heading face at h1, h3 when compact. */
+.beside {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: var(--mantine-heading-font-weight);
+  font-size: var(--mantine-h1-font-size);
+  /* Tall enough for the heading face's glyphs, so the number never runs past its own line. */
+  line-height: 1.2;
+}
+
+.beside[data-compact] {
+  font-size: var(--mantine-h3-font-size);
+}
