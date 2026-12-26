@@ -24,6 +24,8 @@ import {
   Tile,
 } from '@/shared/ds';
 import { GroceryAdder } from './GroceryAdder';
+import { PhoneDialog } from './PhoneDialog';
+import { usePhoneAddress } from './phoneAddress';
 import { MealStockAdder } from './MealStockAdder';
 import { groceryDetail } from './groceryWords';
 import { DINNER_SHEET, WEEK_SHEET } from './mealsBoard';
@@ -155,6 +157,8 @@ export function GroceriesTile() {
   const remove = useRemoveGrocery();
   const clear = useClearGroceries();
   const [isAdding, setAdding] = useState(false);
+  const [isSending, setSending] = useState(false);
+  const address = usePhoneAddress();
   const [isClearing, setClearing] = useState(false);
   const [isAll, setAll] = useState(false);
   // A phone scrolls the page as a whole: the list grows to show every row.
@@ -200,6 +204,11 @@ export function GroceriesTile() {
               onAdd={() => {
                 setAdding(true);
               }}
+              {...(address !== '' && {
+                onSendToPhone: () => {
+                  setSending(true);
+                },
+              })}
               {...(isParent && {
                 onClear: () => {
                   setClearing(true);
@@ -231,6 +240,13 @@ export function GroceriesTile() {
           opened={isAdding}
           onClose={() => {
             setAdding(false);
+          }}
+        />
+        <PhoneDialog
+          opened={isSending}
+          address={address}
+          onClose={() => {
+            setSending(false);
           }}
         />
         <ConfirmDialog
