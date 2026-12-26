@@ -14017,16 +14017,16 @@
     },
     "/chores": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach person's jobs, what is up for grabs and the week so far. A parent may ask for another day's week.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach person's jobs, what is up for grabs and the week so far. Anyone may ask for last week; only a parent for any other week.",
         "operationId": "get-chores",
         "parameters": [
           {
-            "description": "Any day of the week to show. Today when left out; only a parent may ask for another.",
+            "description": "Any day of the week to show. Today when left out; anyone may ask for this week or last week, only a parent for another.",
             "explode": false,
             "in": "query",
             "name": "date",
             "schema": {
-              "description": "Any day of the week to show. Today when left out; only a parent may ask for another.",
+              "description": "Any day of the week to show. Today when left out; anyone may ask for this week or last week, only a parent for another.",
               "format": "date",
               "type": "string"
             }
