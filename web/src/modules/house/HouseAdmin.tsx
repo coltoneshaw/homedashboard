@@ -1,7 +1,8 @@
 import { Stack, Switch } from '@mantine/core';
 import { ApiError } from '@/lib/api';
 import type { HouseThing } from '@/lib/wire';
-import { DataTable, Text, Title } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
+import { DataTable, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useHouseThings, useSetNeedsPin } from './useHouseThings';
 
@@ -28,7 +29,7 @@ export function HouseAdmin() {
   const failed = !isUnsaid && set.error ? set.variables.id : undefined;
   return (
     <Stack gap="xs">
-      <Title order={3}>Needs a PIN</Title>
+      <SectionHeader title="Needs a PIN" about="Which things in the house ask for a parent’s PIN." />
       <QueryState query={things} errorTitle="Could not load the house">
         {(list) => (
           <DataTable
