@@ -2,7 +2,7 @@ import { Box, Group, Stack } from '@mantine/core';
 import { IconCalendarEvent } from '@tabler/icons-react';
 import { clockText, minutesOf } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
-import { Badge, Icon, PersonAvatar, ReadWords, RowList, Text, Title } from '@/shared/ds';
+import { Badge, Icon, MoreLine, PersonAvatar, ReadWords, RowList, Text, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useLeaveTimes, useTomorrowPlan } from './useTimed';
 
@@ -77,7 +77,7 @@ export function LeaveTimes({ size }: { size?: TileSize } = {}) {
             );
           })}
           {hidden(leaveTimes.length, size && LEAVE_ROWS[size]) > 0 ? (
-            <Text tone="quiet">{`+ ${hidden(leaveTimes.length, size && LEAVE_ROWS[size])} more`}</Text>
+            <MoreLine count={hidden(leaveTimes.length, size && LEAVE_ROWS[size])} />
           ) : null}
         </Stack>
       )}

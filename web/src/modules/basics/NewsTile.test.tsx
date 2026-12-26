@@ -33,12 +33,12 @@ const answer = (list = headlines) => ({
 });
 
 describe('NewsTile', () => {
-  it('shows two headlines and And N more when one cell tall', async () => {
+  it('shows two headlines and +N more when one cell tall', async () => {
     stubApi(answer());
     renderUi(<NewsTile settings={settings} size="2x1" />);
     expect(await screen.findByText('Council confirms new library hours')).toBeVisible();
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
-    expect(screen.getByText('And 4 more')).toBeVisible();
+    expect(screen.getByText('+4 more')).toBeVisible();
     expect(screen.getByText('12 min ago')).toBeVisible();
   });
 

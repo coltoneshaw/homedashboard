@@ -4,7 +4,7 @@ import type { WidgetProperties } from '@/shared/board';
 import type { Goal, GoalEntry } from '@/lib/wire';
 import { addDays, shortDay, weekdayShort, weekOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
-import { Figure, ListRow, PersonAvatar, RowList, Text } from '@/shared/ds';
+import { Figure, ListRow, MoreLine, PersonAvatar, RowList, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useAllGoalEntries } from '../api/useAllGoalEntries';
 import { useGoalList } from '../api/useGoalList';
@@ -191,9 +191,7 @@ export function DueView({
           </RowList>
         </Stack>
       ))}
-      {asks.length > drawn ? (
-        <Text size="sm" tone="quiet">{`And ${asks.length - drawn} more`}</Text>
-      ) : null}
+      {asks.length > drawn ? <MoreLine count={asks.length - drawn} /> : null}
       {done.length > 0 && asks.length === drawn ? (
         <Stack gap="xs">
           <Text kind="label">Done this week</Text>
