@@ -191,7 +191,7 @@ function linesIn(drawn: { height: number; isWide: boolean }, line: number): numb
 
 /**
 Whether the label needs more than its two lines beside the controls. Off a
-board it then has the row to itself and the controls isLive under it: a title is
+board it then has the row to itself and the controls go under it: a title is
 never cut. On a board a row is room a list needs: it takes the row only when
 that costs no more lines than two beside the controls; else the controls stay
 beside it and it shows the words that fit two lines and an ellipsis (short),
@@ -323,7 +323,7 @@ function useLabelFit(header: RefObject<HTMLDivElement | null>, text: string | un
 
 /**
 Whether the label has all its words on one line with the hint beside it.
-When it does not, the hint is the first thing to isLive: then the label wraps.
+When it does not, the hint is the first thing to go: then the label wraps.
 */
 function useHintRoom(hint: string | undefined) {
   const header = useRef<HTMLDivElement>(null);
