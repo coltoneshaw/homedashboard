@@ -48,7 +48,8 @@ const (
 	noticeWaiting = ID + ".waiting"
 	// noticeSelfApproved is raised, for parents, when Seerr approved an ask
 	// that was expected to wait: the request user was given rights in Seerr
-	// after it was picked. It has one subject, so there is one open at a time.
+	// after it was picked. Its subject is the film, so a parent who dismissed
+	// it for one film is still told about the next.
 	noticeSelfApproved = ID + ".selfApproved"
 )
 
@@ -396,7 +397,7 @@ func (s *Service) afterAsk(ctx context.Context, f Film, by int64, state string) 
 			log.Warn("movies: could not record a self-approved ask", "film", f.ID, "error", err)
 		}
 		_, err = kit.Raise(ctx, s.deps, store.NoticeParams{
-			Type: noticeSelfApproved, Title: sentenceSelfApproved,
+			Type: noticeSelfApproved, Subject: strconv.FormatInt(f.ID, 10), Title: sentenceSelfApproved,
 		}, kit.ForParents())
 		if err != nil {
 			log.Warn("movies: could not raise the self-approved notice", "film", f.ID, "error", err)

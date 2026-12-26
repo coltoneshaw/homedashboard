@@ -43,6 +43,17 @@ func (r NoticeReader) SeesAudience(audience string, people []int64) bool {
 // Sees says whether the reader may see a notice.
 func (r NoticeReader) Sees(n *Notice) bool { return r.SeesAudience(n.Audience, n.People) }
 
+// Holds says whether the reader's dismissal of a notice stands when its
+// source raises it again. A parent's does, and so does a person's on a notice
+// for them alone: nobody else loses anything. Anyone else (a child or a bare
+// wall on a notice for everyone) only takes it down until the next raise.
+func (r NoticeReader) Holds(n *Notice) bool {
+	if r.Parent {
+		return true
+	}
+	return r.PersonID > 0 && n.Audience == AudiencePeople && len(n.People) == 1 && n.People[0] == r.PersonID
+}
+
 // Notice is one thing the dashboard is telling the family.
 type Notice struct {
 	ID int64
@@ -86,6 +97,10 @@ type NoticeParams struct {
 	People []int64
 	// ExpiresAt is when it stops showing by itself, or nil for never.
 	ExpiresAt *time.Time
+	// ComesBack raises it even while someone's dismissal of the same notice
+	// stands: for a source whose every raise is a new event, such as an
+	// outside system posting to POST /notices.
+	ComesBack bool
 }
 
 const noticeColumns = `id, type, subject, kind, level, person_id, title, detail, count, audience,
@@ -125,12 +140,20 @@ func peopleKey(p *NoticeParams) (key string, ids []int64, err error) {
 	return strings.Join(parts, ","), ids, nil
 }
 
+// ErrDismissed is returned by NoticeRaise when someone dismissed the same
+// notice and the source has not cleared it since: they have seen it, so it
+// stays down. A source that means every raise as news sets ComesBack.
+var ErrDismissed = errors.New("store: notice dismissed")
+
 // NoticeRaise puts a notice up, or changes the one already up for the same
 // type, subject, person, audience and (for people) set of people. It reports
 // whether the notice is new, so a caller
 // can tell "the doorbell rang" from "the count went from 2 to 3". A notice
 // that expired without being cleared is cleared first, so the new one starts
-// fresh. ErrReferenced when a person does not exist.
+// fresh. ErrDismissed while a dismissal of the same notice stands (unless
+// ComesBack): one stands until the source clears it with NoticeClearSubject or
+// the dismissed notice would have expired. ErrReferenced when a person does
+// not exist.
 func (db *DB) NoticeRaise(ctx context.Context, p NoticeParams) (Notice, bool, error) {
 	var n Notice
 	var isNew bool
@@ -151,6 +174,26 @@ func (db *DB) NoticeRaise(ctx context.Context, p NoticeParams) (Notice, bool, er
 			p.Type, p.Subject, p.PersonID, now, p.Audience, key)
 		if err != nil {
 			return err
+		}
+		if !p.ComesBack {
+			held, err := QueryAll(ctx, tx, "find standing dismissal", func(row Row) (int64, error) {
+				var id int64
+				err := row.Scan(&id)
+				return id, err
+			}, `
+				SELECT id FROM notices
+				WHERE dismissed_at IS NOT NULL AND dismissal_ended_at IS NULL
+				  AND (expires_at IS NULL OR expires_at > $4)
+				  AND type = $1 AND subject = $2 AND COALESCE(person_id, 0) = COALESCE($3::bigint, 0)
+				  AND audience = $5 AND people_key = $6
+				LIMIT 1`,
+				p.Type, p.Subject, p.PersonID, now, p.Audience, key)
+			if err != nil {
+				return err
+			}
+			if len(held) > 0 {
+				return ErrDismissed
+			}
 		}
 		// xmax is zero on a row this statement inserted and not on one it
 		// changed, which is how one statement says which it did.
@@ -214,9 +257,10 @@ func (db *DB) NoticeList(ctx context.Context, r NoticeReader) ([]Notice, error) 
 	return slices.DeleteFunc(all, func(n Notice) bool { return !r.Sees(&n) }), nil
 }
 
-// NoticeClear takes one notice down and returns it. ErrNotFound when it is not
-// up, and for a reader who may not see it: they get the answer an unknown id
-// gets.
+// NoticeClear is a person dismissing one notice: it takes it down, returns
+// it, and keeps it down when its source raises it again (NoticeRaise,
+// ErrDismissed) if the reader's dismissal holds (NoticeReader.Holds). ErrNotFound when it is not up, and for a reader who may not
+// see it: they get the answer an unknown id gets.
 func (db *DB) NoticeClear(ctx context.Context, id int64, r NoticeReader) (Notice, error) {
 	var out Notice
 	err := db.InTx(ctx, func(tx Tx) error {
@@ -228,29 +272,73 @@ func (db *DB) NoticeClear(ctx context.Context, id int64, r NoticeReader) (Notice
 			return ErrNotFound
 		}
 		out = up[0]
-		return ExecOne(ctx, tx, "clear notice", `UPDATE notices SET cleared_at = $2 WHERE id = $1 AND cleared_at IS NULL`, id, db.Now())
+		if !r.Holds(&out) {
+			return ExecOne(ctx, tx, "clear notice", `UPDATE notices SET cleared_at = $2 WHERE id = $1 AND cleared_at IS NULL`, id, db.Now())
+		}
+		return ExecOne(ctx, tx, "dismiss notice", `UPDATE notices SET cleared_at = $2, dismissed_at = $2 WHERE id = $1 AND cleared_at IS NULL`, id, db.Now())
 	})
 	return out, err
 }
 
-// NoticeClearSubject takes down whatever is up for a type and subject, for
-// every person, that the reader may see, and returns what it took down. A
+// NoticeClearSubject is the source clearing a type and subject: what it
+// raised is over. It takes down whatever is up for them, for every person,
+// that the reader may see, and returns what it took down; and it ends every
+// dismissal of them the reader may see, so the next raise is news again. A
 // source that raised "the garage is open" clears it the same way, without
-// having kept an id. A reader clears only what they could read.
+// having kept an id.
 func (db *DB) NoticeClearSubject(ctx context.Context, noticeType, subject string, r NoticeReader) ([]Notice, error) {
+	return db.noticeTakeDown(ctx, noticeType, subject, r, false)
+}
+
+// NoticeDismissSubject is a person dismissing whatever is up for a type and
+// subject that they may see: it is taken down, and stays down when its source
+// raises it again where the reader's dismissal holds, as NoticeClear. It
+// returns what it took down.
+func (db *DB) NoticeDismissSubject(ctx context.Context, noticeType, subject string, r NoticeReader) ([]Notice, error) {
+	return db.noticeTakeDown(ctx, noticeType, subject, r, true)
+}
+
+func (db *DB) noticeTakeDown(ctx context.Context, noticeType, subject string, r NoticeReader, dismiss bool) ([]Notice, error) {
 	var out []Notice
+	now := db.Now()
 	err := db.InTx(ctx, func(tx Tx) error {
-		up, err := noticesUp(ctx, tx, db.Now(), " AND type = $2 AND subject = $3", noticeType, subject)
+		up, err := noticesUp(ctx, tx, now, " AND type = $2 AND subject = $3", noticeType, subject)
 		if err != nil {
 			return err
 		}
 		up = slices.DeleteFunc(up, func(n Notice) bool { return !r.Sees(&n) })
-		ids := make([]int64, len(up))
-		for i := range up {
-			ids[i] = up[i].ID
-		}
 		out = up
-		return Exec(ctx, tx, "clear notices", `UPDATE notices SET cleared_at = $2 WHERE id = ANY($1::bigint[])`, ids, db.Now())
+		if dismiss {
+			held := slices.DeleteFunc(slices.Clone(up), func(n Notice) bool { return !r.Holds(&n) })
+			if err := Exec(ctx, tx, "dismiss notices",
+				`UPDATE notices SET cleared_at = $2 WHERE id = ANY($1::bigint[])`, noticeIDs(up), now); err != nil {
+				return err
+			}
+			return Exec(ctx, tx, "hold dismissals",
+				`UPDATE notices SET dismissed_at = $2 WHERE id = ANY($1::bigint[])`, noticeIDs(held), now)
+		}
+		if err := Exec(ctx, tx, "clear notices",
+			`UPDATE notices SET cleared_at = $2 WHERE id = ANY($1::bigint[])`, noticeIDs(up), now); err != nil {
+			return err
+		}
+		held, err := QueryAll(ctx, tx, "list standing dismissals", scanNotice, `
+			SELECT `+noticeColumns+` FROM notices
+			WHERE dismissed_at IS NOT NULL AND dismissal_ended_at IS NULL AND type = $1 AND subject = $2`,
+			noticeType, subject)
+		if err != nil {
+			return err
+		}
+		held = slices.DeleteFunc(held, func(n Notice) bool { return !r.Sees(&n) })
+		return Exec(ctx, tx, "end dismissals",
+			`UPDATE notices SET dismissal_ended_at = $2 WHERE id = ANY($1::bigint[])`, noticeIDs(held), now)
 	})
 	return out, err
+}
+
+func noticeIDs(ns []Notice) []int64 {
+	out := make([]int64, len(ns))
+	for i := range ns {
+		out[i] = ns[i].ID
+	}
+	return out
 }
