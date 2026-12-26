@@ -10804,6 +10804,28 @@
         ],
         "type": "object"
       },
+      "PhoneQuietHours": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "end": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "start",
+          "end"
+        ],
+        "type": "object"
+      },
       "Pillar": {
         "additionalProperties": false,
         "properties": {
@@ -10907,6 +10929,20 @@
         ],
         "type": "object"
       },
+      "PushFetch": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
       "PushKeys": {
         "additionalProperties": false,
         "properties": {
@@ -10924,6 +10960,18 @@
         "required": [
           "p256dh",
           "auth"
+        ],
+        "type": "object"
+      },
+      "PushLine": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line"
         ],
         "type": "object"
       },
@@ -11008,12 +11056,22 @@
               "array",
               "null"
             ]
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/PushType"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
           "enabled",
           "missing",
-          "phones"
+          "phones",
+          "types"
         ],
         "type": "object"
       },
@@ -11044,6 +11102,30 @@
         },
         "required": [
           "subscribed"
+        ],
+        "type": "object"
+      },
+      "PushType": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "module",
+          "line",
+          "phone"
         ],
         "type": "object"
       },
@@ -11666,6 +11748,9 @@
               "null"
             ]
           },
+          "phoneQuietHours": {
+            "$ref": "#/components/schemas/PhoneQuietHours"
+          },
           "placeSet": {
             "type": "boolean"
           },
@@ -11735,6 +11820,9 @@
               "done"
             ],
             "type": "string"
+          },
+          "phoneQuietHours": {
+            "$ref": "#/components/schemas/PhoneQuietHours"
           },
           "resetWeekday": {
             "format": "int64",
@@ -23537,7 +23625,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the whole object. It is for configuration that does not deserve a table of its own.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the whole object, except that `phone`, which of the module's notices go to phones, is kept when it is left out. It is for configuration that does not deserve a table of its own.",
         "operationId": "update-module-settings",
         "parameters": [
           {
@@ -25011,7 +25099,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. A notice for parents is in the list for a parent and nobody else; a notice for named people is in it for them and for a parent. Urgent first.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. A notice for parents is in the list for a parent and nobody else; a notice for named people is in it for them and for a parent. A notice from a module none of whose pages the reader may open is not in it. Urgent first.",
         "operationId": "list-notices",
         "responses": {
           "200": {
@@ -25619,6 +25707,67 @@
           }
         ],
         "summary": "Whether this phone gets notices",
+        "tags": [
+          "Push"
+        ],
+        "x-module": "admin"
+      }
+    },
+    "/push/deliveries": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the device the push was sent to with one fixed sentence, for an hour and as often as it asks. What its person may be told is worked out again: a notice that is gone, or that they may no longer see, is a neutral line. 404 for any other device and for a token that is not known or too old. It changes nothing.",
+        "operationId": "read-push-delivery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushFetch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushLine"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The line for a push that arrived",
         "tags": [
           "Push"
         ],

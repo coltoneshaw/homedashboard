@@ -18,6 +18,10 @@ type NoticeReader struct {
 	Parent bool
 	// PersonID is the signed-in person when the reader is a person, else 0.
 	PersonID int64
+	// Hidden are the modules none of whose pages the reader may open
+	// (home.NoticeReaderFor works them out). A notice of theirs is hidden from
+	// the reader, whatever its audience. A parent has none.
+	Hidden []string
 }
 
 // ParentReader reads every notice: for the server's own jobs and for a
@@ -40,8 +44,12 @@ func (r NoticeReader) SeesAudience(audience string, people []int64) bool {
 	}
 }
 
-// Sees says whether the reader may see a notice.
-func (r NoticeReader) Sees(n *Notice) bool { return r.SeesAudience(n.Audience, n.People) }
+// Sees says whether the reader may see a notice: its audience, and the module
+// it is from.
+func (r NoticeReader) Sees(n *Notice) bool {
+	module, _, _ := strings.Cut(n.Type, ".")
+	return r.SeesAudience(n.Audience, n.People) && (r.Parent || !slices.Contains(r.Hidden, module))
+}
 
 // Holds says whether the reader's dismissal of a notice stands when its
 // source raises it again. A parent's does, and so does a person's on a notice

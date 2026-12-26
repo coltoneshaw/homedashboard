@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -37,7 +38,8 @@ func (s *Server) registerModules(api huma.API) {
 		s.getModuleSettings)
 	huma.Register(api, kit.Op("update-module-settings", http.MethodPut, "/modules/{id}/settings",
 		"Set a module's settings", "Modules", auth.CapParent,
-		kit.Describe("Replaces the whole object. It is for configuration that does not deserve a table of its own."), kit.Tells("module.settings.updated", "modules")),
+		kit.Describe("Replaces the whole object, except that `phone`, which of the module's notices go to phones, is kept when it is left out. "+
+			"It is for configuration that does not deserve a table of its own."), kit.Tells("module.settings.updated", "modules")),
 		s.updateModuleSettings)
 }
 
@@ -215,7 +217,11 @@ func (s *Server) updateModuleSettings(
 	if err := json.Unmarshal(in.Body.Settings, &object); err != nil || object == nil {
 		return nil, kit.Fail(ctx, s.log, kit.Invalid("settings must be a JSON object"))
 	}
-	if err := s.db.ModuleSettingsSet(ctx, m.ID, in.Body.Settings); err != nil {
+	next, err := s.keepPhoneSwitches(ctx, m.ID, object, in.Body.Settings)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	if err := s.db.ModuleSettingsSet(ctx, m.ID, next); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	settings, err := s.db.ModuleSettings(ctx, m.ID)
@@ -223,4 +229,41 @@ func (s *Server) updateModuleSettings(
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &moduleSettingsOutput{Body: wire.ModuleSettings{Settings: settings}}, nil
+}
+
+// phoneKey is the settings key of home.PushSettings.
+const phoneKey = "phone"
+
+// keepPhoneSwitches is the settings to store: what was sent, with the stored
+// phone switches when it says nothing of them. A module's own form does not
+// know them, and saving it must not send to phones again what a parent
+// switched off.
+func (s *Server) keepPhoneSwitches(
+	ctx context.Context, module string, sent map[string]json.RawMessage, raw json.RawMessage,
+) (json.RawMessage, error) {
+	if _, says := sent[phoneKey]; says {
+		return raw, nil
+	}
+	if !slices.ContainsFunc(s.home.Src.PushLines, func(l home.PushLine) bool { return l.Module == module }) {
+		return raw, nil
+	}
+	stored, err := s.db.ModuleSettings(ctx, module)
+	if err != nil {
+		return nil, err
+	}
+	var kept map[string]json.RawMessage
+	if len(stored) > 0 {
+		if err := json.Unmarshal(stored, &kept); err != nil {
+			return nil, fmt.Errorf("httpapi: stored module settings: %w", err)
+		}
+	}
+	if kept[phoneKey] == nil {
+		return raw, nil
+	}
+	sent[phoneKey] = kept[phoneKey]
+	next, err := json.Marshal(sent)
+	if err != nil {
+		return nil, fmt.Errorf("httpapi: module settings: %w", err)
+	}
+	return next, nil
 }

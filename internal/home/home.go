@@ -84,6 +84,12 @@ type Sources struct {
 	// ModuleOn says whether a module is switched on. modules.New sets it to
 	// the registry's own answer, for the kit, which cannot import modules.
 	ModuleOn func(ctx context.Context, module string) (bool, error)
+	// NoticeReader is a viewer as a reader of notices, with the modules they
+	// may open no page of. modules.New sets it, for NoticeReaderFor.
+	NoticeReader func(ctx context.Context, viewer auth.Principal) (store.NoticeReader, error)
+	// PushLines are what a phone is told of each type of notice that goes to
+	// phones, each with the id of its module.
+	PushLines []PushLine
 	// GoalOffers are the things modules offer as goals, each with the id of
 	// its module.
 	GoalOffers []GoalOffer

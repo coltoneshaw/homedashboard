@@ -11,6 +11,8 @@
 //     Sync gets its job from here too.
 //   - home.GoalOfferer: the things it has that can become goals, and the
 //     numbers for them.
+//   - home.PushLiner: what a phone is told of each of its notices that may
+//     leave the house. A type with no line never does.
 //   - Seeder: its sample rows.
 //   - Starter and Stopper: what it does when its module comes on and goes
 //     off, at boot, at shutdown and when a parent flips the switch.
@@ -33,6 +35,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -582,6 +586,50 @@ func (r *Registry) SightChains() [][]string {
 	return chains
 }
 
+// NoticeReader is a viewer as a reader of notices: who they are, and the
+// modules that have pages and send them none of them, whose notices they are
+// not sent either. A core module and one with no pages hide nothing.
+func (r *Registry) NoticeReader(ctx context.Context, viewer auth.Principal) (store.NoticeReader, error) {
+	reader := viewer.NoticeReader()
+	if reader.Parent {
+		return reader, nil
+	}
+	sight, err := kit.SeesAs(ctx, r.deps.DB, viewer)
+	if err != nil {
+		return store.NoticeReader{}, fmt.Errorf("modules: notice reader: %w", err)
+	}
+	if err := sight.Prepare(r.SightChains()...); err != nil {
+		return store.NoticeReader{}, fmt.Errorf("modules: notice reader: %w", err)
+	}
+	for i := range r.list {
+		m := &r.list[i]
+		if !m.Core && len(m.Pages) > 0 && len(m.PagesFor(sight)) == 0 {
+			reader.Hidden = append(reader.Hidden, m.ID)
+		}
+	}
+	return reader, nil
+}
+
+// pushLineMost is the most characters a phone's line has.
+const pushLineMost = 40
+
+// badPushLine says what is wrong with a module's line for phones, or "". A
+// digit or a "%" is how something about the notice would get in.
+func badPushLine(module string, l home.PushLine, have []home.PushLine) string {
+	name, ok := strings.CutPrefix(l.Type, module+".")
+	switch {
+	case !ok || name == "":
+		return fmt.Sprintf("for %q, which is not its own", l.Type)
+	case strings.TrimSpace(l.Line) != l.Line || l.Line == "" || utf8.RuneCountInString(l.Line) > pushLineMost:
+		return fmt.Sprintf("for %s that is not 1 to %d characters", l.Type, pushLineMost)
+	case strings.ContainsFunc(l.Line, func(c rune) bool { return c == '%' || unicode.IsNumber(c) || unicode.IsControl(c) }):
+		return fmt.Sprintf("for %s with a digit, a %% or a control character", l.Type)
+	case slices.ContainsFunc(have, func(o home.PushLine) bool { return o.Type == l.Type }):
+		return fmt.Sprintf("for %s twice", l.Type)
+	}
+	return ""
+}
+
 // WidgetsFor lists, in module order, every widget a viewer may see a tile
 // of: GET /modules sends it, so a screen builds a board it has no
 // arrangement for, and the gallery, from the server's answer. It is
@@ -695,12 +743,22 @@ func (r *Registry) connect() {
 					src.Sayings = append(src.Sayings, saying)
 				}
 			}
+			if v, ok := svc.(home.PushLiner); ok {
+				for _, line := range v.PushLines() {
+					if why := badPushLine(m.ID, line, src.PushLines); why != "" {
+						panic(fmt.Sprintf("modules: %s has a push line %s", m.ID, why))
+					}
+					line.Module = m.ID
+					src.PushLines = append(src.PushLines, line)
+				}
+			}
 			if v, ok := svc.(events.Sink); ok && r.deps.Bus != nil {
 				r.deps.Bus.AddSink(v)
 			}
 		}
 	}
 	src.ModuleOn = r.Enabled
+	src.NoticeReader = r.NoticeReader
 	*r.deps.Src = src
 }
 

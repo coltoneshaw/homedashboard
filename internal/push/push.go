@@ -120,9 +120,12 @@ func logOff(ctx context.Context, personID int64, device string) {
 	kit.Logs(ctx, kit.LogLine{PersonID: personID, Kind: logKind, Title: "Notices turned off on " + device, Private: true})
 }
 
-// Jobs is the sweep.
+// Jobs is the sending and the sweep.
 func (s *Service) Jobs() []worker.Job {
-	return []worker.Job{{Name: "push.sweep", Every: sweepEvery, Run: s.sweep}}
+	return []worker.Job{
+		{Name: "push.send", Every: sendEvery, Run: s.send},
+		{Name: "push.sweep", Every: sweepEvery, Run: s.sweep},
+	}
 }
 
 const (

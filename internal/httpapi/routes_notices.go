@@ -12,6 +12,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -28,7 +29,8 @@ const ownModule = "admin"
 func (s *Server) registerNotices(api huma.API) {
 	huma.Register(api, kit.Op("list-notices", http.MethodGet, "/notices", "What the dashboard is telling the family",
 		"Notices", auth.CapWall, kit.Describe("Everything that is up for this reader: not cleared and not expired. "+
-			"A notice for parents is in the list for a parent and nobody else; a notice for named people is in it for them and for a parent. Urgent first.")),
+			"A notice for parents is in the list for a parent and nobody else; a notice for named people is in it for them and for a parent. "+
+			"A notice from a module none of whose pages the reader may open is not in it. Urgent first.")),
 		s.listNotices)
 	huma.Register(api, kit.Op("raise-notice", http.MethodPost, "/notices", "Put a notice up", "Notices", auth.CapWall,
 		kit.Describe("A notice is named by its type, its subject and whose it is. Raising one that is already up "+
@@ -54,7 +56,11 @@ type noticeListOutput struct {
 }
 
 func (s *Server) listNotices(ctx context.Context, _ *struct{}) (*noticeListOutput, error) {
-	list, err := s.db.NoticeList(ctx, auth.From(ctx).NoticeReader())
+	reader, err := home.NoticeReaderFor(ctx, s.home, auth.From(ctx))
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	list, err := s.db.NoticeList(ctx, reader)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -120,10 +126,25 @@ type noticeID struct {
 }
 
 func (s *Server) clearNotice(ctx context.Context, in *noticeID) (*struct{}, error) {
-	if err := kit.ClearID(ctx, s.home, in.ID, auth.From(ctx).NoticeReader()); err != nil {
+	reader, err := s.clearer(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	if err := kit.ClearID(ctx, s.home, in.ID, reader); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
+}
+
+// clearer is who is taking a notice down: a person, only what GET /notices
+// sends them. A service key is a source, so it takes down a notice for
+// everyone that it raised for a module whose pages are closed.
+func (s *Server) clearer(ctx context.Context) (store.NoticeReader, error) {
+	p := auth.From(ctx)
+	if p.Kind == auth.KindService {
+		return p.NoticeReader(), nil
+	}
+	return home.NoticeReaderFor(ctx, s.home, p)
 }
 
 type clearNoticesInput struct {
@@ -140,7 +161,11 @@ func (s *Server) clearNotices(ctx context.Context, in *clearNoticesInput) (*stru
 	if p.Kind == auth.KindService {
 		take = kit.ClearFor
 	}
-	if err := take(ctx, s.home, in.Type, in.Subject, p.NoticeReader()); err != nil {
+	reader, err := s.clearer(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	if err := take(ctx, s.home, in.Type, in.Subject, reader); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil

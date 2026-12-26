@@ -24,6 +24,14 @@ import (
 // carries it lists it in its notices.
 const LeaveNotice = ID + ".leave"
 
+// leavePushLine is all a phone is told of a time-to-leave alert.
+const leavePushLine = "Time to leave"
+
+// PushLines is what a phone is told of the calendar's notices.
+func (s *Service) PushLines() []home.PushLine {
+	return []home.PushLine{{Type: LeaveNotice, Line: leavePushLine}}
+}
+
 // leaveEvery is how often the job looks for someone who should leave.
 const leaveEvery = time.Minute
 

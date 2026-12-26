@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/webpush"
@@ -43,6 +44,11 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("unsubscribe-push", http.MethodDelete, "/push/subscription", "Stop notices on this phone", "Push", auth.CapWall,
 		kit.Describe("By the person they are for, or a parent. 404 when there are none."),
 		kit.Tells("push.updated", Topic)), s.unsubscribe)
+	huma.Register(api, kit.Op("read-push-delivery", http.MethodPost, "/push/deliveries", "The line for a push that arrived", "Push", auth.CapWall,
+		kit.Describe("Answers the device the push was sent to with one fixed sentence, for an hour and as often as it asks. "+
+			"What its person may be told is worked out again: a notice that is gone, or that they may no longer see, is a neutral line. "+
+			"404 for any other device and for a token that is not known or too old. It changes nothing."),
+		kit.Reads("reads a delivery")), s.delivery)
 	huma.Register(api, kit.Op("list-push-subscriptions", http.MethodGet, "/push/subscriptions", "The phones that get notices", "Push", auth.CapParent,
 		kit.Describe("Never a phone's address. `missing` says what the server needs before phones can get notices.")), s.list)
 	huma.Register(api, kit.Op("remove-push-subscription", http.MethodDelete, "/push/subscriptions/{id}", "Stop notices on a phone", "Push", auth.CapParent,
@@ -207,9 +213,13 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*phonesOutput, error) 
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	types, err := s.types(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	u := s.setup()
 	out := &phonesOutput{Body: wire.PushPhones{
-		Enabled: u.enabled(), Missing: append([]string{}, u.missing...), Phones: make([]wire.PushPhone, 0, len(subs)),
+		Enabled: u.enabled(), Missing: append([]string{}, u.missing...), Phones: make([]wire.PushPhone, 0, len(subs)), Types: types,
 	}}
 	for i := range subs {
 		p := &subs[i]
@@ -218,6 +228,20 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*phonesOutput, error) 
 			NeedsTurningOnAgain: u.hasKey && p.VapidID != u.key.ID(),
 			CreatedAt:           p.CreatedAt, UpdatedAt: p.UpdatedAt, LastSentAt: p.LastSentAt,
 		})
+	}
+	return out, nil
+}
+
+// types are the notice types that can go to phones, of the modules that are
+// on, each with its switch.
+func (s *Service) types(ctx context.Context) ([]wire.PushType, error) {
+	lines, err := home.PushTypes(ctx, s.deps)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]wire.PushType, 0, len(lines))
+	for _, l := range lines {
+		out = append(out, wire.PushType{Type: l.Type, Module: l.Module, Line: l.Line, Phone: l.On})
 	}
 	return out, nil
 }

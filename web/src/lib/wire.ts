@@ -5143,6 +5143,38 @@ export interface PushPhones {
    */
   missing: string[];
   phones: PushPhone[];
+  /**
+   * Types are the notice types that can go to phones.
+   */
+  types: PushType[];
+}
+/**
+ * PushType is a type of notice that can go to phones. Phone is its switch, on
+ * until a parent turns it off: the key Type in the object "phone" of the
+ * module's settings (PUT /api/v1/modules/{id}/settings).
+ */
+export interface PushType {
+  type: string;
+  module: string;
+  /**
+   * Line is all a phone shows for it.
+   */
+  line: string;
+  phone: boolean;
+}
+/**
+ * PushFetch is the request body for POST /api/v1/push/deliveries: what a push
+ * carried.
+ */
+export interface PushFetch {
+  token: string;
+}
+/**
+ * PushLine is what a phone shows for a push: one of a few fixed sentences,
+ * which never says who, what or when.
+ */
+export interface PushLine {
+  line: string;
 }
 
 //////////
@@ -5492,6 +5524,27 @@ export interface Settings {
    */
   latitude?: number | null;
   longitude?: number | null;
+  /**
+   * PhoneQuietHours is sent to a parent only.
+   */
+  phoneQuietHours?: PhoneQuietHours;
+}
+/**
+ * PhoneQuietHours is the window in which phones are sent nothing but urgent
+ * notices. It may pass midnight: 22:00 to 06:00 is the night. Equal times are
+ * an empty window.
+ */
+export interface PhoneQuietHours {
+  /**
+   * Enabled is false when there is no window; Start and End are then the
+   * usual 22:00 and 06:00, whatever was sent.
+   */
+  enabled: boolean;
+  /**
+   * Start and End are times of day in the household's zone, "HH:MM".
+   */
+  start: string;
+  end: string;
 }
 /**
  * SettingsInput is the request body for PUT /api/v1/settings. The bounds
@@ -5526,6 +5579,10 @@ export interface SettingsInput {
    * ClearPlace removes the stored place. It cannot be sent with a place.
    */
   clearPlace?: boolean;
+  /**
+   * PhoneQuietHours is sent whole. Left out, the window is kept.
+   */
+  phoneQuietHours?: PhoneQuietHours;
 }
 /**
  * ScreenLock is the request body for PUT /api/v1/session/lock.
