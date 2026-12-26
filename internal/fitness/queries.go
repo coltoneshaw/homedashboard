@@ -118,10 +118,11 @@ type newWorkout struct {
 	RegularID      *int64
 	// CountsTowardPlan is for an other session only.
 	CountsTowardPlan bool
-	// Source is where it came from: sourceHand or sourceStrava. A Strava
-	// workout has its StravaID. Seeded marks sample content.
+	// Source is where it came from: sourceHand, sourceStrava or 'health'.
+	// One from outside has the SourceID it has there. Seeded marks sample
+	// content.
 	Source   string
-	StravaID *int64
+	SourceID *string
 	Seeded   bool
 }
 
@@ -165,22 +166,22 @@ func createWorkout(ctx context.Context, db *store.DB, n newWorkout, at time.Time
 	return out, err
 }
 
-// errTaken says a Strava activity's id is kept already, by this person's
-// earlier read or by another person on the same Strava account.
-var errTaken = errors.New("fitness: strava activity already kept")
+// errTaken says a workout's source id is kept already: by this person's
+// earlier read, or for Strava by another person on the same Strava account.
+var errTaken = errors.New("fitness: source id already kept")
 
 // insertWorkout writes a workout, its splits and its sets inside a
-// transaction and returns its id. A Strava activity whose id is kept already
+// transaction and returns its id. One whose source id is kept already
 // is errTaken, and nothing is written: it is a conflict the statement
 // answers, so the transaction goes on.
 func insertWorkout(ctx context.Context, q store.Querier, n newWorkout, at time.Time) (int64, error) {
 	id, err := store.QueryOne(ctx, q, "create fitness workout", store.Value[int64], `
-		INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded, note, regular_id, counts_toward_plan)
+		INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id, seeded, note, regular_id, counts_toward_plan)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-		ON CONFLICT (strava_activity) WHERE strava_activity IS NOT NULL DO NOTHING
+		ON CONFLICT DO NOTHING
 		RETURNING id`,
-		n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at, n.Source, n.StravaID, n.Seeded, n.Note, n.RegularID, n.CountsTowardPlan)
-	if errors.Is(err, store.ErrNotFound) && n.StravaID != nil {
+		n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at, n.Source, n.SourceID, n.Seeded, n.Note, n.RegularID, n.CountsTowardPlan)
+	if errors.Is(err, store.ErrNotFound) && n.SourceID != nil {
 		return 0, errTaken
 	}
 	if err != nil {
@@ -214,8 +215,8 @@ func keepContents(ctx context.Context, q store.Querier, id int64, n newWorkout) 
 
 // replaceWorkout makes a workout what n says: its day, title, note, miles,
 // miles one by one and sets. Its person, kind, creation time and where it came
-// from (source, Strava id, seeded) are not touched, so an edit never loses the
-// Strava link. The row is locked first and check sees it as it is. ErrNotFound
+// from (source, source id, seeded) are not touched, so an edit never loses the
+// link to it. The row is locked first and check sees it as it is. ErrNotFound
 // when there is none.
 func replaceWorkout(ctx context.Context, db *store.DB, id int64, n newWorkout, check func(cur workout) error) (workout, error) {
 	var out workout
@@ -401,9 +402,9 @@ const knownColumns = `w.id, w.source, w.hundredth_miles, (SELECT COUNT(*) FROM f
 
 // getByStrava returns the workout that has a Strava activity's id: its own
 // row, or a hand row that took the id. ErrNotFound when there is none.
-func getByStrava(ctx context.Context, q store.Querier, personID, stravaID int64) (known, error) {
+func getByStrava(ctx context.Context, q store.Querier, personID int64, stravaID string) (known, error) {
 	return store.QueryOne(ctx, q, "get fitness workout by strava id", scanKnown,
-		`SELECT `+knownColumns+` FROM fitness_workouts w WHERE w.person_id = $1 AND w.strava_activity = $2`, personID, stravaID)
+		`SELECT `+knownColumns+` FROM fitness_workouts w WHERE w.person_id = $1 AND w.source <> 'health' AND w.source_id = $2`, personID, stravaID)
 }
 
 // handMatches returns the person's hand workouts of a kind on a day that
@@ -411,17 +412,17 @@ func getByStrava(ctx context.Context, q store.Querier, personID, stravaID int64)
 func handMatches(ctx context.Context, q store.Querier, personID int64, day dates.Date, kind string) ([]known, error) {
 	return store.QueryAll(ctx, q, "list fitness hand workouts", scanKnown, `
 		SELECT `+knownColumns+` FROM fitness_workouts w
-		WHERE w.person_id = $1 AND w.day = $2 AND w.kind = $3 AND w.source = 'hand' AND w.strava_activity IS NULL AND NOT w.seeded
+		WHERE w.person_id = $1 AND w.day = $2 AND w.kind = $3 AND w.source = 'hand' AND w.source_id IS NULL AND NOT w.seeded
 		ORDER BY w.id`, personID, day, kind)
 }
 
 // claimWorkout gives a hand workout a Strava activity's id. ErrNotFound when
 // it is not a hand workout without one, or the id is kept already.
-func claimWorkout(ctx context.Context, q store.Querier, id, stravaID int64) error {
+func claimWorkout(ctx context.Context, q store.Querier, id int64, stravaID string) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("claim fitness workout %d", id), `
-		UPDATE fitness_workouts SET strava_activity = $2
-		WHERE id = $1 AND source = 'hand' AND strava_activity IS NULL
-			AND NOT EXISTS (SELECT 1 FROM fitness_workouts WHERE strava_activity = $2)`, id, stravaID)
+		UPDATE fitness_workouts SET source_id = $2
+		WHERE id = $1 AND source = 'hand' AND source_id IS NULL
+			AND NOT EXISTS (SELECT 1 FROM fitness_workouts WHERE source <> 'health' AND source_id = $2)`, id, stravaID)
 }
 
 // keepSplits keeps a run's miles one by one. A mile that is there is left as

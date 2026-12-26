@@ -140,10 +140,10 @@ func (a *activity) workout(personID int64) (newWorkout, bool) {
 	if err != nil || day.Before(earliestDay) {
 		return newWorkout{}, false
 	}
-	id := a.ID
+	id := strconv.FormatInt(a.ID, 10)
 	n := newWorkout{
 		PersonID: personID, Day: day, Kind: kind, Title: plainText(outside.Clip(a.Name, 60)),
-		Source: sourceStrava, StravaID: &id,
+		Source: sourceStrava, SourceID: &id,
 	}
 	if kind == kindRun {
 		miles := int(math.Round(a.Distance / metersPerMile * 100))
@@ -205,7 +205,7 @@ func (s *Service) pullStrava(ctx context.Context, conn *outside.Conn) (home.Sync
 		if !ok {
 			continue
 		}
-		k, err := getByStrava(ctx, s.deps.DB, person.ID, acts[i].ID)
+		k, err := getByStrava(ctx, s.deps.DB, person.ID, strconv.FormatInt(acts[i].ID, 10))
 		switch {
 		case err == nil:
 			todo = append(todo, stravaItem{n: n, kept: &k})
@@ -321,13 +321,13 @@ func (s *Service) refresh(ctx context.Context, q store.Querier, k *known, n newW
 	}
 	cur, err := getWorkout(ctx, q, k.ID)
 	if err != nil {
-		return false, fmt.Errorf("fitness: refresh strava %d: %w", *n.StravaID, err)
+		return false, fmt.Errorf("fitness: refresh strava %s: %w", *n.SourceID, err)
 	}
 	if cur.Day == n.Day && cur.Title == n.Title && equalInt(cur.HundredthMiles, n.HundredthMiles) && equalInt(cur.Seconds, n.Seconds) {
 		return false, nil
 	}
 	if err := updateStrava(ctx, q, n.PersonID, k.ID, n); err != nil {
-		return false, fmt.Errorf("fitness: refresh strava %d: %w", *n.StravaID, err)
+		return false, fmt.Errorf("fitness: refresh strava %s: %w", *n.SourceID, err)
 	}
 	return true, nil
 }
@@ -343,20 +343,20 @@ func equalInt(a, b *int) bool { return (a == nil && b == nil) || (a != nil && b 
 func (s *Service) take(ctx context.Context, q store.Querier, n newWorkout) (bool, error) {
 	mine, err := handMatches(ctx, q, n.PersonID, n.Day, n.Kind)
 	if err != nil {
-		return false, fmt.Errorf("fitness: take strava %d: %w", *n.StravaID, err)
+		return false, fmt.Errorf("fitness: take strava %s: %w", *n.SourceID, err)
 	}
 	if best := nearest(mine, n); best != nil {
-		err := claimWorkout(ctx, q, best.ID, *n.StravaID)
+		err := claimWorkout(ctx, q, best.ID, *n.SourceID)
 		switch {
 		case err == nil:
 			if best.Splits == 0 {
 				if err := keepSplits(ctx, q, best.ID, n.Splits); err != nil {
-					return false, fmt.Errorf("fitness: take strava %d: %w", *n.StravaID, err)
+					return false, fmt.Errorf("fitness: take strava %s: %w", *n.SourceID, err)
 				}
 			}
 			return true, nil
 		case !errors.Is(err, store.ErrNotFound):
-			return false, fmt.Errorf("fitness: take strava %d: %w", *n.StravaID, err)
+			return false, fmt.Errorf("fitness: take strava %s: %w", *n.SourceID, err)
 		}
 		// Not claimed: the id is kept already.
 		return false, nil
@@ -368,7 +368,7 @@ func (s *Service) take(ctx context.Context, q store.Querier, n newWorkout) (bool
 	case errors.Is(err, errTaken):
 		return false, nil
 	}
-	return false, fmt.Errorf("fitness: take strava %d: %w", *n.StravaID, err)
+	return false, fmt.Errorf("fitness: take strava %s: %w", *n.SourceID, err)
 }
 
 // nearest is the hand workout that is the same as an activity, or nil. A

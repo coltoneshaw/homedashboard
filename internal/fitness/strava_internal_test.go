@@ -3,6 +3,7 @@ package fitness
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -40,7 +41,7 @@ func TestActivitiesBecomeWorkouts(t *testing.T) {
 			if !ok {
 				return
 			}
-			if n.Kind != tc.kind || n.PersonID != 7 || n.Source != sourceStrava || *n.StravaID != tc.a.ID || n.Day != dates.MustParse("2026-12-13") {
+			if n.Kind != tc.kind || n.PersonID != 7 || n.Source != sourceStrava || *n.SourceID != strconv.FormatInt(tc.a.ID, 10) || n.Day != dates.MustParse("2026-12-13") {
 				t.Errorf("workout %+v", n)
 			}
 			if tc.kind == kindRun && *n.HundredthMiles != tc.miles {
@@ -116,11 +117,11 @@ func TestAStravaIdIsOnlyFoundThroughItsPerson(t *testing.T) {
 		return p.ID
 	}
 	alex, jo := mk("Alex", "#9ec9ff", 1), mk("Jo", "#ffb3d4", 2)
-	id := int64(4242)
+	id := "4242"
 	miles, secs := 300, 2700
 	mine, err := createWorkout(ctx, db, newWorkout{
 		PersonID: alex, Day: dates.MustParse("2026-12-13"), Kind: kindRun, Title: "Run", HundredthMiles: &miles, Seconds: &secs,
-		Source: sourceStrava, StravaID: &id,
+		Source: sourceStrava, SourceID: &id,
 	}, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +142,7 @@ func TestAStravaIdIsOnlyFoundThroughItsPerson(t *testing.T) {
 	}
 	// The same id for a second person is refused as taken, writing nothing.
 	if _, err := insertWorkout(ctx, db, newWorkout{
-		PersonID: jo, Day: dates.MustParse("2026-12-13"), Kind: kindRun, HundredthMiles: &miles, Seconds: &secs, Source: sourceStrava, StravaID: &id,
+		PersonID: jo, Day: dates.MustParse("2026-12-13"), Kind: kindRun, HundredthMiles: &miles, Seconds: &secs, Source: sourceStrava, SourceID: &id,
 	}, time.Now()); !errors.Is(err, errTaken) {
 		t.Errorf("a second person took the id: %v", err)
 	}
