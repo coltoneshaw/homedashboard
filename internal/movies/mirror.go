@@ -637,6 +637,7 @@ func (s *Service) stated(ctx context.Context, films []Film) ([]Film, error) {
 			films[i].State = "available"
 		}
 		films[i].CanAnswer = offered && films[i].State == stateWaiting
+		films[i].CanRetry = parent && films[i].SeerrStatus == seerrFailed
 		films[i].IsFriday = picked == films[i].ID && films[i].State == stateHome && may(sight, films[i].Age)
 	}
 	return films, nil
