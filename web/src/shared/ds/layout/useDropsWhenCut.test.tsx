@@ -2,6 +2,7 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubResizeObservers } from '@/test/resizeObservers';
 import { renderUi } from '@/test/renderUi';
 import { DinnerBlock } from '../meals/DinnerBlock';
 
@@ -37,26 +38,16 @@ function hasButtonCalled(column: HTMLElement, name: string) {
 }
 
 // The observers the hook made, so a test can say the column changed size.
-const observers: (() => void)[] = [];
+const observers: { current?: ReturnType<typeof stubResizeObservers> } = {};
 
 function watchSizes() {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe = vi.fn();
-      unobserve = vi.fn();
-      disconnect = vi.fn();
-      constructor(callback: () => void) {
-        observers.push(callback);
-      }
-    },
-  );
+  observers.current = stubResizeObservers();
 }
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  observers.length = 0;
+  delete observers.current;
 });
 
 function tile(onRecipe = () => undefined) {
@@ -139,7 +130,7 @@ describe('Dinner tonight in a tile that cannot grow', () => {
     expect(isNameSmall()).toBe(true);
     box.height = 200;
     act(() => {
-      for (const sized of observers) sized();
+      observers.current?.sized();
     });
     expect(screen.getByRole('button', { name: 'Recipe' })).toBeVisible();
     expect(isNameSmall()).toBe(false);

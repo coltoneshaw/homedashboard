@@ -8,6 +8,7 @@ import {
   fitGap as gap,
   posterLayout,
 } from '@/test/fitLayout';
+import { stubResizeObservers } from '@/test/resizeObservers';
 import { renderUi } from '@/test/renderUi';
 import { Text } from '../base/Text';
 import { Tile } from '../layout/Tile';
@@ -608,20 +609,28 @@ describe('a ListRow is one list item wherever it is drawn', () => {
 
 // The rows of a fitted board settle after the first fit: a tile that grows
 // then has room for more, though the list (as tall as its rows) did not grow.
-describe('a list fits again when its tile grows', () => {
-  it('shows the rows the taller tile has room for', () => {
-    const watched: { target: Element; fire: () => void }[] = [];
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        unobserve = vi.fn();
-        disconnect = vi.fn();
-        constructor(private readonly callback: () => void) {}
-        observe(target: Element) {
-          watched.push({ target, fire: this.callback });
-        }
+// A settled row that gets shorter (a font arriving) makes room the same way.
+describe('a list fits again when its room changes', () => {
+  const short = Math.floor(twoRows / lists.jobs.length);
+  it.each([
+    {
+      name: 'its tile grows',
+      grow: () => {
+        layout(400);
       },
-    );
+      fired: (target: Element) =>
+        target instanceof HTMLElement && target.dataset['tile'] !== undefined,
+    },
+    {
+      name: 'a settled row gets shorter',
+      grow: () => {
+        layout(twoRows, { heights: lists.jobs.map(() => short) });
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(short);
+      },
+      fired: (target: Element) => target.getAttribute('role') === 'listitem',
+    },
+  ])('shows the rows there is room for when $name', ({ grow, fired }) => {
+    const observers = stubResizeObservers();
     layout(twoRows);
     renderUi(
       <Tile label="Jobs">
@@ -632,12 +641,13 @@ describe('a list fits again when its tile grows', () => {
     );
     expectList(lists.jobs.slice(0, 2), '+3 more');
     vi.restoreAllMocks();
-    layout(400);
-    const tile = screen.getByRole('list', { name: 'The list' }).closest('[data-tile]');
+    grow();
     act(() => {
-      for (const { target, fire } of watched) if (target === tile) fire();
+      observers.sized(fired);
+      // Drawn before the browser paints again: a page measured at once never
+      // sees the new room with the fit of the old one.
+      expectList(lists.jobs, null);
     });
-    expectList(lists.jobs, null);
     vi.unstubAllGlobals();
   });
 });

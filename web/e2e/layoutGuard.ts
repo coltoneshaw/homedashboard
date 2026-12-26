@@ -69,6 +69,12 @@ export async function isSettledIn(page: Page): Promise<boolean> {
     return false;
   }
   await page.waitForFunction("document.fonts.status === 'loaded'");
+  // One frame drawn: a size changed in the last task (a tile the grid just
+  // grew) reaches its ResizeObserver, which fits the tile again, before the
+  // page is measured.
+  await page.evaluate(
+    'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+  );
   return true;
 }
 
