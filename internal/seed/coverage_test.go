@@ -53,14 +53,6 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"fitness_sessions":     {"fitness", design + "only a lift session going on, started at the gym"},
 	"fitness_session_sets": {"fitness", design + "the sets of a lift session going on"},
 
-	// Gaps: goals.
-	"goal_revisions": {"goals", gap},
-	"goal_skips":     {"goals", gap},
-	"goal_sources":   {"goals", gap},
-
-	// Gaps: rewards.
-	"reward_redemptions": {"rewards", gap},
-
 	// Gaps: movies.
 	"movie_asks":     {"movies", gap},
 	"movie_answered": {"movies", gap},
