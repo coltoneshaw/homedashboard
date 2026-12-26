@@ -97,8 +97,10 @@ describe('WorkoutSheet', () => {
       shows: [
         'Squat',
         '5 x 5 at 245 lb',
-        'Set 1: 60 s, body weight',
-        'Set 2: 45 s, body weight',
+        'Set 1',
+        'Set 2',
+        '60 s, body weight',
+        '45 s, body weight',
         '10,250 lb lifted',
       ],
     },

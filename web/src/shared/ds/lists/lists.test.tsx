@@ -78,4 +78,17 @@ describe('ListRow', () => {
     );
     expect(screen.getByText('Trip')).toHaveClass(phoneRoleClass(role));
   });
+  it.each([
+    { nameWraps: false, title: 'Call the dentist' },
+    { nameWraps: true, title: null },
+  ])('cuts the name with a title unless it wraps ($nameWraps)', ({ nameWraps, title }) => {
+    renderUi(
+      <RowList label="Log">
+        <ListRow name="Call the dentist" nameWraps={nameWraps} />
+      </RowList>,
+    );
+    const name = screen.getByText('Call the dentist');
+    if (title) expect(name).toHaveAttribute('title', title);
+    else expect(name).not.toHaveAttribute('title');
+  });
 });
