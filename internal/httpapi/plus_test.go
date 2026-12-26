@@ -50,6 +50,33 @@ func TestAParentOrdersThePlusButton(t *testing.T) {
 	}
 }
 
+// A list with an id whose module is off is saved and read back unchanged: the
+// entry and its place are kept.
+func TestPlusKeepsAnOffModulesEntry(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		list []wire.PlusAction
+	}{
+		{"offered, in the middle", []wire.PlusAction{{ID: "me.todo", On: true}, {ID: "meals.grocery", On: true}, {ID: "me.log", On: true}}},
+		{"hidden, first", []wire.PlusAction{{ID: "meals.grocery"}, {ID: "me.todo", On: true}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := newTestServer(t)
+			parent := ts.AsParent(t)
+			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/meals",
+				wire.ModuleInput{IsEnabled: false}), http.StatusOK)
+			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, plusPath,
+				wire.PlusActions{Actions: tc.list}), http.StatusOK)
+			if got := plusOf(t, parent); !slices.Equal(got, tc.list) {
+				t.Errorf("read back %v, want %v", got, tc.list)
+			}
+		})
+	}
+}
+
 func TestOnlyAParentChangesThePlusButton(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
