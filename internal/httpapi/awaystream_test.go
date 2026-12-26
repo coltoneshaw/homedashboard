@@ -197,7 +197,7 @@ func TestTurningAwayOffIsHeard(t *testing.T) {
 	w := newAwayWorld(t)
 	w.set(t, true, w.jo.ID)
 	messages := listen(t, w.wall, w.ts.URL)
-	apitest.WantStatus(t, putAway(t, withPIN(w.wall, alexPIN), false), http.StatusOK)
+	apitest.WantStatus(t, putAway(t, w.household(), false), http.StatusOK)
 	if msg := next(t, messages); !contains(msg.data, awayEvent) {
 		t.Fatalf("it heard %+v", msg)
 	}
