@@ -210,6 +210,9 @@ func (s *Server) updateModuleSettings(
 	if !ok {
 		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
 	}
+	if len(in.Body.Settings) > maxModuleSettings {
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("the settings are too long"))
+	}
 	var sent map[string]json.RawMessage
 	if err := json.Unmarshal(in.Body.Settings, &sent); err != nil || sent == nil {
 		return nil, kit.Fail(ctx, s.log, kit.Invalid("settings must be a JSON object"))

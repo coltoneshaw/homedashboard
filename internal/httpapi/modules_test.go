@@ -366,21 +366,48 @@ func TestSavingSettingsKeepsWhatIsNotSent(t *testing.T) {
 	}
 }
 
-// The size limit is on what would be kept: two saves that each fit are
-// refused when together they do not, and the first stays.
-func TestSettingsSizeIsTheMergedObjects(t *testing.T) {
+// The 8 KB limit is held twice: on what is sent and on what it would make.
+func TestSettingsSize(t *testing.T) {
 	t.Parallel()
-	ts := newTestServer(t)
-	parent := ts.AsParent(t)
-	put := func(key string) *http.Response {
-		return apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/meals/settings",
-			map[string]any{"settings": map[string]string{key: strings.Repeat("x", 5000)}})
+	tests := []struct {
+		name  string
+		saves []map[string]any
+	}{
+		{
+			// A removed key leaves nothing behind, so only the sent size can
+			// refuse this one.
+			name:  "what is sent is too long",
+			saves: []map[string]any{{strings.Repeat("x", 9000): nil}},
+		},
+		{
+			name: "what is kept would be too long",
+			saves: []map[string]any{
+				{"one": strings.Repeat("x", 5000)},
+				{"two": strings.Repeat("x", 5000)},
+			},
+		},
 	}
-	apitest.WantStatus(t, put("one"), http.StatusOK)
-	apitest.WantStatus(t, put("two"), http.StatusUnprocessableEntity)
-	got := apitest.Decode[wire.ModuleSettings](t,
-		apitest.Do(t, parent, http.MethodGet, "/api/v1/modules/meals/settings", nil)).Settings
-	if strings.Contains(string(got), "two") {
-		t.Errorf("a refused save was kept: %.40s", got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ts := newTestServer(t)
+			parent := ts.AsParent(t)
+			const path = "/api/v1/modules/meals/settings"
+			read := func() string {
+				return string(apitest.Decode[wire.ModuleSettings](t,
+					apitest.Do(t, parent, http.MethodGet, path, nil)).Settings)
+			}
+			last := len(tt.saves) - 1
+			for _, settings := range tt.saves[:last] {
+				apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, path,
+					map[string]any{"settings": settings}), http.StatusOK)
+			}
+			before := read()
+			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, path,
+				map[string]any{"settings": tt.saves[last]}), http.StatusUnprocessableEntity)
+			if after := read(); after != before {
+				t.Errorf("a refused save changed what is kept: %.60s", after)
+			}
+		})
 	}
 }
