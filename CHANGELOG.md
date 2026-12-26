@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.16.0](https://github.com/coltoneshaw/homedashboard/compare/v0.15.0...v0.16.0) (2026-12-26)
+
+
+### Features
+
+* a parent turns away mode on and off ([#1345](https://github.com/coltoneshaw/homedashboard/issues/1345)) ([569584a](https://github.com/coltoneshaw/homedashboard/commit/569584a4394f8ef9a2adb198854e935f26236d82))
+* Admin, Plus button orders the dock's Add list ([#1359](https://github.com/coltoneshaw/homedashboard/issues/1359)) ([e5c85f6](https://github.com/coltoneshaw/homedashboard/commit/e5c85f660fabb671b9fb821f33df08477d0a8e1a))
+* an away wall is told nothing of the household ([#1357](https://github.com/coltoneshaw/homedashboard/issues/1357)) ([9b79ffc](https://github.com/coltoneshaw/homedashboard/commit/9b79ffca5dbc63206e29d004b214e291a06ea6d5))
+* an away wall shows a dark clock, and a parent turns away on from the wall or Admin ([#1363](https://github.com/coltoneshaw/homedashboard/issues/1363)) ([9244dd1](https://github.com/coltoneshaw/homedashboard/commit/9244dd19862db38ba7821d5f5fbcd0f2b5dea8e0))
+* an away wall's stream hears only that away changed and what is urgent ([#1358](https://github.com/coltoneshaw/homedashboard/issues/1358)) ([a2047f4](https://github.com/coltoneshaw/homedashboard/commit/a2047f4577045081441a5f262ab5289310c5693d))
+* homedashboard away off, and away mode in the docs ([#1362](https://github.com/coltoneshaw/homedashboard/issues/1362)) ([bc14726](https://github.com/coltoneshaw/homedashboard/commit/bc14726d09a0888de4e7f457a70c6f5986b0ff4b))
+* one Add in the dock, each module lists what it adds ([#1349](https://github.com/coltoneshaw/homedashboard/issues/1349)) ([8c169cc](https://github.com/coltoneshaw/homedashboard/commit/8c169cc3d107247d8efe4938c75cc13380708093))
+* one household list of plus button actions ([#1348](https://github.com/coltoneshaw/homedashboard/issues/1348)) ([b890ba2](https://github.com/coltoneshaw/homedashboard/commit/b890ba274c76b4491d35b86bcce84b902f51982c))
+
+
+### Fixes
+
+* a touch screen's thumb targets are at least 48 px ([#1366](https://github.com/coltoneshaw/homedashboard/issues/1366)) ([964260d](https://github.com/coltoneshaw/homedashboard/commit/964260de4c0f5962dcd6bdda65d47629d70e25bd))
+* cap Talk's server threads and retry a failed health check sooner ([#1346](https://github.com/coltoneshaw/homedashboard/issues/1346)) ([9d410b2](https://github.com/coltoneshaw/homedashboard/commit/9d410b2e23755befa5604dad0356ff3998c7b531))
+* make a sentence wait for Talk's start-up prime instead of cancelling it ([#1351](https://github.com/coltoneshaw/homedashboard/issues/1351)) ([ea56078](https://github.com/coltoneshaw/homedashboard/commit/ea560786c7294abe7780ee3fabff9665694b7fa0))
+* refit a list before paint when its tile grows ([#1361](https://github.com/coltoneshaw/homedashboard/issues/1361)) ([6d5eec8](https://github.com/coltoneshaw/homedashboard/commit/6d5eec8dd72a8bb3a92400d2d516363be4d552e7))
+* refuse module settings that are too long before reading them ([#1354](https://github.com/coltoneshaw/homedashboard/issues/1354)) ([d8dc9a3](https://github.com/coltoneshaw/homedashboard/commit/d8dc9a3454bcab68a4ff12a03dc3c7cde72dfbde))
+* saving a module's settings merges them instead of replacing ([#1352](https://github.com/coltoneshaw/homedashboard/issues/1352)) ([be0f79c](https://github.com/coltoneshaw/homedashboard/commit/be0f79ce9c758c732f5ec3cd07f1c92894b2250d)), refs [#1343](https://github.com/coltoneshaw/homedashboard/issues/1343)
+
+
+### Performance
+
+* measure the floor and the fit pass in steps (t823 part 2) ([#1290](https://github.com/coltoneshaw/homedashboard/issues/1290)) ([8daaf8e](https://github.com/coltoneshaw/homedashboard/commit/8daaf8ec8df4a3bd8e9d33f23cb6ab75c3f58772))
+
+
+### Docs
+
+* a module settings save merges ([#1360](https://github.com/coltoneshaw/homedashboard/issues/1360)) ([0942de9](https://github.com/coltoneshaw/homedashboard/commit/0942de9cd8c731e02c6baf10220dd0ae199a4e75))
+* fix two stale lines on integration secrets and locked goals ([#1353](https://github.com/coltoneshaw/homedashboard/issues/1353)) ([f10ea27](https://github.com/coltoneshaw/homedashboard/commit/f10ea27cf4bc45cfe93aadf94deb28f6de7e31b1))
+* module settings saves merge at the top level ([#1356](https://github.com/coltoneshaw/homedashboard/issues/1356)) ([794b5cf](https://github.com/coltoneshaw/homedashboard/commit/794b5cfd055ee0d5fa1fe06f9c0269aa2c10ecd8))
+* widgets.md names needsModules where it said needs ([#1367](https://github.com/coltoneshaw/homedashboard/issues/1367)) ([0ba23c0](https://github.com/coltoneshaw/homedashboard/commit/0ba23c098397815664209db9e531cbecdea7565f))
+
 ## [0.15.0](https://github.com/coltoneshaw/homedashboard/compare/v0.14.0...v0.15.0) (2026-12-26)
 
 
