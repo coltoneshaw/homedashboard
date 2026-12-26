@@ -24,3 +24,47 @@
   background: color-mix(in srgb, var(--mantine-color-text) 14%, transparent);
   border-color: transparent;
 }
+
+/* The band: 16 tall, its marks 24 (the owner, 25 December, for Money). */
+.band {
+  position: relative;
+  height: calc(var(--mantine-spacing-xs) * 4);
+  /* Room for the marks, which stand out a quarter of the bar above and below it, so a tile counts them in its height. */
+  margin-block: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-spacing-xs);
+  background: color-mix(in srgb, var(--band-fill) 22%, transparent);
+}
+
+.band[data-track='active'] {
+  background: color-mix(
+    in srgb,
+    var(--wall-active, var(--mantine-primary-color-filled)) 22%,
+    transparent
+  );
+}
+
+.fill {
+  width: var(--band-width);
+  height: 100%;
+  border-radius: var(--mantine-spacing-xs);
+  background: var(--band-fill);
+}
+
+.mark {
+  position: absolute;
+  top: calc(var(--mantine-spacing-xs) * -1);
+  left: var(--mark-left);
+  height: calc(var(--mantine-spacing-xs) * 6);
+  width: calc(var(--mantine-spacing-xs) * 0.5);
+  border-radius: calc(var(--mantine-spacing-xs) * 0.25);
+  transform: translateX(-50%);
+  background: currentcolor;
+}
+
+.mark[data-tone='active'] {
+  background: var(--wall-active, var(--mantine-primary-color-filled));
+}
+
+.mark[data-tone='attention'] {
+  background: var(--wall-attention);
+}

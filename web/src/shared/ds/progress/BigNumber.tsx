@@ -1,4 +1,4 @@
-import { Group, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { Figure } from '../base/Figure';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
@@ -19,13 +19,42 @@ interface BigNumberProperties {
   For words ("Less than 1%") rather than a number.
   */
   stacked?: boolean;
+  /**
+  `beside` puts the word on the number's baseline, never wrapping, as a Money
+  tile reads: "71% used".
+  */
+  layout?: 'inline' | 'beside';
+  /**
+  `beside` only: a smaller number, for a tile short on room.
+  */
+  isCompact?: boolean;
 }
 
 /**
 A goal as one big number, for a goal that only needs a glance. The number
 is a `Figure`, so it hides with the rest of the screen's numbers.
 */
-export function BigNumber({ big, small, stacked }: BigNumberProperties) {
+export function BigNumber({
+  big,
+  small,
+  stacked,
+  layout = 'inline',
+  isCompact = false,
+}: BigNumberProperties) {
+  if (layout === 'beside' && !stacked) {
+    return (
+      <Group gap="sm" align="baseline" wrap="nowrap" data-layout="beside">
+        <Box className={pick(classes, 'beside')} mod={{ compact: isCompact }}>
+          <Figure value={big} />
+        </Box>
+        {small === '' ? null : (
+          <Text kind="strong" size="md">
+            {small}
+          </Text>
+        )}
+      </Group>
+    );
+  }
   if (stacked) {
     return (
       <Stack gap="xs" miw={0} className={pick(classes, 'wordsBox')} data-layout="stacked">

@@ -45,6 +45,7 @@ import {
   Notice,
   NumbersHiddenContext,
   PaceBar,
+  BigNumber,
   PageBar,
   FitCard,
   FitList,
@@ -916,6 +917,13 @@ export function DesignPage() {
                 <Badge tone="attention">Limit reached</Badge>
               </Group>
               <PaceBar value={100} pace={45} label="Eating out this month" color="coral" />
+              <BigNumber big="71%" small="used" layout="beside" />
+              <PaceBar
+                weight="band"
+                value={71}
+                marks={[{ at: 84 }]}
+                label="Budget 71 percent used, 84 percent of the month gone"
+              />
             </Specimen>
             <Specimen
               name="MarkRow"
