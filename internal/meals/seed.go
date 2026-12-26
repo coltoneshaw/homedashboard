@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -17,7 +18,9 @@ import (
 // holds the same ones, with the same ids and times), so a sync that does run
 // finds them current and writes nothing. The cook and the prep steps are
 // ours, and are written only for a dinner that is new: a second seed adds
-// nothing.
+// nothing. With Mealie connected the dinners carry stand-in ids that mean
+// nothing there, so no recipe and no planned dinner is written; the title-only
+// day, the groceries and the stock are, as none points at an outside id.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	people, err := env.DB.PeopleList(ctx, true)
 	if err != nil {
@@ -27,7 +30,15 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	for i := range people {
 		ids[people[i].Name] = people[i].ID
 	}
+	states, err := kit.IntegrationStates(ctx, s.deps)
+	if err != nil {
+		return fmt.Errorf("meals: seed: %w", err)
+	}
+	live := states[MealieKey] == kit.IntegrationConnected
 	for n := range dinners {
+		if live {
+			break
+		}
 		d := &dinners[n]
 		m := d.mealie(n)
 		src := toSource(&m, mealieTime(m.UpdatedAt))
@@ -61,7 +72,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			}
 		}
 	}
-	if err := seedPlan(ctx, env, ids); err != nil {
+	if err := seedPlan(ctx, env, ids, live); err != nil {
 		return err
 	}
 	if err := seedGroceries(ctx, env, ids); err != nil {
@@ -77,7 +88,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 // first three days of the next week, from the sample dinners: three days left
 // open, one with a title and no recipe, cooks among Alex and Jo. A day that is
 // planned already is left as it is, so a second seed changes nothing.
-func seedPlan(ctx context.Context, env *seed.Env, people map[string]int64) error {
+func seedPlan(ctx context.Context, env *seed.Env, people map[string]int64, live bool) error {
 	type day struct {
 		dinner int // index into dinners, -1 for none
 		title  string
@@ -99,6 +110,10 @@ func seedPlan(ctx context.Context, env *seed.Env, people map[string]int64) error
 	}
 	for i, d := range week {
 		if d.dinner < 0 && d.title == "" {
+			continue
+		}
+		if live && d.dinner >= 0 {
+			// A live Mealie has its own recipes: none of ours has an id there.
 			continue
 		}
 		on := env.W.AddDays(i)

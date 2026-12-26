@@ -70,7 +70,7 @@ func (o *outward) guard(system string, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		o.t.Errorf("%s got %s %s: the seed, a sync or a job wrote to an outside system", system, r.Method, r.URL.Path)
+		o.t.Errorf("%s got %s %s: the seed, a sync, a job or a read wrote to an outside system", system, r.Method, r.URL.Path)
 		http.Error(w, "no outside write in this test", http.StatusForbidden)
 	})
 }
@@ -101,15 +101,11 @@ func (w *webhook) Handle(_ context.Context, e events.Event) error {
 	return nil
 }
 
-// TestSeedSyncsAndJobsWriteNothingOutside seeds the household with every
-// integration connected to its stand-in, then runs one sync of each and one
-// run of every job. None of it may write to an outside system: a write
-// there, a webhook or a phone ping included, is only ever a person's own
-// action. Every address a test server can call is guarded, so a new
-// outward call fails here.
-func TestSeedSyncsAndJobsWriteNothingOutside(t *testing.T) {
-	t.Parallel()
-	o := &outward{t: t}
+// connected is the options for a test server with every integration
+// connected to its guarded stand-in, and every other outside address
+// guarded and answering 503.
+func (o *outward) connected() []apitest.Option {
+	t := o.t
 	now := func() time.Time { return apitest.Now }
 	var opts []apitest.Option
 	secrets := map[string]map[string]string{}
@@ -138,9 +134,19 @@ func TestSeedSyncsAndJobsWriteNothingOutside(t *testing.T) {
 			opts = append(opts, apitest.WithOutside(real, closed.URL))
 		}
 	}
-	opts = append(opts, apitest.WithSecrets(secrets))
+	return append(opts, apitest.WithSecrets(secrets))
+}
 
-	env := moduletest.New(t, opts...)
+// TestSeedSyncsAndJobsWriteNothingOutside seeds the household with every
+// integration connected to its stand-in, then runs one sync of each and one
+// run of every job. None of it may write to an outside system: a write
+// there, a webhook or a phone ping included, is only ever a person's own
+// action. Every address a test server can call is guarded, so a new
+// outward call fails here.
+func TestSeedSyncsAndJobsWriteNothingOutside(t *testing.T) {
+	t.Parallel()
+	o := &outward{t: t}
+	env := moduletest.New(t, o.connected()...)
 	hook := &webhook{t: t, seeding: true}
 	env.Bus.AddSink(hook)
 	env.Seeded(t)

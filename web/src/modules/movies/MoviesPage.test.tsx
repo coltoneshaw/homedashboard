@@ -191,8 +191,8 @@ describe('the shelves in a short tile', () => {
   // A one-row tile shows a strip of whole posters and "+N more" as its last
   // cell, a taller one every poster; a tile too short for one poster, the count.
   it.each([
-    { shelf: 'Ready to watch at home', height: 300, kept: 2, line: '+4 more' },
-    { shelf: 'New releases', height: 300, kept: 2, line: '+4 more' },
+    { shelf: 'Ready to watch at home', height: 300, kept: 6, line: null },
+    { shelf: 'New releases', height: 300, kept: 6, line: null },
     { shelf: 'Ready to watch at home', height: 500, kept: 6, line: null },
     { shelf: 'New releases', height: 500, kept: 6, line: null },
     { shelf: 'Ready to watch at home', height: 24, kept: 0, line: '6 films' },
@@ -213,13 +213,13 @@ describe('the shelves in a short tile', () => {
 
   it('opens every film on the shelf from the line', async () => {
     posterLayout(600, 300);
-    renderModule(moviesModule, { at: '/movies', api: shelves({ home: newFilms(6) }) });
+    renderModule(moviesModule, { at: '/movies', api: shelves({ home: newFilms(30) }) });
     const list = await screen.findByRole('list', { name: 'Ready to watch at home' });
     const holder = list.parentElement;
     if (!holder) throw new Error('the shelf has no holder');
-    await userEvent.click(within(holder).getByRole('button', { name: /Show all 6 films/ }));
+    await userEvent.click(within(holder).getByRole('button', { name: /Show all 30 films/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Ready to watch at home' });
-    expect(within(sheet).getAllByRole('button', { name: /Drawn film/ })).toHaveLength(6);
+    expect(within(sheet).getAllByRole('button', { name: /Drawn film/ })).toHaveLength(30);
   });
 });
 

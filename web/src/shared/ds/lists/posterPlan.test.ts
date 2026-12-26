@@ -21,11 +21,18 @@ describe('posters fill their room', () => {
       want: { rows: 2, columns: 4, posterHeight: 190, shown: 8, hasMore: false },
     },
     {
-      name: 'posters with cells to spare spread over both rows',
+      name: 'posters with cells to spare fill the first row before the next',
       width: 600,
       height: 500,
       count: 6,
-      want: { rows: 2, columns: 3, posterHeight: 190, shown: 6, hasMore: false },
+      want: { rows: 2, columns: 4, posterHeight: 190, shown: 6, hasMore: false },
+    },
+    {
+      name: 'one more poster than a row holds steps the pictures down to keep one row',
+      width: 600,
+      height: 300,
+      count: 4,
+      want: { rows: 1, columns: 4, posterHeight: 225, shown: 4, hasMore: false },
     },
     {
       name: 'a few posters take one row at the biggest size',
@@ -48,6 +55,13 @@ describe('posters fill their room', () => {
       count: 1,
       want: { rows: 1, columns: 1, posterHeight: 225, shown: 1, hasMore: false },
     },
+    {
+      name: 'seven films on one row, stepped down, rather than a second row of small ones',
+      width: 900,
+      height: 330,
+      count: 7,
+      want: { rows: 1, columns: 7, shown: 7, hasMore: false },
+    },
   ])('$name', ({ width, height, count, want }) => {
     expect(planPosters({ ...room, width, height }, count)).toMatchObject(want);
   });
@@ -62,6 +76,18 @@ describe('posters fill their room', () => {
     'a card lays its words beside its picture in $name: $isBeside',
     ({ width, height, count, isBeside }) => {
       expect(planPosters({ ...room, width, height }, count).isBeside).toBe(isBeside);
+    },
+  );
+
+  it.each([
+    { name: 'a full row', width: 600, height: 300, count: 4, isSpread: true },
+    { name: 'a few posters in a wide room', width: 1800, height: 200, count: 3, isSpread: false },
+    { name: 'posters left out', width: 600, height: 300, count: 30, isSpread: true },
+    { name: 'one column', width: 100, height: 300, count: 3, isSpread: true },
+  ])(
+    'the columns spread to both edges in $name: $isSpread',
+    ({ width, height, count, isSpread }) => {
+      expect(planPosters({ ...room, width, height }, count).isSpread).toBe(isSpread);
     },
   );
 

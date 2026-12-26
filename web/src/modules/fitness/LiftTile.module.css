@@ -53,8 +53,15 @@
   min-height: 0;
 }
 
+/* A little short: the line draws on a smaller em, so its labels and days still fit. */
+@container trend (max-height: 5.75em) {
+  .line {
+    font-size: 0.75em;
+  }
+}
+
 /* Too short for the line and its days: the number stands alone. */
-@container trend (max-height: 4em) {
+@container trend (max-height: 4.25em) {
   .line {
     display: none;
   }

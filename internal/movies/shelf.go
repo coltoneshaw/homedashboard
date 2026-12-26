@@ -126,8 +126,21 @@ func textOK(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune
 // Seerr never shows one beside its own. Each run reads Seerr's requests and keeps which films are
 // at home, on their way, waiting and declined (pullMirror); when the shelf is
 // six hours old it also reads what is just out and what is coming
-// (pullShelf). A run that fails anywhere leaves what it had as it was.
+// (pullShelf). A run that fails anywhere leaves what it had as it was. Last
+// it keeps the posters those films show (keepPosters).
 func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
+	report, err := s.pullFilms(ctx, conn)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	if kept := s.keepPosters(ctx); kept > 0 {
+		report.Summary += fmt.Sprintf(" %d posters kept.", kept)
+	}
+	return report, nil
+}
+
+// pullFilms reads the requests and the library, and the shelf when it is due.
+func (s *Service) pullFilms(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
 	root, err := base(conn)
 	if err != nil {
 		return home.SyncReport{}, err
