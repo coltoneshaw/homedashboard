@@ -1,7 +1,7 @@
 import { Stack } from '@mantine/core';
 import type { MoneyCheckin } from '@/lib/wire';
 import { useOpenSheet, WidgetTile } from '@/shared/board';
-import { Button, Text } from '@/shared/ds';
+import { Button, Figure, Text } from '@/shared/ds';
 import { CHECKIN_SHEET, checkinMonthName, checkinOpensAt } from './checkinNames';
 import { useCheckin } from './useCheckin';
 
@@ -44,7 +44,7 @@ export function CheckinTile() {
       {(data) => (
         <Stack gap="sm" justify="center" flex={1}>
           <Text kind="strong" size="xl">
-            {bigWords(data)}
+            <Figure value={bigWords(data)} />
           </Text>
           <Text size="sm" tone="quiet">
             {data.finished
