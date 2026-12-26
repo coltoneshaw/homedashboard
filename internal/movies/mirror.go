@@ -537,6 +537,11 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 			}
 		}
 	}
+	// Before the swap, which forgets what each film was: a run that fails
+	// after this raises the same notices again, which changes nothing.
+	if err := s.tellReady(ctx, sets); err != nil {
+		return home.SyncReport{}, err
+	}
 	changed, err := swapMirror(ctx, s.deps.DB, sets, unread, homeDue, now, began)
 	if err != nil {
 		return home.SyncReport{}, fmt.Errorf("movies: keep the mirror: %w", err)
