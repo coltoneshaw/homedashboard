@@ -1841,7 +1841,12 @@
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,
-      "admin": [],
+      "admin": [
+        {
+          "path": "talk",
+          "label": "Talk"
+        }
+      ],
       "hasAttention": false
     },
     {
