@@ -29,7 +29,7 @@ type lastRun struct {
 	Seconds        int
 }
 
-func (s *Service) lastRun(ctx context.Context, personID int64, regularID int64) (lastRun, error) {
+func (s *Service) lastRun(ctx context.Context, personID, regularID int64) (lastRun, error) {
 	return store.QueryOne(ctx, s.deps.DB, "last fitness run", func(row store.Row) (lastRun, error) {
 		var l lastRun
 		err := row.Scan(&l.HundredthMiles, &l.Seconds)

@@ -509,17 +509,17 @@ describe('LiftPage', () => {
   it('draws a run as one card with its time and miles and no sets to add', async () => {
     draw([run]);
     const card = await screen.findByRole('region', { name: 'Easy run' });
-    expect(within(card).getByText('3.00 mi in 30:00')).toBeVisible();
+    expect(within(card).getByText('3.00 mi in 30:00 · 10:00 /mi')).toBeVisible();
     expect(screen.queryByRole('radiogroup', { name: 'Sets' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add exercise' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
   });
 
   it.each([
-    { press: 'More time', body: { seconds: 1830, hundredthMiles: 300, done: false } },
-    { press: 'Less time', body: { seconds: 1770, hundredthMiles: 300, done: false } },
-    { press: 'More miles', body: { seconds: 1800, hundredthMiles: 305, done: false } },
-    { press: 'Less miles', body: { seconds: 1800, hundredthMiles: 295, done: false } },
+    { press: 'More 15 s', body: { seconds: 1815, hundredthMiles: 300, done: false } },
+    { press: 'Less 15 s', body: { seconds: 1785, hundredthMiles: 300, done: false } },
+    { press: 'More 0.1 mi', body: { seconds: 1800, hundredthMiles: 310, done: false } },
+    { press: 'Less 0.1 mi', body: { seconds: 1800, hundredthMiles: 290, done: false } },
     { press: 'Mark done', body: { seconds: 1800, hundredthMiles: 300, done: true } },
   ])('$press changes the run', async ({ press, body }) => {
     const { sent } = draw([run]);
@@ -527,6 +527,32 @@ describe('LiftPage', () => {
     await waitFor(() => {
       expect(sent).toEqual([{ n: 1, body: { ...body, tenths: 0 } }]);
     });
+  });
+
+  it.each([
+    { field: 'Time', now: '30:00', typed: '37:12', body: { seconds: 2232, hundredthMiles: 300 } },
+    { field: 'Time', now: '30:00', typed: '45', body: { seconds: 2700, hundredthMiles: 300 } },
+    { field: 'Miles', now: '3.00', typed: '4.2', body: { seconds: 1800, hundredthMiles: 420 } },
+  ])('a tap on $field opens it to type $typed', async ({ field, now, typed, body }) => {
+    const { sent } = draw([run]);
+    await userEvent.click(await screen.findByRole('button', { name: `${field} ${now}` }));
+    const box = screen.getByRole('textbox', { name: field });
+    await userEvent.clear(box);
+    await userEvent.type(box, typed);
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(sent).toEqual([{ n: 1, body: { ...body, done: false, tenths: 0 } }]);
+    });
+  });
+
+  it('keeps the number when what was typed is not one', async () => {
+    const { sent } = draw([run]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Time 30:00' }));
+    const box = screen.getByRole('textbox', { name: 'Time' });
+    await userEvent.clear(box);
+    await userEvent.type(box, 'soon{Enter}');
+    expect(await screen.findByRole('button', { name: 'Time 30:00' })).toBeVisible();
+    expect(sent).toEqual([]);
   });
 
   it('finishes a run', async () => {
