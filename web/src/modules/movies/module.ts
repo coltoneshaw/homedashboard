@@ -30,6 +30,7 @@ export const moviesModule = defineModule({
     comingWidget,
   ],
   sheets: [filmSheet, shelfSheet],
+  noticeSheets: { 'movies.failed': 'movies.film' },
   admin: [
     {
       path: 'seerr-users',

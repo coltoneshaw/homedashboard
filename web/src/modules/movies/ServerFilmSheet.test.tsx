@@ -26,6 +26,12 @@ describe('the film sheet from the server', () => {
     expect(await screen.findByText(words)).toBeVisible();
   });
 
+  it('says a request Seerr failed could not be got', async () => {
+    open(() => filmDetail({ state: 'coming', seerrStatus: 'failed' }));
+    expect(await screen.findByText('Could not get it.')).toBeVisible();
+    expect(screen.getByText('Open Seerr to look at the request.')).toBeVisible();
+  });
+
   it.each([
     ['everyone', 'For everyone'],
     ['sevenUp', '7 and up'],
