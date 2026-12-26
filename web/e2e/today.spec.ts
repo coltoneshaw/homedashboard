@@ -24,11 +24,14 @@ const tile = (page: Page, label: string, row: string) =>
 const leaveTime = (page: Page, time: string) =>
   page.getByRole('heading', { level: 2, name: time, exact: true });
 
-// The date is never cut: the header shows it whole when it fits and short when
-// it does not, which turns on the fonts and what else is in the row. Either one
-// shown is right.
+// The date is never cut: the header shows it whole when it fits with room to
+// spare and short when it does not. At the phone's width it does not.
 const date = (page: Page) =>
-  page.getByText(/^(Monday, December 14|Mon, Dec 14)$/).filter({ visible: true });
+  page
+    .getByText(test.info().project.name === 'phone' ? 'Mon, Dec 14' : 'Monday, December 14', {
+      exact: true,
+    })
+    .filter({ visible: true });
 
 test.describe('Today on the seeded family', () => {
   test('opens on real data: the day, dinner, the week and one card per person', async ({

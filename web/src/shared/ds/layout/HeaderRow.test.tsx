@@ -196,6 +196,33 @@ describe('HeaderRow', () => {
     if (isRangeShown) expect(screen.getByText('· December 14 to 20')).toBeVisible();
     else expect(screen.getByText('· December 14 to 20')).not.toBeVisible();
   });
+  it.each([
+    // name, row width; the lead is 250 and the lock 40
+    ['a lead that fits by a pixel drops its range, so one answer holds', 291, false],
+    ['a lead with half a rem to spare keeps it', 300, true],
+  ])('%s', (_name, row, isRangeShown) => {
+    // Every box 10px a letter.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(row);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function width(
+      this: HTMLElement,
+    ): number {
+      return this.textContent.length * 10;
+    });
+    renderUi(
+      <HeaderRow
+        room={5}
+        lead={
+          <h1>
+            <span>Meals</span>
+            <span data-detail> · December 14 to 20</span>
+          </h1>
+        }
+        status={<Button>Lock</Button>}
+      />,
+    );
+    if (isRangeShown) expect(screen.getByText('· December 14 to 20')).toBeVisible();
+    else expect(screen.getByText('· December 14 to 20')).not.toBeVisible();
+  });
   it('measures again when the words of the lead change in place, with no size moved', async () => {
     // Every box 10px a letter, so only the words decide.
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);

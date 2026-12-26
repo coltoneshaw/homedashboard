@@ -154,7 +154,10 @@ export function HeaderRow({
         parts.row - beside.reduce((total, width) => total + width, 0) - gap * beside.length;
       const hasDetail =
         leading.current?.querySelector('[data-detail]') !== null && leading.current !== null;
-      const canFit = (width: number) => width <= left + 1;
+      // The lead's details show only with half a rem to
+      // spare: a lead that fits by a pixel would flip between forms with the
+      // font's rendering, so the same size and data always give one answer.
+      const canFit = (width: number) => width <= left - rem / 2;
       if (!hasDetail || parts.row <= 0 || canFit(naturalWidth(line, leading.current)))
         setCramped('none');
       else if (canFit(parts.whole)) setCramped('some');
@@ -171,6 +174,7 @@ export function HeaderRow({
         kept.current,
         acting.current,
         folding.current,
+        more.current,
       ]) {
         if (!box) continue;
         sizes.observe(box);
