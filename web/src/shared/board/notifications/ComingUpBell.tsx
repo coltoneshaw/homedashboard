@@ -38,7 +38,7 @@ export function ComingUpBell() {
   const isPhone = useMediaQuery('(max-width: 48em)');
   const [isOpen, setOpen] = useState(false);
   const notices = useNotices();
-  const { modules, noticeSheets } = useRegistry();
+  const { modules, noticeSheets, dismissibleNotices } = useRegistry();
   const clear = useClearNotice();
   const sheets = useOpenSheet();
   const count = chimes.length + notices.reduce((sum, notice) => sum + Math.max(1, notice.count), 0);
@@ -69,7 +69,8 @@ export function ComingUpBell() {
       isSoon: notice.level === 'urgent',
       icon: modules.find((module) => module.id === notice.module)?.nav?.icon,
       count: notice.count > 1 ? notice.count : undefined,
-      canGotIt: notice.kind === 'event',
+      canGotIt: notice.kind === 'event' || dismissibleNotices.has(notice.type),
+      gotItLabel: notice.kind === 'event' ? undefined : 'Dismiss',
       onOpen:
         sheet === undefined
           ? undefined

@@ -48,6 +48,10 @@ export interface NotificationItem {
   */
   canGotIt?: boolean | undefined;
   /**
+  The words on the button that clears the row when they are not "Got it".
+  */
+  gotItLabel?: string | undefined;
+  /**
   Close enough to need the eye: a coral edge, a coral badge and the filled button.
   */
   isSoon: boolean;
@@ -141,12 +145,12 @@ export function NotificationPanel({
                 {item.canGotIt === false ? null : (
                   <Button
                     kind={item.isSoon ? 'primary' : 'quiet'}
-                    aria-label={`Got it: ${item.title}`}
+                    aria-label={`${item.gotItLabel ?? 'Got it'}: ${item.title}`}
                     onClick={() => {
                       onGotIt(item.key);
                     }}
                   >
-                    Got it
+                    {item.gotItLabel ?? 'Got it'}
                   </Button>
                 )}
               </Stack>

@@ -161,7 +161,7 @@ describe("a person's Log", () => {
 
   it('opens the thing a row links to, by id', async () => {
     show({ log: all });
-    await userEvent.click(await screen.findByRole('button', { name: older.title }));
+    await userEvent.click(await screen.findByRole('button', { name: `Open ${older.title}` }));
     expect(await screen.findByText('Goal sheet 7')).toBeVisible();
   });
 

@@ -28,6 +28,10 @@ export interface Registry {
   The sheet each notice type opens from the bell, by type, from every module's manifest.
   */
   noticeSheets: ReadonlyMap<string, string>;
+  /**
+  The notice types the bell lets a reader dismiss, from every module's manifest.
+  */
+  dismissibleNotices: ReadonlySet<string>;
   metrics: readonly MetricSource[];
   goalOffers: readonly GoalOfferUi[];
   goalTemplates: readonly GoalTemplate[];
@@ -145,6 +149,16 @@ export function createRegistry(
       noticeSheets.set(type, sheet);
     }
   }
+  const dismissibleNotices = new Set<string>();
+  for (const module of modules) {
+    const types = module.dismissibleNotices ?? [];
+    for (const type of types) {
+      if (!type.startsWith(`${module.id}.`)) {
+        throw new Error(`The notice "${type}" is not one of "${module.id}"`);
+      }
+      dismissibleNotices.add(type);
+    }
+  }
   const goalOffers = modules.flatMap((module) => module.goalOffers ?? []);
   const offerTypes = new Set<string>();
   for (const offer of goalOffers) {
@@ -168,6 +182,7 @@ export function createRegistry(
     talk,
     add,
     noticeSheets,
+    dismissibleNotices,
     metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),
     goalOffers,
     goalTemplates,

@@ -2,12 +2,15 @@ package goals
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
@@ -34,11 +37,13 @@ type seedFamily struct {
 // seedWriter writes the seed's rows inside one transaction. The first error
 // is kept and every later write is skipped, so the seed reads as a list.
 type seedWriter struct {
-	tx    store.Tx
-	env   *seed.Env
-	fam   seedFamily
-	setUp time.Time // when the containers were made
-	err   error
+	tx     store.Tx
+	env    *seed.Env
+	fam    seedFamily
+	setUp  time.Time        // when the containers were made
+	offers []home.GoalOffer // what the modules offer to read a goal from
+	locked []string         // goal things locked to the parents, as their offer's audience is
+	err    error
 }
 
 // seedGoal is a goal the seed makes: its row, where it goes, and who it is
@@ -56,7 +61,7 @@ type seedGoal struct {
 
 // Seed writes the sample goals. It needs at least two parents and two kids.
 // It makes the service a modules.Seeder.
-func (*Service) Seed(ctx context.Context, env *seed.Env) error {
+func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	fam, err := seedPeople(ctx, env.DB)
 	if err != nil {
 		return err
@@ -64,9 +69,19 @@ func (*Service) Seed(ctx context.Context, env *seed.Env) error {
 	var parentsOnly containerRow
 	var surprises madeGoal
 	err = env.DB.InTx(ctx, func(tx store.Tx) error {
-		w := &seedWriter{tx: tx, env: env, fam: fam, setUp: env.At(env.Day(-7*61), 20, 0)}
+		w := &seedWriter{tx: tx, env: env, fam: fam, setUp: env.At(env.Day(-7*61), 20, 0), offers: s.offersInCode()}
 		parentsOnly, surprises = w.write(ctx)
-		return w.err
+		if w.err != nil {
+			return w.err
+		}
+		// Locked as the offer says, the way kit.Show writes it on a real add.
+		for _, thing := range w.locked {
+			rule := store.VisibilityRule{Thing: thing, Audience: store.AudienceParents, Locked: true}
+			if err := store.VisibilityShowTx(ctx, tx, rule); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("goals: seed: %w", err)
@@ -137,6 +152,11 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 		doer := []int64{f.alex, f.jo}[i%2]
 		w.log(ctx, books, 0, d, quantity.Whole(1), &doer, doer)
 	}
+	// Judged by the quarter until March, by the month since.
+	w.do(func() error {
+		on := dates.New(year, time.March, 1)
+		return reviseRhythm(ctx, w.tx, books.Goal.ID, "quarter", on, &f.jo, w.madeAt(on))
+	})
 
 	trips4 := w.goal(ctx, seedGoal{
 		in: theYear, owners: []int64{f.alex, f.jo, f.fi, f.wren}, target: w.whole(4), row: goalRow{
@@ -275,6 +295,8 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 		doer := []int64{f.alex, f.jo}[m%2]
 		w.log(ctx, dateNight, 0, today.MonthStart().AddMonths(-m).AddDays(11), quantity.Scale, &doer, doer)
 	}
+
+	w.offered(ctx, parentsOnly)
 	return parentsOnly, surprises
 }
 
@@ -299,6 +321,12 @@ func (w *seedWriter) gettingOutside(ctx context.Context, in containerRow) {
 		w.log(ctx, miles, 0, day(-7*k+3), quantity.Whole(3), &f.alex, f.alex)
 		w.log(ctx, miles, 0, day(-7*k+5), quantity.Whole(3), &f.alex, f.alex)
 	}
+	// The target was 8 a week until four weeks ago.
+	w.do(func() error {
+		was := slices.Clone(miles.Tracks)
+		was[0].TargetMilli = w.whole(8)
+		return reviseTargets(ctx, w.tx, miles.Goal.ID, was, miles.Tracks, day(-28), &f.alex, w.madeAt(day(-28)))
+	})
 
 	// Catch-up: two weeks ago ended 6 short, and last week was 7 over.
 	walk := w.goal(ctx, seedGoal{in: in, owners: []int64{f.jo}, target: w.whole(15), row: goalRow{
@@ -318,6 +346,11 @@ func (w *seedWriter) gettingOutside(ctx context.Context, in containerRow) {
 			w.log(ctx, walk, 0, day(-7*k+2*i), quantity.Whole(n), &f.jo, f.jo)
 		}
 	}
+	// Next week is skipped: Jo is away for work.
+	w.skip(ctx, skipRow{
+		GoalID: walk.Goal.ID, PersonID: &f.jo, FromOn: day(7), ToOn: day(13), Kind: "skip",
+		Reason: "Away for work", CreatedByID: &f.alex,
+	})
 
 	// A goal each: one number for each kid, the best reading counting.
 	plank := w.goal(ctx, seedGoal{
@@ -333,6 +366,12 @@ func (w *seedWriter) gettingOutside(ctx context.Context, in containerRow) {
 		w.log(ctx, plank, 0, day(-7*k+1), quantity.Whole(fiBest[i]), &f.fi, f.fi)
 		w.log(ctx, plank, 1, day(-7*k+1), quantity.Whole(wrenBest[i]), &f.wren, f.wren)
 	}
+	// A paused gap over half term, and a skip for Fi's sore wrist next week.
+	w.skip(ctx, skipRow{GoalID: plank.Goal.ID, FromOn: day(-12), ToOn: day(-9), Kind: "paused"})
+	w.skip(ctx, skipRow{
+		GoalID: plank.Goal.ID, PersonID: &f.fi, FromOn: day(7), ToOn: day(13), Kind: "skip",
+		Reason: "Sore wrist", CreatedByID: &f.jo,
+	})
 
 	// Begun more than a year ago, kept every week since, with no end date:
 	// a streak across a 1 January.
@@ -579,6 +618,61 @@ func (w *seedWriter) entry(
 
 // seedLogDays is how many days back the seed's check-ins are in the log.
 const seedLogDays = 4
+
+// do runs one write unless an earlier one failed, keeping the first error.
+func (w *seedWriter) do(write func() error) {
+	if w.err == nil {
+		w.err = write()
+	}
+}
+
+// skip writes a skip or a paused gap, made the evening before it starts.
+func (w *seedWriter) skip(ctx context.Context, r skipRow) {
+	w.do(func() error {
+		on := r.FromOn
+		if on.After(w.env.Today) {
+			on = w.env.Today
+		}
+		at := w.madeAt(on)
+		_, err := insertSkip(ctx, w.tx, r, at)
+		return err
+	})
+}
+
+// offered makes a monthly goal read from the first module offer that adds
+// up a person's amounts with nothing to pick and no outside service, as
+// miles run do, with hand entries counting beside. Nothing when no module
+// offers one. Its rule is the offer's: locked to the parents if it says so.
+func (w *seedWriter) offered(ctx context.Context, in containerRow) {
+	i := slices.IndexFunc(w.offers, func(o home.GoalOffer) bool {
+		return o.Shape == home.GoalShapeTotal && o.Counting == home.GoalCountSum &&
+			slices.Contains(o.For, home.GoalForPeople) && len(o.Fields) == 0 &&
+			o.Integration == "" && o.Hand == home.GoalHandBeside
+	})
+	if i < 0 {
+		return
+	}
+	o, today, f := w.offers[i], w.env.Today, w.fam
+	g := w.goal(ctx, seedGoal{in: in, owners: []int64{f.alex}, target: w.whole(40), row: goalRow{
+		Title: o.Label + " each month", ShortTitle: o.Label, TypeKey: o.Key, Shape: o.Shape,
+		Direction: o.Direction, Counting: o.Counting, UnitKind: o.Unit.Kind, UnitLabel: o.Unit.Label,
+		Decimals: o.Unit.Decimals, Frame: "repeating", StartOn: today.MonthStart().AddMonths(-2),
+		Period: "month", Rhythm: "month",
+	}})
+	w.do(func() error {
+		_, err := insertSource(ctx, w.tx, sourceRow{
+			GoalID: g.Goal.ID, OfferKey: o.Key, Module: o.Module, Picked: json.RawMessage(`{}`),
+			ReadsFrom: g.Goal.StartOn, State: "ok", Hand: o.Hand,
+		}, w.madeAt(g.Goal.StartOn))
+		return err
+	})
+	for k := 8; k >= 0; k-- {
+		w.log(ctx, g, 0, w.env.Day(-7*k+2), quantity.Whole(5), &f.alex, f.alex)
+	}
+	if o.AudienceLocked {
+		w.locked = append(w.locked, goalThing(g.Goal.SeriesID))
+	}
+}
 
 // madeAt is when something for a day was written: the evening before it, or
 // the first minute of today for today, so nothing is written after the

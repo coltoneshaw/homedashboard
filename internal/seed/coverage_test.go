@@ -47,23 +47,9 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"example_plants":    {"example", design + "the pattern for a new module, not a feature"},
 	"example_waterings": {"example", design + "the pattern for a new module, not a feature"},
 
-	// Gaps: fitness.
-	"fitness_sessions":     {"fitness", gap},
-	"fitness_session_sets": {"fitness", gap},
-
-	// Gaps: money.
-	"money_payees":         {"money", gap},
-	"money_category_kinds": {"money", gap},
-	"money_checkins":       {"money", gap},
-	"money_checkin_notes":  {"money", gap},
-
-	// Gaps: goals.
-	"goal_revisions": {"goals", gap},
-	"goal_skips":     {"goals", gap},
-	"goal_sources":   {"goals", gap},
-
-	// Gaps: rewards.
-	"reward_redemptions": {"rewards", gap},
+	// Fitness: only a lift session going on lives here, and a fresh screen starts clean.
+	"fitness_sessions":     {"fitness", design + "only a lift session going on, started at the gym"},
+	"fitness_session_sets": {"fitness", design + "the sets of a lift session going on"},
 }
 
 // TestSeedFillsEveryTable runs the whole seed, as `make seed` does, and

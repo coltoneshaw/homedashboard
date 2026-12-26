@@ -7,6 +7,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/money/source"
+	"github.com/coltoneshaw/homedashboard/internal/money/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -127,15 +128,22 @@ var samplePots = []samplePot{
 // fund. The rows are upserts, so seeding twice leaves the same rows. The
 // budget itself is not written when it already has months.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
-	if err := seedVisibility(ctx, env.DB); err != nil {
+	connected, err := budgetConnected(ctx, env.DB)
+	if err != nil {
 		return err
+	}
+	if connected {
+		// A budget app is set up: its first sync writes every row Money
+		// keeps, so nothing seeded goes beside it. The rules still follow
+		// what the app has brought, when it has.
+		return seedVisibility(ctx, env.DB)
 	}
 	have, err := listMonths(ctx, env.DB)
 	if err != nil {
 		return fmt.Errorf("money: seed: %w", err)
 	}
 	if len(have) > 0 {
-		return nil
+		return seedVisibility(ctx, env.DB)
 	}
 	now := env.Clock.Now()
 	this := env.Today.MonthStart()
@@ -196,6 +204,16 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err := seedBills(ctx, env, now); err != nil {
 		return err
 	}
+	if err := seedPayees(ctx, env, now); err != nil {
+		return err
+	}
+	// A parent has said Summer camp is money being built up.
+	if err := setCategoryKind(ctx, env.DB, "s-camp", chosenBuilding, now); err != nil {
+		return fmt.Errorf("money: seed: %w", err)
+	}
+	if err := seedCheckin(ctx, env, now); err != nil {
+		return err
+	}
 	if err := seedAccounts(ctx, env, now); err != nil {
 		return err
 	}
@@ -221,7 +239,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			}
 		}
 	}
-	return nil
+	return seedVisibility(ctx, env.DB)
 }
 
 // seedBills writes the month ahead of scheduled bills and pay days, each
@@ -240,6 +258,58 @@ func seedBills(ctx context.Context, env *seed.Env, now time.Time) error {
 		if err := saveScheduled(ctx, env.DB, &s, now); err != nil {
 			return fmt.Errorf("money: seed: %w", err)
 		}
+	}
+	return nil
+}
+
+// seedPayees writes who the household pays: every bill's payee and the
+// limits the spending goes to.
+func seedPayees(ctx context.Context, env *seed.Env, now time.Time) error {
+	seen := map[string]bool{}
+	names := make([]string, 0, len(sampleBills)+len(sampleLimits))
+	for _, b := range sampleBills {
+		names = append(names, b.payee)
+	}
+	for i := range sampleLimits {
+		names = append(names, sampleLimits[i].name)
+	}
+	for n, name := range names {
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		p := payee{Ref: fmt.Sprintf("s-payee-%d", n+1), Name: name}
+		if err := savePayee(ctx, env.DB, &p, now); err != nil {
+			return fmt.Errorf("money: seed: %w", err)
+		}
+	}
+	return nil
+}
+
+// sampleCheckinNotes is what a parent wrote last month, step by step.
+var sampleCheckinNotes = []struct{ step, body string }{
+	{"goals", "Summer camp is on track. Move $250 a month until June."},
+	{"budget", "Groceries ran over. Raise the limit by $50."},
+	{"savings", "Emergency fund grew by $500."},
+	{"waiting", "Waiting on the insurance refund."},
+}
+
+// seedCheckin writes the check-in before the one that is due: finished,
+// with a note on each step, so the month just ended shows what was said
+// last time. The month just ended is left open.
+func seedCheckin(ctx context.Context, env *seed.Env, now time.Time) error {
+	month := previousMonth(checkinMonth(env.Today))
+	id, err := startCheckin(ctx, env.DB, month, nil, now)
+	if err != nil {
+		return fmt.Errorf("money: seed: %w", err)
+	}
+	for _, n := range sampleCheckinNotes {
+		if err := setCheckinNote(ctx, env.DB, id, n.step, n.body, nil, now); err != nil {
+			return fmt.Errorf("money: seed: %w", err)
+		}
+	}
+	if err := finishCheckin(ctx, env.DB, id, nil, now); err != nil {
+		return fmt.Errorf("money: seed: %w", err)
 	}
 	return nil
 }
@@ -270,33 +340,72 @@ func (l *sampleLimit) carried(back, today int) int64 {
 	return held
 }
 
-// seedVisibility says who sees which sample category, by the same rows the
-// Visibility screen saves.
+// visibilityRule says who sees one category, by the ref the seeded budget
+// gives it or the ref the stand-in budget app gives the same kind of thing.
+type visibilityRule struct {
+	seeded, standIn string
+	people          []string
+}
+
+// sampleVisibility is who sees which category. A rule is written only when
+// its category is in the budget, so a real budget app's own refs never get
+// a rule that points nowhere.
+var sampleVisibility = []visibilityRule{
+	{seeded: "s-pocket", standIn: "c-activities", people: []string{"Fi"}},
+	{seeded: "s-camp", standIn: "c-vacation", people: []string{"Fi"}},
+	{seeded: "s-fun", standIn: "c-kids", people: []string{"Wren"}},
+	{seeded: "s-emergency", standIn: "c-savings"},
+}
+
+// budgetConnected is whether a budget app is set up: its sync owns the
+// budget rows, so the seed leaves them to it.
+func budgetConnected(ctx context.Context, db *store.DB) (bool, error) {
+	in, err := db.Integration(ctx, ynab.Key)
+	if err != nil {
+		return false, fmt.Errorf("money: seed: %w", err)
+	}
+	return len(in.Settings) > 0 || in.OKAt != nil, nil
+}
+
+// seedVisibility says who sees which category, by the same rows the
+// Visibility screen saves. It writes a rule only for a category the budget
+// has, by the seeded ref or the stand-in's, and none for a real budget's.
 func seedVisibility(ctx context.Context, db *store.DB) error {
-	person := func(name string) (int64, error) {
-		p, err := db.PersonByName(ctx, name)
-		if err != nil {
-			return 0, fmt.Errorf("money: seed: %s: %w", name, err)
+	refs, err := store.QueryAll(ctx, db, "list budget refs", store.Value[string], `SELECT DISTINCT outside_ref FROM money_categories`)
+	if err != nil {
+		return fmt.Errorf("money: seed: %w", err)
+	}
+	have := map[string]bool{}
+	for _, r := range refs {
+		have[r] = true
+	}
+	ids := map[string]int64{}
+	for _, r := range sampleVisibility {
+		ref := r.seeded
+		if !have[ref] {
+			ref = r.standIn
 		}
-		return p.ID, nil
-	}
-	fi, err := person("Fi")
-	if err != nil {
-		return err
-	}
-	wren, err := person("Wren")
-	if err != nil {
-		return err
-	}
-	rules := []store.VisibilityRule{
-		{Thing: categoryThing("s-pocket"), Audience: store.AudiencePeople, PersonIDs: []int64{fi}},
-		{Thing: categoryThing("s-camp"), Audience: store.AudiencePeople, PersonIDs: []int64{fi}},
-		{Thing: categoryThing("s-fun"), Audience: store.AudiencePeople, PersonIDs: []int64{wren}},
-		{Thing: categoryThing("s-emergency"), Audience: store.AudienceEveryone},
-	}
-	for _, r := range rules {
-		if err := db.VisibilityPut(ctx, r); err != nil {
-			return fmt.Errorf("money: seed: %s: %w", r.Thing, err)
+		if !have[ref] {
+			continue
+		}
+		rule := store.VisibilityRule{Thing: categoryThing(ref), Audience: store.AudienceEveryone}
+		if len(r.people) > 0 {
+			rule.Audience = store.AudiencePeople
+			for _, name := range r.people {
+				id, ok := ids[name]
+				if !ok {
+					p, err := db.PersonByName(ctx, name)
+					if err != nil {
+						return fmt.Errorf("money: seed: %s: %w", name, err)
+					}
+					id = p.ID
+					ids[name] = id
+				}
+				rule.PersonIDs = append(rule.PersonIDs, id)
+			}
+		}
+		if err := db.VisibilityPut(ctx, rule); err != nil {
+			return fmt.Errorf("money: seed: %s: %w", rule.Thing, err)
 		}
 	}
 	return nil
