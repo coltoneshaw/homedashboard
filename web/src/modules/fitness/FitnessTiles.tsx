@@ -131,7 +131,7 @@ function DoneBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
         <PaceBadge person={person} />
       </Group>
       <Facts
-        label="This week"
+        label="Week"
         facts={[
           ...(person.hundredthMiles > 0
             ? [{ name: 'Run', value: `${milesText(person.hundredthMiles)} mi` }]

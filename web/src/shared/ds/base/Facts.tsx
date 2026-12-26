@@ -1,4 +1,5 @@
 import { Box } from '@mantine/core';
+import { pick } from '../internal/pick';
 import classes from './Facts.module.css';
 import { Text } from './Text';
 
@@ -27,9 +28,9 @@ export function Facts({ label, facts }: FactsProperties) {
     return null;
   }
   return (
-    <Box component="dl" className={classes['facts']} aria-label={label}>
+    <Box component="dl" className={pick(classes, 'facts')} aria-label={label}>
       {facts.map((fact) => (
-        <Box key={fact.name} className={classes['fact']}>
+        <Box key={fact.name} className={pick(classes, 'fact')}>
           <Text component="dt" tone="quiet">
             {fact.name}
           </Text>
