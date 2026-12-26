@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { remember, remembered } from '@/lib/remembered';
-import { presetOf, presetOfTheme } from '@/shared/ds';
+import type { ThemeLook } from '@/lib/wire';
+import { framedParameter, presetOf, presetOfLook, presetOfTheme } from '@/shared/ds';
 import type { WallPreset } from '@/shared/ds';
 
 const REMEMBERED = 'wall.theme';
@@ -31,8 +32,34 @@ the key the server names, or a custom theme's own look. Until the server answers
 screen last drew, so the wall does not open in one theme and change to
 another; with no server, or a key this build cannot draw, it is Everyday.
 */
+/**
+A look tried on this screen only, named in its own address (`?trial=`), and only
+inside a frame, so a typed address on the wall changes nothing. Bad or partial
+JSON is ignored and the server's preset is drawn. It is read here and nowhere else, kept nowhere and sent nowhere: another screen has
+its own address, so it never sees it.
+*/
+function trialOf(): { name: string; look: ThemeLook } | undefined {
+  const raw = framedParameter('trial');
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return undefined;
+    const { name, look } = parsed as { name?: unknown; look?: unknown };
+    return typeof name !== 'string' || typeof look !== 'object' || look === null
+      ? undefined
+      : { name, look: look as ThemeLook };
+  } catch {
+    return undefined;
+  }
+}
+
 export function useWallPreset(): WallPreset {
   const themes = useThemes();
+  const trial = trialOf();
+  if (trial) {
+    const tried = presetOfLook(trial.look, { key: 'trial', name: trial.name });
+    if (tried) return tried;
+  }
   if (themes.data) {
     const { active } = themes.data;
     return presetOfTheme(
