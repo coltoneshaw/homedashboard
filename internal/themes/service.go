@@ -72,11 +72,26 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("Refused while it runs by date or is shown now."), kit.Tells("theme.changed", topic)), s.remove)
 }
 
-// Seed gives Christmas its run. The seed command's --theme is shown over
-// the dates, so screenshots match whatever day they are taken on.
+// Seed gives Christmas its run and leaves one theme a parent made, a copy
+// of Christmas in greens with no banner. The seed command's --theme is shown
+// over the dates, so screenshots match whatever day they are taken on.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	christmas := run{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
 	if err := setRun(ctx, env.DB, christmas, env.DB.Now()); err != nil {
+		return fmt.Errorf("themes: seed: %w", err)
+	}
+	winter, err := checked(SeededCustom, &wire.ThemeLook{
+		Ground:     "#eef6ee",
+		Primary:    []string{"#eef6ee", "#d5e8d8", "#a9cfb1", "#6fa67d", "#2f6b45", "#0f3d24", "#0c331e", "#092818", "#061d11", "#03120a"},
+		Accent:     []string{"#fffbe6", "#fff6cc", "#fff0a8", "#ffea90", "#ffe682", "#ffe37a", "#f5d24a", "#e0bb2e", "#b89614", "#8a6f08"},
+		Active:     []string{"#e6f6f1", "#cdeae2", "#9fd6c8", "#6ec2ad", "#47b096", "#2fa487", "#229b7e", "#12866b", "#04765d", "#00664e"},
+		Decoration: "none",
+	})
+	if err != nil {
+		return fmt.Errorf("themes: seed: %w", err)
+	}
+	winter.CopiedFrom = "christmas"
+	if _, err := addCustom(ctx, env.DB, &winter, env.At(env.Day(-9), 20, 15)); err != nil {
 		return fmt.Errorf("themes: seed: %w", err)
 	}
 	if !slices.Contains(Keys, env.ForceTheme) {
@@ -87,6 +102,9 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	}
 	return nil
 }
+
+// SeededCustom is the name of the custom theme the seed leaves.
+const SeededCustom = "Winter"
 
 // contains reports whether a day of the year is in a run, both ends
 // included. A run whose start is after its end crosses the new year.
