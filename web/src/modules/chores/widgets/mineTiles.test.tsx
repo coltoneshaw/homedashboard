@@ -192,7 +192,7 @@ const unplaced = (personId: number): ChorePerson => ({
 describe('My stars', () => {
   const rows: [string, TileSize, number, string[]][] = [
     ['1x1, first, tied', '1x1', 2, ['1st this week', '5 ★ last week']],
-    ['2x1, first, tied', '2x1', 2, ['1st this week', '5 stars last week', 'Up to 4 more']],
+    ['2x1, first, tied', '2x1', 2, ['1st this week', '5 stars last week', 'Up to 4 ★ more']],
   ];
 
   it.each(rows)('draws %s', async (_name, size, personId, shown) => {
