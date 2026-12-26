@@ -75,6 +75,7 @@ docker compose up -d --build --wait --wait-timeout 300 db app
 nets=$(docker network ls --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --format '{{.Name}}')
 echo "$nets"
 case "$nets" in *_front*) fail "https off made a front network" ;; esac
+[ "$nets" = "${COMPOSE_PROJECT_NAME}_default" ] || fail "a plain start made a network beside default"
 for n in $nets; do
 	sub=$(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' "$n")
 	case "$sub" in 10.247.83.*) fail "https off holds the https range on $n" ;; esac
