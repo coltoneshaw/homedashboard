@@ -22,7 +22,7 @@
 # (the README's path c). See the README's "https (optional)".
 services:
   app:
-    # Added to compose.yml's default, hear and read.
+    # Added to the networks the other files give the app.
     networks: [front]
 
   https:

@@ -4,7 +4,9 @@
 # 1. A network forced to 172.31.0.0/16 takes the top of Docker's default pool,
 #    the way a second stack on the same box can.
 # 2. The plain stack (https off: deploy/compose.yml alone) starts beside it and
-#    creates no pinned network. A proxy of the household's own (plain Caddy
+#    creates only its default network, and the app stays on default under
+#    every overlay. With the hearing and reading files on, the app still
+#    reaches its database. A proxy of the household's own (plain Caddy
 #    the proof starts beside it, not the https file) is trusted by its address:
 #    through it the app records the real client, and the same forged header
 #    sent straight to the app is ignored.
@@ -57,7 +59,7 @@ cleanup() {
 		echo "listening on the host:"
 		ss -ltnp || true
 	fi
-	COMPOSE_FILE=compose.yml:compose.https.yml docker compose down -v --remove-orphans || true
+	COMPOSE_FILE=compose.yml:compose.hear.yml:compose.read.yml:compose.https.yml docker compose down -v --remove-orphans || true
 	docker rm -f "$own" >/dev/null 2>&1 || true
 	docker network rm "$decoy" >/dev/null 2>&1 || true
 	docker image rm "$IMAGE" >/dev/null 2>&1 || true
@@ -85,6 +87,15 @@ said() { docker compose logs app | grep -c "X-Forwarded-For came from a peer out
 say "a network on 172.31.0.0/16, as a second stack can hold it"
 docker network create --subnet 172.31.0.0/16 "$decoy" >/dev/null
 
+say "the app keeps default under every overlay"
+appnets() { COMPOSE_FILE=$1 docker compose config --format json | jq -r '.services.app.networks | keys | sort | join(",")'; }
+for row in compose.yml=default compose.yml:compose.hear.yml=default,hear compose.yml:compose.read.yml=default,read \
+	compose.yml:compose.https.yml=default,front compose.yml:compose.hear.yml:compose.read.yml:compose.https.yml=default,front,hear,read; do
+	got=$(appnets "${row%%=*}")
+	echo "${row%%=*}: $got"
+	[ "$got" = "${row#*=}" ] || fail "with ${row%%=*} the app is on $got, not ${row#*=}"
+done
+
 say "https off: the plain stack starts beside it"
 export COMPOSE_FILE=compose.yml
 docker compose config --quiet
@@ -92,11 +103,17 @@ docker compose up -d --build --wait --wait-timeout 300 db app
 nets=$(docker network ls --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --format '{{.Name}}')
 echo "$nets"
 case "$nets" in *_front*) fail "https off made a front network" ;; esac
+[ "$nets" = "${COMPOSE_PROJECT_NAME}_default" ] || fail "a plain start made a network beside default"
 for n in $nets; do
 	sub=$(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' "$n")
 	case "$sub" in 10.247.83.*) fail "https off holds the https range on $n" ;; esac
 done
 retry curl -sf $app/api/v1/health -o /dev/null
+
+say "hearing and reading on: the app still reaches its database"
+COMPOSE_FILE=compose.yml:compose.hear.yml:compose.read.yml docker compose up -d --wait --wait-timeout 300 db app
+retry curl -sf http://127.0.0.1:8080/api/v1/health -o /dev/null
+COMPOSE_FILE=compose.yml docker compose up -d --wait db app
 
 say "https off, behind a proxy of the household's own"
 caddy_image=$(sed -n 's/^ *image: *\(caddy[^ ]*\).*/\1/p' compose.https.yml)
