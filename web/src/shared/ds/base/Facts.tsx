@@ -1,19 +1,31 @@
 import { Box } from '@mantine/core';
-import { Text } from '@/shared/ds';
-import classes from './oneGoal.module.css';
+import classes from './Facts.module.css';
+import { Text } from './Text';
+
+/**
+One name and its value: "Pillar  Physical".
+*/
+export interface Fact {
+  name: string;
+  value: string;
+}
 
 interface FactsProperties {
   /**
   What the facts are about, for a screen reader.
   */
   label: string;
-  facts: readonly { name: string; value: string }[];
+  facts: readonly Fact[];
 }
 
 /**
-Facts as a name and its value on one line each: "Pillar  Physical".
+Names and their values, one pair to a line, the values lined up: a description list.
+No facts draws nothing.
 */
 export function Facts({ label, facts }: FactsProperties) {
+  if (facts.length === 0) {
+    return null;
+  }
   return (
     <Box component="dl" className={classes['facts']} aria-label={label}>
       {facts.map((fact) => (
