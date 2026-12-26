@@ -179,6 +179,7 @@ MOCK_PORT := $(lastword $(subst :, ,$(MOCK_ADDR)))
 #   is-sha     a full commit sha: 40 lower-case hex digits
 #   is-shard   i/N, two numbers like is-port, as playwright --shard takes
 #   is-pages   paths joined by commas, like /today,/boards/kitchen
+#   is-stamp   a date and a time to the minute, like 2027-01-03T09:00
 override comma  := ,
 override DIGITS := 0 1 2 3 4 5 6 7 8 9
 override LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
@@ -189,6 +190,8 @@ override exact      = $(if $(and $(filter 1,$(words $(1))),$(if $(subst $(strip 
 override is-port    = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(DIGITS)),,yes),$(filter-out 0%,$(1))),$(if $(word 6,$(call spread,$(1),$(DIGITS))),,yes))
 override is-ident   = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(DIGITS) _),,yes),$(filter-out $(addsuffix %,$(DIGITS)),$(1))),$(if $(word 64,$(call spread,$(1),$(LOWER) $(DIGITS) _)),,yes))
 override is-addr    = $(if $(and $(call exact,$(1)),$(findstring :,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(UPPER) $(DIGITS) . : - [ ]),,yes)),$(call is-port,$(lastword $(subst :, ,$(1)))))
+override zero-digits = $(if $(2),$(call zero-digits,$(subst $(firstword $(2)),0,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+override is-stamp   = $(and $(call exact,$(1)),$(filter 0000-00-00T00:00,$(call zero-digits,$(1),$(DIGITS))))
 override port-of    = $(lastword $(subst :, ,$(1)))
 override HEX := $(DIGITS) a b c d e f
 override is-shard   = $(and $(call exact,$(1)),$(filter $(1),$(firstword $(subst /, ,$(1)))/$(lastword $(subst /, ,$(1)))),$(filter 2,$(words $(subst /, ,$(1)))),$(call is-port,$(firstword $(subst /, ,$(1)))),$(call is-port,$(lastword $(subst /, ,$(1)))))
@@ -276,7 +279,14 @@ MOCK_STANDINS := YNAB GOOGLE IMMICH SEERR MEALIE HOME_ASSISTANT SPEECH HEAR READ
 # server that is not.
 override LAYOUT_NOW := 2026-12-14T07:30:00-06:00
 override LAYOUT_DAY := $(filter yes,$(LAYOUT_DAY))
-DEV_CLOCK_ENV := $(if $(LAYOUT_DAY),APP_ENV=dev CLOCK_FIXED=$(LAYOUT_NOW))
+# DEV_NOW=2027-01-03T09:00 stops them at a day a worker names instead, read in
+# the seed household's zone, for anything that depends on the date. The value
+# is never expanded, and only the shape above reaches a shell, where date
+# answers the zone's offset, or nothing for a day that does not exist.
+override DEV_NOW := $(value DEV_NOW)
+override dev-now-offset := $(if $(call is-stamp,$(DEV_NOW)),$(shell TZ=America/Chicago date -d '$(DEV_NOW)' +%:z 2>/dev/null))
+override dev-now = $(if $(dev-now-offset),$(DEV_NOW):00$(dev-now-offset))
+DEV_CLOCK_ENV := $(if $(LAYOUT_DAY)$(dev-now),APP_ENV=dev CLOCK_FIXED=$(if $(LAYOUT_DAY),$(LAYOUT_NOW),$(dev-now)))
 DEV_SERVER_ENV := $(DEV_CLOCK_ENV) LISTEN_ADDR=$(LISTEN_ADDR) DRAIN_DELAY=0 $(strip $(foreach s,$(MOCK_STANDINS),$(if $(filter yes,$(MOCK_$(s))),MOCK_$(s)_URL=http://$(MOCK_ADDR))))
 DEV_LOOP_ENV   := $(DEV_SERVER_ENV) PUBLIC_URL=$(DEV_PUBLIC_URL) WAIT_FOR_MIGRATIONS=true
 DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
@@ -638,7 +648,7 @@ ui-e2e: worker-guard e2e-guard build-bundled ## Playwright against the real bina
 ui-layout-report: worker-guard ## Measure overlapping and cut tiles at every width (needs make dev LAYOUT_DAY=yes, WORKER set)
 	@$(if $(WORKER),,$(error make ui-layout-report needs WORKER=N: it reseeds the dev database and measures a worker's own server, never the household's))$(worker-check)$(call household-check,ui-layout-report)$(layout-pages-check)day=$$(curl -fsS http://$(LISTEN_ADDR)/api/v1/session | grep -o '"serverTime":"[0-9-]*' | cut -c15-24); \
 	  test "$$day" = "$(layout-date)" || { echo "!! the server on $(LISTEN_ADDR) stands at '$$day', not the layout day $(LAYOUT_NOW). Start it with make dev LAYOUT_DAY=yes"; exit 1; }; \
-	  code=$$(APP_ENV=dev CLOCK_FIXED=$(LAYOUT_NOW) $(DEV_LOOP_ENV) go run ./cmd/$(APP) seed --reset --database $(DEV_DB) 2>&1 | grep -o "hde_[A-Za-z0-9_-]*" | head -1); \
+	  code=$$($(DEV_LOOP_ENV) APP_ENV=dev CLOCK_FIXED=$(LAYOUT_NOW) go run ./cmd/$(APP) seed --reset --database $(DEV_DB) 2>&1 | grep -o "hde_[A-Za-z0-9_-]*" | head -1); \
 	  test -n "$$code" || { echo "the seed printed no enroll code"; exit 1; }; \
 	  cd $(WEB_DIR) && node scripts/layoutReport.mjs --url http://localhost:$(VITE_PORT) --code "$$code" $(if $(LAYOUT_PAGES),--pages $(LAYOUT_PAGES)) $(if $(LAYOUT_STRICT),--strict)
 
@@ -828,7 +838,9 @@ override household-check = $(if $(household-in-env),$(error The environment sets
   $(if $(filter-out file,$(origin DATABASE_URL)),$(error make $(1) refuses a DATABASE_URL from outside make, from the $(origin DATABASE_URL): migrate-down and seed connect to it, not to DEV_DB. Unset it, or the owner can pass HOUSEHOLD_OK=yes on the command line))))
 # The layout day stops a clock, so it is a worker's alone: LAYOUT_DAY=yes
 # without WORKER refuses, and the household's server never runs on a fixed day.
-override layout-day-check = $(if $(LAYOUT_DAY),$(if $(WORKER),,$(error make $(1) LAYOUT_DAY=yes needs WORKER=N: the layout day stops a worker's own clock, never the household's)))
+# DEV_NOW is the same, and one of the two is enough.
+override dev-now-check = $(if $(DEV_NOW),$(if $(WORKER),,$(error make $(1) DEV_NOW needs WORKER=N: a named day stops a worker's own clock, never the household's))$(if $(LAYOUT_DAY),$(error make $(1) takes DEV_NOW or LAYOUT_DAY=yes, not both))$(if $(dev-now),,$(error make $(1) DEV_NOW must be a real date and time like 2027-01-03T09:00)))
+override layout-day-check = $(call dev-now-check,$(1))$(if $(LAYOUT_DAY),$(if $(WORKER),,$(error make $(1) LAYOUT_DAY=yes needs WORKER=N: the layout day stops a worker's own clock, never the household's)))
 override seed-database = $(if $(findstring reset,$(SEED_ARGS)),$(if $(findstring database,$(SEED_ARGS)),, --database $(DEV_DB)))
 override seed-check = $(if $(findstring reset,$(SEED_ARGS)),$(call household-check,seed with --reset))
 

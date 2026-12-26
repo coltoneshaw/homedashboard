@@ -122,3 +122,44 @@ func TestLayoutReportIsAWorkersAlone(t *testing.T) {
 		}
 	}
 }
+
+// TestNamedDayStopsTheDevClock: DEV_NOW stops a worker's server and seed at
+// that day, in the seed household's zone whatever the season, and anything
+// else is refused before it reaches a shell. The report keeps its own day.
+func TestNamedDayStopsTheDevClock(t *testing.T) {
+	t.Parallel()
+	worker := []string{"WORKER=7"}
+	cases := []struct {
+		name    string
+		env     []string
+		args    []string
+		want    string // in the output; a refusal when refused is true
+		refused bool
+	}{
+		{"dev in winter", worker, []string{"dev", "DEV_NOW=2027-01-03T09:00"}, "APP_ENV=dev CLOCK_FIXED=2027-01-03T09:00:00-06:00 ", false},
+		{"backend in summer", worker, []string{"dev-backend", "DEV_NOW=2027-07-04T09:00"}, "APP_ENV=dev CLOCK_FIXED=2027-07-04T09:00:00-05:00 ", false},
+		{"run", worker, []string{"run", "DEV_NOW=2027-01-03T09:00"}, "CLOCK_FIXED=2027-01-03T09:00:00-06:00 ", false},
+		{"seed", worker, []string{"seed", "DEV_NOW=2027-01-03T09:00"}, "CLOCK_FIXED=2027-01-03T09:00:00-06:00 ", false},
+		{"report keeps the layout day", worker, []string{"ui-layout-report", "DEV_NOW=2027-01-03T09:00"}, "APP_ENV=dev CLOCK_FIXED=2026-12-14T07:30:00-06:00 go run", false},
+		{"dev without WORKER", nil, []string{"dev", "DEV_NOW=2027-01-03T09:00"}, "DEV_NOW needs WORKER=N", true},
+		{"backend without WORKER", nil, []string{"dev-backend", "DEV_NOW=2027-01-03T09:00"}, "DEV_NOW needs WORKER=N", true},
+		{"run without WORKER", nil, []string{"run", "DEV_NOW=2027-01-03T09:00"}, "DEV_NOW needs WORKER=N", true},
+		{"seed without WORKER, opted in", nil, []string{"seed", "DEV_NOW=2027-01-03T09:00", "HOUSEHOLD_OK=yes"}, "DEV_NOW needs WORKER=N", true},
+		{"from the environment", []string{"DEV_NOW=2027-01-03T09:00"}, []string{"run"}, "DEV_NOW needs WORKER=N", true},
+		{"the household's database", worker, []string{"seed", "DEV_NOW=2027-01-03T09:00", "DEV_DB=homedashboard"}, "the household's database", true},
+		{"with the layout day", worker, []string{"run", "DEV_NOW=2027-01-03T09:00", "LAYOUT_DAY=yes"}, "not both", true},
+		{"no time", worker, []string{"run", "DEV_NOW=2027-01-03"}, "DEV_NOW must be", true},
+		{"two words", worker, []string{"run", "DEV_NOW=2027-01-03T09:00 x"}, "DEV_NOW must be", true},
+		{"a quote", worker, []string{"run", "DEV_NOW=2027-01-03T09:00';id;'"}, "DEV_NOW must be", true},
+		{"no such day", worker, []string{"run", "DEV_NOW=2027-02-30T09:00"}, "DEV_NOW must be", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMake(t, tc.env, tc.args...)
+			if (err != nil) != tc.refused || !strings.Contains(out, tc.want) {
+				t.Fatalf("make %v: refused %v, want %v and %q\n%s", tc.args, err != nil, tc.refused, tc.want, out)
+			}
+		})
+	}
+}
