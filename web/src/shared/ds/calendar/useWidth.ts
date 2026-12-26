@@ -1,16 +1,21 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 
 /**
 How wide a box is drawn, in pixels, and again whenever it changes. 0 until
-it has been measured (and where there is no layout, as in a test).
+it has been measured (and where there is no layout, as in a test). Give
+`reference` to the box as its ref: if the box is swapped for another, the new
+one is measured. `box` is the box now, for a caller that measures it too.
 */
 export function useWidth<Element extends HTMLElement>() {
-  const reference = useRef<Element>(null);
+  const [box, setBox] = useState<Element | null>(null);
   const [width, setWidth] = useState(0);
+  // A ref callback, so the width is read the moment a box is attached.
+  const reference = useCallback((element: Element | null) => {
+    setBox(element);
+    if (element) setWidth(element.clientWidth);
+  }, []);
   useLayoutEffect(() => {
-    const box = reference.current;
     if (!box) return undefined;
-    setWidth(box.clientWidth);
     const observer = new ResizeObserver(() => {
       setWidth(box.clientWidth);
     });
@@ -18,6 +23,6 @@ export function useWidth<Element extends HTMLElement>() {
     return () => {
       observer.disconnect();
     };
-  }, []);
-  return { reference, width };
+  }, [box]);
+  return { reference, box, width };
 }

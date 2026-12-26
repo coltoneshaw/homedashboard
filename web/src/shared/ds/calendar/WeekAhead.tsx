@@ -298,7 +298,7 @@ export function WeekAhead({
   actions,
   nav,
 }: WeekAheadProperties) {
-  const { reference, width } = useWidth<HTMLDivElement>();
+  const { reference, box: group, width } = useWidth<HTMLDivElement>();
   const weekBox = useRef<HTMLDivElement>(null);
   // The week needs room for a day's first line and its "+N more". A tile too short for that
   // (this height, these events) shows the agenda instead: whole rows and "+N more".
@@ -308,7 +308,6 @@ export function WeekAhead({
   const isNarrow = (width > 0 && width < weekWidth) || isShort;
   const isWide = width > 0 && width >= weekWidth;
   useLayoutEffect(() => {
-    const group = reference.current;
     if (!group || onOpen === undefined) return undefined;
     const check = () => {
       if (needs.current.key !== key) {
@@ -348,7 +347,7 @@ export function WeekAhead({
       cancelAnimationFrame(second);
       observer.disconnect();
     };
-  }, [key, isShort, isWide, onOpen, reference]);
+  }, [key, isShort, isWide, onOpen, group]);
   const isNavBelow = width > 0 && width < navWidth;
   const NowIcon = now ? skies[now.sky] : undefined;
   const columns = { '--week-days': String(days.length) };
