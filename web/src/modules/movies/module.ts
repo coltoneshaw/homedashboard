@@ -1,5 +1,6 @@
 import { IconMovie } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
+import { filmFindSheet, moviesAdds } from './adds';
 import { MoviesPage } from './MoviesPage';
 import { SeerrUsersAdmin } from './SeerrUsersAdmin';
 import {
@@ -29,7 +30,8 @@ export const moviesModule = defineModule({
     waitingWidget,
     comingWidget,
   ],
-  sheets: [filmSheet, shelfSheet],
+  sheets: [filmSheet, shelfSheet, filmFindSheet],
+  adds: moviesAdds,
   noticeSheets: { 'movies.failed': 'movies.film', 'movies.ready': 'movies.film' },
   dismissibleNotices: ['movies.failed'],
   admin: [

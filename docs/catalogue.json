@@ -160,7 +160,16 @@
       ],
       "sheets": [
         "calendar.full",
-        "calendar.week.full"
+        "calendar.week.full",
+        "calendar.addEvent"
+      ],
+      "adds": [
+        {
+          "id": "calendar.event",
+          "label": "Event",
+          "sheet": "calendar.addEvent",
+          "who": "parents"
+        }
       ],
       "goalOffers": [],
       "goalTemplates": [],
@@ -323,7 +332,16 @@
       ],
       "sheets": [
         "chores.grabs",
-        "chores.wheel"
+        "chores.wheel",
+        "chores.addJob"
+      ],
+      "adds": [
+        {
+          "id": "chores.job",
+          "label": "Chore",
+          "sheet": "chores.addJob",
+          "who": "parents"
+        }
       ],
       "goalOffers": [],
       "goalTemplates": [],
@@ -432,7 +450,23 @@
       ],
       "sheets": [
         "meals.dinner",
-        "meals.dinners"
+        "meals.dinners",
+        "meals.addGrocery",
+        "meals.addDinner"
+      ],
+      "adds": [
+        {
+          "id": "meals.grocery",
+          "label": "Grocery item",
+          "sheet": "meals.addGrocery",
+          "who": "anyone"
+        },
+        {
+          "id": "meals.dinner",
+          "label": "Dinner",
+          "sheet": "meals.addDinner",
+          "who": "parents"
+        }
       ],
       "goalOffers": [],
       "goalTemplates": [],
@@ -718,7 +752,16 @@
         }
       ],
       "sheets": [
-        "goals.goal"
+        "goals.goal",
+        "goals.addGoal"
+      ],
+      "adds": [
+        {
+          "id": "goals.goal",
+          "label": "Goal",
+          "sheet": "goals.addGoal",
+          "who": "parents"
+        }
       ],
       "goalOffers": [],
       "goalTemplates": [],
@@ -845,7 +888,17 @@
         }
       ],
       "sheets": [
-        "fitness.workout"
+        "fitness.workout",
+        "fitness.addWorkout"
+      ],
+      "adds": [
+        {
+          "id": "fitness.workout",
+          "label": "Workout",
+          "sheet": "fitness.addWorkout",
+          "who": "parents",
+          "isOffAtFirst": true
+        }
       ],
       "goalOffers": [],
       "goalTemplates": [],
@@ -1067,7 +1120,16 @@
       ],
       "sheets": [
         "movies.film",
-        "movies.shelf"
+        "movies.shelf",
+        "movies.find"
+      ],
+      "adds": [
+        {
+          "id": "movies.film",
+          "label": "Movie",
+          "sheet": "movies.find",
+          "who": "anyone"
+        }
       ],
       "goalOffers": [],
       "goalTemplates": [],
@@ -1594,6 +1656,14 @@
         "me.todo",
         "me.log",
         "me.addTask"
+      ],
+      "adds": [
+        {
+          "id": "me.todo",
+          "label": "To-do",
+          "sheet": "me.addTask",
+          "who": "anyone"
+        }
       ],
       "goalOffers": [],
       "goalTemplates": [],

@@ -8,7 +8,7 @@ import {
   UnstyledButton,
   VisuallyHidden,
 } from '@mantine/core';
-import { IconDots, IconMicrophone, IconPlus, IconUser, IconVolume } from '@tabler/icons-react';
+import { IconDots, IconMicrophone, IconUser, IconVolume } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -23,6 +23,10 @@ import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Dock.module.css';
 import { useIsArranging } from './arranging';
 import { DOCK_LAST_STEP, DOCK_STEPS, areFacesTouching, fitLinks, wordsFor } from './dockFit';
+import { DockAddButton } from './DockAdd';
+import type { DockAdd } from './DockAdd';
+
+export type { DockAdd } from './DockAdd';
 
 /**
 One place the dock leads to: a module's screen.
@@ -114,10 +118,10 @@ interface DockProperties {
   */
   onTalk?: () => void;
   /**
-  To-do, as an icon with its word: adding a to-do from any screen. It has its
-  own place after the pages and never folds under More.
+  What Add offers, from any screen. Add has its own place after More, the
+  size of the other items, and never folds under More. Empty, no Add.
   */
-  onAdd?: () => void;
+  adds?: readonly DockAdd[];
   /**
   Read to me, as an icon, and whether it is on: drawn only when there is
   something that reads.
@@ -214,7 +218,7 @@ export function Dock({
   isReading = false,
   onToggleReading,
   onTalk,
-  onAdd,
+  adds = [],
   faces = meDefault,
   here,
   personControls,
@@ -242,6 +246,7 @@ export function Dock({
   const rowReference = useRef<HTMLDivElement>(null);
   const controlsReference = useRef<HTMLDivElement>(null);
   const voiceReference = useRef<HTMLDivElement>(null);
+  const plusReference = useRef<HTMLDivElement>(null);
   const measureReference = useRef<HTMLDivElement>(null);
   const facesReference = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
@@ -258,6 +263,7 @@ export function Dock({
   const shape = [
     items.map((item) => `${item.to}:${String(item.count ?? 0)}`).join(' '),
     String(always.length),
+    String(adds.length),
     String(people.length),
     String(forId),
     String(isArranging),
@@ -285,7 +291,7 @@ export function Dock({
     };
   }, []);
 
-  const hasAdd = onAdd !== undefined;
+  const hasAdd = adds.length > 0;
   const hasVoice = onTalk !== undefined || onToggleReading !== undefined;
   const activeIndex = items.findIndex((item) => item.to === active);
   useLayoutEffect(() => {
@@ -301,11 +307,15 @@ export function Dock({
     // The voice icons sit at the end of the page list, after More: their room is not the links'.
     const voice = voiceReference.current;
     const voiceRoom = voice ? widthOf(voice) + gapOf(row) : 0;
-    const room = widthOf(row) - widthOf(controlsReference.current) - gapOf(row) - voiceRoom;
+    // Add never folds: its room is never the links'.
+    const add = plusReference.current;
+    const plusRoom = add ? widthOf(add) + gapOf(row) : 0;
+    const room =
+      widthOf(row) - widthOf(controlsReference.current) - gapOf(row) - voiceRoom - plusRoom;
     const needs = widths[Math.max(activeIndex, 0)] ?? 0;
     const gap = gapOf(measure);
     // More is there for the boards that are always under it and for the voice buttons once they fold; otherwise only if a link has to go under it.
-    const hasMore = always.length > 0 || (step >= DOCK_STEPS.voiceInMore && (hasVoice || hasAdd));
+    const hasMore = always.length > 0 || (step >= DOCK_STEPS.voiceInMore && hasVoice);
     const plain = fitLinks(widths, hasMore ? room - moreWidth - gap : room, gap, activeIndex);
     const next =
       hasMore || plain.length === items.length
@@ -409,18 +419,6 @@ export function Dock({
       <Icon of={IconVolume} className={pick(classes, 'icon')} />
     </UnstyledButton>
   ) : null;
-  const add = onAdd ? (
-    <UnstyledButton aria-label="Add a to-do" className={pick(classes, 'item')} onClick={onAdd}>
-      <Stack gap={0} align="center">
-        <Icon of={IconPlus} className={pick(classes, 'icon')} />
-        {areLinksQuiet ? null : (
-          <Text size="sm" kind="strong" inherit={false} className={pick(classes, 'label')}>
-            To-do
-          </Text>
-        )}
-      </Stack>
-    </UnstyledButton>
-  ) : null;
   // More is a tab like the rest: its icon with the word under it, folding with the other tabs' words.
   const moreItem: DockItem = {
     to: '#more',
@@ -487,20 +485,9 @@ export function Dock({
         })}
       </Stack>,
     );
-  if ((hasVoice || hasAdd) && hasFolded(DOCK_STEPS.voiceInMore))
+  if (hasVoice && hasFolded(DOCK_STEPS.voiceInMore))
     menu.push(
       <Stack gap="xs" key="voice">
-        {onAdd ? (
-          <Button
-            kind="family"
-            size="md"
-            justify="start"
-            leftSection={<Icon of={IconPlus} />}
-            onClick={onAdd}
-          >
-            Add a to-do
-          </Button>
-        ) : null}
         {onTalk ? (
           <Button
             kind="family"
@@ -638,9 +625,13 @@ export function Dock({
               </Popover.Dropdown>
             </Popover>
           )}
-          {(!hasAdd && !hasVoice) || hasFolded(DOCK_STEPS.voiceInMore) ? null : (
+          {hasAdd ? (
+            <Group ref={plusReference} gap="xs" wrap="nowrap">
+              <DockAddButton adds={adds} isQuiet={areLinksQuiet} />
+            </Group>
+          ) : null}
+          {!hasVoice || hasFolded(DOCK_STEPS.voiceInMore) ? null : (
             <Group ref={voiceReference} gap="xs" wrap="nowrap">
-              {add}
               {talk}
               {read}
             </Group>
