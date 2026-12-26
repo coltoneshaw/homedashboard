@@ -307,13 +307,13 @@ export function Dock({
     // The voice icons sit at the end of the page list, after More: their room is not the links'.
     const voice = voiceReference.current;
     const voiceRoom = voice ? widthOf(voice) + gapOf(row) : 0;
-    // Add never folds: its room is never the links'.
+    const gap = gapOf(measure);
+    // Add never folds: its room, and the links' gap before it, are never the links'.
     const add = plusReference.current;
-    const plusRoom = add ? widthOf(add) + gapOf(row) : 0;
+    const plusRoom = add ? widthOf(add) + gap : 0;
     const room =
       widthOf(row) - widthOf(controlsReference.current) - gapOf(row) - voiceRoom - plusRoom;
     const needs = widths[Math.max(activeIndex, 0)] ?? 0;
-    const gap = gapOf(measure);
     // More is there for the boards that are always under it and for the voice buttons once they fold; otherwise only if a link has to go under it.
     const hasMore = always.length > 0 || (step >= DOCK_STEPS.voiceInMore && hasVoice);
     const plain = fitLinks(widths, hasMore ? room - moreWidth - gap : room, gap, activeIndex);
@@ -637,7 +637,13 @@ export function Dock({
             </Group>
           )}
         </Group>
-        <Group ref={controlsReference} gap="sm" wrap="nowrap" className={pick(classes, 'controls')}>
+        <Group
+          ref={controlsReference}
+          // With the links as icons the controls close up to the links' gap, so this page's link keeps its place beside Add.
+          gap={areLinksQuiet ? 'xs' : 'sm'}
+          wrap="nowrap"
+          className={pick(classes, 'controls')}
+        >
           {me || hasFolded(DOCK_STEPS.quietHint) ? null : (
             <Text size="sm" kind="strong" className={pick(classes, 'words')}>
               {words}
@@ -675,7 +681,7 @@ export function Dock({
               <Divider orientation="vertical" />
               {pill}
               {isArranging ? null : (
-                <Button size="lg" kind="primary" onClick={here.onDone}>
+                <Button size={areLinksQuiet ? 'md' : 'lg'} kind="primary" onClick={here.onDone}>
                   Done
                 </Button>
               )}
