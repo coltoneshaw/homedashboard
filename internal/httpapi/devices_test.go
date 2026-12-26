@@ -97,7 +97,7 @@ func TestDeviceLifecycle(t *testing.T) {
 
 	// Revoke.
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/devices/"+id, nil), http.StatusNoContent)
-	if got := events(); !slices.Equal(got, []string{"device.revoked: devices,session,push"}) {
+	if got := events(); !slices.Equal(got, []string{"device.enrolled: push", "device.revoked: devices,session,push"}) {
 		t.Fatalf("events after revoke: %v", got)
 	}
 	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodGet, "/api/v1/people", nil), http.StatusUnauthorized)
