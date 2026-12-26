@@ -1,6 +1,7 @@
-import { defineWidget, noSettings, useFamily } from '@/shared/board';
+import { defineWidget, noSettings, tileRead, useFamily } from '@/shared/board';
 import { MyDayTile, WhatsNextTile } from './MineTiles';
 import { TodoPreview, TodoTile } from './todo/TodoTile';
+import { todoListQuery } from './api/useTodoList';
 import { PersonPreview, PersonTile } from './PersonTile';
 
 const PERSON_TILE = 'me.person';
@@ -47,6 +48,7 @@ export const personWidget = defineWidget({
   parse: parsePerson,
   useChoices: usePersonChoices,
   isDrawnWhileChoosing: true,
+  reads: (settings) => [tileRead(todoListQuery(settings.personId))],
   Component: PersonTile,
   Preview: PersonPreview,
   emptyState: noTodos,

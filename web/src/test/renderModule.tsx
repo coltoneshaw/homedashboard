@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { Route, Routes } from 'react-router';
 import { IdleRoot, SheetHost } from '@/shared/board';
 import type { Module } from '@/shared/board';
@@ -91,6 +92,10 @@ interface Mounted {
   Other modules to register beside it, when the page shows their widgets.
   */
   beside?: readonly Module[];
+  /**
+  The query client, for a test that holds answers before the page opens.
+  */
+  client?: QueryClient;
 }
 
 /**
@@ -104,7 +109,7 @@ drives the page as a person would.
 */
 export function renderModule(
   module: Module,
-  { at, api = {}, who = 'parent', personId, beside = [] }: Mounted,
+  { at, api = {}, who = 'parent', personId, beside = [], client }: Mounted,
 ) {
   stubApi({ ...quietServer(who, personId), ...api });
   const registered = [module, ...beside];
@@ -120,7 +125,7 @@ export function renderModule(
       </Routes>
       <IdleRoot />
     </>,
-    { route: at, modules: registered },
+    { route: at, modules: registered, ...(client && { client }) },
   );
 }
 
