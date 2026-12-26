@@ -166,10 +166,10 @@ describe('Screen and its header', () => {
 
   // jsdom lays nothing out: every control is 120px wide, the header 320.
   it.each([
-    { muted: false, pill: 'Tap anywhere to turn on sound' },
+    { muted: false, pill: 'Sound is off. Tap to turn on' },
     { muted: true, pill: 'Muted' },
   ])(
-    'on a phone the bell stays in the row and the sound pill folds under More: $pill',
+    'on a phone the bell stays in the row and the sound speaker folds under More: $pill',
     async ({ muted, pill }) => {
       lockAudio();
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
@@ -190,7 +190,7 @@ describe('Screen and its header', () => {
       await userEvent.click(screen.getByRole('button', { name: 'More controls' }));
       const more = screen.getByRole('group', { name: 'More controls' });
       expect(more).not.toContainElement(bell);
-      expect(more).toContainElement(await screen.findByRole('status', { name: pill }));
+      expect(more).toContainElement(await screen.findByRole('button', { name: pill }));
     },
   );
 

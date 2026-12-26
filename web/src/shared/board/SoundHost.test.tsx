@@ -64,25 +64,24 @@ function ui() {
 }
 
 describe('SoundHost', () => {
-  it('before any touch says a tap turns sound on and shows the chime as a picture only', async () => {
+  it('before any touch a small speaker says sound is off and the chime is a picture only', async () => {
     serve();
     ui();
     expect(
-      await screen.findByRole('status', { name: 'Tap anywhere to turn on sound' }),
+      await screen.findByRole('button', { name: 'Sound is off. Tap to turn on' }),
     ).toBeVisible();
-    expect(screen.getByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeVisible();
+    expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
     expect(played.count).toBe(0);
   });
 
-  it('after a touch the pill goes and the chime sounds once', async () => {
+  it('after a touch the speaker goes and the chime sounds once', async () => {
     serve();
     ui();
-    await screen.findByText('Tap anywhere to turn on sound');
+    await screen.findByRole('button', { name: 'Sound is off. Tap to turn on' });
     await userEvent.click(document.body);
     await vi.waitFor(() => {
-      expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Sound is off. Tap to turn on' })).toBeNull();
     });
-    expect(screen.queryByRole('status')).toBeNull();
     await vi.waitFor(() => {
       expect(played.count).toBeGreaterThan(0);
     });
@@ -102,31 +101,31 @@ describe('SoundHost', () => {
     expect(played.count).toBe(0);
   });
 
-  it('the card stays until the click, so a tap on a tile is not moved out from under it', async () => {
+  it('the speaker stays until the click, so a tap on a tile is not moved out from under it', async () => {
     serve();
     ui();
-    await screen.findByText('Tap anywhere to turn on sound');
+    await screen.findByRole('button', { name: 'Sound is off. Tap to turn on' });
     act(() => {
       document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     });
-    expect(screen.getByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Sound is off. Tap to turn on' })).toBeVisible();
     await userEvent.click(document.body);
     await vi.waitFor(() => {
-      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Sound is off. Tap to turn on' })).toBeNull();
     });
   });
 
-  it('muted: no Tap anywhere card', async () => {
+  it('muted: no turn-on speaker', async () => {
     serve({ muted: true });
     ui();
-    await screen.findByText('Muted');
-    expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
+    await screen.findByRole('button', { name: 'Muted' });
+    expect(screen.queryByRole('button', { name: 'Sound is off. Tap to turn on' })).toBeNull();
   });
 
   it('muted says so in the header', async () => {
     serve({ muted: true });
     ui();
-    expect(await screen.findByText('Muted')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Muted' })).toBeVisible();
   });
 
   it('a ringing timer draws the frame even when muted and silent', async () => {

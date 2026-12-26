@@ -1,7 +1,7 @@
 import { Box } from '@mantine/core';
-import { IconBellOff, IconVolumeOff } from '@tabler/icons-react';
+import { IconVolumeOff } from '@tabler/icons-react';
 import { useEffect, useRef } from 'react';
-import { Badge, Icon, pick, soundBorder, Text } from '@/shared/ds';
+import { IconButton, pick, soundBorder } from '@/shared/ds';
 import {
   isRinging,
   play,
@@ -14,44 +14,29 @@ import classes from './SoundHost.module.css';
 import { useDueChimes } from './useDueChimes';
 
 /**
-The pill in the header row that says whether the wall can sound, and until
-someone touches the screen, that a tap turns it on. On a phone it is only its
-icon, and so is the long "tap" pill below a wide window, so the page's
-controls keep their row. Nothing while sound is on, and nothing until the server has said (a screen with no server has no
-sound settings).
+The small speaker in the header row that says sound is off: muted in Admin, or
+the browser has not yet let it run. Tapped while the browser blocks it, it
+turns sound on. Nothing while sound is on, and nothing until the server has
+said (a screen with no server has no sound settings).
 */
 export function SoundChip() {
   const sounds = useSounds();
   const isUnlocked = useIsUnlocked();
   if (!sounds.data) return null;
   if (sounds.data.muted) {
-    return (
-      <Badge
-        tone="plain"
-        size="lg"
-        role="status"
-        aria-label="Muted"
-        leftSection={<Icon of={IconBellOff} size="xs" />}
-      >
-        <Text span inherit visibleFrom="sm">
-          Muted
-        </Text>
-      </Badge>
-    );
+    return <IconButton kind="soft" size="md" label="Muted" icon={IconVolumeOff} disabled />;
   }
   if (!isUnlocked) {
     return (
-      <Badge
-        tone="attention"
-        size="lg"
-        role="status"
-        aria-label="Tap anywhere to turn on sound"
-        leftSection={<Icon of={IconVolumeOff} size="xs" />}
-      >
-        <Text span inherit visibleFrom="xl">
-          Tap anywhere to turn on sound
-        </Text>
-      </Badge>
+      <IconButton
+        kind="soft"
+        size="md"
+        label="Sound is off. Tap to turn on"
+        icon={IconVolumeOff}
+        onClick={() => {
+          unlockAudio();
+        }}
+      />
     );
   }
   // Sound on is the quiet state: nothing to draw.
@@ -59,7 +44,7 @@ export function SoundChip() {
 }
 
 /**
-The first touch anywhere turns sound on; until then the pill in the header
+The first touch anywhere turns sound on; until then the speaker in the header
 says so. It waits for the click, not the press, so the tap still lands on
 what it was meant for.
 */
