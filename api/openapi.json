@@ -10910,6 +10910,44 @@
         ],
         "type": "object"
       },
+      "PlusAction": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "examples": [
+              "meals.grocery"
+            ],
+            "maxLength": 64,
+            "minLength": 3,
+            "pattern": "^[a-z][a-z0-9]{0,29}\\.[a-z][a-zA-Z0-9]{0,39}$",
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "on"
+        ],
+        "type": "object"
+      },
+      "PlusActions": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/PlusAction"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
+        "required": [
+          "actions"
+        ],
+        "type": "object"
+      },
       "Push": {
         "additionalProperties": false,
         "properties": {
@@ -25667,6 +25705,105 @@
         "summary": "The pillars goals hang from",
         "tags": [
           "Goals"
+        ]
+      }
+    },
+    "/plus": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOnly the actions a parent has ordered or hidden. An action that is not in the list is the screen's to place.",
+        "operationId": "get-plus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlusActions"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What the plus button offers, in order",
+        "tags": [
+          "Plus"
+        ],
+        "x-same-for-everyone": true
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the whole list. It only orders and hides: who may add each thing is still that module's own rule.",
+        "operationId": "put-plus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlusActions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlusActions"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Order and hide what the plus button offers",
+        "tags": [
+          "Plus"
+        ],
+        "x-event": "plus.changed",
+        "x-topics": [
+          "plus"
         ]
       }
     },
