@@ -53,8 +53,9 @@
   margin-top: auto;
 }
 
-.add {
-  --ai-size: calc(var(--wall-touch) * 1.25);
-
-  border-radius: 50%;
+.slot {
+  display: grid;
+  place-items: center;
+  width: calc(var(--wall-touch) * 1.25);
+  height: calc(var(--wall-touch) * 1.25);
 }

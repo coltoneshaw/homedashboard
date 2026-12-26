@@ -225,13 +225,12 @@ function LiftCard({
             </div>
           ))}
           {round === 'workout' && (
-            <div className={pick(classes, 'set')}>
+            <div className={pick(classes, 'slot')}>
               <IconButton
                 kind="quiet"
                 label={`Add a set of ${lift.name}`}
                 icon={IconPlus}
                 isTouchSized
-                className={pick(classes, 'add')}
                 loading={add.isPending}
                 onClick={() => {
                   add.mutate({ id: session.id, name: lift.name });
