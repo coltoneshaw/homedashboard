@@ -204,11 +204,12 @@ export function GroceriesTile() {
               onAdd={() => {
                 setAdding(true);
               }}
-              {...(address !== '' && {
-                onSendToPhone: () => {
-                  setSending(true);
-                },
-              })}
+              {...(address !== '' &&
+                !isPhone && {
+                  onSendToPhone: () => {
+                    setSending(true);
+                  },
+                })}
               {...(isParent && {
                 onClear: () => {
                   setClearing(true);

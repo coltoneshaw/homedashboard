@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { planStub, recipeDay } from '@/test/mealsPlan';
 import { renderModule } from '@/test/renderUi';
 import { mealGroceryList, session } from '@/test/wireFixtures';
@@ -46,6 +46,20 @@ describe('Send to my phone', () => {
 
   it('is not offered with no public address', async () => {
     show('');
+    await screen.findAllByRole('button', { name: 'Add something' });
+    expect(screen.queryByRole('button', { name: 'Send to my phone' })).toBeNull();
+  });
+
+  it('is not offered at phone width', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }));
+    show('http://dashboard.test');
     await screen.findAllByRole('button', { name: 'Add something' });
     expect(screen.queryByRole('button', { name: 'Send to my phone' })).toBeNull();
   });
