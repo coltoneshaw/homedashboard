@@ -213,7 +213,14 @@ function LiftCard({
   const shown = sets.find((set) => set.n === open);
   const shownAt = shown ? sets.indexOf(shown) + 1 : 0;
   const last = sets.at(-1);
-  const failed = [change, add, remove, move, drop].find((each) => each.isError)?.error;
+  // Each hook keeps its error until it runs again, so a write that starts clears the others: the
+  // card shows only the latest write's refusal.
+  const writes = [change, add, remove, move, drop];
+  const only = <T extends (typeof writes)[number]>(keep: T): T => {
+    for (const each of writes) if (each !== keep) each.reset();
+    return keep;
+  };
+  const failed = writes.find((each) => each.isError)?.error;
   return (
     <Panel kind="surface" p="md" component="section" aria-label={lift.name}>
       <Stack gap="md">
@@ -228,10 +235,10 @@ function LiftCard({
                   lift={lift}
                   count={count}
                   onMove={(to) => {
-                    move.mutate({ id: session.id, order: lift.order, to });
+                    only(move).mutate({ id: session.id, order: lift.order, to });
                   }}
                   onRemove={() => {
-                    drop.mutate({ id: session.id, order: lift.order });
+                    only(drop).mutate({ id: session.id, order: lift.order });
                   }}
                 />
               )}
@@ -248,7 +255,7 @@ function LiftCard({
                 aria-label={setLabel(set, index + 1, unit)}
                 aria-pressed={set.done}
                 onClick={() => {
-                  change.mutate({ id: session.id, n: set.n, set: tapped(set, sets) });
+                  only(change).mutate({ id: session.id, n: set.n, set: tapped(set, sets) });
                 }}
               >
                 {set.seconds ? '✓' : String(set.reps ?? 0)}
@@ -283,7 +290,7 @@ function LiftCard({
                 onClick={() => {
                   if (remove.isPending) return;
                   if (last.done) setRemoving(last.n);
-                  else remove.mutate({ id: session.id, n: last.n });
+                  else only(remove).mutate({ id: session.id, n: last.n });
                 }}
               />
             </div>
@@ -297,7 +304,7 @@ function LiftCard({
                 isTouchSized
                 loading={add.isPending}
                 onClick={() => {
-                  add.mutate({ id: session.id, name: lift.name });
+                  only(add).mutate({ id: session.id, name: lift.name });
                 }}
               />
             </div>
@@ -311,7 +318,7 @@ function LiftCard({
         confirmLabel="Remove"
         kind="danger"
         onConfirm={() => {
-          if (removing !== undefined) remove.mutate({ id: session.id, n: removing });
+          if (removing !== undefined) only(remove).mutate({ id: session.id, n: removing });
           setRemoving(undefined);
         }}
         onClose={() => {

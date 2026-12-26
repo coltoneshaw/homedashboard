@@ -436,6 +436,23 @@ describe('LiftPage', () => {
     expect(await screen.findByRole('menuitem', { name: item })).toBeDisabled();
   });
 
+  it('drops an old refusal once a different write goes through', async () => {
+    const { moved } = draw([threeLifts], undefined, 'That session is gone.');
+    const card = await screen.findByRole('region', { name: 'Squat' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Add set' }));
+    expect(await within(card).findByText('That session is gone.')).toBeVisible();
+    await userEvent.click(within(card).getByRole('button', { name: 'Squat options' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove exercise' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove Squat?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(moved).toEqual(['remove 1']);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('That session is gone.')).toBeNull();
+    });
+  });
+
   it('removes an exercise once it is confirmed', async () => {
     const { moved } = draw([threeLifts]);
     await userEvent.click(await screen.findByRole('button', { name: 'Bench press options' }));

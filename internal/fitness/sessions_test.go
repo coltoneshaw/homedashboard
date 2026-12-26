@@ -348,6 +348,26 @@ func TestRemoveASet(t *testing.T) {
 	if got := apitest.WantProblem(t, apitest.Do(t, parent, http.MethodDelete, setPath(s.ID, 4), nil), http.StatusUnprocessableEntity); got != "An exercise keeps at least one set." {
 		t.Errorf("sentence = %q", got)
 	}
+	// A warmup does not count as the exercise's set: its only work set stays,
+	// and so does the only set of a warmup-only exercise.
+	other := world(t, 3)
+	otherParent := other.AsParent(t)
+	warm := start(t, otherParent, sessionOf(other.Person(t, "Alex").ID,
+		wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, Tenths: 450, IsWarmup: true}, {Reps: 5, Tenths: 2250}}},
+		wire.FitnessLift{Name: "Row", Sets: []wire.FitnessSet{{Reps: 5, Tenths: 450, IsWarmup: true}}},
+	))
+	for _, tc := range []struct {
+		name string
+		n    int
+	}{
+		{"the only work set beside a warmup", 2},
+		{"the only set, a warmup", 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			apitest.WantProblem(t, apitest.Do(t, otherParent, http.MethodDelete, setPath(warm.ID, tc.n), nil), http.StatusUnprocessableEntity)
+		})
+	}
 	for _, tc := range []struct {
 		name string
 		path string
