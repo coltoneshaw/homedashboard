@@ -8,7 +8,9 @@
 /*
 The date is never cut. Beside the clock it is the whole date; when that does
 not fit (HeaderRow marks the row data-cramped='all'), the date goes on its own
-line under the clock in its short form ("Mon, Dec 14").
+line under the clock in its short form ("Mon, Dec 14"). On a phone the whole
+date never fits beside the clock and the controls, so the short form is set by
+width there and does not wait on a measurement.
 */
 .long,
 .short {
@@ -31,4 +33,20 @@ line under the clock in its short form ("Mon, Dec 14").
 
 :where([data-cramped='all']) .short {
   display: inline;
+}
+
+@media (max-width: 30em) {
+  .when.when {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
 }
