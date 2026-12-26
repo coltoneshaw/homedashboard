@@ -32,10 +32,23 @@ go-group-b = comm -23 <(go list $(PKGS) | sort) <(go list $(GO_TEST_A) $(GO_TEST
 # matrix in ci.yml lists the same count and a buildtest holds the two equal.
 WEB_SHARDS := 4
 
-# CI runs the browser test as this many shards (playwright --shard=i/N), each
-# on its own runner with its own binary, server and database. The e2e-test
-# matrix in ci.yml lists the same count and a buildtest holds the two equal.
+# CI runs the browser test as this many jobs, each on its own runner with its
+# own binary, server and database. The e2e-test matrix in ci.yml lists the same
+# count and a buildtest holds the two equal. Job i runs the files of
+# E2E_FILES_i (make ui-e2e SHARD=i/N), on all three projects, and these lists
+# are the one place that says which. They are balanced by hand, by time:
+# layoutDays alone takes about as long as either other job. A new spec file
+# goes in one of them, or ui-e2e-shards-check fails.
 E2E_SHARDS := 3
+
+E2E_FILES_1 := e2e/layoutDays.spec.ts
+E2E_FILES_2 := e2e/layout.spec.ts e2e/calendar.spec.ts e2e/today.spec.ts
+E2E_FILES_3 := e2e/loadAgain.spec.ts e2e/drawnAfterUpdate.spec.ts e2e/journeys.spec.ts \
+  e2e/kidGate.spec.ts e2e/money.spec.ts e2e/phoneFit.spec.ts e2e/selfUpdate.spec.ts \
+  e2e/smoke.spec.ts e2e/tileSpan.spec.ts
+# The numbers of the jobs, and the i of SHARD=i/N.
+e2e-jobs = $(shell seq 1 $(E2E_SHARDS))
+e2e-job = $(firstword $(subst /, ,$(SHARD)))
 
 WEB_DIR   := web
 # Where Vite writes and //go:embed reads. Untracked apart from .keep.
@@ -540,18 +553,27 @@ ui-shards-check: ## Fail unless the WEB_SHARDS shards together run every test fi
 ui-e2e-browser: ## Download the chromium the browser test drives (the system libraries are the machine's)
 	@cd $(WEB_DIR) && $(YARN) playwright install chromium
 
-# Listing starts no server and no browser, so this runs in web-static.
-ui-e2e-shards-check: ## Fail unless the E2E_SHARDS browser test shards together run every test once, none empty
-	@set -o pipefail; cd $(WEB_DIR) && all=$$($(YARN) playwright test --list | grep ' › ' | sort) \
+# Listing starts no server and no browser, so this runs in web-static. The
+# files are compared first, then what playwright lists for each job against
+# what it lists for all, which also catches a name that matches two files.
+ui-e2e-shards-check: ## Fail unless every browser spec file is in exactly one E2E_FILES list and each test runs once
+	@set -o pipefail; cd $(WEB_DIR) && disk=$$(find e2e -name '*.spec.ts' | sort) \
+	    && listed=$$(printf '%s\n' $(foreach i,$(e2e-jobs),$(E2E_FILES_$(i))) | sort) || exit 1; \
+	  none=$$(comm -23 <(echo "$$disk") <(echo "$$listed" | uniq)); \
+	  gone=$$(comm -13 <(echo "$$disk") <(echo "$$listed" | uniq)); \
+	  twice=$$(echo "$$listed" | uniq -d); \
+	  test -z "$$none" || echo "!! in no browser test job (add to an E2E_FILES list in the Makefile):" $$none; \
+	  test -z "$$twice" || echo "!! in two browser test jobs:" $$twice; \
+	  test -z "$$gone" || echo "!! listed for a browser test job, but no such file:" $$gone; \
+	  test -z "$$none$$twice$$gone" || exit 1; \
+	  all=$$($(YARN) playwright test --list | grep ' › ' | sort) \
 	    || { echo "!! playwright --list failed or listed no tests (a test.only is refused by forbidOnly)"; exit 1; }; \
 	  dup=$$(echo "$$all" | uniq -d); test -z "$$dup" || { echo "!! two tests list the same:"; echo "$$dup"; exit 1; }; \
-	  got=$$(for i in $$(seq 1 $(E2E_SHARDS)); do \
-	    one=$$($(YARN) playwright test --list --shard=$$i/$(E2E_SHARDS) | grep ' › ') \
-	      || { echo "!! browser test shard $$i/$(E2E_SHARDS) lists no tests, and playwright would pass it" >&2; exit 1; }; \
-	    echo "$$one"; \
-	  done | sort) || exit 1; \
-	  test "$$got" = "$$all" || { echo "!! the $(E2E_SHARDS) browser test shards do not run each test exactly once:"; diff <(echo "$$all") <(echo "$$got"); exit 1; }; \
-	  echo "==> $(E2E_SHARDS) browser test shards cover $$(echo "$$all" | wc -l) tests"
+	  got=$$( { $(foreach i,$(e2e-jobs),test -n '$(strip $(E2E_FILES_$(i)))' \
+	      && one=$$($(YARN) playwright test --list $(E2E_FILES_$(i)) | grep ' › ') && echo "$$one" \
+	      || { echo "!! browser test job $(i)/$(E2E_SHARDS) lists no tests" >&2; exit 1; };) } | sort) || exit 1; \
+	  test "$$got" = "$$all" || { echo "!! the $(E2E_SHARDS) browser test jobs do not run each test exactly once:"; diff <(echo "$$all") <(echo "$$got"); exit 1; }; \
+	  echo "==> $(E2E_SHARDS) browser test jobs cover $$(echo "$$all" | wc -l) tests"
 
 # Work in progress only: the tests that import what this branch changed. The
 # gate and CI run the whole suite (ui-test), so this never replaces it.
@@ -589,7 +611,7 @@ e2e-check = $(strip \
   $(if $(call is-addr,$(E2E_ADDR)),,$(error E2E_ADDR must be a host and a port, like 127.0.0.1:9402, got '$(E2E_ADDR)' (empty when LISTEN_ADDR does not end in a port). Unset E2E_ADDR, see make ports)) \
   $(if $(filter 8080 5173,$(e2e-ports)),$(error E2E_ADDR puts a browser test server (its port plus 100, 200, 300 or 400) on a household port, got '$(E2E_ADDR)'. Unset E2E_ADDR, see make ports)) \
   $(if $(filter-out undefined,$(origin E2E_BASE_URL)),$(error E2E_BASE_URL is set, which would run the browser test against that server, not its own. Unset it)) \
-  $(if $(SHARD),$(if $(call is-shard,$(SHARD)),,$(error SHARD must be i/N, like 2/$(E2E_SHARDS), got '$(SHARD)'))))
+  $(if $(SHARD),$(if $(and $(call is-shard,$(SHARD)),$(filter $(E2E_SHARDS),$(lastword $(subst /, ,$(SHARD)))),$(E2E_FILES_$(e2e-job))),,$(error SHARD must be i/N, a job and E2E_SHARDS, like 2/$(E2E_SHARDS), got '$(SHARD)'))))
 
 e2e-guard:
 	@$(e2e-check)
@@ -597,12 +619,12 @@ e2e-guard:
 # E2E_BASE_URL would point the browser test at a server already running,
 # which could be the household's: e2e-check refuses it, and it is removed
 # from playwright's environment as well.
-ui-e2e: worker-guard e2e-guard build-bundled ## Playwright against the real binary on a scratch database (needs `make db-up`; SHARD=i/N runs one shard, as CI does)
+ui-e2e: worker-guard e2e-guard build-bundled ## Playwright against the real binary on a scratch database (needs `make db-up`; SHARD=i/N runs the files of one CI job)
 	@$(worker-check)$(e2e-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
 	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DAY_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DAY_DB)
-	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_DAY_DATABASE_URL='$(E2E_DAY_DATABASE_URL)' E2E_DAY_DB=$(E2E_DAY_DB) E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e $(if $(SHARD),--shard=$(SHARD)); \
+	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_DAY_DATABASE_URL='$(E2E_DAY_DATABASE_URL)' E2E_DAY_DB=$(E2E_DAY_DB) E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e $(if $(SHARD),$(E2E_FILES_$(e2e-job))); \
 	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); \
 	  $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DAY_DB); exit $$status
 

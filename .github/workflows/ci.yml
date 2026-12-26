@@ -229,7 +229,8 @@ jobs:
 
   # The browser test at wall, laptop and phone size (web/playwright.config.ts).
   # It needs the real binary and a Postgres, so it is its own job, in
-  # E2E_SHARDS shards (Makefile); the matrix is the same count. Each shard
+  # E2E_SHARDS shards (Makefile); the matrix is the same count. A shard runs the
+  # spec files of its E2E_FILES list in the Makefile, at all three sizes. It
   # builds its own binary and starts its own server and database on its own
   # runner. The screenshots of each size are uploaded for a reviewer to attach
   # to a PR, one artifact per shard.
