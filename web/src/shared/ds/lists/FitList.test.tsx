@@ -636,8 +636,10 @@ describe('a list fits again when its tile grows', () => {
     const tile = screen.getByRole('list', { name: 'The list' }).closest('[data-tile]');
     act(() => {
       for (const { target, fire } of watched) if (target === tile) fire();
+      // Drawn before the browser paints again: a page measured at once never
+      // sees the taller tile with the fit of the shorter one.
+      expectList(lists.jobs, null);
     });
-    expectList(lists.jobs, null);
     vi.unstubAllGlobals();
   });
 });

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { afterFonts } from './afterFonts';
 
 interface Fit {
@@ -78,7 +79,11 @@ export function useFitting<Element extends HTMLElement>(
       // add it to rows the tile was just given. The pass writes it again.
       delete box.dataset['need'];
       delete box.dataset['first'];
-      setFit({ signature, level: 0, shown: null });
+      // Fitted again before the browser paints: a tile that grew is never
+      // drawn, or measured, with the rows and line its old size had room for.
+      flushSync(() => {
+        setFit({ signature, level: 0, shown: null });
+      });
     });
     observer.observe(watched);
     if (tile && tile !== watched) observer.observe(tile);
@@ -180,7 +185,10 @@ export function useFitting<Element extends HTMLElement>(
     const heights = () => rows.map((element) => element.offsetHeight).join(',');
     const settled = heights();
     const observer = new ResizeObserver(() => {
-      if (heights() !== settled) setFit({ signature, level: 0, shown: null });
+      if (heights() === settled) return;
+      flushSync(() => {
+        setFit({ signature, level: 0, shown: null });
+      });
     });
     for (const row of rows) observer.observe(row);
     return () => {
