@@ -145,13 +145,13 @@ A widget can also arrive on a board from a page's suggestion (`suggests`, `docs/
 
 ## A widget that needs another module
 
-A tile that reads two modules says which other module it needs with `needs`, a list of module ids. It is offered only while every one of them is switched on; a placed tile is skipped, and keeps its place, while one is off (`docs/modules.md` section 7). A widget never checks a switch itself:
+A tile that reads two modules says which other module it needs with `needsModules`, a list of module ids. It is offered only while every one of them is switched on; a placed tile is skipped, and keeps its place, while one is off (`docs/modules.md` section 7). A widget never checks a switch itself:
 
 ```ts
-defineWidget({ id: 'design.both', name: 'Both', needs: ['money'], ... })
+defineWidget({ id: 'design.needs', name: 'Needs Money', needsModules: ['money'], ... })
 ```
 
-A module whose page is kept from the reader is still on, so the tile is still offered and asks the server for what that reader is sent. The catalogue lists each widget's `needs`.
+A module whose page is kept from the reader is still on, so the tile is still offered and asks the server for what that reader is sent. The catalogue lists each widget's `needsModules` as `needs`. `needs` on `defineWidget` is a different list: the outside systems a widget reads (`docs/modules.md` section 7).
 
 ## What a tile reads, fetched before the board opens
 
@@ -163,7 +163,7 @@ The board itself is named on the page's route in the manifest: `board: { key, de
 
 ## A goal template's board
 
-A `goalTemplate` (`docs/modules.md`) starts a new goal's board with tiles it names by widget id, such as `goals.goal` beside its own module's widgets. A string is not an import, so the layering rule does not stop it. A tile of another module keeps that module's rules: it is dropped while that module is off or when its `needs` are not met, and its size must be one of that widget's `sizes`. `templateProblems` checks the names and sizes over the real list.
+A `goalTemplate` (`docs/modules.md`) starts a new goal's board with tiles it names by widget id, such as `goals.goal` beside its own module's widgets. A string is not an import, so the layering rule does not stop it. A tile of another module keeps that module's rules: it is dropped while that module is off or when its `needsModules` or `needs` are not met, and its size must be one of that widget's `sizes`. `templateProblems` checks the names and sizes over the real list.
 
 ## The grid a board is on
 
