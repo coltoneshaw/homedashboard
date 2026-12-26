@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { PushPhone, PushPhones } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { session, settings } from '@/test/wireFixtures';
+import { phoneQuietHours, session, settings } from '@/test/wireFixtures';
 import { PhonesAdmin } from './PhonesAdmin';
 
 function phone(over: Partial<PushPhone> = {}): PushPhone {
@@ -109,19 +109,16 @@ describe('PhonesAdmin settings', () => {
   it('shows the quiet hours and the kinds of notice sent to phones', async () => {
     stubApi({
       'GET /session': () => session({ kind: 'pin', canAdmin: true, deviceId: 1 }),
-      'GET /settings': () =>
-        settings({ phoneQuietHours: { enabled: true, start: '22:00', end: '06:00' } }),
+      'GET /settings': () => settings({ phoneQuietHours: phoneQuietHours() }),
       'GET /push/subscriptions': () => ({
         enabled: true,
         missing: [],
         phones: [],
-        types: [
-          { type: 'calendar.leave', module: 'calendar', line: 'Time to leave soon.', phone: true },
-        ],
+        types: [{ type: 'calendar.leave', module: 'calendar', line: 'Time to leave', phone: true }],
       }),
     });
     renderUi(<PhonesAdmin />, { surface: 'admin' });
     expect(await screen.findByRole('switch', { name: 'Quiet hours' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Time to leave soon.' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Time to leave' })).toBeChecked();
   });
 });

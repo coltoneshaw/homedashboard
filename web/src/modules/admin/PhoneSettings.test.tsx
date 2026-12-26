@@ -10,7 +10,7 @@ import { PhoneTypes } from './PhoneTypes';
 const LEAVE: PushType = {
   type: 'calendar.leave',
   module: 'calendar',
-  line: 'Time to leave soon.',
+  line: 'Time to leave',
   phone: true,
 };
 
@@ -18,7 +18,7 @@ describe('PhoneQuietHours', () => {
   it.each([
     {
       name: 'turns quiet hours on with the times typed',
-      from: phoneQuietHours(),
+      from: phoneQuietHours({ enabled: false }),
       act: async () => {
         await userEvent.click(screen.getByRole('switch', { name: 'Quiet hours' }));
         await userEvent.clear(screen.getByLabelText(/From/));
@@ -65,9 +65,12 @@ describe('PhoneQuietHours', () => {
 
   it('keeps the times while quiet hours are off, and does not let them be typed', () => {
     stubApi({ 'GET /session': () => session({ kind: 'pin', canAdmin: true }) });
-    renderUi(<PhoneQuietHours settings={settings()} hours={phoneQuietHours()} />, {
-      surface: 'admin',
-    });
+    renderUi(
+      <PhoneQuietHours settings={settings()} hours={phoneQuietHours({ enabled: false })} />,
+      {
+        surface: 'admin',
+      },
+    );
     expect(screen.getByLabelText(/From/)).toBeDisabled();
     expect(screen.getByLabelText(/From/)).toHaveValue('22:00');
     expect(screen.getByLabelText(/To/)).toHaveValue('06:00');
@@ -125,7 +128,7 @@ describe('PhoneTypes', () => {
     const put = serve(stored);
     renderUi(<PhoneTypes types={[type]} />, { surface: 'admin' });
     expect(await screen.findByText('Calendar')).toBeVisible();
-    await userEvent.click(screen.getByRole('switch', { name: 'Time to leave soon.' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Time to leave' }));
     await waitFor(() => {
       expect(put).toEqual([{ settings: sent }]);
     });
@@ -134,7 +137,7 @@ describe('PhoneTypes', () => {
   it('says so and sends nothing when it cannot read the module’s settings', async () => {
     const put = serve(null, true);
     renderUi(<PhoneTypes types={[LEAVE]} />, { surface: 'admin' });
-    await userEvent.click(await screen.findByRole('switch', { name: 'Time to leave soon.' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Time to leave' }));
     expect(await screen.findByText('Could not read.')).toBeVisible();
     expect(put).toEqual([]);
   });

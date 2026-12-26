@@ -723,7 +723,7 @@ export function settings(overrides: Partial<Settings> = {}): Settings {
 }
 
 export function phoneQuietHours(overrides: Partial<PhoneQuietHours> = {}): PhoneQuietHours {
-  return { enabled: false, start: '22:00', end: '06:00', ...overrides };
+  return { enabled: true, start: '22:00', end: '06:00', ...overrides };
 }
 
 export function settingsInput(overrides: Partial<SettingsInput> = {}): SettingsInput {
