@@ -77,10 +77,10 @@ describe('SoundHost', () => {
   it('after a touch the pill says sound is on and the chime sounds once', async () => {
     serve();
     ui();
-    await screen.findByText('Tap anywhere to turn on sound');
+    await screen.findByRole('status', { name: 'Tap anywhere to turn on sound' });
     await userEvent.click(document.body);
     expect(await screen.findByText('Sound on')).toBeVisible();
-    expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeNull();
     await vi.waitFor(() => {
       expect(played.count).toBeGreaterThan(0);
     });
@@ -103,7 +103,7 @@ describe('SoundHost', () => {
   it('the card stays until the click, so a tap on a tile is not moved out from under it', async () => {
     serve();
     ui();
-    await screen.findByText('Tap anywhere to turn on sound');
+    await screen.findByRole('status', { name: 'Tap anywhere to turn on sound' });
     act(() => {
       document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     });
@@ -116,7 +116,7 @@ describe('SoundHost', () => {
     serve({ muted: true });
     ui();
     await screen.findByText('Muted');
-    expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeNull();
   });
 
   it('muted says so in the header', async () => {

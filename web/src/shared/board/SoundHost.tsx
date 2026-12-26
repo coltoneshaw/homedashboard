@@ -41,17 +41,13 @@ export function SoundChip() {
   }
   if (!isUnlocked) {
     return (
-      <Badge
-        tone="attention"
-        size="lg"
+      <Box
         role="status"
         aria-label="Tap anywhere to turn on sound"
-        leftSection={<Icon of={IconVolumeOff} size="xs" />}
+        title="Tap anywhere to turn on sound"
       >
-        <Text span inherit visibleFrom="xl">
-          Tap anywhere to turn on sound
-        </Text>
-      </Badge>
+        <Icon of={IconVolumeOff} size="sm" tone="disabled" />
+      </Box>
     );
   }
   return (
