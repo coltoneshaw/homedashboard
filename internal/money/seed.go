@@ -207,6 +207,10 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err := seedPayees(ctx, env, now); err != nil {
 		return err
 	}
+	// A parent has said Summer camp is money being built up.
+	if err := setCategoryKind(ctx, env.DB, "s-camp", chosenBuilding, now); err != nil {
+		return fmt.Errorf("money: seed: %w", err)
+	}
 	if err := seedCheckin(ctx, env, now); err != nil {
 		return err
 	}
