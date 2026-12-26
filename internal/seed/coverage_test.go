@@ -33,15 +33,13 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"integration_authorizations": {"platform", design + "an OAuth sign-in in progress"},
 	"integrations":               {"platform", design + "a connected outside system would be called; nothing is sent out"},
 	// State only a running server's jobs keep.
-	"worker_state":          {"platform", design + "the job runner's own state"},
-	"log_entries":           {"platform", design + "Admin's log of what a running server did"},
-	"calendar_leave_alerts": {"calendar", design + "the leave-alert job's record of the notices it raised"},
-	"money_reads":           {"money", design + "how far the budget app's sync has read"},
-	"movie_seerr_unread":    {"movies", design + "the Seerr sync's failed reads"},
-	"movie_answer_swaps":    {"movies", design + "the Seerr sync's bookkeeping"},
-	"movie_seerr_people":    {"movies", design + "a parent says which Seerr user is which person, in Admin"},
-	"idle_immich_albums":    {"idle", design + "replaced hourly by the Immich sync, an outside service"},
-	"idle_immich_photos":    {"idle", design + "replaced hourly by the Immich sync, an outside service"},
+	"worker_state":       {"platform", design + "the job runner's own state"},
+	"money_reads":        {"money", design + "how far the budget app's sync has read"},
+	"movie_seerr_unread": {"movies", design + "the Seerr sync's failed reads"},
+	"movie_answer_swaps": {"movies", design + "the Seerr sync's bookkeeping"},
+	"movie_seerr_people": {"movies", design + "a parent says which Seerr user is which person, in Admin"},
+	"idle_immich_albums": {"idle", design + "replaced hourly by the Immich sync, an outside service"},
+	"idle_immich_photos": {"idle", design + "replaced hourly by the Immich sync, an outside service"},
 	// No row is the default.
 	"module_switches": {"platform", design + "no row means on; a row would switch a feature off"},
 	"theme_shown":     {"themes", design + "no row means the dates pick the theme"},
@@ -66,15 +64,6 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 
 	// Gaps: rewards.
 	"reward_redemptions": {"rewards", gap},
-
-	// Gaps: movies.
-	"movie_asks":     {"movies", gap},
-	"movie_answered": {"movies", gap},
-
-	// Gaps: platform.
-	"notices":          {"platform", gap},
-	"notice_people":    {"platform", gap},
-	"person_log_seens": {"platform", gap},
 }
 
 // TestSeedFillsEveryTable runs the whole seed, as `make seed` does, and

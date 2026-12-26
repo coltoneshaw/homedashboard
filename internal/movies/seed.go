@@ -107,7 +107,23 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err := s.seedFriday(ctx, env); err != nil {
 		return fmt.Errorf("movies: seed: %w", err)
 	}
+	if err := seedAsks(ctx, env); err != nil {
+		return fmt.Errorf("movies: seed: %w", err)
+	}
 	return nil
+}
+
+// seedAsks says Matilda was asked for at the wall yesterday, with nobody
+// signed in, and waits, and that a parent here answered E.T., as the wall
+// keeps them.
+func seedAsks(ctx context.Context, env *seed.Env) error {
+	at := env.At(env.Day(-1), 18, 0)
+	if err := keepAsk(ctx, env.DB, 1008, 0, 1008, stateWaiting, seerrPending, at); err != nil {
+		return err
+	}
+	return store.Exec(ctx, env.DB, "seed a movie answer",
+		`INSERT INTO movie_answered (tmdb_key, number) VALUES ($1, nextval('movie_answers_seq'))
+		 ON CONFLICT (tmdb_key) DO UPDATE SET number = EXCLUDED.number`, int64(1006))
 }
 
 // seedFriday picks Toy Story, which the seeded library holds, for the coming

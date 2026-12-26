@@ -8,12 +8,15 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // Seed writes the sample calendars: one for Alex and one for Jo, each
 // with an event of its own, one event that is on both, so the wall shows
-// it once with both of them, and Fi's calendar, which is hidden. It turns
-// the time-to-leave alert on. Nothing is written when calendars are there.
+// it once with both of them, Fi's school calendar, which is hidden, and
+// Fi's own, seen by Fi alone, whose next event starts soon. It turns the
+// time-to-leave alert on and runs it once, so Fi's alert is up. Nothing is
+// written when calendars are there.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	now := env.Clock.Now()
 	have, err := listFeeds(ctx, env.DB)
@@ -49,11 +52,19 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		return fmt.Errorf("calendar: seed: %w", err)
 	}
 	feeds["Fi school"] = hiddenFeed.ID
+	// Fi's own calendar, which only Fi sees: its next event starts soon, so
+	// the leave alert is up for Fi alone when the seed is done.
+	fiFeed, err := seedOwnFeed(ctx, env, fi, now)
+	if err != nil {
+		return err
+	}
+	feeds["Fi"] = fiFeed
 	day := func(offset, hour int) time.Time { return env.At(env.Day(offset), hour, 0) }
 	today := func(hour int) time.Time { return env.At(env.Today, hour, 0) }
 	// Today's own: relative to the clock's day, not the week, so Today's leave
 	// times and tomorrow's plan answer something whatever day it is seeded.
 	near := func(offset, hour int) time.Time { return env.At(env.Today.AddDays(offset), hour, 0) }
+	soon := now.Add(20 * time.Minute).Truncate(time.Minute)
 	samples := []event{
 		{FeedID: feeds["Jo"], Ref: "school-run", Title: "School run", StartsAt: near(0, 8), EndsAt: near(0, 9), Location: "Maple Street School"},
 		{FeedID: feeds["Alex"], Ref: "standup", Title: "Team stand-up", StartsAt: near(0, 9), EndsAt: near(0, 10)},
@@ -74,6 +85,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		{FeedID: feeds["Jo"], Ref: "pickup-late", Title: "Pick up Fi", StartsAt: today(17), EndsAt: today(18), Location: "Rec center"},
 		// On the hidden calendar: if it were shown, Fi would have a leave time of 8:00 today.
 		{FeedID: feeds["Fi school"], Ref: "hidden-trip", Title: "Hidden school trip", StartsAt: near(0, 8), EndsAt: near(0, 9)},
+		{FeedID: feeds["Fi"], Ref: "art-club", Title: "Art club", StartsAt: soon, EndsAt: soon.Add(time.Hour), Location: "Library"},
 		{FeedID: feeds["Fi school"], Ref: "hidden-tomorrow", Title: "Hidden tomorrow trip", StartsAt: near(1, 8), EndsAt: near(1, 9)},
 		// A health calendar: it goes out as "Appointment", with no place.
 		{FeedID: feeds["Jo health"], Ref: "checkup", Title: "Jo's check-up", StartsAt: day(6, 10), EndsAt: day(6, 11), Location: "Children's clinic", Notes: "Bring the forms"},
@@ -88,7 +100,30 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err := seedSounds(ctx, env, feeds); err != nil {
 		return err
 	}
-	return seedLeave(ctx, env)
+	if err := seedLeave(ctx, env); err != nil {
+		return err
+	}
+	// The alert is raised the way the minute job raises it.
+	if err := s.Leave(ctx); err != nil {
+		return fmt.Errorf("calendar: seed: %w", err)
+	}
+	return nil
+}
+
+// seedOwnFeed makes Fi's own calendar, shown in full but seen by Fi alone.
+func seedOwnFeed(ctx context.Context, env *seed.Env, fi int64, now time.Time) (int64, error) {
+	f, err := createFeed(ctx, env.DB, &feed{Ref: samplePrefix + "Fi", Name: "Fi"}, now)
+	if err != nil {
+		return 0, fmt.Errorf("calendar: seed: %w", err)
+	}
+	if _, err := updateFeed(ctx, env.DB, f.ID, &fi, showsEverything, nil, now); err != nil {
+		return 0, fmt.Errorf("calendar: seed: %w", err)
+	}
+	rule := store.VisibilityRule{Thing: feedThing(f.ID), Audience: store.AudiencePeople, PersonIDs: []int64{fi}}
+	if err := env.DB.VisibilityPut(ctx, rule); err != nil {
+		return 0, fmt.Errorf("calendar: seed: %w", err)
+	}
+	return f.ID, nil
 }
 
 // seedLeave turns the time-to-leave alert on, half an hour before. The

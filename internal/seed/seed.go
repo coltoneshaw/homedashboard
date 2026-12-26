@@ -180,6 +180,10 @@ func Run(
 	if err := db.PersonLogAdd(ctx, env.logs); err != nil {
 		return Result{}, fmt.Errorf("seed: log: %w", err)
 	}
+	// Alex last read the log last night, so what came since shows as new.
+	if _, err := db.PersonLogSeenSet(ctx, env.P("Alex"), env.At(env.Day(-1), 21, 0)); err != nil {
+		return Result{}, fmt.Errorf("seed: log seen: %w", err)
+	}
 	return result, nil
 }
 
