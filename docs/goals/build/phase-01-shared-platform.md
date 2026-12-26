@@ -1,5 +1,7 @@
 # Phase 1. Shared platform: boards, parts, people
 
+> **Historical, frozen 26 Dec 2026.** Kept as written and no longer updated. Goals was built in slices on main instead of these phases. The code and [10-decisions.md](../architecture/10-decisions.md) section 9 are the truth.
+
 Status: a plan. Nothing here is built. Every file cited without a mark was opened on the working tree at `2a4d11b`; everything marked **new** does not exist yet.
 
 Main moved from `27fb4b5` to `2a4d11b` after this plan was first written, and built part of it. What main now has is said where it matters: who arranges a board is the server's answer (`canArrange`), a parent says they are at the wall with the key at the top (`ParentButton`), a module's pages are things the server lists, and a module's published numbers are fetched from its server (`MetricSource`). P1.6 shrank to what is left of it; P1.3, P1.4, P1.7, P1.14 and P1.16 changed.

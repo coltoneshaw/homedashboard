@@ -1,5 +1,7 @@
 # Phase 6. Looking back, putting away, doing again, the reset, asks
 
+> **Historical, frozen 26 Dec 2026.** Kept as written and no longer updated. Goals was built in slices on main instead of these phases. The code and [10-decisions.md](../architecture/10-decisions.md) section 9 are the truth.
+
 Status: a plan. Nothing here is built. The rules every step follows are in [README.md](README.md); the design is in [../architecture/](../architecture/). Where this document and an architecture doc disagree, section 7.2 says which one a step follows and which doc it corrects.
 
 Examples use the made-up family: Alex and Jo (parents, with PINs), Fi and Wren (kids, no PINs).

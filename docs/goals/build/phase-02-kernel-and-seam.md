@@ -1,5 +1,7 @@
 # Phase 2. Values: quantity, the scoring kernel, the type registry, the seam's declarations
 
+> **Historical, frozen 26 Dec 2026.** Kept as written and no longer updated. Goals was built in slices on main instead of these phases. The code and [10-decisions.md](../architecture/10-decisions.md) section 9 are the truth.
+
 Status: a plan. Nothing here is built. The rules this phase implements are in [../architecture/03-scoring.md](../architecture/03-scoring.md) (scoring) and [../architecture/04-plugin-seam.md](../architecture/04-plugin-seam.md) (the seam). This document is about the work: who builds which file, in what order, and the named cases that prove it. How a phase, a lane and a step work is in [README.md](README.md).
 
 Main moved from `27fb4b5` to `2a4d11b` after this plan was written. Nothing this phase reads or changes moved with it: `git diff 27fb4b5 2a4d11b` is empty for `internal/dates`, `internal/home`, `internal/example`, `internal/goals`, `internal/year`, `internal/kit`, `docs/api.md`, `docs/building-a-module.md` and `docs/testing.md`. `internal/modules/modules.go` gained `Page` and `Module.Pages` (a module's pages as things) and `modules_test.go` gained `TestThePagesMatchTheFrontend`; `connect`, `Of` and the two tests named below are as they were. `docs/modules.md` changed on other lines; lines 165 and 173 still name `MetricSource`. (The web now has a type of that name too, `MetricSource` in `web/src/shared/board/metric.ts`; it is a module's published numbers and has nothing to do with this seam.)

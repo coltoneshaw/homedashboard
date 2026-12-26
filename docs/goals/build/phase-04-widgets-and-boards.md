@@ -1,5 +1,7 @@
 # Phase 4. Widgets and preseeded boards, read-only
 
+> **Historical, frozen 26 Dec 2026.** Kept as written and no longer updated. Goals was built in slices on main instead of these phases. The code and [10-decisions.md](../architecture/10-decisions.md) section 9 are the truth.
+
 Status: a plan. Nothing here is built. This document is about the work; the design is in [../architecture/](../architecture/). Read [README.md](README.md) first: its sections 5 (shared files), 6 (rules for a building agent) and 7 (the step template) apply to every step below and are not repeated.
 
 Names marked **new** do not exist on the working tree. Names of platform parts built in phase 1 (`subject`, `keeps`, `suggests`, `isFixed`, `startsFrom`, `BoardSheet`, `MetricReading`, `ScrollList`, `CountStrip`, `Figure`, `useHere`) are new on main today and are on the phase branch when this phase starts.
