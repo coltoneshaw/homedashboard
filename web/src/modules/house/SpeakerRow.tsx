@@ -54,7 +54,7 @@ export function SpeakerRow({
               </Text>
               {needsPin ? <NeedsPin /> : null}
             </Group>
-            <Text size="lg" kind="strong" lineClamp={isCompact ? 1 : 2} isWholeOnTap>
+            <Text size="lg" kind="strong" lineClamp={2} isWholeOnTap>
               {track ?? speaker.name}
             </Text>
             {artist && !isCompact ? (

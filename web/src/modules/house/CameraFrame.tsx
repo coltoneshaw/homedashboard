@@ -14,12 +14,31 @@ lines and a sentence of two (the whole of it is the tooltip).
 const CAMERA_HEIGHT = 'calc(var(--mantine-spacing-xl) * 4.8)';
 
 /**
+The short card, for a small tile: a name of two lines, no sentence.
+*/
+const CAMERA_SHORT = 'calc(var(--mantine-spacing-xl) * 2.6)';
+
+/**
 A camera with no picture: its name, and what the server said when it has one
 to say.
 */
-export function CameraPlaceholder({ name, sentence }: { name: string; sentence?: string }) {
+export function CameraPlaceholder({
+  name,
+  sentence,
+  isShort = false,
+}: {
+  name: string;
+  sentence?: string;
+  isShort?: boolean;
+}) {
   return (
-    <Panel kind="contrast" p="xs" mih={0} h={CAMERA_HEIGHT} style={{ overflow: 'hidden' }}>
+    <Panel
+      kind="contrast"
+      p="xs"
+      mih={0}
+      h={isShort ? CAMERA_SHORT : CAMERA_HEIGHT}
+      style={{ overflow: 'hidden' }}
+    >
       <Stack gap="xs" h="100%" justify="center" miw={0}>
         <Group gap="xs" wrap="nowrap" align="flex-start">
           <Icon of={IconVideoOff} size="sm" tone="quiet" />
@@ -27,7 +46,7 @@ export function CameraPlaceholder({ name, sentence }: { name: string; sentence?:
             {name}
           </Text>
         </Group>
-        {sentence ? (
+        {sentence && !isShort ? (
           <Text size="xs" role="alert" lineClamp={2} title={sentence}>
             {sentence}
           </Text>
@@ -42,7 +61,15 @@ One camera's picture, as new as the server has it. It is asked for only
 while it is on screen and the wall is awake. A picture whose last refresh
 failed is never left up as if it were live: the sentence takes its place.
 */
-export function CameraFrame({ id, name }: { id: string; name: string }) {
+export function CameraFrame({
+  id,
+  name,
+  isShort = false,
+}: {
+  id: string;
+  name: string;
+  isShort?: boolean;
+}) {
   const { reference, isOnScreen } = useOnScreen<HTMLDivElement>();
   const isIdle = useIsIdle();
   const picture = useCameraPicture(id, isOnScreen && !isIdle);
@@ -51,14 +78,20 @@ export function CameraFrame({ id, name }: { id: string; name: string }) {
   if (picture.isError) {
     return (
       <Box ref={reference}>
-        <CameraPlaceholder name={name} sentence={picture.error.message} />
+        <CameraPlaceholder name={name} sentence={picture.error.message} isShort={isShort} />
       </Box>
     );
   }
   return (
     <Box ref={reference}>
       {shown ? (
-        <Panel kind="contrast" p={0} mih={0} h={CAMERA_HEIGHT} style={{ overflow: 'hidden' }}>
+        <Panel
+          kind="contrast"
+          p={0}
+          mih={0}
+          h={isShort ? CAMERA_SHORT : CAMERA_HEIGHT}
+          style={{ overflow: 'hidden' }}
+        >
           <img
             ref={image}
             alt={name}
@@ -66,7 +99,7 @@ export function CameraFrame({ id, name }: { id: string; name: string }) {
           />
         </Panel>
       ) : (
-        <CameraPlaceholder name={name} />
+        <CameraPlaceholder name={name} isShort={isShort} />
       )}
     </Box>
   );

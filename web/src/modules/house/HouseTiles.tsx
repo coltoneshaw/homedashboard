@@ -363,7 +363,6 @@ function SpeakersBody({
         keyOf={(speaker) => speaker.id}
         signature={house.speakers.map((speaker) => String(speaker.isPlaying)).join(',')}
         levels={2}
-        isSpread
         {...(onMore && { onMore })}
       >
         {(speaker, level) => (
@@ -406,11 +405,19 @@ export function SpeakersPreview() {
 
 const camerasHint = () => undefined;
 
-function CameraCard({ camera, isLive }: { camera: House['cameras'][number]; isLive: boolean }) {
+function CameraCard({
+  camera,
+  isLive,
+  isShort = false,
+}: {
+  camera: House['cameras'][number];
+  isLive: boolean;
+  isShort?: boolean;
+}) {
   return isLive ? (
-    <CameraFrame id={camera.id} name={camera.name} />
+    <CameraFrame id={camera.id} name={camera.name} isShort={isShort} />
   ) : (
-    <CameraPlaceholder name={camera.name} />
+    <CameraPlaceholder name={camera.name} isShort={isShort} />
   );
 }
 
@@ -434,9 +441,10 @@ function CamerasBody({
       keyOf={(camera) => camera.id}
       isCards
       cardWidth="narrow"
+      levels={2}
       {...(onMore && { onMore })}
     >
-      {(camera) => <CameraCard camera={camera} isLive={isLive} />}
+      {(camera, level) => <CameraCard camera={camera} isLive={isLive} isShort={level > 0} />}
     </FitList>
   );
 }
