@@ -49,7 +49,7 @@ func TestALineForPhonesIsRefused(t *testing.T) {
 // by anyone who picks it up: a new row needs a security review.
 func TestEveryLineForPhones(t *testing.T) {
 	t.Parallel()
-	want := map[string]string{"calendar.leave": "Time to leave"}
+	want := map[string]string{"calendar.leave": "Time to leave", "movies.ready": "A film is ready"}
 	lines := modules.New(home.Deps{}).Deps().Src.PushLines
 	for _, l := range lines {
 		if want[l.Type] != l.Line || !strings.HasPrefix(l.Type, l.Module+".") {
