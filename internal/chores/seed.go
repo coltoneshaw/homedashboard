@@ -92,15 +92,12 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	return nil
 }
 
-// seedDone is what the family got done: a few jobs this week, so far, and a
-// fuller week behind, with Alex ahead in the star race. Days count from the
+// seedDone is what the family got done: a few jobs this week, so far, a
+// fuller week behind and four more weeks before it, with Alex ahead in the
+// star race. Days count from the
 // seed's Monday; a row for today is stamped no later than the clock.
 func seedDone(ctx context.Context, env *seed.Env, made map[string]int64) error {
-	type done struct {
-		who, title string
-		day        int
-	}
-	all := make([]done, 0, 22)
+	all := make([]done, 0, 160)
 	for _, d := range []int{-7, -6, -5, -4, -3} {
 		all = append(all, done{"Alex", "Water the garden", d})
 	}
@@ -113,6 +110,7 @@ func seedDone(ctx context.Context, env *seed.Env, made map[string]int64) error {
 		done{"Wren", "Feed the dogs", -7}, done{"Wren", "Set the table", -7}, done{"Wren", "Feed the dogs", -6},
 		done{"Wren", "Feed the dogs", 0}, done{"Wren", "Set the table", 0},
 	)
+	all = append(all, seedEarlier()...)
 	at := env.Clock.Now()
 	for _, d := range all {
 		id, ok := made[d.who+"/"+d.title]
@@ -147,4 +145,52 @@ func seedDone(ctx context.Context, env *seed.Env, made map[string]int64) error {
 		}
 	}
 	return nil
+}
+
+// done is one job someone did, on a day counted from the seed's Monday.
+type done struct {
+	who, title string
+	day        int
+}
+
+// seedEarlier is the four weeks before last: the daily jobs done most days
+// with a miss now and then, so a streak has a start and a break; each weekly
+// job once a week; each monthly job once. Jo's counters stop while she is
+// away (days -21 to -19).
+func seedEarlier() []done {
+	daily := []struct {
+		who, title string
+		miss       int
+	}{
+		{"Alex", "Water the garden", 6},
+		{"Jo", "Wipe the kitchen counters", 5},
+		{"Fi", "Feed the dogs", 9},
+		{"Wren", "Feed the dogs", 4},
+		{"Wren", "Set the table", 3},
+	}
+	weekly := []struct {
+		who, title string
+		on         int
+	}{
+		{"Alex", "Take out the bins", 1},
+		{"Jo", "Change the sheets", 5},
+		{"Fi", "Vacuum the stairs", 3},
+		{"Wren", "Sort the shoes", 6},
+	}
+	var all []done
+	for day := -35; day <= -8; day++ {
+		for i, d := range daily {
+			away := d.who == "Jo" && day >= -21 && day <= -19
+			if away || (-day+i)%d.miss == 0 {
+				continue
+			}
+			all = append(all, done{d.who, d.title, day})
+		}
+	}
+	for monday := -35; monday <= -14; monday += 7 {
+		for _, w := range weekly {
+			all = append(all, done{w.who, w.title, monday + w.on})
+		}
+	}
+	return append(all, done{"Fi", "Tidy the toy bins", -30})
 }
