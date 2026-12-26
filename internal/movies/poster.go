@@ -174,14 +174,15 @@ func (s *Service) keepPosters(ctx context.Context) int {
 	ctx, cancel := context.WithTimeout(ctx, postersFor)
 	defer cancel()
 	kept, failed := 0, 0
-	for _, f := range films {
+	for i := range films {
+		f := &films[i]
 		if failed >= postersFailInARow || ctx.Err() != nil {
 			break
 		}
 		if f.PosterPath == nil || !posterPath.MatchString(*f.PosterPath) {
 			continue
 		}
-		if _, err := s.fetchPoster(ctx, f); err != nil {
+		if _, err := s.fetchPoster(ctx, *f); err != nil {
 			failed++
 			continue
 		}
