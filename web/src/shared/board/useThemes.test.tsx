@@ -31,6 +31,7 @@ const themes = (active: string) => ({
   ],
 });
 
+const longName = 'N'.repeat(90);
 const trial = (value: string) => `?trial=${encodeURIComponent(value)}`;
 const framed = (isFramed: boolean) => {
   // eslint-disable-next-line unicorn/prefer-global-this -- the frame is a Window, as top is
@@ -161,6 +162,12 @@ describe('the wall theme', () => {
         inFrame: true,
         search: trial(JSON.stringify({ name: 'Tried', look: { ground: '#fff' } })),
         drawn: 'Christmas',
+      },
+      {
+        what: 'in a frame, a long name is cut to the server limit',
+        inFrame: true,
+        search: trial(JSON.stringify({ name: longName, look })),
+        drawn: longName.slice(0, 40),
       },
     ])('$what', async ({ inFrame, search, drawn }) => {
       framed(inFrame);

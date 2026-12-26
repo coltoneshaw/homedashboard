@@ -38,6 +38,14 @@ inside a frame, so a typed address on the wall changes nothing. Bad or partial
 JSON is ignored and the server's preset is drawn. It is read here and nowhere else, kept nowhere and sent nowhere: another screen has
 its own address, so it never sees it.
 */
+/*
+ * The server's own limit on a theme's name and banner greeting.
+ */
+const TRIAL_TEXT_MAX = 40;
+
+const cut = (value: unknown): string =>
+  typeof value === 'string' ? value.slice(0, TRIAL_TEXT_MAX) : '';
+
 function trialOf(): { name: string; look: ThemeLook } | undefined {
   const raw = framedParameter('trial');
   if (!raw) return undefined;
@@ -45,9 +53,12 @@ function trialOf(): { name: string; look: ThemeLook } | undefined {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return undefined;
     const { name, look } = parsed as { name?: unknown; look?: unknown };
-    return typeof name !== 'string' || typeof look !== 'object' || look === null
-      ? undefined
-      : { name, look: look as ThemeLook };
+    if (typeof name !== 'string' || typeof look !== 'object' || look === null) return undefined;
+    const tried = look as ThemeLook;
+    const banner = tried.banner
+      ? { banner: { ...tried.banner, greeting: cut(tried.banner.greeting) } }
+      : {};
+    return { name: cut(name), look: { ...tried, ...banner } };
   } catch {
     return undefined;
   }
