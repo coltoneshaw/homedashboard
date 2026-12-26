@@ -118,6 +118,18 @@ A phone draws a notice on its lock screen, where anyone who picks it up can read
 
 **Sensitive: every new entry in a `PushLines()` needs a security review.** Ask of the line, and of the fact that it comes at all: is it fine for anyone in the house to see on a lock screen? `TestEveryLineForPhones` lists every one, so a new line cannot come in without a change there.
 
+## Away
+
+While a parent has said the household is away, a wall shows nothing of it: the time, urgent notices for everyone, and the way back in with a parent's PIN (`docs/api.md`, section 3, "Away"). It comes before every rule on this page: a parent signed in at the wall is hidden from too.
+
+It hides from the `wall` kind of device only. These are not hidden from:
+
+- a phone or laptop, signed in as a person or enrolled as a `browser` with nobody signed in;
+- a service token;
+- a browser signed in through the household sign-in with no wall cookie.
+
+So enroll a wall as a wall, and never sign its browser in to the household sign-in (`docs/kiosk.md`, section 5).
+
 ## What is under it today
 
 | Thing | Listed in Admin | Held by the server |

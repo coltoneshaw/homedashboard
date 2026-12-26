@@ -94,6 +94,27 @@ A parent can lock a screen (`PUT /api/v1/session/lock`, `{ "isLocked": true }`).
 - The writes it still takes from anyone are signing in, with a PIN or a face, signing out, and enrolling a device with a link (`POST /session/device`), marked `kit.EvenLocked()`, and three that are not changes at all: `POST /speech/say`, which answers audio and writes nothing (the owner's word, 24 Dec), `POST /voice/hear`, which answers the things a typed sentence asked for and writes nothing (the owner's word, 25 Dec), and `POST /voice/listen`, which hears a spoken sentence through an in-house service only, answers the words, writes nothing and keeps the audio nowhere (the owner's word, 25 Dec); all three are `kit.Reads`, held by a test that it writes, tells and records nothing. Adding what was placed, `POST /voice/confirm`, is an ordinary write: 423 and the PIN prompt on a locked screen. Nothing else should be. A locked screen that takes a link for another device stays locked: the lock goes with the screen. A kid signed in by their face on a locked screen is still answered 423.
 - The app turns a 423 into a question: `lib/api.ts` asks for a parent's PIN, sends the same request again as them, and signs them out, so each change asks again. No hook, tile or module handles a 423 itself.
 
+### Away
+
+A parent can say the household is away (`PUT /api/v1/away`, `{ "away": true }`). Every wall then hides the household until a parent says it is back. `GET /away` says since when and who; `GET /session` carries `away` for every reader.
+
+- **It is about walls.** A wall is a device enrolled as a `wall`, whoever is signed in on it. A phone, a `browser` device, a service token and the household sign-in in a browser that is not a wall are answered as before.
+- **What an away wall may still call** is `awayRoutes` in `internal/httpapi/awaygate.go`, by exact method and path. A route not on the list is hidden, so a new route starts hidden. Adding one needs a security review.
+
+  | Route | While away |
+  |---|---|
+  | `GET /session` | only what the clock page needs |
+  | `GET /away`, `PUT /away` | read it, and end it |
+  | `GET /notices` | only urgent notices for everyone |
+  | `DELETE /notices/{id}` | only one of those |
+  | `GET /health` | unchanged |
+  | `GET /events` | `away.changed`, and that an urgent notice for everyone came or went |
+
+- **Everything else under `/api/v1` is a 404**, the same bytes as a path that does not exist, whatever the method. That includes signing in at the wall, so the app never offers a PIN pad for it.
+- **At the wall it ends with a parent's PIN on the write itself**, in `X-Parent-Pin`. Without one a wall is answered 403 `parent_needed`, kid locked or not.
+- **Turning it on or off ends every PIN session on every wall.** The screen reads `GET /session` again after the write and does not take the answer as a sign-in. While away it also reads it every 30 seconds, in case it missed the event.
+- **From the host**, `homedashboard away off` turns it off when no parent can. It tells the open screens and writes one line in Admin, Logs. There is no command that turns it on.
+
 ### A parent's PIN on the pad
 
 A screen sends a parent's PIN with a write in the `X-Parent-Pin` header. It is the answer to both refusals a parent can undo: a 403 whose `type` is `parent_needed` (section 5) and a 423 from a locked screen. The screen sends the same write again with the header.
@@ -298,6 +319,7 @@ POST /api/v1/notices
 - A type whose module is `admin` is the platform's own (`admin.integration`, `admin.pinDayFull`) and is refused with 422 for every caller, a parent and an admin token included; only `kit.Raise` inside the server raises one. This is the rule, not a list, so a new `admin.` type is covered.
 - `kind` is `standing` (a count that stays: dock and face) or `event` (a moment: drawn over every screen).
 - `level` is `attention` or `urgent`. Urgent is drawn over every screen whatever its kind.
+- **Put what the room needs to read in the `title` of an urgent notice**, never only in the `detail`: "Water leak in the basement". While the household is away a wall shows only urgent notices for everyone, and is sent only their `id`, `level`, `title`, `kind` and `createdAt` (section 3, "Away").
 - `personId` makes it one person's. `count` is how many things it stands for.
 - **The log** is the record beside the notices, and the audit of who did what. `GET /logs` (parents) is newest first, narrowed with `level` (the levels to include, with commas: `debug`, `info`, `warn`, `error`; left out, everything but `debug`), `code`, `source`, `module`, `kind`, `subject`, `q` and `limit`; `GET /logs/export` is the same entries as a JSON Lines file, oldest first. Three things write to it, all through `kit.Record`, and no endpoint does: the server, for every change made through the API (and any request that ends in a 5xx), refused ones included; the platform, for every read of an outside system; a module, for its own work. An entry names who did it, a person who has since been made inactive included: this is the parents' record, not a screen that offers someone as current. A notice asks for attention, a log entry keeps a record.
   - Every entry is one record, the same on the screen and in the export: `time`, `level`, `message`, `code`, `error`, `source` (`api`, `sync`, `service`), `module`, `kind` and the two as `caller` (`calendar.sync`, `platform.update-settings`), `actor` (`system`, `person`, `device`, `token` or `anonymous`, with the person and the screen), `ip`, `requestId`, `durationMs`, `fields` and `calls`.

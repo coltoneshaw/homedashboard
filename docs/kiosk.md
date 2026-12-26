@@ -174,7 +174,11 @@ The wall never asks you to type a long address on the screen.
 - **The enroll link and QR code.** A parent adds a device in Admin, Devices. The answer is a link and a QR code. Open the link on the screen, or scan the QR code with the screen's camera or a phone and open it there. `homedashboard device add "Name"` on the server prints the same link.
 - The link and QR code are built from `PUBLIC_URL`. If they point at the wrong address, fix that setting (README, Configuration).
 
-The device is a `wall` (the shared screen, which goes back to Today by itself) or a `browser` (a phone or laptop). Choose `wall` for these screens.
+The device is a `wall` (the shared screen, which goes back to Today by itself) or a `browser` (a phone or laptop). Choose `wall` for these screens. Away mode hides the household from a `wall` only: a wall enrolled as a `browser` goes on showing everything while you are away.
+
+**Never sign a wall's browser in to the household sign-in** (the proxy's sign-in page). If that browser then loses its wall cookie, it is no longer a wall but the person who signed in, with everything they may see and do, away or not.
+
+If the household is marked away and no parent can turn it off on a phone or at the wall, run `homedashboard away off` on the server. It prints "Away is off." and the open walls come back at once.
 
 If a screen's cookie is cleared, it shows a claim code again and a parent enrolls it again. Nothing else is lost.
 

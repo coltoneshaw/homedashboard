@@ -453,7 +453,7 @@ func TestCommandsOnAnUnmigratedDatabase(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.OpenUnmigrated(t), clock.System())
 	for _, args := range [][]string{
-		{"seed"}, {"parent", "add", "Dana", "--pin", "2468"}, {"device", "add", "Wall"}, {"pin", "reset", "Dana", "--pin", "2468"},
+		{"seed"}, {"parent", "add", "Dana", "--pin", "2468"}, {"device", "add", "Wall"}, {"pin", "reset", "Dana", "--pin", "2468"}, {"away", "off"},
 	} {
 		if _, err := cli(t, a, "", args...); err == nil || !strings.Contains(err.Error(), "unapplied migrations") {
 			t.Errorf("%v on an unmigrated database: %v", args, err)
@@ -477,7 +477,7 @@ func TestCommandsOnAnUnmigratedDatabase(t *testing.T) {
 func TestCommandLine(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
-		{"seed"}, {"device", "add", "x"}, {"parent", "add", "x"}, {"pin", "reset", "x"}, {"seed", "--reset"},
+		{"seed"}, {"device", "add", "x"}, {"parent", "add", "x"}, {"pin", "reset", "x"}, {"seed", "--reset"}, {"away", "off"},
 	} {
 		if !Handles(args) {
 			t.Errorf("Handles(%v) = false", args)
@@ -512,6 +512,10 @@ func TestCommandLine(t *testing.T) {
 		{"pin", "reset"},
 		{"pin", "show", "x"},
 		{"seed", "everything"},
+		{"away"},
+		{"away", "on"},
+		{"away", "off", "now"},
+		{"device", "off"},
 		{},
 	} {
 		if _, err := cli(t, a, "", args...); !errors.Is(err, errUsage) || !strings.Contains(err.Error(), "homedashboard seed") {

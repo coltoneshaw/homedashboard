@@ -11,6 +11,8 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/config"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -33,7 +35,8 @@ type CLI struct {
 const Usage = `  homedashboard seed [--reset --database <name>] [--theme everyday]
   homedashboard device add <name> [--kind wall|browser]
   homedashboard parent add <name> [--pin 1234]
-  homedashboard pin reset <name> [--pin 1234]`
+  homedashboard pin reset <name> [--pin 1234]
+  homedashboard away off`
 
 // said is an error that is a sentence for the owner, printed as it stands.
 type said string
@@ -49,7 +52,7 @@ func Handles(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "seed", "device", "parent", "pin":
+	case "seed", "device", "parent", "pin", "away":
 		return true
 	default:
 		return false
@@ -81,7 +84,11 @@ func (c CLI) Run(ctx context.Context, args []string) error {
 }
 
 // known reports whether the words name a command, with the name it needs.
+// There is no "away on": the way in is a parent's PIN.
 func known(positional []string) bool {
+	if len(positional) == 2 {
+		return positional[0] == "away" && positional[1] == "off"
+	}
 	if len(positional) == 1 {
 		return positional[0] == "seed"
 	}
@@ -103,6 +110,9 @@ func (c CLI) run(ctx context.Context, a *App, positional []string, flags map[str
 	}
 	if positional[0] == "seed" {
 		return c.seed(ctx, a, flags)
+	}
+	if positional[0] == "away" {
+		return c.awayOff(ctx, a, flags)
 	}
 	name := strings.Join(positional[2:], " ")
 	switch positional[0] {
@@ -161,6 +171,30 @@ func onlyFlags(flags map[string]string, allowed ...string) error {
 		}
 	}
 	return nil
+}
+
+// awayOff turns away mode off for whoever has the host, when no parent can:
+// nobody is locked out of their own walls. The running server's open screens
+// hear of it at once, and Admin's log says the command did it.
+func (c CLI) awayOff(ctx context.Context, a *App, flags map[string]string) error {
+	if err := onlyFlags(flags); err != nil {
+		return err
+	}
+	if err := a.EnsureSchema(ctx); err != nil {
+		return err
+	}
+	if _, err := a.DB.AwaySet(ctx, store.AwayParams{Away: false}); err != nil {
+		return err
+	}
+	a.Bus.Tell(ctx, a.DB, events.Event{Type: "away.changed", Topics: []string{"session"}})
+	if err := c.print("Away is off.\n"); err != nil {
+		return err
+	}
+	return kit.Record(ctx, a.Modules.Deps(), kit.Entry{
+		Module: "platform", Kind: "away-off",
+		Title:  "Ran homedashboard away off",
+		Detail: "Away is off. Someone on the host ran the command.",
+	})
 }
 
 func (c CLI) seed(ctx context.Context, a *App, flags map[string]string) error {

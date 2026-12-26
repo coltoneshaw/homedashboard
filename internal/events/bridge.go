@@ -165,6 +165,14 @@ func (b *Bus) endStreams() {
 	}
 }
 
+// Tell sends e to every running copy through t, from a process that is not
+// one of them: a host command changes a row and the open screens of the
+// server hear of it. It needs no Bridge and hears nothing back. A failure is
+// logged, as it is between copies.
+func (b *Bus) Tell(ctx context.Context, t Transport, e Event) {
+	b.tell(ctx, t, e)
+}
+
 // tell sends e to the other copies. A failure is logged: the local copy has
 // already heard it.
 func (b *Bus) tell(ctx context.Context, t Transport, e Event) {
