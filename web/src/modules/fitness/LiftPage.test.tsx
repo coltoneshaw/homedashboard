@@ -10,6 +10,7 @@ function draw(sessions: FitnessSession[] = [fitnessSession()]) {
   const sent: { n: number; body: FitnessSessionSetInput }[] = [];
   const finished: number[] = [];
   const thrown: number[] = [];
+  const added: string[] = [];
   renderModule(fitnessModule, {
     at: '/fitness/lift',
     api: {
@@ -39,12 +40,16 @@ function draw(sessions: FitnessSession[] = [fitnessSession()]) {
         finished.push(Number(path['id']));
         return fitnessWorkoutDetail();
       },
+      'POST /fitness/sessions/{id}/lifts/{name}/sets': ({ path }) => {
+        added.push(`${String(path['id'])} ${String(path['name'])}`);
+        return fitnessSession();
+      },
       'DELETE /fitness/sessions/{id}': ({ path }) => {
         thrown.push(Number(path['id']));
       },
     },
   });
-  return { sent, finished, thrown };
+  return { sent, finished, thrown, added };
 }
 
 describe('LiftPage', () => {
@@ -95,6 +100,20 @@ describe('LiftPage', () => {
     await waitFor(() => {
       expect(sent).toEqual([{ n, body: { tenths: 2400, isWarmup: false, ...body } }]);
     });
+  });
+
+  it('adds a set to the end of a lift', async () => {
+    const { added } = draw();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a set of Squat' }));
+    await waitFor(() => {
+      expect(added).toEqual(['7 Squat']);
+    });
+  });
+
+  it('adds no set to the warmup', async () => {
+    draw();
+    await userEvent.click(await screen.findByRole('radio', { name: 'Warmup' }));
+    expect(screen.queryByRole('button', { name: /^Add a set/ })).toBeNull();
   });
 
   it('opens the weight of a set with the plates on the bar', async () => {

@@ -1,4 +1,5 @@
 import { Container, Stack } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { FitnessSession, FitnessSessionLift } from '@/lib/wire';
@@ -8,6 +9,7 @@ import {
   Button,
   Callout,
   ConfirmDialog,
+  IconButton,
   ListRow,
   pick,
   Panel,
@@ -23,6 +25,7 @@ import { LiftWeight } from './LiftWeight';
 import classes from './LiftPage.module.css';
 import { nextSet, nextText, roundText, setLabel, setsOf, tapped, type Round } from './sessionWords';
 import {
+  useAddSessionSet,
   useChangeSessionSet,
   useDropSession,
   useFinishSession,
@@ -171,6 +174,7 @@ function LiftCard({
     (each) => each.personId === session.personId && each.lift === lift.name,
   );
   const change = useChangeSessionSet();
+  const add = useAddSessionSet();
   const [open, setOpen] = useState<number>();
   const sets = setsOf(lift, round);
   if (sets.length === 0) return null;
@@ -220,6 +224,21 @@ function LiftCard({
               )}
             </div>
           ))}
+          {round === 'workout' && (
+            <div className={pick(classes, 'set')}>
+              <IconButton
+                kind="quiet"
+                label={`Add a set of ${lift.name}`}
+                icon={IconPlus}
+                isTouchSized
+                className={pick(classes, 'add')}
+                loading={add.isPending}
+                onClick={() => {
+                  add.mutate({ id: session.id, name: lift.name });
+                }}
+              />
+            </div>
+          )}
         </div>
       </Stack>
       {shown && (
