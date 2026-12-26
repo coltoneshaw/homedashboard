@@ -75,12 +75,13 @@ describe('the film sheet from the server', () => {
     expect(screen.queryByRole('img', { name: /Poster of/ })).toBeNull();
   });
 
-  it.each([
-    ['a person', { askedBy: 2 }, 'Jo asked'],
-  ] as const)('says who asked when it was %s', async (_, ask, words) => {
-    open(() => filmDetail({ state: 'waiting', ...ask }));
-    expect(await screen.findByText(words)).toBeVisible();
-  });
+  it.each([['a person', { askedBy: 2 }, 'Jo asked']] as const)(
+    'says who asked when it was %s',
+    async (_, ask, words) => {
+      open(() => filmDetail({ state: 'waiting', ...ask }));
+      expect(await screen.findByText(words)).toBeVisible();
+    },
+  );
 
   it('shows the server sentence when the film is not for this reader', async () => {
     open(() => refuse(404, 'That film is not here.'));
