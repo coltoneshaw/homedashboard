@@ -21,16 +21,18 @@ const (
 // stretch and the goal's life, what it is to hold, and what it holds. A
 // finished span has an outcome; the running one is met or not.
 type span struct {
-	From, To   dates.Date
-	unit       unit              // the whole calendar unit
-	target     quantity.Quantity // what it is to hold: the own target, less skipped days
-	ordinary   quantity.Quantity // what it asks at the goal's ordinary rate: the target, or a cut window's share
-	done       quantity.Quantity // what it holds on the day asked about
-	isCut      bool              // clipped shorter than its unit
-	isRunning  bool              // it holds the day asked about
-	isMet      bool              // running only: met already
-	canCatchUp bool              // its term has the switch on, on a goal catch-up applies to
-	outcome    Outcome           // finished only
+	From, To     dates.Date
+	unit         unit              // the whole calendar unit
+	target       quantity.Quantity // what it is to hold: the own target, less skipped days
+	ownOf        quantity.Quantity // the own target, shown in place of a target of nothing when every day is skipped
+	isAllSkipped bool
+	ordinary     quantity.Quantity // what it asks at the goal's ordinary rate: the target, or a cut window's share
+	done         quantity.Quantity // what it holds on the day asked about
+	isCut        bool              // clipped shorter than its unit
+	isRunning    bool              // it holds the day asked about
+	isMet        bool              // running only: met already
+	canCatchUp   bool              // its term has the switch on, on a goal catch-up applies to
+	outcome      Outcome           // finished only
 }
 
 // mark is a finished span as the record has it.
@@ -68,11 +70,11 @@ func standsAlone(in inputs) Facts {
 		shown = &finished[len(finished)-1]
 	}
 	if shown != nil {
-		f.Done, f.Of = shown.done, shown.target
+		f.Done, f.Of = shown.done, shown.shownOf()
 		f.PerMille = perMille(f.Done, f.Of)
 	}
 	if run != nil {
-		f.Running = &Running{From: run.From, To: run.To, Done: run.done, Of: run.target, Met: run.isMet}
+		f.Running = &Running{From: run.From, To: run.To, Done: run.done, Of: run.shownOf(), Met: run.isMet}
 		f.Share = run.target
 		switch {
 		case isCap:
@@ -125,6 +127,9 @@ func (in inputs) ruleTwo(end dates.Date) []span {
 		days := s.To.Sub(s.From) + 1
 		skipped := skippedDays(s.From, s.To, in.skips)
 		s.target = ruleTwoTarget(tm, *s, skipped, isCap)
+		if skipped == days {
+			s.isAllSkipped, s.ownOf = true, tm.Trk.Target
+		}
 		s.ordinary = s.target
 		if !isCap {
 			s.ordinary = min(s.target, atOrdinaryRate(tm.Trk.Target, s.unit, s.From, s.To, tm.Def.Step))
@@ -444,4 +449,14 @@ func (in inputs) missedLast(finished []span, run *span) bool {
 	}
 	nth := in.asOf.Sub(run.unit.From) + 1
 	return nth <= min(7, (run.unit.days()+1)/2)
+}
+
+// shownOf is what a reader is shown the span is to hold: its target, or the
+// own target when every day of it is skipped, so a skipped week never reads
+// "5 of 0".
+func (s span) shownOf() quantity.Quantity {
+	if s.isAllSkipped {
+		return s.ownOf
+	}
+	return s.target
 }
