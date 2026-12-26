@@ -110,7 +110,7 @@ describe('TomorrowsPlan', () => {
     expect(screen.getByText('+2 more')).toBeVisible();
   });
 
-  it('lists every row it has room for and keeps the server count for the rest', async () => {
+  it('lists every row and keeps the server's count of the rest', async () => {
     stubApi({
       'GET /today/tomorrow': () => ({
         date: '2026-12-15',
@@ -124,7 +124,7 @@ describe('TomorrowsPlan', () => {
         more: 1,
       }),
     });
-    renderUi(<TomorrowsPlan size="2x1" />);
+    renderUi(<TomorrowsPlan />);
     expect(await screen.findByText('Three')).toBeVisible();
     // jsdom has no layout, so FitList fits every row; which rows fit is FitList's own test.
     expect(screen.getByText('Five')).toBeVisible();
