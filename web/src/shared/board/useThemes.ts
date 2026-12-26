@@ -4,6 +4,7 @@ import { qk } from '@/lib/queryKeys';
 import { remember, remembered } from '@/lib/remembered';
 import { presetOf, presetOfTheme } from '@/shared/ds';
 import type { WallPreset } from '@/shared/ds';
+import { useTriedTheme } from './triedTheme';
 
 const REMEMBERED = 'wall.theme';
 
@@ -33,6 +34,8 @@ another; with no server, or a key this build cannot draw, it is Everyday.
 */
 export function useWallPreset(): WallPreset {
   const themes = useThemes();
+  const tried = useTriedTheme();
+  if (tried) return tried;
   if (themes.data) {
     const { active } = themes.data;
     return presetOfTheme(

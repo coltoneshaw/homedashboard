@@ -154,12 +154,12 @@ describe('ThemesAdmin', () => {
     expect(server.sent).toEqual(['show christmas', 'follow']);
   });
 
-  it('keeps the buttons of a row in one order: Copy, then Dates, then Show now', async () => {
+  it('keeps the buttons of a row in one order: Copy, then Dates, then Try on this screen, then Show now', async () => {
     themesServer();
     renderUi(<ThemesAdmin />, { surface: 'admin' });
     await screen.findByText('The wall is showing Everyday');
-    expect(buttonsOf('Christmas')).toEqual(['Copy', 'Dates', 'Show now']);
-    expect(buttonsOf('Everyday')).toEqual(['Copy']);
+    expect(buttonsOf('Christmas')).toEqual(['Copy', 'Dates', 'Try on this screen', 'Show now']);
+    expect(buttonsOf('Everyday')).toEqual(['Copy', 'Try on this screen']);
   });
 
   it('sets when a theme runs by itself, and stops it', async () => {
