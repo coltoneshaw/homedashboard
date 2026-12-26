@@ -59,7 +59,7 @@ func TestAPINPadAfterAStateChangeAnswersItsOwnRefusal(t *testing.T) {
 		{
 			name: "the screen is wiped by a reseed",
 			state: func(t *testing.T, ts *testServer, _ *apitest.Client, _ store.Person) {
-				_, err := seed.Run(t.Context(), ts.DB, ts.Clock, ts.Auth, nil, seed.Options{Reset: true}, ts.Modules.SeedSteps())
+				_, err := seed.Run(t.Context(), ts.DB, ts.Clock, ts.Auth, nil, seed.Options{Reset: true, Database: dbName(t, ts.DB)}, ts.Modules.SeedSteps())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -185,7 +185,7 @@ func TestAPINAfterAReseedUnderALiveServerIsARefusalThenSignsIn(t *testing.T) {
 		apitest.WantStatus(t, pinSignIn(t, wall, alexPIN), http.StatusOK)
 	}
 
-	res, err := seed.Run(t.Context(), ts.DB, ts.Clock, ts.Auth, nil, seed.Options{Reset: true}, ts.Modules.SeedSteps())
+	res, err := seed.Run(t.Context(), ts.DB, ts.Clock, ts.Auth, nil, seed.Options{Reset: true, Database: dbName(t, ts.DB)}, ts.Modules.SeedSteps())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,4 +209,14 @@ func TestAPINAfterAReseedUnderALiveServerIsARefusalThenSignsIn(t *testing.T) {
 		fresh.SetCookie(auth.DeviceCookieName, token)
 		apitest.WantStatus(t, apitest.Do(t, fresh, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: p.PIN}), http.StatusOK)
 	}
+}
+
+// dbName is the connected database's own name, the one a reset must give.
+func dbName(t *testing.T, db *store.DB) string {
+	t.Helper()
+	name, err := db.DatabaseName(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return name
 }

@@ -204,6 +204,37 @@ func TestSeedWithoutResetIsNotGuarded(t *testing.T) {
 	}
 }
 
+// TestSeedResetNamesItsDatabase holds that every make target that runs
+// seed --reset passes the name of the database it means to empty, which the
+// seed then compares with the one it is connected to.
+func TestSeedResetNamesItsDatabase(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		args []string
+		want string
+		not  string
+	}{
+		{"seed --reset", []string{"seed", "SEED_ARGS=--reset --theme everyday"}, "seed --reset --theme everyday --database homedashboard_w3", ""},
+		{"seed names its own", []string{"seed", "SEED_ARGS=--reset --database other"}, "seed --reset --database other", "--database homedashboard_w3"},
+		{"seed without --reset", []string{"seed"}, "seed", "--database"},
+		{"layout report", []string{"ui-layout-report"}, "seed --reset --database homedashboard_w3 ", ""},
+		{"browser test day server", []string{"ui-e2e"}, "E2E_DAY_DB=homedashboard_w3_e2e_day ", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMake(t, []string{"WORKER=3"}, c.args...)
+			if err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if !strings.Contains(out, c.want) || (c.not != "" && strings.Contains(out, c.not)) {
+				t.Fatalf("want %q and not %q in:\n%s", c.want, c.not, out)
+			}
+		})
+	}
+}
+
 func TestHouseholdOptIn(t *testing.T) {
 	t.Parallel()
 	out, err := runMake(t, nil, "migrate-down", "DEV_DB=homedashboard", "HOUSEHOLD_OK=yes")
