@@ -31,7 +31,7 @@ import (
 const Everyday = "everyday"
 
 // Keys are the themes the wall can draw, Everyday first.
-var Keys = []string{Everyday, "christmas"}
+var Keys = []string{Everyday, "christmas", "valentines", "easter", "halloween", "thanksgiving", "newyear"}
 
 // maxCustom is how many custom themes a household can have.
 const maxCustom = 12
@@ -58,7 +58,7 @@ func (s *Service) Routes(api huma.API) {
 		"Themes", auth.CapParent, kit.Status(http.StatusNoContent), kit.Tells("theme.changed", topic)), s.follow)
 	huma.Register(api, kit.Op("put-theme-run", http.MethodPut, "/themes/{key}/run", "Say when a theme runs by itself",
 		"Themes", auth.CapParent,
-		kit.Describe("Every year, both days included. A run from December to January crosses the new year."), kit.Tells("theme.changed", topic)), s.setRun)
+		kit.Describe("Every year, both days included. A run of dates from December to January crosses the new year. A run by Easter is days from Easter Sunday."), kit.Tells("theme.changed", topic)), s.setRun)
 	huma.Register(api, kit.Op("delete-theme-run", http.MethodDelete, "/themes/{key}/run", "Stop a theme running by itself",
 		"Themes", auth.CapParent, kit.Status(http.StatusNoContent), kit.Tells("theme.changed", topic)), s.deleteRun)
 	huma.Register(api, kit.Op("copy-theme", http.MethodPost, "/themes", "Copy a preset into a custom theme",
@@ -72,13 +72,14 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("Refused while it runs by date or is shown now."), kit.Tells("theme.changed", topic)), s.remove)
 }
 
-// Seed gives Christmas its run and leaves one theme a parent made, a copy
+// Seed gives the holiday presets their runs and leaves one theme a parent made, a copy
 // of Christmas in greens with no banner. The seed command's --theme is shown
 // over the dates, so screenshots match whatever day they are taken on.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
-	christmas := run{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
-	if err := setRun(ctx, env.DB, christmas, env.DB.Now()); err != nil {
-		return fmt.Errorf("themes: seed: %w", err)
+	for _, r := range seededRuns {
+		if err := setRun(ctx, env.DB, r, env.DB.Now()); err != nil {
+			return fmt.Errorf("themes: seed: %w", err)
+		}
 	}
 	winter, err := checked(SeededCustom, &wire.ThemeLook{
 		Ground:     "#eef6ee",
@@ -106,30 +107,59 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 // SeededCustom is the name of the custom theme the seed leaves.
 const SeededCustom = "Winter"
 
-// contains reports whether a day of the year is in a run, both ends
-// included. A run whose start is after its end crosses the new year.
-func contains(r *run, day dates.Date) bool {
+// seededRuns are the runs the sample home starts with.
+var seededRuns = []run{
+	{Theme: "christmas", Kind: byDates, FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1},
+	{Theme: "valentines", Kind: byDates, FromMonth: 2, FromDay: 7, ToMonth: 2, ToDay: 14},
+	{Theme: "easter", Kind: byEaster, FromDays: -7, ToDays: 1},
+	{Theme: "halloween", Kind: byDates, FromMonth: 10, FromDay: 24, ToMonth: 10, ToDay: 31},
+	{Theme: "thanksgiving", Kind: byDates, FromMonth: 11, FromDay: 20, ToMonth: 11, ToDay: 27},
+	{Theme: "newyear", Kind: byDates, FromMonth: 12, FromDay: 30, ToMonth: 1, ToDay: 2},
+}
+
+// began reports whether a day is in a run, both ends included, and the day
+// that run of it started. A run of dates whose start is after its end
+// crosses the new year.
+func began(r *run, day dates.Date) (dates.Date, bool) {
+	if r.Kind == byEaster {
+		sunday := easterSunday(day.Year)
+		from := sunday.AddDays(r.FromDays)
+		return from, day.Between(from, sunday.AddDays(r.ToDays))
+	}
 	at := int(day.Month)*100 + day.Day
 	from, to := r.FromMonth*100+r.FromDay, r.ToMonth*100+r.ToDay
-	if from <= to {
-		return from <= at && at <= to
+	year := day.Year
+	if at < from {
+		year--
 	}
-	return at >= from || at <= to
+	in := from <= at && at <= to
+	if from > to {
+		in = at >= from || at <= to
+	}
+	return dates.New(year, time.Month(r.FromMonth), r.FromDay), in
 }
 
 // active is the theme to draw with on a day: the one a parent is showing,
-// or the first whose run the day is in, or Everyday. keys are the themes
-// there are; a key that is not one, left by an older build, is passed over.
+// or the one whose run the day is in, or Everyday. Where runs overlap, the
+// one that started last wins, so New Year's takes the end of Christmas.
+// keys are the themes there are; a key that is not one, left by an older
+// build, is passed over.
 func active(day dates.Date, shown string, runs []run, keys []string) string {
 	if slices.Contains(keys, shown) {
 		return shown
 	}
+	theme := Everyday
+	var last dates.Date
 	for i := range runs {
-		if slices.Contains(keys, runs[i].Theme) && contains(&runs[i], day) {
-			return runs[i].Theme
+		from, in := began(&runs[i], day)
+		if !in || !slices.Contains(keys, runs[i].Theme) {
+			continue
+		}
+		if theme == Everyday || from.After(last) {
+			theme, last = runs[i].Theme, from
 		}
 	}
-	return Everyday
+	return theme
 }
 
 type themesOutput struct {
@@ -169,10 +199,7 @@ func (s *Service) state(ctx context.Context) (*themesOutput, error) {
 		}
 		for i := range runs {
 			if runs[i].Theme == key {
-				theme.Run = &wire.ThemeRun{
-					From: wire.MonthDay{Month: runs[i].FromMonth, Day: runs[i].FromDay},
-					To:   wire.MonthDay{Month: runs[i].ToMonth, Day: runs[i].ToDay},
-				}
+				theme.Run = runOut(&runs[i])
 			}
 		}
 		out.Themes = append(out.Themes, theme)
@@ -252,22 +279,57 @@ func isDay(d wire.MonthDay) bool {
 	return d.Day <= dates.New(2024, time.Month(d.Month), 1).DaysInMonth()
 }
 
+// runOut is a run as the API says it: the kind and that kind's own pair.
+func runOut(r *run) *wire.ThemeRun {
+	if r.Kind == byEaster {
+		from, to := r.FromDays, r.ToDays
+		return &wire.ThemeRun{Kind: byEaster, FromDays: &from, ToDays: &to}
+	}
+	return &wire.ThemeRun{
+		Kind: byDates,
+		From: &wire.MonthDay{Month: r.FromMonth, Day: r.FromDay},
+		To:   &wire.MonthDay{Month: r.ToMonth, Day: r.ToDay},
+	}
+}
+
+// runIn is a run as a parent asked for it, or the reason it is not one.
+func runIn(theme string, in *wire.ThemeRun) (run, error) {
+	dated, offset := in.From != nil || in.To != nil, in.FromDays != nil || in.ToDays != nil
+	if in.Kind == byEaster {
+		switch {
+		case in.FromDays == nil || in.ToDays == nil || dated:
+			return run{}, kit.Invalid("a run by Easter takes fromDays and toDays, and no dates")
+		case *in.FromDays > *in.ToDays:
+			return run{}, kit.Invalid("the run ends before it starts")
+		}
+		return run{Theme: theme, Kind: byEaster, FromDays: *in.FromDays, ToDays: *in.ToDays}, nil
+	}
+	switch {
+	case in.From == nil || in.To == nil || offset:
+		return run{}, kit.Invalid("a run of dates takes from and to, and no days from Easter")
+	case !isDay(*in.From) || !isDay(*in.To):
+		return run{}, kit.Invalid("that month does not have that day")
+	}
+	return run{
+		Theme: theme, Kind: byDates,
+		FromMonth: in.From.Month, FromDay: in.From.Day,
+		ToMonth: in.To.Month, ToDay: in.To.Day,
+	}, nil
+}
+
 func (s *Service) setRun(ctx context.Context, in *runInput) (*themesOutput, error) {
 	if in.Key == Everyday {
 		return nil, kit.Fail(ctx, s.deps.Log, home.Refused{Msg: "Everyday is what shows when nothing else does."})
 	}
-	if !isDay(in.Body.From) || !isDay(in.Body.To) {
-		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("that month does not have that day"))
+	r, err := runIn(in.Key, &in.Body)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		if err := known(ctx, tx, in.Key); err != nil {
 			return err
 		}
-		return setRun(ctx, tx, run{
-			Theme:     in.Key,
-			FromMonth: in.Body.From.Month, FromDay: in.Body.From.Day,
-			ToMonth: in.Body.To.Month, ToDay: in.Body.To.Day,
-		}, s.deps.Clock.Now())
+		return setRun(ctx, tx, r, s.deps.Clock.Now())
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)

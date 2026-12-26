@@ -6273,12 +6273,16 @@ export interface MonthDay {
   day: number /* int */;
 }
 /**
- * ThemeRun is the stretch of every year a theme shows by itself, both days
- * included. From after To crosses the new year.
+ * ThemeRun is when a theme runs by itself, every year, both days included.
+ * The kind says which pair it carries, and it carries only that one: dates
+ * has from and to, easter has fromDays and toDays.
  */
 export interface ThemeRun {
-  from: MonthDay;
-  to: MonthDay;
+  kind: 'dates' | 'easter';
+  from?: MonthDay;
+  to?: MonthDay;
+  fromDays?: number /* int */;
+  toDays?: number /* int */;
 }
 /**
  * Theme is one of the looks the wall can be drawn with. A preset's look is

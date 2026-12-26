@@ -1,6 +1,21 @@
 import { DEFAULT_THEME } from '@mantine/core';
 import type { MantineColorsTuple } from '@mantine/core';
-import { berry, ink, pine, spruce, sun, surfaces } from './tokens';
+import {
+  aubergine,
+  berry,
+  cocoa,
+  ink,
+  lilac,
+  midnight,
+  moss,
+  pine,
+  plum,
+  pumpkin,
+  rust,
+  spruce,
+  sun,
+  surfaces,
+} from './tokens';
 
 /**
 A theme preset swaps the header banner, the color scheme and the top
@@ -55,11 +70,74 @@ const christmas: WallPreset = {
   decoration: 'lights',
 };
 
+const valentines: WallPreset = {
+  key: 'valentines',
+  name: "Valentine's Day",
+  ground: plum[0],
+  primary: plum,
+  accent: sun,
+  active: DEFAULT_THEME.colors.violet,
+  banner: { fill: berry, greeting: "Happy Valentine's Day" },
+  decoration: 'none',
+};
+
+const easter: WallPreset = {
+  key: 'easter',
+  name: 'Easter',
+  ground: moss[0],
+  primary: moss,
+  accent: sun,
+  active: DEFAULT_THEME.colors.violet,
+  banner: { fill: lilac, greeting: 'Happy Easter' },
+  decoration: 'none',
+};
+
+const halloween: WallPreset = {
+  key: 'halloween',
+  name: 'Halloween',
+  ground: aubergine[0],
+  primary: aubergine,
+  accent: sun,
+  active: spruce,
+  banner: { fill: pumpkin, greeting: 'Happy Halloween' },
+  decoration: 'none',
+};
+
+const thanksgiving: WallPreset = {
+  key: 'thanksgiving',
+  name: 'Thanksgiving',
+  ground: cocoa[0],
+  primary: cocoa,
+  accent: sun,
+  active: spruce,
+  banner: { fill: rust, greeting: 'Happy Thanksgiving' },
+  decoration: 'none',
+};
+
+const newyear: WallPreset = {
+  key: 'newyear',
+  name: "New Year's",
+  ground: midnight[0],
+  primary: midnight,
+  accent: sun,
+  active: spruce,
+  banner: { fill: lilac, greeting: 'Happy New Year' },
+  decoration: 'lights',
+};
+
 /**
 Every theme the wall can be drawn with, Everyday first. The server names
 them by key (internal/themes), and a test there holds the two lists equal.
 */
-export const presets: readonly WallPreset[] = [everyday, christmas];
+export const presets: readonly WallPreset[] = [
+  everyday,
+  christmas,
+  valentines,
+  easter,
+  halloween,
+  thanksgiving,
+  newyear,
+];
 
 /**
 The preset for a key. A key this build cannot draw, or none, is Everyday:

@@ -17,6 +17,13 @@ func init() {
 			VALUES ('christmas', 12, 1, 1, 1, $1)`, at)
 		foundationExec(ctx, t, db, `INSERT INTO theme_shown (is_only, theme, updated_at) VALUES (TRUE, 'christmas', $1)`, at)
 	})
+	registerRoundTrip("116_theme_easter", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		at := time.Date(2026, time.December, 26, 9, 0, 0, 0, time.UTC)
+		foundationExec(ctx, t, db, `
+			INSERT INTO theme_runs (theme, kind, from_days, to_days, updated_at)
+			VALUES ('easter', 'easter', -7, 1, $1)`, at)
+	})
 	registerRoundTrip("83_theme_custom", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		at := time.Date(2026, time.December, 24, 9, 0, 0, 0, time.UTC)

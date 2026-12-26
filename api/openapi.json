@@ -12472,13 +12472,33 @@
           "from": {
             "$ref": "#/components/schemas/MonthDay"
           },
+          "fromDays": {
+            "description": "Days from Easter Sunday.",
+            "format": "int64",
+            "maximum": 60,
+            "minimum": -60,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "dates",
+              "easter"
+            ],
+            "type": "string"
+          },
           "to": {
             "$ref": "#/components/schemas/MonthDay"
+          },
+          "toDays": {
+            "description": "Days from Easter Sunday.",
+            "format": "int64",
+            "maximum": 60,
+            "minimum": -60,
+            "type": "integer"
           }
         },
         "required": [
-          "from",
-          "to"
+          "kind"
         ],
         "type": "object"
       },
@@ -27779,7 +27799,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery year, both days included. A run from December to January crosses the new year.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery year, both days included. A run of dates from December to January crosses the new year. A run by Easter is days from Easter Sunday.",
         "operationId": "put-theme-run",
         "parameters": [
           {
