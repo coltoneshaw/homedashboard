@@ -86,14 +86,33 @@ func SyncEvery(d home.Deps, i *home.Integration) time.Duration {
 	return i.Sync.Every
 }
 
+// syncWait is how long a sync waits after its last run: its pace, or
+// sooner while it is failing and declares a RetryAfter.
+func syncWait(d home.Deps, i *home.Integration, failures int) time.Duration {
+	pace := SyncEvery(d, i)
+	wait := i.Sync.RetryAfter
+	if wait <= 0 || failures <= 0 {
+		return pace
+	}
+	for n := 1; n < failures && wait < pace; n++ {
+		wait *= 2
+	}
+	return min(wait, pace)
+}
+
 // SyncJob is the background job for an integration that declares a Sync.
-// The registry makes one for each; a module does not. It wakes every minute
-// and runs the sync when it is due: never tried, or last tried longer ago
-// than its pace. When it was last tried is kept in the database, so a
-// restart does not sync everything again.
+// The registry makes one for each; a module does not. It wakes every minute,
+// or every RetryAfter when that is shorter, and runs the sync when it is due:
+// never tried, or last tried longer ago than syncWait. When it was last tried
+// and how often it has failed are kept in the database, so a restart does not
+// sync everything again.
 func SyncJob(d home.Deps, i *home.Integration) worker.Job {
 	key := i.Key
-	return worker.Job{Name: key + ".sync", Every: min(syncTick, i.Sync.Every), Run: func(ctx context.Context) error {
+	tick := min(syncTick, i.Sync.Every)
+	if i.Sync.RetryAfter > 0 {
+		tick = min(tick, i.Sync.RetryAfter)
+	}
+	return worker.Job{Name: key + ".sync", Every: tick, Run: func(ctx context.Context) error {
 		integration, ok := IntegrationOf(d, key)
 		if !ok || integration.Sync == nil {
 			return nil
@@ -102,7 +121,7 @@ func SyncJob(d home.Deps, i *home.Integration) worker.Job {
 		if err != nil {
 			return fmt.Errorf("kit: sync %s: %w", key, err)
 		}
-		if kept.CheckedAt != nil && d.Clock.Now().Sub(*kept.CheckedAt) < SyncEvery(d, &integration) {
+		if kept.CheckedAt != nil && d.Clock.Now().Sub(*kept.CheckedAt) < syncWait(d, &integration, kept.Failures) {
 			return nil
 		}
 		if err := Sync(ctx, d, key, CauseTimer); !errors.Is(err, outside.ErrNotConfigured) {

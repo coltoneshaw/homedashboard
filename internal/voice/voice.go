@@ -85,6 +85,13 @@ type Service struct {
 	readFor time.Duration
 	// primeFor is how long the re-prime after an answer may take.
 	primeFor time.Duration
+
+	// warmMu guards the first prime after start (warm.go): whether it is
+	// done, and how to stop the one in flight.
+	warmMu   sync.Mutex
+	warmed   bool
+	stopWarm context.CancelFunc
+	warmDone chan struct{}
 }
 
 // New builds the service.
