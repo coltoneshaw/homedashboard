@@ -91,8 +91,19 @@ describe('posters fill their room', () => {
     },
   );
 
+  it('a short wide room lays one row of pictures with their words beside', () => {
+    // 150 px is under a caption and the least picture, but a picture of 150 px with words beside fits.
+    expect(planPosters({ ...room, width: 1400, height: 150 }, 3)).toMatchObject({
+      rows: 1,
+      shown: 3,
+      hasMore: false,
+      isBeside: true,
+      posterHeight: 150,
+    });
+  });
+
   it.each([
-    { name: 'shorter than the least picture', height: 60 + 95 },
+    { name: 'shorter than the least picture', height: 95 },
     { name: 'the height of the line', height: 24 },
   ])('a room $name shows the count alone', ({ height }) => {
     expect(planPosters({ ...room, width: 600, height }, 6)).toMatchObject({

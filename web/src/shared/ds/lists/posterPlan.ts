@@ -73,6 +73,8 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
   // Too short for one caption and the least picture: no poster would be whole,
   // so the list says how many there are, as a list with room for no row does.
   if (height < caption + least) {
+    const side = planBeside(room, count);
+    if (side) return side;
     return {
       rows: 1,
       columns: 1,
@@ -136,4 +138,30 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
       isSpread: false,
     }
   );
+}
+
+/**
+A room too short for a picture over its caption but tall enough for the least
+picture: one row with the words beside each picture, as wide cells allow.
+*/
+function planBeside(room: PosterRoom, count: number): PosterPlan | undefined {
+  const { width, height, gap, least } = room;
+  const posterHeight = Math.min(height, (width * 3) / 2);
+  if (posterHeight < least) return undefined;
+  // A cell is the picture and words twice as wide: twice the picture's height, so a title has room.
+  const cellWidth = posterHeight * 2;
+  const across = Math.floor((width + gap) / (cellWidth + gap));
+  if (across < 1) return undefined;
+  const hasMore = count > across && across > 1;
+  const shown = hasMore ? across - 1 : Math.min(count, across);
+  return {
+    rows: 1,
+    columns: Math.min(across, hasMore ? across : Math.max(1, shown)),
+    posterHeight,
+    rowHeight: height,
+    shown,
+    hasMore,
+    isBeside: true,
+    isSpread: false,
+  };
 }
