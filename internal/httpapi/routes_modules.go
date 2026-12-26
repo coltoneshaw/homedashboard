@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -38,7 +37,8 @@ func (s *Server) registerModules(api huma.API) {
 		s.getModuleSettings)
 	huma.Register(api, kit.Op("update-module-settings", http.MethodPut, "/modules/{id}/settings",
 		"Set a module's settings", "Modules", auth.CapParent,
-		kit.Describe("Replaces the whole object, except that `phone`, which of the module's notices go to phones, is kept when it is left out. "+
+		kit.Describe("Merges at the top level: a key that is sent replaces the one kept, a key sent as null is removed, and a key "+
+			"that is not sent is kept. "+
 			"It is for configuration that does not deserve a table of its own."), kit.Tells("module.settings.updated", "modules", "push")),
 		s.updateModuleSettings)
 }
@@ -210,18 +210,14 @@ func (s *Server) updateModuleSettings(
 	if !ok {
 		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
 	}
-	if len(in.Body.Settings) > maxModuleSettings {
-		return nil, kit.Fail(ctx, s.log, kit.Invalid("the settings are too long"))
-	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(in.Body.Settings, &object); err != nil || object == nil {
+	var sent map[string]json.RawMessage
+	if err := json.Unmarshal(in.Body.Settings, &sent); err != nil || sent == nil {
 		return nil, kit.Fail(ctx, s.log, kit.Invalid("settings must be a JSON object"))
 	}
-	next, err := s.keepPhoneSwitches(ctx, m.ID, object, in.Body.Settings)
+	err := s.db.ModuleSettingsChange(ctx, m.ID, func(stored []byte) ([]byte, error) {
+		return mergeSettings(stored, sent)
+	})
 	if err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
-	}
-	if err := s.db.ModuleSettingsSet(ctx, m.ID, next); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	settings, err := s.db.ModuleSettings(ctx, m.ID)
@@ -231,39 +227,31 @@ func (s *Server) updateModuleSettings(
 	return &moduleSettingsOutput{Body: wire.ModuleSettings{Settings: settings}}, nil
 }
 
-// phoneKey is the settings key of home.PushSettings.
-const phoneKey = "phone"
-
-// keepPhoneSwitches is the settings to store: what was sent, with the stored
-// phone switches when it says nothing of them. A module's own form does not
-// know them, and saving it must not send to phones again what a parent
-// switched off.
-func (s *Server) keepPhoneSwitches(
-	ctx context.Context, module string, sent map[string]json.RawMessage, raw json.RawMessage,
-) (json.RawMessage, error) {
-	if _, says := sent[phoneKey]; says {
-		return raw, nil
+// mergeSettings is the stored object with what was sent laid over it, one
+// top-level key at a time: a key that is sent replaces, one sent as null is
+// removed, and one that is not sent is kept. So a form that knows only some
+// of a module's settings, such as not its phone switches, loses none.
+func mergeSettings(stored []byte, sent map[string]json.RawMessage) ([]byte, error) {
+	var next map[string]json.RawMessage
+	if err := json.Unmarshal(stored, &next); err != nil {
+		return nil, fmt.Errorf("httpapi: stored module settings: %w", err)
 	}
-	if !slices.ContainsFunc(s.home.Src.PushLines, func(l home.PushLine) bool { return l.Module == module }) {
-		return raw, nil
+	if next == nil {
+		next = map[string]json.RawMessage{}
 	}
-	stored, err := s.db.ModuleSettings(ctx, module)
-	if err != nil {
-		return nil, err
-	}
-	var kept map[string]json.RawMessage
-	if len(stored) > 0 {
-		if err := json.Unmarshal(stored, &kept); err != nil {
-			return nil, fmt.Errorf("httpapi: stored module settings: %w", err)
+	for key, value := range sent {
+		if string(value) == "null" {
+			delete(next, key)
+		} else {
+			next[key] = value
 		}
 	}
-	if kept[phoneKey] == nil {
-		return raw, nil
-	}
-	sent[phoneKey] = kept[phoneKey]
-	next, err := json.Marshal(sent)
+	out, err := json.Marshal(next)
 	if err != nil {
 		return nil, fmt.Errorf("httpapi: module settings: %w", err)
 	}
-	return next, nil
+	if len(out) > maxModuleSettings {
+		return nil, kit.Invalid("the settings are too long")
+	}
+	return out, nil
 }

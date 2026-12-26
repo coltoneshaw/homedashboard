@@ -58,3 +58,30 @@ func (db *DB) ModuleSettingsSet(ctx context.Context, id string, settings []byte)
 		ON CONFLICT (module_id) DO UPDATE SET settings = EXCLUDED.settings, updated_at = EXCLUDED.updated_at`,
 		id, settings, db.Now())
 }
+
+// ModuleSettingsChange stores what change makes of one module's stored
+// settings. Changes to one module take turns, so none undoes another. An
+// error from change is returned as it is and nothing is written.
+func (db *DB) ModuleSettingsChange(ctx context.Context, id string, change func(stored []byte) ([]byte, error)) error {
+	return db.InTx(ctx, func(tx Tx) error {
+		if err := Exec(ctx, tx, "lock module settings",
+			`SELECT pg_advisory_xact_lock(hashtext($1))`, "module-settings:"+id); err != nil {
+			return err
+		}
+		stored, err := QueryOne(ctx, tx, "read module settings", Value[[]byte],
+			`SELECT settings FROM module_settings WHERE module_id = $1`, id)
+		if errors.Is(err, ErrNotFound) {
+			stored = []byte("{}")
+		} else if err != nil {
+			return err
+		}
+		next, err := change(stored)
+		if err != nil {
+			return err
+		}
+		return Exec(ctx, tx, "set module settings", `
+			INSERT INTO module_settings (module_id, settings, updated_at) VALUES ($1, $2, $3)
+			ON CONFLICT (module_id) DO UPDATE SET settings = EXCLUDED.settings, updated_at = EXCLUDED.updated_at`,
+			id, next, tx.Now())
+	})
+}

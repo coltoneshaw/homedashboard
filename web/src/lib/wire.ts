@@ -3812,7 +3812,8 @@ export interface ModuleInput {
 }
 /**
  * ModuleSettings is what a parent has set for one module: the response of
- * GET and the body of PUT /api/v1/modules/{id}/settings.
+ * GET and the body of PUT /api/v1/modules/{id}/settings. A PUT merges at the
+ * top level: a key that is not sent is kept, and one sent as null is removed.
  */
 export interface ModuleSettings {
   /**
