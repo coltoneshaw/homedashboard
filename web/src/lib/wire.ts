@@ -1488,6 +1488,11 @@ export interface FitnessNextLift {
   lastTenths?: number /* int */;
   lastDay?: string;
   isAsPlanned: boolean;
+  /**
+   * Warmups is how many warmup sets a session started from this regular
+   * is filled with before the working sets.
+   */
+  warmups: number /* int */;
 }
 /**
  * FitnessComing is every session a person's plan has from today through 13

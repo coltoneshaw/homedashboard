@@ -30,6 +30,7 @@ const workoutA: FitnessNext = {
       stepTenths: 50,
       lastTenths: 2450,
       isAsPlanned: true,
+      warmups: 0,
     },
     {
       exercise: 'Plank',
@@ -38,6 +39,7 @@ const workoutA: FitnessNext = {
       tenths: 0,
       stepTenths: 0,
       isAsPlanned: true,
+      warmups: 0,
     },
   ],
 };
