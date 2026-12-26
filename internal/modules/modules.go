@@ -655,6 +655,15 @@ func (r *Registry) WidgetsFor(sight kit.Sight, listed func(*Module) bool) []stri
 // screens and the bus look for it.
 func (r *Registry) connect() {
 	src := home.Sources{TodoModule: map[string]string{}, StartsOff: map[string]bool{}}
+	// owner is who holds each single slot. A second module offering the same
+	// source would replace the first in silence, so it is found at start.
+	owner := map[string]string{}
+	claim := func(slot, module string) {
+		if first, taken := owner[slot]; taken {
+			panic(fmt.Sprintf("modules: both %s and %s offer %s: it belongs to one module", first, module, slot))
+		}
+		owner[slot] = module
+	}
 	for i := range r.list {
 		m := &r.list[i]
 		if m.StartsOff && !m.Core {
@@ -663,6 +672,7 @@ func (r *Registry) connect() {
 		g := r.gateOf(m)
 		for _, svc := range m.Services {
 			if v, ok := svc.(home.TodoSource); ok {
+				claim("the to-do key "+strconv.Quote(v.Key()), m.ID)
 				src.Todos = append(src.Todos, g.todos(v))
 				if !m.Core {
 					src.TodoModule[v.Key()] = m.ID
@@ -679,24 +689,31 @@ func (r *Registry) connect() {
 				src.Contributors = append(src.Contributors, g.dates(v))
 			}
 			if v, ok := svc.(home.EventSource); ok {
+				claim("events", m.ID)
 				src.Events = g.events(v)
 			}
 			if v, ok := svc.(home.DaySource); ok {
+				claim("day", m.ID)
 				src.Day = g.day(v)
 			}
 			if v, ok := svc.(home.WeatherSource); ok {
+				claim("weather", m.ID)
 				src.Weather = g.weather(v)
 			}
 			if v, ok := svc.(home.DinnerSource); ok {
+				claim("dinners", m.ID)
 				src.Dinners = g.dinners(v)
 			}
 			if v, ok := svc.(home.ChoreSource); ok {
+				claim("chores", m.ID)
 				src.Chores = g.chores(v)
 			}
 			if v, ok := svc.(home.YearSource); ok {
+				claim("year", m.ID)
 				src.Year = g.year(v)
 			}
 			if v, ok := svc.(home.QuietHours); ok {
+				claim("quiet hours", m.ID)
 				src.Quiet = g.quiet(v)
 			}
 			if v, ok := svc.(home.Visibles); ok {
@@ -756,6 +773,10 @@ func (r *Registry) connect() {
 				r.deps.Bus.AddSink(v)
 			}
 		}
+	}
+	// A key listed twice, a money unit that does not lock: refused at start.
+	if err := home.ValidGoalOffers(src.GoalOffers, src.Integrations); err != nil {
+		panic(fmt.Sprintf("modules: %v", err))
 	}
 	src.ModuleOn = r.Enabled
 	src.NoticeReader = r.NoticeReader
