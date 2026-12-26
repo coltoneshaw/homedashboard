@@ -417,6 +417,10 @@ A module's backend is one or more services, listed under the module in `modules.
 
 A service is built from `home.Deps` (the store, the clock, the bus, the logger, the secrets for outside systems) and reads other modules only through `deps.Src`, never by importing them.
 
+### The plus button
+
+`GET /plus` (the wall, a bare one included) and `PUT /plus` (a parent; kid lock applies, no extra PIN) carry `{"actions": [{"id": "meals.grocery", "on": true}]}`: one list for the household, in its order. `PUT` replaces it whole. An `id` is what a module's manifest registers on the screen: a lower-case module id, a dot and a name, 3 to 64 characters, at most 64 entries, none twice (422). The server knows no action by name, so an id it has never seen is kept as sent. The screen ignores an id it does not have, and shows an action that is not in the list at the end, on, unless its manifest starts it off. Because `PUT` replaces the whole list, the screen must send back the entries it does not draw, in their places, such as those of a module that is switched off. The list is empty until a parent sets it. It only orders and hides: who may add each thing stays each module's own rule on its own endpoint. A change publishes `plus.changed` on the `plus` topic.
+
 ## 8. Adding an endpoint
 
 1. **Migration.** A new numbered file. Constraints for every invariant. A Down that works with rows present.
