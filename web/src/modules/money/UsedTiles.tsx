@@ -241,7 +241,9 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
         ? { status: <MonthBadge data={budget.data} /> }
         : {})}
       emptyTitle="No budget to show"
-      emptyDetail="A parent says who sees each part of the budget under Visibility."
+      {...(cols === 1 && rows === 1
+        ? {}
+        : { emptyDetail: 'A parent says who sees each part of the budget under Visibility.' })}
       info="The dark mark on the bar is today. The line is the month so far; the faint line is an even pace."
     >
       {(data) => {
