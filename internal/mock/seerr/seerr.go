@@ -591,7 +591,7 @@ func (s *server) oneRequest(w http.ResponseWriter, r *http.Request, _ user) {
 func (s *server) answer(w http.ResponseWriter, r *http.Request, as user) {
 	verb := r.PathValue("answer")
 	id, err := strconv.Atoi(r.PathValue("id"))
-	if verb != "approve" && verb != "decline" {
+	if verb != "approve" && verb != "decline" && verb != "retry" {
 		http.NotFound(w, r)
 		return
 	}
@@ -605,6 +605,15 @@ func (s *server) answer(w http.ResponseWriter, r *http.Request, as user) {
 		k := &s.requests[i]
 		if err != nil || k.id != id {
 			continue
+		}
+		if verb == "retry" {
+			if k.status != 4 {
+				reply(w, http.StatusConflict, map[string]any{"message": "Only failed requests can be retried."})
+				return
+			}
+			k.status, s.status[k.tmdb] = 2, 3
+			reply(w, http.StatusOK, s.request(*k))
+			return
 		}
 		if k.status != 1 {
 			reply(w, http.StatusConflict, map[string]any{"message": "Only pending requests can be approved or declined."})

@@ -74,12 +74,17 @@ type bucket struct {
 	at     time.Time
 }
 
-// fill tops the bucket up to size for the time that passed.
-func (b *bucket) fill(now time.Time, size float64) {
+// fill tops the bucket up to size for the time that passed, refilling
+// over askWindow.
+func (b *bucket) fill(now time.Time, size float64) { b.fillOver(now, size, askWindow) }
+
+// fillOver tops the bucket up to size for the time that passed, refilling
+// evenly over window.
+func (b *bucket) fillOver(now time.Time, size float64, window time.Duration) {
 	if b.at.IsZero() {
 		b.tokens = size
 	} else if now.After(b.at) {
-		b.tokens = min(size, b.tokens+float64(now.Sub(b.at))/float64(askWindow)*size)
+		b.tokens = min(size, b.tokens+float64(now.Sub(b.at))/float64(window)*size)
 	}
 	b.at = now
 }

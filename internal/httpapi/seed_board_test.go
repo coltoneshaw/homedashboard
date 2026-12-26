@@ -10,7 +10,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// The seed leaves one made board, Kitchen, with a saved arrangement: five
+// The seed leaves two made boards. The first, Kitchen, with a saved arrangement: five
 // tiles on a grid of 6 by 3 that need more than one page. A parent is sent
 // all five; a kid only the tiles they may see (the budget is the parents').
 func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
@@ -21,7 +21,11 @@ func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 	key := seed.KitchenBoardKey
 
 	list := apitest.Decode[wire.MadeBoardList](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/made-boards", nil))
-	if len(list.Boards) != 1 || list.Boards[0].Key != key || list.Boards[0].Name != "Kitchen" {
+	names := map[string]string{}
+	for _, b := range list.Boards {
+		names[b.Key] = b.Name
+	}
+	if len(names) != 2 || names[key] != "Kitchen" || names[seed.HallBoardKey] != "Hall" {
 		t.Fatalf("made boards: %+v", list.Boards)
 	}
 
@@ -48,6 +52,26 @@ func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 		want := []string{"today.plan", "calendar.week", "meals.tonight", "chores.grabs"}
 		if g := readBoard(t, c, key); !g.IsArranged || !slices.Equal(boardIDs(g), want) {
 			t.Errorf("%s is sent %v, want %v", name, boardIDs(g), want)
+		}
+	}
+}
+
+// The second made board, Hall, is one page of the week, every tile a widget
+// the server lists and named by its id, and nothing on it is the parents'.
+func TestTheSeedLeavesAHallBoard(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	ts.Seeded(t)
+	want := []string{"fitness.week", "chores.race", "chores.week", "goals.year", "meals.week"}
+	for name, c := range map[string]*apitest.Client{"a parent": ts.AsParent(t), "a kid": ts.AsPerson(t, ts.Person(t, "Fi").ID)} {
+		got := readBoard(t, c, seed.HallBoardKey)
+		if !got.IsArranged || !slices.Equal(boardIDs(got), want) {
+			t.Fatalf("%s is sent %v (arranged %v), want %v", name, boardIDs(got), got.IsArranged, want)
+		}
+		for _, it := range got.Items {
+			if it.ID != it.Widget {
+				t.Errorf("tile %q is of widget %q: a widget placed once is named by its id", it.ID, it.Widget)
+			}
 		}
 	}
 }

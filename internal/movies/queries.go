@@ -35,6 +35,9 @@ type Film struct {
 	// CanAnswer is set by stated: the film waits and this reader may be offered
 	// yes and not this one.
 	CanAnswer bool
+	// CanRetry is set by stated: Seerr could not get the film and this reader
+	// is a parent, the only reader told so, who may ask Seerr again.
+	CanRetry bool
 	// AskedBy is the person who asked at the wall, 0 for a film asked for
 	// elsewhere or by a bare wall.
 	AskedBy int64
@@ -226,6 +229,20 @@ func staleDetailIDs(ctx context.Context, q store.Querier, ids []int64, cutoff ti
          JOIN unnest($1::bigint[]) WITH ORDINALITY AS want(id, n) ON want.id = tmdb_key
          WHERE (detail_fetched_at IS NULL OR detail_fetched_at < $2) AND NOT (tmdb_key = ANY($4::bigint[]))
          ORDER BY detail_fetched_at NULLS FIRST, want.n LIMIT $3`, ids, cutoff, limit, skip)
+}
+
+// deleteSampleFilms removes every film a seed wrote, when there is one, and
+// the times the shelf and the sets were read, so the sync reads them all
+// again. Their posters, places on a shelf or a set, asks and a Friday pick
+// naming one go with them: that Friday is open again.
+func deleteSampleFilms(ctx context.Context, db *store.DB) error {
+	return db.InTx(ctx, func(tx store.Tx) error {
+		n, err := store.ExecCount(ctx, tx, "delete sample movie films", `DELETE FROM movie_films WHERE is_sample`)
+		if err != nil || n == 0 {
+			return err
+		}
+		return store.Exec(ctx, tx, "delete movie shelf times", `DELETE FROM movie_shelves`)
+	})
 }
 
 // deleteOffShelfSamples removes the films a seed wrote that are on no shelf,

@@ -1,7 +1,8 @@
 import { defineModule } from '@/shared/board';
 import { PersonPage } from './PersonPage';
 import { myDayWidget, personWidget, todoWidget, whatsNextWidget } from './widgets';
-import { todoSheet } from './todo/sheet';
+import { taskAddSheet, todoSheet } from './todo/sheet';
+import { ADD_TASK_SHEET } from './todo/ids';
 import { logSheet } from './log/sheet';
 import { TasksAdmin } from './TasksAdmin';
 
@@ -14,7 +15,8 @@ export const meModule = defineModule({
   name: 'People',
   routes: [{ path: '/me/:personId', Component: PersonPage }],
   widgets: [personWidget, myDayWidget, whatsNextWidget, todoWidget],
-  sheets: [todoSheet, logSheet],
+  sheets: [todoSheet, logSheet, taskAddSheet],
+  add: ADD_TASK_SHEET,
   admin: [
     {
       path: 'tasks',

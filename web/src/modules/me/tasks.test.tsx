@@ -401,3 +401,26 @@ describe("a person's whole list, grouped by when it is due", () => {
     expect(within(dialog).getAllByRole('region')).toHaveLength(1);
   });
 });
+
+describe("the plus on a person's card", () => {
+  it.each([
+    { name: 'a parent has one on the card', who: 'parent', me: 1, pluses: 1 },
+    { name: 'a kid has one on their own card', who: 'kid', me: FI, pluses: 1 },
+    { name: 'the bare wall has one', who: 'wall', me: undefined, pluses: 1 },
+  ] as const)('$name', async ({ who, me, pluses }) => {
+    serve({ who, ...(me !== undefined && { me }), at: '/cards' });
+    await screen.findByRole('button', { name: /^Show all \d+ to-dos/ });
+    expect(screen.queryAllByRole('button', { name: /^Add a to-do for / })).toHaveLength(pluses);
+  });
+
+  it('opens the box with that person picked', async () => {
+    const sent = serve({ who: 'parent', me: 1, at: '/cards' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a to-do for Fi' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a to-do' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'To-do' }), 'Sweep');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await waitFor(() => {
+      expect(sent.added).toEqual([{ title: 'Sweep', personId: FI }]);
+    });
+  });
+});

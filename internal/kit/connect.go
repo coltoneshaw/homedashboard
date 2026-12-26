@@ -115,12 +115,12 @@ func IntegrationState(
 // reads as not connected. It is one read for all of them, not one per
 // integration.
 func IntegrationStates(ctx context.Context, d home.Deps) (map[string]string, error) {
+	// Nobody to ask which modules are on means none is: it fails closed.
+	if d.Src == nil || len(d.Src.Integrations) == 0 || d.Src.ModuleOn == nil {
+		return map[string]string{}, nil
+	}
 	declared := d.Src.Integrations
 	out := make(map[string]string, len(declared))
-	// Nobody to ask which modules are on means none is: it fails closed.
-	if len(declared) == 0 || d.Src.ModuleOn == nil {
-		return out, nil
-	}
 	kept, err := d.DB.Integrations(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("kit: integration states: %w", err)

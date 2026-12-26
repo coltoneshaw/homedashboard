@@ -539,6 +539,7 @@ var pinSides = map[string]kit.PINAsk{
 	"create-api-token":         kit.EveryTime,
 	"say-yes-to-movie-film":    kit.SessionOrPIN,
 	"say-no-to-movie-film":     kit.SessionOrPIN,
+	"retry-movie-film":         kit.SessionOrPIN,
 }
 
 // requirePINs is each source file that calls kit.RequirePIN, with how many

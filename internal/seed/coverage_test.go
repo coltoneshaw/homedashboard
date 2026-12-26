@@ -39,6 +39,7 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"money_reads":           {"money", design + "how far the budget app's sync has read"},
 	"movie_seerr_unread":    {"movies", design + "the Seerr sync's failed reads"},
 	"movie_answer_swaps":    {"movies", design + "the Seerr sync's bookkeeping"},
+	"movie_seerr_people":    {"movies", design + "a parent says which Seerr user is which person, in Admin"},
 	"idle_immich_albums":    {"idle", design + "replaced hourly by the Immich sync, an outside service"},
 	"idle_immich_photos":    {"idle", design + "replaced hourly by the Immich sync, an outside service"},
 	// No row is the default.
@@ -57,9 +58,6 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"money_category_kinds": {"money", gap},
 	"money_checkins":       {"money", gap},
 	"money_checkin_notes":  {"money", gap},
-
-	// Gaps: themes.
-	"theme_custom": {"themes", gap},
 
 	// Gaps: movies.
 	"movie_asks":     {"movies", gap},

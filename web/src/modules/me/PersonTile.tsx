@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { OffBoard, useFamily } from '@/shared/board';
+import { OffBoard, useFamily, useOpenSheet } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Todo } from '@/lib/wire';
 import type { WidgetProperties } from '@/shared/board';
@@ -8,7 +8,8 @@ import { Button, Notice, PersonCard, personColours } from '@/shared/ds';
 import { todoRows } from './api/todoRows';
 import { useTodoList } from './api/useTodoList';
 import { useTodoToggle } from './api/useTodoToggle';
-import { useCanChangeTasks } from './api/useCanChangeTasks';
+import { useCanAddTask, useCanChangeTasks } from './api/useCanChangeTasks';
+import { ADD_TASK_SHEET } from './todo/ids';
 import { TaskDialog } from './tasks/TaskDialog';
 import { WholeList } from './tasks/WholeList';
 import type { ListGroup } from './tasks/WholeList';
@@ -49,6 +50,8 @@ function Card({ person, items }: CardProperties) {
   const [editing, setEditing] = useState<number>();
   const mine = todoRows(items);
   const navigate = useNavigate();
+  const { open } = useOpenSheet();
+  const canAdd = useCanAddTask(person.id);
   return (
     <>
       {dialogs}
@@ -65,6 +68,11 @@ function Card({ person, items }: CardProperties) {
         onOpenPage={() => {
           void navigate(`/me/${String(person.id)}`);
         }}
+        {...(canAdd && {
+          onAdd: () => {
+            open(ADD_TASK_SHEET, String(person.id));
+          },
+        })}
       />
       <OffBoard>
         <WholeList
