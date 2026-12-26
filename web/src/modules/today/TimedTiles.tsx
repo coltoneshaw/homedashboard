@@ -2,7 +2,7 @@ import { Box, Group, Stack } from '@mantine/core';
 import { IconCalendarEvent } from '@tabler/icons-react';
 import { clockText, minutesOf } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
-import { Badge, Icon, MoreLine, PersonAvatar, ReadWords, RowList, Text, Title } from '@/shared/ds';
+import { Badge, FitList, Icon, MoreLine, PersonAvatar, ReadWords, Text, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useLeaveTimes, useTomorrowPlan } from './useTimed';
 
@@ -26,11 +26,6 @@ not fit is counted in "+ N more".
 const LEAVE_ROWS: Partial<Record<TileSize, number>> = {
   '2x1': 2,
   '2x2': 4,
-  '2x3': 6,
-};
-const PLAN_ROWS: Partial<Record<TileSize, number>> = {
-  '2x1': 3,
-  '2x2': 6,
   '2x3': 6,
 };
 
@@ -89,7 +84,7 @@ export function LeaveTimes({ size }: { size?: TileSize } = {}) {
 What tomorrow holds, for the evening. Stands in for Leave times once the
 morning is over.
 */
-export function TomorrowsPlan({ size }: { size?: TileSize } = {}) {
+export function TomorrowsPlan() {
   const query = useTomorrowPlan();
   const { timezone } = useNow();
   return (
@@ -100,33 +95,36 @@ export function TomorrowsPlan({ size }: { size?: TileSize } = {}) {
       isEmpty={(plan) => plan.items.length === 0}
       emptyTitle="Nothing planned for tomorrow"
     >
-      {(plan) => {
-        const rows = plan.items.slice(0, (size && PLAN_ROWS[size]) ?? plan.items.length);
-        return (
-          <RowList label="Tomorrow's plan" total={plan.items.length + plan.more} isSpread>
-            {rows.map((item) => (
-              <Box
-                key={`${item.start}|${item.title}`}
-                role="listitem"
-                display="grid"
-                style={{
-                  gridTemplateColumns: 'auto 6em 1fr',
-                  columnGap: 'var(--mantine-spacing-sm)',
-                  alignItems: 'center',
-                }}
-              >
-                <Icon of={IconCalendarEvent} size="md" />
-                <Text kind="strong">
-                  {item.isAllDay ? 'All day' : clockText(minutesOf(item.start, timezone))}
-                </Text>
-                <Text truncate miw={0}>
-                  {item.title}
-                </Text>
-              </Box>
-            ))}
-          </RowList>
-        );
-      }}
+      {(plan) => (
+        <FitList
+          label="Tomorrow's plan"
+          noun="events"
+          singular="event"
+          items={plan.items}
+          keyOf={(item) => `${item.start}|${item.title}`}
+          unlisted={plan.more}
+          isSpread
+        >
+          {(item) => (
+            <Box
+              display="grid"
+              style={{
+                gridTemplateColumns: 'auto 6em 1fr',
+                columnGap: 'var(--mantine-spacing-sm)',
+                alignItems: 'center',
+              }}
+            >
+              <Icon of={IconCalendarEvent} size="md" />
+              <Text kind="strong">
+                {item.isAllDay ? 'All day' : clockText(minutesOf(item.start, timezone))}
+              </Text>
+              <Text truncate miw={0}>
+                {item.title}
+              </Text>
+            </Box>
+          )}
+        </FitList>
+      )}
     </WidgetTile>
   );
 }
