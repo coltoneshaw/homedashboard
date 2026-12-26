@@ -1,6 +1,7 @@
 package seed_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -59,7 +60,6 @@ var ids = map[string]map[string]pick{
 	"/movies/films/{id}/poster":                  {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
 }
 
-// param is one {name} in a route's path.
 // queries fill the query parameters of a GET route, by the route's path and
 // the parameter's name. A required one not here fails the walk; an optional
 // one here is sent too, so the route reads the seeded rows.
@@ -74,6 +74,56 @@ var queries = map[string]map[string]pick{
 	"/meals/plan":      {"from": row(`SELECT min(on_date)::text FROM meal_plan`), "to": row(`SELECT (min(on_date) + 13)::text FROM meal_plan`)},
 	"/money/kid":       {"personId": kid},
 	"/today/day":       {"personId": kid},
+}
+
+// rows names the list routes a seeded household fills, by the array in the
+// answer that holds the rows. A parent's answer must be a 200 with at least
+// one: an empty list here means the seed or the read lost its rows. Lists
+// tied to the hour (notices, today) are left out.
+var rows = map[string]string{
+	"/boards/{key}":                 "items",
+	"/calendar/events":              "events",
+	"/calendar/feeds":               "feeds",
+	"/chores/jobs":                  "jobs",
+	"/chores/ticks":                 "ticks",
+	"/devices":                      "devices",
+	"/fitness/history":              "sessions",
+	"/fitness/regulars":             "regulars",
+	"/fitness/strength":             "lifts",
+	"/fitness/workouts":             "workouts",
+	"/goal-containers":              "containers",
+	"/goal-containers/{id}/entries": "entries",
+	"/goal-entries":                 "entries",
+	"/goal-series":                  "goals",
+	"/goal-skips":                   "skips",
+	"/goal-types":                   "types",
+	"/goals":                        "goals",
+	"/house/things":                 "things",
+	"/idle/photos":                  "photos",
+	"/integrations":                 "integrations",
+	"/log":                          "entries",
+	"/logs":                         "entries",
+	"/made-boards":                  "boards",
+	"/meals/groceries":              "items",
+	"/meals/plan":                   "days",
+	"/meals/recipes":                "recipes",
+	"/meals/recipes/{id}":           "ingredients",
+	"/meals/stock":                  "items",
+	"/modules":                      "modules",
+	"/money/accounts":               "accounts",
+	"/money/budget":                 "categories",
+	"/money/categories":             "categories",
+	"/money/coming":                 "items",
+	"/movies/films":                 "films",
+	"/people":                       "people",
+	"/pillars":                      "pillars",
+	"/rewards":                      "rewards",
+	"/rewards/redemptions":          "redemptions",
+	"/stars/ledger":                 "entries",
+	"/tasks":                        "items",
+	"/themes":                       "themes",
+	"/todos":                        "items",
+	"/visibility":                   "things",
 }
 
 // lifter is the person with the most seeded workouts; kid is the first kid.
@@ -108,6 +158,11 @@ func TestEveryReadAnswersOverTheSeed(t *testing.T) {
 		Paths map[string]map[string]operation `json:"paths"`
 	}](t, resp)
 
+	for path := range rows {
+		if _, ok := doc.Paths[path]["get"]; !ok {
+			t.Errorf("rows names %s, which is not a GET route", path)
+		}
+	}
 	var paths []string
 	for path, ops := range doc.Paths {
 		if op, ok := ops["get"]; ok {
@@ -137,6 +192,11 @@ func TestEveryReadAnswersOverTheSeed(t *testing.T) {
 		at, ok := fill(t, env.DB, path)
 		if !ok {
 			continue
+		}
+		if field, ok := rows[path]; ok {
+			if status, n := count(t, env.URL+"/api/v1"+at, parent, field); status != http.StatusOK || n == 0 {
+				t.Errorf("GET %s as a parent: %d with %d %s, want 200 with at least one", at, status, n, field)
+			}
 		}
 		for _, r := range readers {
 			if status := get(t, env.URL+"/api/v1"+at, r.client); status >= http.StatusInternalServerError {
@@ -224,4 +284,39 @@ func get(t *testing.T, address string, c *apitest.Client) int {
 		t.Errorf("GET %s: close: %v", address, err)
 	}
 	return resp.StatusCode
+}
+
+// count asks for address as the client and says the status and how many
+// rows the answer's field holds.
+func count(t *testing.T, address string, c *apitest.Client, field string) (int, int) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Sign(req)
+	resp, err := noFollow.Do(req)
+	if err != nil {
+		t.Fatalf("GET %s: %v", address, err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("GET %s: close: %v", address, err)
+		}
+	}()
+	if resp.StatusCode != http.StatusOK {
+		return resp.StatusCode, 0
+	}
+	var body map[string]json.RawMessage
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Errorf("GET %s: decode: %v", address, err)
+		return resp.StatusCode, 0
+	}
+	var list []json.RawMessage
+	if raw, ok := body[field]; ok {
+		if err := json.Unmarshal(raw, &list); err != nil {
+			t.Errorf("GET %s: %s is not a list: %v", address, field, err)
+		}
+	}
+	return resp.StatusCode, len(list)
 }
