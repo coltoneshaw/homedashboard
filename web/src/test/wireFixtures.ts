@@ -134,6 +134,7 @@ import type {
   PersonDetailList,
   PersonInput,
   PersonList,
+  PhoneQuietHours,
   Pillar,
   PillarList,
   Session,
@@ -719,6 +720,10 @@ export function settings(overrides: Partial<Settings> = {}): Settings {
     placeSet: false,
     ...overrides,
   };
+}
+
+export function phoneQuietHours(overrides: Partial<PhoneQuietHours> = {}): PhoneQuietHours {
+  return { enabled: false, start: '22:00', end: '06:00', ...overrides };
 }
 
 export function settingsInput(overrides: Partial<SettingsInput> = {}): SettingsInput {
