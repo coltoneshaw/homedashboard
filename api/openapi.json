@@ -16306,6 +16306,75 @@
       }
     },
     "/fitness/sessions/{id}/sets/{n}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRemoves one set, done or not. The sets after it move up one, so `n` keeps counting the session's sets from 1. 404 for no such session or set; 422 for the only set of its exercise.",
+        "operationId": "remove-fitness-session-set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 400,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessSession"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a set of a lift going on",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.session",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      },
       "patch": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces one set's reps or seconds, weight and done mark. `n` counts the session's sets from 1. 404 for no such session or set.",
         "operationId": "change-fitness-session-set",

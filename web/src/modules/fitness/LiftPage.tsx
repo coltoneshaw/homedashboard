@@ -1,5 +1,5 @@
 import { Container, Stack } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { IconMinus, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { FitnessSession, FitnessSessionLift } from '@/lib/wire';
@@ -26,6 +26,7 @@ import classes from './LiftPage.module.css';
 import { nextSet, nextText, roundText, setLabel, setsOf, tapped, type Round } from './sessionWords';
 import {
   useAddSessionSet,
+  useRemoveSessionSet,
   useChangeSessionSet,
   useDropSession,
   useFinishSession,
@@ -179,13 +180,16 @@ function LiftCard({
   );
   const change = useChangeSessionSet();
   const add = useAddSessionSet();
+  const remove = useRemoveSessionSet();
   const [open, setOpen] = useState<number>();
+  const [removing, setRemoving] = useState<number>();
   const sets = setsOf(lift, round);
   if (sets.length === 0) return null;
   const next = nextSet(sets);
   const line = nextText(sets, unit);
   const shown = sets.find((set) => set.n === open);
   const shownAt = shown ? sets.indexOf(shown) + 1 : 0;
+  const last = sets.at(-1);
   return (
     <Panel kind="surface" p="md">
       <Stack gap="md">
@@ -228,11 +232,27 @@ function LiftCard({
               )}
             </div>
           ))}
+          {round === 'workout' && last && sets.length > 1 && (
+            <div className={pick(classes, 'slot')}>
+              <IconButton
+                kind="quiet"
+                label="Remove set"
+                icon={IconMinus}
+                isTouchSized
+                loading={remove.isPending}
+                onClick={() => {
+                  if (remove.isPending) return;
+                  if (last.done) setRemoving(last.n);
+                  else remove.mutate({ id: session.id, n: last.n });
+                }}
+              />
+            </div>
+          )}
           {round === 'workout' && (
             <div className={pick(classes, 'slot')}>
               <IconButton
                 kind="quiet"
-                label={`Add a set of ${lift.name}`}
+                label="Add set"
                 icon={IconPlus}
                 isTouchSized
                 loading={add.isPending}
@@ -244,6 +264,21 @@ function LiftCard({
           )}
         </div>
       </Stack>
+      <ConfirmDialog
+        opened={removing !== undefined}
+        title="Remove set"
+        confirmLabel="Remove"
+        kind="danger"
+        onConfirm={() => {
+          if (removing !== undefined) remove.mutate({ id: session.id, n: removing });
+          setRemoving(undefined);
+        }}
+        onClose={() => {
+          setRemoving(undefined);
+        }}
+      >
+        Its reps and weight are not kept.
+      </ConfirmDialog>
       {shown && (
         <LiftWeight
           onClose={() => {
