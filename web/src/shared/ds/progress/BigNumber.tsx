@@ -21,7 +21,7 @@ interface BigNumberProperties {
   stacked?: boolean;
   /**
   `beside` puts the word on the number's baseline, never wrapping, as a Money
-  tile reads: "71% used". The number is plain words there, not a `Figure`.
+  tile reads: "71% used".
   */
   layout?: 'inline' | 'beside';
   /**
@@ -45,7 +45,7 @@ export function BigNumber({
     return (
       <Group gap="sm" align="baseline" wrap="nowrap" data-layout="beside">
         <Box className={pick(classes, 'beside')} mod={{ compact: isCompact }}>
-          {big}
+          <Figure value={big} />
         </Box>
         {small === '' ? null : (
           <Text kind="strong" size="md">

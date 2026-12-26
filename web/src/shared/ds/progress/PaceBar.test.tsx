@@ -51,3 +51,15 @@ describe('PaceBar band', () => {
     expect(getByRole('img', { name: 'Used' })).toHaveAttribute('data-track', drawn);
   });
 });
+
+describe('PaceBar band color', () => {
+  it.each([
+    ['a theme key', 'coral', 'var(--mantine-color-coral-filled)'],
+    ['a CSS value', 'var(--wall-active)', 'var(--wall-active)'],
+  ])('reads %s', (_name, color, fill) => {
+    const { getByRole } = renderUi(<PaceBar weight="band" value={40} color={color} label="Used" />);
+    expect(getByRole('img', { name: 'Used' }).getAttribute('style')).toContain(
+      `--band-fill: ${fill}`,
+    );
+  });
+});

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { NumbersHiddenContext } from '../base/numbersHidden';
 import { BigNumber } from './BigNumber';
 
 describe('BigNumber layout', () => {
@@ -25,6 +26,21 @@ describe('BigNumber layout', () => {
     const { getByText } = renderUi(
       <BigNumber big="12" small="days to go" layout="beside" isCompact={isCompact} />,
     );
-    expect('compact' in getByText('12').dataset).toBe(isMarked);
+    expect('compact' in (getByText('12').parentElement?.dataset ?? {})).toBe(isMarked);
+  });
+});
+
+describe('BigNumber hides with the screen', () => {
+  it.each([
+    ['inline', {}],
+    ['beside', { layout: 'beside' }],
+  ] as const)('hides a %s number when the eye is on', (_name, setting) => {
+    const { getByRole, queryByText } = renderUi(
+      <NumbersHiddenContext value={true}>
+        <BigNumber big="71%" small="used" {...setting} />
+      </NumbersHiddenContext>,
+    );
+    expect(getByRole('img', { name: 'Hidden' })).toBeInTheDocument();
+    expect(queryByText('71%')).not.toBeInTheDocument();
   });
 });

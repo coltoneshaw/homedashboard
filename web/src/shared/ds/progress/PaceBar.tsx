@@ -1,4 +1,4 @@
-import { Box, Progress } from '@mantine/core';
+import { Box, getThemeColor, Progress, useMantineTheme } from '@mantine/core';
 import { pick } from '../internal/pick';
 import classes from './PaceBar.module.css';
 
@@ -64,8 +64,12 @@ export function PaceBar({
   scale = 100,
   track = 'fill',
 }: PaceBarProperties) {
+  const theme = useMantineTheme();
   if (weight === 'band') {
-    const fill = color ?? 'var(--wall-active, var(--mantine-primary-color-filled))';
+    // A theme key ("coral") reads as the theme's color, as Progress reads it on the other weights.
+    const fill = color
+      ? getThemeColor(color, theme)
+      : 'var(--wall-active, var(--mantine-primary-color-filled))';
     return (
       <Box
         className={pick(classes, 'band')}
