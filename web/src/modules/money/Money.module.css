@@ -2,14 +2,14 @@
 The Money tiles at each size. Lengths come from the theme spacing.
 */
 
-/* A progress bar is 12 tall, its today mark 20: thick enough to read at a glance (the owner, 25 December). */
+/* A progress bar is 16 tall, its today mark 24: thick enough to read at a glance (the owner, 25 December). */
 .bar {
   position: relative;
-  height: calc(var(--mantine-spacing-xs) * 3);
-  /* Room for the marks, which stand out above and below it, so a tile counts them in its height. */
+  height: calc(var(--mantine-spacing-xs) * 4);
+  /* Room for the mark, which stands out a quarter of the bar above and below it, so a tile counts it in its height. */
   margin-block: var(--mantine-spacing-xs);
   border-radius: var(--mantine-spacing-xs);
-  background: color-mix(in srgb, currentColor 16%, transparent);
+  background: var(--track, color-mix(in srgb, currentColor 16%, transparent));
 }
 
 .fill {
@@ -20,18 +20,18 @@ The Money tiles at each size. Lengths come from the theme spacing.
 .mark {
   position: absolute;
   top: calc(var(--mantine-spacing-xs) * -1);
-  height: calc(var(--mantine-spacing-xs) * 5);
+  height: calc(var(--mantine-spacing-xs) * 6);
   width: calc(var(--mantine-spacing-xs) * 0.5);
   border-radius: calc(var(--mantine-spacing-xs) * 0.25);
   transform: translateX(-50%);
 }
 
-/* The days of the month as a strip of thin marks, 6 tall. */
+/* The days of the month as a strip of blocks, 16 tall. */
 .days {
   display: grid;
   grid-template-columns: repeat(31, 1fr);
-  gap: calc(var(--mantine-spacing-xs) * 0.5);
-  height: calc(var(--mantine-spacing-xs) * 1.5);
+  gap: calc(var(--mantine-spacing-xs) * 0.75);
+  height: calc(var(--mantine-spacing-xs) * 4);
 }
 
 .day {
@@ -110,13 +110,13 @@ the height, so five or six weeks fit at any width and never spill.
 
 /* The share and the amount of one row of Where the money went, kept in columns. */
 .percent {
-  width: calc(var(--mantine-spacing-xs) * 11);
+  width: calc(var(--mantine-spacing-xs) * 12);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .amount {
-  width: calc(var(--mantine-spacing-xs) * 16);
+  width: calc(var(--mantine-spacing-xs) * 18);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -125,15 +125,15 @@ the height, so five or six weeks fit at any width and never spill.
    columns every row of the tile shares, right-aligned. */
 .ranked {
   display: grid;
-  grid-template-columns: minmax(0, 11fr) minmax(0, 8fr) calc(var(--mantine-spacing-xs) * 11) calc(
-      var(--mantine-spacing-xs) * 16
+  grid-template-columns: minmax(0, 11fr) minmax(0, 8fr) calc(var(--mantine-spacing-xs) * 12) calc(
+      var(--mantine-spacing-xs) * 18
     );
   align-items: center;
   column-gap: var(--mantine-spacing-sm);
 }
 
 .ranked[data-no-amount] {
-  grid-template-columns: minmax(0, 11fr) minmax(0, 8fr) calc(var(--mantine-spacing-xs) * 11);
+  grid-template-columns: minmax(0, 11fr) minmax(0, 8fr) calc(var(--mantine-spacing-xs) * 12);
 }
 
 /*
@@ -195,8 +195,9 @@ outer box and styles the grid inside it.
 
 .limit[data-words][data-amounts] {
   grid-template-columns:
-    minmax(0, 1fr) calc(var(--mantine-spacing-xs) * 22) calc(var(--mantine-spacing-xs) * 14)
-    calc(var(--mantine-spacing-xs) * 21);
+    minmax(calc(var(--mantine-spacing-xs) * 14), 1fr)
+    minmax(0, calc(var(--mantine-spacing-xs) * 22)) minmax(0, calc(var(--mantine-spacing-xs) * 14))
+    minmax(0, calc(var(--mantine-spacing-xs) * 21));
 }
 
 .state {
@@ -205,6 +206,7 @@ outer box and styles the grid inside it.
 
 .spent {
   text-align: right;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 

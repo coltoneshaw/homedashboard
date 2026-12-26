@@ -18,9 +18,9 @@ import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 /*
-One quiet colour for every ranked bar: the length says the share.
+The active color for every ranked bar: the length says the share.
 */
-const RANKED = 'var(--mantine-color-dimmed)';
+const RANKED = 'var(--wall-active, var(--mantine-primary-color-filled))';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -186,17 +186,18 @@ function RankedRow({
 }) {
   return (
     <Box className={pick(classes, 'ranked')} mod={{ 'no-amount': cents === undefined }}>
-      <Text size="sm" kind="strong">
+      <Text size="md" kind="strong">
         {share.name}
       </Text>
       <ThinBar
         value={share.percent}
         color={RANKED}
+        track="color-mix(in srgb, var(--wall-active, var(--mantine-primary-color-filled)) 22%, transparent)"
         label={`${share.name}: ${share.percent} percent of what was spent`}
       />
-      <Text size="sm" tone="quiet" className={pick(classes, 'percent')}>{`${share.percent}%`}</Text>
+      <Text size="md" tone="quiet" className={pick(classes, 'percent')}>{`${share.percent}%`}</Text>
       {cents === undefined ? null : (
-        <Text size="sm" kind="strong" className={pick(classes, 'amount')}>
+        <Text size="md" kind="strong" className={pick(classes, 'amount')}>
           <Cents cents={cents} />
         </Text>
       )}
