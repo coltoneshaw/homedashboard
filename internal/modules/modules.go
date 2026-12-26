@@ -398,7 +398,10 @@ func New(deps home.Deps) *Registry {
 			ID: "fitness", Name: "Fitness", About: "Each parent's training week and whether they are on pace.",
 			// Open: each parent's training is a thing of its own, closed by default,
 			// so a reader not shown it gets the page and the quiet tile only.
-			Pages:    []Page{{Path: "/fitness"}},
+			Pages: []Page{
+				{Path: "/fitness"},
+				{Path: "/fitness/lift", Key: "lift", Name: "Lift", Under: "/fitness", Closed: true},
+			},
 			Services: []any{fitness.New(deps.For("fitness"))},
 			Widgets:  open("fitness.done", "fitness.week", "fitness.log", "fitness.people", "fitness.lifts", "fitness.next", "fitness.lift"),
 			// The unit every weight on a fitness screen is written in.
