@@ -23689,7 +23689,8 @@
         ],
         "x-event": "module.settings.updated",
         "x-topics": [
-          "modules"
+          "modules",
+          "push"
         ]
       }
     },
