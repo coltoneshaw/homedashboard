@@ -1,8 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { qk } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { PhoneQuietHours, PushPhones, PushType, Settings } from '@/lib/wire';
+import type { PhoneQuietHours, PushType, Settings } from '@/lib/wire';
 import { moduleSettingsQuery } from '@/shared/board';
 
 /**
@@ -28,7 +27,6 @@ export function useSaveQuietHours() {
 
 interface TypeSwitch {
   type: PushType;
-  isOn: boolean;
   settings: Record<string, unknown>;
 }
 
@@ -42,19 +40,10 @@ stored ones are read fresh and sent back with only this switch changed.
 */
 export function useSwitchPhoneType() {
   const client = useQueryClient();
-  const change = useChange(
-    'PUT /modules/{id}/settings',
-    ({ type, settings }: TypeSwitch) => ({ path: { id: type.module }, body: { settings } }),
-    {
-      meanwhile: {
-        key: qk.push.list(),
-        apply: (held: PushPhones, { type, isOn }: TypeSwitch) => ({
-          ...held,
-          types: held.types.map((one) => (one.type === type.type ? { ...one, phone: isOn } : one)),
-        }),
-      },
-    },
-  );
+  const change = useChange('PUT /modules/{id}/settings', ({ type, settings }: TypeSwitch) => ({
+    path: { id: type.module },
+    body: { settings },
+  }));
   const [readError, setReadError] = useState<Error | null>(null);
   const turn = async (type: PushType, isOn: boolean) => {
     setReadError(null);
@@ -69,7 +58,6 @@ export function useSwitchPhoneType() {
     const phone = isRecord(settings['phone']) ? settings['phone'] : {};
     change.mutate({
       type,
-      isOn,
       settings: { ...settings, phone: { ...phone, [type.type]: isOn } },
     });
   };
