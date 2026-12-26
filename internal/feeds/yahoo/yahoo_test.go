@@ -29,13 +29,19 @@ func (f *fake) asked() []string {
 
 func serve(t *testing.T, f *fake, answer func(sym string, w http.ResponseWriter)) *yahoo.Provider {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.paths = append(f.paths, r.URL.EscapedPath())
 		f.query = append(f.query, r.URL.RawQuery)
 		f.mu.Unlock()
 		answer(strings.TrimPrefix(r.URL.EscapedPath(), "/chart/"), w)
 	}))
+	// Every server's Close empties the shared http.DefaultTransport pool,
+	// another test's too. An answer with no body (the bare 404) goes to that
+	// pool before its caller has it, and is lost if the pool is emptied then.
+	// A connection that is not kept never goes there.
+	srv.Config.SetKeepAlivesEnabled(false)
+	srv.Start()
 	t.Cleanup(srv.Close)
 	return yahoo.NewAt(srv.URL + "/chart/")
 }
