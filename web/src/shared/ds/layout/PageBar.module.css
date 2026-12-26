@@ -29,8 +29,8 @@ to a second line that is never shown, and the title keeps the whole line.
 }
 
 /*
-The title bar. On a phone anything beside the title drops under it, each
-part on its own line: switcher, then the period, then the buttons.
+The title bar. On a phone the controls drop under the title, side by side
+while they fit. The face and the way back stay on the title's line.
 */
 .controls {
   display: flex;
@@ -46,7 +46,7 @@ part on its own line: switcher, then the period, then the buttons.
   }
 
   .controls {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   }
 }
