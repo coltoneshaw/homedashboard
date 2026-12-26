@@ -25250,7 +25250,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. A notice for parents is in the list for a parent and nobody else; a notice for named people is in it for them and for a parent. A notice from a module none of whose pages the reader may open is not in it. Urgent first.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. A notice for parents is in the list for a parent and nobody else; a notice for named people is in it for them and for a parent. A notice from a module none of whose pages the reader may open is not in it. Urgent first. A wall while the household is away is sent only the urgent ones for everyone, and of each only `id`, `level`, `title`, `kind` and `createdAt`.",
         "operationId": "list-notices",
         "responses": {
           "200": {
@@ -25347,7 +25347,7 @@
     },
     "/notices/{id}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice a reader may not read is not found, the same as an id that is not there.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice a reader may not read is not found, the same as an id that is not there. At a wall while the household is away that is every notice but an urgent one for everyone, whoever is signed in.",
         "operationId": "clear-notice",
         "parameters": [
           {
@@ -26722,7 +26722,7 @@
     },
     "/session": {
       "get": {
-        "description": "Open to anyone.\n\nAlso renews the device cookie, so an enrolled screen that is opened now and then stays enrolled.",
+        "description": "Open to anyone.\n\nAlso renews the device cookie, so an enrolled screen that is opened now and then stays enrolled. A wall while the household is away is sent only `authenticated`, `kind`, `deviceId`, `deviceKind`, `isLocked`, `canAdmin`, `away`, `serverTime`, `timezone`, `idleSeconds`, `pinIdleSeconds`, `layoutMode`, `colorScheme` and `version`.",
         "operationId": "get-session",
         "parameters": [
           {

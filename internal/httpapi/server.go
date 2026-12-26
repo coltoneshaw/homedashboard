@@ -88,6 +88,8 @@ type Server struct {
 	auth *auth.Service
 	// api is set by Handler; tests walk its OpenAPI document.
 	api huma.API
+	// mux is what Handler registered everything on, for the tests.
+	mux *routeMux
 	// tests limits POST /integrations/{key}/test.
 	tests testLimit
 	// ui overrides the embedded bundle.
@@ -138,7 +140,7 @@ func New(d Deps) *Server {
 
 // newAPI builds the typed API on a mux: the document's settings, then who
 // may call (authenticate), then whether the module is on (moduleGate).
-func (s *Server) newAPI(mux *http.ServeMux) huma.API {
+func (s *Server) newAPI(mux humago.Mux) huma.API {
 	cfg := huma.DefaultConfig("homedashboard", s.version)
 	cfg.Servers = []*huma.Server{{URL: APIPrefix}}
 	// No $schema field injected into every response body: it would appear in
@@ -148,6 +150,7 @@ func (s *Server) newAPI(mux *http.ServeMux) huma.API {
 	// content security policy refuses. The OpenAPI document itself is still
 	// served, at /api/v1/openapi.json.
 	cfg.DocsPath = ""
+	cfg.Transformers = append(cfg.Transformers, cutForAway)
 	cfg.Components.SecuritySchemes = kit.SecuritySchemes()
 	api := humago.NewWithPrefix(mux, APIPrefix, cfg)
 	api.UseMiddleware(noStore)
@@ -160,7 +163,8 @@ func (s *Server) newAPI(mux *http.ServeMux) huma.API {
 
 // Handler returns the complete HTTP handler.
 func (s *Server) Handler() http.Handler {
-	mux := http.NewServeMux()
+	mux := &routeMux{ServeMux: http.NewServeMux()}
+	s.mux = mux
 
 	api := s.newAPI(mux)
 	registerAreas(api, s.areas())
@@ -174,11 +178,15 @@ func (s *Server) Handler() http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 
-	mux.HandleFunc("GET /", s.handleUI)
+	// Every method, so a path nothing registered and a method nothing
+	// registered are one answer.
+	mux.HandleFunc(APIPrefix, nothingHere)
+	mux.HandleFunc(APIPrefix+"/", nothingHere)
+	mux.HandleFunc("/", s.handleUI)
 
 	// The parent PIN header is off the request before the request logger
 	// or anything inside it sees the request.
-	return takeParentPIN(s.logRequests(securityHeaders(openStreams(recordRoute(mux)))))
+	return takeParentPIN(s.logRequests(securityHeaders(s.awayGate(openStreams(recordRoute(mux))))))
 }
 
 // securityHeaders sets the headers every response should carry.
@@ -314,7 +322,7 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			}
 		}
 
-		id, err := s.auth.Resolve(ctx.Context(), auth.Request{
+		asked := auth.Request{
 			Authorization: ctx.Header("Authorization"),
 			RemoteAddr:    ctx.RemoteAddr(),
 			Header:        ctx.Header,
@@ -323,7 +331,13 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			// A request with a PIN touches no session: a wrong guess must
 			// not keep a kid's own session alive past its idle time.
 			Active: !carried && (write || ctx.Header("X-HD-Active") == "1"),
-		})
+		}
+		if kit.AwayWall(ctx.Context()) && !awayKeepsWho(ctx.Operation()) {
+			// The bare screen: no PIN session, no token and nobody the
+			// household sign-in names.
+			asked = auth.Request{DeviceToken: asked.DeviceToken}
+		}
+		id, err := s.auth.Resolve(ctx.Context(), asked)
 		if errors.Is(err, auth.ErrBadToken) {
 			_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "That token is not valid.")
 			return
@@ -641,9 +655,22 @@ func (r *statusRecorder) route() string {
 	return matched
 }
 
+// routeMux is the mux with the patterns it was given, which net/http does not
+// tell: a test reads them to hold what is served outside the API.
+type routeMux struct {
+	*http.ServeMux
+	patterns []string
+}
+
+// HandleFunc registers a handler and keeps its pattern.
+func (m *routeMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
+	m.patterns = append(m.patterns, pattern)
+	m.ServeMux.HandleFunc(pattern, handler)
+}
+
 // recordRoute is what the mux is wrapped in: the mux sets the pattern on the
 // request it is handed, which only the handler outside it can read back.
-func recordRoute(mux *http.ServeMux) http.Handler {
+func recordRoute(mux http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mux.ServeHTTP(w, r)
 		if rec, ok := w.(*statusRecorder); ok {

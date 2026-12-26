@@ -41,7 +41,7 @@ func (s *Server) getAway(ctx context.Context, _ *struct{}) (*awayOutput, error) 
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &awayOutput{Body: toWireAway(auth.IdentityFrom(ctx), away)}, nil
+	return &awayOutput{Body: toWireAway(ctx, away)}, nil
 }
 
 func (s *Server) putAway(ctx context.Context, in *awayInput) (*awayOutput, error) {
@@ -66,14 +66,15 @@ func (s *Server) putAway(ctx context.Context, in *awayInput) (*awayOutput, error
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &awayOutput{Body: toWireAway(id, away)}, nil
+	return &awayOutput{Body: toWireAway(ctx, away)}, nil
 }
 
 // toWireAway is away mode as this reader may know it: a wall learns only that
 // it is on, whoever is signed in there, and only a parent learns who did it.
-func toWireAway(id auth.Identity, a store.Away) wire.Away {
+func toWireAway(ctx context.Context, a store.Away) wire.Away {
+	id := auth.IdentityFrom(ctx)
 	out := wire.Away{Away: a.On()}
-	if id.Device != nil && id.Device.Kind == "wall" {
+	if kit.AwayWall(ctx) || (id.Device != nil && id.Device.Kind == wallKind) {
 		return out
 	}
 	out.Since = a.Since

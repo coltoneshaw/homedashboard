@@ -22,6 +22,9 @@ type NoticeReader struct {
 	// (home.NoticeReaderFor works them out). A notice of theirs is hidden from
 	// the reader, whatever its audience. A parent has none.
 	Hidden []string
+	// OnlyUrgentForEveryone leaves the reader the urgent notices for
+	// everyone and no other: a wall while the household is away.
+	OnlyUrgentForEveryone bool
 }
 
 // ParentReader reads every notice: for the server's own jobs and for a
@@ -44,9 +47,12 @@ func (r NoticeReader) SeesAudience(audience string, people []int64) bool {
 	}
 }
 
-// Sees says whether the reader may see a notice: its audience, and the module
-// it is from.
+// Sees says whether the reader may see a notice: its audience, the module it
+// is from, and at an away wall how urgent it is.
 func (r NoticeReader) Sees(n *Notice) bool {
+	if r.OnlyUrgentForEveryone && (n.Level != "urgent" || n.Audience != AudienceEveryone) {
+		return false
+	}
 	module, _, _ := strings.Cut(n.Type, ".")
 	return r.SeesAudience(n.Audience, n.People) && (r.Parent || !slices.Contains(r.Hidden, module))
 }

@@ -40,14 +40,13 @@ func (s *Server) uiFS() fs.FS {
 }
 
 // handleUI serves a static file when one exists at the path, and otherwise the
-// SPA shell, so a deep link or a refresh on a client route is not a 404. An
-// unmatched path under APIPrefix gets a JSON 404 instead: a client expecting
-// JSON must not be handed HTML.
+// SPA shell, so a deep link or a refresh on a client route is not a 404. A
+// path under APIPrefix never reaches it: nothingHere answers what nothing else
+// does there, so a client expecting JSON is not handed HTML.
 func (s *Server) handleUI(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == APIPrefix || strings.HasPrefix(r.URL.Path, APIPrefix+"/") {
-		w.Header().Set("Content-Type", "application/problem+json")
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte(`{"title":"Not Found","status":404,"detail":"no such endpoint"}`))
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 		return
 	}
 

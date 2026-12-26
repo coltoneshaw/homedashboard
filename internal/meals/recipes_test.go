@@ -371,7 +371,7 @@ func TestNothingWritesARecipeThroughTheAPI(t *testing.T) {
 		{http.MethodPost, recipesPath}, {http.MethodPut, recipePath(id)}, {http.MethodDelete, recipePath(id)},
 	} {
 		t.Run(tt.method, func(t *testing.T) {
-			apitest.WantStatus(t, apitest.Do(t, parent, tt.method, tt.path, map[string]any{"title": "x"}), http.StatusMethodNotAllowed)
+			apitest.WantStatus(t, apitest.Do(t, parent, tt.method, tt.path, map[string]any{"title": "x"}), http.StatusNotFound)
 		})
 	}
 	if n := count(t, env, "meal_recipes"); n != 1 {

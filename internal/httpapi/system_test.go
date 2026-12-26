@@ -391,7 +391,7 @@ func TestTheRequestLineHasRouteBytesAndPage(t *testing.T) {
 		{"a route with a parameter", "/api/v1/boards/goals", "", "/api/v1/boards/{key}", "", true},
 		{"a plain route and its page", "/api/v1/people", "http://wall.test/chores?token=secret#frag", "/api/v1/people", "/chores", true},
 		{"a query is not in the line", "/api/v1/people?key=sekrit", "", "/api/v1/people", "", true},
-		{"a path the page catch-all took", "/api/v1/nothing/here/at-all", "", "/", "", false},
+		{"a path nothing in the API took", "/api/v1/nothing/here/at-all", "", "/api/v1/", "", true},
 		{"a hostile referer", "/api/v1/people", "http://user:pw@evil.test/a%0Ab%0D%00c\u202ed?x=1", "/api/v1/people", "/abcd", true},
 		{"a long referer", "/api/v1/people", "http://wall.test/" + strings.Repeat("a", 500), "/api/v1/people", "/" + strings.Repeat("a", 119), true},
 		{"a referer that is not a URL", "/api/v1/people", "%zz", "/api/v1/people", "", true},
