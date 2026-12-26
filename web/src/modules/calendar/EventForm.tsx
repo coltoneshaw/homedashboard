@@ -155,7 +155,10 @@ const why: Record<
       hint: 'Connect again and check the box that lets it change events.',
     },
   },
-  readOnlyCalendar: { sentence: 'Google lets the wall read these calendars only.' },
+  readOnlyCalendar: {
+    sentence: 'Google lets the wall read these calendars only.',
+    mend: { to: '/admin/calendar', label: 'Admin, Calendar' },
+  },
   notShown: {
     sentence: 'These calendars are hidden on the wall.',
     mend: { to: '/admin/calendar', label: 'Admin, Calendar' },
