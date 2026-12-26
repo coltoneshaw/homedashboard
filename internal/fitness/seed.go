@@ -47,16 +47,27 @@ type sampleNamed struct {
 	regular string
 }
 
-// samplePerson is one parent's plan and what they did, the week before last,
-// last week and this week up to today.
+// weeks is how many weeks of training the seed writes, this one the last.
+const weeks = 6
+
+// samplePerson is one parent's plan and what they did in each of the last
+// six weeks, oldest first, this week up to today.
 type samplePerson struct {
 	name     string
 	plan     []planDay
 	regulars []sampleRegular
 	named    []sampleNamed
-	runs     [3][]sampleRun
-	lifts    [3][]sampleLift
-	others   [3][]sampleOther
+	runs     [weeks][]sampleRun
+	lifts    [weeks][]sampleLift
+	others   [weeks][]sampleOther
+}
+
+// warm is a lift's warmup sets ahead of its working sets.
+func warm(sets []set, warmups ...set) []set {
+	for i := range warmups {
+		warmups[i].Warmup = true
+	}
+	return append(warmups, sets...)
 }
 
 func fives(weight int) []set {
@@ -65,7 +76,10 @@ func fives(weight int) []set {
 
 var samplePeople = []samplePerson{{
 	name: "Alex",
-	others: [3][]sampleOther{
+	others: [weeks][]sampleOther{
+		{{weekday: 7, minutes: 60, name: "Hike"}},
+		nil,
+		{{weekday: 5, minutes: 45, name: "Yoga"}},
 		{{weekday: 4, minutes: 40, name: "Swim", note: "Pool closed early", counts: true}},
 		{{weekday: 5, minutes: 45, name: "Yoga"}},
 		nil,
@@ -85,15 +99,21 @@ var samplePeople = []samplePerson{{
 		}},
 	},
 	named: []sampleNamed{{2, kindRun, "Easy run"}, {4, kindRun, "Easy run"}, {6, kindRun, "Long run"}, {1, kindLift, "Workout A"}, {3, kindLift, "Workout B"}},
-	runs: [3][]sampleRun{
+	runs: [weeks][]sampleRun{
+		{{2, 300, 562, ""}, {4, 300, 566, ""}, {6, 450, 579, ""}},
+		{{2, 305, 557, ""}, {4, 300, 560, ""}, {6, 500, 574, "Hills at the end."}},
+		{{2, 300, 551, ""}, {6, 550, 568, ""}},
 		{{2, 310, 545, ""}, {4, 301, 552, ""}, {6, 500, 561, ""}},
 		{{2, 315, 538, ""}, {4, 300, 547, ""}, {6, 620, 556, "Long one. Felt easy the whole way."}},
 		{{2, 320, 534, ""}, {4, 304, 543, ""}},
 	},
-	lifts: [3][]sampleLift{
+	lifts: [weeks][]sampleLift{
+		{{1, "Workout A", []lift{{"Squat", fives(1950)}, {"Bench press", fives(1400)}}}, {3, "Workout B", []lift{{"Squat", fives(2000)}, {"Deadlift", []set{{Reps: 5, Tenths: 2650}}}}}},
+		{{1, "Workout A", []lift{{"Squat", fives(2050)}, {"Bench press", fives(1450)}}}, {3, "Workout B", []lift{{"Squat", fives(2100)}, {"Deadlift", []set{{Reps: 5, Tenths: 2750}}}}}},
+		{{1, "Workout A", []lift{{"Squat", fives(2150)}, {"Bench press", fives(1500)}, {"Plank", []set{{Seconds: 40}, {Seconds: 40}, {Seconds: 35}}}}}, {3, "Workout B", []lift{{"Squat", fives(2200)}, {"Deadlift", []set{{Reps: 5, Tenths: 2850}}}}}},
 		{{1, "Workout A", []lift{{"Squat", fives(2250)}, {"Bench press", fives(1550)}}}, {3, "Workout B", []lift{{"Squat", fives(2300)}, {"Deadlift", []set{{Reps: 5, Tenths: 2950}}}}}},
 		{{1, "Workout A", []lift{{"Squat", fives(2350)}, {"Bench press", fives(1600)}, {"Plank", []set{{Seconds: 45}, {Seconds: 45}, {Seconds: 40}}}}}, {3, "Workout B", []lift{{"Squat", fives(2400)}, {"Deadlift", []set{{Reps: 5, Tenths: 3050}}}}}},
-		{{1, "Workout A", []lift{{"Squat", fives(2450)}, {"Bench press", fives(1650)}}}},
+		{{1, "Workout A", []lift{{"Squat", warm(fives(2450), set{Reps: 5, Tenths: 450}, set{Reps: 5, Tenths: 950}, set{Reps: 3, Tenths: 1450})}, {"Bench press", warm(fives(1650), set{Reps: 5, Tenths: 450}, set{Reps: 3, Tenths: 950})}}}},
 	},
 }, {
 	name: "Jo",
@@ -108,19 +128,25 @@ var samplePeople = []samplePerson{{
 		{name: "Lower", kind: kindLift, lifts: []regularLift{{Exercise: "Squat", Sets: 5, Reps: 5, Tenths: 1700, StepTenths: 50, Equipment: equipmentBarbell}}},
 	},
 	named: []sampleNamed{{1, kindRun, "Lunch run"}, {4, kindRun, "Short run"}, {2, kindLift, "Upper"}, {5, kindLift, "Lower"}},
-	runs: [3][]sampleRun{
+	runs: [weeks][]sampleRun{
+		{{1, 350, 584, ""}, {4, 250, 590, ""}},
+		{{1, 375, 578, ""}},
+		{{1, 400, 571, ""}, {4, 250, 581, "Windy."}},
 		{{1, 400, 566, ""}, {4, 250, 574, ""}},
 		{{1, 410, 562, ""}},
 		{{1, 400, 558, ""}},
 	},
-	lifts: [3][]sampleLift{
+	lifts: [weeks][]sampleLift{
+		{{2, "Upper", []lift{{"Overhead press", fives(700)}, {"Row", fives(950)}}}, {5, "Lower", []lift{{"Squat", fives(1500)}}}},
+		{{2, "Upper", []lift{{"Overhead press", fives(700)}, {"Row", fives(1000)}}}, {5, "Lower", []lift{{"Squat", fives(1550)}}}},
+		{{2, "Upper", []lift{{"Overhead press", fives(725)}, {"Row", fives(1050)}}}, {5, "Lower", []lift{{"Squat", warm(fives(1600), set{Reps: 5, Tenths: 450}, set{Reps: 3, Tenths: 950})}}}},
 		{{2, "Upper", []lift{{"Overhead press", fives(750)}, {"Row", fives(1100)}}}, {5, "Lower", []lift{{"Squat", fives(1650)}}}},
 		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1150)}}}, {5, "Lower", []lift{{"Squat", fives(1700)}}}, {6, "Arms", []lift{{"Curl", []set{{Reps: 10, Tenths: 300}, {Reps: 10, Tenths: 300}, {Reps: 8, Tenths: 350}}}}}},
 		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1200)}}}},
 	},
 }}
 
-// Seed writes the two parents' plans and three weeks of training, up to
+// Seed writes the two parents' plans and six weeks of training, up to
 // today, unless something was logged already. The rows are the same as the
 // ones people make: the weeks are cut off at today, so none is in the future.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
@@ -154,7 +180,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			return fmt.Errorf("fitness: seed plan: %w", err)
 		}
 		for i := range p.runs {
-			monday := env.W.AddDays(7 * (i - 2))
+			monday := env.W.AddDays(7 * (i - (weeks - 1)))
 			for _, r := range p.runs[i] {
 				splits, seconds := splitsOf(r)
 				if err := seedWorkout(ctx, env, newWorkout{
