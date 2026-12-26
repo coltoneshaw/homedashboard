@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { qk } from '@/lib/queryKeys';
@@ -26,9 +26,9 @@ function urgent(id: number, title: string): Notice {
   };
 }
 
-async function tapPin(pin: string) {
+async function tapParentPin() {
   const pad = await screen.findByRole('dialog');
-  for (const digit of pin) {
+  for (const digit of '1234') {
     await userEvent.click(within(pad).getByRole('button', { name: digit }));
   }
   await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
@@ -43,9 +43,11 @@ describe('AwayScreen', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(qk.session.all(), awayWall);
     client.setQueryData(['money', 'budget', {}], { left: 120 });
+    client.getMutationCache().build(client, { mutationKey: ['money', 'spend'] });
     renderUi(<AwayScreen />, { client });
     expect(client.getQueryData(['money', 'budget', {}])).toBeUndefined();
     expect(client.getQueryData(qk.session.all())).toEqual(awayWall);
+    expect(client.getMutationCache().getAll()).toHaveLength(0);
   });
 
   it('shows an urgent notice and takes it down with Got it', async () => {
@@ -69,6 +71,47 @@ describe('AwayScreen', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('takes an urgent notice down on a locked wall with a parent PIN', async () => {
+    const sent: (string | null)[] = [];
+    let notices = [urgent(7, 'Water leak in the basement')];
+    stubApi({
+      'GET /session': () => ({ ...awayWall, isLocked: true }),
+      'GET /notices': () => ({ notices }),
+      'DELETE /notices/{id}': ({ headers }) => {
+        sent.push(headers.get('X-Parent-Pin'));
+        if (!headers.has('X-Parent-Pin'))
+          return refuse(423, "This screen is locked. It needs a parent's PIN.");
+        notices = [];
+        return new Response(null, { status: 204 });
+      },
+      'POST /session/pin': () => {
+        sent.push('signed in');
+        return awayWall;
+      },
+    });
+    renderUi(<AwayScreen />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Water leak in the basement' }),
+    );
+    await tapParentPin();
+    await expect.poll(() => sent).toEqual([null, '1234']);
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('never shows a notice fetched before away', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(qk.notices.all(), { notices: [urgent(3, 'Fetched before away')] });
+    stubApi({
+      'GET /session': () => awayWall,
+      'GET /notices': () => ({ notices: [urgent(7, 'Water leak in the basement')] }),
+    });
+    renderUi(<AwayScreen />, { client });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Water leak in the basement');
+    expect(screen.queryByText('Fetched before away')).not.toBeInTheDocument();
+  });
+
   it('asks a parent for the PIN on a touch and sends it with the write', async () => {
     const sent: (string | null)[] = [];
     stubApi({
@@ -87,7 +130,7 @@ describe('AwayScreen', () => {
     // The clock is the page here, so the pad is drawn above it.
     const clock = screen.getByRole('region', { name: 'Idle wall' });
     expect(Number(getComputedStyle(clock).zIndex)).toBe(0);
-    await tapPin('1234');
+    await tapParentPin();
     await expect.poll(() => sent).toEqual([null, '1234']);
   });
 });

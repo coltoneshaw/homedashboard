@@ -6,7 +6,7 @@ the status and the server's own explanation.
 
 import { isActive } from './activity';
 import { isOpenWhileLeaving, whenNotLeaving } from './leaving';
-import { throughLock } from './lock';
+import { hasLockPad, throughLock } from './lock';
 import { throughParent } from './parentPin';
 import type { BytesRoute, JsonRoute, Routes } from './routes';
 import { noteAnswer } from './sameAnswer';
@@ -290,7 +290,10 @@ async function send(
   };
   const attempt = () => request();
   let response = await attempt();
-  if (willAsk && response.status === LOCKED) {
+  if (willAsk && response.status === LOCKED && !hasLockPad() && canCarryParentPin(method, path)) {
+    // A locked away wall has no lock pad: the parent's pad sends the PIN with this one write.
+    response = await asParent(request, response);
+  } else if (willAsk && response.status === LOCKED) {
     // Kid lock: ask for a parent's PIN and make the change again with it.
     const again = await throughLock(attempt);
     if (again.isOpen) response = again.value;

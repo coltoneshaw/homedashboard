@@ -1,7 +1,7 @@
 import { Group, Stack } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { qk } from '@/lib/queryKeys';
 import { Button, everyday, Icon, Panel, pick, ThemedMantine, Title } from '@/shared/ds';
 import classes from '../AlertHost.module.css';
@@ -21,11 +21,16 @@ that one write. Signing in is closed while away.
 export function AwayScreen() {
   const client = useQueryClient();
   const awayChange = useSetAway();
+  const [isEmptied, setEmptied] = useState(false);
   useEffect(() => {
-    // Only who the screen is, and the notices (asked again, now only the urgent ones), stay.
+    // Only who the screen is stays. The notices are emptied and asked again: now only the urgent ones.
     const kept = new Set([qk.session.all(), qk.notices.all()].map((key) => JSON.stringify(key)));
     client.removeQueries({ predicate: (query) => !kept.has(JSON.stringify(query.queryKey)) });
-    void client.refetchQueries({ queryKey: qk.notices.all(), exact: true });
+    client.getMutationCache().clear();
+    // The band is drawn only once they are gone, so a notice fetched before away is never shown.
+    void client.resetQueries({ queryKey: qk.notices.all(), exact: true }).finally(() => {
+      setEmptied(true);
+    });
   }, [client]);
   return (
     <ThemedMantine surface={everyday}>
@@ -39,7 +44,7 @@ export function AwayScreen() {
         }}
         onConnect={() => undefined}
       />
-      <UrgentBand />
+      {isEmptied && <UrgentBand />}
       <ParentPinHost />
     </ThemedMantine>
   );
