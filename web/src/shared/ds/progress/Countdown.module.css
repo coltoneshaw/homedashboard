@@ -3,7 +3,8 @@ Inside a filling GoalDrawing the number grows with its tile. Its line is as
 tall as its digits draw, so a number at the foot of a tile is never cut.
 */
 .count {
-  font-size: var(--drawing-number, var(--mantine-h1-font-size));
+  /* Room is left under it for two lines of words. */
+  font-size: min(var(--drawing-number, var(--mantine-h1-font-size)), 45cqh);
   line-height: 1.25;
 }
 

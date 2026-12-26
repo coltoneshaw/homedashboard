@@ -8,9 +8,11 @@ and each drawing reads these to grow or shrink with it.
   /* From the width, so every tile of a size has the same number whatever else is on it. */
   /* Never taller than the room: a short tile draws a smaller number, not a cut one. */
   --drawing-number: min(
-    clamp(var(--mantine-h3-font-size), 14cqw, calc(var(--mantine-h1-font-size) * 3)),
+    clamp(var(--mantine-h3-font-size), 20cqw, calc(var(--mantine-h1-font-size) * 4)),
     75cqh
   );
+  /* The words beside a number step up with it, never below the body's size. */
+  --drawing-words: max(var(--mantine-font-size-lg), calc(var(--drawing-number) * 0.32));
 
   flex: 1;
   min-height: var(--mantine-spacing-xl);
@@ -18,6 +20,17 @@ and each drawing reads these to grow or shrink with it.
   flex-direction: column;
   justify-content: center;
   container-type: size;
+
+  /* What a drawing says about its number: `data-grows="words"`, or "detail" for what goes under them. */
+  & [data-grows='words'] {
+    font-size: var(--drawing-words);
+    line-height: 1.15;
+  }
+
+  & [data-grows='detail'] {
+    font-size: max(var(--mantine-font-size-lg), calc(var(--drawing-words) * 0.8));
+    line-height: 1.2;
+  }
 
   /* A phone stacks tiles in one column and gives a drawing no height of its own: keep it readable. */
   @media (max-width: $mantine-breakpoint-sm) {

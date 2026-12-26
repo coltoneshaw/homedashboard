@@ -20,17 +20,22 @@ interface CountdownProperties {
 }
 
 /**
-A big number to look forward to, for "look forward" goals.
+A big number to look forward to, for "look forward" goals. In a narrow
+tile the words go under the number, on two lines at most.
 */
 export function Countdown({ count, unit, until }: CountdownProperties) {
   return (
-    <Group gap="md" align="center" wrap="nowrap">
+    <Group gap="md" style={{ rowGap: 0 }} align="center" wrap="wrap">
       <Title order={1} isHeading={false} className={pick(classes, 'count')}>
         {count}
       </Title>
       <Stack gap={0}>
-        <Title order={3}>{unit}</Title>
-        <Text tone="quiet">{until}</Text>
+        <Title order={3} data-grows="words">
+          {unit}
+        </Title>
+        <Text tone="quiet" lineClamp={2} data-grows="detail">
+          {until}
+        </Text>
       </Stack>
     </Group>
   );

@@ -1,7 +1,22 @@
 import { Stack } from '@mantine/core';
-import { useFollowed, useNow, WidgetTile } from '@/shared/board';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { OffBoard, useFollowed, useNow, WidgetTile } from '@/shared/board';
 import type { MetricReading, WidgetProperties } from '@/shared/board';
-import { Badge, BigNumber, Countdown, Notice, Ring, Text, tileSpan, Title } from '@/shared/ds';
+import {
+  Badge,
+  BigNumber,
+  Countdown,
+  Dialog,
+  Filling,
+  FitList,
+  Notice,
+  Ring,
+  Text,
+  tileSpan,
+  Title,
+} from '@/shared/ds';
+import type { TileSize } from '@/shared/ds';
 import { daysBetween, isDay, longDay } from '@/lib/dates';
 
 /**
@@ -13,29 +28,73 @@ export interface NoteSettings {
   look: 'normal' | 'lead' | 'quiet';
 }
 
-// How many lines of a note fit in a tile one row tall; each row more fits as many again.
-const LINES_A_ROW = 3;
+/**
+From two rows up a drawing grows with its tile; one row keeps it at its own size.
+*/
+function Grow({ size, children }: { size: TileSize; children: ReactNode }) {
+  return tileSpan(size).rows > 1 ? <Filling>{children}</Filling> : children;
+}
 
 /**
-A note: a title and whatever a parent wrote under it.
+A note: a title and whatever a parent wrote under it. Lines the tile has no
+room for end in "+N more", and a tap opens the whole note.
 */
 export function NoteTile({ settings, size }: WidgetProperties<NoteSettings>) {
+  const [isOpen, setIsOpen] = useState(false);
   const lines = settings.words.split('\n').filter((line) => line.trim() !== '');
+  const rows = lines.map((line, index) => ({ key: String(index), line }));
   return (
-    <WidgetTile label={settings.title} emphasis={settings.look}>
-      {lines.length === 0 ? (
-        <Notice kind="empty" title="Nothing written yet" detail="Arrange this page to write it" />
-      ) : (
-        <Stack gap="xs">
-          {lines.slice(0, tileSpan(size).rows * LINES_A_ROW).map((line, index) => (
-            // A note's lines have no ids, and never reorder while it is shown.
-            <Text key={index} size="lg" lineClamp={2}>
-              {line}
-            </Text>
-          ))}
-        </Stack>
-      )}
-    </WidgetTile>
+    <>
+      <WidgetTile
+        label={settings.title}
+        emphasis={settings.look}
+        {...(lines.length > 0 && {
+          onOpen: () => {
+            setIsOpen(true);
+          },
+        })}
+      >
+        {lines.length === 0 ? (
+          <Notice kind="empty" title="Nothing written yet" detail="Arrange this page to write it" />
+        ) : (
+          <Grow size={size}>
+            <FitList
+              label={settings.title}
+              noun="lines"
+              singular="line"
+              items={rows}
+              keyOf={(row) => row.key}
+              onMore={() => {
+                setIsOpen(true);
+              }}
+            >
+              {(row) => (
+                <Text size="lg" lineClamp={2} data-grows="detail">
+                  {row.line}
+                </Text>
+              )}
+            </FitList>
+          </Grow>
+        )}
+      </WidgetTile>
+      <OffBoard>
+        <Dialog
+          opened={isOpen}
+          onClose={() => {
+            setIsOpen(false);
+          }}
+          title={settings.title}
+        >
+          <Stack gap="xs">
+            {lines.map((line, index) => (
+              <Text key={index} size="lg">
+                {line}
+              </Text>
+            ))}
+          </Stack>
+        </Dialog>
+      </OffBoard>
+    </>
   );
 }
 
@@ -50,7 +109,7 @@ export interface CountdownSettings {
 /**
 How many sleeps until a day a parent picked.
 */
-export function CountdownTile({ settings }: WidgetProperties<CountdownSettings>) {
+export function CountdownTile({ settings, size }: WidgetProperties<CountdownSettings>) {
   const { today } = useNow();
   if (!isDay(settings.day)) {
     return (
@@ -67,11 +126,13 @@ export function CountdownTile({ settings }: WidgetProperties<CountdownSettings>)
   return (
     <WidgetTile label="Countdown" hint={longDay(settings.day)}>
       {left > 0 ? (
-        <Countdown
-          count={left}
-          unit={left === 1 ? 'sleep' : 'sleeps'}
-          until={`until ${settings.title}`}
-        />
+        <Grow size={size}>
+          <Countdown
+            count={left}
+            unit={left === 1 ? 'sleep' : 'sleeps'}
+            until={`until ${settings.title}`}
+          />
+        </Grow>
       ) : (
         <Stack gap={0}>
           <Title order={2}>{left === 0 ? 'Today' : 'Done'}</Title>
@@ -113,7 +174,7 @@ export interface NumberSettings {
 A number to read from across the room. Linked, it shows that number, how
 it is going, and where it comes from.
 */
-export function NumberTile({ settings }: WidgetProperties<NumberSettings>) {
+export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>) {
   const followed = useFollowed(settings.follow);
   const title = settings.title.trim();
   const metric = followed.state === 'ready' ? followed.metric : undefined;
@@ -122,9 +183,17 @@ export function NumberTile({ settings }: WidgetProperties<NumberSettings>) {
       label={title || (metric?.name ?? 'Number')}
       {...(metric && { hint: metric.group, ...statusOf(metric.reading) })}
       followed={followed}
-      ifUnlinked={<BigNumber big={String(settings.value)} small={settings.caption} />}
+      ifUnlinked={
+        <Grow size={size}>
+          <BigNumber big={String(settings.value)} small={settings.caption} />
+        </Grow>
+      }
     >
-      {({ reading }) => <BigNumber big={reading.big} small={reading.small} />}
+      {({ reading }) => (
+        <Grow size={size}>
+          <BigNumber big={reading.big} small={reading.small} />
+        </Grow>
+      )}
     </WidgetTile>
   );
 }
@@ -150,19 +219,23 @@ export interface ProgressSettings {
 How far along something is, as a ring or as the number itself. Linked, it
 says how that is going and where it comes from.
 */
-export function ProgressTile({ settings }: WidgetProperties<ProgressSettings>) {
+export function ProgressTile({ settings, size }: WidgetProperties<ProgressSettings>) {
   const { done, of, drawing } = settings;
   const followed = useFollowed(settings.follow);
   const metric = followed.state === 'ready' ? followed.metric : undefined;
   const title = settings.title.trim() || (metric?.name ?? 'Progress');
   const draw = (percent: number, standing: string, isLinked: boolean) =>
     drawing === 'ring' ? (
-      <Stack gap="xs">
-        <Ring value={percent} label={title} />
+      <Stack gap="xs" flex={1} mih={0}>
+        <Grow size={size}>
+          <Ring value={percent} label={title} />
+        </Grow>
         {isLinked ? <Text tone="quiet">{standing}</Text> : null}
       </Stack>
     ) : (
-      <BigNumber big={`${percent}%`} small={standing} />
+      <Grow size={size}>
+        <BigNumber big={`${percent}%`} small={standing} />
+      </Grow>
     );
   const handStanding = `${done} of ${of}`;
   const hint = metric?.group ?? (followed.state === 'unlinked' ? handStanding : '');

@@ -47,7 +47,9 @@ export function BigNumber({ big, small, stacked }: BigNumberProperties) {
       </Title>
       {small === '' ? null : (
         <Stack gap={0}>
-          <Text kind="strong">{small}</Text>
+          <Text kind="strong" data-grows="words">
+            {small}
+          </Text>
         </Stack>
       )}
     </Group>

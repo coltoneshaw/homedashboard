@@ -1,19 +1,17 @@
-import { Box } from '@mantine/core';
 import { formatQuantity } from '@/lib/quantity';
 import type { Goal, GoalStep, GoalTrack } from '@/lib/wire';
 import {
   BigNumber,
   Countdown,
+  Filling,
   Ladder,
   MarkRow,
   PaceBar,
-  pick,
   Ring,
   Segments,
   Trend,
 } from '@/shared/ds';
 import type { TrendPoint } from '@/shared/ds';
-import classes from './GoalDrawing.module.css';
 import { GroupList } from './GroupList';
 import { StepLines } from './StepLines';
 
@@ -87,7 +85,7 @@ same way everywhere. Money is only ever drawn as how far, never an amount.
 */
 export function GoalDrawing({ isFilling = false, ...properties }: GoalDrawingProperties) {
   const drawing = <Drawn {...properties} />;
-  return isFilling ? <Box className={pick(classes, 'fill')}>{drawing}</Box> : drawing;
+  return isFilling ? <Filling>{drawing}</Filling> : drawing;
 }
 
 function Drawn({
