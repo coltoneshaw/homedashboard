@@ -41,6 +41,10 @@ An area's types are its own. A handler turns store types into wire types; a stor
 
 There is almost no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant: a date or note left out is cleared. The two exceptions are `PATCH /goals/{id}` and `PATCH /tasks/{id}`, which change only the fields they send.
 
+### Framing
+
+Every response carries `X-Frame-Options: DENY` and `frame-ancestors 'none'`: no page, ours included, may put the wall in a frame. The one exception is the theme preview. A request whose cleaned path starts with `/preview/` answers the app's page with `SAMEORIGIN` and `frame-ancestors 'self'`, so the wall may frame it and another origin still may not. Anything a frame reads from that address (`?trial=`, `?scheme=`) is read by the browser only; the server ignores it. Do not serve anything else under `/preview/`.
+
 ## 3. Who may call
 
 Each operation names one capability:

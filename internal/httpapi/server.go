@@ -20,6 +20,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -46,9 +47,13 @@ const APIPrefix = "/api/v1"
 
 // contentSecurityPolicy lets the page load only what the binary serves.
 // Inline styles are allowed because Mantine and the wall's theme set them;
-// data: images are the QR codes.
+// data: images are the QR codes. What may frame the page is added to it.
 const contentSecurityPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-	"font-src 'self'; connect-src 'self'; frame-ancestors 'none'"
+	"font-src 'self'; connect-src 'self'; frame-ancestors "
+
+// previewPrefix is where the theme editor's frames are: the one address the
+// wall may frame, and nothing else may.
+const previewPrefix = "/preview/"
 
 // Deps is everything the HTTP layer is built from.
 type Deps struct {
@@ -181,9 +186,13 @@ func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
+		frame, ancestors := "DENY", "'none'"
+		if strings.HasPrefix(path.Clean(r.URL.Path), previewPrefix) {
+			frame, ancestors = "SAMEORIGIN", "'self'"
+		}
+		h.Set("X-Frame-Options", frame)
 		h.Set("Referrer-Policy", "same-origin")
-		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("Content-Security-Policy", contentSecurityPolicy+ancestors)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -622,14 +631,14 @@ const unmatchedRoute = "unmatched"
 
 // route is the matched pattern without its method: "/api/v1/goals/{id}".
 func (r *statusRecorder) route() string {
-	_, path, found := strings.Cut(r.pattern, " ")
+	_, matched, found := strings.Cut(r.pattern, " ")
 	if !found {
-		path = r.pattern
+		matched = r.pattern
 	}
-	if path == "" {
+	if matched == "" {
 		return unmatchedRoute
 	}
-	return path
+	return matched
 }
 
 // recordRoute is what the mux is wrapped in: the mux sets the pattern on the
