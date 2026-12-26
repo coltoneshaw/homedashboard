@@ -646,7 +646,12 @@ describe('a list of posters fills its room', () => {
   const films = ['Moon Kite', 'Paper Fox', 'Rain Garden', 'Tin Lantern', 'Owl Harbor', 'Salt Road'];
 
   it.each([
-    { name: 'a one-row room: a strip and "+N more" last', height: 300, shown: 2, more: '+4 more' },
+    {
+      name: 'a one-row room: every poster in the strip, stepped down to fit',
+      height: 300,
+      shown: 6,
+      more: null,
+    },
     { name: 'a two-row room: every poster', height: 500, shown: 6, more: null },
     { name: 'a room too short for a poster: the count', height: 24, shown: 0, more: '6 films' },
   ])('$name', ({ height, shown, more }) => {

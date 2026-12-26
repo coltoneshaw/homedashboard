@@ -102,7 +102,7 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
     const fitColumns = Math.ceil(count / rows);
     if (!isAlone && count > 1 && rows * columns < count && fitColumns > columns) {
       const fitHeight = Math.min(tallest, ((width + gap) / fitColumns - gap) * 1.5);
-      if (fitHeight >= least && fitHeight >= tallest * 0.75) {
+      if (fitHeight >= least && fitHeight >= tallest * 0.5) {
         columns = fitColumns;
         posterHeight = fitHeight;
       }

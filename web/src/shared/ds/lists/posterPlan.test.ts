@@ -55,6 +55,13 @@ describe('posters fill their room', () => {
       count: 1,
       want: { rows: 1, columns: 1, posterHeight: 225, shown: 1, hasMore: false },
     },
+    {
+      name: 'seven films on one row, stepped down, rather than a second row of small ones',
+      width: 900,
+      height: 330,
+      count: 7,
+      want: { rows: 1, columns: 7, shown: 7, hasMore: false },
+    },
   ])('$name', ({ width, height, count, want }) => {
     expect(planPosters({ ...room, width, height }, count)).toMatchObject(want);
   });
