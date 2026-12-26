@@ -98,7 +98,7 @@ This is what CI runs and what has to pass before a push. It runs, in order: Go f
 | Task | Command |
 |---|---|
 | List every target | `make help` |
-| Sample data again, from scratch | `make seed SEED_ARGS="--reset"` (add `--theme everyday` to force the plain theme). Restart the dev server after it: the reset rebuilds the schema under the running server |
+| Sample data again, from scratch | `make seed SEED_ARGS="--reset"` (add `--theme everyday` to force the plain theme; make adds `--database` with the dev database's name). Restart the dev server after it: the reset rebuilds the schema under the running server |
 | Add a migration | create `internal/store/migrations/000NN_name.sql` with `-- +goose Up` / `-- +goose Down`, then `make migrate` |
 | Rebuild the dev database | `make db-recreate` (drops and recreates `DEV_DB` only, then migrates) |
 | Change an API shape | edit `internal/wire`, then `make types` and commit `web/src/lib/wire.ts` |
@@ -118,7 +118,7 @@ homedashboard                 serve (the default)
 homedashboard healthcheck     exit 0 when the local server answers /healthz
 homedashboard version         print the build version
 
-homedashboard seed [--reset] [--theme everyday]         fill an empty database with the sample family
+homedashboard seed [--reset --database <name>] [--theme everyday]  fill an empty database with the sample family
 homedashboard device add <name> [--kind wall|browser]   add a screen and print its enroll link
 homedashboard parent add <name> [--pin 1234]            add a parent (asks for the PIN when not given)
 homedashboard pin reset <name> [--pin 1234]             give someone a new PIN and clear their lockouts
@@ -126,7 +126,7 @@ homedashboard pin reset <name> [--pin 1234]             give someone a new PIN a
 homedashboard-migrate up | down | down-to N | status
 ```
 
-The second group talks straight to the database (`DATABASE_URL`) and needs no running server. They exist because the runtime image has no shell, and because an empty database has nobody to sign in as. `seed` refuses a database that already has people unless `--reset`, which rolls every migration down and up first.
+The second group talks straight to the database (`DATABASE_URL`) and needs no running server. They exist because the runtime image has no shell, and because an empty database has nobody to sign in as. `seed` refuses a database that already has people unless `--reset`, which rolls every migration down and up first. A reset names the database it empties: `--database` must equal the connected database's own name, exactly, or it refuses before touching anything and says which database it is on, how many people it holds and the command that would empty it.
 
 ## Configuration
 

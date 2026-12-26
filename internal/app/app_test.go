@@ -22,6 +22,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/leader"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -390,7 +391,22 @@ func TestSeedCommand(t *testing.T) {
 	if _, err := cli(t, a, "", "seed"); err == nil || !strings.Contains(err.Error(), "--reset") {
 		t.Fatalf("a second seed: %v", err)
 	}
-	if _, err := cli(t, a, "", "seed", "--reset", "--theme", "everyday"); err != nil {
+	name, err := a.DB.DatabaseName(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A reset names the database it empties, exactly.
+	for _, args := range [][]string{
+		{"seed", "--reset"}, {"seed", "--reset", "--database", "homedashboard"}, {"seed", "--reset", "--database=" + name + " "},
+	} {
+		if _, err := cli(t, a, "", args...); !errors.Is(err, seed.ErrResetUnnamed) || !strings.Contains(err.Error(), "--database "+name) {
+			t.Fatalf("%v: %v", args, err)
+		}
+	}
+	if _, err := cli(t, a, "", "seed", "--database", name); !errors.Is(err, errUsage) {
+		t.Fatalf("--database without --reset: %v", err)
+	}
+	if _, err := cli(t, a, "", "seed", "--reset", "--database", name, "--theme", "everyday"); err != nil {
 		t.Fatalf("seed --reset: %v", err)
 	}
 	if n, _ := a.DB.PeopleCount(t.Context()); n != 4 {
@@ -443,7 +459,14 @@ func TestCommandsOnAnUnmigratedDatabase(t *testing.T) {
 			t.Errorf("%v on an unmigrated database: %v", args, err)
 		}
 	}
-	if _, err := cli(t, a, "", "seed", "--reset"); err != nil {
+	name, err := a.DB.DatabaseName(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli(t, a, "", "seed", "--reset"); !errors.Is(err, seed.ErrResetUnnamed) || !strings.Contains(err.Error(), "which holds 0 people") {
+		t.Fatalf("seed --reset without a name on an unmigrated database: %v", err)
+	}
+	if _, err := cli(t, a, "", "seed", "--reset", "--database", name); err != nil {
 		t.Fatalf("seed --reset on an unmigrated database: %v", err)
 	}
 	if n, _ := a.DB.PeopleCount(t.Context()); n != 4 {

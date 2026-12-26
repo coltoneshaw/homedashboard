@@ -3,6 +3,7 @@ package seed_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -37,6 +38,82 @@ func newFixture(t *testing.T, at time.Time) *fixture {
 func (f *fixture) run(t *testing.T, opts seed.Options) (seed.Result, error) {
 	t.Helper()
 	return seed.Run(t.Context(), f.db, f.clk, f.auth, nil, opts, f.steps)
+}
+
+// name is the connected database's own name, the one a reset must give.
+func (f *fixture) name(t *testing.T) string {
+	t.Helper()
+	name, err := f.db.DatabaseName(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return name
+}
+
+// A reset empties only the database it names, exactly; a plain seed is as
+// it was. A refused reset touches nothing.
+func TestSeedResetMustNameItsDatabase(t *testing.T) {
+	t.Parallel()
+	exactly := func(name string) string { return name }
+	for _, tc := range []struct {
+		desc     string
+		seeded   bool
+		reset    bool
+		database func(name string) string
+		want     error
+		words    []string
+	}{
+		{desc: "an empty database, plain", database: exactly},
+		{desc: "a database with people, plain", seeded: true, database: exactly, want: seed.ErrAlreadySeeded},
+		{
+			desc: "reset without a name", seeded: true, reset: true, database: func(string) string { return "" },
+			want: seed.ErrResetUnnamed, words: []string{"which holds 4 people", "no name was given", "homedashboard seed --reset --database "},
+		},
+		{
+			desc: "reset with a wrong name", seeded: true, reset: true, database: func(string) string { return "homedashboard" },
+			want: seed.ErrResetUnnamed, words: []string{"which holds 4 people", `"homedashboard" was named`},
+		},
+		{desc: "reset with the right name", seeded: true, reset: true, database: exactly},
+		{desc: "reset with the name in capitals", seeded: true, reset: true, database: strings.ToUpper, want: seed.ErrResetUnnamed},
+		{desc: "reset with the name padded", seeded: true, reset: true, database: func(n string) string { return " " + n + " " }, want: seed.ErrResetUnnamed},
+		{desc: "reset with a pattern", seeded: true, reset: true, database: func(string) string { return "%" }, want: seed.ErrResetUnnamed},
+		{desc: "reset with a prefix of the name", seeded: true, reset: true, database: func(n string) string { return n[:len(n)-1] }, want: seed.ErrResetUnnamed},
+	} {
+		t.Run(tc.desc, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, screenshotNow)
+			if tc.seeded {
+				if _, err := f.run(t, seed.Options{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before, _ := f.db.DeviceList(t.Context())
+			name := f.name(t)
+			_, err := f.run(t, seed.Options{Reset: tc.reset, Database: tc.database(name)})
+			if tc.want == nil {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				if n, _ := f.db.PeopleCount(t.Context()); n != 4 {
+					t.Fatalf("%d people, want 4", n)
+				}
+				return
+			}
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			for _, w := range append(tc.words, fmt.Sprintf("%q", name)) {
+				if errors.Is(tc.want, seed.ErrResetUnnamed) && !strings.Contains(err.Error(), w) {
+					t.Errorf("the refusal %q lacks %q", err, w)
+				}
+			}
+			// Nothing was touched: the same people and the same device rows.
+			after, _ := f.db.DeviceList(t.Context())
+			if n, _ := f.db.PeopleCount(t.Context()); n != 4 || len(after) != len(before) || (len(after) > 0 && after[0].ID != before[0].ID) {
+				t.Fatalf("a refused seed changed the database: %d people, devices %+v then %+v", n, before, after)
+			}
+		})
+	}
 }
 
 // check asserts the database holds exactly one copy of Foundation's seed.
@@ -158,7 +235,7 @@ func TestSeedRunsTwiceSafely(t *testing.T) {
 
 	// Again with --reset: emptied and seeded afresh, not doubled. The old
 	// enroll link is gone with the old device.
-	second, err := f.run(t, seed.Options{Reset: true})
+	second, err := f.run(t, seed.Options{Reset: true, Database: f.name(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +254,7 @@ func TestSeedRunsTwiceSafely(t *testing.T) {
 
 	// And a third time, to be sure a reset leaves a database a reset can
 	// take down again.
-	third, err := f.run(t, seed.Options{Reset: true, Theme: "everyday"})
+	third, err := f.run(t, seed.Options{Reset: true, Database: f.name(t), Theme: "everyday"})
 	if err != nil {
 		t.Fatal(err)
 	}

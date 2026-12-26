@@ -33,10 +33,18 @@ const WallDeviceName = "Living room wall"
 // run was not told to reset it.
 var ErrAlreadySeeded = errors.New("seed: the database already has people; pass --reset to empty it and seed again")
 
+// ErrResetUnnamed is returned when a reset does not name, exactly, the
+// database it would empty. Nothing has been touched when it is returned.
+var ErrResetUnnamed = errors.New("seed: --reset must name the database it empties")
+
 // Options are the seed command's flags.
 type Options struct {
 	// Reset rolls every migration down and up first, emptying the database.
+	// It runs only when Database is the connected database's own name.
 	Reset bool
+	// Database is the --database value: the name of the database a reset
+	// empties. It must equal current_database() exactly.
+	Database string
 	// Theme is the --theme value. "everyday" forces the Everyday theme so the
 	// wall matches the everyday screenshots whatever the date; empty leaves
 	// the themes to run by date.
@@ -145,8 +153,40 @@ type Step struct {
 	Seed func(context.Context, *Env) error
 }
 
+// resetNamed refuses a reset unless named is, exactly, the database the pool
+// is connected to. The refusal says which database that is, how many people
+// it holds and the command that would empty it.
+func resetNamed(ctx context.Context, db *store.DB, named string) error {
+	current, err := db.DatabaseName(ctx)
+	if err != nil {
+		return fmt.Errorf("seed: reset: %w", err)
+	}
+	if named == current {
+		return nil
+	}
+	people, err := db.PeopleCountAnySchema(ctx)
+	if err != nil {
+		return fmt.Errorf("seed: reset: %w", err)
+	}
+	said := "no name was given"
+	if named != "" {
+		said = fmt.Sprintf("%q was named", named)
+	}
+	return fmt.Errorf("%w: connected to %q, which holds %d %s, but %s. To empty it and seed again: homedashboard seed --reset --database %s",
+		ErrResetUnnamed, current, people, plural(people, "person", "people"), said, current)
+}
+
+// plural picks the word for n.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
 // Run seeds the database: the platform's rows, then each step's in the order
-// given. It refuses when there are already people, unless opts.Reset.
+// given. It refuses when there are already people, unless opts.Reset, and
+// refuses a reset that does not name the connected database.
 func Run(
 	ctx context.Context, db *store.DB, clk clock.Clock, authSvc *auth.Service, log *slog.Logger, opts Options,
 	steps []Step,
@@ -155,6 +195,9 @@ func Run(
 	// webhook, a push or a mail.
 	ctx = events.Quiet(ctx)
 	if opts.Reset {
+		if err := resetNamed(ctx, db, opts.Database); err != nil {
+			return Result{}, err
+		}
 		if err := db.MigrateDownTo(ctx, log, 0); err != nil {
 			return Result{}, fmt.Errorf("seed: reset: %w", err)
 		}

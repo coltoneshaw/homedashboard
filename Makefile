@@ -602,7 +602,7 @@ ui-e2e: worker-guard e2e-guard build-bundled ## Playwright against the real bina
 	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DAY_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DAY_DB)
-	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_DAY_DATABASE_URL='$(E2E_DAY_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e $(if $(SHARD),--shard=$(SHARD)); \
+	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_DAY_DATABASE_URL='$(E2E_DAY_DATABASE_URL)' E2E_DAY_DB=$(E2E_DAY_DB) E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e $(if $(SHARD),--shard=$(SHARD)); \
 	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); \
 	  $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DAY_DB); exit $$status
 
@@ -616,7 +616,7 @@ ui-e2e: worker-guard e2e-guard build-bundled ## Playwright against the real bina
 ui-layout-report: worker-guard ## Measure overlapping and cut tiles at every width (needs make dev LAYOUT_DAY=yes, WORKER set)
 	@$(if $(WORKER),,$(error make ui-layout-report needs WORKER=N: it reseeds the dev database and measures a worker's own server, never the household's))$(worker-check)$(call household-check,ui-layout-report)$(layout-pages-check)day=$$(curl -fsS http://$(LISTEN_ADDR)/api/v1/session | grep -o '"serverTime":"[0-9-]*' | cut -c15-24); \
 	  test "$$day" = "$(layout-date)" || { echo "!! the server on $(LISTEN_ADDR) stands at '$$day', not the layout day $(LAYOUT_NOW). Start it with make dev LAYOUT_DAY=yes"; exit 1; }; \
-	  code=$$(APP_ENV=dev CLOCK_FIXED=$(LAYOUT_NOW) $(DEV_LOOP_ENV) go run ./cmd/$(APP) seed --reset 2>&1 | grep -o "hde_[A-Za-z0-9_-]*" | head -1); \
+	  code=$$(APP_ENV=dev CLOCK_FIXED=$(LAYOUT_NOW) $(DEV_LOOP_ENV) go run ./cmd/$(APP) seed --reset --database $(DEV_DB) 2>&1 | grep -o "hde_[A-Za-z0-9_-]*" | head -1); \
 	  test -n "$$code" || { echo "the seed printed no enroll code"; exit 1; }; \
 	  cd $(WEB_DIR) && node scripts/layoutReport.mjs --url http://localhost:$(VITE_PORT) --code "$$code" $(if $(LAYOUT_PAGES),--pages $(LAYOUT_PAGES)) $(if $(LAYOUT_STRICT),--strict)
 
@@ -807,6 +807,7 @@ override household-check = $(if $(household-in-env),$(error The environment sets
 # The layout day stops a clock, so it is a worker's alone: LAYOUT_DAY=yes
 # without WORKER refuses, and the household's server never runs on a fixed day.
 override layout-day-check = $(if $(LAYOUT_DAY),$(if $(WORKER),,$(error make $(1) LAYOUT_DAY=yes needs WORKER=N: the layout day stops a worker's own clock, never the household's)))
+override seed-database = $(if $(findstring reset,$(SEED_ARGS)),$(if $(findstring database,$(SEED_ARGS)),, --database $(DEV_DB)))
 override seed-check = $(if $(findstring reset,$(SEED_ARGS)),$(call household-check,seed with --reset))
 
 # The dev Postgres is one container every checkout and worker shares, so a
@@ -850,10 +851,13 @@ api-walk: worker-guard ## Walk every GET route of a running seeded sample home (
 	@$(worker-check)$(api-walk-check)go run ./cmd/homedashboard-walk -base http://$(LISTEN_ADDR)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
+# A reset names the database it empties: make adds --database $(DEV_DB) unless
+# SEED_ARGS names one, and the seed refuses a name that is not the database it
+# is connected to.
 # The enroll link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
 # open the same link on LISTEN_ADDR instead: the token after the # is the same.
 seed: worker-guard ## Fill the dev database with the sample family (SEED_ARGS="--reset")
-	@$(worker-check)$(call layout-day-check,seed)$(seed-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
+	@$(worker-check)$(call layout-day-check,seed)$(seed-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)$(seed-database)
 
 # ── Database ────────────────────────────────────────
 # One Postgres container serves every checkout's dev database. db-down and

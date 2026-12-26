@@ -32,7 +32,7 @@ function environmentAt(now: string) {
 
 function seedAt(now: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const run = spawn(binary, ['seed', '--reset'], {
+    const run = spawn(binary, ['seed', '--reset', '--database', process.env['E2E_DAY_DB'] ?? ''], {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: environmentAt(now),
     });
@@ -70,9 +70,9 @@ Seeds and starts a server at `now`. It answers the device token for the
 browser and a stop that waits for the server to exit.
 */
 export async function startDay(now: string): Promise<{ token: string; stop: () => Promise<void> }> {
-  if (!binary || !process.env['E2E_DAY_DATABASE_URL'])
+  if (!binary || !process.env['E2E_DAY_DATABASE_URL'] || !process.env['E2E_DAY_DB'])
     throw new Error(
-      'the day server needs E2E_BIN and E2E_DAY_DATABASE_URL: run it with make ui-e2e',
+      'the day server needs E2E_BIN, E2E_DAY_DATABASE_URL and E2E_DAY_DB: run it with make ui-e2e',
     );
   const code = await seedAt(now);
   let said = '';

@@ -21,7 +21,7 @@ import (
 type CLI struct {
 	// Version is the build version.
 	Version string
-	// Log receives progress, such as migrations run by seed --reset.
+	// Log receives progress, such as migrations run by seed --reset --database <name>.
 	Log *slog.Logger
 	// In is read for a PIN when --pin is not given.
 	In io.Reader
@@ -30,7 +30,7 @@ type CLI struct {
 }
 
 // Usage is the one-line form of each host command.
-const Usage = `  homedashboard seed [--reset] [--theme everyday]
+const Usage = `  homedashboard seed [--reset --database <name>] [--theme everyday]
   homedashboard device add <name> [--kind wall|browser]
   homedashboard parent add <name> [--pin 1234]
   homedashboard pin reset <name> [--pin 1234]`
@@ -164,8 +164,11 @@ func onlyFlags(flags map[string]string, allowed ...string) error {
 }
 
 func (c CLI) seed(ctx context.Context, a *App, flags map[string]string) error {
-	if err := onlyFlags(flags, "reset", "theme"); err != nil {
+	if err := onlyFlags(flags, "reset", "database", "theme"); err != nil {
 		return err
+	}
+	if _, named := flags["database"]; named && !flagSet(flags, "reset") {
+		return fmt.Errorf("%w: --database goes with --reset:\n%s", errUsage, Usage)
 	}
 	if !flagSet(flags, "reset") {
 		// --reset recreates the schema itself; without it the schema must
@@ -175,8 +178,9 @@ func (c CLI) seed(ctx context.Context, a *App, flags map[string]string) error {
 		}
 	}
 	result, err := seed.Run(ctx, a.DB, a.Clock, a.Auth, a.Log, seed.Options{
-		Reset: flagSet(flags, "reset"),
-		Theme: flags["theme"],
+		Reset:    flagSet(flags, "reset"),
+		Database: flags["database"],
+		Theme:    flags["theme"],
 	}, a.Modules.SeedSteps())
 	if err != nil {
 		return err
