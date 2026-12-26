@@ -66,6 +66,18 @@ A list is answered as an object with the rows under a plural key (`{"plants": [.
 
 For a few values a parent sets, do not make a table: use the module's settings (section 5).
 
+### Sample rows: Seed
+
+`Seed(ctx, *seed.Env)` fills the module's tables for `make seed`, the preview and the screenshots. Every seed keeps these rules:
+
+- It looks and acts real. No "sample" label, flag or column: seeded rows are rows.
+- Only the sample people: Alex and Jo (parents), Fi and Wren (kids), by `env.P(name)`.
+- Every date is relative to the seed's now (`env.Day`, `env.At`, laid out around this week's Monday), so the data never looks stale. Never `time.Now()` or a fixed date.
+- Nothing is sent to an outside service. A row an outside system would sync is written as if the sync had run.
+- The same seed twice gives the same rows: no random values. Only the salted PIN hashes and the enroll link differ.
+
+`TestSeedFillsEveryTable` (`internal/seed`) runs the whole seed and fails on any table left empty that is not on its allow list. A new table is seeded, or added to the list with its owner and why. When a listed gap gets rows, the test fails until its line is removed.
+
 ## 4. Asking for attention: notices
 
 Anything that wants someone to look is a notice. A module never draws over the screen or keeps its own badge count.

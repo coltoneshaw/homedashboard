@@ -1,0 +1,112 @@
+package seed_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/moduletest"
+)
+
+// design marks a table the seed never fills on purpose; gap marks one it
+// should fill and does not yet.
+const (
+	design = "never seeded by design: "
+	gap    = "gap: to be filled"
+)
+
+// mayBeEmpty is every table the whole seed leaves empty, with its owner and
+// why. A gap line goes when its owner seeds the table: the test fails until it
+// does.
+var mayBeEmpty = map[string]struct{ owner, reason string }{
+	// Secrets and sign-ins: only a running server makes them.
+	"api_tokens":                 {"platform", design + "a token is a secret a parent makes"},
+	"device_claims":              {"platform", design + "an enrollment code is a hashed secret"},
+	"claim_throttle":             {"platform", design + "counts a parent's wrong enrollment codes"},
+	"setup_codes":                {"platform", design + "the printed setup code is a secret"},
+	"setup_misses":               {"platform", design + "counts wrong setup codes"},
+	"pin_sessions":               {"platform", design + "a sign-in by PIN, made by a running server"},
+	"pin_misses":                 {"platform", design + "counts wrong PINs"},
+	"pin_throttle":               {"platform", design + "counts wrong PINs per screen"},
+	"pin_probe":                  {"platform", design + "counts PIN checks by an asker"},
+	"integration_secrets":        {"platform", design + "sealed secrets of an outside system"},
+	"integration_accounts":       {"platform", design + "sealed OAuth refresh tokens"},
+	"integration_authorizations": {"platform", design + "an OAuth sign-in in progress"},
+	"integrations":               {"platform", design + "a connected outside system would be called; nothing is sent out"},
+	// State only a running server's jobs keep.
+	"worker_state":          {"platform", design + "the job runner's own state"},
+	"log_entries":           {"platform", design + "Admin's log of what a running server did"},
+	"calendar_leave_alerts": {"calendar", design + "the leave-alert job's record of the notices it raised"},
+	"money_reads":           {"money", design + "how far the budget app's sync has read"},
+	"movie_seerr_unread":    {"movies", design + "the Seerr sync's failed reads"},
+	"movie_answer_swaps":    {"movies", design + "the Seerr sync's bookkeeping"},
+	"idle_immich_albums":    {"idle", design + "replaced hourly by the Immich sync, an outside service"},
+	"idle_immich_photos":    {"idle", design + "replaced hourly by the Immich sync, an outside service"},
+	// No row is the default.
+	"module_switches": {"platform", design + "no row means on; a row would switch a feature off"},
+	"theme_shown":     {"themes", design + "no row means the dates pick the theme"},
+	// The pattern module, never on the wall.
+	"example_plants":    {"example", design + "the pattern for a new module, not a feature"},
+	"example_waterings": {"example", design + "the pattern for a new module, not a feature"},
+
+	// Gaps: fitness.
+	"fitness_sessions":     {"fitness", gap},
+	"fitness_session_sets": {"fitness", gap},
+
+	// Gaps: money.
+	"money_payees":         {"money", gap},
+	"money_category_kinds": {"money", gap},
+	"money_checkins":       {"money", gap},
+	"money_checkin_notes":  {"money", gap},
+
+	// Gaps: goals.
+	"goal_revisions": {"goals", gap},
+	"goal_skips":     {"goals", gap},
+	"goal_sources":   {"goals", gap},
+
+	// Gaps: rewards.
+	"reward_redemptions": {"rewards", gap},
+
+	// Gaps: themes.
+	"theme_custom": {"themes", gap},
+
+	// Gaps: movies.
+	"movie_asks":     {"movies", gap},
+	"movie_answered": {"movies", gap},
+
+	// Gaps: platform.
+	"notices":          {"platform", gap},
+	"notice_people":    {"platform", gap},
+	"person_log_seens": {"platform", gap},
+}
+
+// TestSeedFillsEveryTable runs the whole seed, as `make seed` does, and
+// fails on a table left empty that is not on the list, and on a line of the
+// list whose table has rows or is gone.
+func TestSeedFillsEveryTable(t *testing.T) {
+	t.Parallel()
+	ts := moduletest.New(t)
+	ts.Seeded(t)
+	counts, err := ts.DB.TableRowCounts(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, c := range counts {
+		seen[c.Table] = true
+		why, listed := mayBeEmpty[c.Table]
+		switch {
+		case c.Rows == 0 && !listed:
+			t.Errorf("%s: the seed leaves it empty; seed it, or list it with its owner and why", c.Table)
+		case c.Rows > 0 && listed:
+			t.Errorf("%s: seeded now (%d rows); take its line off the list (%s, %s)", c.Table, c.Rows, why.owner, why.reason)
+		}
+	}
+	for table, why := range mayBeEmpty {
+		if !seen[table] {
+			t.Errorf("%s: no such table; take its line off the list", table)
+		}
+		if why.owner == "" || (why.reason != gap && !strings.HasPrefix(why.reason, design)) || why.reason == design {
+			t.Errorf("%s: a line names its owner and a reason, a gap or why it is never seeded", table)
+		}
+	}
+}

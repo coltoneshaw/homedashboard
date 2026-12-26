@@ -76,7 +76,7 @@ func both(now func() time.Time) http.Handler {
 		mux.Handle(path, me)
 	}
 	// So does Home Assistant, on exact paths.
-	for _, path := range []string{"/api/config", "/api/states", "/api/template", "/api/services/"} {
+	for _, path := range []string{"/api/config", "/api/states", "/api/template", "/api/services/", "/api/camera_proxy/"} {
 		mux.Handle(path, ha)
 	}
 	// Piper's own two paths.

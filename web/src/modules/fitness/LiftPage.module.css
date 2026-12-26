@@ -52,3 +52,10 @@
 .foot {
   margin-top: auto;
 }
+
+.slot {
+  display: grid;
+  place-items: center;
+  width: calc(var(--wall-touch) * 1.25);
+  height: calc(var(--wall-touch) * 1.25);
+}
