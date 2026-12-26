@@ -4,7 +4,17 @@ import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import type { FitnessNext, FitnessNextLift, FitnessRegular } from '@/lib/wire';
 import { useFamily, useNow, useSession, type FamilyPerson } from '@/shared/board';
-import { Badge, Button, Icon, ListRow, Panel, PersonAvatar, RowList, Text } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  FailCallout,
+  Icon,
+  ListRow,
+  Panel,
+  PersonAvatar,
+  RowList,
+  Text,
+} from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useWeightUnit } from './fitnessSettings';
 import { setsText, weightText, whenText } from './nextSessions';
@@ -115,6 +125,10 @@ function PersonStart({ person, regulars, onStarted }: PersonStartProperties) {
   );
   const others = regulars.filter((each) => each.id !== planned?.regularId);
   const begin = (regularId?: number) => {
+    // One start at a time: a second tap would only meet a 409.
+    if (start.isPending) {
+      return;
+    }
     start.mutate(
       regularId === undefined
         ? { personId: person.id, title: 'Lift' }
@@ -133,6 +147,7 @@ function PersonStart({ person, regulars, onStarted }: PersonStartProperties) {
           <PersonAvatar name={person.name} color={person.color} size="md" />
           <Text kind="strong">{person.name}</Text>
         </Group>
+        <FailCallout error={start.error} />
         {planned && (
           <PlannedCard
             planned={planned}

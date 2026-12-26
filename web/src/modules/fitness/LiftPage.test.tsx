@@ -24,7 +24,7 @@ const planned: FitnessNext = {
   ],
 };
 
-function draw(sessions: FitnessSession[] = [fitnessSession()]) {
+function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: string) {
   const sent: { n: number; body: FitnessSessionSetInput }[] = [];
   const finished: number[] = [];
   const thrown: number[] = [];
@@ -86,7 +86,7 @@ function draw(sessions: FitnessSession[] = [fitnessSession()]) {
       }),
       'POST /fitness/sessions': ({ body }) => {
         started.push(body);
-        return fitnessSession();
+        return startRefused === undefined ? fitnessSession() : refuse(409, startRefused);
       },
     },
   });
@@ -239,6 +239,12 @@ describe('LiftPage', () => {
     await waitFor(() => {
       expect(started).toEqual([body]);
     });
+  });
+
+  it('shows why a start was refused', async () => {
+    draw([], 'Jo has a lift open already.');
+    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    expect(await screen.findByText('Jo has a lift open already.')).toBeVisible();
   });
 
   it('asks before throwing a lift away', async () => {
