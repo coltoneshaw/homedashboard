@@ -62,6 +62,13 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   color?: string;
   /**
+  A picture that fills the whole tile, edge to edge: the address of an image.
+  The label and what is in the tile sit at its foot on the theme's dark shade,
+  which keeps the words legible on any picture. Wins over tone and color. A
+  picture that does not load leaves the tile as its tone draws it.
+  */
+  picture?: string;
+  /**
   Lifts the tile with the hard shadow. One or two per screen.
   */
   isRaised?: boolean;
@@ -383,6 +390,7 @@ export function Tile({
   hint,
   tone = 'plain',
   color,
+  picture,
   isRaised = false,
   hasFamilyDot = false,
   onOpen,
@@ -406,6 +414,8 @@ export function Tile({
   const { body, isOver } = useOverflow(frame !== undefined);
   const { header, hint: roomyHint } = useHintRoom(hint);
   const { isAlone: isLabelAlone, short: shortLabel } = useLabelFit(header, label);
+  const [broken, setBroken] = useState<string>();
+  const isPictured = picture !== undefined && picture !== broken;
   if (frame?.isEmbedded) {
     return (
       <TileFrameContext value={undefined}>
@@ -420,12 +430,12 @@ export function Tile({
   const isPicked = arranging?.drag['data-picked'] === true;
   // A tile that is off right now stays on the page while arranging, faded, whatever it is otherwise.
   const isOff = frame?.when?.isOff === true;
-  const surface = color ? 'fill' : variants[tone];
+  const surface = isPictured ? 'contrast' : color ? 'fill' : variants[tone];
   const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
   const panel = (
     <Panel
-      p={tone === 'group' && !color ? 0 : 'lg'}
+      p={isPictured || (tone === 'group' && !color) ? 0 : 'lg'}
       miw={0}
       h="100%"
       kind={surface}
@@ -433,23 +443,38 @@ export function Tile({
       // and never drawn over the next tile or the note under it.
       className={[
         pick(classes, 'surface'),
+        isPictured ? pick(classes, 'pictured') : undefined,
         frame ? pick(classes, 'placed') : undefined,
         // While arranging the whole tile is the pick: the press and its rules (a button above it) are off.
         onPress && !arranging ? pick(classes, 'pressable') : undefined,
       ]
         .filter(Boolean)
         .join(' ')}
-      {...(color ? { bg: color } : {})}
-      {...(isRaised && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
+      {...(color && !isPictured ? { bg: color } : {})}
+      {...(isPictured ? { __vars: { '--tile-picture': `url(${JSON.stringify(picture)})` } } : {})}
+      {...(isRaised && !isPictured && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
     >
+      {isPictured ? (
+        // Drawn as the tile's background; this copy only says when it does not load.
+        <img
+          src={picture}
+          alt=""
+          hidden
+          onError={() => {
+            setBroken(picture);
+          }}
+        />
+      ) : null}
       {/* What is inside a tile is not in the board's place; only the tile is. */}
       <TileFrameContext value={undefined}>
         <Stack
           ref={body}
           gap="md"
-          h="100%"
+          h={isPictured ? undefined : '100%'}
           miw={0}
-          className={pick(classes, 'body')}
+          className={[pick(classes, 'body'), isPictured ? pick(classes, 'shaded') : undefined]
+            .filter(Boolean)
+            .join(' ')}
           mod={{ over: isOver }}
         >
           {label ? (

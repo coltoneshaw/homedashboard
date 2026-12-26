@@ -184,3 +184,25 @@ the room it takes and never cuts a word for it.
   border: var(--wall-border-width) solid var(--wall-text);
   border-radius: 50%;
 }
+
+/*
+A tile with a picture: the picture fills it to the edges, and the words sit at
+its foot on the theme's shade (--wall-shade, legible over any picture), which
+fades in above them so the picture shows clear at the top.
+*/
+.pictured.pictured.pictured {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background-image: var(--tile-picture);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.shaded {
+  max-height: 100%;
+  padding: calc(var(--mantine-spacing-lg) + 2.5rem) var(--mantine-spacing-lg)
+    var(--mantine-spacing-lg);
+  background: linear-gradient(to bottom, transparent, var(--wall-shade) 2.5rem);
+}

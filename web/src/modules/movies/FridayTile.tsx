@@ -5,7 +5,7 @@ import { OffBoard, useAskWho, useFamily, useOpenSheet } from '@/shared/board';
 import { Button, Dialog, FailCallout, Notice, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import { FilmPoster } from './FilmPoster';
+import { FilmPoster, posterUrl } from './FilmPoster';
 import { ageWords, runtimeWords } from './filmWords';
 import { PICKER_PAGE, useFriday, useFridayFilms, usePickFriday } from './useFriday';
 
@@ -16,11 +16,18 @@ The film for Friday's family movie night, and changing it. When a film is
 picked that this reader may not see, the tile says one is picked and no more.
 One row high (2x1), and two rows high where the tile is wide (2x2, 3x2), the
 poster takes the tile's height and the words sit beside it. One column wide
-(1x2), the poster takes the room above the words.
+(1x2), the poster takes the room above the words. A film with a poster fills
+the whole tile with it, the words at its foot, and pressing the tile opens it.
 */
 export function FridayTile({ size }: { size: TileSize }) {
   const query = useFriday();
+  const { open } = useOpenSheet();
   const [isPicking, setIsPicking] = useState(false);
+  const film = query.data?.film;
+  const picture = film?.posterVersion ? posterUrl(film.id, film.posterVersion) : undefined;
+  const onPick = () => {
+    setIsPicking(true);
+  };
   return (
     <>
       <Tile
@@ -28,17 +35,29 @@ export function FridayTile({ size }: { size: TileSize }) {
         hint={size.startsWith('1x') ? 'Friday' : 'This Friday'}
         tone="sun"
         isRaised
+        {...(film && picture
+          ? {
+              picture,
+              onPress: () => {
+                open(FILM, String(film.id));
+              },
+              pressLabel: `Open ${film.title}`,
+            }
+          : {})}
       >
         <QueryState query={query} errorTitle="Could not load Friday's film">
-          {(friday) => (
-            <FridayBody
-              friday={friday}
-              shape={shapeOf(size)}
-              onPick={() => {
-                setIsPicking(true);
-              }}
-            />
-          )}
+          {(friday) =>
+            friday.film && picture ? (
+              <PictureBody
+                friday={friday}
+                film={friday.film}
+                shape={shapeOf(size)}
+                onPick={onPick}
+              />
+            ) : (
+              <FridayBody friday={friday} shape={shapeOf(size)} onPick={onPick} />
+            )
+          }
         </QueryState>
       </Tile>
       <OffBoard>
@@ -60,6 +79,39 @@ type Shape = 'row' | 'column' | 'tall';
 function shapeOf(size: TileSize): Shape {
   if (size.endsWith('x1')) return 'row';
   return size.startsWith('1x') ? 'column' : 'tall';
+}
+
+/** The words over a poster that fills the tile: the title, who picked it and the change. */
+function PictureBody({
+  friday,
+  film,
+  shape,
+  onPick,
+}: {
+  friday: Friday;
+  film: Film;
+  shape: Shape;
+  onPick: () => void;
+}) {
+  const { people } = useFamily();
+  const by =
+    friday.pickedBy === undefined ? undefined : people.find((p) => p.id === friday.pickedBy);
+  return (
+    <Stack gap="xs" miw={0}>
+      <Title order={shape === 'tall' ? 2 : 3} lineClamp={2}>
+        {film.title}
+      </Title>
+      {shape === 'row' || !by ? null : (
+        <Group gap="xs" wrap="nowrap" miw={0}>
+          <PersonAvatar name={by.name} color={by.color} size="sm" />
+          <Text size="sm" tone="quiet" truncate>{`${by.name} picked it`}</Text>
+        </Group>
+      )}
+      <Box>
+        <Button onClick={onPick}>Change the film</Button>
+      </Box>
+    </Stack>
+  );
 }
 
 function FridayBody({

@@ -27,6 +27,7 @@ import {
   boardRowLeastPx,
 } from './tokens';
 import { dateBandOf } from './presets';
+import { shadeColor } from './shade';
 
 /**
 Arranging's sizes and soft shadows, the same with a theme and without.
@@ -122,6 +123,11 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-contrast': preset.primary[FILL_SHADE],
       '--wall-on-contrast': chalk[0],
       '--wall-on-contrast-dimmed': ink[2],
+      '--wall-shade': shadeColor(preset.primary[FILL_SHADE], [
+        chalk[0],
+        ink[2],
+        surfaces.attention.onNight,
+      ]),
       '--wall-night': surfaces.night,
       '--wall-on-night': dark.text,
       '--wall-on-night-dimmed': dark.dimmed,
@@ -152,6 +158,11 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-contrast': dark.contrast,
       '--wall-on-contrast': dark.text,
       '--wall-on-contrast-dimmed': dark.dimmed,
+      '--wall-shade': shadeColor(dark.contrast, [
+        dark.text,
+        dark.dimmed,
+        surfaces.attention.onNight,
+      ]),
       '--wall-night': surfaces.night,
       '--wall-on-night': dark.text,
       '--wall-on-night-dimmed': dark.dimmed,
