@@ -32,7 +32,7 @@ Wall images are 2560 x 1440, phone images 390 x 844 at 2x. A folder holds only w
 
 ### Size sheets
 
-Every widget of a module at each size, wall and phone (House and Movies add the laptop). The owner has answered the first six (status below). Their mockup code is on each branch and is not copied here.
+Every widget of a module at each size, wall and phone (Basics, House and Movies add the laptop). The owner has answered the first six (status below). Their mockup code is on each branch and is not copied here.
 
 | Module | Folder | Branch and commit | Owner | Built |
 |---|---|---|---|---|
@@ -42,6 +42,7 @@ Every widget of a module at each size, wall and phone (House and Movies add the 
 | Calendar (COL-230) | [`size-sheets/calendar/`](size-sheets/calendar) | `COL-230-size-sheet-calendar`, `5d2ea79` | Approved with fixes: faint past events, tight "+3 more" cell | No |
 | My page (COL-231) | [`size-sheets/my-page/`](size-sheets/my-page) | `COL-231-size-sheet-my-page`, `3b5ed2f` | Approved | No |
 | Meals (COL-233) | [`size-sheets/meals/`](size-sheets/meals) | `COL-233-size-sheet-meals`, `65cffc2` | Approved with fixes: tiny week card text, faint struck-through items | No |
+| Basics: note, countdown, number, progress (t783) | [`size-sheets/basics/`](size-sheets/basics) | Real tiles on the seed, every size at wall, laptop and phone | Look sent with the fix pull request | Yes |
 | House | [`size-sheets/house/`](size-sheets/house) | Real tiles on the full seed, Home Assistant stand-in; wall, laptop and phone | Not shown yet | Yes |
 | Movies | [`size-sheets/movies/`](size-sheets/movies) | Real tiles on the full seed, Seerr stand-in; wall, laptop and phone | Not shown yet | Yes |
 

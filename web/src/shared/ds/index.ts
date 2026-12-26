@@ -128,6 +128,7 @@ export {
   seriesColour,
 } from './progress/chartColours';
 export { Countdown } from './progress/Countdown';
+export { Filling } from './progress/Filling';
 export { CountStrip } from './progress/CountStrip';
 export { Ladder } from './progress/Ladder';
 export { MarkRow } from './progress/MarkRow';
