@@ -52,11 +52,13 @@ type FitnessLift struct {
 	Sets []FitnessSet `json:"sets" minItems:"1" maxItems:"20"`
 }
 
-// FitnessSession is a lift going on now: what a parent started and fills in
-// set by set until they finish it, which makes it a workout.
+// FitnessSession is a lift or a run going on now: what a parent started and
+// fills in until they finish it, which makes it a workout. A run is one
+// exercise with one set: its time and its distance.
 type FitnessSession struct {
 	ID        int64                `json:"id"`
 	PersonID  int64                `json:"personId"`
+	Kind      string               `json:"kind" enum:"lift,run"`
 	RegularID *int64               `json:"regularId,omitempty" doc:"The regular workout it was started from, while it is there."`
 	Title     string               `json:"title"`
 	StartedAt time.Time            `json:"startedAt"`
@@ -75,12 +77,13 @@ type FitnessSessionLift struct {
 // FitnessSessionSet is one set of a live session. N counts the session's
 // sets from 1 across every exercise, and names the set to change.
 type FitnessSessionSet struct {
-	N        int  `json:"n"`
-	Reps     int  `json:"reps,omitempty" doc:"Reps. Left out for a timed set."`
-	Seconds  int  `json:"seconds,omitempty" doc:"Seconds held, in place of reps."`
-	Tenths   int  `json:"tenths" doc:"The weight in tenths of the unit; 0 for body weight."`
-	Done     bool `json:"done"`
-	IsWarmup bool `json:"isWarmup" doc:"A warmup set: it does not count toward the next load."`
+	N              int  `json:"n"`
+	Reps           int  `json:"reps,omitempty" doc:"Reps. Left out for a timed set."`
+	Seconds        int  `json:"seconds,omitempty" doc:"Seconds held, in place of reps; a run's time."`
+	HundredthMiles int  `json:"hundredthMiles,omitempty" doc:"A run's distance in hundredths of a mile. Left out for a lift."`
+	Tenths         int  `json:"tenths" doc:"The weight in tenths of the unit; 0 for body weight."`
+	Done           bool `json:"done"`
+	IsWarmup       bool `json:"isWarmup" doc:"A warmup set: it does not count toward the next load."`
 }
 
 // FitnessSessions is the live sessions a reader may see.
@@ -92,18 +95,19 @@ type FitnessSessions struct {
 // mean to do, none of them done yet.
 type FitnessSessionInput struct {
 	PersonID  int64         `json:"personId" minimum:"1"`
-	RegularID *int64        `json:"regularId,omitempty" minimum:"1" doc:"The person's regular lift this is. With no title, the title is its name."`
+	RegularID *int64        `json:"regularId,omitempty" minimum:"1" doc:"The person's regular lift or run this is. With no title, the title is its name. A regular run starts a run with its distance and a time at the person's pace."`
 	Title     string        `json:"title,omitempty" maxLength:"60"`
 	Lifts     []FitnessLift `json:"lifts,omitempty" maxItems:"20" doc:"The exercises. Left out with a regular, each one is filled from its next weight with a warmup ramp on a bar."`
 }
 
 // FitnessSessionSetInput replaces one set of a live session whole.
 type FitnessSessionSetInput struct {
-	Reps     int  `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps. Left out for a timed set."`
-	Seconds  int  `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds held, in place of reps."`
-	Tenths   int  `json:"tenths" minimum:"0" maximum:"30000" doc:"The weight in tenths of the unit; 0 for body weight."`
-	Done     bool `json:"done"`
-	IsWarmup bool `json:"isWarmup,omitempty" doc:"A warmup set."`
+	Reps           int  `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps. Left out for a timed set."`
+	Seconds        int  `json:"seconds,omitempty" minimum:"0" maximum:"86400" doc:"Seconds held, in place of reps, at most an hour; a run's time."`
+	HundredthMiles int  `json:"hundredthMiles,omitempty" minimum:"0" maximum:"10000" doc:"A run's distance in hundredths of a mile. Only a run has one."`
+	Tenths         int  `json:"tenths" minimum:"0" maximum:"30000" doc:"The weight in tenths of the unit; 0 for body weight."`
+	Done           bool `json:"done"`
+	IsWarmup       bool `json:"isWarmup,omitempty" doc:"A warmup set."`
 }
 
 // FitnessWorkoutDetail is one workout whole: a run's miles one by one and a

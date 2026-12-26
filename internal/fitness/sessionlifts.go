@@ -79,6 +79,9 @@ func (s *Service) reorderSessionLifts(ctx context.Context, id int64, what string
 		if err != nil {
 			return err
 		}
+		if ss.Kind == kindRun {
+			return kit.Invalid(sentenceRunOneSet)
+		}
 		blocks, err := change(liftBlocks(ss.Sets))
 		if err != nil {
 			return err

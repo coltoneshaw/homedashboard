@@ -162,7 +162,7 @@ func TestOneSessionAPerson(t *testing.T) {
 	alex := env.Person(t, "Alex").ID
 	start(t, env.AsParent(t), sessionOf(alex))
 	resp := apitest.Do(t, env.AsService(t, "admin"), http.MethodPost, base+"/sessions", sessionOf(alex))
-	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "You already have a lift going." {
+	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "You already have a workout going." {
 		t.Errorf("sentence = %q", got)
 	}
 	start(t, env.AsParent(t), sessionOf(env.Person(t, "Jo").ID))
