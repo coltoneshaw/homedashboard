@@ -131,6 +131,9 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 	if settings.HouseholdName != "The Alder House" {
 		t.Errorf("household name %q", settings.HouseholdName)
 	}
+	if q := settings.PhoneQuiet; q.From == nil || q.To == nil || q.From.String() != "22:00" || q.To.String() != "06:00" {
+		t.Errorf("phone quiet hours %v to %v, want 22:00 to 06:00", q.From, q.To)
+	}
 
 	people, err := f.db.PeopleList(ctx, false)
 	if err != nil {
