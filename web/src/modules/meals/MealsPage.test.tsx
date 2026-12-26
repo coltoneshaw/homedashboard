@@ -79,7 +79,9 @@ describe('MealsPage', () => {
     show({
       'GET /meals/groceries': () =>
         mealGroceryList(
-          Array.from({ length: 40 }, (_, n) => mealGroceryItem({ id: n + 1, name: `Item ${n + 1}` })),
+          Array.from({ length: 40 }, (_, n) =>
+            mealGroceryItem({ id: n + 1, name: `Item ${n + 1}` }),
+          ),
         ),
     });
     expect(await screen.findByText('Item 40')).toBeInTheDocument();
