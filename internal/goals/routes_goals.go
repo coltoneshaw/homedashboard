@@ -309,8 +309,8 @@ func newGoalOf(v *view, typ types.Type, in wire.GoalNew) (newGoal, error) {
 	if err := fitRhythm(&g, typ); err != nil {
 		return newGoal{}, err
 	}
-	if g.Weekdays != 0 && (!typ.Weekdays || g.Period != "week") {
-		return newGoal{}, kit.Invalid("Days of the week go with a goal that repeats each week.")
+	if g.Weekdays != 0 && (!typ.Weekdays || g.Period != "week" || g.Rhythm != "each") {
+		return newGoal{}, kit.Invalid("Days of the week go with a goal that repeats each week and counts each time.")
 	}
 	out := newGoal{Goal: g}
 	if err := fitPeople(v, &out, in); err != nil {
