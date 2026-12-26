@@ -153,5 +153,3 @@ inside their own row so More, the pill and Done are never pushed off the screen.
   max-height: calc(100dvh - 4 * var(--mantine-spacing-xl));
   overflow-y: auto;
 }
-
-/* The Add list on a phone: a sheet from the bottom with round top corners. */
