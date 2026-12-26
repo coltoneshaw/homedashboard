@@ -7,6 +7,7 @@ import { Text } from '@/shared/ds';
 import { defineModule } from './module';
 import type { Metric } from './metric';
 import { useFollowed } from './useFollowed';
+import type { Followed } from './useFollowed';
 import { ageWords } from './ageWords';
 import { WidgetTile } from './WidgetTile';
 
@@ -59,6 +60,40 @@ describe('useFollowed', () => {
       expect(await screen.findByText('Not available here')).toBeVisible();
     },
   );
+
+  it.each([
+    { case: 'hidden from this reader', reason: undefined },
+    { case: 'truly gone', reason: 'gone' as const },
+    { case: 'its module off', reason: 'off' as const },
+  ])('says the same one sentence to anyone but a parent when it is $case', async ({ reason }) => {
+    const followed: Followed = { state: 'unavailable', ...(reason && { reason }) };
+    renderUi(
+      <WidgetTile label="Linked" followed={followed} ifUnlinked={<Text>By hand</Text>}>
+        {() => <Text>Value</Text>}
+      </WidgetTile>,
+    );
+    expect(await screen.findByText('Not available here')).toBeVisible();
+    expect(screen.queryByText('This is no longer there')).not.toBeInTheDocument();
+    expect(screen.queryByText('Its module is off')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { reason: undefined, title: 'This is no longer there' },
+    { reason: 'gone' as const, title: 'This is no longer there' },
+    { reason: 'off' as const, title: 'Its module is off' },
+  ])('tells a parent why when the reason is $reason', async ({ reason, title }) => {
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', personId: 1, role: 'parent', canAdmin: true }),
+    });
+    const followed: Followed = { state: 'unavailable', ...(reason && { reason }) };
+    renderUi(
+      <WidgetTile label="Linked" followed={followed} ifUnlinked={<Text>By hand</Text>}>
+        {() => <Text>Value</Text>}
+      </WidgetTile>,
+    );
+    expect(await screen.findByText(title)).toBeVisible();
+    expect(screen.queryByText('Not available here')).not.toBeInTheDocument();
+  });
 
   it('tells a parent what is not available, and how to pick again', async () => {
     stubApi({
