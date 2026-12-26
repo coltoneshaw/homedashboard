@@ -6235,6 +6235,9 @@
             "format": "date",
             "type": "string"
           },
+          "nextAsk": {
+            "$ref": "#/components/schemas/GoalAsk"
+          },
           "pace": {
             "$ref": "#/components/schemas/GoalPace"
           },
