@@ -1,14 +1,12 @@
-import { AreaChart } from '@mantine/charts';
 import { Box, Flex, SimpleGrid, Stack } from '@mantine/core';
 import { useFamily, useFrame, useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Badge, BigNumber, MarkRow, PaceBar, Ring, Text } from '@/shared/ds';
+import { Badge, BigNumber, MarkRow, PaceBar, Ring, Text, Trend } from '@/shared/ds';
 import type { MoneyKid, MoneyKidGoal, MoneyKidSpending, MoneyMonth } from '@/lib/wire';
 import { monthDay } from '@/lib/dates';
 import { monthName } from './budgetWords';
 import { useKidMoney } from './useKidMoney';
 
-const INK = 'var(--mantine-color-text)';
 /**
 The month a day falls in, counted from year 0: "2026-12-14" is 24323.
 */
@@ -25,7 +23,6 @@ function nextMonthFirst(day: string): string {
   return `${String(Math.floor(next / 12))}-${month}-01`;
 }
 
-const tick = { fontSize: 'var(--mantine-font-size-sm)', fill: 'currentColor' };
 const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
 /**
@@ -223,33 +220,17 @@ export function KidClimbTile() {
         const climb = goalOf(data)?.climb ?? [];
         return (
           <Box flex={1} mih={{ base: 160, sm: 0 }}>
-            <AreaChart
-              h="100%"
-              data={climb.map((month) => ({
+            <Trend
+              points={climb.map((month) => ({
                 label: shortMonth(month.month),
                 value: month.percent,
+                isMarked: true,
               }))}
-              dataKey="label"
-              series={[
-                {
-                  name: 'value',
-                  label: 'How far',
-                  color: color ?? 'var(--mantine-color-teal-6)',
-                },
-              ]}
-              curveType="natural"
-              unit="%"
-              strokeWidth={3}
-              fillOpacity={0.7}
-              withDots={false}
-              withTooltip={false}
-              gridAxis="none"
-              tickLine="none"
-              textColor={INK}
-              xAxisProps={{ tick, tickMargin: 8 }}
-              withYAxis={false}
+              label="How far, month by month"
+              {...(color ? { color } : {})}
               // Scaled to its own highest value, not to 100.
-              yAxisProps={{ domain: [0, highest(climb)] }}
+              domain={[0, highest(climb)]}
+              isAxis
             />
           </Box>
         );

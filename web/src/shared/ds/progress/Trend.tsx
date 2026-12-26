@@ -24,6 +24,10 @@ export interface TrendPoint {
   A point that marks something, such as a month's end: drawn as a dot.
   */
   isMarked?: boolean;
+  /**
+  The `beside` line's value at this point, 0 to 100.
+  */
+  beside?: number;
 }
 
 /**
@@ -67,6 +71,25 @@ interface TrendInPercent extends TrendShared {
   Where on-pace is today, 0 to 100. Drawn as a dashed line.
   */
   pace?: number;
+  /**
+  Write each point's label under the chart and leave out the read-out, for a
+  tile whose other parts already say where it is now.
+  */
+  isAxis?: boolean;
+  /**
+  The lowest and highest the chart shows, when the climb is read against
+  something other than its own shape.
+  */
+  domain?: readonly [number, number];
+  /**
+  What the points' `beside` values are, as a plain second line: "Even pace".
+  */
+  beside?: string;
+  /**
+  Marks up the side at these percents, each written by `write`; with numbers
+  hidden every mark is a mark, never a figure.
+  */
+  yTicks?: { at: readonly number[]; write: (percent: number) => string };
   values?: never;
   due?: never;
   format?: never;
@@ -87,6 +110,10 @@ interface TrendInValues extends TrendShared {
   format: (value: number) => string;
   points?: never;
   pace?: never;
+  isAxis?: never;
+  domain?: never;
+  beside?: never;
+  yTicks?: never;
 }
 
 type TrendProperties = TrendInPercent | TrendInValues;
@@ -136,14 +163,16 @@ export function Trend(properties: TrendProperties) {
   const real = isReal ? realChart(properties, isHidden) : undefined;
   const percent = isReal ? undefined : percentChart(properties);
   const now = real?.now ?? percent?.now ?? '';
+  const isAxis = percent?.isAxis ?? false;
+  const yTicks = percent?.yTicks;
   return (
     <Box
       className={pick(classes, 'trend')}
-      mod={{ detailed: isDetailed }}
+      mod={{ detailed: isDetailed, axis: isAxis }}
       role="img"
       aria-label={real?.name ?? percent?.name ?? label}
     >
-      {isDetailed ? null : (
+      {isDetailed || isAxis ? null : (
         <Text className={pick(classes, 'now')} aria-hidden>
           {real ? <Figure value={now} /> : now}
         </Text>
@@ -153,16 +182,16 @@ export function Trend(properties: TrendProperties) {
         h="auto"
         data={real?.rows ?? percent?.rows ?? []}
         dataKey={real ? 'on' : 'label'}
-        series={real?.series(color) ?? [{ name: 'value', label: 'How far', color }]}
+        series={real?.series(color) ?? percent?.series(color) ?? []}
         curveType="monotone"
         strokeWidth={LINE}
         fillOpacity={0.5}
         withGradient
         withDots
-        withXAxis={isDetailed}
-        withYAxis={isDetailed}
+        withXAxis={isDetailed || isAxis}
+        withYAxis={isDetailed || yTicks !== undefined}
         withTooltip={isDetailed && !isHidden}
-        gridAxis={isDetailed ? 'y' : 'none'}
+        gridAxis={gridOf(isDetailed, yTicks !== undefined)}
         tickLine="none"
         textColor={INK}
         xAxisProps={{
@@ -174,9 +203,13 @@ export function Trend(properties: TrendProperties) {
         }}
         yAxisProps={{
           tick,
-          domain: [0, real?.top ?? percent?.top(isDetailed) ?? 10],
+          domain: real ? [0, real.top] : (percent?.domain(isDetailed) ?? [0, 10]),
           width: 72,
           ...(isDetailed && percent && { ticks: [0, 25, 50, 75, 100] }),
+          ...(yTicks && {
+            ticks: [...yTicks.at],
+            tickFormatter: (value: number) => (isHidden ? HIDDEN_TICK : yTicks.write(value)),
+          }),
           ...(real && { tickFormatter: real.tick }),
         }}
         areaChartProps={{ margin: { top: DOT, right: 0, bottom: 0, left: 0 } }}
@@ -189,7 +222,15 @@ export function Trend(properties: TrendProperties) {
                   ? { type: 'stepAfter', fill: 'none', strokeDasharray: '6 6', dot: false }
                   : { dot: MarkDot },
             }
-          : { unit: '%', areaProps: { dot: MarkDot } })}
+          : {
+              // Marks the caller writes say their own unit.
+              ...(yTicks === undefined && { unit: '%' }),
+              connectNulls: true,
+              areaProps: (item: { name: string }) =>
+                item.name === 'beside'
+                  ? { fill: 'none', strokeDasharray: '6 6', dot: false }
+                  : { dot: MarkDot },
+            })}
         {...(percent?.pace === undefined
           ? {}
           : {
@@ -208,17 +249,44 @@ export function Trend(properties: TrendProperties) {
   );
 }
 
-function percentChart({ points, label, pace }: TrendInPercent) {
+/**
+Light lines across carry the eye from marks up the side; an opened chart keeps its own grid.
+*/
+function gridOf(isDetailed: boolean, hasTicks: boolean) {
+  if (hasTicks) return 'x';
+  return isDetailed ? 'y' : 'none';
+}
+
+function percentChart({
+  points,
+  label,
+  pace,
+  isAxis = false,
+  domain,
+  beside,
+  yTicks,
+}: TrendInPercent) {
   const last = points.at(-1)?.value ?? 0;
-  const highest = Math.max(pace ?? 0, ...points.map((point) => point.value));
+  const highest = Math.max(
+    pace ?? 0,
+    ...points.map((point) => Math.max(point.value, point.beside ?? 0)),
+  );
   return {
     rows: [...points],
     pace,
+    isAxis,
+    yTicks,
+    series: (color: string) => [
+      { name: 'value', label: 'How far', color },
+      ...(beside === undefined ? [] : [{ name: 'beside', label: beside, color: INK }]),
+    ],
     now: `${String(last)}%`,
     name: `${label}: now ${String(last)} percent`,
     // An opened chart is read against the whole way there; a tile shows the shape of the climb.
-    top: (isDetailed: boolean) =>
-      isDetailed ? Math.max(100, highest) : Math.max(10, Math.ceil(highest * 1.15)),
+    domain: (isDetailed: boolean): [number, number] =>
+      domain === undefined
+        ? [0, isDetailed ? Math.max(100, highest) : Math.max(10, Math.ceil(highest * 1.15))]
+        : [domain[0], domain[1]],
   };
 }
 

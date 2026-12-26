@@ -65,4 +65,33 @@ describe('Trend', () => {
     expect(screen.getByRole('img', { name: 'Saving up: now 45 percent' })).toBeVisible();
     expect(screen.getByText('45%')).toBeVisible();
   });
+  const months = [
+    { label: 'Oct', value: 20, beside: 30 },
+    { label: 'Nov', value: 45, beside: 60 },
+  ];
+
+  it.each([
+    { name: 'with labels under', extra: { isAxis: true }, readOut: false },
+    { name: 'with its own domain', extra: { domain: [10, 50] as const }, readOut: true },
+    { name: 'with a line beside', extra: { beside: 'Even pace', isAxis: true }, readOut: false },
+  ])('a percent chart $name keeps its name', ({ extra, readOut }) => {
+    renderUi(<Trend points={months} label="Saving up" {...extra} />);
+    expect(screen.getByRole('img', { name: 'Saving up: now 45 percent' })).toBeVisible();
+    expect(screen.queryByText('45%') !== null).toBe(readOut);
+  });
+
+  it('with numbers hidden the marks up the side are marks, never a figure', () => {
+    renderUi(
+      <NumbersHiddenContext value={true}>
+        <Trend
+          points={months}
+          label="Spent"
+          isAxis
+          yTicks={{ at: [0, 50, 100], write: (percent) => `${String(percent * 4)} dollars` }}
+        />
+      </NumbersHiddenContext>,
+    );
+    const chart = screen.getByRole('img', { name: 'Spent: now 45 percent' });
+    expect(chart.textContent).not.toContain('dollars');
+  });
 });

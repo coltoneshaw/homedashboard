@@ -6,11 +6,12 @@
   gap: var(--mantine-spacing-xs);
 
   /* A quick shape sits on a baseline; an opened chart has its own axes and fills its box. */
-  &:not([data-detailed]) .chart {
+  &:not([data-detailed], [data-axis]) .chart {
     border-bottom: var(--wall-border-width) solid var(--mantine-color-text);
   }
 
-  &[data-detailed] {
+  &[data-detailed],
+  &[data-axis] {
     height: 100%;
   }
 }
