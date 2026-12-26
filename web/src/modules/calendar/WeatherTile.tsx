@@ -65,6 +65,9 @@ function WeatherFace({
     5,
   );
   const isStrip = rows === 1 && cols >= 4;
+  // One cell: the temperature is the point, the sky a small mark beside it.
+  const isOneCell = cols < 2 && !isTall;
+  const isStacked = cols < 2 && !isOneCell;
   const temperaturePx = (isTall ? [80, 100, 130] : [68, 88, 88])[Math.min(cols, 3) - 1] ?? 68;
   const hourCount = [4, 5, 6][Math.min(cols, 3) - 1] ?? 4;
   const adviceSize = (['md', 'lg', 'xl'] as const)[Math.min(cols, 3) - 1] ?? 'md';
@@ -80,12 +83,12 @@ function WeatherFace({
     <Stack ref={ref} gap="md" flex={1} mih={0} justify="space-between">
       <Group
         gap="md"
-        align={cols < 2 ? 'flex-start' : 'center'}
-        wrap={cols < 2 ? 'wrap' : 'nowrap'}
+        align={isStacked ? 'flex-start' : 'center'}
+        wrap={isStacked ? 'wrap' : 'nowrap'}
         data-testid="weather-hero"
-        data-stacked={cols < 2 ? 'true' : undefined}
+        data-stacked={isStacked ? 'true' : undefined}
       >
-        <Icon of={skyIcons[reading.sky]} size="hero" label={reading.summary} />
+        <Icon of={skyIcons[reading.sky]} size={isOneCell ? 'xl' : 'hero'} label={reading.summary} />
         <Title order={1} fz={temperaturePx} lh={1}>
           {degrees(reading.temp, units)}
         </Title>

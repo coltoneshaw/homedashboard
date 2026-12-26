@@ -51,6 +51,8 @@ function NewsFace({
   );
   const shown = asked.slice(0, asked.length - level);
   const { cols, rows } = tileSpan(size);
+  // One cell showing one story has room for a third line before the ellipsis.
+  const lineClamp = cols === 1 && rows === 1 && shown.length === 1 ? 3 : 2;
   let bodySize: 'md' | 'lg' | 'xl' = 'md';
   if (cols >= 3 && rows >= 2) bodySize = 'xl';
   else if (cols >= 3) bodySize = 'lg';
@@ -60,7 +62,13 @@ function NewsFace({
         {shown.map((line) => (
           <ListRow
             key={line.title}
-            name={[sourceName(settings.source), line.topic].filter(Boolean).join(' · ')}
+            // The header names the feed: the row says only its section, and is never cut.
+            name={
+              line.topic === undefined || line.topic === ''
+                ? sourceName(settings.source)
+                : line.topic
+            }
+            nameWraps
             value={
               settings.showAge && line.publishedAt ? (
                 <Text size="xs" tone="quiet">
@@ -69,7 +77,7 @@ function NewsFace({
               ) : undefined
             }
           >
-            <Text kind="strong" size={bodySize} lineClamp={2}>
+            <Text kind="strong" size={bodySize} lineClamp={lineClamp}>
               {line.title}
             </Text>
           </ListRow>
