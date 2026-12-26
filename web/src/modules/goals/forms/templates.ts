@@ -1,7 +1,8 @@
 import { addDays } from '@/lib/dates';
 import type { GoalType, GoalTypeField } from '@/lib/wire';
 import type { defineGoalTemplate } from '@/shared/board';
-import { draftKeyOf, isOffered, settlePicks } from './offered';
+import { pickKeyOf, settlePicks } from '@/shared/board';
+import { fieldsOf } from './offered';
 import type { GoalDraft } from './goalDraft';
 import { settle } from './newGoal';
 
@@ -44,10 +45,10 @@ export function startedFrom(
   const type = types.find((each) => each.key === template.type);
   const { form } = template;
   const answers: Record<string, string | boolean | readonly string[]> = {};
-  const fields = isOffered(type) ? (type.fields ?? []) : [];
+  const fields = fieldsOf(type) ?? [];
   for (const field of fields) {
     const given = form.picked?.[field.key];
-    if (given !== undefined) answers[draftKeyOf(field)] = answerOf(field, given);
+    if (given !== undefined) answers[pickKeyOf(field)] = answerOf(field, given);
   }
   const started = {
     ...draft,
@@ -61,5 +62,5 @@ export function startedFrom(
     ...(form.targetMilli !== undefined && { target: String(form.targetMilli / 1000) }),
     ...(form.dueInDays !== undefined && { due: addDays(today, form.dueInDays) }),
   };
-  return settlePicks(settle(started, types), type);
+  return settlePicks(settle(started, types), fieldsOf(type));
 }

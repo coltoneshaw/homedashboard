@@ -1,6 +1,6 @@
 import { Group } from '@mantine/core';
 import { useRef, useState } from 'react';
-import { useFamily, useNow, useRegistry } from '@/shared/board';
+import { pickFields, settlePicks, useFamily, useNow, useRegistry, wholePick } from '@/shared/board';
 import { Button, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { GoalDetail } from '@/lib/wire';
 import { useChangeGoal } from '../api/useChangeGoal';
@@ -13,7 +13,7 @@ import { useMakeGoal } from '../api/useMakeGoal';
 import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraft';
 import type { GoalDraft } from './goalDraft';
 import { settle } from './newGoal';
-import { isOffered, offeredFields, settlePicks, wholePick } from './offered';
+import { fieldsOf, isOffered } from './offered';
 import { startedFrom, templatesFor } from './templates';
 import type { GoalTemplate } from './templates';
 
@@ -73,13 +73,13 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
   );
   const suggested = useOfferCheck(
     goal || !isOffered(type) ? '' : type.key,
-    goal || !isOffered(type) ? undefined : wholePick(shown, type),
+    goal || !isOffered(type) ? undefined : wholePick(shown, fieldsOf(type)),
   ).data?.suggestedTargetMilli;
   const templates: readonly GoalTemplate[] = goal ? [] : templatesFor(goalTemplates, typeList);
   const fields = goalFields({
     templates,
     ...(goal && { goal }),
-    offered: offeredFields<GoalDraft>(goal ? undefined : type, choices),
+    offered: pickFields<GoalDraft>(goal ? undefined : fieldsOf(type), choices),
     types: typeList,
     containers: containerList,
     people: people.map((person) => ({ id: person.id, name: person.name, color: person.color })),
@@ -109,12 +109,8 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
           );
           return;
         }
-        setDraft(
-          settlePicks(
-            settle(next, typeList),
-            typeList.find((each) => each.key === next.kind),
-          ),
-        );
+        const chosen = typeList.find((each) => each.key === next.kind);
+        setDraft(settlePicks(settle(next, typeList), fieldsOf(chosen)));
       }}
       isBusy={attempt.isPending}
       error={(remove.error ?? attempt.error)?.message}
