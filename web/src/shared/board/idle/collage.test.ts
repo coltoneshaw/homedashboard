@@ -250,3 +250,59 @@ describe('the crop', () => {
     expect(cropFor(photo, where)).toBe(position);
   });
 });
+
+/*
+A portrait shot sideways: the camera stored 4000 by 3000 and wrote EXIF
+orientation 6, so it is shown 3000 across and 4000 down, and Immich's face
+box is in those shown pixels (internal/idle/immich_rotated_test.go holds the
+server half). The server's focus for the face at x 600 to 900, y 2800 to 3160
+is its center as fractions of the shown picture.
+*/
+describe('the crop of a photo shot sideways keeps its face in view', () => {
+  const shown = { width: 3000, height: 4000 };
+  const face = { left: 600 / 3000, right: 900 / 3000, top: 2800 / 4000, bottom: 3160 / 4000 };
+  const focus = { x: (600 + 900) / 2 / 3000, y: (2800 + 3160) / 2 / 4000 };
+
+  // What object-fit: cover shows at an object-position, as fractions of the picture.
+  function visible(position: string | undefined, slotAspect: number) {
+    const [px = 0.5, py = 0.5] = (position?.match(/[\d.]+/g) ?? ['50', '50']).map(
+      (each) => Number(each) / 100,
+    );
+    const aspect = shown.width / shown.height;
+    const across = Math.min(1, slotAspect / aspect);
+    const down = Math.min(1, aspect / slotAspect);
+    return {
+      left: px * (1 - across),
+      right: px * (1 - across) + across,
+      top: py * (1 - down),
+      bottom: py * (1 - down) + down,
+    };
+  }
+
+  const sideways = make('tall', 1)[0];
+  it.each([
+    ['the wall big slot', 'big', 16 / 9],
+    ['a wall square slot', 'square-1', 1],
+    ['a wall tall slot', 'tall-1', 0.6],
+    ['the phone square slot', 'square-1', 1.1],
+    ['the phone wide slot', 'big', 2],
+  ])('%s', (_name, slot, aspect) => {
+    const where = slotAt(slot);
+    if (!sideways || !where) throw new Error('no photo');
+    const window = visible(cropFor({ ...sideways, focus }, where), aspect);
+    expect(window.left).toBeLessThanOrEqual(face.left);
+    expect(window.right).toBeGreaterThanOrEqual(face.right);
+    expect(window.top).toBeLessThanOrEqual(face.top);
+    expect(window.bottom).toBeGreaterThanOrEqual(face.bottom);
+  });
+
+  it('would miss the face if the box were read in the sensor orientation', () => {
+    const where = slotAt('big');
+    if (!sideways || !where) throw new Error('no photo');
+    const window = visible(
+      cropFor({ ...sideways, focus: { x: focus.y, y: focus.x } }, where),
+      16 / 9,
+    );
+    expect(window.bottom).toBeLessThan(face.bottom);
+  });
+});
