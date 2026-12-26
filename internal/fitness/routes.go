@@ -49,6 +49,8 @@ const (
 	sentenceLiftName  = "An exercise needs a name."
 	sentenceLiftTwice = "An exercise is listed twice."
 	sentenceLiftsMany = "A lift holds at most 20 exercises."
+	sentenceLiftOnly  = "A lift needs one exercise."
+	sentenceLiftPlace = "There is no such place in this lift."
 	sentenceSet       = "A set has reps or seconds, not both and not neither."
 	sentenceStravaFix = "Strava keeps the day, name, distance and time of a workout it read."
 	sentencePlanTwice = "A day lists the same kind twice."

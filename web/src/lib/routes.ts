@@ -64,6 +64,7 @@ import type {
   FitnessSession,
   FitnessSessionInput,
   FitnessSessionLiftInput,
+  FitnessSessionLiftMove,
   FitnessSessionSetInput,
   FitnessSessions,
   FitnessStrengthList,
@@ -271,6 +272,8 @@ export interface Routes {
   'POST /fitness/sessions/{id}/finish': { path: { id: number }; response: FitnessWorkoutDetail };
   'POST /fitness/sessions/{id}/lifts': { path: { id: number }; body: FitnessSessionLiftInput; response: FitnessSession };
   'POST /fitness/sessions/{id}/lifts/{name}/sets': { path: { id: number; name: string }; response: FitnessSession };
+  'DELETE /fitness/sessions/{id}/lifts/{order}': { path: { id: number; order: number }; response: FitnessSession };
+  'POST /fitness/sessions/{id}/lifts/{order}/move': { path: { id: number; order: number }; body: FitnessSessionLiftMove; response: FitnessSession };
   'DELETE /fitness/sessions/{id}/sets/{n}': { path: { id: number; n: number }; response: FitnessSession };
   'PATCH /fitness/sessions/{id}/sets/{n}': { path: { id: number; n: number }; body: FitnessSessionSetInput; response: FitnessSession };
   'GET /fitness/strength': { query?: { personId?: number }; response: FitnessStrengthList };
@@ -512,6 +515,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /fitness/sessions/{id}/finish': ['fitness'],
   'POST /fitness/sessions/{id}/lifts': ['fitness'],
   'POST /fitness/sessions/{id}/lifts/{name}/sets': ['fitness'],
+  'DELETE /fitness/sessions/{id}/lifts/{order}': ['fitness'],
+  'POST /fitness/sessions/{id}/lifts/{order}/move': ['fitness'],
   'DELETE /fitness/sessions/{id}/sets/{n}': ['fitness'],
   'PATCH /fitness/sessions/{id}/sets/{n}': ['fitness'],
   'POST /fitness/workouts': ['fitness'],

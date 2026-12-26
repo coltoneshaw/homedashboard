@@ -48,6 +48,7 @@ func (s *Service) sessionRoutes(api huma.API) {
 		kit.Tells(eventSession, ID),
 		kit.Describe("Removes one set, done or not. The sets after it move up one, so `n` keeps counting the session's sets from 1. "+
 			"404 for no such session or set; 422 for the only set of its exercise.")), s.removeSessionSet)
+	s.sessionLiftRoutes(api)
 	huma.Register(api, kit.Op("finish-fitness-session", http.MethodPost, "/fitness/sessions/{id}/finish", "Finish a lift", "Fitness", auth.CapParent,
 		kit.Tells(eventLogged, ID),
 		kit.Describe("Logs the session as a lift for today with only the sets marked done, adds \"Logged a lift\" to the person's log "+
@@ -70,6 +71,7 @@ type session struct {
 // sessionSet is one kept set of a live session.
 type sessionSet struct {
 	N       int
+	Order   int
 	Lift    string
 	Reps    int
 	Seconds int
@@ -552,11 +554,11 @@ func scanSession(row store.Row) (session, error) {
 
 func scanSessionSet(row store.Row) (sessionSet, error) {
 	var st sessionSet
-	err := row.Scan(&st.N, &st.Lift, &st.Reps, &st.Seconds, &st.Tenths, &st.Done, &st.Warmup)
+	err := row.Scan(&st.N, &st.Order, &st.Lift, &st.Reps, &st.Seconds, &st.Tenths, &st.Done, &st.Warmup)
 	return st, err
 }
 
-const sessionSetColumns = `set_no, lift, COALESCE(reps, 0), COALESCE(seconds, 0), tenths, done, is_warmup`
+const sessionSetColumns = `set_no, lift_order, lift, COALESCE(reps, 0), COALESCE(seconds, 0), tenths, done, is_warmup`
 
 // getSession reads one session and its sets; lock holds its row to the end
 // of the transaction, so two finishes cannot both log it.
@@ -587,7 +589,7 @@ func listSessions(ctx context.Context, q store.Querier) ([]session, error) {
 	}
 	sets, err := store.QueryAll(ctx, q, "list fitness session sets", func(row store.Row) (owned, error) {
 		var o owned
-		err := row.Scan(&o.SessionID, &o.N, &o.Lift, &o.Reps, &o.Seconds, &o.Tenths, &o.Done, &o.Warmup)
+		err := row.Scan(&o.SessionID, &o.N, &o.Order, &o.Lift, &o.Reps, &o.Seconds, &o.Tenths, &o.Done, &o.Warmup)
 		return o, err
 	}, `SELECT session_id, `+sessionSetColumns+` FROM fitness_session_sets ORDER BY session_id, set_no`)
 	if err != nil {
@@ -610,7 +612,7 @@ func sessionWire(ss session) wire.FitnessSession {
 	for _, st := range ss.Sets {
 		i := slices.IndexFunc(out.Lifts, func(l wire.FitnessSessionLift) bool { return l.Name == st.Lift })
 		if i < 0 {
-			out.Lifts = append(out.Lifts, wire.FitnessSessionLift{Name: st.Lift, Sets: []wire.FitnessSessionSet{}})
+			out.Lifts = append(out.Lifts, wire.FitnessSessionLift{Order: st.Order, Name: st.Lift, Sets: []wire.FitnessSessionSet{}})
 			i = len(out.Lifts) - 1
 		}
 		out.Lifts[i].Sets = append(out.Lifts[i].Sets, wire.FitnessSessionSet{N: st.N, Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Done: st.Done, IsWarmup: st.Warmup})
