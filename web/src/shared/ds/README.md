@@ -43,6 +43,8 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   `secondLine` is quiet words under the name, one line, cut with a title.
   A `RowList` given a `total` ends with a `MoreLine` ("+N more") for the
   rows it was not given, as a `StepList` does for steps past its `limit`.
+  On a phone the name takes the larger item-name size; `nameSize="regular"`
+  keeps it at body size, for a tile that fits many rows.
   A tile whose content still runs past its foot fades there, except
   on a board that fits its window (`fits`), where no tile ends under a fade.
   Cards (`isCards`) are wide by default, for a card of words. A picture
