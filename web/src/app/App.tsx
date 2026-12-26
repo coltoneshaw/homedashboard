@@ -11,6 +11,7 @@ import { OnboardingFlow } from '@/modules/system/OnboardingFlow';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
 import {
+  AwayScreen,
   IdleRoot,
   PagesKnown,
   readerOf,
@@ -18,6 +19,7 @@ import {
   ShellRules,
   useModuleSwitches,
   useRegistry,
+  useIsAwayWall,
   useSession,
 } from '@/shared/board';
 import { Button, Callout, everyday, ThemedMantine, Title } from '@/shared/ds';
@@ -276,6 +278,9 @@ export function App() {
     who && `${who.kind}:${String(who.personId ?? '')}:${String(who.canAdmin)}`,
   );
   useReloadOnNewVersion(pathname);
+  // An away wall is the clock and nothing else: no board, sheet or idle screen is mounted.
+  const isAway = useIsAwayWall();
+  if (isAway) return <AwayScreen />;
   return (
     <RegistryProvider modules={modules}>
       <ModuleRoutes />

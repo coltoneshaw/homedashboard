@@ -647,3 +647,8 @@
   border-radius: var(--mantine-radius-xl);
   font-size: 1.3vw;
 }
+
+/* The away screen: the clock is the page, so dialogs and the alert band sit above it. */
+.page {
+  z-index: 0;
+}

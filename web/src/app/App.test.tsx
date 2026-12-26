@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModuleList, Session } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { board, moduleList, moneyBudget, moneyKid, personList, session } from '@/test/wireFixtures';
+import { qk } from '@/lib/queryKeys';
 import { App } from './App';
 
 /**
@@ -219,5 +220,23 @@ describe('one main landmark', () => {
     await waitFor(() => {
       expect(screen.getAllByRole('main')).toHaveLength(1);
     });
+  });
+});
+
+describe('an away wall', () => {
+  it('takes the board and an open sheet down and shows only the clock', async () => {
+    let isAway = false;
+    server(
+      () => session({ kind: 'device', canAdmin: false, away: isAway }),
+      () => false,
+    );
+    const { client } = renderUi(<App />, { route: '/today?sheet=chores.addJob&subject=' });
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(await findInDock('link', { name: 'Today' })).toBeVisible();
+    isAway = true;
+    await client.invalidateQueries({ queryKey: qk.session.all() });
+    expect(await screen.findByRole('region', { name: 'Idle wall' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Screens' })).toBeNull();
   });
 });

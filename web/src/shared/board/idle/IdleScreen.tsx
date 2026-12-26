@@ -69,11 +69,20 @@ interface IdleScreenProperties {
   One short line over the photos: why a touch did not wake the wall.
   */
   notice?: string;
+  /**
+  The line under the clock that says what a touch does.
+  */
+  hint?: string;
+  /**
+  Drawn as the page itself, under dialogs, rather than over the wall. The away
+  screen has no wall beneath it, and its PIN pad must show above the clock.
+  */
+  isPage?: boolean;
   onWake: () => void;
   onConnect: () => void;
 }
 
-const hint = 'Touch anywhere to open the wall';
+const wakeHint = 'Touch anywhere to open the wall';
 
 /**
 True for the first second the collage shows, while the slots deal in: from
@@ -202,7 +211,7 @@ function Collage({
         <StaleChip />
       </div>
       <Panel kind="glass" className={pick(classes, 'hint')}>
-        {hint}
+        {wakeHint}
       </Panel>
       {dim > 0 ? (
         <div className={pick(classes, 'dim')} data-dim={dim} style={{ opacity: dim }} />
@@ -215,10 +224,12 @@ function NoPhotos({
   album,
   canConnect,
   onConnect,
+  hint,
 }: {
   album: Exclude<IdleAlbum, { kind: 'photos' }>;
   canConnect: boolean;
   onConnect: () => void;
+  hint: string;
 }) {
   const now = useNow();
   const isEmpty = album.kind === 'empty';
@@ -278,6 +289,8 @@ export function IdleScreen({
   isHeld = false,
   isGroundUp = false,
   notice,
+  hint = wakeHint,
+  isPage = false,
   onWake,
   onConnect,
 }: IdleScreenProperties) {
@@ -313,6 +326,7 @@ export function IdleScreen({
   if (album.kind === 'clock' || album.kind === 'loading') names.push(pick(classes, 'night'));
   if (!isRevealed) names.push(pick(classes, isGroundUp ? 'ground' : 'waiting'));
   if (isLeaving) names.push(pick(classes, 'leaving'));
+  if (isPage) names.push(pick(classes, 'page'));
   const style = {
     '--wake-ms': `${String(motion.wakeMs)}ms`,
     '--load-fade': `${String(motion.loadFadeMs)}ms`,
@@ -336,7 +350,7 @@ export function IdleScreen({
           onReady={markReady}
         />
       ) : (
-        <NoPhotos album={album} canConnect={canConnect} onConnect={onConnect} />
+        <NoPhotos album={album} canConnect={canConnect} onConnect={onConnect} hint={hint} />
       )}
       {notice ? (
         <Panel kind="glass" className={pick(classes, 'notice')} role="status">

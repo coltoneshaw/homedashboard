@@ -656,13 +656,13 @@ An enrolled wall with nobody signed in: what the kiosk sees most of the day.
 export function session(overrides: Partial<Session> = {}): Session {
   return {
     authenticated: true,
+    away: false,
     kind: 'device',
     deviceId: 1,
     deviceName: 'Living room wall',
     deviceKind: 'wall',
     isLocked: false,
     canAdmin: false,
-    away: false,
     serverTime: NOW,
     clockFrozen: true,
     timezone: 'America/Chicago',

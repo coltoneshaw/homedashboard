@@ -47,6 +47,15 @@ export function holdLock(isHeld = false, ask?: AskForPin): void {
 }
 
 /**
+True while a shell holds the lock's PIN pad. The away wall holds none: a
+locked change there goes through the parent's pad, with the PIN on that one
+write.
+*/
+export function hasLockPad(): boolean {
+  return lock.ask !== undefined;
+}
+
+/**
 How many shells hold the lock's question now. For tests: it must be
 exactly one.
 */
