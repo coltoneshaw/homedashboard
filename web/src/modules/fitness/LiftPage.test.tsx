@@ -1,0 +1,176 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { refuse, renderModule } from '@/test/renderUi';
+import type { FitnessSession, FitnessSessionSetInput } from '@/lib/wire';
+import { fitnessSession, fitnessStrength, fitnessWorkoutDetail } from './fitnessFixtures';
+import { fitnessModule } from './module';
+
+function draw(sessions: FitnessSession[] = [fitnessSession()]) {
+  const sent: { n: number; body: FitnessSessionSetInput }[] = [];
+  const finished: number[] = [];
+  const thrown: number[] = [];
+  renderModule(fitnessModule, {
+    at: '/fitness/lift',
+    api: {
+      'GET /fitness/sessions': () => ({ sessions }),
+      'GET /fitness/strength': () => ({
+        lifts: [
+          fitnessStrength({
+            recent: [
+              { day: '2026-12-09', topTenths: 2350 },
+              { day: '2026-12-16', topTenths: 2450 },
+            ],
+          }),
+        ],
+        isKept: false,
+      }),
+      'GET /fitness/plates': ({ query }) => ({
+        weightUnit: 'lb',
+        tenths: Number(query.get('tenths')),
+        barTenth: 450,
+        platesPerSideHundredths: [4500, 2500, 1000, 250],
+      }),
+      'PATCH /fitness/sessions/{id}/sets/{n}': ({ path, body }) => {
+        sent.push({ n: Number(path['n']), body });
+        return fitnessSession();
+      },
+      'POST /fitness/sessions/{id}/finish': ({ path }) => {
+        finished.push(Number(path['id']));
+        return fitnessWorkoutDetail();
+      },
+      'DELETE /fitness/sessions/{id}': ({ path }) => {
+        thrown.push(Number(path['id']));
+      },
+    },
+  });
+  return { sent, finished, thrown };
+}
+
+describe('LiftPage', () => {
+  it('draws each lift with its round, the next weight and a button for every set', async () => {
+    draw();
+    expect(await screen.findByText('Squat')).toBeVisible();
+    expect(screen.getByText('5 × 5')).toBeVisible();
+    expect(screen.getByText('Next 240 lb')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Set 1, 5 reps at 240 lb, done' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Set 3, 5 reps at 240 lb' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /at 45 lb/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the warmup when it is chosen', async () => {
+    draw();
+    await userEvent.click(await screen.findByRole('radio', { name: 'Warmup' }));
+    expect(screen.getByRole('button', { name: 'Set 1, 5 reps at 45 lb, done' })).toBeVisible();
+  });
+
+  it('marks a set done when it is tapped, and finishes the lift', async () => {
+    const { sent, finished } = draw();
+    await userEvent.click(await screen.findByRole('button', { name: 'Set 3, 5 reps at 240 lb' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { n: 4, body: { reps: 5, tenths: 2400, isWarmup: false, done: true } },
+      ]);
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await waitFor(() => {
+      expect(finished).toEqual([7]);
+    });
+  });
+
+  it.each<[string, string, { n: number; reps: number; done: boolean }]>([
+    [
+      'a done set takes one rep off',
+      'Set 1, 5 reps at 240 lb, done',
+      { n: 2, reps: 4, done: true },
+    ],
+    [
+      'a set at fewer reps takes one more off',
+      'Set 2, 4 reps at 240 lb, done',
+      { n: 3, reps: 3, done: true },
+    ],
+  ])('on a second tap %s', async (_, name, { n, ...body }) => {
+    const { sent } = draw();
+    await userEvent.click(await screen.findByRole('button', { name }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ n, body: { tenths: 2400, isWarmup: false, ...body } }]);
+    });
+  });
+
+  it('opens the weight of a set with the plates on the bar', async () => {
+    draw();
+    await userEvent.click(await screen.findByRole('button', { name: 'Plates for set 4' }));
+    const sheet = await screen.findByRole('dialog', { name: /Squat · set 4/ });
+    expect(within(sheet).getByText('5 reps')).toBeVisible();
+    expect(within(sheet).getByText(/240/)).toBeVisible();
+    expect(within(sheet).getByRole('img')).toBeVisible();
+  });
+
+  it.each<[string, string[], number]>([
+    ['typed on the pad', ['2', '5', '5'], 2550],
+    ['with a point', ['2', '4', '2', '.', '5'], 2425],
+    ['a step up', ['+5 lb'], 2450],
+    ['a step down', ['-5 lb'], 2350],
+    ['typed and fixed', ['2', '6', 'Delete', '5'], 250],
+  ])('sets the weight of a set %s', async (_, presses, tenths) => {
+    const { sent } = draw();
+    await userEvent.click(await screen.findByRole('button', { name: 'Plates for set 4' }));
+    const sheet = await screen.findByRole('dialog', { name: /Squat · set 4/ });
+    for (const name of presses) {
+      await userEvent.click(within(sheet).getByRole('button', { name }));
+    }
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.body).toMatchObject({ tenths, reps: 5, done: false });
+  });
+
+  it('takes a weight from the history', async () => {
+    const { sent } = draw();
+    await userEvent.click(await screen.findByRole('button', { name: 'Plates for set 4' }));
+    const sheet = await screen.findByRole('dialog', { name: /Squat · set 4/ });
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'History' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Use 235 lb from Dec 9' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.body).toMatchObject({ tenths: 2350 });
+  });
+
+  it('says so when no lift is started', async () => {
+    draw([]);
+    expect(await screen.findByText('No lift started')).toBeVisible();
+  });
+
+  it('asks before throwing a lift away', async () => {
+    draw();
+    await userEvent.click(await screen.findByRole('button', { name: 'Throw away' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Throw this lift away?' });
+    expect(within(dialog).getByText('The sets are not kept.')).toBeVisible();
+  });
+
+  it('throws the lift away once it is confirmed', async () => {
+    const { thrown } = draw();
+    await userEvent.click(await screen.findByRole('button', { name: 'Throw away' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Throw this lift away?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Throw away' }));
+    await waitFor(() => {
+      expect(thrown).toEqual([7]);
+    });
+  });
+
+  it('shows a kid the refusal and no sets', async () => {
+    renderModule(fitnessModule, {
+      at: '/fitness/lift',
+      who: 'kid',
+      api: {
+        'GET /fitness/sessions': () => refuse(403, 'Fitness is for the parents.'),
+      },
+    });
+    expect(await screen.findByText('Fitness is for the parents.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Set 1/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
+  });
+});
