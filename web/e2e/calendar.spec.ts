@@ -109,7 +109,10 @@ for (const size of [
     await page.goto('/calendar');
     // The seeded leave alerts sit over this button at laptop size, so it is
     // pressed from the keyboard, as a person would reach it past the alert.
-    await page.getByRole('button', { name: "Open Everyone's day full screen" }).first().press('Enter');
+    await page
+      .getByRole('button', { name: "Open Everyone's day full screen" })
+      .first()
+      .press('Enter');
     const sheet = page.getByRole('dialog', { name: 'Calendar' });
     await settled(page, sheet);
     for (const [what, part] of [
