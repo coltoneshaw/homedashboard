@@ -198,6 +198,54 @@
         ],
         "type": "object"
       },
+      "Away": {
+        "additionalProperties": false,
+        "properties": {
+          "away": {
+            "type": "boolean"
+          },
+          "by": {
+            "$ref": "#/components/schemas/AwayBy"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "away"
+        ],
+        "type": "object"
+      },
+      "AwayBy": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AwaySet": {
+        "additionalProperties": false,
+        "properties": {
+          "away": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "away"
+        ],
+        "type": "object"
+      },
       "Board": {
         "additionalProperties": false,
         "properties": {
@@ -11515,6 +11563,9 @@
           "authenticated": {
             "type": "boolean"
           },
+          "away": {
+            "type": "boolean"
+          },
           "canAdmin": {
             "type": "boolean"
           },
@@ -11621,6 +11672,7 @@
           "kind",
           "isLocked",
           "canAdmin",
+          "away",
           "serverTime",
           "clockFrozen",
           "timezone",
@@ -13561,6 +13613,104 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/away": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA wall is told only `away`. Any other reader is told since when, and a parent who turned it on.",
+        "operationId": "get-away",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Away"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Whether the household is away",
+        "tags": [
+          "Session"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA parent only. Turning it off takes a PIN typed for this write, or the household sign-in: a parent already signed in on the screen is not enough. A change signs everyone out on every wall. Asking for what already holds changes neither `since` nor `by`, and signs out only the wall that asked. Read `GET /session` after it: the PIN it took leaves nobody signed in on a wall.",
+        "operationId": "put-away",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AwaySet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Away"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Turn away mode on or off",
+        "tags": [
+          "Session"
+        ],
+        "x-event": "away.changed",
+        "x-topics": [
+          "session"
+        ]
+      }
+    },
     "/boards/{key}": {
       "delete": {
         "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nThe tiles whoever asked was not sent stay, and the board then reads to them as one nobody has arranged.",

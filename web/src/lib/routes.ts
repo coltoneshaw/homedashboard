@@ -12,6 +12,8 @@ import type {
   ApiTokenCreated,
   ApiTokenInput,
   ApiTokenList,
+  Away,
+  AwaySet,
   Board,
   BoardInput,
   CalendarEvent,
@@ -226,6 +228,8 @@ import type {
 } from './wire';
 
 export interface Routes {
+  'GET /away': { response: Away };
+  'PUT /away': { body: AwaySet; response: Away };
   'DELETE /boards/{key}': { path: { key: string }; response: void };
   'GET /boards/{key}': { path: { key: string }; response: Board };
   'PUT /boards/{key}': { path: { key: string }; body: BoardInput; response: Board };
@@ -496,6 +500,7 @@ export type JsonRoute = Exclude<keyof Routes, BytesRoute>;
 // or kit.Touches. `useChange` reads the queries under them again once the
 // change has been made, and every other screen is told the same by the server.
 export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } = {
+  'PUT /away': ['session'],
   'DELETE /boards/{key}': ['dashboard'],
   'PUT /boards/{key}': ['dashboard'],
   'POST /calendar/events': ['calendar', 'today'],

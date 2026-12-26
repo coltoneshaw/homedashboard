@@ -30,7 +30,10 @@ type Settings struct {
 	OnboardingStep string
 	// PhoneQuiet is when phones are sent nothing but what is urgent.
 	PhoneQuiet PushQuiet
-	UpdatedAt  time.Time
+	// AwaySince is when away mode was turned on, nil while home. AwaySet
+	// writes it; a change of settings leaves it as it is.
+	AwaySince *time.Time
+	UpdatedAt time.Time
 }
 
 // Location is the household's timezone. A name that no longer loads (the zone
@@ -71,12 +74,12 @@ const (
 	OnboardingDone      = "done"
 )
 
-const settingsColumns = `timezone, reset_weekday, dinner_time, idle_seconds, latitude_microdeg, longitude_microdeg, household_name, onboarding_step, push_quiet_from, push_quiet_to, updated_at`
+const settingsColumns = `timezone, reset_weekday, dinner_time, idle_seconds, latitude_microdeg, longitude_microdeg, household_name, onboarding_step, push_quiet_from, push_quiet_to, away_at, updated_at`
 
 func scanSettings(row Row) (Settings, error) {
 	var s Settings
 	var lat, lon *int32
-	err := row.Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &lat, &lon, &s.HouseholdName, &s.OnboardingStep, &s.PhoneQuiet.From, &s.PhoneQuiet.To, &s.UpdatedAt)
+	err := row.Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &lat, &lon, &s.HouseholdName, &s.OnboardingStep, &s.PhoneQuiet.From, &s.PhoneQuiet.To, &s.AwaySince, &s.UpdatedAt)
 	s.Latitude, s.Longitude = fromMicro(lat), fromMicro(lon)
 	return s, err
 }

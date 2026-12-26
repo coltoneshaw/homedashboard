@@ -7,6 +7,39 @@
  */
 
 //////////
+// source: away.go
+
+/**
+ * Away is the answer from GET and PUT /api/v1/away: whether the household is
+ * away.
+ */
+export interface Away {
+  away: boolean;
+  /**
+   * Since is when it was turned on. Left out while home, and for a wall.
+   */
+  since?: string /* RFC3339 */;
+  /**
+   * By is who turned it on, for a parent. Left out while home, for a wall,
+   * for anyone else, and when the household sign-in named nobody.
+   */
+  by?: AwayBy;
+}
+/**
+ * AwayBy is the parent who turned away mode on.
+ */
+export interface AwayBy {
+  personId: number /* int64 */;
+  name: string;
+}
+/**
+ * AwaySet is the request body for PUT /api/v1/away.
+ */
+export interface AwaySet {
+  away: boolean;
+}
+
+//////////
 // source: boards.go
 
 /**
@@ -5405,6 +5438,11 @@ export interface Session {
    * service token with the admin scope.
    */
   canAdmin: boolean;
+  /**
+   * Away is true while the household is away. False, whatever it is, for a
+   * browser nobody has set up.
+   */
+  away: boolean;
   /**
    * PinExpiresAt is when the PIN session ends whatever happens.
    */
