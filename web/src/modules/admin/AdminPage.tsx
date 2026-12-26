@@ -107,19 +107,21 @@ function Overview() {
         <Title order={2}>Admin</Title>
         <Text tone="quiet">Everything the wall shows is set up here.</Text>
       </Stack>
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: 3, xl: 4 }} spacing="sm" verticalSpacing="sm">
         {adminSections.map((section) => (
           <Panel
             key={section.path}
             kind="outlined"
-            p="md"
+            p="sm"
             component={Link}
             to={`/admin/${section.path}`}
           >
             <Title order={3} size="h4">
               {section.label}
             </Title>
-            <Text tone="quiet">{section.about}</Text>
+            <Text size="sm" tone="quiet">
+              {section.about}
+            </Text>
           </Panel>
         ))}
       </SimpleGrid>
