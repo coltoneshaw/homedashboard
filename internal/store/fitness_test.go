@@ -30,10 +30,21 @@ func init() {
 	registerRoundTrip("90_fitness_strava", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
-			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded)
+			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id, seeded)
 			OVERRIDING SYSTEM VALUE
-			VALUES (9003, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-17', 'run', 'Strava run', 310, 2790, $1, 'strava', 777, FALSE),
+			VALUES (9003, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-17', 'run', 'Strava run', 310, 2790, $1, 'strava', '777', FALSE),
 			       (9004, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-18', 'lift', 'Seeded lift', NULL, NULL, $1, 'hand', NULL, TRUE)`, foundationAt)
+	})
+}
+
+func init() {
+	registerRoundTrip("113_fitness_source_id", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		// Its own health row, so Down has one to turn into a row typed by hand.
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id)
+			OVERRIDING SYSTEM VALUE
+			VALUES (9009, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-20', 'run', 'Phone run', 200, 1200, $1, 'health', 'ABC-1')`, foundationAt)
 	})
 }
 
@@ -106,8 +117,25 @@ func TestFitnessSchemaRefusesBadRows(t *testing.T) {
 		INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at)
 		OVERRIDING SYSTEM VALUE VALUES (1, `+person+`, '2026-12-15', 'run', '', 100, 600, $1)`, foundationAt)
 	foundationExec(ctx, t, db, `
-		INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity)
-		OVERRIDING SYSTEM VALUE VALUES (2, `+person+`, '2026-12-15', 'run', '', 100, 600, $1, 4242)`, foundationAt)
+		INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, source_id)
+		OVERRIDING SYSTEM VALUE VALUES (2, `+person+`, '2026-12-15', 'run', '', 100, 600, $1, '4242')`, foundationAt)
+	foundationExec(ctx, t, db, `
+		INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id)
+		OVERRIDING SYSTEM VALUE VALUES (3, `+person+`, '2026-12-15', 'run', '', 100, 600, $1, 'health', 'ABC-1')`, foundationAt)
+
+	// The rows above named their ids, so the ones below start clear of them.
+	foundationExec(ctx, t, db, `ALTER TABLE fitness_workouts ALTER COLUMN id RESTART WITH 1000`)
+
+	// A health id is one person's: another may hold the same one, and a
+	// Strava number on a health row is not Strava's.
+	for _, sql := range []string{
+		`INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id) VALUES ((SELECT id FROM people ORDER BY id DESC LIMIT 1), '2026-12-15', 'run', '', 100, 600, now(), 'health', 'ABC-1')`,
+		`INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'health', '4242')`,
+	} {
+		if err := db.ExecForTest(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	// Two regulars, of the first person: a run (10) and a lift (11).
 	foundationExec(ctx, t, db, `
@@ -125,9 +153,14 @@ func TestFitnessSchemaRefusesBadRows(t *testing.T) {
 		{"a title over 60 characters", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'lift', repeat('x', 61), NULL, NULL, now())`},
 		{"a strava workout with no strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'strava')`},
 		{"a workout from somewhere else", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'garmin')`},
-		{"a seeded workout with a strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 5, TRUE)`},
-		{"a seeded strava workout", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'strava', 5, TRUE)`},
-		{"a second workout with one strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity) VALUES (` + person + `, '2026-12-16', 'run', '', 100, 600, now(), 4242)`},
+		{"a seeded workout with a strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source_id, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), '5', TRUE)`},
+		{"a seeded strava workout", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'strava', '5', TRUE)`},
+		{"a health workout with no source id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'health')`},
+		{"an empty source id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'health', '')`},
+		{"a source id over 100 characters", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'health', repeat('x', 101))`},
+		{"a health id twice for one person", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id) VALUES (` + person + `, '2026-12-16', 'run', '', 100, 600, now(), 'health', 'ABC-1')`},
+		{"a second workout with one strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source_id) VALUES (` + person + `, '2026-12-16', 'run', '', 100, 600, now(), '4242')`},
+		{"one strava id for a second person", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, source_id) VALUES ((SELECT id FROM people ORDER BY id DESC LIMIT 1), '2026-12-16', 'run', '', 100, 600, now(), 'strava', '4242')`},
 		{"a note over 500 characters", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, note) VALUES (` + person + `, '2026-12-15', 'lift', '', NULL, NULL, now(), repeat('x', 501))`},
 		{"a set with reps and seconds", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenths) VALUES (1, 1, 'Plank', 1, 5, 30, 0)`},
 		{"a set with neither", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenths) VALUES (1, 1, 'Plank', 1, NULL, NULL, 0)`},
