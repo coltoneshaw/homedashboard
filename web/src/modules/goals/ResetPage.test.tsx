@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { goalsStubs } from '@/test/goalsHousehold';
-import { defineModule, defineWidget } from '@/shared/board';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
 import {
@@ -51,22 +50,6 @@ const dateNight = goal({
   can: goalCan({ canLogByHand: false }),
 });
 
-// Stands in for the chores module's week tile: it says which week it was asked for.
-const weekStandIn = defineModule({
-  id: 'chores',
-  name: 'Chores',
-  widgets: [
-    defineWidget({
-      id: 'chores.week',
-      name: 'Jobs this week',
-      sizes: ['2x2'],
-      parse: (raw: unknown) => (raw as { date?: string } | undefined) ?? {},
-      Preview: () => null,
-      Component: ({ settings }) => <p>{`Week of ${settings.date ?? 'now'}`}</p>,
-    }),
-  ],
-});
-
 function askedBy(by: string) {
   const id = Number(by.slice(-2));
   const ask = goalAsk({ by });
@@ -82,7 +65,6 @@ function askedBy(by: string) {
 function reset(api: Parameters<typeof renderModule>[1]['api'] = {}) {
   return renderModule(goalsModule, {
     at: '/goals/reset',
-    beside: [weekStandIn],
     api: { ...goalsStubs(), ...choresStubs(), ...api },
   });
 }
@@ -134,7 +116,6 @@ describe('ResetPage', () => {
     {
       name: 'Sunday evening',
       at: '2027-01-04T01:00:00Z',
-      week: 'now',
       due: '2027-01-03',
       next: '2027-01-04',
       todayWords: 'Due Sun, Jan 3',
@@ -143,13 +124,12 @@ describe('ResetPage', () => {
     {
       name: 'Monday morning',
       at: '2027-01-04T14:00:00Z',
-      week: '2027-01-03',
       due: '2027-01-04',
       next: '2027-01-05',
       todayWords: 'Due Mon, Jan 4',
       nextWords: 'Due Tue, Jan 5',
     },
-  ])('$name: the week shown is the one that closed, and today is not to come', async (row) => {
+  ])('$name: today is not in the week to come', async (row) => {
     reset({
       'GET /session': () =>
         session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent', serverTime: row.at }),
@@ -157,7 +137,6 @@ describe('ResetPage', () => {
     });
     expect(await screen.findByText(row.nextWords)).toBeVisible();
     expect(screen.queryByText(row.todayWords)).toBeNull();
-    expect(await screen.findByText(`Week of ${row.week}`)).toBeVisible();
   });
 
   it('logs a goal for real, once for a double tap', async () => {

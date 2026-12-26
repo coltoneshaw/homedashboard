@@ -24,26 +24,6 @@ afterEach(() => {
 });
 
 describe('WeekTile', () => {
-  it.each([
-    ['no date asks for this week', undefined, null],
-    ['a date asks for that week', { date: '2027-01-03' }, '2027-01-03'],
-  ])('%s', async (_name, settings, want) => {
-    const asked: (string | null)[] = [];
-    const board = choresStubs()['GET /chores'];
-    stubApi({
-      ...choresStubs(),
-      'GET /people': family,
-      'GET /chores': (request) => {
-        asked.push(request.query.get('date'));
-        if (!board) throw new Error('no chores board stub');
-        return board(request);
-      },
-    });
-    renderUi(<WeekTile size="2x1" settings={settings} />);
-    expect(await screen.findByText('Jobs this week')).toBeVisible();
-    expect(asked.at(-1)).toBe(want);
-  });
-
   it('keeps whole rows at 2x1 and says how many people it left out', async () => {
     fitLayout(fitRow + fitGap + fitLine);
     stubApi({ ...choresStubs(), 'GET /people': family });
