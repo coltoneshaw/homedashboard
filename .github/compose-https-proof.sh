@@ -112,7 +112,7 @@ retry curl -sf $app/api/v1/health -o /dev/null
 
 say "hearing and reading on: the app still reaches its database"
 COMPOSE_FILE=compose.yml:compose.hear.yml:compose.read.yml docker compose up -d --wait --wait-timeout 300 db app
-retry curl -sf http://127.0.0.1:8080/api/v1/health -o /dev/null
+retry curl -sf $app/api/v1/health -o /dev/null
 COMPOSE_FILE=compose.yml docker compose up -d --wait db app
 
 say "https off, behind a proxy of the household's own"
