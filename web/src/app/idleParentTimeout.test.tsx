@@ -184,3 +184,56 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
     },
   );
 });
+
+describe('a signed-in parent signing out on a page closed to the wall', () => {
+  it('never shows the shell failing or the server away, and lands on Today once signed out', async () => {
+    const server = { isParent: true };
+    stubApi({
+      'GET /session': () =>
+        session({
+          deviceKind: 'wall',
+          idleSeconds: 600,
+          pinIdleSeconds: 600,
+          ...(server.isParent && {
+            kind: 'pin' as const,
+            canAdmin: true,
+            personId: ALEX,
+            role: 'parent' as const,
+          }),
+        }),
+      // Slow: the sign-out is on its way for a second, and the list of pages is refused meanwhile.
+      'DELETE /session/pin': async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, SECOND);
+        });
+        server.isParent = false;
+        return new Response(null, { status: 204 });
+      },
+      'GET /people': () => personList(),
+      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /notices': () => ({ notices: [] }),
+      'GET /boards/{key}': () => board(),
+      'GET /idle/photos': () => idlePhotos({ state: 'notFound', photos: [] }),
+      'GET /modules': () =>
+        moduleList({
+          modules: [
+            listing('today', 'Today', ['/today']),
+            listing('money', 'Money', server.isParent ? ['/money'] : []),
+          ],
+        }),
+    });
+    renderUi(<App />, { route: '/money' });
+    const headings = await screen.findAllByRole('heading', { name: /^Money/ });
+    expect(headings.length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    for (let at = 0; at < 3 * SECOND; at += STEP) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(STEP);
+      });
+      expect(screen.queryByText('Could not load the screens')).toBeNull();
+      expect(screen.queryByText('The server cannot be reached.')).toBeNull();
+    }
+    expect(server.isParent).toBe(false);
+    expect(screen.queryAllByRole('heading', { name: /^Money/ })).toHaveLength(0);
+  });
+});
