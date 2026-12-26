@@ -1,0 +1,24 @@
+.facts {
+  margin: 0;
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+/* The name keeps one width so the values line up; a long value wraps under it. */
+.fact {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--mantine-spacing-md);
+  min-width: 0;
+
+  & > dt {
+    flex: 0 0 6.5em;
+  }
+
+  & > dd {
+    margin: 0;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}

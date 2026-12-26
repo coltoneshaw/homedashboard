@@ -17,6 +17,7 @@ export { Badge } from './base/Badge';
 export { Button } from './base/Button';
 export { Callout } from './base/Callout';
 export { FailCallout } from './base/FailCallout';
+export { Facts } from './base/Facts';
 export { DataTable } from './base/DataTable';
 export { ConfirmDialog, Dialog } from './base/Dialog';
 export { presetOfLook, presetOfTheme } from './theme/customPreset';

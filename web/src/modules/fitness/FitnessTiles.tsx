@@ -4,7 +4,7 @@ import type { FitnessPerson, FitnessWeek, FitnessWorkout } from '@/lib/wire';
 import { WEEKDAYS, weekdayOf } from '@/lib/dates';
 import { MoreForParentsLine, useFamily, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { FitList, Icon, Notice, PersonAvatar, Text, Tile, Title, pick } from '@/shared/ds';
+import { Facts, FitList, Icon, Notice, PersonAvatar, Text, Tile, Title, pick } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { AddButtons } from './AddButtons';
 import classes from './FitnessTiles.module.css';
@@ -102,17 +102,6 @@ function workoutsOf(person: FitnessPerson): FitnessWorkout[] {
 
 // ------------------------------------------------------------ done
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <Group gap="md" wrap="nowrap">
-      <Text tone="quiet" w="6em">
-        {label}
-      </Text>
-      <Text kind="strong">{value}</Text>
-    </Group>
-  );
-}
-
 function DoneBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
   const last = lastWeekText(person.lastWeek);
   if (size === '1x1') {
@@ -141,12 +130,15 @@ function DoneBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
         <BigScore person={person} />
         <PaceBadge person={person} />
       </Group>
-      <Stack gap="xs">
-        {person.hundredthMiles > 0 ? (
-          <Fact label="Run" value={`${milesText(person.hundredthMiles)} mi`} />
-        ) : null}
-        {last === undefined ? null : <Fact label="Last week" value={last} />}
-      </Stack>
+      <Facts
+        label="Week"
+        facts={[
+          ...(person.hundredthMiles > 0
+            ? [{ name: 'Run', value: `${milesText(person.hundredthMiles)} mi` }]
+            : []),
+          ...(last === undefined ? [] : [{ name: 'Last week', value: last }]),
+        ]}
+      />
     </Stack>
   );
 }
