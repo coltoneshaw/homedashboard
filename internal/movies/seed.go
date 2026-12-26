@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -45,18 +46,12 @@ type sampleRequest struct {
 	user int64
 }
 
-// The stand-in Seerr's two requesting users, and the sample kid each is:
-// the mapping a parent sets in Admin, as a household's would be, so a seeded
-// request shows a person and never the outside system's user name.
+// The stand-in Seerr's two requesting users. The seed maps neither to a
+// person: a parent does that in Admin, as a household would.
 const (
 	seerrTern  = 2
 	seerrHeron = 3
 )
-
-var sampleSeerrPeople = []struct {
-	user   int64
-	person string
-}{{seerrTern, "Fi"}, {seerrHeron, "Wren"}}
 
 var sampleRequests = []sampleRequest{
 	{sampleFilm{1003, "Finding Nemo", -8400, 100, "G", "A worried clownfish crosses the ocean to find his lost son."}, stateHome, seerrAvailable, "", 0},
@@ -93,8 +88,16 @@ func keepSample(ctx context.Context, env *seed.Env, sf sampleFilm) error {
 
 // Seed writes the sample shelf and the sample requests for make seed: the
 // films, a drawn poster each and the sets in order, as the sync would write
-// them. What a real sync has written is left alone.
+// them. With Seerr connected it writes nothing, and the first real sync
+// clears what an earlier seed wrote (deleteSampleFilms).
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
+	states, err := kit.IntegrationStates(ctx, s.deps)
+	if err != nil {
+		return fmt.Errorf("movies: seed: %w", err)
+	}
+	if states[SeerrKey] == kit.IntegrationConnected {
+		return nil
+	}
 	if err := s.seedShelf(ctx, env); err != nil {
 		return fmt.Errorf("movies: seed: %w", err)
 	}
@@ -150,36 +153,8 @@ func (s *Service) seedMirror(ctx context.Context, env *seed.Env) error {
 		}
 		sets = append(sets, m)
 	}
-	if _, err = replaceMirror(ctx, env.DB, sets, nil, true, env.Clock.Now()); err != nil {
-		return err
-	}
-	return seedSeerrPeople(ctx, env)
-}
-
-// seedSeerrPeople maps the stand-in's two users to two of the family's kids,
-// unless the household has mapped that user already. A family without the
-// sample kids is left unmapped: there is no one to say it is.
-func seedSeerrPeople(ctx context.Context, env *seed.Env) error {
-	mapped, err := seerrMapping(ctx, env.DB)
-	if err != nil {
-		return err
-	}
-	for _, m := range sampleSeerrPeople {
-		if _, ok := mapped[m.user]; ok {
-			continue
-		}
-		p, err := env.DB.PersonByName(ctx, m.person)
-		if errors.Is(err, store.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if err := mapSeerrPerson(ctx, env.DB, m.user, p.ID); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err = replaceMirror(ctx, env.DB, sets, nil, true, env.Clock.Now())
+	return err
 }
 
 // seedShelf writes the New releases shelf unless a real sync has.

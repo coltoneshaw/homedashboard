@@ -228,6 +228,20 @@ func staleDetailIDs(ctx context.Context, q store.Querier, ids []int64, cutoff ti
          ORDER BY detail_fetched_at NULLS FIRST, want.n LIMIT $3`, ids, cutoff, limit, skip)
 }
 
+// deleteSampleFilms removes every film a seed wrote, when there is one, and
+// the times the shelf and the sets were read, so the sync reads them all
+// again. Their posters, places on a shelf or a set, asks and a Friday pick
+// naming one go with them: that Friday is open again.
+func deleteSampleFilms(ctx context.Context, db *store.DB) error {
+	return db.InTx(ctx, func(tx store.Tx) error {
+		n, err := store.ExecCount(ctx, tx, "delete sample movie films", `DELETE FROM movie_films WHERE is_sample`)
+		if err != nil || n == 0 {
+			return err
+		}
+		return store.Exec(ctx, tx, "delete movie shelf times", `DELETE FROM movie_shelves`)
+	})
+}
+
 // deleteOffShelfSamples removes the films a seed wrote that are on no shelf,
 // and says how many. Their posters go with them.
 func deleteOffShelfSamples(ctx context.Context, q store.Querier) (int, error) {
