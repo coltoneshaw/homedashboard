@@ -299,7 +299,7 @@ export function Dock({
     const needs = widths[Math.max(activeIndex, 0)] ?? 0;
     const gap = gapOf(measure);
     // More is there for the boards that are always under it and for the voice buttons once they fold; otherwise only if a link has to go under it.
-    const hasMore = always.length > 0 || (step >= DOCK_STEPS.voiceInMore && hasVoice);
+    const hasMore = always.length > 0 || (step >= DOCK_STEPS.voiceInMore && (hasVoice || hasAdd));
     const plain = fitLinks(widths, hasMore ? room - moreWidth - gap : room, gap, activeIndex);
     const next =
       hasMore || plain.length === items.length
@@ -481,9 +481,20 @@ export function Dock({
         })}
       </Stack>,
     );
-  if (hasVoice && hasFolded(DOCK_STEPS.voiceInMore))
+  if ((hasVoice || hasAdd) && hasFolded(DOCK_STEPS.voiceInMore))
     menu.push(
       <Stack gap="xs" key="voice">
+        {onAdd ? (
+          <Button
+            kind="family"
+            size="md"
+            justify="start"
+            leftSection={<Icon of={IconPlus} />}
+            onClick={onAdd}
+          >
+            Add a to-do
+          </Button>
+        ) : null}
         {onTalk ? (
           <Button
             kind="family"
@@ -615,15 +626,11 @@ export function Dock({
               </Popover.Dropdown>
             </Popover>
           )}
-          {!hasAdd && (!hasVoice || hasFolded(DOCK_STEPS.voiceInMore)) ? null : (
+          {(!hasAdd && !hasVoice) || hasFolded(DOCK_STEPS.voiceInMore) ? null : (
             <Group ref={voiceReference} gap="xs" wrap="nowrap">
               {add}
-              {hasFolded(DOCK_STEPS.voiceInMore) ? null : (
-                <>
-                  {talk}
-                  {read}
-                </>
-              )}
+              {talk}
+              {read}
             </Group>
           )}
         </Group>
