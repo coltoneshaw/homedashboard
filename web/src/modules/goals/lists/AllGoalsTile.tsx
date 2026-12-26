@@ -162,9 +162,7 @@ function Grouped({ goals, people }: { goals: readonly Goal[]; people: readonly W
           </RowList>
         </Stack>
       ))}
-      {goals.length > drawn ? (
-        <Text size="sm" tone="quiet">{`And ${goals.length - drawn} more`}</Text>
-      ) : null}
+      {goals.length > drawn ? <MoreLine count={goals.length - drawn} /> : null}
     </Stack>
   );
 }

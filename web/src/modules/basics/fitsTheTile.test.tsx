@@ -83,9 +83,9 @@ describe('a tile with less height than its face', () => {
   });
 
   it.each([
-    { room: 1000, rows: 4, more: 'And 2 more' },
-    { room: 100, rows: 2, more: 'And 4 more' },
-    { room: 10, rows: 1, more: 'And 5 more' },
+    { room: 1000, rows: 4, more: '+2 more' },
+    { room: 100, rows: 2, more: '+4 more' },
+    { room: 10, rows: 1, more: '+5 more' },
   ])(
     'news at room $room draws $rows whole headlines and says $more',
     async ({ room, rows, more }) => {

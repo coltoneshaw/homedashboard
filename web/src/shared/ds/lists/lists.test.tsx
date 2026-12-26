@@ -25,7 +25,7 @@ describe('RowList', () => {
     const list = screen.getByRole('list', { name: 'Pots' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText('Half full')).toBeVisible();
-    expect(screen.getByText('And 3 more')).toBeVisible();
+    expect(screen.getByText('+3 more')).toBeVisible();
   });
 
   it('does not count a row left out by a condition', () => {
@@ -36,7 +36,7 @@ describe('RowList', () => {
         {hasCar && <ListRow name="Car" />}
       </RowList>,
     );
-    expect(screen.getByText('And 2 more')).toBeVisible();
+    expect(screen.getByText('+2 more')).toBeVisible();
   });
 
   it('says nothing more when every row is shown', () => {
