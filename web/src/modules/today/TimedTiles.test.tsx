@@ -110,7 +110,7 @@ describe('TomorrowsPlan', () => {
     expect(screen.getByText('+2 more')).toBeVisible();
   });
 
-  it('lists every row and keeps the server's count of the rest', async () => {
+  it('lists every row and keeps the count of the rest from the server', async () => {
     stubApi({
       'GET /today/tomorrow': () => ({
         date: '2026-12-15',
