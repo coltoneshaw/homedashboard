@@ -1,8 +1,11 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -101,7 +104,7 @@ func TestGateRunsAJobOnlyWhenReady(t *testing.T) {
 			jobs := Gate([]Job{
 				{Name: "job", Every: time.Minute, Run: func(context.Context) error { ran = true; return nil }},
 				{Name: "no run", Every: time.Minute},
-			}, func(context.Context) (bool, error) { return c.ready, c.askErr })
+			}, func(context.Context) (bool, error) { return c.ready, c.askErr }, nil)
 			err := jobs[0].Run(t.Context())
 			if ran != c.wantRan || (err != nil) != c.wantErr {
 				t.Errorf("ran %v err %v, want ran %v err %v", ran, err, c.wantRan, c.wantErr)
@@ -113,5 +116,25 @@ func TestGateRunsAJobOnlyWhenReady(t *testing.T) {
 				t.Errorf("gate changed more than Run: %+v", jobs)
 			}
 		})
+	}
+}
+
+func TestGateLogsAWaitOnceAndTheReturnOnce(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	answers := []bool{false, false, false, true, true, false}
+	n := 0
+	jobs := Gate([]Job{{Name: "job", Every: time.Minute, Run: func(context.Context) error { return nil }}},
+		func(context.Context) (bool, error) { n++; return answers[n-1], nil }, log)
+	for range answers {
+		if err := jobs[0].Run(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waits := strings.Count(buf.String(), "job waits for the schema")
+	runs := strings.Count(buf.String(), "job runs again")
+	if waits != 2 || runs != 1 {
+		t.Errorf("logged %d waits and %d returns, want 2 and 1:\n%s", waits, runs, buf.String())
 	}
 }

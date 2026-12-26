@@ -10,6 +10,9 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"strconv"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/stdlib"
@@ -197,33 +200,51 @@ func (db *DB) HasPending(ctx context.Context) (bool, error) {
 	return pending, err
 }
 
-// SchemaAtBuild reports whether the database has exactly this binary's
-// migrations: none pending and none newer. The background jobs ask it before
-// each run, because the schema can move under a running server (seed with
-// --reset unwinds it and builds it again) and a job must not read a column
-// that is not there yet.
+// SchemaAtBuild reports whether the database is at exactly this binary's
+// newest migration. The background jobs ask it before each run, because the
+// schema can move under a running server (seed with --reset unwinds it and
+// builds it again) and a job must not read a column that is not there yet.
+// It is one small query: the jobs ask it on every tick.
 func (db *DB) SchemaAtBuild(ctx context.Context) (bool, error) {
-	var at bool
-	err := db.withProvider(ctx, nil, func(ctx context.Context, p *goose.Provider) error {
-		applied, err := p.GetDBVersion(ctx)
-		if err != nil {
-			return fmt.Errorf("store: read schema version: %w", err)
+	known, err := buildVersion()
+	if err != nil {
+		return false, err
+	}
+	applied, err := QueryOne(ctx, db, "read schema version", Value[int64],
+		`SELECT coalesce(max(version_id), 0) AS version FROM goose_db_version WHERE is_applied`)
+	if err != nil {
+		return false, err
+	}
+	return applied == known, nil
+}
+
+// buildVersion is the newest migration this binary carries.
+var buildVersion = sync.OnceValues(func() (int64, error) {
+	entries, err := fs.ReadDir(migrationFS, "migrations")
+	if err != nil {
+		return 0, fmt.Errorf("store: embedded migrations: %w", err)
+	}
+	var newest int64
+	for _, e := range entries {
+		v, ok := migrationVersion(e.Name())
+		if ok {
+			newest = max(newest, v)
 		}
-		var known int64
-		for _, s := range p.ListSources() {
-			known = max(known, s.Version)
-		}
-		if applied != known {
-			return nil
-		}
-		pending, err := p.HasPending(ctx)
-		if err != nil {
-			return fmt.Errorf("store: check pending migrations: %w", err)
-		}
-		at = !pending
-		return nil
-	})
-	return at, err
+	}
+	if newest == 0 {
+		return 0, errors.New("store: no embedded migrations")
+	}
+	return newest, nil
+})
+
+// migrationVersion reads the number in front of a migration's file name.
+func migrationVersion(name string) (int64, bool) {
+	num, _, found := strings.Cut(name, "_")
+	if !found || !strings.HasSuffix(name, ".sql") {
+		return 0, false
+	}
+	v, err := strconv.ParseInt(num, 10, 64)
+	return v, err == nil
 }
 
 // ErrSchemaAhead is what CheckSchemaNotAhead returns, wrapped in a

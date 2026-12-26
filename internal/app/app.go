@@ -319,7 +319,7 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 		defer close(jobsDone)
 		// A job runs only while the schema is this build's: seed --reset can
 		// unwind and rebuild it under a running server.
-		jobs := worker.Gate(append(a.Modules.Jobs(), auth.SetupJob(a.Auth, a.SetupOut)), a.DB.SchemaAtBuild)
+		jobs := worker.Gate(append(a.Modules.Jobs(), auth.SetupJob(a.Auth, a.SetupOut)), a.DB.SchemaAtBuild, a.Log)
 		leader.Run(ctx, a.DB, jobs, leader.Options{Log: a.Log, OnChange: a.leaderChanged})
 	}()
 
