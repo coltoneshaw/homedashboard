@@ -1,7 +1,7 @@
 import { useMantineTheme } from '@mantine/core';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { moduleList } from '@/test/wireFixtures';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { presets } from '@/shared/ds';
@@ -33,6 +33,14 @@ const themes = (active: string) => ({
     { key: 'christmas', isCustom: false },
   ],
 });
+
+const longName = 'N'.repeat(90);
+const trial = (value: string) => `?trial=${encodeURIComponent(value)}`;
+const framed = (isFramed: boolean) => {
+  // eslint-disable-next-line unicorn/prefer-global-this -- the frame is a Window, as top is
+  const alone = self;
+  vi.spyOn(globalThis, 'top', 'get').mockReturnValue(isFramed ? ({} as Window) : alone);
+};
 
 describe('the wall theme', () => {
   beforeEach(() => {
@@ -118,6 +126,63 @@ describe('the wall theme', () => {
     });
     renderWall();
     expect(await screen.findByText('Drawn as Christmas')).toBeVisible();
+  });
+
+  describe('a look tried in the address', () => {
+    const look = {
+      ground: '#fff9e8',
+      primary: Array.from({ length: 10 }, () => '#2b3a67'),
+      accent: Array.from({ length: 10 }, () => '#9be7b8'),
+      active: Array.from({ length: 10 }, () => '#14585c'),
+      decoration: 'none',
+    };
+    afterEach(() => {
+      vi.restoreAllMocks();
+      history.replaceState(null, '', '/');
+    });
+
+    it.each([
+      {
+        what: 'in a frame, valid',
+        inFrame: true,
+        search: trial(JSON.stringify({ name: 'Tried', look })),
+        drawn: 'Tried',
+      },
+      {
+        what: 'on its own, ignored',
+        inFrame: false,
+        search: trial(JSON.stringify({ name: 'Tried', look })),
+        drawn: 'Christmas',
+      },
+      {
+        what: 'in a frame, bad JSON',
+        inFrame: true,
+        search: trial('{"name":"Tri'),
+        drawn: 'Christmas',
+      },
+      {
+        what: 'in a frame, partial look',
+        inFrame: true,
+        search: trial(JSON.stringify({ name: 'Tried', look: { ground: '#fff' } })),
+        drawn: 'Christmas',
+      },
+      {
+        what: 'in a frame, a long name is cut to the server limit',
+        inFrame: true,
+        search: trial(JSON.stringify({ name: longName, look })),
+        drawn: longName.slice(0, 40),
+      },
+    ])('$what', async ({ inFrame, search, drawn }) => {
+      framed(inFrame);
+      history.replaceState(null, '', `/today${search}`);
+      stubApi({
+        'GET /themes': () => themes('christmas'),
+        'GET /modules': () => moduleList(),
+        'GET /notices': () => ({ notices: [] }),
+      });
+      renderWall();
+      expect(await screen.findByText(`Drawn as ${drawn}`)).toBeVisible();
+    });
   });
 });
 

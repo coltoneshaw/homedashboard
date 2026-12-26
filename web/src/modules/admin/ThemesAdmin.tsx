@@ -247,130 +247,145 @@ export function ThemesAdmin() {
           const customOf = (key: string) => state.themes.find((theme) => theme.key === key);
           return (
             <>
-              <Callout
-                kind="info"
-                title={`The wall is showing ${(named(state.active) ?? presetOf(state.active)).name}`}
+              <Stack
+                gap="md"
+                style={{
+                  display: copying === undefined && changing === undefined ? undefined : 'none',
+                }}
               >
-                <Group justify="space-between" gap="sm">
-                  <Text size="sm">{reason(state)}</Text>
-                  {state.shown === '' ? null : (
-                    <Button
-                      size="compact-sm"
-                      kind="quiet"
-                      disabled={admin.isBusy}
-                      onClick={() => {
-                        admin.follow.mutate();
-                      }}
-                    >
-                      Follow the dates
-                    </Button>
-                  )}
-                </Group>
-              </Callout>
-              <DataTable
-                columns={[
-                  { header: 'Theme', cell: (preset) => preset.name },
-                  {
-                    header: 'Colors',
-                    cell: (preset) => (
-                      <Group gap="xs" wrap="nowrap" role="img" aria-label={`${preset.name} colors`}>
-                        <ColorSwatch color={preset.ground} />
-                        <ColorSwatch color={preset.primary[9]} />
-                        <ColorSwatch color={preset.accent[5]} />
-                        {preset.banner && <ColorSwatch color={preset.banner.fill[6]} />}
-                      </Group>
-                    ),
-                  },
-                  { header: 'Banner', cell: (preset) => preset.banner?.greeting ?? 'No banner' },
-                  { header: 'Decoration', cell: (preset) => decorations[preset.decoration] },
-                  {
-                    header: 'Runs',
-                    cell: (preset) =>
-                      runWords(preset, state.themes.find((theme) => theme.key === preset.key)?.run),
-                  },
-                ]}
-                rows={drawn}
-                rowKey={(preset) => preset.key}
-                minWidth={720}
-                actions={(preset, index) => (
-                  <>
-                    {customOf(preset.key)?.isCustom === true ? (
-                      <>
+                <Callout
+                  kind="info"
+                  title={`The wall is showing ${(named(state.active) ?? presetOf(state.active)).name}`}
+                >
+                  <Group justify="space-between" gap="sm">
+                    <Text size="sm">{reason(state)}</Text>
+                    {state.shown === '' ? null : (
+                      <Button
+                        size="compact-sm"
+                        kind="quiet"
+                        disabled={admin.isBusy}
+                        onClick={() => {
+                          admin.follow.mutate();
+                        }}
+                      >
+                        Follow the dates
+                      </Button>
+                    )}
+                  </Group>
+                </Callout>
+                <DataTable
+                  columns={[
+                    { header: 'Theme', cell: (preset) => preset.name },
+                    {
+                      header: 'Colors',
+                      cell: (preset) => (
+                        <Group
+                          gap="xs"
+                          wrap="nowrap"
+                          role="img"
+                          aria-label={`${preset.name} colors`}
+                        >
+                          <ColorSwatch color={preset.ground} />
+                          <ColorSwatch color={preset.primary[9]} />
+                          <ColorSwatch color={preset.accent[5]} />
+                          {preset.banner && <ColorSwatch color={preset.banner.fill[6]} />}
+                        </Group>
+                      ),
+                    },
+                    { header: 'Banner', cell: (preset) => preset.banner?.greeting ?? 'No banner' },
+                    { header: 'Decoration', cell: (preset) => decorations[preset.decoration] },
+                    {
+                      header: 'Runs',
+                      cell: (preset) =>
+                        runWords(
+                          preset,
+                          state.themes.find((theme) => theme.key === preset.key)?.run,
+                        ),
+                    },
+                  ]}
+                  rows={drawn}
+                  rowKey={(preset) => preset.key}
+                  minWidth={720}
+                  actions={(preset, index) => (
+                    <>
+                      {customOf(preset.key)?.isCustom === true ? (
+                        <>
+                          <Button
+                            size="compact-sm"
+                            kind="quiet"
+                            aria-label={`Edit ${preset.name}`}
+                            onClick={() => {
+                              setChanging(preset.key);
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          {preset.key === state.shown ? null : (
+                            <Button
+                              size="compact-sm"
+                              kind="soft-danger"
+                              aria-label={`Remove ${preset.name}`}
+                              onClick={() => {
+                                setRemoving(preset.key);
+                              }}
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </>
+                      ) : (
                         <Button
                           size="compact-sm"
                           kind="quiet"
-                          aria-label={`Edit ${preset.name}`}
+                          aria-label={`Copy ${preset.name}`}
                           onClick={() => {
-                            setChanging(preset.key);
+                            setCopying(preset.key);
                           }}
                         >
-                          Edit
+                          Copy
                         </Button>
-                        {preset.key === state.shown ? null : (
-                          <Button
-                            size="compact-sm"
-                            kind="soft-danger"
-                            aria-label={`Remove ${preset.name}`}
-                            onClick={() => {
-                              setRemoving(preset.key);
-                            }}
-                          >
-                            Remove
-                          </Button>
-                        )}
-                      </>
-                    ) : (
+                      )}
+                      {index === 0 || customOf(preset.key)?.isCustom === true ? null : (
+                        <Button
+                          size="compact-sm"
+                          kind="quiet"
+                          aria-label={`Change when ${preset.name} runs`}
+                          onClick={() => {
+                            setEditing(preset.key);
+                          }}
+                        >
+                          Dates
+                        </Button>
+                      )}
                       <Button
                         size="compact-sm"
                         kind="quiet"
-                        aria-label={`Copy ${preset.name}`}
+                        aria-label={`Try ${preset.name} on this screen`}
                         onClick={() => {
-                          setCopying(preset.key);
+                          tryTheme(preset);
                         }}
                       >
-                        Copy
+                        Try on this screen
                       </Button>
-                    )}
-                    {index === 0 || customOf(preset.key)?.isCustom === true ? null : (
-                      <Button
-                        size="compact-sm"
-                        kind="quiet"
-                        aria-label={`Change when ${preset.name} runs`}
-                        onClick={() => {
-                          setEditing(preset.key);
-                        }}
-                      >
-                        Dates
-                      </Button>
-                    )}
-                    <Button
-                      size="compact-sm"
-                      kind="quiet"
-                      aria-label={`Try ${preset.name} on this screen`}
-                      onClick={() => {
-                        tryTheme(preset);
-                      }}
-                    >
-                      Try on this screen
-                    </Button>
-                    {preset.key === state.active ? (
-                      <Badge tone="good">Showing now</Badge>
-                    ) : (
-                      <Button
-                        size="compact-sm"
-                        kind="soft"
-                        aria-label={`Show ${preset.name} now`}
-                        disabled={admin.isBusy}
-                        onClick={() => {
-                          admin.show.mutate(preset.key);
-                        }}
-                      >
-                        Show now
-                      </Button>
-                    )}
-                  </>
-                )}
-              />
+                      {preset.key === state.active ? (
+                        <Badge tone="good">Showing now</Badge>
+                      ) : (
+                        <Button
+                          size="compact-sm"
+                          kind="soft"
+                          aria-label={`Show ${preset.name} now`}
+                          disabled={admin.isBusy}
+                          onClick={() => {
+                            admin.show.mutate(preset.key);
+                          }}
+                        >
+                          Show now
+                        </Button>
+                      )}
+                    </>
+                  )}
+                />
+              </Stack>
               {presets
                 .filter((preset) => preset.key === copying)
                 .map((preset) => (

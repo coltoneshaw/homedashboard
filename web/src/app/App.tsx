@@ -1,6 +1,7 @@
 import { AppShell, Center, Group, Stack } from '@mantine/core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
+import { pageOf } from '@/lib/previewPath';
 import { ApiError } from '@/lib/api';
 import { useReloadOnNewVersion } from '@/lib/newVersion';
 import { useLiveUpdates } from '@/lib/useLiveUpdates';
@@ -53,7 +54,8 @@ enrolled sees only its claim code, whatever the address.
 function ModuleRoutes() {
   const registry = useRegistry();
   const session = useSession();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const pathname = pageOf(location.pathname);
   const reader = readerOf(session.data);
   const isTakenAway = useIsTakenAway(pathname, registry.modules, reader);
   const drawing = useReaderCount(reader);
@@ -126,7 +128,7 @@ function ModuleRoutes() {
   // A new reader gets the page drawn afresh: nothing the page held for whoever
   // was here (a half-typed key, an open dialog) is drawn for them.
   const routes = (
-    <Routes key={drawing}>
+    <Routes key={drawing} location={{ ...location, pathname }}>
       {registry.modules.flatMap((module) =>
         (module.routes ?? []).map((route) => (
           <Route key={route.path} path={route.path} element={<route.Component />} />

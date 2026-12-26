@@ -53,7 +53,15 @@ type Dialog = BoundFunctions<typeof queries>;
 
 const openCopy = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Copy Christmas' }));
-  return within(await screen.findByRole('dialog', { name: 'Copy Christmas' }));
+  return editorPage('Copy Christmas');
+};
+
+/**
+The editor is a page: the list behind it is hidden, so the whole screen is its scope.
+*/
+const editorPage = async (title: string) => {
+  await screen.findByRole('heading', { name: title });
+  return within(document.body);
 };
 
 const pick = (dialog: Dialog, group: string, color: string) =>
@@ -251,12 +259,26 @@ describe('ThemesAdmin', () => {
       decoration: christmas.decoration,
     };
 
+    it('draws the look being made in one framed page, and nothing is saved while it changes', async () => {
+      const sent = customServer();
+      renderUi(<ThemesAdmin />, { surface: 'admin' });
+      const page = await openCopy();
+      const source = () => page.getByTitle(/ preview$/).getAttribute('src') ?? '';
+      expect(source()).toMatch(/^\/preview\/today\?scheme=light&trial=/);
+      const tried = decodeURIComponent(source().split('trial=', 2)[1] ?? '');
+      expect(JSON.parse(tried)).toMatchObject({ name: 'Christmas copy' });
+      await userEvent.click(page.getByRole('radio', { name: 'Dark' }));
+      await userEvent.click(page.getByRole('radio', { name: 'Calendar' }));
+      expect(source()).toMatch(/^\/preview\/calendar\?scheme=dark&trial=/);
+      expect(sent.copy).toBeUndefined();
+    });
+
     it('copies a preset exactly as it is, and lists the copy with the presets', async () => {
       const sent = customServer();
       renderUi(<ThemesAdmin />, { surface: 'admin' });
       const dialog = await openCopy();
       expect(dialog.getByLabelText(/Name/)).toHaveValue('Christmas copy');
-      expect(dialog.getByRole('group', { name: 'Preview' })).toBeVisible();
+      expect(dialog.getByTitle('Today preview')).toBeVisible();
       await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
       expect(
         await row('Christmas copy').findByRole('button', { name: 'Edit Christmas copy' }),
@@ -301,7 +323,7 @@ describe('ThemesAdmin', () => {
         const dialog = await openCopy();
         await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
         expect(await dialog.findByText(sentence)).toBeVisible();
-        expect(screen.getByRole('dialog', { name: 'Copy Christmas' })).toBeVisible();
+        expect(screen.getByRole('heading', { name: 'Copy Christmas' })).toBeVisible();
         expect(dialog.getByLabelText(/Name/)).toHaveValue('Christmas copy');
       },
     );
@@ -358,7 +380,7 @@ describe('ThemesAdmin', () => {
       {
         name: 'the decoration',
         change: async (d: Dialog) => {
-          await userEvent.selectOptions(d.getByLabelText('Decoration'), 'None');
+          await userEvent.click(d.getByRole('radio', { name: 'None' }));
         },
         check: (look: ThemeLook) => {
           expect(look.decoration).toBe('none');
@@ -370,7 +392,7 @@ describe('ThemesAdmin', () => {
       const first = await openCopy();
       await userEvent.click(first.getByRole('button', { name: 'Save' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Edit Christmas copy' }));
-      const dialog = within(await screen.findByRole('dialog', { name: 'Edit Christmas copy' }));
+      const dialog = await editorPage('Edit Christmas copy');
       await change(dialog);
       await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
       await waitFor(() => {
@@ -384,7 +406,7 @@ describe('ThemesAdmin', () => {
       const sent = customServer();
       renderUi(<ThemesAdmin />, { surface: 'admin' });
       await userEvent.click(await screen.findByRole('button', { name: 'Copy Everyday' }));
-      const dialog = within(await screen.findByRole('dialog', { name: 'Copy Everyday' }));
+      const dialog = await editorPage('Copy Everyday');
       await userEvent.click(dialog.getByRole('switch', { name: 'Banner' }));
       await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
       await screen.findByRole('button', { name: 'Edit Everyday copy' });
