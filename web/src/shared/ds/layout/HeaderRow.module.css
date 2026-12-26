@@ -38,6 +38,17 @@
   gap: var(--mantine-spacing-sm);
 }
 
+/*
+A box with nothing in it (the sound chip with no sound) is not in the row at
+all: a flex item of no width still takes a gap, and the row counts nothing (0)
+as taking none.
+*/
+.status:empty,
+.actions:empty,
+.tools:empty {
+  display: none;
+}
+
 .tools > * {
   flex: none;
 }
