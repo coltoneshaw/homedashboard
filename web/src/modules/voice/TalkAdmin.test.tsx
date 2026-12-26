@@ -13,6 +13,6 @@ describe('Talk admin', () => {
     vi.stubGlobal('isSecureContext', secure);
     renderAdmin(voiceModule, 'talk', { api: {} });
     await screen.findByRole('heading', { name: 'Talk' });
-    expect(screen.queryByText('Talk needs https on this screen.') !== null).toBe(shown);
+    expect(screen.queryByText('Talk needs https on this screen') !== null).toBe(shown);
   });
 });
