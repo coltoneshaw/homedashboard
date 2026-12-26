@@ -134,6 +134,7 @@ describe('who gets a grab taken on a person page', () => {
     for (const digit of '1234') {
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
     }
+    await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
     await waitFor(() => {
       expect(bodies).toEqual([{ personId: 4 }]);
     });

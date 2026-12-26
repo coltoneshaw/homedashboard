@@ -103,6 +103,7 @@ describe('a camera picture when the reader changes', () => {
     for (const digit of '2580') {
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
     }
+    await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
 
     // The second picture is held. What was on screen is the bare wall's own, which
     // anyone standing there had seen; Fi's replaces it when it comes.

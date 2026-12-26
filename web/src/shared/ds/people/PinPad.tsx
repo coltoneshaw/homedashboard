@@ -1,17 +1,14 @@
-import { Box, PinInput, SimpleGrid, Stack, VisuallyHidden } from '@mantine/core';
+import { Box, Group, SimpleGrid, Stack, VisuallyHidden } from '@mantine/core';
+import { useWindowEvent } from '@mantine/hooks';
 import { IconBackspace } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Icon } from '../base/Icon';
 import { Button } from '../base/Button';
 import { Text } from '../base/Text';
 
 interface PinPadProperties {
   /**
-  How many digits the PIN has.
-  */
-  length?: number;
-  /**
-  Called with the digits once the last one is typed; the pad then clears.
+  Called with the digits on OK, on Enter or at the eighth digit; the pad then clears.
   */
   onComplete: (pin: string) => void;
   /**
@@ -27,33 +24,65 @@ interface PinPadProperties {
 const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
 /**
-Big number keys for a parent PIN. Mantine's PinInput shows how many digits are typed, never the digits; the keys are the only way in, so no keyboard pops up on the wall.
+The most digits a PIN has: the pad sends itself there.
 */
-export function PinPad({ length = 4, onComplete, error, isBusy = false }: PinPadProperties) {
+const MOST = 8;
+
+/**
+Whether a key pressed at `target` is meant for the pad: nothing has the focus, or something in the pad or its dialog that takes no text.
+*/
+function isForPad(pad: HTMLElement | null, target: EventTarget | null) {
+  if (target === document.body) return true;
+  if (!pad || !(target instanceof HTMLElement)) return false;
+  const around = pad.closest('[role="dialog"]') ?? pad;
+  return around.contains(target) && !target.matches('input, textarea, select, [contenteditable]');
+}
+
+/**
+Big number keys for a PIN. A dot stands for each digit typed, never the digit, and nothing says how many are expected: a person's PIN is 4 to 8 digits, and how long it is stays with them. The pad has no text field, so no keyboard pops up on the wall; a real keyboard's digits, Backspace and Enter work.
+*/
+export function PinPad({ onComplete, error, isBusy = false }: PinPadProperties) {
   const [typed, setTyped] = useState('');
-  const press = (digit: string) => {
-    if (isBusy) return;
-    const next = typed + digit;
-    if (next.length >= length) {
-      setTyped('');
-      onComplete(next);
-    } else {
-      setTyped(next);
-    }
+  const pad = useRef<HTMLDivElement>(null);
+  const send = (pin: string) => {
+    setTyped('');
+    onComplete(pin);
   };
+  const press = (digit: string) => {
+    const next = typed + digit;
+    if (next.length >= MOST) send(next);
+    else setTyped(next);
+  };
+  useWindowEvent('keydown', (event) => {
+    const isShortcut = event.ctrlKey || event.metaKey || event.altKey;
+    if (isBusy || isShortcut || !isForPad(pad.current, event.target)) return;
+    if (/^\d$/.test(event.key)) {
+      if (!event.repeat) press(event.key);
+    } else if (event.key === 'Backspace') {
+      setTyped(typed.slice(0, -1));
+    } else if (typed !== '' && event.key === 'Enter') {
+      // The key that has the focus would be pressed as well.
+      event.preventDefault();
+      send(typed);
+    }
+  });
   return (
-    <Stack gap="md" align="center">
-      <PinInput
-        length={length}
-        value={typed}
-        mask
-        readOnly
-        type="number"
-        size="lg"
-        aria-label="PIN"
-        tabIndex={-1}
-      />
-      <VisuallyHidden role="status">{`${typed.length} of ${length} digits typed`}</VisuallyHidden>
+    <Stack ref={pad} gap="md" align="center">
+      <Group gap="sm" justify="center" wrap="nowrap" h="xl" aria-hidden>
+        {Array.from(typed, (_, at) => (
+          <Box
+            key={at}
+            data-testid="pin-dot"
+            w="lg"
+            h="lg"
+            bdrs="50%"
+            bg="var(--mantine-color-text)"
+          />
+        ))}
+      </Group>
+      <VisuallyHidden role="status">
+        {`${String(typed.length)} ${typed.length === 1 ? 'digit' : 'digits'} typed`}
+      </VisuallyHidden>
       {error ? (
         <Text tone="attention" kind="strong" role="alert">
           {error}
@@ -95,6 +124,18 @@ export function PinPad({ length = 4, onComplete, error, isBusy = false }: PinPad
         >
           <Icon of={IconBackspace} />
         </Button>
+        <Box style={{ gridColumn: '1 / -1' }}>
+          <Button
+            size="lg"
+            fullWidth
+            disabled={typed === '' || isBusy}
+            onClick={() => {
+              send(typed);
+            }}
+          >
+            OK
+          </Button>
+        </Box>
       </SimpleGrid>
     </Stack>
   );

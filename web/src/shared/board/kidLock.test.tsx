@@ -100,6 +100,7 @@ async function tapPin() {
   for (const digit of '1234') {
     await userEvent.click(await gate.findByRole('button', { name: digit }));
   }
+  await userEvent.click(await gate.findByRole('button', { name: 'OK' }));
 }
 
 describe('kid lock', () => {

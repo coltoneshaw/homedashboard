@@ -118,6 +118,7 @@ test("Fi's own Money page at the wall asks only for her board, never the budget"
   await page.goto(`/money?kid=${String(id)}`);
   const pad = page.getByRole('dialog');
   for (const digit of pins.kid) await pad.getByRole('button', { name: digit }).click();
+  await pad.getByRole('button', { name: 'OK' }).click();
   await expect(page.getByRole('heading', { name: "Fi's money" })).toBeVisible();
   await fiTilesDrawn(page);
   onlyHerBoard(asked, id);

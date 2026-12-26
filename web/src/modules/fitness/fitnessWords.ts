@@ -99,3 +99,38 @@ A weight from tenths of the unit, as the bar draws it: 450 is 45.
 export function weightOf(tenths: number): number {
   return tenths / TENTHS;
 }
+
+/**
+The longest run a session takes, in seconds.
+*/
+export const MAX_RUN_SECONDS = 86_400;
+
+/**
+The farthest run a session takes, in hundredths of a mile.
+*/
+export const MAX_RUN_HUNDREDTHS = 10_000;
+
+/**
+Seconds from what a person typed: "37:12", "1:02:05", or whole minutes
+("40"). Undefined when it is not a time in range.
+*/
+export function secondsOfText(text: string): number | undefined {
+  const parts = text.trim().split(':');
+  if (parts.length > 3 || parts.some((part) => !/^\d+$/.test(part))) return undefined;
+  const numbers = parts.map(Number);
+  const seconds =
+    numbers.length === 1
+      ? (numbers[0] ?? 0) * SECONDS_IN_MINUTE
+      : numbers.reduce((total, part) => total * SECONDS_IN_MINUTE + part, 0);
+  return seconds >= 1 && seconds <= MAX_RUN_SECONDS ? seconds : undefined;
+}
+
+/**
+Hundredths of a mile from what a person typed: "4.2" is 420. Undefined when
+it is not a distance in range.
+*/
+export function hundredthsOfText(text: string): number | undefined {
+  if (!/^\d*(\.\d{0,2})?$/.test(text.trim())) return undefined;
+  const hundredths = Math.round(Number(text.trim()) * HUNDREDTHS);
+  return hundredths >= 1 && hundredths <= MAX_RUN_HUNDREDTHS ? hundredths : undefined;
+}

@@ -70,6 +70,7 @@ function showSheet(who: Who) {
 
 async function tap(pad: HTMLElement, pin: string) {
   for (const digit of pin) await user.click(within(pad).getByRole('button', { name: digit }));
+  await user.click(within(pad).getByRole('button', { name: 'OK' }));
 }
 
 async function editAndSave() {

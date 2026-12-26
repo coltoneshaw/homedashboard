@@ -146,6 +146,7 @@ export function fitnessSession(overrides: Partial<FitnessSession> = {}): Fitness
   return {
     id: 7,
     personId: 1,
+    kind: 'lift',
     title: 'Workout A',
     startedAt: '2026-12-16T07:00:00-06:00',
     lifts: [fitnessSessionLift()],

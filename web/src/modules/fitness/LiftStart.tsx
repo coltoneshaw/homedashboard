@@ -17,6 +17,7 @@ import {
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useWeightUnit } from './fitnessSettings';
+import { milesText } from './fitnessWords';
 import { setsText, weightText, whenText } from './nextSessions';
 import { useFitnessComing, useFitnessNextRegular } from './useFitnessNext';
 import { useFitnessRegulars, useStartSession } from './useFitnessSessions';
@@ -49,9 +50,7 @@ export function LiftStart({ onStarted }: LiftStartProperties) {
           <PersonStart
             key={person.id}
             person={person}
-            regulars={data.regulars.filter(
-              (each) => each.personId === person.id && each.kind === 'lift',
-            )}
+            regulars={data.regulars.filter((each) => each.personId === person.id)}
             onStarted={onStarted}
           />
         );
@@ -157,17 +156,30 @@ function PersonStart({ person, regulars, onStarted }: PersonStartProperties) {
             }}
           />
         )}
-        <RowList label={`Other lifts for ${person.name}`} isRuled>
-          {others.map((regular) => (
-            <RegularRow
-              key={regular.id}
-              personId={person.id}
-              regular={regular}
-              onOpen={() => {
-                begin(regular.id);
-              }}
-            />
-          ))}
+        <RowList label={`Other workouts for ${person.name}`} isRuled>
+          {others.map((regular) =>
+            regular.kind === 'run' ? (
+              <ListRow
+                key={regular.id}
+                name={regular.name}
+                {...(regular.plannedHundredthMiles !== undefined && {
+                  secondLine: `${milesText(regular.plannedHundredthMiles)} mi`,
+                })}
+                onOpen={() => {
+                  begin(regular.id);
+                }}
+              />
+            ) : (
+              <RegularRow
+                key={regular.id}
+                personId={person.id}
+                regular={regular}
+                onOpen={() => {
+                  begin(regular.id);
+                }}
+              />
+            ),
+          )}
           <ListRow
             name="Blank lift"
             onOpen={() => {

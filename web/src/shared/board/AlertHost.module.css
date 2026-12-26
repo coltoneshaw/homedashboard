@@ -1,14 +1,34 @@
-/* The strip the alerts sit in lets taps through to the screen; only the cards take them. */
+/*
+The band under the top bar. It is in the page's flow, so the page is pushed
+down and nothing is covered. Alerts sit side by side while each keeps a
+readable width, and wrap onto their own row on a narrow screen.
+*/
 .host {
-  pointer-events: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-sm);
 }
 
 .alert {
-  pointer-events: auto;
-  width: min(100%, calc(var(--mantine-spacing-xl) * 28));
+  flex: 1 1 min(100%, calc(var(--mantine-spacing-xl) * 14));
+  min-width: 0;
 }
 
 /* The icon keeps its size when a long title wraps beside it. */
 .icon {
   flex: none;
+}
+
+/* The band while the idle screen or a sheet is up. Mantine's overlay layer,
+   where the idle screen sits above every sheet, is 400; the band is above it. */
+.over {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 450;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-md);
 }

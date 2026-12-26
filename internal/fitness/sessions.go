@@ -19,16 +19,17 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// A live session is a lift a parent starts and fills in set by set. Each
-// person has at most one open; finishing it makes a workout of the sets
-// marked done and drops it.
+// A live session is a lift a parent starts and fills in set by set, or a run
+// that is one set with its distance and its time. Each person has at most one
+// open; finishing a lift makes a workout of the sets marked done, finishing a
+// run logs the run, and either drops the session.
 
 // sessionRoutes registers the live session endpoints.
 func (s *Service) sessionRoutes(api huma.API) {
-	huma.Register(api, kit.Op("list-fitness-sessions", http.MethodGet, "/fitness/sessions", "Lifts going on now", "Fitness", auth.CapWall,
+	huma.Register(api, kit.Op("list-fitness-sessions", http.MethodGet, "/fitness/sessions", "Workouts going on now", "Fitness", auth.CapWall,
 		kit.Describe("The open sessions of everyone the reader may see, or one person's with `personId`. "+
 			"404 for a person the reader may not see.")), s.sessions)
-	huma.Register(api, kit.Op("start-fitness-session", http.MethodPost, "/fitness/sessions", "Start a lift", "Fitness", auth.CapParent,
+	huma.Register(api, kit.Op("start-fitness-session", http.MethodPost, "/fitness/sessions", "Start a lift or a run", "Fitness", auth.CapParent,
 		kit.Status(http.StatusCreated), kit.Tells(eventSession, ID),
 		kit.Describe("Starts a live session for a parent with the sets they mean to do, none done yet. "+
 			"409 when they have one open already.")), s.startSession)
@@ -49,10 +50,10 @@ func (s *Service) sessionRoutes(api huma.API) {
 		kit.Describe("Removes one set, done or not. The sets after it move up one, so `n` keeps counting the session's sets from 1. "+
 			"404 for no such session or set; 422 for the only set of its exercise.")), s.removeSessionSet)
 	s.sessionLiftRoutes(api)
-	huma.Register(api, kit.Op("finish-fitness-session", http.MethodPost, "/fitness/sessions/{id}/finish", "Finish a lift", "Fitness", auth.CapParent,
+	huma.Register(api, kit.Op("finish-fitness-session", http.MethodPost, "/fitness/sessions/{id}/finish", "Finish a lift or a run", "Fitness", auth.CapParent,
 		kit.Tells(eventLogged, ID),
-		kit.Describe("Logs the session as a lift for today with only the sets marked done, adds \"Logged a lift\" to the person's log "+
-			"and drops the session. 422 when no set is done.")), s.finishSession)
+		kit.Describe("Logs the session for today and drops it: a lift with only the sets marked done, adding \"Logged a lift\" to the person's log, "+
+			"a run with its distance and time, adding \"Logged a run\". 422 for a lift with no set done.")), s.finishSession)
 	huma.Register(api, kit.Op("remove-fitness-session", http.MethodDelete, "/fitness/sessions/{id}", "Drop a lift going on", "Fitness", auth.CapParent,
 		kit.Status(http.StatusNoContent), kit.Tells(eventSession, ID),
 		kit.Describe("Drops a live session and its sets without logging anything. 404 when there is none.")), s.removeSession)
@@ -63,6 +64,7 @@ type session struct {
 	ID        int64
 	PersonID  int64
 	RegularID *int64
+	Kind      string
 	Title     string
 	StartedAt time.Time
 	Sets      []sessionSet
@@ -78,6 +80,8 @@ type sessionSet struct {
 	Tenths  int
 	Done    bool
 	Warmup  bool
+	// HundredthMiles is a run's distance; a lift's sets have none.
+	HundredthMiles int
 }
 
 type sessionsInput struct{ kit.ForPerson }
@@ -119,38 +123,56 @@ func (s *Service) startSession(ctx context.Context, in *startSessionInput) (*ses
 	}
 	title := plainText(in.Body.Title)
 	lifts := in.Body.Lifts
+	kind := kindLift
+	var run *plannedSet
 	if in.Body.RegularID != nil {
-		r, err := s.regularFor(ctx, s.deps.DB, *in.Body.RegularID, in.Body.PersonID, kindLift)
+		// A run regular starts a run; regularFor then says no to anyone else's.
+		if peek, err := getRegular(ctx, s.deps.DB, *in.Body.RegularID); err == nil && peek.Kind == kindRun {
+			kind = kindRun
+		}
+		r, err := s.regularFor(ctx, s.deps.DB, *in.Body.RegularID, in.Body.PersonID, kind)
 		if err != nil {
 			return fail(err)
 		}
 		if title == "" {
 			title = r.Name
 		}
-		if len(lifts) == 0 {
+		switch {
+		case kind == kindRun:
+			st, err := s.plannedRun(ctx, &r)
+			if err != nil {
+				return fail(err)
+			}
+			run = &st
+		case len(lifts) == 0:
 			if lifts, err = s.prefilled(ctx, &r); err != nil {
 				return fail(err)
 			}
 		}
 	}
-	sets, err := sessionSetsOf(lifts)
-	if err != nil {
-		return fail(err)
+	var sets []plannedSet
+	if run != nil {
+		sets = []plannedSet{*run}
+	} else {
+		var err error
+		if sets, err = sessionSetsOf(lifts); err != nil {
+			return fail(err)
+		}
 	}
 	var out session
-	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		now := s.deps.Clock.Now()
 		id, err := store.QueryOne(ctx, tx, "start fitness session", store.Value[int64], `
-			INSERT INTO fitness_sessions (person_id, regular_id, title, started_at, touched_at)
-			VALUES ($1, $2, $3, $4, $4) RETURNING id`, in.Body.PersonID, in.Body.RegularID, title, now)
+			INSERT INTO fitness_sessions (person_id, regular_id, kind, title, started_at, touched_at)
+			VALUES ($1, $2, $3, $4, $5, $5) RETURNING id`, in.Body.PersonID, in.Body.RegularID, kind, title, now)
 		if err != nil {
 			return err
 		}
 		for _, st := range sets {
 			if err := store.Exec(ctx, tx, "keep fitness session set", `
-				INSERT INTO fitness_session_sets (session_id, set_no, lift_order, lift, reps, seconds, tenths, is_warmup)
-				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7, $8)`,
-				id, st.N, st.order, st.Lift, st.Reps, st.Seconds, st.Tenths, st.Warmup); err != nil {
+				INSERT INTO fitness_session_sets (session_id, set_no, lift_order, lift, reps, seconds, tenths, is_warmup, hundredth_miles)
+				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7, $8, NULLIF($9, 0))`,
+				id, st.N, st.order, st.Lift, st.Reps, st.Seconds, st.Tenths, st.Warmup, st.HundredthMiles); err != nil {
 				return err
 			}
 		}
@@ -222,22 +244,26 @@ func (s *Service) changeSessionSet(ctx context.Context, in *changeSessionSetInpu
 	if err := s.sessionKeeper(ctx, in.ID); err != nil {
 		return fail(err)
 	}
-	if (in.Body.Reps > 0) == (in.Body.Seconds > 0) {
-		return fail(kit.Invalid(sentenceSet))
-	}
 	var out session
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		ss, err := getSession(ctx, tx, in.ID, true)
+		if err != nil {
+			return err
+		}
+		if err := setFits(ss.Kind, in.Body); err != nil {
+			return err
+		}
 		if err := store.ExecOne(ctx, tx, fmt.Sprintf("change fitness session %d set %d", in.ID, in.N), `
-			UPDATE fitness_session_sets SET reps = NULLIF($3, 0), seconds = NULLIF($4, 0), tenths = $5, done = $6, is_warmup = $7
+			UPDATE fitness_session_sets SET reps = NULLIF($3, 0), seconds = NULLIF($4, 0), tenths = $5, done = $6, is_warmup = $7,
+				hundredth_miles = NULLIF($8, 0)
 			WHERE session_id = $1 AND set_no = $2`,
-			in.ID, in.N, in.Body.Reps, in.Body.Seconds, in.Body.Tenths, in.Body.Done, in.Body.IsWarmup); err != nil {
+			in.ID, in.N, in.Body.Reps, in.Body.Seconds, in.Body.Tenths, in.Body.Done, in.Body.IsWarmup, in.Body.HundredthMiles); err != nil {
 			return err
 		}
 		if err := store.ExecOne(ctx, tx, fmt.Sprintf("touch fitness session %d", in.ID),
 			`UPDATE fitness_sessions SET touched_at = $2 WHERE id = $1`, in.ID, s.deps.Clock.Now()); err != nil {
 			return err
 		}
-		var err error
 		out, err = getSession(ctx, tx, in.ID, false)
 		return err
 	})
@@ -265,6 +291,9 @@ func (s *Service) addSessionSet(ctx context.Context, in *addSessionSetInput) (*s
 		ss, err := getSession(ctx, tx, in.ID, true)
 		if err != nil {
 			return err
+		}
+		if ss.Kind == kindRun {
+			return kit.Invalid(sentenceRunOneSet)
 		}
 		last := 0
 		for _, st := range ss.Sets {
@@ -322,6 +351,9 @@ func (s *Service) removeSessionSet(ctx context.Context, in *removeSessionSetInpu
 		ss, err := getSession(ctx, tx, in.ID, true)
 		if err != nil {
 			return err
+		}
+		if ss.Kind == kindRun {
+			return kit.Invalid(sentenceRunOneSet)
 		}
 		var gone *sessionSet
 		same := 0
@@ -399,6 +431,9 @@ func (s *Service) addSessionLift(ctx context.Context, in *addSessionLiftInput) (
 		ss, err := getSession(ctx, tx, in.ID, true)
 		if err != nil {
 			return err
+		}
+		if ss.Kind == kindRun {
+			return kit.Invalid(sentenceRunOneSet)
 		}
 		lifts := map[string]bool{}
 		for _, st := range ss.Sets {
@@ -481,8 +516,9 @@ func (s *Service) finishSession(ctx context.Context, in *finishSessionInput) (*l
 		if err != nil {
 			return err
 		}
-		n = finishedWorkout(ss, local.Today)
-		if len(n.Lifts) == 0 {
+		if ss.Kind == kindRun {
+			n = finishedRun(ss, local.Today)
+		} else if n = finishedWorkout(ss, local.Today); len(n.Lifts) == 0 {
 			return kit.Invalid(sentenceNothingDone)
 		}
 		id, err := insertWorkout(ctx, tx, n, s.deps.Clock.Now())
@@ -499,7 +535,7 @@ func (s *Service) finishSession(ctx context.Context, in *finishSessionInput) (*l
 	if err != nil {
 		return fail(regularGone(n, fmt.Errorf("fitness: finish session: %w", err)))
 	}
-	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "logged", Title: "Logged a lift", Thing: personThing(w.PersonID)})
+	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "logged", Title: loggedTitle(w.Kind), Thing: personThing(w.PersonID)})
 	out, err := s.detail(ctx, w)
 	if err != nil {
 		return fail(err)
@@ -549,21 +585,21 @@ func (s *Service) sessionKeeper(ctx context.Context, id int64) error {
 	return s.keeper(ctx, personID)
 }
 
-const sessionColumns = `s.id, s.person_id, s.regular_id, s.title, s.started_at`
+const sessionColumns = `s.id, s.person_id, s.regular_id, s.kind, s.title, s.started_at`
 
 func scanSession(row store.Row) (session, error) {
 	var ss session
-	err := row.Scan(&ss.ID, &ss.PersonID, &ss.RegularID, &ss.Title, &ss.StartedAt)
+	err := row.Scan(&ss.ID, &ss.PersonID, &ss.RegularID, &ss.Kind, &ss.Title, &ss.StartedAt)
 	return ss, err
 }
 
 func scanSessionSet(row store.Row) (sessionSet, error) {
 	var st sessionSet
-	err := row.Scan(&st.N, &st.Order, &st.Lift, &st.Reps, &st.Seconds, &st.Tenths, &st.Done, &st.Warmup)
+	err := row.Scan(&st.N, &st.Order, &st.Lift, &st.Reps, &st.Seconds, &st.Tenths, &st.Done, &st.Warmup, &st.HundredthMiles)
 	return st, err
 }
 
-const sessionSetColumns = `set_no, lift_order, lift, COALESCE(reps, 0), COALESCE(seconds, 0), tenths, done, is_warmup`
+const sessionSetColumns = `set_no, lift_order, lift, COALESCE(reps, 0), COALESCE(seconds, 0), tenths, done, is_warmup, COALESCE(hundredth_miles, 0)`
 
 // getSession reads one session and its sets; lock holds its row to the end
 // of the transaction, so two finishes cannot both log it.
@@ -594,7 +630,7 @@ func listSessions(ctx context.Context, q store.Querier) ([]session, error) {
 	}
 	sets, err := store.QueryAll(ctx, q, "list fitness session sets", func(row store.Row) (owned, error) {
 		var o owned
-		err := row.Scan(&o.SessionID, &o.N, &o.Order, &o.Lift, &o.Reps, &o.Seconds, &o.Tenths, &o.Done, &o.Warmup)
+		err := row.Scan(&o.SessionID, &o.N, &o.Order, &o.Lift, &o.Reps, &o.Seconds, &o.Tenths, &o.Done, &o.Warmup, &o.HundredthMiles)
 		return o, err
 	}, `SELECT session_id, `+sessionSetColumns+` FROM fitness_session_sets ORDER BY session_id, set_no`)
 	if err != nil {
@@ -613,14 +649,14 @@ func listSessions(ctx context.Context, q store.Querier) ([]session, error) {
 // sessionWire is a session as the wire carries it, its sets under their
 // exercises in order.
 func sessionWire(ss session) wire.FitnessSession {
-	out := wire.FitnessSession{ID: ss.ID, PersonID: ss.PersonID, RegularID: ss.RegularID, Title: ss.Title, StartedAt: ss.StartedAt, Lifts: []wire.FitnessSessionLift{}}
+	out := wire.FitnessSession{ID: ss.ID, PersonID: ss.PersonID, RegularID: ss.RegularID, Kind: ss.Kind, Title: ss.Title, StartedAt: ss.StartedAt, Lifts: []wire.FitnessSessionLift{}}
 	for _, st := range ss.Sets {
 		i := slices.IndexFunc(out.Lifts, func(l wire.FitnessSessionLift) bool { return l.Name == st.Lift })
 		if i < 0 {
 			out.Lifts = append(out.Lifts, wire.FitnessSessionLift{Order: st.Order, Name: st.Lift, Sets: []wire.FitnessSessionSet{}})
 			i = len(out.Lifts) - 1
 		}
-		out.Lifts[i].Sets = append(out.Lifts[i].Sets, wire.FitnessSessionSet{N: st.N, Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Done: st.Done, IsWarmup: st.Warmup})
+		out.Lifts[i].Sets = append(out.Lifts[i].Sets, wire.FitnessSessionSet{N: st.N, Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Done: st.Done, IsWarmup: st.Warmup, HundredthMiles: st.HundredthMiles})
 	}
 	return out
 }

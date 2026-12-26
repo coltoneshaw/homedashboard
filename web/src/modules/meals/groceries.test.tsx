@@ -234,6 +234,7 @@ describe('clearing what is ticked', () => {
       const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
       for (const digit of '4821')
         await userEvent.click(within(pad).getByRole('button', { name: digit }));
+      await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
     }
     await waitFor(() => {
       expect(screen.queryByRole('checkbox', { name: /Eggs/ })).toBeNull();
@@ -347,6 +348,7 @@ describe('when the server says no', () => {
     const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
     for (const digit of '1111')
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
+    await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
     expect(await within(pad).findByText('Wrong PIN. 3 tries left.')).toBeVisible();
     await closePad();
     expect(within(ask).queryByText('This needs a parent.')).toBeNull();

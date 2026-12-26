@@ -90,6 +90,7 @@ describe('ParentButton', () => {
       for (const digit of pin) {
         await userEvent.click(within(gate).getByRole('button', { name: digit }));
       }
+      await userEvent.click(within(gate).getByRole('button', { name: 'OK' }));
     };
     await tap('9999');
     expect(await within(gate).findByRole('alert')).toHaveTextContent('Wrong PIN. 4 tries left.');

@@ -105,6 +105,7 @@ describe('AdminPage', () => {
     for (const digit of ['1', '2', '3', '4']) {
       await userEvent.click(screen.getByRole('button', { name: digit }));
     }
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(await screen.findByRole('heading', { name: 'Admin' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Admin needs a parent' })).not.toBeInTheDocument();
   });

@@ -259,6 +259,7 @@ describe('the shell forgets who is here', () => {
     for (const digit of '1111') {
       await user.click(within(pad).getByRole('button', { name: digit }));
     }
+    await user.click(within(pad).getByRole('button', { name: 'OK' }));
     await waitFor(() => {
       expect(dock().getByRole('button', { name: 'Signed in: Alex' })).toBeVisible();
     });

@@ -459,6 +459,7 @@ describe('RewardsTile', () => {
     const pad = within(await screen.findByRole('dialog'));
     for (const digit of '1234')
       await userEvent.click(await pad.findByRole('button', { name: digit }));
+    await userEvent.click(await pad.findByRole('button', { name: 'OK' }));
     expect(await screen.findByText('Given back: Pick the film')).toBeVisible();
     expect(sent).toEqual(['7', '7']);
   });

@@ -47,6 +47,10 @@ interface GroceryListProperties {
   */
   onClear?: () => void;
   /**
+  Opens "Send to my phone". Left out when there is no address a phone can reach.
+  */
+  onSendToPhone?: () => void;
+  /**
   Where the rest of the list is, for a list that does not fit: the "+N more" line leads there.
   */
   onOpen?: () => void;
@@ -70,6 +74,7 @@ export function GroceryList({
   onAdd,
   onRemove,
   onClear,
+  onSendToPhone,
   onOpen,
   isScrolling = false,
   isGrowing = false,
@@ -138,6 +143,11 @@ export function GroceryList({
           Clear ticked
         </Button>
       ) : null}
+      {onSendToPhone ? (
+        <Button kind="quiet" size="xs" className={pick(press, 'tall')} onClick={onSendToPhone}>
+          Send to my phone
+        </Button>
+      ) : null}
     </Group>
   );
   const list = () => {
@@ -175,7 +185,7 @@ export function GroceryList({
       count={left}
       countLabel="groceries to get"
       isGrowing={isGrowing}
-      {...(onAdd || onClear ? { actions } : {})}
+      {...(onAdd || onClear || onSendToPhone ? { actions } : {})}
     >
       {list()}
     </Tile>

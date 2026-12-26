@@ -552,6 +552,7 @@ describe('at the bare wall', () => {
     expect(screen.queryByRole('dialog', { name: 'Add event' })).toBeNull();
     expect(asked.feeds).toBe(0);
     for (const digit of '1234') await userEvent.click(gate.getByRole('button', { name: digit }));
+    await userEvent.click(gate.getByRole('button', { name: 'OK' }));
     const add = within(await screen.findByRole('dialog', { name: 'Add event' }));
     await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
     await userEvent.click(add.getByRole('button', { name: 'Save' }));

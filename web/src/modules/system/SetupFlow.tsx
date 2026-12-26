@@ -116,8 +116,9 @@ const existingFields: readonly FormField<ExistingDraft>[] = [
     key: 'pin',
     label: 'Parent PIN',
     isRequired: true,
-    pattern: digits,
-    patternError: PIN_WORDS,
+    // Only checked, so a length says nothing here: a short one is a wrong try.
+    pattern: /^\d{1,64}$/,
+    patternError: 'Digits only.',
   },
   {
     kind: 'text',

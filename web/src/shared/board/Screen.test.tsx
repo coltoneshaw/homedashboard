@@ -76,6 +76,91 @@ describe('Screen and the notices', () => {
     expect(screen.queryByRole('region', { name: 'Alerts' })).not.toBeInTheDocument();
   });
 
+  it('stands two alerts in one band before the page, and each has its own Got it', async () => {
+    let up: Notice[] = [
+      {
+        ...notice,
+        id: 5,
+        type: 'house.doorbell',
+        module: 'house',
+        kind: 'event',
+        title: 'Someone is at the front door',
+      },
+      {
+        ...notice,
+        id: 6,
+        type: 'house.garage',
+        module: 'house',
+        level: 'urgent',
+        title: 'The garage is open',
+      },
+    ];
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /modules': () => moduleList(),
+      'GET /notices': () => ({ notices: up }),
+      'DELETE /notices/{id}': () => {
+        up = up.filter((each) => each.id !== 6);
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <p>The page</p>
+      </Screen>,
+      { route: '/today' },
+    );
+    const band = await screen.findByRole('region', { name: 'Alerts' });
+    // The band is in the page's flow, ahead of the page, not drawn over it.
+    expect(band.compareDocumentPosition(screen.getByText('The page'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(within(band).getByRole('status')).toBeVisible();
+    expect(within(band).getByRole('alert')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Got it: The garage is open' }));
+    await waitFor(() => {
+      expect(screen.queryByText('The garage is open')).not.toBeInTheDocument();
+    });
+    // The other one stands, and the one put away stays down.
+    expect(within(band).getByRole('status')).toHaveTextContent('Someone is at the front door');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('draws the alerts above an open sheet, by height and not by order', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /modules': () => moduleList(),
+      'GET /notices': () => ({
+        notices: [
+          {
+            ...notice,
+            id: 5,
+            type: 'house.doorbell',
+            module: 'house',
+            kind: 'event',
+            title: 'Someone is at the front door',
+          },
+        ],
+      }),
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <p>The page</p>
+      </Screen>,
+      { route: '/today?sheet=voice.talk&subject=' },
+    );
+    const band = await screen.findByRole('region', { name: 'Alerts' });
+    // Over the page, not in it, and above every overlay layer.
+    expect(screen.getByText('The page').parentElement?.contains(band)).toBe(false);
+    expect(Number(getComputedStyle(band).zIndex)).toBeGreaterThan(400); // Mantine overlay layer
+    expect(getComputedStyle(band).position).toBe('fixed');
+    expect(screen.getAllByRole('region', { name: 'Alerts' })).toHaveLength(1);
+    expect(
+      within(band).getByRole('button', { name: 'Got it: Someone is at the front door' }),
+    ).toBeVisible();
+  });
+
   it('draws an urgent notice as an alert, whatever kind it is', async () => {
     stubApi({
       'GET /people': () => personList(),

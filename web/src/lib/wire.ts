@@ -1221,12 +1221,14 @@ export interface FitnessLift {
   sets: FitnessSet[];
 }
 /**
- * FitnessSession is a lift going on now: what a parent started and fills in
- * set by set until they finish it, which makes it a workout.
+ * FitnessSession is a lift or a run going on now: what a parent started and
+ * fills in until they finish it, which makes it a workout. A run is one
+ * exercise with one set: its time and its distance.
  */
 export interface FitnessSession {
   id: number /* int64 */;
   personId: number /* int64 */;
+  kind: 'lift' | 'run';
   regularId?: number /* int64 */;
   title: string;
   startedAt: string /* RFC3339 */;
@@ -1252,6 +1254,7 @@ export interface FitnessSessionSet {
   n: number /* int */;
   reps?: number /* int */;
   seconds?: number /* int */;
+  hundredthMiles?: number /* int */;
   tenths: number /* int */;
   done: boolean;
   isWarmup: boolean;
@@ -1278,6 +1281,7 @@ export interface FitnessSessionInput {
 export interface FitnessSessionSetInput {
   reps?: number /* int */;
   seconds?: number /* int */;
+  hundredthMiles?: number /* int */;
   tenths: number /* int */;
   done: boolean;
   isWarmup?: boolean;

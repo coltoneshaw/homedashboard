@@ -27,7 +27,8 @@ const (
 	eventSession = ID + ".session"
 
 	sentenceNothingDone    = "Mark a set done first."
-	sentenceSessionOpen    = "You already have a lift going."
+	sentenceSessionOpen    = "You already have a workout going."
+	sentenceRunOneSet      = "A run is one set."
 	sentenceSessionMany    = "That is more sets than one lift holds."
 	sentenceSessionLastSet = "An exercise keeps at least one set."
 

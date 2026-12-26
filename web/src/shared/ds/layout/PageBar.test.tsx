@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -6,10 +6,25 @@ import { Button } from '../base/Button';
 import { Title } from '../base/Title';
 import { PageBar } from './PageBar';
 
-// jsdom lays nothing out: every control is 120px wide, the row this wide.
+// jsdom lays nothing out: every control is 120px wide, the More button the
+// 44px of a md icon button, the row this wide.
 function widths(row: number) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(row);
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function width(
+    this: HTMLElement,
+  ) {
+    return this.getAttribute('aria-label') === 'More controls' ? 44 : 120;
+  });
+}
+
+// The row measures on the shared queue, a microtask after the commit, and a
+// fold that moves the controls asks once more.
+async function settle() {
+  for (const _pass of [1, 2, 3]) {
+    await act(async () => {
+      await Promise.resolve();
+    });
+  }
 }
 
 afterEach(() => {
@@ -29,6 +44,7 @@ describe('PageBar', () => {
         tools={<Button>Arrange</Button>}
       />,
     );
+    await settle();
     expect(screen.getByRole('button', { name: 'Add goal' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Arrange' }) === null).toBe(isFolded);
     if (!isFolded) return;
