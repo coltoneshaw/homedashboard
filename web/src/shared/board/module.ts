@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type { DockItem } from '@/shared/ds';
+import type { AddAction } from './addAction';
 import type { GoalOfferUi } from './goalOffer';
 import type { GoalTemplate } from './goalTemplate';
 import type { MetricSource } from './metric';
@@ -68,10 +69,9 @@ export interface Module {
   */
   talk?: string;
   /**
-  The id of its own sheet that the dock's To-do button opens: adding a to-do
-  from any screen. Only one module offers it.
+  What it offers in the dock's Add list, each opening one of its own sheets.
   */
-  add?: string;
+  adds?: readonly AddAction[];
   /**
   Its sections in Admin.
   */

@@ -1,5 +1,6 @@
 import { IconTarget } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
+import { goalAddSheet, goalsAdds } from './adds';
 import { GoalsPage } from './GoalsPage';
 import { ResetPage } from './ResetPage';
 import {
@@ -60,7 +61,8 @@ export const goalsModule = defineModule({
     dueWidget,
     activityWidget,
   ],
-  sheets: [goalSheet],
+  sheets: [goalSheet, goalAddSheet],
+  adds: goalsAdds,
   admin: [
     {
       path: 'goals',

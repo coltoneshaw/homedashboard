@@ -17,6 +17,7 @@ import { ComingUpBell } from './notifications/ComingUpBell';
 import { StaleChip } from './StaleChip';
 import type { Module } from './module';
 import { useRegistry } from './registry';
+import { useAddList } from './useAddList';
 import { useFamily } from './useFamily';
 import { useHere } from './useHere';
 import { useWarm } from './useWarm';
@@ -96,7 +97,7 @@ ringed face, what a tap on one does, My page and Done), and all of it in the
 theme the server says is on.
 */
 export function Screen({ children, people, ...frame }: Frame) {
-  const { nav, modules, talk, add } = useRegistry();
+  const { nav, modules, talk } = useRegistry();
   const canListen = useCanListen();
   const notices = useNotices();
   const family = useFamily();
@@ -119,6 +120,14 @@ export function Screen({ children, people, ...frame }: Frame) {
   const { reading, dock: readingDock } = useReadingMode();
   // Talk to me opens the sheet the module that offers talk names, and is there only while one is on and this screen can listen.
   const { open } = useOpenSheet();
+  const adds = useAddList().map((action) => ({
+    id: action.id,
+    label: action.label,
+    icon: action.icon,
+    onPick: () => {
+      open(action.sheet);
+    },
+  }));
   const dock = nav.map((item) => {
     const owner = modules.find((module) => module.nav?.to === item.to);
     const count = owner ? forModule[owner.id] : undefined;
@@ -171,11 +180,7 @@ export function Screen({ children, people, ...frame }: Frame) {
                 open(talk);
               },
             })}
-          {...(add !== undefined && {
-            onAdd: () => {
-              open(add);
-            },
-          })}
+          adds={adds}
           {...(phone !== 'none' && {
             personControls: <PhoneNotices state={phone} {...phoneControls} />,
           })}

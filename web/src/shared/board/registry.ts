@@ -1,6 +1,7 @@
 import { createContext, use } from 'react';
 import { matchRoutes } from 'react-router';
 import type { DockItem } from '@/shared/ds';
+import type { AddAction } from './addAction';
 import type { GoalOfferUi } from './goalOffer';
 import type { GoalTemplate } from './goalTemplate';
 import type { MetricSource } from './metric';
@@ -21,9 +22,10 @@ export interface Registry {
   */
   talk: string | undefined;
   /**
-  The sheet the dock's To-do button opens, if a module that is on offers it.
+  Everything the dock's Add list may offer, from every module that is on,
+  lowest rank first.
   */
-  add: string | undefined;
+  adds: readonly AddAction[];
   /**
   The sheet each notice type opens from the bell, by type, from every module's manifest.
   */
@@ -126,13 +128,22 @@ export function createRegistry(
   if (talk !== undefined && !talking[0]?.sheets?.some((sheet) => sheet.id === talk)) {
     throw new Error(`The talk sheet "${talk}" is not a sheet of its module`);
   }
-  const adding = modules.flatMap((module) => (module.add === undefined ? [] : [module]));
-  if (adding.length > 1) {
-    throw new Error(`Two modules offer add: ${adding.map((module) => module.id).join(', ')}`);
-  }
-  const add = adding[0]?.add;
-  if (add !== undefined && !adding[0]?.sheets?.some((sheet) => sheet.id === add)) {
-    throw new Error(`The add sheet "${add}" is not a sheet of its module`);
+  const adds = modules.flatMap((module) => module.adds ?? []).toSorted((a, b) => a.rank - b.rank);
+  const actionIds = new Set<string>();
+  for (const module of modules) {
+    const offered = module.adds ?? [];
+    for (const action of offered) {
+      if (!action.id.startsWith(`${module.id}.`)) {
+        throw new Error(`The add "${action.id}" is not one of "${module.id}"`);
+      }
+      if (actionIds.has(action.id)) throw new Error(`Two adds are called "${action.id}"`);
+      actionIds.add(action.id);
+      if (!module.sheets?.some((sheet) => sheet.id === action.sheet)) {
+        throw new Error(
+          `The add "${action.id}" opens "${action.sheet}", which is not a sheet of its module`,
+        );
+      }
+    }
   }
   const noticeSheets = new Map<string, string>();
   for (const module of modules) {
@@ -180,7 +191,7 @@ export function createRegistry(
     widgets,
     sheets,
     talk,
-    add,
+    adds,
     noticeSheets,
     dismissibleNotices,
     metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),

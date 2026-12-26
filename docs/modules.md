@@ -219,6 +219,7 @@ A new kind of sharing gets a manifest field only when a second real use exists. 
 |---|---|
 | Today and the personal pages show other modules' tiles | The widget registry |
 | Today opens the calendar and the recipe full screen | Sheets opened by id through the shell |
+| The dock's Add opens an add from any module | `adds` in each manifest: `{ id, label, icon, sheet, who, rank }`, each opening one of its own sheets. The registry gathers them, lowest `rank` first; `who: 'parents'` leaves one out for a reader who sees no parent buttons, and `isOffAtFirst` keeps one off until the household turns it on |
 | A goal follows a savings pot or a budget category | `GoalOfferer`: a module offers things that can become goals, and answers the numbers for them ([the plug-in seam](goals/architecture/04-plugin-seam.md)) |
 | One to-do list across chores, tasks, meals and goals | `TodoSource` (exists) |
 | Trips and goal dates on the calendar | `DateContributor` (exists) |

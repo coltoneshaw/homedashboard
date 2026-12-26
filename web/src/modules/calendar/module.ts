@@ -1,5 +1,6 @@
 import { IconCalendar } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
+import { calendarAdds, eventAddSheet } from './adds';
 import { calendarBoard } from './calendarBoard';
 import { CalendarPage } from './CalendarPage';
 import {
@@ -23,7 +24,8 @@ export const calendarModule = defineModule({
   nav: { to: '/calendar', label: 'Calendar', icon: IconCalendar },
   routes: [{ path: '/calendar', Component: CalendarPage, board: calendarBoard }],
   widgets: [dayWidget, weekWidget, monthWidget, weatherWidget, timerWidget],
-  sheets: [calendarSheet, weekSheet],
+  sheets: [calendarSheet, weekSheet, eventAddSheet],
+  adds: calendarAdds,
   admin: [
     {
       path: 'calendar',

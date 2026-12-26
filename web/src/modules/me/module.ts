@@ -1,3 +1,4 @@
+import { IconChecklist } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { PersonPage } from './PersonPage';
 import { myDayWidget, personWidget, todoWidget, whatsNextWidget } from './widgets';
@@ -16,7 +17,16 @@ export const meModule = defineModule({
   routes: [{ path: '/me/:personId', Component: PersonPage }],
   widgets: [personWidget, myDayWidget, whatsNextWidget, todoWidget],
   sheets: [todoSheet, logSheet, taskAddSheet],
-  add: ADD_TASK_SHEET,
+  adds: [
+    {
+      id: 'me.todo',
+      label: 'To-do',
+      icon: IconChecklist,
+      sheet: ADD_TASK_SHEET,
+      who: 'anyone',
+      rank: 10,
+    },
+  ],
   admin: [
     {
       path: 'tasks',

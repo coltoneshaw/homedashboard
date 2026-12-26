@@ -55,6 +55,10 @@ export interface CatalogueEntry {
   */
   talk?: string;
   /**
+  What it offers in the dock's Add list, and who may add each.
+  */
+  adds?: readonly { id: string; label: string; sheet: string; who: string; isOffAtFirst?: true }[];
+  /**
   The kinds of goal it offers, by the key the server knows them by.
   */
   goalOffers: readonly { type: string }[];
@@ -105,6 +109,15 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
     })),
     sheets: (module.sheets ?? []).map((sheet) => sheet.id),
     ...(module.talk !== undefined && { talk: module.talk }),
+    ...(module.adds && {
+      adds: module.adds.map((action) => ({
+        id: action.id,
+        label: action.label,
+        sheet: action.sheet,
+        who: action.who,
+        ...(action.isOffAtFirst === true && { isOffAtFirst: true as const }),
+      })),
+    }),
     goalOffers: (module.goalOffers ?? []).map((offer) => ({
       type: offer.type,
     })),
