@@ -1,6 +1,7 @@
 import { defineModule } from '@/shared/board';
 import { TALK_SHEET } from './ids';
 import { talkSheet, typeSheet } from './sheet';
+import { TalkAdmin } from './TalkAdmin';
 
 /**
 Talk: a spoken sentence becomes the groceries and to-dos it names, shown once and
@@ -13,4 +14,12 @@ export const voiceModule = defineModule({
   name: 'Talk',
   sheets: [talkSheet, typeSheet],
   talk: TALK_SHEET,
+  admin: [
+    {
+      path: 'talk',
+      label: 'Talk',
+      about: 'Hearing for Talk.',
+      Component: TalkAdmin,
+    },
+  ],
 });
