@@ -126,9 +126,9 @@ func TestListeningPassesALockedWallAndChangesNothing(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			resp := listen(t, env, row.c, spoken)
 			apitest.WantStatus(t, resp, http.StatusOK)
-			got := apitest.Decode[wire.VoiceHeard](t, resp)
-			if got.Heard != mockhear.Sentence || len(got.Items) == 0 {
-				t.Errorf("heard: %+v", got)
+			got := apitest.Decode[map[string]any](t, resp)
+			if len(got) != 1 || got["heard"] != mockhear.Sentence {
+				t.Errorf("listen answered %v, want only the words", got)
 			}
 		})
 	}

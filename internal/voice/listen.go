@@ -105,9 +105,9 @@ func (s *Service) pingSync(ctx context.Context, conn *outside.Conn) (home.SyncRe
 func (s *Service) listenRoute(api huma.API) {
 	op := kit.Op("listen-voice", http.MethodPost, "/voice/listen", "Hear a recorded sentence", "Voice", auth.CapWall,
 		kit.EvenLocked(),
-		kit.Reads("hearing a sentence changes nothing: the recording, the words and what was made of them are kept nowhere, so it is not in the log either"),
-		kit.Describe("Sends the recording to the in-house hearing service and answers the words heard and the things they ask for, "+
-			"as `POST /voice/hear` does. Nothing is added. The body is `audio/wav`: 16 kHz, mono, 16-bit PCM, at most 15 seconds. "+
+		kit.Reads("hearing a sentence changes nothing: the recording and the words are kept nowhere, so it is not in the log either"),
+		kit.Describe("Sends the recording to the in-house hearing service and answers the words heard, `{heard}`. "+
+			"Nothing is placed or added: the screen sends the words to `POST /voice/hear`. The body is `audio/wav`: 16 kHz, mono, 16-bit PCM, at most 15 seconds. "+
 			"For an enrolled screen only, a locked one too. 404 `voice_hearing_off` when hearing is not set up or not on. "+
 			"413 `voice_too_long` over 15 seconds. 415 `voice_bad_audio` for any other audio. 422 `voice_nothing_heard` when it is "+
 			"too short, silent or no words came back. 429 `voice_busy` (six a minute for a screen, two at once) "+
@@ -125,10 +125,11 @@ type listenInput struct {
 	RawBody []byte `contentType:"audio/wav"`
 }
 
-type listenOutput struct{ Body wire.VoiceHeard }
+type listenOutput struct{ Body wire.VoiceListened }
 
 // listen checks in this order: the screen, the rate, a free slot, the audio,
-// that hearing is in-house, that it is set up, then the call.
+// that hearing is in-house, that it is set up, then the call. It answers the
+// words only: neither the grammar nor the reader sees them here.
 func (s *Service) listen(ctx context.Context, in *listenInput) (*listenOutput, error) {
 	p := auth.From(ctx)
 	if p.DeviceID == 0 || p.Kind == auth.KindService || p.Kind == auth.KindSSO {
@@ -150,11 +151,7 @@ func (s *Service) listen(ctx context.Context, in *listenInput) (*listenOutput, e
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	prop, err := s.place(ctx, p, text)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	return &listenOutput{Body: wire.VoiceHeard{Heard: text, Items: prop.Items, Unclear: prop.Unclear}}, nil
+	return &listenOutput{Body: wire.VoiceListened{Heard: text}}, nil
 }
 
 // audible refuses anything but a short, loud enough 16 kHz mono 16-bit PCM

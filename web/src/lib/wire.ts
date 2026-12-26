@@ -6673,22 +6673,15 @@ export interface VoiceProposal {
   placedBy: 'rules' | 'reader';
 }
 /**
- * VoiceHeard is what Talk heard in a recording and made of it. Nothing has
- * been added and the recording is kept nowhere.
+ * VoiceListened is the words Talk heard in a recording. Nothing is placed
+ * or added: the screen sends the words to POST /voice/hear itself. The
+ * recording is kept nowhere.
  */
-export interface VoiceHeard {
+export interface VoiceListened {
   /**
    * Heard is the sentence as it was heard, cleaned of noise marks.
    */
   heard: string;
-  /**
-   * Items are the things to add, in the order said.
-   */
-  items: VoiceItem[];
-  /**
-   * Unclear are parts of the sentence it could not place.
-   */
-  unclear: string[];
 }
 /**
  * VoiceSaid is one item a person kept.

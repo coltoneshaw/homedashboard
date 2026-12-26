@@ -1,8 +1,8 @@
 import { useChange } from '@/lib/useChange';
 
 /**
-Sends one recording (a 16 kHz mono WAV, made in memory) to be heard, and answers the words and the things
-they ask for. Nothing is added. A locked wall may listen, so it never opens a PIN pad. The recording and the
+Sends one recording (a 16 kHz mono WAV, made in memory) to be heard, and answers the words only. Nothing is
+placed or added. A locked wall may listen, so it never opens a PIN pad. The recording and the
 answer are a person's words: the write is forgotten as it ends, it is never held back for a network that returns later, and nothing
 here keeps the sound.
 */

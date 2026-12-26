@@ -125,7 +125,7 @@ function Mic({ onClose }: { onClose: () => void }) {
           reset();
         }
         if (isStopped()) return;
-        // The words show at once; the reader places them in a second step. Listen's own items are ignored.
+        // The words show at once; the reader places them in a second step.
         const { heard } = answer;
         setMoment({ name: 'reading', heard });
         try {

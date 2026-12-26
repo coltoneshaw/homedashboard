@@ -46,15 +46,12 @@ type VoiceProposal struct {
 	PlacedBy string `json:"placedBy" enum:"rules,reader" tstype:"'rules' | 'reader'"`
 }
 
-// VoiceHeard is what Talk heard in a recording and made of it. Nothing has
-// been added and the recording is kept nowhere.
-type VoiceHeard struct {
+// VoiceListened is the words Talk heard in a recording. Nothing is placed
+// or added: the screen sends the words to POST /voice/hear itself. The
+// recording is kept nowhere.
+type VoiceListened struct {
 	// Heard is the sentence as it was heard, cleaned of noise marks.
 	Heard string `json:"heard"`
-	// Items are the things to add, in the order said.
-	Items []VoiceItem `json:"items"`
-	// Unclear are parts of the sentence it could not place.
-	Unclear []string `json:"unclear"`
 }
 
 // VoiceSaid is one item a person kept.
