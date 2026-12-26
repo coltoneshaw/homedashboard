@@ -165,3 +165,89 @@ func TestSeedFillsEveryMoneyTableAndEveryReadAnswersWithRows(t *testing.T) {
 		t.Errorf("a kid's page after a seed has no goal")
 	}
 }
+
+// The seeded who-sees-what rules follow the budget they sit beside: the
+// seeded budget's refs, the stand-in's refs once it has replaced them, and
+// none at all when a connected app has brought nothing they point at.
+func TestSeedWritesVisibilityOnlyForCategoriesTheBudgetHas(t *testing.T) {
+	t.Parallel()
+	things := func(t *testing.T, env *apitest.Env) []string {
+		t.Helper()
+		rules, err := env.DB.VisibilityList(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([]string, 0, len(rules))
+		for _, r := range rules {
+			out = append(out, r.Thing)
+		}
+		slices.Sort(out)
+		return out
+	}
+	run := func(t *testing.T, env *apitest.Env) {
+		t.Helper()
+		today := dates.Of(apitest.Now.In(time.UTC))
+		senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
+		if err := new(money.Service).Seed(t.Context(), senv); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := func(t *testing.T, env *apitest.Env) int {
+		t.Helper()
+		n, err := store.QueryOne(t.Context(), env.DB, "count categories", store.Value[int], "SELECT count(*) FROM money_categories")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	t.Run("the seeded budget gets rules on its own refs", func(t *testing.T) {
+		t.Parallel()
+		env := moduletest.New(t)
+		env.People(t)
+		run(t, env)
+		want := []string{"money.category.s-camp", "money.category.s-emergency", "money.category.s-fun", "money.category.s-pocket"}
+		if got := things(t, env); !slices.Equal(got, want) {
+			t.Errorf("rules after a seed: %v, want %v", got, want)
+		}
+	})
+	t.Run("the stand-in's budget gets rules on the stand-in's refs", func(t *testing.T) {
+		t.Parallel()
+		env := moduletest.New(t)
+		env.People(t)
+		run(t, env)
+		for _, r := range []string{"s-pocket", "s-camp", "s-fun", "s-emergency"} {
+			if err := env.DB.VisibilityDelete(t.Context(), "money.category."+r); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for from, to := range map[string]string{"s-pocket": "c-activities", "s-camp": "c-vacation", "s-fun": "c-kids", "s-emergency": "c-savings"} {
+			if err := store.Exec(t.Context(), env.DB, "rename "+from, "UPDATE money_categories SET outside_ref = $2 WHERE outside_ref = $1", from, to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := env.DB.IntegrationSet(t.Context(), "ynab", map[string]string{"budget": "stand-in"}); err != nil {
+			t.Fatal(err)
+		}
+		run(t, env)
+		want := []string{"money.category.c-activities", "money.category.c-kids", "money.category.c-savings", "money.category.c-vacation"}
+		if got := things(t, env); !slices.Equal(got, want) {
+			t.Errorf("rules beside the stand-in: %v, want %v", got, want)
+		}
+	})
+	t.Run("a connected app with no matching category gets no rules and no seeded budget", func(t *testing.T) {
+		t.Parallel()
+		env := moduletest.New(t)
+		env.People(t)
+		if err := env.DB.IntegrationSet(t.Context(), "ynab", map[string]string{"budget": "real"}); err != nil {
+			t.Fatal(err)
+		}
+		run(t, env)
+		if got := things(t, env); len(got) != 0 {
+			t.Errorf("rules beside a real budget: %v", got)
+		}
+		if n := rows(t, env); n != 0 {
+			t.Errorf("seeded categories beside a connected app: %d", n)
+		}
+	})
+}
