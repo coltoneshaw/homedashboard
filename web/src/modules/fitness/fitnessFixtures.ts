@@ -161,6 +161,7 @@ export function fitnessSessionLift(
 ): FitnessSessionLift {
   return {
     name: 'Squat',
+    order: 1,
     sets: [
       fitnessSessionSet({ n: 1, tenths: 450, isWarmup: true, done: true }),
       fitnessSessionSet({ n: 2, done: true }),

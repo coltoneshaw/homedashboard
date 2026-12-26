@@ -117,3 +117,20 @@ export function useAddSessionLift() {
     }),
   );
 }
+
+export function useRemoveSessionLift() {
+  return useChange(
+    'DELETE /fitness/sessions/{id}/lifts/{order}',
+    ({ id, order }: { id: number; order: number }) => ({ path: { id, order } }),
+  );
+}
+
+export function useMoveSessionLift() {
+  return useChange(
+    'POST /fitness/sessions/{id}/lifts/{order}/move',
+    ({ id, order, to }: { id: number; order: number; to: number }) => ({
+      path: { id, order },
+      body: { to },
+    }),
+  );
+}
