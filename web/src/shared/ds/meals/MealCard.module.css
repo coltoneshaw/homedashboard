@@ -129,7 +129,7 @@ height the card is the same as above, so the tile asks no more.
 A short window: the picture is left out, so a row of cards is low enough for
 a board that is one page tall. The words and the pills are the dinner.
 */
-@media (max-height: 45em) {
+@media (max-height: 38em) {
   .card .picture,
   [data-grows] [data-fill] .card .picture {
     display: none;
