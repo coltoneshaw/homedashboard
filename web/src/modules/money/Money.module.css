@@ -238,6 +238,13 @@ the height, so five or six weeks fit at any width and never spill.
   white-space: nowrap;
 }
 
+/* The months' place in the tile: taken out when the tile is too short for them. */
+.flowHold {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 /* Money in and out, month by month: money in and out side by side, the months apart. */
 .flowFrame {
   display: flex;

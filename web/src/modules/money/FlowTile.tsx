@@ -3,11 +3,12 @@ import { useElementSize, useMergedRef } from '@mantine/hooks';
 import { useLayoutEffect, useRef } from 'react';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Figure, limitFill, MarkRow, Text, tileSpan } from '@/shared/ds';
+import { Figure, limitFill, MarkRow, pick, Text, tileSpan } from '@/shared/ds';
 import type { MoneyFlow } from '@/lib/wire';
 import { formatCents } from './amounts';
 import { monthShort } from './budgetWords';
 import { isNothingIn } from './budgetFacts';
+import classes from './Money.module.css';
 import { FlowMonths } from './FlowMonths';
 import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
@@ -73,7 +74,7 @@ export function FlowTile({ size }: WidgetProperties<unknown>) {
         if (cols > 1) {
           const kept = flow.months.slice(-6);
           return (
-            <Stack gap="sm" flex={1} mih={0}>
+            <Stack ref={reference} gap="sm" flex={1} mih={0}>
               <Big
                 value={`${percent}%`}
                 small={percent > 100 ? 'out against 100 in' : 'of what came in went out'}
@@ -83,7 +84,9 @@ export function FlowTile({ size }: WidgetProperties<unknown>) {
                   <Figure value={`${formatCents(outCents)} out of ${formatCents(inCents)} in`} />
                 </Text>
               )}
-              <FlowMonths months={kept} />
+              <Box ref={months} className={pick(classes, 'flowHold')}>
+                <FlowMonths months={kept} />
+              </Box>
             </Stack>
           );
         }
