@@ -43,6 +43,11 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("unsubscribe-push", http.MethodDelete, "/push/subscription", "Stop notices on this phone", "Push", auth.CapWall,
 		kit.Describe("By the person they are for, or a parent. 404 when there are none."),
 		kit.Tells("push.updated", Topic)), s.unsubscribe)
+	huma.Register(api, kit.Op("read-push-delivery", http.MethodPost, "/push/deliveries", "The line for a push that arrived", "Push", auth.CapWall,
+		kit.Describe("Answers the device the push was sent to with one fixed sentence, for an hour and as often as it asks. "+
+			"What its person may be told is worked out again: a notice that is gone, or that they may no longer see, is a neutral line. "+
+			"404 for any other device and for a token that is not known or too old. It changes nothing."),
+		kit.Reads("reads a delivery")), s.delivery)
 	huma.Register(api, kit.Op("list-push-subscriptions", http.MethodGet, "/push/subscriptions", "The phones that get notices", "Push", auth.CapParent,
 		kit.Describe("Never a phone's address. `missing` says what the server needs before phones can get notices.")), s.list)
 	huma.Register(api, kit.Op("remove-push-subscription", http.MethodDelete, "/push/subscriptions/{id}", "Stop notices on a phone", "Push", auth.CapParent,

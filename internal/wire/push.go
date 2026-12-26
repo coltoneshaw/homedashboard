@@ -59,3 +59,15 @@ type PushPhones struct {
 	Missing []string    `json:"missing"`
 	Phones  []PushPhone `json:"phones"`
 }
+
+// PushFetch is the request body for POST /api/v1/push/deliveries: what a push
+// carried.
+type PushFetch struct {
+	Token string `json:"token" minLength:"1" maxLength:"64"`
+}
+
+// PushLine is what a phone shows for a push: one of a few fixed sentences,
+// which never says who, what or when.
+type PushLine struct {
+	Line string `json:"line"`
+}
