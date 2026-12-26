@@ -175,7 +175,7 @@ func TestGoalSchemaRefusesBadRows(t *testing.T) {
 		{"a frame outside the four", "goals_frame_check", goalSQL(top.ID, map[string]string{"frame": "'decade'"}), nil},
 		{"a period outside its list", "goals_period_check", goalSQL(top.ID, map[string]string{"period": "'fortnight'"}), nil},
 		{"a rhythm outside its list", "goals_rhythm_check", goalSQL(top.ID, map[string]string{"rhythm": "'decade'"}), nil},
-		{"a weekday mask of 128", "goals_weekdays_check", goalSQL(top.ID, map[string]string{"weekdays": "128"}), nil},
+		{"a weekday mask of 128", "goals_weekdays_check", goalSQL(top.ID, map[string]string{"weekdays": "128", "rhythm": "'each'"}), nil},
 		{"an audience outside the two", "goals_audience_check", goalSQL(top.ID, map[string]string{"audience": "'pets'"}), nil},
 		{"a tracking outside the two", "goals_tracking_check", goalSQL(top.ID, map[string]string{"tracking": "'both'"}), nil},
 		{"an outcome outside the four", "goals_outcome_check", goalSQL(top.ID, map[string]string{"closed_on": "'2027-02-01'", "outcome": "'won'"}), nil},
@@ -211,6 +211,9 @@ func TestGoalSchemaRefusesBadRows(t *testing.T) {
 		}), nil},
 		{"weekdays without a weekly period", "goals_week_weekdays_check", goalSQL(top.ID, map[string]string{
 			"period": "'month'", "rhythm": "'month'", "weekdays": "1",
+		}), nil},
+		{"weekdays on a weekly goal not paced each", "goals_week_weekdays_check", goalSQL(top.ID, map[string]string{
+			"period": "'week'", "rhythm": "'week'", "weekdays": "1",
 		}), nil},
 		{"a household goal tracked each", "goals_household_check", goalSQL(top.ID, map[string]string{"audience": "'household'"}), nil},
 		{"catch-up on a goal that counts days", "goals_catch_up_check", goalSQL(top.ID, catchingUp, map[string]string{"counting": "'days'"}), nil},

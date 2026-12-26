@@ -43,6 +43,19 @@ func init() {
 			SELECT s.goal_id, tr.id, s.id, '2026-12-14', 1000, tr.person_id, tr.person_id, $1, $1
 			FROM goal_steps s JOIN goal_tracks tr ON tr.goal_id = s.goal_id`, at)
 	})
+	// 00117_goals_weekdays_each.sql: a habit on fixed days, so the Down runs
+	// with a row the tighter check covers. Named 117 to run after 34_goals.
+	registerRoundTrip("117_goals_weekdays_each", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			WITH s AS (INSERT INTO goal_series (container_id)
+				SELECT c.id FROM goal_containers c WHERE c.name = 'Round trip' RETURNING id, container_id)
+			INSERT INTO goals (container_id, series_id, title, type_key, shape, direction, counting, unit_kind, frame,
+				start_on, period, weekdays, rhythm, audience, tracking, created_at, updated_at)
+			SELECT s.container_id, s.id, 'Round trip fixed days', 'count', 'total', 'at_least', 'days', 'count',
+				'repeating', '2026-12-01', 'week', 5, 'each', 'people', 'each', $1, $1
+			FROM s`, foundationAt)
+	})
 	// 00088_goal_sources.sql: a count fed by an offer, with a live source,
 	// one fed entry, and a hand entry the fed entry took the place of, so
 	// the Down runs with every new column in use.
