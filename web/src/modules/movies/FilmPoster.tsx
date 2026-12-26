@@ -19,6 +19,11 @@ interface FilmPosterProperties {
   title is written next to it.
   */
   isThumb?: boolean;
+  /**
+  The title is written right beside or under the poster at full size: a drawn
+  stand-in keeps its big icon and leaves the title out, so it is not said twice.
+  */
+  isLabeled?: boolean;
 }
 
 /**
@@ -26,7 +31,13 @@ A film's poster from our own poster route, at a fixed 2 to 3 shape so nothing
 moves when it loads. A drawn block with the title stands in when the film has
 no poster or the image does not load.
 */
-export function FilmPoster({ id, title, version, isThumb = false }: FilmPosterProperties) {
+export function FilmPoster({
+  id,
+  title,
+  version,
+  isThumb = false,
+  isLabeled = false,
+}: FilmPosterProperties) {
   const [failed, setFailed] = useState<string>();
   const source = version
     ? apiUrl(`/movies/films/${id}/poster?v=${encodeURIComponent(version)}`)
@@ -47,7 +58,7 @@ export function FilmPoster({ id, title, version, isThumb = false }: FilmPosterPr
             }}
           >
             <Icon of={IconMovie} size={isThumb ? 'md' : 'xl'} />
-            {isThumb ? null : (
+            {isThumb || isLabeled ? null : (
               <Text kind="strong" ta="center">
                 {title}
               </Text>

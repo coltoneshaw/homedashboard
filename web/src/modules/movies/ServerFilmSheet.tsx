@@ -48,7 +48,7 @@ function FilmBody({ film }: { film: FilmDetail }) {
         flex={{ base: '0 0 40%', sm: '0 0 30%' }}
         maw="calc(var(--mantine-spacing-xl) * 12)"
       >
-        <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
+        <FilmPoster id={film.id} title={film.title} version={film.posterVersion} isLabeled />
         {film.posterVersion ? <TmdbCredit /> : null}
       </Stack>
       <Stack gap="lg" flex={1} miw={0} maw="calc(var(--mantine-spacing-xl) * 28)">

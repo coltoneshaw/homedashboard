@@ -50,13 +50,13 @@ describe('the film sheet from the server', () => {
     expect(image).toHaveAttribute('src', '/api/v1/movies/films/101/poster?v=a1b2c3');
   });
 
-  it('draws a block with the title when the film has no poster', async () => {
+  it('draws a block without a second title when the film has no poster', async () => {
     const unposted = filmDetail();
     delete unposted.posterVersion;
     open(() => unposted);
     await screen.findByText('Ready to watch at home.');
     expect(screen.queryByRole('img', { name: /Poster of/ })).toBeNull();
-    expect(screen.getAllByText('The Night Kite').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('The Night Kite')).toHaveLength(1);
     expect(screen.queryByText(/uses TMDB/)).toBeNull();
   });
 
