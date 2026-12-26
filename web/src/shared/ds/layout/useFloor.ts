@@ -39,6 +39,22 @@ function isGrowing(list: HTMLElement, room: number): boolean {
 }
 
 /**
+The height of the rows the board has besides the ones the tile is on (and
+the gap to them): what a tile that takes more rows must leave on the page.
+*/
+function restOfBoard(tile: Element | null): number {
+  const grid = tile?.parentElement;
+  if (!tile || !grid) return 0;
+  const from = grid.getBoundingClientRect().top;
+  const bottom = Math.max(
+    ...[...grid.children].map((child) => child.getBoundingClientRect().bottom),
+    from,
+  );
+  const rest = bottom - from - tile.getBoundingClientRect().height;
+  return rest > 1 ? rest + pixels(getComputedStyle(grid).rowGap) : 0;
+}
+
+/**
 What one list read for its floor, and what it decided.
 */
 interface Look {
@@ -50,6 +66,10 @@ interface Look {
   rowGap: number;
   tile: number;
   inside: number | null;
+  /**
+  The height the board's other rows take under or over this tile's rows, with the gap to them.
+  */
+  rest: number;
   probe: HTMLElement;
   finger: number;
   isGrowthSeen: boolean;
@@ -121,6 +141,7 @@ export function useFloor(
             page && tile && style
               ? page.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom)
               : null,
+          rest: restOfBoard(tile),
           probe: document.createElement('div'),
           finger: 0,
           isGrowthSeen: false,
@@ -150,23 +171,43 @@ export function useFloor(
       // same row, so those are asked again, one by one. Then the floors are set.
       () => {
         if (!look) return;
-        const { room, tops, top, rowGap, tile, inside } = look;
+        const { room, tops, top, rowGap, tile, inside, rest, finger } = look;
         const canGrow = look.isGrowthSeen && isGrowing(list, room);
-        const last = tops.slice(0, canGrow ? least.growing : least.fixed).at(-1);
-        const rows = last === undefined ? 0 : last - top;
-        // Cards side by side: a row of the floor can hold more than one.
-        const within = tops.filter((bottom) => bottom - top <= rows + 1);
-        // Room for the line is kept whenever the floor cannot hold every row,
-        // so the line never has to take a row back.
-        const line = within.length < tops.length ? rowGap + look.finger : 0;
+        // The floor of the first `count` rows: its height, and the room kept for the line.
+        const floorOf = (count: number) => {
+          const last = tops.slice(0, count).at(-1);
+          const rows = last === undefined ? 0 : last - top;
+          // Cards side by side: a row of the floor can hold more than one.
+          const within = tops.filter((bottom) => bottom - top <= rows + 1);
+          // Room for the line is kept whenever the floor cannot hold every row,
+          // so the line never has to take a row back.
+          const line = within.length < tops.length ? rowGap + finger : 0;
+          return { signature, rows, line };
+        };
         // A growing tile on a fitted board (data-grows) takes more rows for
-        // what it holds: the floor is what it asks for, so it is kept, where
-        // the tile can grow to hold it (no tile is taller than a page).
-        const isAsked =
-          list.closest('[data-grows]') !== null &&
-          (inside === null || tile - room + (rows + line) <= inside + 1);
-        const isRoomy = canGrow || isAsked || rows + line <= room + 1;
-        floor.current = isRoomy ? { signature, rows, line } : { signature, rows: 0, line: 0 };
+        // what it isHeld: the floor is what it asks for, so it is kept, where
+        // the tile can grow to hold it and the rest of the board still fits
+        // under it (no tile is taller than a page, and none pushes a tile past the fold).
+        const isFitted = list.closest('[data-grows]') !== null;
+        const isHeld = (floor: { rows: number; line: number }, more: number) =>
+          inside === null || tile - room + (floor.rows + floor.line) + more <= inside + 1;
+        const asked = floorOf(canGrow ? least.growing : least.fixed);
+        const fixed = floorOf(least.fixed);
+        const isRoomy = (floor: { rows: number; line: number }) =>
+          canGrow || floor.rows + floor.line <= room + 1;
+        // What is asked when the board isHeld it with every other row; else
+        // one row and its line there; else one row with the tile alone on the
+        // page, the rest of the board paging after it. Never an empty tile.
+        const chosen = [
+          ...(isFitted
+            ? [
+                ...[asked, fixed].filter((floor) => isHeld(floor, rest)),
+                ...[fixed].filter((floor) => isHeld(floor, 0)),
+              ]
+            : []),
+          ...[asked, fixed].filter((floor) => isRoomy(floor)),
+        ][0];
+        floor.current = chosen ?? { signature, rows: 0, line: 0 };
         apply();
       },
     );

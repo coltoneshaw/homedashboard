@@ -558,6 +558,44 @@ it('a growing tile on a fitted board keeps its floor in a short room', () => {
   expect(box.parentElement?.style.minHeight).toBe(`${String(row + line)}px`);
 });
 
+// A growing tile on a fitted board leaves the board's other rows their place:
+// where the page holds its three rows only with the rest of the board pushed
+// past the fold, it keeps one row and the line, so nothing is left below.
+it.each([
+  { name: 'nothing else on the board', other: 0, floor: 3 * row },
+  { name: 'another row under it', other: 100, floor: row },
+])('a growing tile with $name keeps $floor px', ({ other, floor }) => {
+  layout(0, { canGrow: true });
+  const base = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+  const draw = base.getMockImplementation();
+  base.mockImplementation(function (this: HTMLElement) {
+    if (this.dataset['other'] !== undefined)
+      return { top: 0, bottom: other, height: other } as DOMRect;
+    return draw ? draw.call(this) : ({ top: 0, bottom: 0, height: 0 } as DOMRect);
+  });
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.dataset['board'] === undefined ? 0 : 3 * row + line + 40;
+  });
+  renderUi(
+    <div data-board>
+      <div>
+        <div data-tile>
+          <div data-grows>
+            <FitList label="The list" noun="jobs" items={lists.jobs} keyOf={(item) => item}>
+              {(item) => <Text>{item}</Text>}
+            </FitList>
+          </div>
+        </div>
+        <div data-other />
+      </div>
+    </div>,
+  );
+  const box = screen.getByRole('list', { name: 'The list' });
+  expect(box.style.minHeight).toBe(`${String(floor)}px`);
+});
+
 // No tile is taller than a page: where the page cannot hold the floor, a
 // growing tile cannot grow to it, so no floor is kept and nothing is cut.
 it('a growing tile held short by the page keeps no floor', () => {
