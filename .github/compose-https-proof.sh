@@ -14,6 +14,9 @@
 #    the origin check, a forged X-Forwarded-For through Caddy and directly, and
 #    the trust unset.
 #
+# Every host port it binds is a free one it picks at the start, so nothing
+# else on the runner can hold it. If a step fails it prints who listens where.
+#
 # It removes only what it made: its own project, its own image and its decoy
 # network. It never runs on a household box: make compose-https-proof is for CI.
 set -euo pipefail
@@ -29,8 +32,20 @@ proxy_ip=10.247.83.10
 
 export POSTGRES_PASSWORD=proof
 export HTTPS_SITE=localhost HTTPS_TLS=internal
-export PUBLIC_URL=https://localhost COOKIE_SECURE=true
-export APP_PORT=127.0.0.1:8080
+# free N: N different free TCP ports on loopback, held open together while
+# they are picked so no two are the same.
+free() {
+	python3 -c 'import socket,sys
+s=[socket.socket() for _ in range(int(sys.argv[1]))]
+for x in s: x.bind(("127.0.0.1",0))
+print(" ".join(str(x.getsockname()[1]) for x in s))' "$1"
+}
+read -r app_port own_port https_port http_port <<<"$(free 4)"
+export HTTPS_PORT=$https_port HTTPS_HTTP_PORT=$http_port
+export PUBLIC_URL="https://localhost:$https_port" COOKIE_SECURE=true
+export APP_PORT="127.0.0.1:$app_port"
+app="http://127.0.0.1:$app_port" own_url="http://127.0.0.1:$own_port" front="https://localhost:$https_port"
+echo "ports: app=$app_port household proxy=$own_port https=$https_port http=$http_port"
 export AUTH_TRUSTED_PROXIES="$proxy_ip/32"
 work=$(mktemp -d)
 
@@ -39,6 +54,8 @@ cleanup() {
 	if [ "$status" != 0 ]; then
 		docker compose ps -a || true
 		docker compose logs --tail 40 https app || true
+		echo "listening on the host:"
+		ss -ltnp || true
 	fi
 	COMPOSE_FILE=compose.yml:compose.https.yml docker compose down -v --remove-orphans || true
 	docker rm -f "$own" >/dev/null 2>&1 || true
@@ -79,19 +96,19 @@ for n in $nets; do
 	sub=$(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' "$n")
 	case "$sub" in 10.247.83.*) fail "https off holds the https range on $n" ;; esac
 done
-retry curl -sf http://127.0.0.1:8080/api/v1/health -o /dev/null
+retry curl -sf $app/api/v1/health -o /dev/null
 
 say "https off, behind a proxy of the household's own"
 caddy_image=$(sed -n 's/^ *image: *\(caddy[^ ]*\).*/\1/p' compose.https.yml)
 [ -n "$caddy_image" ] || fail "no caddy image in compose.https.yml"
-docker run -d --name "$own" --network "${COMPOSE_PROJECT_NAME}_default" -p 127.0.0.1:8081:80 \
+docker run -d --name "$own" --network "${COMPOSE_PROJECT_NAME}_default" -p "127.0.0.1:$own_port:80" \
 	"$caddy_image" caddy reverse-proxy --from :80 --to app:8080 >/dev/null
 own_ip=$(docker inspect -f "{{(index .NetworkSettings.Networks \"${COMPOSE_PROJECT_NAME}_default\").IPAddress}}" "$own")
 [ -n "$own_ip" ] || fail "the household's proxy has no address"
 AUTH_TRUSTED_PROXIES="$own_ip/32" docker compose up -d --wait app
-retry curl -sf http://127.0.0.1:8081/api/v1/health -o /dev/null
-via=$(recorded http://127.0.0.1:8081/api/v1/session/claim)
-direct=$(recorded http://127.0.0.1:8080/api/v1/session/claim)
+retry curl -sf $own_url/api/v1/health -o /dev/null
+via=$(recorded $own_url/api/v1/session/claim)
+direct=$(recorded $app/api/v1/session/claim)
 echo "household proxy=$own_ip through it=$via directly=$direct"
 [ -n "$via" ] && [ -n "$direct" ] || fail "a write left no address"
 [ "$via" != "$own_ip" ] && [ "$via" != 203.0.113.7 ] || fail "through the household's proxy the app recorded $via"
@@ -104,43 +121,45 @@ docker compose config --quiet
 docker compose up -d --wait --wait-timeout 300 db app
 docker compose up -d https
 docker compose ps
-retry curl -sk -o /dev/null https://localhost/
+retry curl -sk -o /dev/null $front/
 retry docker compose cp https:/data/caddy/pki/authorities/local/root.crt "$work/root.crt"
 openssl x509 -in "$work/root.crt" -noout -subject -enddate
 ca=(--cacert "$work/root.crt")
 
 say "the copied root trusts the stream"
-retry curl -sf "${ca[@]}" https://localhost/api/v1/health -o /dev/null
-curl -sI "${ca[@]}" https://localhost/ | head -1 | grep -E " 200" >/dev/null || fail "https / is not 200"
-echo | openssl s_client -connect localhost:443 -servername localhost -CAfile "$work/root.crt" 2>/dev/null \
+retry curl -sf "${ca[@]}" $front/api/v1/health -o /dev/null
+curl -sI "${ca[@]}" $front/ | head -1 | grep -E " 200" >/dev/null || fail "https / is not 200"
+echo | openssl s_client -connect "localhost:$https_port" -servername localhost -CAfile "$work/root.crt" 2>/dev/null \
 	| grep -q "Verify return code: 0" || fail "openssl does not verify with the root"
-if curl -sf https://localhost/api/v1/health -o /dev/null; then fail "trusted without the root"; fi
+if curl -sf $front/api/v1/health -o /dev/null; then fail "trusted without the root"; fi
 
 say "port 80 redirects to https"
-loc=$(curl -sI 'http://localhost/admin?x=1' | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}')
+loc=$(curl -sI "http://localhost:$http_port/admin?x=1" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}')
+# What the product sends today: the redirect names no port, so on an https
+# port other than 443 it is wrong. Task t813 makes it name the published port.
 [ "$loc" = "https://localhost/admin?x=1" ] || fail "port 80 sent location $loc"
 
 say "the origin check"
-claim() { curl -s "${ca[@]}" -o /dev/null -w '%{http_code}' -X POST -H "Origin: $1" -H 'Content-Type: application/json' -d '{}' https://localhost/api/v1/session/claim; }
-same=$(claim https://localhost) other=$(claim https://other.example)
+claim() { curl -s "${ca[@]}" -o /dev/null -w '%{http_code}' -X POST -H "Origin: $1" -H 'Content-Type: application/json' -d '{}' $front/api/v1/session/claim; }
+same=$(claim "$front") other=$(claim https://other.example)
 echo "same=$same other=$other"
 [ "$same" != "$other" ] || fail "another origin passes as this one"
 
 say "a forged X-Forwarded-For, through Caddy and directly"
-via=$(recorded https://localhost/api/v1/session/claim "${ca[@]}")
-direct=$(recorded http://127.0.0.1:8080/api/v1/session/claim)
+via=$(recorded $front/api/v1/session/claim "${ca[@]}")
+direct=$(recorded $app/api/v1/session/claim)
 echo "through Caddy=$via directly=$direct"
 [ -n "$via" ] && [ -n "$direct" ] || fail "a write left no address"
 [ "$via" != 203.0.113.7 ] && [ "$via" != "$proxy_ip" ] || fail "through Caddy the app recorded $via"
 [ "$direct" != 203.0.113.7 ] || fail "directly the app took the forged header"
 [ "$(said)" = 1 ] || fail "the untrusted peer was not said once"
-recorded http://127.0.0.1:8080/api/v1/session/claim >/dev/null
+recorded $app/api/v1/session/claim >/dev/null
 [ "$(said)" = 1 ] || fail "the untrusted peer was said again"
 
 say "the trust unset: every client is the proxy"
 AUTH_TRUSTED_PROXIES='' docker compose up -d --wait app
-retry curl -sf "${ca[@]}" https://localhost/api/v1/health -o /dev/null
-via=$(recorded https://localhost/api/v1/session/claim "${ca[@]}")
+retry curl -sf "${ca[@]}" $front/api/v1/health -o /dev/null
+via=$(recorded $front/api/v1/session/claim "${ca[@]}")
 echo "through Caddy, trust unset=$via"
 [ "$via" = "$proxy_ip" ] || fail "with the trust unset the app recorded $via"
 docker compose up -d --wait app
@@ -150,6 +169,6 @@ c=$(docker compose ps -q https)
 got=$(docker inspect -f "{{(index .NetworkSettings.Networks \"${COMPOSE_PROJECT_NAME}_front\").IPAddress}}" "$c")
 [ "$got" = "$proxy_ip" ] || fail "the front door is on $got"
 docker compose restart https
-retry curl -sf "${ca[@]}" https://localhost/api/v1/health -o /dev/null
+retry curl -sf "${ca[@]}" $front/api/v1/health -o /dev/null
 
 say "proved"
