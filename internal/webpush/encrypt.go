@@ -18,9 +18,11 @@ import (
 var ErrPhoneKeys = errors.New("webpush: the phone's keys are not valid")
 
 const (
-	saltSize   = 16
-	authSize   = 16
-	aesKeySize = 16
+	saltSize = 16
+	// publicKeySize is an uncompressed P-256 point, which is what goes out.
+	publicKeySize = 65
+	authSize      = 16
+	aesKeySize    = 16
 	// recordSize is what the message says its records are at most. It has one,
 	// and it is shorter.
 	recordSize = 4096
@@ -106,7 +108,7 @@ func seal(to PhoneKeys, sender *ecdh.PrivateKey, salt, record []byte) ([]byte, e
 	}
 	body := append([]byte{}, salt...)
 	body = binary.BigEndian.AppendUint32(body, recordSize)
-	body = append(body, byte(len(from)))
+	body = append(body, publicKeySize)
 	body = append(body, from...)
 	return gcm.Seal(body, nonce, record, nil), nil
 }
