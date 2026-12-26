@@ -85,6 +85,7 @@ function PosterShelf({
             <FitList
               label={label}
               noun="films"
+              singular="film"
               items={films}
               keyOf={(film) => String(film.id)}
               isCards
@@ -219,6 +220,7 @@ function QueueList({
     <FitList
       label={label}
       noun="films"
+      singular="film"
       items={films}
       keyOf={(film) => String(film.id)}
       signature={films
