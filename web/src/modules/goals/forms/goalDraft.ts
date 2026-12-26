@@ -1,3 +1,5 @@
+import { pickedOf, settlePicks } from '@/shared/board';
+import type { Picks } from '@/shared/board';
 import type { FormField } from '@/shared/ds';
 import type { GoalChange, GoalContainer, GoalDetail, GoalNew, GoalType } from '@/lib/wire';
 import { pillarOptions } from './pillars';
@@ -10,8 +12,7 @@ import {
   rhythmsOf,
   settle,
 } from './newGoal';
-import { pickedOf, settlePicks, typesInOrder } from './offered';
-import type { OfferedPicks } from './offered';
+import { fieldsOf, typesInOrder } from './offered';
 import type { NewGoalDraft } from './newGoal';
 import type { GoalTemplate } from './templates';
 
@@ -19,7 +20,7 @@ import type { GoalTemplate } from './templates';
 What the goal form holds while it is being filled in. Numbers are typed as
 words and read when it is sent.
 */
-export interface GoalDraft extends NewGoalDraft, OfferedPicks {
+export interface GoalDraft extends NewGoalDraft, Picks {
   title: string;
   /**
   The pillar's container id, as the select holds it.
@@ -83,7 +84,7 @@ export function blankDraft(
       },
       types,
     ),
-    first,
+    fieldsOf(first),
   );
 }
 
@@ -309,10 +310,7 @@ What making a goal says.
 export function newGoalOf(draft: GoalDraft, types: readonly GoalType[], today: string): GoalNew {
   const why = draft.why.trim();
   const isForPeople = draft.owners.length > 0;
-  const picked = pickedOf(
-    draft,
-    types.find((type) => type.key === draft.kind),
-  );
+  const picked = pickedOf(draft, fieldsOf(types.find((type) => type.key === draft.kind)));
   return {
     containerId: Number(draft.container),
     title: draft.title.trim(),
