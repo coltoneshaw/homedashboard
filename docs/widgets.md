@@ -95,7 +95,7 @@ The test in `web/src/app/tileChecklist.test.tsx` checks the bar heights and the 
 
 A `follow` field lets a parent link a tile to a number a module publishes, in place of keeping it up by hand.
 
-- **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. It gets a state back: `loading`, `failed` (with `error` and `retry`), `unlinked` (nothing followed), `gone` (what was followed is no longer sent) or `ready` (with the `metric`). Pass it to `WidgetTile` as `followed`, with `ifUnlinked` for the tile as it is by hand, and the shared loading, error and empty states are drawn; the render child gets the metric. `goneTitle` and `goneDetail` word the gone state for the tile.
+- **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. It gets one of the six standings back, or `unlinked` (nothing followed): `loading`, `ready` (with the `metric`; an old reading or a part gone is said by `metric.standing`), `empty` (nothing read yet), `failed` (with `error` and `retry`) and `unavailable` (what was followed is not sent: its module is off, it was removed, or it is not for this reader). `followedMetric` gives the metric while it is ready or empty, to name the tile. Pass it to `WidgetTile` as `followed`, with `ifUnlinked` for the tile as it is by hand, and the standings are drawn: "Nothing yet" in place of a 0, "Last read 2 hours ago" or "Part of this has gone" under the number, "Could not read" with a way to try again. `unavailable` tells a parent why, worded by `goneTitle` and `goneDetail`; anyone else reads "Not available here", the same for every reason. The render child gets the metric.
 
   ```ts
   { kind: 'follow', key: 'follow', label: 'Follow', kinds: ['limit'] }
@@ -103,22 +103,22 @@ A `follow` field lets a parent link a tile to a number a module publishes, in pl
 
   `kinds` narrows what is offered, by the publishing module's own word for a sort of number (`metric.kind`): a tile that only makes sense for a budget limit offers only those. Each is offered as "group: name", "Money: Groceries budget".
 
-- **A module** publishes numbers by giving `metrics` on its manifest: a query key under its own id and a `read` that asks its server and answers with the numbers (`modules/money/metrics.ts`). Each number (`Metric`) has an id, a name, a `group` (where it lives, as a parent reads it: "Money"), a `kind` in the module's own words ('pot', 'limit'), and a `reading`: where it stands now, ready to draw (`MetricReading`: `percent` 0 to 100, `big` and `small` for a figure and the words under it, a `status` as a `Badge` tone and the module's own label, and a `history` when it has one). A number names no type of anything that follows it. They are fetched the first time a tile, a `follow` field or a goal asks, and again when the module tells of a change.
+- **A module** publishes numbers by giving `metrics` on its manifest: a query key under its own id and a `read` that asks its server and answers with the numbers (`modules/money/metrics.ts`). Each number (`Metric`) has an id, a name, a `group` (where it lives, as a parent reads it: "Money"), a `kind` in the module's own words ('pot', 'limit'), and a `reading`: where it stands now, ready to draw (`MetricReading`: `percent` 0 to 100, the `value`, what it is `of`, its `unit` (`NumberUnit`: a count with its word for one and for many and its decimals, a percent, or money) and the `words` after it, a `status` as a `Badge` tone and the module's own label, and a `history` when it has one), and a `standing` when it is not simply fine (`empty`, `stale` with `asOf`, `partial`). A number names no type of anything that follows it. They are fetched the first time a tile, a `follow` field or a goal asks, and again when the module tells of a change.
 
-- **Who can link to what is the server's answer.** The module's endpoint asks `kit.Sees` and sends each reader only the numbers they may see (`docs/visibility.md`), so every number that arrives is offered and shown, on any board. Nothing in the browser holds one back: a tile linked to a number its reader is not sent shows the `gone` state, and a `follow` field with nothing to offer is not asked. The same tile on the wall and on a parent's phone can so show two different things.
+- **Who can link to what is the server's answer.** The module's endpoint asks `kit.Sees` and sends each reader only the numbers they may see (`docs/visibility.md`), so every number that arrives is offered and shown, on any board. Nothing in the browser holds one back: a tile linked to a number its reader is not sent shows the `unavailable` state, and a `follow` field with nothing to offer is not asked. The same tile on the wall and on a parent's phone can so show two different things.
 
-A linked tile should say three things, as the basic tiles do: what it is linked to (its label, when it has no title of its own), where that lives (`group`, as the hint) and how it is going (`reading.status`, as a `Badge` with its tone and label). It draws the reading as given and works nothing out: `big` and `small` are the figure and the words under it, "52%" and "of the limit used".
+A linked tile should say three things, as the basic tiles do: what it is linked to (its label, when it has no title of its own), where that lives (`group`, as the hint) and how it is going (`reading.status`, as a `Badge` with its tone and label). It works nothing out: it writes the reading with `writeNumber` from `@/shared/ds`, the one way every followed number is written, "52%" and "of the limit used", "7" and "of 18 jobs", "1 job".
 
 ### What linking can and cannot do today
 
 | | |
 |---|---|
 | Can | On any board, link Progress or A number to any budget category the reader is sent; see the result before saving; unlink again; leave without keeping anything |
-| Can | Publish a count from any module: a reading of `big: '7'`, `small: 'of 18 jobs'` and its `percent` is drawn as "7 of 18 jobs" with no new code |
+| Can | Publish a count from any module: a reading of `value: 7`, `of: 18`, a unit of `job` and `jobs` and its `percent` is drawn as "7 of 18 jobs" with no new code |
 | Cannot | Show an amount to anyone but a parent. Money publishes shares (how far, not how much) to the family view, a child and a locked wall, on purpose; a parent who has tapped their PIN is also sent the amounts (`amounts`, `...Cents`), and a tile shows them only when they are in the answer, never by a rule of its own |
 | Cannot | Link to a date, a list or a person's things. A metric is one figure against a target |
 | Can | Give a linked number to some of the family: a parent sets who sees the category in Admin, Visibility, and the server sends it to them and nobody else |
-| Cannot | Tell a reader that a tile is linked to something they may not see. The tile draws the `gone` state, the same as for a number that was closed: a reader cannot tell the two apart, so learns nothing about what they were not shown |
+| Cannot | Tell a reader that a tile is linked to something they may not see. The tile draws "Not available here", the same as for a number that was closed: a reader cannot tell the two apart, so learns nothing about what they were not shown |
 
 ## Narrowing a tile to some people
 

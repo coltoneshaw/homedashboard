@@ -1,5 +1,5 @@
 import { Box, Group, Stack } from '@mantine/core';
-import { useFollowed, WidgetTile } from '@/shared/board';
+import { followedMetric, useFollowed, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { MarkRow, Notice, Text, Title } from '@/shared/ds';
 
@@ -18,10 +18,11 @@ How the year is going on one limit, a mark per month: under it, or over.
 */
 export function YearSoFarTile({ settings }: WidgetProperties<YearSettings>) {
   const followed = useFollowed(settings.follow);
+  const metric = followedMetric(followed);
   return (
     <WidgetTile
       label="How the year is going"
-      {...(followed.state === 'ready' && { hint: followed.metric.name })}
+      {...(metric && { hint: metric.name })}
       followed={followed}
       ifUnlinked={
         <Notice

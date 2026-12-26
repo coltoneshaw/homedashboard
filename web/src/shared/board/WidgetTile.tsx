@@ -3,11 +3,14 @@ import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
-import { Button, Icon, IconButton, Notice, pick, Tile } from '@/shared/ds';
+import { Button, Icon, IconButton, Notice, pick, Text, Tile } from '@/shared/ds';
 import type { IconPicture } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useFrame } from './frame';
+import { ageWords } from './ageWords';
 import { useAskParent } from './useAskParent';
+import { useNow } from './useNow';
+import { useSession } from './useSession';
 import type { Followed } from './useFollowed';
 import type { Metric } from './metric';
 
@@ -130,13 +133,17 @@ type Content<Data> =
     }
   | {
       /**
-      What `useFollowed` returned. Loading, failed and gone are drawn here;
-      `unlinked` draws `ifUnlinked`, the tile as it is by hand.
+      What `useFollowed` returned. Its standings are drawn here: loading,
+      nothing yet, could not read and not available in place of the number,
+      an old reading and a part gone as a quiet line under it. `unlinked`
+      draws `ifUnlinked`, the tile as it is by hand.
       */
       followed: Followed;
       ifUnlinked: ReactNode;
       /**
-      What to say when the number has gone. Defaults to a plain sentence.
+      What a parent is told when the number is not available. Defaults to a
+      plain sentence. Everyone else is told one sentence that is the same
+      for every reason, so nothing gives away what is hidden.
       */
       goneTitle?: string;
       goneDetail?: string;
@@ -207,6 +214,46 @@ function Locked({ retry }: { retry: () => void }) {
 }
 
 /**
+An old reading's age, under the number it kept: "Last read 2 hours ago".
+*/
+function StaleLine({ asOf }: { asOf: number }) {
+  const now = useNow();
+  return (
+    <Text size="sm" tone="quiet">
+      {`Last read ${ageWords(Math.max(0, now.at - asOf))}`}
+    </Text>
+  );
+}
+
+/**
+A followed number that is not sent. A parent is told why when the server
+says, and how to pick again; anyone else gets one sentence for every reason.
+*/
+function Unavailable({
+  title,
+  detail,
+  reason,
+}: {
+  title: string;
+  detail: string;
+  reason: 'off' | 'gone' | undefined;
+}) {
+  const session = useSession();
+  const isParent = session.data?.authenticated === true && session.data.canAdmin;
+  if (!isParent) return <Notice kind="not-shown" title="Not available here" />;
+  if (reason === 'off') {
+    return (
+      <Notice
+        kind="empty"
+        title="Its module is off"
+        detail="Turn it on in Admin, or link this tile again while arranging."
+      />
+    );
+  }
+  return <Notice kind="empty" title={title} detail={detail} />;
+}
+
+/**
 What a tile shows for its content: the data, or why there is none yet.
 */
 function TryAgain({ onClick }: { onClick: () => void }) {
@@ -256,11 +303,27 @@ function body<Data>(
           />
         );
       }
-      case 'gone': {
-        return <Notice kind="empty" title={goneTitle} detail={goneDetail} />;
+      case 'unavailable': {
+        return <Unavailable title={goneTitle} detail={goneDetail} reason={followed.reason} />;
+      }
+      case 'empty': {
+        return <Notice kind="empty" title="Nothing yet" />;
       }
       case 'ready': {
-        return children(followed.metric);
+        const { standing } = followed.metric;
+        if (standing === undefined) return children(followed.metric);
+        return (
+          <Stack gap="xs" flex={1} mih={0}>
+            {children(followed.metric)}
+            {standing.is === 'stale' ? (
+              <StaleLine asOf={standing.asOf} />
+            ) : (
+              <Text size="sm" tone="quiet">
+                Part of this has gone
+              </Text>
+            )}
+          </Stack>
+        );
       }
     }
   }

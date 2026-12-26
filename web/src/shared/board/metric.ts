@@ -1,4 +1,4 @@
-import type { TrendPoint } from '@/shared/ds';
+import type { NumberUnit, TrendPoint } from '@/shared/ds';
 
 /**
 Where a published number stands now, ready to draw. The module that
@@ -10,11 +10,14 @@ export interface MetricReading {
   */
   percent: number;
   /**
-  The figure and the words under it: "7" and "of 18 jobs", or "52%" and
-  "of the limit used".
+  The number itself, what it is out of if anything, its unit and the words
+  after it. Every tile writes them with `writeNumber`, so "7" and "of 18
+  jobs", or "52%" and "of the limit used", read the same everywhere.
   */
-  big: string;
-  small: string;
+  value: number;
+  of?: number;
+  unit: NumberUnit;
+  words?: string;
   /**
   How it is going, in the publishing module's words, with a `Badge` tone.
   */
@@ -46,7 +49,20 @@ export interface Metric {
   */
   kind: string;
   reading: MetricReading;
+  /**
+  How the number stands, when it is not simply fine: nothing read yet
+  ("Nothing yet", never a 0), an old reading because the outside system is
+  not answering (with when it was read, in milliseconds), or part of what was
+  picked has gone. Left out, it is fine. A number that could not be read or
+  is not there for this reader is not sent at all: `useFollowed` says which.
+  */
+  standing?: MetricStanding;
 }
+
+/**
+A number that was sent but is not simply fine.
+*/
+export type MetricStanding = { is: 'empty' } | { is: 'stale'; asOf: number } | { is: 'partial' };
 
 /**
 Where a module's numbers come from: its server, asked as whoever is at the

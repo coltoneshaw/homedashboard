@@ -1,7 +1,7 @@
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { OffBoard, useFollowed, useNow, WidgetTile } from '@/shared/board';
+import { followedMetric, OffBoard, useFollowed, useNow, WidgetTile } from '@/shared/board';
 import type { MetricReading, WidgetProperties } from '@/shared/board';
 import {
   Badge,
@@ -19,6 +19,7 @@ import {
   Text,
   tileSpan,
   Title,
+  writeNumber,
 } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { daysBetween, isDay, longDay } from '@/lib/dates';
@@ -220,7 +221,7 @@ it is going, and where it comes from.
 export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>) {
   const followed = useFollowed(settings.follow);
   const title = settings.title.trim();
-  const metric = followed.state === 'ready' ? followed.metric : undefined;
+  const metric = followedMetric(followed);
   const name = title || (metric?.name ?? 'Number');
   const show = (big: string, small: string) =>
     isTall(size) ? (
@@ -233,11 +234,15 @@ export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>)
   return (
     <WidgetTile
       label={name}
-      {...(metric && { hint: metric.group, ...statusOf(metric.reading) })}
+      {...(metric && { hint: metric.group })}
+      {...(followed.state === 'ready' && statusOf(followed.metric.reading))}
       followed={followed}
       ifUnlinked={show(String(settings.value), settings.caption)}
     >
-      {({ reading }) => show(reading.big, reading.small)}
+      {({ reading }) => {
+        const { big, small } = writeNumber(reading);
+        return show(big, small);
+      }}
     </WidgetTile>
   );
 }
@@ -266,7 +271,7 @@ says how that is going and where it comes from.
 export function ProgressTile({ settings, size }: WidgetProperties<ProgressSettings>) {
   const { done, of, drawing } = settings;
   const followed = useFollowed(settings.follow);
-  const metric = followed.state === 'ready' ? followed.metric : undefined;
+  const metric = followedMetric(followed);
   const title = settings.title.trim() || (metric?.name ?? 'Progress');
   // A box for each one counts at a glance up to thirty; past that the ring says it.
   const foot =
@@ -311,11 +316,14 @@ export function ProgressTile({ settings, size }: WidgetProperties<ProgressSettin
     <WidgetTile
       label={title}
       hint={hint}
-      {...(metric && statusOf(metric.reading))}
+      {...(followed.state === 'ready' && statusOf(followed.metric.reading))}
       followed={followed}
       ifUnlinked={draw(Math.round((Math.min(done, of) / of) * 100), handStanding, false)}
     >
-      {({ reading }) => draw(reading.percent, `${reading.big} ${reading.small}`, true)}
+      {({ reading }) => {
+        const { big, small } = writeNumber(reading);
+        return draw(reading.percent, `${big} ${small}`, true);
+      }}
     </WidgetTile>
   );
 }

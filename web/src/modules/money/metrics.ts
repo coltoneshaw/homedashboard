@@ -36,8 +36,9 @@ function metricOf(category: MoneyCategory, gone: number): Metric {
       kind: 'pot',
       reading: {
         percent,
-        big: `${category.percent}%`,
-        small: 'of the way',
+        value: category.percent,
+        unit: { kind: 'percent' },
+        words: 'of the way',
         status:
           category.percent >= 100
             ? { tone: 'good', label: 'Done' }
@@ -53,8 +54,10 @@ function metricOf(category: MoneyCategory, gone: number): Metric {
     kind: 'limit',
     reading: {
       percent,
-      big: `${percent}%`,
-      small: category.percent >= 100 ? 'Limit reached' : 'of the limit used',
+      // A limit's figure stops at 100 and says so; a pot's goes past it.
+      value: percent,
+      unit: { kind: 'percent' },
+      words: category.percent >= 100 ? 'Limit reached' : 'of the limit used',
       status: limitStatus(category.percent, gone),
       history: history(category),
     },
@@ -75,8 +78,9 @@ function flowMetric(budget: MoneyBudget): Metric | undefined {
     kind: 'limit',
     reading: {
       percent: Math.max(0, Math.min(percent, 100)),
-      big: `${percent}%`,
-      small: 'of what came in went out',
+      value: percent,
+      unit: { kind: 'percent' },
+      words: 'of what came in went out',
       status:
         percent > 100
           ? { tone: 'urgent', label: 'More out than in' }

@@ -171,8 +171,11 @@ describe('MoneyPage', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
-  it('says its category has gone, and how to pick another', async () => {
-    stubApi({ 'GET /money/budget': () => moneyBudget() });
+  it('tells a parent its category has gone, and how to pick another', async () => {
+    stubApi({
+      'GET /money/budget': () => moneyBudget(),
+      'GET /session': () => session({ kind: 'pin', personId: 1, role: 'parent', canAdmin: true }),
+    });
     renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-removed' }} />, {
       route: '/money',
     });

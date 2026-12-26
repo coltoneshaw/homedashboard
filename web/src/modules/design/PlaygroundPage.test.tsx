@@ -156,14 +156,16 @@ describe('PlaygroundPage', () => {
     expect(screen.getByText(/^(On track|Needs a push|Behind)$/)).toBeVisible();
   });
 
-  it('says the number has gone when the server does not send it here', async () => {
-    // The wall with nobody signed in: the category is not for everyone.
+  it('says only that the number is not available when the server does not send it here', async () => {
+    // The wall with nobody signed in: the category is not for everyone, and
+    // nothing says what is hidden.
     stubApi({
       'GET /boards/{key}': () => board({ canArrange: true }),
       'GET /money/budget': () => moneyBudget({ categories: [] }),
     });
     renderUi(<LinkedBoard />);
-    expect(await screen.findByText('This is no longer there')).toBeVisible();
+    expect(await screen.findByText('Not available here')).toBeVisible();
+    expect(screen.queryByText('This is no longer there')).toBeNull();
     expect(screen.queryByText(/of the limit used/)).toBeNull();
   });
 
