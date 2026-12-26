@@ -24,7 +24,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { holdUnsaved } from '@/lib/unsaved';
 import { formRowWide, personColours, surfaces, touchPx } from '../theme/tokens';
-import { PersonAvatar } from '../people/PersonAvatar';
+import { PeoplePicker } from '../people/PeoplePicker';
 import { pick } from '../internal/pick';
 import press from '../internal/press.module.css';
 import groupFields from './GroupFields.module.css';
@@ -1753,45 +1753,28 @@ function FieldInput<Values>({
           error={error}
           required={isNeeded(field, draft)}
         >
-          <Group gap="xs" mt="xs" role="group" aria-label={field.label}>
-            {field.people.map((person) => {
-              const isPicked = picked.includes(person.id);
-              return (
-                <Panel
-                  key={person.id}
-                  component="button"
-                  type="button"
-                  kind={isPicked ? 'accent' : 'outlined'}
-                  px="xs"
-                  py="xs"
-                  aria-pressed={isPicked}
-                  aria-label={person.name}
-                  onClick={() => {
-                    const next = isPicked
-                      ? picked.filter((id) => id !== person.id)
-                      : [...picked, person.id];
-                    const other = field.takesFrom;
-                    const there: unknown = other === undefined ? undefined : draft[other];
-                    if (other === undefined || isPicked || !Array.isArray(there)) {
-                      write(next);
-                      return;
-                    }
-                    onChange({
-                      ...draft,
-                      [field.key]: next,
-                      [other]: there.filter((id) => id !== person.id),
-                    });
-                  }}
-                >
-                  <Group gap="xs" wrap="nowrap">
-                    <PersonAvatar name={person.name} color={person.color} size="lg" />
-                    <Text kind={isPicked ? 'strong' : 'body'}>{person.name}</Text>
-                    {isPicked ? <Icon of={IconCheck} /> : null}
-                  </Group>
-                </Panel>
-              );
-            })}
-          </Group>
+          <Box mt="xs">
+            <PeoplePicker
+              label={field.label}
+              people={field.people}
+              picked={picked}
+              onChange={(next) => {
+                const other = field.takesFrom;
+                const there: unknown = other === undefined ? undefined : draft[other];
+                const added = next.filter((id) => !picked.includes(id));
+                if (other === undefined || added.length === 0 || !Array.isArray(there)) {
+                  write(next);
+                  return;
+                }
+                const kept: unknown[] = there;
+                onChange({
+                  ...draft,
+                  [field.key]: next,
+                  [other]: kept.filter((id) => typeof id !== 'number' || !added.includes(id)),
+                });
+              }}
+            />
+          </Box>
         </Input.Wrapper>
       );
     }
