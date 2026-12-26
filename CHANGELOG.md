@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.16.0](https://github.com/coltoneshaw/homedashboard/compare/v0.15.0...v0.16.0) (2026-12-26)
+
+
+### Features
+
+* one household list of plus button actions ([#1348](https://github.com/coltoneshaw/homedashboard/issues/1348)) ([b890ba2](https://github.com/coltoneshaw/homedashboard/commit/b890ba274c76b4491d35b86bcce84b902f51982c))
+
+
+### Fixes
+
+* cap Talk's server threads and retry a failed health check sooner ([#1346](https://github.com/coltoneshaw/homedashboard/issues/1346)) ([9d410b2](https://github.com/coltoneshaw/homedashboard/commit/9d410b2e23755befa5604dad0356ff3998c7b531))
+* make a sentence wait for Talk's start-up prime instead of cancelling it ([#1351](https://github.com/coltoneshaw/homedashboard/issues/1351)) ([ea56078](https://github.com/coltoneshaw/homedashboard/commit/ea560786c7294abe7780ee3fabff9665694b7fa0))
+* saving a module's settings merges them instead of replacing ([#1352](https://github.com/coltoneshaw/homedashboard/issues/1352)) ([be0f79c](https://github.com/coltoneshaw/homedashboard/commit/be0f79ce9c758c732f5ec3cd07f1c92894b2250d)), refs [#1343](https://github.com/coltoneshaw/homedashboard/issues/1343)
+
+
+### Docs
+
+* fix two stale lines on integration secrets and locked goals ([#1353](https://github.com/coltoneshaw/homedashboard/issues/1353)) ([f10ea27](https://github.com/coltoneshaw/homedashboard/commit/f10ea27cf4bc45cfe93aadf94deb28f6de7e31b1))
+
 ## [0.15.0](https://github.com/coltoneshaw/homedashboard/compare/v0.14.0...v0.15.0) (2026-12-26)
 
 
