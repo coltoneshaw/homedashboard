@@ -15,6 +15,8 @@ import {
   Title,
   useFitting,
   useIsNumbersHidden,
+  BigNumber,
+  PaceBar,
 } from '@/shared/ds';
 import { addDays, monthDay } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
@@ -23,7 +25,6 @@ import { climb, daysToGo, projectedPercent, totalCents } from './budgetFacts';
 import { axisWords, isOverLimit } from './budgetWords';
 import classes from './Money.module.css';
 import { TICK } from './colors';
-import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 /**
@@ -53,7 +54,7 @@ function Headline({
     false,
   );
   const parts = [
-    <Big key="big" value={`${used}%`} small="used" isCompact={level > 0} />,
+    <BigNumber layout="beside" key="big" big={`${used}%`} small="used" isCompact={level > 0} />,
     <Stack key="bar" gap="xs">
       <Flex justify="space-between" wrap="wrap" columnGap="sm">
         <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
@@ -65,10 +66,11 @@ function Headline({
         </Text>
         {money ? <Text size="sm">Today</Text> : null}
       </Flex>
-      <ThinBar
+      <PaceBar
+        weight="band"
         value={used}
         color={limitFill(used)}
-        marks={[{ at: data.gone, color: 'currentColor' }]}
+        marks={[{ at: data.gone }]}
         label={`Budget ${used} percent used, ${data.gone} percent of the month gone`}
       />
     </Stack>,
@@ -304,7 +306,13 @@ function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next:
     false,
   );
   const parts = [
-    <Big key="big" value={String(daysToGo(data))} small="days to go" isCompact={level > 0} />,
+    <BigNumber
+      layout="beside"
+      key="big"
+      big={String(daysToGo(data))}
+      small="days to go"
+      isCompact={level > 0}
+    />,
     <Box
       key="days"
       className={pick(classes, 'days')}

@@ -3,7 +3,7 @@ import { weekdayOf } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { FitList, heatColour, pick, Text, tileSpan } from '@/shared/ds';
+import { FitList, heatColour, pick, Text, tileSpan, BigNumber, PaceBar } from '@/shared/ds';
 import { Cents } from './amounts';
 import {
   againstLastWeek,
@@ -14,7 +14,6 @@ import {
 } from './budgetFacts';
 import classes from './Money.module.css';
 import { FAINT } from './colors';
-import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 /*
@@ -108,8 +107,9 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
           const bigThisWeek = bigDayCount(data, weekStart);
           return (
             <Stack flex={1} gap="xs" justify="space-between" mih={0}>
-              <Big
-                value={String(bigThisWeek)}
+              <BigNumber
+                layout="beside"
+                big={String(bigThisWeek)}
                 small={bigThisWeek === 1 ? 'big day this week' : 'big days this week'}
               />
               <Stack gap="xs">
@@ -140,7 +140,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
                 <Month data={data} />
               </Box>
               <Stack gap="xs" justify="space-between" flex={1} miw={0}>
-                <Big value={String(bigDays)} small={bigDaysWords} />
+                <BigNumber layout="beside" big={String(bigDays)} small={bigDaysWords} />
                 <FitList
                   label="About the month"
                   items={facts}
@@ -162,7 +162,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
           <Stack flex={1} gap="lg" mih={0} justify="space-between">
             <Month data={data} />
             <Group justify="space-between" wrap="nowrap" align="flex-end">
-              <Big value={String(bigDays)} small={bigDaysWords} />
+              <BigNumber layout="beside" big={String(bigDays)} small={bigDaysWords} />
               <Stack gap={0} align="flex-end">
                 {facts.slice(0, 2).map((fact) => (
                   <Text key={fact} size="md">
@@ -195,10 +195,11 @@ function RankedRow({
       <Text size="md" kind="strong">
         {share.name}
       </Text>
-      <ThinBar
+      <PaceBar
+        weight="band"
+        track="active"
         value={share.percent}
         color={RANKED}
-        track="color-mix(in srgb, var(--wall-active, var(--mantine-primary-color-filled)) 22%, transparent)"
         label={`${share.name}: ${share.percent} percent of what was spent`}
       />
       <Text size="md" tone="quiet" className={pick(classes, 'percent')}>{`${share.percent}%`}</Text>
@@ -241,7 +242,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
               <Text size="md" kind="strong" truncate="end">
                 {biggest.name}
               </Text>
-              <Big value={`${biggest.percent}%`} small="of what was spent" />
+              <BigNumber layout="beside" big={`${biggest.percent}%`} small="of what was spent" />
               <Text size="sm" tone="quiet">
                 {spent === undefined ? 'The biggest share' : <Cents cents={spent} />}
               </Text>

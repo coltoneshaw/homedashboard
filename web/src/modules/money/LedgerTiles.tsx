@@ -4,12 +4,11 @@ import type { SheetProperties } from '@/shared/board';
 import { MoreForParentsLine, WidgetTile } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { TileSize } from '@/shared/ds';
-import { FitList, Notice, Panel, pick, Sheet, Text, TextLink } from '@/shared/ds';
+import { FitList, Notice, Panel, pick, Sheet, Text, TextLink, BigNumber } from '@/shared/ds';
 import { weekdayShortDay } from '@/lib/dates';
 import type { MoneyComing, MoneyComingItem, MoneyWaitingItem } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
 import classes from './Money.module.css';
-import { Big } from './parts';
 import { useComing, useReview } from './useLedger';
 
 /**
@@ -130,7 +129,7 @@ export function WaitingTile({ size }: { size?: TileSize }) {
         }
         return (
           <Stack gap="sm" flex={1} justify="space-between">
-            <Big value={String(waiting)} small="waiting" />
+            <BigNumber layout="beside" big={String(waiting)} small="waiting" />
             <Stack gap="xs">
               <Text size="sm">{`${data.unapproved} to approve`}</Text>
               <Text size="sm">{`${data.uncategorized} with no category`}</Text>

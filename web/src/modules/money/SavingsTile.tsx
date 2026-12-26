@@ -3,12 +3,11 @@ import { Box, Flex, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import type { WidgetProperties } from '@/shared/board';
 import { WidgetTile } from '@/shared/board';
-import { Badge, Figure, seriesColour, Text, tileSpan } from '@/shared/ds';
+import { Badge, Figure, seriesColour, Text, tileSpan, BigNumber, PaceBar } from '@/shared/ds';
 import type { MoneySavings } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
 import { monthShort } from './budgetWords';
 import { TICK } from './colors';
-import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 /**
@@ -68,8 +67,9 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
         if (last === undefined) return null;
         const summary = (
           <Stack gap="sm" justify="space-between" h="100%">
-            <Big
-              value={`${share(last)}%`}
+            <BigNumber
+              layout="beside"
+              big={`${share(last)}%`}
               small={last.ofTarget === undefined ? 'of best month' : 'saved'}
             />
             {last.savedCents === undefined ? null : (
@@ -83,7 +83,8 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
                 />
               </Text>
             )}
-            <ThinBar
+            <PaceBar
+              weight="band"
               value={share(last)}
               color={seriesColour.saved}
               label={`Savings ${share(last)} percent of the way`}

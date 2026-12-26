@@ -3,14 +3,13 @@ import { useElementSize, useMergedRef } from '@mantine/hooks';
 import { useLayoutEffect, useRef } from 'react';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Figure, limitFill, MarkRow, pick, Text, tileSpan } from '@/shared/ds';
+import { Figure, limitFill, MarkRow, pick, Text, tileSpan, BigNumber, PaceBar } from '@/shared/ds';
 import type { MoneyFlow } from '@/lib/wire';
 import { formatCents } from './amounts';
 import { monthShort } from './budgetWords';
 import { isNothingIn } from './budgetFacts';
 import classes from './Money.module.css';
 import { FlowMonths } from './FlowMonths';
-import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 /**
@@ -75,8 +74,9 @@ export function FlowTile({ size }: WidgetProperties<unknown>) {
           const kept = flow.months.slice(-6);
           return (
             <Stack ref={reference} gap="sm" flex={1} mih={0}>
-              <Big
-                value={`${percent}%`}
+              <BigNumber
+                layout="beside"
+                big={`${percent}%`}
                 small={percent > 100 ? 'out against 100 in' : 'of what came in went out'}
               />
               {inCents === undefined || outCents === undefined ? null : (
@@ -92,8 +92,9 @@ export function FlowTile({ size }: WidgetProperties<unknown>) {
         }
         return (
           <Stack ref={reference} gap="sm" flex={1} mih={0} justify="space-between">
-            <Big
-              value={`${percent}%`}
+            <BigNumber
+              layout="beside"
+              big={`${percent}%`}
               small={percent > 100 ? 'out against 100 in' : 'of what came in went out'}
             />
             <Stack gap="xs">
@@ -102,7 +103,8 @@ export function FlowTile({ size }: WidgetProperties<unknown>) {
                   <Figure value={`${formatCents(outCents)} out of ${formatCents(inCents)} in`} />
                 </Text>
               )}
-              <ThinBar
+              <PaceBar
+                weight="band"
                 value={percent}
                 color={limitFill(percent)}
                 label={`${percent} percent of the money in has gone out`}
