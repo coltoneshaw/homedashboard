@@ -220,7 +220,7 @@ describe('Add event', () => {
     {
       block: 'readOnlyCalendar' as const,
       sentence: 'Google lets the wall read these calendars only.',
-      link: undefined,
+      link: { name: 'Admin, Calendar', href: '/admin/calendar' },
       hint: undefined,
     },
     {
@@ -254,11 +254,7 @@ describe('Add event', () => {
     expect(add.getByText(sentence)).toBeVisible();
     if (hint) expect(add.getByText(hint)).toBeVisible();
     else expect(add.queryByText(/check the box/)).toBeNull();
-    if (link) {
-      expect(add.getByRole('link', { name: link.name })).toHaveAttribute('href', link.href);
-    } else {
-      expect(add.queryByRole('link')).toBeNull();
-    }
+    expect(add.getByRole('link', { name: link.name })).toHaveAttribute('href', link.href);
     expect(add.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 

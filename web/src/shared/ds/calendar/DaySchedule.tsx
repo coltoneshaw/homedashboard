@@ -425,12 +425,15 @@ export function DaySchedule({
     const box = root.current;
     if (!box || hour === undefined) return;
     // An hour is out of sight when its label is cut: under the names at the top, past the box at the foot.
-    const labels = box.querySelectorAll<HTMLElement>(':scope .mantine-DayView-dayViewSlotLabel');
+    // Only the labels that are drawn count: the other columns' labels have no box.
+    const labels = [
+      ...box.querySelectorAll<HTMLElement>(':scope .mantine-DayView-dayViewSlotLabel'),
+    ].filter((label) => label.getBoundingClientRect().height > 0);
     const names = box.querySelector<HTMLElement>(':scope [data-person] > :first-child');
-    const first = labels.item(0) as HTMLElement | null;
-    const last = labels.item(labels.length - 1) as HTMLElement | null;
+    const first = labels.at(0) ?? null;
+    const last = labels.at(-1) ?? null;
     // A page with no layout (a test's) has no label to measure: what is scrolled is what is hidden.
-    const isDrawn = first !== null && first.getBoundingClientRect().height > 0;
+    const isDrawn = first !== null;
     const cut = {
       above:
         isDrawn && names
