@@ -141,6 +141,7 @@ describe('the shell and who sees a page', () => {
     for (const digit of ['1', '2', '3', '4']) {
       await userEvent.click(within(gate).getByRole('button', { name: digit }));
     }
+    await userEvent.click(within(gate).getByRole('button', { name: 'OK' }));
     expect(await findInDock('link', { name: 'Money' })).toBeVisible();
 
     who = wall;

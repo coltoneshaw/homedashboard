@@ -86,19 +86,86 @@ describe('SpinWheel', () => {
   });
 });
 
+const key = (name: string) => screen.getByRole('button', { name });
+
+const tap = async (pin: string) => {
+  for (const digit of pin) await userEvent.click(key(digit));
+};
+
 describe('PinPad', () => {
-  it('reports the PIN after the last digit and never shows it', async () => {
+  it('draws a dot for each digit typed and nothing before the first', async () => {
+    renderUi(<PinPad onComplete={vi.fn()} />);
+    expect(screen.queryAllByTestId('pin-dot')).toHaveLength(0);
+    expect(screen.getByRole('status')).toHaveTextContent('0 digits typed');
+    expect(key('OK')).toBeDisabled();
+    await tap('1');
+    expect(screen.getByRole('status')).toHaveTextContent('1 digit typed');
+    expect(key('OK')).toBeEnabled();
+    await tap('90');
+    expect(screen.getAllByTestId('pin-dot')).toHaveLength(3);
+    expect(screen.getByRole('status')).toHaveTextContent('3 digits typed');
+    await userEvent.click(key('Delete'));
+    expect(screen.getAllByTestId('pin-dot')).toHaveLength(2);
+  });
+
+  it.each([
+    { what: 'one digit', pin: '1' },
+    { what: 'a short one', pin: '190' },
+    { what: 'four digits', pin: '1927' },
+    { what: 'five digits', pin: '19275' },
+    { what: 'six digits', pin: '192750' },
+    { what: 'seven digits', pin: '1927503' },
+  ])('sends $what on OK, not before', async ({ pin }) => {
     const onComplete = vi.fn();
     renderUi(<PinPad onComplete={onComplete} />);
-    for (const digit of ['1', '9', '0']) {
-      await userEvent.click(screen.getByRole('button', { name: digit }));
-    }
-    expect(screen.getByRole('status')).toHaveTextContent('3 of 4 digits typed');
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await userEvent.click(screen.getByRole('button', { name: '2' }));
-    await userEvent.click(screen.getByRole('button', { name: '7' }));
-    expect(onComplete).toHaveBeenCalledWith('1927');
-    expect(screen.getByRole('status')).toHaveTextContent('0 of 4 digits typed');
+    await tap(pin);
+    expect(onComplete).not.toHaveBeenCalled();
+    await userEvent.click(key('OK'));
+    expect(onComplete.mock.calls).toEqual([[pin]]);
+    expect(screen.getByRole('status')).toHaveTextContent('0 digits typed');
+  });
+
+  it('sends by itself at the eighth digit', async () => {
+    const onComplete = vi.fn();
+    renderUi(<PinPad onComplete={onComplete} />);
+    await tap('19275036');
+    expect(onComplete.mock.calls).toEqual([['19275036']]);
+    expect(key('OK')).toBeDisabled();
+  });
+
+  it.each([
+    { what: 'typed on the keyboard', tapped: '', keys: '1927{Enter}', sent: [['1927']] },
+    { what: 'with the last key still in focus', tapped: '1927', keys: '{Enter}', sent: [['1927']] },
+    { what: 'after Backspace', tapped: '', keys: '1928{Backspace}7{Enter}', sent: [['1927']] },
+    { what: 'with nothing typed', tapped: '', keys: '{Enter}', sent: [] },
+  ])('sends once on Enter: $what', async ({ tapped, keys, sent }) => {
+    const onComplete = vi.fn();
+    renderUi(<PinPad onComplete={onComplete} />);
+    await tap(tapped);
+    await userEvent.keyboard(keys);
+    expect(onComplete.mock.calls).toEqual(sent);
+  });
+
+  it('leaves the keys of a field beside it alone', async () => {
+    const onComplete = vi.fn();
+    renderUi(
+      <>
+        <input aria-label="Name" />
+        <PinPad onComplete={onComplete} />
+      </>,
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), '1927{Enter}');
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('0 digits typed');
+  });
+
+  it('takes nothing while a try is being checked', async () => {
+    const onComplete = vi.fn();
+    renderUi(<PinPad onComplete={onComplete} isBusy />);
+    await userEvent.keyboard('1927{Enter}');
+    expect(key('1')).toBeDisabled();
+    expect(key('OK')).toBeDisabled();
+    expect(onComplete).not.toHaveBeenCalled();
   });
 });
 

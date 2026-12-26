@@ -181,6 +181,7 @@ async function nobodyTouches() {
 async function tapPin(name: string, pin: string) {
   const pad = within(screen.getByRole('region', { name: `${name}'s PIN` }));
   for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
+  await userEvent.click(pad.getByRole('button', { name: 'OK' }));
 }
 
 const ways: Way[] = [
@@ -307,6 +308,7 @@ describe('a parent signing in', () => {
       expect(screen.queryByText('Kitchen: 20 wrong PINs today')).toBeNull();
       const pad = within(screen.getByRole('region', { name: "Alex's PIN" }));
       for (const digit of '1234') await userEvent.click(pad.getByRole('button', { name: digit }));
+      await userEvent.click(pad.getByRole('button', { name: 'OK' }));
       expect(await screen.findByText('Kitchen: 20 wrong PINs today')).toBeVisible();
     },
   );
@@ -493,6 +495,7 @@ describe("a kid's PIN running out", () => {
       const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
       for (const digit of '2580')
         await userEvent.click(within(pad).getByRole('button', { name: digit }));
+      await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
       expect(await screen.findByText(fiOnly.title)).toBeVisible();
       expect(readHere().openedForId).toBe(3);
       rendered.client.setQueryData(unseen, { for: 'fi' });

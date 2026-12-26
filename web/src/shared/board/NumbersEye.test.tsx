@@ -191,6 +191,7 @@ describe('the hide-numbers eye', () => {
     for (const digit of '1234') {
       await user.click(within(gate).getByRole('button', { name: digit }));
     }
+    await user.click(within(gate).getByRole('button', { name: 'OK' }));
     expect(await screen.findByRole('button', { name: 'Hide the numbers' })).toBeVisible();
     expectShown();
     first.unmount();

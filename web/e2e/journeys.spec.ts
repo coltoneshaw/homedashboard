@@ -12,6 +12,7 @@ wall('a parent signs in with a PIN on the pad and reaches Admin', async ({ page 
   for (const digit of pins.parent) {
     await page.getByRole('button', { name: digit, exact: true }).click();
   }
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible();
 });
 

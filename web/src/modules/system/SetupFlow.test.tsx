@@ -45,8 +45,8 @@ async function you(again = '4821') {
   await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
 }
 
-async function fillExisting() {
-  await userEvent.type(await screen.findByLabelText(/Parent PIN/), '1111');
+async function fillExisting(pin = '1111') {
+  await userEvent.type(await screen.findByLabelText(/Parent PIN/), pin);
   await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
   await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
 }
@@ -321,7 +321,11 @@ describe('first time setup: a new household', () => {
 });
 
 describe('first time setup: a household that has a parent', () => {
-  it('sends no name for an existing parent, and says Wrong PIN', async () => {
+  it.each([
+    { case: 'four digits', pin: '1111' },
+    { case: 'a short one', pin: '11' },
+    { case: 'nine digits', pin: '123456789' },
+  ])('sends no name for an existing parent, and says Wrong PIN: $case', async ({ pin }) => {
     const sent: unknown[] = [];
     stubApi({
       'POST /session/setup/check': () => ({ firstParent: 'existing' }),
@@ -332,9 +336,9 @@ describe('first time setup: a household that has a parent', () => {
     });
     open();
     await typeCode();
-    await fillExisting();
+    await fillExisting(pin);
     expect(await screen.findByText('Wrong PIN.')).toBeVisible();
-    expect(sent).toEqual([{ setupCode: CODE, pin: '1111', deviceName: 'Hall', kind: 'wall' }]);
+    expect(sent).toEqual([{ setupCode: CODE, pin, deviceName: 'Hall', kind: 'wall' }]);
     expect(screen.getByLabelText(/Parent PIN/)).toHaveValue('');
   });
 
@@ -377,9 +381,8 @@ describe('first time setup: a household that has a parent', () => {
   });
 
   it.each([
-    { case: 'a short PIN', pin: '11' },
     { case: 'letters', pin: 'abcd' },
-    { case: 'nine digits', pin: '123456789' },
+    { case: 'a letter among digits', pin: '11a1' },
   ])('says what is wrong with $case', async ({ pin }) => {
     stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
     open();
@@ -387,7 +390,7 @@ describe('first time setup: a household that has a parent', () => {
     await userEvent.type(await screen.findByLabelText(/Parent PIN/), pin);
     await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
     await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
-    expect(await screen.findByText('Not 4 to 8 digits.')).toBeVisible();
+    expect(await screen.findByText('Digits only.')).toBeVisible();
   });
 
   it.each([

@@ -10,6 +10,7 @@ import { moneyModule } from './module';
 
 async function tap(pin: string) {
   for (const digit of pin) await userEvent.click(screen.getByRole('button', { name: digit }));
+  await userEvent.click(screen.getByRole('button', { name: 'OK' }));
 }
 
 describe('KidMoneyGate', () => {

@@ -51,6 +51,7 @@ const gates: { name: string; gate: ReactElement; sends: object }[] = [
 async function tapPin() {
   const pin = '1234';
   for (const digit of pin) await userEvent.click(screen.getByRole('button', { name: digit }));
+  await userEvent.click(screen.getByRole('button', { name: 'OK' }));
 }
 
 describe('the PIN gates', () => {

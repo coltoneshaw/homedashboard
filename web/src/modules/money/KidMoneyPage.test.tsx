@@ -360,6 +360,7 @@ describe('KidMoneyPage', () => {
     });
     await screen.findByText(/Tap your PIN to open your money/);
     for (const digit of '1234') await userEvent.click(screen.getByRole('button', { name: digit }));
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(await screen.findByText('A little behind')).toBeVisible();
     expect(server.boards).toEqual(['money.kid.3']);
     expect(server.budget).not.toHaveBeenCalled();

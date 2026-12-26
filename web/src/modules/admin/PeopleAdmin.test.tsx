@@ -310,6 +310,7 @@ describe('PeopleAdmin', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Alex' }));
     const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
     for (const digit of '4321') await userEvent.click(pad.getByRole('button', { name: digit }));
+    await userEvent.click(pad.getByRole('button', { name: 'OK' }));
     await waitFor(() => {
       expect(sent).toContain('no pin for 1');
     });

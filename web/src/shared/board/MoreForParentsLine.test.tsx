@@ -28,6 +28,7 @@ async function tap(gate: HTMLElement, pin: string) {
   for (const digit of pin) {
     await userEvent.click(within(gate).getByRole('button', { name: digit }));
   }
+  await userEvent.click(within(gate).getByRole('button', { name: 'OK' }));
 }
 
 describe('MoreForParentsLine', () => {
