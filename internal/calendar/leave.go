@@ -29,7 +29,10 @@ const leaveEvery = time.Minute
 
 // leaveFresh is how lately a calendar must have been read for its events to
 // alert: three missed reads in a row, and what is kept may no longer be
-// where or when the event is, so the family is not sent out on it.
+// where or when the event is, so the family is not sent out on it. A
+// calendar with no account that was never read is kept here, so its events
+// are always current and it alerts; one that was read and lost its account
+// was disconnected, and what it kept is stale.
 const leaveFresh = 3 * syncEvery
 
 // What a parent may set for the alert, and what it is when unset.
@@ -115,7 +118,7 @@ func (a *leaveAlert) isFor(n *store.Notice) bool {
 
 // Leave raises the time-to-leave alerts that are due: for a timed event
 // with a place, from LeaveMinutes before its start until it starts, on a
-// calendar that is connected and was read lately (leaveFresh). Each is
+// calendar kept here or connected and read lately (leaveFresh). Each is
 // raised once for an event and its start, urgent, and goes when the event
 // starts. Dismissed, it stays down for that start; only a new start alerts
 // again. While it is up it follows the event: it is taken down when the
@@ -190,7 +193,7 @@ func (s *Service) dueLeaves(ctx context.Context, local home.Local, lead time.Dur
 	fresh := make(map[int64]bool, len(feeds))
 	for i := range feeds {
 		f := &feeds[i]
-		fresh[f.ID] = f.AccountID != nil && f.PulledAt != nil && local.Now.Sub(*f.PulledAt) <= leaveFresh
+		fresh[f.ID] = feedFresh(f, local.Now)
 	}
 	active, err := s.active(ctx)
 	if err != nil {
@@ -516,4 +519,13 @@ func oneLine(words string, most int) string {
 		return r
 	}, words)
 	return strings.TrimSpace(outside.Clip(strings.Join(strings.Fields(words), " "), most))
+}
+
+// feedFresh says whether a calendar's events are current enough to send the
+// family out on (leaveFresh).
+func feedFresh(f *feed, now time.Time) bool {
+	if f.AccountID == nil {
+		return f.PulledAt == nil
+	}
+	return f.PulledAt != nil && now.Sub(*f.PulledAt) <= leaveFresh
 }

@@ -462,7 +462,20 @@ func TestTheLeaveAlertIsRaisedOnce(t *testing.T) {
 			first: []string{soccer}, second: []string{"Time to leave for Swim class"}, detail: "Pool, starts 8:20 am",
 		},
 		{
-			name: "Google not connected, never", at: leaveNow, place: "Rec center",
+			name: "a calendar kept here, it alerts", at: leaveNow, place: "Rec center",
+			before: func(t *testing.T, w *leaveWorld, _, feedID int64) {
+				w.exec(t, `UPDATE calendar_feeds SET account_id = NULL, pulled_at = NULL WHERE id = $1`, feedID)
+			},
+			first: []string{soccer}, second: []string{soccer}, detail: "Rec center, starts 8:20 am",
+		},
+		{
+			name: "a calendar kept here, all-day, never", at: leaveNow, allDay: true, place: "Rec center",
+			before: func(t *testing.T, w *leaveWorld, _, feedID int64) {
+				w.exec(t, `UPDATE calendar_feeds SET account_id = NULL, pulled_at = NULL WHERE id = $1`, feedID)
+			},
+		},
+		{
+			name: "Google disconnected, what it kept never alerts", at: leaveNow, place: "Rec center",
 			before: func(t *testing.T, w *leaveWorld, _, feedID int64) {
 				w.exec(t, `UPDATE calendar_feeds SET account_id = NULL WHERE id = $1`, feedID)
 			},
