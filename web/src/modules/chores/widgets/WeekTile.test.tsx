@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
-import { choresStubs } from '@/test/choresHousehold';
+import { choresHousehold, choresStubs } from '@/test/choresHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import { person, personList } from '@/test/wireFixtures';
@@ -15,7 +15,13 @@ const family = () =>
     people: [
       person({ id: 2, name: 'Alex' }),
       person({ id: 3, name: 'Jo', color: '#ffb3d4', sortOrder: 2 }),
-      person({ id: 4, name: 'Fi', color: '#9be7b8', role: 'kid', sortOrder: 3 }),
+      person({
+        id: 4,
+        name: 'Fi',
+        color: '#9be7b8',
+        role: 'kid',
+        sortOrder: 3,
+      }),
     ],
   });
 
@@ -64,6 +70,18 @@ describe('WeekTile', () => {
     expect(await screen.findByText('Jobs this week')).toBeVisible();
     expect(await screen.findAllByText(new RegExp(count))).not.toHaveLength(0);
     for (const word of words) expect(screen.getByText(word)).toBeVisible();
+  });
+
+  it('tells a closed week in the past at 2x2', async () => {
+    const { board } = choresHousehold();
+    stubApi({
+      ...choresStubs(),
+      'GET /people': family,
+      'GET /chores': () => ({ ...board, weekStart: '2020-01-06', weekEnd: '2020-01-12' }),
+    });
+    renderUi(<WeekTile size="2x2" settings={{ date: '2020-01-06' }} />);
+    expect(await screen.findByText('Left open')).toBeVisible();
+    expect(screen.queryByText(/so far|Still open|This week|Last week the family/)).toBeNull();
   });
 
   it('shows no stars for a person the race hides', async () => {

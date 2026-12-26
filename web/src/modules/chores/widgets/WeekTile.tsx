@@ -4,7 +4,7 @@ import type { TileSize } from '@/shared/ds';
 import { Badge, FitList, Notice, Panel, PersonAvatar, pick, Text, Tile, Title } from '@/shared/ds';
 import { daySpan, weekdayName, weekdayShort } from '@/lib/dates';
 import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
-import { useCanOpen, useFamily } from '@/shared/board';
+import { useCanOpen, useFamily, useNow } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
@@ -43,6 +43,11 @@ function openJobs(rows: readonly Row[]): { row: Row; job: ChoreItem }[] {
       .filter((job) => !job.isDone && (job.cadence === 'weekly' || job.cadence === 'monthly'))
       .map((job) => ({ row, job })),
   );
+}
+
+function jobSpan(job: ChoreItem, isPast: boolean): string {
+  const span = job.cadence === 'monthly' ? 'month' : 'week';
+  return isPast ? span.replace(/^./, (first) => first.toUpperCase()) : `This ${span}`;
 }
 
 function Grid({ board, rows }: { board: ChoresBoard; rows: readonly Row[] }) {
@@ -163,8 +168,11 @@ function Faces({ rows }: { rows: readonly Row[] }) {
 
 function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const { people } = useFamily();
+  const { today } = useNow();
   const navigate = useNavigate();
   const canOpen = useCanOpen('/chores');
+  // A week that has closed is told in the past: nothing is "so far" or "this week" in it.
+  const isPast = board.weekEnd < today;
   const rows: Row[] = board.people
     .map((chores) => ({
       chores,
@@ -189,14 +197,14 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
           <Title order={1} isHeading={false}>
             {done}
           </Title>
-          <Text kind="strong">done so far</Text>
+          <Text kind="strong">{isPast ? 'done' : 'done so far'}</Text>
           <Progress
             size="sm"
             value={family.dueSoFar === 0 ? 0 : (family.doneSoFar / family.dueSoFar) * 100}
             aria-label={`${done} jobs done`}
           />
           <Faces rows={rows} />
-          <Text kind="strong">{`${family.starsThisWeek} ★ to the bank`}</Text>
+          <Text kind="strong">{`${family.starsThisWeek} ★ ${isPast ? 'banked' : 'to the bank'}`}</Text>
           {left ? (
             <Text size="sm">{`Most left: ${left.name}, ${left.chores.leftThisWeek}`}</Text>
           ) : null}
@@ -211,9 +219,12 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
                 <Title order={1} isHeading={false}>
                   {done}
                 </Title>
-                <Text kind="strong">done so far</Text>
+                <Text kind="strong">{isPast ? 'done' : 'done so far'}</Text>
               </Group>
-              <Badge tone="family" size="lg">{`${family.starsThisWeek} ★ to the bank`}</Badge>
+              <Badge
+                tone="family"
+                size="lg"
+              >{`${family.starsThisWeek} ★ ${isPast ? 'banked' : 'to the bank'}`}</Badge>
             </Group>
             <Grid board={board} rows={rows} />
             {/* The closing lines sit above the open jobs, which show as many as fit under them. */}
@@ -221,16 +232,18 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
               {left ? (
                 <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
               ) : null}
-              <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
+              {isPast ? null : (
+                <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
+              )}
             </Stack>
             {open.length > 0 ? (
               <Text size="sm" kind="strong">
-                Still open this week
+                {isPast ? 'Left open' : 'Still open this week'}
               </Text>
             ) : null}
           </Stack>
           <FitList
-            label="Still open this week"
+            label={isPast ? 'Left open' : 'Still open this week'}
             noun="open jobs"
             items={open}
             {...(canOpen && {
@@ -246,7 +259,7 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
                 <Text flex={1} miw={0}>
                   {job.title}
                 </Text>
-                <Text size="sm">{job.cadence === 'monthly' ? 'This month' : 'This week'}</Text>
+                <Text size="sm">{jobSpan(job, isPast)}</Text>
                 <Badge tone="family">{`${job.stars} ★`}</Badge>
               </Group>
             )}
