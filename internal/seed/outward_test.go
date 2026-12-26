@@ -1,6 +1,7 @@
 package seed_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/calendar"
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/fitness"
 	"github.com/coltoneshaw/homedashboard/internal/house"
 	"github.com/coltoneshaw/homedashboard/internal/idle"
@@ -73,6 +75,32 @@ func (o *outward) guard(system string, next http.Handler) http.Handler {
 	})
 }
 
+// webhook stands in for a configured notice webhook: it sees every event
+// that would leave the house. While the seed runs any such event fails the
+// test, since a seed pings nobody; after it, a job's notice going out is the
+// feature working, and is only counted.
+type webhook struct {
+	t       *testing.T
+	mu      sync.Mutex
+	seeding bool
+	sent    int
+}
+
+// Handle is the bus sink: an event with a body that is not private is one
+// the webhook would send.
+func (w *webhook) Handle(_ context.Context, e events.Event) error {
+	if e.Data == nil || e.Private {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.seeding {
+		w.t.Errorf("the seed sent %s to the webhook: a seed pings nobody", e.Type)
+	}
+	w.sent++
+	return nil
+}
+
 // TestSeedSyncsAndJobsWriteNothingOutside seeds the household with every
 // integration connected to its stand-in, then runs one sync of each and one
 // run of every job. None of it may write to an outside system: a write
@@ -113,7 +141,18 @@ func TestSeedSyncsAndJobsWriteNothingOutside(t *testing.T) {
 	opts = append(opts, apitest.WithSecrets(secrets))
 
 	env := moduletest.New(t, opts...)
+	hook := &webhook{t: t, seeding: true}
+	env.Bus.AddSink(hook)
 	env.Seeded(t)
+	// The seed itself calls nothing outside, a read included, and sends no
+	// webhook; the syncs and jobs below may read, and a job's notice may go
+	// to the webhook.
+	if o.calls != 0 {
+		t.Errorf("the seed made %d calls outside; it makes none", o.calls)
+	}
+	hook.mu.Lock()
+	hook.seeding = false
+	hook.mu.Unlock()
 	for _, job := range env.Modules.Jobs() {
 		// A job may fail against a stand-in; only what it sends is tested.
 		if err := job.Run(t.Context()); err != nil {

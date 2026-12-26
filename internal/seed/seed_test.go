@@ -1,6 +1,7 @@
 package seed_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -237,5 +238,50 @@ func TestFamily(t *testing.T) {
 	// Once only: the names are unique.
 	if _, err := seed.Family(t.Context(), db); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("a second family: %v", err)
+	}
+}
+
+// Alex's log-seen mark is last night's unless one is already there: a run
+// that finds a mark leaves it, and never moves it back.
+func TestSeedSetsTheLogSeenMarkOnlyWhenUnset(t *testing.T) {
+	t.Parallel()
+	later := screenshotNow.Add(-time.Hour)
+	cases := []struct {
+		name string
+		// mark, when set, is placed by a step before the seed reaches its own.
+		mark *time.Time
+		want func(seeded time.Time) time.Time
+	}{
+		{name: "unset: last night", want: func(seeded time.Time) time.Time { return seeded }},
+		{name: "already set: kept", mark: &later, want: func(time.Time) time.Time { return later }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, screenshotNow)
+			var lastNight time.Time
+			f.steps = []seed.Step{{Name: "mark", Seed: func(ctx context.Context, env *seed.Env) error {
+				lastNight = env.At(env.Day(-1), 21, 0)
+				if tc.mark == nil {
+					return nil
+				}
+				_, err := env.DB.PersonLogSeenSet(ctx, env.P("Alex"), *tc.mark)
+				return err
+			}}}
+			if _, err := f.run(t, seed.Options{}); err != nil {
+				t.Fatal(err)
+			}
+			alex, err := f.db.PersonByName(t.Context(), "Alex")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, seen, err := f.db.PersonLogSeen(t.Context(), alex.ID)
+			if err != nil || !seen {
+				t.Fatalf("log seen: %v, %v", seen, err)
+			}
+			if want := tc.want(lastNight); !got.Equal(want) {
+				t.Errorf("mark %v, want %v", got, want)
+			}
+		})
 	}
 }

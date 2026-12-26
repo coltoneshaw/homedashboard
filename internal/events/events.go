@@ -124,8 +124,29 @@ func (b *Bus) drop(ch chan Event) {
 
 // Publish stamps the event, hands it to every sink in turn, then offers it to
 // every subscriber without waiting for any of them.
+//
+// Under Quiet, the event loses its Data and is Private, so it never goes out
+// as a webhook, a push or a mail: the screens still hear it.
 func (b *Bus) Publish(ctx context.Context, e Event) {
+	if IsQuiet(ctx) {
+		e.Data, e.Private = nil, true
+	}
 	b.deliver(ctx, e, true)
+}
+
+// quietKey marks a context whose events stay inside the house.
+type quietKey struct{}
+
+// Quiet marks ctx so that nothing published under it leaves the process:
+// the seed runs under it, so a seed pings nobody.
+func Quiet(ctx context.Context) context.Context {
+	return context.WithValue(ctx, quietKey{}, true)
+}
+
+// IsQuiet reports whether ctx was marked by Quiet.
+func IsQuiet(ctx context.Context) bool {
+	quiet, _ := ctx.Value(quietKey{}).(bool)
+	return quiet
 }
 
 // deliver hands e to the sinks and subscribers, and when it began here, to
