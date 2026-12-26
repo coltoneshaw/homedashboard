@@ -1,0 +1,58 @@
+{"id":"1","wall":6.64,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"milk"},{"kind":"grocery","name":"eggs"}]}}
+{"id":"2","wall":5.61,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"feed the dog","person":"P4"}]}}
+{"id":"3","wall":2.46,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"4","wall":4.41,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"paper towels"}]}}
+{"id":"5","wall":4.47,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"milk"}]}}
+{"id":"6","wall":4.33,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"coffee"}]}}
+{"id":"7","wall":7.03,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"walk the dog","person":"P2","when":"when she gets home"}]}}
+{"id":"8","wall":2.78,"parse_fail":false,"proposal":{"result":"not_understood","items":[]}}
+{"id":"9","wall":4.25,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"bread"}]}}
+{"id":"10","wall":6.62,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"milk","quantity":2,"unit":"gallons"}]}}
+{"id":"11","wall":12.31,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"eggs","quantity":12},{"kind":"grocery","name":"apples","quantity":3},{"kind":"grocery","name":"rice","quantity":1,"unit":"bag"}]}}
+{"id":"12","wall":4.53,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"bananas"}]}}
+{"id":"13","wall":6.43,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"ground beef","quantity":2,"unit":"pounds"}]}}
+{"id":"14","wall":5.6,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"dish soap","quantity":12}]}}
+{"id":"15","wall":5.28,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"call the plumber","person":"speaker"}]}}
+{"id":"16","wall":5.55,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"pay the water bill","person":"speaker"}]}}
+{"id":"17","wall":6.98,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"take out the trash","person":"P1","when":"tomorrow"}]}}
+{"id":"18","wall":5.6,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"dentist","person":"P2"}]}}
+{"id":"19","wall":6.58,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"clean her room","person":"P3","when":"Friday"}]}}
+{"id":"20","wall":6.47,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"practice piano","person":"P4","when":"after school"}]}}
+{"id":"21","wall":9.06,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"milk"},{"kind":"todo","title":"walk the dog","person":"P3","when":"tomorrow"}]}}
+{"id":"22","wall":7.9,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"butter"},{"kind":"todo","title":"fix the gate","person":"P1"}]}}
+{"id":"23","wall":4.51,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"milk"}]}}
+{"id":"24","wall":4.48,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"cereal"}]}}
+{"id":"25","wall":4.55,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"cheese"}]}}
+{"id":"26","wall":6.48,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"milk"},{"kind":"grocery","name":"eggs"}]}}
+{"id":"27","wall":4.36,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"tomatoes"}]}}
+{"id":"28","wall":6.3,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"empty the dishwasher","person":"P2","when":"two"}]}}
+{"id":"29","wall":2.5,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"30","wall":4.6,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"toilet paper"}]}}
+{"id":"31","wall":2.41,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"32","wall":2.41,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"33","wall":2.44,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"34","wall":2.47,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"35","wall":2.71,"parse_fail":false,"proposal":{"result":"not_understood","items":[]}}
+{"id":"36","wall":2.49,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"37","wall":2.36,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"38","wall":2.53,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"39","wall":2.71,"parse_fail":false,"proposal":{"result":"not_understood","items":[]}}
+{"id":"40","wall":2.43,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"41","wall":2.48,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"42","wall":2.51,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"43","wall":2.53,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"44","wall":2.37,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"45","wall":8.8,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"set the table","person":"P3"},{"kind":"todo","title":"set the table","person":"P4"}]}}
+{"id":"46","wall":5.75,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"pick up the dry cleaning","person":"speaker"}]}}
+{"id":"47","wall":9.82,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"milk"},{"kind":"grocery","name":"eggs"},{"kind":"todo","title":"feed the dog","person":"P4"}]}}
+{"id":"48","wall":4.19,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"bread"}]}}
+{"id":"49","wall":6.4,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"call the dentist","person":"speaker","when":"tomorrow"}]}}
+{"id":"50","wall":6.41,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"take out trash","person":"speaker","when":"tonight"}]}}
+{"id":"51","wall":8.35,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"practice piano","person":"P4"},{"kind":"todo","title":"do homework","person":"P4"}]}}
+{"id":"52","wall":4.6,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"mac and cheese"}]}}
+{"id":"53","wall":2.48,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"54","wall":2.75,"parse_fail":false,"proposal":{"result":"not_understood","items":[]}}
+{"id":"55","wall":2.46,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"56","wall":6.44,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"cereal","quantity":12,"unit":"box"}]}}
+{"id":"57","wall":6.63,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"clean the garage","person":"P1","when":"this weekend"}]}}
+{"id":"58","wall":5.39,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"lemons","quantity":2}]}}

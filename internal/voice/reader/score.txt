@@ -27,6 +27,9 @@ sets/set58/expected.json sha256 e9e179c020b2242bfcbf170b986dc589cc185a448ac52094
 sets/set58/sentences.tsv sha256 ce062bbf991bc36d4c9b410801cd915cd4ce72c23d0e8a78fd689ba62bc78213
 runs/holdout3.jsonl sha256 e28da7a4b9ede14ae866697c4c1da3b32b1c371508e6632da255a58cbf17857b
 runs/set58.jsonl sha256 f6c5a2ec188d61811b2a3f311de60316ed4f0877b5c7d9602d581b2aada445f5
+scorer/S-58.jsonl sha256 333c069a7b9eaede322c2b0c447a7c790bca86bc7b89ba8bbe031c0293f33504
+scorer/S-holdout3.jsonl sha256 b6f2b24ed1d03bf6089faa0adb11abc178bbc091520e2bf288842a2444b6fc93
+scorer/verdicts.json sha256 f4bcfdb18d46b400326ec62c8a1572289295fd89e18cb264f565c2ff3d917fd9
 
 Recorded runs, scored again by the test:
 runs/set58.jsonl on sets/set58: 55 right, 2 not understood, 1 wrong

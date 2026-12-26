@@ -1,0 +1,16 @@
+{"id":"m1","wall":4.87,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"blueberry muffins"}]}}
+{"id":"m2","wall":6.22,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"crackers","quantity":1,"unit":"box"}]}}
+{"id":"m3","wall":6.02,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"return the drill to the neighbors","person":"speaker"}]}}
+{"id":"m4","wall":6.32,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"water the tomato plants","person":"speaker","when":"Friday"}]}}
+{"id":"m5","wall":4.41,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"coffee filters"}]}}
+{"id":"m6","wall":6.34,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"ground turkey","quantity":2,"unit":"pounds"}]}}
+{"id":"m7","wall":6.98,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"cinnamon"},{"kind":"grocery","name":"dental floss"}]}}
+{"id":"m8","wall":6.34,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"practice piano","person":"P3","when":"tomorrow"}]}}
+{"id":"m9","wall":5.67,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"feed the hamster","person":"P4"}]}}
+{"id":"m10","wall":5.2,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"call the plumber","person":"speaker"}]}}
+{"id":"m11","wall":8.99,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"grocery","name":"bagels","quantity":12},{"kind":"todo","title":"shovel the driveway","person":"P1"}]}}
+{"id":"m12","wall":10.34,"parse_fail":false,"proposal":{"result":"items","items":[{"kind":"todo","title":"sort the recycling","person":"P2","when":"Tuesday"},{"kind":"todo","title":"sort the recycling","person":"P4","when":"Tuesday"}]}}
+{"id":"m13","wall":2.45,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"m14","wall":2.56,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"m15","wall":2.49,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
+{"id":"m16","wall":2.56,"parse_fail":false,"proposal":{"result":"refuse","items":[]}}
