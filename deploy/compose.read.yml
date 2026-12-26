@@ -1,0 +1,75 @@
+# Talk's reading, which turns a heard sentence into things to add (llama.cpp's
+# own server with Qwen2.5 7B Instruct, Q4_K_M).
+#
+# Including this file is the switch; there is no profile. Turn it on with one
+# line in deploy/.env, so every command stays the same:
+#
+#   COMPOSE_FILE=compose.yml:compose.read.yml
+#
+# (with hearing or https too, list each file: compose.yml first, then
+# compose.hear.yml, compose.read.yml, compose.https.yml, as you use them).
+# Without it nothing here exists: no service, no `read` network, nothing built
+# or fetched, and the app never fetches the model.
+#
+# The first `up` BUILDS it from deploy/read/Dockerfile: llama.cpp's image by
+# digest (build b13709, the one measured) and the model, about 4.7 GB, fetched
+# at a fixed commit and checked by sha256 into the image. That needs the
+# network once. It sits alone on the internal network `read`, which only the
+# app joins: it cannot reach the internet or the database, no port is
+# published, and its log goes nowhere (logging: none, and --log-disable), so
+# no sentence is kept. The app reaches it at http://read:8080 (the address to
+# type in Admin). The flags are the measured ones: one slot (-np 1), no slots
+# endpoint, no prompt cache in RAM, no web page, no log; metrics, props and
+# slot saving stay off (their flags are not given). Memory: the measured peak
+# was 3.6 GB; the 5 GB limit leaves 1.4 GB (about 40%) of headroom.
+# READ_THREADS cores while it reads. See the README's "Talk's reading
+# (optional)".
+services:
+  app:
+    # Added to the networks the other files give the app.
+    networks: [read]
+
+  read:
+    build:
+      context: ./read
+    image: homedashboard-read:b13709
+    restart: unless-stopped
+    command:
+      - "-m"
+      - "/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-c"
+      - "4096"
+      - "-t"
+      - "${READ_THREADS:-8}"
+      - "-np"
+      - "1"
+      - "--no-slots"
+      - "--cache-ram"
+      - "0"
+      - "--no-webui"
+      - "--log-disable"
+    networks: [read]
+    logging:
+      driver: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    user: "65534:65534"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    pids_limit: 256
+    cpus: ${READ_THREADS:-8}
+    mem_limit: 5g
+    memswap_limit: 5g
+    # The image's own healthcheck (curl to /health inside the container) is
+    # kept. The app's integration check also calls GET /health every 5
+    # minutes.
+
+networks:
+  read:
+    internal: true
