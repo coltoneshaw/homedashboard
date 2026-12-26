@@ -24,15 +24,18 @@ const tile = (page: Page, label: string, row: string) =>
 const leaveTime = (page: Page, time: string) =>
   page.getByRole('heading', { level: 2, name: time, exact: true });
 
-// The date is never cut: on a phone it sits under the clock in its short form.
-const dateOn = (project: string) => (project === 'phone' ? 'Mon, Dec 14' : 'Monday, December 14');
+// The date is never cut: the header shows it whole when it fits and short when
+// it does not, which turns on the fonts and what else is in the row. Either one
+// shown is right.
+const date = (page: Page) =>
+  page.getByText(/^(Monday, December 14|Mon, Dec 14)$/).filter({ visible: true });
 
 test.describe('Today on the seeded family', () => {
   test('opens on real data: the day, dinner, the week and one card per person', async ({
     page,
-  }, testInfo) => {
+  }) => {
     await page.goto('/today');
-    await expect(page.getByText(dateOn(testInfo.project.name))).toBeVisible();
+    await expect(date(page)).toBeVisible();
     await expect(page.getByText('Dinner tonight')).toBeVisible();
     await expect(page.getByText('This week').first()).toBeVisible();
     for (const person of family) {
@@ -55,9 +58,9 @@ test.describe('Today on the seeded family', () => {
     await expect(page.getByText("Tomorrow's plan")).toHaveCount(0);
   });
 
-  test('in the evening Tomorrow’s plan takes its place', async ({ page }, testInfo) => {
+  test('in the evening Tomorrow’s plan takes its place', async ({ page }) => {
     await page.goto(`${evening}/today`);
-    await expect(page.getByText(dateOn(testInfo.project.name))).toBeVisible();
+    await expect(date(page)).toBeVisible();
     const plan = tile(page, "Tomorrow's plan", 'Swim class');
     await expect(plan).toBeVisible();
     await expect(plan.getByText('Eye test', { exact: true })).toBeVisible();
