@@ -86,19 +86,22 @@ type Service struct {
 	// primeFor is how long the re-prime after an answer may take.
 	primeFor time.Duration
 
+	// primeWait is how long a sentence waits for the first prime.
+	primeWait time.Duration
 	// warmMu guards the first prime after start (warm.go): whether it is
-	// done, and how to stop the one in flight.
+	// done, how to stop the one in flight and whether a sentence waits for it.
 	warmMu   sync.Mutex
 	warmed   bool
 	stopWarm context.CancelFunc
 	warmDone chan struct{}
+	queued   bool
 }
 
 // New builds the service.
 func New(deps home.Deps) *Service {
 	return &Service{
 		deps: deps, asked: map[string]map[int64][]time.Time{},
-		slots: make(chan struct{}, atOnce), reading: make(chan struct{}, 1), readFor: readFor, primeFor: primeFor,
+		slots: make(chan struct{}, atOnce), reading: make(chan struct{}, 1), readFor: readFor, primeFor: primeFor, primeWait: primeWait,
 	}
 }
 
