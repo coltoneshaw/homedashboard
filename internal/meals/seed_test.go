@@ -1,6 +1,7 @@
 package meals_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
+	"github.com/coltoneshaw/homedashboard/internal/mock/mealie"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -150,4 +152,68 @@ func TestSeedPutsStockInTheHouse(t *testing.T) {
 	if len(items) != 5 || ready != 3 {
 		t.Errorf("stock = %+v, want 5 rows, 3 of them ready dinners", items)
 	}
+}
+
+// With Mealie connected the seed writes no recipe and no dinner from a
+// stand-in id, but still fills the groceries and the stock. With nothing
+// connected it fills every table, and a second seed changes nothing.
+func TestSeedOnALiveMealieAddsNoStandInRecipes(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name      string
+		connected bool
+	}{{"nothing connected", false}, {"mealie connected", true}} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			var w *world
+			if c.connected {
+				w = newWorld(t, mealie.Token, "")
+				if got := w.sync(t); got != http.StatusOK {
+					t.Fatalf("sync = %d", got)
+				}
+				if w.state(t).State != "connected" {
+					t.Fatalf("state = %q, want connected", w.state(t).State)
+				}
+			} else {
+				w = &world{env: moduletest.New(t)}
+				w.env.People(t)
+			}
+			m, ok := w.env.Modules.Find("meals")
+			if !ok {
+				t.Fatal("no meals module")
+			}
+			var svc seeder
+			for _, s := range m.Services {
+				if v, ok := s.(seeder); ok {
+					svc = v
+				}
+			}
+			today := dates.Of(apitest.Now.In(time.UTC))
+			senv := &seed.Env{DB: w.env.DB, Clock: w.env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
+			before := count(t, w.env, "meal_recipes")
+			for range 2 {
+				if err := svc.Seed(t.Context(), senv); err != nil {
+					t.Fatal(err)
+				}
+			}
+			recipes := count(t, w.env, "meal_recipes") - before
+			linked := count(t, w.env, "meal_plan WHERE recipe_id IS NOT NULL")
+			if c.connected {
+				if recipes != 0 || linked != 0 {
+					t.Errorf("added %d recipes and %d planned dinners, want none", recipes, linked)
+				}
+			} else if recipes != 6 || linked == 0 {
+				t.Errorf("added %d recipes and %d planned dinners, want 6 and some", recipes, linked)
+			}
+			for _, table := range []string{"grocery_items", "meal_stock"} {
+				if count(t, w.env, table) == 0 {
+					t.Errorf("%s is empty", table)
+				}
+			}
+		})
+	}
+}
+
+type seeder interface {
+	Seed(ctx context.Context, env *seed.Env) error
 }
