@@ -29,13 +29,6 @@ import { useBudget } from './useBudget';
 /**
 How the whole budget is going against the month, in words.
 */
-function dayStyle(index: number, today: number): CSSProperties {
-  if (index < today - 1) return { background: ACTIVE };
-  if (index === today - 1)
-    return { boxShadow: `inset 0 0 0 calc(var(--mantine-spacing-xs) * 0.5) ${ACTIVE}` };
-  return { background: `color-mix(in srgb, ${ACTIVE} 22%, transparent)` };
-}
-
 function totalWords(used: number, gone: number): string {
   if (used >= 100) return 'Nothing left this month';
   return used > gone ? 'Spending fast' : 'Spending slowly';
@@ -304,12 +297,22 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
   );
 }
 
+const ACTIVE = 'var(--wall-active, var(--mantine-primary-color-filled))';
+
+/**
+One block of the strip: a day gone is filled, today outlined, a day ahead tinted.
+*/
+function dayStyle(index: number, today: number): CSSProperties {
+  if (index < today - 1) return { background: ACTIVE };
+  if (index === today - 1)
+    return { boxShadow: `inset 0 0 0 calc(var(--mantine-spacing-xs) * 0.5) ${ACTIVE}` };
+  return { background: `color-mix(in srgb, ${ACTIVE} 22%, transparent)` };
+}
+
 /**
 What the Days left tile draws. A short tile draws the count smaller, then
 drops the sentences under the strip whole.
 */
-const ACTIVE = 'var(--wall-active, var(--mantine-primary-color-filled))';
-
 function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next: string }) {
   const money = totalCents(data);
   const perDay = data.perDayCents;

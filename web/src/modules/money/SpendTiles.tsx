@@ -18,7 +18,7 @@ import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 /*
-One quiet colour for every ranked bar: the length says the share.
+The active color for every ranked bar: the length says the share.
 */
 const RANKED = 'var(--wall-active, var(--mantine-primary-color-filled))';
 

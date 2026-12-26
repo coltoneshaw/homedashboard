@@ -2,12 +2,12 @@
 The Money tiles at each size. Lengths come from the theme spacing.
 */
 
-/* A progress bar is 12 tall, its today mark 20: thick enough to read at a glance (the owner, 25 December). */
+/* A progress bar is 16 tall, its today mark 24: thick enough to read at a glance (the owner, 25 December). */
 .bar {
   position: relative;
   height: calc(var(--mantine-spacing-xs) * 4);
-  /* Room for the marks, which stand out above and below it, so a tile counts them in its height. */
-  margin-block: calc(var(--mantine-spacing-xs) * 0.5);
+  /* Room for the mark, which stands out a quarter of the bar above and below it, so a tile counts it in its height. */
+  margin-block: var(--mantine-spacing-xs);
   border-radius: var(--mantine-spacing-xs);
   background: var(--track, color-mix(in srgb, currentColor 16%, transparent));
 }
@@ -20,13 +20,13 @@ The Money tiles at each size. Lengths come from the theme spacing.
 .mark {
   position: absolute;
   top: calc(var(--mantine-spacing-xs) * -1);
-  height: calc(var(--mantine-spacing-xs) * 4);
+  height: calc(var(--mantine-spacing-xs) * 6);
   width: calc(var(--mantine-spacing-xs) * 0.5);
   border-radius: calc(var(--mantine-spacing-xs) * 0.25);
   transform: translateX(-50%);
 }
 
-/* The days of the month as a strip of thin marks, 6 tall. */
+/* The days of the month as a strip of blocks, 16 tall. */
 .days {
   display: grid;
   grid-template-columns: repeat(31, 1fr);
