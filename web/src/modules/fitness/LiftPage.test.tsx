@@ -2,15 +2,34 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { refuse, renderModule } from '@/test/renderUi';
-import type { FitnessSession, FitnessSessionSetInput } from '@/lib/wire';
+import type {
+  FitnessNext,
+  FitnessSession,
+  FitnessSessionInput,
+  FitnessSessionSetInput,
+} from '@/lib/wire';
 import { fitnessSession, fitnessStrength, fitnessWorkoutDetail } from './fitnessFixtures';
 import { fitnessModule } from './module';
+
+const planned: FitnessNext = {
+  personId: 1,
+  day: '2026-12-16',
+  kind: 'lift',
+  isPlanned: true,
+  regularId: 2,
+  name: 'Workout B',
+  lifts: [
+    { exercise: 'Squat', sets: 5, reps: 5, tenths: 2500, stepTenths: 50, isAsPlanned: true },
+    { exercise: 'Deadlift', sets: 1, reps: 5, tenths: 3150, stepTenths: 100, isAsPlanned: true },
+  ],
+};
 
 function draw(sessions: FitnessSession[] = [fitnessSession()]) {
   const sent: { n: number; body: FitnessSessionSetInput }[] = [];
   const finished: number[] = [];
   const thrown: number[] = [];
   const added: string[] = [];
+  const started: FitnessSessionInput[] = [];
   renderModule(fitnessModule, {
     at: '/fitness/lift',
     api: {
@@ -47,9 +66,31 @@ function draw(sessions: FitnessSession[] = [fitnessSession()]) {
       'DELETE /fitness/sessions/{id}': ({ path }) => {
         thrown.push(Number(path['id']));
       },
+      'GET /fitness/regulars': () => ({
+        regulars: [
+          { id: 2, personId: 1, name: 'Workout B', kind: 'lift', lifts: [] },
+          { id: 3, personId: 1, name: 'Workout A', kind: 'lift', lifts: [] },
+          { id: 4, personId: 2, name: 'Upper', kind: 'lift', lifts: [] },
+        ],
+        isKept: false,
+      }),
+      'GET /fitness/coming': ({ query }) => ({
+        personId: Number(query.get('personId')),
+        sessions: query.get('personId') === '1' ? [planned] : [],
+      }),
+      'GET /fitness/next': ({ query }) => ({
+        ...planned,
+        personId: Number(query.get('personId')),
+        isPlanned: false,
+        regularId: Number(query.get('regularId')),
+      }),
+      'POST /fitness/sessions': ({ body }) => {
+        started.push(body);
+        return fitnessSession();
+      },
     },
   });
-  return { sent, finished, thrown, added };
+  return { sent, finished, thrown, added, started };
 }
 
 describe('LiftPage', () => {
@@ -158,9 +199,46 @@ describe('LiftPage', () => {
     expect(sent[0]?.body).toMatchObject({ tenths: 2350 });
   });
 
-  it('says so when no lift is started', async () => {
+  it('shows the planned lift with its next weights when no lift is started', async () => {
     draw([]);
-    expect(await screen.findByText('No lift started')).toBeVisible();
+    const lifts = await screen.findByRole('list', { name: 'Workout B lifts' });
+    expect(
+      within(lifts)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual(['Squat5 x 5  250 lb', 'Deadlift1 x 5  315 lb']);
+  });
+
+  it.each([
+    {
+      name: 'Start begins the planned lift',
+      press: () => screen.findByRole('button', { name: 'Start' }),
+      body: { personId: 1, regularId: 2 },
+    },
+    {
+      name: 'another lift begins that one',
+      press: async () =>
+        within(await screen.findByRole('list', { name: 'Other lifts for Jo' })).findByRole(
+          'button',
+          { name: /Open Upper/ },
+        ),
+      body: { personId: 2, regularId: 4 },
+    },
+    {
+      name: 'Blank lift begins an empty one',
+      press: async () =>
+        within(await screen.findByRole('list', { name: 'Other lifts for Jo' })).findByRole(
+          'button',
+          { name: /Open Blank lift/ },
+        ),
+      body: { personId: 2, title: 'Lift' },
+    },
+  ])('$name', async ({ press, body }) => {
+    const { started } = draw([]);
+    await userEvent.click(await press());
+    await waitFor(() => {
+      expect(started).toEqual([body]);
+    });
   });
 
   it('asks before throwing a lift away', async () => {
