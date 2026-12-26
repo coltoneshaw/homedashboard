@@ -270,6 +270,8 @@ func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc 
 		return store.SettingsParams{
 			Timezone: cur.Timezone, ResetWeekday: cur.ResetWeekday, DinnerTime: cur.DinnerTime, IdleSeconds: cur.IdleSeconds,
 			Latitude: cur.Latitude, Longitude: cur.Longitude, HouseholdName: cur.HouseholdName, OnboardingStep: store.OnboardingDone,
+			// SettingsChange writes what it is given: zero here would be off.
+			PhoneQuiet: cur.PhoneQuiet,
 		}, nil
 	})
 	if err != nil {

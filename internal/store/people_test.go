@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -271,5 +272,42 @@ func TestWorkerState(t *testing.T) {
 
 	if err := db.WorkerStateSet(ctx, "bad", at, func() {}); err == nil {
 		t.Fatal("data that cannot be JSON should be refused")
+	}
+}
+
+// SettingsUpdate never touches the phones' quiet hours. SettingsChange writes
+// what it is given, so params built without them are an explicit off.
+func TestSettingsWritesAndQuietHours(t *testing.T) {
+	t.Parallel()
+	params := store.SettingsParams{Timezone: "UTC", ResetWeekday: 1, IdleSeconds: 90, OnboardingStep: store.OnboardingDone}
+	for _, tc := range []struct {
+		name  string
+		write func(ctx context.Context, db *store.DB) (store.Settings, error)
+		on    bool
+	}{
+		{"an update leaves them", func(ctx context.Context, db *store.DB) (store.Settings, error) {
+			return db.SettingsUpdate(ctx, params)
+		}, true},
+		{"a change that carries them", func(ctx context.Context, db *store.DB) (store.Settings, error) {
+			return db.SettingsChange(ctx, func(cur store.Settings) (store.SettingsParams, error) {
+				p := params
+				p.PhoneQuiet = cur.PhoneQuiet
+				return p, nil
+			})
+		}, true},
+		{"a change without them", func(ctx context.Context, db *store.DB) (store.Settings, error) {
+			return db.SettingsChange(ctx, func(store.Settings) (store.SettingsParams, error) { return params, nil })
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := tc.write(t.Context(), storetest.Open(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if on := got.PhoneQuiet.From != nil && got.PhoneQuiet.To != nil; on != tc.on {
+				t.Errorf("quiet hours on %v, want %v", on, tc.on)
+			}
+		})
 	}
 }

@@ -57,7 +57,9 @@ type SettingsParams struct {
 	// OnboardingStep is the step to store; SettingsChange only. SettingsUpdate
 	// leaves the step as it is.
 	OnboardingStep string
-	// PhoneQuiet is both times or neither; SettingsChange only, too.
+	// PhoneQuiet is both times or neither; SettingsChange only, too. It writes
+	// what it is given, so the zero value turns quiet hours off: carry the
+	// current one to keep them.
 	PhoneQuiet PushQuiet
 }
 
