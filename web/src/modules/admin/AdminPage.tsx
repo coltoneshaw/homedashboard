@@ -12,6 +12,7 @@ import { LogsAdmin } from './LogsAdmin';
 import { ModulesAdmin } from './ModulesAdmin';
 import { NoticesAdmin } from './NoticesAdmin';
 import { PhonesAdmin } from './PhonesAdmin';
+import { PlusAdmin } from './PlusAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
 import { ScreensAdmin } from './ScreensAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
@@ -41,6 +42,12 @@ const first: readonly AdminSection[] = [
 What belongs to the dashboard itself and to no module, after the modules' own.
 */
 const last: readonly AdminSection[] = [
+  {
+    path: 'plus',
+    label: 'Plus button',
+    about: 'What Add in the dock offers, and in what order.',
+    Component: PlusAdmin,
+  },
   {
     path: 'modules',
     label: 'Modules',

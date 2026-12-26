@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { moduleList, personList, session } from '@/test/wireFixtures';
-import type { Session } from '@/lib/wire';
+import type { PlusAction, Session } from '@/lib/wire';
 import { App } from './App';
 
 const everyone = ['To-do', 'Grocery item', 'Event', 'Dinner', 'Chore', 'Movie', 'Goal'];
@@ -23,7 +23,13 @@ const mealsOff = {
 
 describe("the dock's Add list", () => {
   // Workout is registered but starts off, so no reader sees it here.
-  it.each<{ reader: string; who: Session; off?: (typeof mealsOff)[]; sees: string[] }>([
+  it.each<{
+    reader: string;
+    who: Session;
+    off?: (typeof mealsOff)[];
+    plus?: PlusAction[];
+    sees: string[];
+  }>([
     { reader: 'a parent', who: parent, sees: everyone },
     { reader: 'a kid', who: kid, sees: ['To-do', 'Grocery item', 'Movie'] },
     { reader: 'the wall with nobody here', who: session(), sees: everyone },
@@ -33,12 +39,23 @@ describe("the dock's Add list", () => {
       off: [mealsOff],
       sees: ['To-do', 'Event', 'Chore', 'Movie', 'Goal'],
     },
-  ])('offers $reader what they may add', async ({ who, off = [], sees }) => {
+    {
+      reader: "a parent, in the household's order",
+      who: parent,
+      plus: [
+        { id: 'movies.film', on: true },
+        { id: 'me.todo', on: false },
+        { id: 'fitness.workout', on: true },
+      ],
+      sees: ['Movie', 'Workout', 'Grocery item', 'Event', 'Dinner', 'Chore', 'Goal'],
+    },
+  ])('offers $reader what they may add', async ({ who, off = [], plus = [], sees }) => {
     stubApi({
       'GET /session': () => who,
       'GET /people': () => personList(),
       'GET /modules': () => moduleList({ modules: off }),
       'GET /notices': () => ({ notices: [] }),
+      'GET /plus': () => ({ actions: plus }),
     });
     renderUi(<App />, { route: '/today' });
     await userEvent.click(await screen.findByRole('button', { name: 'Add new' }));
