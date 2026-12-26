@@ -32,6 +32,10 @@ type GoalEntry struct {
 	// IsVoided is true for an entry that was removed. It is listed, and not
 	// counted.
 	IsVoided bool `json:"isVoided"`
+	// CanVoid is true when the reader may take this entry back: the void
+	// route would take it. False for one already voided, one another
+	// screen keeps, and one the reader could not log.
+	CanVoid bool `json:"canVoid"`
 	// VoidedByID is who took it back; left out unless the entry is voided
 	// and a person did it (an older entry, a token or the wall has none).
 	VoidedByID *int64 `json:"voidedById,omitempty"`

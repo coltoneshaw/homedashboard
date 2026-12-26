@@ -1785,6 +1785,7 @@ export function goalEntry(overrides: Partial<GoalEntry> = {}): GoalEntry {
     detail: {},
     origin: 'hand',
     isVoided: false,
+    canVoid: true,
     enteredAt: '2026-12-13T07:10:00Z',
     ...overrides,
   };
