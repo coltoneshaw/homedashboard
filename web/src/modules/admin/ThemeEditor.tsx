@@ -118,11 +118,21 @@ function Row({
   );
 }
 
+/**
+A ready theme the editor can start from, with its dates in words.
+*/
+export interface ReadyTheme {
+  preset: WallPreset;
+  runs: string;
+}
+
 interface ThemeEditorProperties {
   from: WallPreset;
+  // The ready themes to start from; none leaves the row out.
+  ready?: readonly ReadyTheme[];
   name: string;
   isNew: boolean;
-  onSave: (name: string, look: ThemeLook) => Promise<unknown>;
+  onSave: (name: string, look: ThemeLook, startedFrom: string) => Promise<unknown>;
   error: string | undefined;
   onClose: () => void;
 }
@@ -134,8 +144,17 @@ this app, opened with the draft as `?trial=` in its own address. The draft
 never goes to the server and is saved only by Save; the address is read by
 nothing but the iframe's own screen, so no other screen can be changed by it.
 */
-export function ThemeEditor({ from, name, isNew, onSave, error, onClose }: ThemeEditorProperties) {
-  const [draft, setDraft] = useState(() => draftOf(from, name));
+export function ThemeEditor({
+  from: first,
+  ready = [],
+  name,
+  isNew,
+  onSave,
+  error,
+  onClose,
+}: ThemeEditorProperties) {
+  const [from, setFrom] = useState(first);
+  const [draft, setDraft] = useState(() => draftOf(first, name));
   const [custom, setCustom] = useState('');
   const [page, setPage] = useState('Today');
   const [scheme, setScheme] = useState<'light' | 'dark'>('light');
@@ -184,6 +203,56 @@ export function ThemeEditor({ from, name, isNew, onSave, error, onClose }: Theme
       <Grid.Col span={{ base: 12, md: 4 }} order={{ base: 2, md: 1 }}>
         <Stack className="te-left" gap="sm">
           <Title order={3}>{isNew ? `Copy ${from.name}` : `Edit ${name}`}</Title>
+          {isNew && ready.length > 0 ? (
+            <div role="radiogroup" aria-label="Start from a ready theme">
+              <Text size="sm">Start from a ready theme</Text>
+              <Group gap="xs" mt="xs">
+                {ready.map(({ preset, runs }) => (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={preset.key === from.key}
+                    aria-label={`${preset.name}, ${runs}`}
+                    onClick={() => {
+                      setFrom(preset);
+                      setCustom('');
+                      setDraft((d) => ({ ...draftOf(preset, d.name), name: d.name }));
+                    }}
+                    style={{
+                      cursor: 'pointer',
+                      padding: 6,
+                      borderRadius: 8,
+                      textAlign: 'left',
+                      background: 'transparent',
+                      color: 'inherit',
+                      borderStyle: 'solid',
+                      borderWidth: preset.key === from.key ? 3 : 1,
+                      borderColor:
+                        preset.key === from.key
+                          ? 'var(--mantine-color-text)'
+                          : 'var(--mantine-color-default-border)',
+                    }}
+                  >
+                    <Group gap="xs" wrap="nowrap">
+                      {[preset.ground, preset.primary[9], preset.accent[5], preset.banner?.fill[6]]
+                        .filter((color): color is string => color !== undefined)
+                        .map((color) => (
+                          <span
+                            key={color}
+                            style={{ width: 14, height: 14, borderRadius: 7, background: color }}
+                          />
+                        ))}
+                    </Group>
+                    <Text size="xs">{preset.name}</Text>
+                    <Text size="xs" tone="quiet">
+                      {runs}
+                    </Text>
+                  </button>
+                ))}
+              </Group>
+            </div>
+          ) : null}
           <TextInput
             label="Name"
             value={draft.name}
@@ -294,7 +363,7 @@ export function ThemeEditor({ from, name, isNew, onSave, error, onClose }: Theme
               disabled={busy || draft.name.trim() === ''}
               onClick={() => {
                 setBusy(true);
-                void onSave(draft.name.trim(), look)
+                void onSave(draft.name.trim(), look, from.key)
                   .catch(() => undefined)
                   .finally(() => {
                     setBusy(false);

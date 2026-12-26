@@ -290,6 +290,25 @@ describe('ThemesAdmin', () => {
       });
     });
 
+    it('starts a copy from another ready theme, shown with its colors and dates', async () => {
+      const sent = customServer();
+      renderUi(<ThemesAdmin />, { surface: 'admin' });
+      const dialog = await openCopy();
+      const group = dialog.getByRole('radiogroup', { name: 'Start from a ready theme' });
+      expect(
+        within(group).getByRole('radio', { name: /^Christmas, Only when picked/ }),
+      ).toBeChecked();
+      const everyday = within(group).getByRole('radio', { name: /^Everyday/ });
+      await userEvent.click(everyday);
+      expect(everyday).toBeChecked();
+      expect(dialog.getByLabelText(/Name/)).toHaveValue('Christmas copy');
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(sent.copy?.copiedFrom).toBe('everyday');
+      });
+      expect(sent.copy?.look.ground).toBe(presets[0]?.ground);
+    });
+
     it('warns when a typed color cannot be read, and not before', async () => {
       customServer();
       renderUi(<ThemesAdmin />, { surface: 'admin' });
