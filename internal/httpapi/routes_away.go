@@ -24,7 +24,7 @@ func (s *Server) registerAway(api huma.API) {
 			"parent already signed in on the screen is not enough. A change signs everyone out on every wall. Asking "+
 			"for what already holds changes neither `since` nor `by`, and signs out only the wall that asked. Read "+
 			"`GET /session` after it: the PIN it took leaves nobody signed in on a wall."),
-		kit.Tells(awayEvent, "session")),
+		kit.Tells("away.changed", "session")),
 		s.putAway)
 }
 
