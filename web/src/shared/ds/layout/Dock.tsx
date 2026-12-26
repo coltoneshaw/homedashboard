@@ -134,6 +134,11 @@ interface DockProperties {
   Who is here. Left out, nobody, and a face does nothing.
   */
   here?: DockHere;
+  /**
+  What the person signed in can set for this screen (phone notices), drawn
+  under More after the voice group. Left out, nothing.
+  */
+  personControls?: ReactNode;
 }
 
 /**
@@ -212,6 +217,7 @@ export function Dock({
   onAdd,
   faces = meDefault,
   here,
+  personControls,
 }: DockProperties) {
   const navigate = useNavigate();
   const items = given.filter((item) => item.isMore !== true);
@@ -518,6 +524,12 @@ export function Dock({
             Read to me
           </Button>
         ) : null}
+      </Stack>,
+    );
+  if (personControls !== undefined)
+    menu.push(
+      <Stack gap="xs" key="person">
+        {personControls}
       </Stack>,
     );
 

@@ -25,6 +25,9 @@ import { useNumbersHidden } from './useNumbersHidden';
 import { SheetHost } from './SheetHost';
 import { TryBar } from './TryBar';
 import { useWallPreset } from './useThemes';
+import { PhoneNotices } from './PhoneNotices';
+import { useClearShownNotices, usePush } from './usePush';
+import { useSession } from './useSession';
 
 type Counts = Readonly<Record<number, number>>;
 type Asking = Module & { useAttention: NonNullable<Module['useAttention']> };
@@ -100,6 +103,10 @@ export function Screen({ children, people, ...frame }: Frame) {
   const preset = useWallPreset();
   const numbers = useNumbersHidden();
   const here = useHere();
+  // Phone notices are a person's, on a phone or computer they signed in on: never a wall's.
+  const isBrowser = useSession().data?.deviceKind === 'browser';
+  const { state: phone, ...phoneControls } = usePush(isBrowser && here.person !== undefined);
+  useClearShownNotices();
   const warm = useWarm();
   const asking = modules.filter((module): module is Asking => module.useAttention !== undefined);
 
@@ -168,6 +175,9 @@ export function Screen({ children, people, ...frame }: Frame) {
             onAdd: () => {
               open(add);
             },
+          })}
+          {...(phone !== 'none' && {
+            personControls: <PhoneNotices state={phone} {...phoneControls} />,
           })}
           {...frame}
         >

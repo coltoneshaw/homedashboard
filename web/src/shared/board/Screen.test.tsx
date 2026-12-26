@@ -347,6 +347,7 @@ A page that can (or cannot) open a microphone.
 function hasMicrophone(canOpen: boolean) {
   vi.stubGlobal('isSecureContext', canOpen);
   vi.stubGlobal('navigator', {
+    userAgent: navigator.userAgent,
     mediaDevices: canOpen ? { getUserMedia: () => Promise.resolve() } : undefined,
   });
 }
