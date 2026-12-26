@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/webpush"
 )
 
 // minProxySecret is the shortest AUTH_SSO_PROXY_SECRET accepted. The secret
@@ -212,6 +213,11 @@ func FromEnv() (Config, error) {
 	cfg.SealKey = os.Getenv(outside.SealKeyEnv)
 	if _, err := outside.NewRuntime("", cfg.SealKey); err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
+	}
+	if key, isSet := cfg.Secrets.Get(webpush.IntegrationKey, webpush.SecretVAPIDKey); isSet {
+		if _, err := webpush.ParseKey(key.Reveal()); err != nil {
+			return Config{}, fmt.Errorf("config: %w", err)
+		}
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, ErrNoDatabaseURL

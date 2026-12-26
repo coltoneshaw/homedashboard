@@ -148,7 +148,9 @@ func (s *Server) toWireIntegration(
 		out.HoldsLabel, out.CanOpenHolds = i.Holds.Label, i.Holds.Open != nil
 	}
 	out.IsShared = i.OAuth != nil && i.OAuth.Shared
-	if len(i.Secrets) > 0 {
+	// A secret only the environment may hold is not one a form can offer: it
+	// says so itself, and an integration with no other has nothing to type.
+	if slices.ContainsFunc(i.Secrets, func(secret home.Secret) bool { return !secret.EnvOnly }) {
 		out.CanTypeSecrets = s.home.Outside.CanSeal()
 		if !out.CanTypeSecrets {
 			out.CannotTypeSecretsBecause = kit.CannotTypeNoSealKey
@@ -949,6 +951,8 @@ func secretRefusal(err error) error {
 	switch {
 	case errors.Is(err, kit.ErrSecretInEnvironment):
 		return kit.Refuse("It is set in the environment, which wins. Change it there.")
+	case errors.Is(err, kit.ErrSecretEnvironmentOnly):
+		return kit.Refuse("It can only be set in the environment. Set it there.")
 	case errors.Is(err, kit.ErrSecretSize):
 		return kit.Invalid("A key is 1 to 4096 characters.")
 	case errors.Is(err, kit.ErrSecretInvalid):

@@ -7808,7 +7808,8 @@
           "cannotTypeBecause": {
             "enum": [
               "environment",
-              "no_seal_key"
+              "no_seal_key",
+              "environment_only"
             ],
             "type": "string"
           },

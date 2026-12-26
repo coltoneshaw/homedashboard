@@ -101,11 +101,11 @@ type Integration struct {
 	// each parent connects for themselves. Left out for any other.
 	OAuth *IntegrationOAuth `json:"oauth,omitempty"`
 	// CanTypeSecrets is whether a parent may type its keys here at all: it
-	// declares some and the server can seal them. Each key's own canType says
+	// declares one that may be typed and the server can seal it. Each key's own canType says
 	// whether that one may be typed now (the environment may hold it).
 	CanTypeSecrets bool `json:"canTypeSecrets"`
-	// CannotTypeSecretsBecause says why not when it declares keys and the
-	// server has no seal key.
+	// CannotTypeSecretsBecause says why not when it declares keys that may be typed
+	// and the server has no seal key.
 	CannotTypeSecretsBecause string `json:"cannotTypeSecretsBecause,omitempty" enum:"no_seal_key" tstype:"'no_seal_key'"`
 	// SecretsCleared names the keys typed in Admin that a change of its
 	// address just forgot, so a parent can be asked to type them again. Only
@@ -177,8 +177,9 @@ type IntegrationSecret struct {
 	// CanType is whether a parent may type it here now.
 	CanType bool `json:"canType"`
 	// CannotTypeBecause says why not, only when CanType is false: the
-	// environment holds it, or the server has no seal key.
-	CannotTypeBecause string `json:"cannotTypeBecause,omitempty" enum:"environment,no_seal_key" tstype:"'environment' | 'no_seal_key'"`
+	// environment holds it, the server has no seal key, or it may be set
+	// nowhere but the environment.
+	CannotTypeBecause string `json:"cannotTypeBecause,omitempty" enum:"environment,no_seal_key,environment_only" tstype:"'environment' | 'no_seal_key' | 'environment_only'"`
 	// Failure is set when a typed one no longer opens (the seal key
 	// changed): it has to be typed again.
 	Failure string `json:"failure,omitempty"`

@@ -3,7 +3,10 @@ package outside
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hkdf"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -29,6 +32,9 @@ var ErrSealKey = errors.New("outside: " + SealKeyEnv + " must be 32 bytes in bas
 type Runtime struct {
 	client *Client
 	seal   cipher.AEAD
+	// digest is what the keys of Digest are made from: worked out of the seal
+	// key, which is not kept. It is nil without one.
+	digest []byte
 	// browser holds the addresses a browser is sent to where they differ
 	// from the ones the app calls (RerouteBrowser). It has no lock: it is
 	// written only while the app is assembled, before anything serves, and
@@ -87,6 +93,9 @@ func NewRuntime(version, sealKey string, opts ...Option) (*Runtime, error) {
 		return nil, ErrSealKey
 	}
 	if r.seal, err = cipher.NewGCM(block); err != nil {
+		return nil, ErrSealKey
+	}
+	if r.digest, err = hkdf.Extract(sha256.New, raw, []byte("homedashboard digest")); err != nil {
 		return nil, ErrSealKey
 	}
 	return r, nil
@@ -160,6 +169,23 @@ func (r *Runtime) Seal(whose string, secret Secret) (string, error) {
 		return "", fmt.Errorf("outside: seal: %w", err)
 	}
 	return base64.StdEncoding.EncodeToString(r.seal.Seal(nonce, nonce, []byte(secret.Reveal()), []byte(whose))), nil
+}
+
+// Digest is a keyed hash of value, 43 characters of base64url: the same value
+// gives the same digest, and nobody without the seal key can work one out or
+// check a guess. Each use has a key of its own, named by purpose, so digests
+// made for two purposes cannot be matched to each other.
+func (r *Runtime) Digest(purpose, value string) (string, error) {
+	if !r.CanSeal() {
+		return "", fmt.Errorf("outside: digest: no %s: %w", SealKeyEnv, ErrNotConfigured)
+	}
+	key, err := hkdf.Expand(sha256.New, r.digest, purpose, sha256.Size)
+	if err != nil {
+		return "", fmt.Errorf("outside: digest: %w", err)
+	}
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(value))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
 }
 
 // Open decrypts what Seal made. ErrRevoked when it does not open: the key
