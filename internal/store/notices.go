@@ -43,6 +43,17 @@ func (r NoticeReader) SeesAudience(audience string, people []int64) bool {
 // Sees says whether the reader may see a notice.
 func (r NoticeReader) Sees(n *Notice) bool { return r.SeesAudience(n.Audience, n.People) }
 
+// Holds says whether the reader's dismissal of a notice stands when its
+// source raises it again. A parent's does, and so does a person's on a notice
+// for them alone: nobody else loses anything. Anyone else (a child or a bare
+// wall on a notice for everyone) only takes it down until the next raise.
+func (r NoticeReader) Holds(n *Notice) bool {
+	if r.Parent {
+		return true
+	}
+	return r.PersonID > 0 && n.Audience == AudiencePeople && len(n.People) == 1 && n.People[0] == r.PersonID
+}
+
 // Notice is one thing the dashboard is telling the family.
 type Notice struct {
 	ID int64
@@ -248,7 +259,7 @@ func (db *DB) NoticeList(ctx context.Context, r NoticeReader) ([]Notice, error) 
 
 // NoticeClear is a person dismissing one notice: it takes it down, returns
 // it, and keeps it down when its source raises it again (NoticeRaise,
-// ErrDismissed). ErrNotFound when it is not up, and for a reader who may not
+// ErrDismissed) if the reader's dismissal holds (NoticeReader.Holds). ErrNotFound when it is not up, and for a reader who may not
 // see it: they get the answer an unknown id gets.
 func (db *DB) NoticeClear(ctx context.Context, id int64, r NoticeReader) (Notice, error) {
 	var out Notice
@@ -261,7 +272,10 @@ func (db *DB) NoticeClear(ctx context.Context, id int64, r NoticeReader) (Notice
 			return ErrNotFound
 		}
 		out = up[0]
-		return ExecOne(ctx, tx, "clear notice", `UPDATE notices SET cleared_at = $2, dismissed_at = $2 WHERE id = $1 AND cleared_at IS NULL`, id, db.Now())
+		if !r.Holds(&out) {
+			return ExecOne(ctx, tx, "clear notice", `UPDATE notices SET cleared_at = $2 WHERE id = $1 AND cleared_at IS NULL`, id, db.Now())
+		}
+		return ExecOne(ctx, tx, "dismiss notice", `UPDATE notices SET cleared_at = $2, dismissed_at = $2 WHERE id = $1 AND cleared_at IS NULL`, id, db.Now())
 	})
 	return out, err
 }
@@ -277,8 +291,9 @@ func (db *DB) NoticeClearSubject(ctx context.Context, noticeType, subject string
 }
 
 // NoticeDismissSubject is a person dismissing whatever is up for a type and
-// subject that they may see: it is taken down and stays down when its source
-// raises it again, as NoticeClear. It returns what it took down.
+// subject that they may see: it is taken down, and stays down when its source
+// raises it again where the reader's dismissal holds, as NoticeClear. It
+// returns what it took down.
 func (db *DB) NoticeDismissSubject(ctx context.Context, noticeType, subject string, r NoticeReader) ([]Notice, error) {
 	return db.noticeTakeDown(ctx, noticeType, subject, r, true)
 }
@@ -294,8 +309,13 @@ func (db *DB) noticeTakeDown(ctx context.Context, noticeType, subject string, r 
 		up = slices.DeleteFunc(up, func(n Notice) bool { return !r.Sees(&n) })
 		out = up
 		if dismiss {
-			return Exec(ctx, tx, "dismiss notices",
-				`UPDATE notices SET cleared_at = $2, dismissed_at = $2 WHERE id = ANY($1::bigint[])`, noticeIDs(up), now)
+			held := slices.DeleteFunc(slices.Clone(up), func(n Notice) bool { return !r.Holds(&n) })
+			if err := Exec(ctx, tx, "dismiss notices",
+				`UPDATE notices SET cleared_at = $2 WHERE id = ANY($1::bigint[])`, noticeIDs(up), now); err != nil {
+				return err
+			}
+			return Exec(ctx, tx, "hold dismissals",
+				`UPDATE notices SET dismissed_at = $2 WHERE id = ANY($1::bigint[])`, noticeIDs(held), now)
 		}
 		if err := Exec(ctx, tx, "clear notices",
 			`UPDATE notices SET cleared_at = $2 WHERE id = ANY($1::bigint[])`, noticeIDs(up), now); err != nil {
