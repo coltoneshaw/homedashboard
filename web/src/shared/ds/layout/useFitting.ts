@@ -184,7 +184,7 @@ export function useFitting<Element extends HTMLElement>(
   // wrapping) without the box changing measures everything again.
   useLayoutEffect(() => {
     const box = reference.current;
-    if (!box || !isChecked) return undefined;
+    if (!box || !isChecked || typeof ResizeObserver === 'undefined') return undefined;
     const rows = [...box.children].filter((element) => element instanceof HTMLElement);
     const heights = () => rows.map((element) => element.offsetHeight).join(',');
     const settled = heights();
