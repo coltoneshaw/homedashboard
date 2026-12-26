@@ -60,6 +60,7 @@ export { ViewSwitcher } from './nav/ViewSwitcher';
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';
 export { holdArranging } from './layout/arranging';
+export { flushMeasures } from './layout/measureQueue';
 export type { DayStripTone } from './layout/DayStrip';
 export { ThemePreview } from './layout/ThemePreview';
 export { Tile } from './layout/Tile';
