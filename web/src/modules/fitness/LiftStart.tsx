@@ -156,7 +156,7 @@ function PersonStart({ person, regulars, onStarted }: PersonStartProperties) {
             }}
           />
         )}
-        <RowList label={`Other lifts for ${person.name}`} isRuled>
+        <RowList label={`Other workouts for ${person.name}`} isRuled>
           {others.map((regular) =>
             regular.kind === 'run' ? (
               <ListRow

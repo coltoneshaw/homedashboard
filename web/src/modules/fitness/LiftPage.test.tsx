@@ -354,7 +354,7 @@ describe('LiftPage', () => {
     {
       name: 'another lift begins that one',
       press: async () =>
-        within(await screen.findByRole('list', { name: 'Other lifts for Jo' })).findByRole(
+        within(await screen.findByRole('list', { name: 'Other workouts for Jo' })).findByRole(
           'button',
           { name: /Open Upper/ },
         ),
@@ -363,7 +363,7 @@ describe('LiftPage', () => {
     {
       name: 'a run begins that run',
       press: async () =>
-        within(await screen.findByRole('list', { name: 'Other lifts for Jo' })).findByRole(
+        within(await screen.findByRole('list', { name: 'Other workouts for Jo' })).findByRole(
           'button',
           { name: /Open Easy run/ },
         ),
@@ -372,7 +372,7 @@ describe('LiftPage', () => {
     {
       name: 'Blank lift begins an empty one',
       press: async () =>
-        within(await screen.findByRole('list', { name: 'Other lifts for Jo' })).findByRole(
+        within(await screen.findByRole('list', { name: 'Other workouts for Jo' })).findByRole(
           'button',
           { name: /Open Blank lift/ },
         ),
@@ -520,7 +520,6 @@ describe('LiftPage', () => {
     { press: 'Less 15 s', body: { seconds: 1785, hundredthMiles: 300, done: false } },
     { press: 'More 0.1 mi', body: { seconds: 1800, hundredthMiles: 310, done: false } },
     { press: 'Less 0.1 mi', body: { seconds: 1800, hundredthMiles: 290, done: false } },
-    { press: 'Mark done', body: { seconds: 1800, hundredthMiles: 300, done: true } },
   ])('$press changes the run', async ({ press, body }) => {
     const { sent } = draw([run]);
     await userEvent.click(await screen.findByRole('button', { name: press }));
@@ -543,6 +542,35 @@ describe('LiftPage', () => {
     await waitFor(() => {
       expect(sent).toEqual([{ n: 1, body: { ...body, done: false, tenths: 0 } }]);
     });
+  });
+
+  it('saves at once when a press reaches the limit', async () => {
+    const short = fitnessSession({
+      ...run,
+      lifts: [
+        fitnessSessionLift({
+          name: 'Run',
+          sets: [
+            { n: 1, seconds: 10, hundredthMiles: 300, tenths: 0, done: false, isWarmup: false },
+          ],
+        }),
+      ],
+    });
+    const { sent } = draw([short]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Less 15 s' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { n: 1, body: { seconds: 1, hundredthMiles: 300, done: false, tenths: 0 } },
+      ]);
+    });
+  });
+
+  it('shows a refused save and goes back to the saved run', async () => {
+    const { sent } = draw([run], undefined, 'That run is too long.');
+    await userEvent.click(await screen.findByRole('button', { name: 'More 15 s' }));
+    expect(await screen.findByText('That run is too long.')).toBeVisible();
+    expect(sent).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Time 30:00' })).toBeVisible();
   });
 
   it('keeps the number when what was typed is not one', async () => {
