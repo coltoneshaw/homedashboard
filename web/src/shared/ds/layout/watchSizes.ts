@@ -25,6 +25,8 @@ paints. A tile that grew is never painted with the rows its old size had room
 for, and a board of many lists still commits once a frame, not once a list.
 */
 export function watchSizes(elements: readonly Element[], handler: Handler): () => void {
+  // No ResizeObserver (a test, an old browser): nothing to watch, nothing to stop.
+  if (typeof ResizeObserver === 'undefined') return () => undefined;
   shared.observer ??= new ResizeObserver(sized);
   const observer = shared.observer;
   for (const element of elements) {
