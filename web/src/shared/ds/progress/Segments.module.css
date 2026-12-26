@@ -11,6 +11,12 @@
   &[data-size='lg'] {
     --segments-height: var(--wall-bar-max);
   }
+
+  /* Along the foot of a tile that fills the wall: the tallest a bar may be. */
+  &[data-size='xl'] {
+    --segments-height: var(--wall-bar-max);
+    --segments-radius: var(--mantine-radius-sm);
+  }
 }
 
 .cell {
@@ -19,7 +25,7 @@
   height: var(--segments-height);
   background: var(--wall-mark-empty, var(--wall-surface));
   border: var(--wall-bar-line) solid var(--wall-border);
-  border-radius: var(--mantine-radius-xs);
+  border-radius: var(--segments-radius, var(--mantine-radius-xs));
 
   &[data-filled] {
     background: var(--segments-fill, var(--wall-mark));

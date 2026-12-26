@@ -138,6 +138,8 @@ A number a tile is linked to follows the same answer. The frontend has no "paren
 
 A budget group read before groups were kept by YNAB's id has none until the budget is next read (within the hour): until then its categories are listed straight under Budget.
 
+Which week of the chores board: `GET /chores?date=` answers a reader who is not a parent for this week and the week just closed, so the reset page works on the wall (the owner's word, 26 Dec, q853). Older weeks and weeks ahead are a parent's. What a reader is sent inside a week follows the rules above, and writes are unchanged.
+
 ## A module's settings
 
 `GET /modules/{id}/settings` is open to the wall but sends a parent the whole object and anyone else only the keys the module lists in `Module.OpenSettings` (`internal/modules`), which is none by default: a new setting is closed until it is listed. A screen that must read a setting at the wall lists its key, and a test holds each listed key to a `<name>Settings.ts` of the module. A module that is switched off lists none. A setting a parent can hide, such as Idle's album, is never listed: the module sends it itself, only to a reader who may see it.
