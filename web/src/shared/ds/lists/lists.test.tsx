@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { phoneRoleClass } from '../theme/phoneRole';
 import { ListRow } from './ListRow';
 import { RowList } from './RowList';
 import { rowsForSize } from './rowsForSize';
@@ -63,5 +64,18 @@ describe('ListRow', () => {
     for (const words of shown) expect(within(row).getByText(words)).toBeVisible();
     if (secondLine) expect(within(row).getByText(secondLine)).toHaveAttribute('title', secondLine);
     else expect(within(row).queryByText(/^by /)).toBeNull();
+  });
+
+  it.each([
+    { nameSize: undefined, role: 'itemName' as const },
+    { nameSize: 'item' as const, role: 'itemName' as const },
+    { nameSize: 'regular' as const, role: 'body' as const },
+  ])('draws the name at the $role size on a phone for $nameSize', ({ nameSize, role }) => {
+    renderUi(
+      <RowList label="Dates">
+        <ListRow name="Trip" {...(nameSize ? { nameSize } : {})} />
+      </RowList>,
+    );
+    expect(screen.getByText('Trip')).toHaveClass(phoneRoleClass(role));
   });
 });
