@@ -22,22 +22,34 @@ export function useFollowable(isWanted = true): readonly Metric[] {
 }
 
 /**
-Where a followed number stands, for a tile to draw. `unlinked` is a tile
-that follows nothing (show what was typed in); `gone` is a link whose number
-is no longer sent (its module is off, the category was closed, or the server
-does not send it to this reader); `failed` is a module that could not be
-reached while the number was not found.
+Where a followed number stands, for a tile to draw: the six standings of a
+linked tile, and `unlinked` for one that follows nothing (show what was typed
+in). `ready` is a number to draw, fine, old (`metric.standing` says since
+when) or with part of it gone; `empty` is one with nothing read yet;
+`failed` is a module that could not be reached while the number was not
+found; `unavailable` is a link whose number is not sent (its module is off,
+what it followed was removed, or the server does not send it to this reader).
+Why is a parent's to know, when the server says it: `reason`.
 */
 export type Followed =
   | { state: 'loading'; isFetching: boolean; retry: () => void }
   | { state: 'failed'; error: Error; retry: () => void }
   | { state: 'unlinked' }
-  | { state: 'gone' }
+  | { state: 'unavailable'; reason?: 'off' | 'gone' }
+  | { state: 'empty'; metric: Metric }
   | { state: 'ready'; metric: Metric };
 
 /**
+The number a followed tile is linked to, when one was sent: to name the tile
+after it while it is ready or has nothing yet.
+*/
+export function followedMetric(followed: Followed): Metric | undefined {
+  return followed.state === 'ready' || followed.state === 'empty' ? followed.metric : undefined;
+}
+
+/**
 The number a tile follows, by the id kept in its settings: what a `follow`
-field stored. Says which of loading, failed, unlinked, gone or ready it is.
+field stored. Says which of its standings it is in.
 Hand it to `WidgetTile` as `followed` and the shared states are drawn.
 */
 export function useFollowed(id: string): Followed {
@@ -53,6 +65,7 @@ export function useFollowed(id: string): Followed {
     combine: (results): Followed => {
       if (!isLinked) return { state: 'unlinked' };
       const metric = results.flatMap((result) => result.data ?? []).find((m) => m.id === id);
+      if (metric?.standing?.is === 'empty') return { state: 'empty', metric };
       if (metric) return { state: 'ready', metric };
       if (results.some((result) => result.isPending)) {
         return {
@@ -79,7 +92,7 @@ export function useFollowed(id: string): Followed {
           },
         };
       }
-      return { state: 'gone' };
+      return { state: 'unavailable' };
     },
   });
 }

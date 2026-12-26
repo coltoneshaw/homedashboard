@@ -15,7 +15,7 @@ function thing(id: string, name: string, kind: string): Metric {
     name,
     group: 'Design',
     kind,
-    reading: { percent: 40, big: '40%', small: 'of the way' },
+    reading: { percent: 40, value: 40, unit: { kind: 'percent' }, words: 'of the way' },
   };
 }
 

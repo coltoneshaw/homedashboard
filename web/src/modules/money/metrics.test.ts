@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { stubApi } from '@/test/renderUi';
 import { moneyBudget, moneyCategory } from '@/test/wireFixtures';
+import { writeNumber } from '@/shared/ds';
 import { moneyMetrics } from './metrics';
 
 /**
@@ -23,8 +24,9 @@ describe('moneyMetrics', () => {
       name: 'Summer camp',
       group: 'Money',
       kind: 'pot',
-      reading: { percent: 42, big: '42%', small: 'of the way' },
+      reading: { percent: 42, value: 42, unit: { kind: 'percent' }, words: 'of the way' },
     });
+    expect(pot && writeNumber(pot.reading)).toEqual({ big: '42%', small: 'of the way' });
   });
 
   it('reads a limit against how much of the month has gone', async () => {
@@ -43,14 +45,16 @@ describe('moneyMetrics', () => {
       kind: 'limit',
       reading: {
         percent: 52,
-        big: '52%',
-        small: 'of the limit used',
+        value: 52,
+        words: 'of the limit used',
         status: { tone: 'attention' },
       },
     });
     expect(eating).toMatchObject({
       kind: 'limit',
-      reading: { percent: 100, small: 'Limit reached', status: { tone: 'urgent' } },
+      reading: { percent: 100, words: 'Limit reached', status: { tone: 'urgent' } },
     });
+    // A limit over its cap still reads 100%, as it always has.
+    expect(eating && writeNumber(eating.reading)).toEqual({ big: '100%', small: 'Limit reached' });
   });
 });

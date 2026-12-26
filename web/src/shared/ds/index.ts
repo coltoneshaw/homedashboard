@@ -123,6 +123,8 @@ export { WeekStrip } from './calendar/WeekStrip';
 export { Barbell } from './progress/Barbell';
 export { DotLine } from './progress/DotLine';
 export { BigNumber } from './progress/BigNumber';
+export { writeNumber } from './progress/writeNumber';
+export type { NumberUnit } from './progress/writeNumber';
 export {
   flowColour,
   heatColour,

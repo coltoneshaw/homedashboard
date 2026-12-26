@@ -1,19 +1,24 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { session } from '@/test/wireFixtures';
 import { Text } from '@/shared/ds';
 import { defineModule } from './module';
 import type { Metric } from './metric';
 import { useFollowed } from './useFollowed';
+import { ageWords } from './ageWords';
 import { WidgetTile } from './WidgetTile';
+
+// The fixtures' frozen server clock.
+const NOW = Date.parse('2026-12-14T16:05:00Z');
 
 const pot: Metric = {
   id: 'pot',
   name: 'Camp pot',
   group: 'Money',
   kind: 'limit',
-  reading: { percent: 60, big: '3', small: 'of 5 jobs' },
+  reading: { percent: 60, value: 3, of: 5, unit: { kind: 'count', one: 'job', many: 'jobs' } },
 };
 
 function Tile({ id }: { id: string }) {
@@ -40,14 +45,65 @@ describe('useFollowed', () => {
     expect(await screen.findByText('Value Camp pot')).toBeVisible();
   });
 
-  it('is gone when the number is not sent', async () => {
+  it.each([
+    {
+      case: 'the number is not sent',
+      id: 'closed',
+      modules: [moduleReading(() => Promise.resolve([pot]))],
+    },
+    { case: 'no module sends numbers', id: 'pot', modules: [] },
+  ])(
+    'is not available when $case, in one sentence for anyone but a parent',
+    async ({ id, modules }) => {
+      renderUi(<Tile id={id} />, { modules });
+      expect(await screen.findByText('Not available here')).toBeVisible();
+    },
+  );
+
+  it('tells a parent what is not available, and how to pick again', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', personId: 1, role: 'parent', canAdmin: true }),
+    });
     renderUi(<Tile id="closed" />, { modules: [moduleReading(() => Promise.resolve([pot]))] });
     expect(await screen.findByText('This is no longer there')).toBeVisible();
   });
 
-  it('is gone when no module sends numbers', async () => {
-    renderUi(<Tile id="pot" />, { modules: [] });
-    expect(await screen.findByText('This is no longer there')).toBeVisible();
+  it.each([
+    {
+      case: 'nothing read yet says so, never a 0',
+      standing: { is: 'empty' } as const,
+      shows: ['Nothing yet'],
+      hides: 'Value Camp pot',
+    },
+    {
+      case: 'an old reading keeps its number and says its age',
+      standing: { is: 'stale', asOf: NOW - 2 * 3_600_000 } as const,
+      shows: ['Value Camp pot', 'Last read 2 hours ago'],
+      hides: 'Nothing yet',
+    },
+    {
+      case: 'a part gone keeps its number with a quiet note',
+      standing: { is: 'partial' } as const,
+      shows: ['Value Camp pot', 'Part of this has gone'],
+      hides: 'Nothing yet',
+    },
+  ])('$case', async ({ standing, shows, hides }) => {
+    renderUi(<Tile id="pot" />, {
+      modules: [moduleReading(() => Promise.resolve([{ ...pot, standing }]))],
+    });
+    for (const words of shows) expect(await screen.findByText(words)).toBeVisible();
+    expect(screen.queryByText(hides)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { milliseconds: 20_000, words: 'just now' },
+    { milliseconds: 60_000, words: '1 minute ago' },
+    { milliseconds: 45 * 60_000, words: '45 minutes ago' },
+    { milliseconds: 3_600_000, words: '1 hour ago' },
+    { milliseconds: 30 * 3_600_000, words: '1 day ago' },
+    { milliseconds: 72 * 3_600_000, words: '3 days ago' },
+  ])('writes an age of $milliseconds ms as "$words"', ({ milliseconds, words }) => {
+    expect(ageWords(milliseconds)).toBe(words);
   });
 
   it('has failed when the module cannot be reached, and tries again', async () => {

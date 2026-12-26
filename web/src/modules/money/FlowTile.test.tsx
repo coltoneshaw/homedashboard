@@ -271,7 +271,7 @@ describe('the flow as a metric', () => {
     const withFlow = await moneyMetrics.read();
     expect(withFlow.find((metric) => metric.id === 'money.flow')).toMatchObject({
       name: 'Money out against money in',
-      reading: { percent: 82, big: '82%' },
+      reading: { percent: 82, value: 82, unit: { kind: 'percent' } },
     });
     stubApi({ 'GET /money/budget': () => moneyBudget() });
     const without = await moneyMetrics.read();
