@@ -2416,6 +2416,12 @@ export interface GoalEntry {
    */
   isVoided: boolean;
   /**
+   * CanVoid is true when the reader may take this entry back: the void
+   * route would take it. False for one already voided, one another
+   * screen keeps, and one the reader could not log.
+   */
+  canVoid: boolean;
+  /**
    * VoidedByID is who took it back; left out unless the entry is voided
    * and a person did it (an older entry, a token or the wall has none).
    */

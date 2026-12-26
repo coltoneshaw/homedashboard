@@ -134,7 +134,9 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 	if person != nil {
 		kit.Logs(ctx, checkinLine(g.row.ID, g.row.SeriesID, g.row.Title, *person))
 	}
-	return presentEntry(made, g.row, readerOf(v), false), nil
+	out := presentEntry(made, g.row, readerOf(v), false)
+	out.CanVoid = canVoidEntry(ctx, v, g, made)
+	return out, nil
 }
 
 // entryPerson is whose an entry on a track is: the track's person; nobody on
@@ -229,34 +231,8 @@ func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (w
 	if err != nil {
 		return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
 	}
-	// The module is the truth of an entry it fed: voided here, the next read
-	// would write it again. It goes when the module no longer has it.
-	if e.Origin == originSource {
-		return wire.GoalEntry{}, kit.Refuse("Another screen keeps this entry.")
-	}
-	// A parent may void any entry, signed in as a person or not (an admin
-	// token has no person). Anyone else voids only what they could log.
-	allowed := canManage(v.who)
-	if i := slices.IndexFunc(g.tracks, func(t *scoredTrack) bool { return t.row.ID == e.TrackID }); i >= 0 && !allowed {
-		allowed = canLog(v.who, logPersonIDs(g.row, g.tracks[i].row, g.people, v.people, e.OnDate))
-	}
-	if !allowed {
-		return wire.GoalEntry{}, home.ErrForbidden
-	}
-	// A closed goal, or one that takes nothing by hand, keeps its entries as
-	// they are: nobody could log one back. A parent may still take one out.
-	if !canLogByHand(g.row, g.typ) && !canManage(v.who) {
-		return wire.GoalEntry{}, kit.Refuse("This goal takes no entries by hand now.")
-	}
-	if e.StepID != nil && !canManage(v.who) &&
-		slices.ContainsFunc(g.steps, func(st stepRow) bool { return st.ID == *e.StepID && st.IsGate }) {
-		return wire.GoalEntry{}, kit.NeedsParent()
-	}
-	shared := owners && slices.ContainsFunc(g.tracks, func(t *scoredTrack) bool { return t.row.ID == e.TrackID && t.row.PersonID == nil })
-	if e.PersonID != nil && !shared {
-		if err := kit.ActFor(ctx, *e.PersonID); err != nil {
-			return wire.GoalEntry{}, err
-		}
+	if err := mayVoid(ctx, v, g, e, owners); err != nil {
+		return wire.GoalEntry{}, err
 	}
 	if e.VoidedAt == nil {
 		by := e.RecordedByID
@@ -278,6 +254,49 @@ func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (w
 		}
 	}
 	return presentEntry(e, g.row, readerOf(v), false), nil
+}
+
+// mayVoid is whether the reader may void entry e of goal g: nil, or the
+// refusal. The void route asks it before it voids, and every entry sent
+// says what it answers (canVoidEntry), so a screen offers Undo only where
+// the route would take it. With owners set, the to-do list is un-ticking a
+// shared number (voidAs).
+func mayVoid(ctx context.Context, v *view, g *scoredGoal, e entryRow, owners bool) error {
+	// The module is the truth of an entry it fed: voided here, the next read
+	// would write it again. It goes when the module no longer has it.
+	if e.Origin == originSource {
+		return kit.Refuse("Another screen keeps this entry.")
+	}
+	// A parent may void any entry, signed in as a person or not (an admin
+	// token has no person). Anyone else voids only what they could log.
+	allowed := canManage(v.who)
+	if i := slices.IndexFunc(g.tracks, func(t *scoredTrack) bool { return t.row.ID == e.TrackID }); i >= 0 && !allowed {
+		allowed = canLog(v.who, logPersonIDs(g.row, g.tracks[i].row, g.people, v.people, e.OnDate))
+	}
+	if !allowed {
+		return home.ErrForbidden
+	}
+	// A closed goal, or one that takes nothing by hand, keeps its entries as
+	// they are: nobody could log one back. A parent may still take one out.
+	if !canLogByHand(g.row, g.typ) && !canManage(v.who) {
+		return kit.Refuse("This goal takes no entries by hand now.")
+	}
+	if e.StepID != nil && !canManage(v.who) &&
+		slices.ContainsFunc(g.steps, func(st stepRow) bool { return st.ID == *e.StepID && st.IsGate }) {
+		return kit.NeedsParent()
+	}
+	shared := owners && slices.ContainsFunc(g.tracks, func(t *scoredTrack) bool { return t.row.ID == e.TrackID && t.row.PersonID == nil })
+	if e.PersonID != nil && !shared {
+		return kit.ActFor(ctx, *e.PersonID)
+	}
+	return nil
+}
+
+// canVoidEntry is what an entry sent to this reader says in canVoid: it is
+// live and mayVoid lets the reader take it back. One already voided has
+// nothing to undo.
+func canVoidEntry(ctx context.Context, v *view, g *scoredGoal, e entryRow) bool {
+	return g != nil && e.VoidedAt == nil && mayVoid(ctx, v, g, e, false) == nil
 }
 
 // madeLine is what a new goal says in the log of a person it is for. Like a

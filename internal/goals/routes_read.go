@@ -320,13 +320,19 @@ func (s *Service) listGoalEntries(ctx context.Context, in *goalEntriesInput) (*e
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: entries of goal %d: %w", in.ID, err))
 	}
+	read, err := s.read(ctx, v, []goalRow{row})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	reader := readerOf(v)
 	reader.dupes = possibleDuplicates(entries)
 	out := wire.GoalEntryList{Entries: []wire.GoalEntry{}}
 	for i := range entries {
 		e := &entries[i]
 		if in.TrackID == 0 || e.TrackID == in.TrackID {
-			out.Entries = append(out.Entries, presentEntry(*e, row, reader, false))
+			got := presentEntry(*e, row, reader, false)
+			got.CanVoid = len(read) == 1 && canVoidEntry(ctx, v, read[0], *e)
+			out.Entries = append(out.Entries, got)
 		}
 	}
 	return &entryListOutput{Body: out}, nil
@@ -404,12 +410,30 @@ func (s *Service) entriesAcross(ctx context.Context, v *view, rows []goalRow, fr
 			shown[id] = v.seen(places[id].SeriesID, byID[id].ContainerID)
 		}
 	}
+	// What canVoid weighs (the numbers, the people, the steps) is read once
+	// for the goals shown.
+	seen := make([]goalRow, 0, len(shown))
+	for _, id := range ids {
+		if shown[id] {
+			seen = append(seen, byID[id])
+		}
+	}
+	read, err := s.read(ctx, v, seen)
+	if err != nil {
+		return out, err
+	}
+	defs := make(map[int64]*scoredGoal, len(read))
+	for _, g := range read {
+		defs[g.row.ID] = g
+	}
 	reader := readerOf(v)
 	reader.dupes = possibleDuplicates(entries)
 	for i := range entries {
 		e := &entries[i]
 		if shown[e.GoalID] {
-			out.Entries = append(out.Entries, presentEntry(*e, byID[e.GoalID], reader, true))
+			got := presentEntry(*e, byID[e.GoalID], reader, true)
+			got.CanVoid = canVoidEntry(ctx, v, defs[e.GoalID], *e)
+			out.Entries = append(out.Entries, got)
 		}
 	}
 	return out, nil

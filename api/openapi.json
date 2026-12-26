@@ -4925,6 +4925,9 @@
           "amount": {
             "type": "string"
           },
+          "canVoid": {
+            "type": "boolean"
+          },
           "detail": {},
           "enteredAt": {
             "format": "date-time",
@@ -5000,6 +5003,7 @@
           "detail",
           "origin",
           "isVoided",
+          "canVoid",
           "enteredAt"
         ],
         "type": "object"

@@ -327,3 +327,49 @@ func TestLogEntryCreditsTheRightPerson(t *testing.T) {
 		})
 	}
 }
+
+// TestEntryCanVoid holds canVoid on both entry lists to the void route's own
+// rule: each row says whether that reader may take that entry back. A fed
+// entry, which no one may void, is held in TestAFedEntryIsNotVoidedByHand.
+func TestEntryCanVoid(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	kid := func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }
+	other := func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }
+	parent := func() *apitest.Client { return w.parent(t) }
+	closed := goals.ClosedOn(march10, "reached")
+	for _, tc := range []struct {
+		name   string
+		client func() *apitest.Client
+		goal   []goals.GoalOpt
+		entry  []goals.EntryOpt
+		want   bool
+	}{
+		{"a kid's own", kid, nil, nil, true},
+		{"a parent on a kid's", parent, nil, nil, true},
+		{"a kid on another kid's", other, nil, nil, false},
+		{"a kid on a closed goal", kid, []goals.GoalOpt{closed}, nil, false},
+		{"a parent on a closed goal", parent, []goals.GoalOpt{closed}, nil, true},
+		{"one already voided", parent, nil, []goals.EntryOpt{goals.VoidedAt}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := goals.AHabit(t, w.db, append([]goals.GoalOpt{goals.ForEach(w.fi)}, tc.goal...)...)
+			e := goals.Logged(t, w.db, g.Tracks[0], march10, *goals.Whole(1), tc.entry...)
+			lists := map[string]string{
+				"one goal's":   fmt.Sprintf("/api/v1/goals/%d/entries?from=2027-03-01&to=2027-03-10", g.Goal.ID),
+				"every goal's": "/api/v1/goal-entries?from=2027-03-01&to=2027-03-10",
+			}
+			for list, path := range lists {
+				got := read[wire.GoalEntryList](t, tc.client(), path).Entries
+				i := slices.IndexFunc(got, func(x wire.GoalEntry) bool { return x.ID == e.ID })
+				if i < 0 {
+					t.Fatalf("%s list has no entry %d", list, e.ID)
+				}
+				if got[i].CanVoid != tc.want {
+					t.Errorf("%s list: canVoid = %v, want %v", list, got[i].CanVoid, tc.want)
+				}
+			}
+		})
+	}
+}

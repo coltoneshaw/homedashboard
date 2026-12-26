@@ -60,6 +60,9 @@ func TestAFedEntryIsNotVoidedByHand(t *testing.T) {
 			if len(fed) != 1 || fed[0].Origin != "source" {
 				t.Fatalf("entries = %+v, want the one fed entry", fed)
 			}
+			if fed[0].CanVoid {
+				t.Error("the fed entry says canVoid to a parent; the void route refuses it")
+			}
 
 			got := apitest.WantProblem(t, send(t, tc.client(g), http.MethodDelete, fmt.Sprintf("/api/v1/goal-entries/%d", fed[0].ID), nil), http.StatusConflict)
 			if got != "Another screen keeps this entry." {

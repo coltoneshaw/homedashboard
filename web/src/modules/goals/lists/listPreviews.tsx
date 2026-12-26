@@ -108,6 +108,7 @@ function entry(
     detail: {},
     origin: 'hand',
     isVoided: false,
+    canVoid: false,
     enteredAt: `${day}T${String(hour).padStart(2, '0')}:10:00Z`,
     goalId,
     goalTitle: goals.find((goal) => goal.id === goalId)?.title ?? '',
