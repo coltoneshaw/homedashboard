@@ -24,6 +24,13 @@ describe('groceriesAddress', () => {
     ['http://dashboard.test/', 'http://dashboard.test/meals#groceries'],
     ['', ''],
     ['  ', ''],
+    ['http://localhost', ''],
+    ['http://localhost:8400', ''],
+    ['http://127.0.0.1:8400', ''],
+    ['http://[::1]:8400', ''],
+    ['http://192.168.1.20:8080', 'http://192.168.1.20:8080/meals#groceries'],
+    ['https://home.example.com', 'https://home.example.com/meals#groceries'],
+    ['not an address', ''],
   ])('%j gives %j', (given, want) => {
     expect(groceriesAddress(given)).toBe(want);
   });
