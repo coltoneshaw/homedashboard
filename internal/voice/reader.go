@@ -103,7 +103,7 @@ func (s *Service) readIntegration() home.Integration {
 		StandIn: &ReadStandIn,
 		InHouse: true,
 		Check:   s.ping,
-		Sync:    &home.Sync{Every: pingEvery, Run: s.pingSync},
+		Sync:    &home.Sync{Every: pingEvery, RetryAfter: pingRetry, Run: s.pingSync},
 	}
 }
 

@@ -165,6 +165,11 @@ type Sync struct {
 	// WatchedEvery is how long between runs while someone is looking at
 	// what it brings (kit.Watching). Zero means the same as Every.
 	WatchedEvery time.Duration
+	// RetryAfter is how soon after a failed run it is tried again. The
+	// wait doubles with each failure in a row, up to the usual pace, which
+	// a run that answers goes straight back to. Zero means a failure waits
+	// like any other run.
+	RetryAfter time.Duration
 	// Run pulls from the system into the module's own tables and says how
 	// much it read and how much of that was new. It is safe to call again.
 	Run func(ctx context.Context, conn *outside.Conn) (SyncReport, error)
