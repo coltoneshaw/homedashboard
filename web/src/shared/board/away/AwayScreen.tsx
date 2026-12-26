@@ -56,11 +56,10 @@ The urgent notices while away: the server sends only those, and only their title
 function UrgentBand() {
   const notices = useNoticeList().data?.notices ?? [];
   const clear = useClearNotice();
-  const urgent = notices.filter((notice) => notice.level === 'urgent');
-  if (urgent.length === 0) return null;
+  if (notices.length === 0) return null;
   return (
     <div className={pick(classes, 'over')}>
-      {urgent.map((notice) => (
+      {notices.map((notice) => (
         <Panel
           key={notice.id}
           className={pick(classes, 'alert')}

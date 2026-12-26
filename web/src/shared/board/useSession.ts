@@ -74,7 +74,7 @@ leaves the house shut for long.
 */
 const ASK_WHILE_AWAY = 30_000;
 
-function askAgainIn(session: Session | undefined) {
+export function askAgainIn(session: Session | undefined) {
   if (isPinAtScreen(session)) return ASK_WHILE_PIN;
   return session?.away ? ASK_WHILE_AWAY : false;
 }

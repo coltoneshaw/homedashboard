@@ -20,7 +20,7 @@ export function AwayButton() {
       <IconButton
         kind="soft"
         size="md"
-        label={isAway ? 'Away is on. Turn it off' : 'Away'}
+        label={isAway ? 'Turn off away' : 'Away'}
         icon={IconPlane}
         isActive={isAway}
         disabled={awayChange.isPending}

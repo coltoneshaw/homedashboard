@@ -30,7 +30,7 @@ function AwaySwitch({ state }: { state: Away }) {
       <Group justify="space-between" wrap="nowrap">
         <Stack gap={0}>
           <Text kind="label">Away</Text>
-          <Text tone="quiet">{state.away ? said || 'On' : 'Every wall shows only the clock'}</Text>
+          <Text tone="quiet">{state.away ? said || 'On' : 'Off'}</Text>
         </Stack>
         <Switch
           aria-label="Away"

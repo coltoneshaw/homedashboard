@@ -26,9 +26,9 @@ function urgent(id: number, title: string): Notice {
   };
 }
 
-async function tapParentPin() {
+async function tapPin(pin: string) {
   const pad = await screen.findByRole('dialog');
-  for (const digit of '1234') {
+  for (const digit of pin) {
     await userEvent.click(within(pad).getByRole('button', { name: digit }));
   }
   await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
@@ -93,7 +93,7 @@ describe('AwayScreen', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Got it: Water leak in the basement' }),
     );
-    await tapParentPin();
+    await tapPin('1234');
     await expect.poll(() => sent).toEqual([null, '1234']);
     await waitFor(() => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -130,8 +130,25 @@ describe('AwayScreen', () => {
     // The clock is the page here, so the pad is drawn above it.
     const clock = screen.getByRole('region', { name: 'Idle wall' });
     expect(Number(getComputedStyle(clock).zIndex)).toBe(0);
-    await tapParentPin();
+    await tapPin('1234');
     await expect.poll(() => sent).toEqual([null, '1234']);
+  });
+
+  it("refuses a kid's PIN with the server's sentence and stays away", async () => {
+    stubApi({
+      'GET /session': () => awayWall,
+      'GET /notices': () => ({ notices: [] }),
+      // Only a kid's PIN is typed here, so any PIN is refused.
+      'PUT /away': ({ headers }) =>
+        headers.has('X-Parent-Pin')
+          ? refuse(403, "That is not a parent's PIN.")
+          : refuse(403, 'This needs a parent.', { type: 'parent_needed' }),
+    });
+    renderUi(<AwayScreen />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open the wall' }));
+    await tapPin('2580');
+    expect(await screen.findByText("That is not a parent's PIN.")).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Idle wall' })).toBeVisible();
   });
 });
 
