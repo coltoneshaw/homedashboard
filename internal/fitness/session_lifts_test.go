@@ -133,3 +133,96 @@ func TestExercises(t *testing.T) {
 	kid := env.AsPerson(t, env.Person(t, "Fi").ID)
 	apitest.WantStatus(t, apitest.Do(t, kid, http.MethodGet, base+"/exercises?personId="+itoa(alex), nil), http.StatusNotFound)
 }
+
+func threeLifts(person int64) wire.FitnessSessionInput {
+	return sessionOf(person,
+		wire.FitnessLift{Name: "A", Sets: sets(2, 5, 1000)},
+		wire.FitnessLift{Name: "B", Sets: sets(1, 5, 1000)},
+		wire.FitnessLift{Name: "C", Sets: sets(3, 5, 1000)})
+}
+
+// Removing or moving an exercise renumbers the places and the sets from 1, in
+// the new order.
+func TestRemoveAndMoveAnExercise(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		method string
+		path   string
+		body   any
+		want   []string
+	}{
+		{"remove first", http.MethodDelete, "/1", nil, []string{"B", "C"}},
+		{"remove middle", http.MethodDelete, "/2", nil, []string{"A", "C"}},
+		{"remove last", http.MethodDelete, "/3", nil, []string{"A", "B"}},
+		{"move first to last", http.MethodPost, "/1/move", wire.FitnessSessionLiftMove{To: 3}, []string{"B", "C", "A"}},
+		{"move last to first", http.MethodPost, "/3/move", wire.FitnessSessionLiftMove{To: 1}, []string{"C", "A", "B"}},
+		{"move down one", http.MethodPost, "/1/move", wire.FitnessSessionLiftMove{To: 2}, []string{"B", "A", "C"}},
+		{"stay", http.MethodPost, "/2/move", wire.FitnessSessionLiftMove{To: 2}, []string{"A", "B", "C"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env, parent, alex := withSquat(t)
+			s := start(t, parent, threeLifts(alex))
+			count := map[string]int{"A": 2, "B": 1, "C": 3}
+			events := env.Published(t)
+			resp := apitest.Do(t, parent, tc.method, liftsPath(s.ID)+tc.path, tc.body)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			got := apitest.Decode[wire.FitnessSession](t, resp)
+			if len(got.Lifts) != len(tc.want) {
+				t.Fatalf("lifts = %+v", got.Lifts)
+			}
+			n := 0
+			for i, lift := range got.Lifts {
+				if lift.Name != tc.want[i] || lift.Order != i+1 || len(lift.Sets) != count[lift.Name] {
+					t.Errorf("lift %d = %s place %d with %d sets", i, lift.Name, lift.Order, len(lift.Sets))
+				}
+				for _, set := range lift.Sets {
+					n++
+					if set.N != n {
+						t.Errorf("%s set numbered %d, want %d", lift.Name, set.N, n)
+					}
+				}
+			}
+			if e := events(); !slices.Contains(e, "fitness.session: fitness") {
+				t.Errorf("published %v", e)
+			}
+		})
+	}
+}
+
+// What cannot be removed or moved is refused, and the session is as it was.
+func TestRemoveAndMoveAnExerciseRefused(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		only   bool
+		method string
+		path   string
+		body   any
+		want   int
+	}{
+		{"the only exercise", true, http.MethodDelete, "/1", nil, http.StatusUnprocessableEntity},
+		{"remove no such place", false, http.MethodDelete, "/4", nil, http.StatusNotFound},
+		{"move no such place", false, http.MethodPost, "/4/move", wire.FitnessSessionLiftMove{To: 1}, http.StatusNotFound},
+		{"move past the last", false, http.MethodPost, "/1/move", wire.FitnessSessionLiftMove{To: 4}, http.StatusUnprocessableEntity},
+		{"move to no place", false, http.MethodPost, "/1/move", wire.FitnessSessionLiftMove{}, http.StatusUnprocessableEntity},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, parent, alex := withSquat(t)
+			in := threeLifts(alex)
+			if tc.only {
+				in = plankOnly(alex)
+			}
+			s := start(t, parent, in)
+			apitest.WantStatus(t, apitest.Do(t, parent, tc.method, liftsPath(s.ID)+tc.path, tc.body), tc.want)
+			got := listSessions(t, parent, "?personId="+itoa(alex))
+			if len(got) != 1 || len(got[0].Lifts) != len(s.Lifts) || got[0].Lifts[0].Name != s.Lifts[0].Name {
+				t.Errorf("session changed: %+v", got)
+			}
+		})
+	}
+	_, parent, _ := withSquat(t)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, liftsPath(99999)+"/1", nil), http.StatusNotFound)
+}

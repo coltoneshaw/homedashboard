@@ -1236,6 +1236,11 @@ export interface FitnessSession {
  * FitnessSessionLift is one exercise of a live session and its sets.
  */
 export interface FitnessSessionLift {
+  /**
+   * Order is the exercise's place in the session from 1, and names it in a
+   * remove or a move.
+   */
+  order: number /* int */;
   name: string;
   sets: FitnessSessionSet[];
 }
@@ -1593,6 +1598,13 @@ export interface FitnessExercise {
  */
 export interface FitnessExercises {
   exercises: FitnessExercise[];
+}
+/**
+ * FitnessSessionLiftMove moves an exercise of a live session to place To,
+ * counted from 1; the exercises between shift over one.
+ */
+export interface FitnessSessionLiftMove {
+  to: number /* int */;
 }
 
 //////////

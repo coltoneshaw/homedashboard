@@ -63,6 +63,7 @@ function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: st
   const removed: number[] = [];
   const started: FitnessSessionInput[] = [];
   const lifts: FitnessSessionLiftInput[] = [];
+  const moved: string[] = [];
   renderModule(fitnessModule, {
     at: '/fitness/lift',
     api: {
@@ -132,14 +133,38 @@ function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: st
         lifts.push(body);
         return fitnessSession();
       },
+      'DELETE /fitness/sessions/{id}/lifts/{order}': ({ path }) => {
+        moved.push(`remove ${String(path['order'])}`);
+        return fitnessSession();
+      },
+      'POST /fitness/sessions/{id}/lifts/{order}/move': ({ path, body }) => {
+        moved.push(`move ${String(path['order'])} to ${String(body.to)}`);
+        return fitnessSession();
+      },
       'POST /fitness/sessions': ({ body }) => {
         started.push(body);
         return startRefused === undefined ? fitnessSession() : refuse(409, startRefused);
       },
     },
   });
-  return { sent, finished, thrown, added, removed, started, lifts };
+  return { sent, finished, thrown, added, removed, started, lifts, moved };
 }
+
+const threeLifts = fitnessSession({
+  lifts: [
+    fitnessSessionLift(),
+    fitnessSessionLift({
+      name: 'Bench press',
+      order: 2,
+      sets: [fitnessSessionSet({ n: 7, tenths: 1350 })],
+    }),
+    fitnessSessionLift({
+      name: 'Plank',
+      order: 3,
+      sets: [fitnessSessionSet({ n: 8, seconds: 60, tenths: 0 })],
+    }),
+  ],
+});
 
 describe('LiftPage', () => {
   it('draws each lift with its round, the next weight and a button for every set', async () => {
@@ -363,6 +388,39 @@ describe('LiftPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add exercise' }));
     await waitFor(() => {
       expect(lifts).toEqual([want]);
+    });
+  });
+
+  it.each([
+    ['moves an exercise up', 'Bench press', 'Move up', 'move 2 to 1'],
+    ['moves an exercise down', 'Squat', 'Move down', 'move 1 to 2'],
+  ])('%s', async (_what, name, item, want) => {
+    const { moved } = draw([threeLifts]);
+    await userEvent.click(await screen.findByRole('button', { name: `${name} options` }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: item }));
+    await waitFor(() => {
+      expect(moved).toEqual([want]);
+    });
+  });
+
+  it.each([
+    ['the first exercise up', threeLifts, 'Squat', 'Move up'],
+    ['the last exercise down', threeLifts, 'Plank', 'Move down'],
+    ['the only exercise', fitnessSession(), 'Squat', 'Remove exercise'],
+  ])('cannot move or remove %s', async (_what, session, name, item) => {
+    draw([session]);
+    await userEvent.click(await screen.findByRole('button', { name: `${name} options` }));
+    expect(await screen.findByRole('menuitem', { name: item })).toBeDisabled();
+  });
+
+  it('removes an exercise once it is confirmed', async () => {
+    const { moved } = draw([threeLifts]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Bench press options' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove exercise' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove Bench press?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(moved).toEqual(['remove 2']);
     });
   });
 

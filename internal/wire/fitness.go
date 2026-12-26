@@ -65,8 +65,11 @@ type FitnessSession struct {
 
 // FitnessSessionLift is one exercise of a live session and its sets.
 type FitnessSessionLift struct {
-	Name string              `json:"name"`
-	Sets []FitnessSessionSet `json:"sets"`
+	// Order is the exercise's place in the session from 1, and names it in a
+	// remove or a move.
+	Order int                 `json:"order" minimum:"1" maximum:"20"`
+	Name  string              `json:"name"`
+	Sets  []FitnessSessionSet `json:"sets"`
 }
 
 // FitnessSessionSet is one set of a live session. N counts the session's
@@ -386,4 +389,10 @@ type FitnessExercise struct {
 // lifted, planned ones first.
 type FitnessExercises struct {
 	Exercises []FitnessExercise `json:"exercises"`
+}
+
+// FitnessSessionLiftMove moves an exercise of a live session to place To,
+// counted from 1; the exercises between shift over one.
+type FitnessSessionLiftMove struct {
+	To int `json:"to" minimum:"1" maximum:"20"`
 }

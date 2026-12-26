@@ -3240,6 +3240,12 @@
           "name": {
             "type": "string"
           },
+          "order": {
+            "format": "int64",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
           "sets": {
             "items": {
               "$ref": "#/components/schemas/FitnessSessionSet"
@@ -3251,6 +3257,7 @@
           }
         },
         "required": [
+          "order",
           "name",
           "sets"
         ],
@@ -3296,6 +3303,21 @@
           "name",
           "sets",
           "tenths"
+        ],
+        "type": "object"
+      },
+      "FitnessSessionLiftMove": {
+        "additionalProperties": false,
+        "properties": {
+          "to": {
+            "format": "int64",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "to"
         ],
         "type": "object"
       },
@@ -16516,6 +16538,158 @@
           }
         ],
         "summary": "Add a set to a lift going on",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.session",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/sessions/{id}/lifts/{order}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRemoves the exercise at place `order` and its sets, done or not. The exercises after it move up one. 404 for no such session or place; 422 for the only exercise.",
+        "operationId": "remove-fitness-session-lift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "order",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessSession"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove an exercise of a lift going on",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.session",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/sessions/{id}/lifts/{order}/move": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nMoves the exercise at place `order` to place `to`; the exercises between shift over one. 404 for no such session or place; 422 for a `to` past the last exercise.",
+        "operationId": "move-fitness-session-lift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "order",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessSessionLiftMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessSession"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Move an exercise of a lift going on",
         "tags": [
           "Fitness"
         ],

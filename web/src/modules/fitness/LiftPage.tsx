@@ -1,5 +1,12 @@
-import { Container, Stack } from '@mantine/core';
-import { IconMinus, IconPlus } from '@tabler/icons-react';
+import { Container, Group, Menu, Stack } from '@mantine/core';
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconDots,
+  IconMinus,
+  IconPlus,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { FitnessSession, FitnessSessionLift } from '@/lib/wire';
@@ -8,6 +15,7 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  Icon,
   IconButton,
   ListRow,
   pick,
@@ -31,6 +39,8 @@ import {
   useDropSession,
   useFinishSession,
   useFitnessSessions,
+  useMoveSessionLift,
+  useRemoveSessionLift,
 } from './useFitnessSessions';
 import { SessionAddLift } from './SessionAddLift';
 import { useStrength } from './useStrength';
@@ -142,7 +152,13 @@ function Session({ session, round }: { session: FitnessSession; round: Round }) 
   return (
     <>
       {session.lifts.map((lift) => (
-        <LiftCard key={lift.name} session={session} lift={lift} round={round} />
+        <LiftCard
+          key={lift.name}
+          session={session}
+          lift={lift}
+          round={round}
+          count={session.lifts.length}
+        />
       ))}
       {round === 'workout' && <SessionAddLift session={session} />}
       <div className={pick(classes, 'foot')}>
@@ -171,10 +187,12 @@ function LiftCard({
   session,
   lift,
   round,
+  count,
 }: {
   session: FitnessSession;
   lift: FitnessSessionLift;
   round: Round;
+  count: number;
 }) {
   const unit = useWeightUnit();
   const strength = useStrength().data?.lifts.find(
@@ -198,7 +216,12 @@ function LiftCard({
         <ListRow
           name={lift.name}
           {...(line && { secondLine: line })}
-          value={<Badge tone="plain">{roundText(sets)}</Badge>}
+          value={
+            <Group gap="xs" wrap="nowrap">
+              <Badge tone="plain">{roundText(sets)}</Badge>
+              {round === 'workout' && <LiftMenu session={session} lift={lift} count={count} />}
+            </Group>
+          }
         />
         <div className={pick(classes, 'sets')}>
           {sets.map((set, index) => (
@@ -296,5 +319,76 @@ function LiftCard({
         />
       )}
     </Panel>
+  );
+}
+
+// The quiet menu on a card: move the exercise, or take it out of the lift.
+// An exercise is named by its place in the lift, which the server keeps.
+function LiftMenu({
+  session,
+  lift,
+  count,
+}: {
+  session: FitnessSession;
+  lift: FitnessSessionLift;
+  count: number;
+}) {
+  const move = useMoveSessionLift();
+  const remove = useRemoveSessionLift();
+  const [isRemoving, setIsRemoving] = useState(false);
+  const moveTo = (to: number) => {
+    move.mutate({ id: session.id, order: lift.order, to });
+  };
+  return (
+    <>
+      <Menu position="bottom-end" shadow="md">
+        <Menu.Target>
+          <IconButton kind="ghost" label={`${lift.name} options`} icon={IconDots} />
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item
+            leftSection={<Icon of={IconArrowUp} />}
+            disabled={lift.order <= 1}
+            onClick={() => {
+              moveTo(lift.order - 1);
+            }}
+          >
+            Move up
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<Icon of={IconArrowDown} />}
+            disabled={lift.order >= count}
+            onClick={() => {
+              moveTo(lift.order + 1);
+            }}
+          >
+            Move down
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<Icon of={IconTrash} />}
+            disabled={count <= 1}
+            onClick={() => {
+              setIsRemoving(true);
+            }}
+          >
+            Remove exercise
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+      <ConfirmDialog
+        opened={isRemoving}
+        title={`Remove ${lift.name}?`}
+        confirmLabel="Remove"
+        kind="danger"
+        onConfirm={() => {
+          remove.mutate({ id: session.id, order: lift.order });
+        }}
+        onClose={() => {
+          setIsRemoving(false);
+        }}
+      >
+        Its sets are not kept.
+      </ConfirmDialog>
+    </>
   );
 }
