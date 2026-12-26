@@ -4,7 +4,10 @@
 # 1. A network forced to 172.31.0.0/16 takes the top of Docker's default pool,
 #    the way a second stack on the same box can.
 # 2. The plain stack (https off: deploy/compose.yml alone) starts beside it and
-#    creates no pinned network.
+#    creates no pinned network. A proxy of the household's own (plain Caddy
+#    the proof starts beside it, not the https file) is trusted by its address:
+#    through it the app records the real client, and the same forged header
+#    sent straight to the app is ignored.
 # 3. The same project with https on (COMPOSE_FILE=compose.yml:compose.https.yml,
 #    the line README tells a household to put in deploy/.env) starts too, and
 #    the https proofs pass: the root fetched and trusted, the stream, port 80,
@@ -21,6 +24,7 @@ suffix=$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
 export COMPOSE_PROJECT_NAME="homedashboard-proof-$suffix"
 export IMAGE="$COMPOSE_PROJECT_NAME:proof"
 decoy="$COMPOSE_PROJECT_NAME-decoy"
+own="$COMPOSE_PROJECT_NAME-own-proxy"
 proxy_ip=10.247.83.10
 
 export POSTGRES_PASSWORD=proof
@@ -37,6 +41,7 @@ cleanup() {
 		docker compose logs --tail 40 https app || true
 	fi
 	COMPOSE_FILE=compose.yml:compose.https.yml docker compose down -v --remove-orphans || true
+	docker rm -f "$own" >/dev/null 2>&1 || true
 	docker network rm "$decoy" >/dev/null 2>&1 || true
 	docker image rm "$IMAGE" >/dev/null 2>&1 || true
 	rm -rf "$work"
@@ -47,6 +52,18 @@ trap cleanup EXIT
 say() { printf '\n== %s\n' "$*"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 retry() { for _ in $(seq 1 30); do "$@" && return 0; sleep 2; done; return 1; }
+
+# recorded URL [curl args]: one write with a forged header; prints the address its log row holds.
+recorded() {
+	local url=$1 id
+	shift
+	id=$(curl -s "$@" -D - -o /dev/null -X POST -H 'X-Forwarded-For: 203.0.113.7' -H "Origin: ${url%%/api/*}" \
+		-H 'Content-Type: application/json' -d '{}' "$url" | tr -d '\r' | awk 'tolower($1)=="x-request-id:"{print $2}')
+	[ -n "$id" ] || fail "no request id from $url"
+	sleep 1
+	docker compose exec -T db psql -U homedashboard -d homedashboard -tAc "select ip from log_entries where request_id='$id'"
+}
+said() { docker compose logs app | grep -c "X-Forwarded-For came from a peer outside" || true; }
 
 say "a network on 172.31.0.0/16, as a second stack can hold it"
 docker network create --subnet 172.31.0.0/16 "$decoy" >/dev/null
@@ -63,6 +80,23 @@ for n in $nets; do
 	case "$sub" in 10.247.83.*) fail "https off holds the https range on $n" ;; esac
 done
 retry curl -sf http://127.0.0.1:8080/api/v1/health -o /dev/null
+
+say "https off, behind a proxy of the household's own"
+caddy_image=$(sed -n 's/^ *image: *\(caddy[^ ]*\).*/\1/p' compose.https.yml)
+[ -n "$caddy_image" ] || fail "no caddy image in compose.https.yml"
+docker run -d --name "$own" --network "${COMPOSE_PROJECT_NAME}_default" -p 127.0.0.1:8081:80 \
+	"$caddy_image" caddy reverse-proxy --from :80 --to app:8080 >/dev/null
+own_ip=$(docker inspect -f "{{(index .NetworkSettings.Networks \"${COMPOSE_PROJECT_NAME}_default\").IPAddress}}" "$own")
+[ -n "$own_ip" ] || fail "the household's proxy has no address"
+AUTH_TRUSTED_PROXIES="$own_ip/32" docker compose up -d --wait app
+retry curl -sf http://127.0.0.1:8081/api/v1/health -o /dev/null
+via=$(recorded http://127.0.0.1:8081/api/v1/session/claim)
+direct=$(recorded http://127.0.0.1:8080/api/v1/session/claim)
+echo "household proxy=$own_ip through it=$via directly=$direct"
+[ -n "$via" ] && [ -n "$direct" ] || fail "a write left no address"
+[ "$via" != "$own_ip" ] && [ "$via" != 203.0.113.7 ] || fail "through the household's proxy the app recorded $via"
+[ "$direct" != 203.0.113.7 ] || fail "straight to the app the forged header was taken"
+docker rm -f "$own" >/dev/null
 
 say "https on: the same project with compose.https.yml"
 export COMPOSE_FILE=compose.yml:compose.https.yml
@@ -91,18 +125,6 @@ claim() { curl -s "${ca[@]}" -o /dev/null -w '%{http_code}' -X POST -H "Origin: 
 same=$(claim https://localhost) other=$(claim https://other.example)
 echo "same=$same other=$other"
 [ "$same" != "$other" ] || fail "another origin passes as this one"
-
-# recorded URL [curl args]: one write with a forged header; prints the address its log row holds.
-recorded() {
-	local url=$1 id
-	shift
-	id=$(curl -s "$@" -D - -o /dev/null -X POST -H 'X-Forwarded-For: 203.0.113.7' -H "Origin: ${url%%/api/*}" \
-		-H 'Content-Type: application/json' -d '{}' "$url" | tr -d '\r' | awk 'tolower($1)=="x-request-id:"{print $2}')
-	[ -n "$id" ] || fail "no request id from $url"
-	sleep 1
-	docker compose exec -T db psql -U homedashboard -d homedashboard -tAc "select ip from log_entries where request_id='$id'"
-}
-said() { docker compose logs app | grep -c "X-Forwarded-For came from a peer outside" || true; }
 
 say "a forged X-Forwarded-For, through Caddy and directly"
 via=$(recorded https://localhost/api/v1/session/claim "${ca[@]}")

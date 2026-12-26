@@ -415,6 +415,8 @@ A screen and a parent are on the same network, for the claim warning, when both 
 
 ### https (optional)
 
+A household that already has its own https proxy in front needs no https file: set `AUTH_TRUSTED_PROXIES` to the proxy, `COOKIE_SECURE=true` and `PUBLIC_URL` to the https name. Opened by its https name, the page is already secure for the microphone.
+
 A browser gives the microphone, which Talk listens with, only to an `https://` page or to `http://localhost`. A phone or tablet needs https for Talk; everything else works on plain http. `deploy/compose.https.yml` is a front door for that: Caddy on the same host ends TLS on port 443 and passes every request to the app over its own compose network, `front`. Port 80 only redirects to https (and answers Let's Encrypt).
 
 Get the front door's two files beside `compose.yml`, from the same release:
