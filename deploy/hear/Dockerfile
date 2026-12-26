@@ -24,7 +24,11 @@ WORKDIR /src
 # Portable (no -march=native), static (one binary, no shared libs to copy),
 # no OpenMP (distroless has no libgomp; ggml uses its own thread pool), and
 # none of the optional parts: no ffmpeg, SDL or curl.
+# The server's HTTP library starts one thread per host core (at least 8) and
+# has no option for it, so the count is fixed here at its minimum, 8. The
+# service's pids_limit in compose.hear.yml is sized for that.
 RUN cmake -B build -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_CXX_FLAGS=-DCPPHTTPLIB_THREAD_POOL_COUNT=8 \
       -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DBUILD_SHARED_LIBS=OFF \
       -DWHISPER_BUILD_SERVER=ON -DWHISPER_BUILD_TESTS=OFF \
       -DWHISPER_COMMON_FFMPEG=OFF -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF \

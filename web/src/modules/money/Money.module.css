@@ -2,30 +2,6 @@
 The Money tiles at each size. Lengths come from the theme spacing.
 */
 
-/* A progress bar is 16 tall, its today mark 24: thick enough to read at a glance (the owner, 25 December). */
-.bar {
-  position: relative;
-  height: calc(var(--mantine-spacing-xs) * 4);
-  /* Room for the mark, which stands out a quarter of the bar above and below it, so a tile counts it in its height. */
-  margin-block: var(--mantine-spacing-xs);
-  border-radius: var(--mantine-spacing-xs);
-  background: var(--track, color-mix(in srgb, currentColor 16%, transparent));
-}
-
-.fill {
-  height: 100%;
-  border-radius: var(--mantine-spacing-xs);
-}
-
-.mark {
-  position: absolute;
-  top: calc(var(--mantine-spacing-xs) * -1);
-  height: calc(var(--mantine-spacing-xs) * 6);
-  width: calc(var(--mantine-spacing-xs) * 0.5);
-  border-radius: calc(var(--mantine-spacing-xs) * 0.25);
-  transform: translateX(-50%);
-}
-
 /* The days of the month as a strip of blocks, 16 tall. */
 .days {
   display: grid;
@@ -68,22 +44,6 @@ The Money tiles at each size. Lengths come from the theme spacing.
 }
 
 /* The big number of a tile: 56 on the wall, 22 on the phone. */
-.big {
-  font-family: var(--mantine-font-family-headings);
-  font-weight: var(--mantine-heading-font-weight);
-  font-size: var(--mantine-h1-font-size);
-  /* Tall enough for the heading face's glyphs, so the number never runs past its own line. */
-  line-height: 1.2;
-}
-
-.big[data-compact] {
-  font-size: var(--mantine-h3-font-size);
-}
-
-.big[data-phone] {
-  font-size: calc(var(--mantine-spacing-xl) * 1.1);
-}
-
 /*
 The month grid fills what the tile gives it: each week is an equal share of
 the height, so five or six weeks fit at any width and never spill.

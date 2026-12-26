@@ -56,7 +56,7 @@ const last: readonly AdminSection[] = [
   {
     path: 'phones',
     label: 'Phones',
-    about: 'Phones that get notices, and removing one.',
+    about: 'Phones that get notices, quiet hours, and what is sent.',
     Component: PhonesAdmin,
   },
   {

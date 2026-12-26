@@ -1,9 +1,9 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { MoreForParentsLine, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { FitList, flowColour, pick, seriesColour, Text } from '@/shared/ds';
+import { BigNumber, FitList, flowColour, pick, seriesColour, Text } from '@/shared/ds';
 import type { MoneyAccount } from '@/lib/wire';
-import { Cents } from './amounts';
+import { Cents, formatCents } from './amounts';
 import classes from './Money.module.css';
 import { useAccounts } from './useAccounts';
 
@@ -155,15 +155,12 @@ export function AccountsTile({ size }: WidgetProperties<unknown>) {
           <Stack gap="sm" flex={1} mih={0}>
             <Group gap="md" align="stretch" wrap="nowrap" flex={1} mih={0}>
               <Stack gap="sm" justify="center" flex={1}>
-                <Group gap="sm" align="baseline" wrap="nowrap">
-                  <Box className={pick(classes, 'big')} mod={{ compact: size === '2x1' }}>
-                    {net < 0 ? MINUS : ''}
-                    <Cents cents={Math.abs(net)} />
-                  </Box>
-                  <Text kind="strong" size="md">
-                    net
-                  </Text>
-                </Group>
+                <BigNumber
+                  layout="beside"
+                  big={`${net < 0 ? MINUS : ''}${formatCents(Math.abs(net))}`}
+                  small="net"
+                  isCompact={size === '2x1'}
+                />
                 {bar}
               </Stack>
               {size === '2x1' ? (

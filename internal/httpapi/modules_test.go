@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -114,9 +115,9 @@ func TestModuleSettings(t *testing.T) {
 	if got := events(); !slices.Equal(got, []string{"module.settings.updated: modules,push"}) {
 		t.Fatalf("events: %v", got)
 	}
-	// The whole object is replaced, and each module keeps its own.
+	// A key that is sent replaces, and each module keeps its own.
 	apitest.WantStatus(t, set(parent, "meals", `{"store":"Trader Joe's"}`), http.StatusOK)
-	if got := read("meals"); got != `{"store":"Trader Joe's"}` {
+	if got := read("meals"); got != `{"days":[1,4],"store":"Trader Joe's"}` {
 		t.Fatalf("after replacing: %s", got)
 	}
 	if got := read("chores"); got != "{}" {
@@ -299,5 +300,87 @@ func TestASettingsWriteIsToldToModulesAndPush(t *testing.T) {
 				t.Errorf("events: %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+// A save merges at the top level, so a form that knows only some of a
+// module's settings loses none of the others. The rows for calendar and
+// fitness send what their Admin forms send.
+func TestSavingSettingsKeepsWhatIsNotSent(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, module, stored, sent, want string
+	}{
+		{
+			"a key not sent is kept, a key sent replaces", "meals",
+			`{"store":"Aldi","day":"sat"}`, `{"store":"Costco"}`, `{"store":"Costco","day":"sat"}`,
+		},
+		{"null removes", "meals", `{"store":"Aldi","day":"sat"}`, `{"day":null}`, `{"store":"Aldi"}`},
+		{"null for a key never kept", "meals", `{"store":"Aldi"}`, `{"day":null}`, `{"store":"Aldi"}`},
+		{"nothing sent", "meals", `{"store":"Aldi"}`, `{}`, `{"store":"Aldi"}`},
+		{
+			"a value is replaced whole", "calendar",
+			`{"phone":{"calendar.leave":false,"other":false}}`, `{"phone":{"calendar.leave":true}}`,
+			`{"phone":{"calendar.leave":true}}`,
+		},
+		{
+			"the calendar form", "calendar",
+			`{"weatherSource":"sample","phone":{"calendar.leave":false},"monthView":"calendar"}`,
+			`{"monthView":"rolling","leaveAlert":true,"leaveMinutes":45}`,
+			`{"weatherSource":"sample","phone":{"calendar.leave":false},"monthView":"rolling","leaveAlert":true,"leaveMinutes":45}`,
+		},
+		{
+			"the fitness form", "fitness",
+			`{"other":1,"phone":{"fitness.done":false},"weightUnit":"lb"}`, `{"weightUnit":"kg","barTenth":200}`,
+			`{"other":1,"phone":{"fitness.done":false},"weightUnit":"kg","barTenth":200}`,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := newTestServer(t)
+			parent := ts.AsParent(t)
+			path := "/api/v1/modules/" + tc.module + "/settings"
+			put := func(settings string) *http.Response {
+				return apitest.Do(t, parent, http.MethodPut, path,
+					map[string]json.RawMessage{"settings": json.RawMessage(settings)})
+			}
+			apitest.WantStatus(t, put(tc.stored), http.StatusOK)
+			resp := put(tc.sent)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			saved := apitest.Decode[wire.ModuleSettings](t, resp).Settings
+			read := apitest.Decode[wire.ModuleSettings](t, apitest.Do(t, parent, http.MethodGet, path, nil)).Settings
+			for what, got := range map[string]json.RawMessage{"answered": saved, "read": read} {
+				var have, want any
+				if err := json.Unmarshal(got, &have); err != nil {
+					t.Fatal(err)
+				}
+				if err := json.Unmarshal([]byte(tc.want), &want); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(have, want) {
+					t.Errorf("%s %s, want %s", what, got, tc.want)
+				}
+			}
+		})
+	}
+}
+
+// The size limit is on what would be kept: two saves that each fit are
+// refused when together they do not, and the first stays.
+func TestSettingsSizeIsTheMergedObjects(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parent := ts.AsParent(t)
+	put := func(key string) *http.Response {
+		return apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/meals/settings",
+			map[string]any{"settings": map[string]string{key: strings.Repeat("x", 5000)}})
+	}
+	apitest.WantStatus(t, put("one"), http.StatusOK)
+	apitest.WantStatus(t, put("two"), http.StatusUnprocessableEntity)
+	got := apitest.Decode[wire.ModuleSettings](t,
+		apitest.Do(t, parent, http.MethodGet, "/api/v1/modules/meals/settings", nil)).Settings
+	if strings.Contains(string(got), "two") {
+		t.Errorf("a refused save was kept: %.40s", got)
 	}
 }

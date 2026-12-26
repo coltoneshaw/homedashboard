@@ -281,7 +281,7 @@ PUT /api/v1/modules/meals/settings
 { "settings": { "store": "Costco" } }
 ```
 
-The server keeps the object and hands it back; its shape is the module's. On screen it is read with `useModuleSettings('meals', parse)` from `shared/board/useModuleSettings.ts` (export it from `shared/board` when the first module uses it), where `parse` returns the defaults for anything it does not recognize. Give a setting its own table and endpoint once it has rows, an order, or something else that refers to it.
+The server keeps the object and hands it back; its shape is the module's. A `PUT` merges at the top level: a key that is sent replaces the one kept, a key sent as `null` is removed, and a key that is not sent is kept. So a form sends only what it knows. A key's value is replaced whole (`phone` included), and the size limit is on the merged object. The answer is the merged object. On screen it is read with `useModuleSettings('meals', parse)` from `shared/board/useModuleSettings.ts` (export it from `shared/board` when the first module uses it), where `parse` returns the defaults for anything it does not recognize. Give a setting its own table and endpoint once it has rows, an order, or something else that refers to it.
 
 ### Notices
 
@@ -346,7 +346,7 @@ A person can turn on notices on their own phone, sent through the browser's push
 - **What leaves the house.** `push.send` runs every 10 seconds on one copy. For each new notice it writes one delivery for each phone whose person `GET /notices` would send the notice to, and only when the notice's type has a line (`home.PushLiner`; `docs/visibility.md`, "What a phone says"). The push is a random token, encrypted to that one browser and padded to one size. The push service learns that a phone got something, when, and whether it was urgent.
 - **What the phone shows.** Its service worker trades the token for the line. Who may read the notice is asked again then, so a notice that ended, or is not for that person now, answers "Something new on the wall." A locked screen answers 423, and the worker shows that same line by itself.
 - **What is dropped, never held.** A notice older than 10 minutes. One that ended before it was sent. A push past six in an hour or thirty in a day for one phone. All but urgent ones in the quiet hours: `phoneQuietHours: {enabled, start, end}` in `GET` and `PUT /settings`, a parent's to read and set, 22:00 to 06:00 at first. A change of a notice's count is not a new notice.
-- **Switches.** A module's settings carry `phone: {"<type>": false}` for a type no phone is told of. A save that leaves `phone` out keeps it. A module that is off tells no phone anything.
+- **Switches.** A module's settings carry `phone: {"<type>": false}` for a type no phone is told of. A save that leaves `phone` out keeps it, as it does any key. A module that is off tells no phone anything.
 - **When a push fails.** 429, a 5xx or no answer is tried again after 30 seconds, 2 minutes and 10 minutes, each with a new token. 404 and 410 remove the phone. 400, 401 and 403 count against it, and five in a row over a day remove it. A redirect is never followed.
 - **What Admin's log says.** One line for a run that sent or removed something, with the two numbers. Never an address, a token, a key or the notice.
 - **The log.** Turning them on or off is a line in the person's own log (private), naming the device and who did it.
@@ -416,6 +416,10 @@ A module's backend is one or more services, listed under the module in `modules.
 | `home.EventSource`, `WeatherSource`, `DinnerSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |
 
 A service is built from `home.Deps` (the store, the clock, the bus, the logger, the secrets for outside systems) and reads other modules only through `deps.Src`, never by importing them.
+
+### The plus button
+
+`GET /plus` (the wall, a bare one included) and `PUT /plus` (a parent; kid lock applies, no extra PIN) carry `{"actions": [{"id": "meals.grocery", "on": true}]}`: one list for the household, in its order. `PUT` replaces it whole. An `id` is what a module's manifest registers on the screen: a lower-case module id, a dot and a name, 3 to 64 characters, at most 64 entries, none twice (422). The server knows no action by name, so an id it has never seen is kept as sent. The screen ignores an id it does not have, and shows an action that is not in the list at the end, on, unless its manifest starts it off. Because `PUT` replaces the whole list, the screen must send back the entries it does not draw, in their places, such as those of a module that is switched off. The list is empty until a parent sets it. It only orders and hides: who may add each thing stays each module's own rule on its own endpoint. A change publishes `plus.changed` on the `plus` topic.
 
 ## 8. Adding an endpoint
 

@@ -1,5 +1,7 @@
 # Phase 9. Later: Chores and Workout plug-ins, grants, overlays
 
+> **Historical, frozen 26 Dec 2026.** Kept as written and no longer updated. Goals was built in slices on main instead of these phases. The code and [10-decisions.md](../architecture/10-decisions.md) section 9 are the truth.
+
 Status: a parking document. **Nothing here is scheduled and nothing here is built.** It lists what phases 1 to 8 leave out on purpose. Each item is a sketch: what it is, why it waits, what would schedule it, what it would touch, what it must not touch, the questions to answer first, and a rough list of steps. The designs are in [../architecture/](../architecture/); this document is about the work. The rules every step follows are in [README.md](README.md), sections 5 to 8.
 
 Items are labeled L1 to L11. They are not step ids and they are not an order. No agent is ever handed an item of this document as a task: a scheduled item is first rewritten as a numbered phase document (section 6.3).

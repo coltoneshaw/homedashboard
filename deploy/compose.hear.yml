@@ -28,7 +28,7 @@ services:
   hear:
     build:
       context: ./hear
-    image: homedashboard-hear:1.9.6
+    image: homedashboard-hear:1.9.6-2
     restart: unless-stopped
     command: ["-t", "${HEAR_THREADS:-4}"]
     networks: [hear]
@@ -39,7 +39,10 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    pids_limit: 64
+    # Counts threads. The server has 1 main thread, 8 for HTTP (fixed in the
+    # Dockerfile, not one per host core) and HEAR_THREADS - 1 more while it
+    # hears: 12 by default, 40 at HEAR_THREADS=32. 128 leaves room.
+    pids_limit: 128
     cpus: ${HEAR_THREADS:-4}
     mem_limit: 768m
     # No healthcheck: the image has no shell and no client to run one. The

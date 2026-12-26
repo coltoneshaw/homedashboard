@@ -45,6 +45,8 @@ services:
       - "4096"
       - "-t"
       - "${READ_THREADS:-8}"
+      - "--threads-http"
+      - "8"
       - "-np"
       - "1"
       - "--no-slots"
@@ -62,6 +64,9 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
+    # Counts threads. HTTP has 8 (--threads-http; unset it is one per host
+    # core) and reading READ_THREADS (-t): about 20 by default, under 100
+    # at READ_THREADS=64. 256 leaves room.
     pids_limit: 256
     cpus: ${READ_THREADS:-8}
     mem_limit: 5g

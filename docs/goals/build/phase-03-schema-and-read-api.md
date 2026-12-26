@@ -1,5 +1,7 @@
 # Phase 3. Schema and the read API
 
+> **Historical, frozen 26 Dec 2026.** Kept as written and no longer updated. Goals was built in slices on main instead of these phases. The code and [10-decisions.md](../architecture/10-decisions.md) section 9 are the truth.
+
 Status: a plan. Nothing here is built. This document is about the work: which step writes which file, what each must do, and how it is proved. The design is in [../architecture/](../architecture/) and is linked, not repeated. Where this document and an architecture doc disagree about a column, an endpoint or a wire field, the architecture doc wins and the step corrects this document ([README.md](README.md), section 6.6).
 
 Verified on the working tree (`27fb4b5`) while writing, and again at `2a4d11b` for what main changed in between: every existing file, function and test this document names without the word **new**. Everything marked **new** does not exist yet. What moved on main and matters here: migrations end at `00028`, so this phase's is `00029_goals.sql`; `kit.Sees` has two more callers (`internal/httpapi/routes_modules.go`, which hands its `Sight` by value to `Module.PagesFor` in `internal/modules/modules.go`, and `internal/money/read.go`); the goals entry in `internal/modules/modules.go` now carries `Pages`, which this phase does not touch. Round 12 renamed excuses to skips and gave a skipped window its own mark outcome, `skipped`; this phase reads no skip (the table is phase 5's) but its wire enum has the value from the start.

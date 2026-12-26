@@ -15,6 +15,8 @@ import {
   Title,
   useFitting,
   useIsNumbersHidden,
+  BigNumber,
+  PaceBar,
 } from '@/shared/ds';
 import { addDays, monthDay } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
@@ -23,7 +25,6 @@ import { climb, daysToGo, projectedPercent, totalCents } from './budgetFacts';
 import { axisWords, isOverLimit } from './budgetWords';
 import classes from './Money.module.css';
 import { TICK } from './colors';
-import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 /**
@@ -53,7 +54,7 @@ function Headline({
     false,
   );
   const parts = [
-    <Big key="big" value={`${used}%`} small="used" isCompact={level > 0} />,
+    <BigNumber layout="beside" key="big" big={`${used}%`} small="used" isCompact={level > 0} />,
     <Stack key="bar" gap="xs">
       <Flex justify="space-between" wrap="wrap" columnGap="sm">
         <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
@@ -65,10 +66,11 @@ function Headline({
         </Text>
         {money ? <Text size="sm">Today</Text> : null}
       </Flex>
-      <ThinBar
+      <PaceBar
+        weight="band"
         value={used}
         color={limitFill(used)}
-        marks={[{ at: data.gone, color: 'currentColor' }]}
+        marks={[{ at: data.gone }]}
         label={`Budget ${used} percent used, ${data.gone} percent of the month gone`}
       />
     </Stack>,
@@ -162,12 +164,12 @@ function Stat({
   size = 'md',
 }: {
   value: ReactNode;
-  words: string;
+  words: ReactNode;
   size?: 'sm' | 'md';
 }) {
   return (
     <Stack gap={0} flex={1} miw={0}>
-      <Title order={3}>{value}</Title>
+      <Title order={3}>{typeof value === 'string' ? <Figure value={value} /> : value}</Title>
       <Text size={size}>{words}</Text>
     </Stack>
   );
@@ -188,7 +190,11 @@ function stats(data: MoneyBudget, size: 'sm' | 'md' = 'md', className?: string) 
     <Flex align="flex-start" {...(className ? { className } : {})}>
       <Stat
         value={money ? <Cents cents={leftCents} /> : `${left}%`}
-        words={`left for ${toGo} ${toGo === 1 ? 'day' : 'days'}`}
+        words={
+          <>
+            left for <Figure value={String(toGo)} /> {toGo === 1 ? 'day' : 'days'}
+          </>
+        }
         size={size}
       />
       {toGo === 0 ? null : <Stat value={perDay} words="a day keeps to the budget" size={size} />}
@@ -266,7 +272,7 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
                   {money ? (
                     <Figure value={formatCents((money.limit * projected) / 100)} />
                   ) : (
-                    `${projected}%`
+                    <Figure value={`${projected}%`} />
                   )}
                 </Text>
               </Text>
@@ -304,7 +310,13 @@ function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next:
     false,
   );
   const parts = [
-    <Big key="big" value={String(daysToGo(data))} small="days to go" isCompact={level > 0} />,
+    <BigNumber
+      layout="beside"
+      key="big"
+      big={String(daysToGo(data))}
+      small="days to go"
+      isCompact={level > 0}
+    />,
     <Box
       key="days"
       className={pick(classes, 'days')}
@@ -324,9 +336,14 @@ function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next:
       )}
       <Text size="sm">{`Starts again on ${next}`}</Text>
       <Text size="sm" kind="strong">
-        {over === 0
-          ? 'No category over its limit'
-          : `${over} ${over === 1 ? 'category' : 'categories'} over ${over === 1 ? 'its' : 'their'} limit`}
+        {over === 0 ? (
+          'No category over its limit'
+        ) : (
+          <>
+            <Figure value={String(over)} /> {over === 1 ? 'category' : 'categories'} over{' '}
+            {over === 1 ? 'its' : 'their'} limit
+          </>
+        )}
       </Text>
     </Stack>,
   ];

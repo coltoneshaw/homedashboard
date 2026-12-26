@@ -164,6 +164,7 @@ import type {
   PersonLogSeen,
   PersonLogSeenInput,
   PillarList,
+  PlusActions,
   Push,
   PushFetch,
   PushLine,
@@ -417,6 +418,8 @@ export interface Routes {
   'DELETE /people/{id}/pin': { path: { id: number }; response: void };
   'PUT /people/{id}/pin': { path: { id: number }; body: SetPin; response: void };
   'GET /pillars': { response: PillarList };
+  'GET /plus': { response: PlusActions };
+  'PUT /plus': { body: PlusActions; response: PlusActions };
   'GET /push': { response: Push };
   'POST /push/deliveries': { body: PushFetch; response: PushLine };
   'DELETE /push/subscription': { response: void };
@@ -606,6 +609,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /people/{id}': ['people', 'dashboard'],
   'DELETE /people/{id}/pin': ['people'],
   'PUT /people/{id}/pin': ['people'],
+  'PUT /plus': ['plus'],
   'DELETE /push/subscription': ['push'],
   'PUT /push/subscription': ['push'],
   'DELETE /push/subscriptions/{id}': ['push'],
@@ -649,6 +653,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
 export const routesSameForEveryone: ReadonlySet<keyof Routes> = new Set<keyof Routes>([
   'GET /health',
   'GET /news/headlines',
+  'GET /plus',
   'GET /stocks/quotes',
   'GET /sun',
   'GET /themes',

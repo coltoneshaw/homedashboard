@@ -37,6 +37,8 @@ type Mock struct {
 	lastPrime Request
 	// primeFor is how long a re-prime takes, unless the caller gives up first.
 	primeFor time.Duration
+	// primeFails makes each re-prime be refused once it has taken primeFor.
+	primeFails bool
 }
 
 // Request is the part of a call the stand-in keeps, for a test to read.
@@ -86,6 +88,10 @@ func (m *Mock) SetAnswer(content string) { m.mu.Lock(); m.answer = content; m.mu
 // up first.
 func (m *Mock) SetPrimeFor(d time.Duration) { m.mu.Lock(); m.primeFor = d; m.mu.Unlock() }
 
+// SetPrimeFails makes each re-prime be refused, after it has taken as long as
+// SetPrimeFor says.
+func (m *Mock) SetPrimeFails(fails bool) { m.mu.Lock(); m.primeFails = fails; m.mu.Unlock() }
+
 // Calls is how many sentences it has been sent, not counting re-primes.
 func (m *Mock) Calls() int { m.mu.Lock(); defer m.mu.Unlock(); return m.calls }
 
@@ -125,7 +131,7 @@ func (m *Mock) complete(w http.ResponseWriter, r *http.Request) {
 		m.calls++
 		m.last = req
 	}
-	down, answer, primeFor := m.down, m.answer, m.primeFor
+	down, answer, primeFor, primeFails := m.down, m.answer, m.primeFor, m.primeFails
 	m.mu.Unlock()
 	if down {
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -136,6 +142,10 @@ func (m *Mock) complete(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-time.After(primeFor):
+		}
+		if primeFails {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
 		}
 		reply(w, "", "length")
 		return

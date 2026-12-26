@@ -33,6 +33,7 @@ type readOptions struct {
 	notInHouse bool
 	readFor    time.Duration
 	primeFor   time.Duration
+	primeWait  time.Duration
 }
 
 func reader(t *testing.T, o readOptions) reading {
@@ -51,6 +52,9 @@ func reader(t *testing.T, o readOptions) reading {
 			}
 			if o.primeFor > 0 {
 				s.SetPrimeFor(o.primeFor)
+			}
+			if o.primeWait > 0 {
+				s.SetPrimeWait(o.primeWait)
 			}
 			var talk any = s
 			if o.notInHouse {

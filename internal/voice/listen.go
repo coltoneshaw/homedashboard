@@ -31,6 +31,9 @@ const (
 	// StandInAddress is the address the stand-in takes over.
 	StandInAddress = "http://hear.stand-in"
 	pingEvery      = 5 * time.Minute
+	// pingRetry is the first wait after a failed ping, so that Talk is back
+	// soon after a service that starts slower than the server.
+	pingRetry = 10 * time.Second
 
 	// atOnce is how many recordings this copy hears at the same time.
 	atOnce = 2
@@ -85,7 +88,7 @@ func (s *Service) Integrations() []home.Integration {
 		StandIn: &StandIn,
 		InHouse: true,
 		Check:   s.ping,
-		Sync:    &home.Sync{Every: pingEvery, Run: s.pingSync},
+		Sync:    &home.Sync{Every: pingEvery, RetryAfter: pingRetry, Run: s.pingSync},
 	}, s.readIntegration()}
 }
 

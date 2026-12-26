@@ -1,5 +1,7 @@
 # Building Goals: the phases
 
+> **Historical, frozen 26 Dec 2026.** Kept as written and no longer updated. Goals was built in slices on main instead of these phases. The code and [10-decisions.md](../architecture/10-decisions.md) section 9 are the truth.
+
 Status (2026-12-22): phases 1 to 3 are built and on main, and phase 4 is partly on main. Phases 5 to 9 are not on main. [../HANDOFF.md](../HANDOFF.md) says what is merged. The architecture this plan builds is in [../architecture/](../architecture/); this folder says in what order, by whom, in which files, and how each piece is proved. It was written against main at `27fb4b5` and corrected for main at `2a4d11b` and for the owner's round 12 answers ([../architecture/10-decisions.md](../architecture/10-decisions.md)).
 
 **How far to build (round 12).** Build as far as it goes: phase after phase, each on its own pull request, stopping only where something genuinely needs the owner. Nothing waits for the owner to merge, and nothing waits for anybody to stand at the wall ([wall-checks.md](wall-checks.md)).

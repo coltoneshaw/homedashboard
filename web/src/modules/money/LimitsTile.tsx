@@ -1,14 +1,24 @@
 import { Box, Stack } from '@mantine/core';
 import { useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
-import { Figure, FitList, limitFill, pick, RowList, Sheet, Text, tileSpan } from '@/shared/ds';
+import {
+  Figure,
+  FitList,
+  limitFill,
+  pick,
+  RowList,
+  Sheet,
+  Text,
+  tileSpan,
+  BigNumber,
+  PaceBar,
+} from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
 import { amountWords, Cents } from './amounts';
 import { categoryWords, limitCounts, limitsSentence } from './budgetFacts';
 import { byAttention } from './budgetWords';
 import classes from './Money.module.css';
-import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 const SCALE = 120;
@@ -53,18 +63,17 @@ function CategoryRow({
           </Text>
         </>
       ) : (
-        <Text
-          size="md"
-          kind="strong"
-          className={pick(classes, 'spent')}
-        >{`${category.percent}%`}</Text>
+        <Text size="md" kind="strong" className={pick(classes, 'spent')}>
+          <Figure value={`${category.percent}%`} />
+        </Text>
       )}
       <Box className={pick(classes, 'limitBar')}>
-        <ThinBar
+        <PaceBar
+          weight="band"
           value={category.percent}
           scale={SCALE}
           color={limitFill(category.percent)}
-          marks={[{ at: gone, color: 'currentColor' }]}
+          marks={[{ at: gone }]}
           label={`${category.name}: ${category.percent} percent of its limit`}
         />
       </Box>
@@ -80,7 +89,7 @@ function Worst({ data, worst }: { data: MoneyBudget; worst: MoneyCategory }) {
       <Text size="md" kind="strong">
         {worst.name}
       </Text>
-      <Big value={`${worst.percent}%`} small="of limit" />
+      <BigNumber layout="beside" big={`${worst.percent}%`} small="of limit" />
       <Text size="sm" kind="strong" tone={worst.percent >= 100 ? 'attention' : 'quiet'}>
         {worstAmounts === undefined ? (
           categoryWords(worst.percent, data.gone)
@@ -88,7 +97,9 @@ function Worst({ data, worst }: { data: MoneyBudget; worst: MoneyCategory }) {
           <Figure value={worstAmounts} />
         )}
       </Text>
-      <Text size="sm">{`${over} over · ${close} close`}</Text>
+      <Text size="sm">
+        <Figure value={String(over)} /> over · <Figure value={String(close)} /> close
+      </Text>
     </Stack>
   );
 }

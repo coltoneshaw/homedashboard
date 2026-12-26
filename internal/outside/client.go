@@ -42,14 +42,14 @@ type Client struct {
 	routes map[string]string
 }
 
-// client is the HTTP client for a call: the one with the longer limit for
-// a large answer.
-func (c *Client) client(large bool) *http.Client {
-	if !large {
+// client is the HTTP client for a call: a copy with the call's own limit, or
+// the longer one for a large answer, when it has either.
+func (c *Client) client(limit time.Duration) *http.Client {
+	if limit <= 0 {
 		return c.http
 	}
 	patient := *c.http
-	patient.Timeout = largeTimeout
+	patient.Timeout = limit
 	return &patient
 }
 
@@ -166,9 +166,26 @@ type Call struct {
 	// Large says the answer may be many megabytes: a year of something,
 	// read whole. More of it is read before it is given up on.
 	Large bool
+	// Timeout is how long this one call may take, in place of the client's
+	// limit (10s, or longer for a Large one). For a system known to be slow
+	// to answer some calls, as a model loading is.
+	Timeout time.Duration
 	// Most caps the answer's size in bytes below the usual limit, when set:
 	// for a system whose whole answer is known to be small.
 	Most int
+}
+
+// limit is how long this call may take when that is not the client's own
+// limit: its Timeout, or else the longer one for a large answer. 0 is the
+// client's.
+func (call *Call) limit() time.Duration {
+	if call.Timeout > 0 {
+		return call.Timeout
+	}
+	if call.Large {
+		return largeTimeout
+	}
+	return 0
 }
 
 // answer is what came back from a call that was answered at all.
@@ -318,14 +335,15 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 		made.Took = time.Since(began)
 		record(ctx, made)
 	}()
-	if call.Large {
+	limit := call.limit()
+	if limit > 0 {
 		// The client's own limit stays the ceiling for every other call.
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, largeTimeout)
+		ctx, cancel = context.WithTimeout(ctx, limit)
 		defer cancel()
 		req = req.WithContext(ctx)
 	}
-	res, err := c.client(call.Large).Do(req)
+	res, err := c.client(limit).Do(req)
 	if err != nil {
 		// The transport's error can quote the URL, and a URL can carry a
 		// key in its query. Say where and no more. A caller that gave up is

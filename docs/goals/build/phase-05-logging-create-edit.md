@@ -1,5 +1,7 @@
 # Phase 5. Logging, create and edit
 
+> **Historical, frozen 26 Dec 2026.** Kept as written and no longer updated. Goals was built in slices on main instead of these phases. The code and [10-decisions.md](../architecture/10-decisions.md) section 9 are the truth.
+
 Status: a plan. Nothing here is built. This document is about the work: who builds what, in which files, in what order, and how it is proved. The design is in [../architecture/](../architecture/); where this document and an architecture doc disagree, the architecture doc wins and this one is corrected ([README.md](README.md), section 6.6).
 
 Everything marked **new** does not exist on the working tree at `2a4d11b` (this plan was written at `27fb4b5`; what main changed since is said where it matters: migrations end at `00028`, so this phase's is `00030`; arranging a board is the server's answer and no Goals write decides it). Round 12 replaced excuses with skips and time away, both a parent's, both built here (P5.1, P5.5, P5.8, P5.9). Everything this phase relies on from phases 1 to 4 is also absent from main today and is named as those phases' documents name it.

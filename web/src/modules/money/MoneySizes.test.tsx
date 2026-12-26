@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { stubApi, renderUi } from '@/test/renderUi';
+import { sentence } from '@/test/sentence';
 import { moneyBudget, moneyGroup } from '@/test/wireFixtures';
 import {
   budgetUsedWidget,
@@ -135,7 +136,7 @@ describe('the Money tiles at each size on the size sheet', () => {
     stubApi({ 'GET /money/budget': parentBudget });
     const wide = draw(budgetUsedWidget, '2x1');
     expect(await screen.findByText('$354')).toBeVisible();
-    expect(screen.getByText('left for 11 days')).toBeVisible();
+    expect(screen.getByText(sentence('left for 11 days'))).toBeVisible();
     expect(screen.getByText('$32')).toBeVisible();
     expect(screen.queryByText(/At this rate/)).toBeNull();
     wide.unmount();
@@ -155,7 +156,7 @@ describe('the Money tiles at each size on the size sheet', () => {
     stubApi({ 'GET /money/budget': () => moneyBudget({ day: 20, gone: 65 }) });
     const small = draw(budgetWidget, '1x1');
     expect(await screen.findByText('Eating out')).toBeVisible();
-    expect(screen.getByText('1 over · 0 close')).toBeVisible();
+    expect(screen.getByText(sentence('1 over · 0 close'))).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Budget by category' })).toBeNull();
     small.unmount();
     const wide = draw(budgetWidget, '2x1');
@@ -187,7 +188,7 @@ describe('the Money tiles at each size on the size sheet', () => {
     wide.unmount();
     draw(wentWidget, '2x2');
     expect(
-      await screen.findByText('Groceries took the most: 70% of what was spent.'),
+      await screen.findByText(sentence('Groceries took the most: 70% of what was spent.')),
     ).toBeVisible();
     expect(screen.getByRole('list', { name: 'Where the money went' })).toBeVisible();
   });
@@ -206,7 +207,7 @@ describe('the Money tiles at each size on the size sheet', () => {
   it('shows how far the savings are at 1x1, as a step in points or dollars', async () => {
     stubApi({ 'GET /money/budget': () => moneyBudget() });
     const small = draw(savingsWidget, '1x1');
-    expect(await screen.findByText('Up 4 points this month')).toBeVisible();
+    expect(await screen.findByText(sentence('Up 4 points this month'))).toBeVisible();
     small.unmount();
     stubApi({ 'GET /money/budget': parentBudget });
     draw(savingsWidget, '1x1');
@@ -230,7 +231,7 @@ describe('the Money tiles at each size on the size sheet', () => {
       draw(budgetUsedWidget, '2x1');
       expect(await screen.findAllByText(month)).toHaveLength(1);
       for (const figure of figures) expect(screen.getByText(figure)).toBeVisible();
-      expect(screen.getByText('left for 11 days')).toBeVisible();
+      expect(screen.getByText(sentence('left for 11 days'))).toBeVisible();
       expect(screen.getByText('a day keeps to the budget')).toBeVisible();
     },
   );
@@ -251,8 +252,8 @@ describe('the Money tiles at each size on the size sheet', () => {
   ] as const)('puts the savings step in the label row at %s', async (size, step) => {
     stubApi({ 'GET /money/budget': () => moneyBudget() });
     draw(savingsWidget, size);
-    const badge = await screen.findByText(step);
-    expect(screen.getAllByText(step)).toHaveLength(1);
+    const badge = await screen.findByText(sentence(step));
+    expect(screen.getAllByText(sentence(step))).toHaveLength(1);
     // In the row of the label, so before the figure that starts the body of the tile.
     expect(isAfter(screen.getByText('All savings'), badge)).toBe(true);
     expect(isAfter(badge, screen.getByText('saved'))).toBe(true);

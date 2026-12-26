@@ -13,7 +13,7 @@ The 22 December answers supersede this table where they differ: parent-made boar
 | Question | Answer |
 |---|---|
 | Baseline | Keep the Foundation backend and `shared/ds`; refactor both into modules |
-| Pluggable | In-repo modules, one registry, switchable in Admin, one binary. No runtime plugins |
+| Pluggable | Every module works like a plugin, in this repo, one registry, switchable in Admin, one binary. No code from outside is loaded while running (section 11) |
 | Boards | The whole wall runs on the board engine |
 | Arranging | A parent arranges any board; a person arranges their own page unless a parent has locked it. Saved on the server and synced |
 | Devices | One layout per board that reflows: a grid on the wall, stacked on a phone |
@@ -210,6 +210,10 @@ The dock's faces belong to the shell. A face is a button that says "this is me" 
 - **A module asks; it never handles a session.** `useHere()` says who is here (`person`, `actingFor`, `forId`, `isMe`). A control that is somebody's act uses `useAskWho(purpose, { personIds, isParentNeeded })`: `ask(run)` runs at once for whoever is here when they may, and otherwise asks "Who is it?" with `WhoDialog`, where a tapped face is the same act as in the dock; `run` gets the person once they are here, and dismissing runs nothing. Draw its `dialog` in `OffBoard`.
 
 ## 11. Contracts between modules
+
+Every module works like a plugin (by the owner's answer, q884, 26 Dec 2026). Modules stay in this repo; no outside code is loaded while running. Each one registers what it offers when the app starts, in its manifest: pages, tiles, sheets, Admin sections, plus actions, and whatever another module may place on its own screens. No module names another.
+
+A new kind of sharing gets a manifest field only when a second real use exists. Until then the first use goes through a contract below (on 26 Dec 2026 only two screens placed another module's part, both through `WidgetSlot`, so no new field was added).
 
 | What a screen needs today | The contract that replaces the import |
 |---|---|

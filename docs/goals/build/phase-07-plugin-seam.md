@@ -1,5 +1,7 @@
 # Phase 7. The plug-in seam in Goals
 
+> **Historical, frozen 26 Dec 2026.** Kept as written and no longer updated. Goals was built in slices on main instead of these phases. The code and [10-decisions.md](../architecture/10-decisions.md) section 9 are the truth.
+
 Status: a plan. Nothing here is built. The rules for every building agent are in [README.md](README.md); this document is the work of one phase. The design it builds is [../architecture/04-plugin-seam.md](../architecture/04-plugin-seam.md), which is authoritative wherever this document is shorter.
 
 Words used as 04 defines them: **offer**, **offered type**, **source**, **reading**, **read**, **template**. A **hand entry** has origin `hand`, `todo` or `reset`; a **fed entry** has origin `source` ([../architecture/02-model.md](../architecture/02-model.md), section 8.1).

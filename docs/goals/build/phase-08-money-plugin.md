@@ -1,5 +1,7 @@
 # Phase 8. The Money plug-in
 
+> **Historical, frozen 26 Dec 2026.** Kept as written and no longer updated. Goals was built in slices on main instead of these phases. The code and [10-decisions.md](../architecture/10-decisions.md) section 9 are the truth.
+
 Status: a plan. Nothing here is built. The design this phase builds is [../architecture/09-plugins.md](../architecture/09-plugins.md), section 1; the contract it builds against is [../architecture/04-plugin-seam.md](../architecture/04-plugin-seam.md). This document is about the work: who builds what, in which files, in what order, and how it is proved. The rules every step follows are in [README.md](README.md), sections 5 to 8.
 
 Names marked **new** do not exist on the working tree (`2a4d11b`). Everything else named in `internal/money`, `internal/apitest`, `internal/moduletest`, `internal/storetest`, `internal/kit` and `web/src/modules/money` was read there.
