@@ -795,7 +795,6 @@ func TestASayingIsListedWithItsModule(t *testing.T) {
 	}
 }
 
-
 // todoKeyed is a to-do source with a key and nothing behind it.
 type todoKeyed struct {
 	home.TodoSource
