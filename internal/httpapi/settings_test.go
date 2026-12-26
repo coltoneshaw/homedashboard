@@ -31,8 +31,13 @@ func TestSettings(t *testing.T) {
 	resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	want := wire.Settings{Timezone: "Europe/London", ResetWeekday: 6, DinnerTime: "17:30", IdleSeconds: 120}
-	if got := apitest.Decode[wire.Settings](t, resp); got != want {
-		t.Fatalf("updated: %+v", got)
+	updated := apitest.Decode[wire.Settings](t, resp)
+	if q := updated.PhoneQuietHours; q == nil || *q != (wire.PhoneQuietHours{Enabled: true, Start: "22:00", End: "06:00"}) {
+		t.Fatalf("a parent reads the quiet hours: %+v", q)
+	}
+	updated.PhoneQuietHours = nil
+	if updated != want {
+		t.Fatalf("updated: %+v", updated)
 	}
 	if got := apitest.Decode[wire.Settings](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/settings", nil)); got != want {
 		t.Fatalf("read back: %+v", got)
@@ -155,6 +160,10 @@ func TestSettingsFieldsOptional(t *testing.T) {
 			parent := ts.AsParent(t)
 			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", json.RawMessage(tc.body)), tc.code)
 			got := apitest.Decode[wire.Settings](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/settings", nil))
+			if q := got.PhoneQuietHours; q == nil || *q != (wire.PhoneQuietHours{Enabled: true, Start: "22:00", End: "06:00"}) {
+				t.Fatalf("phone quiet hours: %+v, want the usual night", q)
+			}
+			got.PhoneQuietHours = nil
 			if got != tc.want {
 				t.Fatalf("settings: %+v, want %+v", got, tc.want)
 			}

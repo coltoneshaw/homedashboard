@@ -260,15 +260,6 @@ func (q PushQuiet) Holds(at dates.TimeOfDay) bool {
 	return m >= from || m < to
 }
 
-// PushQuietHours is the household's window.
-func (db *DB) PushQuietHours(ctx context.Context) (PushQuiet, error) {
-	return QueryOne(ctx, db, "read push quiet hours", func(r Row) (PushQuiet, error) {
-		var q PushQuiet
-		err := r.Scan(&q.From, &q.To)
-		return q, err
-	}, `SELECT push_quiet_from, push_quiet_to FROM household_settings`)
-}
-
 // PushFetched is the delivery a phone asks about.
 type PushFetched struct {
 	NoticeID int64

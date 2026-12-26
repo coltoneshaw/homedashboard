@@ -163,6 +163,8 @@ import type {
   PersonLogSeenInput,
   PillarList,
   Push,
+  PushFetch,
+  PushLine,
   PushPhones,
   PushSubscribe,
   Redemption,
@@ -412,6 +414,7 @@ export interface Routes {
   'PUT /people/{id}/pin': { path: { id: number }; body: SetPin; response: void };
   'GET /pillars': { response: PillarList };
   'GET /push': { response: Push };
+  'POST /push/deliveries': { body: PushFetch; response: PushLine };
   'DELETE /push/subscription': { response: void };
   'PUT /push/subscription': { body: PushSubscribe; response: Push };
   'GET /push/subscriptions': { response: PushPhones };

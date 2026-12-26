@@ -42,8 +42,34 @@ func toWireSettings(st store.Settings, withPlace bool) wire.Settings {
 	}
 	if withPlace {
 		w.Latitude, w.Longitude = st.Latitude, st.Longitude
+		w.PhoneQuietHours = toWirePhoneQuiet(st.PhoneQuiet)
 	}
 	return w
+}
+
+// toWirePhoneQuiet is the phones' window, with the usual night to start from
+// when there is none.
+func toWirePhoneQuiet(q store.PushQuiet) *wire.PhoneQuietHours {
+	if q.From == nil || q.To == nil {
+		return &wire.PhoneQuietHours{Start: "22:00", End: "06:00"}
+	}
+	return &wire.PhoneQuietHours{Enabled: true, Start: q.From.String(), End: q.To.String()}
+}
+
+// phoneQuiet is the window a parent sent.
+func phoneQuiet(in *wire.PhoneQuietHours) (store.PushQuiet, error) {
+	from, err := dates.ParseTimeOfDay(in.Start)
+	if err != nil {
+		return store.PushQuiet{}, kit.Invalid("start must be a time, as HH:MM")
+	}
+	to, err := dates.ParseTimeOfDay(in.End)
+	if err != nil {
+		return store.PushQuiet{}, kit.Invalid("end must be a time, as HH:MM")
+	}
+	if !in.Enabled {
+		return store.PushQuiet{}, nil
+	}
+	return store.PushQuiet{From: &from, To: &to}, nil
 }
 
 func (s *Server) getSettings(ctx context.Context, _ *struct{}) (*settingsOutput, error) {
@@ -89,6 +115,14 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 
 			HouseholdName:  cur.HouseholdName,
 			OnboardingStep: cur.OnboardingStep,
+			PhoneQuiet:     cur.PhoneQuiet,
+		}
+		if in.Body.PhoneQuietHours != nil {
+			quiet, err := phoneQuiet(in.Body.PhoneQuietHours)
+			if err != nil {
+				return store.SettingsParams{}, err
+			}
+			p.PhoneQuiet = quiet
 		}
 		if in.Body.OnboardingStep != nil {
 			next := *in.Body.OnboardingStep

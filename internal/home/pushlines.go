@@ -32,18 +32,39 @@ type PushSettings struct {
 	Phone map[string]bool `json:"phone"`
 }
 
+// PushType is a declared line with its switch.
+type PushType struct {
+	PushLine
+	On bool
+}
+
 // LivePushLines is each type's line, by type, for the types that go to phones
 // now: its module is on and no parent has switched the type off for phones.
-// Settings that do not read as switches send nothing for that module.
 func LivePushLines(ctx context.Context, d Deps) (map[string]string, error) {
+	types, err := PushTypes(ctx, d)
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]string{}
+	for _, t := range types {
+		if t.On {
+			out[t.Type] = t.Line
+		}
+	}
+	return out, nil
+}
+
+// PushTypes is every line of the modules that are on, with its switch.
+// Settings that do not read as switches leave all of that module's off.
+func PushTypes(ctx context.Context, d Deps) ([]PushType, error) {
 	if d.Src == nil || len(d.Src.PushLines) == 0 {
-		return out, nil
+		return nil, nil
 	}
 	switches, err := Switches(ctx, d)
 	if err != nil {
 		return nil, err
 	}
+	var out []PushType
 	set := map[string]*PushSettings{}
 	for _, l := range d.Src.PushLines {
 		if !moduleOn(switches, l.Module) {
@@ -61,12 +82,13 @@ func LivePushLines(ctx context.Context, d Deps) (map[string]string, error) {
 			}
 			set[l.Module] = s
 		}
-		if s == nil {
-			continue
+		on := s != nil
+		if on {
+			if v, chosen := s.Phone[l.Type]; chosen {
+				on = v
+			}
 		}
-		if on, chosen := s.Phone[l.Type]; !chosen || on {
-			out[l.Type] = l.Line
-		}
+		out = append(out, PushType{PushLine: l, On: on})
 	}
 	return out, nil
 }

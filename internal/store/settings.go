@@ -28,7 +28,9 @@ type Settings struct {
 	// OnboardingStep is where first-time setup stands: "household", "family",
 	// "screen" or "done". Done is final.
 	OnboardingStep string
-	UpdatedAt      time.Time
+	// PhoneQuiet is when phones are sent nothing but what is urgent.
+	PhoneQuiet PushQuiet
+	UpdatedAt  time.Time
 }
 
 // Location is the household's timezone. A name that no longer loads (the zone
@@ -55,6 +57,8 @@ type SettingsParams struct {
 	// OnboardingStep is the step to store; SettingsChange only. SettingsUpdate
 	// leaves the step as it is.
 	OnboardingStep string
+	// PhoneQuiet is both times or neither; SettingsChange only, too.
+	PhoneQuiet PushQuiet
 }
 
 // The steps of first-time setup, in order. OnboardingDone is final.
@@ -65,12 +69,12 @@ const (
 	OnboardingDone      = "done"
 )
 
-const settingsColumns = `timezone, reset_weekday, dinner_time, idle_seconds, latitude_microdeg, longitude_microdeg, household_name, onboarding_step, updated_at`
+const settingsColumns = `timezone, reset_weekday, dinner_time, idle_seconds, latitude_microdeg, longitude_microdeg, household_name, onboarding_step, push_quiet_from, push_quiet_to, updated_at`
 
 func scanSettings(row Row) (Settings, error) {
 	var s Settings
 	var lat, lon *int32
-	err := row.Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &lat, &lon, &s.HouseholdName, &s.OnboardingStep, &s.UpdatedAt)
+	err := row.Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &lat, &lon, &s.HouseholdName, &s.OnboardingStep, &s.PhoneQuiet.From, &s.PhoneQuiet.To, &s.UpdatedAt)
 	s.Latitude, s.Longitude = fromMicro(lat), fromMicro(lon)
 	return s, err
 }
@@ -111,10 +115,10 @@ func (db *DB) SettingsChange(ctx context.Context, change func(cur Settings) (Set
 		}
 		out, err = QueryOne(ctx, tx, "update settings", scanSettings, `
 			UPDATE household_settings
-			SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, latitude_microdeg = $5, longitude_microdeg = $6, household_name = $7, onboarding_step = CASE WHEN onboarding_step = 'done' THEN 'done' ELSE $8 END, updated_at = $9
+			SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, latitude_microdeg = $5, longitude_microdeg = $6, household_name = $7, onboarding_step = CASE WHEN onboarding_step = 'done' THEN 'done' ELSE $8 END, push_quiet_from = $9, push_quiet_to = $10, updated_at = $11
 			WHERE id = 1
 			RETURNING `+settingsColumns,
-			p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), p.HouseholdName, p.OnboardingStep, db.Now())
+			p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), p.HouseholdName, p.OnboardingStep, p.PhoneQuiet.From, p.PhoneQuiet.To, db.Now())
 		return err
 	})
 	return out, err

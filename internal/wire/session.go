@@ -98,6 +98,20 @@ type Settings struct {
 	// sent to a parent only (for the Admin form), and are null when not set.
 	Latitude  *float64 `json:"latitude" nullable:"true" tstype:"number | null"`
 	Longitude *float64 `json:"longitude" nullable:"true" tstype:"number | null"`
+	// PhoneQuietHours is sent to a parent only.
+	PhoneQuietHours *PhoneQuietHours `json:"phoneQuietHours,omitempty"`
+}
+
+// PhoneQuietHours is the window in which phones are sent nothing but urgent
+// notices. It may pass midnight: 22:00 to 06:00 is the night. Equal times are
+// an empty window.
+type PhoneQuietHours struct {
+	// Enabled is false when there is no window; Start and End are then the
+	// usual 22:00 and 06:00, whatever was sent.
+	Enabled bool `json:"enabled"`
+	// Start and End are times of day in the household's zone, "HH:MM".
+	Start string `json:"start" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	End   string `json:"end" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
 }
 
 // SettingsInput is the request body for PUT /api/v1/settings. The bounds
@@ -123,6 +137,8 @@ type SettingsInput struct {
 	OnboardingStep *string `json:"onboardingStep,omitempty" enum:"household,family,screen,done" tstype:"'household' | 'family' | 'screen' | 'done'"`
 	// ClearPlace removes the stored place. It cannot be sent with a place.
 	ClearPlace bool `json:"clearPlace,omitempty"`
+	// PhoneQuietHours is sent whole. Left out, the window is kept.
+	PhoneQuietHours *PhoneQuietHours `json:"phoneQuietHours,omitempty"`
 }
 
 // ScreenLock is the request body for PUT /api/v1/session/lock.

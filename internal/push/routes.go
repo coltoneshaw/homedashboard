@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/webpush"
@@ -212,9 +213,13 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*phonesOutput, error) 
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	types, err := s.types(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	u := s.setup()
 	out := &phonesOutput{Body: wire.PushPhones{
-		Enabled: u.enabled(), Missing: append([]string{}, u.missing...), Phones: make([]wire.PushPhone, 0, len(subs)),
+		Enabled: u.enabled(), Missing: append([]string{}, u.missing...), Phones: make([]wire.PushPhone, 0, len(subs)), Types: types,
 	}}
 	for i := range subs {
 		p := &subs[i]
@@ -223,6 +228,20 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*phonesOutput, error) 
 			NeedsTurningOnAgain: u.hasKey && p.VapidID != u.key.ID(),
 			CreatedAt:           p.CreatedAt, UpdatedAt: p.UpdatedAt, LastSentAt: p.LastSentAt,
 		})
+	}
+	return out, nil
+}
+
+// types are the notice types that can go to phones, of the modules that are
+// on, each with its switch.
+func (s *Service) types(ctx context.Context) ([]wire.PushType, error) {
+	lines, err := home.PushTypes(ctx, s.deps)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]wire.PushType, 0, len(lines))
+	for _, l := range lines {
+		out = append(out, wire.PushType{Type: l.Type, Module: l.Module, Line: l.Line, Phone: l.On})
 	}
 	return out, nil
 }

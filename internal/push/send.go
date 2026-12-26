@@ -76,7 +76,7 @@ func (s *Service) send(ctx context.Context) error {
 			}
 		}
 		err := kit.Record(ctx, s.deps, kit.Entry{
-			Module: webpush.IntegrationKey, Kind: "send", Started: started, Calls: trace, Source: kit.SourceJob,
+			Module: webpush.IntegrationKey, Kind: "send", Started: started, Calls: trace, Source: kit.SourceService,
 			Title: fmt.Sprintf("Sent %d, removed %d", done.sent, done.removed), Facts: facts,
 		})
 		if err != nil {
@@ -175,7 +175,7 @@ func (s *Service) stillGoes(ctx context.Context, d *store.PushDelivery, lines ma
 		return nil, err
 	}
 	if n.Level != urgent {
-		quiet, err := s.deps.DB.PushQuietHours(ctx)
+		set, err := s.deps.DB.SettingsGet(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -183,7 +183,7 @@ func (s *Service) stillGoes(ctx context.Context, d *store.PushDelivery, lines ma
 		if err != nil {
 			return nil, err
 		}
-		if quiet.Holds(dates.TimeOfDay{Hour: local.Now.Hour(), Minute: local.Now.Minute()}) {
+		if set.PhoneQuiet.Holds(dates.TimeOfDay{Hour: local.Now.Hour(), Minute: local.Now.Minute()}) {
 			return nil, nil
 		}
 	}
