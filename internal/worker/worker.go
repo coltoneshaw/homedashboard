@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -69,4 +70,41 @@ func runOnce(ctx context.Context, job Job, log *slog.Logger) {
 	if err := job.Run(ctx); err != nil && ctx.Err() == nil {
 		log.Error("worker: job failed", "job", job.Name, "error", err)
 	}
+}
+
+// Gate returns the jobs changed so that each run first asks ready, and
+// skips that run when it says no. The server gates every job on the schema
+// being at its build's version, so a job never runs against a schema that is
+// moving under it. A job logs once when it starts waiting and once when it
+// runs again, not on every skipped tick. A ready that fails fails the run.
+func Gate(jobs []Job, ready func(ctx context.Context) (bool, error), log *slog.Logger) []Job {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	out := make([]Job, len(jobs))
+	for i, job := range jobs {
+		run := job.Run
+		if run != nil {
+			name := job.Name
+			var waiting atomic.Bool
+			job.Run = func(ctx context.Context) error {
+				ok, err := ready(ctx)
+				if err != nil {
+					return fmt.Errorf("worker: ask whether to run: %w", err)
+				}
+				if !ok {
+					if !waiting.Swap(true) {
+						log.InfoContext(ctx, "job waits for the schema", "job", name)
+					}
+					return nil
+				}
+				if waiting.Swap(false) {
+					log.InfoContext(ctx, "job runs again", "job", name)
+				}
+				return run(ctx)
+			}
+		}
+		out[i] = job
+	}
+	return out
 }

@@ -1,8 +1,11 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -77,5 +80,61 @@ func TestRunWithNoJobsReturns(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("Run with no jobs should return at once")
+	}
+}
+
+func TestGateRunsAJobOnlyWhenReady(t *testing.T) {
+	t.Parallel()
+	notReady := errors.New("cannot tell")
+	cases := []struct {
+		name    string
+		ready   bool
+		askErr  error
+		wantRan bool
+		wantErr bool
+	}{
+		{"ready", true, nil, true, false},
+		{"not ready", false, nil, false, false},
+		{"cannot tell", false, notReady, false, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			ran := false
+			jobs := Gate([]Job{
+				{Name: "job", Every: time.Minute, Run: func(context.Context) error { ran = true; return nil }},
+				{Name: "no run", Every: time.Minute},
+			}, func(context.Context) (bool, error) { return c.ready, c.askErr }, nil)
+			err := jobs[0].Run(t.Context())
+			if ran != c.wantRan || (err != nil) != c.wantErr {
+				t.Errorf("ran %v err %v, want ran %v err %v", ran, err, c.wantRan, c.wantErr)
+			}
+			if c.wantErr && !errors.Is(err, notReady) {
+				t.Errorf("err %v does not wrap the ask's", err)
+			}
+			if jobs[1].Run != nil || jobs[0].Name != "job" || jobs[0].Every != time.Minute {
+				t.Errorf("gate changed more than Run: %+v", jobs)
+			}
+		})
+	}
+}
+
+func TestGateLogsAWaitOnceAndTheReturnOnce(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	answers := []bool{false, false, false, true, true, false}
+	n := 0
+	jobs := Gate([]Job{{Name: "job", Every: time.Minute, Run: func(context.Context) error { return nil }}},
+		func(context.Context) (bool, error) { n++; return answers[n-1], nil }, log)
+	for range answers {
+		if err := jobs[0].Run(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waits := strings.Count(buf.String(), "job waits for the schema")
+	runs := strings.Count(buf.String(), "job runs again")
+	if waits != 2 || runs != 1 {
+		t.Errorf("logged %d waits and %d returns, want 2 and 1:\n%s", waits, runs, buf.String())
 	}
 }

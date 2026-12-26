@@ -118,3 +118,47 @@ func TestCheckSchemaNotAhead(t *testing.T) {
 		t.Fatalf("unmigrated is still pending: %v %v", pending, err)
 	}
 }
+
+// Only the build's own version is at build: not an empty schema, not one
+// migration short (seed --reset part way up) and not a newer one.
+func TestSchemaAtBuild(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		set  func(t *testing.T, db *store.DB, address string)
+		want bool
+	}{
+		{"at build", func(*testing.T, *store.DB, string) {}, true},
+		{"empty", func(t *testing.T, db *store.DB, _ string) {
+			if err := db.MigrateDownTo(t.Context(), nil, 0); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		{"one short", func(t *testing.T, db *store.DB, _ string) {
+			states, err := db.MigrationStatus(t.Context())
+			if err != nil || len(states) < 2 {
+				t.Fatalf("status: %v %d", err, len(states))
+			}
+			if err := db.MigrateDownTo(t.Context(), nil, states[len(states)-2].Version); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		{"newer", func(t *testing.T, _ *store.DB, address string) {
+			storetest.PretendNewerSchema(t, address, 99999)
+		}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			db, address := storetest.OpenWithURL(t)
+			c.set(t, db, address)
+			got, err := db.SchemaAtBuild(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != c.want {
+				t.Errorf("SchemaAtBuild = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
