@@ -1,13 +1,25 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CalendarEvent, CalendarEventInput, CalendarFeed } from '@/lib/wire';
 import { renderModule } from '@/test/renderModule';
-import { refuse } from '@/test/stubApi';
-import { calendarEvent, calendarEventDetail, calendarFeed, session } from '@/test/wireFixtures';
+import { renderUi } from '@/test/renderUi';
+import { refuse, stubApi } from '@/test/stubApi';
+import type { Stubs } from '@/test/stubApi';
+import {
+  calendarEvent,
+  calendarEventDetail,
+  calendarFeed,
+  personList,
+  session,
+} from '@/test/wireFixtures';
 import { repeatOptions } from './eventDraft';
 import type { WriteBlock } from './eventDraft';
+import { EventDetails } from './EventDetails';
+import { EventForm } from './EventForm';
 import { calendarModule } from './module';
+
+const user = userEvent.setup({ delay: null });
 
 // Today is Monday, Dec 14, 10:05 in Chicago in the tests.
 const writable = [calendarFeed({ id: 1, name: 'Family' })];
@@ -18,41 +30,65 @@ interface Sent {
   body?: CalendarEventInput;
 }
 
-function open({
-  who = 'parent' as const,
-  feeds = writable,
-  events = [] as CalendarEvent[],
-  answer,
-}: {
+interface Server {
   who?: 'parent' | 'kid' | 'wall';
   feeds?: CalendarFeed[];
   events?: CalendarEvent[];
   answer?: () => Response;
-} = {}) {
+}
+
+function server({ feeds = writable, events = [], answer }: Server) {
   const sent: Sent[] = [];
-  renderModule(calendarModule, {
-    at: '/calendar',
-    who,
-    api: {
-      'GET /calendar/events': () => ({ events }),
-      'GET /calendar/feeds': () => ({ feeds }),
-      'GET /calendar/events/{id}': () =>
-        calendarEventDetail({ event: events[0] ?? calendarEvent() }),
-      'POST /calendar/events': ({ body }) => {
-        sent.push({ route: 'POST', series: null, body });
-        return answer ? answer() : calendarEvent({ title: body.title });
-      },
-      'PUT /calendar/events/{id}': ({ path, query, body }) => {
-        sent.push({ route: `PUT ${path['id'] ?? ''}`, series: query.get('series'), body });
-        return answer ? answer() : calendarEvent({ title: body.title });
-      },
-      'DELETE /calendar/events/{id}': ({ path, query }) => {
-        sent.push({ route: `DELETE ${path['id'] ?? ''}`, series: query.get('series') });
-        return answer ? answer() : new Response(null, { status: 204 });
-      },
+  const api: Stubs = {
+    'GET /calendar/events': () => ({ events }),
+    'GET /calendar/feeds': () => ({ feeds }),
+    'GET /calendar/events/{id}': () => calendarEventDetail({ event: events[0] ?? calendarEvent() }),
+    'POST /calendar/events': ({ body }) => {
+      sent.push({ route: 'POST', series: null, body });
+      return answer ? answer() : calendarEvent({ title: body.title });
     },
-  });
+    'PUT /calendar/events/{id}': ({ path, query, body }) => {
+      sent.push({ route: `PUT ${path['id'] ?? ''}`, series: query.get('series'), body });
+      return answer ? answer() : calendarEvent({ title: body.title });
+    },
+    'DELETE /calendar/events/{id}': ({ path, query }) => {
+      sent.push({ route: `DELETE ${path['id'] ?? ''}`, series: query.get('series') });
+      return answer ? answer() : new Response(null, { status: 204 });
+    },
+  };
+  return { sent, api };
+}
+
+function open({ who = 'parent', ...rest }: Server = {}) {
+  const { sent, api } = server(rest);
+  renderModule(calendarModule, { at: '/calendar', who, api });
   return sent;
+}
+
+/**
+The Add event form on its own, as the + opens it today at 10:05: at the next
+hour, 11:00. What it sends does not need the calendar page around it, and the
+page is the slow part. The tests that open it from the page show the + does
+open it, at that hour.
+*/
+async function openAdd(rest: Server = {}) {
+  const { sent, api } = server(rest);
+  stubApi({
+    'GET /people': () => personList(),
+    'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+    ...api,
+  });
+  renderUi(
+    <EventForm opening={{ kind: 'add', day: '2026-12-14', minutes: 11 * 60 }} onClose={vi.fn()} />,
+  );
+  const add = within(await screen.findByRole('dialog', { name: 'Add event' }));
+  // The calendars come from the server: a form to fill in, or why there is none.
+  await waitFor(() => {
+    expect(
+      add.queryByRole('textbox', { name: 'Title' }) ?? add.queryByText('No calendar to add to.'),
+    ).not.toBeNull();
+  });
+  return { sent, add };
 }
 
 // A calendar Add does not work on, and why, as the server says.
@@ -64,7 +100,7 @@ function blocked(writeBlock: WriteBlock | 'fromANewerServer') {
 async function form() {
   const [plus] = await screen.findAllByRole('button', { name: 'Add event' });
   if (!plus) throw new Error('no Add event');
-  await userEvent.click(plus);
+  await user.click(plus);
   return within(await screen.findByRole('dialog', { name: 'Add event' }));
 }
 
@@ -90,7 +126,7 @@ describe('Add event', () => {
     open();
     const [expand] = await screen.findAllByRole('button', { name: 'Open This week full screen' });
     if (!expand) throw new Error('This week has no expand button');
-    await userEvent.click(expand);
+    await user.click(expand);
     const sheet = within(await screen.findByRole('dialog', { name: /^This week/ }));
     expect(sheet.getByRole('button', { name: 'Add event' })).toBeVisible();
   });
@@ -121,9 +157,9 @@ describe('Add event', () => {
   ])('sends $what', async ({ allDay, body }) => {
     const sent = open();
     const add = await form();
-    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
-    if (allDay) await userEvent.click(add.getByRole('switch', { name: 'All day' }));
-    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    await user.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
+    if (allDay) await user.click(add.getByRole('switch', { name: 'All day' }));
+    await user.click(add.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(sent).toEqual([{ route: 'POST', series: null, body }]);
     });
@@ -135,11 +171,10 @@ describe('Add event', () => {
   it.each(repeatOptions.filter((option) => option.value !== 'never'))(
     'sends Repeat $label as $value',
     async ({ label, value }) => {
-      const sent = open();
-      const add = await form();
-      await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Piano');
-      await userEvent.selectOptions(add.getByRole('combobox', { name: 'Repeat' }), label);
-      await userEvent.click(add.getByRole('button', { name: 'Save' }));
+      const { sent, add } = await openAdd();
+      await user.type(add.getByRole('textbox', { name: 'Title' }), 'Piano');
+      await user.selectOptions(add.getByRole('combobox', { name: 'Repeat' }), label);
+      await user.click(add.getByRole('button', { name: 'Save' }));
       await waitFor(() => {
         expect(sent[0]?.body?.repeats).toBe(value);
       });
@@ -147,10 +182,9 @@ describe('Add event', () => {
   );
 
   it('sends no repeat for Never', async () => {
-    const sent = open();
-    const add = await form();
-    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Piano');
-    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    const { sent, add } = await openAdd();
+    await user.type(add.getByRole('textbox', { name: 'Title' }), 'Piano');
+    await user.click(add.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
@@ -161,14 +195,13 @@ describe('Add event', () => {
     { what: 'an end day before the day', endDay: '2026-12-13', isSent: false },
     { what: 'the next day, across midnight', endDay: '2026-12-15', isSent: true },
   ])('with $what sends: $isSent', async ({ endDay, isSent }) => {
-    const sent = open();
-    const add = await form();
-    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Night drive');
+    const { sent, add } = await openAdd();
+    await user.type(add.getByRole('textbox', { name: 'Title' }), 'Night drive');
     const end = add.getByRole('textbox', { name: /End day/ });
-    await userEvent.clear(end);
-    await userEvent.type(end, endDay);
-    await userEvent.tab();
-    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    await user.clear(end);
+    await user.type(end, endDay);
+    await user.tab();
+    await user.click(add.getByRole('button', { name: 'Save' }));
     if (isSent) {
       await waitFor(() => {
         expect(sent[0]?.body).toMatchObject({
@@ -183,29 +216,27 @@ describe('Add event', () => {
   });
 
   it("shows the server's 422 sentence in the form", async () => {
-    open({ answer: () => refuse(422, 'It cannot end before it starts.') });
-    const add = await form();
-    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
-    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    const { add } = await openAdd({ answer: () => refuse(422, 'It cannot end before it starts.') });
+    await user.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
+    await user.click(add.getByRole('button', { name: 'Save' }));
     expect(await add.findByText('It cannot end before it starts.')).toBeVisible();
   });
 
   it('opens on the day tapped in the month, at 9', async () => {
     const sent = open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Add event on Dec 20' }));
+    await user.click(await screen.findByRole('button', { name: 'Add event on Dec 20' }));
     const add = within(await screen.findByRole('dialog', { name: 'Add event' }));
-    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Party');
-    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    await user.type(add.getByRole('textbox', { name: 'Title' }), 'Party');
+    await user.click(add.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(sent[0]?.body?.start).toBe('2026-12-20T15:00:00Z');
     });
   });
 
   it("shows the server's sentence and keeps what was typed", async () => {
-    open({ answer: () => refuse(502, 'Google Calendar did not answer.') });
-    const add = await form();
-    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
-    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    const { add } = await openAdd({ answer: () => refuse(502, 'Google Calendar did not answer.') });
+    await user.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
+    await user.click(add.getByRole('button', { name: 'Save' }));
     expect(await add.findByText('Google Calendar did not answer.')).toBeVisible();
     expect(add.getByRole('textbox', { name: 'Title' })).toHaveValue('Dentist');
   });
@@ -248,8 +279,7 @@ describe('Add event', () => {
       hint: undefined,
     },
   ])('says why there is no calendar to add to: $block', async ({ block, sentence, link, hint }) => {
-    open({ feeds: [blocked(block)] });
-    const add = await form();
+    const { add } = await openAdd({ feeds: [blocked(block)] });
     expect(await add.findByText('No calendar to add to.')).toBeVisible();
     expect(add.getByText(sentence)).toBeVisible();
     if (hint) expect(add.getByText(hint)).toBeVisible();
@@ -259,7 +289,7 @@ describe('Add event', () => {
   });
 
   it('says each reason once, Google first, and one link to a place', async () => {
-    open({
+    const { add } = await openAdd({
       feeds: [
         blocked('private'),
         blocked('notShown'),
@@ -267,7 +297,6 @@ describe('Add event', () => {
         blocked('private'),
       ],
     });
-    const add = await form();
     await add.findByText('No calendar to add to.');
     expect(add.getAllByText(/^(Google|These)/).map((each) => each.textContent)).toEqual([
       'Google lets the wall read only.',
@@ -281,8 +310,9 @@ describe('Add event', () => {
   });
 
   it('says a reason it does not know last, beside the ones it does', async () => {
-    open({ feeds: [blocked('fromANewerServer'), blocked('readOnlyCalendar')] });
-    const add = await form();
+    const { add } = await openAdd({
+      feeds: [blocked('fromANewerServer'), blocked('readOnlyCalendar')],
+    });
     await add.findByText('No calendar to add to.');
     expect(add.getAllByText(/^Google/).map((each) => each.textContent)).toEqual([
       'Google lets the wall read these calendars only.',
@@ -291,10 +321,11 @@ describe('Add event', () => {
   });
 
   it('offers only the calendars Add works on', async () => {
-    const sent = open({ feeds: [blocked('readOnlyCalendar'), calendarFeed({ id: 4 })] });
-    const add = await form();
-    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
-    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    const { sent, add } = await openAdd({
+      feeds: [blocked('readOnlyCalendar'), calendarFeed({ id: 4 })],
+    });
+    await user.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
+    await user.click(add.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(sent[0]?.body?.feedId).toBe(4);
     });
@@ -307,8 +338,28 @@ const repeating = calendarEvent({ entryId: 7, isEditable: true, isRepeating: tru
 async function details() {
   const [line] = await screen.findAllByRole('button', { name: /Soccer practice/ });
   if (!line) throw new Error('no event');
-  await userEvent.click(line);
+  await user.click(line);
   return within(await screen.findByRole('dialog', { name: 'Soccer practice' }));
+}
+
+/**
+An event's sheet on its own, as a tap on the event opens it, for a parent.
+What it shows and sends does not need the calendar page around it, and the
+page is the slow part. The tests that tap the event on the page show the tap
+does open it.
+*/
+async function openDetails(rest: Server & { detail?: Stubs['GET /calendar/events/{id}'] }) {
+  const { detail, ...more } = rest;
+  const { sent, api } = server(more);
+  const event = more.events?.[0] ?? calendarEvent();
+  stubApi({
+    'GET /people': () => personList(),
+    'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+    ...api,
+    ...(detail && { 'GET /calendar/events/{id}': detail }),
+  });
+  renderUi(<EventDetails id={event.entryId} onClose={vi.fn()} />);
+  return { sent, sheet: within(await screen.findByRole('dialog', { name: event.title })) };
 }
 
 describe("an event's sheet", () => {
@@ -330,14 +381,10 @@ describe("an event's sheet", () => {
       detail: {},
     },
   ])('for $what says no blank repeats and no face', async ({ event, detail }) => {
-    renderModule(calendarModule, {
-      at: '/calendar',
-      api: {
-        'GET /calendar/events': () => ({ events: [event] }),
-        'GET /calendar/events/{id}': () => calendarEventDetail({ event, ...detail }),
-      },
+    const { sheet } = await openDetails({
+      events: [event],
+      detail: () => calendarEventDetail({ event, ...detail }),
     });
-    const sheet = await details();
     expect(await sheet.findByText('When')).toBeVisible();
     expect(sheet.queryByText(/^Repeats/)).toBeNull();
     expect(sheet.queryAllByRole('img')).toHaveLength(0);
@@ -362,14 +409,10 @@ describe('who sees an event', () => {
     },
   ])('says $says', async ({ seenBy, says }) => {
     const event = calendarEvent({ title: 'Soccer practice', entryId: 5 });
-    renderModule(calendarModule, {
-      at: '/calendar',
-      api: {
-        'GET /calendar/events': () => ({ events: [event] }),
-        'GET /calendar/events/{id}': () => calendarEventDetail({ event, seenBy }),
-      },
+    const { sheet } = await openDetails({
+      events: [event],
+      detail: () => calendarEventDetail({ event, seenBy }),
     });
-    const sheet = await details();
     expect(await sheet.findByText(says)).toBeVisible();
   });
 });
@@ -455,15 +498,14 @@ describe('an event a parent can change', () => {
       },
     },
   ])('saves an edit of $what, with no calendar sent', async ({ event, pick, series, body }) => {
-    const sent = open({ events: [event] });
-    const sheet = await details();
-    await userEvent.click(await sheet.findByRole('button', { name: 'Edit' }));
+    const { sent, sheet } = await openDetails({ events: [event] });
+    await user.click(await sheet.findByRole('button', { name: 'Edit' }));
     const edit = within(await screen.findByRole('dialog', { name: 'Edit event' }));
     const title = edit.getByRole('textbox', { name: 'Title' });
-    await userEvent.clear(title);
-    await userEvent.type(title, 'Soccer game');
-    await userEvent.click(edit.getByRole('button', { name: 'Save' }));
-    if (pick) await userEvent.click(await screen.findByRole('button', { name: pick }));
+    await user.clear(title);
+    await user.type(title, 'Soccer game');
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+    if (pick) await user.click(await screen.findByRole('button', { name: pick }));
     await waitFor(() => {
       expect(sent).toEqual([{ route: 'PUT 7', series, body }]);
     });
@@ -474,23 +516,21 @@ describe('an event a parent can change', () => {
     { event: repeating, pick: 'This one', series: null },
     { event: repeating, pick: 'Every one', series: 'true' },
   ])('deletes, asking which: $pick', async ({ event, pick, series }) => {
-    const sent = open({ events: [event] });
-    const sheet = await details();
-    await userEvent.click(await sheet.findByRole('button', { name: 'Delete' }));
+    const { sent, sheet } = await openDetails({ events: [event] });
+    await user.click(await sheet.findByRole('button', { name: 'Delete' }));
     const asked = await screen.findAllByRole('button', { name: pick });
     const last = asked.at(-1);
     if (!last) throw new Error(`no ${pick}`);
-    await userEvent.click(last);
+    await user.click(last);
     await waitFor(() => {
       expect(sent).toEqual([{ route: 'DELETE 7', series }]);
     });
   });
 
   it('sends one delete for a double tap on Every one', async () => {
-    const sent = open({ events: [repeating] });
-    const sheet = await details();
-    await userEvent.click(await sheet.findByRole('button', { name: 'Delete' }));
-    await userEvent.dblClick(await screen.findByRole('button', { name: 'Every one' }));
+    const { sent, sheet } = await openDetails({ events: [repeating] });
+    await user.click(await sheet.findByRole('button', { name: 'Delete' }));
+    await user.dblClick(await screen.findByRole('button', { name: 'Every one' }));
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
@@ -498,13 +538,15 @@ describe('an event a parent can change', () => {
   });
 
   it("shows the server's sentence when a delete is refused", async () => {
-    open({ events: [editable], answer: () => refuse(502, 'Google Calendar did not answer.') });
-    const sheet = await details();
-    await userEvent.click(await sheet.findByRole('button', { name: 'Delete' }));
+    const { sheet } = await openDetails({
+      events: [editable],
+      answer: () => refuse(502, 'Google Calendar did not answer.'),
+    });
+    await user.click(await sheet.findByRole('button', { name: 'Delete' }));
     const asked = await screen.findAllByRole('button', { name: 'Delete' });
     const last = asked.at(-1);
     if (!last) throw new Error('no Delete');
-    await userEvent.click(last);
+    await user.click(last);
     expect(await screen.findByText('Google Calendar did not answer.')).toBeVisible();
   });
 });
@@ -541,7 +583,7 @@ function wall() {
 async function addEvent() {
   const [plus] = await screen.findAllByRole('button', { name: 'Add event' });
   if (!plus) throw new Error('no Add event');
-  await userEvent.click(plus);
+  await user.click(plus);
 }
 
 describe('at the bare wall', () => {
@@ -551,11 +593,11 @@ describe('at the bare wall', () => {
     const gate = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
     expect(screen.queryByRole('dialog', { name: 'Add event' })).toBeNull();
     expect(asked.feeds).toBe(0);
-    for (const digit of '1234') await userEvent.click(gate.getByRole('button', { name: digit }));
-    await userEvent.click(gate.getByRole('button', { name: 'OK' }));
+    for (const digit of '1234') await user.click(gate.getByRole('button', { name: digit }));
+    await user.click(gate.getByRole('button', { name: 'OK' }));
     const add = within(await screen.findByRole('dialog', { name: 'Add event' }));
-    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
-    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    await user.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
+    await user.click(add.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
@@ -565,7 +607,7 @@ describe('at the bare wall', () => {
     const { asked } = wall();
     await addEvent();
     await screen.findByRole('dialog', { name: "Parent's PIN" });
-    await userEvent.keyboard('{Escape}');
+    await user.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
     });
