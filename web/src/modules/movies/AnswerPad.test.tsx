@@ -13,10 +13,10 @@ const noName = 'Not this one for The Night Kite';
 const waiting = filmDetail({
   state: 'waiting',
   seerrStatus: 'pendingApproval',
-  askedByName: 'Fi',
+  askedBy: 3,
   canAnswer: true,
 });
-const coming = filmDetail({ state: 'coming', seerrStatus: 'approved', askedByName: 'Fi' });
+const coming = filmDetail({ state: 'coming', seerrStatus: 'approved', askedBy: 3 });
 
 type Who = 'wall' | 'parent';
 
@@ -128,7 +128,7 @@ describe("Yes, when the server wants a parent's PIN", () => {
         id,
         title: `Film ${String(id)}`,
         state: 'waiting',
-        askedByName: 'Fi',
+        askedBy: 3,
         canAnswer: true,
       }),
     }));

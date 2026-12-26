@@ -9,7 +9,7 @@ import { RetryButton } from './RetryButton';
 import { FilmPoster } from './FilmPoster';
 import { TmdbCredit } from './TmdbCredit';
 import { useFilm } from './useFilm';
-import { ageWords, requesterName, runtimeWords } from './filmWords';
+import { ageWords, runtimeWords } from './filmWords';
 
 /**
 The words for where a film stands.
@@ -40,8 +40,7 @@ export function ServerFilmSheet({ id, onClose }: { id: number; onClose: () => vo
 function FilmBody({ film }: { film: FilmDetail }) {
   const { people } = useFamily();
   const asker = film.askedBy === undefined ? undefined : people.find((p) => p.id === film.askedBy);
-  const askedBy =
-    asker?.name ?? (film.askedByName === undefined ? undefined : requesterName(film.askedByName));
+  const askedBy = asker?.name;
   const year = film.releaseDate?.slice(0, 4);
   return (
     <Flex direction="row" gap={{ base: 'md', sm: 'xl' }} align="flex-start">

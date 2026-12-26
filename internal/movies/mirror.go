@@ -87,7 +87,6 @@ type mirrored struct {
 	ID    int64
 	State string
 	Seerr string
-	Name  *string
 	Title string
 	// SeerrUser is Seerr's id for who filed the request; 0 when none.
 	SeerrUser int64
@@ -118,9 +117,7 @@ type seerrRequest struct {
 		Status int   `json:"status"`
 	} `json:"media"`
 	RequestedBy struct {
-		ID          int64  `json:"id"`
-		Username    string `json:"username"`
-		DisplayName string `json:"displayName"`
+		ID int64 `json:"id"`
 	} `json:"requestedBy"`
 }
 
@@ -208,7 +205,7 @@ func (s *Service) readRequests(ctx context.Context, conn *outside.Conn, root str
 			if !ok || id <= 0 || id > 2147483647 {
 				continue
 			}
-			m := mirrored{ID: id, State: state, Seerr: status, Name: askedBy(r), RequestID: max(r.ID, 0), SeerrUser: max(r.RequestedBy.ID, 0)}
+			m := mirrored{ID: id, State: state, Seerr: status, RequestID: max(r.ID, 0), SeerrUser: max(r.RequestedBy.ID, 0)}
 			if i, seen := at[id]; seen {
 				if rank(state) < rank(out[i].State) {
 					out[i] = m
@@ -224,19 +221,6 @@ func (s *Service) readRequests(ctx context.Context, conn *outside.Conn, root str
 		got.Cut = page+1 == requestPages
 	}
 	return out, got, nil
-}
-
-// askedBy is the name Seerr has for who asked: the display name, else the
-// user name, as plain text and never an email address. Nil when there is
-// none, or one Postgres would refuse or that looks like an address.
-func askedBy(r seerrRequest) *string {
-	for _, n := range []string{r.RequestedBy.DisplayName, r.RequestedBy.Username} {
-		n = plainText(n, 100)
-		if n != "" && textOK(n) && !strings.Contains(n, "@") {
-			return &n
-		}
-	}
-	return nil
 }
 
 // readAvailable reads the ids of the films Seerr has at home, up to
@@ -623,7 +607,7 @@ func (s *Service) stated(ctx context.Context, films []Film) ([]Film, error) {
 	for i := range films {
 		switch row, ok := rows[films[i].ID]; {
 		case ok:
-			films[i].State, films[i].AskedByName, films[i].AskedBy = row.State, row.Name, row.AskedBy
+			films[i].State, films[i].AskedBy = row.State, row.AskedBy
 			// The detail of a failed request is for parents: anyone else is
 			// told it was approved, which it was, and the state stays.
 			switch {

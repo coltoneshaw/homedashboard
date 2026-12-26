@@ -27,10 +27,9 @@ type Film struct {
 	// MediaStatus is Seerr's media status at the last detail read; nil when
 	// Seerr sent no mediaInfo.
 	MediaStatus *int
-	// State and AskedByName are what Seerr's requests say of the film, filled
-	// in for a reader by stated; empty when nothing was read.
+	// State is what Seerr's requests say of the film, filled in for a reader
+	// by stated; empty when nothing was read.
 	State       string
-	AskedByName *string
 	SeerrStatus string
 	// CanAnswer is set by stated: the film waits and this reader may be offered
 	// yes and not this one.
@@ -322,7 +321,6 @@ type mirrorRow struct {
 	ID      int64
 	State   string
 	Status  string
-	Name    *string
 	AskedBy int64
 }
 
@@ -332,14 +330,13 @@ func mirrorStates(ctx context.Context, q store.Querier, ids []int64) (rows map[i
 	list, err := store.QueryAll(ctx, q, "get mirrored movie states", func(row store.Row) (mirrorRow, error) {
 		var m mirrorRow
 		var by *int64
-		err := row.Scan(&m.ID, &m.State, &m.Status, &m.Name, &by)
+		err := row.Scan(&m.ID, &m.State, &m.Status, &by)
 		if by != nil {
 			m.AskedBy = *by
 		}
 		return m, err
 	}, `
 SELECT m.tmdb_key, m.state, m.seerr_status,
-       CASE WHEN a.tmdb_key IS NULL THEN m.asked_by_name END,
        CASE WHEN a.tmdb_key IS NULL THEN sp.person_id ELSE ap.id END
 FROM movie_seerr_films m LEFT JOIN movie_asks a ON a.tmdb_key = m.tmdb_key
 LEFT JOIN people ap ON ap.id = a.person_id AND ap.active
@@ -469,28 +466,25 @@ func keepAnswered(ctx context.Context, q store.Querier, films []mirrored, answer
 func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time) (bool, error) {
 	read := func() ([]string, error) {
 		return store.QueryAll(ctx, q, "list mirrored movie rows", store.Value[string],
-			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') || ':' || coalesce(seerr_request, 0) || ':' || coalesce(asked_seerr_user, 0) FROM movie_seerr_films ORDER BY position`)
+			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(seerr_request, 0) || ':' || coalesce(asked_seerr_user, 0) FROM movie_seerr_films ORDER BY position`)
 	}
 	before, err := read()
 	if err != nil {
 		return false, err
 	}
 	n := len(films)
-	ids, states, statuses, names, positions, requests, users := make([]int64, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n), make([]int64, n), make([]int64, n)
+	ids, states, statuses, positions, requests, users := make([]int64, n), make([]string, n), make([]string, n), make([]int32, n), make([]int64, n), make([]int64, n)
 	for i, f := range films {
 		ids[i], states[i], statuses[i], positions[i], requests[i], users[i] = f.ID, f.State, f.Seerr, int32(i), f.RequestID, f.SeerrUser
-		if f.Name != nil {
-			names[i] = *f.Name
-		}
 	}
 	if _, err := store.ExecCount(ctx, q, "clear mirrored movie films", `DELETE FROM movie_seerr_films`); err != nil {
 		return false, err
 	}
 	if err := store.Exec(ctx, q, "fill mirrored movie films", `
-INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request, asked_seerr_user)
-SELECT id, state, status, NULLIF(name, ''), position, NULLIF(request, 0), NULLIF(seerr_user, 0)
-FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[], $6::bigint[], $7::bigint[]) AS want(id, state, status, name, position, request, seerr_user)`,
-		ids, states, statuses, names, positions, requests, users); err != nil {
+INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, position, seerr_request, asked_seerr_user)
+SELECT id, state, status, position, NULLIF(request, 0), NULLIF(seerr_user, 0)
+FROM unnest($1::bigint[], $2::text[], $3::text[], $4::int[], $5::bigint[], $6::bigint[]) AS want(id, state, status, position, request, seerr_user)`,
+		ids, states, statuses, positions, requests, users); err != nil {
 		return false, err
 	}
 	if _, err := store.ExecCount(ctx, q, "clear unread movie films", `DELETE FROM movie_seerr_unread`); err != nil {

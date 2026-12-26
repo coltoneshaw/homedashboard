@@ -2176,9 +2176,6 @@
             "format": "int64",
             "type": "integer"
           },
-          "askedByName": {
-            "type": "string"
-          },
           "canAnswer": {
             "type": "boolean"
           },
@@ -2255,9 +2252,6 @@
           "askedBy": {
             "format": "int64",
             "type": "integer"
-          },
-          "askedByName": {
-            "type": "string"
           },
           "canAnswer": {
             "type": "boolean"

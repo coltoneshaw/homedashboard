@@ -139,7 +139,7 @@ func TestAnAskIsFiledAsTheSeerrUserOfWhoAsked(t *testing.T) {
 			got := ask(t, c, askable)
 			want := tc.by(env)
 			if got.State != "waiting" || got.SeerrStatus == nil || *got.SeerrStatus != "pendingApproval" ||
-				(want == nil) != (got.AskedBy == nil) || (want != nil && *got.AskedBy != *want) || got.AskedByName != nil {
+				(want == nil) != (got.AskedBy == nil) || (want != nil && *got.AskedBy != *want) {
 				t.Fatalf("answer: %+v", got.Film)
 			}
 			if f := filed(seer); !slices.Equal(f, []string{tc.user}) {
@@ -160,7 +160,7 @@ func TestAnAskIsFiledAsTheSeerrUserOfWhoAsked(t *testing.T) {
 			for range 2 {
 				for who, r := range map[string]*apitest.Client{"parent": env.AsParent(t), "wall": env.AsDevice(t)} {
 					read := readFilm(t, r, askable)
-					if read.State != "waiting" || (want == nil) != (read.AskedBy == nil) || read.AskedByName != nil {
+					if read.State != "waiting" || (want == nil) != (read.AskedBy == nil) {
 						t.Errorf("%s reads %+v", who, read.Film)
 					}
 					if l := readSet(t, r, "waiting", "&limit=100"); !slices.Contains(shelfIDs(l), int64(askable)) {

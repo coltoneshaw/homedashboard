@@ -11,8 +11,7 @@ import "time"
 // asked for that waits for a yes in Seerr is waiting, a request Seerr turned
 // down is declined and any other film is available. Before Seerr's requests
 // are first read, it comes from the film's media status alone (5 is home, 2
-// and 3 are coming). askedByName is the Seerr user's name for a request made
-// in Seerr, and askedBy the person a parent mapped that Seerr user to;
+// and 3 are coming). askedBy is the person who asked for the film;
 // isFriday is false until the Friday pick exists.
 type Film struct {
 	ID    int64  `json:"id" minimum:"1" doc:"TMDB's id for the film."`
@@ -41,9 +40,6 @@ type Film struct {
 	// for a request made in Seerr. Left out for an unmapped Seerr user and for
 	// an ask from a bare wall with nobody signed in.
 	AskedBy *int64 `json:"askedBy,omitempty"`
-	// AskedByName is the Seerr user's name for a request filed in Seerr, plain
-	// text and never an email address; left out for a film nobody asked for.
-	AskedByName *string `json:"askedByName,omitempty"`
 	// CanAnswer is true when the film is waiting and this reader may be offered
 	// Yes and Not this one: a parent, or a screen where a parent can enter a
 	// PIN. False for a kid, a token and any film that is not waiting.

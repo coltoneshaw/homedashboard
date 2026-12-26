@@ -58,9 +58,9 @@ describe('MoviesPage', () => {
       api: shelves({
         new: newFilms(),
         waiting: [
-          queued('Spirited Away', { id: 301, state: 'waiting', askedByName: 'Fi', age: 'sevenUp' }),
+          queued('Spirited Away', { id: 301, state: 'waiting', askedBy: 3, age: 'sevenUp' }),
         ],
-        coming: [queued('Paddington', { id: 302, state: 'coming', askedByName: 'wren' })],
+        coming: [queued('Paddington', { id: 302, state: 'coming', askedBy: 4 })],
       }),
     });
     expect(screen.getByRole('heading', { name: 'Movies' })).toBeVisible();
@@ -118,19 +118,19 @@ describe('MoviesPage', () => {
     {
       name: 'a waiting film says who asked and its age',
       shelf: 'waiting',
-      film: { state: 'waiting', askedByName: 'Fi', age: 'sevenUp' },
+      film: { state: 'waiting', askedBy: 3, age: 'sevenUp' },
       words: 'Fi asked · 7 and up',
     },
     {
       name: 'a film a parent turned down says so in plain words',
       shelf: 'waiting',
-      film: { state: 'declined', seerrStatus: 'declined', askedByName: 'Fi' },
+      film: { state: 'declined', seerrStatus: 'declined', askedBy: 3 },
       words: 'Fi asked · a parent said no',
     },
     {
       name: 'a film that could not be gotten is named under the list, not on its way',
       shelf: 'failed',
-      film: { state: 'coming', seerrStatus: 'failed', askedByName: 'Wren' },
+      film: { state: 'coming', seerrStatus: 'failed', askedBy: 4 },
       words: 'Could not get: Spirited Away',
     },
     {
@@ -151,7 +151,7 @@ describe('MoviesPage', () => {
     renderModule(moviesModule, {
       at: '/movies',
       api: shelves({
-        coming: [queued('Paddington 2', { id: 302, state: 'coming', askedByName: 'Wren' })],
+        coming: [queued('Paddington 2', { id: 302, state: 'coming', askedBy: 4 })],
         failed: [queued('Spirited Away', { id: 301, state: 'coming', seerrStatus: 'failed' })],
       }),
     });

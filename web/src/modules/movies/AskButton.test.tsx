@@ -40,7 +40,7 @@ describe('asking for a film from its sheet', () => {
             film = filmDetail({
               state: 'waiting',
               seerrStatus: 'pendingApproval',
-              askedByName: 'Fi',
+              askedBy: 3,
             });
             return film;
           },
@@ -65,7 +65,7 @@ describe('asking for a film from its sheet', () => {
         'POST /movies/films/{id}/ask': async () => {
           calls += 1;
           await new Promise((resolve) => setTimeout(resolve, 300));
-          film = filmDetail({ state: 'waiting', askedByName: 'Fi' });
+          film = filmDetail({ state: 'waiting', askedBy: 3 });
           return film;
         },
       },
