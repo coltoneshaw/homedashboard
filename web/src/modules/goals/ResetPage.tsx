@@ -43,21 +43,35 @@ What is asked of the family in the week to come, from each goal's own ask.
 */
 function Asked({ goals }: { goals: readonly Goal[] }) {
   const { today } = useNow();
-  // The week to come is today and the six days after it.
-  const firstDayOut = addDays(today, 7);
+  // The week to come is the next Monday to Sunday. On Monday that is the week
+  // that began today, so the goal's own ask answers; any other day the next
+  // week's ask does, and nothing due today or before is listed as coming.
+  const isMonday = weekdayOf(today) === 1;
+  const firstDay = isMonday ? today : addDays(today, 8 - weekdayOf(today));
   const asks = goals
-    .map((goal) => ({ id: goal.id, title: goal.title, by: trackOf(goal, undefined)?.ask?.by }))
-    .filter((ask): ask is { id: number; title: string; by: string } => ask.by !== undefined)
+    .map((goal) => {
+      const track = trackOf(goal, undefined);
+      return {
+        id: goal.id,
+        title: goal.title,
+        by: track?.ask?.by,
+        next: (isMonday ? track?.ask : track?.nextAsk)?.by,
+      };
+    })
+    .toSorted((a, b) => (a.next ?? '').localeCompare(b.next ?? ''));
+  // What was due before today and is still open.
+  const overdue = asks
+    .filter((ask): ask is typeof ask & { by: string } => ask.by !== undefined && ask.by < today)
     .toSorted((a, b) => a.by.localeCompare(b.by));
-  // What is still ahead this week, and what was due before today and is still open.
-  const coming = asks.filter((ask) => ask.by >= today && ask.by < firstDayOut);
-  const overdue = asks.filter((ask) => ask.by < today);
+  const coming = asks
+    .filter((ask): ask is typeof ask & { next: string } => ask.next !== undefined)
+    .filter((ask) => ask.next >= firstDay && ask.next < addDays(firstDay, 7));
   if (coming.length === 0 && overdue.length === 0)
     return <Notice kind="empty" title="Nothing is asked this week" />;
   return (
     <Stack gap="sm">
       {coming.map((ask) => (
-        <Ask key={ask.id} title={ask.title} words={`Due ${weekdayShortDay(ask.by)}`} />
+        <Ask key={ask.id} title={ask.title} words={`Due ${weekdayShortDay(ask.next)}`} />
       ))}
       {overdue.length === 0 ? null : (
         <>
