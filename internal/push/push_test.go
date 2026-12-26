@@ -312,8 +312,9 @@ func TestAPhoneIsOnePersonsAndAnAddressOnePhones(t *testing.T) {
 
 	// The same browser, enrolled as another device: the same answer whoever
 	// that device belongs to, and nothing moved.
-	var answers []string
-	for _, name := range []string{"Fi", "Wren"} {
+	names := []string{"Fi", "Wren"}
+	answers := make([]string, 0, len(names))
+	for _, name := range names {
 		c := phone(t, ts, name)
 		answers = append(answers, send(t, c, http.MethodPut, subscriptionPath, browser(t, "fi"), http.StatusConflict))
 	}

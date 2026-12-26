@@ -77,8 +77,8 @@ func (s *Server) listDevices(ctx context.Context, _ *struct{}) (*devicesOutput, 
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	out := &devicesOutput{Body: wire.DeviceList{Devices: make([]wire.Device, 0, len(devices))}}
-	for _, d := range devices {
-		out.Body.Devices = append(out.Body.Devices, withPinLock(toWireDevice(d), locks))
+	for i := range devices {
+		out.Body.Devices = append(out.Body.Devices, withPinLock(toWireDevice(devices[i]), locks))
 	}
 	return out, nil
 }
