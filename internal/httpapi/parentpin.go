@@ -93,8 +93,8 @@ func parentPINNotTaken(pin parentPIN, write bool, need auth.Cap, op *huma.Operat
 		return "This does not take a parent PIN."
 	case pin.lines != 1:
 		return "Send one parent PIN."
-	case !auth.ValidPIN(pin.pin):
-		return "A PIN is 4 to 8 digits."
+	case !auth.TypedPIN(pin.pin):
+		return "A PIN is digits."
 	}
 	return ""
 }

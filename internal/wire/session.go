@@ -62,8 +62,9 @@ type EnrollDevice struct {
 
 // StartPinSession is the request body for POST /api/v1/session/pin.
 type StartPinSession struct {
-	// PIN says who is there: no two people in the family share one.
-	PIN string `json:"pin" pattern:"^[0-9]{4,8}$"`
+	// PIN says who is there: no two people in the family share one. It is
+	// what was typed: digits no PIN could be are a wrong guess like any other.
+	PIN string `json:"pin" pattern:"^[0-9]{1,64}$"`
 	// ParentOnly refuses a PIN that is right but not a parent's, without
 	// signing anyone in. For the things on the wall only a grown-up does.
 	ParentOnly bool `json:"parentOnly,omitempty"`
@@ -167,8 +168,9 @@ type SetupInput struct {
 	// letter or digit is a 422, answered before the code is looked at.
 	HouseholdName string `json:"householdName,omitempty" maxLength:"200"`
 	// PIN is the new parent's PIN when firstParent is new, or an existing
-	// parent's PIN when it is existing.
-	PIN string `json:"pin" pattern:"^[0-9]{4,8}$"`
+	// parent's PIN when it is existing. A new one is 4 to 8 digits; for an
+	// existing parent any other digits are a wrong guess.
+	PIN string `json:"pin" pattern:"^[0-9]{1,64}$"`
 	// DeviceName is what this screen is called.
 	DeviceName string `json:"deviceName" minLength:"1" maxLength:"60"`
 	Kind       string `json:"kind" enum:"wall,browser" tstype:"'wall' | 'browser'"`

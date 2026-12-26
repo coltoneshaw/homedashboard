@@ -11626,7 +11626,7 @@
             "type": "string"
           },
           "pin": {
-            "pattern": "^[0-9]{4,8}$",
+            "pattern": "^[0-9]{1,64}$",
             "type": "string"
           },
           "setupCode": {
@@ -12033,7 +12033,7 @@
             "type": "integer"
           },
           "pin": {
-            "pattern": "^[0-9]{4,8}$",
+            "pattern": "^[0-9]{1,64}$",
             "type": "string"
           }
         },

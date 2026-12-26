@@ -866,7 +866,7 @@ func TestPinHashing(t *testing.T) {
 	}
 
 	for pin, want := range map[string]bool{
-		"1234": true, "12345678": true, "123": false, "123456789": false, "12a4": false, "": false, "１２３４": false,
+		"1234": true, "123456": true, "12345678": true, "123": false, "123456789": false, "12a4": false, "": false, "１２３４": false,
 	} {
 		if auth.ValidPIN(pin) != want {
 			t.Errorf("ValidPIN(%q) = %v", pin, !want)

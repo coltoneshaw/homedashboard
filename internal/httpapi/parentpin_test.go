@@ -413,9 +413,9 @@ func TestParentPINWhereItIsNotTaken(t *testing.T) {
 		{"enrolling", wall, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: "x"}, alexPIN, 400, "This does not take a parent PIN."},
 		{"the setup code", ts.Anonymous(), http.MethodPost, "/api/v1/session/setup/check", map[string]string{"setupCode": "AAAA-AAAA-AAAA"}, wrongPIN, 400, "This does not take a parent PIN."},
 		{"claiming a screen", ts.Anonymous(), http.MethodPost, "/api/v1/session/claim", nil, wrongPIN, 400, "This does not take a parent PIN."},
-		{"letters", wall, http.MethodPost, "/api/v1/notices", notice, "12ab", 400, "A PIN is 4 to 8 digits."},
-		{"too long", wall, http.MethodPost, "/api/v1/notices", notice, "123456789", 400, "A PIN is 4 to 8 digits."},
-		{"empty", wall, http.MethodPost, "/api/v1/notices", notice, "", 400, "A PIN is 4 to 8 digits."},
+		{"letters", wall, http.MethodPost, "/api/v1/notices", notice, "12ab", 400, "A PIN is digits."},
+		{"longer than any guess", wall, http.MethodPost, "/api/v1/notices", notice, strings.Repeat("1", 65), 400, "A PIN is digits."},
+		{"empty", wall, http.MethodPost, "/api/v1/notices", notice, "", 400, "A PIN is digits."},
 		{"a screen not set up", ts.Anonymous(), http.MethodPost, "/api/v1/notices", notice, alexPIN, 401, "This screen is not set up."},
 		{"a read-only token", ts.AsService(t, auth.ScopeRead), http.MethodPost, "/api/v1/notices", notice, alexPIN, 403, "This token can only read."},
 	} {
