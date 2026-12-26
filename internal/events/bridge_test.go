@@ -84,7 +84,7 @@ func TestBridgeTellsTheOtherCopyWhatChangedButNotItsData(t *testing.T) {
 
 	a.Publish(t.Context(), events.Event{
 		Type: "chore.completed", Topics: []string{"todos", "stars"}, Data: map[string]any{"secret": "Fi did the bins"},
-		Parents: true, People: []int64{4, 7}, Subject: "homeassistant",
+		Parents: true, People: []int64{4, 7}, Subject: "homeassistant", Urgent: true,
 	})
 
 	got, _ := next(t, onB)
@@ -92,8 +92,8 @@ func TestBridgeTellsTheOtherCopyWhatChangedButNotItsData(t *testing.T) {
 		len(got.People) != 2 || got.People[0] != 4 || got.People[1] != 7 {
 		t.Fatalf("B heard %+v", got)
 	}
-	if got.Subject != "homeassistant" || !got.Remote {
-		t.Fatalf("subject or remote mark lost: %+v", got)
+	if got.Subject != "homeassistant" || !got.Urgent || !got.Remote {
+		t.Fatalf("subject, urgent or remote mark lost: %+v", got)
 	}
 	if got.Data != nil {
 		t.Fatalf("the event's data crossed to the other copy: %v", got.Data)

@@ -120,6 +120,8 @@ func noticeEvent(kind string, n *store.Notice) events.Event {
 		e.Parents = true
 	case store.AudiencePeople:
 		e.People = append([]int64{}, n.People...)
+	case store.AudienceEveryone:
+		e.Urgent = n.Level == "urgent"
 	}
 	return e
 }
@@ -151,13 +153,21 @@ func DismissFor(ctx context.Context, d home.Deps, noticeType, subject string, r 
 
 // publishCleared tells of notices taken down. One for everyone is one open
 // event that covers the rest (the event holds topics and no notice); without
-// one, each narrower audience is told on its own.
+// one, each narrower audience is told on its own. The open one is urgent when
+// a notice for everyone among them was.
 func publishCleared(ctx context.Context, d home.Deps, cleared []store.Notice) {
 	if len(cleared) == 0 {
 		return
 	}
-	if slices.ContainsFunc(cleared, func(n store.Notice) bool { return n.Audience == store.AudienceEveryone }) {
-		d.Bus.Publish(ctx, events.Event{Type: "notice.cleared", Topics: []string{noticesTopic}})
+	open, urgent := false, false
+	for i := range cleared {
+		if cleared[i].Audience == store.AudienceEveryone {
+			open = true
+			urgent = urgent || noticeEvent("notice.cleared", &cleared[i]).Urgent
+		}
+	}
+	if open {
+		d.Bus.Publish(ctx, events.Event{Type: "notice.cleared", Topics: []string{noticesTopic}, Urgent: urgent})
 		return
 	}
 	parents := false
