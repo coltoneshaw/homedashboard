@@ -28,6 +28,7 @@ const (
 
 	sentenceNothingDone = "Mark a set done first."
 	sentenceSessionOpen = "You already have a lift going."
+	sentenceSessionMany = "That is more sets than one lift holds."
 
 	sentenceNotParent = "Only a parent keeps workouts here."
 	sentenceFuture    = "That day has not come."

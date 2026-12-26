@@ -160,6 +160,11 @@ type plannedSet struct {
 
 // sessionSetsOf checks the exercises a session starts with, as a logged lift
 // is checked, and numbers their sets from 1 across the session.
+// maxSessionSets is as many sets as a session holds, the schema's CHECK on
+// set_no: 20 exercises of 20 sets. A session filled from a regular adds a
+// warmup ramp to each, so it can ask for more.
+const maxSessionSets = 400
+
 func sessionSetsOf(lifts []wire.FitnessLift) ([]plannedSet, error) {
 	if len(lifts) == 0 {
 		return nil, kit.Invalid(sentenceLift)
@@ -179,6 +184,9 @@ func sessionSetsOf(lifts []wire.FitnessLift) ([]plannedSet, error) {
 		for _, st := range l.Sets {
 			if (st.Reps > 0) == (st.Seconds > 0) {
 				return nil, kit.Invalid(sentenceSet)
+			}
+			if len(out) == maxSessionSets {
+				return nil, kit.Invalid(sentenceSessionMany)
 			}
 			out = append(out, plannedSet{
 				sessionSet: sessionSet{N: len(out) + 1, Lift: name, Reps: st.Reps, Seconds: st.Seconds, Tenths: st.Tenths, Warmup: st.IsWarmup},
