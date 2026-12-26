@@ -1,7 +1,7 @@
 import { Group, Stack } from '@mantine/core';
 import { longDay, shortDay, weekdayShort } from '@/lib/dates';
 import { WidgetTile } from '@/shared/board';
-import { BigNumber, pick, Text } from '@/shared/ds';
+import { BigNumber, ListRow, pick, RowList, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useGoalList } from './api/useGoalList';
 import classes from './DatesTile.module.css';
@@ -64,35 +64,22 @@ function DatesView({ items, size }: { items: readonly DateItem[]; size: TileSize
                 <Text size="sm">{`Still to do · ${first.next}`}</Text>
               )}
             </Stack>
-            <Stack
-              gap="sm"
-              role="list"
-              aria-label="Coming up"
-              miw={0}
-              className={pick(classes, 'column')}
-            >
-              {later.map((item) => (
-                <Group
-                  key={item.key}
-                  justify="space-between"
-                  wrap="nowrap"
-                  gap="sm"
-                  role="listitem"
-                  miw={0}
-                >
-                  <Stack gap={0} miw={0}>
-                    <Text kind="strong" truncate="end">
-                      {item.title}
-                    </Text>
-                    <Text size="sm" tone="quiet" truncate="end">
-                      {`${item.isDate ? '' : 'by '}${weekdayDay(item.on)}`}
-                    </Text>
-                  </Stack>
-                  <Text kind="strong" flex="none">
-                    {daysWords(item.daysLeft)}
-                  </Text>
-                </Group>
-              ))}
+            <Stack miw={0} className={pick(classes, 'column')}>
+              <RowList label="Coming up">
+                {later.map((item) => (
+                  <ListRow
+                    key={item.key}
+                    name={item.title}
+                    nameSize="regular"
+                    secondLine={`${item.isDate ? '' : 'by '}${weekdayDay(item.on)}`}
+                    value={
+                      <Text kind="strong" flex="none">
+                        {daysWords(item.daysLeft)}
+                      </Text>
+                    }
+                  />
+                ))}
+              </RowList>
             </Stack>
           </Group>
         );
