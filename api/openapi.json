@@ -3163,6 +3163,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "kind": {
+            "enum": [
+              "lift",
+              "run"
+            ],
+            "type": "string"
+          },
           "lifts": {
             "description": "The exercises, in order.",
             "items": {
@@ -3193,6 +3200,7 @@
         "required": [
           "id",
           "personId",
+          "kind",
           "title",
           "startedAt",
           "lifts"
@@ -3219,7 +3227,7 @@
             "type": "integer"
           },
           "regularId": {
-            "description": "The person's regular lift this is. With no title, the title is its name.",
+            "description": "The person's regular lift or run this is. With no title, the title is its name. A regular run starts a run with its distance and a time at the person's pace.",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
@@ -3327,6 +3335,11 @@
           "done": {
             "type": "boolean"
           },
+          "hundredthMiles": {
+            "description": "A run's distance in hundredths of a mile. Left out for a lift.",
+            "format": "int64",
+            "type": "integer"
+          },
           "isWarmup": {
             "description": "A warmup set: it does not count toward the next load.",
             "type": "boolean"
@@ -3341,7 +3354,7 @@
             "type": "integer"
           },
           "seconds": {
-            "description": "Seconds held, in place of reps.",
+            "description": "Seconds held, in place of reps; a run's time.",
             "format": "int64",
             "type": "integer"
           },
@@ -3365,6 +3378,13 @@
           "done": {
             "type": "boolean"
           },
+          "hundredthMiles": {
+            "description": "A run's distance in hundredths of a mile. Only a run has one.",
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
           "isWarmup": {
             "description": "A warmup set.",
             "type": "boolean"
@@ -3377,9 +3397,9 @@
             "type": "integer"
           },
           "seconds": {
-            "description": "Seconds held, in place of reps.",
+            "description": "Seconds held, in place of reps, at most an hour; a run's time.",
             "format": "int64",
-            "maximum": 3600,
+            "maximum": 86400,
             "minimum": 0,
             "type": "integer"
           },
@@ -16292,7 +16312,7 @@
             "serviceToken": []
           }
         ],
-        "summary": "Lifts going on now",
+        "summary": "Workouts going on now",
         "tags": [
           "Fitness"
         ],
@@ -16344,7 +16364,7 @@
             "serviceToken": []
           }
         ],
-        "summary": "Start a lift",
+        "summary": "Start a lift or a run",
         "tags": [
           "Fitness"
         ],
@@ -16412,7 +16432,7 @@
     },
     "/fitness/sessions/{id}/finish": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nLogs the session as a lift for today with only the sets marked done, adds \"Logged a lift\" to the person's log and drops the session. 422 when no set is done.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nLogs the session for today and drops it: a lift with only the sets marked done, adding \"Logged a lift\" to the person's log, a run with its distance and time, adding \"Logged a run\". 422 for a lift with no set done.",
         "operationId": "finish-fitness-session",
         "parameters": [
           {
@@ -16461,7 +16481,7 @@
             "serviceToken": []
           }
         ],
-        "summary": "Finish a lift",
+        "summary": "Finish a lift or a run",
         "tags": [
           "Fitness"
         ],

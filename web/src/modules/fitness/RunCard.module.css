@@ -1,0 +1,19 @@
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.value {
+  min-width: 5ch;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: text;
+  text-align: center;
+  font-size: var(--wall-type-item-name);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

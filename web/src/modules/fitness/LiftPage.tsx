@@ -31,6 +31,7 @@ import { useWeightUnit } from './fitnessSettings';
 import { clockOfSeconds, tenthsText } from './fitnessWords';
 import { LiftStart } from './LiftStart';
 import { LiftWeight } from './LiftWeight';
+import { RunCard } from './RunCard';
 import classes from './LiftPage.module.css';
 import { nextSet, nextText, roundText, setLabel, setsOf, tapped, type Round } from './sessionWords';
 import {
@@ -70,7 +71,7 @@ export function LiftPage() {
   const others = list.length > 1 ? list : [];
   return (
     <Page
-      title="Lift"
+      title={session?.kind === 'run' ? 'Run' : 'Lift'}
       parent="/fitness"
       {...(person && {
         lead: <PersonAvatar name={person.name} color={person.color} size="lg" />,
@@ -109,7 +110,9 @@ export function LiftPage() {
           session ? (
             <Container size="xs" px={0} w="100%">
               <Stack gap="md">
-                <ViewSwitcher label="Sets" options={rounds} value={round} onChange={setRound} />
+                {session.kind === 'lift' && (
+                  <ViewSwitcher label="Sets" options={rounds} value={round} onChange={setRound} />
+                )}
                 <Session key={session.id} session={session} round={round} />
               </Stack>
             </Container>
@@ -125,7 +128,7 @@ export function LiftPage() {
       {session && (
         <ConfirmDialog
           opened={isDropping}
-          title="Throw this lift away?"
+          title={session.kind === 'run' ? 'Throw this run away?' : 'Throw this lift away?'}
           confirmLabel="Throw away"
           kind="danger"
           onConfirm={() => {
@@ -149,19 +152,24 @@ export function LiftPage() {
 function Session({ session, round }: { session: FitnessSession; round: Round }) {
   const navigate = useNavigate();
   const finish = useFinishSession();
-  const isAnyDone = session.lifts.some((lift) => lift.sets.some((set) => set.done));
+  const isRun = session.kind === 'run';
+  const isAnyDone = isRun || session.lifts.some((lift) => lift.sets.some((set) => set.done));
   return (
     <>
-      {session.lifts.map((lift) => (
-        <LiftCard
-          key={lift.name}
-          session={session}
-          lift={lift}
-          round={round}
-          count={session.lifts.length}
-        />
-      ))}
-      {round === 'workout' && <SessionAddLift session={session} />}
+      {isRun ? (
+        <RunCard session={session} />
+      ) : (
+        session.lifts.map((lift) => (
+          <LiftCard
+            key={lift.name}
+            session={session}
+            lift={lift}
+            round={round}
+            count={session.lifts.length}
+          />
+        ))
+      )}
+      {!isRun && round === 'workout' && <SessionAddLift session={session} />}
       <div className={pick(classes, 'foot')}>
         <Button
           kind="primary"
