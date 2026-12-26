@@ -49,11 +49,11 @@ describe('WeatherTile', () => {
   });
 
   it.each<[TileSize, boolean]>([
-    ['1x1', true],
+    ['1x1', false],
     ['1x2', true],
     ['2x1', false],
     ['3x2', false],
-  ])('stacks the icon and temperature at %s only when one cell wide', async (size, stacked) => {
+  ])('stacks the icon and temperature at %s only when one cell wide and tall', async (size, stacked) => {
     renderUi(<WeatherTile settings={settings} size={size} />);
     const hero = await screen.findByTestId('weather-hero');
     expect(hero.dataset['stacked'] === 'true').toBe(stacked);

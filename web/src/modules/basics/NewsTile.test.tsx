@@ -60,7 +60,9 @@ describe('NewsTile', () => {
     renderUi(<NewsTile settings={{ ...settings, showAge: false }} size="2x2" />);
     expect(await screen.findByText('Council confirms new library hours')).toBeVisible();
     expect(screen.queryByText(/min ago/)).toBeNull();
-    expect(screen.getAllByText('Local · Town').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Town').length).toBeGreaterThan(0);
+    // The header names the feed once; a row never repeats it.
+    expect(screen.queryByText(/ · /)).toBeNull();
   });
 
   it('says it is loading', () => {
