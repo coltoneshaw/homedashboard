@@ -168,7 +168,7 @@ Forty-three questions were answered "OK as written". Six more had been answered 
 | 52 | A routine's number follows Chores, which is ticked with no PIN. Chores sketch. | 09 |
 | 56 | A shared number is logged by whichever owner is here, as themselves; a parent taps a kid's face first to log for the kid. | 06 |
 | 60 | One person at a time on a screen; while a parent is here a tapped kid's face means the parent acts for that kid. | 06 |
-| 61 | Five wrong PINs lock that screen's pad for everyone for 5 minutes and doubling (main's rule). | 06 |
+| 61 | Five wrong PINs in any 15 minutes, or 20 in a day, lock that screen's pad for everyone (main's rule). | 06 |
 | 62 | On a kid-locked screen every log is entered with a parent's PIN, asked once. | 06 |
 | 65 | At the reset the parent running it logs for everyone and keeps the platform's 5 minutes. | 06 |
 | 66 | "A PIN is never needed for everyday use" has one exception: a person who has a PIN types it when they tap their face. | 06 |
