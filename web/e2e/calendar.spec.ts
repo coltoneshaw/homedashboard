@@ -105,8 +105,31 @@ for (const size of [
       data: { settings: { monthView: 'calendar' } },
     });
     expect(saved.ok()).toBe(true);
+    // An alert stands in the band under the top bar: the page sits below it, so
+    // the button is pressed by a real click, with nothing over it.
+    await page.route('**/api/v1/notices', (route) =>
+      route.fulfill({
+        json: {
+          notices: [
+            {
+              id: 9001,
+              type: 'house.doorbell',
+              module: 'house',
+              kind: 'event',
+              level: 'attention',
+              subject: '',
+              title: 'Someone is at the front door',
+              detail: '',
+              count: 1,
+              createdAt: '2026-12-14T08:00:00Z',
+            },
+          ],
+        },
+      }),
+    );
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto('/calendar');
+    await expect(page.getByRole('region', { name: 'Alerts' })).toBeVisible();
     await page.getByRole('button', { name: "Open Everyone's day full screen" }).first().click();
     const sheet = page.getByRole('dialog', { name: 'Calendar' });
     await settled(page, sheet);

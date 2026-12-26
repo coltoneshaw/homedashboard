@@ -1,11 +1,17 @@
-/* The strip the alerts sit in lets taps through to the screen; only the cards take them. */
+/*
+The band under the top bar. It is in the page's flow, so the page is pushed
+down and nothing is covered. Alerts sit side by side while each keeps a
+readable width, and wrap onto their own row on a narrow screen.
+*/
 .host {
-  pointer-events: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-sm);
 }
 
 .alert {
-  pointer-events: auto;
-  width: min(100%, calc(var(--mantine-spacing-xl) * 28));
+  flex: 1 1 min(100%, calc(var(--mantine-spacing-xl) * 14));
+  min-width: 0;
 }
 
 /* The icon keeps its size when a long title wraps beside it. */

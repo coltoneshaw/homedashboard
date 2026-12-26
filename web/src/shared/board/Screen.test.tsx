@@ -76,6 +76,57 @@ describe('Screen and the notices', () => {
     expect(screen.queryByRole('region', { name: 'Alerts' })).not.toBeInTheDocument();
   });
 
+  it('stands two alerts in one band before the page, and each has its own Got it', async () => {
+    let up: Notice[] = [
+      {
+        ...notice,
+        id: 5,
+        type: 'house.doorbell',
+        module: 'house',
+        kind: 'event',
+        title: 'Someone is at the front door',
+      },
+      {
+        ...notice,
+        id: 6,
+        type: 'house.garage',
+        module: 'house',
+        level: 'urgent',
+        title: 'The garage is open',
+      },
+    ];
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /modules': () => moduleList(),
+      'GET /notices': () => ({ notices: up }),
+      'DELETE /notices/{id}': () => {
+        up = up.filter((each) => each.id !== 6);
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <p>The page</p>
+      </Screen>,
+      { route: '/today' },
+    );
+    const band = await screen.findByRole('region', { name: 'Alerts' });
+    // The band is in the page's flow, ahead of the page, not drawn over it.
+    expect(band.compareDocumentPosition(screen.getByText('The page'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(within(band).getByRole('status')).toBeVisible();
+    expect(within(band).getByRole('alert')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Got it: The garage is open' }));
+    await waitFor(() => {
+      expect(screen.queryByText('The garage is open')).not.toBeInTheDocument();
+    });
+    // The other one stands, and the one put away stays down.
+    expect(within(band).getByRole('status')).toHaveTextContent('Someone is at the front door');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('draws an urgent notice as an alert, whatever kind it is', async () => {
     stubApi({
       'GET /people': () => personList(),
