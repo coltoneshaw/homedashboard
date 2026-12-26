@@ -256,6 +256,7 @@ describe('logging on a goal', () => {
       for (const digit of '1234') {
         await user.click(within(pad).getByRole('button', { name: digit }));
       }
+      await user.click(within(pad).getByRole('button', { name: 'OK' }));
       await waitFor(() => {
         expect(logged).toEqual([sent]);
       });

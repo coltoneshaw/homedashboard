@@ -134,6 +134,7 @@ describe("a person's to-dos from the server", () => {
     for (const digit of '1234') {
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
     }
+    await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
     await waitFor(() => {
       expect(calls.ticks).toHaveLength(1);
     });
@@ -190,6 +191,7 @@ describe("a person's to-dos from the server", () => {
     for (const digit of '1234') {
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
     }
+    await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
     await waitFor(() => {
       expect(calls.ticks).toHaveLength(1);
     });

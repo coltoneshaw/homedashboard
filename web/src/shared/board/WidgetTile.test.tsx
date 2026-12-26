@@ -177,6 +177,7 @@ describe('WidgetTile refused reads', () => {
     for (const digit of '1234') {
       await userEvent.click(gate.getByRole('button', { name: digit }));
     }
+    await userEvent.click(gate.getByRole('button', { name: 'OK' }));
     expect(await screen.findByText('Soup')).toBeVisible();
   });
 
@@ -248,6 +249,7 @@ describe('WidgetTile actions', () => {
     for (const digit of '1234') {
       await userEvent.click(gate.getByRole('button', { name: digit }));
     }
+    await userEvent.click(gate.getByRole('button', { name: 'OK' }));
     await waitFor(() => {
       expect(onRun).toHaveBeenCalledOnce();
     });

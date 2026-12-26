@@ -503,6 +503,7 @@ const unlocked = () =>
 async function tap(pin: string) {
   const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
   for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
+  await userEvent.click(pad.getByRole('button', { name: 'OK' }));
 }
 
 describe("a change that needs a parent's PIN", () => {

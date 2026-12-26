@@ -213,6 +213,7 @@ async function typePin(pin: string, title?: string) {
   for (const digit of pin) {
     await userEvent.click(within(pad).getByRole('button', { name: digit }));
   }
+  await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
 }
 
 // Whoever is signed in shows in the pill beside Done.

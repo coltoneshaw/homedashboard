@@ -187,6 +187,7 @@ async function tap(pad: HTMLElement, pin: string) {
   for (const digit of pin) {
     await userEvent.click(within(pad).getByRole('button', { name: digit }));
   }
+  await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
 }
 
 const asking: { at: string; who: Who }[] = [

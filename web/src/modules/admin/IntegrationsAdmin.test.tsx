@@ -676,6 +676,7 @@ describe('IntegrationsAdmin', () => {
         for (const digit of '1234') {
           await userEvent.click(within(gate).getByRole('button', { name: digit }));
         }
+        await userEvent.click(within(gate).getByRole('button', { name: 'OK' }));
         expect(await row.findByText('Connected')).toBeVisible();
       }
       await waitFor(() => {

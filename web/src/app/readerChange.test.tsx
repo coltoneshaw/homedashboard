@@ -151,6 +151,7 @@ const signIns = [
       const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
       for (const digit of '2580')
         await userEvent.click(within(pad).getByRole('button', { name: digit }));
+      await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
     },
   },
   {
@@ -241,6 +242,7 @@ describe('the dock while a new reader’s pages are on their way', () => {
       const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
       for (const digit of '2580')
         await userEvent.click(within(pad).getByRole('button', { name: digit }));
+      await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
     };
 
     wall.isHeld = true;
@@ -311,13 +313,13 @@ describe('a page the new reader may not open', () => {
     expect(await screen.findByRole('heading', { name: 'Admin needs a parent' })).toBeVisible();
     // A parent had started on the PIN when Fi signed in.
     for (const digit of '25') await userEvent.click(screen.getByRole('button', { name: digit }));
-    expect(screen.getByText('2 of 4 digits typed')).toBeInTheDocument();
+    expect(screen.getByText('2 digits typed')).toBeInTheDocument();
     wall.isHeld = true;
     await userEvent.click(screen.getByRole('button', { name: 'Fi signs in' }));
     // Fi's list is on its way and none was kept for her: what the page held
     // for whoever was here is not drawn for her.
     await waitFor(() => {
-      expect(screen.queryByText('2 of 4 digits typed')).toBeNull();
+      expect(screen.queryByText('2 digits typed')).toBeNull();
     });
     wall.release();
     expect(await screen.findByText('At /today')).toBeVisible();
@@ -344,6 +346,7 @@ describe('a page the new reader may not open', () => {
     const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
     for (const digit of '2580')
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
+    await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
     expect(await findInDock('button', { name: 'Signed in: Fi' })).toBeVisible();
     expect(screen.getByText('At /today')).toBeVisible();
   });
@@ -359,6 +362,7 @@ describe('the tiles follow the reader', () => {
     const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
     for (const digit of '2580')
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
+    await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
     expect(await findInDock('button', { name: 'Signed in: Fi' })).toBeVisible();
     await waitFor(() => {
       expect(screen.queryByRole('button', day)).toBeNull();

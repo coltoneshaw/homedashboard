@@ -97,6 +97,7 @@ async function saveKey() {
 async function tap(pin: string) {
   const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
   for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
+  await userEvent.click(pad.getByRole('button', { name: 'OK' }));
 }
 
 describe("a parent in Admin saves what needs a parent's PIN", () => {
@@ -155,6 +156,7 @@ describe("a parent in Admin saves what needs a parent's PIN", () => {
     );
     for (const digit of PIN)
       await userEvent.click(await gate.findByRole('button', { name: digit }));
+    await userEvent.click(await gate.findByRole('button', { name: 'OK' }));
     await waitFor(() => {
       expect(log).toEqual(['refused', 'pin', 'saved', 'left']);
     });
