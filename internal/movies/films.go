@@ -28,6 +28,14 @@ const (
 	detailFor = 7 * 24 * time.Hour
 	// posterFor is how long a poster's bytes are trusted.
 	posterFor = 30 * 24 * time.Hour
+	// postersPerSync is the most posters one sync fetches ahead; the
+	// owner's first wall asked for about 40 at once.
+	postersPerSync = 40
+	// postersFor is how long one sync spends fetching posters ahead.
+	postersFor = time.Minute
+	// postersFailInARow is how many failed posters in a row stop a sync's
+	// fetching ahead: Seerr's image proxy is likely down.
+	postersFailInARow = 3
 	// retryAfter is how long to leave Seerr alone after a call for a film
 	// or a poster failed, so a broken Seerr is not asked again by every tile.
 	retryAfter = 10 * time.Minute

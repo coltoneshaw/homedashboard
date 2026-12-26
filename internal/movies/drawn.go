@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 	"math"
 	"strings"
+	"sync"
 )
 
 // A drawn poster is a card in a film's own color with its initials on it. The
@@ -67,23 +68,48 @@ func initials(title string) []rune {
 	return out
 }
 
+// drawnCache keeps each card drawn once in the process. A card follows only
+// from its id and title, and the stand-in Seerr of every test asks again for
+// the same few films, so drawing them each time made the tests crawl.
+var drawnCache sync.Map
+
+type drawnKey struct {
+	id    int64
+	title string
+}
+
 // DrawPoster draws the card for a film: a color that follows from its id, a
 // soft light across it, a plain shape and the title's initials. It is a JPEG
-// of a few kilobytes.
+// of a few kilobytes. The bytes are shared: a caller must not change them.
 func DrawPoster(id int64, title string) ([]byte, error) {
+	key := drawnKey{id, title}
+	if b, ok := drawnCache.Load(key); ok {
+		return b.([]byte), nil //nolint:forcetypeassert // only []byte is stored
+	}
+	b, err := drawPoster(id, title)
+	if err != nil {
+		return nil, err
+	}
+	drawnCache.Store(key, b)
+	return b, nil
+}
+
+func drawPoster(id int64, title string) ([]byte, error) {
 	hue := float64(id*47%360) / 360
 	top, bottom := hsv(hue, 0.5, 0.75), hsv(math.Mod(hue+0.06, 1), 0.6, 0.32)
 	light := hsv(math.Mod(hue+0.1, 1), 0.3, 0.95)
 	img := image.NewRGBA(image.Rect(0, 0, drawnW, drawnH))
 	cx, cy := drawnW/2, drawnH*2/5
 	for y := range drawnH {
-		t := float64(y) / drawnH
+		base := mix(top, bottom, float64(y)/drawnH)
+		lit := mix(base, light, 0.55)
+		row := img.Pix[y*img.Stride : y*img.Stride+drawnW*4]
 		for x := range drawnW {
-			c := mix(top, bottom, t)
+			c := base
 			if dx, dy := x-cx, y-cy; dx*dx+dy*dy < 80*80 {
-				c = mix(c, light, 0.55)
+				c = lit
 			}
-			img.Set(x, y, c)
+			row[x*4], row[x*4+1], row[x*4+2], row[x*4+3] = c.R, c.G, c.B, c.A
 		}
 	}
 	const scale = 8

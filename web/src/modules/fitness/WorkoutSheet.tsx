@@ -5,7 +5,19 @@ import { ApiError } from '@/lib/api';
 import { weekdayShortDay } from '@/lib/dates';
 import { useShouldShowParentButtons } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Badge, Button, ConfirmDialog, Notice, Panel, Sheet, Text, Title } from '@/shared/ds';
+import { SectionHeader } from '@/shared/admin';
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  ListRow,
+  Notice,
+  Panel,
+  RowList,
+  Sheet,
+  Text,
+  Title,
+} from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { EditWorkoutDialog } from './EditWorkoutDialog';
 import { clockOfSeconds, milesText, tenthsText, workoutName } from './fitnessWords';
@@ -71,16 +83,24 @@ function RunBody({ detail }: { detail: FitnessWorkoutDetail }) {
         )}
       </SimpleGrid>
       {splits.length === 0 ? null : (
-        <Stack gap="xs" role="list" aria-label="Miles">
-          <Title order={3}>Miles</Title>
-          {splits.map((seconds, index) => (
-            <Group key={String(index)} gap="md" wrap="nowrap" role="listitem">
-              <Text w="4em">Mile {String(index + 1)}</Text>
-              <Text kind="strong">{clockOfSeconds(seconds)}</Text>
-              {hasMarks && seconds === fastest ? <Badge tone="good">Fastest</Badge> : null}
-              {hasMarks && seconds === slowest ? <Badge tone="plain">Slowest</Badge> : null}
-            </Group>
-          ))}
+        <Stack gap="xs">
+          <SectionHeader title="Miles" />
+          <RowList label="Miles">
+            {splits.map((seconds, index) => (
+              <ListRow
+                key={String(index)}
+                name={`Mile ${String(index + 1)}`}
+                nameSize="regular"
+                value={
+                  <>
+                    {hasMarks && seconds === fastest ? <Badge tone="good">Fastest</Badge> : null}
+                    {hasMarks && seconds === slowest ? <Badge tone="plain">Slowest</Badge> : null}
+                    <Text kind="strong">{clockOfSeconds(seconds)}</Text>
+                  </>
+                }
+              />
+            ))}
+          </RowList>
         </Stack>
       )}
     </Stack>
@@ -96,15 +116,18 @@ function LiftBody({ detail }: { detail: FitnessWorkoutDetail }) {
         const summary = liftSummary(lift, unit);
         return (
           <Stack key={`${lift.name}-${String(index)}`} gap="xs">
-            <Title order={3}>{lift.name}</Title>
+            <SectionHeader title={lift.name} />
             {summary === undefined ? (
-              <Stack gap={0} role="list" aria-label={`${lift.name} sets`}>
+              <RowList label={`${lift.name} sets`}>
                 {lift.sets.map((set, number) => (
-                  <Text key={String(number)} role="listitem">
-                    Set {String(number + 1)}: {setWords(set, unit)}
-                  </Text>
+                  <ListRow
+                    key={String(number)}
+                    name={`Set ${String(number + 1)}`}
+                    nameSize="regular"
+                    value={<Text ta="right">{setWords(set, unit)}</Text>}
+                  />
                 ))}
-              </Stack>
+              </RowList>
             ) : (
               <Text>{summary}</Text>
             )}
@@ -205,7 +228,7 @@ export function WorkoutSheet({ subject, onClose }: SheetProperties) {
               <Body detail={data} />
               {data.workout.note === '' ? null : (
                 <Stack gap="xs">
-                  <Title order={3}>Note</Title>
+                  <SectionHeader title="Note" />
                   <Text>{data.workout.note}</Text>
                 </Stack>
               )}

@@ -562,3 +562,20 @@ ON CONFLICT (seerr_user) DO UPDATE SET person_id = EXCLUDED.person_id`, user, pe
 func clearSeerrPerson(ctx context.Context, q store.Querier, user int64) error {
 	return store.Exec(ctx, q, "clear seerr user mapping", `DELETE FROM movie_seerr_people WHERE seerr_user = $1`, user)
 }
+
+// postersDue are the films the Movies screens open with, waiting and coming
+// first, then New releases, then the library, that have a poster path and no
+// kept poster of that path fetched at or after cutoff.
+func postersDue(ctx context.Context, q store.Querier, cutoff time.Time) ([]int64, error) {
+	return store.QueryAll(ctx, q, "list movie posters due", store.Value[int64], `
+SELECT f.tmdb_key FROM movie_films f
+JOIN (
+  SELECT tmdb_key, CASE WHEN state = $2 THEN 2 ELSE 0 END AS rank, position FROM movie_seerr_films
+  UNION ALL
+  SELECT tmdb_key, 1 AS rank, position FROM movie_shelf_films
+) shown ON shown.tmdb_key = f.tmdb_key
+LEFT JOIN movie_posters p ON p.tmdb_key = f.tmdb_key AND p.poster_path = f.poster_path AND p.fetched_at >= $1
+WHERE f.poster_path IS NOT NULL AND p.tmdb_key IS NULL
+GROUP BY f.tmdb_key
+ORDER BY min(shown.rank), min(shown.position), f.tmdb_key`, cutoff, stateHome)
+}
