@@ -199,11 +199,8 @@ func (s *Service) read(ctx context.Context, conn *outside.Conn, p auth.Principal
 		kit.Log(ctx, s.deps.Log).WarnContext(ctx, "voice: the read integration is not in-house")
 		return nil, nil, kit.Unavailable(typeReaderDown, sayReaderDown, errors.New("voice: read: not in-house"))
 	}
-	s.stopWarming()
-	select {
-	case s.reading <- struct{}{}:
-	default:
-		return nil, nil, kit.TryLaterAs(typeBusy, sayBusy, 3*time.Second)
+	if err := s.takeReading(ctx); err != nil {
+		return nil, nil, err
 	}
 	sys, grammar := render(family)
 	said, stripped := swap(text, family)
