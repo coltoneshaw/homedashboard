@@ -19,8 +19,24 @@ const planned: FitnessNext = {
   regularId: 2,
   name: 'Workout B',
   lifts: [
-    { exercise: 'Squat', sets: 5, reps: 5, tenths: 2500, stepTenths: 50, isAsPlanned: true },
-    { exercise: 'Deadlift', sets: 1, reps: 5, tenths: 3150, stepTenths: 100, isAsPlanned: true },
+    {
+      exercise: 'Squat',
+      sets: 5,
+      reps: 5,
+      tenths: 2500,
+      stepTenths: 50,
+      isAsPlanned: true,
+      warmups: 0,
+    },
+    {
+      exercise: 'Deadlift',
+      sets: 1,
+      reps: 5,
+      tenths: 3150,
+      stepTenths: 100,
+      isAsPlanned: true,
+      warmups: 0,
+    },
   ],
 };
 
