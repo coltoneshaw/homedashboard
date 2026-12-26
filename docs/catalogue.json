@@ -1510,7 +1510,8 @@
       ],
       "sheets": [
         "me.todo",
-        "me.log"
+        "me.log",
+        "me.addTask"
       ],
       "goalOffers": [],
       "goalTemplates": [],

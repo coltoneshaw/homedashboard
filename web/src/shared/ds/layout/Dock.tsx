@@ -8,7 +8,7 @@ import {
   UnstyledButton,
   VisuallyHidden,
 } from '@mantine/core';
-import { IconDots, IconMicrophone, IconUser, IconVolume } from '@tabler/icons-react';
+import { IconDots, IconMicrophone, IconPlus, IconUser, IconVolume } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -114,6 +114,11 @@ interface DockProperties {
   */
   onTalk?: () => void;
   /**
+  To-do, as an icon with its word: adding a to-do from any screen. It has its
+  own place after the pages and never folds under More.
+  */
+  onAdd?: () => void;
+  /**
   Read to me, as an icon, and whether it is on: drawn only when there is
   something that reads.
   */
@@ -204,6 +209,7 @@ export function Dock({
   isReading = false,
   onToggleReading,
   onTalk,
+  onAdd,
   faces = meDefault,
   here,
 }: DockProperties) {
@@ -273,6 +279,7 @@ export function Dock({
     };
   }, []);
 
+  const hasAdd = onAdd !== undefined;
   const hasVoice = onTalk !== undefined || onToggleReading !== undefined;
   const activeIndex = items.findIndex((item) => item.to === active);
   useLayoutEffect(() => {
@@ -292,7 +299,7 @@ export function Dock({
     const needs = widths[Math.max(activeIndex, 0)] ?? 0;
     const gap = gapOf(measure);
     // More is there for the boards that are always under it and for the voice buttons once they fold; otherwise only if a link has to go under it.
-    const hasMore = always.length > 0 || (step >= DOCK_STEPS.voiceInMore && hasVoice);
+    const hasMore = always.length > 0 || (step >= DOCK_STEPS.voiceInMore && (hasVoice || hasAdd));
     const plain = fitLinks(widths, hasMore ? room - moreWidth - gap : room, gap, activeIndex);
     const next =
       hasMore || plain.length === items.length
@@ -325,7 +332,18 @@ export function Dock({
       activeIndex,
     );
     if (given.join(' ') !== wordy.join(' ')) setWordy(given);
-  }, [activeIndex, items.length, step, shown, wordy, width, shape, always.length, hasVoice]);
+  }, [
+    activeIndex,
+    items.length,
+    step,
+    shown,
+    wordy,
+    width,
+    shape,
+    always.length,
+    hasVoice,
+    hasAdd,
+  ]);
 
   const hasFolded = (of: number) => step >= of;
   const areLinksQuiet = hasFolded(DOCK_STEPS.quietLinks);
@@ -383,6 +401,18 @@ export function Dock({
       onClick={onToggleReading}
     >
       <Icon of={IconVolume} className={pick(classes, 'icon')} />
+    </UnstyledButton>
+  ) : null;
+  const add = onAdd ? (
+    <UnstyledButton aria-label="Add a to-do" className={pick(classes, 'item')} onClick={onAdd}>
+      <Stack gap={0} align="center">
+        <Icon of={IconPlus} className={pick(classes, 'icon')} />
+        {areLinksQuiet ? null : (
+          <Text size="sm" kind="strong" inherit={false} className={pick(classes, 'label')}>
+            To-do
+          </Text>
+        )}
+      </Stack>
     </UnstyledButton>
   ) : null;
   // More is a tab like the rest: its icon with the word under it, folding with the other tabs' words.
@@ -451,9 +481,20 @@ export function Dock({
         })}
       </Stack>,
     );
-  if (hasVoice && hasFolded(DOCK_STEPS.voiceInMore))
+  if ((hasVoice || hasAdd) && hasFolded(DOCK_STEPS.voiceInMore))
     menu.push(
       <Stack gap="xs" key="voice">
+        {onAdd ? (
+          <Button
+            kind="family"
+            size="md"
+            justify="start"
+            leftSection={<Icon of={IconPlus} />}
+            onClick={onAdd}
+          >
+            Add a to-do
+          </Button>
+        ) : null}
         {onTalk ? (
           <Button
             kind="family"
@@ -585,8 +626,9 @@ export function Dock({
               </Popover.Dropdown>
             </Popover>
           )}
-          {!hasVoice || hasFolded(DOCK_STEPS.voiceInMore) ? null : (
+          {(!hasAdd && !hasVoice) || hasFolded(DOCK_STEPS.voiceInMore) ? null : (
             <Group ref={voiceReference} gap="xs" wrap="nowrap">
+              {add}
               {talk}
               {read}
             </Group>
