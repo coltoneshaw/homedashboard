@@ -43,14 +43,14 @@ What is asked of the family in the week to come, from each goal's own ask.
 */
 function Asked({ goals }: { goals: readonly Goal[] }) {
   const { today } = useNow();
-  // The week to come starts tomorrow: what is due today shows with today's own goals.
-  const lastDayOut = addDays(today, 7);
+  // The week to come is today and the six days after it.
+  const firstDayOut = addDays(today, 7);
   const asks = goals
     .map((goal) => ({ id: goal.id, title: goal.title, by: trackOf(goal, undefined)?.ask?.by }))
     .filter((ask): ask is { id: number; title: string; by: string } => ask.by !== undefined)
     .toSorted((a, b) => a.by.localeCompare(b.by));
   // What is still ahead this week, and what was due before today and is still open.
-  const coming = asks.filter((ask) => ask.by > today && ask.by <= lastDayOut);
+  const coming = asks.filter((ask) => ask.by >= today && ask.by < firstDayOut);
   const overdue = asks.filter((ask) => ask.by < today);
   if (coming.length === 0 && overdue.length === 0)
     return <Notice kind="empty" title="Nothing is asked this week" />;

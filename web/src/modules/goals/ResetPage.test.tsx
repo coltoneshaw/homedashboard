@@ -14,7 +14,6 @@ import {
   goalTrack,
   goalTrackCan,
   goalUnit,
-  session,
 } from '@/test/wireFixtures';
 import { goalsModule } from './module';
 
@@ -50,18 +49,6 @@ const dateNight = goal({
   can: goalCan({ canLogByHand: false }),
 });
 
-function askedBy(by: string) {
-  const id = Number(by.slice(-2));
-  const ask = goalAsk({ by });
-  const can = goalTrackCan({ canLog: false, logPersonIds: [] });
-  return goal({
-    id,
-    title: `Due ${by}`,
-    tracking: 'shared',
-    tracks: [goalTrack({ trackId: id, ask, can })],
-  });
-}
-
 function reset(api: Parameters<typeof renderModule>[1]['api'] = {}) {
   return renderModule(goalsModule, {
     at: '/goals/reset',
@@ -79,19 +66,18 @@ describe('ResetPage', () => {
     expect(screen.getByText('Due Fri, Dec 18')).toBeVisible();
   });
 
-  // Today is Mon, Dec 14: the week to come runs from Tue, Dec 15 to Mon, Dec 21.
+  // Today is Mon, Dec 14: the week to come runs to Sun, Dec 20.
   it.each([
     { name: 'yesterday', by: '2026-12-13', words: 'Was due Sun, Dec 13', overdue: true },
     { name: 'a past date', by: '2026-12-11', words: 'Was due Fri, Dec 11', overdue: true },
-    { name: 'today', by: '2026-12-14', words: undefined, overdue: false },
-    { name: 'tomorrow', by: '2026-12-15', words: 'Due Tue, Dec 15', overdue: false },
+    { name: 'today', by: '2026-12-14', words: 'Due Mon, Dec 14', overdue: false },
     {
       name: 'the last day of the week',
-      by: '2026-12-21',
-      words: 'Due Mon, Dec 21',
+      by: '2026-12-20',
+      words: 'Due Sun, Dec 20',
       overdue: false,
     },
-    { name: 'the first day after the week', by: '2026-12-22', words: undefined, overdue: false },
+    { name: 'the first day after the week', by: '2026-12-21', words: undefined, overdue: false },
     { name: 'a date far on', by: '2027-02-01', words: undefined, overdue: false },
   ])('$name', async ({ by, words, overdue }) => {
     const late = goal({
@@ -109,34 +95,6 @@ describe('ResetPage', () => {
     if (words) expect(await screen.findByText(words)).toBeVisible();
     else expect(await screen.findByText('Nothing is asked this week')).toBeVisible();
     expect(screen.queryByText('Overdue') !== null).toBe(overdue);
-  });
-
-  // The first Sunday evening and the Monday morning after it.
-  it.each([
-    {
-      name: 'Sunday evening',
-      at: '2027-01-04T01:00:00Z',
-      due: '2027-01-03',
-      next: '2027-01-04',
-      todayWords: 'Due Sun, Jan 3',
-      nextWords: 'Due Mon, Jan 4',
-    },
-    {
-      name: 'Monday morning',
-      at: '2027-01-04T14:00:00Z',
-      due: '2027-01-04',
-      next: '2027-01-05',
-      todayWords: 'Due Mon, Jan 4',
-      nextWords: 'Due Tue, Jan 5',
-    },
-  ])('$name: today is not in the week to come', async (row) => {
-    reset({
-      'GET /session': () =>
-        session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent', serverTime: row.at }),
-      'GET /goals': () => goalList({ goals: [askedBy(row.due), askedBy(row.next)] }),
-    });
-    expect(await screen.findByText(row.nextWords)).toBeVisible();
-    expect(screen.queryByText(row.todayWords)).toBeNull();
   });
 
   it('logs a goal for real, once for a double tap', async () => {
