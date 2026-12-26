@@ -12,13 +12,16 @@ interface Fit {
 }
 
 /**
-The room a box gives, to the fraction its edge clips at. clientHeight is
-rounded, and with the pixel of slack a fit allows a row could end past the
-edge by more than one: where the drawn height is within a pixel of it, the
-drawn one is the room.
+The room a box gives, in the drawn (screen) pixels the rows are measured in.
+clientHeight is rounded, and on a board drawn at a scale (a fitted wall)
+it is in layout pixels, so a row ending at the box's edge reads as past it:
+it is scaled by how much taller the box is drawn than laid out. Where the
+drawn height is within a pixel of that, the drawn one is the room.
 */
-function roomOf(client: number, drawn: number): number {
-  return Math.abs(client - drawn) < 1 ? drawn : client;
+function roomOf(box: HTMLElement, drawn: number): number {
+  const laid = box.offsetHeight;
+  const room = box.clientHeight * (laid > 0 ? drawn / laid : 1);
+  return Math.abs(room - drawn) < 1 ? drawn : room;
 }
 
 /**
@@ -97,7 +100,7 @@ export function useFitting<Element extends HTMLElement>(
         element instanceof HTMLElement && element.dataset['more'] === undefined,
     );
     const { top, height } = box.getBoundingClientRect();
-    const room = roomOf(box.clientHeight, height);
+    const room = roomOf(box, height);
     const fitting =
       room === 0 && !isBoxed
         ? things.length
@@ -137,7 +140,7 @@ export function useFitting<Element extends HTMLElement>(
         ? after
         : box.querySelector<HTMLElement>(':scope > [data-more]');
     const { top, height } = box.getBoundingClientRect();
-    const room = roomOf(box.clientHeight, height);
+    const room = roomOf(box, height);
     // Outside the box, the line has to end inside the list.
     const foot =
       isBoxed && box.parentElement ? box.parentElement.getBoundingClientRect().bottom : top + room;
