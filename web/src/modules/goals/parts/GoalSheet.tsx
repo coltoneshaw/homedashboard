@@ -49,7 +49,13 @@ interface SheetGoal {
   /**
   What has happened, newest first.
   */
-  log: readonly { id: string; when: string; text: string; takenBack?: string }[];
+  log: readonly {
+    id: string;
+    when: string;
+    text: string;
+    takenBack?: string;
+    isUndoable?: boolean;
+  }[];
   /**
   How far along it was over time, 0 to 100, oldest first.
   */
@@ -108,6 +114,10 @@ interface GoalSheetBodyProperties {
   */
   onTick?: (step: GoalStep) => void;
   /**
+  Takes back one logged entry by its id. Leave out where this reader cannot.
+  */
+  onUndo?: (id: string) => void;
+  /**
   Whether a step only a parent ticks is offered a tick too.
   */
   isGateTickable?: boolean;
@@ -138,6 +148,7 @@ export function GoalSheetBody({
   onEdit,
   onEnd,
   onTick,
+  onUndo,
   isGateTickable = false,
   more,
   year,
@@ -227,9 +238,22 @@ export function GoalSheetBody({
                         </Text>
                       </Stack>
                     )}
-                    <Text size="sm" tone="quiet">
-                      {entry.when}
-                    </Text>
+                    <Group gap="sm" wrap="nowrap">
+                      <Text size="sm" tone="quiet">
+                        {entry.when}
+                      </Text>
+                      {onUndo && entry.isUndoable ? (
+                        <Button
+                          kind="quiet"
+                          size="compact-sm"
+                          onClick={() => {
+                            onUndo(entry.id);
+                          }}
+                        >
+                          Undo
+                        </Button>
+                      ) : null}
+                    </Group>
                   </Group>
                 ))}
               </Stack>
