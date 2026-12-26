@@ -15,8 +15,9 @@ import (
 // with an event of its own, one event that is on both, so the wall shows
 // it once with both of them, Fi's school calendar, which is hidden, and
 // Fi's own, seen by Fi alone, whose next event starts soon. It turns the
-// time-to-leave alert on and runs it once, so Fi's alert is up. Nothing is
-// written when calendars are there.
+// time-to-leave alert on; the minute job raises it when an event nears. The
+// seed raises none itself until the alert's layout fault is fixed: it is
+// drawn over a page's controls. Nothing is written when calendars are there.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	now := env.Clock.Now()
 	have, err := listFeeds(ctx, env.DB)
@@ -53,7 +54,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	}
 	feeds["Fi school"] = hiddenFeed.ID
 	// Fi's own calendar, which only Fi sees: its next event starts soon, so
-	// the leave alert is up for Fi alone when the seed is done.
+	// the minute job raises the leave alert for Fi alone.
 	fiFeed, err := seedOwnFeed(ctx, env, fi, now)
 	if err != nil {
 		return err
@@ -100,14 +101,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err := seedSounds(ctx, env, feeds); err != nil {
 		return err
 	}
-	if err := seedLeave(ctx, env); err != nil {
-		return err
-	}
-	// The alert is raised the way the minute job raises it.
-	if err := s.Leave(ctx); err != nil {
-		return fmt.Errorf("calendar: seed: %w", err)
-	}
-	return nil
+	return seedLeave(ctx, env)
 }
 
 // seedOwnFeed makes Fi's own calendar, shown in full but seen by Fi alone.

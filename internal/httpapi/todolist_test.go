@@ -62,15 +62,13 @@ func TestTheNumberOnAFaceIsTheListOnItsPage(t *testing.T) {
 					t.Errorf("%s: the groups add to %d, left is %d", face.Name, sum, list.Left)
 				}
 				// The parents-only notice is on no list; the one for everyone is.
-				// The seed's own notices, such as a leave alert, may be there too.
-				var photos []wire.TodoNotice
-				for _, n := range list.Notices {
-					if n.Module == "photos" {
-						photos = append(photos, n)
-					}
+				if len(list.Notices) != 1 || list.Notices[0].Count != 2 {
+					t.Errorf("%s: notices %+v, want the one for everyone", face.Name, list.Notices)
 				}
-				if len(photos) != 1 || photos[0].Count != 2 || photos[0].Detail != "Two to sort" || photos[0].Level != "attention" {
-					t.Errorf("%s: photos notices %+v, want the one for everyone", face.Name, photos)
+				for _, n := range list.Notices {
+					if n.Module != "photos" || n.Detail != "Two to sort" || n.Level != "attention" {
+						t.Errorf("%s: notice %+v does not say where it came from", face.Name, n)
+					}
 				}
 			}
 		})
