@@ -1784,7 +1784,7 @@ function FieldInput<Values>({
                   }}
                 >
                   <Group gap="xs" wrap="nowrap">
-                    <PersonAvatar name={person.name} color={person.color} />
+                    <PersonAvatar name={person.name} color={person.color} size="lg" />
                     <Text kind={isPicked ? 'strong' : 'body'}>{person.name}</Text>
                     {isPicked ? <Icon of={IconCheck} /> : null}
                   </Group>
