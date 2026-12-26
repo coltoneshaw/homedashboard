@@ -169,3 +169,50 @@ func TestHTTPSProofRunsOnlyItsScript(t *testing.T) {
 		})
 	}
 }
+
+// TestHTTPRedirectNamesThePublishedPort holds the port 80 redirect to the
+// https port compose publishes: HTTPS_PORT is named after the host, unless it
+// is 443. It runs the Caddyfile's map rows in order, as Caddy does (its
+// patterns are Go regular expressions), over the values README offers.
+func TestHTTPRedirectNamesThePublishedPort(t *testing.T) {
+	t.Parallel()
+	body := composeBody(t, "deploy/https/Caddyfile")
+	if !strings.Contains(body, "map {$HTTPS_PORT:443} {https_port_suffix}") {
+		t.Fatal("Caddyfile: no map from HTTPS_PORT to {https_port_suffix}")
+	}
+	if !strings.Contains(body, "redir https://{host}{https_port_suffix}{uri} permanent") {
+		t.Fatal("Caddyfile: the redirect does not name {https_port_suffix}")
+	}
+	if !strings.Contains(composeBody(t, "deploy/compose.https.yml"), "HTTPS_PORT: ${HTTPS_PORT:-443}") {
+		t.Fatal("compose.https.yml: HTTPS_PORT does not reach Caddy")
+	}
+	row := regexp.MustCompile(`(?m)^\s*~(\S+)\s+"([^"]*)"\s*$`)
+	rows := row.FindAllStringSubmatch(body, -1)
+	if len(rows) == 0 {
+		t.Fatal("Caddyfile: no regular expression rows in the map")
+	}
+	suffix := func(port string) string {
+		for _, r := range rows {
+			re := regexp.MustCompile(r[1])
+			if re.MatchString(port) {
+				return re.ReplaceAllString(port, r[2])
+			}
+		}
+		return ""
+	}
+	for _, c := range []struct{ port, want string }{
+		{"443", ""},
+		{"8443", ":8443"},
+		{"192.168.1.20:443", ""},
+		{"192.168.1.20:8443", ":8443"},
+		{"4443", ":4443"},
+		{"1443", ":1443"},
+	} {
+		t.Run(c.port, func(t *testing.T) {
+			t.Parallel()
+			if got := suffix(c.port); got != c.want {
+				t.Fatalf("HTTPS_PORT=%s: redirect suffix %q, want %q", c.port, got, c.want)
+			}
+		})
+	}
+}
