@@ -1,6 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { flushMeasures } from './measureQueue';
 import { Tile } from './Tile';
 
 afterEach(() => {
@@ -143,5 +144,24 @@ describe('a tile title', () => {
     expect(
       screen.getByRole('button', { name: 'Open Dinners this week full screen' }),
     ).toBeVisible();
+  });
+});
+
+describe('a tile taken away while its title is measured', () => {
+  it('leaves nothing behind and does not throw when the later steps run', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(40);
+    const { unmount } = renderUi(
+      <Tile label="Up for grabs" hint="Anyone">
+        <p>Inside</p>
+      </Tile>,
+    );
+    act(() => {
+      flushMeasures();
+    });
+    unmount();
+    expect(() => {
+      flushMeasures();
+    }).not.toThrow();
+    expect(document.body.textContent).toBe('');
   });
 });

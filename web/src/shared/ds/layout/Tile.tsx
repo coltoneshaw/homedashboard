@@ -224,6 +224,7 @@ function useLabelFit(header: RefObject<HTMLDivElement | null>, text: string | un
           beside: number;
           width: number;
           isOnBoard: boolean;
+          hasControls: boolean;
           isLong: boolean;
         }
       | undefined;
@@ -246,13 +247,14 @@ function useLabelFit(header: RefObject<HTMLDivElement | null>, text: string | un
             beside: box.clientWidth - controls.offsetWidth - gap,
             width: box.clientWidth,
             isOnBoard: box.closest('[data-board]') !== null,
-            isLong: controls.offsetWidth > 0,
+            hasControls: controls.offsetWidth > 0,
+            isLong: false,
           };
         },
         // Draw a line and the text beside the controls.
         () => {
           if (!seen || !isLive()) return;
-          if (!seen.isLong) {
+          if (!seen.hasControls) {
             settle({ isAlone: false });
             seen = undefined;
             return;

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { afterFonts } from './afterFonts';
+import { measureAfter } from './measureQueue';
 
 interface Fit {
   signature: string;
@@ -94,39 +95,47 @@ export function useFitting<Element extends HTMLElement>(
   }, [isBoxed, signature]);
   useLayoutEffect(() => {
     const box = reference.current;
-    if (!box || fit.shown !== null) return;
-    const things = [...box.children].filter(
-      (element): element is HTMLElement =>
-        element instanceof HTMLElement && element.dataset['more'] === undefined,
-    );
-    const { top, height } = box.getBoundingClientRect();
-    const room = roomOf(box, height);
-    const fitting =
-      room === 0 && !isBoxed
-        ? things.length
-        : things.filter((element) => element.getBoundingClientRect().bottom - top <= room + 1)
-            .length;
-    // How much taller a boxed list must be to show everything (data-need, in
-    // px), read off this pass that draws it all: a tile on a fitted board takes
-    // that many more rows where the board has room for them (TileGrid).
-    const last = things.at(-1);
-    if (isBoxed && last && fitting < things.length && fit.level === levels - 1) {
-      box.dataset['need'] = String(Math.ceil(last.getBoundingClientRect().bottom - top - room));
-    } else if (fitting === things.length) delete box.dataset['need'];
-    // Where the first thing ends, for data-first once the line is checked below.
-    const first = things[0];
-    firstEnd.current =
-      first && fit.level === levels - 1 ? first.getBoundingClientRect().bottom - top : 0;
-    if (fitting === things.length) setFit({ signature, level: fit.level, shown: things.length });
-    else if (fit.level < levels - 1) setFit({ signature, level: fit.level + 1, shown: null });
-    // The most that fit are shown, then the "+N more" line is drawn and checked below.
-    else
-      setFit({
-        signature,
-        level: fit.level,
-        shown: hasMore ? Math.max(least, fitting) : fitting,
-        isChecked: !hasMore,
-      });
+    if (!box || fit.shown !== null) return undefined;
+    let isStopped = false;
+    // After the lists' floors are read (useFloor), so they read all rows drawn.
+    measureAfter(() => {
+      if (isStopped || !box.isConnected) return;
+      const things = [...box.children].filter(
+        (element): element is HTMLElement =>
+          element instanceof HTMLElement && element.dataset['more'] === undefined,
+      );
+      const { top, height } = box.getBoundingClientRect();
+      const room = roomOf(box, height);
+      const fitting =
+        room === 0 && !isBoxed
+          ? things.length
+          : things.filter((element) => element.getBoundingClientRect().bottom - top <= room + 1)
+              .length;
+      // How much taller a boxed list must be to show everything (data-need, in
+      // px), read off this pass that draws it all: a tile on a fitted board takes
+      // that many more rows where the board has room for them (TileGrid).
+      const last = things.at(-1);
+      if (isBoxed && last && fitting < things.length && fit.level === levels - 1) {
+        box.dataset['need'] = String(Math.ceil(last.getBoundingClientRect().bottom - top - room));
+      } else if (fitting === things.length) delete box.dataset['need'];
+      // Where the first thing ends, for data-first once the line is checked below.
+      const first = things[0];
+      firstEnd.current =
+        first && fit.level === levels - 1 ? first.getBoundingClientRect().bottom - top : 0;
+      if (fitting === things.length) setFit({ signature, level: fit.level, shown: things.length });
+      else if (fit.level < levels - 1) setFit({ signature, level: fit.level + 1, shown: null });
+      // The most that fit are shown, then the "+N more" line is drawn and checked below.
+      else
+        setFit({
+          signature,
+          level: fit.level,
+          shown: hasMore ? Math.max(least, fitting) : fitting,
+          isChecked: !hasMore,
+        });
+    });
+    return () => {
+      isStopped = true;
+    };
   }, [fit.level, fit.shown, fit.signature, hasMore, isBoxed, least, levels, signature]);
   // The line that says how many are left out takes room too: where it does not
   // fit under the rows shown, one row gives way to it, and not before.
