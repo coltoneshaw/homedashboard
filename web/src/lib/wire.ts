@@ -1946,6 +1946,12 @@ export interface GoalTrack {
   lastOn?: string;
   lastLabel?: string;
   ask?: GoalAsk;
+  /**
+   * NextAsk is what next week, Monday to Sunday, will ask if nothing more
+   * is logged: its by is a day inside that week. It is left out when
+   * nothing falls due then, and on a goal read as of another day.
+   */
+  nextAsk?: GoalAsk;
   cells: GoalCell[];
   series: GoalPoint[];
   /**
