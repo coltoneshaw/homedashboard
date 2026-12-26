@@ -104,3 +104,24 @@ describe('PhonesAdmin', () => {
     expect(await screen.findByText('No phone gets notices yet.')).toBeVisible();
   });
 });
+
+describe('PhonesAdmin settings', () => {
+  it('shows the quiet hours and the kinds of notice sent to phones', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, deviceId: 1 }),
+      'GET /settings': () =>
+        settings({ phoneQuietHours: { enabled: true, start: '22:00', end: '06:00' } }),
+      'GET /push/subscriptions': () => ({
+        enabled: true,
+        missing: [],
+        phones: [],
+        types: [
+          { type: 'calendar.leave', module: 'calendar', line: 'Time to leave soon.', phone: true },
+        ],
+      }),
+    });
+    renderUi(<PhonesAdmin />, { surface: 'admin' });
+    expect(await screen.findByRole('switch', { name: 'Quiet hours' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Time to leave soon.' })).toBeChecked();
+  });
+});

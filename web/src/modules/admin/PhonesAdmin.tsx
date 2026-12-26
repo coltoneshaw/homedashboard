@@ -5,6 +5,8 @@ import type { PushPhone } from '@/lib/wire';
 import { Badge, Button, Callout, ConfirmDialog, DataTable, FailCallout, Text } from '@/shared/ds';
 import { SectionHeader } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
+import { PhoneQuietHours } from './PhoneQuietHours';
+import { PhoneTypes } from './PhoneTypes';
 import { useHousehold } from './useHousehold';
 import { usePushPhones, useRemovePushPhone } from './usePushPhones';
 
@@ -12,7 +14,8 @@ const serviceWords = { apple: 'Apple', google: 'Google', mozilla: 'Firefox' } as
 
 /**
 Admin, Phones: every phone that gets notices, whose it is, whether it gets
-them now and why not, and a way to remove one.
+them now and why not, and a way to remove one; then the household's quiet
+hours and which kinds of notice reach phones.
 */
 export function PhonesAdmin() {
   const phones = usePushPhones();
@@ -74,6 +77,10 @@ export function PhonesAdmin() {
                 </Button>
               )}
             />
+            {household.data?.phoneQuietHours ? (
+              <PhoneQuietHours settings={household.data} hours={household.data.phoneQuietHours} />
+            ) : null}
+            <PhoneTypes types={list.types} />
           </Stack>
         )}
       </QueryState>
