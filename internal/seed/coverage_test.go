@@ -8,10 +8,10 @@ import (
 )
 
 // design marks a table the seed never fills on purpose; gap marks one it
-// should fill and does not yet.
+// should fill and does not yet. Each is followed by the reason.
 const (
 	design = "never seeded by design: "
-	gap    = "gap: to be filled"
+	gap    = "gap, to be filled: "
 )
 
 // mayBeEmpty is every table the whole seed leaves empty, with its owner and
@@ -53,10 +53,9 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"fitness_sessions":     {"fitness", design + "only a lift session going on, started at the gym"},
 	"fitness_session_sets": {"fitness", design + "the sets of a lift session going on"},
 
-	// Gaps: platform. The seed raises no alert until the alert's layout fault
-	// is fixed: it is drawn over a page's controls.
-	"notices":       {"platform", gap},
-	"notice_people": {"platform", gap},
+	// Gaps: platform.
+	"notices":       {"platform", gap + "waits on t836: the seeded leave alert returns after the alert layout fix, t835"},
+	"notice_people": {"platform", gap + "waits on t836, with the seeded leave alert"},
 }
 
 // TestSeedFillsEveryTable runs the whole seed, as `make seed` does, and
@@ -85,7 +84,8 @@ func TestSeedFillsEveryTable(t *testing.T) {
 		if !seen[table] {
 			t.Errorf("%s: no such table; take its line off the list", table)
 		}
-		if why.owner == "" || (why.reason != gap && !strings.HasPrefix(why.reason, design)) || why.reason == design {
+		if why.owner == "" || why.reason == gap || why.reason == design ||
+			(!strings.HasPrefix(why.reason, gap) && !strings.HasPrefix(why.reason, design)) {
 			t.Errorf("%s: a line names its owner and a reason, a gap or why it is never seeded", table)
 		}
 	}
