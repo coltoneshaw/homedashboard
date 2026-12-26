@@ -253,9 +253,27 @@ func (g gatedChores) Pairings(ctx context.Context, monday dates.Date) ([]home.Pa
 	return g.inner.Pairings(ctx, monday)
 }
 
+// Travel is the one method that stays readable while the module is off, and
+// only for days before today: Goals forgives days away, and a switch must not
+// take back what a goal already forgave. Today and later stay behind the
+// switch, so a switched-off module still tells no one when the house is empty.
 func (g gatedChores) Travel(ctx context.Context, from, to dates.Date) ([]home.Travel, error) {
-	if off, err := g.off(ctx); off || err != nil {
+	off, err := g.off(ctx)
+	if err != nil {
 		return nil, err
+	}
+	if off {
+		local, err := home.LocalNow(ctx, g.r.deps)
+		if err != nil {
+			return nil, fmt.Errorf("modules: %s past travel: %w", g.module, err)
+		}
+		yesterday := local.Today.AddDays(-1)
+		if to.After(yesterday) {
+			to = yesterday
+		}
+		if to.Before(from) {
+			return nil, nil
+		}
 	}
 	return g.inner.Travel(ctx, from, to)
 }

@@ -14,8 +14,10 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -115,7 +117,7 @@ func TestASwitchedOffModuleOffersNothing(t *testing.T) {
 	svc := &offerer{}
 	// Weather and year both have a Current, so the year source is its own service.
 	var yearCalls atomic.Int64
-	registry := modules.Of(home.Deps{DB: db}, []modules.Module{
+	registry := modules.Of(home.Deps{DB: db, Clock: clock.Fixed(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))}, []modules.Module{
 		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{svc}},
 		{ID: "years", Name: "Years", About: "A year.", Services: []any{yearOffer{&yearCalls}}},
 	})
@@ -346,6 +348,41 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 	for _, name := range slices.Concat(gated, slices.Collect(maps.Keys(declared))) {
 		if !slices.Contains(found, name) {
 			t.Errorf("%s is listed here but is not an interface in home", name)
+		}
+	}
+}
+
+// Past days away stay readable while Chores is off, so Goals keeps what it
+// forgave; today and later stay behind the switch.
+func TestPastTravelIsReadableWhileOff(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	svc := &offerer{}
+	registry := modules.Of(home.Deps{DB: db, Clock: clock.Fixed(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))}, []modules.Module{
+		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{svc}},
+	})
+	ctx := t.Context()
+	if err := registry.Switch(ctx, "pets", false); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name     string
+		from, to string
+		trips    int
+		called   bool
+	}{
+		{"past", "2026-12-01", "2026-12-13", 1, true},
+		{"yesterday to today", "2026-12-13", "2026-12-14", 1, true},
+		{"today", "2026-12-14", "2026-12-14", 0, false},
+		{"future", "2026-12-15", "2026-12-20", 0, false},
+	} {
+		before := svc.calls.Load()
+		got, err := registry.Deps().Src.Chores.Travel(ctx, dates.MustParse(c.from), dates.MustParse(c.to))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if len(got) != c.trips || (svc.calls.Load() > before) != c.called {
+			t.Errorf("%s: %d trips, called %v; want %d, %v", c.name, len(got), svc.calls.Load() > before, c.trips, c.called)
 		}
 	}
 }
