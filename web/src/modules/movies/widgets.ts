@@ -41,6 +41,7 @@ export const comingWidget = defineWidget({
   sizes: ['2x1', '1x1'],
   parse: noSettings,
   Component: ComingTile,
+  notices: ['movies.failed'],
   Preview: ComingPreview,
   // What the server sends before Seerr has listed anything.
   emptyState: { 'GET /movies/films': () => ({ films: [], kept: false }) },

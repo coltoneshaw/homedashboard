@@ -70,7 +70,10 @@ function FilmBody({ film }: { film: FilmDetail }) {
         </Group>
         {film.overview ? <Text>{film.overview}</Text> : null}
         <Stack gap="sm" align="flex-start">
-          <Text kind="strong">{standsWords[film.state]}</Text>
+          <Text kind="strong">
+            {film.seerrStatus === 'failed' ? 'Could not get it.' : standsWords[film.state]}
+          </Text>
+          {film.seerrStatus === 'failed' ? <Text>Open Seerr to look at the request.</Text> : null}
           {askedBy ? (
             <Group gap="sm">
               {asker ? <PersonAvatar name={asker.name} color={asker.color} size="sm" /> : null}
