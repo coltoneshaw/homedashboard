@@ -241,6 +241,9 @@ func connections(ctx context.Context, d home.Deps, key string) ([]*outside.Conn,
 	if integration.InHouse {
 		client = client.InHouse()
 	}
+	if integration.PublicOnly {
+		client = client.PublicOnly()
+	}
 	base := outside.NewConn(key, settings, secrets, client)
 	if integration.OAuth == nil {
 		return []*outside.Conn{base}, nil

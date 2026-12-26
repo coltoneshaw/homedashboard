@@ -3,6 +3,7 @@ package httpapi
 import (
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -62,6 +63,58 @@ func TestHealthz(t *testing.T) {
 	ts := newTestServer(t)
 	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/healthz", nil)
 	apitest.WantStatus(t, resp, http.StatusOK)
+}
+
+// Only the wall's own preview address may be framed, and only by the wall.
+func TestFramingHeaders(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	tests := []struct {
+		name   string
+		target string
+		framed bool
+	}{
+		{"a preview page", "/preview/today", true},
+		{"a page under it", "/preview/me/3", true},
+		{"the theme on trial", "/preview/today?trial=easter&scheme=dark", true},
+		{"a trailing slash", "/preview/today/", true},
+		{"a double slash inside", "/preview//today", true},
+		{"a dot segment inside", "/preview/me/../today", true},
+		{"an encoded letter", "/%70review/today", true},
+		{"the home page", "/", false},
+		{"another page", "/today", false},
+		{"the API", "/api/v1/health", false},
+		{"a file", "/assets/app.js", false},
+		{"the prefix alone", "/preview", false},
+		{"the prefix and a slash", "/preview/", false},
+		{"a longer name", "/previews/today", false},
+		{"not at the start", "/admin/preview/today", false},
+		{"in the query", "/admin?next=/preview/today", false},
+		{"capitals", "/Preview/today", false},
+		{"a dot segment out", "/preview/../admin", false},
+		{"an encoded dot segment out", "/preview/%2e%2e/admin", false},
+		{"encoded slashes out", "/preview%2F..%2Fadmin", false},
+		{"two dot segments to the API", "/preview/today/../../api/v1/health", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			rec := httptest.NewRecorder()
+			ts.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.target, nil))
+			frame, ancestors := "DENY", "frame-ancestors 'none'"
+			if tt.framed {
+				frame, ancestors = "SAMEORIGIN", "frame-ancestors 'self'"
+			}
+			if got := rec.Header().Get("X-Frame-Options"); got != frame {
+				t.Errorf("X-Frame-Options = %q, want %q", got, frame)
+			}
+			want := "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+				"font-src 'self'; connect-src 'self'; " + ancestors
+			if got := rec.Header().Get("Content-Security-Policy"); got != want {
+				t.Errorf("Content-Security-Policy = %q, want %q", got, want)
+			}
+		})
+	}
 }
 
 func TestSecurityHeaders(t *testing.T) {

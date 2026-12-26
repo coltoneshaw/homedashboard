@@ -1,5 +1,6 @@
 import { Grid, Group, Stack, TextInput, Switch, SegmentedControl } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
+import { previewPath } from '@/lib/previewPath';
 import type { ThemeLook } from '@/lib/wire';
 import { useFamily } from '@/shared/board';
 import { Button, Callout, Text, Title, lookColors, shadesOf } from '@/shared/ds';
@@ -336,7 +337,7 @@ export function ThemeEditor({ from, name, isNew, onSave, error, onClose }: Theme
           >
             <iframe
               title={`${page} preview`}
-              src={`${paths[page] ?? '/today'}?scheme=${scheme}&trial=${encodeURIComponent(shown)}`}
+              src={`${previewPath(paths[page] ?? '/today')}?scheme=${scheme}&trial=${encodeURIComponent(shown)}`}
               style={{
                 width: 1920,
                 height: 1080,

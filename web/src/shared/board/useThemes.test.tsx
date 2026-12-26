@@ -1,9 +1,12 @@
 import { useMantineTheme } from '@mantine/core';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { moduleList } from '@/test/wireFixtures';
 import { renderUi, stubApi } from '@/test/renderUi';
+import { presets } from '@/shared/ds';
 import { Screen } from './Screen';
+import { tryTheme } from './triedTheme';
 
 /**
 Says which theme the screen around it was drawn with.
@@ -180,5 +183,34 @@ describe('the wall theme', () => {
       renderWall();
       expect(await screen.findByText(`Drawn as ${drawn}`)).toBeVisible();
     });
+  });
+});
+
+describe('a theme tried on this screen', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    stubApi({
+      'GET /themes': () => themes('everyday'),
+      'GET /modules': () => moduleList(),
+      'GET /notices': () => ({ notices: [] }),
+    });
+  });
+
+  it("is drawn over the server's answer until Back to my theme, and is never saved", async () => {
+    const christmas = presets.find((preset) => preset.key === 'christmas');
+    if (!christmas) throw new Error('no christmas preset');
+    renderWall();
+    expect(await screen.findByText('Drawn as Everyday')).toBeVisible();
+
+    act(() => {
+      tryTheme(christmas);
+    });
+    expect(await screen.findByText('Drawn as Christmas')).toBeVisible();
+    expect(screen.getByText('Trying Christmas on this screen only')).toBeVisible();
+    expect(localStorage.getItem('wall.theme')).not.toBe('christmas');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back to my theme' }));
+    expect(await screen.findByText('Drawn as Everyday')).toBeVisible();
+    expect(screen.queryByText(/on this screen only/)).toBeNull();
   });
 });

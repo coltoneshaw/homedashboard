@@ -80,7 +80,7 @@ describe('KidMoneyPage', () => {
     await screen.findByText('A little behind');
     const done = drawn.at(-1)?.find((slice) => slice.name === 'Done');
     expect(done?.value).toBe(moneyKid().goal?.percent);
-    expect(done?.color).toBe('var(--mantine-color-text)');
+    expect(done?.color).toBe('var(--wall-mark, var(--mantine-color-text))');
   });
 
   it("draws Fi's own goal, spending money and the family's goals as shares and words", async () => {

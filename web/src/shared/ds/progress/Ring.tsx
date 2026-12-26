@@ -16,7 +16,8 @@ interface RingProperties {
   */
   label: string;
   /**
-  The color of the filled part. Defaults to the text color.
+  The color of the filled part. Defaults to the theme's mark color. The
+  part still to go is a tint of the same color.
   */
   color?: string;
   /**
@@ -38,7 +39,7 @@ Good for a goal shown small, and for money: it says how far, never how much.
 export function Ring({
   value,
   label,
-  color = 'var(--mantine-color-text)',
+  color = 'var(--wall-mark, var(--mantine-color-text))',
   center,
 }: RingProperties) {
   const shown = clampPercent(value);
@@ -66,7 +67,7 @@ export function Ring({
             {
               name: 'To go',
               value: 100 - shown,
-              color: 'color-mix(in srgb, var(--mantine-color-text) 14%, transparent)',
+              color: `color-mix(in srgb, ${color} 18%, transparent)`,
             },
           ]}
           startAngle={90}

@@ -1946,6 +1946,12 @@ export interface GoalTrack {
   lastOn?: string;
   lastLabel?: string;
   ask?: GoalAsk;
+  /**
+   * NextAsk is what next week, Monday to Sunday, will ask if nothing more
+   * is logged: its by is a day inside that week. It is left out when
+   * nothing falls due then, and on a goal read as of another day.
+   */
+  nextAsk?: GoalAsk;
   cells: GoalCell[];
   series: GoalPoint[];
   /**
@@ -5060,6 +5066,86 @@ export interface PersonLogSeen {
 }
 
 //////////
+// source: push.go
+
+/**
+ * Push is the response of GET and PUT /api/v1/push...: whether phones can get
+ * notices, and whether this one does.
+ */
+export interface Push {
+  /**
+   * Enabled is false when the server is not set up to send to phones.
+   */
+  enabled: boolean;
+  /**
+   * PublicKey is what a browser subscribes with (applicationServerKey),
+   * base64url. It is not a secret. Absent when not enabled.
+   */
+  publicKey?: string;
+  /**
+   * ThisPhone is the device that asked.
+   */
+  thisPhone: PushThisPhone;
+}
+/**
+ * PushThisPhone is where the asking device stands.
+ */
+export interface PushThisPhone {
+  /**
+   * Subscribed is true when notices are on here for the person signed in,
+   * or for anyone when nobody is.
+   */
+  subscribed: boolean;
+}
+/**
+ * PushSubscribe is the request body for PUT /api/v1/push/subscription: what
+ * the browser's PushSubscription.toJSON() gives, without expirationTime.
+ */
+export interface PushSubscribe {
+  endpoint: string;
+  keys: PushKeys;
+}
+/**
+ * PushKeys are the browser's keys for one subscription, base64url.
+ */
+export interface PushKeys {
+  p256dh: string;
+  auth: string;
+}
+/**
+ * PushPhone is a phone that gets notices, as Admin lists it. Its address at
+ * the push service is never sent.
+ */
+export interface PushPhone {
+  id: number /* int64 */;
+  personId: number /* int64 */;
+  person: string;
+  deviceId: number /* int64 */;
+  device: string;
+  service: 'apple' | 'google' | 'mozilla';
+  /**
+   * NeedsTurningOnAgain is true when the server's key changed since: the
+   * phone gets nothing until its person turns notices on again.
+   */
+  needsTurningOnAgain: boolean;
+  createdAt: string /* RFC3339 */;
+  updatedAt: string /* RFC3339 */;
+  lastSentAt?: string /* RFC3339 */;
+}
+/**
+ * PushPhones is the response of GET /api/v1/push/subscriptions.
+ */
+export interface PushPhones {
+  enabled: boolean;
+  /**
+   * Missing says what the server needs before phones can get notices, one
+   * fixed sentence each. Empty when enabled.
+   */
+  missing: string[];
+  phones: PushPhone[];
+}
+
+//////////
 // source: rewards.go
 
 /**
@@ -5897,13 +5983,13 @@ export interface Integration {
   oauth?: IntegrationOAuth;
   /**
    * CanTypeSecrets is whether a parent may type its keys here at all: it
-   * declares some and the server can seal them. Each key's own canType says
+   * declares one that may be typed and the server can seal it. Each key's own canType says
    * whether that one may be typed now (the environment may hold it).
    */
   canTypeSecrets: boolean;
   /**
-   * CannotTypeSecretsBecause says why not when it declares keys and the
-   * server has no seal key.
+   * CannotTypeSecretsBecause says why not when it declares keys that may be typed
+   * and the server has no seal key.
    */
   cannotTypeSecretsBecause?: 'no_seal_key';
   /**
@@ -6015,9 +6101,10 @@ export interface IntegrationSecret {
   canType: boolean;
   /**
    * CannotTypeBecause says why not, only when CanType is false: the
-   * environment holds it, or the server has no seal key.
+   * environment holds it, the server has no seal key, or it may be set
+   * nowhere but the environment.
    */
-  cannotTypeBecause?: 'environment' | 'no_seal_key';
+  cannotTypeBecause?: 'environment' | 'no_seal_key' | 'environment_only';
   /**
    * Failure is set when a typed one no longer opens (the seal key
    * changed): it has to be typed again.
@@ -6272,12 +6359,16 @@ export interface MonthDay {
   day: number /* int */;
 }
 /**
- * ThemeRun is the stretch of every year a theme shows by itself, both days
- * included. From after To crosses the new year.
+ * ThemeRun is when a theme runs by itself, every year, both days included.
+ * The kind says which pair it carries, and it carries only that one: dates
+ * has from and to, easter has fromDays and toDays.
  */
 export interface ThemeRun {
-  from: MonthDay;
-  to: MonthDay;
+  kind: 'dates' | 'easter';
+  from?: MonthDay;
+  to?: MonthDay;
+  fromDays?: number /* int */;
+  toDays?: number /* int */;
 }
 /**
  * Theme is one of the looks the wall can be drawn with. A preset's look is

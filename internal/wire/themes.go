@@ -6,11 +6,15 @@ type MonthDay struct {
 	Day   int `json:"day" minimum:"1" maximum:"31"`
 }
 
-// ThemeRun is the stretch of every year a theme shows by itself, both days
-// included. From after To crosses the new year.
+// ThemeRun is when a theme runs by itself, every year, both days included.
+// The kind says which pair it carries, and it carries only that one: dates
+// has from and to, easter has fromDays and toDays.
 type ThemeRun struct {
-	From MonthDay `json:"from"`
-	To   MonthDay `json:"to"`
+	Kind     string    `json:"kind" enum:"dates,easter" tstype:"'dates' | 'easter'"`
+	From     *MonthDay `json:"from,omitempty"`
+	To       *MonthDay `json:"to,omitempty"`
+	FromDays *int      `json:"fromDays,omitempty" minimum:"-60" maximum:"60" doc:"Days from Easter Sunday."`
+	ToDays   *int      `json:"toDays,omitempty" minimum:"-60" maximum:"60" doc:"Days from Easter Sunday."`
 }
 
 // Theme is one of the looks the wall can be drawn with. A preset's look is

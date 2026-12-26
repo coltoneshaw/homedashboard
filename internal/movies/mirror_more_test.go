@@ -238,7 +238,10 @@ func TestFilmsSeerrWillNotGiveAreParkedAndNeverStarveTheFill(t *testing.T) {
 		},
 		{
 			"twenty films answering 500 beside ten that read is a partial outage: nobody is parked", 20, 10, true, 4,
-			func(t *testing.T, run int, seer *stand, env *apitest.Env, _ string, _ int) {
+			func(t *testing.T, run int, seer *stand, env *apitest.Env, logged string, _ int) {
+				if !strings.Contains(logged, "Seerr could not give 20 films") {
+					t.Fatalf("run %d: the log does not count the twenty that failed:\n%s", run, logged)
+				}
 				// Parked at three counted failures, a film is not read in run 4.
 				// None was counted in run 1 (10 read, 20 failed), so each is read
 				// in every run.

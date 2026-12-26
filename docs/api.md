@@ -41,6 +41,10 @@ An area's types are its own. A handler turns store types into wire types; a stor
 
 There is almost no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant: a date or note left out is cleared. The two exceptions are `PATCH /goals/{id}` and `PATCH /tasks/{id}`, which change only the fields they send.
 
+### Framing
+
+Every response carries `X-Frame-Options: DENY` and `frame-ancestors 'none'`: no page, ours included, may put the wall in a frame. The one exception is the theme preview. A request whose cleaned path starts with `/preview/` answers the app's page with `SAMEORIGIN` and `frame-ancestors 'self'`, so the wall may frame it and another origin still may not. Anything a frame reads from that address (`?trial=`, `?scheme=`) is read by the browser only; the server ignores it. Do not serve anything else under `/preview/`.
+
 ## 3. Who may call
 
 Each operation names one capability:
@@ -125,7 +129,7 @@ Without one of them a bare screen or a kid gets the 403 with `type` `parent_need
 | Side | Operations |
 |---|---|
 | a session or a PIN (`kit.NeedsPIN()`, `kit.RequirePIN(ctx)`) | `set-integration-secret`, `clear-integration-secret`, `set-integration` when it changes an `Address` field or sends a key, and a parent's yes or no on a film (`say-yes-to-movie-film`, `say-no-to-movie-film`) |
-| a PIN every time (`kit.NeedsPIN(kit.EveryTime)`) | `set-person-pin`, `clear-person-pin`, `create-api-token` |
+| a PIN every time (`kit.NeedsPIN(kit.EveryTime)`) | `set-person-pin`, `clear-person-pin`, `create-api-token`, and `subscribe-push` when the person is a parent |
 
 `TestEveryPINWriteIsOnADeclaredSide` (`internal/httpapi/pinpad_test.go`) holds every `kit.NeedsPIN` and `kit.RequirePIN` to the side it declares, so a new one has to choose. The first PIN of a household is never stuck behind this: first-boot setup takes it on its own public route, a parent with a PIN types theirs to set another's, and the household sign-in is not asked. A parent's PIN is still theirs alone to change (`auth.MayChangeCredentials`), as before.
 
@@ -319,6 +323,27 @@ POST /api/v1/notices
   - `POST /notices` comes back. An outside system (the doorbell, the garage) raises once per event, so each raise through the endpoint is a new moment and is put up even after a dismissal (`kit.ComesBack`). A module raises with it only for the same reason.
   - The state that matters stays on its own row. Admin's Integrations reads an integration's own status, so it stays red while the integration fails, whether the `admin.integration` notice was dismissed or not.
 
+### Notices on a phone
+
+A person can turn on notices on their own phone, sent through the browser's push service (Apple, Google or Mozilla). `internal/push` holds who gets them; sending comes in a later change. A phone is a device of kind `browser`, and one device gets one person's notices.
+
+| Endpoint | Who | What |
+|---|---|---|
+| `GET /push` | the wall | `{enabled, publicKey?, thisPhone: {subscribed}}`. `publicKey` is what the browser subscribes with and is no secret. `enabled` is false, with no key, when the server cannot send |
+| `PUT /push/subscription` | a person signed in on this device by face or PIN, for themselves | `{endpoint, keys: {p256dh, auth}}`; answers as `GET /push`. The same person again replaces what was there. A parent's takes their PIN on the request every time (`kit.RequirePIN(ctx, kit.EveryTime)`); a kid's takes none |
+| `DELETE /push/subscription` | the person it is for, or a parent | 204. 404 when notices are not on here |
+| `GET /push/subscriptions` | parents | `{enabled, missing, phones}`: each phone's person, device, service and times. `missing` says what the server lacks: the key, the seal key or an https `PUBLIC_URL` |
+| `DELETE /push/subscriptions/{id}` | parents | 204 |
+
+- **Refused with 403:** a screen with nobody signed in, the household's sign-in, a service token, a wall, and a parent's PIN typed over someone else's session (it would put one person's notices on another's phone).
+- **Refused with 409:** notices not set up; a phone that is on for someone else; an address another device already holds. The last says the same whoever holds it, and moves nothing. A device that was removed, or whose person is inactive, does not count as holding one.
+- **Refused with 422:** an address that is not exactly a known push service's (`webpush.ParseEndpoint`), or that has a query. Edge on Windows gives an address with a query, so it cannot get notices: a known limit.
+- **429** after five in an hour from one device, counted in memory per copy.
+- **Kid lock** holds for all of them: a locked screen answers 423.
+- **The address is a secret.** Whoever has it can find the phone at its push service. It and the browser's keys are sealed, each bound to its column and device, and are in no answer, log, error or notice. `TestAnAddressIsNeverShown` holds it.
+- **When they end by themselves.** In the same transaction as the change: the device is removed, made a wall, given a new token by a parent, enrolled again with a link or claimed; or the person is removed. The `push.sweep` job takes away those of an inactive person, those the seal key no longer opens, and those made with another `VAPID_KEY` that nobody renewed in 30 days. Signing out and the PIN running out end nothing, and neither does a key missing from the server.
+- **The log.** Turning them on or off is a line in the person's own log (private), naming the device and who did it.
+
 ### A person's log
 
 What happened for one person, newest first, kept 30 days: the Log sheet on their page. It is not Admin's log (`GET /logs`, the parents' audit, above): it holds plain sentences for the family, and the platform writes it.
@@ -406,7 +431,7 @@ A service is built from `home.Deps` (the store, the clock, the bus, the logger, 
 
 ### A person's list
 
-`GET /todos?date=` for a day before today is a parent's, as `GET /chores?date=` is: anyone else is refused (409, `Only a parent can look at another week.`). A to-do whose person is not in `GET /people` (inactive) is left out, and such a person is taken out of `helperIds`. `GET /tasks` likewise leaves out an inactive person's tasks and clears `createdBy` and `doneBy` that name one.
+`GET /todos?date=` for a day before today is a parent's: anyone else is refused (409, `Only a parent can look at another week.`). `GET /chores?date=` answers anyone for a day in this week or the week before it, so the closed week can be read back; older and later weeks are a parent's, with the same refusal. A to-do whose person is not in `GET /people` (inactive) is left out, and such a person is taken out of `helperIds`. `GET /tasks` likewise leaves out an inactive person's tasks and clears `createdBy` and `doneBy` that name one.
 
 `GET /todos?personId=N` also answers `list`, for the household's today only: with a `date` that is another day, `list` is left out, because the face is always today's. The list is: `left`, `overdue`, `today`, `notices` (each `{id, type, module, title, detail, level, count}`: `module` is the type's prefix, the module it came from) and `comingUp`. `left` is the number on the person's face and is always `len(overdue) + len(today)` plus the `count` of each notice. `comingUp` is open later work, up to 14 days ahead for dated things, and is not in `left`. Done to-dos are in no group. Only notices for that person that everyone is told, from a module that is switched on, count: a notice only parents are told never counts on a face, for any reader. `GET /people`'s `leftCount` comes from the same function (`home.TodoListsFor`), so the two cannot differ. A to-do carries `dueOn` where the source has a day for it (tasks, weekly chores with a weekday, one-off chores) and `givenBy` where the source records who gave it and it was not the person themselves (tasks, goals); chores record no giver. `givenBy` is left out when that person is not in `GET /people`. A done to-do of a task also carries `doneAt` (when it was ticked) and `doneBy` (who tapped: a parent who ticks for a kid is named, not the kid); chores, goals and meal prep leave both out. `doneBy`, like `givenBy`, is left out when that person is not in `GET /people`.
 

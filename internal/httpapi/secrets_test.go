@@ -13,7 +13,9 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -522,4 +524,94 @@ func TestTypedOAuthClientKeysConnect(t *testing.T) {
 	// A client secret is never in an answer, a log line or a record. The
 	// client id is public: it is in the authorize address by design.
 	w.leaks(t, clientSecret)
+}
+
+// envOnly declares a system whose one secret only the environment may hold.
+type envOnly struct{}
+
+func (envOnly) Integrations() []home.Integration {
+	return []home.Integration{{
+		Key: "beacon", Name: "Beacon", Detail: "A system with a key nobody types.",
+		Secrets: []home.Secret{{Name: "KEY", Label: "Key", Help: "Set by whoever runs the server.", EnvOnly: true}},
+	}}
+}
+
+func withEnvOnly() apitest.Option {
+	return apitest.WithModules(func(home.Deps) []modules.Module {
+		return []modules.Module{{
+			ID: "beacon", Name: "Beacon", About: "A module with a key nobody types.",
+			Services: []any{envOnly{}},
+		}}
+	})
+}
+
+// A key only the environment may hold is refused from a parent before it is
+// sealed or written, and the refusal does not repeat it.
+func TestAnEnvironmentOnlyKeyIsNeverTyped(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, path string
+		body       any
+	}{
+		{"by its own route", "/api/v1/integrations/beacon/secrets/KEY", wire.IntegrationSecretInput{Value: typedKey}},
+		{"with the settings", "/api/v1/integrations/beacon", wire.IntegrationInput{
+			Settings: map[string]string{}, Secrets: map[string]string{"KEY": typedKey},
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newSecretsWorld(t, withEnvOnly())
+			status, answer := w.do(t, withPIN(w.alex, alexPIN), http.MethodPut, tc.path, tc.body)
+			if status != http.StatusConflict || !strings.Contains(answer, "only be set in the environment") {
+				t.Errorf("typing it answered %d %s", status, answer)
+			}
+			rows, err := w.DB.IntegrationSecrets(t.Context(), "")
+			if err != nil || len(rows) != 0 {
+				t.Errorf("kept %d rows, %v", len(rows), err)
+			}
+			system, s := w.secret(t, "beacon", "KEY")
+			if system.CanTypeSecrets || s.CanType || s.CannotTypeBecause != kit.CannotTypeEnvironmentOnly {
+				t.Errorf("Admin is told %+v of a system that %+v", s, system)
+			}
+			w.leaks(t, typedKey)
+		})
+	}
+}
+
+// A sealed row for such a key, however it got there, is not read: only the
+// environment's value counts.
+func TestAnEnvironmentOnlyKeyIgnoresASealedRow(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		env    map[string]map[string]string
+		source string
+	}{
+		{"nothing in the environment", nil, kit.SecretNone},
+		{"set in the environment", map[string]map[string]string{"beacon": {"KEY": "from-the-environment"}}, kit.SecretFromEnvironment},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newSecretsWorld(t, withEnvOnly(), apitest.WithSecrets(tc.env))
+			runtime, err := outside.NewRuntime("test", apitest.SealKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sealed, err := runtime.Seal("typed:beacon:KEY", outside.NewSecret(typedKey))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := w.DB.IntegrationSecretSet(t.Context(), "beacon", "KEY", sealed, nil); err != nil {
+				t.Fatal(err)
+			}
+			_, s := w.secret(t, "beacon", "KEY")
+			if s.IsSet != (tc.source == kit.SecretFromEnvironment) || s.Source != tc.source {
+				t.Errorf("Admin is told %+v, want source %q", s, tc.source)
+			}
+			w.leaks(t, typedKey)
+			w.leaks(t, "from-the-environment")
+		})
+	}
 }

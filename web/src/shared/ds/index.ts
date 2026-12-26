@@ -136,6 +136,7 @@ export { MarkRow } from './progress/MarkRow';
 export { PaceBar } from './progress/PaceBar';
 export { ValueBars } from './progress/ValueBars';
 export { Ring } from './progress/Ring';
+export { GlanceLines, GlanceNumber, GlanceRing } from './progress/Glance';
 export { Segments } from './progress/Segments';
 export { StepList } from './progress/StepList';
 export { Steps } from './progress/Steps';

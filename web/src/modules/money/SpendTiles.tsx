@@ -141,13 +141,19 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
               </Box>
               <Stack gap="xs" justify="space-between" flex={1} miw={0}>
                 <Big value={String(bigDays)} small={bigDaysWords} />
-                <Stack gap={0}>
-                  {facts.map((fact) => (
-                    <Text key={fact} size="sm">
+                <FitList
+                  label="About the month"
+                  items={facts}
+                  keyOf={(fact) => fact}
+                  noun="facts"
+                  signature={facts.join('|')}
+                >
+                  {(fact) => (
+                    <Text size="sm" truncate="end">
                       {fact}
                     </Text>
-                  ))}
-                </Stack>
+                  )}
+                </FitList>
               </Stack>
             </Flex>
           );

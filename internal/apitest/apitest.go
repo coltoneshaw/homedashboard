@@ -87,6 +87,7 @@ type config struct {
 	secrets outside.Secrets
 	routes  map[string]string
 	sealKey string
+	address string
 	timeout time.Duration
 }
 
@@ -153,6 +154,13 @@ func WithSealKey(key string) Option {
 	return func(c *config) { c.sealKey = key }
 }
 
+// WithPublicURL starts the server's modules with another address of its own
+// than PublicURL, for what is only done at an https one. Sign-in keeps
+// PublicURL, so the cookies still travel over the test's plain http.
+func WithPublicURL(address string) Option {
+	return func(c *config) { c.address = address }
+}
+
 // WithLog sends what the server logs somewhere a test can read it. Left
 // out, the logs are discarded.
 func WithLog(log *slog.Logger) Option {
@@ -163,7 +171,7 @@ func WithLog(log *slog.Logger) Option {
 // the handler; moduletest.New passes the real server's.
 func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 	t.Helper()
-	cfg := config{log: slog.New(slog.DiscardHandler), sealKey: SealKey}
+	cfg := config{log: slog.New(slog.DiscardHandler), sealKey: SealKey, address: PublicURL}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
@@ -201,7 +209,7 @@ func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.
 		runtime.Reroute(from, to)
 	}
 	deps := home.Deps{
-		DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: PublicURL, Version: "test",
+		DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: cfg.address, Version: "test",
 		Secrets: cfg.secrets, Outside: runtime,
 	}
 	// One registry only: each hangs its own sinks on the bus, so a second

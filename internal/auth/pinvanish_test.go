@@ -55,7 +55,7 @@ func TestAPINTappedWhileTheWorldChangesGetsItsOwnAnswer(t *testing.T) {
 	t.Parallel()
 	removed := func(t *testing.T, f *fixture) {
 		t.Helper()
-		if err := f.db.DeviceRevoke(t.Context(), f.device.ID); err != nil {
+		if _, err := f.db.DeviceRevoke(t.Context(), f.device.ID); err != nil {
 			t.Fatal(err)
 		}
 	}

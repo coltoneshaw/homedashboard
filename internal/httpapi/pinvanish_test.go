@@ -49,7 +49,7 @@ func TestAPINPadAfterAStateChangeAnswersItsOwnRefusal(t *testing.T) {
 		{
 			name: "the screen is removed",
 			state: func(t *testing.T, ts *testServer, wall *apitest.Client, _ store.Person) {
-				if err := ts.DB.DeviceRevoke(t.Context(), wall.DeviceID); err != nil {
+				if _, err := ts.DB.DeviceRevoke(t.Context(), wall.DeviceID); err != nil {
 					t.Fatal(err)
 				}
 			},

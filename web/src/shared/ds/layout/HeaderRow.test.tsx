@@ -108,13 +108,22 @@ describe('HeaderRow', () => {
     expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('gives focus back to More when a control used in it closes it', async () => {
+  // More sits at the top: a phone page scrolled down to a tile must not jump up to it.
+  it.each([
+    [
+      'a control in it is used',
+      () => userEvent.click(screen.getByRole('button', { name: 'Arrange' })),
+    ],
+    ['Escape closes it', () => userEvent.keyboard('{Escape}')],
+  ])('gives focus back to More without scrolling when %s', async (_when, close) => {
     widths(320);
     await draw();
     const more = screen.getByRole('button', { name: 'More controls' });
     await userEvent.click(more);
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    const focus = vi.spyOn(more, 'focus');
+    await close();
     expect(more).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
   it.each([

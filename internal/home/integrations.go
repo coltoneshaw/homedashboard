@@ -51,6 +51,10 @@ type Integration struct {
 	// to it must not leave: calls skip any proxy, follow no redirect and
 	// dial only a loopback or private address.
 	InHouse bool
+	// PublicOnly says the address called is one somebody else chose, so a
+	// call may reach only the public internet: it skips any proxy, follows
+	// no redirect and never dials an address inside the household.
+	PublicOnly bool
 	// Holds is what it has brought in so far, for Admin to list beside it.
 	// Nil when there is nothing to list.
 	Holds *Holdings
@@ -232,6 +236,10 @@ type Secret struct {
 	// there is something to say: "Permissions to tick: album.read,
 	// asset.read, asset.view."
 	Help string
+	// EnvOnly means only the environment may hold it: a typed value is
+	// refused before anything is sealed or written, a kept row is never
+	// used, and Admin shows no more than whether it is set.
+	EnvOnly bool
 }
 
 // SecretNames is the names of an integration's secrets, in order.

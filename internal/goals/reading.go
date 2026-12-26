@@ -66,6 +66,21 @@ func scoreTracks(g *scoredGoal, asOf dates.Date) {
 	}
 }
 
+// nextWeek is the ask of the week after the one a goal is scored in, scored
+// as of its Monday with what is logged by now: the zero facts when the goal
+// gives no to-dos then, or nothing falls due inside that week.
+func nextWeek(g *scoredGoal, t *scoredTrack) score.Facts {
+	monday := g.asOf.Monday().AddDays(7)
+	if !givesTodosOn(g, monday) {
+		return score.Facts{}
+	}
+	a := score.Score(g.def, t.trk, g.kSteps, t.kEntries, t.kRevs, t.allSkips(), monday).Ask
+	if a == nil || !a.By.Between(monday, monday.AddDays(6)) {
+		return score.Facts{}
+	}
+	return score.Facts{Ask: a}
+}
+
 // reading is what one track says, decided by its goal's life first.
 type reading struct {
 	life life

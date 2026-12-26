@@ -6,11 +6,14 @@ import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
 import { SetupFlow } from './SetupFlow';
 
+// No pause between keys: each key still goes through, only the wait between them is gone.
+const user = userEvent.setup({ delay: null });
+
 const CODE = 'K7QM-3XPD-HR4T';
 
 async function typeCode() {
-  await userEvent.type(screen.getByRole('textbox', { name: /Setup code/ }), CODE);
-  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await user.type(screen.getByRole('textbox', { name: /Setup code/ }), CODE);
+  await user.click(screen.getByRole('button', { name: 'Next' }));
 }
 
 function open(onBack = () => undefined) {
@@ -34,21 +37,21 @@ describe('setup guide link', () => {
 });
 
 async function household(name = 'The Alder House') {
-  await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), name);
-  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await user.type(await screen.findByRole('textbox', { name: /^Name/ }), name);
+  await user.click(screen.getByRole('button', { name: 'Next' }));
 }
 
 async function you(again = '4821') {
-  await userEvent.type(await screen.findByLabelText(/Your name/), 'Alex');
-  await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
-  await userEvent.type(screen.getByLabelText(/PIN again/), again);
-  await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+  await user.type(await screen.findByLabelText(/Your name/), 'Alex');
+  await user.type(screen.getByLabelText(/Your PIN/), '4821');
+  await user.type(screen.getByLabelText(/PIN again/), again);
+  await user.click(screen.getByRole('button', { name: 'Set up' }));
 }
 
 async function fillExisting(pin = '1111') {
-  await userEvent.type(await screen.findByLabelText(/Parent PIN/), pin);
-  await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
-  await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+  await user.type(await screen.findByLabelText(/Parent PIN/), pin);
+  await user.type(screen.getByLabelText(/Screen name/), 'Hall');
+  await user.click(screen.getByRole('button', { name: 'Set up' }));
 }
 
 const tooMany = () =>
@@ -111,7 +114,7 @@ describe('first time setup: the code', () => {
     open(() => {
       backs += 1;
     });
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(backs).toBe(1);
   });
 
@@ -141,7 +144,7 @@ describe('first time setup: a new household', () => {
       'America/Chicago',
     );
     await household();
-    await userEvent.click(await screen.findByRole('radio', { name: 'Pink' }));
+    await user.click(await screen.findByRole('radio', { name: 'Pink' }));
     await you();
     await vi.waitFor(() => {
       expect(sent).toMatchObject({
@@ -165,11 +168,11 @@ describe('first time setup: a new household', () => {
     const first = open();
     await typeCode();
     await household();
-    await userEvent.type(await screen.findByLabelText(/Your name/), 'Alex');
-    await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
-    await userEvent.type(screen.getByLabelText(/PIN again/), '4821');
-    await userEvent.click(screen.getByRole('radio', { name: 'Mint' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.type(await screen.findByLabelText(/Your name/), 'Alex');
+    await user.type(screen.getByLabelText(/Your PIN/), '4821');
+    await user.type(screen.getByLabelText(/PIN again/), '4821');
+    await user.click(screen.getByRole('radio', { name: 'Mint' }));
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
     const kept = JSON.stringify(Object.entries(sessionStorage));
     expect(kept).toContain('The Alder House');
     expect(kept).not.toMatch(/K7QM|4821/);
@@ -184,7 +187,7 @@ describe('first time setup: a new household', () => {
     open();
     await typeCode();
     await household();
-    await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
+    await user.click(await screen.findByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveValue('The Alder House');
   });
 
@@ -201,8 +204,8 @@ describe('first time setup: a new household', () => {
     stubApi({ 'POST /session/setup/check': newHousehold });
     open();
     await typeCode();
-    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), ' '.repeat(3));
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await user.type(await screen.findByRole('textbox', { name: /^Name/ }), ' '.repeat(3));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('heading', { name: 'Household', level: 2 })).toBeVisible();
     expect(screen.queryByLabelText(/Your name/)).not.toBeInTheDocument();
   });
@@ -293,7 +296,7 @@ describe('first time setup: a new household', () => {
     await typeCode();
     await household();
     await you();
-    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
     expect(sends).toBe(1);
   });
 
@@ -309,14 +312,17 @@ describe('first time setup: a new household', () => {
     await vi.waitFor(() => {
       expect(sessionStorage.getItem('onboarding.goOn')).toBe('1');
     });
-    const held = JSON.stringify(
-      client
-        .getMutationCache()
-        .getAll()
-        .map((mutation) => mutation.state.variables),
-    );
-    expect(held).not.toContain(CODE);
-    expect(held).not.toContain('4821');
+    // A gcTime of 0 drops a finished mutation on the next turn of the event loop.
+    await vi.waitFor(() => {
+      const held = JSON.stringify(
+        client
+          .getMutationCache()
+          .getAll()
+          .map((mutation) => mutation.state.variables),
+      );
+      expect(held).not.toContain(CODE);
+      expect(held).not.toContain('4821');
+    });
   });
 });
 
@@ -357,11 +363,11 @@ describe('first time setup: a household that has a parent', () => {
       await fillExisting();
       if (index === 4) continue;
       expect(await screen.findByText('Wrong PIN.')).toBeVisible();
-      await userEvent.clear(screen.getByLabelText(/Screen name/));
+      await user.clear(screen.getByLabelText(/Screen name/));
     }
     expect(await screen.findByText(/A new one prints in the server log on the hour/)).toBeVisible();
     expect(tries).toBe(5);
-    await userEvent.click(screen.getByRole('button', { name: 'Get a new code' }));
+    await user.click(screen.getByRole('button', { name: 'Get a new code' }));
     expect(screen.getByRole('textbox', { name: /Setup code/ })).toHaveValue('');
   });
 
@@ -387,9 +393,9 @@ describe('first time setup: a household that has a parent', () => {
     stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
     open();
     await typeCode();
-    await userEvent.type(await screen.findByLabelText(/Parent PIN/), pin);
-    await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
-    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.type(await screen.findByLabelText(/Parent PIN/), pin);
+    await user.type(screen.getByLabelText(/Screen name/), 'Hall');
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
     expect(await screen.findByText('Digits only.')).toBeVisible();
   });
 

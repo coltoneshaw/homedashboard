@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyFlow } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
@@ -195,6 +195,73 @@ describe('the months on a short box', () => {
     const marks = document.querySelector<HTMLElement>('[aria-label*="spent less than came in"]');
     expect(marks).not.toBeNull();
     expect(marks?.parentElement?.style.display === 'none').toBe(gone);
+  });
+});
+
+// A band can arrive after the tile first drew: its cell shrinks, the size
+// watcher reports it, and the months must leave (and come back) with it.
+describe('the months when the cell changes after the first draw', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  it('leave when the cell gets shorter and come back when it grows', async () => {
+    const watchers: ((entries: unknown[]) => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        unobserve = vi.fn();
+        observe = vi.fn();
+        disconnect = vi.fn();
+        constructor(callback: (entries: unknown[]) => void) {
+          watchers.push(callback);
+        }
+      },
+    );
+    const room = { height: 300 };
+    const marksOf = () =>
+      document.querySelector<HTMLElement>('[aria-label^="Money out against money in"]');
+    const isOut = () => marksOf()?.closest('[style*="display: none"]') !== null;
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => room.height);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const marks = this.querySelector('[aria-label^="Money out against money in"]');
+      const shown = marks && !marks.closest('[style*="display: none"]');
+      return shown ? 200 : 100;
+    });
+    const resize = async (height: number) => {
+      room.height = height;
+      act(() => {
+        for (const watch of watchers)
+          watch([
+            {
+              contentRect: { width: 600, height },
+              borderBoxSize: [{ inlineSize: 600, blockSize: height }],
+            },
+          ]);
+      });
+      await act(async () => {
+        await new Promise((done) => {
+          requestAnimationFrame(() => {
+            done(null);
+          });
+        });
+      });
+    };
+    stubApi({ 'GET /session': parent, 'GET /money/budget': () => moneyBudget({ flow: share }) });
+    renderUi(<FlowTile settings={undefined} size="2x1" />);
+    await screen.findByText('of what came in went out');
+    expect(marksOf()).not.toBeNull();
+    expect(isOut()).toBe(false);
+    await resize(150);
+    await waitFor(() => {
+      expect(isOut()).toBe(true);
+    });
+    await resize(300);
+    await waitFor(() => {
+      expect(isOut()).toBe(false);
+    });
   });
 });
 

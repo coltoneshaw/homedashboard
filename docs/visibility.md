@@ -110,6 +110,8 @@ A notice has an audience: everyone, parents only (`kit.ForParents()` when a serv
 
 A notice about a thing goes to exactly who may see the thing, or fewer, never wider. Calendar's time-to-leave alert is the case there is: it is for everyone when the wall with nobody signed in may see the event's calendar, for the people the calendar is given to and the parents when it is given to named people, and for the parents when it is narrower still (`docs/api.md`, Calendar).
 
+A phone that gets notices belongs to one person, and only that person, signed in on it, can turn them on (`internal/push`; `docs/api.md`, "Notices on a phone"). Who has them on is for parents: `GET /push/subscriptions`. The phone itself is told only whether they are on there, and where a phone is reached is sent to no one, parents included.
+
 ## What is under it today
 
 | Thing | Listed in Admin | Held by the server |
@@ -135,6 +137,8 @@ Money in against money out (`flow` on the same answer) is a thing of its own, `m
 A number a tile is linked to follows the same answer. The frontend has no "parents only" switch for one: a tile can be linked to any number its reader is sent, and shows what was typed in to a reader who is not sent it (`docs/widgets.md`).
 
 A budget group read before groups were kept by YNAB's id has none until the budget is next read (within the hour): until then its categories are listed straight under Budget.
+
+Which week of the chores board: `GET /chores?date=` answers a reader who is not a parent for this week and the week just closed, so the reset page works on the wall (the owner's word, 26 Dec, q853). Older weeks and weeks ahead are a parent's. What a reader is sent inside a week follows the rules above, and writes are unchanged.
 
 ## A module's settings
 

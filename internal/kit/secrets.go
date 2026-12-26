@@ -33,6 +33,9 @@ const (
 	// CannotTypeNoSealKey means the server has no INTEGRATIONS_SEAL_KEY, so
 	// nothing typed can be kept.
 	CannotTypeNoSealKey = "no_seal_key"
+	// CannotTypeEnvironmentOnly means it may be set nowhere but the
+	// environment, whether it is set there now or not.
+	CannotTypeEnvironmentOnly = "environment_only"
 )
 
 // SecretState is where one secret an integration needs stands. It never
@@ -70,6 +73,15 @@ func ResolvedSecrets(d home.Deps, i *home.Integration, rows []store.IntegrationS
 		state := SecretState{Name: declared.Name, Label: declared.Label, Help: declared.Help, Source: SecretNone}
 		if _, ok := d.Secrets.Get(i.Key, declared.Name); ok {
 			state.Source, state.IsSet, state.CannotType = SecretFromEnvironment, true, CannotTypeEnvironment
+			if declared.EnvOnly {
+				state.CannotType = CannotTypeEnvironmentOnly
+			}
+			states = append(states, state)
+			continue
+		}
+		if declared.EnvOnly {
+			// A row under its name, however it got there, is not looked at.
+			state.CannotType = CannotTypeEnvironmentOnly
 			states = append(states, state)
 			continue
 		}
@@ -117,6 +129,8 @@ func resolvedSecrets(ctx context.Context, d home.Deps, i *home.Integration) (out
 var (
 	// ErrSecretInEnvironment means the environment holds it.
 	ErrSecretInEnvironment = errors.New("kit: the secret is set in the environment")
+	// ErrSecretEnvironmentOnly means only the environment may hold it.
+	ErrSecretEnvironmentOnly = errors.New("kit: the secret is set in the environment only")
 	// ErrSecretInvalid means the value has a character a key cannot have.
 	ErrSecretInvalid = errors.New("kit: the secret has a control character")
 	// ErrNoSealKey means the server has no seal key.
@@ -148,8 +162,12 @@ var ErrSecretSize = errors.New("kit: the secret is empty or too long")
 // one place that decides whether a value may be kept, for a key typed on its
 // own and for keys sent with the settings. The value is never in an error.
 func sealTyped(d home.Deps, i *home.Integration, name string, value outside.Secret) (string, error) {
-	if _, err := SecretOf(i, name); err != nil {
+	declared, err := SecretOf(i, name)
+	if err != nil {
 		return "", err
+	}
+	if declared.EnvOnly {
+		return "", fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretEnvironmentOnly)
 	}
 	if _, ok := d.Secrets.Get(i.Key, name); ok {
 		return "", fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretInEnvironment)

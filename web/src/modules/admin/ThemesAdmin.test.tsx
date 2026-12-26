@@ -162,12 +162,12 @@ describe('ThemesAdmin', () => {
     expect(server.sent).toEqual(['show christmas', 'follow']);
   });
 
-  it('keeps the buttons of a row in one order: Copy, then Dates, then Show now', async () => {
+  it('keeps the buttons of a row in one order: Copy, then Dates, then Try on this screen, then Show now', async () => {
     themesServer();
     renderUi(<ThemesAdmin />, { surface: 'admin' });
     await screen.findByText('The wall is showing Everyday');
-    expect(buttonsOf('Christmas')).toEqual(['Copy', 'Dates', 'Show now']);
-    expect(buttonsOf('Everyday')).toEqual(['Copy']);
+    expect(buttonsOf('Christmas')).toEqual(['Copy', 'Dates', 'Try on this screen', 'Show now']);
+    expect(buttonsOf('Everyday')).toEqual(['Copy', 'Try on this screen']);
   });
 
   it('sets when a theme runs by itself, and stops it', async () => {
@@ -183,7 +183,11 @@ describe('ThemesAdmin', () => {
     await userEvent.click(editor.getByRole('button', { name: 'Save' }));
 
     expect(await row('Christmas').findByText('December 1 to January 1')).toBeVisible();
-    expect(server.run()).toEqual({ from: { month: 12, day: 1 }, to: { month: 1, day: 1 } });
+    expect(server.run()).toEqual({
+      kind: 'dates',
+      from: { month: 12, day: 1 },
+      to: { month: 1, day: 1 },
+    });
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
@@ -193,6 +197,35 @@ describe('ThemesAdmin', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Only when picked' }));
     expect(await row('Christmas').findByText('Only when picked')).toBeVisible();
     expect(server.sent).toEqual(['run', 'stop']);
+  });
+
+  it('moves the Easter theme with Easter', async () => {
+    let run: ThemeRun | undefined;
+    const state = (): Themes => ({
+      active: 'everyday',
+      shown: '',
+      themes: [
+        { key: 'everyday', isCustom: false },
+        { key: 'easter', isCustom: false, ...(run && { run }) },
+      ],
+    });
+    stubApi({
+      'GET /themes': () => state(),
+      'PUT /themes/{key}/run': ({ body }) => {
+        run = body;
+        return state();
+      },
+    });
+    renderUi(<ThemesAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change when Easter runs' }));
+    const editor = within(await screen.findByRole('dialog', { name: 'When Easter runs' }));
+    await userEvent.selectOptions(editor.getByLabelText('From'), '2 days before Easter');
+    await userEvent.click(editor.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await row('Easter').findByText('2 days before Easter to 1 day after Easter'),
+    ).toBeVisible();
+    expect(run).toEqual({ kind: 'easter', fromDays: -2, toDays: 1 });
   });
 
   it('says why when the server refuses', async () => {
@@ -231,12 +264,12 @@ describe('ThemesAdmin', () => {
       renderUi(<ThemesAdmin />, { surface: 'admin' });
       const page = await openCopy();
       const source = () => page.getByTitle(/ preview$/).getAttribute('src') ?? '';
-      expect(source()).toMatch(/^\/today\?scheme=light&trial=/);
+      expect(source()).toMatch(/^\/preview\/today\?scheme=light&trial=/);
       const tried = decodeURIComponent(source().split('trial=', 2)[1] ?? '');
       expect(JSON.parse(tried)).toMatchObject({ name: 'Christmas copy' });
       await userEvent.click(page.getByRole('radio', { name: 'Dark' }));
       await userEvent.click(page.getByRole('radio', { name: 'Calendar' }));
-      expect(source()).toMatch(/^\/calendar\?scheme=dark&trial=/);
+      expect(source()).toMatch(/^\/preview\/calendar\?scheme=dark&trial=/);
       expect(sent.copy).toBeUndefined();
     });
 

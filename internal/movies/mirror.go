@@ -465,7 +465,9 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 				fresh++
 			}
 		}
-		if u.Attempts > 0 {
+		// Failed just now counts too: a run nobody is counted against still
+		// has films Seerr did not give.
+		if u.Attempts > 0 || failedRead[id] {
 			failing++
 		}
 		if u.Attempts >= parkAfter {
@@ -478,7 +480,7 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 	}
 	// Counts only, and no address: a warning only when a film starts failing,
 	// the same films failing again or sitting parked are not news.
-	if len(failedRead) > 0 {
+	if len(failedRead) > 0 && failing > 0 {
 		log := kit.Log(ctx, s.deps.Log)
 		msg := fmt.Sprintf("movies: Seerr could not give %d films", failing)
 		if fresh > 0 || !countsAgainst {

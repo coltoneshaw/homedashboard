@@ -498,7 +498,7 @@ func TestRemovedDeviceReadsNoNotices(t *testing.T) {
 	c := ts.AsParent(t)
 	raiseBoth(t, ts)
 	apitest.WantStatus(t, apitest.Do(t, c, http.MethodGet, "/api/v1/notices", nil), http.StatusOK)
-	if err := ts.DB.DeviceRevoke(t.Context(), c.DeviceID); err != nil {
+	if _, err := ts.DB.DeviceRevoke(t.Context(), c.DeviceID); err != nil {
 		t.Fatal(err)
 	}
 	apitest.WantStatus(t, apitest.Do(t, c, http.MethodGet, "/api/v1/notices", nil), http.StatusUnauthorized)

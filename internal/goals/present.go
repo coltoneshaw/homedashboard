@@ -258,6 +258,9 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, r reading, o presentOp
 	if out.Ask != nil {
 		out.Ask.TodoID = todoIDOfAsk(v, g, t, out.Ask)
 	}
+	if r.life == lifeOpen && !w.past {
+		out.NextAsk = w.ask(nextWeek(g, t))
+	}
 	out.Amounts = amountsOf(g, t, f, w)
 	return out
 }

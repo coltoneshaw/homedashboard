@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/webpush"
 )
 
 // clearEnv empties every variable FromEnv reads, so a test starts from the
@@ -17,6 +19,7 @@ func clearEnv(t *testing.T) {
 		"AUTH_SSO_SECRET_HEADER", "AUTH_SSO_USER_HEADER", "AUTH_SSO_GROUPS_HEADER", "AUTH_SSO_PARENT_GROUP",
 		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "SHUTDOWN_TIMEOUT", "DRAIN_DELAY", "MOCK_YNAB_URL", "MOCK_GOOGLE_URL", "MOCK_IMMICH_URL", "MOCK_SEERR_URL", "MOCK_HOME_ASSISTANT_URL", "MOCK_PUBLIC_URL",
 		"MOCK_MEALIE_URL", "MOCK_SPEECH_URL", "MOCK_HEAR_URL", "MOCK_READ_URL", "MOCK_STRAVA_URL",
+		"INTEGRATIONS_SEAL_KEY", "INTEGRATION_WEBPUSH_VAPID_KEY",
 	} {
 		t.Setenv(key, "")
 	}
@@ -411,6 +414,35 @@ func TestFromEnvFixedClockNeedsDevOrTest(t *testing.T) {
 			_, err := FromEnv()
 			if (err == nil) != tc.ok {
 				t.Fatalf("APP_ENV=%q CLOCK_FIXED=%q: err = %v, want ok = %v", tc.env, tc.clock, err, tc.ok)
+			}
+		})
+	}
+}
+
+func TestFromEnvReadsTheKeyForNoticesOnPhones(t *testing.T) {
+	// Not parallel: it sets environment variables.
+	good, err := webpush.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, value string
+		want        error
+	}{
+		{"not set", "", nil},
+		{"a key from push-key", good, nil},
+		{"not a key", "marker-not-a-key", webpush.ErrKey},
+		{"one character short", good[:len(good)-1], webpush.ErrKey},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("INTEGRATION_WEBPUSH_VAPID_KEY", tc.value)
+			_, err := FromEnv()
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("FromEnv = %v, want %v", err, tc.want)
+			}
+			if err != nil && strings.Contains(err.Error(), tc.value) {
+				t.Error("the refusal repeats the key")
 			}
 		})
 	}

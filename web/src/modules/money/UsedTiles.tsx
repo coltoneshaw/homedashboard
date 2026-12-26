@@ -173,7 +173,7 @@ function Stat({
   );
 }
 
-function stats(data: MoneyBudget, size: 'sm' | 'md' = 'md', direction: 'row' | 'column' = 'row') {
+function stats(data: MoneyBudget, size: 'sm' | 'md' = 'md', className?: string) {
   const used = data.total?.percent ?? 0;
   const left = Math.max(0, 100 - used);
   const toGo = daysToGo(data);
@@ -185,7 +185,7 @@ function stats(data: MoneyBudget, size: 'sm' | 'md' = 'md', direction: 'row' | '
     `${Math.round((left / toGo) * 10) / 10}%`
   );
   return (
-    <Flex gap={direction === 'column' ? 'sm' : 'lg'} align="flex-start" direction={direction}>
+    <Flex align="flex-start" {...(className ? { className } : {})}>
       <Stat
         value={money ? <Cents cents={leftCents} /> : `${left}%`}
         words={`left for ${toGo} ${toGo === 1 ? 'day' : 'days'}`}
@@ -201,11 +201,6 @@ The width of a 2x1 body, in pixels, under which the title has no room for the mo
 */
 const NARROW = 340;
 /**
-Below this the headline and the chart stack instead of sitting side by side.
-*/
-const STACK = 480;
-
-/**
 How much of the month's spending money is used: a big
 percentage, and a thin bar with a mark where today is. A bigger tile adds
 what is left and a day's share of it, and the month as a line against an
@@ -218,8 +213,6 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
   const { ref, width } = useElementSize();
   // Too narrow for the title and the word beside it: the word goes under the bar.
   const isNarrow = width > 0 && width < NARROW;
-  const isStacked = width > 0 && width < STACK;
-  const isWide = width >= STACK;
   return (
     <WidgetTile
       label="Budget used"
@@ -242,46 +235,30 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
         const money = totalCents(data);
         if (rows === 1) {
           return (
-            <Flex ref={ref} flex={1} mih={0} gap="xl" align="stretch">
+            <Flex ref={ref} className={pick(classes, 'usedFrame')} gap="xl" align="stretch">
               <Box flex={1} miw={0}>
                 <Headline data={data} isBadged={isNarrow} />
               </Box>
-              {isWide ? (
-                <Stack flex={2} miw={0} gap="sm">
-                  <Flex flex={1} mih={0}>
-                    <MonthLine data={data} isCompact />
-                  </Flex>
-                  {stats(data, 'sm', 'row')}
-                </Stack>
-              ) : (
-                <Box flex={1} miw={0}>
-                  {stats(data, 'sm', 'column')}
-                </Box>
-              )}
+              <Stack className={pick(classes, 'usedSide')} miw={0} gap="sm">
+                <Flex className={pick(classes, 'usedChart')} mih={0}>
+                  <MonthLine data={data} isCompact />
+                </Flex>
+                {stats(data, 'sm', pick(classes, 'usedStats'))}
+              </Stack>
             </Flex>
           );
         }
         return (
-          <Stack ref={ref} flex={1} gap="lg" mih={0}>
-            <Flex
-              gap="xl"
-              align="stretch"
-              flex={1}
-              mih={0}
-              direction={isStacked ? 'column' : 'row'}
-            >
-              <Box flex={isStacked ? 'none' : 1} miw={0}>
+          <Stack className={pick(classes, 'usedFrame')} gap="lg">
+            <Flex className={pick(classes, 'usedTop')} gap="xl" align="stretch">
+              <Box className={pick(classes, 'usedHead')} miw={0}>
                 <Headline data={data} isPacked />
               </Box>
-              <Flex
-                flex={isStacked ? 1 : 2}
-                miw={0}
-                mih={isStacked ? 'calc(var(--mantine-spacing-xl) * 5)' : 0}
-              >
+              <Flex className={pick(classes, 'usedPlot')} miw={0}>
                 <MonthLine data={data} />
               </Flex>
             </Flex>
-            {stats(data, 'md', 'row')}
+            {stats(data, 'md', pick(classes, 'usedRow'))}
             {projected === undefined ? null : (
               <Text size="md">
                 {'At this rate the month ends at '}

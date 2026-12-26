@@ -6235,6 +6235,9 @@
             "format": "date",
             "type": "string"
           },
+          "nextAsk": {
+            "$ref": "#/components/schemas/GoalAsk"
+          },
           "pace": {
             "$ref": "#/components/schemas/GoalPace"
           },
@@ -7828,7 +7831,8 @@
           "cannotTypeBecause": {
             "enum": [
               "environment",
-              "no_seal_key"
+              "no_seal_key",
+              "environment_only"
             ],
             "type": "string"
           },
@@ -10884,6 +10888,165 @@
         ],
         "type": "object"
       },
+      "Push": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "publicKey": {
+            "type": "string"
+          },
+          "thisPhone": {
+            "$ref": "#/components/schemas/PushThisPhone"
+          }
+        },
+        "required": [
+          "enabled",
+          "thisPhone"
+        ],
+        "type": "object"
+      },
+      "PushKeys": {
+        "additionalProperties": false,
+        "properties": {
+          "auth": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "type": "object"
+      },
+      "PushPhone": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "deviceId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastSentAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "needsTurningOnAgain": {
+            "type": "boolean"
+          },
+          "person": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "service": {
+            "enum": [
+              "apple",
+              "google",
+              "mozilla"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "person",
+          "deviceId",
+          "device",
+          "service",
+          "needsTurningOnAgain",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "PushPhones": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/PushPhone"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "missing",
+          "phones"
+        ],
+        "type": "object"
+      },
+      "PushSubscribe": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoint": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushKeys"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "PushThisPhone": {
+        "additionalProperties": false,
+        "properties": {
+          "subscribed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "subscribed"
+        ],
+        "type": "object"
+      },
       "Redemption": {
         "additionalProperties": false,
         "properties": {
@@ -12471,13 +12634,33 @@
           "from": {
             "$ref": "#/components/schemas/MonthDay"
           },
+          "fromDays": {
+            "description": "Days from Easter Sunday.",
+            "format": "int64",
+            "maximum": 60,
+            "minimum": -60,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "dates",
+              "easter"
+            ],
+            "type": "string"
+          },
           "to": {
             "$ref": "#/components/schemas/MonthDay"
+          },
+          "toDays": {
+            "description": "Days from Easter Sunday.",
+            "format": "int64",
+            "maximum": 60,
+            "minimum": -60,
+            "type": "integer"
           }
         },
         "required": [
-          "from",
-          "to"
+          "kind"
         ],
         "type": "object"
       },
@@ -14016,16 +14199,16 @@
     },
     "/chores": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach person's jobs, what is up for grabs and the week so far. A parent may ask for another day's week.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach person's jobs, what is up for grabs and the week so far. Anyone may ask for last week; only a parent for any other week.",
         "operationId": "get-chores",
         "parameters": [
           {
-            "description": "Any day of the week to show. Today when left out; only a parent may ask for another.",
+            "description": "Any day of the week to show. Today when left out; anyone may ask for this week or last week, only a parent for another.",
             "explode": false,
             "in": "query",
             "name": "date",
             "schema": {
-              "description": "Any day of the week to show. Today when left out; only a parent may ask for another.",
+              "description": "Any day of the week to show. Today when left out; anyone may ask for this week or last week, only a parent for another.",
               "format": "date",
               "type": "string"
             }
@@ -15216,7 +15399,8 @@
         "x-event": "device.revoked",
         "x-topics": [
           "devices",
-          "session"
+          "session",
+          "push"
         ]
       },
       "put": {
@@ -15286,7 +15470,8 @@
         "x-event": "device.updated",
         "x-topics": [
           "devices",
-          "session"
+          "session",
+          "push"
         ]
       }
     },
@@ -15408,7 +15593,8 @@
         ],
         "x-event": "device.updated",
         "x-topics": [
-          "devices"
+          "devices",
+          "push"
         ]
       }
     },
@@ -25395,6 +25581,246 @@
         ]
       }
     },
+    "/push": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\n`publicKey` is what the browser subscribes with, and is not a secret. `enabled` is false, with no key, when the server is not set up to send.",
+        "operationId": "get-push",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Push"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Whether this phone gets notices",
+        "tags": [
+          "Push"
+        ],
+        "x-module": "admin"
+      }
+    },
+    "/push/subscription": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nBy the person they are for, or a parent. 404 when there are none.",
+        "operationId": "unsubscribe-push",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Stop notices on this phone",
+        "tags": [
+          "Push"
+        ],
+        "x-event": "push.updated",
+        "x-module": "admin",
+        "x-topics": [
+          "push"
+        ]
+      },
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor the person signed in on this device by their face or PIN, and only for themselves; again replaces what was there. A parent's takes their PIN on the request every time. 403 for a screen with nobody signed in, a proxy sign-in, a service token, a wall, and a write a parent's PIN covers on someone else's session. 409 when notices are not set up, when the phone is set up for someone else, and when another device has the same address. 422 for an address that is not a known push service's, or has a query. 429 after five in an hour. The address is kept sealed and never sent back.",
+        "operationId": "subscribe-push",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Push"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Get notices on this phone",
+        "tags": [
+          "Push"
+        ],
+        "x-event": "push.updated",
+        "x-module": "admin",
+        "x-topics": [
+          "push"
+        ]
+      }
+    },
+    "/push/subscriptions": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nNever a phone's address. `missing` says what the server needs before phones can get notices.",
+        "operationId": "list-push-subscriptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushPhones"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The phones that get notices",
+        "tags": [
+          "Push"
+        ],
+        "x-module": "admin"
+      }
+    },
+    "/push/subscriptions/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "remove-push-subscription",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Stop notices on a phone",
+        "tags": [
+          "Push"
+        ],
+        "x-event": "push.updated",
+        "x-module": "admin",
+        "x-topics": [
+          "push"
+        ]
+      }
+    },
     "/rewards": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe bank's balance, what a spin costs, the active rewards in order and the last choice.",
@@ -26185,7 +26611,8 @@
         ],
         "x-event": "device.enrolled",
         "x-topics": [
-          "devices"
+          "devices",
+          "push"
         ]
       }
     },
@@ -26228,6 +26655,10 @@
         "summary": "Enroll this browser as a device",
         "tags": [
           "Session"
+        ],
+        "x-event": "device.enrolled",
+        "x-topics": [
+          "push"
         ]
       }
     },
@@ -27778,7 +28209,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery year, both days included. A run from December to January crosses the new year.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery year, both days included. A run of dates from December to January crosses the new year. A run by Easter is days from Easter Sunday.",
         "operationId": "put-theme-run",
         "parameters": [
           {

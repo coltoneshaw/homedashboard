@@ -117,7 +117,7 @@ func TestEnrollFlowSetsTheCookie(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, browser, http.MethodGet, "/api/v1/people", nil), http.StatusOK)
 
 	// Revoked: the cookie is worth nothing, and is not renewed.
-	if err := ts.DB.DeviceRevoke(t.Context(), device.ID); err != nil {
+	if _, err := ts.DB.DeviceRevoke(t.Context(), device.ID); err != nil {
 		t.Fatal(err)
 	}
 	resp = apitest.Do(t, browser, http.MethodGet, "/api/v1/session", nil)

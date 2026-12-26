@@ -162,6 +162,9 @@ import type {
   PersonLogSeen,
   PersonLogSeenInput,
   PillarList,
+  Push,
+  PushPhones,
+  PushSubscribe,
   Redemption,
   RedemptionResult,
   Redemptions,
@@ -408,6 +411,11 @@ export interface Routes {
   'DELETE /people/{id}/pin': { path: { id: number }; response: void };
   'PUT /people/{id}/pin': { path: { id: number }; body: SetPin; response: void };
   'GET /pillars': { response: PillarList };
+  'GET /push': { response: Push };
+  'DELETE /push/subscription': { response: void };
+  'PUT /push/subscription': { body: PushSubscribe; response: Push };
+  'GET /push/subscriptions': { response: PushPhones };
+  'DELETE /push/subscriptions/{id}': { path: { id: number }; response: void };
   'GET /rewards': { response: RewardShop };
   'POST /rewards': { body: RewardInput; response: Reward };
   'PUT /rewards/order': { body: RewardOrder; response: Rewards };
@@ -504,10 +512,10 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /chores/trips/{id}': ['chores', 'todos', 'calendar', 'people'],
   'POST /devices': ['devices'],
   'POST /devices/claims': ['devices'],
-  'DELETE /devices/{id}': ['devices', 'session'],
-  'PUT /devices/{id}': ['devices', 'session'],
+  'DELETE /devices/{id}': ['devices', 'session', 'push'],
+  'PUT /devices/{id}': ['devices', 'session', 'push'],
   'POST /devices/{id}/pin-unlock': ['devices'],
-  'POST /devices/{id}/rotate': ['devices'],
+  'POST /devices/{id}/rotate': ['devices', 'push'],
   'PUT /fitness/plan/{personId}': ['fitness'],
   'POST /fitness/regulars': ['fitness'],
   'DELETE /fitness/regulars/{id}': ['fitness'],
@@ -590,6 +598,9 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /people/{id}': ['people', 'dashboard'],
   'DELETE /people/{id}/pin': ['people'],
   'PUT /people/{id}/pin': ['people'],
+  'DELETE /push/subscription': ['push'],
+  'PUT /push/subscription': ['push'],
+  'DELETE /push/subscriptions/{id}': ['push'],
   'POST /rewards': ['chores'],
   'PUT /rewards/order': ['chores'],
   'DELETE /rewards/redemptions/{id}': ['chores', 'stars'],
@@ -598,7 +609,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /rewards/{id}': ['chores'],
   'PUT /rewards/{id}': ['chores'],
   'POST /rewards/{id}/buy': ['chores', 'stars'],
-  'POST /session/claim/finish': ['devices'],
+  'POST /session/claim/finish': ['devices', 'push'],
+  'POST /session/device': ['push'],
   'PUT /session/lock': ['session'],
   'POST /session/setup': ['devices'],
   'PUT /settings': ['settings', 'session', 'basics', 'today', 'calendar', 'chores', 'stars', 'meals', 'goals', 'todos', 'me', 'themes'],

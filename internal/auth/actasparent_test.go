@@ -446,7 +446,7 @@ func TestSetupRedeemBeatenToTheDeviceIsNotFound(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t, start)
 			ctx := t.Context()
-			if err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
+			if _, err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
 				t.Fatal(err)
 			}
 			if !tc.existing {

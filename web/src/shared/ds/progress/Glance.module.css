@@ -1,0 +1,165 @@
+/*
+A tile that holds one thing. The gap between the thing and its words is one
+size for every kind, so a number and a ring read alike.
+*/
+.glance {
+  --glance-gap: clamp(var(--mantine-spacing-md), 4cqw, calc(var(--mantine-spacing-xl) * 2));
+
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  container-type: inline-size;
+
+  /* A phone stacks tiles in one column and gives a tile no height of its own: keep it readable. */
+  @media (max-width: $mantine-breakpoint-sm) {
+    min-height: calc(var(--mantine-spacing-xl) * 6);
+  }
+}
+
+.top {
+  flex: none;
+  font-family: var(--mantine-font-family-headings);
+  font-weight: var(--mantine-heading-font-weight);
+  font-size: var(--mantine-h2-font-size);
+  line-height: 1.1;
+
+  &[data-align='end'] {
+    text-align: end;
+  }
+
+  .glance[data-wide] & {
+    font-size: var(--mantine-h1-font-size);
+  }
+}
+
+.middle {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+}
+
+.foot {
+  flex: none;
+}
+
+/* A written note: every line as large as all of them can be, a little apart. */
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.line {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.pair {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.04em;
+
+  .glance[data-wide] & {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--glance-gap);
+  }
+}
+
+.number {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: var(--mantine-heading-font-weight);
+  line-height: 0.9;
+  white-space: nowrap;
+}
+
+.side {
+  min-width: 0;
+  font-size: 0.25em;
+
+  .glance[data-wide] & {
+    font-size: 0.3em;
+  }
+}
+
+.unit {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: var(--mantine-heading-font-weight);
+  line-height: 1.1;
+}
+
+.words {
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+
+  .side[data-has-unit] & {
+    font-size: 0.7em;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--wall-text-quiet, var(--mantine-color-dimmed));
+  }
+}
+
+/* The ring on top and where it stands under it; side by side on a wide tile. */
+.ringRow {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+
+  .glance[data-wide] & {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--glance-gap);
+  }
+}
+
+.ring {
+  --drawing-height: 100%;
+
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+
+  .glance[data-wide] & {
+    flex: none;
+    width: auto;
+    height: 100%;
+    aspect-ratio: 1;
+  }
+}
+
+.standing {
+  flex: 0 0 28%;
+  min-height: 0;
+  display: flex;
+  text-align: center;
+
+  .glance[data-wide] & {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 32%;
+    text-align: start;
+  }
+}
+
+.standingWords {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: var(--mantine-heading-font-weight);
+  line-height: 1;
+  white-space: nowrap;
+}

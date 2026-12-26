@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router';
+import { pageOf } from '@/lib/previewPath';
 import { PageBar } from '@/shared/ds';
 import type { Module, ModuleRoute } from './module';
 import { useRegistry } from './registry';
@@ -120,7 +121,7 @@ export function Page({
   ...frame
 }: PageProperties) {
   const { modules } = useRegistry();
-  const { pathname } = useLocation();
+  const pathname = pageOf(useLocation().pathname);
   const navigate = useNavigate();
   const here = isNowhere ? undefined : placeOf(modules, pathname);
   const canOpen = useOpenable();

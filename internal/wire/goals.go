@@ -209,8 +209,12 @@ type GoalTrack struct {
 	LastOn           *string     `json:"lastOn,omitempty" format:"date"`
 	LastLabel        string      `json:"lastLabel,omitempty"`
 	Ask              *GoalAsk    `json:"ask,omitempty"`
-	Cells            []GoalCell  `json:"cells"`
-	Series           []GoalPoint `json:"series"`
+	// NextAsk is what next week, Monday to Sunday, will ask if nothing more
+	// is logged: its by is a day inside that week. It is left out when
+	// nothing falls due then, and on a goal read as of another day.
+	NextAsk *GoalAsk    `json:"nextAsk,omitempty"`
+	Cells   []GoalCell  `json:"cells"`
+	Series  []GoalPoint `json:"series"`
 	// Year is the year grid, sent with span year or all to a goal judged by
 	// a day, a week, a month or longer; left out otherwise.
 	Year    *GoalYear    `json:"year,omitempty"`

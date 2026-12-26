@@ -15,6 +15,7 @@ var (
 	ink     = []string{"#f2f0fa", "#d9d6e6", "#b4b1c4", "#8a8799", "#4a4a5a", "#1d1d27", "#17171f", "#121218", "#0b0b10", "#050508"}
 	sun     = []string{"#fffbe6", "#fff6cc", "#fff0a8", "#ffea90", "#ffe682", "#ffe37a", "#f5d24a", "#e0bb2e", "#b89614", "#8a6f08"}
 	indigo  = []string{"#edf2ff", "#dbe4ff", "#bac8ff", "#91a7ff", "#748ffc", "#5c7cfa", "#4c6ef5", "#4263eb", "#3b5bdb", "#364fc7"}
+	violet  = []string{"#f3f0ff", "#e5dbff", "#d0bfff", "#b197fc", "#9775fa", "#845ef7", "#7950f2", "#7048e8", "#6741d9", "#5f3dc4"}
 	pine    = []string{"#eef6ee", "#d5e8d8", "#a9cfb1", "#6fa67d", "#2f6b45", "#0f3d24", "#0c331e", "#092818", "#061d11", "#03120a"}
 	berry   = []string{"#fff0f0", "#ffd9d9", "#f5b0b0", "#e98484", "#d94f4f", "#c92a2a", "#b02323", "#931c1c", "#741515", "#540e0e"}
 	spruce  = []string{"#e6f6f1", "#cdeae2", "#9fd6c8", "#6ec2ad", "#47b096", "#2fa487", "#229b7e", "#12866b", "#04765d", "#00664e"}
@@ -183,7 +184,7 @@ func TestTheFixedColorsMatchTheTokens(t *testing.T) {
 // The two presets as the tests above use them, and their names, are read
 // from presets.ts: a preset that changes there fails here until the copy
 // follows. Its colors are named tuples from tokens.ts, or one of Mantine's
-// (indigo, copied above: node_modules is not read from a Go test).
+// (indigo and violet, copied above: node_modules is not read from a Go test).
 func TestThePresetsMatchTheDesignSystem(t *testing.T) {
 	t.Parallel()
 	read := func(path string) string {
@@ -197,6 +198,9 @@ func TestThePresetsMatchTheDesignSystem(t *testing.T) {
 	tuple := func(name string) []string {
 		if name == "DEFAULT_THEME.colors.indigo" {
 			return indigo
+		}
+		if name == "DEFAULT_THEME.colors.violet" {
+			return violet
 		}
 		m := regexp.MustCompile(`export const ` + regexp.QuoteMeta(name) + `: MantineColorsTuple = \[([^\]]*)\]`).FindStringSubmatch(tokens)
 		if m == nil {
@@ -217,7 +221,8 @@ func TestThePresetsMatchTheDesignSystem(t *testing.T) {
 	for _, b := range blocks {
 		block := b[1]
 		key := field(block, `key: '([^']+)'`)[0]
-		names[key] = field(block, `name: '([^']+)'`)[0]
+		// Prettier double-quotes a name with an apostrophe in it.
+		names[key] = field(block, `name: ['"](.+)['"],`)[0]
 		ground := field(block, `ground: (\w+)\[(\d)\]`)
 		at, _ := strconv.Atoi(ground[1])
 		l := look{

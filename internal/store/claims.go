@@ -225,7 +225,7 @@ func (db *DB) DeviceClaimMarkTx(ctx context.Context, tx Tx, claimID, personID, d
 }
 
 // DeviceClaimFinish spends a claim and gives its device a new token, ending
-// any PIN session on it, in one transaction. ErrNotFound for a secret that is
+// any PIN session on it and notices on it, in one transaction. ErrNotFound for a secret that is
 // unknown, lapsed, not yet claimed or already finished, or a device since
 // removed: the caller cannot tell which. Of two finishes at once, one wins.
 func (db *DB) DeviceClaimFinish(ctx context.Context, secretHash, newTokenHash string) (Device, error) {
@@ -244,6 +244,9 @@ func (db *DB) DeviceClaimFinish(ctx context.Context, secretHash, newTokenHash st
 			UPDATE devices SET token_hash = $2 WHERE id = $1 AND revoked_at IS NULL
 			RETURNING `+deviceColumns, id, newTokenHash)
 		if err != nil {
+			return err
+		}
+		if d.NoticesEndedFor, err = db.pushForgetDeviceTx(ctx, tx, id); err != nil {
 			return err
 		}
 		return db.PinSessionEndForDeviceTx(ctx, tx, id)

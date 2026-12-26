@@ -159,6 +159,10 @@ type Call struct {
 	// own words do not. For a call whose body is something that must be
 	// kept nowhere, which a system may quote back in part.
 	NoNote bool
+	// HidePath keeps the address's path out of the trace, and so out of the
+	// log, and out of every error: for a system whose path is itself the
+	// credential, as a push service's is. The host is kept.
+	HidePath bool
 	// Large says the answer may be many megabytes: a year of something,
 	// read whole. More of it is read before it is given up on.
 	Large bool
@@ -247,6 +251,9 @@ func (a answer) decode(out any) error {
 func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 	target, err := url.Parse(call.URL)
 	if err != nil || target.Host == "" || (target.Scheme != "http" && target.Scheme != "https") {
+		if call.HidePath {
+			return answer{}, fmt.Errorf("outside: that is not an address: %w", ErrNotConfigured)
+		}
 		return answer{}, fmt.Errorf("outside: %q is not an address: %w", call.URL, ErrNotConfigured)
 	}
 	got := answer{method: call.Method, host: target.Host}
@@ -269,8 +276,15 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 	case call.Raw != nil:
 		body, contentType = bytes.NewReader(call.Raw), call.ContentType
 	}
-	req, err := http.NewRequestWithContext(ctx, got.method, c.routed(target.String()), body)
+	address := c.routed(target.String())
+	if address != target.String() {
+		ctx = withRouted(ctx)
+	}
+	req, err := http.NewRequestWithContext(ctx, got.method, address, body)
 	if err != nil {
+		if call.HidePath {
+			return got, fmt.Errorf("outside: build request to %s: %w", got.host, ErrNotConfigured)
+		}
 		return got, fmt.Errorf("outside: build request to %s: %w", got.host, err)
 	}
 	for name, values := range call.Header {
@@ -297,6 +311,9 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 	}
 	began := time.Now()
 	made := Made{Method: got.method, Host: target.Host, Path: target.Path}
+	if call.HidePath {
+		made.Path = ""
+	}
 	defer func() {
 		made.Took = time.Since(began)
 		record(ctx, made)

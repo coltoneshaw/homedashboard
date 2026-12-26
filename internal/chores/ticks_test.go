@@ -447,15 +447,47 @@ func TestTheBoard(t *testing.T) {
 	}
 }
 
-func TestOnlyAParentLooksAtAnotherWeek(t *testing.T) {
+// Anyone may read this week and the one that just closed; others are a
+// parent's.
+func TestWhoMayReadWhichWeek(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	w.owned(t, w.fiID, "weekly", 2)
-	apitest.WantStatus(t, apitest.Do(t, w.fi, http.MethodGet, "/api/v1/chores?date=2026-12-07", nil), http.StatusConflict)
-	apitest.WantStatus(t, apitest.Do(t, w.fi, http.MethodGet, "/api/v1/chores?date="+monday, nil), http.StatusOK)
-	apitest.WantStatus(t, apitest.Do(t, w.env.AsDevice(t), http.MethodGet, "/api/v1/chores", nil), http.StatusOK)
-	if b := w.board(t, w.parent, "?date=2026-12-07"); b.WeekStart != "2026-12-07" || len(b.People[0].Jobs) != 1 || b.People[0].Jobs[0].IsDone {
-		t.Fatalf("last week = %+v", b)
+	readers := []struct {
+		name   string
+		client *apitest.Client
+		parent bool
+	}{
+		{"kid", w.fi, false},
+		{"wall", w.env.AsDevice(t), false},
+		{"parent", w.parent, true},
+	}
+	weeks := []struct {
+		name, query, weekStart string
+		open                   bool
+	}{
+		{"no date", "", "2026-12-14", true},
+		{"this week's Monday", "?date=2026-12-14", "2026-12-14", true},
+		{"this week's Sunday", "?date=2026-12-20", "2026-12-14", true},
+		{"last week's Monday", "?date=2026-12-07", "2026-12-07", true},
+		{"last week's Sunday", "?date=2026-12-13", "2026-12-07", true},
+		{"the Sunday before last week", "?date=2026-12-06", "2026-11-30", false},
+		{"next week", "?date=2026-12-21", "2026-12-21", false},
+	}
+	for _, r := range readers {
+		for _, week := range weeks {
+			t.Run(r.name+", "+week.name, func(t *testing.T) {
+				resp := apitest.Do(t, r.client, http.MethodGet, "/api/v1/chores"+week.query, nil)
+				if !week.open && !r.parent {
+					apitest.WantStatus(t, resp, http.StatusConflict)
+					return
+				}
+				apitest.WantStatus(t, resp, http.StatusOK)
+				if b := apitest.Decode[wire.ChoresBoard](t, resp); b.WeekStart != week.weekStart {
+					t.Fatalf("week starts %s, want %s", b.WeekStart, week.weekStart)
+				}
+			})
+		}
 	}
 }
 

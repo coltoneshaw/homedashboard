@@ -323,6 +323,7 @@ func (s *Service) ActAsParent(ctx context.Context, id Identity, pin string) (par
 	parent = Identity{
 		Principal: Principal{Kind: KindPIN, DeviceID: id.Device.ID, PersonID: person.ID, Role: person.Role},
 		Device:    id.Device,
+		beneath:   id.SignedInAt(),
 	}
 	if signIn {
 		parent.PinSession = &sess

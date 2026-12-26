@@ -5,6 +5,7 @@ import { remember, remembered } from '@/lib/remembered';
 import type { ThemeLook } from '@/lib/wire';
 import { framedParameter, presetOf, presetOfLook, presetOfTheme } from '@/shared/ds';
 import type { WallPreset } from '@/shared/ds';
+import { useTriedTheme } from './triedTheme';
 
 const REMEMBERED = 'wall.theme';
 
@@ -66,11 +67,13 @@ function trialOf(): { name: string; look: ThemeLook } | undefined {
 
 export function useWallPreset(): WallPreset {
   const themes = useThemes();
+  const tried = useTriedTheme();
   const trial = trialOf();
   if (trial) {
-    const tried = presetOfLook(trial.look, { key: 'trial', name: trial.name });
-    if (tried) return tried;
+    const preset = presetOfLook(trial.look, { key: 'trial', name: trial.name });
+    if (preset) return preset;
   }
+  if (tried) return tried;
   if (themes.data) {
     const { active } = themes.data;
     return presetOfTheme(

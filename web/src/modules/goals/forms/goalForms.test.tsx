@@ -14,10 +14,26 @@ import {
   personList,
 } from '@/test/wireFixtures';
 import { eachSeries } from '@/test/goalSeries';
+import type { Stubs } from '@/test/stubApi';
 import { GoalSheetView } from '../GoalSheetView';
 import { goalsModule } from '../module';
+import { GoalFormDialog } from './GoalFormDialog';
 
 const user = userEvent.setup({ delay: null });
+
+/**
+The Add goal form on its own, as the home page's Add goal opens it: what the
+form sends does not need the page around it, and the page is the slow part.
+The first tests in Add goal open it from the page.
+*/
+async function openAddGoal(api: Stubs) {
+  stubApi(api);
+  renderUi(<GoalFormDialog isOpen onClose={vi.fn()} />);
+  const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+  // The kinds come from the server; a new goal starts as a Count, with a target.
+  await within(dialog).findByRole('textbox', { name: /Target/ });
+  return dialog;
+}
 
 function writes() {
   const made: GoalNew[] = [];
@@ -96,9 +112,7 @@ describe('Add goal', () => {
 
   it('asks for a title and a number before it sends', async () => {
     const { made, api } = writes();
-    renderModule(goalsModule, { at: '/goals', api: { ...goalsStubs(), ...api } });
-    await user.click(await screen.findByRole('button', { name: 'Add goal' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+    const dialog = await openAddGoal({ ...goalsStubs(), ...api });
     await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
     expect(await within(dialog).findByText('Goal is needed')).toBeVisible();
     expect(made).toHaveLength(0);
@@ -234,16 +248,11 @@ describe('Add goal', () => {
   }[])('saves $name with exactly what the server takes', async (row) => {
     const { kind, first, pick = {}, fill, sent } = row;
     const { made, api } = writes();
-    renderModule(goalsModule, {
-      at: '/goals',
-      api: {
-        ...goalsStubs(),
-        ...api,
-        'GET /goal-types': () => goalTypeList({ types: Object.values(kinds) }),
-      },
+    const dialog = await openAddGoal({
+      ...goalsStubs(),
+      ...api,
+      'GET /goal-types': () => goalTypeList({ types: Object.values(kinds) }),
     });
-    await user.click(await screen.findByRole('button', { name: 'Add goal' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
     const typeInto = async (values: Record<string, string>) => {
       for (const [label, text] of Object.entries(values)) {
         await user.type(within(dialog).getByLabelText(new RegExp(`^${label}`)), text);
@@ -269,12 +278,10 @@ describe('Add goal', () => {
   });
 
   it('keeps the form open with its values when the server refuses', async () => {
-    renderModule(goalsModule, {
-      at: '/goals',
-      api: { ...goalsStubs(), 'POST /goals': () => refuse(422, 'Give it a target.') },
+    const dialog = await openAddGoal({
+      ...goalsStubs(),
+      'POST /goals': () => refuse(422, 'Give it a target.'),
     });
-    await user.click(await screen.findByRole('button', { name: 'Add goal' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
     await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Swim');
     await user.type(within(dialog).getByRole('textbox', { name: /Target/ }), '5');
     await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
@@ -292,15 +299,10 @@ describe('Add goal', () => {
     { frame: 'Repeats', shows: ['How often'], hides: ['Check pace'], paces: [] },
     { frame: 'No end', shows: [], hides: ['How often', 'Check pace'], paces: [] },
   ])('asks $shows for $frame and not $hides', async ({ frame, shows, hides, paces }) => {
-    renderModule(goalsModule, {
-      at: '/goals',
-      api: {
-        ...goalsStubs(),
-        'GET /goal-types': () => goalTypeList({ types: [kinds.count] }),
-      },
+    const dialog = await openAddGoal({
+      ...goalsStubs(),
+      'GET /goal-types': () => goalTypeList({ types: [kinds.count] }),
     });
-    await user.click(await screen.findByRole('button', { name: 'Add goal' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
     await user.selectOptions(within(dialog).getByLabelText('Time frame'), frame);
     for (const label of shows) expect(within(dialog).getByLabelText(label)).toBeInTheDocument();
     for (const label of hides)
@@ -316,9 +318,7 @@ describe('Add goal', () => {
     { field: /Why it matters/, long: 301, says: 'Use 300 characters or fewer' },
   ])('refuses $field longer than the server allows', async ({ field, long, says }) => {
     const { made, api } = writes();
-    renderModule(goalsModule, { at: '/goals', api: { ...goalsStubs(), ...api } });
-    await user.click(await screen.findByRole('button', { name: 'Add goal' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+    const dialog = await openAddGoal({ ...goalsStubs(), ...api });
     await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Swim');
     await user.type(within(dialog).getByRole('textbox', { name: /Target/ }), '5');
     await user.click(within(dialog).getByRole('textbox', { name: field }));
@@ -613,9 +613,7 @@ describe('what the server refuses', () => {
       'PATCH /goals/{id}': () => refuse(403, says),
     };
     if (write === 'add') {
-      renderModule(goalsModule, { at: '/goals', api: refused });
-      await user.click(await screen.findByRole('button', { name: 'Add goal' }));
-      const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+      const dialog = await openAddGoal(refused);
       await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Swim');
       await user.type(within(dialog).getByRole('textbox', { name: /Target/ }), '5');
       await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));

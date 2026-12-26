@@ -72,7 +72,7 @@ func TestDeviceLifecycle(t *testing.T) {
 		updated.LayoutMode != "stack" || updated.ColorScheme != "dark" {
 		t.Fatalf("updated: %+v", updated)
 	}
-	if got := events(); !slices.Equal(got, []string{"device.updated: devices,session"}) {
+	if got := events(); !slices.Equal(got, []string{"device.enrolled: push", "device.updated: devices,session,push"}) {
 		t.Fatalf("events after update: %v", got)
 	}
 	if s := getSession(t, tablet); s.IdleSeconds != 30 || s.LayoutMode != "stack" || s.ColorScheme != "dark" || *s.DeviceKind != "browser" {
@@ -87,7 +87,7 @@ func TestDeviceLifecycle(t *testing.T) {
 	if rotatedCode == createdCode || !strings.HasPrefix(rotatedCode, "hde_") || rotated.Device.ID != created.Device.ID {
 		t.Fatalf("rotated: %+v", rotated)
 	}
-	if got := events(); !slices.Equal(got, []string{"device.updated: devices"}) {
+	if got := events(); !slices.Equal(got, []string{"device.updated: devices,push"}) {
 		t.Fatalf("events after rotate: %v", got)
 	}
 	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodGet, "/api/v1/people", nil), http.StatusUnauthorized)
@@ -97,7 +97,7 @@ func TestDeviceLifecycle(t *testing.T) {
 
 	// Revoke.
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/devices/"+id, nil), http.StatusNoContent)
-	if got := events(); !slices.Equal(got, []string{"device.revoked: devices,session"}) {
+	if got := events(); !slices.Equal(got, []string{"device.enrolled: push", "device.revoked: devices,session,push"}) {
 		t.Fatalf("events after revoke: %v", got)
 	}
 	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodGet, "/api/v1/people", nil), http.StatusUnauthorized)

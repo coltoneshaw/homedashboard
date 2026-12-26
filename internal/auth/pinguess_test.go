@@ -550,7 +550,7 @@ func TestUnlockPINWritesNothingForAGoneScreen(t *testing.T) {
 		t.Fatalf("before: %d misses, told %v", n, at)
 	}
 
-	if err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
+	if _, err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.svc.UnlockPIN(ctx, f.device.ID); !errors.Is(err, store.ErrNotFound) {

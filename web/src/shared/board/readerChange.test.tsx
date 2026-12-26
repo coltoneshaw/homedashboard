@@ -15,6 +15,12 @@ import { useTileAnswer } from './settlingFixtures';
 import { seenAs, useStartPin } from './useSession';
 
 /**
+No pause between a user's actions: under fake timers each pause waits on the
+fake clock's next tick, and the actions themselves are the same.
+*/
+const user = userEvent.setup({ delay: null });
+
+/**
 Fi's and Alex's PIN pads beside the page, as any screen that asks them draws them.
 */
 function Pad({ name, personId }: { name: string; personId: number }) {
@@ -178,10 +184,10 @@ async function nobodyTouches() {
   });
 }
 
-async function tapPin(name: string, pin: string) {
+async function tapPin(name: string, pin: string, by = user) {
   const pad = within(screen.getByRole('region', { name: `${name}'s PIN` }));
-  for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
-  await userEvent.click(pad.getByRole('button', { name: 'OK' }));
+  for (const digit of pin) await by.click(pad.getByRole('button', { name: digit }));
+  await by.click(pad.getByRole('button', { name: 'OK' }));
 }
 
 const ways: Way[] = [
@@ -189,7 +195,7 @@ const ways: Way[] = [
     name: 'a parent signs out',
     from: 'parent',
     leave: async () => {
-      await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await user.click(screen.getByRole('button', { name: 'Done' }));
     },
   },
   { name: "a parent's PIN runs out", from: 'parent', leave: pinRunsOut },
@@ -197,7 +203,7 @@ const ways: Way[] = [
     name: 'a parent locks the screen',
     from: 'parent',
     leave: async () => {
-      await userEvent.click(screen.getByRole('button', { name: 'Lock this screen' }));
+      await user.click(screen.getByRole('button', { name: 'Lock this screen' }));
     },
   },
   { name: 'nobody touches the screen after a parent', from: 'parent', leave: nobodyTouches },
@@ -307,8 +313,8 @@ describe('a parent signing in', () => {
       });
       expect(screen.queryByText('Kitchen: 20 wrong PINs today')).toBeNull();
       const pad = within(screen.getByRole('region', { name: "Alex's PIN" }));
-      for (const digit of '1234') await userEvent.click(pad.getByRole('button', { name: digit }));
-      await userEvent.click(pad.getByRole('button', { name: 'OK' }));
+      for (const digit of '1234') await user.click(pad.getByRole('button', { name: digit }));
+      await user.click(pad.getByRole('button', { name: 'OK' }));
       expect(await screen.findByText('Kitchen: 20 wrong PINs today')).toBeVisible();
     },
   );
@@ -356,7 +362,7 @@ describe('a sign-out', () => {
       );
       expect(await screen.findByText(parentsOnly.title)).toBeVisible();
       const before = wall.noticeReads;
-      await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await user.click(screen.getByRole('button', { name: 'Done' }));
       await waitFor(() => {
         expect(wall.noticeReads).toBe(before + 1);
       });
@@ -453,7 +459,8 @@ describe('a kid signing in before a sign-out is confirmed', () => {
     expect(await screen.findByText("the parent's numbers")).toBeVisible();
     // Fi signs in before the sign-out settles. That null is no bare wall:
     // nothing of the parent's stays drawn, not for one frame.
-    await tapPin('Fi', '2580');
+    // At a person's pace: what follows holds at the moment her tap is done.
+    await tapPin('Fi', '2580', userEvent.setup());
     expect(rendered.client.getQueryData(photos)).toBeUndefined();
     expect(screen.queryByText(parentsOnly.title)).toBeNull();
     // A tile that is drawn held the parent's answer: it is gone too.
@@ -491,11 +498,11 @@ describe("a kid's PIN running out", () => {
       );
       // Fi signs in by her face, so the screen holds that it opened her session.
       const dock = within(await screen.findByRole('navigation', { name: 'Screens' }));
-      await userEvent.click(await dock.findByRole('button', { name: 'Fi' }));
+      await user.click(await dock.findByRole('button', { name: 'Fi' }));
       const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
       for (const digit of '2580')
-        await userEvent.click(within(pad).getByRole('button', { name: digit }));
-      await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
+        await user.click(within(pad).getByRole('button', { name: digit }));
+      await user.click(within(pad).getByRole('button', { name: 'OK' }));
       expect(await screen.findByText(fiOnly.title)).toBeVisible();
       expect(readHere().openedForId).toBe(3);
       rendered.client.setQueryData(unseen, { for: 'fi' });

@@ -2,7 +2,7 @@ import { ColorSwatch, Group, NativeSelect, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { MONTHS } from '@/lib/dates';
 import type { MonthDay, ThemeRun, Themes } from '@/lib/wire';
-import { useThemes } from '@/shared/board';
+import { tryTheme, useThemes } from '@/shared/board';
 import {
   Badge,
   Button,
@@ -25,14 +25,29 @@ import { useThemeAdmin } from './useThemeAdmin';
 
 const decorations = { none: 'None', lights: 'String of lights' } as const;
 
+const monthStart: MonthDay = { month: 12, day: 1 };
+const monthEnd: MonthDay = { month: 12, day: 31 };
+
 const dayWords = (day: MonthDay) => `${MONTHS.long[day.month - 1] ?? ''} ${String(day.day)}`;
+
+/**
+A day counted from Easter Sunday, in words.
+*/
+function easterWords(days: number): string {
+  if (days === 0) return 'Easter Sunday';
+  const count = Math.abs(days);
+  return `${String(count)} ${count === 1 ? 'day' : 'days'} ${days < 0 ? 'before' : 'after'} Easter`;
+}
 
 /**
 When a theme shows, in words.
 */
 function runWords(preset: WallPreset, run: ThemeRun | undefined): string {
   if (preset.key === presets[0]?.key) return 'Whenever nothing else is showing';
-  return run ? `${dayWords(run.from)} to ${dayWords(run.to)}` : 'Only when picked';
+  if (!run) return 'Only when picked';
+  if (run.kind === 'easter')
+    return `${easterWords(run.fromDays ?? 0)} to ${easterWords(run.toDays ?? 0)}`;
+  return `${dayWords(run.from ?? monthStart)} to ${dayWords(run.to ?? monthEnd)}`;
 }
 
 /**
@@ -82,41 +97,104 @@ function DayField({ label, value, onChange }: DayFieldProperties) {
   );
 }
 
+// As far from Easter Sunday as the server takes.
+const easterReach = 60;
+
+const easterDays = Array.from({ length: 2 * easterReach + 1 }, (_, index) => {
+  const days = index - easterReach;
+  return { value: String(days), label: easterWords(days) };
+});
+
+interface OffsetFieldProperties {
+  label: string;
+  value: number;
+  onChange: (next: number) => void;
+}
+
+/**
+One day near Easter, wherever Easter falls that year.
+*/
+function OffsetField({ label, value, onChange }: OffsetFieldProperties) {
+  return (
+    <NativeSelect
+      label={label}
+      data={easterDays}
+      value={String(value)}
+      onChange={(event) => {
+        onChange(Number(event.currentTarget.value));
+      }}
+    />
+  );
+}
+
 interface RunEditorProperties {
   preset: WallPreset;
   run: ThemeRun | undefined;
   onClose: () => void;
 }
 
-const wholeMonth: ThemeRun = { from: { month: 12, day: 1 }, to: { month: 12, day: 31 } };
+/**
+What the editor starts from for a theme that has no run: the week up to
+Easter Monday for Easter, December for any other.
+*/
+function firstRun(key: string): ThemeRun {
+  return key === 'easter'
+    ? { kind: 'easter', fromDays: -7, toDays: 1 }
+    : { kind: 'dates', from: monthStart, to: monthEnd };
+}
 
 /**
-When one theme runs by itself: the same days every year.
+When one theme runs by itself, every year: between two dates, or around
+Easter.
 */
 function RunEditor({ preset, run, onClose }: RunEditorProperties) {
-  const [draft, setDraft] = useState(run ?? wholeMonth);
+  const [draft, setDraft] = useState(run ?? firstRun(preset.key));
   const admin = useThemeAdmin();
   const done = { onSuccess: onClose };
+  const isEaster = draft.kind === 'easter';
   return (
     <Dialog opened onClose={onClose} title={`When ${preset.name} runs`} centered>
       <Stack gap="md">
         <Text size="sm" tone="quiet">
-          Every year, both days included. A run from December to January crosses the new year.
+          {isEaster
+            ? 'Every year, both days included. It moves with Easter.'
+            : 'Every year, both days included. A run from December to January crosses the new year.'}
         </Text>
-        <DayField
-          label="From"
-          value={draft.from}
-          onChange={(from) => {
-            setDraft({ ...draft, from });
-          }}
-        />
-        <DayField
-          label="To"
-          value={draft.to}
-          onChange={(to) => {
-            setDraft({ ...draft, to });
-          }}
-        />
+        {isEaster ? (
+          <>
+            <OffsetField
+              label="From"
+              value={draft.fromDays ?? 0}
+              onChange={(fromDays) => {
+                setDraft({ ...draft, fromDays });
+              }}
+            />
+            <OffsetField
+              label="To"
+              value={draft.toDays ?? 0}
+              onChange={(toDays) => {
+                setDraft({ ...draft, toDays });
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <DayField
+              label="From"
+              value={draft.from ?? monthStart}
+              onChange={(from) => {
+                setDraft({ ...draft, from });
+              }}
+            />
+            <DayField
+              label="To"
+              value={draft.to ?? monthEnd}
+              onChange={(to) => {
+                setDraft({ ...draft, to });
+              }}
+            />
+          </>
+        )}
         <FailCallout error={admin.error} />
         <Group justify="space-between">
           <Button
@@ -279,6 +357,16 @@ export function ThemesAdmin() {
                           Dates
                         </Button>
                       )}
+                      <Button
+                        size="compact-sm"
+                        kind="quiet"
+                        aria-label={`Try ${preset.name} on this screen`}
+                        onClick={() => {
+                          tryTheme(preset);
+                        }}
+                      >
+                        Try on this screen
+                      </Button>
                       {preset.key === state.active ? (
                         <Badge tone="good">Showing now</Badge>
                       ) : (

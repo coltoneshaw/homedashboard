@@ -24,7 +24,7 @@ func TestHouseholdNameReaders(t *testing.T) {
 		wire.SettingsInput{HouseholdName: kit.Ptr("The Alder House")}), http.StatusOK)
 
 	revoked := ts.AsDevice(t)
-	if err := ts.DB.DeviceRevoke(t.Context(), revoked.DeviceID); err != nil {
+	if _, err := ts.DB.DeviceRevoke(t.Context(), revoked.DeviceID); err != nil {
 		t.Fatal(err)
 	}
 	unknown := ts.Anonymous()

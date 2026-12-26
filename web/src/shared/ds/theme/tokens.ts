@@ -128,6 +128,134 @@ export const spruce: MantineColorsTuple = [
 ];
 
 /**
+Valentine's plum, the dark surface of that preset.
+*/
+export const plum: MantineColorsTuple = [
+  '#fbeff6',
+  '#e6d5df',
+  '#c6aebc',
+  '#9a778c',
+  '#6d415c',
+  '#4a1535',
+  '#3f122d',
+  '#320e24',
+  '#250a1a',
+  '#190712',
+];
+
+/**
+Spring moss, the dark surface of Easter.
+*/
+export const moss: MantineColorsTuple = [
+  '#f2f7ea',
+  '#dae2d1',
+  '#b7c3ac',
+  '#869879',
+  '#556d45',
+  '#2e4a1c',
+  '#273f18',
+  '#1f3213',
+  '#17250e',
+  '#10190a',
+];
+
+/**
+Lilac, the banner of Easter and of the New Year.
+*/
+export const lilac: MantineColorsTuple = [
+  '#f5f0fb',
+  '#e5dcf1',
+  '#cdbde2',
+  '#ab92cc',
+  '#8a68b7',
+  '#6f46a6',
+  '#5e3c8d',
+  '#4b3071',
+  '#382353',
+  '#261838',
+];
+
+/**
+Night aubergine, the dark surface of Halloween.
+*/
+export const aubergine: MantineColorsTuple = [
+  '#f5f0f9',
+  '#ddd5e3',
+  '#b8adc1',
+  '#867593',
+  '#533e65',
+  '#2b1140',
+  '#250e36',
+  '#1d0c2c',
+  '#160820',
+  '#0f0616',
+];
+
+/**
+Pumpkin, the banner of Halloween.
+*/
+export const pumpkin: MantineColorsTuple = [
+  '#fff4e6',
+  '#ffe8d0',
+  '#ffd7ae',
+  '#ffbe7f',
+  '#ffa650',
+  '#ff922b',
+  '#d97c25',
+  '#ad631d',
+  '#804916',
+  '#57320f',
+];
+
+/**
+Cocoa brown, the dark surface of Thanksgiving.
+*/
+export const cocoa: MantineColorsTuple = [
+  '#f9f2ea',
+  '#e3d9d0',
+  '#c2b4a8',
+  '#948172',
+  '#674d3b',
+  '#42240f',
+  '#381f0d',
+  '#2d180a',
+  '#211208',
+  '#160c05',
+];
+
+/**
+Leaf-fall rust, the banner of Thanksgiving.
+*/
+export const rust: MantineColorsTuple = [
+  '#fbefe7',
+  '#f0dbce',
+  '#e0bcaa',
+  '#ca9276',
+  '#b36843',
+  '#a1461a',
+  '#893c16',
+  '#6d3012',
+  '#50230d',
+  '#371809',
+];
+
+/**
+Midnight blue, the dark surface of the New Year.
+*/
+export const midnight: MantineColorsTuple = [
+  '#eef1fb',
+  '#d3d7e5',
+  '#abb0c4',
+  '#737b97',
+  '#3b4569',
+  '#0e1a45',
+  '#0c163b',
+  '#0a122f',
+  '#070d22',
+  '#050917',
+];
+
+/**
 The colors a person can be. A person picks one of these and nothing else,
 so no one is ever the color of something the screen is saying: yellow is
 the whole family, coral needs attention, and a theme's `active` is what is
