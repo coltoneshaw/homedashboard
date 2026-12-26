@@ -26,9 +26,10 @@ const (
 	eventPlanned = ID + ".planned"
 	eventSession = ID + ".session"
 
-	sentenceNothingDone = "Mark a set done first."
-	sentenceSessionOpen = "You already have a lift going."
-	sentenceSessionMany = "That is more sets than one lift holds."
+	sentenceNothingDone    = "Mark a set done first."
+	sentenceSessionOpen    = "You already have a lift going."
+	sentenceSessionMany    = "That is more sets than one lift holds."
+	sentenceSessionLastSet = "An exercise keeps at least one set."
 
 	sentenceNotParent = "Only a parent keeps workouts here."
 	sentenceFuture    = "That day has not come."

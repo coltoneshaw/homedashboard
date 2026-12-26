@@ -48,6 +48,15 @@ export interface PosterRoom {
 }
 
 /**
+The least picture height for a type size: 5.5 em, so a poster is wide enough
+for a title on two lines and its age on one, at the wall's type as at the
+laptop's. Grown with the type, as the caption is.
+*/
+export function leastPicture(em: number): number {
+  return 5.5 * em;
+}
+
+/**
 Plans a list of `count` posters in `room`. Every row count that keeps each
 picture at least `least` tall is tried; the one that shows the most posters
 wins, and on a tie the fewest rows (the biggest posters). With cells to spare

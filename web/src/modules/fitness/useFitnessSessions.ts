@@ -42,6 +42,18 @@ export function useAddSessionSet() {
 }
 
 /**
+Removes one set of a lift in progress; the sets after it move up one.
+*/
+export function useRemoveSessionSet() {
+  return useChange(
+    'DELETE /fitness/sessions/{id}/sets/{n}',
+    ({ id, n }: { id: number; n: number }) => ({
+      path: { id, n },
+    }),
+  );
+}
+
+/**
 Saves a lift in progress as a workout.
 */
 export function useFinishSession() {

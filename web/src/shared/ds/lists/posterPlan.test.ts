@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planPosters } from './posterPlan';
+import { leastPicture, planPosters } from './posterPlan';
 
 // A card's caption is 60 px and a picture at least 96 px tall; no gap, so the sums stay plain.
 const room = { gap: 0, caption: 60, least: 96 };
@@ -132,5 +132,16 @@ describe('posters fill their room', () => {
     const plan = planPosters({ ...room, width: 2000, height: 300 }, 40);
     expect(plan.rows).toBe(1);
     expect(plan.posterHeight).toBeGreaterThanOrEqual(room.least);
+  });
+
+  it('shows four posters and more in a wall 2x2 tile, not the count alone', () => {
+    // The wall's type: 1 em is 23.04 px. At 6 em the least picture (138) left
+    // no room over a 100 px caption in a 231 px list, so only the count showed.
+    const em = 23.04;
+    const plan = planPosters(
+      { width: 522, height: 231, gap: 11.52, caption: 100, least: leastPicture(em) },
+      6,
+    );
+    expect(plan).toMatchObject({ shown: 4, hasMore: true });
   });
 });

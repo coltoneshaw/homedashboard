@@ -10,7 +10,7 @@ import { useFitting } from '../layout/useFitting';
 import { useFloor } from '../layout/useFloor';
 import { InListItem, IsRowShort } from './inListItem';
 import classes from './FitList.module.css';
-import { planPosters } from './posterPlan';
+import { leastPicture, planPosters } from './posterPlan';
 import type { PosterPlan } from './posterPlan';
 
 interface FitListProperties<Item> {
@@ -261,7 +261,9 @@ function usePosterPlan(signature: string, count: number) {
       height: list.clientHeight,
       gap: Number(style.rowGap.replace('px', '')) || 0,
       caption,
-      least: 6 * em,
+      // Posters at least 3.7 em wide, so titles wrap on two lines and the
+      // age on one, at the wall's type as at the laptop's.
+      least: leastPicture(em),
     };
     setState({ signature, caption, plan: planPosters(room, count) });
   }, [count, plan, known, signature]);

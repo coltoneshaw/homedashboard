@@ -7,9 +7,16 @@ import type {
   FitnessSession,
   FitnessSessionInput,
   FitnessSessionLiftInput,
+  FitnessSessionSet,
   FitnessSessionSetInput,
 } from '@/lib/wire';
-import { fitnessSession, fitnessStrength, fitnessWorkoutDetail } from './fitnessFixtures';
+import {
+  fitnessSession,
+  fitnessSessionLift,
+  fitnessSessionSet,
+  fitnessStrength,
+  fitnessWorkoutDetail,
+} from './fitnessFixtures';
 import { fitnessModule } from './module';
 
 const planned: FitnessNext = {
@@ -41,11 +48,19 @@ const planned: FitnessNext = {
   ],
 };
 
+/**
+A session of one lift with these sets.
+*/
+function oneLift(...sets: FitnessSessionSet[]): FitnessSession[] {
+  return [fitnessSession({ lifts: [fitnessSessionLift({ sets })] })];
+}
+
 function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: string) {
   const sent: { n: number; body: FitnessSessionSetInput }[] = [];
   const finished: number[] = [];
   const thrown: number[] = [];
   const added: string[] = [];
+  const removed: number[] = [];
   const started: FitnessSessionInput[] = [];
   const lifts: FitnessSessionLiftInput[] = [];
   renderModule(fitnessModule, {
@@ -79,6 +94,10 @@ function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: st
       },
       'POST /fitness/sessions/{id}/lifts/{name}/sets': ({ path }) => {
         added.push(`${String(path['id'])} ${String(path['name'])}`);
+        return fitnessSession();
+      },
+      'DELETE /fitness/sessions/{id}/sets/{n}': ({ path }) => {
+        removed.push(Number(path['n']));
         return fitnessSession();
       },
       'DELETE /fitness/sessions/{id}': ({ path }) => {
@@ -119,7 +138,7 @@ function draw(sessions: FitnessSession[] = [fitnessSession()], startRefused?: st
       },
     },
   });
-  return { sent, finished, thrown, added, started, lifts };
+  return { sent, finished, thrown, added, removed, started, lifts };
 }
 
 describe('LiftPage', () => {
@@ -174,16 +193,44 @@ describe('LiftPage', () => {
 
   it('adds a set to the end of a lift', async () => {
     const { added } = draw();
-    await userEvent.click(await screen.findByRole('button', { name: 'Add a set of Squat' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add set' }));
     await waitFor(() => {
       expect(added).toEqual(['7 Squat']);
     });
   });
 
+  it('removes the last set at once when it is not done', async () => {
+    const { removed } = draw();
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove set' }));
+    await waitFor(() => {
+      expect(removed).toEqual([6]);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks before removing a done last set', async () => {
+    const { removed } = draw(
+      oneLift(fitnessSessionSet({ n: 1, done: true }), fitnessSessionSet({ n: 2, done: true })),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove set' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove set' });
+    expect(removed).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(removed).toEqual([2]);
+    });
+  });
+
+  it('offers no remove on the only set of a lift', async () => {
+    draw(oneLift(fitnessSessionSet({ n: 1 })));
+    await screen.findByRole('button', { name: 'Add set' });
+    expect(screen.queryByRole('button', { name: 'Remove set' })).toBeNull();
+  });
+
   it('adds no set to the warmup', async () => {
     draw();
     await userEvent.click(await screen.findByRole('radio', { name: 'Warmup' }));
-    expect(screen.queryByRole('button', { name: /^Add a set/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add set' })).toBeNull();
   });
 
   it('opens the weight of a set with the plates on the bar', async () => {
