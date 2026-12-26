@@ -40,25 +40,29 @@ export function SignalRow({
 }: SignalRowProperties) {
   return (
     <Panel kind={isUrgent ? 'urgent' : 'lane'} p="md" flex={1}>
-      <Group wrap="nowrap" gap="md" h="100%" align="center">
-        {icon}
-        <Stack gap={0} flex={1} miw={0}>
-          <Group gap="xs" wrap="nowrap">
-            <Text size="lg" kind="strong">
-              {title}
+      {/* Where the row is too narrow for its words and its buttons side by side, the
+      buttons go under the words rather than over them. */}
+      <Group wrap="wrap" gap="sm" h="100%" align="center" justify="flex-end">
+        <Group wrap="nowrap" gap="md" flex={1} miw="9em" align="center">
+          {icon}
+          <Stack gap={0} flex={1} miw={0}>
+            <Group gap="xs" wrap="nowrap">
+              <Text size="lg" kind="strong">
+                {title}
+              </Text>
+              {mark}
+            </Group>
+            <Text
+              size="sm"
+              kind={isUrgent ? 'strong' : 'body'}
+              tone={isUrgent ? 'plain' : 'quiet'}
+              lineClamp={1}
+              isWholeOnTap
+            >
+              {status}
             </Text>
-            {mark}
-          </Group>
-          <Text
-            size="sm"
-            kind={isUrgent ? 'strong' : 'body'}
-            tone={isUrgent ? 'plain' : 'quiet'}
-            lineClamp={1}
-            isWholeOnTap
-          >
-            {status}
-          </Text>
-        </Stack>
+          </Stack>
+        </Group>
         {action}
       </Group>
     </Panel>

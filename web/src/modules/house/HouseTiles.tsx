@@ -236,9 +236,12 @@ function SceneButton({
       h="100%"
       w="100%"
       mih="var(--wall-touch)"
+      px="sm"
       kind="quiet"
       disabled={actions.isBusy}
       leftSection={<Icon of={IconPlayerPlay} size="xl" />}
+      // A long name goes onto a second line rather than being cut in a small tile.
+      styles={{ label: { whiteSpace: 'normal', textAlign: 'start' } }}
       {...(scene.needsPin && { rightSection: <NeedsPin /> })}
       onClick={() => {
         actions.runScene(scene.id);
@@ -317,13 +320,16 @@ function speakersHint(house: House) {
 function SpeakerLine({
   speaker,
   actions,
+  isCompact = false,
 }: {
   speaker: House['speakers'][number];
   actions: HouseActions;
+  isCompact?: boolean;
 }) {
   return (
     <SpeakerRow
       speaker={speaker}
+      isCompact={isCompact}
       isBusy={actions.isBusy}
       onToggle={() => {
         actions.changeSpeaker(speaker.id, { isPlaying: !speaker.isPlaying });
@@ -356,9 +362,13 @@ function SpeakersBody({
         items={house.speakers}
         keyOf={(speaker) => speaker.id}
         signature={house.speakers.map((speaker) => String(speaker.isPlaying)).join(',')}
+        levels={2}
+        isSpread
         {...(onMore && { onMore })}
       >
-        {(speaker) => <SpeakerLine speaker={speaker} actions={actions} />}
+        {(speaker, level) => (
+          <SpeakerLine speaker={speaker} actions={actions} isCompact={level > 0} />
+        )}
       </FitList>
     </>
   );
