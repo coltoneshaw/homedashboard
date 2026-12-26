@@ -13,10 +13,17 @@ import (
 )
 
 type boardInput struct {
-	Date string `query:"date" format:"date" doc:"Any day of the week to show. Today when left out; only a parent may ask for another."`
+	Date string `query:"date" format:"date" doc:"Any day of the week to show. Today when left out; anyone may ask for this week or last week, only a parent for another."`
 }
 
 type boardOutput struct{ Body wire.ChoresBoard }
+
+// thisOrLastWeek says whether date is in today's week or the one that just
+// closed, which the whole family may read.
+func thisOrLastWeek(date, today dates.Date) bool {
+	monday := date.Monday()
+	return monday == today.Monday() || monday == today.Monday().AddDays(-7)
+}
 
 func (s *Service) getBoard(ctx context.Context, in *boardInput) (*boardOutput, error) {
 	local, err := home.LocalNow(ctx, s.deps)
@@ -28,7 +35,7 @@ func (s *Service) getBoard(ctx context.Context, in *boardInput) (*boardOutput, e
 		if date, err = kit.ParseDate("date", in.Date); err != nil {
 			return nil, kit.Fail(ctx, s.deps.Log, err)
 		}
-		if date != local.Today && !auth.From(ctx).Parent() {
+		if !auth.From(ctx).Parent() && !thisOrLastWeek(date, local.Today) {
 			return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse("Only a parent can look at another week."))
 		}
 	}

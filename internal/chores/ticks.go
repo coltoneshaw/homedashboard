@@ -33,7 +33,7 @@ const (
 func (s *Service) registerTickRoutes(api huma.API) {
 	s.registerDoneRoutes(api)
 	huma.Register(api, kit.Op("get-chores", http.MethodGet, "/chores", "The jobs for a week", "Chores", auth.CapWall,
-		kit.Describe("Each person's jobs, what is up for grabs and the week so far. A parent may ask for another day's week.")),
+		kit.Describe("Each person's jobs, what is up for grabs and the week so far. Anyone may ask for last week; only a parent for any other week.")),
 		s.getBoard)
 	huma.Register(api, kit.Op("tick-chore", http.MethodPut, "/chores/jobs/{id}/done", "Tick a job", "Chores", auth.CapWall,
 		kit.Describe("Somebody has to be signed in. A kid ticks their own jobs and grabs for themselves; a parent may tick any "+
