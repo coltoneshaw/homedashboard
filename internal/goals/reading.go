@@ -46,15 +46,16 @@ func lifeOf(g *scoredGoal) life {
 }
 
 // isStopped reports whether a goal is no longer scored as it runs: closed,
-// or in a container put away, on or before the day it is read for.
+// or in a container put away, on or before the day it is read for. A paused
+// goal is scored as of its last read but has not stopped: it reads as open.
 func isStopped(g *scoredGoal) bool {
-	return !g.def.ScoreUntil.IsZero() && !g.def.ScoreUntil.After(g.asOf)
+	return !g.stoppedOn.IsZero() && !g.stoppedOn.After(g.asOf)
 }
 
 // givesTodosOn reports whether a goal gives to-dos for a day: it had not
 // been closed or put away by then.
 func givesTodosOn(g *scoredGoal, day dates.Date) bool {
-	return g.def.ScoreUntil.IsZero() || g.def.ScoreUntil.After(day)
+	return g.stoppedOn.IsZero() || g.stoppedOn.After(day)
 }
 
 // scoreTracks has the kernel score every track of a goal as of a day. It is
