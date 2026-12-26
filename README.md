@@ -417,6 +417,13 @@ A screen and a parent are on the same network, for the claim warning, when both 
 
 A household that already has its own https proxy in front needs no https file: set `AUTH_TRUSTED_PROXIES` to the proxy, `COOKIE_SECURE=true` and `PUBLIC_URL` to the https name. Opened by its https name, the page is already secure for the microphone.
 
+**A load balancer on another machine.** If the household's load balancer runs on a different machine from the app, the hop between them crosses the home network. Two ways to set it up:
+
+- **Encrypt the hop.** Turn the front door on as below and point the load balancer at it over https, on port 443 of the app's host. Trust the front door's root once on the load balancer. The app still sees only the front door, so `AUTH_TRUSTED_PROXIES` stays `10.247.83.10/32` (`HTTPS_PROXY_IP`). The front door must trust the load balancer in turn, or it drops the client address the load balancer sends: add its address to the global block at the top of `https/Caddyfile`, as `servers { trusted_proxies static 192.0.2.10/32 }` (the load balancer's own address, exactly).
+- **Only a firewall.** Leave the front door off, publish the app's port and allow only the load balancer to reach it with a firewall rule on the app's host. That stops anyone else reaching the app directly, but the hop is plain http: anyone on the home network who can see that traffic can read it, cookies and PINs included. Then `AUTH_TRUSTED_PROXIES` is the load balancer's own address, as `192.0.2.10/32`.
+
+Neither layout is proven in CI; the front door and a proxy on the same host are.
+
 A browser gives the microphone, which Talk listens with, only to an `https://` page or to `http://localhost`. A phone or tablet needs https for Talk; everything else works on plain http. `deploy/compose.https.yml` is a front door for that: Caddy on the same host ends TLS on port 443 and passes every request to the app over its own compose network, `front`. Port 80 only redirects to https (and answers Let's Encrypt).
 
 Get the front door's two files beside `compose.yml`, from the same release:
@@ -443,7 +450,7 @@ AUTH_TRUSTED_PROXIES=10.247.83.10/32    # required: the front door's own address
 docker compose up -d
 ```
 
-Every command stays the same: `up`, `pull`, `logs` and `down` read `COMPOSE_FILE` from `.env`. Do not pass `-f` with https on: a `-f` on the command line replaces `COMPOSE_FILE`, and Compose then leaves the front door out. The same holds for the optional services below: with https on, name only the profile, as in `docker compose --profile hear up -d`. Without the `COMPOSE_FILE` line there is no front door, no `front` network and no pinned subnet.
+Every command stays the same: `up`, `pull`, `logs` and `down` read `COMPOSE_FILE` from `.env`. Do not pass `-f` with https on: a `-f` on the command line replaces `COMPOSE_FILE`, and Compose then leaves the front door out. The same holds for the optional services below: with https on, name only the profile, as in `docker compose --profile speech up -d`, and add Talk's hearing or reading to the same `COMPOSE_FILE` line (`compose.yml:compose.hear.yml:compose.read.yml:compose.https.yml`). Without the `COMPOSE_FILE` line there is no front door, no `front` network and no pinned subnet.
 
 `PUBLIC_URL` must be exactly the https address, or the app refuses writes from it. Keep the app's own port off the network (`APP_PORT` on `127.0.0.1`, as above): a request that reaches it directly is not on https and skips the front door.
 
@@ -539,13 +546,17 @@ Piper is GPL-3.0. The app only talks to it over HTTP, in a container of its own.
 
 ### Talk's hearing (optional)
 
-Talk hears a spoken sentence on the home server. The hearing is [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with its small English model (`base.en`), run in your own house, so the audio never leaves it. The stack carries it, off by default: with its profile unnamed nothing is built, fetched or run.
+Talk hears a spoken sentence on the home server. The hearing is [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with its small English model (`base.en`), run in your own house, so the audio never leaves it. It is its own compose file, `deploy/compose.hear.yml`, off by default: without that file nothing is built, fetched or run, and no network is made for it. Get it beside `compose.yml`, with the folder it builds from, from the same release, and name it in `COMPOSE_FILE` in `.env`:
 
 ```bash
-docker compose -f deploy/compose.yml --profile hear up -d
+COMPOSE_FILE=compose.yml:compose.hear.yml   # with reading or https too, list each: compose.yml:compose.hear.yml:compose.read.yml:compose.https.yml
 ```
 
-Use the same `--profile hear` on every later `up` and `down` (with `speech` too, name both).
+```bash
+docker compose up -d
+```
+
+Every later `up`, `pull` and `down` reads the same line. Do not pass `-f`: it replaces `COMPOSE_FILE` and leaves the service out. With `speech` too, add `--profile speech`.
 
 **The first start builds it, which takes some minutes, and needs the network once.** There is no published image: Compose builds `deploy/hear/Dockerfile` on your host from whisper.cpp at one pinned release (v1.9.6, by its full commit), and the model is fetched at a pinned revision and checked by its sha256, so a changed file fails the build. After that it starts at once and works with no network.
 
@@ -555,13 +566,17 @@ Then, in Admin, open Hearing under Integrations and type `http://hear:8080` as t
 
 ### Talk's reading (optional)
 
-Talk reads a heard sentence as things to add with a small language model on the home server: [llama.cpp](https://github.com/ggml-org/llama.cpp)'s server (MIT) with Qwen2.5 7B Instruct (Apache 2.0, Q4_K_M), run in your own house, so the sentence never leaves it. Without it Talk places a sentence by its own rules. The stack carries it, off by default: with its profile unnamed nothing is built, fetched or run.
+Talk reads a heard sentence as things to add with a small language model on the home server: [llama.cpp](https://github.com/ggml-org/llama.cpp)'s server (MIT) with Qwen2.5 7B Instruct (Apache 2.0, Q4_K_M), run in your own house, so the sentence never leaves it. Without it Talk places a sentence by its own rules. It is its own compose file, `deploy/compose.read.yml`, off by default: without that file nothing is built, fetched or run, and no network is made for it. Get it beside `compose.yml`, with the folder it builds from, from the same release, and name it in `COMPOSE_FILE` in `.env`:
 
 ```bash
-docker compose -f deploy/compose.yml --profile read up -d
+COMPOSE_FILE=compose.yml:compose.read.yml   # with hearing or https too, list each: compose.yml:compose.hear.yml:compose.read.yml:compose.https.yml
 ```
 
-Use the same `--profile read` on every later `up` and `down` (with `hear` or `speech` too, name each).
+```bash
+docker compose up -d
+```
+
+Every later `up`, `pull` and `down` reads the same line. Do not pass `-f`: it replaces `COMPOSE_FILE` and leaves the service out. With `speech` too, add `--profile speech`.
 
 **The first start builds it and needs the network once, to fetch about 4.7 GB.** Compose builds `deploy/read/Dockerfile` on your host: llama.cpp's own image, pinned by digest (build b13709, the one it was measured on), and the model's two files from Qwen's repository at a fixed commit, each checked by its sha256, so a changed file fails the build. The model is kept in the image. After that it starts with no network, and the app never fetches anything for it.
 

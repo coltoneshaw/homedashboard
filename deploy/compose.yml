@@ -85,10 +85,10 @@ services:
       # (APP_PORT=127.0.0.1:8080) so no screen can reach the app around the
       # front door.
       - "${APP_PORT:-8080}:8080"
-    # default: the database and the optional services. hear and read: the
-    # hearing and reading services' own internal networks, which only the
-    # app joins. compose.https.yml adds front, the https front door's own.
-    networks: [default, hear, read]
+    # Default, named, so an overlay adds to it: compose.hear.yml,
+    # compose.read.yml and compose.https.yml each add the one network that
+    # file brings, and the app keeps the database.
+    networks: [default]
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -160,104 +160,6 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
-
-  # Optional: Talk's hearing, the speech-to-text service (whisper.cpp's own
-  # server with the base.en model). Off unless the profile is named: `docker
-  # compose -f deploy/compose.yml --profile hear up -d`. There is no published
-  # image: the first `up` BUILDS it here from deploy/hear/Dockerfile (whisper.cpp
-  # v1.9.6 by its full commit, the model checked by its sha256), which takes
-  # some minutes and needs the network once. Nothing is built or fetched with
-  # the profile off. It sits alone on the internal network `hear`, which only
-  # the app joins: it cannot reach the internet or the database, no port is
-  # published, and its log goes nowhere (logging: none), so no sentence is
-  # kept. The app reaches it at http://hear:8080 (the address to type in
-  # Admin). It wants about 300 MB of memory and HEAR_THREADS cores while it
-  # hears. See the README's "Talk's hearing (optional)".
-  hear:
-    profiles: ["hear"]
-    build:
-      context: ./hear
-    image: homedashboard-hear:1.9.6
-    restart: unless-stopped
-    command: ["-t", "${HEAR_THREADS:-4}"]
-    networks: [hear]
-    logging:
-      driver: none
-    read_only: true
-    user: "65532:65532"
-    security_opt:
-      - no-new-privileges:true
-    cap_drop: [ALL]
-    pids_limit: 64
-    cpus: ${HEAR_THREADS:-4}
-    mem_limit: 768m
-    # No healthcheck: the image has no shell and no client to run one. The
-    # app's integration check calls GET /health every 5 minutes.
-
-  # Optional: Talk's reading, which turns a heard sentence into things to add
-  # (llama.cpp's own server with Qwen2.5 7B Instruct, Q4_K_M). Off unless the
-  # profile is named: `docker compose -f deploy/compose.yml --profile read up
-  # -d`. The first `up` BUILDS it from deploy/read/Dockerfile: llama.cpp's
-  # image by digest (build b13709, the one measured) and the model, about
-  # 4.7 GB, fetched at a fixed commit and checked by sha256 into the image.
-  # That needs the network once; nothing is built or fetched with the profile
-  # off, and the app never fetches the model. It sits alone on the internal
-  # network `read`, which only the app joins: it cannot reach the internet or
-  # the database, no port is published, and its log goes nowhere (logging:
-  # none, and --log-disable), so no sentence is kept. The app reaches it at
-  # http://read:8080 (the address to type in Admin). The flags are the
-  # measured ones: one slot (-np 1), no slots endpoint, no prompt cache in
-  # RAM, no web page, no log; metrics, props and slot saving stay off (their
-  # flags are not given). Memory: the measured peak was 3.6 GB; the 5 GB limit
-  # leaves 1.4 GB (about 40%) of headroom. READ_THREADS cores while it reads.
-  # See the README's "Talk's reading (optional)".
-  read:
-    profiles: ["read"]
-    build:
-      context: ./read
-    image: homedashboard-read:b13709
-    restart: unless-stopped
-    command:
-      - "-m"
-      - "/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf"
-      - "--host"
-      - "0.0.0.0"
-      - "--port"
-      - "8080"
-      - "-c"
-      - "4096"
-      - "-t"
-      - "${READ_THREADS:-8}"
-      - "-np"
-      - "1"
-      - "--no-slots"
-      - "--cache-ram"
-      - "0"
-      - "--no-webui"
-      - "--log-disable"
-    networks: [read]
-    logging:
-      driver: none
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m
-    user: "65534:65534"
-    security_opt:
-      - no-new-privileges:true
-    cap_drop: [ALL]
-    pids_limit: 256
-    cpus: ${READ_THREADS:-8}
-    mem_limit: 5g
-    memswap_limit: 5g
-    # The image's own healthcheck (curl to /health inside the container) is
-    # kept. The app's integration check also calls GET /health every 5
-    # minutes.
-
-networks:
-  hear:
-    internal: true
-  read:
-    internal: true
 
 volumes:
   pgdata:
