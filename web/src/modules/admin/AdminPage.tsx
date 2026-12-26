@@ -11,6 +11,7 @@ import { IntegrationsAdmin } from './IntegrationsAdmin';
 import { LogsAdmin } from './LogsAdmin';
 import { ModulesAdmin } from './ModulesAdmin';
 import { NoticesAdmin } from './NoticesAdmin';
+import { PhonesAdmin } from './PhonesAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
 import { ScreensAdmin } from './ScreensAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
@@ -51,6 +52,12 @@ const last: readonly AdminSection[] = [
     label: 'Notices',
     about: 'What the dashboard is telling the family, and a test of each kind.',
     Component: NoticesAdmin,
+  },
+  {
+    path: 'phones',
+    label: 'Phones',
+    about: 'Phones that get notices, and removing one.',
+    Component: PhonesAdmin,
   },
   {
     path: 'visibility',
