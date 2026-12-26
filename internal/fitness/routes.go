@@ -47,6 +47,7 @@ const (
 	sentenceLiftRun   = "A lift has no distance, time or miles."
 	sentenceLiftName  = "An exercise needs a name."
 	sentenceLiftTwice = "An exercise is listed twice."
+	sentenceLiftsMany = "A lift holds at most 20 exercises."
 	sentenceSet       = "A set has reps or seconds, not both and not neither."
 	sentenceStravaFix = "Strava keeps the day, name, distance and time of a workout it read."
 	sentencePlanTwice = "A day lists the same kind twice."
@@ -78,6 +79,9 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("list-fitness-strength", http.MethodGet, "/fitness/strength", "Best and latest weight of each lift", "Fitness", auth.CapWall,
 		kit.Describe("For each exercise a person has done: the heaviest set ever and the heaviest set of the latest day. "+
 			"404 for a `personId` the reader may not see.")), s.strength)
+	huma.Register(api, kit.Op("list-fitness-exercises", http.MethodGet, "/fitness/exercises", "A person's exercises, filled to add", "Fitness", auth.CapWall,
+		kit.Describe("Every exercise `personId`'s regular workouts plan, then every other one they have lifted, "+
+			"each with its sets and reps and today's next weight. 404 for a person the reader may not see.")), s.exercises)
 	huma.Register(api, kit.Op("log-fitness-workout", http.MethodPost, "/fitness/workouts", "Log a run or a lift", "Fitness", auth.CapParent,
 		kit.Status(http.StatusCreated), kit.Tells(eventLogged, ID),
 		kit.Describe("Keeps a workout for `personId`, a parent. Any parent may log for either parent (kit.ActFor), so a parent logs their own "+

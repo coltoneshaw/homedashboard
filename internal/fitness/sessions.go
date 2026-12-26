@@ -40,6 +40,10 @@ func (s *Service) sessionRoutes(api huma.API) {
 		kit.Status(http.StatusCreated), kit.Tells(eventSession, ID),
 		kit.Describe("Adds a set after the last set of the exercise `name`, with that set's reps or seconds and weight, not done. "+
 			"The sets after it move down one. 404 for no such session or exercise; 422 when the session holds 400 sets.")), s.addSessionSet)
+	huma.Register(api, kit.Op("add-fitness-session-lift", http.MethodPost, "/fitness/sessions/{id}/lifts", "Add an exercise to a lift going on", "Fitness", auth.CapParent,
+		kit.Status(http.StatusCreated), kit.Tells(eventSession, ID),
+		kit.Describe("Adds an exercise after the last one: so many sets alike, none done, and on a bar its regular plans the warmup ramp before them. "+
+			"404 for no such session; 422 for an exercise it has already, a 21st exercise or more than 400 sets.")), s.addSessionLift)
 	huma.Register(api, kit.Op("finish-fitness-session", http.MethodPost, "/fitness/sessions/{id}/finish", "Finish a lift", "Fitness", auth.CapParent,
 		kit.Tells(eventLogged, ID),
 		kit.Describe("Logs the session as a lift for today with only the sets marked done, adds \"Logged a lift\" to the person's log "+
@@ -292,6 +296,98 @@ func (s *Service) addSessionSet(ctx context.Context, in *addSessionSetInput) (*s
 		return fail(fmt.Errorf("fitness: add session set: %w", err))
 	}
 	return &sessionOutput{Body: sessionWire(out)}, nil
+}
+
+type addSessionLiftInput struct {
+	ID   int64 `path:"id" minimum:"1"`
+	Body wire.FitnessSessionLiftInput
+}
+
+// maxSessionLifts is as many exercises as a session holds, the schema's CHECK
+// on lift_order.
+const maxSessionLifts = 20
+
+func (s *Service) addSessionLift(ctx context.Context, in *addSessionLiftInput) (*sessionOutput, error) {
+	fail := func(err error) (*sessionOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	if err := s.sessionKeeper(ctx, in.ID); err != nil {
+		return fail(err)
+	}
+	name := plainText(in.Body.Name)
+	if name == "" {
+		return fail(kit.Invalid(sentenceLiftName))
+	}
+	if (in.Body.Reps > 0) == (in.Body.Seconds > 0) {
+		return fail(kit.Invalid(sentenceSet))
+	}
+	set, err := kit.Settings(ctx, s.deps.DB, moduleID, defaults())
+	if err != nil {
+		return fail(fmt.Errorf("fitness: add session lift: %w", err))
+	}
+	var out session
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		ss, err := getSession(ctx, tx, in.ID, true)
+		if err != nil {
+			return err
+		}
+		lifts := map[string]bool{}
+		for _, st := range ss.Sets {
+			lifts[liftKey(st.Lift)] = true
+		}
+		if lifts[liftKey(name)] {
+			return kit.Invalid(sentenceLiftTwice)
+		}
+		if len(lifts) >= maxSessionLifts {
+			return kit.Invalid(sentenceLiftsMany)
+		}
+		sets, err := newLiftSets(ctx, tx, ss.PersonID, name, in.Body, set)
+		if err != nil {
+			return err
+		}
+		if len(ss.Sets)+len(sets) > maxSessionSets {
+			return kit.Invalid(sentenceSessionMany)
+		}
+		order, err := store.QueryOne(ctx, tx, fmt.Sprintf("next fitness session %d exercise", in.ID), store.Value[int], `
+			SELECT COALESCE(MAX(lift_order), 0) + 1 FROM fitness_session_sets WHERE session_id = $1`, in.ID)
+		if err != nil {
+			return err
+		}
+		for i, st := range sets {
+			n := len(ss.Sets) + i + 1
+			if err := store.ExecOne(ctx, tx, fmt.Sprintf("add fitness session %d set %d", in.ID, n), `
+				INSERT INTO fitness_session_sets (session_id, set_no, lift_order, lift, reps, seconds, tenths, is_warmup)
+				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7, $8)`,
+				in.ID, n, order, name, st.Reps, st.Seconds, st.Tenths, st.IsWarmup); err != nil {
+				return err
+			}
+		}
+		if err := store.ExecOne(ctx, tx, fmt.Sprintf("touch fitness session %d", in.ID),
+			`UPDATE fitness_sessions SET touched_at = $2 WHERE id = $1`, in.ID, s.deps.Clock.Now()); err != nil {
+			return err
+		}
+		out, err = getSession(ctx, tx, in.ID, false)
+		return err
+	})
+	if err != nil {
+		return fail(fmt.Errorf("fitness: add session lift: %w", err))
+	}
+	return &sessionOutput{Body: sessionWire(out)}, nil
+}
+
+// newLiftSets is the sets of an exercise added to a session: the warmup ramp
+// its regular plans at the weight asked, then the working sets.
+func newLiftSets(ctx context.Context, q store.Querier, personID int64, name string, in wire.FitnessSessionLiftInput, set Settings) ([]wire.FitnessSet, error) {
+	regulars, err := listRegulars(ctx, q, []int64{personID})
+	if err != nil {
+		return nil, err
+	}
+	sets := []wire.FitnessSet{}
+	if planned := plannedLift(regulars, personID, name); planned != nil {
+		sets = warmupsOf(planned, in.Tenths, set)
+	}
+	for range in.Sets {
+		sets = append(sets, wire.FitnessSet{Reps: in.Reps, Seconds: in.Seconds, Tenths: in.Tenths})
+	}
+	return sets, nil
 }
 
 type finishSessionInput struct{ kit.IDPath }
