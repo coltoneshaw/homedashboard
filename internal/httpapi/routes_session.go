@@ -13,6 +13,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/push"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -26,7 +27,7 @@ func (s *Server) registerSession(api huma.API) {
 
 	huma.Register(api, kit.Op("enroll-device", http.MethodPost, "/session/device", "Enroll this browser as a device",
 		"Session", auth.CapPublic, kit.EvenLocked(),
-		kit.Describe("Redeems the code from an enroll link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401. It works on a locked screen too: opening a new link is how a screen is replaced."), kit.Quiet("who a screen is changes nothing another screen shows")),
+		kit.Describe("Redeems the code from an enroll link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401. It works on a locked screen too: opening a new link is how a screen is replaced."), kit.Tells("device.enrolled", push.Topic)),
 		s.enrollDevice)
 
 	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign in with a PIN",
@@ -158,13 +159,14 @@ func (s *Server) enrollDevice(ctx context.Context, in *enrollDeviceInput) (*cook
 	// A locked screen keeps its lock when it takes a link for another device.
 	id := auth.IdentityFrom(ctx)
 	carryLock := id.Device != nil && id.Device.LockedAt != nil
-	_, token, err := s.auth.EnrollDevice(ctx, in.Body.Token, carryLock)
+	device, token, err := s.auth.EnrollDevice(ctx, in.Body.Token, carryLock)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, kit.Fail(ctx, s.log, kit.Unauthorized(enrollRefused))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	push.Ended(ctx, &device)
 	return &cookieOutput{SetCookie: []string{s.auth.DeviceCookie(token).String()}}, nil
 }
 

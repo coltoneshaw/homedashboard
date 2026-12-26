@@ -11,6 +11,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/push"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -41,7 +42,7 @@ func (s *Server) registerClaims(api huma.API) {
 		"Session", auth.CapPublic,
 		kit.Describe("Gives the claimed device a new token, sets `hd_device` and clears `hd_claim`. Works once. Every "+
 			"failure answers the same 401."),
-		kit.Tells("device.enrolled", "devices")),
+		kit.Tells("device.enrolled", "devices", push.Topic)),
 		s.finishDeviceClaim)
 
 	huma.Register(api, kit.Op("check-device-claim", http.MethodPost, "/devices/claims/check", "Look at a screen's code",
@@ -128,13 +129,14 @@ func (s *Server) getDeviceClaim(ctx context.Context, in *claimSecretInput) (*dev
 }
 
 func (s *Server) finishDeviceClaim(ctx context.Context, in *claimSecretInput) (*cookieOutput, error) {
-	_, token, err := s.auth.ClaimFinish(ctx, in.ClaimSecret)
+	device, token, err := s.auth.ClaimFinish(ctx, in.ClaimSecret)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, kit.Fail(ctx, s.log, kit.Unauthorized("This code ran out. Ask for a new one."))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	push.Ended(ctx, &device)
 	return &cookieOutput{SetCookie: []string{
 		s.auth.DeviceCookie(token).String(), s.auth.ClearClaimCookie().String(),
 	}}, nil

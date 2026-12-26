@@ -158,7 +158,7 @@ func TestNoCodeIsPrintedWhileADeviceExists(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, d := range devices {
-		if err := w.DB.DeviceRevoke(t.Context(), d.ID); err != nil {
+		if _, err := w.DB.DeviceRevoke(t.Context(), d.ID); err != nil {
 			t.Fatal(err)
 		}
 	}

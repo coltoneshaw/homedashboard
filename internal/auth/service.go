@@ -147,6 +147,20 @@ type Identity struct {
 	Device *store.Device
 	// PinSession is set for a PIN session.
 	PinSession *store.PinSession
+	// beneath is who was signed in at the screen when a parent's PIN covered
+	// this one write without signing them in (ActAsParent).
+	beneath int64
+}
+
+// SignedInAt is whose PIN session is open on the screen, and 0 when nobody's
+// is. It is not always the principal: a parent's PIN typed for one write
+// makes the write the parent's and leaves the screen whose it was. A write
+// that belongs to the person holding the screen asks this.
+func (i Identity) SignedInAt() int64 {
+	if i.PinSession != nil {
+		return i.PinSession.PersonID
+	}
+	return i.beneath
 }
 
 // Request is the part of an HTTP request that says who is asking.

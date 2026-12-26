@@ -550,6 +550,7 @@ var requirePINs = map[string]struct {
 }{
 	"internal/httpapi/routes_integrations.go": {1, kit.SessionOrPIN},
 	"internal/house/pin.go":                   {1, kit.SessionOrPIN},
+	"internal/push/routes.go":                 {1, kit.EveryTime},
 	"internal/house/loosen.go":                {1, kit.EveryTime},
 }
 

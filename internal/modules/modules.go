@@ -51,6 +51,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/money"
 	moneyynab "github.com/coltoneshaw/homedashboard/internal/money/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/movies"
+	"github.com/coltoneshaw/homedashboard/internal/push"
 	"github.com/coltoneshaw/homedashboard/internal/rewards"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/speech"
@@ -445,7 +446,7 @@ func New(deps home.Deps) *Registry {
 		{
 			ID: "admin", Name: "Admin", About: "These pages.", Core: true,
 			Pages:    []Page{{Path: "/admin/*", ParentsOrWallOnly: true}},
-			Services: []any{themes.New(deps.For("admin")), webhook.New(deps.For("admin"))},
+			Services: []any{themes.New(deps.For("admin")), webhook.New(deps.For("admin")), push.New(deps.For("admin"))},
 		},
 	})
 }

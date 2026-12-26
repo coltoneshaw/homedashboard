@@ -85,7 +85,7 @@ func TestDeviceLifecycle(t *testing.T) {
 	}
 
 	// Revoking hides the device everywhere and frees its name.
-	if err := db.DeviceRevoke(ctx, wall.ID); err != nil {
+	if _, err := db.DeviceRevoke(ctx, wall.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.DeviceGet(ctx, wall.ID); !errors.Is(err, store.ErrNotFound) {
@@ -100,7 +100,7 @@ func TestDeviceLifecycle(t *testing.T) {
 	if _, err := db.DeviceSetTokenHash(ctx, wall.ID, "hash-again"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("DeviceSetTokenHash after revoke: %v", err)
 	}
-	if err := db.DeviceRevoke(ctx, wall.ID); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.DeviceRevoke(ctx, wall.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("revoking twice: %v", err)
 	}
 	if list, _ := db.DeviceList(ctx); len(list) != 1 {
@@ -189,7 +189,7 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 
 	// Revoking the device ends what is open on it.
 	open("pin-4")
-	if err := db.DeviceRevoke(ctx, wall.ID); err != nil {
+	if _, err := db.DeviceRevoke(ctx, wall.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := db.PinSessionByTokenHash(ctx, "pin-4"); got.EndedAt == nil {

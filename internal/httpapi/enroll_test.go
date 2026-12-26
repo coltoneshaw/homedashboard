@@ -34,7 +34,7 @@ func TestEnrollCodeRefusals(t *testing.T) {
 	apitest.WantStatus(t, enroll(usedCode), http.StatusNoContent)
 	_, expiredCode := newEnrollCode(t, ts, "Expired")
 	revoked, revokedCode := newEnrollCode(t, ts, "Revoked")
-	if err := ts.DB.DeviceRevoke(t.Context(), revoked.ID); err != nil {
+	if _, err := ts.DB.DeviceRevoke(t.Context(), revoked.ID); err != nil {
 		t.Fatal(err)
 	}
 	ts.Clock.Advance(auth.EnrollCodeLife + time.Second)
