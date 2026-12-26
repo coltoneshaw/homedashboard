@@ -96,6 +96,7 @@ func TestFoundationSchemaRefusesBadRows(t *testing.T) {
 		},
 		{"a second settings row", `INSERT INTO household_settings (id) VALUES (2)`, nil},
 		{"an idle time under 15 seconds", `UPDATE household_settings SET idle_seconds = 5`, nil},
+		{"who turned away on, while home", `UPDATE household_settings SET away_by_id = (SELECT min(id) FROM people)`, nil},
 		{"a reset weekday of 8", `UPDATE household_settings SET reset_weekday = 8`, nil},
 		{
 			"a person with no name",

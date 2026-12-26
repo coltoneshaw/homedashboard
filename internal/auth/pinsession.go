@@ -26,7 +26,9 @@ import (
 //	0.  the PIN advisory lock (PinSetLockTx), taken only by setting or
 //	    clearing a PIN or the setup that adds a parent. Nothing else takes
 //	    it, so nothing waits for it while holding 1 to 4.
-//	1.  the person row (PersonGetForUpdateTx, or an UPDATE of people),
+//	1.  the person row (PersonGetForUpdateTx, or an UPDATE of people), and
+//	    after it the household_settings row, for the few that take it (setup,
+//	    away mode, and removing the person who turned away on),
 //	2.  the device's throttle row (PinThrottleLockTx),
 //	3.  the device row (DeviceSignInStateTx, DeviceLiveHoldTx, or an UPDATE of
 //	    devices),
@@ -42,7 +44,9 @@ import (
 // 1, then 3 as it adds the device, then 4. Face sign-in takes 1, then the
 // device only through the key share of a pin_sessions insert. Sign-out, lock
 // on and off, revoke, rotate and enroll take 3 then 4 and no person or
-// throttle row. A role change takes 1 then 4. Nothing takes 3 or 4 and then
+// throttle row. Away mode (store.AwaySet) takes 1, a key share of the person
+// and then the settings row, then 3 for the walls in id order, then 4. A
+// role change takes 1 then 4. Nothing takes 3 or 4 and then
 // waits for 1 or 2. TestUnlockRacingThePadMakesNoError holds UnlockPIN to it
 // and TestPinChangeRacingSignInsMakesNoError holds the PIN change.
 

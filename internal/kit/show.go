@@ -194,6 +194,15 @@ type facts struct {
 	list []Fact
 }
 
+// AddFact adds what a handler knows and the route does not, such as which
+// way a switch went, to the request's line in the log. Outside a request it
+// does nothing.
+func AddFact(ctx context.Context, f Fact) {
+	if audit := AuditOf(ctx); audit != nil {
+		audit.addFact(f)
+	}
+}
+
 // addFact keeps a fact for the request's line in the log.
 func (a *Audit) addFact(f Fact) {
 	a.facts.mu.Lock()

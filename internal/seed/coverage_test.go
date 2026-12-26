@@ -87,3 +87,18 @@ func TestSeedFillsEveryTable(t *testing.T) {
 		}
 	}
 }
+
+// TestASeededHouseIsNotAway: away mode is never seeded by design. Its two
+// columns stay null, because a seeded wall would show nothing.
+func TestASeededHouseIsNotAway(t *testing.T) {
+	t.Parallel()
+	ts := moduletest.New(t)
+	ts.Seeded(t)
+	away, err := ts.DB.AwayGet(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if away.On() || away.ByID != nil {
+		t.Fatalf("the seed leaves the household away: %+v", away)
+	}
+}

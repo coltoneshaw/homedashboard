@@ -105,6 +105,7 @@ func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Sess
 		Authenticated:  p.Authenticated(),
 		Kind:           string(p.Kind),
 		CanAdmin:       p.Parent(),
+		Away:           local.Settings.AwaySince != nil,
 		ServerTime:     s.clock.Now(),
 		ClockFrozen:    clock.IsFixed(s.clock),
 		Timezone:       local.Settings.Timezone,
