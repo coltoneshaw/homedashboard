@@ -615,10 +615,11 @@ func TestAnAskSeerrApprovedOnItsOwnIsKeptTrueAndTheParentsToldOnce(t *testing.T)
 	if n := apitest.Decode[wire.NoticeList](t, apitest.Do(t, env.AsPerson(t, env.Person(t, "Fi").ID), http.MethodGet, "/api/v1/notices", nil)).Notices; slices.ContainsFunc(n, func(n wire.Notice) bool { return n.Type == "movies.selfApproved" }) {
 		t.Fatalf("a kid sees %+v", n)
 	}
-	// A second ask changes nothing: still one notice.
+	// The subject is the film: another film's ask is its own notice, so a
+	// parent who dismissed the first one is still told of the next.
 	ask(t, parent, 1201)
-	if got := notices(); len(got) != 1 {
-		t.Fatalf("raised again: %+v", got)
+	if got := notices(); len(got) != 2 || got[0].Subject == got[1].Subject {
+		t.Fatalf("another film: %+v", got)
 	}
 	if n := len(waitingNotices(t, parent)); n != 0 {
 		t.Fatalf("a waiting notice for an approved ask: %d", n)

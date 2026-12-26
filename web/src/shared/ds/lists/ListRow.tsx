@@ -34,6 +34,11 @@ interface ListRowProperties {
   Opens the thing the row names. With it the name is a button.
   */
   onOpen?: () => void;
+  /**
+  How big the name is on a phone. `item` (the default) is the larger item-name
+  size; `regular` keeps body text, for a tile that fits many rows.
+  */
+  nameSize?: 'item' | 'regular';
 }
 
 /**
@@ -48,6 +53,7 @@ export function ListRow({
   value,
   children,
   onOpen,
+  nameSize = 'item',
 }: ListRowProperties) {
   const isMarked = use(InListItem);
   return (
@@ -56,11 +62,11 @@ export function ListRow({
         {lead}
         {onOpen ? (
           <PressRow onClick={onOpen} aria-label={`Open ${name}`} miw={0} flex="1 1 0" ta="left">
-            <Named name={name} secondLine={secondLine} />
+            <Named name={name} secondLine={secondLine} nameSize={nameSize} />
           </PressRow>
         ) : (
           <Box miw={0} flex="1 1 0">
-            <Named name={name} secondLine={secondLine} />
+            <Named name={name} secondLine={secondLine} nameSize={nameSize} />
           </Box>
         )}
         <Group gap="sm" wrap="nowrap" flex="0 0 auto" maw="60%">
@@ -77,10 +83,23 @@ export function ListRow({
   );
 }
 
-function Named({ name, secondLine }: { name: string; secondLine?: string | undefined }) {
+function Named({
+  name,
+  secondLine,
+  nameSize,
+}: {
+  name: string;
+  secondLine?: string | undefined;
+  nameSize: 'item' | 'regular';
+}) {
   return (
     <Stack gap={0} miw={0}>
-      <Text kind="strong" phone="itemName" truncate="end" title={name}>
+      <Text
+        kind="strong"
+        {...(nameSize === 'item' && { phone: 'itemName' as const })}
+        truncate="end"
+        title={name}
+      >
         {name}
       </Text>
       {secondLine ? (

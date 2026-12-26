@@ -26,6 +26,7 @@ func TestAllServesBothStandIns(t *testing.T) {
 		{"Mealie's recipes", http.MethodGet, "/api/recipes", http.StatusUnauthorized},
 		{"Seerr's status", http.MethodGet, "/api/v1/auth/me", http.StatusUnauthorized},
 		{"Seerr's posters", http.MethodGet, "/imageproxy/tmdb/t/p/w500/nothing.jpg", http.StatusInternalServerError},
+		{"Home Assistant's camera picture", http.MethodGet, "/api/camera_proxy/camera.front_door", http.StatusUnauthorized},
 		{"neither's", http.MethodGet, "/elsewhere", http.StatusNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

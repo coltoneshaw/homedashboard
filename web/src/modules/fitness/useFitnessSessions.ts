@@ -28,6 +28,16 @@ export function useChangeSessionSet() {
 }
 
 /**
+Adds a set to the end of one lift in progress, a copy of its last.
+*/
+export function useAddSessionSet() {
+  return useChange(
+    'POST /fitness/sessions/{id}/lifts/{name}/sets',
+    ({ id, name }: { id: number; name: string }) => ({ path: { id, name } }),
+  );
+}
+
+/**
 Saves a lift in progress as a workout.
 */
 export function useFinishSession() {

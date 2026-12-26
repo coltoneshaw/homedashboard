@@ -103,7 +103,9 @@ func (s *Server) raiseNotice(ctx context.Context, in *raiseNoticeInput) (*notice
 		at := s.clock.Now().Add(time.Duration(in.Body.ExpiresInSeconds) * time.Second)
 		p.ExpiresAt = &at
 	}
-	n, err := kit.Raise(ctx, s.home, p)
+	// An outside system raises once per event, so each raise comes back even
+	// after a dismissal: it is something new the family has not seen.
+	n, err := kit.Raise(ctx, s.home, p, kit.ComesBack())
 	if errors.Is(err, store.ErrReferenced) {
 		return nil, kit.Fail(ctx, s.log, kit.Invalid("there is no such person"))
 	}
@@ -129,8 +131,16 @@ type clearNoticesInput struct {
 	Subject string `query:"subject" maxLength:"120"`
 }
 
+// clearNotices is the source's clear only for a service key: a signed-in
+// person who calls it dismisses what they may read, so they cannot make a
+// dismissal look like the thing was done.
 func (s *Server) clearNotices(ctx context.Context, in *clearNoticesInput) (*struct{}, error) {
-	if err := kit.ClearFor(ctx, s.home, in.Type, in.Subject, auth.From(ctx).NoticeReader()); err != nil {
+	p := auth.From(ctx)
+	take := kit.DismissFor
+	if p.Kind == auth.KindService {
+		take = kit.ClearFor
+	}
+	if err := take(ctx, s.home, in.Type, in.Subject, p.NoticeReader()); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
