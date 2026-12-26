@@ -276,7 +276,7 @@ The deployment is Docker Compose: the app and Postgres on one host, from the pub
 
 - A host with Docker and the Compose plugin (`docker compose version` prints a version).
 - `openssl`, to make the seal key.
-- A way to type `https://` addresses: a reverse proxy that ends TLS, if the app is reached by name, or the stack's own `https` profile ("https (optional)" below). On the home network alone, plain `http://` and `COOKIE_SECURE=false` work, except Talk's microphone on a phone, which needs https.
+- A way to type `https://` addresses: a reverse proxy that ends TLS, if the app is reached by name, or the stack's own https front door ("https (optional)" below). On the home network alone, plain `http://` and `COOKIE_SECURE=false` work, except Talk's microphone on a phone, which needs https.
 
 Nothing else is installed. The image is distroless and has no shell, so everything it needs to do is a subcommand of its binary.
 
@@ -393,7 +393,7 @@ Restoring is in `docs/ship.md` section 5, and it says to try it on a scratch cop
 
 ### Behind a reverse proxy
 
-The stack's own `https` profile has its own steps ("https (optional)" below). For a proxy of yours: a proxy in front makes every request come from the proxy's address. Left alone, the app counts all of them as one client: the per-address rate limits are shared and the "another network" warning shows on every screen claim. Tell the app which addresses are proxies and it reads the client's address from `X-Forwarded-For` for requests that come from them, and for no one else. A request from any other address has the header ignored.
+The stack's own https front door has its own steps ("https (optional)" below). For a proxy of yours: a proxy in front makes every request come from the proxy's address. Left alone, the app counts all of them as one client: the per-address rate limits are shared and the "another network" warning shows on every screen claim. Tell the app which addresses are proxies and it reads the client's address from `X-Forwarded-For` for requests that come from them, and for no one else. A request from any other address has the header ignored.
 
 Set `AUTH_TRUSTED_PROXIES` in `.env` to the network the proxy connects to the app from, as the app sees it. In a Compose stack that is the Docker network's range. Find it with:
 
@@ -415,31 +415,42 @@ A screen and a parent are on the same network, for the claim warning, when both 
 
 ### https (optional)
 
-A browser gives the microphone, which Talk listens with, only to an `https://` page or to `http://localhost`. A phone or tablet needs https for Talk; everything else works on plain http. The `https` profile is a front door for that: Caddy on the same host ends TLS on port 443 and passes every request to the app over its own compose network, `front`. Port 80 only redirects to https (and answers Let's Encrypt).
+A browser gives the microphone, which Talk listens with, only to an `https://` page or to `http://localhost`. A phone or tablet needs https for Talk; everything else works on plain http. `deploy/compose.https.yml` is a front door for that: Caddy on the same host ends TLS on port 443 and passes every request to the app over its own compose network, `front`. Port 80 only redirects to https (and answers Let's Encrypt).
 
-Set these in `.env`, then start with the profile:
+Get the front door's two files beside `compose.yml`, from the same release:
 
 ```bash
+curl -fsSLO https://raw.githubusercontent.com/coltoneshaw/homedashboard/vX.Y.Z/deploy/compose.https.yml
+mkdir -p https && curl -fsSL -o https/Caddyfile https://raw.githubusercontent.com/coltoneshaw/homedashboard/vX.Y.Z/deploy/https/Caddyfile
+```
+
+Including that file is the switch; there is no profile. Set these in `.env`:
+
+
+```bash
+COMPOSE_FILE=compose.yml:compose.https.yml   # turns https on for every docker compose command here
 HTTPS_SITE=dashboard.home.arpa   # the address the screens type: a name, or the host's LAN address
 HTTPS_TLS=internal               # or an email address for a public certificate
 PUBLIC_URL=https://dashboard.home.arpa
 COOKIE_SECURE=true
 APP_PORT=127.0.0.1:8080          # the app's own port stays on the host, past the front door only
-AUTH_TRUSTED_PROXIES=172.31.240.10/32   # required: the front door's own address, exactly
+AUTH_TRUSTED_PROXIES=10.247.83.10/32    # required: the front door's own address, exactly
 ```
 
 ```bash
-docker compose -f deploy/compose.yml --profile https up -d
+docker compose up -d
 ```
+
+Every command stays the same: `up`, `pull`, `logs` and `down` read `COMPOSE_FILE` from `.env`. Do not pass `-f` with https on: a `-f` on the command line replaces `COMPOSE_FILE`, and Compose then leaves the front door out. The same holds for the optional services below: with https on, name only the profile, as in `docker compose --profile hear up -d`. Without the `COMPOSE_FILE` line there is no front door, no `front` network and no pinned subnet.
 
 `PUBLIC_URL` must be exactly the https address, or the app refuses writes from it. Keep the app's own port off the network (`APP_PORT` on `127.0.0.1`, as above): a request that reaches it directly is not on https and skips the front door.
 
-**The trust line is required.** Every request now comes from Caddy. Without `AUTH_TRUSTED_PROXIES`, the app ignores `X-Forwarded-For` and every phone has Caddy's address: the sign-in and screen-claim limits count the whole house as one address, and one wrong PIN slows everyone. The value is exactly `172.31.240.10/32`, the front door's fixed address (`HTTPS_PROXY_IP`), never a subnet: any address you trust may say who the client is. That address is outside the range Docker hands out on `front` and is not its gateway, so no other container can take it. If `172.31.240.0/24` clashes with a network of yours, change `HTTPS_SUBNET`, `HTTPS_IP_RANGE`, `HTTPS_GATEWAY` and `HTTPS_PROXY_IP` together, and the trust line with them. When the header arrives from an address the app does not trust, the app says so once in its log (`X-Forwarded-For came from a peer outside AUTH_TRUSTED_PROXIES`): seeing that line with the profile on means the trust line is missing or wrong.
+**The trust line is required.** Every request now comes from Caddy. Without `AUTH_TRUSTED_PROXIES`, the app ignores `X-Forwarded-For` and every phone has Caddy's address: the sign-in and screen-claim limits count the whole house as one address, and one wrong PIN slows everyone. The value is exactly `10.247.83.10/32`, the front door's fixed address (`HTTPS_PROXY_IP`), never a subnet: any address you trust may say who the client is. That address is outside the range Docker hands out on `front` and is not its gateway, so no other container can take it. The front door's network, `front`, has a pinned subnet, `10.247.83.0/24` by default. It sits outside the ranges Docker hands out on its own (`172.17` to `172.31` and `192.168`), but no range is safe everywhere: if it clashes with your home network, a VPN or a second stack on the same host, set `HTTPS_SUBNET`, `HTTPS_IP_RANGE` and `HTTPS_PROXY_IP` together, and the trust line with them. When the header arrives from an address the app does not trust, the app says so once in its log (`X-Forwarded-For came from a peer outside AUTH_TRUSTED_PROXIES`): seeing that line with https on means the trust line is missing or wrong.
 
 **Which certificate.** `HTTPS_TLS=internal`, the default, is Caddy's own certificate authority. It works for a name only the house knows and for a bare LAN address (`HTTPS_SITE=192.168.x.y`), with nothing reaching the internet. Each phone, tablet and wall browser has to trust its root once. Copy it out of the stack:
 
 ```bash
-docker compose -f deploy/compose.yml cp https:/data/caddy/pki/authorities/local/root.crt ./home-root.crt
+docker compose cp https:/data/caddy/pki/authorities/local/root.crt ./home-root.crt
 ```
 
 Copy only `root.crt`. Its key, `root.key`, stays in the volume.

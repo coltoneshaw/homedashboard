@@ -1,4 +1,4 @@
-# The https profile's front door. Caddy ends TLS and hands every request to
+# The https front door (deploy/compose.https.yml).
 # the app over the compose network. HTTPS_SITE is the address the screens
 # type: a name or the host's LAN address. HTTPS_TLS is "internal" (Caddy's
 # own certificate authority, the default: put its root on each phone once)
