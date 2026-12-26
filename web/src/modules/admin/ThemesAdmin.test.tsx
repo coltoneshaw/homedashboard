@@ -290,6 +290,16 @@ describe('ThemesAdmin', () => {
       });
     });
 
+    it('warns when a typed color cannot be read, and not before', async () => {
+      customServer();
+      renderUi(<ThemesAdmin />, { surface: 'admin' });
+      const dialog = await openCopy();
+      expect(dialog.queryByText('Hard to read')).toBeNull();
+      await userEvent.type(dialog.getByLabelText('Picked and on, any color'), '#ffff00');
+      expect(await dialog.findByText('Hard to read')).toBeTruthy();
+      expect(dialog.getByText('The active color is too faint on the page.')).toBeTruthy();
+    });
+
     it('makes ten shades from a color picked, and leaves the others as they were', async () => {
       const sent = customServer();
       renderUi(<ThemesAdmin />, { surface: 'admin' });

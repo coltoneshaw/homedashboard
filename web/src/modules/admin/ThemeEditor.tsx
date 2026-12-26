@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { previewPath } from '@/lib/previewPath';
 import type { ThemeLook } from '@/lib/wire';
 import { useFamily } from '@/shared/board';
-import { Button, Callout, Text, Title, lookColors, shadesOf } from '@/shared/ds';
+import { Button, Callout, Text, Title, illegible, lookColors, shadesOf } from '@/shared/ds';
 import type { WallPreset } from '@/shared/ds';
 
 /**
@@ -148,6 +148,7 @@ export function ThemeEditor({ from, name, isNew, onSave, error, onClose }: Theme
   const isTyped = /^#[0-9a-f]{6}$/i.test(custom);
   const used: Draft = isTyped ? { ...draft, active: custom } : draft;
   const look = lookOf(used, from);
+  const hard = illegible(look);
   const json = JSON.stringify({ name: draft.name, look });
   const [shown, setShown] = useState(json);
   useEffect(() => {
@@ -263,6 +264,11 @@ export function ThemeEditor({ from, name, isNew, onSave, error, onClose }: Theme
               }}
             />
           </Row>
+          {hard ? (
+            <Callout kind="attention" title="Hard to read">
+              {hard}
+            </Callout>
+          ) : null}
           <div>
             <Text size="sm">Decoration</Text>
             <SegmentedControl
