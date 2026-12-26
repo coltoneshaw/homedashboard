@@ -396,3 +396,17 @@ type FitnessExercises struct {
 type FitnessSessionLiftMove struct {
 	To int `json:"to" minimum:"1" maximum:"20"`
 }
+
+// FitnessWorkoutImport is a finished workout from outside the app. A run needs
+// hundredthMiles and an other session needs a title; distance is kept only for
+// a run, and a lift's time is not kept.
+type FitnessWorkoutImport struct {
+	PersonID       int64         `json:"personId" minimum:"1"`
+	Kind           string        `json:"kind" enum:"run,lift,other" tstype:"'run' | 'lift' | 'other'"`
+	Start          time.Time     `json:"start" doc:"When it began. Its day in the household's zone is the day it is filed under."`
+	Seconds        int           `json:"seconds" minimum:"1" maximum:"172800"`
+	HundredthMiles int           `json:"hundredthMiles,omitempty" minimum:"0" maximum:"10000"`
+	Title          string        `json:"title,omitempty" maxLength:"60"`
+	SourceID       string        `json:"sourceId" minLength:"1" maxLength:"100" doc:"The workout's id where it came from. The same id again answers the workout already filed."`
+	Lifts          []FitnessLift `json:"lifts,omitempty" maxItems:"20" doc:"The exercises of a lift, if known."`
+}

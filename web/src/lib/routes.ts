@@ -71,6 +71,7 @@ import type {
   FitnessWeek,
   FitnessWorkoutDetail,
   FitnessWorkoutEdit,
+  FitnessWorkoutImport,
   FitnessWorkoutInput,
   FitnessWorkouts,
   Friday,
@@ -280,6 +281,7 @@ export interface Routes {
   'GET /fitness/week': { query?: { day?: string }; response: FitnessWeek };
   'GET /fitness/workouts': { query?: { from?: string; personId?: number; to?: string }; response: FitnessWorkouts };
   'POST /fitness/workouts': { body: FitnessWorkoutInput; response: FitnessWorkoutDetail };
+  'POST /fitness/workouts/import': { body: FitnessWorkoutImport; response: FitnessWorkoutDetail };
   'DELETE /fitness/workouts/{id}': { path: { id: number }; response: void };
   'GET /fitness/workouts/{id}': { path: { id: number }; response: FitnessWorkoutDetail };
   'PUT /fitness/workouts/{id}': { path: { id: number }; body: FitnessWorkoutEdit; response: FitnessWorkoutDetail };
@@ -520,6 +522,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /fitness/sessions/{id}/sets/{n}': ['fitness'],
   'PATCH /fitness/sessions/{id}/sets/{n}': ['fitness'],
   'POST /fitness/workouts': ['fitness'],
+  'POST /fitness/workouts/import': ['fitness'],
   'DELETE /fitness/workouts/{id}': ['fitness'],
   'PUT /fitness/workouts/{id}': ['fitness'],
   'POST /goal-containers': ['goals', 'todos', 'people'],
