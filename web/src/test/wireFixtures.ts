@@ -2264,6 +2264,7 @@ function film(overrides: Partial<Film> = {}): Film {
     posterVersion: 'a1b2c3',
     state: 'home',
     canAnswer: false,
+    canRetry: false,
     isFriday: false,
     ...overrides,
   };

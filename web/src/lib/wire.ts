@@ -4608,6 +4608,12 @@ export interface Film {
    */
   canAnswer: boolean;
   /**
+   * CanRetry is true when Seerr could not get the film and this reader is a
+   * parent who may ask it again. False for everyone else and every other
+   * film.
+   */
+  canRetry: boolean;
+  /**
    * IsFriday says the film is this Friday's pick. False until the Friday
    * pick exists.
    */

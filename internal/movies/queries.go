@@ -35,6 +35,9 @@ type Film struct {
 	// CanAnswer is set by stated: the film waits and this reader may be offered
 	// yes and not this one.
 	CanAnswer bool
+	// CanRetry is set by stated: Seerr could not get the film and this reader
+	// is a parent, the only reader told so, who may ask Seerr again.
+	CanRetry bool
 	// AskedBy is the person who asked at the wall, 0 for a film asked for
 	// elsewhere or by a bare wall.
 	AskedBy int64
