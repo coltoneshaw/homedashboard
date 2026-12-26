@@ -39,6 +39,11 @@
   display: none;
 }
 
+/* The now line starts at the lanes, so it never runs through an hour label; the time bubble stays by the hours. */
+.person :global(.mantine-DayView-currentTimeIndicatorLine) {
+  inset-inline-start: 0;
+}
+
 .person[data-first] .who {
   padding-left: calc(var(--mantine-spacing-xl) * 1.25);
 }
