@@ -60,7 +60,7 @@ describe('MoviesPage', () => {
         waiting: [
           queued('Spirited Away', { id: 301, state: 'waiting', askedByName: 'Fi', age: 'sevenUp' }),
         ],
-        coming: [queued('Paddington', { id: 302, state: 'coming', askedByName: 'Wren' })],
+        coming: [queued('Paddington', { id: 302, state: 'coming', askedByName: 'wren' })],
       }),
     });
     expect(screen.getByRole('heading', { name: 'Movies' })).toBeVisible();
