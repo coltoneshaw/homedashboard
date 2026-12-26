@@ -202,7 +202,7 @@ fades in above them so the picture shows clear at the top.
 
 .shaded {
   max-height: 100%;
-  padding: calc(var(--mantine-spacing-lg) + 2.5rem) var(--mantine-spacing-lg)
+  padding: calc(var(--mantine-spacing-lg) + var(--mantine-spacing-xl)) var(--mantine-spacing-lg)
     var(--mantine-spacing-lg);
-  background: linear-gradient(to bottom, transparent, var(--wall-shade) 2.5rem);
+  background: linear-gradient(to bottom, transparent, var(--wall-shade) var(--mantine-spacing-xl));
 }
