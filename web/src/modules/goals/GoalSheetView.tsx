@@ -10,6 +10,7 @@ import { useGoalEntries } from './api/useGoalEntries';
 import { useGoalSeries } from './api/useGoalSeries';
 import { useGoalTypes } from './api/useGoalTypes';
 import { useTickGoalStep } from './api/useTickGoalStep';
+import { useVoidEntry } from './api/useVoidEntry';
 import { EndGoalDialog } from './forms/EndGoalDialog';
 import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
@@ -91,6 +92,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const shown = series.data;
   const reopen = useChangeGoal();
   const tickStep = useTickGoalStep();
+  const voidEntry = useVoidEntry();
   const isShowingParentButtons = useShouldShowParentButtons();
   const [open, setOpen] = useState<'edit' | 'end' | undefined>(undefined);
   const stop = () => {
@@ -123,6 +125,10 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                         },
                         isGateTickable: shouldShowGoalEdits(goal.can, isShowingParentButtons),
                       })}
+                    onUndo={(entryId: string) => {
+                      if (voidEntry.isPending) return;
+                      voidEntry.mutate(Number(entryId));
+                    }}
                     {...(shouldShowGoalEdits(goal.can, isShowingParentButtons) && {
                       ...(goal.state !== 'closed' && {
                         onEdit: () => {
@@ -182,6 +188,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                           when: shortDay(entry.on),
                           text: entryText(entry, goal),
                           ...(takenBack !== undefined && { takenBack }),
+                          isUndoable: entry.canVoid,
                         };
                       }),
                     }}
@@ -193,6 +200,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
         </QueryState>
       )}
       <FailCallout error={reopen.error} />
+      <FailCallout error={voidEntry.error} />
       {shown ? (
         <>
           <GoalFormDialog

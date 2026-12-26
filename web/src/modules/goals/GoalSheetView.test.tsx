@@ -222,6 +222,31 @@ describe('GoalSheetView', () => {
     expect(await screen.findByText(said)).toBeVisible();
   });
 
+  it('takes back a logged entry from the reopened sheet, and says why when it is refused', async () => {
+    const user = userEvent.setup();
+    const voided: number[] = [];
+    stubApi({
+      ...goalsStubs(),
+      'GET /goals/{id}/entries': () =>
+        goalEntryList({
+          entries: [
+            goalEntry({ id: 41, note: '', valueMilli: 1000, canVoid: true }),
+            goalEntry({ id: 42, note: '', valueMilli: 2000, isVoided: true, canVoid: false }),
+            goalEntry({ id: 43, note: '', valueMilli: 3000, origin: 'source', canVoid: false }),
+          ],
+        }),
+      'DELETE /goal-entries/{id}': ({ path }) => {
+        voided.push(Number(path['id']));
+        return refuse(403, 'Only a parent can take that back.');
+      },
+    });
+    renderUi(sheet('1'));
+    expect(await screen.findAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Only a parent can take that back.')).toBeVisible();
+    expect(voided).toEqual([41]);
+  });
+
   it.each([
     {
       name: 'a person took it back',
