@@ -41,6 +41,8 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   item, or in a `FitList`, which marks each row itself, so the row does not.
   A row's `lead` is drawn before the name (a face, a mark, a time) and its
   `secondLine` is quiet words under the name, one line, cut with a title.
+  `nameWraps` lets a name that is a sentence (a log entry) wrap instead
+  of being cut.
   A `RowList` given a `total` ends with a `MoreLine` ("+N more") for the
   rows it was not given, as a `StepList` does for steps past its `limit`.
   On a phone the name takes the larger item-name size; `nameSize="regular"`
