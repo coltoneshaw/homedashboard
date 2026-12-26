@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { IconButton } from '../base/IconButton';
 import { pick } from '../internal/pick';
+import { afterFonts } from './afterFonts';
 import { foldFor, px } from './headerFold';
 import classes from './HeaderRow.module.css';
 
@@ -114,8 +115,11 @@ export function HeaderRow({
   const isFolded = fold !== 'none';
   const isActing = fold === 'none' || fold === 'tools';
 
-  // Measured on size and on what is in the row changing, not on every render:
-  // a wall's clock ticks.
+  // Measured on size, on what is in the row changing and once the fonts are in,
+  // not on every render. A clipped lead keeps its box when its words change or
+  // its font swaps in, so neither moves a size: the text changes are watched
+  // (React writes a sole text child in place) and the fonts are waited for.
+  // The clock's minute is one read, and the same answer changes nothing.
   useLayoutEffect(() => {
     const line = row.current;
     if (!line) return undefined;
@@ -178,8 +182,10 @@ export function HeaderRow({
       watch();
       read();
     });
-    changes.observe(line, { childList: true, subtree: true });
+    changes.observe(line, { childList: true, subtree: true, characterData: true });
+    const stopFonts = afterFonts(read);
     return () => {
+      stopFonts();
       sizes.disconnect();
       changes.disconnect();
     };
