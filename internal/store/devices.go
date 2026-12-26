@@ -22,6 +22,11 @@ type Device struct {
 	// locked. A locked screen takes no change without a parent.
 	LockedAt  *time.Time
 	CreatedAt time.Time
+	// NoticesEndedFor is the person whose notices on this device the change
+	// just made ended, 0 for nobody. Only a change that ends them sets it
+	// (DeviceUpdate, DeviceSetTokenHash, DeviceEnrollRedeem,
+	// DeviceClaimFinish, DeviceRevoke); it is not a column.
+	NoticesEndedFor int64
 }
 
 // DeviceParams is what creating or updating a device takes.
@@ -113,18 +118,30 @@ func (db *DB) DevicesLiveTx(ctx context.Context, tx Tx) (int, error) {
 		`SELECT count(*) FROM devices WHERE revoked_at IS NULL`)
 }
 
-// DeviceUpdate replaces a live device's details, leaving its token alone.
+// DeviceUpdate replaces a live device's details, leaving its token alone. One
+// that becomes a wall is nobody's phone any more, so notices on it end.
 func (db *DB) DeviceUpdate(ctx context.Context, id int64, p DeviceParams) (Device, error) {
-	return QueryOne(ctx, db, fmt.Sprintf("update device %d", id), scanDevice, `
-		UPDATE devices
-		SET name = $2, kind = $3, idle_seconds = $4, layout_mode = $5, color_scheme = $6
-		WHERE id = $1 AND revoked_at IS NULL
-		RETURNING `+deviceColumns,
-		id, p.Name, p.Kind, p.IdleSeconds, p.LayoutMode, p.ColorScheme)
+	var d Device
+	err := db.InTx(ctx, func(tx Tx) error {
+		var err error
+		d, err = QueryOne(ctx, tx, fmt.Sprintf("update device %d", id), scanDevice, `
+			UPDATE devices
+			SET name = $2, kind = $3, idle_seconds = $4, layout_mode = $5, color_scheme = $6
+			WHERE id = $1 AND revoked_at IS NULL
+			RETURNING `+deviceColumns,
+			id, p.Name, p.Kind, p.IdleSeconds, p.LayoutMode, p.ColorScheme)
+		if err != nil || d.Kind != "wall" {
+			return err
+		}
+		d.NoticesEndedFor, err = db.pushForgetDeviceTx(ctx, tx, id)
+		return err
+	})
+	return d, err
 }
 
 // DeviceSetTokenHash gives a live device a new token and ends any PIN session
-// on it: whoever holds the old token is signed out of everything.
+// on it and notices on it: whoever holds the old token is signed out of
+// everything, and the browser that takes the new one may be someone else's.
 func (db *DB) DeviceSetTokenHash(ctx context.Context, id int64, tokenHash string) (Device, error) {
 	var d Device
 	err := db.InTx(ctx, func(tx Tx) error {
@@ -134,6 +151,9 @@ func (db *DB) DeviceSetTokenHash(ctx context.Context, id int64, tokenHash string
 			WHERE id = $1 AND revoked_at IS NULL
 			RETURNING `+deviceColumns, id, tokenHash)
 		if err != nil {
+			return err
+		}
+		if d.NoticesEndedFor, err = db.pushForgetDeviceTx(ctx, tx, id); err != nil {
 			return err
 		}
 		return db.PinSessionEndForDeviceTx(ctx, tx, id)
@@ -183,17 +203,24 @@ func (db *DB) DeviceSignInStateTx(ctx context.Context, tx Tx, id int64, now, idl
 	return st.locked, st.signedIn, err
 }
 
-// DeviceRevoke retires a device and ends any PIN session on it. Its name is
-// free for a new device at once.
-func (db *DB) DeviceRevoke(ctx context.Context, id int64) error {
-	return db.InTx(ctx, func(tx Tx) error {
-		err := ExecOne(ctx, tx, fmt.Sprintf("revoke device %d", id),
-			`UPDATE devices SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, id, db.Now())
+// DeviceRevoke retires a device, ends any PIN session on it and stops notices
+// on it. Its name is free for a new device at once.
+func (db *DB) DeviceRevoke(ctx context.Context, id int64) (Device, error) {
+	var d Device
+	err := db.InTx(ctx, func(tx Tx) error {
+		var err error
+		d, err = QueryOne(ctx, tx, fmt.Sprintf("revoke device %d", id), scanDevice, `
+			UPDATE devices SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL
+			RETURNING `+deviceColumns, id, db.Now())
 		if err != nil {
+			return err
+		}
+		if d.NoticesEndedFor, err = db.pushForgetDeviceTx(ctx, tx, id); err != nil {
 			return err
 		}
 		return db.PinSessionEndForDeviceTx(ctx, tx, id)
 	})
+	return d, err
 }
 
 // DeviceSetLocked locks a screen or unlocks it, and returns it as it now is.
@@ -246,7 +273,7 @@ func (db *DB) DeviceEnrollCodeAdd(ctx context.Context, deviceID int64, codeHash 
 }
 
 // DeviceEnrollRedeem uses up an enroll code and gives its device a new token,
-// ending any PIN session on it, all in one transaction. With carryLock the
+// ending any PIN session on it and notices on it, all in one transaction. With carryLock the
 // device ends up locked, keeping when it was first locked: a locked screen
 // that redeems a link for another device does not shed its lock. ErrNotFound when the
 // code is unknown, used, expired or its device is revoked: the caller cannot
@@ -274,6 +301,9 @@ func (db *DB) DeviceEnrollRedeem(ctx context.Context, codeHash, newTokenHash str
 			WHERE id = $1 AND revoked_at IS NULL
 			RETURNING `+deviceColumns, id, newTokenHash, carryLock, now)
 		if err != nil {
+			return err
+		}
+		if d.NoticesEndedFor, err = db.pushForgetDeviceTx(ctx, tx, id); err != nil {
 			return err
 		}
 		return db.PinSessionEndForDeviceTx(ctx, tx, id)

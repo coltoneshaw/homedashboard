@@ -277,6 +277,12 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 			}
 			continue
 		}
+		if i.Key == "webpush" {
+			if i.State != "needs_setup" || i.Module != "admin" || i.CanSync || len(i.MissingEnv) != 1 {
+				t.Errorf("webpush is built: %+v", i)
+			}
+			continue
+		}
 		if i.Key == "news_headlines" || i.Key == "stock_prices" {
 			if i.State != "ready" || i.Module != "basics" {
 				t.Errorf("%s is built: %+v", i.Key, i)
@@ -291,7 +297,7 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 			t.Errorf("%s: state %q, module %q, detail %q", i.Key, i.State, i.Module, i.Detail)
 		}
 	}
-	want := []string{"google_calendar", "mealie", "home_assistant", "seerr", "strava", "ynab", "news_headlines", "stock_prices", "immich", "gmail", "actual", "plex", "voice", "authentik"}
+	want := []string{"google_calendar", "mealie", "home_assistant", "seerr", "strava", "ynab", "news_headlines", "stock_prices", "immich", "webpush", "gmail", "actual", "plex", "voice", "authentik"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("keys %v", keys)
 	}

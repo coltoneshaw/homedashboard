@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/push"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -24,9 +25,9 @@ func (s *Server) registerDevices(api huma.API) {
 	huma.Register(api, kit.Op("create-device", http.MethodPost, "/devices", "Add a screen", "Devices", auth.CapParent,
 		kit.Status(http.StatusCreated), kit.Describe("The enroll link is shown once. It works once, for an hour."), kit.Tells("device.created", "devices")), s.createDevice)
 	huma.Register(api, kit.Op("update-device", http.MethodPut, "/devices/{id}", "Change a screen", "Devices",
-		auth.CapParent, kit.Tells("device.updated", "devices", "session")), s.updateDevice)
+		auth.CapParent, kit.Tells("device.updated", "devices", "session", push.Topic)), s.updateDevice)
 	huma.Register(api, kit.Op("rotate-device-token", http.MethodPost, "/devices/{id}/rotate", "Give a screen a new token",
-		"Devices", auth.CapParent, kit.Describe("The old token stops working at once. The new one is shown once."), kit.Tells("device.updated", "devices")),
+		"Devices", auth.CapParent, kit.Describe("The old token stops working at once. The new one is shown once."), kit.Tells("device.updated", "devices", push.Topic)),
 		s.rotateDeviceToken)
 	huma.Register(api, kit.Op("unlock-device-pin", http.MethodPost, "/devices/{id}/pin-unlock",
 		"Let a screen take PINs again", "Devices", auth.CapParent,
@@ -35,7 +36,7 @@ func (s *Server) registerDevices(api huma.API) {
 			"404 for a screen that is not there."),
 		kit.Tells("device.updated", "devices")), s.unlockDevicePIN)
 	huma.Register(api, kit.Op("revoke-device", http.MethodDelete, "/devices/{id}", "Remove a screen", "Devices",
-		auth.CapParent, kit.Tells("device.revoked", "devices", "session")), s.revokeDevice)
+		auth.CapParent, kit.Tells("device.revoked", "devices", "session", push.Topic)), s.revokeDevice)
 
 	huma.Register(api, kit.Op("list-api-tokens", http.MethodGet, "/tokens", "The service tokens", "Devices",
 		auth.CapParent), s.listAPITokens)
@@ -76,8 +77,8 @@ func (s *Server) listDevices(ctx context.Context, _ *struct{}) (*devicesOutput, 
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	out := &devicesOutput{Body: wire.DeviceList{Devices: make([]wire.Device, 0, len(devices))}}
-	for _, d := range devices {
-		out.Body.Devices = append(out.Body.Devices, withPinLock(toWireDevice(d), locks))
+	for i := range devices {
+		out.Body.Devices = append(out.Body.Devices, withPinLock(toWireDevice(devices[i]), locks))
 	}
 	return out, nil
 }
@@ -228,6 +229,7 @@ func (s *Server) updateDevice(ctx context.Context, in *updateDeviceInput) (*devi
 	if err = deviceNameTaken(err); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	push.Ended(ctx, &device)
 	// "session" too: the device's own idle time, layout and scheme ride in it.
 
 	w, err := s.wireDevice(ctx, device)
@@ -242,13 +244,16 @@ func (s *Server) rotateDeviceToken(ctx context.Context, in *kit.IDPath) (*device
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	push.Ended(ctx, &device)
 	return s.deviceCreated(ctx, device, code)
 }
 
 func (s *Server) revokeDevice(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
-	if err := s.db.DeviceRevoke(ctx, in.ID); err != nil {
+	device, err := s.db.DeviceRevoke(ctx, in.ID)
+	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	push.Ended(ctx, &device)
 	if err := kit.Clear(ctx, s.home, pinDayFullNotice, strconv.FormatInt(in.ID, 10)); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}

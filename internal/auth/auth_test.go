@@ -679,7 +679,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	}
 
 	// Revoking the device is the end of it.
-	if err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
+	if _, err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.resolve(t, auth.Request{DeviceToken: newDeviceToken}).Principal; got.Kind != auth.KindNone {

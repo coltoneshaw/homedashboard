@@ -43,6 +43,8 @@ export const qk = {
   idle: keysFor('idle'),
   modules: keysFor('modules'),
   notices: keysFor('notices'),
+  // Which phones get notices (GET /push).
+  push: keysFor('push'),
   visibility: keysFor('visibility'),
   stars: keysFor('stars'),
   todos: keysFor('todos'),
