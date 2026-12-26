@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubResizeObservers } from '@/test/resizeObservers';
 import { renderUi } from '@/test/renderUi';
 import { PersonCard } from '../people/PersonCard';
 
@@ -109,18 +110,7 @@ describe('a person card whose rows grow after it settled', () => {
   it('measures again and leaves out the rows that no longer fit', () => {
     // The list keeps its size; a font arrives and every row is twice as tall.
     let row = 40;
-    const callbacks: (() => void)[] = [];
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe = vi.fn();
-        unobserve = vi.fn();
-        disconnect = vi.fn();
-        constructor(callback: () => void) {
-          callbacks.push(callback);
-        }
-      },
-    );
+    const observers = stubResizeObservers();
     let size = 0;
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size);
     layout(170, () => row);
@@ -129,7 +119,7 @@ describe('a person card whose rows grow after it settled', () => {
     row = 80;
     size = 1;
     act(() => {
-      for (const callback of callbacks) callback();
+      observers.sized();
     });
     expectRows(['Bins'], '+3 more');
   });

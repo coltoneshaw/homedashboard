@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { afterFonts } from './afterFonts';
+import { watchSizes } from './watchSizes';
 
 interface Fit {
   signature: string;
@@ -71,7 +71,9 @@ export function useFitting<Element extends HTMLElement>(
     // grow when its tile does (the rows of a fitted board settle after the
     // first fit), and a tile that grows has room for more.
     const tile = box.closest<HTMLElement>('[data-tile]');
-    const observer = new ResizeObserver(() => {
+    // Fitted again before the browser paints (watchSizes): a tile that grew is
+    // never drawn, or measured, with the rows and line its old size had room for.
+    const unwatch = watchSizes(tile && tile !== watched ? [watched, tile] : [watched], () => {
       const now = `${watched.clientWidth}x${watched.clientHeight} ${String(tile?.clientHeight ?? 0)}`;
       if (now === size.current) return;
       size.current = now;
@@ -79,21 +81,15 @@ export function useFitting<Element extends HTMLElement>(
       // add it to rows the tile was just given. The pass writes it again.
       delete box.dataset['need'];
       delete box.dataset['first'];
-      // Fitted again before the browser paints: a tile that grew is never
-      // drawn, or measured, with the rows and line its old size had room for.
-      flushSync(() => {
-        setFit({ signature, level: 0, shown: null });
-      });
+      setFit({ signature, level: 0, shown: null });
     });
-    observer.observe(watched);
-    if (tile && tile !== watched) observer.observe(tile);
     const stop = afterFonts(() => {
       delete box.dataset['need'];
       delete box.dataset['first'];
       setFit({ signature, level: 0, shown: null });
     });
     return () => {
-      observer.disconnect();
+      unwatch();
       stop();
     };
   }, [isBoxed, signature]);
@@ -184,16 +180,10 @@ export function useFitting<Element extends HTMLElement>(
     const rows = [...box.children].filter((element) => element instanceof HTMLElement);
     const heights = () => rows.map((element) => element.offsetHeight).join(',');
     const settled = heights();
-    const observer = new ResizeObserver(() => {
+    return watchSizes(rows, () => {
       if (heights() === settled) return;
-      flushSync(() => {
-        setFit({ signature, level: 0, shown: null });
-      });
+      setFit({ signature, level: 0, shown: null });
     });
-    for (const row of rows) observer.observe(row);
-    return () => {
-      observer.disconnect();
-    };
   }, [level, shown, isChecked, signature]);
   return { ref: reference, level, shown, isChecked: isChecked === true };
 }
