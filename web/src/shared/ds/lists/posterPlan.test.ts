@@ -21,11 +21,18 @@ describe('posters fill their room', () => {
       want: { rows: 2, columns: 4, posterHeight: 190, shown: 8, hasMore: false },
     },
     {
-      name: 'posters with cells to spare spread over both rows',
+      name: 'posters with cells to spare fill the first row before the next',
       width: 600,
       height: 500,
       count: 6,
-      want: { rows: 2, columns: 3, posterHeight: 190, shown: 6, hasMore: false },
+      want: { rows: 2, columns: 4, posterHeight: 190, shown: 6, hasMore: false },
+    },
+    {
+      name: 'one more poster than a row holds steps the pictures down to keep one row',
+      width: 600,
+      height: 300,
+      count: 4,
+      want: { rows: 1, columns: 4, posterHeight: 225, shown: 4, hasMore: false },
     },
     {
       name: 'a few posters take one row at the biggest size',

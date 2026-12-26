@@ -295,7 +295,7 @@ function PosterList<Item>({
         role="list"
         aria-label={label}
         className={pick(classes, 'posters')}
-        mod={{ beside: isBeside, planned: plan !== undefined }}
+        mod={{ beside: isBeside, planned: plan !== undefined, spread: plan?.isSpread ?? false }}
         style={{
           '--fit-poster-h': `${String(plan?.posterHeight ?? 0)}px`,
           '--fit-poster-w': `${String(((plan?.posterHeight ?? 0) * 2) / 3)}px`,

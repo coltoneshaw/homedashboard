@@ -91,7 +91,20 @@ picture's height (PosterList). The list takes all the room the tile has left.
 /* Words under the pictures: the columns are a picture wide and spread, so the rows reach both edges. */
 .posters[data-planned]:not([data-beside]) {
   grid-template-columns: repeat(var(--fit-poster-columns), var(--fit-poster-w));
+  justify-content: start;
+}
+
+.posters[data-planned][data-spread]:not([data-beside]) {
   justify-content: space-between;
+}
+
+/* Words beside the pictures: a cell is as wide as its picture and words need, so a few films sit together instead of spreading apart. */
+.posters[data-planned][data-beside] {
+  grid-template-columns: repeat(
+    var(--fit-poster-columns),
+    minmax(0, calc(var(--fit-poster-h) * 2.6))
+  );
+  justify-content: start;
 }
 
 /* "+N more" as the last cell, in its middle. */

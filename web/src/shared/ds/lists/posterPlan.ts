@@ -23,6 +23,11 @@ export interface PosterPlan {
   beside its picture (FitCard) instead of under it.
   */
   isBeside: boolean;
+  /**
+  Whether the columns spread to both edges. Few posters in a wide room keep
+  their gap instead, so no gap is wider than about one poster.
+  */
+  isSpread: boolean;
 }
 
 /**
@@ -62,6 +67,7 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
       shown: count,
       hasMore: false,
       isBeside: false,
+      isSpread: false,
     };
   }
   // Too short for one caption and the least picture: no poster would be whole,
@@ -75,6 +81,7 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
       shown: 0,
       hasMore: count > 0,
       isBeside: false,
+      isSpread: false,
     };
   }
   const most = Math.max(1, Math.floor((height + gap) / (caption + least + gap)));
@@ -88,19 +95,34 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
     // it keeps two, steps the pictures down to fit them, and so shows two
     // posters or a poster and "+N more".
     const isAlone = across < 2 && count > 1;
-    const columns = isAlone ? 2 : Math.max(1, across);
-    const posterHeight = isAlone ? Math.min(tallest, ((width + gap) / 2 - gap) * 1.5) : tallest;
+    let columns = isAlone ? 2 : Math.max(1, across);
+    let posterHeight = isAlone ? Math.min(tallest, ((width + gap) / 2 - gap) * 1.5) : tallest;
+    // Every poster in the rows, by stepping the pictures down a little to fit them: a row is filled
+    // before the next starts, and the pictures stay as tall as they can.
+    const fitColumns = Math.ceil(count / rows);
+    if (!isAlone && count > 1 && rows * columns < count && fitColumns > columns) {
+      const fitHeight = Math.min(tallest, ((width + gap) / fitColumns - gap) * 1.5);
+      if (fitHeight >= least && fitHeight >= tallest * 0.75) {
+        columns = fitColumns;
+        posterHeight = fitHeight;
+      }
+    }
     const cells = rows * columns;
     const hasMore = count > cells && cells > 1;
     const shown = hasMore ? cells - 1 : Math.min(count, cells);
-    if (best && shown <= best.shown) continue;
-    // With cells to spare, the posters spread over every row evenly, not
-    // packed into the first: a two-row tile shows two rows.
-    const spread = hasMore ? columns : Math.max(1, Math.ceil(shown / rows));
+    if (
+      best &&
+      (shown < best.shown || (shown === best.shown && posterHeight <= best.posterHeight + 1))
+    )
+      continue;
+    // Rows are filled first; the last may be short.
+    const spread = hasMore ? columns : Math.min(columns, shown);
     // A cell twice a picture wide or more lays the words beside the picture.
     const cell = (width - (spread - 1) * gap) / spread;
     const isBeside = posterHeight > 0 && cell >= (posterHeight * 4) / 3;
-    best = { rows, columns: spread, posterHeight, rowHeight, shown, hasMore, isBeside };
+    const wide = posterHeight * (2 / 3);
+    const isSpread = hasMore || spread < 2 || (width - spread * wide) / (spread - 1) <= wide;
+    best = { rows, columns: spread, posterHeight, rowHeight, shown, hasMore, isBeside, isSpread };
   }
   return (
     best ?? {
@@ -111,6 +133,7 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
       shown: 0,
       hasMore: false,
       isBeside: false,
+      isSpread: false,
     }
   );
 }
