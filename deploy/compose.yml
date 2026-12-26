@@ -85,9 +85,10 @@ services:
       # (APP_PORT=127.0.0.1:8080) so no screen can reach the app around the
       # front door.
       - "${APP_PORT:-8080}:8080"
-    # No networks key: the app is on default with the database and the
-    # optional services. compose.hear.yml, compose.read.yml and
-    # compose.https.yml each add the one network that file brings.
+    # Default, named, so an overlay adds to it: compose.hear.yml,
+    # compose.read.yml and compose.https.yml each add the one network that
+    # file brings, and the app keeps the database.
+    networks: [default]
     read_only: true
     security_opt:
       - no-new-privileges:true

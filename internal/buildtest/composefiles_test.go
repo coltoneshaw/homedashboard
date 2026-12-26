@@ -3,6 +3,8 @@ package buildtest
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -17,7 +19,7 @@ func TestHearAndReadAreTheirOwnFiles(t *testing.T) {
 		want   []string
 		banned []string
 	}{
-		{"deploy/compose.yml", nil, []string{"networks:", "hear:", "read:", `profiles: ["hear"]`, `profiles: ["read"]`}},
+		{"deploy/compose.yml", []string{"networks: [default]"}, []string{"\nnetworks:", "hear:", "read:", `profiles: ["hear"]`, `profiles: ["read"]`}},
 		{"deploy/compose.hear.yml", []string{"\n  hear:\n", "internal: true", "networks: [hear]"}, []string{"profiles"}},
 		{"deploy/compose.read.yml", []string{"\n  read:\n", "internal: true", "networks: [read]"}, []string{"profiles"}},
 	}
@@ -64,6 +66,63 @@ func TestHearAndReadDocsNameTheirFiles(t *testing.T) {
 				if strings.Contains(string(raw), b) {
 					t.Errorf("%s still says %q", r.file, b)
 				}
+			}
+		})
+	}
+}
+
+// appNetworks is the app's `networks: [...]` list in one compose file, read
+// from its `app:` service up to the next service; nil when it has none.
+func appNetworks(t *testing.T, rel string) []string {
+	t.Helper()
+	inApp := false
+	for line := range strings.SplitSeq(composeBody(t, rel), "\n") {
+		switch {
+		case line == "  app:":
+			inApp = true
+		case inApp && serviceLine.MatchString(line):
+			return nil
+		case inApp && strings.HasPrefix(line, "    networks: ["):
+			var out []string
+			for n := range strings.SplitSeq(strings.TrimSuffix(strings.TrimPrefix(line, "    networks: ["), "]"), ",") {
+				out = append(out, strings.TrimSpace(n))
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+// serviceLine is a line that starts a service or a top-level key.
+var serviceLine = regexp.MustCompile(`^(  )?[a-z][a-z0-9_-]*:\s*$`)
+
+// TestAppKeepsDefaultUnderEveryOverlay holds the merged list: Compose adds an
+// overlay's networks to the app's, so with compose.yml naming default the app
+// keeps its database under every overlay. CI proves the same on a real
+// Compose (compose-https-proof.sh).
+func TestAppKeepsDefaultUnderEveryOverlay(t *testing.T) {
+	t.Parallel()
+	rows := []struct {
+		overlays []string
+		want     []string
+	}{
+		{nil, []string{"default"}},
+		{[]string{"compose.hear.yml"}, []string{"default", "hear"}},
+		{[]string{"compose.read.yml"}, []string{"default", "read"}},
+		{[]string{"compose.https.yml"}, []string{"default", "front"}},
+		{[]string{"compose.hear.yml", "compose.read.yml", "compose.https.yml"}, []string{"default", "front", "hear", "read"}},
+	}
+	for _, r := range rows {
+		t.Run(strings.Join(append([]string{"compose.yml"}, r.overlays...), ":"), func(t *testing.T) {
+			t.Parallel()
+			got := appNetworks(t, "deploy/compose.yml")
+			for _, o := range r.overlays {
+				got = append(got, appNetworks(t, "deploy/"+o)...)
+			}
+			slices.Sort(got)
+			got = slices.Compact(got)
+			if !slices.Equal(got, r.want) {
+				t.Errorf("app is on %v, want %v", got, r.want)
 			}
 		})
 	}
