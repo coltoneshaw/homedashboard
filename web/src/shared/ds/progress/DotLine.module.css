@@ -6,6 +6,7 @@
   gap: calc(var(--mantine-spacing-xs) / 2);
   min-width: 0;
   min-height: 0;
+  container: dotline / inline-size;
 }
 
 .plot {
@@ -101,4 +102,11 @@
 
 .day[data-start] {
   transform: none;
+}
+
+/* Too narrow for three words beside close dots: only the next one stays. */
+@container dotline (width < 14em) {
+  .value:not([data-end]) {
+    display: none;
+  }
 }
