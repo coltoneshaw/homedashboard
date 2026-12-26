@@ -1565,6 +1565,35 @@ export interface FitnessHistorySession {
   day: string;
   sets: FitnessSet[];
 }
+/**
+ * FitnessSessionLiftInput adds an exercise to the end of a live session: so
+ * many sets of the same reps or seconds and weight, none done.
+ */
+export interface FitnessSessionLiftInput {
+  name: string;
+  sets: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenths: number /* int */;
+}
+/**
+ * FitnessExercise is an exercise a person knows, filled as a session would
+ * start it: the planned sets and reps, at the next weight.
+ */
+export interface FitnessExercise {
+  name: string;
+  sets: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenths: number /* int */;
+}
+/**
+ * FitnessExercises is every exercise a person's regulars plan or they have
+ * lifted, planned ones first.
+ */
+export interface FitnessExercises {
+  exercises: FitnessExercise[];
+}
 
 //////////
 // source: goals.go

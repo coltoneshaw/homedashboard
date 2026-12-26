@@ -2415,6 +2415,55 @@
         ],
         "type": "object"
       },
+      "FitnessExercise": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "reps": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "seconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sets": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tenths": {
+            "description": "The next weight, in tenths of the household's unit.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "sets",
+          "tenths"
+        ],
+        "type": "object"
+      },
+      "FitnessExercises": {
+        "additionalProperties": false,
+        "properties": {
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessExercise"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "exercises"
+        ],
+        "type": "object"
+      },
       "FitnessHistory": {
         "additionalProperties": false,
         "properties": {
@@ -3204,6 +3253,49 @@
         "required": [
           "name",
           "sets"
+        ],
+        "type": "object"
+      },
+      "FitnessSessionLiftInput": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reps": {
+            "description": "Reps a set. Left out for a timed move.",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "Seconds a set, in place of reps.",
+            "format": "int64",
+            "maximum": 3600,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sets": {
+            "format": "int64",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "tenths": {
+            "description": "The weight in tenths of the household's unit; 0 for body weight.",
+            "format": "int64",
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "sets",
+          "tenths"
         ],
         "type": "object"
       },
@@ -15419,6 +15511,65 @@
         "x-module": "fitness"
       }
     },
+    "/fitness/exercises": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery exercise `personId`'s regular workouts plan, then every other one they have lifted, each with its sets and reps and today's next weight. 404 for a person the reader may not see.",
+        "operationId": "list-fitness-exercises",
+        "parameters": [
+          {
+            "description": "Whose exercises.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "description": "Whose exercises.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessExercises"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A person's exercises, filled to add",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      }
+    },
     "/fitness/history": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe last ten workouts of one person that have the exercise, newest first, each with its sets in order: reps or seconds, weight and whether it was a warmup. The exercise matches whatever the case. 404 for a person the reader may not see.",
@@ -16229,6 +16380,76 @@
           "Fitness"
         ],
         "x-event": "fitness.logged",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/sessions/{id}/lifts": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAdds an exercise after the last one: so many sets alike, none done, and on a bar its regular plans the warmup ramp before them. 404 for no such session; 422 for an exercise it has already, a 21st exercise or more than 400 sets.",
+        "operationId": "add-fitness-session-lift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessSessionLiftInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessSession"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add an exercise to a lift going on",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.session",
         "x-module": "fitness",
         "x-topics": [
           "fitness"

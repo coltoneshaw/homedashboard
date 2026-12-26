@@ -361,3 +361,29 @@ type FitnessHistorySession struct {
 	Day       string       `json:"day" doc:"YYYY-MM-DD."`
 	Sets      []FitnessSet `json:"sets"`
 }
+
+// FitnessSessionLiftInput adds an exercise to the end of a live session: so
+// many sets of the same reps or seconds and weight, none done.
+type FitnessSessionLiftInput struct {
+	Name    string `json:"name" minLength:"1" maxLength:"40"`
+	Sets    int    `json:"sets" minimum:"1" maximum:"20"`
+	Reps    int    `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps a set. Left out for a timed move."`
+	Seconds int    `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds a set, in place of reps."`
+	Tenths  int    `json:"tenths" minimum:"0" maximum:"30000" doc:"The weight in tenths of the household's unit; 0 for body weight."`
+}
+
+// FitnessExercise is an exercise a person knows, filled as a session would
+// start it: the planned sets and reps, at the next weight.
+type FitnessExercise struct {
+	Name    string `json:"name"`
+	Sets    int    `json:"sets"`
+	Reps    int    `json:"reps,omitempty"`
+	Seconds int    `json:"seconds,omitempty"`
+	Tenths  int    `json:"tenths" doc:"The next weight, in tenths of the household's unit."`
+}
+
+// FitnessExercises is every exercise a person's regulars plan or they have
+// lifted, planned ones first.
+type FitnessExercises struct {
+	Exercises []FitnessExercise `json:"exercises"`
+}

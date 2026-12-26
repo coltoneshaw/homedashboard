@@ -49,6 +49,7 @@ import type {
   FilmDetail,
   FilmList,
   FitnessComing,
+  FitnessExercises,
   FitnessHistory,
   FitnessNext,
   FitnessNextAfter,
@@ -62,6 +63,7 @@ import type {
   FitnessRegulars,
   FitnessSession,
   FitnessSessionInput,
+  FitnessSessionLiftInput,
   FitnessSessionSetInput,
   FitnessSessions,
   FitnessStrengthList,
@@ -253,6 +255,7 @@ export interface Routes {
   'POST /devices/{id}/pin-unlock': { path: { id: number }; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
   'GET /fitness/coming': { query: { personId: number }; response: FitnessComing };
+  'GET /fitness/exercises': { query: { personId: number }; response: FitnessExercises };
   'GET /fitness/history': { query: { exercise: string; personId: number }; response: FitnessHistory };
   'GET /fitness/next': { query: { day?: string; kind: 'run' | 'lift'; personId: number; regularId?: number }; response: FitnessNext };
   'POST /fitness/next/after': { body: FitnessNextAfterInput; response: FitnessNextAfter };
@@ -266,6 +269,7 @@ export interface Routes {
   'POST /fitness/sessions': { body: FitnessSessionInput; response: FitnessSession };
   'DELETE /fitness/sessions/{id}': { path: { id: number }; response: void };
   'POST /fitness/sessions/{id}/finish': { path: { id: number }; response: FitnessWorkoutDetail };
+  'POST /fitness/sessions/{id}/lifts': { path: { id: number }; body: FitnessSessionLiftInput; response: FitnessSession };
   'POST /fitness/sessions/{id}/lifts/{name}/sets': { path: { id: number; name: string }; response: FitnessSession };
   'DELETE /fitness/sessions/{id}/sets/{n}': { path: { id: number; n: number }; response: FitnessSession };
   'PATCH /fitness/sessions/{id}/sets/{n}': { path: { id: number; n: number }; body: FitnessSessionSetInput; response: FitnessSession };
@@ -506,6 +510,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /fitness/sessions': ['fitness'],
   'DELETE /fitness/sessions/{id}': ['fitness'],
   'POST /fitness/sessions/{id}/finish': ['fitness'],
+  'POST /fitness/sessions/{id}/lifts': ['fitness'],
   'POST /fitness/sessions/{id}/lifts/{name}/sets': ['fitness'],
   'DELETE /fitness/sessions/{id}/sets/{n}': ['fitness'],
   'PATCH /fitness/sessions/{id}/sets/{n}': ['fitness'],

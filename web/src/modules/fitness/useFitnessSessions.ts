@@ -1,7 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useChange } from '@/lib/useChange';
-import type { FitnessSessionInput, FitnessSessionSetInput } from '@/lib/wire';
+import type {
+  FitnessSessionInput,
+  FitnessSessionLiftInput,
+  FitnessSessionSetInput,
+} from '@/lib/wire';
 import { fitnessKeys } from './useFitnessWeek';
 
 /**
@@ -89,4 +93,27 @@ Starts a lift: from a regular workout, filled with each next weight, or blank.
 */
 export function useStartSession() {
   return useChange('POST /fitness/sessions', (body: FitnessSessionInput) => ({ body }));
+}
+
+/**
+The exercises a person knows, each with its next sets and weight: planned ones first.
+*/
+export function useFitnessExercises(personId: number) {
+  return useQuery({
+    queryKey: fitnessKeys.sub('exercises', { personId }),
+    queryFn: () => api('GET /fitness/exercises', { query: { personId } }),
+  });
+}
+
+/**
+Adds an exercise to the end of a lift in progress.
+*/
+export function useAddSessionLift() {
+  return useChange(
+    'POST /fitness/sessions/{id}/lifts',
+    ({ id, lift }: { id: number; lift: FitnessSessionLiftInput }) => ({
+      path: { id },
+      body: lift,
+    }),
+  );
 }
