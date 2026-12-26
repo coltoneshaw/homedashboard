@@ -8,11 +8,9 @@ and each drawing reads these to grow or shrink with it.
   /* From the width, so every tile of a size has the same number whatever else is on it. */
   /* Never taller than the room: a short tile draws a smaller number, not a cut one. */
   --drawing-number: min(
-    clamp(var(--mantine-h3-font-size), 20cqw, calc(var(--mantine-h1-font-size) * 4)),
+    clamp(var(--mantine-h3-font-size), 14cqw, calc(var(--mantine-h1-font-size) * 3)),
     75cqh
   );
-  /* The words beside a number step up with it, never below the body's size. */
-  --drawing-words: max(var(--mantine-font-size-lg), calc(var(--drawing-number) * 0.32));
 
   flex: 1;
   min-height: var(--mantine-spacing-xl);
@@ -21,7 +19,26 @@ and each drawing reads these to grow or shrink with it.
   justify-content: center;
   container-type: size;
 
-  /* What a drawing says about its number: `data-grows="words"`, or "detail" for what goes under them. */
+  /* A phone stacks tiles in one column and gives a drawing no height of its own: keep it readable. */
+  @media (max-width: $mantine-breakpoint-sm) {
+    min-height: calc(var(--mantine-spacing-xl) * 5);
+  }
+}
+
+/*
+Large steps, for a tile that holds only its number. The words a drawing marks
+with `data-grows="words"`, or "detail" for what goes under them, step up with it.
+*/
+.fill[data-steps='large'] {
+  --drawing-number: min(
+    clamp(var(--mantine-h3-font-size), 20cqw, calc(var(--mantine-h1-font-size) * 4)),
+    75cqh
+  );
+  /* Never below the body's size. */
+  --drawing-words: max(var(--mantine-font-size-lg), calc(var(--drawing-number) * 0.32));
+  /* A countdown leaves room under its number for two lines of words. */
+  --drawing-count: min(var(--drawing-number), 45cqh);
+
   & [data-grows='words'] {
     font-size: var(--drawing-words);
     line-height: 1.15;
@@ -32,8 +49,16 @@ and each drawing reads these to grow or shrink with it.
     line-height: 1.2;
   }
 
-  /* A phone stacks tiles in one column and gives a drawing no height of its own: keep it readable. */
-  @media (max-width: $mantine-breakpoint-sm) {
-    min-height: calc(var(--mantine-spacing-xl) * 5);
+  /* In a narrow tile the words go under the number, on two lines at most. */
+  & [data-wraps] {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  & [data-wraps] [data-grows='detail'] {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 }

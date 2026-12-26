@@ -32,7 +32,7 @@ export interface NoteSettings {
 From two rows up a drawing grows with its tile; one row keeps it at its own size.
 */
 function Grow({ size, children }: { size: TileSize; children: ReactNode }) {
-  return tileSpan(size).rows > 1 ? <Filling>{children}</Filling> : children;
+  return tileSpan(size).rows > 1 ? <Filling steps="large">{children}</Filling> : children;
 }
 
 /**
