@@ -222,3 +222,84 @@ func TestRaisePeopleNeedsPeople(t *testing.T) {
 		}
 	}
 }
+
+// A person's dismissal stands while the source keeps raising the same notice,
+// and ends when the source clears it or it would have expired. Each case runs
+// its steps on its own notice type.
+func TestNoticeDismissal(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+
+	type step struct {
+		do   string // raise, dismiss, dismissID, clear or expire
+		p    func(*store.NoticeParams)
+		want string // a raise: new, same or held; a take-down: how many came down
+	}
+	raise := func(want string) step { return step{do: "raise", want: want} }
+	with := func(want string, p func(*store.NoticeParams)) step { return step{do: "raise", p: p, want: want} }
+	cases := []struct {
+		name  string
+		steps []step
+	}{
+		{"undismissed stays one row", []step{raise("new"), raise("same"), raise("same")}},
+		{"dismissed stays down", []step{raise("new"), {do: "dismiss", want: "1"}, raise("held"), raise("held")}},
+		{"dismissed by id stays down", []step{raise("new"), {do: "dismissID"}, raise("held")}},
+		{"the source clear ends it", []step{raise("new"), {do: "dismiss", want: "1"}, {do: "clear", want: "0"}, raise("new"), raise("same")}},
+		{"comes back", []step{raise("new"), {do: "dismiss", want: "1"}, with("new", func(p *store.NoticeParams) { p.ComesBack = true })}},
+		{"another subject is its own", []step{raise("new"), {do: "dismiss", want: "1"}, with("new", func(p *store.NoticeParams) { p.Subject = "back" })}},
+		{"another audience is its own", []step{raise("new"), {do: "dismiss", want: "1"}, with("new", func(p *store.NoticeParams) { p.Audience = store.AudienceParents })}},
+		{"the expiry ends it", []step{
+			with("new", func(p *store.NoticeParams) { at := time.Now().Add(time.Hour); p.ExpiresAt = &at }),
+			{do: "dismiss", want: "1"},
+			raise("held"),
+			{do: "expire"},
+			raise("new"),
+		}},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			typ := "house.case" + string(rune('a'+i))
+			var last store.Notice
+			for n, s := range tc.steps {
+				p := store.NoticeParams{Type: typ, Kind: "standing", Level: "attention", Title: "The garage is open", Count: 1}
+				if s.p != nil {
+					s.p(&p)
+				}
+				switch s.do {
+				case "raise":
+					got, isNew, err := db.NoticeRaise(ctx, p)
+					switch {
+					case s.want == "held" && !errors.Is(err, store.ErrDismissed):
+						t.Fatalf("step %d: %+v new=%v err=%v, want held", n, got, isNew, err)
+					case s.want == "held":
+					case err != nil || isNew != (s.want == "new") || (s.want == "same" && got.ID != last.ID):
+						t.Fatalf("step %d: %+v new=%v err=%v, want %s", n, got, isNew, err, s.want)
+					default:
+						last = got
+					}
+				case "dismiss", "clear":
+					take := db.NoticeDismissSubject
+					if s.do == "clear" {
+						take = db.NoticeClearSubject
+					}
+					got, err := take(ctx, typ, "", store.ParentReader)
+					if err != nil || len(got) != int(s.want[0]-'0') {
+						t.Fatalf("step %d %s: %d err=%v, want %s", n, s.do, len(got), err, s.want)
+					}
+				case "dismissID":
+					if _, err := db.NoticeClear(ctx, last.ID, store.ParentReader); err != nil {
+						t.Fatalf("step %d: %v", n, err)
+					}
+				case "expire":
+					past := time.Now().Add(-time.Minute)
+					if err := db.ExecForTest(ctx, `UPDATE notices SET created_at = $1, expires_at = $2 WHERE type = $3`,
+						past.Add(-time.Hour), past, typ); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		})
+	}
+}

@@ -183,4 +183,18 @@ func TestParentsOnlyAdminNotices(t *testing.T) {
 	if up := adminNoticesUp(t, ts); len(up) != 0 {
 		t.Fatalf("after the parent cleared: %+v", up)
 	}
+
+	// A parent's DELETE is a dismissal: the next failure stays down.
+	raiseSyncFailure(t, ts)
+	if up := adminNoticesUp(t, ts); len(up) != 0 {
+		t.Fatalf("a failure after the parent dismissed it: %+v", up)
+	}
+
+	// An admin key's DELETE is the source's clear: the next failure is raised.
+	resp = apitest.Do(t, ts.AsService(t, auth.ScopeAdmin), http.MethodDelete, "/api/v1/notices?type=admin.integration&subject="+syncNoticeSubject, nil)
+	apitest.WantStatus(t, resp, http.StatusNoContent)
+	raiseSyncFailure(t, ts)
+	if up := adminNoticesUp(t, ts); len(up) != 1 || up["admin.integration"].ID == 0 {
+		t.Fatalf("a failure after the key cleared it: %+v", up)
+	}
 }
