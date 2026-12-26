@@ -64,8 +64,18 @@ interface WallScreenProperties {
   */
   tools?: ReactNode;
   /**
-  What the screen says about itself in the header row at every width: the
-  sound pill, a parent's PIN, the lock.
+  What wants the household's attention in the header row: the bell, an old
+  page. It never folds.
+  */
+  says?: ReactNode;
+  /**
+  What the header row can spare: the sound pill. It goes under More last,
+  only when the title would lose its room.
+  */
+  spare?: ReactNode;
+  /**
+  The screen's keys in the header row: a parent's PIN, the lock. They go
+  under More with the page's actions.
   */
   status?: ReactNode;
   /**
@@ -91,6 +101,8 @@ export function WallScreen({
   reading,
   onTalk,
   tools,
+  says,
+  spare,
   status,
   preset = everyday,
   children,
@@ -110,7 +122,7 @@ export function WallScreen({
         className={pick(classes, 'screen')}
       >
         <Box data-screen-header>
-          <HeaderTools value={{ status, tools }}>{header}</HeaderTools>
+          <HeaderTools value={{ says, spare, status, tools }}>{header}</HeaderTools>
         </Box>
         {children}
         <Box aria-hidden className={pick(classes, 'room')} h={bandHeight} />

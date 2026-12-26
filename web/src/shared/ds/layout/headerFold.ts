@@ -17,15 +17,19 @@ function isFitting(row: number, gap: number, widths: readonly number[]): boolean
 /**
 What a header row folds under More, from the widths of its parts: nothing
 while the lead fits whole; the controls once it would be cut; the page's
-actions too once the lead would get less than `room`. The status never folds.
-A row not laid out yet folds nothing.
+actions (with the screen's keys) too once the lead would get less than
+`room`; what the screen can spare (the sound pill) last, only when even alone
+it would leave the lead less than `room` (a phone with someone signed in).
+What the screen tells (`says`, the bell) never folds and is counted at every
+step. A row not laid out yet folds nothing.
 */
 export function foldFor({
   row,
   gap,
   room,
   whole,
-  status,
+  says = 0,
+  spare,
   actions,
   tools,
   more,
@@ -34,13 +38,15 @@ export function foldFor({
   gap: number;
   room: number;
   whole: number;
-  status: number;
+  says?: number;
+  spare: number;
   actions: number;
   tools: number;
   more: number;
-}): 'none' | 'tools' | 'all' {
+}): 'none' | 'tools' | 'all' | 'status' {
   const lead = tools > 0 ? Math.max(room, whole) : room;
-  if (row <= 0 || isFitting(row, gap, [lead, status, actions, tools])) return 'none';
-  if (isFitting(row, gap, [room, status, actions, more])) return 'tools';
-  return 'all';
+  if (row <= 0 || isFitting(row, gap, [lead, says, spare, actions, tools])) return 'none';
+  if (isFitting(row, gap, [room, says, spare, actions, more])) return 'tools';
+  if (spare === 0 || isFitting(row, gap, [room, says, spare, more])) return 'all';
+  return 'status';
 }
