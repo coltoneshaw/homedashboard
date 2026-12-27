@@ -925,6 +925,13 @@
           "widget": "basics.number",
           "size": "1x1",
           "follows": "fitness.miles"
+        },
+        {
+          "id": "fitness.workouts-week",
+          "name": "Days worked out",
+          "widget": "basics.number",
+          "size": "1x1",
+          "follows": "fitness.workouts"
         }
       ],
       "hasMetrics": false,
