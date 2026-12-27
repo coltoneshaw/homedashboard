@@ -24,14 +24,17 @@ import (
 //
 // The reads are the platform's, not the reader's: they run under the
 // server's own context, with nobody signed in, as the sync jobs do, and
-// only after the reader has passed their own kit.MayRead (showReadsFor). A
+// only after the reader has passed their own rule, asked for every tile in
+// one batch by showReadsFor (kit.MayReadAll, with the switches read once,
+// home.WithSwitches). A
 // reader who may not read a number is not sent its tile, and nothing calls
 // its module for them.
 //
 // What a read decided is kept for shownKeep, in this process only, keyed by
 // everything that changes it (shownKey). It is one of three states and a
 // reason, and the types cannot hold a number. A module's event drops its
-// entries. Two readers asking at once share one read.
+// entries. Two readers asking at once share one read. A read is the
+// number alone (outputRead.numberOnly): its months are never read.
 
 const (
 	// shownWithin is how long a board waits for all its showWhen reads
@@ -78,10 +81,26 @@ func (a shownAnswer) toWire(parent bool) *wire.ShownState {
 		out.State = "hidden"
 	case shownUnknown:
 		if parent {
-			out.Reason = map[shownReason]string{reasonOff: "off", reasonGone: "gone", reasonSlow: "slow", reasonFailed: "failed"}[a.reason]
+			out.Reason = a.reason.String()
 		}
 	}
 	return out
+}
+
+// String is the reason as a parent is sent it; none is empty.
+func (r shownReason) String() string {
+	switch r {
+	case reasonOff:
+		return "off"
+	case reasonGone:
+		return "gone"
+	case reasonSlow:
+		return "slow"
+	case reasonFailed:
+		return "failed"
+	case reasonNone:
+	}
+	return ""
 }
 
 // shownKey is everything a read's answer depends on: the number asked

@@ -346,3 +346,36 @@ func TestShownKeepsNoValue(t *testing.T) {
 		}
 	}
 }
+
+// TestShownAnswerAsSent holds every state and reason of an answer as a
+// parent and as anyone else is sent it: the reason to a parent only, and only
+// with an unknown state.
+func TestShownAnswerAsSent(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		answer shownAnswer
+		parent wire.ShownState
+		other  wire.ShownState
+	}{
+		{"yes", shownAnswer{state: shownYes}, wire.ShownState{State: "shown"}, wire.ShownState{State: "shown"}},
+		{"no", shownAnswer{state: shownNo}, wire.ShownState{State: "hidden"}, wire.ShownState{State: "hidden"}},
+		{"unknown, no reason", shownAnswer{state: shownUnknown}, wire.ShownState{State: "unknown"}, wire.ShownState{State: "unknown"}},
+		{"off", shownAnswer{state: shownUnknown, reason: reasonOff}, wire.ShownState{State: "unknown", Reason: "off"}, wire.ShownState{State: "unknown"}},
+		{"gone", shownAnswer{state: shownUnknown, reason: reasonGone}, wire.ShownState{State: "unknown", Reason: "gone"}, wire.ShownState{State: "unknown"}},
+		{"slow", shownAnswer{state: shownUnknown, reason: reasonSlow}, wire.ShownState{State: "unknown", Reason: "slow"}, wire.ShownState{State: "unknown"}},
+		{"failed", shownAnswer{state: shownUnknown, reason: reasonFailed}, wire.ShownState{State: "unknown", Reason: "failed"}, wire.ShownState{State: "unknown"}},
+		{"a reason on a clear answer", shownAnswer{state: shownYes, reason: reasonFailed}, wire.ShownState{State: "shown"}, wire.ShownState{State: "shown"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			if got := *c.answer.toWire(true); got != c.parent {
+				t.Errorf("to a parent %+v, want %+v", got, c.parent)
+			}
+			if got := *c.answer.toWire(false); got != c.other {
+				t.Errorf("to another %+v, want %+v", got, c.other)
+			}
+		})
+	}
+}
