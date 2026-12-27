@@ -37,6 +37,13 @@ func (s *Server) registerOutputs(api huma.API) {
 			"is the same answer with the same sentence; a parent is told which. A malformed ask refuses the whole "+
 			"read. It is a GET, so a locked wall reads it without a PIN.")),
 		s.readOutputs)
+	huma.Register(api, kit.Op("output-readers", http.MethodGet, "/outputs/readers", "Who may read a number", "Outputs",
+		auth.CapParent,
+		kit.Describe("For one OutputAsk, as GET /outputs/read takes it, who would be allowed to read it: the active "+
+			"people, in the family's order, and whether a wall with nobody signed in may. It is what that read answers "+
+			"each of them, by the same rule. A number only parents may read is for the parents and not the wall. "+
+			"A number that is off, gone or about a person who has left is refused, as the read tells a parent.")),
+		s.outputReaders)
 }
 
 type outputListOutput struct {
@@ -321,15 +328,24 @@ func parseOutputAsks(raw string) ([]wire.OutputAsk, error) {
 		return nil, kit.Invalid(fmt.Sprintf("A read takes 1 to %d asks.", outputAsksMost))
 	}
 	for i := range asks {
-		ask := &asks[i]
-		if len(ask.Key) < 3 || len(ask.Key) > 64 || ask.PersonID < 0 {
-			return nil, kit.Invalid(fmt.Sprintf("Ask %d is not an output ask.", i+1))
-		}
-		if ask.Window != "" && !slices.Contains(home.OutputWindows, ask.Window) {
-			return nil, kit.Invalid(fmt.Sprintf("Ask %d has a window that is not today, week, month or year.", i+1))
+		if err := checkOutputAsk(i, &asks[i]); err != nil {
+			return nil, err
 		}
 	}
 	return asks, nil
+}
+
+// checkOutputAsk holds one ask to what the wire allows: a key of 3 to 64
+// bytes, no negative person and a window the platform knows. i counts from
+// zero and is only for the sentence.
+func checkOutputAsk(i int, ask *wire.OutputAsk) error {
+	if len(ask.Key) < 3 || len(ask.Key) > 64 || ask.PersonID < 0 {
+		return kit.Invalid(fmt.Sprintf("Ask %d is not an output ask.", i+1))
+	}
+	if ask.Window != "" && !slices.Contains(home.OutputWindows, ask.Window) {
+		return kit.Invalid(fmt.Sprintf("Ask %d has a window that is not today, week, month or year.", i+1))
+	}
+	return nil
 }
 
 // prepareOutputReads decides every ask that has no number to read: off,
@@ -602,4 +618,106 @@ func toWireAnswer(o *home.Output, got *readResult) wire.OutputAnswer {
 		out.AsOf = &asOf
 	}
 	return out
+}
+
+type outputReadersInput struct {
+	Ask string `query:"ask" required:"true" minLength:"2" maxLength:"16384" doc:"One OutputAsk as JSON."`
+}
+
+type outputReadersOutput struct {
+	Body wire.OutputReaders
+}
+
+// parseOutputAsk reads the ask parameter of GET /outputs/readers: one
+// OutputAsk as JSON, held to the same size, fields and values as each ask of
+// GET /outputs/read.
+func parseOutputAsk(raw string) (wire.OutputAsk, error) {
+	var ask wire.OutputAsk
+	if len(raw) > outputAsksMax {
+		return ask, kit.Invalid("The ask is too long.")
+	}
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&ask); err != nil || dec.More() {
+		return ask, kit.Invalid("The ask is not an output ask.")
+	}
+	if err := checkOutputAsk(0, &ask); err != nil {
+		return ask, err
+	}
+	return ask, nil
+}
+
+// outputReaders answers GET /outputs/readers: for each active person, and for
+// the bare wall, what kit.MayRead says for the Sight that viewer would have
+// (kit.SeesAs), so it is the read's own rule and not a copy of it.
+func (s *Server) outputReaders(ctx context.Context, in *outputReadersInput) (*outputReadersOutput, error) {
+	ask, err := parseOutputAsk(in.Ask)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	out, err := s.outputReadersOf(ctx, &ask)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &outputReadersOutput{Body: out}, nil
+}
+
+func (s *Server) outputReadersOf(ctx context.Context, ask *wire.OutputAsk) (wire.OutputReaders, error) {
+	d := s.mods.Deps()
+	var outputs []home.Output
+	if d.Src != nil {
+		outputs = d.Src.Outputs
+	}
+	o, ok := askedOutput(outputs, ask)
+	if !ok {
+		return wire.OutputReaders{}, kit.Refuse(outputGone)
+	}
+	on, err := outputModuleOn(ctx, d, o.Module)
+	if err != nil {
+		return wire.OutputReaders{}, err
+	}
+	if !on {
+		return wire.OutputReaders{}, kit.Refuse(outputOff)
+	}
+	if ask.PersonID != 0 {
+		p, err := s.db.PersonGet(ctx, ask.PersonID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return wire.OutputReaders{}, err
+		}
+		if err != nil || !p.Active {
+			return wire.OutputReaders{}, kit.Refuse(outputGone)
+		}
+	}
+	if err := askShapeFault(0, o, ask); err != nil {
+		return wire.OutputReaders{}, err
+	}
+	people, err := s.db.PeopleList(ctx, true)
+	if err != nil {
+		return wire.OutputReaders{}, fmt.Errorf("httpapi: output readers: %w", err)
+	}
+	picked := home.GoalPicked(ask.Picked)
+	out := wire.OutputReaders{PersonIDs: []int64{}}
+	for i := range people {
+		p := &people[i]
+		sight, err := kit.SeesAs(ctx, s.db, kit.ReaderOf(p.ID, p.Role))
+		if err != nil {
+			return wire.OutputReaders{}, err
+		}
+		may, err := kit.MayRead(ctx, d, sight, o, picked, ask.PersonID)
+		if err != nil {
+			return wire.OutputReaders{}, err
+		}
+		if may {
+			out.PersonIDs = append(out.PersonIDs, p.ID)
+		}
+	}
+	wall, err := kit.SeesAs(ctx, s.db, kit.BareWall())
+	if err != nil {
+		return wire.OutputReaders{}, err
+	}
+	out.Wall, err = kit.MayRead(ctx, d, wall, o, picked, ask.PersonID)
+	if err != nil {
+		return wire.OutputReaders{}, err
+	}
+	return out, nil
 }

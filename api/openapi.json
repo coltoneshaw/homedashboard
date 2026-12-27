@@ -10872,6 +10872,29 @@
         ],
         "type": "object"
       },
+      "OutputReaders": {
+        "additionalProperties": false,
+        "properties": {
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "wall": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personIds",
+          "wall"
+        ],
+        "type": "object"
+      },
       "OutputStatus": {
         "additionalProperties": false,
         "properties": {
@@ -26129,6 +26152,64 @@
           }
         ],
         "summary": "The numbers on a board",
+        "tags": [
+          "Outputs"
+        ]
+      }
+    },
+    "/outputs/readers": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor one OutputAsk, as GET /outputs/read takes it, who would be allowed to read it: the active people, in the family's order, and whether a wall with nobody signed in may. It is what that read answers each of them, by the same rule. A number only parents may read is for the parents and not the wall. A number that is off, gone or about a person who has left is refused, as the read tells a parent.",
+        "operationId": "output-readers",
+        "parameters": [
+          {
+            "description": "One OutputAsk as JSON.",
+            "explode": false,
+            "in": "query",
+            "name": "ask",
+            "required": true,
+            "schema": {
+              "description": "One OutputAsk as JSON.",
+              "maxLength": 16384,
+              "minLength": 2,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputReaders"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Who may read a number",
         "tags": [
           "Outputs"
         ]

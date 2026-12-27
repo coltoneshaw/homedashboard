@@ -146,3 +146,12 @@ type OutputStatus struct {
 	Tone  string `json:"tone" enum:"quiet,calm,good,attention,alert" tstype:"'quiet' | 'calm' | 'good' | 'attention' | 'alert'"`
 	Words string `json:"words"`
 }
+
+// OutputReaders is the answer of GET /outputs/readers: who may read one
+// ask, by the rule GET /outputs/read answers by.
+type OutputReaders struct {
+	// PersonIDs are the active people who may read it, in the family's order.
+	PersonIDs []int64 `json:"personIds"`
+	// Wall is whether a wall with nobody signed in may read it.
+	Wall bool `json:"wall"`
+}

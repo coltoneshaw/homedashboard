@@ -86,7 +86,9 @@ var queries = map[string]map[string]pick{
 		json_build_object('key', 'fitness.workouts', 'personId', w.person_id, 'window', 'week'))::text
 		FROM (SELECT person_id FROM fitness_workouts WHERE kind = 'run'
 			GROUP BY person_id ORDER BY count(*) DESC, person_id LIMIT 1) w`)},
-	"/today/day": {"personId": kid},
+	// Who may read a number: one ask, the household's money in and out.
+	"/outputs/readers": {"ask": fixed(`{"key":"money.flow"}`)},
+	"/today/day":       {"personId": kid},
 }
 
 // rows names the list routes a seeded household fills, by the array in the
