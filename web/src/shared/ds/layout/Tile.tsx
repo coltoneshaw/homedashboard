@@ -45,7 +45,8 @@ function surfaceOf(isPictured: boolean, isColored: boolean, tone: keyof typeof v
 
 interface TileProperties extends Pick<PaperProps, 'h'> {
   /**
-  The small capital label at the top: "Everyone's day".
+  The small capital label at the top: "Everyone's day". Left out, the
+  controls (actions, info, open) still sit at the top right on their own.
   */
   label?: string;
   /**
@@ -440,6 +441,58 @@ export function Tile({
   const surface = surfaceOf(isPictured, Boolean(color), tone);
   const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
+  const hasTools = [onOpen, roomyHint, info, actions, frame?.when].some(Boolean);
+  const tools = (
+    <Group
+      gap="sm"
+      wrap="nowrap"
+      flex="0 1 auto"
+      miw={0}
+      ml="auto"
+      className={pick(classes, 'tools')}
+      mod={{ aside: isPicked }}
+    >
+      {roomyHint ? (
+        <Text size="sm" tone="quiet" truncate="end">
+          {roomyHint}
+        </Text>
+      ) : null}
+      {info ? (
+        <Popover position="bottom-end" withArrow>
+          <Popover.Target>
+            <IconButton
+              kind="ghost"
+              my="calc(var(--mantine-spacing-sm) * -1)"
+              label={`What the marks on ${name} mean`}
+              icon={IconInfoCircle}
+            />
+          </Popover.Target>
+          <Popover.Dropdown>{info}</Popover.Dropdown>
+        </Popover>
+      ) : null}
+      {actions}
+      {frame?.when ? (
+        <Badge
+          tone={frame.when.isOff ? 'plain' : 'family'}
+          size="lg"
+          leftSection={<Icon of={frame.when.isOff ? IconClockOff : IconClock} size="xs" />}
+        >
+          {frame.when.words}
+        </Badge>
+      ) : null}
+      {onOpen ? (
+        // Kept, and switched off, while arranging: a tile is the same size either way.
+        <IconButton
+          disabled={arranging !== undefined}
+          kind="ghost"
+          my="calc(var(--mantine-spacing-sm) * -1)"
+          label={`Open ${name} full screen`}
+          onClick={onOpen}
+          icon={IconArrowsMaximize}
+        />
+      ) : null}
+    </Group>
+  );
   const panel = (
     <Panel
       p={isPictured || (tone === 'group' && !color) ? 0 : 'lg'}
@@ -503,57 +556,13 @@ export function Tile({
               >
                 {shortLabel ?? label}
               </Text>
-              <Group
-                gap="sm"
-                wrap="nowrap"
-                flex="0 1 auto"
-                miw={0}
-                ml="auto"
-                className={pick(classes, 'tools')}
-                mod={{ aside: isPicked }}
-              >
-                {roomyHint ? (
-                  <Text size="sm" tone="quiet" truncate="end">
-                    {roomyHint}
-                  </Text>
-                ) : null}
-                {info ? (
-                  <Popover position="bottom-end" withArrow>
-                    <Popover.Target>
-                      <IconButton
-                        kind="ghost"
-                        my="calc(var(--mantine-spacing-sm) * -1)"
-                        label={`What the marks on ${name} mean`}
-                        icon={IconInfoCircle}
-                      />
-                    </Popover.Target>
-                    <Popover.Dropdown>{info}</Popover.Dropdown>
-                  </Popover>
-                ) : null}
-                {actions}
-                {frame?.when ? (
-                  <Badge
-                    tone={frame.when.isOff ? 'plain' : 'family'}
-                    size="lg"
-                    leftSection={
-                      <Icon of={frame.when.isOff ? IconClockOff : IconClock} size="xs" />
-                    }
-                  >
-                    {frame.when.words}
-                  </Badge>
-                ) : null}
-                {onOpen ? (
-                  // Kept, and switched off, while arranging: a tile is the same size either way.
-                  <IconButton
-                    disabled={arranging !== undefined}
-                    kind="ghost"
-                    my="calc(var(--mantine-spacing-sm) * -1)"
-                    label={`Open ${name} full screen`}
-                    onClick={onOpen}
-                    icon={IconArrowsMaximize}
-                  />
-                ) : null}
-              </Group>
+              {tools}
+            </Group>
+          ) : null}
+          {!label && hasTools ? (
+            // No label: the controls keep their place at the top right on their own.
+            <Group justify="flex-end" miw={0}>
+              {tools}
             </Group>
           ) : null}
           {onPress && !arranging ? (
