@@ -701,10 +701,15 @@ func markLabel(m score.Mark) string {
 
 // cellsOf is what a tile can tick: a day of the running window for a goal
 // that counts days, a step for a list, and nothing for anything else. A goal
-// judged as of a day shows the window holding that day, and the days after
-// it are off: never past, so never drawn as a miss.
+// judged as of a day because it is paused or put away shows the window
+// holding that day, and the days after it are off: never past, so never drawn
+// as a miss. A goal nobody can tick (noCells: ended, gone, closed or archived)
+// sends an empty list, for days and for steps alike.
 func cellsOf(g *scoredGoal, t *scoredTrack, f score.Facts) []wire.GoalCell {
 	cells := []wire.GoalCell{}
+	if noCells(g) {
+		return cells
+	}
 	switch {
 	case g.def.Shape == score.ShapeSteps:
 		ticks := map[int64]int64{}

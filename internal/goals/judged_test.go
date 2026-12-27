@@ -30,14 +30,17 @@ func TestAGoalJudgedAsOfADayDrawsNoMissAfterIt(t *testing.T) {
 		},
 		{name: "every owner left", set: func(g *scoredGoal) {
 			g.ownerless, g.people = true, []goalPersonRow{{Role: roleOwner, LeftOn: wed}}
-		}, cells: judgedWeek},
+		}, cells: ""},
 		{name: "a parent paused it", set: func(g *scoredGoal) { g.row.PausedOn, g.held = wed, true }, cells: judgedWeek},
+		{name: "archived", set: func(g *scoredGoal) {
+			g.stoppedOn, g.row.ArchivedAt = wed, &noon
+		}, cells: ""},
 		{name: "put away", set: func(g *scoredGoal) { g.stoppedOn = wed }, cells: judgedWeek},
-		{name: "closed", set: func(g *scoredGoal) { g.stoppedOn, g.row.Outcome = wed, "missed" }, cells: judgedWeek},
+		{name: "closed", set: func(g *scoredGoal) { g.stoppedOn, g.row.Outcome = wed, "missed" }, cells: ""},
 		{name: "its pick is gone", set: func(g *scoredGoal) {
 			g.gone, g.source = true, &sourceRow{ID: 7}
 			g.tracks[0].entries = append(g.tracks[0].entries, entryRow{ID: 2, OnDate: wed, SourceID: new(int64(7))})
-		}, cells: "11 done,12 past,13 done,14 off,15 off,16 off,17 off"},
+		}, cells: ""},
 		{name: "its numbers lag three days", set: func(g *scoredGoal) {
 			g.paused, g.stale, g.source = true, true, &sourceRow{AsOf: &noon}
 		}, cells: judgedWeek},
@@ -67,6 +70,34 @@ func TestAGoalJudgedAsOfADayDrawsNoMissAfterIt(t *testing.T) {
 			}
 			if judged(g) == tc.ask {
 				t.Errorf("judged %v, want asks %v", judged(g), tc.ask)
+			}
+		})
+	}
+}
+
+// A list goal nobody can tick sends no steps; an open one sends them all.
+func TestAClosedListGoalSendsNoSteps(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		set  func(g *scoredGoal)
+		want int
+	}{
+		{name: "open", set: func(*scoredGoal) {}, want: 2},
+		{name: "closed", set: func(g *scoredGoal) { g.row.Outcome = "done" }, want: 0},
+		{name: "archived", set: func(g *scoredGoal) { g.row.ArchivedAt = new(time.Time) }, want: 0},
+		{name: "ended", set: func(g *scoredGoal) { g.ownerless = true }, want: 0},
+		{name: "gone", set: func(g *scoredGoal) { g.gone = true }, want: 0},
+		{name: "paused", set: func(g *scoredGoal) { g.paused = true }, want: 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := &scoredGoal{def: score.Definition{Shape: score.ShapeSteps}, steps: []stepRow{{ID: 1, Title: "a"}, {ID: 2, Title: "b"}}}
+			tr := &scoredTrack{}
+			tc.set(g)
+			if n := len(cellsOf(g, tr, score.Facts{})); n != tc.want {
+				t.Errorf("%d cells, want %d", n, tc.want)
 			}
 		})
 	}

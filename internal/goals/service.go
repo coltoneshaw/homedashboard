@@ -711,6 +711,14 @@ func judged(g *scoredGoal) bool {
 	return !g.def.ScoreUntil.IsZero() && !g.def.ScoreUntil.After(g.asOf)
 }
 
+// noCells reports whether nobody can tick a goal, so it sends no cells: every
+// owner has left it (ended), what its pick was made from is gone, it has an
+// outcome (closed) or it is archived. A paused goal of any kind and a goal put
+// away keep their strip, as judged() has it.
+func noCells(g *scoredGoal) bool {
+	return g.ownerless || g.gone || g.row.Outcome != "" || g.row.ArchivedAt != nil
+}
+
 func earliest(a, b dates.Date) dates.Date {
 	switch {
 	case a.IsZero():

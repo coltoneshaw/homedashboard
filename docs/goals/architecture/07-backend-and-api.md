@@ -490,7 +490,7 @@ These are the contract P3.3 writes and every widget of phase 4 reads. All are **
 | `isTickable` | boolean | Never | The service: one tick meets or advances it (a total that counts days, a habit, a step), so the tile's control reads "Tick" and not an amount |
 | `todoId` | string | Before P6.4; a household track; a paused goal | The service: the to-do id of section 8.2 |
 
-`GoalCell` (`GoalTrack.cells`; the array is always sent and is empty for a goal with nothing to tick: a total that sums amounts, a level, a date goal). The service builds it from the goal's live entries, not from `Facts`: one cell per day of the running window for a habit or a total that counts days, one cell per step for a list of steps, in order:
+`GoalCell` (`GoalTrack.cells`; the array is always sent and is empty for a goal with nothing to tick: a total that sums amounts, a level, a date goal, and any goal nobody can tick: ended with every owner gone, its pick gone, closed or archived; a paused or put-away goal keeps its strip, later days off). The service builds it from the goal's live entries, not from `Facts`: one cell per day of the running window for a habit or a total that counts days, one cell per step for a list of steps, in order:
 
 | Field | JSON type | Absent when | From |
 |---|---|---|---|
