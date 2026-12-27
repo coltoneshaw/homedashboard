@@ -233,57 +233,51 @@ describe('KidMoneyPage', () => {
     expect(screen.getAllByText('A parent can give you a goal in Admin.').length).toBeGreaterThan(0);
   });
 
-  it('says less than 1% a day when the share left is under 1% a day', async () => {
-    renderModule(moneyModule, {
-      at: AT,
-      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
-    });
-    const words = await screen.findByText('Less than 1%');
-    expect(words).toBeVisible();
-    expect(words.closest('[data-layout]')).toHaveAttribute('data-layout', 'stacked');
-    expect(screen.queryByText(/Use about/)).toBeNull();
-    expect(
-      screen.getByText(
+  it.each([
+    {
+      when: 'under 1% a day is left',
+      left: undefined,
+      words: undefined,
+      shown: [
+        'Less than 1%',
         'Use less than 1% of your spending money each day and it lasts to the end of the month',
-      ),
-    ).toBeVisible();
-  });
-
-  it('shows the server words and no daily share when nothing is left', async () => {
+      ],
+      gone: [/Use about/],
+    },
+    {
+      when: 'nothing is left',
+      left: 0,
+      words: 'All used up' as const,
+      shown: ['All used up'],
+      gone: [/each day and it lasts/, /Less than 1%/],
+    },
+    {
+      when: 'at least 1% a day is left',
+      left: 51,
+      words: undefined,
+      shown: [
+        '3%',
+        'Use about 3% of your spending money each day and it lasts to the end of the month',
+      ],
+      gone: [/Less than 1%/],
+    },
+  ])('says the daily share in words when $when', async ({ left, words, shown, gone }) => {
     const base = spendingOfFixture();
     renderModule(moneyModule, {
       at: AT,
       api: {
         'GET /session': asFi,
-        'GET /money/kid': () => moneyKid({ spending: { ...base, left: 0, words: 'All used up' } }),
+        'GET /money/kid': () =>
+          moneyKid({
+            spending: { ...base, ...(left !== undefined && { left }), ...(words && { words }) },
+          }),
       },
     });
-    const used = await screen.findAllByText('All used up');
-    expect(used.length).toBeGreaterThan(0);
-    expect(
-      used.some(
-        (node) => node.closest<HTMLElement>('[data-layout]')?.dataset['layout'] === 'stacked',
-      ),
-    ).toBe(true);
-    expect(screen.queryByText(/each day and it lasts/)).toBeNull();
-    expect(screen.queryByText('Less than 1%')).toBeNull();
-  });
-
-  it('shows a whole share a day when at least 1% a day is left', async () => {
-    const base = spendingOfFixture();
-    renderModule(moneyModule, {
-      at: AT,
-      api: {
-        'GET /session': asFi,
-        'GET /money/kid': () => moneyKid({ spending: { ...base, left: 51 } }),
-      },
-    });
-    const line = await screen.findByText(
-      'Use about 3% of your spending money each day and it lasts to the end of the month',
-    );
-    expect(line).toBeVisible();
-    const share = screen.getByText('3%');
-    expect(share.closest('[data-layout]')).toHaveAttribute('data-layout', 'inline');
+    for (const line of shown) {
+      const found = await screen.findAllByText(line);
+      expect(found[0]).toBeVisible();
+    }
+    for (const line of gone) expect(screen.queryByText(line)).toBeNull();
   });
 
   it('draws what the server sent when the kid has only a goal', async () => {

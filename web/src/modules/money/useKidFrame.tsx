@@ -10,7 +10,7 @@ export function useKidFrame(personId: number) {
   const { people } = useFamily();
   const kid = people.find((person) => person.id === personId);
   return {
-    title: `${kid?.name ?? 'My'}'s money`,
+    title: kid ? `${kid.name}'s money` : 'My money',
     actions: (
       <Button component={Link} to="/today" kind="quiet" leftSection={<Icon of={IconArrowLeft} />}>
         Today
