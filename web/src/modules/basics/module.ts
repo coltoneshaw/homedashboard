@@ -11,8 +11,9 @@ import {
 } from './widgets';
 
 /**
-The tiles a parent fills in themselves: a note, a countdown, a number,
-progress. No screen of its own; they go on any board.
+The everyday tiles: a note, a countdown, a number, day squares and progress
+a parent fills in, and the clock, the news and stocks. No screen of its own;
+they go on any board.
 */
 export const basicsModule = defineModule({
   id: 'basics',

@@ -8,7 +8,7 @@ import type { TileSize } from '@/shared/ds';
 import { formatDollars } from '@/lib/money';
 import type { StockQuote } from '@/lib/wire';
 import classes from './StocksTile.module.css';
-import { symbolsOf } from './symbolsOf';
+import { MOST_SYMBOLS, symbolsOf } from './symbolsOf';
 import { useQuotes } from './useFeeds';
 
 /**
@@ -82,7 +82,7 @@ function StocksFace({
   const isRich = rows >= 2 && cols >= 2;
   const isDetail = cols >= 3 && rows >= 2;
   const hasPrice = settings.showPrice && cols >= 2;
-  let limit = 6;
+  let limit = MOST_SYMBOLS;
   if (isRich || rows === 1) limit = 4;
   let columns = hasPrice ? classes['priced'] : classes['plain'];
   let heads: string[] = [];
@@ -93,7 +93,7 @@ function StocksFace({
     columns = classes['rich'];
     heads = ['Symbol', 'Today', 'Price', 'Change'];
   }
-  const asked = quotes.slice(0, isPhone ? 6 : limit);
+  const asked = quotes.slice(0, isPhone ? MOST_SYMBOLS : limit);
   // A tile with less height than its rows give up the last rows whole, one at a time.
   const { ref, level } = useDropsWhenCut<HTMLDivElement>(
     `${asked.map((quote) => quote.symbol).join(',')}/${columns ?? ''}/${String(isRich)}`,
@@ -221,23 +221,24 @@ export function StocksTile({ settings, size }: WidgetProperties<StocksSettings>)
   );
 }
 
-const previewQuotes: StockQuote[] = [
+const previewRows: readonly (readonly [string, string, number, number, number[]])[] = [
   ['AAPL', 'Apple', 241.3, 238.44, [4, 5, 4, 6, 7, 6, 8, 9]],
   ['MSFT', 'Microsoft', 438.15, 439.92, [8, 7, 8, 6, 6, 5, 5, 4]],
   ['VTI', 'Total market fund', 289.02, 287.01, [3, 4, 4, 5, 5, 6, 7, 7]],
   ['NVDA', 'Nvidia', 134.77, 130.85, [2, 3, 3, 5, 6, 8, 8, 9]],
-].map(([symbol, name, price, previous, line]) => {
-  const change = (price as number) - (previous as number);
+];
+const previewQuotes: StockQuote[] = previewRows.map(([symbol, name, price, previous, line]) => {
+  const change = price - previous;
   return {
-    symbol: symbol as string,
-    name: name as string,
-    price: price as number,
-    previous: previous as number,
+    symbol,
+    name,
+    price,
+    previous,
     change,
-    changePercent: (change / (previous as number)) * 100,
-    low: (previous as number) - 1,
-    high: (price as number) + 1,
-    line: line as number[],
+    changePercent: (change / previous) * 100,
+    low: previous - 1,
+    high: price + 1,
+    line,
   };
 });
 

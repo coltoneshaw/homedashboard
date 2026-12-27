@@ -8,16 +8,19 @@ import { Icon, Text, tileSpan, Title, useDropsWhenCut } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { clampPercent } from '@/lib/math';
 import {
-  addDays,
   clockOfMinutes,
   daysBetween,
-  longDay,
+  monthDay,
+  monthName,
   weekdayName,
   weekdayOf,
   weekdayShort,
+  WEEKDAYS,
 } from '@/lib/dates';
+import type { Day } from '@/lib/dates';
 import classes from './ClockTile.module.css';
 import { daylightFrom, sampleDaylight, useSun } from './daylight';
+import { monthOf } from './daySquareLevels';
 import type { Daylight } from './daylight';
 
 /**
@@ -147,16 +150,9 @@ function ClockFace({
   const hasDay = settings.showDate && (cols >= 2 || rows >= 2) && level < 2;
   const hasMonth = cols >= 3 && rows >= 2 && settings.showDate;
   const year = now.today.slice(0, 4);
-  const monthStart = `${now.today.slice(0, 8)}01`;
-  const monthDays = Array.from({ length: 31 }, (_, index) => addDays(monthStart, index)).filter(
-    (day) => day.startsWith(now.today.slice(0, 7)),
-  );
-  const firstWeekday = weekdayOf(monthStart) - 1;
-  const [, monthAndDay = ''] = longDay(now.today).split(', ', 2);
-  const monthName = monthAndDay.split(' ', 1).join('');
   const toChristmas = daysBetween(now.today, `${year}-12-25`);
   const dayOfYear = daysBetween(`${year}-01-01`, now.today) + 1;
-  const shortMonthDay = monthAndDay;
+  const shortMonthDay = monthDay(now.today);
   return (
     <Flex ref={ref} gap="xl" flex={1} mih={0} wrap="nowrap" align="stretch">
       <Flex
@@ -193,13 +189,8 @@ function ClockFace({
             {weekdayShort(now.today)} {shortMonthDay}
           </Text>
         ) : null}
-        {daylight && isRow && level < 1 ? (
-          <Box style={{ flex: 1 }}>
-            <DaylightBar daylight={daylight} now={now.minutes} hours={settings.hours} />
-          </Box>
-        ) : null}
-        {daylight && rows >= 2 && level < 1 ? (
-          <Box mt="sm" w="100%">
+        {daylight && (isRow || rows >= 2) && level < 1 ? (
+          <Box {...(isRow ? { style: { flex: 1 } } : { mt: 'sm', w: '100%' })}>
             <DaylightBar daylight={daylight} now={now.minutes} hours={settings.hours} />
           </Box>
         ) : null}
@@ -212,45 +203,56 @@ function ClockFace({
           </Text>
         ) : null}
       </Flex>
-      {hasMonth ? (
-        <Stack gap="xs" style={{ flex: 1 }} justify="center">
-          <Text kind="label">{monthName}</Text>
-          <SimpleGrid cols={7} spacing="xs" role="grid" aria-label={`${monthName} ${year}`}>
-            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((letter, index) => (
-              <Text key={`h${index}`} size="xs" tone="quiet" ta="center">
-                {letter}
-              </Text>
-            ))}
-            {Array.from({ length: firstWeekday }, (_, index) => (
-              <Box key={`b${index}`} />
-            ))}
-            {monthDays
-              .map((date) => Number(date.slice(8)))
-              .map((day) => (
-                <Text
-                  key={day}
-                  size="sm"
-                  ta="center"
-                  tone={day === Number(now.today.slice(8)) ? 'plain' : 'quiet'}
-                  {...(day === Number(now.today.slice(8)) ? { kind: 'strong' as const } : {})}
-                  aria-current={day === Number(now.today.slice(8)) ? 'date' : undefined}
-                  style={
-                    day === Number(now.today.slice(8))
-                      ? {
-                          background: 'var(--mantine-primary-color-filled)',
-                          color: 'var(--mantine-color-white)',
-                          borderRadius: 999,
-                        }
-                      : undefined
-                  }
-                >
-                  {day}
-                </Text>
-              ))}
-          </SimpleGrid>
-        </Stack>
-      ) : null}
+      {hasMonth ? <ClockMonth today={now.today} /> : null}
     </Flex>
+  );
+}
+
+/**
+The month with today marked, beside a clock two down and three across.
+*/
+function ClockMonth({ today }: { today: Day }) {
+  const { first, length } = monthOf(today);
+  const name = monthName(today);
+  const todayNumber = Number(today.slice(8));
+  return (
+    <Stack gap="xs" style={{ flex: 1 }} justify="center">
+      <Text kind="label">{name}</Text>
+      <SimpleGrid cols={7} spacing="xs" role="grid" aria-label={`${name} ${today.slice(0, 4)}`}>
+        {WEEKDAYS.short.map((weekday, index) => (
+          <Text key={`h${index}`} size="xs" tone="quiet" ta="center">
+            {weekday.charAt(0)}
+          </Text>
+        ))}
+        {Array.from({ length: weekdayOf(first) - 1 }, (_, index) => (
+          <Box key={`b${index}`} />
+        ))}
+        {Array.from({ length }, (_, index) => index + 1).map((day) => {
+          const isToday = day === todayNumber;
+          return (
+            <Text
+              key={day}
+              size="sm"
+              ta="center"
+              tone={isToday ? 'plain' : 'quiet'}
+              {...(isToday ? { kind: 'strong' as const } : {})}
+              aria-current={isToday ? 'date' : undefined}
+              style={
+                isToday
+                  ? {
+                      background: 'var(--mantine-primary-color-filled)',
+                      color: 'var(--mantine-color-white)',
+                      borderRadius: 999,
+                    }
+                  : undefined
+              }
+            >
+              {day}
+            </Text>
+          );
+        })}
+      </SimpleGrid>
+    </Stack>
   );
 }
 

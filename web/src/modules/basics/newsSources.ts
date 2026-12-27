@@ -1,3 +1,6 @@
+/**
+The feeds a news tile can show, with the words a parent picks from.
+*/
 export const newsSources = [
   { value: '', label: 'Top stories' },
   { value: 'local', label: 'Local' },
@@ -6,6 +9,9 @@ export const newsSources = [
   { value: 'sport', label: 'Sport' },
 ] as const;
 
+/**
+The words for a feed, or the feed itself when it is not one of ours.
+*/
 export const sourceName = (source: string) =>
   newsSources.find((each) => each.value === source)?.label ?? source;
 

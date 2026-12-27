@@ -32,6 +32,7 @@ import {
 import type { TileSize } from '@/shared/ds';
 import { daysBetween, isDay, longDay } from '@/lib/dates';
 import type { OutputAsk } from '@/lib/wire';
+import { MOST_SEGMENTS, SPAN_WORDS } from './spanWords';
 
 /**
 What a parent writes on a note, and how loud the tile is.
@@ -156,6 +157,7 @@ export function CountdownTile({ settings, size }: WidgetProperties<CountdownSett
     );
   }
   const left = daysBetween(today, settings.day);
+  const weeks = Math.min(Math.ceil(left / 7), MOST_SEGMENTS);
   const counting = isTall(size) ? (
     <GlanceNumber
       top={longDay(settings.day)}
@@ -164,14 +166,7 @@ export function CountdownTile({ settings, size }: WidgetProperties<CountdownSett
       unit={left === 1 ? 'sleep' : 'sleeps'}
       words={`until ${settings.title}`}
       isWide={isWide(size)}
-      foot={
-        <Segments
-          total={Math.min(Math.ceil(left / 7), 30)}
-          filled={Math.min(Math.ceil(left / 7), 30)}
-          label="Weeks to go"
-          size="xl"
-        />
-      }
+      foot={<Segments total={weeks} filled={weeks} label="Weeks to go" size="xl" />}
     />
   ) : (
     <Grow size={size}>
@@ -223,13 +218,6 @@ export interface NumberSettings {
   value: number;
   caption: string;
 }
-
-const SPAN_WORDS: Readonly<Record<NonNullable<OutputAsk['window']>, string>> = {
-  today: 'today',
-  week: 'this week',
-  month: 'this month',
-  year: 'this year',
-};
 
 /**
 A number to read from across the room. Linked, it shows that number, how
@@ -308,7 +296,7 @@ export function ProgressTile({ settings, size }: WidgetProperties<ProgressSettin
   const title = settings.title.trim() || (metric?.name ?? 'Progress');
   // A box for each one counts at a glance up to thirty; past that the ring says it.
   const foot =
-    of > 0 && of <= 30 ? (
+    of > 0 && of <= MOST_SEGMENTS ? (
       <Segments total={of} filled={Math.min(done, of)} label={title} size="xl" />
     ) : undefined;
   const tall = (percent: number, standing: string, isLinked: boolean) =>

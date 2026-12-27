@@ -1,4 +1,9 @@
 /**
+The most symbols one stocks tile follows.
+*/
+export const MOST_SYMBOLS = 6;
+
+/**
 The symbols typed, tidied: upper case, no blanks, none twice, at most six.
 */
 export function symbolsOf(typed: string): string[] {
@@ -7,5 +12,5 @@ export function symbolsOf(typed: string): string[] {
     const symbol = line.trim().toUpperCase();
     if (symbol !== '') seen.add(symbol);
   }
-  return [...seen].slice(0, 6);
+  return [...seen].slice(0, MOST_SYMBOLS);
 }
