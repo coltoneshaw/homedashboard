@@ -5,6 +5,7 @@ import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } f
 import type { TrendPoint } from '@/shared/ds';
 import { SourceLines } from '../oneGoal/SourceLines';
 import { GoalDrawing } from './GoalDrawing';
+import { isBlank } from './drawingOf';
 import { GoalStatus } from './GoalStatus';
 import { SheetSteps } from './SheetSteps';
 import classes from './GoalSheet.module.css';
@@ -182,22 +183,24 @@ export function GoalSheetBody({
               <GoalStatus track={goal.track} />
             </Group>
             {goal.track.amounts?.next ? <Text tone="quiet">{goal.track.amounts.next}</Text> : null}
-            <Stack>
-              {goal.steps && goal.steps.length > 0 ? (
-                <SheetSteps
-                  steps={goal.steps}
-                  {...(onTick ? { onTick } : {})}
-                  isGateTickable={isGateTickable}
-                />
-              ) : (
-                <GoalDrawing
-                  goal={goal.goal}
-                  track={goal.track}
-                  size="lg"
-                  {...(color ? { color } : {})}
-                />
-              )}
-            </Stack>
+            {goal.steps?.length || !isBlank(goal.goal, goal.track) ? (
+              <Stack>
+                {goal.steps && goal.steps.length > 0 ? (
+                  <SheetSteps
+                    steps={goal.steps}
+                    {...(onTick ? { onTick } : {})}
+                    isGateTickable={isGateTickable}
+                  />
+                ) : (
+                  <GoalDrawing
+                    goal={goal.goal}
+                    track={goal.track}
+                    size="lg"
+                    {...(color ? { color } : {})}
+                  />
+                )}
+              </Stack>
+            ) : null}
             {log ? <Group>{log}</Group> : null}
           </Tile>
         </Box>

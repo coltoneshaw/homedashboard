@@ -12,6 +12,7 @@ import {
   Trend,
 } from '@/shared/ds';
 import type { TrendPoint } from '@/shared/ds';
+import { chosenDrawing, isBlank } from './drawingOf';
 import { GroupList } from './GroupList';
 import { isMonthMark } from './monthMarks';
 import { StepLines } from './StepLines';
@@ -66,13 +67,6 @@ function stepState(isDone: boolean, isNow: boolean): 'done' | 'now' | 'open' {
 }
 
 /**
-The drawings a goal offers, the usual one first: what the server sent.
-*/
-function drawingsOf(goal: Goal): readonly string[] {
-  return goal.drawings.length > 0 ? goal.drawings : ['bar'];
-}
-
-/**
 Whether a goal's number is a share of something with no amount to show.
 */
 function isShareOnly(goal: Goal): boolean {
@@ -85,6 +79,7 @@ and `display` picks one of them. One component, so every goal is drawn the
 same way everywhere. Money is only ever drawn as how far, never an amount.
 */
 export function GoalDrawing({ isFilling = false, ...properties }: GoalDrawingProperties) {
+  if (isBlank(properties.goal, properties.track, properties.display)) return null;
   const drawing = <Drawn {...properties} />;
   return isFilling ? <Filling>{drawing}</Filling> : drawing;
 }
@@ -100,8 +95,7 @@ function Drawn({
   steps = [],
 }: Omit<GoalDrawingProperties, 'isFilling'>) {
   const tint = color ? { color } : {};
-  const allowed = drawingsOf(goal);
-  const chosen = display && allowed.includes(display) ? display : (allowed[0] ?? 'bar');
+  const chosen = chosenDrawing(goal, display);
   const percent = Math.round((track.fraction ?? 0) * 100);
   const pace = track.dueFraction === undefined ? {} : { pace: Math.round(track.dueFraction * 100) };
   const isOver = track.health === 'over';

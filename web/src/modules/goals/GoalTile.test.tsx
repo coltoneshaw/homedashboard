@@ -10,6 +10,7 @@ import {
   goal,
   goalAmounts,
   goalAmountsOpen,
+  goalCell,
   goalDetail,
   goalStreak,
   goalTrack,
@@ -60,18 +61,76 @@ describe('GoalTile', () => {
   });
 
   // A source the wall could not read: the server sends its words in place of the pace chip.
+  // A goal whose people have all left: the server says the day it ended on each
+  // track; a goal tracked for each person sends none, and the screen says it.
   it.each([
-    { name: 'read three days ago', label: 'Not read since Dec 24' },
-    { name: 'never read', label: 'Not read yet' },
-  ])('says a source not $name, in place of the pace', async ({ label }) => {
+    { name: 'a source not read three days ago', label: 'Not read since Dec 24' },
+    { name: 'a source never read', label: 'Not read yet' },
+    { name: 'a goal everyone has left', label: 'Ended Mar 10', endedOn: '2026-03-10' },
+    {
+      name: 'a goal everyone has left, with no tracks',
+      label: 'Ended Mar 10',
+      endedOn: '2026-03-10',
+      hasNoTracks: true,
+    },
+  ])('says $name, in place of the pace', async ({ label, endedOn, hasNoTracks = false }) => {
     const detail = goalDetail({
-      tracks: [goalTrack({ health: 'none', healthLabel: label, tone: 'quiet' })],
+      ...(endedOn !== undefined && { endedOn }),
+      tracks: hasNoTracks ? [] : [goalTrack({ health: 'none', healthLabel: label, tone: 'quiet' })],
     });
     stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
     expect(await screen.findByText(label)).toBeVisible();
     expect(screen.getAllByText(label)).toHaveLength(1);
     expect(screen.queryByText('Behind')).toBeNull();
+  });
+
+  // A goal with no owner is the household's; one whose owners have all left is no one's now.
+  it.each([
+    { name: 'a household goal', audience: 'household' as const, isFamily: true },
+    { name: 'a goal everyone has left', audience: 'people' as const, isFamily: false },
+  ])(
+    "says Family beside the chip of $name only when it is the household's",
+    async ({ audience, isFamily }) => {
+      const detail = goalDetail({
+        ownerIds: [],
+        audience,
+        ...(audience === 'people' && { endedOn: '2026-03-10' }),
+      });
+      stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
+      renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+      expect(await screen.findByText(detail.title)).toBeVisible();
+      expect(screen.queryByText('Family') !== null).toBe(isFamily);
+    },
+  );
+
+  // A bare track says the days left to a due day, but not once the goal has ended.
+  it.each([
+    { name: 'a countdown', endedOn: undefined, isToGo: true },
+    { name: 'a goal everyone has left', endedOn: '2026-03-10', isToGo: false },
+  ])('says the days to go of $name only while it runs', async ({ endedOn, isToGo }) => {
+    const detail = goalDetail({
+      dueOn: '2027-01-08',
+      daysLeft: 12,
+      tracks: [],
+      ...(endedOn !== undefined && { endedOn }),
+    });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+    expect(await screen.findByText(detail.title)).toBeVisible();
+    expect(screen.queryByText('12 days to go') !== null).toBe(isToGo);
+  });
+
+  // The server sends no cells for a goal nobody can tick: no strip, no empty row.
+  it.each([
+    { name: 'a goal with its week', cells: [goalCell()], isDrawn: true },
+    { name: 'an ended goal', cells: [], isDrawn: false },
+  ])('draws the week strip of $name only when it has days', async ({ cells, isDrawn }) => {
+    const detail = goalDetail({ drawings: ['days'], tracks: [goalTrack({ cells })] });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+    expect(await screen.findByText(detail.title)).toBeVisible();
+    expect(screen.queryByRole('img', { name: new RegExp(detail.title) }) !== null).toBe(isDrawn);
   });
 
   // A 1x1 gives way a part at a time: the streak first, then the drawing,

@@ -13,6 +13,7 @@ import { GOAL_SHEET } from './goalsBoard';
 import { Fit } from './Fit';
 import { GoalCardContent } from './parts/GoalCard';
 import { GoalDrawing } from './parts/GoalDrawing';
+import { isBlank } from './parts/drawingOf';
 import { GoalStatus } from './parts/GoalStatus';
 import { StepLines } from './parts/StepLines';
 import { trackOrBare } from './parts/trackOf';
@@ -120,10 +121,10 @@ function GoalTileView({
     </Text>
   );
   // The steps of a checklist, or the goal's drawing, filling what is left of a small tile.
-  const picture = (isFilling: boolean) =>
-    steps ? (
-      <StepLines steps={steps} {...(onOpen ? { onMore: onOpen } : {})} />
-    ) : (
+  const picture = (isFilling: boolean) => {
+    if (steps) return <StepLines steps={steps} {...(onOpen ? { onMore: onOpen } : {})} />;
+    if (isBlank(goal, track, display)) return null;
+    return (
       <GoalDrawing
         goal={goal}
         track={track}
@@ -132,11 +133,12 @@ function GoalTileView({
         {...(only && owners.length === 1 ? { color: only.color } : {})}
       />
     );
+  };
   return (
     <WidgetTile
       label=""
       title={goal.title}
-      {...(owners.length === 0 ? { hint: 'Family' } : {})}
+      {...(goal.audience === 'household' ? { hint: 'Family' } : {})}
       status={isQuiet(track) ? null : <GoalStatus track={track} />}
       {...(log?.action ? { actions: [log.action] } : {})}
     >
