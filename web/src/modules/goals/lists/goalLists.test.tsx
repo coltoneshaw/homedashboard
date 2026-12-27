@@ -164,4 +164,18 @@ describe('AllGoalsView', () => {
     if (more) expect(screen.getByText(more)).toBeVisible();
     else expect(screen.queryByText(/more$/)).toBeNull();
   });
+
+  // A 2x2 says it as the chip on the row, a 2x1 as the dot's name.
+  it.each([
+    { size: '2x2' as const, find: () => screen.getByText('Ended Mar 10') },
+    { size: '2x1' as const, find: () => screen.getByLabelText('Ended Mar 10') },
+  ])(
+    'in a $size says a goal everyone has left ended, though it sends no tracks',
+    ({ size, find }) => {
+      layout(400);
+      const left = goal({ ownerIds: [], endedOn: '2026-03-10', tracks: [] });
+      renderUi(<AllGoalsView goals={[left]} size={size} people={[]} />);
+      expect(find()).toBeInTheDocument();
+    },
+  );
 });

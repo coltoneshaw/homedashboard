@@ -4475,6 +4475,9 @@
           "canManage": {
             "type": "boolean"
           },
+          "canSkip": {
+            "type": "boolean"
+          },
           "canSwitchToHand": {
             "type": "boolean"
           }
@@ -4482,7 +4485,8 @@
         "required": [
           "canManage",
           "canLogByHand",
-          "canSwitchToHand"
+          "canSwitchToHand",
+          "canSkip"
         ],
         "type": "object"
       },

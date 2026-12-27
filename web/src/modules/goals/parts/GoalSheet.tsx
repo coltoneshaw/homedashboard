@@ -5,6 +5,7 @@ import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } f
 import type { TrendPoint } from '@/shared/ds';
 import { SourceLines } from '../oneGoal/SourceLines';
 import { GoalDrawing } from './GoalDrawing';
+import { isBlank } from './drawingOf';
 import { GoalStatus } from './GoalStatus';
 import { SheetSteps } from './SheetSteps';
 import classes from './GoalSheet.module.css';
@@ -114,6 +115,10 @@ interface GoalSheetBodyProperties {
   */
   onEnd?: { label: string; run: () => void; isBusy?: boolean };
   /**
+  Pauses the goal, or resumes it: its words ("Pause", "Resume"). Leave out to hide it.
+  */
+  onPause?: { label: string; run: () => void; isBusy?: boolean };
+  /**
   Ticks a step of a checklist. Leave out where this reader has no tick.
   */
   onTick?: (step: GoalStep) => void;
@@ -151,6 +156,7 @@ export function GoalSheetBody({
   log,
   onEdit,
   onEnd,
+  onPause,
   onTick,
   onUndo,
   isGateTickable = false,
@@ -177,22 +183,24 @@ export function GoalSheetBody({
               <GoalStatus track={goal.track} />
             </Group>
             {goal.track.amounts?.next ? <Text tone="quiet">{goal.track.amounts.next}</Text> : null}
-            <Stack>
-              {goal.steps && goal.steps.length > 0 ? (
-                <SheetSteps
-                  steps={goal.steps}
-                  {...(onTick ? { onTick } : {})}
-                  isGateTickable={isGateTickable}
-                />
-              ) : (
-                <GoalDrawing
-                  goal={goal.goal}
-                  track={goal.track}
-                  size="lg"
-                  {...(color ? { color } : {})}
-                />
-              )}
-            </Stack>
+            {goal.steps?.length || !isBlank(goal.goal, goal.track) ? (
+              <Stack>
+                {goal.steps && goal.steps.length > 0 ? (
+                  <SheetSteps
+                    steps={goal.steps}
+                    {...(onTick ? { onTick } : {})}
+                    isGateTickable={isGateTickable}
+                  />
+                ) : (
+                  <GoalDrawing
+                    goal={goal.goal}
+                    track={goal.track}
+                    size="lg"
+                    {...(color ? { color } : {})}
+                  />
+                )}
+              </Stack>
+            ) : null}
             {log ? <Group>{log}</Group> : null}
           </Tile>
         </Box>
@@ -295,11 +303,16 @@ export function GoalSheetBody({
               {sourceActions}
               {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
             </Stack>
-            {onEdit || onEnd ? (
+            {onEdit || onPause || onEnd ? (
               <Group mt="auto" gap="sm">
                 {onEdit ? (
                   <Button kind="quiet" onClick={onEdit}>
                     Edit this goal
+                  </Button>
+                ) : null}
+                {onPause ? (
+                  <Button kind="quiet" onClick={onPause.run} disabled={onPause.isBusy === true}>
+                    {onPause.label}
                   </Button>
                 ) : null}
                 {onEnd ? (

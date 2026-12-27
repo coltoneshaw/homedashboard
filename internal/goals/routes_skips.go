@@ -10,6 +10,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals/score"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -85,22 +86,16 @@ func (s *Service) skip(ctx context.Context, in wire.GoalSkipInput) (wire.GoalSki
 	if err != nil {
 		return wire.GoalSkip{}, err
 	}
-	if !canManage(v.who) {
-		return wire.GoalSkip{}, kit.NeedsParent()
-	}
-	if g.row.Outcome != "" || g.row.ArchivedAt != nil {
-		return wire.GoalSkip{}, kit.Refuse("This goal is closed.")
+	if err := skipRefusal(v, g); err != nil {
+		return wire.GoalSkip{}, err
 	}
 	on, err := kit.ParseDate("on", in.On)
 	if err != nil {
 		return wire.GoalSkip{}, err
 	}
-	from, to, ok := score.WindowOf(g.def, on)
-	switch {
-	case !ok:
-		return wire.GoalSkip{}, kit.Invalid("This goal has no week or month to skip.")
-	case to.Before(g.row.StartOn):
-		return wire.GoalSkip{}, kit.Invalid("That is before this goal began.")
+	from, to, err := skipWindow(g, on)
+	if err != nil {
+		return wire.GoalSkip{}, err
 	}
 	if in.PersonID != nil {
 		if g.row.Tracking != trackingEach || g.track(in.PersonID) == nil {
@@ -125,6 +120,47 @@ func (s *Service) skip(ctx context.Context, in wire.GoalSkipInput) (wire.GoalSki
 		return wire.GoalSkip{}, fmt.Errorf("goals: skip goal %d: %w", g.row.ID, err)
 	}
 	return presentSkip(v, made), nil
+}
+
+// canSkip reports whether a skip of the window holding today would be
+// taken from this reader: what the route refuses before it reads the store.
+// A window already skipped is the store's to refuse.
+func canSkip(v *view, g *scoredGoal) bool {
+	if skipRefusal(v, g) != nil {
+		return false
+	}
+	_, _, err := skipWindow(g, v.today)
+	return err == nil
+}
+
+// skipRefusal is why this reader may not skip any window of a goal, or nil:
+// only a parent skips, and nobody skips a goal nobody can tick (noCells). A
+// paused goal and a goal put away may still be skipped.
+func skipRefusal(v *view, g *scoredGoal) error {
+	switch {
+	case !canManage(v.who):
+		return kit.NeedsParent()
+	case g.row.Outcome != "" || g.row.ArchivedAt != nil:
+		return kit.Refuse("This goal is closed.")
+	case g.ownerless:
+		return kit.Refuse("This goal has ended.")
+	case g.gone:
+		return kit.Refuse("What this goal counts is no longer there.")
+	}
+	return nil
+}
+
+// skipWindow is the window of a goal that holds a day, refused when the goal
+// has none or it ends before the goal began.
+func skipWindow(g *scoredGoal, on dates.Date) (from, to dates.Date, err error) {
+	from, to, ok := score.WindowOf(g.def, on)
+	switch {
+	case !ok:
+		return from, to, kit.Invalid("This goal has no week or month to skip.")
+	case to.Before(g.row.StartOn):
+		return from, to, kit.Invalid("That is before this goal began.")
+	}
+	return from, to, nil
 }
 
 type deleteSkipInput struct {

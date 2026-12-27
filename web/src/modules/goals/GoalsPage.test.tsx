@@ -83,10 +83,26 @@ describe('GoalsPage', () => {
         ...goalsStubs(),
         'GET /goals': () =>
           goalList({
-            goals: [goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })],
+            goals: [
+              goal({
+                id: 9,
+                seriesId: 9,
+                title: 'Clear the garage',
+                ownerIds: [],
+                audience: 'household',
+              }),
+            ],
           }),
         ...eachSeries(() =>
-          goalDetail(goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })),
+          goalDetail(
+            goal({
+              id: 9,
+              seriesId: 9,
+              title: 'Clear the garage',
+              ownerIds: [],
+              audience: 'household',
+            }),
+          ),
         ),
       },
     });

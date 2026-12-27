@@ -92,6 +92,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const { people } = useFamily();
   const shown = series.data;
   const reopen = useChangeGoal();
+  const pause = useChangeGoal();
   const tickStep = useTickGoalStep();
   const voidEntry = useVoidEntry();
   const isShowingParentButtons = useShouldShowParentButtons();
@@ -134,6 +135,18 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                       ...(goal.state !== 'closed' && {
                         onEdit: () => {
                           setOpen('edit');
+                        },
+                        // Nothing is lost by a pause, so it asks nothing.
+                        onPause: {
+                          label: goal.pausedOn === undefined ? 'Pause' : 'Resume',
+                          isBusy: pause.isPending,
+                          run: () => {
+                            if (pause.isPending) return;
+                            pause.mutate({
+                              id: goal.id,
+                              change: { state: goal.pausedOn === undefined ? 'paused' : 'active' },
+                            });
+                          },
                         },
                       }),
                       onEnd:
@@ -202,7 +215,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
           )}
         </QueryState>
       )}
-      <FailCallout error={reopen.error} />
+      <FailCallout error={reopen.error ?? pause.error} />
       <FailCallout error={voidEntry.error} />
       {shown ? (
         <>
