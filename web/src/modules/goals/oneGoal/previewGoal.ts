@@ -60,7 +60,7 @@ export const previewGoal: GoalDetail = {
   startOn: '2026-01-05',
   isCatchUp: false,
   drawings: ['marks'],
-  can: { canManage: false, canLogByHand: false },
+  can: { canManage: false, canLogByHand: false, canSwitchToHand: false },
   why: 'Why it matters, in your words',
   people: [],
   skips: [],

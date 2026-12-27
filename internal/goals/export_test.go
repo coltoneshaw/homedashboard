@@ -141,3 +141,15 @@ func TakeOff(t *testing.T, db *store.DB, goalID, personID int64, today dates.Dat
 		t.Fatal(err)
 	}
 }
+
+// Retire points a goal's live source at an offer of a module, as if the
+// code that offered it were gone, for the tests.
+func Retire(t *testing.T, db *store.DB, goalID int64, module, offerKey string) {
+	t.Helper()
+	err := store.ExecOne(t.Context(), db, "retire a goal source", `
+		UPDATE goal_sources SET module = $2, offer_key = $3 WHERE goal_id = $1 AND ended_on IS NULL`,
+		goalID, module, offerKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+}

@@ -72,8 +72,10 @@ type GoalSourceState struct {
 	// State is the last read's (ok, partial, missing), paused while the
 	// offering module is switched off and nothing reads it, or unread while
 	// the module is on but no read has worked for two hours. While unread,
-	// the days since the last read are a gap, not misses.
-	State string `json:"state" enum:"ok,partial,missing,paused,unread" tstype:"'ok' | 'partial' | 'missing' | 'paused' | 'unread'"`
+	// the days since the last read are a gap, not misses. Retired is a
+	// source whose offer no module's code has any more: paused for good,
+	// until a parent logs the goal by hand or puts it away.
+	State string `json:"state" enum:"ok,partial,missing,paused,unread,retired" tstype:"'ok' | 'partial' | 'missing' | 'paused' | 'unread' | 'retired'"`
 	// Hand says whether entries logged by hand count beside the module's.
 	Hand string `json:"hand" enum:"none,beside" tstype:"'none' | 'beside'"`
 	// LastReadAt is when the module was last read well, in UTC; left out

@@ -561,6 +561,9 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	if !canManage(v.who) {
 		return wire.GoalDetail{}, kit.NeedsParent()
 	}
+	if in.ToHand {
+		return s.switchToHand(ctx, v, g, in)
+	}
 	if _, err := changeTargets(g.row.Shape, liveTracksOf(g), in); err != nil {
 		return wire.GoalDetail{}, err
 	}

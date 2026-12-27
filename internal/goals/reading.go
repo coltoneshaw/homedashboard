@@ -111,7 +111,7 @@ func readTrack(g *scoredGoal, t *scoredTrack, past bool) reading {
 	r := reading{life: lifeOf(g), facts: t.kernel, counted: true}
 	r.gentle = isGentle(t.kernel, g.def)
 	if r.life == lifeOpen && g.ownerless {
-		r.health, r.label, r.tone = score.NoHealth, "Ended", toneQuiet
+		r.health, r.label, r.tone = score.NoHealth, endedLabel(g), toneQuiet
 		r.counted = false
 		r.facts.Health = r.health
 		return r
@@ -162,6 +162,15 @@ func unreadLabel(g *scoredGoal) string {
 		return "Not read yet"
 	}
 	return "Not read since " + g.unreadSince.Short()
+}
+
+// endedLabel is the chip of a goal whose every owner has left: the day the
+// last one left, or no day while they are inactive but not yet taken off.
+func endedLabel(g *scoredGoal) string {
+	if on := endedOn(g); !on.IsZero() {
+		return "Ended " + on.Short()
+	}
+	return "Ended"
 }
 
 // readTracks is every track's reading, in order.
