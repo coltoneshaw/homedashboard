@@ -87,6 +87,14 @@ func TestValidGoalOffer(t *testing.T) {
 			want: `home: output "pets.Walks": the key must read "<module id>.<name>" in lower-case words`,
 		},
 		{
+			name: "an output of goals that makes a goal (yes)", change: func(o *home.GoalOffer) { o.Key, o.Module, o.Goal = "goals.done", "goals", home.OutputGoalYes },
+			want: `home: output "goals.done": an output of goals may not make a goal: its Goal must be no`,
+		},
+		{
+			name: "an output of goals that makes a goal (locked)", change: func(o *home.GoalOffer) { o.Key, o.Module, o.Goal = "goals.done", "goals", home.OutputGoalLocked },
+			want: `home: output "goals.done": an output of goals may not make a goal: its Goal must be no`,
+		},
+		{
 			name: "a key of three parts", change: func(o *home.GoalOffer) { o.Key = "pets.dog.walks" },
 			want: `home: output "pets.dog.walks": the key must read "<module id>.<name>" in lower-case words`,
 		},
