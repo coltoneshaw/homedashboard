@@ -44,38 +44,40 @@ export function LeaveTimes({ size }: { size?: TileSize } = {}) {
       isEmpty={(data) => data.leaveTimes.length === 0}
       emptyTitle="Nobody leaves early today"
     >
-      {({ leaveTimes, people }) => (
-        <Stack gap="sm">
-          {leaveTimes.slice(0, (size && LEAVE_ROWS[size]) ?? leaveTimes.length).map((leave) => {
-            const who = people.find((person) => person.id === leave.personId);
-            if (!who) return null;
-            const at = minutesOf(leave.start, now.timezone);
-            const soon = soonWords(at - now.minutes);
-            return (
-              <Group key={leave.personId} gap="sm" wrap="nowrap" justify="space-between">
-                <Group gap="sm" wrap="nowrap">
-                  <PersonAvatar name={who.name} color={who.color} size="md" />
-                  <ReadWords
-                    says={`${who.name} leaves at ${clockText(at)}.`}
-                    name={`${who.name} leaves`}
-                  >
-                    <Text kind="strong" size="lg">
-                      {who.name}
-                    </Text>
-                  </ReadWords>
+      {({ leaveTimes, people }) => {
+        const rows = size && LEAVE_ROWS[size];
+        const more = hidden(leaveTimes.length, rows);
+        return (
+          <Stack gap="sm">
+            {leaveTimes.slice(0, rows ?? leaveTimes.length).map((leave) => {
+              const who = people.find((person) => person.id === leave.personId);
+              if (!who) return null;
+              const at = minutesOf(leave.start, now.timezone);
+              const soon = soonWords(at - now.minutes);
+              return (
+                <Group key={leave.personId} gap="sm" wrap="nowrap" justify="space-between">
+                  <Group gap="sm" wrap="nowrap">
+                    <PersonAvatar name={who.name} color={who.color} size="md" />
+                    <ReadWords
+                      says={`${who.name} leaves at ${clockText(at)}.`}
+                      name={`${who.name} leaves`}
+                    >
+                      <Text kind="strong" size="lg">
+                        {who.name}
+                      </Text>
+                    </ReadWords>
+                  </Group>
+                  <Group gap="xs" wrap="nowrap">
+                    {soon ? <Badge tone="plain">{soon}</Badge> : null}
+                    <Title order={2}>{clockText(at)}</Title>
+                  </Group>
                 </Group>
-                <Group gap="xs" wrap="nowrap">
-                  {soon ? <Badge tone="plain">{soon}</Badge> : null}
-                  <Title order={2}>{clockText(at)}</Title>
-                </Group>
-              </Group>
-            );
-          })}
-          {hidden(leaveTimes.length, size && LEAVE_ROWS[size]) > 0 ? (
-            <MoreLine count={hidden(leaveTimes.length, size && LEAVE_ROWS[size])} />
-          ) : null}
-        </Stack>
-      )}
+              );
+            })}
+            {more > 0 ? <MoreLine count={more} /> : null}
+          </Stack>
+        );
+      }}
     </WidgetTile>
   );
 }
