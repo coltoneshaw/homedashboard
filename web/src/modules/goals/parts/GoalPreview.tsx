@@ -1,8 +1,8 @@
 import { useFamily, useFrame } from '@/shared/board';
 import type { Goal, GoalTrack } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { trackOf } from '../oneGoal/goalFacts';
 import { useListedGoal } from '../oneGoal/oneGoalSettings';
+import { trackOf } from './trackOf';
 import { GoalCard } from './GoalCard';
 import { GoalDrawing } from './GoalDrawing';
 import { previewGoal, previewTrack } from './previewGoal';

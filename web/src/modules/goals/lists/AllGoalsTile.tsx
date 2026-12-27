@@ -8,8 +8,9 @@ import type { TileSize } from '@/shared/ds';
 import { useGoalList } from '../api/useGoalList';
 import { GoalStatus } from '../parts/GoalStatus';
 import { toneOfChip } from '../parts/chipTone';
+import { trackOf } from '../parts/trackOf';
 import { cost, fitting, room } from './fit';
-import { ownersOf, standingOf, trackOf } from './goalLines';
+import { ownersOf, standingOf } from './goalLines';
 import type { Who } from './goalLines';
 import { WhoMark } from './WhoMark';
 

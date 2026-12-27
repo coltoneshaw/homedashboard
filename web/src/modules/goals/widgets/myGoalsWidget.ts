@@ -1,6 +1,6 @@
 import { defineWidget, noSettings } from '@/shared/board';
 import { MyGoalsPreview, MyGoalsTile } from '../MyGoalsTile';
-import { noGoals } from './noGoals';
+import { noGoals } from './emptyGoals';
 
 export const myGoalsWidget = defineWidget({
   id: 'goals.mine',
