@@ -1,7 +1,8 @@
 import { Box, Group, Stack } from '@mantine/core';
+import { IconCheck } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Form, pick, Text } from '@/shared/ds';
+import { Form, Icon, pick, Text } from '@/shared/ds';
 import { useFrame } from './frame';
 import classes from './LookPicker.module.css';
 import { TilePreview } from './TilePreview';
@@ -61,7 +62,10 @@ export function LookPicker({
                 subject={frame?.subject}
                 isSmall
               />
-              <Text kind="strong">{each.name}</Text>
+              <Group gap="xs" wrap="nowrap">
+                {each.id === look && <Icon of={IconCheck} size="sm" tone="active" />}
+                <Text kind="strong">{each.name}</Text>
+              </Group>
               <Box
                 component="button"
                 type="button"
