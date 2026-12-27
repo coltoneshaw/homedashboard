@@ -287,7 +287,7 @@ describe('the figure a goal tile leads with', () => {
       figure: undefined,
       beside: undefined,
     },
-  ])('$name', async ({ over, figure, beside }) => {
+  ])('$name', async ({ over, figure, beside = '' }) => {
     stubApi({
       ...goalsStubs(),
       ...eachSeries(() => goalDetail({ ...goal(), ...over, tracks: [goalTrack()] })),
@@ -298,7 +298,7 @@ describe('the figure a goal tile leads with', () => {
     if (figure === undefined) expect(big).toBeNull();
     else {
       expect(big).toHaveTextContent(figure);
-      expect(big).toHaveTextContent(beside ?? '');
+      expect(big).toHaveTextContent(beside);
     }
   });
 

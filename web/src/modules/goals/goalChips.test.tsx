@@ -32,7 +32,9 @@ const states: {
   track: GoalTrack;
   chip: string | undefined;
   look: string;
-  /** A tile says nothing while a goal is simply on track; its sheet still does. */
+  /**
+  A tile says nothing while a goal is simply on track; its sheet still does.
+  */
   isQuietOnTile?: boolean;
 }[] = [
   {

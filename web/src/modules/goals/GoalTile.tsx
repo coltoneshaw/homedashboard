@@ -31,11 +31,15 @@ The one figure a child can read from across the room, in the server's numbers:
 drawing is already its number, or a goal the server sends no amounts for.
 */
 function figureOf(goal: Goal, track: GoalTrack) {
-  const amounts = track.amounts;
-  if (goal.shape === 'steps' || goal.shape === 'date' || goal.drawings[0] === 'number') {
+  if (
+    goal.shape === 'steps' ||
+    goal.shape === 'date' ||
+    goal.drawings[0] === 'number' ||
+    track.amounts?.currentMilli === undefined
+  ) {
     return undefined;
   }
-  if (amounts?.currentMilli === undefined) return undefined;
+  const amounts = track.amounts;
   return (
     <BigNumber
       big={formatQuantity(amounts.currentMilli, 0)}
@@ -153,13 +157,13 @@ function GoalTileView({
                 isTitleShort={level === 3 || level === 0}
                 {...(onOpen ? { onOpen } : {})}
               >
-                {level >= 3 && isStreakBeside ? (
+                {isStreakBeside && level >= 3 ? (
                   <Group justify="space-between" align="flex-end" wrap="nowrap" gap="xs" miw={0}>
                     {figure}
                     {level >= 5 ? streakLine : null}
                   </Group>
                 ) : null}
-                {level >= 3 && !isStreakBeside ? figure : null}
+                {!isStreakBeside && level >= 3 ? figure : null}
                 {level >= 3 ? picture(true) : null}
                 {level === 2 ? (
                   <Text kind="strong" size="sm">

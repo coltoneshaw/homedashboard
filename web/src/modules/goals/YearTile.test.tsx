@@ -41,9 +41,9 @@ describe('YearTile', () => {
     stubApi({ ...goalsStubs(), 'GET /goals': () => goalList({ rollup }) });
     renderUi(<YearTile />);
     await screen.findByRole('heading', { level: 2 });
-    for (const [count, words] of seen) {
-      expect(await screen.findByText(words ?? '')).toBeVisible();
-      expect(screen.getAllByText(count ?? '').length).toBeGreaterThan(0);
+    for (const [count = '', words = ''] of seen) {
+      expect(await screen.findByText(words)).toBeVisible();
+      expect(screen.getAllByText(count).length).toBeGreaterThan(0);
     }
     if (seen.length === 0) expect(screen.queryByText('on track')).toBeNull();
   });
