@@ -169,6 +169,21 @@ The platform uses it to ready a board before anyone opens it (`shared/board/warm
 
 The board itself is named on the page's route in the manifest: `board: { key, defaults }`, the same two the page gives `BoardPage`. A page with no `board` is not fetched ahead.
 
+## A tile already filled in
+
+A module can offer a tile already set up from another widget: "Miles this
+week" is the Number tile following `fitness.miles` over the week. It is a
+`defineReadyTile` in the manifest's `readyTiles`: the widget by id, a size,
+its settings, and `follows`, the follow field and the `OutputAsk` that goes
+in it. The gallery shows it under the module that brings it, and only to a
+reader the server offers that output (`GET /outputs`). With `isPersonal`,
+adding it on a family board asks "Which of you?", offering only the people
+the output's `personIds` names, and puts that person in the ask; on a
+person's own board it is theirs, and it is not offered there when that person
+is not in `personIds`. The widget must be one a parent
+can add more than once, and `readyTileProblems` checks the rest in
+`app/modules.test.ts`.
+
 ## A goal template's board
 
 A `goalTemplate` (`docs/modules.md`) starts a new goal's board with tiles it names by widget id, such as `goals.goal` beside its own module's widgets. A string is not an import, so the layering rule does not stop it. A tile of another module keeps that module's rules: it is dropped while that module is off or when its `needsModules` or `needs` are not met, and its size must be one of that widget's `sizes`. `templateProblems` checks the names and sizes over the real list.

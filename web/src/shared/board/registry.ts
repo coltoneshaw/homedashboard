@@ -184,6 +184,12 @@ export function createRegistry(
     }
     templateIds.add(template.id);
   }
+  const readyIds = new Set<string>();
+  const readyTiles = modules.flatMap((module) => module.readyTiles ?? []);
+  for (const tile of readyTiles) {
+    if (readyIds.has(tile.id)) throw new Error(`Two ready tiles are called "${tile.id}"`);
+    readyIds.add(tile.id);
+  }
   const offerByType = new Map(goalOffers.map((offer) => [offer.type, offer]));
   return {
     modules,

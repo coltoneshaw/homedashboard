@@ -17,6 +17,8 @@ export type { BoardSubject } from './frame';
 export type { Metric, MetricReading, MetricSource, MetricStanding } from './metric';
 export { defineGoalOffer } from './goalOffer';
 export { defineGoalTemplate, templateProblems } from './goalTemplate';
+export { defineReadyTile, readyTileProblems } from './readyTile';
+export type { ReadyTile } from './readyTile';
 export { defineModule } from './module';
 export type { AddAction } from './addAction';
 export type { AdminSection, Module } from './module';

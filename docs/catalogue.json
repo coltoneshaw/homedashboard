@@ -902,6 +902,15 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
+      "readyTiles": [
+        {
+          "id": "fitness.miles-week",
+          "name": "Miles this week",
+          "widget": "basics.number",
+          "size": "1x1",
+          "follows": "fitness.miles"
+        }
+      ],
       "hasMetrics": false,
       "admin": [
         {
