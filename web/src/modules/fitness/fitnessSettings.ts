@@ -1,4 +1,4 @@
-import { useModuleSettings, useSaveModuleSettings } from '@/shared/board';
+import { moduleSettings } from '@/shared/board';
 
 /**
 The unit a household weighs in.
@@ -26,37 +26,37 @@ export interface FitnessSettings {
   barTenth: number;
 }
 
-export const barLeast = 5;
-export const barMost = 60;
-const TENTHS = 10;
+const units = [
+  { value: 'lb', label: 'Pounds' },
+  { value: 'kg', label: 'Kilograms' },
+] as const;
 
 /**
-What a parent saved, read as the server reads it: pounds for a unit not
-recognized, the usual bar (0) for a bar missing or not a whole number, and a
-bar out of range brought back to the least or the most, so Admin shows the bar
-the tiles draw.
+The unit and the bar, as Admin asks them. A bar is read as the server reads
+it: missing or not whole is the usual bar (0), and out of range comes back to
+the least or the most, so Admin shows the bar the tiles draw.
 */
-function parseFitnessSettings(stored: unknown): FitnessSettings {
-  const { weightUnit, barTenth } = (stored ?? {}) as Record<string, unknown>;
-  const isWhole = typeof barTenth === 'number' && Number.isSafeInteger(barTenth);
-  const bar =
-    !isWhole || barTenth === 0
-      ? 0
-      : Math.min(Math.max(barTenth, barLeast * TENTHS), barMost * TENTHS);
-  return { weightUnit: weightUnit === 'kg' ? 'kg' : 'lb', barTenth: bar };
-}
-
-export function useFitnessSettings(): FitnessSettings {
-  return useModuleSettings('fitness', parseFitnessSettings);
-}
-
-export function useSaveFitnessSettings() {
-  return useSaveModuleSettings<FitnessSettings>('fitness');
-}
+export const fitnessSettings = moduleSettings<FitnessSettings>('fitness', {
+  // The Go copy: internal/fitness/settings.go, Settings.
+  defaults: { weightUnit: 'lb', barTenth: 0 },
+  fields: [
+    { kind: 'select', key: 'weightUnit', label: 'Weight unit', options: units },
+    {
+      kind: 'amount',
+      key: 'barTenth',
+      label: 'Bar',
+      min: 5,
+      max: 60,
+      step: 0.5,
+      scale: 10,
+      zeroLabel: 'Usual',
+    },
+  ],
+});
 
 /**
 The unit every weight on the screen is in. Any reader is sent it.
 */
 export function useWeightUnit(): WeightUnit {
-  return useFitnessSettings().weightUnit;
+  return fitnessSettings.useSettings().weightUnit;
 }

@@ -10,6 +10,8 @@ export { PlacedTile } from './PlacedTile';
 export { resetBoards, useBoardLayout } from './boardStore';
 export { catalogueOf } from './catalogue';
 export { fieldSettings } from './fieldSettings';
+export { moduleSettings } from './moduleSettings';
+export type { ModuleSettingField } from './moduleSettings';
 export { useFrame } from './frame';
 export type { BoardSubject } from './frame';
 export type { Metric, MetricReading, MetricSource, MetricStanding } from './metric';
