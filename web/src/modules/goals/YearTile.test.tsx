@@ -29,7 +29,8 @@ describe('YearTile', () => {
         goalsOpen: 6,
         goalsDone: 1,
         paused: 2,
-        byGoal: goalByGoal({ paused: 2, done: 0, behind: 0, push: 0, onTrack: 4 }),
+        gone: 0,
+        byGoal: goalByGoal({ paused: 2, gone: 0, done: 0, behind: 0, push: 0, onTrack: 4 }),
       }),
       seen: [
         ['4', 'on track'],

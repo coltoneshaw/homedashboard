@@ -80,6 +80,9 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 	if g.paused {
 		return wire.GoalEntry{}, kit.Refuse("This goal is paused.")
 	}
+	if g.gone {
+		return wire.GoalEntry{}, kit.Refuse("What this goal counts is no longer there.")
+	}
 	if !canLogByHand(g) {
 		return wire.GoalEntry{}, kit.Refuse("This goal takes no entries by hand now.")
 	}

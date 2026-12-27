@@ -2205,6 +2205,12 @@ export interface Goal {
   startOn: string;
   dueOn?: string;
   /**
+   * EndedOn is the day the last owner left a goal whose every owner has
+   * left it or is no longer active: such a goal stops counting. Left out
+   * for any other goal.
+   */
+  endedOn?: string;
+  /**
    * DaysLeft is from today to the end date, negative once it has passed;
    * left out with no end date.
    */
@@ -2400,6 +2406,7 @@ export interface GoalHealthCounts {
  */
 export interface GoalByGoal {
   paused: number /* int */;
+  gone: number /* int */;
   done: number /* int */;
   over: number /* int */;
   behind: number /* int */;
@@ -2444,6 +2451,11 @@ export interface GoalRollup {
    * no other count and no part.
    */
   paused: number /* int */;
+  /**
+   * Gone counts the tracks of goals whose pick is gone (their source said
+   * missing). They are in no other count and no part.
+   */
+  gone: number /* int */;
   /**
    * GoalsOpen counts the goals that are not closed, a countdown included.
    */

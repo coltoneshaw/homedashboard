@@ -16,42 +16,47 @@ func TestARollupCountsEachGoalOnce(t *testing.T) {
 		return reading{counted: true, health: h, facts: score.Facts{ReachedTarget: reached}}
 	}
 	cases := []struct {
-		name   string
-		paused bool
-		away   bool
-		reads  []reading
-		want   wire.GoalByGoal
+		name  string
+		stop  string // paused or gone, when the goal is either
+		away  bool
+		reads []reading
+		want  wire.GoalByGoal
 	}{
 		{
-			"one behind one on track is behind", false, false,
+			"one behind one on track is behind", "", false,
 			[]reading{read(score.OnTrack, false), read(score.Behind, false)},
 			wire.GoalByGoal{Behind: 1},
 		},
 		{
-			"over outranks behind", false, false,
+			"over outranks behind", "", false,
 			[]reading{read(score.Behind, false), read(score.Over, false)},
 			wire.GoalByGoal{Over: 1},
 		},
 		{
-			"push outranks on track", false, false,
+			"push outranks on track", "", false,
 			[]reading{read(score.OnTrack, false), read(score.Push, false)},
 			wire.GoalByGoal{Push: 1},
 		},
-		{"on track", false, false, []reading{read(score.OnTrack, false)}, wire.GoalByGoal{OnTrack: 1}},
-		{"a countdown has none", false, false, nil, wire.GoalByGoal{None: 1}},
-		{"no status is none", false, false, []reading{read(score.NoHealth, false)}, wire.GoalByGoal{None: 1}},
+		{"on track", "", false, []reading{read(score.OnTrack, false)}, wire.GoalByGoal{OnTrack: 1}},
+		{"a countdown has none", "", false, nil, wire.GoalByGoal{None: 1}},
+		{"no status is none", "", false, []reading{read(score.NoHealth, false)}, wire.GoalByGoal{None: 1}},
 		{
-			"every number reached is done", false, false,
+			"every number reached is done", "", false,
 			[]reading{read(score.OnTrack, true), read(score.OnTrack, true)},
 			wire.GoalByGoal{Done: 1},
 		},
 		{
-			"a paused goal at target is paused, not done", true, false,
+			"a paused goal at target is paused, not done", "paused", false,
 			[]reading{read(score.OnTrack, true)},
 			wire.GoalByGoal{Paused: 1},
 		},
 		{
-			"a put away goal is in none", false, true,
+			"a goal whose pick is gone at target is gone, not done", "gone", false,
+			[]reading{read(score.OnTrack, true)},
+			wire.GoalByGoal{Gone: 1},
+		},
+		{
+			"a put away goal is in none", "", true,
 			[]reading{read(score.Behind, false)},
 			wire.GoalByGoal{},
 		},
@@ -59,7 +64,7 @@ func TestARollupCountsEachGoalOnce(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			g := &scoredGoal{paused: tc.paused}
+			g := &scoredGoal{paused: tc.stop == "paused", gone: tc.stop == "gone"}
 			if tc.away {
 				g.stoppedOn = dates.New(2027, 1, 1)
 				g.asOf = dates.New(2027, 2, 1)
@@ -76,7 +81,7 @@ func TestARollupCountsEachGoalOnce(t *testing.T) {
 			if by != tc.want {
 				t.Errorf("%+v, want %+v", by, tc.want)
 			}
-			sum := by.Paused + by.Done + by.Over + by.Behind + by.Push + by.OnTrack + by.None
+			sum := by.Paused + by.Gone + by.Done + by.Over + by.Behind + by.Push + by.OnTrack + by.None
 			if sum != open {
 				t.Errorf("groups add up to %d, goalsOpen %d", sum, open)
 			}

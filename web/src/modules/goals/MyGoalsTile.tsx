@@ -302,7 +302,8 @@ export function MyGoalsPreview() {
     goalsOpen: 3,
     goalsDone: 0,
     paused: 0,
-    byGoal: { paused: 0, done: 0, over: 0, behind: 0, push: 0, onTrack: 3, none: 0 },
+    gone: 0,
+    byGoal: { paused: 0, gone: 0, done: 0, over: 0, behind: 0, push: 0, onTrack: 3, none: 0 },
   };
   return (
     <WidgetTile label="My goals">

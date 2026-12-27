@@ -100,6 +100,9 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 	if r.ArchivedAt != nil {
 		out.ArchivedAt = kit.Ptr(r.ArchivedAt.UTC().Format(time.RFC3339))
 	}
+	if on := endedOn(g); !on.IsZero() {
+		out.EndedOn = kit.Ptr(kit.Date(on))
+	}
 	if !r.DueOn.IsZero() {
 		out.DueOn = kit.Ptr(kit.Date(r.DueOn))
 		out.DaysLeft = kit.Ptr(score.DaysLeft(r.DueOn, g.asOf))
@@ -1109,9 +1112,13 @@ func presentEntry(e entryRow, g goalRow, r entryReader, withGoal bool) wire.Goal
 // that adds up. Nothing is averaged and no amount is added.
 func presentRollup(tracks []reading, goalsOpen, goalsDone int) wire.GoalRollup {
 	facts := make([]score.Facts, 0, len(tracks))
-	pickUp, behind, paused := 0, 0, 0
+	pickUp, behind, paused, gone := 0, 0, 0, 0
 	for i := range tracks {
 		r := &tracks[i]
+		if r.gone {
+			gone++
+			continue
+		}
 		if r.paused {
 			paused++
 			continue
@@ -1131,7 +1138,7 @@ func presentRollup(tracks []reading, goalsOpen, goalsDone int) wire.GoalRollup {
 	out := wire.GoalRollup{
 		Counts: wire.GoalHealthCounts{OnTrack: c.OnTrack, Push: c.Push, Behind: c.Behind, Over: c.Over, None: c.None},
 		Worst:  string(c.Worst), Tone: toneQuiet, Parts: []wire.GoalRollupPart{},
-		GoalsOpen: goalsOpen, GoalsDone: goalsDone, Paused: paused,
+		GoalsOpen: goalsOpen, GoalsDone: goalsDone, Paused: paused, Gone: gone,
 	}
 	parts := []wire.GoalRollupPart{
 		{Tone: toneCalm, Count: c.OnTrack, Label: "on track"},
@@ -1248,4 +1255,20 @@ func rhythmsOf(t types.Type) []string {
 		}
 	}
 	return out
+}
+
+// endedOn is the day the last owner left a goal with no owner left: the
+// latest day any owner came off it. It is zero for a goal that has an owner,
+// and for one whose owners are inactive but not yet taken off.
+func endedOn(g *scoredGoal) dates.Date {
+	var on dates.Date
+	if !g.ownerless {
+		return on
+	}
+	for i := range g.people {
+		if p := g.people[i]; p.Role == roleOwner && p.LeftOn.After(on) {
+			on = p.LeftOn
+		}
+	}
+	return on
 }

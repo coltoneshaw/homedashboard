@@ -175,6 +175,10 @@ type scoredGoal struct {
 	gapFrom dates.Date
 	gapTo   dates.Date
 	gapOK   bool
+	// gone is set when what the goal's source was picked from is gone (the
+	// last read said missing) and the goal is not paused: it is judged as of
+	// its last number and counted apart.
+	gone bool
 }
 
 // scoredTrack is one live track of a goal.
@@ -540,7 +544,8 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 			return nil, err
 		}
 		g.def, g.stoppedOn = def, def.ScoreUntil
-		g.def.ScoreUntil = earliest(def.ScoreUntil, pausedOn(g, v.loc))
+		g.gone = !g.paused && g.source != nil && g.source.State == home.GoalSourceMissing
+		g.def.ScoreUntil = earliest(earliest(def.ScoreUntil, pausedOn(g, v.loc)), goneOn(g))
 		g.unread, g.gapFrom, g.gapTo, g.gapOK = unreadGap(g, v.now, v.loc, v.today)
 		for _, t := range g.tracks {
 			if err := score.Validate(def, t.trk); err != nil {
@@ -619,6 +624,25 @@ func pausedOn(g *scoredGoal, loc *time.Location) dates.Date {
 		return g.row.StartOn
 	}
 	return dates.Of(g.source.LastReadAt.In(loc))
+}
+
+// goneOn is the day a goal whose pick is gone is judged as of: the last day
+// it had a number from its source, or its first day when it never had one.
+// It is zero for any other goal.
+func goneOn(g *scoredGoal) dates.Date {
+	if !g.gone {
+		return dates.Date{}
+	}
+	last := g.row.StartOn
+	for _, t := range g.tracks {
+		for i := range t.entries {
+			e := t.entries[i]
+			if e.SourceID != nil && *e.SourceID == g.source.ID && e.OnDate.After(last) {
+				last = e.OnDate
+			}
+		}
+	}
+	return last
 }
 
 // weekBound reports whether a list of steps belongs to weeks: it is a list,

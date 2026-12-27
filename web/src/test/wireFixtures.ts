@@ -1797,7 +1797,17 @@ export function goalDetail(overrides: Partial<GoalDetail> = {}): GoalDetail {
 }
 
 export function goalByGoal(overrides: Partial<GoalByGoal> = {}): GoalByGoal {
-  return { paused: 0, done: 1, over: 0, behind: 1, push: 1, onTrack: 2, none: 0, ...overrides };
+  return {
+    paused: 0,
+    gone: 0,
+    done: 1,
+    over: 0,
+    behind: 1,
+    push: 1,
+    onTrack: 2,
+    none: 0,
+    ...overrides,
+  };
 }
 
 export function goalHealthCounts(overrides: Partial<GoalHealthCounts> = {}): GoalHealthCounts {
@@ -1821,6 +1831,7 @@ export function goalRollup(overrides: Partial<GoalRollup> = {}): GoalRollup {
     goalsOpen: 5,
     goalsDone: 1,
     paused: 0,
+    gone: 0,
     byGoal: goalByGoal(),
     ...overrides,
   };

@@ -77,9 +77,12 @@ func TestAGoalWithNoOwnerLeftStopsCounting(t *testing.T) {
 		// refused is how an entry on the goal's number is refused: Wren's
 		// own number is put away, the shared one stays.
 		refused int
+		// tracks is how many numbers are still sent: the shared one, or
+		// none once Wren's own is left out.
+		tracks int
 	}{
-		{"shared", false, http.StatusConflict},
-		{"one each", true, http.StatusUnprocessableEntity},
+		{"shared", false, http.StatusConflict, 1},
+		{"one each", true, http.StatusUnprocessableEntity, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -90,7 +93,7 @@ func TestAGoalWithNoOwnerLeftStopsCounting(t *testing.T) {
 				owners = goals.ForEach(w.wren)
 			}
 			made := goals.AHabit(t, w.db, goals.PlacedIn(box), owners)
-			goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi))
+			fis := goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi))
 			w.makeActive(t, w.wren, false)
 			w.runSources(t)
 			c := w.parent(t)
@@ -99,9 +102,18 @@ func TestAGoalWithNoOwnerLeftStopsCounting(t *testing.T) {
 			if g.Can.CanLogByHand || !g.Can.CanManage {
 				t.Errorf("can %+v, want no logging and a parent who manages", g.Can)
 			}
+			if g.EndedOn == nil || *g.EndedOn != "2027-03-10" {
+				t.Errorf("ended on %v, want the day Wren left, 2027-03-10", g.EndedOn)
+			}
+			if len(g.Tracks) != tc.tracks {
+				t.Errorf("%d tracks sent, want %d", len(g.Tracks), tc.tracks)
+			}
 			for _, tr := range g.Tracks {
 				if tr.Can.CanLog {
 					t.Errorf("track %d may be logged", tr.TrackID)
+				}
+				if tr.Health != "none" || tr.HealthLabel != "Ended" || tr.Tone != "quiet" {
+					t.Errorf("track %d reads %s %q %s, want none \"Ended\" quiet", tr.TrackID, tr.Health, tr.HealthLabel, tr.Tone)
 				}
 			}
 			body := wire.GoalEntryLog{TrackID: made.Tracks[0].ID, ValueMilli: 1000}
@@ -113,6 +125,22 @@ func TestAGoalWithNoOwnerLeftStopsCounting(t *testing.T) {
 			}
 
 			list := read[wire.GoalList](t, c, fmt.Sprintf("/api/v1/goals?containerId=%d", box.ID))
+			for _, lg := range list.Goals {
+				want := ""
+				if lg.ID == made.Goal.ID {
+					want = "2027-03-10"
+				}
+				got := ""
+				if lg.EndedOn != nil {
+					got = *lg.EndedOn
+				}
+				if got != want {
+					t.Errorf("goal %d on the list ended on %q, want %q", lg.ID, got, want)
+				}
+			}
+			if fis.Goal.ID == made.Goal.ID {
+				t.Fatal("the two goals are one")
+			}
 			r := list.Rollup
 			if r.GoalsOpen != 2 || r.ByGoal.None != 1 {
 				t.Errorf("roll-up open %d, by goal %+v, want 2 open and 1 in none", r.GoalsOpen, r.ByGoal)
