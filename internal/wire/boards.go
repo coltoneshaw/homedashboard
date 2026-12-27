@@ -20,6 +20,32 @@ type BoardItem struct {
 	Settings json.RawMessage `json:"settings,omitempty"`
 	// Schedule is when the tile shows. Left out, it is always shown.
 	Schedule *Schedule `json:"schedule,omitempty"`
+	// ShowWhen is the number the tile shows by. Left out, it does not depend
+	// on one. A reader is sent it only when they may read that number; a
+	// tile whose number they may not read is not sent at all.
+	ShowWhen *ShowWhen `json:"showWhen,omitempty"`
+}
+
+// ShowWhen says a tile shows only when a number another module offers
+// passes a test. Whoever saves it must be able to read the number: every
+// refusal about the ask before that is one sentence, the same as a tile
+// they cannot add. A board holds at most 16 tiles with one.
+type ShowWhen struct {
+	// Ask is the number, as GET /outputs/read takes it. byDay is refused.
+	Ask OutputAsk `json:"ask"`
+	// Test is "over" or "under" valueMilli, "attention" (the number's status
+	// asks for attention) or "any" (a value that is not zero).
+	Test string `json:"test" enum:"over,under,attention,any" tstype:"'over' | 'under' | 'attention' | 'any'"`
+	// ValueMilli is the line for over and under, in thousandths of the
+	// output's own unit, as an answer's valueMilli. Required for over and
+	// under, refused for the others.
+	ValueMilli *int64 `json:"valueMilli,omitempty"`
+	// WhileOff is what the tile does while the test does not pass: "closeUp"
+	// (the other tiles fill the space) or "replace", as in a Schedule.
+	WhileOff string `json:"whileOff" enum:"closeUp,replace" tstype:"'closeUp' | 'replace'"`
+	// ReplaceWith is the id of another tile on the same board. Required when
+	// WhileOff is "replace", and left out otherwise.
+	ReplaceWith string `json:"replaceWith,omitempty" maxLength:"120"`
 }
 
 // Schedule says when a tile, or a whole board, shows, in the household's local

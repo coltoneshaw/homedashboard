@@ -69,6 +69,45 @@ export interface BoardItem {
    * Schedule is when the tile shows. Left out, it is always shown.
    */
   schedule?: Schedule;
+  /**
+   * ShowWhen is the number the tile shows by. Left out, it does not depend
+   * on one. A reader is sent it only when they may read that number; a
+   * tile whose number they may not read is not sent at all.
+   */
+  showWhen?: ShowWhen;
+}
+/**
+ * ShowWhen says a tile shows only when a number another module offers
+ * passes a test. Whoever saves it must be able to read the number: every
+ * refusal about the ask before that is one sentence, the same as a tile
+ * they cannot add. A board holds at most 16 tiles with one.
+ */
+export interface ShowWhen {
+  /**
+   * Ask is the number, as GET /outputs/read takes it. byDay is refused.
+   */
+  ask: OutputAsk;
+  /**
+   * Test is "over" or "under" valueMilli, "attention" (the number's status
+   * asks for attention) or "any" (a value that is not zero).
+   */
+  test: 'over' | 'under' | 'attention' | 'any';
+  /**
+   * ValueMilli is the line for over and under, in thousandths of the
+   * output's own unit, as an answer's valueMilli. Required for over and
+   * under, refused for the others.
+   */
+  valueMilli?: number /* int64 */;
+  /**
+   * WhileOff is what the tile does while the test does not pass: "closeUp"
+   * (the other tiles fill the space) or "replace", as in a Schedule.
+   */
+  whileOff: 'closeUp' | 'replace';
+  /**
+   * ReplaceWith is the id of another tile on the same board. Required when
+   * WhileOff is "replace", and left out otherwise.
+   */
+  replaceWith?: string;
 }
 /**
  * Schedule says when a tile, or a whole board, shows, in the household's local

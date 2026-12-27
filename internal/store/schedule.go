@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // While a scheduled tile is off, other tiles close up over its space or
@@ -58,7 +59,11 @@ func (s Schedule) validHours(what string) error {
 	return nil
 }
 
-// ValidateSchedules checks the board's schedule and each tile's.
+// ValidateSchedules checks the board's schedule, each tile's, and each
+// tile's showWhen (its test and what takes its place; who may read its
+// number is the caller's to ask). A stand-in is checked once for both: it
+// must be another tile on the board, and no tile may come back to itself
+// through what takes the place of what.
 func ValidateSchedules(board *Schedule, items []BoardItem) error {
 	if board != nil {
 		if err := board.validHours("the board"); err != nil {
@@ -68,38 +73,90 @@ func ValidateSchedules(board *Schedule, items []BoardItem) error {
 			return badSchedule("the schedule of the board has only hours")
 		}
 	}
-	byID := make(map[string]BoardItem, len(items))
+	byID := make(map[string]bool, len(items))
 	for _, it := range items {
-		byID[it.ID] = it
+		byID[it.ID] = true
+	}
+	// standIns is, by tile, every tile that takes its place: by its schedule,
+	// by its showWhen or by both.
+	standIns := map[string][]string{}
+	for _, it := range items {
+		if s := it.Schedule; s != nil {
+			if err := s.validHours(it.ID); err != nil {
+				return err
+			}
+			if err := validWhileOff(it.ID, s.WhileOff, s.ReplaceWith, byID); err != nil {
+				return err
+			}
+			if s.ReplaceWith != "" {
+				standIns[it.ID] = append(standIns[it.ID], s.ReplaceWith)
+			}
+		}
+		if w := it.ShowWhen; w != nil {
+			if err := w.valid(it.ID); err != nil {
+				return err
+			}
+			if err := validWhileOff(it.ID, w.WhileOff, w.ReplaceWith, byID); err != nil {
+				return err
+			}
+			if w.ReplaceWith != "" {
+				standIns[it.ID] = append(standIns[it.ID], w.ReplaceWith)
+			}
+		}
 	}
 	for _, it := range items {
-		s := it.Schedule
-		if s == nil {
-			continue
-		}
-		if err := s.validHours(it.ID); err != nil {
+		if err := noCircle(it.ID, standIns); err != nil {
 			return err
 		}
-		switch s.WhileOff {
-		case WhileOffCloseUp:
-			if s.ReplaceWith != "" {
-				return badSchedule("%s names a tile to replace it with but closes up", it.ID)
-			}
-		case WhileOffReplace:
-			other, ok := byID[s.ReplaceWith]
-			switch {
-			case s.ReplaceWith == "":
-				return badSchedule("%s replaces itself with another tile and does not say which", it.ID)
-			case s.ReplaceWith == it.ID:
-				return badSchedule("%s cannot be replaced by itself", it.ID)
-			case !ok:
-				return badSchedule("%s is replaced by %s, which is not on this board", it.ID, s.ReplaceWith)
-			case other.Schedule != nil && other.Schedule.WhileOff == WhileOffReplace && other.Schedule.ReplaceWith == it.ID:
-				return badSchedule("%s and %s cannot replace each other", it.ID, s.ReplaceWith)
-			}
-		default:
-			return badSchedule("whileOff of %s must be closeUp or replace", it.ID)
+	}
+	return nil
+}
+
+// validWhileOff checks what a tile does while it is off: close up, or give
+// way to another tile on the board.
+func validWhileOff(id, whileOff, replaceWith string, onBoard map[string]bool) error {
+	switch whileOff {
+	case WhileOffCloseUp:
+		if replaceWith != "" {
+			return badSchedule("%s names a tile to replace it with but closes up", id)
 		}
+	case WhileOffReplace:
+		switch {
+		case replaceWith == "":
+			return badSchedule("%s replaces itself with another tile and does not say which", id)
+		case replaceWith == id:
+			return badSchedule("%s cannot be replaced by itself", id)
+		case !onBoard[replaceWith]:
+			return badSchedule("%s is replaced by %s, which is not on this board", id, replaceWith)
+		}
+	default:
+		return badSchedule("whileOff of %s must be closeUp or replace", id)
+	}
+	return nil
+}
+
+// noCircle refuses a tile that comes back to itself by following what
+// takes the place of what. Two tiles that replace each other are named
+// as such.
+func noCircle(from string, standIns map[string][]string) error {
+	seen := map[string]bool{}
+	next := standIns[from]
+	for len(next) > 0 {
+		at := next[0]
+		next = next[1:]
+		if at == from {
+			for _, back := range standIns[from] {
+				if slices.Contains(standIns[back], from) {
+					return badSchedule("%s and %s cannot replace each other", from, back)
+				}
+			}
+			return badSchedule("%s comes back to itself through the tiles that replace it", from)
+		}
+		if seen[at] {
+			continue
+		}
+		seen[at] = true
+		next = append(next, standIns[at]...)
 	}
 	return nil
 }
