@@ -1,6 +1,6 @@
-import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
+import { Group, SimpleGrid, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { Badge, Button, Notice, PersonAvatar, pick, Text, Tile } from '@/shared/ds';
+import { Badge, Button, Notice, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { Page, useFamily, useNow, WidgetSlot } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { addDays, weekdayOf, weekdayShortDay } from '@/lib/dates';
@@ -8,8 +8,8 @@ import type { Goal } from '@/lib/wire';
 import { useGoalList } from './api/useGoalList';
 import { GoalStatus } from './parts/GoalStatus';
 import { LogButton } from './parts/LogButton';
+import { ScrollPanel } from './parts/ScrollPanel';
 import { trackOf } from './parts/trackOf';
-import classes from './ResetPage.module.css';
 
 /**
 One goal in the check-in: where it stands, how it is going, and Log when this
@@ -132,7 +132,7 @@ export function ResetPage() {
           />
         </Tile>
         <Tile label="2 · Check in on goals" isRaised h="100%">
-          <Stack gap="md" className={pick(classes, 'list')}>
+          <ScrollPanel label="Goals">
             <QueryState query={query}>
               {(list) =>
                 list.goals.length === 0 ? (
@@ -142,7 +142,7 @@ export function ResetPage() {
                 )
               }
             </QueryState>
-          </Stack>
+          </ScrollPanel>
           <Group mt="auto" gap="sm">
             <Text kind="strong">Then each of us:</Text>
             {family.map((person) => (
@@ -160,9 +160,9 @@ export function ResetPage() {
           </Group>
         </Tile>
         <Tile tone="sun" label="3 · The week to come" isRaised h="100%">
-          <Box className={pick(classes, 'list')}>
+          <ScrollPanel label="The week to come">
             <QueryState query={query}>{(list) => <Asked goals={list.goals} />}</QueryState>
-          </Box>
+          </ScrollPanel>
           <Button
             size="xl"
             mt="auto"
