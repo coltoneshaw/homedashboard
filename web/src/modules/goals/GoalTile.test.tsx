@@ -10,6 +10,7 @@ import {
   goal,
   goalAmounts,
   goalAmountsOpen,
+  goalCell,
   goalDetail,
   goalStreak,
   goalTrack,
@@ -98,6 +99,18 @@ describe('GoalTile', () => {
       expect(screen.queryByText('Family') !== null).toBe(isFamily);
     },
   );
+
+  // The server sends no cells for a goal nobody can tick: no strip, no empty row.
+  it.each([
+    { name: 'a goal with its week', cells: [goalCell()], isDrawn: true },
+    { name: 'an ended goal', cells: [], isDrawn: false },
+  ])('draws the week strip of $name only when it has days', async ({ cells, isDrawn }) => {
+    const detail = goalDetail({ drawings: ['days'], tracks: [goalTrack({ cells })] });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+    expect(await screen.findByText(detail.title)).toBeVisible();
+    expect(screen.queryByRole('img', { name: new RegExp(detail.title) }) !== null).toBe(isDrawn);
+  });
 
   // A 1x1 gives way a part at a time: the streak first, then the drawing,
   // whose place the goal's number takes. `over` is what does not fit.

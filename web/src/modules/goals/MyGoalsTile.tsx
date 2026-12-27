@@ -18,6 +18,7 @@ import { useGoalList } from './api/useGoalList';
 import { GOAL_SHEET } from './goalsBoard';
 import classes from './MyGoalsTile.module.css';
 import { GoalDrawing } from './parts/GoalDrawing';
+import { isBlank } from './parts/drawingOf';
 import { LogButton } from './parts/LogButton';
 import { previewGoal } from './parts/previewGoal';
 import { trackOf } from './parts/trackOf';
@@ -127,7 +128,7 @@ function BigRow({
         isLoggable={isLoggable}
         {...(onOpen ? { onOpen } : {})}
       />
-      {track ? (
+      {track && !isBlank(goal, track) ? (
         <Box className={pick(classes, 'drawing')}>
           <GoalDrawing
             goal={goal}
