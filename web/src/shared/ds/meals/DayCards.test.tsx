@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -8,6 +8,7 @@ import {
   fitGap as gap,
 } from '@/test/fitLayout';
 import { renderUi } from '@/test/renderUi';
+import { stubResizeObservers } from '@/test/resizeObservers';
 import { DayCards } from './DayCards';
 import { MealCard } from './MealCard';
 
@@ -81,6 +82,9 @@ function unevenLayout(room: number, heightOf: (day: string) => number) {
 // Cards two across, 40 tall a row in the layout jsdom is given.
 const rows = (count: number) => count * row + gap + line;
 
+const isLean = () =>
+  screen.getByRole('list', { name: "The week's dinners" }).parentElement?.hasAttribute('data-lean');
+
 describe('the week in a tile of fixed height', () => {
   it.each([
     { name: 'today early in the week', keep: 0, room: rows(1), shown: ['Mon 21', 'Tue 22'] },
@@ -127,19 +131,42 @@ describe('the week in a tile of fixed height', () => {
 
   // No card fits with its picture: the cards leave the picture out (data-lean)
   // and the week is measured again. A room for one card is not leaned.
-  it.each([
-    { name: 'no room for one card', room: row / 2, isLean: true },
-    { name: 'room for one card', room: rows(1), isLean: false },
-  ])('leaves the picture out only when no card fits: $name', ({ room, isLean }) => {
-    layout(room, { across: 2 });
-    renderUi(
+  const onBoard = (
+    <div data-board>
       <div data-tile>
         <Week keep={0} onMore={() => undefined} />
-      </div>,
-    );
-    const box = screen.getByRole('list', { name: "The week's dinners" }).parentElement;
-    if (isLean) expect(box).toHaveAttribute('data-lean');
-    else expect(box).not.toHaveAttribute('data-lean');
+      </div>
+    </div>
+  );
+
+  it.each([
+    { name: 'no room for one card', room: row / 2, expected: true },
+    { name: 'room for one card', room: rows(1), expected: false },
+  ])('leaves the picture out only when no card fits: $name', ({ room, expected }) => {
+    layout(room, { across: 2 });
+    renderUi(onBoard);
+    expect(isLean()).toBe(expected);
+  });
+
+  // The way back is the page's room: more room for the board and the cards
+  // draw their picture again. The floor the lean cards keep can grow the tile,
+  // which is not more room: the week stays lean and does not turn back and forth.
+  it.each([
+    { name: 'the page has more room', canGrow: false, room: rows(1), expected: false },
+    { name: 'the lean floor grows the tile', canGrow: true, room: row / 2, expected: true },
+  ])('goes back to the picture when $name', ({ canGrow, room, expected }) => {
+    const observers = stubResizeObservers();
+    layout(row / 2, { across: 2, canGrow });
+    renderUi(onBoard);
+    expect(isLean()).toBe(true);
+    layout(room, { across: 2, canGrow });
+    act(() => {
+      observers.sized(
+        (target) => target instanceof HTMLElement && target.dataset['board'] !== undefined,
+      );
+    });
+    expect(isLean()).toBe(expected);
+    vi.unstubAllGlobals();
   });
 
   it('draws every card when they all fit, with no line', () => {

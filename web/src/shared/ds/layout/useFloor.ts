@@ -39,6 +39,19 @@ function isGrowing(list: HTMLElement, room: number): boolean {
 }
 
 /**
+The height of a fitted board's page inside its padding, where the list is: the
+room the board has under what the screen takes (such as the leave bands). It
+is the same whatever the list inside draws. Null when the list is not on a
+fitted board.
+*/
+export function pageRoom(list: Element): number | null {
+  const page = list.closest<HTMLElement>('[data-board]');
+  if (!page) return null;
+  const style = getComputedStyle(page);
+  return page.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom);
+}
+
+/**
 The height of the rows on the tile's own page besides the ones the tile is on
 (and the gap to them): what a tile that takes more rows must leave on that
 page. A page runs from the last paging mark (`data-rest`) at or above the
@@ -136,14 +149,9 @@ export function useFloor(
       () => {
         if (!isLive()) return;
         const holder = list.closest('[data-tile]') ?? list.parentElement ?? list;
-        const page = list.closest<HTMLElement>('[data-board]');
         const tile = list.closest('[data-tile]');
         const room = list.getBoundingClientRect().height;
-        const style = page ? getComputedStyle(page) : null;
-        const inside =
-          page && tile && style
-            ? page.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom)
-            : null;
+        const inside = tile ? pageRoom(list) : null;
         look = {
           holder,
           room,
