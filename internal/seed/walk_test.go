@@ -74,7 +74,10 @@ var queries = map[string]map[string]pick{
 	"/log":               {"personId": kid},
 	"/meals/plan":        {"from": row(`SELECT min(on_date)::text FROM meal_plan`), "to": row(`SELECT (min(on_date) + 13)::text FROM meal_plan`)},
 	"/money/kid":         {"personId": kid},
-	"/today/day":         {"personId": kid},
+	"/outputs/read": {"ask": row(`SELECT json_build_array(json_build_object('key', 'money.balance',
+		'picked', json_build_object('account', json_build_array(outside_ref))))::text
+		FROM money_accounts WHERE NOT closed ORDER BY name, id LIMIT 1`)},
+	"/today/day": {"personId": kid},
 }
 
 // rows names the list routes a seeded household fills, by the array in the
