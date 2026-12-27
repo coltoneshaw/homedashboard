@@ -4,13 +4,7 @@ import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { DaySquares, Figure, FitList, pick, Text, tileSpan, BigNumber, PaceBar } from '@/shared/ds';
 import { Cents } from './amounts';
-import {
-  againstLastWeek,
-  bigDayCount,
-  biggestDay,
-  dearestWeekday,
-  weekStartOf,
-} from './budgetFacts';
+import { bigDayCount, weekStartOf } from './budgetFacts';
 import classes from './Money.module.css';
 import { useBudget } from './useBudget';
 
@@ -64,9 +58,6 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
     >
       {(data) => {
         const bigDays = bigDayCount(data, 1);
-        const biggest = biggestDay(data);
-        const week = againstLastWeek(data);
-        const weekday = dearestWeekday(data);
         if (cols === 1) {
           const weekStart = weekStartOf(data);
           const bigThisWeek = bigDayCount(data, weekStart);
@@ -89,11 +80,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
             </Stack>
           );
         }
-        const facts = [
-          ...(weekday ? [`${weekday} cost the most`] : []),
-          ...(week ? [week] : []),
-          ...(biggest ? [`Biggest: ${biggest}`] : []),
-        ];
+        const facts = (data.spendingFacts ?? []).map((fact) => fact.words);
         const bigDaysWords = `big ${bigDays === 1 ? 'day' : 'days'}`;
         if (rows === 1) {
           return (

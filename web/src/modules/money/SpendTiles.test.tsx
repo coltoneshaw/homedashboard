@@ -17,7 +17,18 @@ describe('the facts of the spending calendar when the cell changes after the fir
   it('fold into the more line when the cell gets shorter', async () => {
     const observers = stubResizeObservers();
     layout(400);
-    stubApi({ 'GET /money/budget': () => moneyBudget({ day: 20, gone: 65 }) });
+    stubApi({
+      'GET /money/budget': () =>
+        moneyBudget({
+          day: 20,
+          gone: 65,
+          spendingFacts: [
+            { label: 'weekday', words: 'Sundays cost the most' },
+            { label: 'week', words: 'Quieter than last week' },
+            { label: 'biggest', words: 'Biggest: Sun 6' },
+          ],
+        }),
+    });
     renderUi(<SpendCalendarTile settings={undefined} size="2x1" />, {
       route: '/money',
     });

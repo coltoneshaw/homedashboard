@@ -1,4 +1,4 @@
-import { addDays, weekdayOf, WEEKDAYS as NAMES } from '@/lib/dates';
+import { addDays, weekdayOf } from '@/lib/dates';
 import type { MoneyBudget, MoneyCategory, MoneyFlow } from '@/lib/wire';
 import { byAttention } from './budgetWords';
 
@@ -76,57 +76,8 @@ export function climb(budget: MoneyBudget): { day: number; spent: number; pace: 
   });
 }
 
-/**
-The weekdays as many of them: "Sundays".
-*/
-const WEEKDAYS = NAMES.long.map((name) => `${name}s`);
-
 function dayOfMonth(budget: Pick<MoneyBudget, 'month'>, day: number): string {
   return addDays(budget.month, day - 1);
-}
-
-/**
-"Sun 6" for a day of the month.
-*/
-function dayWords(budget: Pick<MoneyBudget, 'month'>, day: number): string {
-  const name = NAMES.short[weekdayOf(dayOfMonth(budget, day)) - 1] ?? '';
-  return `${name} ${day}`;
-}
-
-/**
-The weekday that has cost the most so far this month, as "Sundays".
-*/
-export function dearestWeekday(budget: MoneyBudget): string | undefined {
-  const totals = Array.from({ length: 7 }, () => 0);
-  for (const each of budget.spending) {
-    const index = weekdayOf(dayOfMonth(budget, each.day)) - 1;
-    totals[index] = (totals[index] ?? 0) + each.percent;
-  }
-  const top = Math.max(...totals);
-  return top === 0 ? undefined : WEEKDAYS[totals.indexOf(top)];
-}
-
-/**
-How the last seven days compare with the seven before, once there are fourteen.
-*/
-export function againstLastWeek(budget: MoneyBudget): string | undefined {
-  if (budget.day < 14) return undefined;
-  const sum = (from: number, to: number) =>
-    budget.spending
-      .filter((each) => each.day > from && each.day <= to)
-      .reduce((total, each) => total + each.percent, 0);
-  const now = sum(budget.day - 7, budget.day);
-  const before = sum(budget.day - 14, budget.day - 7);
-  if (now === before) return 'Same as last week';
-  return now < before ? 'Quieter than last week' : 'Busier than last week';
-}
-
-/**
-The busiest day so far, as "Sun 6".
-*/
-export function biggestDay(budget: MoneyBudget): string | undefined {
-  const top = budget.spending.find((each) => each.percent === 100);
-  return top ? dayWords(budget, top.day) : undefined;
 }
 
 /**
