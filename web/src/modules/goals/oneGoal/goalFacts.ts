@@ -51,16 +51,27 @@ export function spanWords(from: Day, to: Day): string {
 }
 
 /**
-Whose the goal is, in words: the owners by name, or the whole family.
+Whose the goal is, in words: the owners by name, or the whole family for a goal of the household. A
+person's goal whose owners have all left names nobody here: their lines say whose track ended.
 */
 export function whoseWords(
   goal: Pick<GoalDetail, 'ownerIds' | 'audience'>,
   people: readonly { id: number; name: string }[],
-): string {
+): string | undefined {
+  if (goal.audience === 'household') return 'For the whole family';
   const names = people
     .filter((person) => goal.ownerIds.includes(person.id))
     .map((person) => person.name);
-  return goal.audience === 'household' || names.length === 0
-    ? 'For the whole family'
-    : `For ${names.join(' and ')}`;
+  return names.length === 0 ? undefined : `For ${names.join(' and ')}`;
+}
+
+/**
+"Wren's track ended Dec 27", once for each owner who left the goal, with the day they left.
+*/
+export function leftWords(goal: Pick<GoalDetail, 'people'>): string[] {
+  return goal.people.flatMap((person) =>
+    person.leftOn === undefined || person.role !== 'owner'
+      ? []
+      : `${person.name}'s track ended ${shortDay(person.leftOn)}`,
+  );
 }

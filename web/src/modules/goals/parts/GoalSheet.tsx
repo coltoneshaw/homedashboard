@@ -35,6 +35,10 @@ interface SheetGoal {
   source?: GoalDetail['source'];
   owners: readonly { name: string; color: string }[];
   /**
+  Whose track ended and when, for each owner who left.
+  */
+  left?: readonly string[];
+  /**
   The people who help, beside the owners.
   */
   helpers?: readonly { name: string; color: string }[];
@@ -265,13 +269,19 @@ export function GoalSheetBody({
         <Stack gap="md">
           <Tile label="About this goal" tone="quiet">
             <Stack gap="sm">
-              <Group gap="sm">
-                {goal.owners.length === 0 ? (
-                  <Text kind="strong">The whole family</Text>
-                ) : (
-                  goal.owners.map((owner) => <Who key={owner.name} person={owner} />)
-                )}
-              </Group>
+              {goal.owners.length === 0 && goal.goal.audience === 'household' ? (
+                <Text kind="strong">The whole family</Text>
+              ) : null}
+              {goal.owners.length > 0 ? (
+                <Group gap="sm">
+                  {goal.owners.map((owner) => (
+                    <Who key={owner.name} person={owner} />
+                  ))}
+                </Group>
+              ) : null}
+              {goal.left?.map((line) => (
+                <Text key={line}>{line}</Text>
+              ))}
               {goal.helpers && goal.helpers.length > 0 ? (
                 <Group gap="sm">
                   <Text tone="quiet">Helping</Text>

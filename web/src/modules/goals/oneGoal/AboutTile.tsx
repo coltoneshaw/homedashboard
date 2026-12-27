@@ -6,7 +6,7 @@ import type { WidgetProperties } from '@/shared/board';
 import { Badge, Facts, pick, Text, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useGoalTypes } from '../api/useGoalTypes';
-import { whoseWords } from './goalFacts';
+import { leftWords, whoseWords } from './goalFacts';
 import { OneGoal } from './OneGoal';
 import { SourceLines } from './SourceLines';
 import type { OneGoalSettings } from './oneGoalSettings';
@@ -29,15 +29,19 @@ interface AboutViewProperties {
   */
   type?: GoalType | undefined;
   /**
-  Who the goal is for, in words.
+  Who the goal is for, in words; nothing when every owner has left.
   */
-  whose: string;
+  whose?: string | undefined;
+  /**
+  Whose track ended and when, for each owner who left.
+  */
+  left?: readonly string[];
 }
 
 /**
 What a goal is: its kind, what it asks, how it is counted and whose it is; with room, why, the pillar and when it started.
 */
-export function AboutView({ goal, size, type, whose }: AboutViewProperties) {
+export function AboutView({ goal, size, type, whose, left = [] }: AboutViewProperties) {
   const track = goal.tracks[0];
   const asks = track?.pace?.text ?? track?.ask?.text ?? goal.title;
   const pillar = goal.containerPath[1]?.name ?? goal.containerPath.at(-1)?.name;
@@ -65,7 +69,12 @@ export function AboutView({ goal, size, type, whose }: AboutViewProperties) {
         <Stack gap={0}>
           <Text size="sm">{countedBy(goal, type)}</Text>
           <SourceLines source={goal.source} />
-          <Text size="sm">{whose}</Text>
+          {whose ? <Text size="sm">{whose}</Text> : null}
+          {left.map((line) => (
+            <Text key={line} size="sm">
+              {line}
+            </Text>
+          ))}
         </Stack>
       </Box>
     </WidgetTile>
@@ -85,10 +94,8 @@ export function AboutTile(properties: WidgetProperties<OneGoalSettings>) {
           goal={goal}
           size={properties.size}
           type={types.data?.types.find((type) => type.key === goal.typeKey)}
-          whose={whoseWords(
-            goal,
-            people.map((person) => ({ id: person.id, name: person.name })),
-          )}
+          whose={whoseWords(goal, people)}
+          left={leftWords(goal)}
         />
       )}
     </OneGoal>
