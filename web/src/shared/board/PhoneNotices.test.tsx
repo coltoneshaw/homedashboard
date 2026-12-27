@@ -12,9 +12,9 @@ const KEY = 'AQIDBA';
 const KEY_BYTES = [1, 2, 3, 4];
 const OLD_KEY_BYTES = [9, 9, 9, 9];
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15';
-const IPHONE_LINE = 'To get notices: tap Share, Add to Home Screen, then open it from there.';
-const DENIED_LINE = "Notices are blocked here. Turn them on in the phone's settings.";
-const DENIED_WIDE = "Notices are blocked here. Turn them on in the browser's settings.";
+const IPHONE_LINE = 'Add to Home Screen for notices';
+const DENIED_LINE = 'Notices blocked in Settings';
+const DENIED_WIDE = 'Notices blocked in browser settings';
 
 /**
 A browser that can take push: a secure page, a service worker and the Push

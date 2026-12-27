@@ -24,6 +24,7 @@ import classes from './Dock.module.css';
 import { useIsArranging } from './arranging';
 import { DOCK_LAST_STEP, DOCK_STEPS, areFacesTouching, fitLinks, wordsFor } from './dockFit';
 import { DockAddButton } from './DockAdd';
+import { MoreMenu } from './MoreMenu';
 import type { DockAdd } from './DockAdd';
 
 export type { DockAdd } from './DockAdd';
@@ -455,43 +456,13 @@ export function Dock({
   ) : null;
 
   const menu: ReactNode[] = [];
-  if (tucked.length > 0)
-    menu.push(
-      <Stack gap="xs" key="links">
-        {tucked.map((item) => {
-          const shared = {
-            kind: 'bare',
-            size: 'md',
-            justify: 'start',
-            leftSection: <Icon of={item.icon} />,
-            'aria-current': item.to === active ? 'page' : undefined,
-            ...((item.count ?? 0) > 0 && {
-              rightSection: (
-                <Text size="sm" kind="strong">
-                  {String(item.count)}
-                </Text>
-              ),
-            }),
-          } as const;
-          return item.onPress ? (
-            <Button key={item.to} {...shared} onClick={item.onPress}>
-              {item.label}
-            </Button>
-          ) : (
-            <Button key={item.to} {...shared} component={Link} to={item.to}>
-              {item.label}
-            </Button>
-          );
-        })}
-      </Stack>,
-    );
   if (hasVoice && hasFolded(DOCK_STEPS.voiceInMore))
     menu.push(
-      <Stack gap="xs" key="voice">
+      <Stack gap="sm" key="voice">
         {onTalk ? (
           <Button
             kind="family"
-            size="md"
+            size="lg"
             justify="start"
             leftSection={<Icon of={IconMicrophone} />}
             onClick={onTalk}
@@ -502,7 +473,7 @@ export function Dock({
         {onToggleReading ? (
           <Button
             kind={isReading ? 'primary' : 'quiet'}
-            size="md"
+            size="lg"
             justify="start"
             leftSection={<Icon of={IconVolume} />}
             aria-pressed={isReading}
@@ -515,7 +486,7 @@ export function Dock({
     );
   if (personControls !== undefined)
     menu.push(
-      <Stack gap="xs" key="person">
+      <Stack gap="sm" key="person">
         {personControls}
       </Stack>,
     );
@@ -586,44 +557,30 @@ export function Dock({
               </UnstyledButton>
             );
           })}
-          {menu.length === 0 ? null : (
-            <Popover
-              position="top-end"
-              shadow="md"
-              withinPortal
-              opened={isMoreOpen}
-              onClose={() => {
-                setIsMoreOpen(false);
-              }}
-            >
-              <Popover.Target>
+          {tucked.length + menu.length === 0 ? null : (
+            <MoreMenu
+              face={
                 <UnstyledButton
                   onClick={() => {
                     setIsMoreOpen((was) => !was);
                   }}
                   className={pick(classes, 'item')}
                   aria-label={`More pages${tuckedWords}`}
+                  aria-expanded={isMoreOpen}
                   aria-current={tucked.some((item) => item.to === active) ? 'page' : undefined}
                 >
                   {moreFace}
                 </UnstyledButton>
-              </Popover.Target>
-              {/* A long list scrolls inside the window instead of running off its top. */}
-              <Popover.Dropdown className={pick(classes, 'moreList')}>
-                <Stack
-                  gap="xs"
-                  onClick={(event) => {
-                    // What is picked from More has done its job: the list goes, so it never covers what that opens.
-                    if (event.target instanceof Element && event.target.closest('button, a'))
-                      setIsMoreOpen(false);
-                  }}
-                >
-                  {menu.flatMap((part, index) =>
-                    index === 0 ? [part] : [<Divider key={`divider-${String(index)}`} />, part],
-                  )}
-                </Stack>
-              </Popover.Dropdown>
-            </Popover>
+              }
+              opened={isMoreOpen}
+              onClose={() => {
+                setIsMoreOpen(false);
+              }}
+              entries={tucked}
+              active={active}
+              {...(me && { forName: me.name })}
+              more={menu}
+            />
           )}
           {hasAdd ? (
             <Group ref={plusReference} gap="xs" wrap="nowrap">
