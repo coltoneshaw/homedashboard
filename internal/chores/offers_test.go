@@ -130,3 +130,47 @@ func TestTheSeedAnswersThroughOutputsRead(t *testing.T) {
 		}
 	}
 }
+
+// Every place a unit goes out says the word for one as well as for many:
+// the read's answer, the outputs list and the goal types.
+func TestJobsDoneSaysJobAndJobsOnEveryRoute(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	env.Seeded(t)
+	wren := env.Person(t, "Wren").ID
+	parent := env.AsParent(t)
+	b, err := json.Marshal([]wire.OutputAsk{{Key: "chores.jobs_done", PersonID: wren, Window: home.WindowWeek}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := apitest.Decode[wire.OutputReadList](t, apitest.Do(t, parent, http.MethodGet,
+		"/api/v1/outputs/read?"+url.Values{"ask": {string(b)}}.Encode(), nil))
+	outputs := apitest.Decode[wire.OutputList](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/outputs", nil))
+	goalTypes := apitest.Decode[wire.GoalTypeList](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/goal-types", nil))
+
+	got := map[string]wire.GoalUnit{}
+	if len(read.Answers) != 1 || read.Answers[0].Unit == nil {
+		t.Fatalf("the read answered %+v, want one answer with a unit", read.Answers)
+	}
+	got["GET /outputs/read"] = *read.Answers[0].Unit
+	for _, o := range outputs.Outputs {
+		if o.Key == "chores.jobs_done" {
+			got["GET /outputs"] = o.Unit
+		}
+	}
+	for _, typ := range goalTypes.Types {
+		if typ.Key == "chores.jobs_done" {
+			got["GET /goal-types"] = typ.Unit
+		}
+	}
+	for _, route := range []string{"GET /outputs/read", "GET /outputs", "GET /goal-types"} {
+		u, ok := got[route]
+		if !ok {
+			t.Errorf("%s does not list chores.jobs_done", route)
+			continue
+		}
+		if u.Label != "jobs" || u.LabelOne != "job" {
+			t.Errorf("%s: unit says %q and %q, want jobs and job", route, u.Label, u.LabelOne)
+		}
+	}
+}

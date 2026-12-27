@@ -10,10 +10,11 @@ import (
 // Type is one goal type: a shape plus what the form, the log control and the
 // drawing need to know. A type never changes how a goal is scored.
 type Type struct {
-	Key   string // stored in goals.type_key; never renamed once shipped
-	Label string
-	Blurb string // one line for the picker
-	Shape score.Shape
+	Key      string // stored in goals.type_key; never renamed once shipped
+	Label    string
+	LabelOne string // the word for exactly one; empty when it is the same as Label
+	Blurb    string // one line for the picker
+	Shape    score.Shape
 
 	Fixed         Fixed          // what the type pins; a nil field means the form asks
 	Frames        []score.Frame  // time frames the form may offer
@@ -50,6 +51,7 @@ type Fixed struct {
 type Unit struct {
 	Kind               UnitKind // none, count, distance, weight, duration, money, percent
 	Label              string
+	LabelOne           string // the word for exactly one; empty when it is the same as Label
 	Decimals           int
 	Step               quantity.Quantity
 	IsLabelEditable    bool
