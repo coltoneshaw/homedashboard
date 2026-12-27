@@ -98,10 +98,10 @@ func (s *Service) listGoalTypes(ctx context.Context, _ *struct{}) (*goalTypesOut
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: list goal types: %w", err))
 	}
 	for i := range live {
-		if live[i].AudienceLocked && !sight.Parent() {
+		if live[i].Goal == home.OutputGoalLocked && !sight.Parent() {
 			continue
 		}
-		if live[i].Integration != "" && states[live[i].Integration] != kit.IntegrationConnected {
+		if !anyConnected(live[i].Integrations, states) {
 			continue
 		}
 		if t, ok := registry.Get(live[i].Key); ok {
@@ -114,10 +114,19 @@ func (s *Service) listGoalTypes(ctx context.Context, _ *struct{}) (*goalTypesOut
 // integrationStates is where each outside system the offers read from
 // stands, read once; nothing is read when no offer has one.
 func (s *Service) integrationStates(ctx context.Context, offers []home.GoalOffer) (map[string]string, error) {
-	if !slices.ContainsFunc(offers, func(o home.GoalOffer) bool { return o.Integration != "" }) {
+	if !slices.ContainsFunc(offers, func(o home.GoalOffer) bool { return len(o.Integrations) > 0 }) {
 		return nil, nil
 	}
 	return kit.IntegrationStates(ctx, s.deps)
+}
+
+// anyConnected says whether an offer can be read now: its numbers are the
+// module's own, or one of the systems they may come from is connected.
+func anyConnected(integrations []string, states map[string]string) bool {
+	if len(integrations) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(integrations, func(key string) bool { return states[key] == kit.IntegrationConnected })
 }
 
 type listGoalsInput struct {

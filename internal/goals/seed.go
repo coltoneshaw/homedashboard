@@ -647,7 +647,7 @@ func (w *seedWriter) offered(ctx context.Context, in containerRow) {
 	i := slices.IndexFunc(w.offers, func(o home.GoalOffer) bool {
 		return o.Shape == home.GoalShapeTotal && o.Counting == home.GoalCountSum &&
 			slices.Contains(o.For, home.GoalForPeople) && len(o.Fields) == 0 &&
-			o.Integration == "" && o.Hand == home.GoalHandBeside
+			len(o.Integrations) == 0 && o.Hand == home.GoalHandBeside
 	})
 	if i < 0 {
 		return
@@ -669,7 +669,7 @@ func (w *seedWriter) offered(ctx context.Context, in containerRow) {
 	for k := 8; k >= 0; k-- {
 		w.log(ctx, g, 0, w.env.Day(-7*k+2), quantity.Whole(5), &f.alex, f.alex)
 	}
-	if o.AudienceLocked {
+	if o.Goal == home.OutputGoalLocked {
 		w.locked = append(w.locked, goalThing(g.Goal.SeriesID))
 	}
 }

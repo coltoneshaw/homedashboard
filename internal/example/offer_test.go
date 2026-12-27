@@ -154,7 +154,9 @@ func TestTheWateringsOfferListsThePlants(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []home.GoalChoice{
-		{Value: "Basil", Label: "Basil"}, {Value: "Fern", Label: "Fern"}, {Value: "Fig", Label: "Fig"},
+		{Value: "Basil", Label: "Basil", Thing: "example.plant.Basil"},
+		{Value: "Fern", Label: "Fern", Thing: "example.plant.Fern"},
+		{Value: "Fig", Label: "Fig", Thing: "example.plant.Fig"},
 	}
 	if !slices.Equal(choices, want) {
 		t.Errorf("the choices: %+v, want %+v", choices, want)

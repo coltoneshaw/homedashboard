@@ -93,6 +93,9 @@ type Sources struct {
 	// GoalOffers are the things modules offer as goals, each with the id of
 	// its module.
 	GoalOffers []GoalOffer
+	// Outputs are what modules give other screens to read, each with the id
+	// of its module: every goal offer's output, and those that are not offers.
+	Outputs []Output
 	// Sayings are the things Talk may add from a typed sentence, each with
 	// the id of its module.
 	Sayings []Saying

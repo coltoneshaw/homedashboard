@@ -1175,7 +1175,10 @@ func describeOffered(t types.Type, o home.GoalOffer) wire.GoalType {
 	if len(o.Rhythms) > 0 {
 		out.Rhythms = slices.DeleteFunc(out.Rhythms, func(r string) bool { return !slices.Contains(o.Rhythms, r) })
 	}
-	out.Module, out.Hand, out.Audience = o.Module, o.Hand, o.Audience
+	out.Module, out.Hand = o.Module, o.Hand
+	if o.Goal == home.OutputGoalLocked {
+		out.Audience = home.GoalAudienceParents
+	}
 	out.Fields = make([]wire.GoalTypeField, 0, len(o.Fields))
 	for _, f := range o.Fields {
 		out.Fields = append(out.Fields, wire.GoalTypeField{

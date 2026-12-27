@@ -74,8 +74,10 @@ func TestOfferedTypesAreListedWhileTheirModuleIsOn(t *testing.T) {
 		t.Errorf("the waterings type = %+v", water)
 	}
 	poured := list[slices.IndexFunc(list, func(t wire.GoalType) bool { return t.Key == liters })]
-	if poured.Audience != "parents" || water.Audience != "" {
-		t.Errorf("audiences = %q and %q, want the offer's prefill", poured.Audience, water.Audience)
+	// Only an offer whose goals are locked to parents says "parents", and
+	// the wall is not offered one.
+	if poured.Audience != "" || water.Audience != "" {
+		t.Errorf("audiences = %q and %q, want none", poured.Audience, water.Audience)
 	}
 
 	if err := g.db.ModuleSwitch(t.Context(), plantsID, false); err != nil {

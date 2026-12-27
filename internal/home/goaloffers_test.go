@@ -13,20 +13,32 @@ import (
 // walks is a well-formed offer: "Times the dog was walked", counted by day.
 func walks() home.GoalOffer {
 	return home.GoalOffer{
-		Key: "pets.walks", Label: "Times the dog was walked", Blurb: "A walk a day counts once.",
-		Shape: home.GoalShapeTotal, Direction: home.GoalAtLeast, Counting: home.GoalCountDays,
-		Unit: home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)},
-		For:  []string{home.GoalForHousehold, home.GoalForPeople},
-		Fields: []home.GoalField{
-			{Key: "pet", Label: "Pet", Kind: home.GoalFieldOne, Required: true, Choices: noChoices},
-			{Key: "long", Label: "Long walks only", Kind: home.GoalFieldSwitch},
+		Output: home.Output{
+			Key: "pets.walks", Label: "Times the dog was walked", Blurb: "A walk a day counts once.",
+			Kind: home.OutputNumber,
+			For:  []string{home.GoalForHousehold, home.GoalForPeople},
+			Fields: []home.GoalField{
+				{Key: "pet", Label: "Pet", Kind: home.GoalFieldOne, Required: true, Choices: noChoices},
+				{Key: "long", Label: "Long walks only", Kind: home.GoalFieldSwitch},
+			},
+			Reveals: petsThing,
+			Goal:    home.OutputGoalYes,
+			Number: home.Number{
+				Shape: home.GoalShapeTotal, Counting: home.GoalCountDays,
+				Unit: home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)},
+				Read: func(context.Context, home.GoalAsk) (home.GoalAnswer, error) {
+					return home.GoalAnswer{State: home.GoalSourceState{State: home.GoalSourceOK}}, nil
+				},
+			},
 		},
-		Hand:  home.GoalHandBeside,
-		Match: home.GoalMatch{Percent: 20},
-		Read: func(context.Context, home.GoalAsk) (home.GoalAnswer, error) {
-			return home.GoalAnswer{State: home.GoalSourceState{State: home.GoalSourceOK}}, nil
-		},
+		Direction: home.GoalAtLeast,
+		Hand:      home.GoalHandBeside,
+		Match:     home.GoalMatch{Percent: 20},
 	}
+}
+
+func petsThing(context.Context, home.GoalPicked, int64) ([][]string, error) {
+	return [][]string{{"pets.pets"}}, nil
 }
 
 func noChoices(context.Context) ([]home.GoalChoice, error) { return nil, nil }
@@ -50,8 +62,10 @@ func TestValidGoalOffer(t *testing.T) {
 			o.Direction, o.Counting = home.GoalAtMost, home.GoalCountSum
 			o.Hand, o.Match = home.GoalHandNone, home.GoalMatch{}
 			o.Unit = home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: 10}
-			o.Audience, o.AudienceLocked = home.GoalAudienceParents, true
+			o.ParentsOnly, o.Goal = true, home.OutputGoalLocked
 		}},
+		{name: "a goal only parents see", change: func(o *home.GoalOffer) { o.Goal = home.OutputGoalLocked }},
+		{name: "a number only parents read", change: func(o *home.GoalOffer) { o.ParentsOnly = true }},
 		{name: "a level", change: func(o *home.GoalOffer) {
 			o.Shape, o.Direction, o.Counting, o.Aggregate = home.GoalShapeLevel, "", "", home.GoalBest
 		}},
@@ -66,27 +80,27 @@ func TestValidGoalOffer(t *testing.T) {
 
 		{
 			name: "a key with no module", change: func(o *home.GoalOffer) { o.Key = "walks" },
-			want: `home: goal offer "walks": the key must read "<module id>.<name>" in lower-case words`,
+			want: `home: output "walks": the key must read "<module id>.<name>" in lower-case words`,
 		},
 		{
 			name: "a key in capitals", change: func(o *home.GoalOffer) { o.Key = "pets.Walks" },
-			want: `home: goal offer "pets.Walks": the key must read "<module id>.<name>" in lower-case words`,
+			want: `home: output "pets.Walks": the key must read "<module id>.<name>" in lower-case words`,
 		},
 		{
 			name: "a key of three parts", change: func(o *home.GoalOffer) { o.Key = "pets.dog.walks" },
-			want: `home: goal offer "pets.dog.walks": the key must read "<module id>.<name>" in lower-case words`,
+			want: `home: output "pets.dog.walks": the key must read "<module id>.<name>" in lower-case words`,
 		},
 		{
 			name: "another module's key", change: func(o *home.GoalOffer) { o.Module = "chores" },
-			want: `home: goal offer "pets.walks": the key must start with its module's id, "chores"`,
+			want: `home: output "pets.walks": the key must start with its module's id, "chores"`,
 		},
 		{
 			name: "a shape Goals does not take", change: func(o *home.GoalOffer) { o.Shape = "steps" },
-			want: `home: goal offer "pets.walks": the shape "steps" is not total or level`,
+			want: `home: output "pets.walks": the shape "steps" is not total or level`,
 		},
 		{
 			name: "no shape", change: func(o *home.GoalOffer) { o.Shape = "" },
-			want: `home: goal offer "pets.walks": the shape "" is not total or level`,
+			want: `home: output "pets.walks": the shape "" is not total or level`,
 		},
 		{
 			name: "a direction that is no word", change: func(o *home.GoalOffer) { o.Direction = "up" },
@@ -94,32 +108,32 @@ func TestValidGoalOffer(t *testing.T) {
 		},
 		{
 			name: "a counting that is no word", change: func(o *home.GoalOffer) { o.Counting = "weeks" },
-			want: `home: goal offer "pets.walks": the counting "weeks" is not sum or days`,
+			want: `home: output "pets.walks": the counting "weeks" is not sum or days`,
 		},
 		{
 			name: "an aggregate on a total", change: func(o *home.GoalOffer) { o.Aggregate = home.GoalLatest },
-			want: `home: goal offer "pets.walks": an aggregate is for a level, not a total`,
+			want: `home: output "pets.walks": an aggregate is for a level, not a total`,
 		},
 		{name: "a direction on a level", change: func(o *home.GoalOffer) {
 			o.Shape, o.Counting, o.Aggregate = home.GoalShapeLevel, "", home.GoalLatest
 		}, want: `home: goal offer "pets.walks": a direction is for a total, not a level`},
 		{name: "a counting on a level", change: func(o *home.GoalOffer) {
 			o.Shape, o.Direction, o.Aggregate = home.GoalShapeLevel, "", home.GoalLatest
-		}, want: `home: goal offer "pets.walks": a counting is for a total, not a level`},
+		}, want: `home: output "pets.walks": a counting is for a total, not a level`},
 		{name: "an aggregate that is no word", change: func(o *home.GoalOffer) {
 			o.Shape, o.Direction, o.Counting, o.Aggregate = home.GoalShapeLevel, "", "", "mean"
-		}, want: `home: goal offer "pets.walks": the aggregate "mean" is not latest or best`},
+		}, want: `home: output "pets.walks": the aggregate "mean" is not latest or best`},
 		{
 			name: "a unit kind that is not one", change: func(o *home.GoalOffer) { o.Unit.Kind = "treats" },
-			want: `home: goal offer "pets.walks": the unit kind "treats" is not one of count, distance, weight, duration, money, percent`,
+			want: `home: output "pets.walks": the unit kind "treats" is not one of count, distance, weight, duration, money, percent`,
 		},
 		{
 			name: "a step of nothing", change: func(o *home.GoalOffer) { o.Unit.Step = 0 },
-			want: `home: goal offer "pets.walks": the unit's step must be more than nothing`,
+			want: `home: output "pets.walks": the unit's step must be more than nothing`,
 		},
 		{name: "money to one decimal", change: func(o *home.GoalOffer) {
 			o.Unit = home.GoalUnit{Kind: "money", Label: "$", Decimals: 1, Step: 100}
-		}, want: `home: goal offer "pets.walks": money has no decimals or two`},
+		}, want: `home: output "pets.walks": money has no decimals or two`},
 		{
 			name: "a frame that is no word", change: func(o *home.GoalOffer) { o.Frames = []string{home.GoalFrameOpen, "season"} },
 			want: `home: goal offer "pets.walks": the frame "season" is not a known one`,
@@ -134,26 +148,45 @@ func TestValidGoalOffer(t *testing.T) {
 		},
 		{
 			name: "nobody's numbers", change: func(o *home.GoalOffer) { o.For = nil },
-			want: `home: goal offer "pets.walks": it must say whose numbers it has`,
+			want: `home: output "pets.walks": it must say whose numbers it has`,
 		},
 		{
 			name: "somebody unknown's numbers", change: func(o *home.GoalOffer) { o.For = []string{"pets"} },
-			want: `home: goal offer "pets.walks": the word for whose it is "pets" is not a known one`,
+			want: `home: output "pets.walks": the word for whose it is "pets" is not a known one`,
 		},
 		{
-			name: "an audience that is no word", change: func(o *home.GoalOffer) { o.Audience = "kids" },
-			want: `home: goal offer "pets.walks": the audience "kids" is not a known one`,
+			name: "a kind that is not a number", change: func(o *home.GoalOffer) { o.Kind = "list" },
+			want: `home: output "pets.walks": the kind "list" is not number`,
 		},
 		{
-			name: "a locked audience that is not parents", change: func(o *home.GoalOffer) { o.AudienceLocked = true },
-			want: `home: goal offer "pets.walks": a locked audience must be parents`,
+			name: "nothing it reveals", change: func(o *home.GoalOffer) { o.Reveals = nil },
+			want: `home: output "pets.walks": it has no Reveals`,
 		},
 		{
-			name: "money with an audience a person may change", change: func(o *home.GoalOffer) {
+			name: "no word for goals", change: func(o *home.GoalOffer) { o.Goal = "" },
+			want: `home: output "pets.walks": the goal "" is not no, yes or locked`,
+		},
+		{
+			name: "a goal word that is no word", change: func(o *home.GoalOffer) { o.Goal = "parents" },
+			want: `home: output "pets.walks": the goal "parents" is not no, yes or locked`,
+		},
+		{
+			name: "an offer no goal can be made from", change: func(o *home.GoalOffer) { o.Goal = home.OutputGoalNo },
+			want: `home: goal offer "pets.walks": an offer's output must say a goal can be made from it`,
+		},
+		{
+			name: "money anyone may read", change: func(o *home.GoalOffer) {
 				o.Unit = home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: 10}
-				o.Audience = home.GoalAudienceParents
+				o.Goal = home.OutputGoalLocked
 			},
-			want: `home: goal offer "pets.walks": an amount of money must lock its audience to parents`,
+			want: `home: output "pets.walks": an amount of money must be for parents only`,
+		},
+		{
+			name: "money in a goal anyone may see", change: func(o *home.GoalOffer) {
+				o.Unit = home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: 10}
+				o.ParentsOnly = true
+			},
+			want: `home: output "pets.walks": an amount of money must lock a goal made from it to parents`,
 		},
 		{
 			name: "nothing to read it with", change: func(o *home.GoalOffer) { o.Read = nil },
@@ -177,19 +210,19 @@ func TestValidGoalOffer(t *testing.T) {
 		},
 		{
 			name: "a field with no key", change: func(o *home.GoalOffer) { o.Fields[1].Key = "" },
-			want: `home: goal offer "pets.walks": a field has no key`,
+			want: `home: output "pets.walks": a field has no key`,
 		},
 		{
 			name: "a field listed twice", change: func(o *home.GoalOffer) { o.Fields[1].Key = "pet" },
-			want: `home: goal offer "pets.walks": the field "pet" is listed twice`,
+			want: `home: output "pets.walks": the field "pet" is listed twice`,
 		},
 		{
 			name: "a field of no kind", change: func(o *home.GoalOffer) { o.Fields[0].Kind = "text" },
-			want: `home: goal offer "pets.walks": the field "pet" has the kind "text", which is not one, many or switch`,
+			want: `home: output "pets.walks": the field "pet" has the kind "text", which is not one, many or switch`,
 		},
 		{name: "a list with nothing to pick from", change: func(o *home.GoalOffer) {
 			o.Fields[0].Kind, o.Fields[0].Choices = home.GoalFieldMany, nil
-		}, want: `home: goal offer "pets.walks": the field "pet" has no Choices`},
+		}, want: `home: output "pets.walks": the field "pet" has no Choices`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -208,47 +241,51 @@ func TestValidGoalOffer(t *testing.T) {
 
 	t.Run("a list", func(t *testing.T) {
 		t.Parallel()
-		offer := func(key, module, integration string) home.GoalOffer {
-			o := walks()
-			o.Key, o.Module, o.Integration = key, module, integration
+		offer := func(key, module string, integrations ...string) home.Output {
+			o := walks().Output
+			o.Key, o.Module, o.Integrations = key, module, integrations
 			return o
 		}
 		integrations := []home.Integration{
 			{Key: "kennel", Module: "pets"},
 			{Key: "bank", Module: "money"},
+			{Key: "clinic", Module: "pets"},
 		}
 		lists := []struct {
 			name   string
-			offers []home.GoalOffer
+			offers []home.Output
 			want   string
 		}{
-			{name: "nothing offered"},
-			{name: "two modules, one with its own integration", offers: []home.GoalOffer{
-				offer("pets.walks", "pets", "kennel"), offer("pets.miles", "pets", ""), offer("money.balance", "money", "bank"),
+			{name: "nothing given"},
+			{name: "two modules, one with its own integration", offers: []home.Output{
+				offer("pets.walks", "pets", "kennel"), offer("pets.miles", "pets"), offer("money.balance", "money", "bank"),
 			}},
-			{name: "an offer that is not well formed", offers: []home.GoalOffer{
-				offer("pets.walks", "pets", ""), offer("Pets", "pets", ""),
-			}, want: `home: goal offer "Pets": the key must read "<module id>.<name>" in lower-case words`},
-			{name: "a key listed twice", offers: []home.GoalOffer{
-				offer("pets.walks", "pets", ""), offer("pets.walks", "pets", ""),
-			}, want: `home: goal offer "pets.walks": the key is listed twice`},
-			{name: "a key that starts with another module's id", offers: []home.GoalOffer{
-				offer("money.walks", "pets", ""),
-			}, want: `home: goal offer "money.walks": the key must start with its module's id, "pets"`},
-			{name: "an offer no module was given", offers: []home.GoalOffer{
-				offer("pets.walks", "", ""),
-			}, want: `home: goal offer "pets.walks": the key must start with its module's id, ""`},
-			{name: "an integration another module declared", offers: []home.GoalOffer{
-				offer("pets.walks", "pets", "bank"),
-			}, want: `home: goal offer "pets.walks": the integration "bank" is not one its module declares`},
-			{name: "an integration nobody declared", offers: []home.GoalOffer{
+			{name: "an output that may come from either of two", offers: []home.Output{
+				offer("pets.walks", "pets", "kennel", "clinic"),
+			}},
+			{name: "an offer that is not well formed", offers: []home.Output{
+				offer("pets.walks", "pets"), offer("Pets", "pets"),
+			}, want: `home: output "Pets": the key must read "<module id>.<name>" in lower-case words`},
+			{name: "a key listed twice", offers: []home.Output{
+				offer("pets.walks", "pets"), offer("pets.walks", "pets"),
+			}, want: `home: output "pets.walks": the key is listed twice`},
+			{name: "a key that starts with another module's id", offers: []home.Output{
+				offer("money.walks", "pets"),
+			}, want: `home: output "money.walks": the key must start with its module's id, "pets"`},
+			{name: "an offer no module was given", offers: []home.Output{
+				offer("pets.walks", ""),
+			}, want: `home: output "pets.walks": the key must start with its module's id, ""`},
+			{name: "an integration another module declared", offers: []home.Output{
+				offer("pets.walks", "pets", "kennel", "bank"),
+			}, want: `home: output "pets.walks": the integration "bank" is not one its module declares`},
+			{name: "an integration nobody declared", offers: []home.Output{
 				offer("pets.walks", "pets", "vet"),
-			}, want: `home: goal offer "pets.walks": the integration "vet" is not one its module declares`},
+			}, want: `home: output "pets.walks": the integration "vet" is not one its module declares`},
 		}
 		for _, c := range lists {
 			t.Run(c.name, func(t *testing.T) {
 				t.Parallel()
-				err := home.ValidGoalOffers(c.offers, integrations)
+				err := home.ValidOutputs(c.offers, integrations)
 				switch {
 				case c.want == "" && err != nil:
 					t.Errorf("a good list was refused: %v", err)

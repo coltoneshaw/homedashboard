@@ -95,7 +95,7 @@ For savings and for debt. Declared in a **new** file, `internal/money/offers.go`
 | `For` | Household. An account is nobody's. |
 | `Fields` | `account`: kind one, required. |
 | `Hand` | `GoalHandNone`. No typed balance and no "add an amount": the budget is the only place the number is kept. The service refuses a hand entry and the tile draws no log control. |
-| `Audience` | `GoalAudienceParents`, with `AudienceLocked`: a rule, not a prefill. Nobody may widen it; real amounts go to parents only ([the Money README](../../money/README.md), sections 1 and 8; COL-298). |
+| `Audience` | `GoalAudienceParents`, with `Goal: OutputGoalLocked`: a rule, not a prefill. Nobody may widen it; real amounts go to parents only ([the Money README](../../money/README.md), sections 1 and 8; COL-298). |
 | `CatchUp` | False. A level has no catch-up. |
 | `Integration` | `Budget`. The goal cannot be made while the budget is not connected, because `Choices` has nothing to list and `Check` refuses. |
 | `Open` | Label "Open in YNAB", the budget app's address. The label is the offer's word; Goals never writes it. |
@@ -147,7 +147,7 @@ balance at end of day D = balance_milli today
 | `Frames`, `Periods` | Repeating; a week or a month. Both are worked out by Goals from the same daily readings. |
 | `Fields` | `categories`: kind many. `group`: kind one. Neither is required by itself; `Check` requires exactly one of the two to be filled. |
 | `Hand` | `GoalHandNone`. |
-| `Audience` | `GoalAudienceParents`, with `AudienceLocked`, as the balance offer. |
+| `Audience` | `GoalAudienceParents`, with `Goal: OutputGoalLocked`, as the balance offer. |
 | `CatchUp` | False. A limit is not caught up. |
 | `Integration` | `Budget`. |
 | `Open` | As 1.4. |
@@ -195,7 +195,7 @@ value         = - sum(amount_milli)          money out counts up; a refund count
 
 There is no rule by type ([06-people-and-visibility.md](06-people-and-visibility.md); [04-plugin-seam.md](04-plugin-seam.md), section 8). What the plug-in contributes:
 
-- The locked "Parents only" audience on both offers (`AudienceLocked`, R12.6).
+- The locked "Parents only" audience on both offers (`Goal: OutputGoalLocked`, R12.6).
 - Choices guarded by the module's own things, so nobody makes a goal from an account or a category they may not see.
 - Readings with no name in them. A state sentence carries counts only.
 - Nothing printed: `Read` logs no value, and a run is recorded by Goals as counts.

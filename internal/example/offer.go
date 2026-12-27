@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -29,38 +30,64 @@ var errOff = errors.New("the module is off")
 // a parent picks which plant when making the goal.
 func (s *Service) GoalOffers() []home.GoalOffer {
 	return []home.GoalOffer{{
-		Key:       ID + ".waterings",
-		Label:     "Times a plant was watered",
-		Blurb:     "Counts the days a plant got its water.",
-		Shape:     home.GoalShapeTotal,
+		Output: home.Output{
+			Key:   ID + ".waterings",
+			Label: "Times a plant was watered",
+			Blurb: "Counts the days a plant got its water.",
+			Kind:  home.OutputNumber,
+			For:   []string{home.GoalForHousehold},
+			Fields: []home.GoalField{{
+				Key: fieldPlant, Label: "Plant", Kind: home.GoalFieldOne, Required: true,
+				Choices: s.plantChoices,
+			}},
+			Reveals: revealsPlant,
+			Goal:    home.OutputGoalYes,
+			Check:   s.checkPlant,
+			Number: home.Number{
+				Shape:    home.GoalShapeTotal,
+				Counting: home.GoalCountDays,
+				Unit:     home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)},
+				Read:     s.readWaterings,
+			},
+		},
 		Direction: home.GoalAtLeast,
-		Counting:  home.GoalCountDays,
-		Unit:      home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)},
-		For:       []string{home.GoalForHousehold},
-		Fields: []home.GoalField{{
-			Key: fieldPlant, Label: "Plant", Kind: home.GoalFieldOne, Required: true,
-			Choices: s.plantChoices,
-		}},
-		Hand:  home.GoalHandBeside,
-		Check: s.checkPlant,
-		Read:  s.readWaterings,
+		Hand:      home.GoalHandBeside,
 	}}
 }
 
-// plantChoices lists the plants that can be picked, by name. A real module
-// asks kit.Sees here and leaves out what the reader may not see, and sets
-// Thing where a choice is one of its home.Things; the example lists no
-// thing a parent can hide, so everyone is offered every plant.
+// plantChoices lists the plants the reader may see, by name, each naming the
+// home.Thing it is: what kit.Sees is asked here is the chain revealsPlant
+// gives for the same pick.
 func (s *Service) plantChoices(ctx context.Context) ([]home.GoalChoice, error) {
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("example: plant choices: %w", err)
+	}
 	rows, err := listPlants(ctx, s.deps.DB)
 	if err != nil {
 		return nil, fmt.Errorf("example: plant choices: %w", err)
 	}
 	out := make([]home.GoalChoice, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, home.GoalChoice{Value: r.name, Label: r.name})
+		if !sight.Can(true, plantThing(r.name), plantsThing) {
+			continue
+		}
+		out = append(out, home.GoalChoice{Value: r.name, Label: r.name, Thing: plantThing(r.name)})
 	}
 	return out, nil
+}
+
+// revealsPlant is the plant that was picked, after the group it is in; with
+// none picked, the group.
+func revealsPlant(_ context.Context, picked home.GoalPicked, _ int64) ([][]string, error) {
+	if len(picked[fieldPlant]) == 0 {
+		return [][]string{{plantsThing}}, nil
+	}
+	chains := make([][]string, 0, len(picked[fieldPlant]))
+	for _, plant := range picked[fieldPlant] {
+		chains = append(chains, []string{plantThing(plant), plantsThing})
+	}
+	return chains, nil
 }
 
 // checkPlant says whether the plant that was picked is still one of the

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
@@ -97,8 +96,9 @@ const (
 	GoalHandBeside = "beside"
 )
 
-// GoalAudienceParents is the GoalOffer.Audience that starts the form's "Who
-// sees it" on "Parents only".
+// GoalAudienceParents is the audience GET /goal-types says of an offer whose
+// Goal is OutputGoalLocked: the form's "Who sees it" is "Parents only" and
+// cannot be changed.
 const GoalAudienceParents = "parents"
 
 // The values of GoalField.Kind.
@@ -137,44 +137,19 @@ type GoalOfferer interface {
 	GoalOffers() []GoalOffer
 }
 
-// GoalOffer is one kind of thing a module can turn into a goal. It is data
-// and a few functions over the module's own tables. The module does not know
-// whether any goal uses it.
+// GoalOffer is one kind of thing a module can turn into a goal: an Output,
+// with its label and number, and what only Goals needs beside it. The module
+// does not know whether any goal uses it. Its Output is in the list of
+// outputs too; the registry puts it there.
 type GoalOffer struct {
-	// Key names it for good: "<module id>.<name>", lower-case words joined by
-	// underscores, as "money.balance". It is stored on every goal made from
-	// it, so it is never renamed once shipped.
-	Key string
-	// Module is the id of the module that declared it. The registry fills it in.
-	Module string
-	// Label and Blurb are what the new-goal form shows in its picker.
-	Label, Blurb string
+	Output
 
-	// Shape is GoalShapeTotal or GoalShapeLevel.
-	Shape string
 	// Direction is GoalAtLeast or GoalAtMost, for a total.
 	Direction string
-	// Aggregate is GoalLatest or GoalBest, for a level.
-	Aggregate string
-	// Counting is GoalCountSum (amounts add up) or GoalCountDays (distinct
-	// days count, as sessions do), for a total.
-	Counting string
-	// Unit is what a value is: its kind ("money", "distance", "count"), the
-	// word shown after it, how many decimals, and the step.
-	Unit GoalUnit
-
-	// For says whose numbers it has: GoalForHousehold (one number, nobody's:
-	// an account), GoalForPeople (one per person: miles run), or both.
-	For []string
 	// Frames, Periods and Rhythms narrow what the form may offer. Empty
 	// means everything the shape allows. A number that only exists month by
 	// month lists the rhythms from the month up.
 	Frames, Periods, Rhythms []string
-
-	// Fields are what a parent picks when making the goal: which account,
-	// which categories. What is picked is kept with the goal and handed back
-	// on every read. Never a secret, never an amount.
-	Fields []GoalField
 
 	// Hand says whether entries logged by hand may sit beside the module's:
 	// GoalHandNone (the module is the only place the number is kept) or
@@ -183,46 +158,17 @@ type GoalOffer struct {
 	Hand  string
 	Match GoalMatch
 
-	// Audience is what the form's "Who sees it" starts on: "" for the form's
-	// own default, GoalAudienceParents for "Parents only". A prefill, never
-	// a rule: the person making the goal may change it, unless AudienceLocked.
-	Audience string
-	// AudienceLocked makes Audience a rule and not a prefill: a goal made
-	// from the offer is seen by parents only, and Goals refuses to make or
-	// widen it beyond them. It needs Audience GoalAudienceParents, and an
-	// offer whose unit is money must set it: real amounts go to a parent
-	// and nobody else (docs/money/README.md).
-	AudienceLocked bool
 	// CatchUp says the goal's catch-up switch may be shown. True only for an
 	// amount (Counting sum). The switch itself is off until a parent turns it on.
 	CatchUp bool
-	// Integration is the key of the home.Integration its numbers come from,
-	// "" when they are the module's own. Goals reads the platform's state for
-	// it to say "Not connected"; it never reads the system.
-	Integration string
 
 	// Drawings and Words are optional. Empty, the goal is drawn and worded as
 	// its shape's generic type is.
 	Drawings []string
 	Words    map[string]string
 
-	// Check looks at what was picked and says whether it can be read: when a
-	// goal is made or its source changed. Nil when anything picked is fine.
-	Check func(ctx context.Context, picked GoalPicked) (GoalSourceState, error)
-	// Since is the earliest day Read can still answer for. Nil when there is
-	// no limit.
-	Since func(ctx context.Context, picked GoalPicked) (dates.Date, error)
-	// Read answers every reading it has in a range. It holds the read
-	// contract: complete, the same Ref for the same fact on every read, the
-	// module's own tables only, the finest grain and never a sum over a
-	// week or a month, no viewer, no names, bounded, and the caller's ctx.
-	// offertest.Contract checks what a test can.
-	Read func(ctx context.Context, ask GoalAsk) (GoalAnswer, error)
 	// Suggest proposes a target to copy once into the form. Nil when it has none.
 	Suggest func(ctx context.Context, picked GoalPicked) (quantity.Quantity, bool, error)
-	// Open is where the number is kept up: "Open in YNAB" and its address.
-	// Nil when there is nowhere to send a person.
-	Open func(picked GoalPicked) (label, url string)
 }
 
 // GoalUnit is what a value of an offer is.
@@ -315,66 +261,46 @@ var goalOfferKey = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}\.[a-z][a-z0-9_]{1,3
 
 // The words an offer may use, by the field that holds them.
 var (
-	goalFrames    = []string{GoalFrameByDate, GoalFrameYear, GoalFrameRepeating, GoalFrameOpen}
-	goalPeriods   = []string{GoalPeriodDay, GoalPeriodWeek, GoalPeriodMonth, GoalPeriodYear}
-	goalRhythms   = []string{GoalRhythmEach, GoalRhythmDay, GoalRhythmWeek, GoalRhythmMonth, GoalRhythmQuarter, GoalRhythmYear, GoalRhythmWhole}
-	goalFor       = []string{GoalForHousehold, GoalForPeople}
+	goalFrames  = []string{GoalFrameByDate, GoalFrameYear, GoalFrameRepeating, GoalFrameOpen}
+	goalPeriods = []string{GoalPeriodDay, GoalPeriodWeek, GoalPeriodMonth, GoalPeriodYear}
+	goalRhythms = []string{GoalRhythmEach, GoalRhythmDay, GoalRhythmWeek, GoalRhythmMonth, GoalRhythmQuarter, GoalRhythmYear, GoalRhythmWhole}
+	goalFor     = []string{GoalForHousehold, GoalForPeople}
+	// goalUnitKinds are the kinds a number's unit may be.
 	goalUnitKinds = []string{"count", "distance", "weight", "duration", "money", "percent"}
 )
 
-// ValidGoalOffer reports the first thing wrong with one offer's form.
+// ValidGoalOffer reports the first thing wrong with one offer's form: its
+// output's, then what only Goals reads.
 func ValidGoalOffer(o GoalOffer) error {
-	for _, fault := range []func(GoalOffer) string{
-		goalKeyFault, goalShapeFault, goalUnitFault, goalWordsFault, goalReadFault, goalHandFault, goalFieldsFault,
-	} {
-		if why := fault(o); why != "" {
+	if err := ValidOutput(&o.Output); err != nil {
+		return err
+	}
+	for _, fault := range []func(*GoalOffer) string{goalOutputFault, goalShapeFault, goalWordsFault, goalHandFault} {
+		if why := fault(&o); why != "" {
 			return fmt.Errorf("home: goal offer %q: %s", o.Key, why)
 		}
 	}
 	return nil
 }
 
-func goalKeyFault(o GoalOffer) string {
-	if !goalOfferKey.MatchString(o.Key) {
-		return `the key must read "<module id>.<name>" in lower-case words`
+func goalOutputFault(o *GoalOffer) string {
+	if o.Goal == OutputGoalNo {
+		return "an offer's output must say a goal can be made from it"
 	}
-	// An offer read straight from a service has no module yet.
-	if o.Module != "" && goalKeyModule(o.Key) != o.Module {
-		return fmt.Sprintf("the key must start with its module's id, %q", o.Module)
+	if o.Read == nil {
+		return "it has no Read"
 	}
 	return ""
 }
 
-// goalKeyModule is the first part of an offer's key.
-func goalKeyModule(key string) string {
-	module, _, _ := strings.Cut(key, ".")
-	return module
-}
-
-func goalShapeFault(o GoalOffer) string {
-	switch o.Shape {
-	case GoalShapeTotal:
-		if o.Direction != "" && o.Direction != GoalAtLeast && o.Direction != GoalAtMost {
-			return fmt.Sprintf("the direction %q is not at_least or at_most", o.Direction)
-		}
-		if o.Counting != "" && o.Counting != GoalCountSum && o.Counting != GoalCountDays {
-			return fmt.Sprintf("the counting %q is not sum or days", o.Counting)
-		}
-		if o.Aggregate != "" {
-			return "an aggregate is for a level, not a total"
-		}
-	case GoalShapeLevel:
-		if o.Aggregate != "" && o.Aggregate != GoalLatest && o.Aggregate != GoalBest {
-			return fmt.Sprintf("the aggregate %q is not latest or best", o.Aggregate)
-		}
-		if o.Direction != "" {
+func goalShapeFault(o *GoalOffer) string {
+	if o.Direction != "" {
+		if o.Shape != GoalShapeTotal {
 			return "a direction is for a total, not a level"
 		}
-		if o.Counting != "" {
-			return "a counting is for a total, not a level"
+		if o.Direction != GoalAtLeast && o.Direction != GoalAtMost {
+			return fmt.Sprintf("the direction %q is not at_least or at_most", o.Direction)
 		}
-	default:
-		return fmt.Sprintf("the shape %q is not total or level", o.Shape)
 	}
 	if o.CatchUp && (o.Shape != GoalShapeTotal || o.Counting != GoalCountSum) {
 		return "catch-up needs a total that counts a sum"
@@ -382,20 +308,7 @@ func goalShapeFault(o GoalOffer) string {
 	return ""
 }
 
-func goalUnitFault(o GoalOffer) string {
-	if !slices.Contains(goalUnitKinds, o.Unit.Kind) {
-		return fmt.Sprintf("the unit kind %q is not one of %s", o.Unit.Kind, strings.Join(goalUnitKinds, ", "))
-	}
-	if o.Unit.Step <= 0 {
-		return "the unit's step must be more than nothing"
-	}
-	if o.Unit.Kind == "money" && o.Unit.Decimals != 0 && o.Unit.Decimals != 2 {
-		return "money has no decimals or two"
-	}
-	return ""
-}
-
-func goalWordsFault(o GoalOffer) string {
+func goalWordsFault(o *GoalOffer) string {
 	for _, list := range []struct {
 		name         string
 		words, known []string
@@ -403,7 +316,6 @@ func goalWordsFault(o GoalOffer) string {
 		{"frame", o.Frames, goalFrames},
 		{"period", o.Periods, goalPeriods},
 		{"rhythm", o.Rhythms, goalRhythms},
-		{"word for whose it is", o.For, goalFor},
 	} {
 		for _, word := range list.words {
 			if !slices.Contains(list.known, word) {
@@ -411,29 +323,10 @@ func goalWordsFault(o GoalOffer) string {
 			}
 		}
 	}
-	if len(o.For) == 0 {
-		return "it must say whose numbers it has"
-	}
-	if o.Audience != "" && o.Audience != GoalAudienceParents {
-		return fmt.Sprintf("the audience %q is not a known one", o.Audience)
-	}
-	if o.AudienceLocked && o.Audience != GoalAudienceParents {
-		return "a locked audience must be parents"
-	}
-	if o.Unit.Kind == "money" && !o.AudienceLocked {
-		return "an amount of money must lock its audience to parents"
-	}
 	return ""
 }
 
-func goalReadFault(o GoalOffer) string {
-	if o.Read == nil {
-		return "it has no Read"
-	}
-	return ""
-}
-
-func goalHandFault(o GoalOffer) string {
+func goalHandFault(o *GoalOffer) string {
 	if o.Hand != GoalHandNone && o.Hand != GoalHandBeside {
 		return fmt.Sprintf("the hand mode %q is not none or beside", o.Hand)
 	}
@@ -443,51 +336,12 @@ func goalHandFault(o GoalOffer) string {
 	return ""
 }
 
-func goalFieldsFault(o GoalOffer) string {
-	seen := map[string]bool{}
-	for i := range o.Fields {
-		f := &o.Fields[i]
-		switch {
-		case f.Key == "":
-			return "a field has no key"
-		case seen[f.Key]:
-			return fmt.Sprintf("the field %q is listed twice", f.Key)
-		case f.Kind != GoalFieldOne && f.Kind != GoalFieldMany && f.Kind != GoalFieldSwitch:
-			return fmt.Sprintf("the field %q has the kind %q, which is not one, many or switch", f.Key, f.Kind)
-		case f.Kind != GoalFieldSwitch && f.Choices == nil:
-			return fmt.Sprintf("the field %q has no Choices", f.Key)
-		}
-		seen[f.Key] = true
-	}
-	return ""
-}
-
-// ValidGoalOffers checks a whole list: each offer, that no key is listed
-// twice, that each key's first part is its Module, and that an Integration
-// it names is one the same module declared.
-func ValidGoalOffers(offers []GoalOffer, integrations []Integration) error {
-	seen := map[string]bool{}
+// ValidGoalOffers checks each offer of a list for what only Goals reads.
+// The list's outputs, keys and integrations are checked by ValidOutputs.
+func ValidGoalOffers(offers []GoalOffer) error {
 	for i := range offers {
-		o := &offers[i]
-		if err := ValidGoalOffer(*o); err != nil {
+		if err := ValidGoalOffer(offers[i]); err != nil {
 			return err
-		}
-		if seen[o.Key] {
-			return fmt.Errorf("home: goal offer %q: the key is listed twice", o.Key)
-		}
-		seen[o.Key] = true
-		// ValidGoalOffer lets an empty Module by; in a list every offer has one.
-		if goalKeyModule(o.Key) != o.Module {
-			return fmt.Errorf("home: goal offer %q: the key must start with its module's id, %q", o.Key, o.Module)
-		}
-		if o.Integration == "" {
-			continue
-		}
-		own := slices.ContainsFunc(integrations, func(each Integration) bool {
-			return each.Key == o.Integration && each.Module == o.Module
-		})
-		if !own {
-			return fmt.Errorf("home: goal offer %q: the integration %q is not one its module declares", o.Key, o.Integration)
 		}
 	}
 	return nil
@@ -495,19 +349,8 @@ func ValidGoalOffers(offers []GoalOffer, integrations []Integration) error {
 
 // LiveGoalOffers is the offers whose module is switched on.
 func LiveGoalOffers(ctx context.Context, d Deps) ([]GoalOffer, error) {
-	if d.Src == nil || len(d.Src.GoalOffers) == 0 {
+	if d.Src == nil {
 		return nil, nil
 	}
-	switches, err := Switches(ctx, d)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]GoalOffer, 0, len(d.Src.GoalOffers))
-	for i := range d.Src.GoalOffers {
-		on, switched := switches[d.Src.GoalOffers[i].Module]
-		if !switched || on {
-			out = append(out, d.Src.GoalOffers[i])
-		}
-	}
-	return out, nil
+	return live(ctx, d, d.Src.GoalOffers, func(o *GoalOffer) string { return o.Module })
 }

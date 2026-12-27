@@ -71,18 +71,26 @@ func with(facts []home.GoalReading, change func(ask home.GoalAsk, got *home.Goal
 // walks is a well-formed offer of counted days: "Times the dog was walked".
 func walks(r read) home.GoalOffer {
 	return home.GoalOffer{
-		Key: "pets.walks", Label: "Times the dog was walked",
-		Shape: home.GoalShapeTotal, Direction: home.GoalAtLeast, Counting: home.GoalCountDays,
-		Unit: home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)},
-		For:  []string{home.GoalForHousehold},
-		Fields: []home.GoalField{{
-			Key: "pet", Label: "Pet", Kind: home.GoalFieldOne,
-			Choices: func(context.Context) ([]home.GoalChoice, error) {
-				return []home.GoalChoice{{Value: "biscuit", Label: "Biscuit"}}, nil
+		Output: home.Output{
+			Key: "pets.walks", Label: "Times the dog was walked", Kind: home.OutputNumber,
+			For: []string{home.GoalForHousehold},
+			Fields: []home.GoalField{{
+				Key: "pet", Label: "Pet", Kind: home.GoalFieldOne,
+				Choices: func(context.Context) ([]home.GoalChoice, error) {
+					return []home.GoalChoice{{Value: "biscuit", Label: "Biscuit"}}, nil
+				},
+			}},
+			Reveals: func(context.Context, home.GoalPicked, int64) ([][]string, error) {
+				return [][]string{{"pets.pets"}}, nil
 			},
-		}},
-		Hand: home.GoalHandBeside,
-		Read: r,
+			Goal: home.OutputGoalYes,
+			Number: home.Number{
+				Shape: home.GoalShapeTotal, Counting: home.GoalCountDays,
+				Unit: home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)},
+				Read: r,
+			},
+		},
+		Direction: home.GoalAtLeast, Hand: home.GoalHandBeside,
 	}
 }
 

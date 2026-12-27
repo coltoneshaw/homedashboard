@@ -84,32 +84,57 @@ func (p *plants) GoalOffers() []home.GoalOffer {
 	count := home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)}
 	return []home.GoalOffer{
 		{
-			Key: waterings, Label: "Times a plant was watered", Blurb: "Days a plant got water.",
-			Shape: home.GoalShapeTotal, Direction: home.GoalAtLeast, Counting: home.GoalCountDays, Unit: count,
-			For: []string{home.GoalForHousehold}, Fields: p.plantField(), Hand: home.GoalHandBeside,
-			Check: p.check, Since: p.sinceOf, Suggest: p.suggest, Open: open, Read: p.reader(waterings),
+			Output: home.Output{
+				Key: waterings, Label: "Times a plant was watered", Blurb: "Days a plant got water.", Kind: home.OutputNumber,
+				For: []string{home.GoalForHousehold}, Fields: p.plantField(), Reveals: plantChain, Goal: home.OutputGoalYes,
+				Check: p.check, Since: p.sinceOf, Open: open,
+				Number: home.Number{Shape: home.GoalShapeTotal, Counting: home.GoalCountDays, Unit: count, Read: p.reader(waterings)},
+			},
+			Direction: home.GoalAtLeast, Hand: home.GoalHandBeside, Suggest: p.suggest,
 		},
 		{
-			Key: liters, Label: "Liters poured", Blurb: "Water poured, by whoever poured it.",
-			Shape: home.GoalShapeTotal, Direction: home.GoalAtLeast, Counting: home.GoalCountSum,
-			Unit: home.GoalUnit{Kind: "count", Label: "liters", Step: quantity.Whole(1)},
-			For:  []string{home.GoalForHousehold, home.GoalForPeople}, Fields: p.plantField(), Hand: home.GoalHandBeside,
-			Audience: home.GoalAudienceParents, Read: p.reader(liters),
+			Output: home.Output{
+				Key: liters, Label: "Liters poured", Blurb: "Water poured, by whoever poured it.", Kind: home.OutputNumber,
+				For:    []string{home.GoalForHousehold, home.GoalForPeople},
+				Fields: p.plantField(), Reveals: plantChain, Goal: home.OutputGoalYes,
+				Number: home.Number{
+					Shape: home.GoalShapeTotal, Counting: home.GoalCountSum,
+					Unit: home.GoalUnit{Kind: "count", Label: "liters", Step: quantity.Whole(1)}, Read: p.reader(liters),
+				},
+			},
+			Direction: home.GoalAtLeast, Hand: home.GoalHandBeside,
 		},
 		{
-			Key: rain, Label: "Rain", Blurb: "Rain the garden got.", Shape: home.GoalShapeTotal,
-			Direction: home.GoalAtLeast, Counting: home.GoalCountSum, Unit: count,
-			For: []string{home.GoalForHousehold}, Hand: home.GoalHandNone, Read: p.reader(rain),
+			Output: home.Output{
+				Key: rain, Label: "Rain", Blurb: "Rain the garden got.", Kind: home.OutputNumber,
+				For: []string{home.GoalForHousehold}, Reveals: plantChain, Goal: home.OutputGoalYes,
+				Number: home.Number{Shape: home.GoalShapeTotal, Counting: home.GoalCountSum, Unit: count, Read: p.reader(rain)},
+			},
+			Direction: home.GoalAtLeast, Hand: home.GoalHandNone,
 		},
 		{
-			Key: spend, Label: "Spent on plants", Blurb: "What the plants cost.", Shape: home.GoalShapeTotal,
-			Direction: home.GoalAtMost, Counting: home.GoalCountSum,
-			Unit: home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: quantity.Quantity(10)},
-			For:  []string{home.GoalForHousehold}, Hand: home.GoalHandNone,
-			Audience: home.GoalAudienceParents, AudienceLocked: true, Read: p.reader(spend),
-			Fields: []home.GoalField{{Key: "plant", Label: "Plant", Help: "Which plant.", Kind: home.GoalFieldOne, Choices: p.choices}},
+			Output: home.Output{
+				Key: spend, Label: "Spent on plants", Blurb: "What the plants cost.", Kind: home.OutputNumber,
+				For: []string{home.GoalForHousehold}, Reveals: plantChain, ParentsOnly: true, Goal: home.OutputGoalLocked,
+				Fields: []home.GoalField{{Key: "plant", Label: "Plant", Help: "Which plant.", Kind: home.GoalFieldOne, Choices: p.choices}},
+				Number: home.Number{
+					Shape: home.GoalShapeTotal, Counting: home.GoalCountSum,
+					Unit: home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: quantity.Quantity(10)}, Read: p.reader(spend),
+				},
+			},
+			Direction: home.GoalAtMost, Hand: home.GoalHandNone,
 		},
 	}
+}
+
+// plantChain is the plants that were picked, as the fake's things name them.
+func plantChain(_ context.Context, picked home.GoalPicked, _ int64) ([][]string, error) {
+	chains := make([][]string, 0, 1+len(picked["plant"]))
+	chains = append(chains, []string{"plants.plant"})
+	for _, plant := range picked["plant"] {
+		chains = append(chains, []string{"plants.plant." + plant, "plants.plant"})
+	}
+	return chains, nil
 }
 
 // choices are the plants, the hidden one only for a parent: the module asks

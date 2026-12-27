@@ -306,6 +306,7 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 	declared := map[string]string{
 		"DayBound":    "names topics once; a topic of an off module refreshes nothing",
 		"GoalOfferer": "a list of declared offers, which home.LiveGoalOffers cuts to modules that are on",
+		"Outputter":   "a list of declared outputs, which home.LiveOutputs cuts to modules that are on",
 		"Sayable":     "a list of declared sayings, which home.LiveSayings cuts to modules that are on",
 		"PushLiner":   "a list of declared lines, which home.LivePushLines cuts to modules that are on",
 		"Integrator":  "a list of declared integrations, which Admin lists for every module",

@@ -738,6 +738,16 @@ func (r *Registry) connect() {
 					offer := offered[i]
 					offer.Module = m.ID
 					src.GoalOffers = append(src.GoalOffers, offer)
+					// An offer is an output: one list of what modules give.
+					src.Outputs = append(src.Outputs, offer.Output)
+				}
+			}
+			if v, ok := svc.(home.Outputter); ok {
+				given := v.Outputs()
+				for i := range given {
+					output := given[i]
+					output.Module = m.ID
+					src.Outputs = append(src.Outputs, output)
 				}
 			}
 			if v, ok := svc.(home.Sayable); ok {
@@ -774,8 +784,12 @@ func (r *Registry) connect() {
 			}
 		}
 	}
-	// A key listed twice, a money unit that does not lock: refused at start.
-	if err := home.ValidGoalOffers(src.GoalOffers, src.Integrations); err != nil {
+	// A key listed twice, no Reveals, money anyone may read, an integration
+	// the module does not declare: refused at start.
+	if err := home.ValidOutputs(src.Outputs, src.Integrations); err != nil {
+		panic(fmt.Sprintf("modules: %v", err))
+	}
+	if err := home.ValidGoalOffers(src.GoalOffers); err != nil {
 		panic(fmt.Sprintf("modules: %v", err))
 	}
 	src.ModuleOn = r.Enabled

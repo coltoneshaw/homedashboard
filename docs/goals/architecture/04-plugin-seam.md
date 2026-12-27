@@ -71,44 +71,92 @@ type GoalOfferer interface {
 	GoalOffers() []GoalOffer
 }
 
-// GoalOffer is one kind of thing a module can turn into a goal. It is data
-// and a few functions over the module's own tables. The module does not know
-// whether any goal uses it.
-type GoalOffer struct {
+// Output is one thing a module can tell others about: a number today. It
+// is data and a few functions over the module's own tables. A module lists
+// its outputs (home.Outputter), or its goal offers, each of which is an
+// output (internal/home/outputs.go).
+type Output struct {
 	// Key names it for good: "<module id>.<name>", lower-case words joined by
 	// underscores, as "money.balance". It is stored on every goal made from
-	// it, so it is never renamed once shipped.
+	// it (goal_sources), so it is never renamed once shipped.
 	Key string
 	// Module is the id of the module that declared it. The registry fills it in.
 	Module string
-	// Label and Blurb are what the new-goal form shows in its picker.
+	// Label and Blurb are what a picker shows.
 	Label, Blurb string
-
-	// Shape is GoalShapeTotal or GoalShapeLevel (section 12, open point 1).
-	Shape string
-	// Direction is GoalAtLeast or GoalAtMost, for a total.
-	Direction string
-	// Aggregate is GoalLatest or GoalBest, for a level.
-	Aggregate string
-	// Counting is GoalCountSum (amounts add up) or GoalCountDays (distinct
-	// days count, as sessions do), for a total.
-	Counting string
-	// Unit is what a value is: its kind ("money", "distance", "count"), the
-	// word shown after it, how many decimals, and the step.
-	Unit GoalUnit
-
+	// Kind is what it is: OutputNumber.
+	Kind string
 	// For says whose numbers it has: GoalForHousehold (one number, nobody's:
 	// an account), GoalForPeople (one per person: miles run), or both.
 	For []string
+	// Fields are what a parent picks: which account, which categories. Never
+	// a secret, never an amount. Choices asks kit.Sees and leaves out what
+	// the reader may not see.
+	Fields []GoalField
+
+	// Reveals names the chains of the module's things a read reveals, for
+	// what was picked and for person (0 when none): each chain the thing's
+	// id and then each thing it is in, nearest first, as home.Visibles lists
+	// them. A choice's chain is the one its Choices filtered it by. The
+	// platform asks each chain of the reader's sight (kit.MayRead) with the
+	// open default of its first thing (home.Thing.Open); Reveals gives the
+	// chains only.
+	Reveals func(ctx context.Context, picked GoalPicked, person int64) ([][]string, error)
+	// ParentsOnly says only a parent may read it, whatever the rules on its
+	// things say. A money unit must set it.
+	ParentsOnly bool
+	// Goal says whether a goal may be made from it: OutputGoalNo,
+	// OutputGoalYes, or OutputGoalLocked (a goal made from it is seen by
+	// parents only and cannot be widened). A money unit is never yes
+	// (COL-298; docs/money/README.md, sections 1 and 8).
+	Goal string
+	// Integrations are the keys of the home.Integrations its numbers come
+	// from, each one its own module declares; empty when they are the
+	// module's own. Goals reads the platform's state for them to say "Not
+	// connected"; it never reads the system.
+	Integrations []string
+
+	// Check looks at what was picked and says whether it can be read. Nil
+	// when anything picked is fine.
+	Check func(ctx context.Context, picked GoalPicked) (GoalSourceState, error)
+	// Since is the earliest day Read can still answer for. Nil when there is
+	// no limit.
+	Since func(ctx context.Context, picked GoalPicked) (dates.Date, error)
+	// Open is where the number is kept up: "Open in YNAB" and its address.
+	// Nil when there is nowhere to send a person.
+	Open func(picked GoalPicked) (label, url string)
+
+	// Number is what a number output is and how it is read.
+	Number
+}
+
+// Number is the part of an output that is a number.
+type Number struct {
+	// Unit is what a value is: its kind ("money", "distance", "count"), the
+	// word shown after it, how many decimals, and the step.
+	Unit GoalUnit
+	// Shape is GoalShapeTotal or GoalShapeLevel (section 12, open point 1).
+	Shape string
+	// Counting is GoalCountSum (amounts add up) or GoalCountDays (distinct
+	// days count, as sessions do), for a total.
+	Counting string
+	// Aggregate is GoalLatest or GoalBest, for a level.
+	Aggregate string
+	// Read answers every reading it has in a range. The contract is below.
+	Read func(ctx context.Context, ask GoalAsk) (GoalAnswer, error)
+}
+
+// GoalOffer is an output a goal can be made from, and what only Goals
+// needs of it. The module does not know whether any goal uses it.
+type GoalOffer struct {
+	Output
+
+	// Direction is GoalAtLeast or GoalAtMost, for a total.
+	Direction string
 	// Frames, Periods and Rhythms narrow what the form may offer. Empty
 	// means everything the shape allows. A number that only exists month by
 	// month lists the rhythms from the month up.
 	Frames, Periods, Rhythms []string
-
-	// Fields are what a parent picks when making the goal: which account,
-	// which categories. What is picked is kept with the goal and handed back
-	// on every read. Never a secret, never an amount.
-	Fields []GoalField
 
 	// Hand says whether entries logged by hand may sit beside the module's:
 	// GoalHandNone (the module is the only place the number is kept) or
@@ -116,42 +164,17 @@ type GoalOffer struct {
 	// matching hand entry: Match says how close "matching" is).
 	Hand  string
 	Match GoalMatch
-
-	// Audience is what the form's "Who sees it" starts on: "" for the form's
-	// own default, GoalAudienceParents for "Parents only". A prefill, never
-	// a rule: the person making the goal may change it, unless AudienceLocked.
-	Audience string
-	// AudienceLocked makes Audience a rule: a goal made from the offer is
-	// seen by parents only and cannot be widened. Needs Audience
-	// GoalAudienceParents; an offer whose unit is money must set it
-	// (COL-298; docs/money/README.md, sections 1 and 8).
-	AudienceLocked bool
 	// CatchUp says the goal's catch-up switch may be shown. True only for an
 	// amount (Counting sum). The switch itself is off until a parent turns it on.
 	CatchUp bool
-	// Integration is the key of the home.Integration its numbers come from,
-	// "" when they are the module's own. Goals reads the platform's state for
-	// it to say "Not connected"; it never reads the system.
-	Integration string
 
 	// Drawings and Words are optional. Empty, the goal is drawn and worded as
 	// its shape's generic type is.
 	Drawings []string
 	Words    map[string]string
 
-	// Check looks at what was picked and says whether it can be read: when a
-	// goal is made or its source changed. Nil when anything picked is fine.
-	Check func(ctx context.Context, picked GoalPicked) (GoalSourceState, error)
-	// Since is the earliest day Read can still answer for. Nil when there is
-	// no limit.
-	Since func(ctx context.Context, picked GoalPicked) (dates.Date, error)
-	// Read answers every reading it has in a range. The contract is below.
-	Read func(ctx context.Context, ask GoalAsk) (GoalAnswer, error)
 	// Suggest proposes a target to copy once into the form. Nil when it has none.
 	Suggest func(ctx context.Context, picked GoalPicked) (quantity.Quantity, bool, error)
-	// Open is where the number is kept up: "Open in YNAB" and its address.
-	// Nil when there is nowhere to send a person.
-	Open func(picked GoalPicked) (label, url string)
 }
 
 // GoalUnit is what a value of an offer is.
@@ -244,28 +267,32 @@ type GoalSourceState struct {
 
 | Part | Where | What it does |
 |---|---|---|
-| `Sources.GoalOffers []GoalOffer` | `internal/home/home.go` | Every module's offers, each with `Module` filled in. |
+| `Sources.GoalOffers []GoalOffer`, `Sources.Outputs []Output` | `internal/home/home.go` | Every module's offers, each with `Module` filled in, and every output: each offer's and each `home.Outputter`'s. |
 | One more assertion in `connect` | `internal/modules/modules.go` | `if v, ok := svc.(home.GoalOfferer); ok { ... }`, copying the pattern used for `home.Integrator`. |
 | `home.LiveGoalOffers(ctx, d) ([]GoalOffer, error)` | `internal/home/goaloffers.go` | The offers whose module is switched on, by `d.DB.ModuleSwitches`. The pattern is `liveSources` in `internal/home/todos.go`. |
 | `home.ValidGoalOffer(o GoalOffer) error` | `internal/home/goaloffers.go` | The form rules one offer can answer by itself, below. Called by `ValidGoalOffers`, and by Goals when it builds its registry. |
-| `home.ValidGoalOffers(offers []GoalOffer, integrations []Integration) error` | `internal/home/goaloffers.go` | The rules across the list: each offer passes `ValidGoalOffer`, no key is listed twice, each key's first part is its `Module`, and an `Integration` it names is one the same module declared. Called by the test over the real list. |
+| `home.ValidOutputs(outputs []Output, integrations []Integration) error` | `internal/home/outputs.go` | The rules across the list of outputs: each passes `ValidOutput`, no key is listed twice, each key's first part is its `Module`, and each of its `Integrations` is one the same module declared. Called at start, when the list is built. |
+| `home.ValidGoalOffers(offers []GoalOffer) error` | `internal/home/goaloffers.go` | Each offer passes `ValidGoalOffer`. Called at start, after `ValidOutputs`. |
+| `kit.MayRead(ctx, d, sight, o, picked, person) (bool, error)` | `internal/kit/outputs.go` | The platform's rule for who reads an output: a parent always; nobody else when it is `ParentsOnly`; otherwise every chain `Reveals` names must be listed by its module (none when the module is off) and pass `sight.Can` with its first thing's `Open`. |
 
-`ValidGoalOffer` refuses an offer when any of these fails:
+`ValidOutput` (and so `ValidGoalOffer`) refuses an output when any of these fails:
 
+- `Kind` is `number`; `Reveals` is not nil; `Goal` is no, yes or locked.
+- A money unit is `ParentsOnly` and its `Goal` is never yes.
 - `Key` matches `^[a-z][a-z0-9_]{1,30}\.[a-z][a-z0-9_]{1,30}$` and its first part is `Module`. The "first part is `Module`" check is skipped while `Module` is empty (an offer read straight from a service, before `connect` filled it in).
 - `Shape` is total or level; `Direction` and `Counting` are set only on a total; `Aggregate` only on a level.
 - `Unit.Kind` is one of `count`, `distance`, `weight`, `duration`, `money`, `percent`; `Unit.Step` is positive; a money unit has zero or two decimals.
 - Every word in `Frames`, `Periods` and `Rhythms` is a known one.
-- `For` is not empty; `Read` is not nil.
+- `For` is not empty; for an offer, `Read` is not nil and `Goal` is not no.
 - `CatchUp` is true only when `Shape` is total and `Counting` is sum. Sessions and fixed-day habits never catch up.
 - `Hand` is one of the two values; `Match` is set only with `GoalHandBeside`.
 - Every `GoalField` has a key unique in the offer, and a `Choices` function unless it is a switch.
 
-`ValidGoalOffers` refuses a list when any offer fails the rules above, or when any of these fails:
+`ValidOutputs` refuses a list when any output fails the rules above, or when any of these fails:
 
 - No key is listed twice.
 - Each key's first part is its `Module`.
-- `Integration`, when set, is the key of an integration the same module declares.
+- Each of `Integrations` is the key of an integration the same module declares.
 
 ### 3.2 The read contract
 
@@ -541,8 +568,8 @@ A source's condition is worked out when a goal is read, from four inputs. Only t
 
 Every goal is a `home.Thing` in Goals' own tree, under its container ([06-people-and-visibility.md](06-people-and-visibility.md)). The seam adds five rules and no new mechanism.
 
-1. **A goal made from an offer is seen by the goal's own rule and nothing else.** Goals asks `kit.Sees` with the goal's chain, as for any goal. The module's thing for what was picked (`money.account.<ref>`) is not consulted. There is no rule by type. The one rule an offer can set is `AudienceLocked` (rule 2).
-2. **The offer supplies a prefill, or a lock.** `Audience: GoalAudienceParents` makes "Who sees it" start on "Parents only". When the person making the goal widens it, the form says once what that means for this offer, in words the form owns: "Everyone who sees this goal sees its amounts." With `AudienceLocked` it is not a prefill but a rule: the goal is seen by parents only and nobody can widen it. Every offer whose unit is money sets it, because real amounts go to nobody but a parent ([the Money README](../../money/README.md), FIN-2, FIN-3; [10-decisions.md](10-decisions.md), R12.6).
+1. **A goal made from an offer is seen by the goal's own rule and nothing else.** Goals asks `kit.Sees` with the goal's chain, as for any goal. The module's thing for what was picked (`money.account.<ref>`) is not consulted. There is no rule by type. The one rule an offer can set is `Goal: OutputGoalLocked` (rule 2).
+2. **The offer may lock.** With `Goal: OutputGoalLocked` a goal made from it is seen by parents only and nobody can widen it; `GET /goal-types` says "parents" of it, and only to a parent. Every offer whose unit is money sets it, and is `ParentsOnly` as well, because real amounts go to nobody but a parent ([the Money README](../../money/README.md), FIN-2, FIN-3; [10-decisions.md](10-decisions.md), R12.6).
 3. **The module guards its own things when choices are listed.** `GoalField.Choices` runs in the request of whoever is filling in the form, and the module asks `kit.Sees` on its own things before answering. Nobody can make a goal from an account they may not see. `GoalChoice.Thing` carries that thing's id so one id names one thing everywhere.
 4. **A read is unmasked.** It is asked by a job. Its values become the goal's entries and go to whoever may see the goal. This is the one place a module's numbers leave the module, and it happens only because a person who could see the thing chose to make a goal of it.
 5. **A module's own tiles keep the module's rules.** A template's board may hold `money.budget` beside `goals.goal`. The money tile still answers through Money's own endpoint and `kit.Sees`, which sends each reader only the categories a parent has shown them (none, until a parent opens the budget); putting it on a goal's board shows it to nobody new.
@@ -557,7 +584,7 @@ A reviewer refuses a change to `internal/goals`, `internal/goals/score`, `intern
 |---|---|---|
 | 1 | A Go file imports another module's package (`internal/money`, `internal/chores`, ...) or a web file imports `@/modules/<other>` | The seam is `internal/home` and the registry. |
 | 2 | A module's id, an offer's key or an outside system's name appears as a literal: `"money"`, `"money.balance"`, `"budget"`, `"ynab"`, `"strava"` | Keys arrive as data. Tests of Goals use the fake offer in `internal/example`. |
-| 3 | Code branches on a type key or on `Module` (`if t.Key == ...`, `switch module`) | Behavior differs only by an offer's declared fields: `Hand`, `CatchUp`, `Audience`, `Counting`, `Unit`. |
+| 3 | Code branches on a type key or on `Module` (`if t.Key == ...`, `switch module`) | Behavior differs only by an offer's declared fields: `Hand`, `CatchUp`, `Goal`, `Counting`, `Unit`. |
 | 4 | Code branches on `Unit.Kind == "money"` to decide who sees a goal, whether it can be logged, or how it is scored | There is no type-based rule. Formatting a value by unit kind is allowed. |
 | 5 | A query names a table that is not `goal_*`, or reads a platform table by a join | A module's SQL is in its own package; platform data is read through the store. |
 | 6 | Goals reads into a reading's `Ref` or a picked value: splits it, matches a prefix, builds one | Both are the module's and opaque. |
@@ -594,7 +621,8 @@ Nothing in Goals is touched in any step. If a step seems to need a change in Goa
 | Test | Where | Proves |
 |---|---|---|
 | `offertest.Contract(t, offer, ask)` (new helper, `internal/home/offertest`) | Called from each plug-in's own test, over rows the test wrote with `storetest.Open(t)` | `ValidGoalOffer` passes. Two reads of the same range are equal. A read of a part of a range is the matching part of the whole. Every reading's day is inside the range and its person was asked for. References are unique in an answer and no longer than 120 characters. A level has at most one reading per day and person. `Since` is not after today. |
-| `TestEveryOfferIsWellFormed` (new) | `internal/modules/modules_test.go` | Every offer in the real list passes `ValidGoalOffers`: each is well formed, keys are unique, each key starts with its module's id, and an `Integration` named is its own module's. |
+| `TestEveryOfferIsWellFormed` | `internal/modules/modules_test.go` | Every output in the real list passes `ValidOutputs` and every offer `ValidGoalOffers`: each is well formed, keys are unique, each key starts with its module's id, and each integration named is its own module's. |
+| `TestEveryOutputKeepsItsRule` | `internal/modules/outputs_contract_test.go` | Over every registered output and the example's: each pick's `Reveals` is a chain its module lists, a choice's is the chain its choice was filtered by, and read as the wall, a kid, another kid and a parent, each gets only what the rule on that chain allows (`kit.MayRead`), and a kid is offered a choice exactly when the kid may read it. |
 | The plug-in's own table test | The module's package | Its numbers: signs, splits, refunds, a corrected row keeps its reference, a deleted row leaves the answer. |
 | The choices test | The module's package, with `moduletest.New(t)` | A kid signed in is offered only the things a parent showed them; a parent is offered all. |
 | The manifest tests | `web/src/app/modules.test.ts` (new cases) | Every `goalOffers` entry and every template id starts with its module's id; a template's `type` is its own module's or a built-in; every template tile names a widget some module brings, at a size that widget allows. |
@@ -628,6 +656,8 @@ Built before Goals relies on them; detailed in [08-shared-platform.md](08-shared
 | Part | Where |
 |---|---|
 | `GoalOfferer`, `GoalOffer` and its types, `LiveGoalOffers`, `ValidGoalOffer`, `ValidGoalOffers` | `internal/home/goaloffers.go` |
+| `Outputter`, `Output`, `Number`, `LiveOutputs`, `ValidOutput`, `ValidOutputs` | `internal/home/outputs.go` |
+| `MayRead`, `ThingsOf`, `Listed` | `internal/kit/outputs.go` |
 | `Sources.GoalOffers` and the assertion in `connect` | `internal/home/home.go`, `internal/modules/modules.go` |
 | `offertest.Contract` | `internal/home/offertest` |
 | `internal/quantity` | A leaf package |

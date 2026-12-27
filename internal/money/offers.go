@@ -34,51 +34,102 @@ var money = home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: quantity
 // GoalOffers are the numbers Money keeps that can become goals: an account's
 // balance, and what went out of some categories. Money imports nothing of
 // Goals and names none of its tables. Both answer real amounts from Money's
-// own tables, so both lock their audience to parents: no goal made from them
-// may be shown to a child or the wall (docs/money/README.md, sections 1 and 8).
+// own tables, so both are for parents only and lock a goal made from them to
+// parents: no live read or goal of theirs reaches a child or the wall
+// (docs/money/README.md, sections 1 and 8).
 func (s *Service) GoalOffers() []home.GoalOffer {
 	return []home.GoalOffer{{
-		Key:            offerBalance,
-		Label:          "An account's balance",
-		Blurb:          "Save up in an account, or pay one down.",
-		Shape:          home.GoalShapeLevel,
-		Aggregate:      home.GoalLatest,
-		Unit:           money,
-		For:            []string{home.GoalForHousehold},
-		Fields:         []home.GoalField{{Key: fieldAccount, Label: "Account", Kind: home.GoalFieldOne, Required: true, Choices: s.accountChoices}},
-		Hand:           home.GoalHandNone,
-		Audience:       home.GoalAudienceParents,
-		AudienceLocked: true,
-		Integration:    ynab.Key,
-		Open:           openBudget,
-		Check:          s.checkBalance,
-		Since:          s.keptSince,
-		Read:           s.readBalance,
+		Output: home.Output{
+			Key:          offerBalance,
+			Label:        "An account's balance",
+			Blurb:        "Save up in an account, or pay one down.",
+			Kind:         home.OutputNumber,
+			For:          []string{home.GoalForHousehold},
+			Fields:       []home.GoalField{{Key: fieldAccount, Label: "Account", Kind: home.GoalFieldOne, Required: true, Choices: s.accountChoices}},
+			Reveals:      revealsAccount,
+			ParentsOnly:  true,
+			Goal:         home.OutputGoalLocked,
+			Integrations: []string{ynab.Key},
+			Open:         openBudget,
+			Check:        s.checkBalance,
+			Since:        s.keptSince,
+			Number: home.Number{
+				Shape:     home.GoalShapeLevel,
+				Aggregate: home.GoalLatest,
+				Unit:      money,
+				Read:      s.readBalance,
+			},
+		},
+		Hand: home.GoalHandNone,
 	}, {
-		Key:       offerSpending,
-		Label:     "Spending in some categories",
-		Blurb:     "Keep what goes out under a limit, by week or by month.",
-		Shape:     home.GoalShapeTotal,
+		Output: home.Output{
+			Key:   offerSpending,
+			Label: "Spending in some categories",
+			Blurb: "Keep what goes out under a limit, by week or by month.",
+			Kind:  home.OutputNumber,
+			For:   []string{home.GoalForHousehold},
+			Fields: []home.GoalField{
+				{Key: fieldCategories, Label: "Categories", Kind: home.GoalFieldMany, Choices: s.categoryChoices},
+				{Key: fieldGroup, Label: "Group", Kind: home.GoalFieldOne, Choices: s.groupChoices},
+			},
+			Reveals:      s.revealsSpending,
+			ParentsOnly:  true,
+			Goal:         home.OutputGoalLocked,
+			Integrations: []string{ynab.Key},
+			Open:         openBudget,
+			Check:        s.checkSpending,
+			Since:        s.keptSince,
+			Number: home.Number{
+				Shape:    home.GoalShapeTotal,
+				Counting: home.GoalCountSum,
+				Unit:     money,
+				Read:     s.readSpending,
+			},
+		},
 		Direction: home.GoalAtMost,
-		Counting:  home.GoalCountSum,
-		Unit:      money,
-		For:       []string{home.GoalForHousehold},
 		Frames:    []string{home.GoalFrameRepeating},
 		Periods:   []string{home.GoalPeriodWeek, home.GoalPeriodMonth},
-		Fields: []home.GoalField{
-			{Key: fieldCategories, Label: "Categories", Kind: home.GoalFieldMany, Choices: s.categoryChoices},
-			{Key: fieldGroup, Label: "Group", Kind: home.GoalFieldOne, Choices: s.groupChoices},
-		},
-		Hand:           home.GoalHandNone,
-		Audience:       home.GoalAudienceParents,
-		AudienceLocked: true,
-		Integration:    ynab.Key,
-		Open:           openBudget,
-		Check:          s.checkSpending,
-		Suggest:        s.suggestSpending,
-		Since:          s.keptSince,
-		Read:           s.readSpending,
+		Hand:      home.GoalHandNone,
+		Suggest:   s.suggestSpending,
 	}}
+}
+
+// revealsAccount is the account that was picked, as accountChoices asks
+// about it.
+func revealsAccount(_ context.Context, picked home.GoalPicked, _ int64) ([][]string, error) {
+	chains := make([][]string, 0, len(picked[fieldAccount]))
+	for _, ref := range picked[fieldAccount] {
+		chains = append(chains, []string{accountThing(ref), accountsThing})
+	}
+	return chains, nil
+}
+
+// revealsSpending is each category and the group that were picked, as
+// categoryChoices and groupChoices ask about them. A category no longer in
+// the budget is named in the budget alone; it is not one of Money's things,
+// so the platform answers no for it.
+func (s *Service) revealsSpending(ctx context.Context, picked home.GoalPicked, _ int64) ([][]string, error) {
+	chains := [][]string{}
+	if refs := picked[fieldCategories]; len(refs) > 0 {
+		categories, err := listCategoryNames(ctx, s.deps.DB)
+		if err != nil {
+			return nil, fmt.Errorf("money: reveals spending: %w", err)
+		}
+		for _, ref := range refs {
+			chain := []string{categoryThing(ref), budgetThing}
+			for i := range categories {
+				if categories[i].Ref == ref {
+					chain = categories[i].chain()
+					break
+				}
+			}
+			chains = append(chains, chain)
+		}
+	}
+	for _, ref := range picked[fieldGroup] {
+		chains = append(chains, []string{groupThing(ref), budgetThing})
+	}
+	return chains, nil
 }
 
 // openBudget is where the budget is kept up: the budget app's front address,

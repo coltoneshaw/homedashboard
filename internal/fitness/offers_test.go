@@ -31,7 +31,7 @@ func TestTheOffersHoldTheContract(t *testing.T) {
 	from, to := dates.MustParse(day(0)), dates.MustParse(day(4))
 	for _, o := range offers {
 		offertest.Contract(t, o, home.GoalAsk{People: []int64{alex}, From: from, To: to})
-		if !o.AudienceLocked || o.Audience != home.GoalAudienceParents {
+		if o.Goal != home.OutputGoalLocked {
 			t.Errorf("%s may be made into a goal others see", o.Key)
 		}
 	}

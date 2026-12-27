@@ -142,7 +142,7 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 		if row, err = createGoal(ctx, tx, made, s.deps.Clock.Now()); err != nil {
 			return err
 		}
-		if offer.AudienceLocked {
+		if offer.Goal == home.OutputGoalLocked {
 			// Only parents may see this goal: its rule is written in the same
 			// transaction as the goal, so it is never there for a moment without it.
 			chain := v.tree.thingChain(row.Goal.SeriesID, row.Goal.ContainerID)

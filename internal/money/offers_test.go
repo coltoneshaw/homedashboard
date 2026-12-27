@@ -225,15 +225,15 @@ func TestNoGoalIsMadeBeforeTheBudgetIsRead(t *testing.T) {
 	}
 }
 
-// Both offers read real amounts, so both lock their audience to parents:
-// no goal made from them may be shown to a child or the wall
-// (docs/money/README.md, sections 1 and 8).
-func TestBothOffersLockTheirAudienceToParents(t *testing.T) {
+// Both offers read real amounts, so both are for parents only and lock a
+// goal made from them to parents: no read or goal of theirs may reach a
+// child or the wall (docs/money/README.md, sections 1 and 8).
+func TestBothOffersAreForParentsOnly(t *testing.T) {
 	t.Parallel()
 	o := newOffers(t)
 	for _, offer := range []home.GoalOffer{o.balance, o.spends} {
-		if !offer.AudienceLocked || offer.Audience != home.GoalAudienceParents {
-			t.Errorf("%s: audience %q locked %v, want parents and locked", offer.Key, offer.Audience, offer.AudienceLocked)
+		if !offer.ParentsOnly || offer.Goal != home.OutputGoalLocked {
+			t.Errorf("%s: parents only %v, goal %q, want parents only and locked", offer.Key, offer.ParentsOnly, offer.Goal)
 		}
 		if err := home.ValidGoalOffer(offer); err != nil {
 			t.Errorf("%s: %v", offer.Key, err)

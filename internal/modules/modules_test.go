@@ -220,9 +220,11 @@ func TestNewConnectsWhatTheServicesOffer(t *testing.T) {
 			t.Errorf("nobody offers %s", name)
 		}
 	}
-	// No module in the list offers a goal yet, so there is no count to hold:
-	// whatever is offered is what the seam accepts.
-	if err := home.ValidGoalOffers(src.GoalOffers, src.Integrations); err != nil {
+	// Whatever is offered is what the seam accepts.
+	if err := home.ValidOutputs(src.Outputs, src.Integrations); err != nil {
+		t.Errorf("outputs: %v", err)
+	}
+	if err := home.ValidGoalOffers(src.GoalOffers); err != nil {
 		t.Errorf("goal offers: %v", err)
 	}
 	if registry.Deps().Src != src {
@@ -246,7 +248,10 @@ func TestEveryOfferIsWellFormed(t *testing.T) {
 		{ID: example.ID, Name: "Plants", About: "Which plants want water.", Services: []any{example.New(home.Deps{})}},
 	}).Deps().Src
 	for _, src := range []*home.Sources{listed, plants} {
-		if err := home.ValidGoalOffers(src.GoalOffers, src.Integrations); err != nil {
+		if err := home.ValidOutputs(src.Outputs, src.Integrations); err != nil {
+			t.Error(err)
+		}
+		if err := home.ValidGoalOffers(src.GoalOffers); err != nil {
 			t.Error(err)
 		}
 		for i := range src.GoalOffers {
@@ -297,12 +302,16 @@ func TestAServiceBringsWhatItImplements(t *testing.T) {
 	bus := events.NewBus(clk, slog.New(slog.DiscardHandler))
 	var heard, seeded int
 	offers := []home.GoalOffer{{
-		Key: "pets.walks", Label: "Times the dog was walked",
-		Shape: home.GoalShapeTotal, Direction: home.GoalAtLeast, Counting: home.GoalCountDays,
-		Unit: home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)},
-		For:  []string{home.GoalForHousehold},
-		Hand: home.GoalHandBeside,
-		Read: func(context.Context, home.GoalAsk) (home.GoalAnswer, error) { return home.GoalAnswer{}, nil },
+		Output: home.Output{
+			Key: "pets.walks", Label: "Times the dog was walked", Kind: home.OutputNumber,
+			For: []string{home.GoalForHousehold}, Reveals: noReveals, Goal: home.OutputGoalYes,
+			Number: home.Number{
+				Shape: home.GoalShapeTotal, Counting: home.GoalCountDays,
+				Unit: home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)},
+				Read: func(context.Context, home.GoalAsk) (home.GoalAnswer, error) { return home.GoalAnswer{}, nil },
+			},
+		},
+		Direction: home.GoalAtLeast, Hand: home.GoalHandBeside,
 	}}
 	registry := modules.Of(home.Deps{Bus: bus, Clock: clk}, []modules.Module{
 		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{pets{&heard, &seeded, offers}}},
@@ -316,7 +325,10 @@ func TestAServiceBringsWhatItImplements(t *testing.T) {
 	if len(src.GoalOffers) != 1 || src.GoalOffers[0].Key != "pets.walks" || src.GoalOffers[0].Module != "pets" {
 		t.Errorf("goal offers: %+v", src.GoalOffers)
 	}
-	if err := home.ValidGoalOffers(src.GoalOffers, src.Integrations); err != nil {
+	if len(src.Outputs) != 1 || src.Outputs[0].Key != "pets.walks" || src.Outputs[0].Module != "pets" {
+		t.Errorf("outputs: %+v", src.Outputs)
+	}
+	if err := home.ValidGoalOffers(src.GoalOffers); err != nil {
 		t.Errorf("goal offers: %v", err)
 	}
 	// The module is written on the registry's copy, not on the service's list.
@@ -838,6 +850,9 @@ func TestTwoModulesOfferingOneSlotIsRefused(t *testing.T) {
 	}
 }
 
+// noReveals is a test output's Reveals: it is about nothing.
+func noReveals(context.Context, home.GoalPicked, int64) ([][]string, error) { return nil, nil }
+
 type offersGoals struct{ offers []home.GoalOffer }
 
 func (o offersGoals) GoalOffers() []home.GoalOffer { return o.offers }
@@ -846,10 +861,14 @@ func (o offersGoals) GoalOffers() []home.GoalOffer { return o.offers }
 func TestABadGoalOfferListIsRefusedAtStart(t *testing.T) {
 	t.Parallel()
 	read := func(context.Context, home.GoalAsk) (home.GoalAnswer, error) { return home.GoalAnswer{}, nil }
-	offer := func(key string, unit home.GoalUnit, locked bool) home.GoalOffer {
+	offer := func(key string, unit home.GoalUnit, goal string) home.GoalOffer {
 		return home.GoalOffer{
-			Key: key, Label: "Things", Shape: home.GoalShapeTotal, Direction: home.GoalAtLeast, Counting: home.GoalCountDays,
-			Unit: unit, For: []string{home.GoalForHousehold}, Hand: home.GoalHandBeside, AudienceLocked: locked, Read: read,
+			Output: home.Output{
+				Key: key, Label: "Things", Kind: home.OutputNumber, For: []string{home.GoalForHousehold},
+				Reveals: noReveals, Goal: goal,
+				Number: home.Number{Shape: home.GoalShapeTotal, Counting: home.GoalCountDays, Unit: unit, Read: read},
+			},
+			Direction: home.GoalAtLeast, Hand: home.GoalHandBeside,
 		}
 	}
 	count := home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)}
@@ -859,8 +878,10 @@ func TestABadGoalOfferListIsRefusedAtStart(t *testing.T) {
 		offers []home.GoalOffer
 		want   string
 	}{
-		{"a key twice", []home.GoalOffer{offer("pets.walks", count, false), offer("pets.walks", count, false)}, "listed twice"},
-		{"money that does not lock", []home.GoalOffer{offer("pets.cash", money, false)}, "must lock"},
+		{"a key twice", []home.GoalOffer{offer("pets.walks", count, home.OutputGoalYes), offer("pets.walks", count, home.OutputGoalYes)}, "listed twice"},
+		{"money anyone may read", []home.GoalOffer{offer("pets.cash", money, home.OutputGoalLocked)}, "must be for parents only"},
+		{"no word for goals", []home.GoalOffer{offer("pets.walks", count, "")}, "is not no, yes or locked"},
+		{"an offer no goal can be made from", []home.GoalOffer{offer("pets.walks", count, home.OutputGoalNo)}, "a goal can be made from it"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
