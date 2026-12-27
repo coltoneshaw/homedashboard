@@ -357,7 +357,9 @@ const isHidden = useIsNumbersHidden();
 ### DaySquares
 <DaySquares month="2026-12-01" passedDays={14} today={14} levels={levels} label="Activity on each day of December" legend={{ less: 'Less', more: 'More' }} />
 <DaySquares span="week" from={8} month="2026-12-01" passedDays={14} today={14} levels={levels} label="Activity this week" />
+<DaySquares span="year" marks={marks} label="40 done, 3 missed" words={markWords} legend={[{ mark: 'done', title: 'Done' }]} />
 // levels: 0 to 4 per day, index 0 is the 1st; the legend only when given
+// year: one mark per window, oldest first; daily marks fill a week a column, others one row
 
 ### MoreForParents
 <MoreForParents onAsk={askForPin} />

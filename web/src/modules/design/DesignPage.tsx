@@ -99,6 +99,7 @@ import {
   sampleWeek,
   sampleWeekMarks,
   sampleYearMarks,
+  sampleYearSquares,
   sampleAheadDays,
   sampleNow,
   sampleSpans,
@@ -681,7 +682,7 @@ export function DesignPage() {
           </Specimen>
           <Specimen
             name="DaySquares"
-            use="Days as squares, Monday first, darker for a bigger day. Past days are shaded, days to come are thin marks, today is ringed. A month or a week; the legend is optional. The caller says what the picture means."
+            use="Days as squares, Monday first, darker for a bigger day. Past days are shaded, days to come are thin marks, today is ringed. A month or a week; the legend is optional. The year span is a goal's year, each window in the look of how it went, with an optional key. The caller says what the picture means and gives the words."
           >
             <DaySquares
               month={'2026-12-01'}
@@ -690,6 +691,27 @@ export function DesignPage() {
               levels={[0, 1, 0, 2, 4, 1, 0, 0, 3, 1, 2, 0, 1, 2]}
               label="Activity on each day of December"
               legend={{ less: 'Less', more: 'More' }}
+            />
+            <DaySquares
+              span="year"
+              marks={sampleYearSquares}
+              label="40 done, 3 missed, 5 skipped or away"
+              words={{
+                done: 'Done',
+                missed: 'Missed',
+                streak_ended: 'Streak ended',
+                skipped: 'Skipped',
+                away: 'Time away',
+                not_yet: 'Not yet',
+                before_start: 'Before it began',
+              }}
+              legend={[
+                { mark: 'done', title: 'Done' },
+                { mark: 'done', isStreak: true, title: 'In a row' },
+                { mark: 'missed', title: 'Missed' },
+                { mark: 'skipped', title: 'Skipped' },
+                { mark: 'away', title: 'Time away' },
+              ]}
             />
           </Specimen>
         </Tile>
