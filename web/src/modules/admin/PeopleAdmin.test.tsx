@@ -20,9 +20,19 @@ The last body a save sent.
 */
 const last: { saved?: PersonInput } = {};
 
+/*
+The family as these tests know it: no birthday or sign-in unless a row names one.
+*/
+function member(overrides: Partial<PersonDetail>): PersonDetail {
+  const made = personDetail();
+  delete made.birthday;
+  delete made.ssoSubject;
+  return { ...made, ...overrides };
+}
+
 function familyServer(sam: Partial<PersonDetail> = {}) {
   let people: PersonDetail[] = [
-    personDetail({
+    member({
       id: 1,
       name: 'Alex',
       initial: 'A',
@@ -33,7 +43,7 @@ function familyServer(sam: Partial<PersonDetail> = {}) {
       active: true,
       boardLocked: false,
     }),
-    personDetail({
+    member({
       id: 2,
       name: 'Jo',
       initial: 'J',
@@ -44,7 +54,7 @@ function familyServer(sam: Partial<PersonDetail> = {}) {
       active: true,
       boardLocked: false,
     }),
-    personDetail({
+    member({
       id: 3,
       name: 'Fi',
       initial: 'F',
@@ -57,7 +67,7 @@ function familyServer(sam: Partial<PersonDetail> = {}) {
       boardLocked: false,
     }),
     // A parent who signs in only through the household's sign-in.
-    personDetail({
+    member({
       id: 4,
       name: 'Sam',
       initial: 'S',
