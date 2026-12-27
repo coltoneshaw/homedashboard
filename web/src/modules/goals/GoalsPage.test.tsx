@@ -318,6 +318,16 @@ describe('GoalsPage on an arranged board', () => {
     expect(ids.length).toBeGreaterThan(2);
   });
 
+  it("draws each goal's card in the gallery from that goal, not a made-up one", async () => {
+    arrangedGoals({ board: arrangedAt([tileOf(1)], SAVED) });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    const named = await within(gallery).findAllByText('Gamma goal');
+    expect(named.length).toBeGreaterThan(0);
+    expect(within(gallery).queryByText('Read 20 books')).not.toBeInTheDocument();
+  });
+
   it('sends the board as drawn, the new tile included, when a tile is taken off', async () => {
     const sent: BoardInput[] = [];
     arrangedGoals({

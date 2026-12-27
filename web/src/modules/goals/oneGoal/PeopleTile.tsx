@@ -1,6 +1,6 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { IconFlame } from '@tabler/icons-react';
-import type { GoalDetail, GoalTrack } from '@/lib/wire';
+import type { Goal, GoalTrack } from '@/lib/wire';
 import { weekdayName } from '@/lib/dates';
 import { useFamily, WidgetTile } from '@/shared/board';
 import type { FamilyPerson, WidgetProperties } from '@/shared/board';
@@ -37,7 +37,7 @@ function dotColor(track: GoalTrack): string {
 }
 
 interface PeopleViewProperties {
-  goal: GoalDetail;
+  goal: Goal;
   rows: readonly Row[];
   size: TileSize;
 }

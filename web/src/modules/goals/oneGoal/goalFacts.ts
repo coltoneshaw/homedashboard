@@ -6,7 +6,10 @@ import type { GoalDetail, GoalTrack } from '@/lib/wire';
 /**
 The number a one-goal tile shows: the reader's own when the goal is tracked by each, else the first.
 */
-export function trackOf(goal: GoalDetail, personId?: number): GoalTrack | undefined {
+export function trackOf(
+  goal: Pick<GoalDetail, 'tracks'>,
+  personId?: number,
+): GoalTrack | undefined {
   return goal.tracks.find((track) => track.personId === personId) ?? goal.tracks[0];
 }
 
@@ -21,7 +24,7 @@ const windowNouns: Partial<Record<string, string>> = {
 /**
 What one window of the goal is called: "week", "month". Goals with no fixed window say "window".
 */
-export function windowNoun(goal: GoalDetail): string {
+export function windowNoun(goal: Pick<GoalDetail, 'period' | 'rhythm'>): string {
   const by = goal.period ?? goal.rhythm;
   return (by === undefined ? undefined : windowNouns[by]) ?? 'window';
 }

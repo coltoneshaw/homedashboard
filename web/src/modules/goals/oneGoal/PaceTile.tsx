@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Box, Stack } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
-import type { GoalDetail, GoalTrack } from '@/lib/wire';
+import type { Goal, GoalTrack } from '@/lib/wire';
 import { daysBetween, weekdayName, WEEKDAYS } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
@@ -46,7 +46,7 @@ function paceFigure(given: {
 }
 
 interface PaceViewProperties {
-  goal: GoalDetail;
+  goal: Goal;
   track: GoalTrack;
   size: TileSize;
   today: string;

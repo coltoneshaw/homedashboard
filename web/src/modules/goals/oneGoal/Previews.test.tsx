@@ -32,7 +32,7 @@ const previews = [
 
 describe('gallery previews of goal tiles', () => {
   it.each(previews)('%s says nothing about a particular goal', (_name, Preview) => {
-    renderUi(<Preview />);
+    renderUi(<Preview settings={{ seriesId: 0 }} />);
     const words = document.body.textContent;
     for (const claim of ['Read 20 books', '3 runs a week', 'Run three times a week', 'habit']) {
       expect(words).not.toContain(claim);

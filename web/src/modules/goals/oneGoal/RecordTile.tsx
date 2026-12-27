@@ -1,6 +1,6 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { IconFlame } from '@tabler/icons-react';
-import type { GoalDetail, GoalMark, GoalTrack } from '@/lib/wire';
+import type { Goal, GoalMark, GoalTrack } from '@/lib/wire';
 import { isoWeekOf, shortDay } from '@/lib/dates';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
@@ -57,7 +57,7 @@ function missedWords(missed: readonly GoalMark[], noun: string): string {
 }
 
 interface RecordViewProperties {
-  goal: GoalDetail;
+  goal: Goal;
   track: GoalTrack;
   size: TileSize;
 }
