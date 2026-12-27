@@ -10,35 +10,44 @@ const sourceWords: Record<NonNullable<GoalDetail['source']>['state'], string | u
   partial: 'Some of what it counts is gone',
   missing: 'No longer there',
   paused: 'Paused while its screen is off',
-  unread: undefined,
+  unread: 'Not read yet',
+};
+
+/** The states that name the day of the last read when the server sent it. */
+const sinceWords: Partial<Record<NonNullable<GoalDetail['source']>['state'], string>> = {
+  paused: 'Paused since',
+  unread: 'Not read since',
 };
 
 /**
-"Paused since yesterday", or "Paused since December 14" further back: the day of the last read, in the household's zone.
+"Paused since yesterday", or "Not read since December 14" further back: the day of the last read, in the household's zone.
 */
-function PausedSince({ lastReadAt }: { lastReadAt: string }) {
+function SinceLine({ lead, lastReadAt }: { lead: string; lastReadAt: string }) {
   const now = useNow();
   const day: Day = dayOf(lastReadAt, now.timezone);
   return (
-    <Text size="sm">Paused since {nearDay(day, now.today)?.toLowerCase() ?? monthDay(day)}</Text>
+    <Text size="sm">
+      {lead} {nearDay(day, now.today)?.toLowerCase() ?? monthDay(day)}
+    </Text>
   );
 }
 
 /**
 Where a goal that counts another screen's number stands: nothing when all is well. The module's own
 sentence and the way to open the number come only for a parent, and only when the server sent them.
-A paused goal is scored as of its last read, so it names that day.
+A paused goal is scored as of its last read, and an unread one has a gap since then, so both name that day.
 */
 export function SourceLines({ source }: { source: GoalDetail['source'] }) {
   if (!source) return null;
-  const isSince = source.state === 'paused' && source.lastReadAt !== undefined;
+  const lead = sinceWords[source.state];
   const words = sourceWords[source.state];
   return (
     <>
-      {isSince && source.lastReadAt !== undefined ? (
-        <PausedSince lastReadAt={source.lastReadAt} />
-      ) : null}
-      {!isSince && words ? <Text size="sm">{words}</Text> : null}
+      {lead !== undefined && source.lastReadAt !== undefined ? (
+        <SinceLine lead={lead} lastReadAt={source.lastReadAt} />
+      ) : (
+        words && <Text size="sm">{words}</Text>
+      )}
       {source.detail ? (
         <Text size="sm" tone="quiet">
           {source.detail}
