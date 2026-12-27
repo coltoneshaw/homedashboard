@@ -326,6 +326,8 @@ describe('GoalsPage on an arranged board', () => {
     const named = await within(gallery).findAllByText('Gamma goal');
     expect(named.length).toBeGreaterThan(0);
     expect(within(gallery).queryByText('Read 20 books')).not.toBeInTheDocument();
+    // Over the year draws only the sample's shape: no made-up figure under a real goal's name.
+    expect(within(gallery).queryByText(/runs this year/)).not.toBeInTheDocument();
   });
 
   it('sends the board as drawn, the new tile included, when a tile is taken off', async () => {

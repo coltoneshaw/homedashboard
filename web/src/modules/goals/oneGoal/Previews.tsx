@@ -1,6 +1,13 @@
-import { useFamily, useFrame, useNow } from '@/shared/board';
+import { Box, Stack } from '@mantine/core';
+import type { Goal, GoalDetail } from '@/lib/wire';
+import { useFamily, useFrame, useNow, WidgetTile } from '@/shared/board';
+import { BigNumber, pick, Text, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
-import { trackOf } from './goalFacts';
+import { useGoalTypes } from '../api/useGoalTypes';
+import { HistoryLine } from './HistoryLine';
+import { readYear } from './historyFacts';
+import classes from './oneGoal.module.css';
+import { inUnits, trackOf, whoseWords, windowNoun } from './goalFacts';
 import type { OneGoalSettings } from './oneGoalSettings';
 import { useListedGoal } from './oneGoalSettings';
 import { AboutView } from './AboutTile';
@@ -41,8 +48,42 @@ export function RecordPreview({ settings }: PreviewProperties) {
   return shown.track ? <RecordView goal={shown.goal} track={shown.track} size={size} /> : null;
 }
 
-export function HistoryPreview() {
+/**
+A listed goal as a detail with what the list does not carry left empty: no why, no steps, no people, no skips.
+*/
+function asDetail(goal: Goal): GoalDetail {
+  return { ...goal, why: '', steps: [], people: [], skips: [] };
+}
+
+/**
+A listed goal over the year: its own total so far in its own unit; the line is the sample's shape, so nothing else is read off it.
+*/
+function ListedHistory({ goal }: { goal: Goal }) {
+  const line = track ? readYear(track.series).running : [];
+  const running = trackOf(goal)?.running;
+  return (
+    <WidgetTile label="Over the year" title={`${goal.title} over the year`}>
+      <Box className={pick(classes, 'row')} style={{ flex: 1 }}>
+        <Stack gap="sm" className={pick(classes, 'grow')}>
+          {running ? (
+            <BigNumber
+              big={inUnits(running.doneMilli, goal.unit.decimals)}
+              small={`${goal.unit.label} this ${windowNoun(goal)}`}
+            />
+          ) : (
+            <Text size="sm">{trackOf(goal)?.standing ?? ''}</Text>
+          )}
+        </Stack>
+        <HistoryLine points={line} />
+      </Box>
+    </WidgetTile>
+  );
+}
+
+export function HistoryPreview({ settings }: PreviewProperties) {
   const size = useDrawnSize('2x1');
+  const listed = useListedGoal(settings.seriesId);
+  if (listed !== undefined) return <ListedHistory goal={listed} />;
   return track ? <HistoryView goal={previewGoal} track={track} size={size} /> : null;
 }
 
@@ -60,13 +101,37 @@ export function PacePreview({ settings }: PreviewProperties) {
   ) : null;
 }
 
-export function StepsPreview() {
+export function StepsPreview({ settings }: PreviewProperties) {
   const size = useDrawnSize('1x1');
+  const listed = useListedGoal(settings.seriesId);
+  if (listed !== undefined) {
+    return (
+      <WidgetTile label="Steps" title={`Steps of ${listed.title}`}>
+        <Stack gap="sm">
+          <Title order={3}>{listed.title}</Title>
+          <Text size="sm">{trackOf(listed)?.standing ?? ''}</Text>
+        </Stack>
+      </WidgetTile>
+    );
+  }
   return <StepsView goal={previewGoal} size={size} today="2026-12-15" />;
 }
 
-export function AboutPreview() {
+export function AboutPreview({ settings }: PreviewProperties) {
   const size = useDrawnSize('1x1');
+  const listed = useListedGoal(settings.seriesId);
+  const types = useGoalTypes();
+  const { people } = useFamily();
+  if (listed !== undefined) {
+    return (
+      <AboutView
+        goal={asDetail(listed)}
+        size={size}
+        type={types.data?.types.find((type) => type.key === listed.typeKey)}
+        whose={whoseWords(listed, people)}
+      />
+    );
+  }
   return <AboutView goal={previewGoal} size={size} whose="For the whole family" />;
 }
 

@@ -59,3 +59,18 @@ export function spanWords(from: Day, to: Day): string {
   const end = from.slice(0, 7) === to.slice(0, 7) ? String(Number(to.slice(8))) : shortDay(to);
   return `${shortDay(from)} to ${end}`;
 }
+
+/**
+Whose the goal is, in words: the owners by name, or the whole family.
+*/
+export function whoseWords(
+  goal: Pick<GoalDetail, 'ownerIds' | 'audience'>,
+  people: readonly { id: number; name: string }[],
+): string {
+  const names = people
+    .filter((person) => goal.ownerIds.includes(person.id))
+    .map((person) => person.name);
+  return goal.audience === 'household' || names.length === 0
+    ? 'For the whole family'
+    : `For ${names.join(' and ')}`;
+}

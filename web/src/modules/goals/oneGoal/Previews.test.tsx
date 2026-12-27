@@ -44,7 +44,7 @@ describe('gallery previews of goal tiles', () => {
     { size: '2x1', shows: 'What it asks, in words' },
   ])('draws the About tile at the card’s size, $size', ({ size, shows }) => {
     drawnAt.size = size;
-    renderUi(<AboutPreview />);
+    renderUi(<AboutPreview settings={{ seriesId: 0 }} />);
     expect(screen.getByText(shows)).toBeVisible();
     // Only the wide tile has the room for the facts beside it.
     if (size === '2x1') expect(screen.getByText('Started')).toBeVisible();
