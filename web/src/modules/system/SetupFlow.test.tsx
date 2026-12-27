@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { session, setupCheck } from '@/test/wireFixtures';
 import { SetupFlow } from './SetupFlow';
 
 // No pause between keys: each key still goes through, only the wait between them is gone.
@@ -82,7 +82,7 @@ describe('first time setup: the code', () => {
     { case: 'a household with nobody yet', firstParent: 'new' as const, heading: 'Household' },
     { case: 'a household with a parent', firstParent: 'existing' as const, heading: 'Set up' },
   ])('goes to the right step for $case', async ({ firstParent, heading }) => {
-    stubApi({ 'POST /session/setup/check': () => ({ firstParent }) });
+    stubApi({ 'POST /session/setup/check': () => setupCheck({ firstParent }) });
     open();
     await typeCode();
     expect(await screen.findByRole('heading', { name: heading, level: 2 })).toBeVisible();
@@ -334,7 +334,7 @@ describe('first time setup: a household that has a parent', () => {
   ])('sends no name for an existing parent, and says Wrong PIN: $case', async ({ pin }) => {
     const sent: unknown[] = [];
     stubApi({
-      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup/check': () => setupCheck({ firstParent: 'existing' }),
       'POST /session/setup': ({ body }) => {
         sent.push(body);
         return refuse(401, 'Wrong PIN.');
@@ -351,7 +351,7 @@ describe('first time setup: a household that has a parent', () => {
   it('offers a new code, and no retry, after five wrong PINs', async () => {
     let tries = 0;
     stubApi({
-      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup/check': () => setupCheck({ firstParent: 'existing' }),
       'POST /session/setup': () => {
         tries += 1;
         return refuse(401, 'Wrong PIN.');
@@ -376,7 +376,7 @@ describe('first time setup: a household that has a parent', () => {
     { case: 'a 404', answer: () => refuse(404, 'That code does not work.') },
   ])('treats $case on the finish step as a dead code', async ({ answer }) => {
     stubApi({
-      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup/check': () => setupCheck({ firstParent: 'existing' }),
       'POST /session/setup': answer,
     });
     open();
@@ -390,7 +390,7 @@ describe('first time setup: a household that has a parent', () => {
     { case: 'letters', pin: 'abcd' },
     { case: 'a letter among digits', pin: '11a1' },
   ])('says what is wrong with $case', async ({ pin }) => {
-    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    stubApi({ 'POST /session/setup/check': () => setupCheck({ firstParent: 'existing' }) });
     open();
     await typeCode();
     await user.type(await screen.findByLabelText(/Parent PIN/), pin);
@@ -408,7 +408,7 @@ describe('first time setup: a household that has a parent', () => {
   ])('starts What it is as $picked on $case', async ({ width, height, picked }) => {
     vi.spyOn(globalThis.screen, 'width', 'get').mockReturnValue(width);
     vi.spyOn(globalThis.screen, 'height', 'get').mockReturnValue(height);
-    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    stubApi({ 'POST /session/setup/check': () => setupCheck({ firstParent: 'existing' }) });
     open();
     await typeCode();
     expect(await screen.findByRole('radio', { name: picked })).toBeChecked();
@@ -416,7 +416,7 @@ describe('first time setup: a household that has a parent', () => {
 
   it('is set up and on the wall once the session is kept', async () => {
     stubApi({
-      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup/check': () => setupCheck({ firstParent: 'existing' }),
       'POST /session/setup': () => parentSession(),
       'GET /session': () => parentSession(),
     });
@@ -433,7 +433,7 @@ describe('first time setup: a household that has a parent', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('off');
     });
-    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    stubApi({ 'POST /session/setup/check': () => setupCheck({ firstParent: 'existing' }) });
     open();
     await typeCode();
     expect(await screen.findByLabelText(/Parent PIN/)).toBeVisible();

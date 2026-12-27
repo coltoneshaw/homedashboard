@@ -44,6 +44,8 @@ import type {
   ApiTokenInput,
   ApiTokenList,
   Device,
+  DeviceClaim,
+  DeviceClaimState,
   DeviceCreated,
   DeviceInput,
   DeviceList,
@@ -974,6 +976,20 @@ export function deviceInput(overrides: Partial<DeviceInput> = {}): DeviceInput {
     colorScheme: 'auto',
     ...overrides,
   };
+}
+
+/**
+A code to add this screen, good for years, read again every three seconds.
+*/
+export function deviceClaim(overrides: Partial<DeviceClaim> = {}): DeviceClaim {
+  return { code: 'K7QM-3XPD', expiresAt: '2099-01-01T00:00:00Z', pollSeconds: 3, ...overrides };
+}
+
+/**
+The code still waits for a parent.
+*/
+export function deviceClaimState(overrides: Partial<DeviceClaimState> = {}): DeviceClaimState {
+  return { state: 'waiting', expiresAt: '2099-01-01T00:00:00Z', ...overrides };
 }
 
 export function deviceCreated(overrides: Partial<DeviceCreated> = {}): DeviceCreated {
