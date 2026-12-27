@@ -25,7 +25,7 @@ func walks() home.GoalOffer {
 			Goal:    home.OutputGoalYes,
 			Number: home.Number{
 				Shape: home.GoalShapeTotal, Counting: home.GoalCountDays,
-				Unit: home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)},
+				Unit: home.GoalUnit{Kind: "count", Label: "times", LabelOne: "time", Step: quantity.Whole(1)},
 				Read: func(context.Context, home.GoalAsk) (home.GoalAnswer, error) {
 					return home.GoalAnswer{State: home.GoalSourceState{State: home.GoalSourceOK}}, nil
 				},
@@ -126,6 +126,10 @@ func TestValidGoalOffer(t *testing.T) {
 		{
 			name: "a unit kind that is not one", change: func(o *home.GoalOffer) { o.Unit.Kind = "treats" },
 			want: `home: output "pets.walks": the unit kind "treats" is not one of count, distance, weight, duration, money, percent`,
+		},
+		{
+			name: "a count with no word for one", change: func(o *home.GoalOffer) { o.Unit.LabelOne = "" },
+			want: `home: output "pets.walks": a count needs the word for one, as in job and jobs`,
 		},
 		{
 			name: "a step of nothing", change: func(o *home.GoalOffer) { o.Unit.Step = 0 },

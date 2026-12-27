@@ -35,7 +35,7 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 			Number: home.Number{
 				Shape:    home.GoalShapeTotal,
 				Counting: home.GoalCountSum,
-				Unit:     home.GoalUnit{Kind: "distance", Label: "miles", Decimals: 2, Step: quantity.Quantity(10)},
+				Unit:     home.GoalUnit{Kind: "distance", Label: "miles", LabelOne: "mile", Decimals: 2, Step: quantity.Quantity(10)},
 				Read:     s.readMiles,
 			},
 		},
@@ -56,7 +56,7 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 			Number: home.Number{
 				Shape:    home.GoalShapeTotal,
 				Counting: home.GoalCountDays,
-				Unit:     home.GoalUnit{Kind: "count", Label: "workouts", Step: quantity.Whole(1)},
+				Unit:     home.GoalUnit{Kind: "count", Label: "workouts", LabelOne: "workout", Step: quantity.Whole(1)},
 				Read:     s.readWorkouts,
 			},
 		},

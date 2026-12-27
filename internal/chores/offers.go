@@ -34,7 +34,7 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 			Number: home.Number{
 				Shape:    home.GoalShapeTotal,
 				Counting: home.GoalCountSum,
-				Unit:     home.GoalUnit{Kind: "count", Label: "jobs", Step: quantity.Whole(1)},
+				Unit:     home.GoalUnit{Kind: "count", Label: "jobs", LabelOne: "job", Step: quantity.Whole(1)},
 				Read:     s.readJobsDone,
 			},
 		},
@@ -59,7 +59,7 @@ func (s *Service) Outputs() []home.Output {
 		Number: home.Number{
 			Shape:     home.GoalShapeLevel,
 			Aggregate: home.GoalLatest,
-			Unit:      home.GoalUnit{Kind: "count", Label: "stars", Step: quantity.Whole(1)},
+			Unit:      home.GoalUnit{Kind: "count", Label: "stars", LabelOne: "star", Step: quantity.Whole(1)},
 			Now:       s.nowStars,
 		},
 	}}

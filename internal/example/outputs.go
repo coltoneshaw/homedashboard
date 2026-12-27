@@ -31,7 +31,7 @@ func (s *Service) Outputs() []home.Output {
 		Number: home.Number{
 			Shape:     home.GoalShapeLevel,
 			Aggregate: home.GoalLatest,
-			Unit:      home.GoalUnit{Kind: "count", Label: "plants", Step: quantity.Whole(1)},
+			Unit:      home.GoalUnit{Kind: "count", Label: "plants", LabelOne: "plant", Step: quantity.Whole(1)},
 			Now:       s.nowPlants,
 		},
 	}}

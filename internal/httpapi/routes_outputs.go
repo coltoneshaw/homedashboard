@@ -230,7 +230,7 @@ func toWireOutput(o *home.Output, fields []wire.OutputField) wire.Output {
 		Key: o.Key, Module: o.Module, Label: o.Label, Blurb: o.Blurb, Kind: o.Kind,
 		For: slices.Clone(o.For), IsParentsOnly: o.ParentsOnly, Fields: fields,
 		Unit: wire.GoalUnit{
-			Kind: o.Unit.Kind, Label: o.Unit.Label, Decimals: o.Unit.Decimals, StepMilli: o.Unit.Step.Reveal(),
+			Kind: o.Unit.Kind, Label: o.Unit.Label, LabelOne: o.Unit.LabelOne, Decimals: o.Unit.Decimals, StepMilli: o.Unit.Step.Reveal(),
 		},
 		Shape: o.Shape, Windows: []string{}, IsByDay: home.ByDay(o),
 	}

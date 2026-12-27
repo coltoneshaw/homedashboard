@@ -81,7 +81,7 @@ func (p *plants) plantField() []home.GoalField {
 
 // GoalOffers are the fake's four offers.
 func (p *plants) GoalOffers() []home.GoalOffer {
-	count := home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)}
+	count := home.GoalUnit{Kind: "count", Label: "times", LabelOne: "time", Step: quantity.Whole(1)}
 	return []home.GoalOffer{
 		{
 			Output: home.Output{
@@ -99,7 +99,7 @@ func (p *plants) GoalOffers() []home.GoalOffer {
 				Fields: p.plantField(), Reveals: plantChain, Goal: home.OutputGoalYes,
 				Number: home.Number{
 					Shape: home.GoalShapeTotal, Counting: home.GoalCountSum,
-					Unit: home.GoalUnit{Kind: "count", Label: "liters", Step: quantity.Whole(1)}, Read: p.reader(liters),
+					Unit: home.GoalUnit{Kind: "count", Label: "liters", LabelOne: "liter", Step: quantity.Whole(1)}, Read: p.reader(liters),
 				},
 			},
 			Direction: home.GoalAtLeast, Hand: home.GoalHandBeside,

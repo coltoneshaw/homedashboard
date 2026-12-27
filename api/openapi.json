@@ -6645,6 +6645,9 @@
           "label": {
             "type": "string"
           },
+          "labelOne": {
+            "type": "string"
+          },
           "stepMilli": {
             "format": "int64",
             "minimum": 1,
