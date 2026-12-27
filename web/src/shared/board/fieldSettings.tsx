@@ -171,8 +171,8 @@ function whoseOf<Person extends { id: number }>(
   output: Output | undefined,
   people: readonly Person[],
 ): readonly Person[] {
-  if (!output?.for.includes('people')) return [];
-  return people.filter((person) => output.personIds?.includes(person.id) === true);
+  const named = output?.for.includes('people') === true ? (output.personIds ?? []) : [];
+  return people.filter((person) => named.includes(person.id));
 }
 
 /**
