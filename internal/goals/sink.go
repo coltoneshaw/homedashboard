@@ -15,12 +15,17 @@ import (
 // not a module's id.
 const moduleUpdated = "module.updated"
 
+// personUpdated is the platform's event when a person is changed, made
+// inactive or active again among them (internal/httpapi/routes_people.go).
+const personUpdated = "person.updated"
+
 // dirtySet is the modules whose readings may have changed since the job
 // last read them, and when it last read every module.
 type dirtySet struct {
 	mu       sync.Mutex
 	modules  map[string]bool
 	all      bool
+	people   bool // a person changed: the job looks for one made inactive
 	lastFull time.Time
 }
 
@@ -39,6 +44,23 @@ func (d *dirtySet) markAll() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.all = true
+}
+
+// markPeople notes that a person changed.
+func (d *dirtySet) markPeople() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.people = true
+}
+
+// takePeople answers whether a person changed since it was last asked, and
+// forgets it.
+func (d *dirtySet) takePeople() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	people := d.people
+	d.people = false
+	return people
 }
 
 // take empties the set and answers what was in it: every module when all is
@@ -60,11 +82,16 @@ func (d *dirtySet) take(now time.Time) (modules []string, all bool) {
 
 // Handle hears every event before the screens do. It does no I/O, as a sink
 // runs inside Publish: an event on the topic of a module that offers goals
-// marks that module for the job, and a module switched on or off marks every
-// one. Goals' own events mark nothing: Goals offers nothing.
+// marks that module for the job, a module switched on or off marks every
+// one, and a person changed marks the people. Goals' own events mark
+// nothing: Goals offers nothing.
 func (s *Service) Handle(_ context.Context, e events.Event) error {
-	if e.Type == moduleUpdated {
+	switch e.Type {
+	case moduleUpdated:
 		s.dirty.markAll()
+		return nil
+	case personUpdated:
+		s.dirty.markPeople()
 		return nil
 	}
 	for _, topic := range e.Topics {
