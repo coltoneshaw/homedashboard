@@ -56,6 +56,8 @@ var ids = map[string]map[string]pick{
 	"/meals/recipes/{id}":                        {"id": row(`SELECT id::text FROM meal_recipes ORDER BY id LIMIT 1`)},
 	"/meals/recipes/{id}/image":                  {"id": row(`SELECT id::text FROM meal_recipes ORDER BY id LIMIT 1`)},
 	"/modules/{id}/settings":                     {"id": fixed("money")},
+	"/modules/{id}/uses":                         {"id": fixed("money")},
+	"/visibility/{thing}/uses":                   {"thing": fixed("money.page")},
 	"/movies/films/{id}":                         {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
 	"/movies/films/{id}/poster":                  {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
 }
