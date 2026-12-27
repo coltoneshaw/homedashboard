@@ -1,11 +1,15 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { Button, Dialog, pick, Text, Title } from '@/shared/ds';
+import { Button, Dialog, pick, Text, Title, WhoDialog } from '@/shared/ds';
 import type { BoardLayout } from './boardStore';
 import type { BoardSubject } from './frame';
 import type { Module } from './module';
+import { readySettings } from './readyTile';
+import type { ReadyTile } from './readyTile';
 import classes from './TilePicker.module.css';
 import { TilePreview } from './TilePreview';
+import { useFamily } from './useFamily';
+import { useOutputList } from './useOutputs';
 import type { Placement, Widget } from './widget';
 
 interface Offer {
@@ -100,13 +104,21 @@ function Offers({ widget, layout, subject, onPick }: OffersProperties) {
 }
 
 /**
+The first id of its own a widget that can go on a board any number of
+times has free.
+*/
+function freeId(widget: Widget, layout: BoardLayout) {
+  let count = 1;
+  while (layout.has(`${widget.id}:${count}`)) count += 1;
+  return `${widget.id}:${count}`;
+}
+
+/**
 A widget that can go on the board any number of times: always offered, and
 each one added gets the first id of its own that is free.
 */
 function OfferAnother({ widget, layout, subject, onPick }: OffersProperties) {
   const [first] = widget.sizes;
-  let count = 1;
-  while (layout.has(`${widget.id}:${count}`)) count += 1;
   return (
     <Card
       subject={subject}
@@ -114,7 +126,7 @@ function OfferAnother({ widget, layout, subject, onPick }: OffersProperties) {
       offer={{
         widget,
         label: widget.name,
-        placement: { id: `${widget.id}:${count}`, widget: widget.id, size: first },
+        placement: { id: freeId(widget, layout), widget: widget.id, size: first },
         ...(widget.preview !== undefined && { shown: widget.preview }),
       }}
     />
@@ -145,6 +157,53 @@ function Suggestion({
       onPick={onPick}
       offer={{ widget, placement, label: choice?.label ?? widget.name }}
       isSuggested
+    />
+  );
+}
+
+/**
+A tile already filled in, under the module that brings it. One that is a
+person's number is added for the person whose board it is, or asks which of
+you first.
+*/
+function OfferReady({
+  tile,
+  widget,
+  layout,
+  subject,
+  onPick,
+  onAsk,
+}: {
+  tile: ReadyTile;
+  widget: Widget;
+  layout: BoardLayout;
+  subject: BoardSubject | undefined;
+  onPick: (placement: Placement) => void;
+  onAsk: (add: (personId: number) => void) => void;
+}) {
+  const at = (personId: number | undefined): Placement => ({
+    id: freeId(widget, layout),
+    widget: widget.id,
+    size: tile.size,
+    settings: readySettings(tile, personId),
+  });
+  const whose = subject?.kind === 'person' ? Number(subject.id) : undefined;
+  return (
+    <Card
+      subject={subject}
+      onPick={(placement) => {
+        if (whose === undefined && tile.isPersonal === true) {
+          onAsk((personId) => {
+            onPick(at(personId));
+          });
+        } else onPick(placement);
+      }}
+      offer={{
+        widget,
+        label: tile.name,
+        placement: at(tile.isPersonal === true ? whose : undefined),
+        ...(tile.preview !== undefined && { shown: tile.preview }),
+      }}
     />
   );
 }
@@ -189,16 +248,38 @@ export function TilePicker({
   suggests = [],
 }: TilePickerProperties) {
   const [only, setOnly] = useState<string>();
+  const [asking, setAsking] = useState<{ add: (personId: number) => void }>();
+  const { people } = useFamily();
   const add = (placement: Placement) => {
     layout.add(placement);
     onClose();
+  };
+  const widgets = new Map(
+    modules.flatMap((module) => module.widgets ?? []).map((widget) => [widget.id, widget]),
+  );
+  // A ready tile is offered only to a reader the server offers its number.
+  const offered = new Set(
+    useOutputList(isOpen && modules.some((module) => (module.readyTiles ?? []).length > 0)).map(
+      (output) => output.key,
+    ),
+  );
+  const readyOf = (module: Module) => {
+    const tiles = module.readyTiles ?? [];
+    const ready: { tile: ReadyTile; widget: Widget }[] = [];
+    for (const tile of tiles) {
+      const widget = widgets.get(tile.widget);
+      if (widget && isOffered(widget) && offered.has(tile.follows.ask.key))
+        ready.push({ tile, widget });
+    }
+    return ready;
   };
   const groups = modules
     .map((module) => ({
       module,
       widgets: (module.widgets ?? []).filter((widget) => isOffered(widget)),
+      ready: readyOf(module),
     }))
-    .filter((group) => group.widgets.length > 0)
+    .filter((group) => group.widgets.length > 0 || group.ready.length > 0)
     // What a parent fills in themselves comes first: it is always there to add.
     .toSorted(
       (one, other) =>
@@ -206,9 +287,6 @@ export function TilePicker({
         Number(one.widgets.some((widget) => widget.isRepeatable)),
     );
   const shown = groups.filter(({ module }) => only === undefined || only === module.id);
-  const widgets = new Map(
-    modules.flatMap((module) => module.widgets ?? []).map((widget) => [widget.id, widget]),
-  );
   // A suggestion already on the board, from a module that is off, or not for this board is left out.
   const suggested: { widget: Widget; placement: Placement }[] = [];
   for (const placement of suggests) {
@@ -262,7 +340,7 @@ export function TilePicker({
                 </Group>
               </Stack>
             ) : null}
-            {shown.map(({ module, widgets }) => (
+            {shown.map(({ module, widgets, ready }) => (
               <Stack key={module.id} gap="sm" className={pick(classes, 'group')}>
                 <Title order={4}>{module.name}</Title>
                 <Group gap="lg" align="flex-start">
@@ -285,6 +363,19 @@ export function TilePicker({
                       />
                     ),
                   )}
+                  {ready.map(({ tile, widget }) => (
+                    <OfferReady
+                      key={tile.id}
+                      tile={tile}
+                      widget={widget}
+                      layout={layout}
+                      subject={subject}
+                      onPick={add}
+                      onAsk={(then) => {
+                        setAsking({ add: then });
+                      }}
+                    />
+                  ))}
                 </Group>
               </Stack>
             ))}
@@ -292,6 +383,18 @@ export function TilePicker({
           </Stack>
         </Stack>
       )}
+      <WhoDialog
+        opened={asking !== undefined}
+        title="Which of you?"
+        people={people}
+        onPick={(personId) => {
+          asking?.add(personId);
+          setAsking(undefined);
+        }}
+        onClose={() => {
+          setAsking(undefined);
+        }}
+      />
     </Dialog>
   );
 }

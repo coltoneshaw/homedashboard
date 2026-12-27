@@ -4,6 +4,7 @@ import { fitnessAdds, workoutAddSheet } from './adds';
 import { FitnessAdmin } from './FitnessAdmin';
 import { FitnessPage } from './FitnessPage';
 import { LiftPage } from './LiftPage';
+import { milesThisWeek } from './readyTiles';
 import {
   doneWidget,
   liftsWidget,
@@ -28,6 +29,7 @@ export const fitnessModule = defineModule({
   ],
   widgets: [doneWidget, weekWidget, logWidget, peopleWidget, liftsWidget, nextWidget, liftWidget],
   sheets: [workoutSheet, workoutAddSheet],
+  readyTiles: [milesThisWeek],
   adds: fitnessAdds,
   admin: [
     {
