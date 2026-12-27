@@ -124,11 +124,11 @@ What is left, and accepted:
   | --- | --- | --- |
   | one tile they may read and three plain ones | 3.80 to 4.01 ms | 4.98 to 5.32 ms |
   | the same, plus a tile they may not read | 3.83 to 3.90 ms | 5.08 to 5.29 ms |
-  | three plain tiles | 2.08 to 3.08 ms | 3.18 to 4.20 ms |
-  | the same, plus a tile whose number is for parents only | 2.56 to 3.08 ms | 3.81 to 4.33 ms |
-  | the same, plus a tile whose number is kept by a thing they may not see | 3.57 to 4.00 ms | 5.13 to 5.35 ms |
+  | three plain tiles | 2.28 to 2.45 ms | 2.82 to 3.53 ms |
+  | the same, plus a tile whose number is for parents only | 2.26 to 2.83 ms | 2.65 to 3.88 ms |
+  | the same, plus a tile whose number is kept by a thing they may not see | 2.50 to 2.73 ms | 3.28 to 3.47 ms |
 
-  One more hidden tile on a board that already reads costs nothing that can be timed, nor does a parents-only number. A board whose only such tile is kept by a thing is about 1 ms slower, measured beside the server.
+  One more hidden tile on a board that already reads costs nothing that can be timed, nor does a parents-only number. A board whose only such tile is kept by a thing is about 0.2 ms slower at the median, measured beside the server: the one rules read `sight.Prepare` makes so that a rule just changed is seen. The module switches come from the read the board already made for its widgets, and the people are read only for numbers the reader may read.
 - **A line is its own read.** The cache is per number and line, so tiles that follow one number with different lines each read it. It is bounded: 16 such tiles on a board, 600 ms, only numbers the reader may read, and each save is a write a parent can see.
 
 ## Notices
