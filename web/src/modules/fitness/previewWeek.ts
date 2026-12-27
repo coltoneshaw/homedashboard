@@ -121,6 +121,17 @@ function previewLift(
 }
 
 /**
+The made-up lift a gallery card named for one lift draws: the sample of
+that name, or a plain one by that name when there is none.
+*/
+export function previewLiftNamed(name: string): FitnessStrength {
+  return (
+    previewLifts.find((each) => each.lift === name) ??
+    previewLift(name === '' ? 'Squat' : name, 450, 50, '2026-12-23')
+  );
+}
+
+/**
 Made-up lifts for the gallery's Lifts tile, latest first.
 */
 export const previewLifts: readonly FitnessStrength[] = [

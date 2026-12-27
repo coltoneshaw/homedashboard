@@ -4,6 +4,7 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import { personList } from '@/test/wireFixtures';
 import { fitnessPerson, fitnessStrength, fitnessWeek } from './fitnessFixtures';
 import { LiftTile } from './LiftTile';
+import { liftWidget } from './widgets';
 
 const squat = fitnessStrength({
   lift: 'Squat',
@@ -137,4 +138,23 @@ describe('LiftTile', () => {
     expect(screen.queryByText('Squat')).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
   });
+});
+
+describe('the gallery card of one lift', () => {
+  it.each(['Plank', 'Squat', 'Deadlift', 'Bench press'])(
+    'draws %s, the lift it is named for',
+    (lift) => {
+      renderUi(
+        <>
+          {liftWidget.renderPreview?.({
+            id: `fitness.lift:1:${lift}`,
+            widget: liftWidget.id,
+            size: '2x1',
+            settings: { personId: 1, lift },
+          })}
+        </>,
+      );
+      expect(screen.getByText(lift)).toBeVisible();
+    },
+  );
 });

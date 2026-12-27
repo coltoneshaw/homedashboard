@@ -304,7 +304,9 @@ describe('tile checklist', () => {
       const { container, unmount } = render(
         <QueryClientProvider client={new QueryClient()}>
           <ThemedMantine surface={everyday}>
-            <MemoryRouter>{widget.renderPreview()}</MemoryRouter>
+            <MemoryRouter>
+              {widget.renderPreview({ id: widget.id, widget: widget.id, size: widget.sizes[0] })}
+            </MemoryRouter>
           </ThemedMantine>
         </QueryClientProvider>,
       );
