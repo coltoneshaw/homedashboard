@@ -125,6 +125,23 @@ describe('the week in a tile of fixed height', () => {
     );
   });
 
+  // No card fits with its picture: the cards leave the picture out (data-lean)
+  // and the week is measured again. A room for one card is not leaned.
+  it.each([
+    { name: 'no room for one card', room: row / 2, isLean: true },
+    { name: 'room for one card', room: rows(1), isLean: false },
+  ])('leaves the picture out only when no card fits: $name', ({ room, isLean }) => {
+    layout(room, { across: 2 });
+    renderUi(
+      <div data-tile>
+        <Week keep={0} onMore={() => undefined} />
+      </div>,
+    );
+    const box = screen.getByRole('list', { name: "The week's dinners" }).parentElement;
+    if (isLean) expect(box).toHaveAttribute('data-lean');
+    else expect(box).not.toHaveAttribute('data-lean');
+  });
+
   it('draws every card when they all fit, with no line', () => {
     layout(400, { across: 2 });
     renderUi(<Week keep={2} onMore={() => undefined} />);

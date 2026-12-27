@@ -1,9 +1,10 @@
 import { Box } from '@mantine/core';
-import { Children, isValidElement } from 'react';
+import { Children, isValidElement, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import fit from '../layout/fit.module.css';
 import { MoreLine } from '../layout/MoreLine';
+import { watchSizes } from '../layout/watchSizes';
 import { useFitting } from '../layout/useFitting';
 import { useFloor } from '../layout/useFloor';
 import classes from './DayCards.module.css';
@@ -13,6 +14,11 @@ Every card where the tile grows; one row of cards and the line where
 something fixes its height.
 */
 const DAYS_LEAST = { growing: Infinity, fixed: 1 };
+
+/**
+How much taller the tile gets before the cards try their picture again.
+*/
+const LEAN_GROWTH = 40;
 
 interface DayCardsProperties {
   children: ReactNode;
@@ -72,9 +78,26 @@ function FittedDays({
   label: string;
 }) {
   const cards = Children.toArray(children);
-  const signature = cards.map((card) => (isValidElement(card) ? String(card.key) : '')).join('|');
+  const keys = cards.map((card) => (isValidElement(card) ? String(card.key) : '')).join('|');
+  // The height of the tile when not one card fit with its picture: the cards
+  // then leave the picture out, until the tile is taller than it was.
+  const [leanAt, setLeanAt] = useState<number | null>(null);
+  const isLean = leanAt !== null;
+  const signature = isLean ? `${keys}|lean` : keys;
   const { ref, shown, isChecked } = useFitting<HTMLDivElement>(1, signature, true, true);
   useFloor(ref, shown === null, signature, DAYS_LEAST);
+  useEffect(() => {
+    const tile = ref.current?.closest('[data-tile]');
+    if (!tile) return undefined;
+    const height = () => tile.getBoundingClientRect().height;
+    if (!isLean) {
+      if (isChecked && shown === 0) setLeanAt(height());
+      return undefined;
+    }
+    return watchSizes([tile], () => {
+      if (height() > leanAt + LEAN_GROWTH) setLeanAt(null);
+    });
+  }, [ref, isChecked, shown, isLean, leanAt]);
   const count = shown ?? cards.length;
   const from = Math.max(0, keep);
   // While every card is drawn to be measured, the kept card leads, so the
@@ -88,7 +111,7 @@ function FittedDays({
   // Cards are left out: the box shows the cards that fit, not the floor's room for all.
   const isShort = shown !== null && shown < cards.length;
   return (
-    <Box className={pick(classes, 'week')} data-fits>
+    <Box className={pick(classes, 'week')} data-fits data-lean={isLean ? '' : undefined}>
       <Box
         ref={ref}
         role="list"
