@@ -223,6 +223,13 @@ export interface NumberSettings {
   caption: string;
 }
 
+const SPAN_WORDS: Readonly<Record<NonNullable<OutputAsk['window']>, string>> = {
+  today: 'today',
+  week: 'this week',
+  month: 'this month',
+  year: 'this year',
+};
+
 /**
 A number to read from across the room. Linked, it shows that number, how
 it is going, and where it comes from.
@@ -233,7 +240,10 @@ export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>)
   const metric = followedMetric(followed);
   const name = title || (metric?.name ?? 'Number');
   // Linked to one person's number, the tile is theirs, like their other tiles.
-  const personId = typeof settings.follow === 'string' ? undefined : settings.follow.personId;
+  const ask = typeof settings.follow === 'string' ? undefined : settings.follow;
+  const personId = ask?.personId;
+  // Over what the number is counted, said under it; a number with no span says nothing more.
+  const span = ask?.window === undefined ? undefined : SPAN_WORDS[ask.window];
   const who = useFamily().people.find((person) => person.id === personId);
   const whose = who
     ? { hint: who.name, owner: { color: who.color } }
@@ -256,7 +266,7 @@ export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>)
     >
       {({ reading }) => {
         const { big, small } = writeNumber(reading);
-        return show(big, small);
+        return show(big, span ? `${small} ${span}`.trim() : small);
       }}
     </WidgetTile>
   );

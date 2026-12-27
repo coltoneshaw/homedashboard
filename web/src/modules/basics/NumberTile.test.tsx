@@ -35,6 +35,7 @@ describe('a number', () => {
     expect(await screen.findByText('4')).toBeInTheDocument();
     expect(screen.getByText('Miles run')).toBeInTheDocument();
     expect(screen.getByText('Jo')).toBeInTheDocument();
+    expect(screen.getByText('miles this week')).toBeInTheDocument();
     expect(screen.queryByText(/ of /)).not.toBeInTheDocument();
   });
 
