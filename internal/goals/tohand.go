@@ -2,6 +2,7 @@ package goals
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 
@@ -50,7 +51,10 @@ func (s *Service) switchToHand(ctx context.Context, v *view, g *scoredGoal, in w
 	}
 	plain := handType(g)
 	if err := types.CanBecome(g.typ, plain, g.def); err != nil {
-		return wire.GoalDetail{}, err
+		if refused, ok := errors.AsType[*types.RefusedError](err); ok {
+			return wire.GoalDetail{}, kit.Refuse(refused.Sentence)
+		}
+		return wire.GoalDetail{}, fmt.Errorf("goals: log goal %d by hand: %w", g.row.ID, err)
 	}
 	followed := g.source.OfferKey
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
