@@ -38,15 +38,9 @@ export function byAttention(categories: readonly MoneyCategory[]): readonly Mone
 
 /**
 The words on a tick of the budget axis, where 0, 50 and 100 are none, half and
-all of the budget. Dollars for a reader sent amounts, shares for one sent none,
-and shares too while the wall hides its numbers.
+all of the budget. Dollars for a reader sent amounts, shares for one sent none.
+While the wall hides its numbers the chart writes marks instead.
 */
-export function axisWords(
-  percent: number,
-  limitCents: number | undefined,
-  isHidden: boolean,
-): string {
-  return limitCents === undefined || isHidden
-    ? `${percent}%`
-    : formatCents((limitCents * percent) / 100);
+export function axisWords(percent: number, limitCents: number | undefined): string {
+  return limitCents === undefined ? `${percent}%` : formatCents((limitCents * percent) / 100);
 }

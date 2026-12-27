@@ -1,13 +1,20 @@
-import { AreaChart } from '@mantine/charts';
 import { Box, Flex, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import type { WidgetProperties } from '@/shared/board';
 import { WidgetTile } from '@/shared/board';
-import { Badge, Figure, seriesColour, Text, tileSpan, BigNumber, PaceBar } from '@/shared/ds';
+import {
+  Badge,
+  Figure,
+  seriesColour,
+  Text,
+  tileSpan,
+  BigNumber,
+  PaceBar,
+  Trend,
+} from '@/shared/ds';
 import type { MoneySavings } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
 import { monthShort } from './budgetWords';
-import { TICK } from './colors';
 import { useBudget } from './useBudget';
 
 /**
@@ -99,6 +106,7 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
         const months = data.savings.slice(-6).map((month) => ({
           label: monthShort(month.month),
           value: share(month),
+          isMarked: true,
         }));
         const values = months.map((month) => month.value);
         const low = Math.max(0, Math.min(...values) - 5);
@@ -107,25 +115,12 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
           <Flex flex={1} gap="md" align="stretch" mih={0}>
             <Box flex="none">{summary}</Box>
             <Box flex={1} mih={0}>
-              <AreaChart
-                h="100%"
-                data={months}
-                dataKey="label"
-                series={[{ name: 'value', label: 'Saved', color: seriesColour.saved }]}
-                curveType="natural"
-                unit="%"
-                strokeWidth={3}
-                fillOpacity={0.45}
-                withGradient
-                withDots
-                dotProps={{ r: 4, strokeWidth: 0 }}
-                withTooltip={false}
-                gridAxis="none"
-                tickLine="none"
-                textColor="currentColor"
-                xAxisProps={{ tick: TICK, tickMargin: 6, padding: { left: 12, right: 12 } }}
-                withYAxis={false}
-                yAxisProps={{ domain: [low, high] }}
+              <Trend
+                points={months}
+                label="Saved, the last six months"
+                color={seriesColour.saved}
+                domain={[low, high]}
+                isAxis
               />
             </Box>
           </Flex>

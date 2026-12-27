@@ -1,4 +1,3 @@
-import { AreaChart } from '@mantine/charts';
 import { Box, Flex, Stack } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import type { CSSProperties, ReactNode } from 'react';
@@ -14,9 +13,9 @@ import {
   tileSpan,
   Title,
   useFitting,
-  useIsNumbersHidden,
   BigNumber,
   PaceBar,
+  Trend,
 } from '@/shared/ds';
 import { addDays, monthDay } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
@@ -24,7 +23,6 @@ import { Cents, formatCents } from './amounts';
 import { climb, daysToGo, projectedPercent, totalCents } from './budgetFacts';
 import { axisWords, isOverLimit } from './budgetWords';
 import classes from './Money.module.css';
-import { TICK } from './colors';
 import { useBudget } from './useBudget';
 
 /**
@@ -116,39 +114,27 @@ The month so far against an even pace. The y axis is the budget: 0, half and
 all of it, in dollars for a parent and in shares otherwise. Light lines across
 carry the eye from the axis to the line.
 */
-function MonthLine({ data, isCompact = false }: { data: MoneyBudget; isCompact?: boolean }) {
-  const isHidden = useIsNumbersHidden();
+function MonthLine({ data }: { data: MoneyBudget }) {
   const points = climb(data);
   if (points.length === 0) return null;
   const top = Math.max(100, ...points.map((point) => point.spent));
   const money = totalCents(data);
   return (
     <Box flex={1} mih={0}>
-      <AreaChart
-        h="100%"
-        data={points}
-        dataKey="day"
-        series={[
-          { name: 'spent', label: 'Spent', color: seriesColour.spent },
-          { name: 'pace', label: 'Even pace', color: seriesColour.pace },
-        ]}
-        curveType="monotone"
-        strokeWidth={4.5}
-        fillOpacity={0.14}
-        withDots={false}
-        withTooltip={false}
-        withYAxis
-        gridAxis="x"
-        tickLine="none"
-        textColor="currentColor"
-        xAxisProps={{ tick: TICK, ticks: [1, 10, 20], tickMargin: 6 }}
-        yAxisProps={{
-          domain: [0, top],
-          ticks: [0, 50, 100],
-          tick: TICK,
-          width: money ? (isCompact ? 56 : 64) : 44,
-          tickMargin: 6,
-          tickFormatter: (percent: number) => axisWords(percent, money?.limit, isHidden),
+      <Trend
+        points={points.map((point) => ({
+          label: String(point.day),
+          value: point.spent,
+          beside: point.pace,
+        }))}
+        label="Spent this month"
+        color={seriesColour.spent}
+        beside="Even pace"
+        domain={[0, top]}
+        isAxis
+        yTicks={{
+          at: [0, 50, 100],
+          write: (percent) => axisWords(percent, money?.limit),
         }}
       />
     </Box>
@@ -247,7 +233,7 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
               </Box>
               <Stack className={pick(classes, 'usedSide')} miw={0} gap="sm">
                 <Flex className={pick(classes, 'usedChart')} mih={0}>
-                  <MonthLine data={data} isCompact />
+                  <MonthLine data={data} />
                 </Flex>
                 {stats(data, 'sm', pick(classes, 'usedStats'))}
               </Stack>

@@ -65,4 +65,18 @@ describe('Trend', () => {
     expect(screen.getByRole('img', { name: 'Saving up: now 45 percent' })).toBeVisible();
     expect(screen.getByText('45%')).toBeVisible();
   });
+  const months = [
+    { label: 'Oct', value: 20, beside: 30 },
+    { label: 'Nov', value: 45, beside: 60 },
+  ];
+
+  it.each([
+    { name: 'with labels under', extra: { isAxis: true }, readOut: false },
+    { name: 'with its own domain', extra: { domain: [10, 50] as const }, readOut: true },
+    { name: 'with a line beside', extra: { beside: 'Even pace', isAxis: true }, readOut: false },
+  ])('a percent chart $name keeps its name', ({ extra, readOut }) => {
+    renderUi(<Trend points={months} label="Saving up" {...extra} />);
+    expect(screen.getByRole('img', { name: 'Saving up: now 45 percent' })).toBeVisible();
+    expect(screen.queryByText('45%') !== null).toBe(readOut);
+  });
 });
