@@ -21,12 +21,17 @@ function open(
     kind?: 'tile' | 'view';
     tiles?: BoardTile[];
     outputs?: Output[];
+    isOutputsSlow?: boolean;
   } = {},
 ) {
   const onSave = vi.fn();
   stubApi({
     'GET /people': () => personList(),
-    'GET /outputs': () => ({ outputs: properties.outputs ?? [] }),
+    // A slow server never answers, so the number list is not known yet.
+    'GET /outputs': () =>
+      properties.isOutputsSlow === true
+        ? new Promise<{ outputs: Output[] }>(() => undefined)
+        : { outputs: properties.outputs ?? [] },
   });
   renderUi(
     <ScheduleDialog
@@ -299,6 +304,15 @@ describe('ScheduleDialog', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Only when' }), 'No number');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({});
+  });
+
+  it('keeps a saved number and says nothing while GET /outputs has not answered', async () => {
+    const showWhen: ShowWhen = { ask: { key: 'gone.away' }, test: 'any', whileOff: 'closeUp' };
+    const onSave = open({ showWhen, isOutputsSlow: true });
+    expect(await screen.findByRole('combobox', { name: 'Only when' })).toHaveValue('gone.away');
+    expect(screen.queryByText('This number is no longer offered.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith({ showWhen });
   });
 
   it('a whole view is never shown only when', () => {

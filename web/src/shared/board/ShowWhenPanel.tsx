@@ -3,7 +3,7 @@ import type { Output, OutputAsk, ShowWhen } from '@/lib/wire';
 import { Button, NumberField, Panel, Text } from '@/shared/ds';
 import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
-import { useOutputList } from './useOutputs';
+import { useOutputsSaid } from './useOutputs';
 import { type ShowWhenDraft, isAmountTest } from './showWhenDraft';
 
 const TESTS: readonly { test: ShowWhen['test']; label: string }[] = [
@@ -64,13 +64,16 @@ fails, the tile is off, as it is outside its times. The server works out
 whether it passes; the screen only keeps what was picked.
 */
 export function ShowWhenPanel({ draft, onChange }: ShowWhenPanelProperties) {
-  const outputs = useOutputList().filter((output) => isUsable(output));
+  const said = useOutputsSaid(true);
+  const outputs = (said ?? []).filter((output) => isUsable(output));
   const { people } = useFamily();
   const { modules } = useRegistry();
   const moduleName = (id: string) => modules.find((each) => each.id === id)?.name ?? id;
   const output = outputs.find((each) => each.key === draft.key);
   const whose = people.filter((person) => readableFor(output).includes(person.id));
-  const isGone = draft.key !== '' && !output;
+  // A saved number not in the list is kept; it is gone only once the server has answered without it.
+  const isMissing = draft.key !== '' && !output;
+  const isGone = isMissing && said !== undefined;
   return (
     <Panel kind="fill" p="md">
       <Stack gap="sm">
@@ -84,7 +87,7 @@ export function ShowWhenPanel({ draft, onChange }: ShowWhenPanelProperties) {
           }}
           data={[
             { value: '', label: 'No number' },
-            ...(isGone ? [{ value: draft.key, label: draft.key }] : []),
+            ...(isMissing ? [{ value: draft.key, label: draft.key }] : []),
             ...outputs.map((each) => ({
               value: each.key,
               label: `${moduleName(each.module)}: ${each.label}`,
