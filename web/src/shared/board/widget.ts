@@ -180,6 +180,15 @@ interface WidgetSpec<Settings> {
   */
   needsModules?: readonly string[];
   /**
+  The outputs it reads, by key, such as `fitness.miles` (GET /outputs). While
+  any of them is not offered to this reader (its module is off, its outside
+  system is not connected, or a parent keeps it from them) the widget is left
+  out of the gallery and skipped on a board, with its place kept. Until the
+  list has answered, or when it fails, the widget stays: only a clear no
+  leaves it out.
+  */
+  needsOutputs?: readonly string[];
+  /**
   The notice types that are this tile's own, such as `house.doorbell`. What
   is up of those types is added to the tile's coral count. Name a type only
   when the tile does not already count the same things itself.
@@ -280,6 +289,10 @@ export interface Widget {
   */
   needsModules: readonly string[];
   /**
+  The output keys it reads; with any not offered it is left out. Empty for most.
+  */
+  needsOutputs: readonly string[];
+  /**
   The integration keys it reads; with none on it is left out. Empty for most.
   */
   needs: readonly string[];
@@ -327,6 +340,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     isPersonal: subject === 'person',
     isParentsOnly: spec.isParentsOnly ?? false,
     needsModules: spec.needsModules ?? [],
+    needsOutputs: spec.needsOutputs ?? [],
     needs: spec.needs ?? [],
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),
