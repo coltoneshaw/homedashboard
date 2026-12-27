@@ -1,7 +1,14 @@
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { followedMetric, OffBoard, useFollowed, useNow, WidgetTile } from '@/shared/board';
+import {
+  followedMetric,
+  OffBoard,
+  useFamily,
+  useFollowed,
+  useNow,
+  WidgetTile,
+} from '@/shared/board';
 import type { MetricReading, WidgetProperties } from '@/shared/board';
 import {
   Badge,
@@ -23,6 +30,7 @@ import {
 } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { daysBetween, isDay, longDay } from '@/lib/dates';
+import type { OutputAsk } from '@/lib/wire';
 
 /**
 What a parent writes on a note, and how loud the tile is.
@@ -207,9 +215,10 @@ export interface NumberSettings {
   */
   title: string;
   /**
-  The id of the number it is linked to, or '' when it is typed in.
+  What it is linked to: the id of a module's number, the output it asks
+  for, or '' when it is typed in.
   */
-  follow: string;
+  follow: string | OutputAsk;
   value: number;
   caption: string;
 }
@@ -223,6 +232,12 @@ export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>)
   const title = settings.title.trim();
   const metric = followedMetric(followed);
   const name = title || (metric?.name ?? 'Number');
+  // Linked to one person's number, the tile is theirs, like their other tiles.
+  const personId = typeof settings.follow === 'string' ? undefined : settings.follow.personId;
+  const who = useFamily().people.find((person) => person.id === personId);
+  const whose = who
+    ? { hint: who.name, owner: { color: who.color } }
+    : metric?.group && { hint: metric.group };
   const show = (big: string, small: string) =>
     isTall(size) ? (
       <GlanceNumber top={name} value={big} words={small} isWide={isWide(size)} />
@@ -234,7 +249,7 @@ export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>)
   return (
     <WidgetTile
       label={name}
-      {...(metric && { hint: metric.group })}
+      {...whose}
       {...(followed.state === 'ready' && statusOf(followed.metric.reading))}
       followed={followed}
       ifUnlinked={show(String(settings.value), settings.caption)}

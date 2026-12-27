@@ -2,9 +2,13 @@ import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
+import type { Output, OutputAsk } from '@/lib/wire';
+import { parseAsk } from './followAsk';
 import type { Metric } from './metric';
 import { useFamily } from './useFamily';
 import { useFollowable } from './useFollowed';
+import { useOutputList } from './useOutputs';
+import { useRegistry } from './registry';
 import type { SettingsProperties } from './widget';
 
 type KeysOf<Values, Value> = {
@@ -14,7 +18,8 @@ type KeysOf<Values, Value> = {
 
 /**
 Links the tile to a number another module keeps: a budget category, a
-savings pot. The setting holds that number's id, or '' when the tile is
+savings pot, the miles someone ran this week. The setting holds that
+number's id, the output it asks for (`OutputAsk`), or '' when the tile is
 kept by hand. The tile reads it with `useFollowed`.
 */
 interface FollowField<Settings> {
@@ -23,7 +28,7 @@ interface FollowField<Settings> {
   */
   isShown?: (settings: Settings) => boolean;
   kind: 'follow';
-  key: KeysOf<Settings, string>;
+  key: KeysOf<Settings, string | OutputAsk>;
   label: string;
   description?: string;
   /**
@@ -31,6 +36,11 @@ interface FollowField<Settings> {
   ('limit'). Left out, every number there is.
   */
   kinds?: readonly Metric['kind'][];
+  /**
+  Offer the outputs the modules read as well (GET /outputs), with whose and
+  over what span when the output asks it.
+  */
+  offersOutputs?: boolean;
 }
 
 /**
@@ -106,7 +116,7 @@ function kept<Settings>(field: SettingField<Settings>, value: unknown) {
     }
     // What it follows may have gone since; the tile finds that out when it reads it.
     case 'follow': {
-      return typeof value === 'string' ? value : undefined;
+      return typeof value === 'string' ? value : parseAsk(value);
     }
     case 'people': {
       return Array.isArray(value)
@@ -117,32 +127,172 @@ function kept<Settings>(field: SettingField<Settings>, value: unknown) {
 }
 
 /**
+A follow field is drawn as a select of what there is to link to and, for an
+output, two more asks under its own key: whose (`~whose`) and over what span
+(`~over`). The form holds them in the draft beside the settings, and the
+select holds an output as `output:` and its key; `fromDraft` makes the one
+link the tile keeps. These fields are written against the draft as plain
+words, the only thing they read and write.
+*/
+type Words = Readonly<Record<string, string>>;
+
+function draftField<Settings>(field: FormField<Words>): FormField<Settings> {
+  // The form reads and writes only the field's key in its draft, a key that
+  // holds words or that the settings do not name at all.
+  return field as unknown as FormField<Settings>;
+}
+
+const OUTPUT = 'output:';
+
+const SPANS: Record<NonNullable<OutputAsk['window']>, string> = {
+  today: 'Today',
+  week: 'This week',
+  month: 'This month',
+  year: 'This year',
+};
+
+/**
+An output a tile can follow from one select: a number with nothing more to
+pick than whose and over what span.
+*/
+function isFollowable(output: Output): boolean {
+  return output.fields.every((field) => !field.isRequired);
+}
+
+function isEveryones(output: Output | undefined): boolean {
+  return output?.for.includes('household') ?? false;
+}
+
+function followFields<Settings>(fields: readonly SettingField<Settings>[]) {
+  return fields.filter((field) => field.kind === 'follow');
+}
+
+/**
+The settings as the form holds them.
+*/
+function toDraft<Settings extends object>(
+  settings: Settings,
+  fields: readonly SettingField<Settings>[],
+): Settings {
+  let draft = settings;
+  for (const { key } of followFields(fields)) {
+    const ask = parseAsk(new Map<string, unknown>(Object.entries(settings)).get(key));
+    draft = {
+      ...draft,
+      ...(ask && { [key]: `${OUTPUT}${ask.key}` }),
+      [`${key}~whose`]: ask?.personId === undefined ? '' : String(ask.personId),
+      [`${key}~over`]: ask?.window ?? '',
+    };
+  }
+  return draft;
+}
+
+/**
+The settings a draft holds: an output picked is asked for whoever and over
+whatever span was picked, or the first person and the week when nothing
+was.
+*/
+function fromDraft<Settings extends object>(
+  draft: Settings,
+  fields: readonly SettingField<Settings>[],
+  outputs: readonly Output[],
+  firstPerson: number | undefined,
+): Settings {
+  const held = new Map<string, unknown>(Object.entries(draft));
+  const settings = new Map(held);
+  for (const { key } of followFields(fields)) {
+    settings.delete(`${key}~whose`);
+    settings.delete(`${key}~over`);
+    const value = held.get(key);
+    if (typeof value !== 'string' || !value.startsWith(OUTPUT)) continue;
+    const output = outputs.find((each) => each.key === value.slice(OUTPUT.length));
+    if (!output) {
+      settings.set(key, '');
+      continue;
+    }
+    const whose = Number(held.get(`${key}~whose`) ?? '');
+    const everyone = isEveryones(output) ? undefined : firstPerson;
+    const personId = Number.isSafeInteger(whose) && whose > 0 ? whose : everyone;
+    const over = output.windows.find((window) => window === held.get(`${key}~over`));
+    const window = over ?? (output.windows.includes('week') ? 'week' : output.windows[0]);
+    const ask: OutputAsk = {
+      key: output.key,
+      ...(personId !== undefined && { personId }),
+      ...(window !== undefined && { window }),
+    };
+    settings.set(key, ask);
+  }
+  // Every key of the settings is kept, and only the two draft answers are taken out.
+  return Object.fromEntries(settings) as Settings;
+}
+
+/**
 The fields as a form can draw them: the board's own two filled in with the
 numbers the modules publish and the family as it is now.
 */
-function useFormFields<Settings>(
+function useFormFields<Settings extends object>(
   fields: readonly SettingField<Settings>[],
+  outputs: readonly Output[],
 ): readonly FormField<Settings>[] {
   const metrics = useFollowable();
   const { people } = useFamily();
+  const { modules } = useRegistry();
+  const moduleName = (id: string) => modules.find((each) => each.id === id)?.name ?? id;
   const asked: FormField<Settings>[] = [];
   for (const field of fields) {
     if (field.kind === 'follow') {
-      const { kinds, ...rest } = field;
+      const { kinds, offersOutputs, isShown, description } = field;
       const offered = metrics.filter((metric) => !kinds || kinds.includes(metric.kind));
+      const linkable = offersOutputs ? outputs.filter((output) => isFollowable(output)) : [];
       // With nothing on this board to link to, the question is not asked.
-      if (offered.length > 0)
-        asked.push({
-          ...rest,
+      if (offered.length === 0 && linkable.length === 0) continue;
+      const picked = (draft: object) => {
+        const value = new Map<string, unknown>(Object.entries(draft)).get(field.key);
+        return typeof value === 'string' && value.startsWith(OUTPUT)
+          ? linkable.find((each) => each.key === value.slice(OUTPUT.length))
+          : undefined;
+      };
+      asked.push(
+        draftField({
           kind: 'select',
+          key: field.key,
+          label: field.label,
+          ...(description !== undefined && { description }),
+          ...(isShown && { isShown: (draft) => isShown(draft as unknown as Settings) }),
           options: [
             { value: '', label: 'Nothing: typed in below' },
             ...offered.map((metric) => ({
               value: metric.id,
               label: `${metric.group}: ${metric.name}`,
             })),
+            ...linkable.map((output) => ({
+              value: `${OUTPUT}${output.key}`,
+              label: `${moduleName(output.module)}: ${output.label}`,
+            })),
           ],
-        });
+        }),
+        draftField({
+          kind: 'select',
+          key: `${field.key}~whose`,
+          label: 'Whose',
+          isShown: (draft) => picked(draft) !== undefined,
+          options: (draft) => [
+            ...(isEveryones(picked(draft)) ? [{ value: '', label: 'Everyone' }] : []),
+            ...people.map((person) => ({ value: String(person.id), label: person.name })),
+          ],
+        }),
+        draftField({
+          kind: 'select',
+          key: `${field.key}~over`,
+          label: 'Over',
+          isShown: (draft) => (picked(draft)?.windows.length ?? 0) > 0,
+          options: (draft) =>
+            (picked(draft)?.windows ?? []).map((window) => ({
+              value: window,
+              label: SPANS[window],
+            })),
+        }),
+      );
     } else asked.push(field.kind === 'people' ? { ...field, people } : field);
   }
   return asked;
@@ -199,17 +349,25 @@ export function fieldSettings<Settings extends object>({
     return settings;
   };
   function FieldsPanel({ settings, onChange, onDraft, onCancel }: SettingsProperties<Settings>) {
-    const [draft, setDraft] = useState(settings);
-    const formFields = useFormFields(fields);
+    const outputs = useOutputList(
+      fields.some((field) => field.kind === 'follow' && field.offersOutputs === true),
+    );
+    const { people } = useFamily();
+    const [draft, setDraft] = useState(() => toDraft(settings, fields));
+    const formFields = useFormFields(fields, outputs);
+    const settled = (next: Settings) => fromDraft(next, fields, outputs, people[0]?.id);
     return (
       <Form
         fields={formFields}
         value={draft}
         onChange={(next) => {
-          setDraft(next);
-          onDraft?.(next);
+          const changed = settled(next);
+          setDraft(toDraft(changed, fields));
+          onDraft?.(changed);
         }}
-        onSubmit={onChange}
+        onSubmit={(next) => {
+          onChange(settled(next));
+        }}
         {...(onCancel && { onCancel })}
       />
     );

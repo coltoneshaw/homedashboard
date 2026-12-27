@@ -1,3 +1,4 @@
+import type { OutputAsk } from '@/lib/wire';
 import { defineWidget, fieldSettings } from '@/shared/board';
 import { everySize } from '@/shared/ds';
 import { ClockPreview, ClockTile } from './ClockTile';
@@ -18,7 +19,7 @@ import type {
 /**
 True while a tile is typed in by hand: what a linked tile does not ask.
 */
-const isTypedIn = (settings: { follow: string }) => settings.follow === '';
+const isTypedIn = (settings: { follow: string | OutputAsk }) => settings.follow === '';
 
 // Each of these is a tile a parent fills in themselves. It can go on any
 // board, as many times as they like, in any shape; what it says is kept
@@ -103,6 +104,7 @@ export const numberWidget = defineWidget({
         key: 'follow',
         label: 'Linked to',
         description: 'A number another page keeps. Linked, the tile follows it by itself.',
+        offersOutputs: true,
       },
       {
         kind: 'number',
