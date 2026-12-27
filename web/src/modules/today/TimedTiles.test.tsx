@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { personList } from '@/test/wireFixtures';
+import { leaveTime, personList, planItem, tomorrowPlan } from '@/test/wireFixtures';
 import { LeaveTimes, TomorrowsPlan } from './TimedTiles';
 
 // The household clock stands at 10:05 on Monday 14 December 2026 (Chicago).
@@ -13,9 +13,9 @@ describe('LeaveTimes', () => {
       'GET /people': () => personList(),
       'GET /today/leave-times': () => ({
         leaveTimes: [
-          { personId: 3, start: at('10:40'), title: 'School' },
-          { personId: 2, start: at('11:20'), title: 'School' },
-          { personId: 1, start: at('09:00'), title: 'Dentist' },
+          leaveTime({ personId: 3, start: at('10:40'), title: 'School' }),
+          leaveTime({ personId: 2, start: at('11:20'), title: 'School' }),
+          leaveTime({ personId: 1, start: at('09:00'), title: 'Dentist' }),
         ],
       }),
     });
@@ -33,9 +33,9 @@ describe('LeaveTimes', () => {
       'GET /people': () => personList(),
       'GET /today/leave-times': () => ({
         leaveTimes: [
-          { personId: 1, start: at('09:00'), title: 'A' },
-          { personId: 2, start: at('09:10'), title: 'B' },
-          { personId: 3, start: at('09:20'), title: 'C' },
+          leaveTime({ personId: 1, start: at('09:00'), title: 'A' }),
+          leaveTime({ personId: 2, start: at('09:10'), title: 'B' }),
+          leaveTime({ personId: 3, start: at('09:20'), title: 'C' }),
         ],
       }),
     });
@@ -67,40 +67,37 @@ describe('LeaveTimes', () => {
   });
 });
 
-const planItem = (hour: number, title: string) => ({
-  start: `2026-12-15T${String(hour).padStart(2, '0')}:00:00Z`,
-  isAllDay: false,
-  title,
-  personIds: [1],
-});
+const hourItem = (hour: number, title: string) =>
+  planItem({ start: `2026-12-15T${String(hour).padStart(2, '0')}:00:00Z`, title });
 
 describe('TomorrowsPlan', () => {
   it('lists tomorrow with times, all-day first, and how many more', async () => {
     stubApi({
-      'GET /today/tomorrow': () => ({
-        date: '2026-12-15',
-        items: [
-          {
-            start: '2026-12-15T06:00:00Z',
-            isAllDay: true,
-            title: 'Nana visits',
-            personIds: [1],
-          },
-          {
-            start: '2026-12-15T14:00:00Z',
-            isAllDay: false,
-            title: 'School run',
-            personIds: [2],
-          },
-          {
-            start: '2026-12-15T21:30:00Z',
-            isAllDay: false,
-            title: 'Swimming',
-            personIds: [3],
-          },
-        ],
-        more: 2,
-      }),
+      'GET /today/tomorrow': () =>
+        tomorrowPlan({
+          date: '2026-12-15',
+          items: [
+            planItem({
+              start: '2026-12-15T06:00:00Z',
+              isAllDay: true,
+              title: 'Nana visits',
+              personIds: [1],
+            }),
+            planItem({
+              start: '2026-12-15T14:00:00Z',
+              isAllDay: false,
+              title: 'School run',
+              personIds: [2],
+            }),
+            planItem({
+              start: '2026-12-15T21:30:00Z',
+              isAllDay: false,
+              title: 'Swimming',
+              personIds: [3],
+            }),
+          ],
+          more: 2,
+        }),
     });
     renderUi(<TomorrowsPlan />);
     expect(await screen.findByText('Nana visits')).toBeVisible();
@@ -112,17 +109,18 @@ describe('TomorrowsPlan', () => {
 
   it('lists every row and keeps the count of the rest from the server', async () => {
     stubApi({
-      'GET /today/tomorrow': () => ({
-        date: '2026-12-15',
-        items: [
-          planItem(14, 'One'),
-          planItem(15, 'Two'),
-          planItem(16, 'Three'),
-          planItem(17, 'Four'),
-          planItem(18, 'Five'),
-        ],
-        more: 1,
-      }),
+      'GET /today/tomorrow': () =>
+        tomorrowPlan({
+          date: '2026-12-15',
+          items: [
+            hourItem(14, 'One'),
+            hourItem(15, 'Two'),
+            hourItem(16, 'Three'),
+            hourItem(17, 'Four'),
+            hourItem(18, 'Five'),
+          ],
+          more: 1,
+        }),
     });
     renderUi(<TomorrowsPlan />);
     expect(await screen.findByText('Three')).toBeVisible();
@@ -133,7 +131,7 @@ describe('TomorrowsPlan', () => {
 
   it('says nothing is planned', async () => {
     stubApi({
-      'GET /today/tomorrow': () => ({ date: '2026-12-15', items: [], more: 0 }),
+      'GET /today/tomorrow': () => tomorrowPlan(),
     });
     renderUi(<TomorrowsPlan />);
     expect(await screen.findByText('Nothing planned for tomorrow')).toBeVisible();
