@@ -13,5 +13,9 @@ as it needs and the page scrolls.
     flex: 1 1 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+
+    /* A row cut at the edge fades, so the list says it goes on; the room under the last row keeps it clear at the end. */
+    mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
+    padding-bottom: 2.5em;
   }
 }
