@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { Figure, Text, Title } from '@/shared/ds';
 import { useCanOpen, WidgetTile } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
-import type { GoalRollup } from '@/lib/wire';
+import type { GoalByGoal, GoalRollup } from '@/lib/wire';
 import { Fit } from './Fit';
 import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalList } from './api/useGoalList';
@@ -12,20 +12,23 @@ import { yearOf } from './yearContainers';
 
 /**
 How the year's goals stand, each count large over its words, read from across
-the room: 19 on track, 3 to pick up, 1 behind, 2 done. Counts only, as the
-server groups them; a group with none is left out.
+the room: 19 on track, 3 to pick up, 1 behind, 2 done. Each goal is counted
+once, as the server groups them; a group with none is left out.
 */
+const groups: { key: keyof GoalByGoal; words: string }[] = [
+  { key: 'onTrack', words: 'on track' },
+  { key: 'push', words: 'to pick up' },
+  { key: 'behind', words: 'behind' },
+  { key: 'over', words: 'over' },
+  { key: 'none', words: 'other' },
+  { key: 'done', words: 'done' },
+  { key: 'paused', words: 'paused' },
+];
+
 function Counts({ rollup }: { rollup: GoalRollup }) {
-  const parts = [
-    ...rollup.parts.map((part) => ({
-      count: part.count,
-      words: part.label.startsWith(`${String(part.count)} `)
-        ? part.label.slice(String(part.count).length + 1)
-        : part.label,
-    })),
-    ...(rollup.goalsDone > 0 ? [{ count: rollup.goalsDone, words: 'done' }] : []),
-    ...(rollup.paused > 0 ? [{ count: rollup.paused, words: 'paused' }] : []),
-  ];
+  const parts = groups
+    .map(({ key, words }) => ({ count: rollup.byGoal[key], words }))
+    .filter((part) => part.count > 0);
   return parts.length === 0 ? null : (
     <Group gap="xl" mt="md" align="flex-start">
       {parts.map((part) => (
