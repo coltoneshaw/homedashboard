@@ -30,7 +30,7 @@ import { useNotices } from './useNotices';
 import type { BoardSubject, Frame, TileBox } from './frame';
 import { fitOffers } from './fitOffers';
 import { useRegistry } from './registry';
-import { hiddenNow, isOn, scheduleWords, shownAt } from './schedule';
+import { hiddenNow, isOn, scheduleWords, shownAt, shownWords } from './schedule';
 import { PlacedTile } from './PlacedTile';
 import { ScheduleDialog } from './ScheduleDialog';
 import { TileNames } from './TileNames';
@@ -166,15 +166,24 @@ function Slot({
       notice.personId === frame.personId;
     if (isTheirs && widget.notices.includes(notice.type)) noticed += notice.count;
   }
-  const { schedule } = frame.placement;
+  const { schedule, shown } = frame.placement;
+  const shownSaid = shownWords(shown);
   const place: TileFrame = {
     size,
-    // While arranging, a tile with times says them, and one that is off stays on the page.
+    // While arranging, a tile with times says them; one that is off stays on the page, faded.
     ...(frame.isArranging &&
       schedule && {
-        when: {
-          words: scheduleWords(schedule),
-          isOff: !isOn(schedule, today, minutes),
+        when: { words: scheduleWords(schedule), isOff: !isOn(schedule, today, minutes) },
+      }),
+    // And one the server hid or kept has a small icon that opens when it shows.
+    ...(frame.isArranging &&
+      shownSaid && {
+        shown: {
+          words: shownSaid,
+          isHidden: shown?.state === 'hidden',
+          onOpen: () => {
+            frame.onTimes();
+          },
         },
       }),
     ...(noticed > 0 && { noticed }),
@@ -416,6 +425,9 @@ export function Board({
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
     const after = items[index + 1];
+    const openTimes = (from?: TileBox) => {
+      setEditing({ id: placement.id, isOnlyTimes: true, ...(from && { box: from }) });
+    };
     return {
       placement,
       sizes: widget.sizes,
@@ -434,6 +446,7 @@ export function Board({
       onResize: (size) => {
         layout.resize(placement.id, size);
       },
+      onTimes: openTimes,
       ...(widget.renderSettings
         ? {
             onEdit: (from?: TileBox) => {
@@ -441,13 +454,7 @@ export function Board({
             },
           }
         : {
-            onSchedule: (from?: TileBox) => {
-              setEditing({
-                id: placement.id,
-                isOnlyTimes: true,
-                ...(from && { box: from }),
-              });
-            },
+            onSchedule: openTimes,
           }),
       ...(!layout.isFollowing &&
         !layout.isKept(placement.id) && {
@@ -614,6 +621,7 @@ export function Board({
                 kind="tile"
                 {...(edited.schedule && { schedule: edited.schedule })}
                 {...(edited.showWhen && { showWhen: edited.showWhen })}
+                {...(edited.shown && { shown: edited.shown })}
                 selfId={edited.id}
                 tiles={tiles}
                 onSave={(when) => {

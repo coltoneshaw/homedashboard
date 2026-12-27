@@ -1,6 +1,6 @@
 import { weekdayOf, WEEKDAYS } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
-import type { Schedule, ShowWhen } from '@/lib/wire';
+import type { Schedule, ShowWhen, ShownState } from '@/lib/wire';
 import type { Placement } from './widget';
 
 /**
@@ -106,6 +106,26 @@ An unknown answer, or none, keeps the tile.
 */
 export function hiddenNow(items: readonly Placement[]): string[] {
   return items.filter(({ shown }) => shown?.state === 'hidden').map(({ id }) => id);
+}
+
+/**
+A slow number and one with no reason sent are the same to a parent: wait.
+*/
+const unknownWords: Record<NonNullable<ShownState['reason']>, string> = {
+  off: 'Module is off',
+  gone: 'Number is gone',
+  slow: 'No answer',
+  failed: 'Number failed',
+};
+
+/**
+What arranging says of the server's answer: why a tile is hidden or kept.
+A yes, or no answer yet, says nothing. The reason comes only to a parent.
+*/
+export function shownWords(shown: ShownState | undefined): string | undefined {
+  if (shown?.state === 'hidden') return 'Hidden now';
+  if (shown?.state !== 'unknown') return undefined;
+  return shown.reason ? unknownWords[shown.reason] : 'No answer';
 }
 
 function isUp(placement: Placement, { today, minutes, hidden }: Moment): boolean {
