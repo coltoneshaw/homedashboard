@@ -1,12 +1,15 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
+import type { GoalChoice, Output, OutputAnswer } from '@/lib/wire';
 import { Button, Dialog, pick, Text, Title, WhoDialog } from '@/shared/ds';
+import { ChoiceDialog } from './ChoiceDialog';
 import type { BoardLayout } from './boardStore';
 import type { BoardSubject } from './frame';
 import type { Module } from './module';
 import { readySettings } from './readyTile';
 import type { ReadyTile } from './readyTile';
 import classes from './TilePicker.module.css';
+import { SampleMetric } from './sampleMetric';
 import { TilePreview } from './TilePreview';
 import { useFamily } from './useFamily';
 import { useOutputList } from './useOutputs';
@@ -27,6 +30,10 @@ interface Offer {
   note is added empty and shown with words on it.
   */
   shown?: unknown;
+  /**
+  The made-up number the picture draws, in place of asking the server.
+  */
+  sample?: OutputAnswer;
 }
 
 /**
@@ -49,11 +56,13 @@ function Card({
   */
   isSuggested?: boolean;
 }) {
-  const { widget, placement, label, shown } = offer;
+  const { widget, placement, label, shown, sample } = offer;
   const drawn: Placement = shown === undefined ? placement : { ...placement, settings: shown };
   return (
     <Box className={pick(classes, 'card')}>
-      <TilePreview widget={widget} placement={drawn} subject={subject} isSmall isSample />
+      <SampleMetric value={sample}>
+        <TilePreview widget={widget} placement={drawn} subject={subject} isSmall isSample />
+      </SampleMetric>
       <Text kind="strong">{label}</Text>
       <Box
         component="button"
@@ -164,10 +173,11 @@ function Suggestion({
 /**
 A tile already filled in, under the module that brings it. One that is a
 person's number is added for the person whose board it is, or asks which of
-you first.
+you first; one that asks for a choice asks it first.
 */
 function OfferReady({
   tile,
+  output,
   widget,
   layout,
   subject,
@@ -175,37 +185,71 @@ function OfferReady({
   onAsk,
 }: {
   tile: ReadyTile;
+  output: Output;
   widget: Widget;
   layout: BoardLayout;
   subject: BoardSubject | undefined;
   onPick: (placement: Placement) => void;
-  onAsk: (add: (personId: number) => void) => void;
+  onAsk: (add: (made: Made) => void) => void;
 }) {
-  const at = (personId: number | undefined): Placement => ({
+  const at = (made: Made): Placement => ({
     id: freeId(widget, layout),
     widget: widget.id,
     size: tile.size,
-    settings: readySettings(tile, personId),
+    settings: readySettings(tile, made),
   });
   const whose = subject?.kind === 'person' ? Number(subject.id) : undefined;
+  const mine = whose !== undefined && tile.isPersonal === true ? { personId: whose } : {};
   return (
     <Card
       subject={subject}
       onPick={(placement) => {
-        if (whose === undefined && tile.isPersonal === true) {
-          onAsk((personId) => {
-            onPick(at(personId));
+        if (tile.asks !== undefined || (whose === undefined && tile.isPersonal === true)) {
+          onAsk((made) => {
+            onPick(at({ ...mine, ...made }));
           });
         } else onPick(placement);
       }}
       offer={{
         widget,
         label: tile.name,
-        placement: at(tile.isPersonal === true ? whose : undefined),
-        ...(tile.preview !== undefined && { shown: tile.preview }),
+        placement: at(mine),
+        ...shownOf(tile, output),
       }}
     />
   );
+}
+
+/**
+A ready tile's picture: its preview settings, and with a made-up reading,
+linked to its number so the picture draws that reading as the tile will.
+*/
+function shownOf(tile: ReadyTile, output: Output): Pick<Offer, 'shown' | 'sample'> {
+  const { sample } = tile;
+  if (sample === undefined) return tile.preview === undefined ? {} : { shown: tile.preview };
+  const preview = typeof tile.preview === 'object' && tile.preview !== null ? tile.preview : {};
+  return {
+    shown: { ...preview, [tile.follows.field]: tile.follows.ask },
+    sample: {
+      key: output.key,
+      standing: 'ok',
+      name: tile.name,
+      detail: '',
+      unit: output.unit,
+      valueMilli: Math.round(sample.value * 1000),
+      ...(sample.of !== undefined && { ofMilli: Math.round(sample.of * 1000) }),
+      words: sample.words ?? '',
+      ...(sample.status && { status: sample.status }),
+    },
+  };
+}
+
+/**
+What adding a ready tile asked for: which of you, or which of its choices.
+*/
+interface Made {
+  personId?: number;
+  choice?: string;
 }
 
 interface TilePickerProperties {
@@ -248,10 +292,10 @@ export function TilePicker({
   suggests = [],
 }: TilePickerProperties) {
   const [only, setOnly] = useState<string>();
-  const [asking, setAsking] = useState<{
-    add: (personId: number) => void;
-    personIds: readonly number[];
-  }>();
+  const [asking, setAsking] = useState<
+    | { add: (made: Made) => void; personIds: readonly number[] }
+    | { add: (made: Made) => void; question: string; choices: readonly GoalChoice[] }
+  >();
   const { people } = useFamily();
   const add = (placement: Placement) => {
     layout.add(placement);
@@ -273,18 +317,32 @@ export function TilePicker({
     if (output === undefined) return;
     return output.personIds ?? [];
   };
+  // A tile that asks for a choice offers only those the server sent this
+  // reader: never an account or a category it was not given.
+  const choicesFor = (tile: ReadyTile): readonly GoalChoice[] => {
+    if (tile.asks === undefined) return [];
+    const { field, tags } = tile.asks;
+    const output = outputs.get(tile.follows.ask.key);
+    const choices = output?.fields.find((each) => each.key === field)?.choices ?? [];
+    return tags === undefined
+      ? choices
+      : choices.filter((choice) => choice.tag !== undefined && tags.includes(choice.tag));
+  };
   const canOffer = (tile: ReadyTile) => {
     const personIds = readableFor(tile);
     if (personIds === undefined) return false;
+    if (tile.asks !== undefined) return choicesFor(tile).length > 0;
     if (tile.isPersonal !== true) return true;
     return whose === undefined ? personIds.length > 0 : personIds.includes(whose);
   };
   const readyOf = (module: Module) => {
     const tiles = module.readyTiles ?? [];
-    const ready: { tile: ReadyTile; widget: Widget }[] = [];
+    const ready: { tile: ReadyTile; widget: Widget; output: Output }[] = [];
     for (const tile of tiles) {
       const widget = widgets.get(tile.widget);
-      if (widget && isOffered(widget) && canOffer(tile)) ready.push({ tile, widget });
+      const output = outputs.get(tile.follows.ask.key);
+      if (widget && output && isOffered(widget) && canOffer(tile))
+        ready.push({ tile, widget, output });
     }
     return ready;
   };
@@ -378,16 +436,25 @@ export function TilePicker({
                       />
                     ),
                   )}
-                  {ready.map(({ tile, widget }) => (
+                  {ready.map(({ tile, widget, output }) => (
                     <OfferReady
                       key={tile.id}
                       tile={tile}
+                      output={output}
                       widget={widget}
                       layout={layout}
                       subject={subject}
                       onPick={add}
                       onAsk={(then) => {
-                        setAsking({ add: then, personIds: readableFor(tile) ?? [] });
+                        setAsking(
+                          tile.asks === undefined
+                            ? { add: then, personIds: readableFor(tile) ?? [] }
+                            : {
+                                add: then,
+                                question: tile.asks.question,
+                                choices: choicesFor(tile),
+                              },
+                        );
                       }}
                     />
                   ))}
@@ -399,11 +466,26 @@ export function TilePicker({
         </Stack>
       )}
       <WhoDialog
-        opened={asking !== undefined}
+        opened={asking !== undefined && 'personIds' in asking}
         title="Which of you?"
-        people={people.filter((person) => asking?.personIds.includes(person.id) === true)}
+        people={people.filter(
+          (person) =>
+            asking !== undefined && 'personIds' in asking && asking.personIds.includes(person.id),
+        )}
         onPick={(personId) => {
-          asking?.add(personId);
+          asking?.add({ personId });
+          setAsking(undefined);
+        }}
+        onClose={() => {
+          setAsking(undefined);
+        }}
+      />
+      <ChoiceDialog
+        opened={asking !== undefined && 'choices' in asking}
+        title={asking !== undefined && 'question' in asking ? asking.question : ''}
+        choices={asking !== undefined && 'choices' in asking ? asking.choices : []}
+        onPick={(choice) => {
+          asking?.add({ choice });
           setAsking(undefined);
         }}
         onClose={() => {

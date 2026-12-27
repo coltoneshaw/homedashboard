@@ -1592,6 +1592,22 @@
           ]
         }
       ],
+      "readyTiles": [
+        {
+          "id": "money.savings-goal",
+          "name": "Savings goal",
+          "widget": "basics.progress",
+          "size": "1x1",
+          "follows": "money.share"
+        },
+        {
+          "id": "money.balance",
+          "name": "Balance",
+          "widget": "basics.number",
+          "size": "1x1",
+          "follows": "money.balance"
+        }
+      ],
       "admin": [
         {
           "path": "money",

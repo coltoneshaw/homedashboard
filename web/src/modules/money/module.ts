@@ -3,6 +3,7 @@ import { defineModule } from '@/shared/board';
 import { moneyGoalOffers, moneyGoalTemplates } from './goalTemplates';
 import { MoneyAdmin } from './MoneyAdmin';
 import { MoneyPage } from './MoneyPage';
+import { balance, savingsGoal } from './readyTiles';
 import {
   budgetUsedWidget,
   budgetSheet,
@@ -65,6 +66,7 @@ export const moneyModule = defineModule({
     kidLastWidget,
   ],
   sheets: [budgetSheet, waitingSheet, checkinSheet],
+  readyTiles: [savingsGoal, balance],
   goalOffers: moneyGoalOffers,
   goalTemplates: moneyGoalTemplates,
   admin: [
