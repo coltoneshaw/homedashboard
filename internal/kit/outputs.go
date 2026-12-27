@@ -28,14 +28,12 @@ import (
 func MayRead(ctx context.Context, d home.Deps, sight Sight, o *home.Output, picked home.GoalPicked, person int64) (bool, error) {
 	// Off is asked first, so nothing of a module that is off runs: not its
 	// Reveals, not its things.
-	if d.Src != nil && d.Src.ModuleOn != nil {
-		on, err := d.Src.ModuleOn(ctx, o.Module)
-		if err != nil {
-			return false, fmt.Errorf("kit: %s switch: %w", o.Key, err)
-		}
-		if !on {
-			return false, nil
-		}
+	on, err := moduleOn(ctx, d, o)
+	if err != nil {
+		return false, err
+	}
+	if !on {
+		return false, nil
 	}
 	if sight.Parent() {
 		return true, nil
@@ -68,6 +66,20 @@ func MayRead(ctx context.Context, d home.Deps, sight Sight, o *home.Output, pick
 		}
 	}
 	return true, nil
+}
+
+// moduleOn reads the switch of the module of output o, for the three reads
+// of the rule (MayRead, MayReadEach, MayReadAll), so their error text is one.
+// With no switch to read the module is on.
+func moduleOn(ctx context.Context, d home.Deps, o *home.Output) (bool, error) {
+	if d.Src == nil || d.Src.ModuleOn == nil {
+		return true, nil
+	}
+	on, err := d.Src.ModuleOn(ctx, o.Module)
+	if err != nil {
+		return false, fmt.Errorf("kit: %s switch: %w", o.Key, err)
+	}
+	return on, nil
 }
 
 // ThingsOf is every thing module lists, by id: its own things and its

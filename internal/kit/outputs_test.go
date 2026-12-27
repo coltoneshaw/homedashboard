@@ -2,6 +2,7 @@ package kit_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -183,6 +184,42 @@ func TestMayReadKnowsItsOwnModulesPages(t *testing.T) {
 			}
 			if got != c.want {
 				t.Errorf("may read %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// TestMayReadSaysWhichSwitchFailed holds that the three reads of the rule
+// (MayRead, MayReadEach, MayReadAll) fail on a switch they cannot read with
+// the same words, and wrap the cause.
+func TestMayReadSaysWhichSwitchFailed(t *testing.T) {
+	t.Parallel()
+	cause := errors.New("boom")
+	d := home.Deps{Src: &home.Sources{
+		ModuleOn: func(context.Context, string) (bool, error) { return false, cause },
+	}}
+	o := petOutput(false, []string{"pets.pet.rex", "pets.pets"})
+	sight := sightWith(t, auth.Principal{Kind: auth.KindPIN, DeviceID: 1, PersonID: 1, Role: auth.RoleKid})
+	const want = "kit: pets.walks switch: boom"
+	reads := map[string]func() error{
+		"MayRead": func() error {
+			_, err := kit.MayRead(t.Context(), d, sight, o, home.GoalPicked{}, 0)
+			return err
+		},
+		"MayReadEach": func() error {
+			_, err := kit.MayReadEach(t.Context(), d, sight, o, home.GoalPicked{}, []int64{1})
+			return err
+		},
+		"MayReadAll": func() error {
+			_, err := kit.MayReadAll(t.Context(), d, sight, []kit.ReadAsk{{Output: o}})
+			return err
+		},
+	}
+	for name, read := range reads {
+		t.Run(name, func(t *testing.T) {
+			err := read()
+			if !errors.Is(err, cause) || err.Error() != want {
+				t.Errorf("error %v, want %q wrapping the cause", err, want)
 			}
 		})
 	}
