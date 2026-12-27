@@ -572,7 +572,7 @@ func nowShapeFault(a *home.NowAnswer) error {
 // and status, and its days and months when it has them and a number.
 func toWireAnswer(o *home.Output, got *readResult) wire.OutputAnswer {
 	a, days := &got.answer, got.days
-	unit := wire.GoalUnit{Kind: o.Unit.Kind, Label: o.Unit.Label, Decimals: o.Unit.Decimals, StepMilli: o.Unit.Step.Reveal()}
+	unit := wire.GoalUnit{Kind: o.Unit.Kind, Label: o.Unit.Label, LabelOne: o.Unit.LabelOne, Decimals: o.Unit.Decimals, StepMilli: o.Unit.Step.Reveal()}
 	out := wire.OutputAnswer{Key: o.Key, Standing: a.Standing, Name: a.Name, Unit: &unit, Words: a.Words}
 	if a.Status != nil {
 		out.Status = &wire.OutputStatus{Tone: a.Status.Tone, Words: a.Status.Words}

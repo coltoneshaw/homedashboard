@@ -84,7 +84,7 @@ func typeOf(o home.GoalOffer) (types.Type, error) {
 	t.Key, t.Label, t.Blurb = o.Key, o.Label, o.Blurb
 	t.Module, t.Hand, t.CatchUp = o.Module, types.Hand(o.Hand), o.CatchUp
 	t.Weekdays, t.SuggestRhythm, t.Detail = false, "", nil
-	t.Unit = types.Unit{Kind: types.UnitKind(o.Unit.Kind), Label: o.Unit.Label, Decimals: o.Unit.Decimals, Step: o.Unit.Step}
+	t.Unit = types.Unit{Kind: types.UnitKind(o.Unit.Kind), Label: o.Unit.Label, LabelOne: o.Unit.LabelOne, Decimals: o.Unit.Decimals, Step: o.Unit.Step}
 	t.QuickAdds = []quantity.Quantity{o.Unit.Step}
 	switch score.Shape(o.Shape) {
 	case score.ShapeTotal:

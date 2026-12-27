@@ -1158,7 +1158,7 @@ func describeType(t types.Type) wire.GoalType {
 	d := types.Describe(t)
 	out := wire.GoalType{
 		Key: d.Key, Label: d.Label, Blurb: d.Blurb, Shape: d.Shape, Direction: d.Direction, Aggregate: d.Aggregate,
-		Unit:           wire.GoalUnit{Kind: d.UnitKind, Label: d.UnitLabel, Decimals: d.Decimals, StepMilli: d.StepMilli},
+		Unit:           wire.GoalUnit{Kind: d.UnitKind, Label: d.UnitLabel, LabelOne: d.UnitLabelOne, Decimals: d.Decimals, StepMilli: d.StepMilli},
 		Frames:         orEmpty(d.Frames),
 		Periods:        orEmpty(d.Periods),
 		Rhythms:        rhythmsOf(t),

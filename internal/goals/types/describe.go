@@ -21,6 +21,7 @@ type Description struct {
 	SuggestedRhythm     string
 	UnitKind            string
 	UnitLabel           string
+	UnitLabelOne        string
 	IsUnitLabelEditable bool
 	IsUnitKindEditable  bool
 	Decimals            int
@@ -54,6 +55,7 @@ func Describe(t Type) Description {
 		SuggestedRhythm:     string(t.SuggestRhythm),
 		UnitKind:            string(t.Unit.Kind),
 		UnitLabel:           t.Unit.Label,
+		UnitLabelOne:        t.Unit.LabelOne,
 		IsUnitLabelEditable: t.Unit.IsLabelEditable,
 		IsUnitKindEditable:  t.Unit.IsKindEditable,
 		Decimals:            t.Unit.Decimals,
