@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -231,6 +232,11 @@ func TestReadOutputs(t *testing.T) {
 	kid := ts.Person(t, "Fi")
 	parent := ts.AsParent(t)
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/chores", wire.ModuleInput{IsEnabled: false}), http.StatusOK)
+	// Wren has left the family: still a row, no longer active.
+	wren := ts.Person(t, "Wren")
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, fmt.Sprintf("/api/v1/people/%d", wren.ID),
+		wire.PersonInput{Name: wren.Name, Initial: wren.Initial, Color: wren.Color, Role: wren.Role, Active: false}),
+		http.StatusOK)
 
 	pick := func(key, which string) wire.OutputAsk {
 		return wire.OutputAsk{Key: key, Picked: wire.GoalPicked{"which": {which}}, PersonID: kid.ID, Window: home.WindowWeek}
@@ -251,6 +257,7 @@ func TestReadOutputs(t *testing.T) {
 		pick("movies.added", "partial"),
 		pick("movies.added", "empty"),
 		pick("movies.added", "boom"),
+		{Key: "movies.now", Picked: wire.GoalPicked{"which": {"ok"}}, PersonID: wren.ID, Window: home.WindowWeek},
 	}
 	type want struct{ standing, reason, detail string }
 	ok := want{"ok", "", ""}
@@ -266,8 +273,10 @@ func TestReadOutputs(t *testing.T) {
 		{"partial", "", ""},
 		{"empty", "", ""},
 		failed,
+		{"unavailable", "gone", outputGone},
 	}
-	// Off, gone, no such person and not theirs are one answer to a kid.
+	// Off, gone, no such person, one who has left and not theirs are one
+	// answer to a kid.
 	asOthers := []want{
 		ok, stale, hidden,
 		hidden, hidden, hidden,
@@ -275,6 +284,7 @@ func TestReadOutputs(t *testing.T) {
 		{"partial", "", ""},
 		{"empty", "", ""},
 		failed,
+		hidden,
 	}
 	cases := []struct {
 		name   string
