@@ -118,7 +118,18 @@ What is left, and accepted:
 
 - **A reader who may read the number learns which side of the line it is on.** They could read the number itself.
 - **Reads are bounded.** All the reads a board needs share 600 ms; what is not back by then is `unknown`. Only a reader who may read a number waits for it: a board with a tile they may not read calls no module.
-- **Timing for a tile a reader may not read.** Its cost is the batched may-read check, a few database reads. Closing that fully would mean timing every board to a fixed budget, which costs every board, so it is accepted (the owner's word on issue 1343). Measured on the test database, `GET /boards/today` as a child, one tile they may read and three plain ones, 1,000 timed reads after 50 to warm up, three rounds: without a tile they may not read, the median was 3.80 to 4.01 ms and the 99th percentile 6.19 to 6.55 ms; with one, 3.83 to 3.90 ms and 6.48 to 6.50 ms. The two overlap: no difference could be timed there, let alone over a network.
+- **Timing for a tile a reader may not read.** Its cost is the batched may-read check: the module's switch and, for a number kept by a thing, its Reveals, the module's things and the rules, a few database reads. A reader sent no tile with `showWhen` reads nothing more than that. Closing it fully would mean timing every board to a fixed budget, which costs every board. Measured on the test database, `GET /boards/today` as a child, 1,000 timed reads after 50 to warm up, three rounds each:
+
+  | board | median | p90 |
+  | --- | --- | --- |
+  | one tile they may read and three plain ones | 3.80 to 4.01 ms | 4.98 to 5.32 ms |
+  | the same, plus a tile they may not read | 3.83 to 3.90 ms | 5.08 to 5.29 ms |
+  | three plain tiles | 2.08 to 3.08 ms | 3.18 to 4.20 ms |
+  | the same, plus a tile whose number is for parents only | 2.56 to 3.08 ms | 3.81 to 4.33 ms |
+  | the same, plus a tile whose number is kept by a thing they may not see | 3.57 to 4.00 ms | 5.13 to 5.35 ms |
+
+  One more hidden tile on a board that already reads costs nothing that can be timed, nor does a parents-only number. A board whose only such tile is kept by a thing is about 1 ms slower, measured beside the server.
+- **A line is its own read.** The cache is per number and line, so tiles that follow one number with different lines each read it. It is bounded: 16 such tiles on a board, 600 ms, only numbers the reader may read, and each save is a write a parent can see.
 
 ## Notices
 
