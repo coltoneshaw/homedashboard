@@ -23,9 +23,9 @@ True while a tile is typed in by hand: what a linked tile does not ask.
 */
 const isTypedIn = (settings: { follow: string | OutputAsk }) => settings.follow === '';
 
-// Each of these is a tile a parent fills in themselves. It can go on any
-// board, as many times as they like, in any shape; what it says is kept
-// with the tile.
+// A note, a countdown, a number, day squares and progress are tiles a parent
+// fills in: each can go on any board as many times as they like, and what it
+// says is kept with the tile. The clock, the news and stocks go on once.
 
 export const noteWidget = defineWidget({
   id: 'basics.note',

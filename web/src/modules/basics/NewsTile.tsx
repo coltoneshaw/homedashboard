@@ -108,13 +108,18 @@ export function NewsTile({ settings, size }: WidgetProperties<NewsSettings>) {
 }
 
 const previewAt = Date.UTC(2026, 11, 14, 16, 0);
-const previewHeadlines: NewsHeadline[] = [
+const previewRows: readonly (readonly [string, string, string])[] = [
   ['Council confirms new library hours from January', 'Town', '2026-12-14T15:48:00Z'],
   ['Heavy snow expected across the region by evening', 'Weather', '2026-12-14T15:20:00Z'],
   ['School term dates for next year are announced', 'Schools', '2026-12-14T14:55:00Z'],
   ['Bus routes changed while the bridge is repaired', 'Travel', '2026-12-14T13:50:00Z'],
   ['Young inventors win the county science fair', 'Schools', '2026-12-14T12:45:00Z'],
-].map(([title = '', topic = '', publishedAt = '']) => ({ title, topic, publishedAt }));
+];
+const previewHeadlines: NewsHeadline[] = previewRows.map(([title, topic, publishedAt]) => ({
+  title,
+  topic,
+  publishedAt,
+}));
 
 /**
 The news tile with made-up headlines, for the gallery.

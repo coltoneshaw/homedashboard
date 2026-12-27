@@ -5,6 +5,7 @@ import { followedMetric, useFamily, useFollowed, useNow, WidgetTile } from '@/sh
 import type { WidgetProperties } from '@/shared/board';
 import { BigNumber, DaySquares, Text, tileSpan, writeNumber } from '@/shared/ds';
 import { levelsOf, monthOf } from './daySquareLevels';
+import { SPAN_WORDS } from './spanWords';
 
 /**
 Any number another module keeps, a day at a time.
@@ -19,13 +20,6 @@ export interface DaySquaresSettings {
   */
   follow: string | OutputAsk;
 }
-
-const SPAN_WORDS: Readonly<Record<NonNullable<OutputAsk['window']>, string>> = {
-  today: 'today',
-  week: 'this week',
-  month: 'this month',
-  year: 'this year',
-};
 
 /**
 A number day by day: the span's total, and a square for each day, darker
