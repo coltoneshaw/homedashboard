@@ -52,6 +52,7 @@ const output: Output = {
   unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
   shape: 'total',
   windows: ['week'],
+  isByDay: false,
   personIds: [1, 2],
 };
 
