@@ -71,6 +71,7 @@ function show({
   isEnded = false,
 }: Options) {
   const posted: GoalSkipInput[] = [];
+  const pins: (string | null)[] = [];
   const removed: string[] = [];
   const base = goalDetail({
     ...goal({
@@ -117,7 +118,13 @@ function show({
               : base,
           ],
         }),
-      'POST /goal-skips': ({ body }: { body: GoalSkipInput }) => {
+      'POST /goal-skips': ({ headers, body }: { headers: Headers; body: GoalSkipInput }) => {
+        const pin = headers.get('X-Parent-Pin');
+        pins.push(pin);
+        // A bare wall is asked for a parent's PIN, as the server does.
+        if (who !== 'parent' && pin === null) {
+          return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
+        }
         if (refusal !== undefined) return refuse(409, refusal);
         posted.push(body);
         return goalSkip();
@@ -129,7 +136,7 @@ function show({
       },
     },
   });
-  return { posted, removed };
+  return { posted, removed, pins };
 }
 
 describe('Skips on the goal sheet', () => {
@@ -168,6 +175,21 @@ describe('Skips on the goal sheet', () => {
     expect(await screen.findByRole('button', { name: 'Edit this goal' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Skip (this|today)/ })).toBeNull();
     expect(screen.queryByText('Skips') !== null).toBe(isBox);
+  });
+
+  // A live goal at a bare wall keeps Skip: it asks for a parent's PIN and sends it again.
+  it('at a bare wall, Skip on a live goal asks for a PIN', async () => {
+    const at = show({ who: 'wall' });
+    await user.click(await screen.findByRole('button', { name: /^Skip (this|today)/ }));
+    const form = await screen.findByRole('dialog', { name: /^Skip (this|today)/ });
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    for (const digit of '4821') await user.click(within(pad).getByRole('button', { name: digit }));
+    await user.click(within(pad).getByRole('button', { name: 'OK' }));
+    await waitFor(() => {
+      expect(at.pins).toEqual([null, '4821']);
+    });
+    expect(at.posted).toHaveLength(1);
   });
 
   it('shows a reason only where the server sent one', async () => {
