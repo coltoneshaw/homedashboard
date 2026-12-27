@@ -25,7 +25,20 @@ const peopleLeft = "goals.people.left"
 // back.
 func (s *Service) takeOffInactive(ctx context.Context) error {
 	started := s.deps.Clock.Now()
-	rows, err := listInactiveOnGoals(ctx, s.deps.DB)
+	people, err := s.deps.DB.PeopleList(ctx, false)
+	if err != nil {
+		return fmt.Errorf("goals: take off inactive: %w", err)
+	}
+	var inactive []int64
+	for i := range people {
+		if !people[i].Active {
+			inactive = append(inactive, people[i].ID)
+		}
+	}
+	if len(inactive) == 0 {
+		return nil
+	}
+	rows, err := listOnGoals(ctx, s.deps.DB, inactive)
 	if err != nil {
 		return fmt.Errorf("goals: take off inactive: %w", err)
 	}
