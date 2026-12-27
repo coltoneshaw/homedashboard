@@ -13,7 +13,9 @@ const sourceWords: Record<NonNullable<GoalDetail['source']>['state'], string | u
   unread: 'Not read yet',
 };
 
-/** The states that name the day of the last read when the server sent it. */
+/**
+The states that name the day of the last read when the server sent it.
+*/
 const sinceWords: Partial<Record<NonNullable<GoalDetail['source']>['state'], string>> = {
   paused: 'Paused since',
   unread: 'Not read since',
@@ -43,10 +45,10 @@ export function SourceLines({ source }: { source: GoalDetail['source'] }) {
   const words = sourceWords[source.state];
   return (
     <>
-      {lead !== undefined && source.lastReadAt !== undefined ? (
-        <SinceLine lead={lead} lastReadAt={source.lastReadAt} />
-      ) : (
+      {lead === undefined || source.lastReadAt === undefined ? (
         words && <Text size="sm">{words}</Text>
+      ) : (
+        <SinceLine lead={lead} lastReadAt={source.lastReadAt} />
       )}
       {source.detail ? (
         <Text size="sm" tone="quiet">
