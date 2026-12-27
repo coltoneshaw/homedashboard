@@ -64,7 +64,7 @@ function made(id: number, title: string, ownerIds: number[], over: Partial<Goal>
     isCatchUp: false,
     tracks: [track(id)],
     drawings: [],
-    can: { canManage: false, canLogByHand: false, canSwitchToHand: false },
+    can: { canManage: false, canLogByHand: false, canSwitchToHand: false, canSkip: false },
     ...over,
   };
 }
