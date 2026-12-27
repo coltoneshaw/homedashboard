@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { IconPicture } from './Icon';
 
 type KeysOf<Values, Value> = {
@@ -429,3 +430,23 @@ export type FormField<Values> =
   | PeopleField<Values>
   | ChoicesField<Values>
   | GroupFieldFor<Values>;
+
+/**
+What one field is drawn with: the field, the values it is part of and what to do with a change.
+*/
+export interface FieldInputProperties<Values> {
+  field: FormField<Values>;
+  draft: Values;
+  /**
+  Names a field by itself, with no label drawn, no stepper arrows on a number and its unit left
+  to the column head: for a row whose columns are headed once, above it.
+  */
+  ariaLabel?: string;
+  error: string | undefined;
+  onChange: (next: Values) => void;
+}
+
+/**
+The form's own field input, handed to a row or a set that draws fields inside it.
+*/
+export type FieldDrawer = <Values>(properties: FieldInputProperties<Values>) => ReactNode;
