@@ -16,7 +16,8 @@ import type { LiftSettings } from './LiftTile';
 import { LiftsPreview, LiftsTile } from './LiftsTile';
 import { NextPreview, NextTile } from './NextTile';
 import { WORKOUT_SHEET } from './sheetIds';
-import { useFitnessWeek, weekQuery } from './useFitnessWeek';
+import { weekQuery } from './useFitnessWeek';
+import { useSentIds } from './useSentParent';
 import { strengthQuery, useStrength } from './useStrength';
 import { WorkoutSheet } from './WorkoutSheet';
 
@@ -55,9 +56,8 @@ parent the reader is not sent is no choice, so their tiles are left off.
 */
 function choicesFor(widget: string, what: string) {
   return function usePersonChoices() {
-    const week = useFitnessWeek();
+    const sent = useSentIds();
     const { people: family } = useFamily();
-    const sent = new Set((week.data?.people ?? []).map((person) => person.personId));
     return family
       .filter((who) => sent.has(who.id))
       .map((who) => ({
@@ -154,10 +154,9 @@ function parseLift(raw: unknown): LiftSettings {
 A tile for each lift of each parent the server sent this reader.
 */
 function useLiftChoices() {
-  const week = useFitnessWeek();
+  const sent = useSentIds();
   const strength = useStrength();
   const { people: family } = useFamily();
-  const sent = new Set((week.data?.people ?? []).map((person) => person.personId));
   return (strength.data?.lifts ?? [])
     .filter((lift) => sent.has(lift.personId))
     .flatMap((lift) => {
