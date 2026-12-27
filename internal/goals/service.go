@@ -159,6 +159,10 @@ type scoredGoal struct {
 	source *sourceRow
 	offer  *home.GoalOffer
 	paused bool
+	// stale is set while the source's numbers lag behind by more than
+	// staleAfterDays whole days (isStale): the goal is paused too, scored as
+	// of the day they were last current, and paused stays true with it.
+	stale bool
 	// stoppedOn is the day the goal was closed or put away, the earlier;
 	// zero while neither. def.ScoreUntil is this or the paused day.
 	stoppedOn dates.Date
@@ -171,10 +175,13 @@ type scoredGoal struct {
 	// unread is set while the goal's source is live but its reads fail
 	// (unreadGap). Its gap, gapFrom to gapTo when gapOK, is scored as a
 	// paused gap, not misses, and stored as one by the next good read.
-	unread  bool
-	gapFrom dates.Date
-	gapTo   dates.Date
-	gapOK   bool
+	unread bool
+	// unreadSince is the household's day of an unread source's last good
+	// read; zero when it was never read or the goal is not unread.
+	unreadSince dates.Date
+	gapFrom     dates.Date
+	gapTo       dates.Date
+	gapOK       bool
 	// gone is set when what the goal's source was picked from is gone (the
 	// last read said missing) and the goal is not paused: it is judged as of
 	// its last number and counted apart.
@@ -477,6 +484,8 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 			g.offer = &o
 		}
 		g.paused = !slices.ContainsFunc(live, func(o home.GoalOffer) bool { return o.Key == sources[i].OfferKey })
+		g.stale = !g.paused && isStale(g.source, v.loc, v.today)
+		g.paused = g.paused || g.stale
 	}
 	for i := range people {
 		g := byID[people[i].GoalID]
@@ -547,6 +556,9 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		g.gone = !g.paused && g.source != nil && g.source.State == home.GoalSourceMissing
 		g.def.ScoreUntil = earliest(earliest(def.ScoreUntil, pausedOn(g, v.loc)), goneOn(g))
 		g.unread, g.gapFrom, g.gapTo, g.gapOK = unreadGap(g, v.now, v.loc, v.today)
+		if g.unread && g.source.LastReadAt != nil {
+			g.unreadSince = dates.Of(g.source.LastReadAt.In(v.loc))
+		}
 		for _, t := range g.tracks {
 			if err := score.Validate(def, t.trk); err != nil {
 				return nil, fmt.Errorf("goals: goal %d: track %d: %w", g.row.ID, t.row.ID, err)
@@ -615,11 +627,13 @@ func definitionOf(g goalRow, steps []stepRow, t types.Type, v *view) (score.Defi
 
 // pausedOn is the day a paused goal is scored as of: the household's day
 // of its source's last read, or the day the goal starts when its source was
-// never read. Zero for a goal that is not paused.
+// never read; for a stale source, the day its numbers were last current. Zero for a goal that is not paused.
 func pausedOn(g *scoredGoal, loc *time.Location) dates.Date {
 	switch {
 	case !g.paused || g.source == nil:
 		return dates.Date{}
+	case g.stale:
+		return dates.Of(g.source.AsOf.In(loc))
 	case g.source.LastReadAt == nil:
 		return g.row.StartOn
 	}

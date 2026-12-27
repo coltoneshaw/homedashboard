@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
@@ -251,6 +252,14 @@ type GoalReading struct {
 type GoalAnswer struct {
 	Readings []GoalReading
 	State    GoalSourceState
+	// AsOf is when the numbers were last current, set only while the
+	// outside system they come from is not answering: the last time it
+	// did. Zero means they are current. A module takes it from the same
+	// place its own stale numbers on a tile take theirs.
+	AsOf time.Time
+	// AsOfFrom is the outside system's own name, for a parent's sentence
+	// while AsOf is set. Empty means the module's title.
+	AsOfFrom string
 }
 
 // GoalSourceState says whether what was picked is still there.

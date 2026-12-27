@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -42,6 +43,10 @@ type plants struct {
 	since    dates.Date
 	failNext error
 	reads    int
+	// asOf and asOfFrom are what every answer says of when its numbers
+	// were last current; zero is current.
+	asOf     time.Time
+	asOfFrom string
 	// raw answers every reading put in, whatever was asked: a module that
 	// breaks the read contract.
 	raw bool
@@ -65,6 +70,14 @@ func (p *plants) fail(err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.failNext = err
+}
+
+// lag makes every answer say its numbers were last current at asOf, from
+// the outside system from; a zero asOf makes them current again.
+func (p *plants) lag(asOf time.Time, from string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.asOf, p.asOfFrom = asOf, from
 }
 
 // readCount is how many times Read was called.
@@ -183,7 +196,7 @@ func (p *plants) reader(key string) func(context.Context, home.GoalAsk) (home.Go
 			p.failNext = nil
 			return home.GoalAnswer{}, err
 		}
-		answer := home.GoalAnswer{State: p.state}
+		answer := home.GoalAnswer{State: p.state, AsOf: p.asOf, AsOfFrom: p.asOfFrom}
 		for _, r := range p.readings[key] {
 			if p.raw || (r.On.Between(ask.From, ask.To) && slices.Contains(ask.People, r.PersonID)) {
 				answer.Readings = append(answer.Readings, r)

@@ -11,10 +11,10 @@ import (
 )
 
 // The plants module stays on but its reads fail after a good one on the
-// 10th. Two hours on, the goal says unread, keeps the time of its last good
-// read, and keeps its own health: the days not read are a gap, not misses.
-// When a read works again it stores that gap, and the goal reads as it did
-// while unread: the gap in memory and the gap stored are the same days.
+// 10th. Two hours on, the goal says unread and keeps the time of its last
+// good read; its track has no status and says the day it was last read. The
+// days not read are a gap, not misses: when a read works again it stores
+// that gap, and the goal is due as it was while unread.
 func TestAnUnreadGoalScoresTheDaysNotReadAsAGap(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -49,8 +49,8 @@ func TestAnUnreadGoalScoresTheDaysNotReadAsAGap(t *testing.T) {
 			if unread.Source == nil || unread.Source.State != "unread" || unread.Source.LastReadAt == nil {
 				t.Fatalf("source = %+v, want unread with its last read", unread.Source)
 			}
-			if got := unread.Tracks[0]; got.HealthLabel == "Paused" {
-				t.Errorf("an unread track reads Paused: %+v", got)
+			if got := unread.Tracks[0]; got.Health != "none" || got.HealthLabel != "Not read since Mar 10" || got.Tone != "quiet" {
+				t.Errorf("unread track chip %s %q %s, want none, Not read since Mar 10, quiet", got.Health, got.HealthLabel, got.Tone)
 			}
 
 			g.run(t)
@@ -59,9 +59,11 @@ func TestAnUnreadGoalScoresTheDaysNotReadAsAGap(t *testing.T) {
 				t.Fatalf("source after a good read = %+v", back.Source)
 			}
 			a, b := unread.Tracks[0], back.Tracks[0]
-			if deref(a.DueFraction) != deref(b.DueFraction) || a.Health != b.Health || a.HealthLabel != b.HealthLabel {
-				t.Errorf("unread: due %v %s %q; read again: due %v %s %q", deref(a.DueFraction), a.Health, a.HealthLabel,
-					deref(b.DueFraction), b.Health, b.HealthLabel)
+			if deref(a.DueFraction) != deref(b.DueFraction) {
+				t.Errorf("due %v while unread, %v read again", deref(a.DueFraction), deref(b.DueFraction))
+			}
+			if b.Health == "none" {
+				t.Errorf("read again the track still has no status: %+v", b)
 			}
 		})
 	}
@@ -84,6 +86,9 @@ func TestASourceNeverReadIsUnreadFromTheGoalsFirstDay(t *testing.T) {
 	got := read[wire.GoalDetail](t, g.parent(t), path)
 	if got.Source == nil || got.Source.State != "unread" || got.Source.LastReadAt != nil {
 		t.Fatalf("source = %+v, want unread and never read", got.Source)
+	}
+	if tr := got.Tracks[0]; tr.HealthLabel != "Not read yet" || tr.Health != "none" {
+		t.Errorf("chip %s %q, want none, Not read yet", tr.Health, tr.HealthLabel)
 	}
 	if deref(got.Tracks[0].DueFraction) != deref(start.DueFraction) {
 		t.Errorf("due %v, want %v as on the day it starts", deref(got.Tracks[0].DueFraction), deref(start.DueFraction))

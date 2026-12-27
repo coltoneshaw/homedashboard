@@ -128,6 +128,12 @@ func readTrack(g *scoredGoal, t *scoredTrack, past bool) reading {
 		r.facts.Health = r.health
 		return r
 	}
+	if r.life == lifeOpen && g.unread {
+		r.health, r.label, r.tone = score.NoHealth, unreadLabel(g), toneQuiet
+		r.counted = false
+		r.facts.Health = r.health
+		return r
+	}
 	if r.life == lifeOpen {
 		r.health = t.kernel.Health
 		r.label, r.tone = chip(t.kernel, g.def, past)
@@ -147,6 +153,15 @@ func readTrack(g *scoredGoal, t *scoredTrack, past bool) reading {
 	}
 	r.facts.Health = r.health
 	return r
+}
+
+// unreadLabel is an unread goal's chip: the day of its last good read, or
+// that it was never read. It cannot be judged meanwhile, so it has no pace.
+func unreadLabel(g *scoredGoal) string {
+	if g.unreadSince.IsZero() {
+		return "Not read yet"
+	}
+	return "Not read since " + g.unreadSince.Short()
 }
 
 // readTracks is every track's reading, in order.

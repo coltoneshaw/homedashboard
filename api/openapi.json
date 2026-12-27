@@ -6165,6 +6165,10 @@
       "GoalSourceState": {
         "additionalProperties": false,
         "properties": {
+          "asOf": {
+            "format": "date",
+            "type": "string"
+          },
           "detail": {
             "type": "string"
           },

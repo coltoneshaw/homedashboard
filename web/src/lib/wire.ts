@@ -2861,6 +2861,12 @@ export interface GoalSourceState {
    */
   lastReadAt?: string;
   /**
+   * AsOf is the household's day the module's numbers were last current,
+   * while the outside system they come from is not answering; left out
+   * while they are current. Three whole days after it the goal is paused.
+   */
+  asOf?: string;
+  /**
    * Detail is the module's sentence about the state, for a parent; empty
    * when all is well.
    */

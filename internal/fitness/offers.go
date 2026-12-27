@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
@@ -95,11 +97,38 @@ func (s *Service) read(ctx context.Context, ask home.GoalAsk, kind string, value
 	if err != nil {
 		return home.GoalAnswer{}, fmt.Errorf("fitness: read: %w", err)
 	}
-	answer := home.GoalAnswer{State: home.GoalSourceState{State: home.GoalSourceOK}}
+	answer := home.GoalAnswer{State: home.GoalSourceState{State: home.GoalSourceOK}, AsOfFrom: "Strava"}
+	if answer.AsOf, err = s.goalAsOf(ctx, ask.People); err != nil {
+		return home.GoalAnswer{}, fmt.Errorf("fitness: read: %w", err)
+	}
 	for _, r := range rows {
 		answer.Readings = append(answer.Readings, home.GoalReading{
 			Ref: fmt.Sprintf("workout:%d", r.ID), On: r.Day, Value: value(r), PersonID: r.PersonID,
 		})
 	}
 	return answer, nil
+}
+
+// goalAsOf is when a goal's numbers were last current. Fitness keeps no
+// stale number on a tile, since a workout logged by hand is current
+// whatever Strava does; so the moment comes from Strava itself: while the
+// Strava of anyone asked about is failing, the earliest last time it
+// answered. Zero while each answers, or for someone who has not connected
+// it, whose workouts are all logged by hand.
+func (s *Service) goalAsOf(ctx context.Context, people []int64) (time.Time, error) {
+	accounts, err := s.deps.DB.IntegrationAccounts(ctx, Strava)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var asOf time.Time
+	for i := range accounts {
+		a := accounts[i]
+		if a.Failure == "" || a.OKAt == nil || !slices.Contains(people, a.PersonID) {
+			continue
+		}
+		if asOf.IsZero() || a.OKAt.Before(asOf) {
+			asOf = *a.OKAt
+		}
+	}
+	return asOf, nil
 }

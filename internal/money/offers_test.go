@@ -516,3 +516,48 @@ func TestTheBalanceReadsForATile(t *testing.T) {
 		}
 	}
 }
+
+// A goal's numbers are as of the same moment a tile's stale balance is:
+// current while the budget app answers, and its last answer while it does
+// not, from the app by its own name.
+func TestAGoalReadIsAsOfWhatATileSays(t *testing.T) {
+	t.Parallel()
+	o := newOffers(t)
+	ctx := context.WithoutCancel(t.Context())
+	a := money.Account{Ref: "a-save", Name: "Savings", Kind: source.AccountSavings, BalanceMilli: 1_000_000}
+	if err := money.SaveAccount(ctx, o.env.DB, &a); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := o.env.DB.IntegrationChecked(ctx, ynab.Key, "", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	picked := home.GoalPicked{"account": {"a-save"}}
+	for _, c := range []struct {
+		name    string
+		fail    string
+		current bool
+	}{
+		{name: "answering", current: true},
+		{name: "not answering", fail: "down"},
+	} {
+		if c.fail != "" {
+			if _, err := o.env.DB.IntegrationChecked(ctx, ynab.Key, c.fail, "unreachable", ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tile, err := o.balance.Now(ctx, home.NowAsk{Picked: picked})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		goal, err := o.balance.Read(ctx, home.GoalAsk{Picked: picked, People: []int64{0}, From: o.today.AddDays(-1), To: o.today})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		switch {
+		case c.current && (!goal.AsOf.IsZero() || tile.Standing != home.NowOK):
+			t.Errorf("%s: goal as of %v, tile %s: want current", c.name, goal.AsOf, tile.Standing)
+		case !c.current && (!goal.AsOf.Equal(tile.AsOf) || tile.Standing != home.NowStale || goal.AsOfFrom != "YNAB"):
+			t.Errorf("%s: goal as of %v from %q, tile %s as of %v", c.name, goal.AsOf, goal.AsOfFrom, tile.Standing, tile.AsOf)
+		}
+	}
+}

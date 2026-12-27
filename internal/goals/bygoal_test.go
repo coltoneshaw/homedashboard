@@ -8,8 +8,8 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// A roll-up counts each open goal once: paused first, then done, then its
-// gravest track.
+// A roll-up counts each open goal once: paused first, then gone, then
+// unread in none, then done, then its gravest track.
 func TestARollupCountsEachGoalOnce(t *testing.T) {
 	t.Parallel()
 	read := func(h score.Health, reached bool) reading {
@@ -17,7 +17,7 @@ func TestARollupCountsEachGoalOnce(t *testing.T) {
 	}
 	cases := []struct {
 		name  string
-		stop  string // paused or gone, when the goal is either
+		stop  string // paused, gone or unread, when the goal is one
 		away  bool
 		reads []reading
 		want  wire.GoalByGoal
@@ -56,6 +56,16 @@ func TestARollupCountsEachGoalOnce(t *testing.T) {
 			wire.GoalByGoal{Gone: 1},
 		},
 		{
+			"an unread goal at target is none, not done", "unread", false,
+			[]reading{read(score.OnTrack, true)},
+			wire.GoalByGoal{None: 1},
+		},
+		{
+			"an unread goal behind is none", "unread", false,
+			[]reading{read(score.Behind, false)},
+			wire.GoalByGoal{None: 1},
+		},
+		{
 			"a put away goal is in none", "", true,
 			[]reading{read(score.Behind, false)},
 			wire.GoalByGoal{},
@@ -64,7 +74,7 @@ func TestARollupCountsEachGoalOnce(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			g := &scoredGoal{paused: tc.stop == "paused", gone: tc.stop == "gone"}
+			g := &scoredGoal{paused: tc.stop == "paused", gone: tc.stop == "gone", unread: tc.stop == "unread"}
 			if tc.away {
 				g.stoppedOn = dates.New(2027, 1, 1)
 				g.asOf = dates.New(2027, 2, 1)
