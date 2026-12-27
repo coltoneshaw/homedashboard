@@ -1,5 +1,7 @@
 package wire
 
+import "time"
+
 // OutputList is the answer of GET /outputs: the outputs this reader may
 // pick for a tile, each with its fields' choices already cut down to what
 // this reader may see.
@@ -44,4 +46,64 @@ type OutputField struct {
 	IsRequired bool   `json:"isRequired"`
 	// Choices are what this reader may pick; empty for a switch.
 	Choices []GoalChoice `json:"choices"`
+}
+
+// OutputAsk is one tile's ask in GET /outputs/read, sent as JSON in one
+// `ask` query value: which output, what was picked, for whom and over which
+// window.
+type OutputAsk struct {
+	// Key is the output's key, as GET /outputs sends it.
+	Key string `json:"key" minLength:"3" maxLength:"64"`
+	// Picked is what was picked for its fields.
+	Picked GoalPicked `json:"picked,omitempty"`
+	// PersonID is whose number it is; 0 or left out for the household's.
+	PersonID int64 `json:"personId,omitempty" minimum:"0"`
+	// Window is what a total is read over; left out for a level.
+	Window string `json:"window,omitempty" enum:"today,week,month,year" tstype:"'today' | 'week' | 'month' | 'year'"`
+}
+
+// OutputReadList is the answer of GET /outputs/read: one answer for each
+// ask, in the order they were sent.
+type OutputReadList struct {
+	Answers []OutputAnswer `json:"answers"`
+}
+
+// OutputAnswer is one output's number for one ask, with how it stands.
+type OutputAnswer struct {
+	// Key is the ask's key, as it was sent.
+	Key string `json:"key"`
+	// Standing is how the answer stands: ok (the number), empty (nothing
+	// yet, not 0), stale (the last number, from asOf, because its outside
+	// system is not answering), partial (part of what was picked is gone),
+	// failed (it did not answer: try again) or unavailable (switched off,
+	// removed, or not for this reader).
+	Standing string `json:"standing" enum:"ok,empty,stale,partial,failed,unavailable" tstype:"'ok' | 'empty' | 'stale' | 'partial' | 'failed' | 'unavailable'"`
+	// Name is what the number is, with the pick in it: "Groceries budget".
+	// Empty when failed or unavailable.
+	Name string `json:"name"`
+	// Unit is what the value is in; null when there is no value.
+	Unit *GoalUnit `json:"unit"`
+	// ValueMilli is the number in thousandths: set when ok, stale or partial.
+	ValueMilli *int64 `json:"valueMilli"`
+	// OfMilli is what it is out of, when there is such a thing.
+	OfMilli *int64 `json:"ofMilli"`
+	// Words is a short line the module says beside it; empty for none.
+	Words string `json:"words"`
+	// Status is how it is going, when the module says.
+	Status *OutputStatus `json:"status"`
+	// AsOf is when the number was true: set when stale, and when the module
+	// says.
+	AsOf *time.Time `json:"asOf"`
+	// Reason says why it is unavailable, to a parent alone: off (its module
+	// is switched off) or gone (no such output, or no such person). Empty
+	// for anyone else, who is told the same sentence for all of them.
+	Reason string `json:"reason,omitempty" enum:"off,gone" tstype:"'off' | 'gone'"`
+	// Detail is the sentence for failed and unavailable; empty otherwise.
+	Detail string `json:"detail"`
+}
+
+// OutputStatus is how a number is going, as its module says it.
+type OutputStatus struct {
+	Tone  string `json:"tone" enum:"quiet,calm,good,attention,alert" tstype:"'quiet' | 'calm' | 'good' | 'attention' | 'alert'"`
+	Words string `json:"words"`
 }

@@ -74,7 +74,17 @@ var queries = map[string]map[string]pick{
 	"/log":               {"personId": kid},
 	"/meals/plan":        {"from": row(`SELECT min(on_date)::text FROM meal_plan`), "to": row(`SELECT (min(on_date) + 13)::text FROM meal_plan`)},
 	"/money/kid":         {"personId": kid},
-	"/today/day":         {"personId": kid},
+	// A level with a pick, and the two fitness totals added up (miles over the
+	// month, as the walk's day is a Monday morning, and workouts over the week)
+	// for the person who runs most.
+	"/outputs/read": {"ask": row(`SELECT json_build_array(
+		(SELECT json_build_object('key', 'money.balance', 'picked', json_build_object('account', json_build_array(outside_ref)))
+			FROM money_accounts WHERE NOT closed ORDER BY name, id LIMIT 1),
+		json_build_object('key', 'fitness.miles', 'personId', w.person_id, 'window', 'month'),
+		json_build_object('key', 'fitness.workouts', 'personId', w.person_id, 'window', 'week'))::text
+		FROM (SELECT person_id FROM fitness_workouts WHERE kind = 'run'
+			GROUP BY person_id ORDER BY count(*) DESC, person_id LIMIT 1) w`)},
+	"/today/day": {"personId": kid},
 }
 
 // rows names the list routes a seeded household fills, by the array in the

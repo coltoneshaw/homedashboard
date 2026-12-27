@@ -2,11 +2,17 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -126,5 +132,249 @@ func TestListOutputsLeavesOutAnOffModule(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/movies", wire.ModuleInput{IsEnabled: false}), http.StatusOK)
 	if listed() {
 		t.Fatal("the movies output is listed while it is off")
+	}
+}
+
+// onModule is a test output moved onto a real module, whose switch reads.
+// A module the registry does not know reads as off.
+func onModule(o home.Output, module string) home.Output {
+	o.Key, o.Module = module+"."+strings.TrimPrefix(o.Key, "zz."), module
+	return o
+}
+
+// withReadOutputs adds outputs with Now to a server that has answered
+// nothing yet, on movies with zz's things: movies.now answers by what was
+// picked, movies.added has no Now, movies.money is for parents, and
+// chores.now is on a module a test switches off.
+func withReadOutputs(ts *testServer) {
+	withFakeOutputs(ts)
+	src := ts.Server.home.Src
+	src.Visibles = append(src.Visibles, home.ModuleThings{Module: "movies", Source: fakeThings{
+		{ID: "zz.open", Name: "Open", Open: true},
+		{ID: "zz.closed", Name: "Closed", Open: false},
+	}})
+	now := fakeOutput("now")
+	now.For = []string{home.GoalForPeople, home.GoalForHousehold}
+	now.Reveals = func(_ context.Context, picked home.GoalPicked, _ int64) ([][]string, error) {
+		if slices.Contains(picked["which"], "hidden") {
+			return [][]string{{"zz.closed"}}, nil
+		}
+		return [][]string{{"zz.open"}}, nil
+	}
+	asOf := time.Date(2026, time.December, 1, 9, 0, 0, 0, time.UTC)
+	now.Now = func(ctx context.Context, ask home.NowAsk) (home.NowAnswer, error) {
+		ok := home.NowAnswer{Value: quantity.Whole(4), Standing: home.NowOK, AsOf: asOf}
+		switch ask.Picked["which"][0] {
+		case "stale":
+			ok.Standing, ok.Name = home.NowStale, "Last known"
+		case "stale-no-time":
+			ok.Standing, ok.AsOf = home.NowStale, time.Time{}
+		case "no-standing":
+			ok.Standing = ""
+		case "slow":
+			<-ctx.Done()
+			return home.NowAnswer{}, ctx.Err()
+		case "deaf":
+			// It does not stop when asked to.
+			time.Sleep(3 * outputReadLimit)
+		case "boom":
+			return home.NowAnswer{}, errors.New("the module broke")
+		case "panic":
+			panic("the module panicked")
+		}
+		return ok, nil
+	}
+	money := now
+	money.Key, money.ParentsOnly, money.Goal = "zz.money", true, home.OutputGoalLocked
+	level := fakeOutput("level")
+	level.Shape = home.GoalShapeLevel
+	// added is a total with no Now: the read adds up its Read over the
+	// window, by what was picked.
+	added := fakeOutput("added")
+	added.Read = func(_ context.Context, ask home.GoalAsk) (home.GoalAnswer, error) {
+		on := func(day dates.Date, whole int64) home.GoalReading {
+			return home.GoalReading{Ref: "day:" + day.String(), On: day, Value: quantity.Whole(whole)}
+		}
+		switch ask.Picked["which"][0] {
+		case "ok":
+			return home.GoalAnswer{Readings: []home.GoalReading{on(ask.From, 2), on(ask.To, 3)}}, nil
+		case "partial":
+			return home.GoalAnswer{Readings: []home.GoalReading{on(ask.From, 1)}, State: home.GoalSourceState{State: home.GoalSourcePartial}}, nil
+		case "empty":
+			return home.GoalAnswer{}, nil
+		}
+		return home.GoalAnswer{}, errors.New("the module broke")
+	}
+	src.Outputs = append(src.Outputs, onModule(level, "movies"),
+		onModule(now, "movies"), onModule(added, "movies"), onModule(money, "movies"), onModule(now, "chores"))
+}
+
+// readAsks is the path of GET /outputs/read for these asks.
+func readAsks(t *testing.T, asks ...wire.OutputAsk) string {
+	t.Helper()
+	b, err := json.Marshal(asks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return readPath(string(b))
+}
+
+// readPath is the path of GET /outputs/read with ask as given.
+func readPath(ask string) string {
+	return "/api/v1/outputs/read?" + url.Values{"ask": {ask}}.Encode()
+}
+
+func TestReadOutputs(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	withReadOutputs(ts)
+	kid := ts.Person(t, "Fi")
+	parent := ts.AsParent(t)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/chores", wire.ModuleInput{IsEnabled: false}), http.StatusOK)
+
+	pick := func(key, which string) wire.OutputAsk {
+		return wire.OutputAsk{Key: key, Picked: wire.GoalPicked{"which": {which}}, PersonID: kid.ID, Window: home.WindowWeek}
+	}
+	asks := []wire.OutputAsk{
+		pick("movies.now", "ok"),
+		pick("movies.now", "stale"),
+		pick("movies.now", "hidden"),
+		pick("zz.gone", "ok"),
+		pick("chores.now", "ok"),
+		{Key: "movies.now", Picked: wire.GoalPicked{"which": {"ok"}}, PersonID: 999999, Window: home.WindowWeek},
+		pick("movies.money", "ok"),
+		pick("movies.added", "ok"),
+		pick("movies.now", "stale-no-time"),
+		pick("movies.now", "no-standing"),
+		pick("movies.now", "boom"),
+		pick("movies.now", "panic"),
+		pick("movies.added", "partial"),
+		pick("movies.added", "empty"),
+		pick("movies.added", "boom"),
+	}
+	type want struct{ standing, reason, detail string }
+	ok := want{"ok", "", ""}
+	stale := want{"stale", "", ""}
+	failed := want{"failed", "", outputFailed}
+	hidden := want{"unavailable", "", outputUnavailable}
+	asParent := []want{
+		ok, stale, ok,
+		{"unavailable", "gone", outputGone},
+		{"unavailable", "off", outputOff},
+		{"unavailable", "gone", outputGone},
+		ok, ok, failed, failed, failed, failed,
+		{"partial", "", ""},
+		{"empty", "", ""},
+		failed,
+	}
+	// Off, gone, no such person and not theirs are one answer to a kid.
+	asOthers := []want{
+		ok, stale, hidden,
+		hidden, hidden, hidden,
+		hidden, ok, failed, failed, failed, failed,
+		{"partial", "", ""},
+		{"empty", "", ""},
+		failed,
+	}
+	cases := []struct {
+		name   string
+		client func() *apitest.Client
+		want   []want
+	}{
+		{"a parent", func() *apitest.Client { return parent }, asParent},
+		{"a kid", func() *apitest.Client { return ts.AsPerson(t, kid.ID) }, asOthers},
+		{"a wall", func() *apitest.Client { return ts.AsDevice(t) }, asOthers},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := apitest.Decode[wire.OutputReadList](t, apitest.Do(t, tc.client(), http.MethodGet, readAsks(t, asks...), nil))
+			if len(got.Answers) != len(asks) {
+				t.Fatalf("%d answers to %d asks", len(got.Answers), len(asks))
+			}
+			for i, a := range got.Answers {
+				w := tc.want[i]
+				if a.Key != asks[i].Key || a.Standing != w.standing || a.Reason != w.reason || a.Detail != w.detail {
+					t.Errorf("ask %d (%s %v): %s %q %q, want %s %q %q",
+						i, asks[i].Key, asks[i].Picked, a.Standing, a.Reason, a.Detail, w.standing, w.reason, w.detail)
+				}
+				if w.standing == "empty" && a.ValueMilli != nil {
+					t.Errorf("ask %d is empty and has the value %d", i, *a.ValueMilli)
+				}
+				noNumber := w.standing == "failed" || w.standing == "unavailable"
+				if noNumber && (a.ValueMilli != nil || a.Unit != nil || a.OfMilli != nil || a.AsOf != nil) {
+					t.Errorf("ask %d is %s and has a number", i, a.Standing)
+				}
+				if noNumber && a.Name != "" {
+					t.Errorf("ask %d is %s and has the name %q", i, a.Standing, a.Name)
+				}
+			}
+			first := got.Answers[0]
+			if first.Name != "now" || first.ValueMilli == nil || *first.ValueMilli != 4000 || first.OfMilli != nil ||
+				first.Unit == nil || first.Unit.Kind != "count" || first.Status != nil || first.AsOf == nil {
+				t.Errorf("the first answer %+v", first)
+			}
+			if got.Answers[1].Name != "Last known" || got.Answers[1].AsOf == nil {
+				t.Errorf("a stale answer %+v", got.Answers[1])
+			}
+			// Two readings in the week, 2 and 3, added up.
+			if a := got.Answers[7]; a.Name != "added" || a.ValueMilli == nil || *a.ValueMilli != 5000 {
+				t.Errorf("a total added over its window %+v", a)
+			}
+		})
+	}
+}
+
+func TestReadOutputsDoesNotWaitOnASlowModule(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	withReadOutputs(ts)
+	kid := ts.Person(t, "Fi")
+	pick := func(which string) wire.OutputAsk {
+		return wire.OutputAsk{Key: "movies.now", Picked: wire.GoalPicked{"which": {which}}, PersonID: kid.ID, Window: home.WindowToday}
+	}
+	got := apitest.Decode[wire.OutputReadList](t, apitest.Do(t, ts.AsDevice(t), http.MethodGet,
+		readAsks(t, pick("slow"), pick("ok"), pick("deaf")), nil))
+	standings := make([]string, 0, len(got.Answers))
+	for _, a := range got.Answers {
+		standings = append(standings, a.Standing)
+	}
+	if want := []string{"failed", "ok", "failed"}; !slices.Equal(standings, want) {
+		t.Fatalf("standings %v, want %v", standings, want)
+	}
+}
+
+func TestReadOutputsRefusesAMalformedAsk(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	withReadOutputs(ts)
+	kid := ts.Person(t, "Fi")
+	good := wire.OutputAsk{Key: "movies.now", Picked: wire.GoalPicked{"which": {"ok"}}, PersonID: kid.ID, Window: home.WindowWeek}
+	cases := []struct {
+		name string
+		path string
+	}{
+		{"no ask", "/api/v1/outputs/read"},
+		{"not JSON", readPath("[{not json")},
+		{"one ask, not a list", readPath(`{"key":"movies.now","window":"week"}`)},
+		{"an empty list", readPath("[]")},
+		{"two lists", readPath(`[{"key":"movies.now","window":"week"}][]`)},
+		{"a field it does not know", readPath(`[{"key":"movies.now","window":"week","who":"all"}]`)},
+		{"33 asks", readAsks(t, slices.Repeat([]wire.OutputAsk{good}, 33)...)},
+		{"too long", readPath(`[{"key":"movies.now","picked":{"which":["` + strings.Repeat("x", outputAsksMax) + `"]}}]`)},
+		{"a total with no window", readAsks(t, good, wire.OutputAsk{Key: "movies.now", PersonID: kid.ID})},
+		{"a level with a window", readAsks(t, wire.OutputAsk{Key: "movies.level", PersonID: kid.ID, Window: home.WindowWeek})},
+		{"a window that is not one", readAsks(t, wire.OutputAsk{Key: "movies.now", PersonID: kid.ID, Window: "decade"})},
+		{"nobody for a person's number", readAsks(t, wire.OutputAsk{Key: "movies.added", Window: home.WindowWeek})},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodGet, tc.path, nil), http.StatusUnprocessableEntity)
+		})
+	}
+	// An output a kid may not read is not there for them, however it is asked.
+	got := apitest.Decode[wire.OutputReadList](t, apitest.Do(t, ts.AsPerson(t, kid.ID), http.MethodGet,
+		readAsks(t, wire.OutputAsk{Key: "movies.money", PersonID: kid.ID}), nil))
+	if a := got.Answers[0]; a.Standing != "unavailable" || a.Detail != outputUnavailable {
+		t.Errorf("a malformed ask of a hidden output: %+v", a)
 	}
 }
