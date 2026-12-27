@@ -112,7 +112,7 @@ the width of the menu around it and never widens it.
 */
 function Line({ children }: { children: ReactNode }) {
   return (
-    <Group gap="sm" wrap="nowrap" mih={48} px="md" w={0} miw="100%">
+    <Group gap="sm" wrap="nowrap" mih="var(--wall-touch)" px="md" w={0} miw="100%">
       <Icon of={IconBellOff} tone="quiet" />
       <Box miw={0}>{children}</Box>
     </Group>

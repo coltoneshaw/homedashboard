@@ -165,7 +165,7 @@ inside their own row so More, the pill and Done are never pushed off the screen.
 
 /* More's box above the dock, on anything wider than a phone: four pages across. */
 .moreBox {
-  width: min(26rem, calc(100vw - 2 * var(--mantine-spacing-xl)));
+  width: calc(var(--wall-touch) * 8.5);
 }
 
 /* A page in More's grid: the icon over one word, a touch target or more. */
