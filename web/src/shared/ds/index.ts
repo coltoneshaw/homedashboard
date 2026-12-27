@@ -61,6 +61,7 @@ export { ViewSwitcher } from './nav/ViewSwitcher';
 // Layout: the frame of a screen.
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';
+export { ScrollPanel } from './layout/ScrollPanel';
 export { holdArranging } from './layout/arranging';
 export { flushMeasures } from './layout/measureQueue';
 export type { DayStripTone } from './layout/DayStrip';

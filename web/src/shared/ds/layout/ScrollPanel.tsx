@@ -1,7 +1,9 @@
 import { Box, Stack } from '@mantine/core';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { Button, Icon, pick } from '@/shared/ds';
+import { Button } from '../base/Button';
+import { Icon } from '../base/Icon';
+import { pick } from '../internal/pick';
 import classes from './ScrollPanel.module.css';
 
 /**
@@ -9,8 +11,21 @@ A list that takes the height its panel has left and scrolls inside it. While
 rows are below the edge it says so with a More button that reads across a room,
 and a press moves the list on by most of its height. Where the page is stacked
 the list is as long as it needs and the end is always in sight, so nothing shows.
+In a tile (`isTile`) it scrolls where boards fit the window, its rows closer and
+its button smaller.
 */
-export function ScrollPanel({ label, children }: { label: string; children: ReactNode }) {
+export function ScrollPanel({
+  label,
+  children,
+  isTile = false,
+}: {
+  label: string;
+  children: ReactNode;
+  /**
+  The list is in a tile on a board rather than a panel on a page.
+  */
+  isTile?: boolean;
+}) {
   const scroller = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDivElement>(null);
   const [isMore, setMore] = useState(false);
@@ -41,7 +56,7 @@ export function ScrollPanel({ label, children }: { label: string; children: Reac
   };
 
   return (
-    <Box className={pick(classes, 'panel')}>
+    <Box className={pick(classes, 'panel')} mod={{ tile: isTile }}>
       <Box
         ref={watch}
         className={pick(classes, 'list')}
@@ -51,7 +66,7 @@ export function ScrollPanel({ label, children }: { label: string; children: Reac
         // A box that scrolls takes focus, or a keyboard cannot scroll it.
         tabIndex={0}
       >
-        <Stack gap="md">{children}</Stack>
+        <Stack gap={isTile ? 'xs' : 'md'}>{children}</Stack>
         {/* The end of the rows, watched for the button. */}
         <Box className={pick(classes, 'end')} aria-hidden />
       </Box>
@@ -59,7 +74,7 @@ export function ScrollPanel({ label, children }: { label: string; children: Reac
         <Box ref={more} className={pick(classes, 'more')}>
           <Button
             kind="soft"
-            size="lg"
+            size={isTile ? 'sm' : 'lg'}
             leftSection={<Icon of={IconChevronDown} />}
             onClick={() => {
               const box = scroller.current;

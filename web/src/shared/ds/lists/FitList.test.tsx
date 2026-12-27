@@ -787,3 +787,39 @@ describe('a card beside its words', () => {
     expect(within(list).getByText('Moon Kite words')).toBeInTheDocument();
   });
 });
+
+describe('FitList isScrolled', () => {
+  it.each([
+    { where: 'where boards fit the window', isFitted: true, hasRegion: true },
+    { where: 'elsewhere', isFitted: false, hasRegion: false },
+  ])('$where, scrolls in the tile: $hasRegion', ({ isFitted, hasRegion }) => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: isFitted,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+    renderUi(
+      <FitList
+        label="Rewards"
+        items={lists.rewards}
+        keyOf={(item) => item}
+        noun="rewards"
+        isScrolled
+      >
+        {(item) => <Text>{item}</Text>}
+      </FitList>,
+    );
+    expect(screen.queryByRole('region', { name: 'Rewards' }) !== null).toBe(hasRegion);
+    if (!hasRegion) return;
+    for (const item of lists.rewards) expect(screen.getByText(item)).toBeInTheDocument();
+    expect(screen.queryByText(/more/)).not.toBeInTheDocument();
+  });
+});
