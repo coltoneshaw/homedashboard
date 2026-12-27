@@ -1,3 +1,4 @@
+import { addDays } from '@/lib/dates';
 import { samplePeople } from '@/shared/ds';
 
 /**
@@ -156,6 +157,32 @@ export const sampleYearMarks = [
   { label: 'N', state: 'missed' },
   { label: 'D', state: 'now' },
 ] as const;
+
+const yearPattern = 'dddmdsdddddddaaaddddedddmddsddddddddddddmdddddddtnnnnnnn';
+const yearKinds = {
+  d: 'done',
+  m: 'missed',
+  e: 'streak_ended',
+  s: 'skipped',
+  a: 'away',
+  t: 'done',
+  n: 'not_yet',
+} as const;
+
+/**
+Eight weeks of a daily goal, from a Monday, today near the end.
+*/
+export const sampleYearSquares = yearPattern.split('').map((letter, index) => {
+  const day = addDays('2026-11-02', index);
+  const mark = yearKinds[letter as keyof typeof yearKinds];
+  return {
+    from: day,
+    to: day,
+    mark,
+    inStreak: index >= 40 && index <= 48,
+    isToday: letter === 't',
+  };
+});
 
 export const sampleLadder = [
   { label: '3 mi', height: 3, state: 'done' },

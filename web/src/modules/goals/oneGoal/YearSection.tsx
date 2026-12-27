@@ -4,7 +4,7 @@ import { Text, TextLink, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useCanOpen } from '@/shared/board';
 import { useGoalSeries } from '../api/useGoalSeries';
-import { YearGrid, YearLegend, YearNumbers } from './YearGrid';
+import { YearGrid, YearNumbers } from './YearGrid';
 
 const TRAVEL = '/chores/travel';
 
@@ -36,7 +36,6 @@ export function YearSection({ seriesId }: { seriesId: number }) {
               <YearNumbers counts={counts} />
               {year.lostStreak ? <Text tone="quiet">{year.lostStreak.label}</Text> : null}
               <YearGrid marks={year.marks} counts={counts} />
-              <YearLegend />
               {canOpenTravel && year.awayCount > 0 ? (
                 <Text>
                   <TextLink component={Link} to={TRAVEL}>
