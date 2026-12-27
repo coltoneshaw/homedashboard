@@ -1,9 +1,9 @@
 import { Group, NativeSelect, Stack } from '@mantine/core';
-import type { Output, OutputAsk, ShowWhen } from '@/lib/wire';
+import type { Output, OutputAsk, OutputReaders, ShowWhen } from '@/lib/wire';
 import { Button, NumberField, Panel, Text } from '@/shared/ds';
 import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
-import { useOutputsSaid } from './useOutputs';
+import { useOutputReaders, useOutputsSaid } from './useOutputs';
 import { type ShowWhenDraft, isAmountTest } from './showWhenDraft';
 
 const TESTS: readonly { test: ShowWhen['test']; label: string }[] = [
@@ -53,6 +53,30 @@ function picked(output: Output | undefined, test: ShowWhen['test']): ShowWhenDra
   };
 }
 
+/**
+"a", "a and b", "a, b and c".
+*/
+function listed(names: readonly string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/**
+Who will not see the tile while the number is picked, from what the server
+says may read it: the people left out, and the wall with nobody signed in.
+*/
+function notShownTo(
+  readers: OutputReaders | undefined,
+  people: readonly { id: number; name: string }[],
+): string | undefined {
+  if (!readers) return undefined;
+  const left = people.filter((person) => !readers.personIds.includes(person.id));
+  const names = [
+    ...left.map((person) => person.name),
+    ...(readers.wall ? [] : ['the wall with nobody signed in']),
+  ];
+  return names.length === 0 ? undefined : `Not shown to ${listed(names)}`;
+}
+
 interface ShowWhenPanelProperties {
   draft: ShowWhenDraft;
   onChange: (next: ShowWhenDraft) => void;
@@ -74,6 +98,12 @@ export function ShowWhenPanel({ draft, onChange }: ShowWhenPanelProperties) {
   // A saved number not in the list is kept; it is gone only once the server has answered without it.
   const isMissing = draft.key !== '' && !output;
   const isGone = isMissing && said !== undefined;
+  const ask: OutputAsk | undefined = output && {
+    key: output.key,
+    ...(draft.personId !== undefined && { personId: draft.personId }),
+    ...(draft.window !== undefined && { window: draft.window }),
+  };
+  const hidden = notShownTo(useOutputReaders(ask), people);
   return (
     <Panel kind="fill" p="md">
       <Stack gap="sm">
@@ -150,6 +180,7 @@ export function ShowWhenPanel({ draft, onChange }: ShowWhenPanelProperties) {
                 }}
               />
             ) : null}
+            {hidden ? <Text tone="quiet">{hidden}</Text> : null}
           </>
         ) : (
           isGone && <Text tone="quiet">This number is no longer offered.</Text>

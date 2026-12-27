@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { Output, Schedule, ShowWhen } from '@/lib/wire';
+import type { Output, OutputReaders, Schedule, ShowWhen } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { personList } from '@/test/wireFixtures';
 import { paintHour, standIns } from './schedule';
@@ -22,6 +22,7 @@ function open(
     tiles?: BoardTile[];
     outputs?: Output[];
     isOutputsSlow?: boolean;
+    readers?: OutputReaders;
   } = {},
 ) {
   const onSave = vi.fn();
@@ -32,6 +33,7 @@ function open(
       properties.isOutputsSlow === true
         ? new Promise<{ outputs: Output[] }>(() => undefined)
         : { outputs: properties.outputs ?? [] },
+    'GET /outputs/readers': () => properties.readers ?? { personIds: [1, 2, 3, 4], wall: true },
   });
   renderUi(
     <ScheduleDialog
@@ -273,6 +275,34 @@ describe('ScheduleDialog', () => {
           .getAllByRole('option')
           .map((option) => option.textContent),
     ).toEqual(whose);
+  });
+
+  it.each<{ name: string; readers: OutputReaders; line: string | null }>([
+    { name: 'everyone may see it', readers: { personIds: [1, 2, 3, 4], wall: true }, line: null },
+    {
+      name: 'some of the family may not',
+      readers: { personIds: [1, 4], wall: true },
+      line: 'Not shown to Jo and Fi',
+    },
+    {
+      name: 'the wall may not',
+      readers: { personIds: [1, 2, 3, 4], wall: false },
+      line: 'Not shown to the wall with nobody signed in',
+    },
+    {
+      name: 'one person and the wall may not',
+      readers: { personIds: [1, 3, 4], wall: false },
+      line: 'Not shown to Jo and the wall with nobody signed in',
+    },
+  ])('says who will not see the tile when $name', async ({ readers, line }) => {
+    open({ outputs: [output({})], readers });
+    await pickNumber('Miles run');
+    if (line === null) {
+      await screen.findByRole('combobox', { name: 'Whose' });
+      expect(screen.queryByText(/^Not shown to/u)).toBeNull();
+    } else {
+      expect(await screen.findByText(line)).toBeInTheDocument();
+    }
   });
 
   it('keeps one answer for when it is off, for its times and its number', async () => {
