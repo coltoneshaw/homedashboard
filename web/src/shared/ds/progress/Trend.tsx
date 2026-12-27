@@ -168,6 +168,7 @@ export function Trend(properties: TrendProperties) {
         xAxisProps={{
           tick,
           interval: 'preserveStartEnd',
+          minTickGap: 24,
           tickMargin: 10,
           ...(real && { tickFormatter: (on: string) => shortDay(on) }),
         }}
