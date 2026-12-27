@@ -164,7 +164,9 @@ export function followedOf(answer: OutputAnswer, retry: () => void): Followed {
       return { state: 'failed', error: new Error(answer.detail), retry };
     }
     case 'unavailable': {
-      return answer.reason ? { state: 'unavailable', reason: answer.reason } : { state: 'unavailable' };
+      return answer.reason
+        ? { state: 'unavailable', reason: answer.reason }
+        : { state: 'unavailable' };
     }
   }
 }
@@ -183,7 +185,8 @@ export function useOutput(ask: OutputAsk | undefined): Followed {
   });
   const retry = () => void query.refetch();
   if (ask === undefined) return { state: 'unlinked' };
-  if (query.isPending) return { state: 'loading', isFetching: query.fetchStatus === 'fetching', retry };
+  if (query.isPending)
+    return { state: 'loading', isFetching: query.fetchStatus === 'fetching', retry };
   if (query.isError) return { state: 'failed', error: query.error, retry };
   return followedOf(query.data, retry);
 }

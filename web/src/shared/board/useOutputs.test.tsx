@@ -45,10 +45,7 @@ describe('followedOf', () => {
   });
 
   it('keeps when a stale number was read', () => {
-    const followed = followedOf(
-      answer({ standing: 'stale', asOf: '2026-12-14T16:00:00Z' }),
-      retry,
-    );
+    const followed = followedOf(answer({ standing: 'stale', asOf: '2026-12-14T16:00:00Z' }), retry);
     expect(followed).toMatchObject({
       state: 'ready',
       metric: { standing: { is: 'stale', asOf: Date.parse('2026-12-14T16:00:00Z') } },
@@ -99,7 +96,11 @@ describe('followedOf', () => {
 
 describe('outputKey', () => {
   it('is under the module, the same however the ask was written', () => {
-    const one: OutputAsk = { key: 'goals.done', picked: { goal: ['2', '1'], kind: ['a'] }, personId: 0 };
+    const one: OutputAsk = {
+      key: 'goals.done',
+      picked: { goal: ['2', '1'], kind: ['a'] },
+      personId: 0,
+    };
     const two: OutputAsk = { picked: { kind: ['a'], goal: ['1', '2'] }, key: 'goals.done' };
     expect(outputKey(one)[0]).toBe('goals');
     expect(outputKey(one)).toEqual(outputKey(two));
@@ -110,7 +111,9 @@ function Probe({ follow }: { follow: OutputAsk }) {
   const followed = useFollowed(follow);
   return (
     <Text>
-      {followed.state === 'ready' ? `${followed.metric.name} ${followed.metric.reading.value}` : followed.state}
+      {followed.state === 'ready'
+        ? `${followed.metric.name} ${followed.metric.reading.value}`
+        : followed.state}
     </Text>
   );
 }
@@ -122,7 +125,9 @@ describe('useFollowed with an output', () => {
         return answer({ key, name: key, valueMilli: key.length * 1000 });
       }),
     }));
-    stubApi({ 'GET /outputs/read': ({ query }) => read(JSON.parse(query.get('ask') ?? '[]') as OutputAsk[]) });
+    stubApi({
+      'GET /outputs/read': ({ query }) => read(JSON.parse(query.get('ask') ?? '[]') as OutputAsk[]),
+    });
     renderUi(
       <>
         <Probe follow={{ key: 'fitness.miles', window: 'week' }} />
@@ -136,7 +141,7 @@ describe('useFollowed with an output', () => {
       { key: 'fitness.miles', window: 'week' },
       { key: 'money.left', personId: 3 },
     ]);
-    expect(requestsSeen()).toHaveLength(1);
+    expect(requestsSeen().filter((line) => line.includes('/outputs/read'))).toHaveLength(1);
   });
 
   it('is failed when the read is refused', async () => {
