@@ -79,7 +79,7 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		State: stateOf(g, reads), Outcome: r.Outcome, StartOn: kit.Date(r.StartOn), IsCatchUp: r.IsCatchUp,
 		Tracks:   make([]wire.GoalTrack, 0, len(g.tracks)),
 		Drawings: drawingsOf(g),
-		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(g), CanSwitchToHand: canSwitchToHand(v, g)},
+		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(g), CanSwitchToHand: canSwitchToHand(v, g), CanSkip: canSkip(v, g)},
 	}
 	// Its container is named only with a path: a reader who may not see the
 	// container is not told its id.

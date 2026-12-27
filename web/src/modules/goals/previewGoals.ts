@@ -42,7 +42,7 @@ function goal(overrides: Partial<Goal> & Pick<Goal, 'id' | 'title'>): Goal {
     isCatchUp: false,
     tracks: [track({ trackId: overrides.id })],
     drawings: [],
-    can: { canManage: false, canLogByHand: false, canSwitchToHand: false },
+    can: { canManage: false, canLogByHand: false, canSwitchToHand: false, canSkip: false },
     ...overrides,
   };
 }

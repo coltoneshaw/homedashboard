@@ -147,6 +147,11 @@ func TestSkipRefusals(t *testing.T) {
 			http.StatusConflict, "This goal is closed.",
 		},
 		{
+			"an ended goal", func(w *world, t *testing.T) *apitest.Client { return w.parent(t) },
+			func(_ *world, g map[string]int64) wire.GoalSkipInput { return skipBody(g["ended"], feb15) },
+			http.StatusConflict, "This goal has ended.",
+		},
+		{
 			"a goal with no window", func(w *world, t *testing.T) *apitest.Client { return w.parent(t) },
 			func(_ *world, g map[string]int64) wire.GoalSkipInput { return skipBody(g["countdown"], feb15) },
 			http.StatusUnprocessableEntity, "This goal has no week or month to skip.",
@@ -197,6 +202,8 @@ func TestSkipRefusals(t *testing.T) {
 				"closed":    goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ClosedOn(march10, "missed")).Goal.ID,
 				"countdown": goals.ACountdown(t, w.db, goals.PlacedIn(box)).Goal.ID,
 			}
+			made["ended"] = goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.wren)).Goal.ID
+			w.makeActive(t, w.wren, false)
 			w.forParents(t, goals.ContainerThing(kept.ID))
 			resp := send(t, tc.client(w, t), http.MethodPost, "/api/v1/goal-skips", tc.body(w, made))
 			if tc.want == "" {

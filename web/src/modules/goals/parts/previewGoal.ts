@@ -41,5 +41,5 @@ export const previewGoal: Goal = {
   isCatchUp: false,
   tracks: [previewTrack],
   drawings: ['boxes', 'bar'],
-  can: { canManage: false, canLogByHand: false, canSwitchToHand: false },
+  can: { canManage: false, canLogByHand: false, canSwitchToHand: false, canSkip: false },
 };

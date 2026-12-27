@@ -269,6 +269,11 @@ type GoalCan struct {
 	// entries keep their meaning under the plain type of its shape: PATCH
 	// with toHand logs it by hand from now on.
 	CanSwitchToHand bool `json:"canSwitchToHand"`
+	// CanSkip is true when POST /goal-skips would take a skip of the window
+	// holding today from this reader: a parent, on a goal that is not ended,
+	// gone, closed or archived, that has a window which is not before it
+	// began. A window already skipped is not counted here.
+	CanSkip bool `json:"canSkip"`
 }
 
 // GoalContainerRef names one container on a goal's or a container's path.

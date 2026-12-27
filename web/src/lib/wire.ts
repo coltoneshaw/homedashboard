@@ -2121,6 +2121,13 @@ export interface GoalCan {
    * with toHand logs it by hand from now on.
    */
   canSwitchToHand: boolean;
+  /**
+   * CanSkip is true when POST /goal-skips would take a skip of the window
+   * holding today from this reader: a parent, on a goal that is not ended,
+   * gone, closed or archived, that has a window which is not before it
+   * began. A window already skipped is not counted here.
+   */
+  canSkip: boolean;
 }
 /**
  * GoalContainerRef names one container on a goal's or a container's path.
