@@ -4,7 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { useNow } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList, session, todoList } from '@/test/wireFixtures';
+import {
+  fitnessStrengthList,
+  fitnessWeek,
+  moduleSettings,
+  personList,
+  session,
+  todoList,
+  weather,
+} from '@/test/wireFixtures';
 import { modules } from './modules';
 
 /**
@@ -27,11 +35,11 @@ function countingServer() {
     },
     'GET /modules/{id}/settings': ({ path, query }) => {
       note(`GET /modules/${path['id'] ?? ''}/settings`, query);
-      return { settings: {} };
+      return moduleSettings({ settings: {} });
     },
     'GET /weather': ({ query }) => {
       note('GET /weather', query);
-      return {
+      return weather({
         connected: false,
         observedAt: '',
         tempF: 0,
@@ -45,7 +53,7 @@ function countingServer() {
         rainPct: 0,
         hours: [],
         days: [],
-      };
+      });
     },
     'GET /meals/plan': ({ query }) => {
       note('GET /meals/plan', query);
@@ -65,11 +73,11 @@ function countingServer() {
     },
     'GET /fitness/week': ({ query }) => {
       note('GET /fitness/week', query);
-      return { weekOf: '2026-12-14', people: [], isKept: false };
+      return fitnessWeek({ weekOf: '2026-12-14', people: [], isKept: false });
     },
     'GET /fitness/strength': ({ query }) => {
       note('GET /fitness/strength', query);
-      return { lifts: [], isKept: false };
+      return fitnessStrengthList({ lifts: [], isKept: false });
     },
   });
   return asked;

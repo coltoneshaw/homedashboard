@@ -1,7 +1,15 @@
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, idlePhotos, moduleList, personList, session } from '@/test/wireFixtures';
+import {
+  board,
+  idlePhotos,
+  moduleEntry,
+  moduleList,
+  personList,
+  session,
+  themes,
+} from '@/test/wireFixtures';
 import { App } from './App';
 import { modules } from './modules';
 
@@ -22,7 +30,7 @@ describe('a wall left on a page the server keeps from it', () => {
     stubApi({
       'GET /session': () => session({ deviceKind: 'wall', idleSeconds: IDLE }),
       'GET /people': () => personList(),
-      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /themes': () => themes({ themes: [] }),
       'GET /notices': () => ({ notices: [] }),
       'GET /boards/{key}': () => board(),
       'GET /idle/photos': () => idlePhotos({ state: 'notFound', photos: [] }),
@@ -30,14 +38,14 @@ describe('a wall left on a page the server keeps from it', () => {
       'GET /modules': () =>
         moduleList({
           modules: [
-            {
+            moduleEntry({
               id: module.id,
               name: module.name,
               about: '',
               isEnabled: true,
               isCore: false,
               pages: [],
-            },
+            }),
           ],
         }),
     });

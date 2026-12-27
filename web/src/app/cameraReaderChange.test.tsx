@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { house, person, session } from '@/test/wireFixtures';
+import { house, houseCamera, moduleEntry, person, session, themes } from '@/test/wireFixtures';
 import type { Module } from '@/lib/wire';
 import { App } from './App';
 
@@ -15,22 +15,22 @@ const family = [
 const manifest: { modules: Module[]; widgets: string[] } = {
   widgets: ['house.lights', 'house.scenes', 'house.speakers', 'house.cameras', 'house.around'],
   modules: [
-    {
+    moduleEntry({
       id: 'today',
       name: 'Today',
       about: '',
       isEnabled: true,
       isCore: true,
       pages: ['/today'],
-    },
-    {
+    }),
+    moduleEntry({
       id: 'house',
       name: 'House',
       about: '',
       isEnabled: true,
       isCore: false,
       pages: ['/house'],
-    },
+    }),
   ],
 };
 
@@ -57,9 +57,10 @@ function wallServer() {
       ),
     'GET /modules': () => manifest,
     'GET /people': () => ({ people: family }),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ themes: [] }),
     'GET /notices': () => ({ notices: [] }),
-    'GET /house': () => house({ cameras: [{ id: 'camera.driveway', name: 'Driveway' }] }),
+    'GET /house': () =>
+      house({ cameras: [houseCamera({ id: 'camera.driveway', name: 'Driveway' })] }),
     'GET /house/cameras/{id}/snapshot': async () => {
       wall.pictures += 1;
       if (wall.pictures > 1) await held;

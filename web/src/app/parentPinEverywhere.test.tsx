@@ -11,6 +11,7 @@ import {
   moduleList,
   personList,
   session,
+  themes,
 } from '@/test/wireFixtures';
 import { App } from './App';
 import { modules } from './modules';
@@ -50,7 +51,7 @@ function serve(refusal: () => Response = needed, route = '/admin/integrations') 
         })),
       }),
     'GET /people': () => personList(),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /idle/photos': () => idlePhotos({ state: 'notFound', photos: [] }),
     'GET /integrations': () => ({ integrations: [ready()] }),

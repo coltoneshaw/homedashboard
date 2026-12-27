@@ -7,18 +7,22 @@ import { newQueryClient } from '@/lib/queryClient';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { freeDay } from '@/test/mealsPlan';
 import {
+  apiToken,
+  apiTokenCreated,
   board,
   idlePhotos,
+  mealGroceryList,
   mealPlan,
   mealRecipeList,
   mealRecipeSummary,
-  mealGroceryList,
   mealStockList,
   mealUnplannedDay,
   moduleList,
+  notice,
   personList,
   session,
   sounds,
+  themes,
 } from '@/test/wireFixtures';
 import { addDays } from '@/lib/dates';
 import type { MealPlanDay, Session } from '@/lib/wire';
@@ -85,13 +89,13 @@ function serve(start: { who: Who; isLocked?: boolean }) {
         })),
       }),
     'GET /people': () => personList(),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ themes: [] }),
     // What only a signed-in parent is sent, on a topic the write does not tell.
     'GET /notices': () => ({
       notices:
         server.who === 'parent'
           ? [
-              {
+              notice({
                 id: 1,
                 type: 'test',
                 module: 'meals',
@@ -102,7 +106,7 @@ function serve(start: { who: Who; isLocked?: boolean }) {
                 detail: '',
                 count: 1,
                 createdAt: '2026-12-14T16:00:00Z',
-              },
+              }),
             ]
           : [],
     }),
@@ -172,10 +176,10 @@ function serve(start: { who: Who; isLocked?: boolean }) {
       record({ route: 'token', pin, body: JSON.stringify(body) });
       return pin === null
         ? refuse(403, 'This needs a parent.', { type: 'parent_needed' })
-        : {
-            token: { id: 1, name: 'x', scope: 'read', createdAt: '2026-12-14T12:00:00Z' },
+        : apiTokenCreated({
+            token: apiToken({ id: 1, name: 'x', scope: 'read', createdAt: '2026-12-14T12:00:00Z' }),
             secret: 'hd_x',
-          };
+          });
     },
   });
   // The app's own query times: a tile drawn late takes the plan from the

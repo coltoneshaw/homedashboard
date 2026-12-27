@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { AdminPage } from '@/modules/admin/AdminPage';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moduleList } from '@/test/wireFixtures';
+import { moduleList, plusAction } from '@/test/wireFixtures';
 import type { PlusAction } from '@/lib/wire';
 
 const mealsOff = {
@@ -14,7 +14,7 @@ const mealsOff = {
   isCore: false,
   pages: [],
 };
-const on = (id: string, isOn = true): PlusAction => ({ id, on: isOn });
+const on = (id: string, isOn = true): PlusAction => plusAction({ id, on: isOn });
 // Dinner's module is off and old.thing is no action this build knows: neither is drawn.
 const held = [on('meals.dinner'), on('old.thing'), on('me.todo'), on('movies.film')];
 

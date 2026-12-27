@@ -6,7 +6,14 @@ import { qk } from '@/lib/queryKeys';
 import type { Module, Session } from '@/lib/wire';
 import { setIdle } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, moduleList, personList, session } from '@/test/wireFixtures';
+import {
+  board,
+  moduleList,
+  moduleSettings,
+  personList,
+  session,
+  themes,
+} from '@/test/wireFixtures';
 import { App } from './App';
 import { modules } from './modules';
 
@@ -69,7 +76,7 @@ function wallServer({
         ? never()
         : moduleList({ modules: modulesFor(wall.who), widgets: seenByAnyone }),
     'GET /people': () => personList(),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': ({ path }) => {
       note(`boards/${path['key'] ?? ''}`);
@@ -82,7 +89,7 @@ function wallServer({
     },
     'GET /modules/{id}/settings': ({ path }) => {
       note(`settings/${path['id'] ?? ''}`);
-      return { settings: {} };
+      return moduleSettings({ settings: {} });
     },
     'GET /meals/plan': () => ({ days: [] }),
     'GET /meals/groceries': () => {

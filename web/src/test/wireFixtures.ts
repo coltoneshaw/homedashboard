@@ -213,6 +213,14 @@ import type {
   HouseSignals,
   HouseThermostat,
   Notice,
+  FitnessWeek,
+  MadeBoard,
+  ModuleSettings,
+  PlusAction,
+  Themes,
+  Weather,
+  Theme,
+  FitnessStrengthList,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
 
@@ -2677,4 +2685,67 @@ export function notice(overrides: Partial<Notice> = {}): Notice {
     createdAt: '2026-12-14T08:00:00Z',
     ...overrides,
   };
+}
+
+export function fitnessStrengthList(
+  overrides: Partial<FitnessStrengthList> = {},
+): FitnessStrengthList {
+  return { lifts: [], isKept: false, ...overrides };
+}
+
+/**
+A week with nobody's workouts in it yet.
+*/
+export function fitnessWeek(overrides: Partial<FitnessWeek> = {}): FitnessWeek {
+  return { weekOf: '2026-12-14', people: [], isKept: false, ...overrides };
+}
+
+export function madeBoard(overrides: Partial<MadeBoard> = {}): MadeBoard {
+  return { key: 'garage', name: 'Garage', madeAt: '2026-12-20T10:00:00Z', ...overrides };
+}
+
+export function moduleSettings(overrides: Partial<ModuleSettings> = {}): ModuleSettings {
+  return { settings: {}, ...overrides };
+}
+
+export function plusAction(overrides: Partial<PlusAction> = {}): PlusAction {
+  return { id: 'me.todo', on: true, ...overrides };
+}
+
+/**
+Everyday and Christmas, with Everyday drawn because the dates decide.
+*/
+export function themes(overrides: Partial<Themes> = {}): Themes {
+  return {
+    active: 'everyday',
+    shown: '',
+    themes: [theme(), theme({ key: 'christmas' })],
+    ...overrides,
+  };
+}
+
+/**
+A clear afternoon, with no hours or days ahead.
+*/
+export function weather(overrides: Partial<Weather> = {}): Weather {
+  return {
+    connected: true,
+    observedAt: NOW,
+    tempF: 41,
+    feelsF: 37,
+    sky: 'sun',
+    summary: 'Clear',
+    highF: 45,
+    lowF: 30,
+    windMph: 6,
+    humidityPct: 55,
+    rainPct: 0,
+    hours: [],
+    days: [],
+    ...overrides,
+  };
+}
+
+function theme(overrides: Partial<Theme> = {}): Theme {
+  return { key: 'everyday', isCustom: false, ...overrides };
 }

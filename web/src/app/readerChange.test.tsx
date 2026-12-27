@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useQueryClient } from '@tanstack/react-query';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, person, session } from '@/test/wireFixtures';
+import { moduleList, person, session, themes } from '@/test/wireFixtures';
 import type { Module, ModuleList } from '@/lib/wire';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
@@ -70,7 +70,7 @@ function wallServer() {
       });
     },
     'GET /people': () => ({ people: family }),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'POST /session/pin': () => {
       wall.who = 'kid';
