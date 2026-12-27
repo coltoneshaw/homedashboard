@@ -13,8 +13,11 @@ What happens to them: a module switched off pauses its goals; a thing
 hidden leaves them as they are (the owner's choice C on issue 1343).
 */
 const effects = {
-  off: 'Goals pause. Tiles keep their place and say it is off.',
-  hide: 'These goals still use it and still show to whoever they are shared with.',
+  off: () => 'Goals pause. Tiles keep their place and say it is off.',
+  hide: (goalCount: number) =>
+    goalCount === 1
+      ? 'This goal still uses it and still shows to whoever it is shared with.'
+      : 'These goals still use it and still show to whoever they are shared with.',
 } as const;
 
 interface UsesConfirmProperties {
@@ -62,7 +65,9 @@ export function UsesConfirm({
             {more > 0 ? <List.Item>{`and ${String(more)} more`}</List.Item> : null}
           </List>
         ) : null}
-        {hasGoals || effect === 'off' ? <Text size="sm">{effects[effect]}</Text> : null}
+        {hasGoals || effect === 'off' ? (
+          <Text size="sm">{effects[effect](uses.goals.length + uses.hiddenGoals)}</Text>
+        ) : null}
       </Stack>
     </ConfirmDialog>
   );

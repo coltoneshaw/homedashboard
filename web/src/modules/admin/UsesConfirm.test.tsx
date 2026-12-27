@@ -61,8 +61,14 @@ describe('UsesConfirm', () => {
       'Goals pause. Tiles keep their place and say it is off.',
     ],
     [
-      'a thing hidden keeps its goals',
+      'a thing hidden keeps its one goal',
       { goals: goals(1), hiddenGoals: 0, tiles: 0 },
+      'hide',
+      'This goal still uses it and still shows to whoever it is shared with.',
+    ],
+    [
+      'a thing hidden keeps its goals',
+      { goals: goals(1), hiddenGoals: 1, tiles: 0 },
       'hide',
       'These goals still use it and still show to whoever they are shared with.',
     ],

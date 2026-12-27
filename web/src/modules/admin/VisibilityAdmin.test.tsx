@@ -223,7 +223,7 @@ describe('VisibilityAdmin', () => {
       expect(dialog).toHaveTextContent('1 goal and 1 tile use this');
       expect(dialog).toHaveTextContent('Save for a bike');
       expect(dialog).toHaveTextContent(
-        'These goals still use it and still show to whoever they are shared with.',
+        'This goal still uses it and still shows to whoever it is shared with.',
       );
       expect(server.asked).toEqual(['money.mine']);
       await userEvent.click(within(dialog).getByRole('button', { name: button }));
