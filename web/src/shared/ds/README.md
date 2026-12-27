@@ -244,16 +244,18 @@ strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
 `select` alike. While `isBusy` is set, Save and Cancel both wait. A new kind (one person, say) is four edits in
-`base/Form.tsx`, and every form on the wall and in Admin then has it:
+`base/`, and every form on the wall and in Admin then has it:
 
 1. **A field type**: an interface with its `kind`, the `key` typed to the
    values it fills (`KeysOf<Values, string>` for a day, `KeysOf<Values,
    number>` for a person's id), its `label`, and whatever it needs to know
-   (the earliest day, the people to offer). Add it to the `FormField` union.
-2. **Its check** in `problemWith`: the sentence to show when what was typed
+   (the earliest day, the people to offer), in `formFields.ts`. Add it to the
+   `FormField` union.
+2. **Its check** in `problemWith` (`formRules.ts`): the sentence to show when what was typed
    is wrong, or `undefined`. The switch is exhaustive, so the compiler names
    this step if it is missed.
-3. **Its input** in `FieldInput`: the Mantine input, given the label, the
+3. **Its input** in `FieldInput` (`Form.tsx`; an input of any size goes in its
+   own file, as `AmountInput.tsx` does): the Mantine input, given the label, the
    value, the error and `write`. A person field offers faces, not a list of
    names; take the people as a property of the field, since `shared/ds`
    cannot read the family itself.
