@@ -171,7 +171,8 @@ type scoredGoal struct {
 	// of that day and counted, logged and read as a paused goal is.
 	held bool
 	// stoppedOn is the day the goal was closed or put away, the earlier;
-	// zero while neither. def.ScoreUntil is this or the paused day.
+	// zero while neither. def.ScoreUntil is judgedUntil, which may be
+	// earlier.
 	stoppedOn dates.Date
 	// skips are the goal's goal_skips rows, by first day.
 	skips []skipRow
@@ -671,7 +672,8 @@ func (g *scoredGoal) standing() standing {
 
 // pausedOn is the day a paused goal is scored as of: the household's day
 // of its source's last read, or the day the goal starts when its source was
-// never read; for a stale source, the day its numbers were last current. Zero for a goal that is not paused.
+// never read; for a stale source, the day its numbers were last current.
+// Zero for a goal that is not paused.
 func pausedOn(g *scoredGoal, loc *time.Location) dates.Date {
 	switch {
 	case !g.paused || g.source == nil:
@@ -723,8 +725,6 @@ func weekBound(shape score.Shape, steps []stepRow) bool {
 	return counted > 0
 }
 
-// earliest is the earlier of two days that are set, or the zero day when
-// neither is.
 // judgedUntil is the day a goal is judged as of, the earliest of: the day
 // it was closed or put away (g.stoppedOn), the day its numbers were last
 // current while its module is off or they lag, the last day its gone pick
@@ -732,8 +732,7 @@ func weekBound(shape score.Shape, steps []stepRow) bool {
 // left. Zero while none is set. The days after are neither scored nor drawn
 // as misses, and nothing is asked for them.
 func judgedUntil(g *scoredGoal, loc *time.Location) dates.Date {
-	until := earliest(earliest(g.stoppedOn, pausedOn(g, loc)), goneOn(g))
-	return earliest(earliest(until, g.row.PausedOn), endedOn(g))
+	return earliest(g.stoppedOn, pausedOn(g, loc), goneOn(g), g.row.PausedOn, endedOn(g))
 }
 
 // judged reports whether a goal is judged as of a day on or before the day
@@ -750,15 +749,16 @@ func noCells(g *scoredGoal) bool {
 	return g.ownerless || g.gone || g.row.Outcome != "" || g.row.ArchivedAt != nil
 }
 
-func earliest(a, b dates.Date) dates.Date {
-	switch {
-	case a.IsZero():
-		return b
-	case b.IsZero(), a.Before(b):
-		return a
-	default:
-		return b
+// earliest is the earliest of the days that are set, or the zero day when
+// none is.
+func earliest(days ...dates.Date) dates.Date {
+	var out dates.Date
+	for _, d := range days {
+		if !d.IsZero() && (out.IsZero() || d.Before(out)) {
+			out = d
+		}
 	}
+	return out
 }
 
 // one reads one goal by id for this reader, scored for today. A goal that
