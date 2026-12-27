@@ -16,7 +16,7 @@ import {
   BigNumber,
 } from '@/shared/ds';
 import { weekdayShortDay } from '@/lib/dates';
-import type { MoneyComing, MoneyComingItem, MoneyWaitingItem } from '@/lib/wire';
+import type { MoneyComingItem, MoneyWaitingItem } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
 import classes from './Money.module.css';
 import { useComing, useReview } from './useLedger';
@@ -114,11 +114,7 @@ export function WaitingTile({ size }: { size?: TileSize }) {
               >
                 {(item) => <WaitingRow item={item} />}
               </FitList>
-              {data.link === undefined || data.link === '' ? null : (
-                <TextLink href={data.link} target="_blank" rel="noreferrer" size="sm">
-                  {data.linkLabel}
-                </TextLink>
-              )}
+              <BudgetAppLink data={data} />
               {more}
             </Stack>
           );
@@ -147,11 +143,7 @@ export function WaitingTile({ size }: { size?: TileSize }) {
               <Text size="sm">
                 <Figure value={String(data.uncategorized)} /> with no category
               </Text>
-              {data.link === undefined || data.link === '' ? null : (
-                <TextLink href={data.link} target="_blank" rel="noreferrer" size="sm">
-                  {data.linkLabel}
-                </TextLink>
-              )}
+              <BudgetAppLink data={data} />
               {more}
             </Stack>
           </Stack>
@@ -193,7 +185,7 @@ export function ComingTile() {
   const coming = useComing();
   return (
     <WidgetTile label="Coming up" owner="family" isLight query={coming}>
-      {(data: MoneyComing) => {
+      {(data) => {
         // An absent list is not yours to see, never empty.
         if (data.items === undefined) {
           return <MoreForParentsLine isMore={data.isMoreForParents} form="tile" />;
@@ -264,15 +256,26 @@ export function WaitingSheet({ subject, onClose }: SheetProperties) {
                   ))}
                 </Stack>
               </Panel>
-              {data.link === undefined || data.link === '' ? null : (
-                <TextLink href={data.link} target="_blank" rel="noreferrer" size="sm">
-                  {data.linkLabel}
-                </TextLink>
-              )}
+              <BudgetAppLink data={data} />
             </Stack>
           );
         }}
       </QueryState>
     </Sheet>
+  );
+}
+
+/**
+The link to the budget app, when the server sent one.
+*/
+function BudgetAppLink({
+  data,
+}: {
+  data: { link?: string | undefined; linkLabel?: string | undefined };
+}) {
+  return data.link === undefined || data.link === '' ? null : (
+    <TextLink href={data.link} target="_blank" rel="noreferrer" size="sm">
+      {data.linkLabel}
+    </TextLink>
   );
 }

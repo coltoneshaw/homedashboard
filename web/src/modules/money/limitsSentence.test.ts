@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { moneyCategory, moneyWentShare } from '@/test/wireFixtures';
-import { limitsSentence, wentSentence } from './budgetFacts';
+import { moneyCategory } from '@/test/wireFixtures';
+import { limitsSentence } from './budgetFacts';
 
 const limit = (name: string, percent: number) => moneyCategory({ name, percent, kind: 'limit' });
 
@@ -32,16 +32,5 @@ describe('limitsSentence', () => {
     ['none', [], ''],
   ] as const)('says %s', (_what, categories, words) => {
     expect(limitsSentence(categories)).toBe(words);
-  });
-});
-
-describe('wentSentence', () => {
-  it('names the biggest share', () => {
-    expect(wentSentence([moneyWentShare()])).toBe(
-      'Groceries took the most: 45% of what was spent.',
-    );
-  });
-  it('says nothing when nothing was spent', () => {
-    expect(wentSentence([])).toBe('');
   });
 });

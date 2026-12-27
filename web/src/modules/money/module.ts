@@ -1,6 +1,8 @@
 import { IconWallet } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { moneyGoalOffers, moneyGoalTemplates } from './goalTemplates';
+import { CHECKIN_SHEET } from './checkinNames';
+import { WAITING_SHEET } from './LedgerTiles';
 import { MoneyAdmin } from './MoneyAdmin';
 import { MoneyPage } from './MoneyPage';
 import { balance, savingsGoal } from './readyTiles';
@@ -32,7 +34,7 @@ import {
 } from './widgets';
 
 /**
-The month's budget as shares, beside the money goals. Its
+The month's budget as shares. Its
 page is the parents' own until one of them shows it to someone (Admin,
 Visibility): the server leaves it out of everyone else's dock.
 */
@@ -41,7 +43,7 @@ export const moneyModule = defineModule({
   name: 'Money',
   nav: { to: '/money', label: 'Money', icon: IconWallet },
   routes: [{ path: '/money', Component: MoneyPage }],
-  noticeSheets: { 'money.waiting': 'money.waiting', 'money.checkin': 'money.checkin' },
+  noticeSheets: { 'money.waiting': WAITING_SHEET, 'money.checkin': CHECKIN_SHEET },
   widgets: [
     budgetUsedWidget,
     daysLeftWidget,

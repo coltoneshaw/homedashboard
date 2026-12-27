@@ -216,10 +216,10 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
         return (
           <Stack flex={1} gap="xs" mih={0}>
             <Text size="md" kind="strong">
-              {data.went[0] === undefined ? null : (
+              {biggest === undefined ? null : (
                 <>
-                  {data.went[0].name} took the most: <Figure value={`${data.went[0].percent}%`} />{' '}
-                  of what was spent.
+                  {biggest.name} took the most: <Figure value={`${biggest.percent}%`} /> of what was
+                  spent.
                 </>
               )}
             </Text>

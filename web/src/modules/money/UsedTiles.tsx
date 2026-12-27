@@ -20,8 +20,8 @@ import {
 import { addDays, monthDay } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
-import { climb, daysToGo, projectedPercent, totalCents } from './budgetFacts';
-import { axisWords, isOverLimit } from './budgetWords';
+import { climb, daysToGo, limitCounts, projectedPercent, totalCents } from './budgetFacts';
+import { axisWords } from './budgetWords';
 import classes from './Money.module.css';
 import { useBudget } from './useBudget';
 
@@ -44,7 +44,6 @@ function Headline({
 }) {
   const used = data.total?.percent ?? 0;
   const money = totalCents(data);
-  const isAhead = used > data.gone;
   // A short tile draws the number smaller, then drops the rest whole, the word first.
   const { ref, shown, level } = useFitting<HTMLDivElement>(
     2,
@@ -75,9 +74,7 @@ function Headline({
     ...(isBadged
       ? [
           <Box key="badge">
-            <Badge size="md" tone={isAhead ? 'attention' : 'plain'}>
-              {totalWords(used, data.gone)}
-            </Badge>
+            <MonthBadge data={data} />
           </Box>,
         ]
       : []),
@@ -356,9 +353,7 @@ export function DaysLeftTile() {
   return (
     <WidgetTile label="Days left" owner="family" isLight query={budget}>
       {(data) => {
-        const over = data.categories.filter(
-          (category) => category.kind === 'limit' && isOverLimit(category),
-        ).length;
+        const { over } = limitCounts(data.categories);
         const next = monthDay(addDays(data.month, data.days));
         return <DaysLeft data={data} over={over} next={next} />;
       }}
