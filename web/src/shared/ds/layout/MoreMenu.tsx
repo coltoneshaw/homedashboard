@@ -117,6 +117,21 @@ function closeOnPick(onClose: () => void) {
 }
 
 /**
+A page's icon with its count at the top right corner, beside the icon as on
+the dock, so the icon stays whole.
+*/
+function countedIcon(entry: MoreEntry, size: 'md' | 'lg') {
+  return (
+    <CountDot count={entry.count ?? 0}>
+      {/* Room for the dot (22 px, 4 px in from the corner) right of the icon. */}
+      <Box pt="sm" pr="lg" pl={size === 'lg' ? 'lg' : 0}>
+        <Icon of={entry.icon} size={size} />
+      </Box>
+    </CountDot>
+  );
+}
+
+/**
 What a page with a count is called aloud: its word and how many want a look.
 */
 function lookWords(entry: MoreEntry): string | undefined {
@@ -136,10 +151,8 @@ function tile(entry: MoreEntry, active: string | undefined) {
       aria-current={entry.to === active ? 'page' : undefined}
       aria-label={lookWords(entry)}
     >
-      <CountDot count={entry.count ?? 0}>
-        <Icon of={entry.icon} size="lg" />
-      </CountDot>
-      <Text size="sm" kind="strong" inherit={false} className={pick(classes, 'label')}>
+      {countedIcon(entry, 'lg')}
+      <Text size="md" inherit={false} className={pick(classes, 'label')}>
         {entry.label}
       </Text>
     </UnstyledButton>
@@ -155,11 +168,7 @@ function row(entry: MoreEntry, active: string | undefined) {
     size: 'lg',
     justify: 'start',
     fullWidth: true,
-    leftSection: (
-      <CountDot count={entry.count ?? 0}>
-        <Icon of={entry.icon} />
-      </CountDot>
-    ),
+    leftSection: countedIcon(entry, 'md'),
     'aria-current': entry.to === active ? 'page' : undefined,
     'aria-label': lookWords(entry),
   } as const;
