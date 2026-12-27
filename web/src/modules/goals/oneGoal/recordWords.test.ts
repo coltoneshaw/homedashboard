@@ -3,7 +3,7 @@ import type { GoalMark } from '@/lib/wire';
 import { goalMark } from '@/test/wireFixtures';
 import { hitWords, missedWords } from './recordWords';
 
-const hit = (from: string, label = from): GoalMark => goalMark({ from, label, outcome: 'hit' });
+const hit = (from: string): GoalMark => goalMark({ from, outcome: 'hit' });
 const missed = (from: string, label = from): GoalMark =>
   goalMark({ from, label, outcome: 'missed' });
 const skipped = (from: string): GoalMark => goalMark({ from, outcome: 'skipped' });
