@@ -320,7 +320,7 @@ Scoring reads `goal_skips` and no other module.
 | **Put away** (a goal) | `closed_on` and `outcome` set: `reached`, `missed`, `dropped` or `replaced` | Off the boards. In the "Put away" list and in looking back. Scored as of `closed_on`. Takes no entry, edit, skip or revision until reopened. |
 | **Put away** (a container) | `put_away_on` set on that one container row | Everything inside it is put away because it is; nothing inside is stamped. |
 | **Archived** | `archived_at` set | Nowhere. For a goal made by mistake. It is in no board read, no roll-up and no look back. |
-| **Paused** | `goal_sources.paused_on` set | Stays on its boards, reading "Paused" in place of a status ([04-plugin-seam.md](04-plugin-seam.md) section 7) |
+| **Paused** | The live source's module is off or its offer is gone from code (no column: worked out on each read) | Stays on its boards, reading "Paused" in place of a status ([04-plugin-seam.md](04-plugin-seam.md) section 7) |
 
 There is no waiting state and no decision stage. Reaching the target sets a fact; the screen proposes "Mark done" and a person confirms. A repeating goal and a cap never finish by themselves.
 
@@ -788,7 +788,6 @@ CREATE TABLE goal_sources (
   state        TEXT NOT NULL DEFAULT 'ok' CHECK (state IN ('ok','partial','missing')),
   state_detail TEXT NOT NULL DEFAULT '' CHECK (char_length(state_detail) <= 200),
                -- a sentence with counts and no names
-  paused_on    DATE NULL,                       -- the day reads stopped because the module was off or the offer gone
   last_read_at TIMESTAMPTZ NULL,
   created_at   TIMESTAMPTZ NOT NULL,
   updated_at   TIMESTAMPTZ NOT NULL,
@@ -849,8 +848,8 @@ Notes on `00032`:
 | A new pick is a new row | Changing what was picked ends the live row (`ended_on`) and starts another. Entries already copied keep pointing at the old row and stay the goal's own. |
 | `module` | Copied from the offer so the job can find a module's sources without parsing a key. The CHECK ties it to the key's first part. It is a module id, not a reference; nothing in the schema lists modules. |
 | `state`, `state_detail` | What the last read's `GoalSourceState` said. "Not connected" is never stored: it is read from the platform's state for the integration when the goal is shown. |
-| `paused_on` | Set by the job when it first finds the module off or the offer gone; cleared after the first read once it is back. A paused goal is scored as of this day. |
-| A closed goal | Its source row is not ended. The job reads only goals that are open, not archived and not paused; reopening the goal resumes from `reads_from`, which fills the gap. This is the assistant's call (section 16). |
+| `last_read_at` | The last read, or the moment a closed goal was opened again. There is no `paused_on`: a paused goal is scored as of the day of this read, or as of its start when it was never read. |
+| A closed goal | Its source row is not ended. The job reads only goals that are open, not archived and not paused; reopening the goal resumes from `reads_from`, which fills the gap, and writes no paused gap for the days it was closed ([04-plugin-seam.md](04-plugin-seam.md) section 7). This is the assistant's call (section 16). |
 | No value in the row | `picked` holds ids and choices. No amount, name or secret is kept in `goal_sources`. |
 | The Up meets no bad row | `00029` cannot hold a `source` entry, so the new CHECKs refuse nothing that exists. |
 | The Down | Drops `goal_entries_superseded_check` first, because that CHECK refuses a superseded entry that is not voided and the next statement un-voids them. It then brings superseded hand entries back before it drops the column, and deletes fed entries. The statement order is part of the design: with the CHECK dropped later, the Down fails on any database that holds a superseded hand entry. Their goals remain, with an offered `type_key` the format still allows; they then log by hand. |
