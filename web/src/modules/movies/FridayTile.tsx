@@ -83,7 +83,8 @@ function shapeOf(size: TileSize): Shape {
 }
 
 /**
-The words over a poster that fills the tile: the title, who picked it and the change.
+The words over a poster that fills the tile: the title, its age and length, who
+picked it and the change.
 */
 function PictureBody({
   friday,
@@ -104,6 +105,7 @@ function PictureBody({
       <Title order={shape === 'tall' ? 2 : 3} lineClamp={2}>
         {film.title}
       </Title>
+      <Text size="sm">{filmLine(film)}</Text>
       {shape === 'row' || !by ? null : (
         <Group gap="xs" wrap="nowrap" miw={0}>
           <PersonAvatar name={by.name} color={by.color} size="sm" />
