@@ -1,14 +1,14 @@
 import { IconBell, IconBellOff } from '@tabler/icons-react';
-import { Box, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import { Button, Icon, Text } from '@/shared/ds';
 import type { PhoneState } from './usePush';
 
-const IPHONE_LINE = 'To get notices: tap Share, Add to Home Screen, then open it from there.';
+const IPHONE_LINE = 'Add to Home Screen for notices';
 const DENIED_LINE = {
-  phone: "Notices are blocked here. Turn them on in the phone's settings.",
-  device: "Notices are blocked here. Turn them on in the browser's settings.",
+  phone: 'Notices blocked in Settings',
+  device: 'Notices blocked in browser settings',
 } as const;
 
 interface PhoneNoticesProperties {
@@ -75,7 +75,7 @@ function ThisDevice({
       {state === 'on' ? (
         <Button
           kind="quiet"
-          size="md"
+          size="lg"
           justify="start"
           leftSection={<Icon of={IconBellOff} />}
           loading={isBusy}
@@ -86,7 +86,7 @@ function ThisDevice({
       ) : (
         <Button
           kind="quiet"
-          size="md"
+          size="lg"
           justify="start"
           leftSection={<Icon of={IconBell} />}
           loading={isBusy}
@@ -107,12 +107,14 @@ function ThisDevice({
 }
 
 /*
-A line that wraps at the width of the menu around it and never widens it.
+A line that says why there is no button, beside a crossed bell. It wraps at
+the width of the menu around it and never widens it.
 */
 function Line({ children }: { children: ReactNode }) {
   return (
-    <Box w={0} miw="100%">
-      {children}
-    </Box>
+    <Group gap="sm" wrap="nowrap" mih={48} px="md" w={0} miw="100%">
+      <Icon of={IconBellOff} tone="quiet" />
+      <Box miw={0}>{children}</Box>
+    </Group>
   );
 }
