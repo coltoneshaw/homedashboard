@@ -8,6 +8,7 @@ import type { Goal } from '@/lib/wire';
 import { useGoalList } from './api/useGoalList';
 import { GoalStatus } from './parts/GoalStatus';
 import { LogButton } from './parts/LogButton';
+import { ScrollPanel } from './parts/ScrollPanel';
 import { trackOf } from './parts/trackOf';
 
 /**
@@ -113,13 +114,14 @@ export function ResetPage() {
 
   return (
     <Page
+      isFitted
       status={
         <Badge tone="plain" size="lg">
           15 to 20 minutes, all together
         </Badge>
       }
     >
-      {/* Three across share the screen's height; stacked, each takes all it needs and the page scrolls. */}
+      {/* Three across share the height between the header and the dock; stacked, each takes all it needs and the page scrolls. */}
       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={{ base: '0 0 auto', md: 1 }} miw={0}>
         {/* Stacked, the week has most of a screen to fit its list into: a list needs a height to fit. */}
         <Tile label="1 · How did last week go?" isRaised h={{ base: '75dvh', md: '100%' }}>
@@ -130,15 +132,17 @@ export function ResetPage() {
           />
         </Tile>
         <Tile label="2 · Check in on goals" isRaised h="100%">
-          <QueryState query={query}>
-            {(list) =>
-              list.goals.length === 0 ? (
-                <Notice kind="empty" title="No goals yet" />
-              ) : (
-                list.goals.map((goal) => <CheckIn key={goal.id} goal={goal} />)
-              )
-            }
-          </QueryState>
+          <ScrollPanel label="Goals">
+            <QueryState query={query}>
+              {(list) =>
+                list.goals.length === 0 ? (
+                  <Notice kind="empty" title="No goals yet" />
+                ) : (
+                  list.goals.map((goal) => <CheckIn key={goal.id} goal={goal} />)
+                )
+              }
+            </QueryState>
+          </ScrollPanel>
           <Group mt="auto" gap="sm">
             <Text kind="strong">Then each of us:</Text>
             {family.map((person) => (
@@ -156,7 +160,9 @@ export function ResetPage() {
           </Group>
         </Tile>
         <Tile tone="sun" label="3 · The week to come" isRaised h="100%">
-          <QueryState query={query}>{(list) => <Asked goals={list.goals} />}</QueryState>
+          <ScrollPanel label="The week to come">
+            <QueryState query={query}>{(list) => <Asked goals={list.goals} />}</QueryState>
+          </ScrollPanel>
           <Button
             size="xl"
             mt="auto"

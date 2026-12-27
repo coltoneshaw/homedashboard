@@ -1,0 +1,47 @@
+/*
+Where the page fits the window (WallScreen's fit query) and the steps stand
+three across (Mantine's md, as the page's grid), the panel takes the height its
+step has left and the list scrolls inside it. Elsewhere, stacked or on a tall
+window, the list is as long as it needs and the page scrolls.
+*/
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.more {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--mantine-spacing-xs);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.more > * {
+  pointer-events: auto;
+}
+
+@media (orientation: landscape) and (min-width: 62em) and (min-height: 35em) {
+  .panel {
+    flex: 1 1 0;
+  }
+
+  .list {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* While rows are below the edge the last ones fade under the More button. */
+  .list[data-more] {
+    mask-image: linear-gradient(to bottom, black calc(100% - 6em), transparent calc(100% - 1em));
+  }
+}
+
+.end {
+  height: var(--mantine-spacing-xs);
+}
