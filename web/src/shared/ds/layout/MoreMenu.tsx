@@ -117,6 +117,13 @@ function closeOnPick(onClose: () => void) {
 }
 
 /**
+What a page with a count is called aloud: its word and how many want a look.
+*/
+function lookWords(entry: MoreEntry): string | undefined {
+  return (entry.count ?? 0) > 0 ? `${entry.label}, ${String(entry.count)} to look at` : undefined;
+}
+
+/**
 A page in the grid: its icon over its word, its count on the icon.
 */
 function tile(entry: MoreEntry, active: string | undefined) {
@@ -127,9 +134,7 @@ function tile(entry: MoreEntry, active: string | undefined) {
       to={entry.to}
       className={pick(classes, 'moreTile')}
       aria-current={entry.to === active ? 'page' : undefined}
-      aria-label={
-        (entry.count ?? 0) > 0 ? `${entry.label}, ${String(entry.count)} to look at` : undefined
-      }
+      aria-label={lookWords(entry)}
     >
       <CountDot count={entry.count ?? 0}>
         <Icon of={entry.icon} size="lg" />
@@ -150,15 +155,13 @@ function row(entry: MoreEntry, active: string | undefined) {
     size: 'lg',
     justify: 'start',
     fullWidth: true,
-    leftSection: <Icon of={entry.icon} />,
+    leftSection: (
+      <CountDot count={entry.count ?? 0}>
+        <Icon of={entry.icon} />
+      </CountDot>
+    ),
     'aria-current': entry.to === active ? 'page' : undefined,
-    ...((entry.count ?? 0) > 0 && {
-      rightSection: (
-        <CountDot count={entry.count ?? 0}>
-          <Box w="xs" />
-        </CountDot>
-      ),
-    }),
+    'aria-label': lookWords(entry),
   } as const;
   return entry.onPress ? (
     <Button key={entry.to} {...shared} onClick={entry.onPress}>

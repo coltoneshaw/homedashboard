@@ -77,7 +77,11 @@ describe('MoreMenu', () => {
     const box = await screen.findByRole('dialog', { name: 'More' });
     expect(within(box).getByText('For Alex')).toBeVisible();
     const links = within(box).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Chores3', 'Meals', 'Admin']);
+    expect(links.map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual([
+      'Chores, 3 to look at',
+      'Meals',
+      'Admin',
+    ]);
   });
 
   it('has no For row when nothing has a count', async () => {
