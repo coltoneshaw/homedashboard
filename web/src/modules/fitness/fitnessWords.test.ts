@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { clockOfSeconds, lastWeekText, milesText, tenthsText, workoutDetail } from './fitnessWords';
+import {
+  clockOfSeconds,
+  lastWeekText,
+  milesText,
+  paceText,
+  tenthsText,
+  workoutDetail,
+} from './fitnessWords';
 import { fitnessWorkout } from './fitnessFixtures';
 
 describe('fitness words', () => {
@@ -18,6 +25,15 @@ describe('fitness words', () => {
     [0, '0:00'],
   ])('writes %i seconds as %s', (seconds, words) => {
     expect(clockOfSeconds(seconds)).toBe(words);
+  });
+
+  it.each([
+    [1716, 320, '8:56 /mi'],
+    [543, 100, '9:03 /mi'],
+    [0, 320, undefined],
+    [1716, 0, undefined],
+  ])('writes %i seconds over %i hundredths as the pace %s', (seconds, hundredths, words) => {
+    expect(paceText(seconds, hundredths)).toBe(words);
   });
 
   it.each([

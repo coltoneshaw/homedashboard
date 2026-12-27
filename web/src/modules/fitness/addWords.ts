@@ -1,5 +1,5 @@
 import type { FitnessLift, FitnessNext, FitnessWorkoutInput } from '@/lib/wire';
-import { clockOfSeconds } from './fitnessWords';
+import { paceText } from './fitnessWords';
 
 /**
 One set as the form holds it: reps and a weight in tenths of a pound, as words.
@@ -146,9 +146,5 @@ Minutes and seconds a mile, from what is typed: "9:03 /mi". Nothing until both
 a distance and a time are typed.
 */
 export function paceOf(draft: AddDraft): string | undefined {
-  const hundredths = whole(draft.distance);
-  const seconds = whole(draft.time);
-  return hundredths <= 0 || seconds <= 0
-    ? undefined
-    : `${clockOfSeconds(Math.round((seconds * 100) / hundredths))} /mi`;
+  return paceText(whole(draft.time), whole(draft.distance));
 }

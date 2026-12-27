@@ -271,10 +271,17 @@ function RegularRow({ personId, regular, onOpen }: RegularRowProperties) {
 }
 
 /**
+A held lift with no weight on it, such as a plank.
+*/
+function isHeld(lift: FitnessNextLift): boolean {
+  return lift.seconds !== undefined && lift.tenths === 0;
+}
+
+/**
 "250 lb", "Body", or "60 s" for a held lift.
 */
 function loadText(lift: FitnessNextLift, unit: string): string {
-  if (lift.seconds !== undefined && lift.tenths === 0) return `${String(lift.seconds)} s`;
+  if (isHeld(lift)) return `${String(lift.seconds)} s`;
   return lift.tenths === 0 ? 'Body' : `${weightText(lift.tenths)} ${unit}`;
 }
 
@@ -290,7 +297,5 @@ plannedText is a planned lift's sets and load, such as
 "3 x 5  250 lb", or "3 x 60 s" for a held lift with no weight.
 */
 function plannedText(lift: FitnessNextLift, unit: string): string {
-  return lift.seconds !== undefined && lift.tenths === 0
-    ? setsText(lift)
-    : `${setsText(lift)}  ${loadText(lift, unit)}`;
+  return isHeld(lift) ? setsText(lift) : `${setsText(lift)}  ${loadText(lift, unit)}`;
 }

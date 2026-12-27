@@ -32,6 +32,16 @@ export function clockOfSeconds(seconds: number): string {
 }
 
 /**
+Minutes and seconds a mile: "9:03 /mi". Nothing until both the time and the
+distance are above nothing.
+*/
+export function paceText(seconds: number, hundredthMiles: number): string | undefined {
+  return seconds <= 0 || hundredthMiles <= 0
+    ? undefined
+    : `${clockOfSeconds(Math.round((seconds * HUNDREDTHS) / hundredthMiles))} /mi`;
+}
+
+/**
 A weight from tenths of the unit, whole when it is whole: 2450 is "245".
 */
 export function tenthsText(tenths: number): string {

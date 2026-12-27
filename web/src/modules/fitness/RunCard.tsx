@@ -9,6 +9,7 @@ import {
   MAX_RUN_HUNDREDTHS,
   MAX_RUN_SECONDS,
   milesText,
+  paceText,
   secondsOfText,
 } from './fitnessWords';
 import classes from './RunCard.module.css';
@@ -18,7 +19,6 @@ const SECONDS_STEP = 15;
 const MILES_STEP = 10;
 const HOLD_DELAY_MS = 400;
 const HOLD_EVERY_MS = 100;
-const HUNDREDTHS = 100;
 
 interface Run {
   seconds: number;
@@ -31,9 +31,8 @@ The line under the run's name: distance, time and, when both are set, pace.
 */
 function runLine(run: Run): string {
   const line = `${milesText(run.hundredthMiles)} mi in ${clockOfSeconds(run.seconds)}`;
-  if (run.hundredthMiles < 1 || run.seconds < 1) return line;
-  const pace = Math.round((run.seconds * HUNDREDTHS) / run.hundredthMiles);
-  return `${line} · ${clockOfSeconds(pace)} /mi`;
+  const pace = paceText(run.seconds, run.hundredthMiles);
+  return pace === undefined ? line : `${line} · ${pace}`;
 }
 
 /**
