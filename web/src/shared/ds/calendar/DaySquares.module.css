@@ -1,0 +1,63 @@
+/* Days as squares. Lengths come from the theme spacing. */
+.root {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  gap: var(--mantine-spacing-lg);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    flex-direction: row;
+  }
+}
+
+.legend {
+  align-self: flex-start;
+}
+
+.swatch {
+  width: var(--mantine-spacing-md);
+  height: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-xs);
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: calc(var(--mantine-spacing-xs) * 1.25);
+}
+
+.square {
+  aspect-ratio: 1;
+  border-radius: calc(var(--mantine-spacing-xs) * 1.5);
+}
+
+/* A day to come, and a cell outside the month, take no more height than a thin mark. */
+.square[data-later],
+.square[data-after] {
+  aspect-ratio: auto;
+  height: calc(var(--mantine-spacing-xs) * 3.5);
+}
+
+.square[data-later] {
+  align-self: center;
+}
+
+.square[data-today] {
+  outline: calc(var(--mantine-spacing-xs) * 0.75) solid var(--mantine-color-text);
+  outline-offset: calc(var(--mantine-spacing-xs) * 0.5);
+}
+
+/*
+The month fills what it is given: each week is an equal share of the height,
+so five or six weeks fit at any width and never spill.
+*/
+.week[data-wide] {
+  flex: 1;
+  min-height: calc(var(--weeks, 5) * var(--mantine-spacing-xl));
+  grid-template-rows: repeat(var(--weeks, 5), minmax(0, 1fr));
+}
+
+.week[data-wide] .square {
+  aspect-ratio: auto;
+  min-height: 0;
+}

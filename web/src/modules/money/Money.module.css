@@ -14,60 +14,6 @@ The Money tiles at each size. Lengths come from the theme spacing.
   border-radius: calc(var(--mantine-spacing-xs) * 0.5);
 }
 
-/* The spending calendar. */
-.week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: calc(var(--mantine-spacing-xs) * 1.25);
-}
-
-.square {
-  aspect-ratio: 1;
-  border-radius: calc(var(--mantine-spacing-xs) * 1.5);
-}
-
-.square[data-later] {
-  aspect-ratio: auto;
-  height: var(--later-height, calc(var(--mantine-spacing-xs) * 3.5));
-  align-self: center;
-}
-
-/* Cells after the month ends take no more height than a day still to come. */
-.square[data-after] {
-  aspect-ratio: auto;
-  height: var(--later-height, calc(var(--mantine-spacing-xs) * 3.5));
-}
-
-.square[data-today] {
-  outline: calc(var(--mantine-spacing-xs) * 0.75) solid var(--mantine-color-text);
-  outline-offset: calc(var(--mantine-spacing-xs) * 0.5);
-}
-
-/* The big number of a tile: 56 on the wall, 22 on the phone. */
-/*
-The month grid fills what the tile gives it: each week is an equal share of
-the height, so five or six weeks fit at any width and never spill.
-*/
-.week[data-wide] {
-  flex: 1;
-  min-height: calc(var(--weeks, 5) * var(--mantine-spacing-xl));
-  grid-template-rows: repeat(var(--weeks, 5), minmax(0, 1fr));
-}
-
-.week[data-wide] .square {
-  aspect-ratio: auto;
-  min-height: 0;
-}
-
-.week[data-wide] .square[data-later],
-.week[data-wide] .square[data-after] {
-  aspect-ratio: auto;
-}
-
-.week[data-wide] {
-  gap: calc(var(--mantine-spacing-xs) * 1.25);
-}
-
 /* The share and the amount of one row of Where the money went, kept in columns. */
 .percent {
   width: calc(var(--mantine-spacing-xs) * 12);

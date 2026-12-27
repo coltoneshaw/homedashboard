@@ -1,13 +1,11 @@
 import { Box, Flex, Group, Stack } from '@mantine/core';
-import { weekdayOf } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Figure, FitList, heatColour, pick, Text, tileSpan, BigNumber, PaceBar } from '@/shared/ds';
+import { DaySquares, Figure, FitList, pick, Text, tileSpan, BigNumber, PaceBar } from '@/shared/ds';
 import { Cents } from './amounts';
 import { againstLastWeek, bigDayCount, biggestDay, dearestWeekday } from './budgetFacts';
 import classes from './Money.module.css';
-import { FAINT } from './colors';
 import { useBudget } from './useBudget';
 
 /*
@@ -15,59 +13,25 @@ The active color for every ranked bar: the length says the share.
 */
 const RANKED = 'var(--wall-active, var(--mantine-primary-color-filled))';
 
-const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-function shade(isReal: boolean, isPast: boolean, level: number): string {
-  if (isPast) return heatColour(level);
-  return isReal ? FAINT : 'transparent';
-}
-
-function Square({ data, day }: { data: MoneyBudget; day: number }) {
-  const isReal = day >= 1 && day <= data.days;
-  const isPast = isReal && day <= data.day;
-  const level = data.spending.find((each) => each.day === day)?.level ?? 0;
-  return (
-    <Box
-      className={pick(classes, 'square')}
-      mod={{ later: isReal && !isPast, after: day > data.days || day < 1, today: day === data.day }}
-      style={{ background: shade(isReal, isPast, level) }}
-    />
-  );
-}
-
-function Letters() {
-  return (
-    <Box className={pick(classes, 'week')}>
-      {LETTERS.map((letter, index) => (
-        <Text key={index} size="sm" tone="quiet" ta="center">
-          {letter}
-        </Text>
-      ))}
-    </Box>
+/*
+One level per day of the month, index 0 the 1st, for the shared squares.
+*/
+function levelsOf(data: MoneyBudget): number[] {
+  return Array.from(
+    { length: data.days },
+    (_, index) => data.spending.find((each) => each.day === index + 1)?.level ?? 0,
   );
 }
 
 function Month({ data }: { data: MoneyBudget }) {
-  const offset = weekdayOf(data.month) - 1;
-  const cells = Array.from(
-    { length: Math.ceil((offset + data.days) / 7) * 7 },
-    (_, index) => index - offset + 1,
-  );
   return (
-    <Stack gap="xs" flex={1} miw={0} mih={0}>
-      <Letters />
-      <Box
-        className={pick(classes, 'week')}
-        mod={{ wide: true }}
-        style={{ '--weeks': String(cells.length / 7) }}
-        role="img"
-        aria-label={`Spending on each day of ${data.month.slice(0, 7)}`}
-      >
-        {cells.map((day, index) => (
-          <Square key={index} data={data} day={day} />
-        ))}
-      </Box>
-    </Stack>
+    <DaySquares
+      month={data.month}
+      passedDays={data.day}
+      today={data.day}
+      levels={levelsOf(data)}
+      label={`Spending on each day of ${data.month.slice(0, 7)}`}
+    />
   );
 }
 
@@ -106,18 +70,15 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
                 big={String(bigThisWeek)}
                 small={bigThisWeek === 1 ? 'big day this week' : 'big days this week'}
               />
-              <Stack gap="xs">
-                <Letters />
-                <Box
-                  className={pick(classes, 'week')}
-                  role="img"
-                  aria-label="Spending each day this week"
-                >
-                  {Array.from({ length: 7 }, (_, index) => (
-                    <Square key={index} data={data} day={weekStart + index} />
-                  ))}
-                </Box>
-              </Stack>
+              <DaySquares
+                span="week"
+                from={weekStart}
+                month={data.month}
+                passedDays={data.day}
+                today={data.day}
+                levels={levelsOf(data)}
+                label="Spending each day this week"
+              />
             </Stack>
           );
         }

@@ -113,7 +113,7 @@ export { DaySchedule } from './calendar/DaySchedule';
 export type { DateKind } from './calendar/EventLine';
 export { MonthGrid } from './calendar/MonthGrid';
 export { RollingGrid } from './calendar/RollingGrid';
-export { SpendCalendar } from './calendar/SpendCalendar';
+export { DaySquares } from './calendar/DaySquares';
 export { StepNav } from './calendar/StepNav';
 export { WeekAgenda } from './calendar/WeekAgenda';
 export { WeekAhead } from './calendar/WeekAhead';
@@ -125,13 +125,7 @@ export { DotLine } from './progress/DotLine';
 export { BigNumber } from './progress/BigNumber';
 export { writeNumber } from './progress/writeNumber';
 export type { NumberUnit } from './progress/writeNumber';
-export {
-  flowColour,
-  heatColour,
-  limitFill,
-  limitMark,
-  seriesColour,
-} from './progress/chartColours';
+export { flowColour, limitFill, limitMark, seriesColour } from './progress/chartColours';
 export { Countdown } from './progress/Countdown';
 export { Filling } from './progress/Filling';
 export { CountStrip } from './progress/CountStrip';
