@@ -1,3 +1,4 @@
+import { use } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { outputAsks } from '@/lib/outputAsks';
@@ -8,6 +9,7 @@ import type { NumberUnit, TrendPoint } from '@/shared/ds';
 import type { Followed } from './useFollowed';
 import type { Metric, MetricReading } from './metric';
 import { useRegistry } from './registry';
+import { SampleMetric } from './sampleMetric';
 
 /**
 The most asks the server takes in one read.
@@ -212,14 +214,16 @@ is undefined.
 */
 export function useOutput(ask: OutputAsk | undefined): Followed {
   const { modules } = useRegistry();
+  const sample = use(SampleMetric);
   const group = modules.find((each) => each.id === moduleOf(ask?.key ?? ''))?.name ?? '';
   const query = useQuery({
     queryKey: ask ? outputKey(ask) : ['outputs', 'none'],
     queryFn: () => (ask ? readOutput(normal(ask)) : Promise.reject(new Error('outputs: no ask'))),
-    enabled: ask !== undefined,
+    enabled: ask !== undefined && sample === undefined,
     retry: false,
   });
   if (ask === undefined) return { state: 'unlinked' };
+  if (sample !== undefined) return { state: 'ready', metric: { ...sample, group } };
   const retry = () => void query.refetch();
   if (query.isPending)
     return { state: 'loading', isFetching: query.fetchStatus === 'fetching', retry };

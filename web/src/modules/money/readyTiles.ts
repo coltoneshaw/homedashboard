@@ -12,7 +12,8 @@ export const savingsGoal = defineReadyTile({
   settings: { title: '', done: 0, of: 100, drawing: 'ring' },
   follows: { field: 'follow', ask: { key: 'money.share' } },
   asks: { field: 'category', question: 'Which category?', tags: ['pot'] },
-  preview: { title: 'Savings goal', follow: '', done: 62, of: 100, drawing: 'ring' },
+  preview: { title: '', follow: '', done: 0, of: 100, drawing: 'ring' },
+  sample: { percent: 62, value: 620, of: 1000, unit: { kind: 'money' } },
 });
 
 /**
@@ -27,5 +28,6 @@ export const balance = defineReadyTile({
   settings: { title: '', value: 0, caption: '' },
   follows: { field: 'follow', ask: { key: 'money.balance' } },
   asks: { field: 'account', question: 'Which account?' },
-  preview: { title: 'Balance', follow: '', value: 4250, caption: 'dollars' },
+  preview: { title: '', follow: '', value: 0, caption: '' },
+  sample: { percent: 0, value: 4250, unit: { kind: 'money' } },
 });

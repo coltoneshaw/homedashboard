@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { BoardItem, Output, OutputField } from '@/lib/wire';
-import { everySize, Text } from '@/shared/ds';
+import type { BoardItem, Output, OutputAsk, OutputField } from '@/lib/wire';
+import { everySize, Text, writeNumber } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { personList, session } from '@/test/wireFixtures';
 import { BoardPage } from './BoardPage';
@@ -10,6 +10,7 @@ import { defineModule } from './module';
 import { defineReadyTile, readyTileProblems } from './readyTile';
 import type { ReadyTile } from './readyTile';
 import { RegistryProvider } from './RegistryProvider';
+import { useFollowed } from './useFollowed';
 import { defineWidget } from './widget';
 import { WidgetTile } from './WidgetTile';
 
@@ -20,12 +21,26 @@ const number = defineWidget({
   isRepeatable: true,
   fields: [{ key: 'follow', label: 'Linked to', kind: 'follow' }],
   parse: (raw) => raw,
-  Component: () => (
-    <WidgetTile label="Number">
-      <Text>A number</Text>
-    </WidgetTile>
-  ),
+  Component: ({ settings }) => <FollowedNumber settings={settings} />,
 });
+
+/**
+The number a tile is linked to, as it draws it: "$4,250", or "Not linked".
+*/
+function FollowedNumber({ settings }: { settings: unknown }) {
+  const follow =
+    typeof settings === 'object' && settings !== null && 'follow' in settings
+      ? (settings.follow as OutputAsk)
+      : '';
+  const followed = useFollowed(follow);
+  return (
+    <WidgetTile label="Number">
+      <Text>
+        {followed.state === 'ready' ? writeNumber(followed.metric.reading).big : 'Not linked'}
+      </Text>
+    </WidgetTile>
+  );
+}
 
 const miles = defineReadyTile({
   id: 'running.miles-week',
@@ -45,6 +60,8 @@ const saved = defineReadyTile({
   settings: { title: '' },
   follows: { field: 'follow', ask: { key: 'running.pots' } },
   asks: { field: 'pot', question: 'Which pot?', tags: ['pot'] },
+  preview: { title: '' },
+  sample: { percent: 0, value: 4250, unit: { kind: 'money' } },
 });
 
 const numbers = defineModule({ id: 'numbers', name: 'Numbers', widgets: [number] });
@@ -161,6 +178,12 @@ describe('ready tiles in the gallery', () => {
       title: 'Miles this week',
       follow: { key: 'running.miles', window: 'week', personId: 2 },
     });
+  });
+
+  it('draws a made-up reading as the linked tile would, without asking the server', async () => {
+    serve([pots]);
+    const gallery = await openGallery();
+    expect(await within(gallery).findByText('$4,250')).toBeVisible();
   });
 
   it.each([

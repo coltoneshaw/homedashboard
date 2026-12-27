@@ -5,10 +5,12 @@ import { Button, Dialog, pick, Text, Title, WhoDialog } from '@/shared/ds';
 import { ChoiceDialog } from './ChoiceDialog';
 import type { BoardLayout } from './boardStore';
 import type { BoardSubject } from './frame';
+import type { Metric } from './metric';
 import type { Module } from './module';
 import { readySettings } from './readyTile';
 import type { ReadyTile } from './readyTile';
 import classes from './TilePicker.module.css';
+import { SampleMetric } from './sampleMetric';
 import { TilePreview } from './TilePreview';
 import { useFamily } from './useFamily';
 import { useOutputList } from './useOutputs';
@@ -29,6 +31,10 @@ interface Offer {
   note is added empty and shown with words on it.
   */
   shown?: unknown;
+  /**
+  The made-up number the picture draws, in place of asking the server.
+  */
+  sample?: Metric;
 }
 
 /**
@@ -51,11 +57,13 @@ function Card({
   */
   isSuggested?: boolean;
 }) {
-  const { widget, placement, label, shown } = offer;
+  const { widget, placement, label, shown, sample } = offer;
   const drawn: Placement = shown === undefined ? placement : { ...placement, settings: shown };
   return (
     <Box className={pick(classes, 'card')}>
-      <TilePreview widget={widget} placement={drawn} subject={subject} isSmall isSample />
+      <SampleMetric value={sample}>
+        <TilePreview widget={widget} placement={drawn} subject={subject} isSmall isSample />
+      </SampleMetric>
       <Text kind="strong">{label}</Text>
       <Box
         component="button"
@@ -205,10 +213,23 @@ function OfferReady({
         widget,
         label: tile.name,
         placement: at(mine),
-        ...(tile.preview !== undefined && { shown: tile.preview }),
+        ...shownOf(tile),
       }}
     />
   );
+}
+
+/**
+A ready tile's picture: its preview settings, and with a made-up reading,
+linked to its number so the picture draws that reading as the tile will.
+*/
+function shownOf(tile: ReadyTile): Pick<Offer, 'shown' | 'sample'> {
+  if (tile.sample === undefined) return tile.preview === undefined ? {} : { shown: tile.preview };
+  const preview = typeof tile.preview === 'object' && tile.preview !== null ? tile.preview : {};
+  return {
+    shown: { ...preview, [tile.follows.field]: tile.follows.ask },
+    sample: { id: tile.follows.ask.key, name: tile.name, group: '', reading: tile.sample },
+  };
 }
 
 /**

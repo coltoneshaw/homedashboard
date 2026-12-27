@@ -1,5 +1,6 @@
 import type { OutputAsk } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
+import type { MetricReading } from './metric';
 import type { Module } from './module';
 
 /**
@@ -43,6 +44,12 @@ export interface ReadyTile {
   The settings its picture in the gallery is drawn with.
   */
   preview?: unknown;
+  /**
+  A made-up reading its picture draws, linked to its number, so the card
+  looks as the linked tile will: "$4,250", where typed-in settings would say
+  "4250". Nothing is asked of the server for it.
+  */
+  sample?: MetricReading;
 }
 
 /**
