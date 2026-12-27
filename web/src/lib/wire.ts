@@ -4895,6 +4895,79 @@ export interface NoticeInput {
 }
 
 //////////
+// source: outputs.go
+
+/**
+ * OutputList is the answer of GET /outputs: the outputs this reader may
+ * pick for a tile, each with its fields' choices already cut down to what
+ * this reader may see.
+ */
+export interface OutputList {
+  outputs: Output[];
+}
+/**
+ * Output is one number a module gives that a tile can follow, as the
+ * picker shows it.
+ */
+export interface Output {
+  /**
+   * Key names it for good: "<module id>.<name>". A tile keeps it.
+   */
+  key: string;
+  /**
+   * Module is the id of the module that gives it.
+   */
+  module: string;
+  label: string;
+  blurb: string;
+  /**
+   * Kind is what it is. A number is the only kind so far.
+   */
+  kind: 'number';
+  /**
+   * For says whose numbers it has: the household's (one number, nobody's),
+   * each person's, or both.
+   */
+  for: ('household' | 'people')[];
+  /**
+   * IsParentsOnly is true when only a parent may read it. Only a parent is
+   * sent one.
+   */
+  isParentsOnly: boolean;
+  /**
+   * Fields are what is picked when a tile follows it.
+   */
+  fields: OutputField[];
+  unit: GoalUnit;
+  /**
+   * Shape is total (adds up over a window) or level (stands at a value).
+   */
+  shape: 'total' | 'level';
+  /**
+   * Windows are the windows a tile may pick: today, this week, this month
+   * or this year for a total, none for a level, which reads as it stands.
+   */
+  windows: ('today' | 'week' | 'month' | 'year')[];
+}
+/**
+ * OutputField is one thing a reader picks for a tile that follows an output.
+ */
+export interface OutputField {
+  key: string;
+  label: string;
+  help: string;
+  /**
+   * Kind is one of a list, several of a list, or a switch.
+   */
+  kind: 'one' | 'many' | 'switch';
+  isRequired: boolean;
+  /**
+   * Choices are what this reader may pick; empty for a switch.
+   */
+  choices: GoalChoice[];
+}
+
+//////////
 // source: people.go
 
 /**

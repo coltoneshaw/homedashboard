@@ -439,6 +439,12 @@ A module's backend is one or more services, listed under the module in `modules.
 
 A service is built from `home.Deps` (the store, the clock, the bus, the logger, the secrets for outside systems) and reads other modules only through `deps.Src`, never by importing them.
 
+### Outputs: numbers a tile can follow
+
+An output is a number a module gives (`home.Output`, its label and its `Number`); every goal offer is one, and `Outputs() []home.Output` adds those that are not. The platform answers for every output, so a module writes no route for them.
+
+`GET /outputs` (any reader, a bare wall included) is the picker's list: `{"outputs": [...]}`, each with `key`, `module`, `label`, `blurb`, `kind` (`number`), `for` (`household`, `people`), `isParentsOnly`, `unit` (as `GET /goal-types` sends it), `shape` (`total` or `level`), `windows` (`today`, `week`, `month`, `year` for a total, none for a level) and `fields` (`key`, `label`, `help`, `kind`, `isRequired`, `choices`). An output of a module that is off is left out, and so is one whose outside system is not connected. One that is `ParentsOnly` is sent to a parent alone. Each field's choices are what this reader may see: the module cuts them itself, and the platform asks again of each choice that names a thing (`kit.Listed`, then `Sight.Can` with the thing's own open default), so a slip in a module shows nobody what is hidden from them. It is not for parents only, because a person may arrange their own page.
+
 ### The plus button
 
 `GET /plus` (the wall, a bare one included) and `PUT /plus` (a parent; kid lock applies, no extra PIN) carry `{"actions": [{"id": "meals.grocery", "on": true}]}`: one list for the household, in its order. `PUT` replaces it whole. An `id` is what a module's manifest registers on the screen: a lower-case module id, a dot and a name, 3 to 64 characters, at most 64 entries, none twice (422). The server knows no action by name, so an id it has never seen is kept as sent. The screen ignores an id it does not have, and shows an action that is not in the list at the end, on, unless its manifest starts it off. Because `PUT` replaces the whole list, the screen must send back the entries it does not draw, in their places, such as those of a module that is switched off. The list is empty until a parent sets it. It only orders and hides: who may add each thing stays each module's own rule on its own endpoint. A change publishes `plus.changed` on the `plus` topic.
