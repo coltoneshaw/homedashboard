@@ -41,7 +41,7 @@ import {
   MealCard,
   MealWeek,
   MonthGrid,
-  SpendCalendar,
+  DaySquares,
   Notice,
   NumbersHiddenContext,
   PaceBar,
@@ -680,15 +680,16 @@ export function DesignPage() {
             <MonthGrid month="2026-12-14" today="2026-12-14" lines={sampleMonthEvents} />
           </Specimen>
           <Specimen
-            name="SpendCalendar"
-            use="A month as squares, Monday first, darker for a bigger day. Past days are shaded, days to come are dashed, today is ringed. The caller says what the picture means."
+            name="DaySquares"
+            use="Days as squares, Monday first, darker for a bigger day. Past days are shaded, days to come are thin marks, today is ringed. A month or a week; the legend is optional. The caller says what the picture means."
           >
-            <SpendCalendar
+            <DaySquares
               month={'2026-12-01'}
               passedDays={14}
               today={14}
               levels={[0, 1, 0, 2, 4, 1, 0, 0, 3, 1, 2, 0, 1, 2]}
               label="Activity on each day of December"
+              legend={{ less: 'Less', more: 'More' }}
             />
           </Specimen>
         </Tile>

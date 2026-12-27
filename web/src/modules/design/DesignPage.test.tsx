@@ -16,7 +16,7 @@ describe('DesignPage', () => {
       'RowList',
       'ViewSwitcher and PeriodNav',
       'CategoryBars',
-      'SpendCalendar',
+      'DaySquares',
       'PaceBar',
       'Ladder',
       'Dock',
