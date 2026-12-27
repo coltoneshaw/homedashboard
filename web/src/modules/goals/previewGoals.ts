@@ -130,6 +130,7 @@ export const previewList: GoalList = {
     goalsOpen: 4,
     goalsDone: 0,
     paused: 0,
+    byGoal: { paused: 0, done: 0, over: 0, behind: 0, push: 0, onTrack: 4, none: 0 },
   },
 };
 

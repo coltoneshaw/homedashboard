@@ -4391,6 +4391,56 @@
         ],
         "type": "object"
       },
+      "GoalByGoal": {
+        "additionalProperties": false,
+        "properties": {
+          "behind": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "done": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "none": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "onTrack": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "over": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "paused": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "push": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paused",
+          "done",
+          "over",
+          "behind",
+          "push",
+          "onTrack",
+          "none"
+        ],
+        "type": "object"
+      },
       "GoalCan": {
         "additionalProperties": false,
         "properties": {
@@ -5754,6 +5804,9 @@
       "GoalRollup": {
         "additionalProperties": false,
         "properties": {
+          "byGoal": {
+            "$ref": "#/components/schemas/GoalByGoal"
+          },
           "counts": {
             "$ref": "#/components/schemas/GoalHealthCounts"
           },
@@ -5813,7 +5866,8 @@
           "parts",
           "paused",
           "goalsOpen",
-          "goalsDone"
+          "goalsDone",
+          "byGoal"
         ],
         "type": "object"
       },

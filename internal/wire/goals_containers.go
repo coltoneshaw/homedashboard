@@ -10,6 +10,17 @@ type GoalHealthCounts struct {
 	None    int `json:"none" minimum:"0"`
 }
 
+// GoalByGoal is how many goals stand in each group, each goal in exactly one.
+type GoalByGoal struct {
+	Paused  int `json:"paused" minimum:"0"`
+	Done    int `json:"done" minimum:"0"`
+	Over    int `json:"over" minimum:"0"`
+	Behind  int `json:"behind" minimum:"0"`
+	Push    int `json:"push" minimum:"0"`
+	OnTrack int `json:"onTrack" minimum:"0"`
+	None    int `json:"none" minimum:"0"`
+}
+
 // GoalRollupPart is one group of a roll-up's chip: "2 to pick up".
 type GoalRollupPart struct {
 	Tone  string `json:"tone" enum:"quiet,calm,good,attention,alert" tstype:"'quiet' | 'calm' | 'good' | 'attention' | 'alert'"`
@@ -38,6 +49,10 @@ type GoalRollup struct {
 	GoalsOpen int `json:"goalsOpen" minimum:"0"`
 	// GoalsDone counts the open goals whose every number is reached.
 	GoalsDone int `json:"goalsDone" minimum:"0"`
+	// ByGoal counts each open goal once: paused first, then done, then its
+	// gravest status (over, behind, push, on track), none when it has none.
+	// The seven add up to goalsOpen.
+	ByGoal GoalByGoal `json:"byGoal"`
 }
 
 // GoalContainer is a name that holds goals and other containers, up to four
