@@ -39,18 +39,24 @@ function isGrowing(list: HTMLElement, room: number): boolean {
 }
 
 /**
-The height of the rows the board has besides the ones the tile is on (and
-the gap to them): what a tile that takes more rows must leave on the page.
+The height of the rows on the tile's own page besides the ones the tile is on
+(and the gap to them): what a tile that takes more rows must leave on that
+page. Other pages, rows cut from the room and the paging marks are not counted.
 */
-function restOfBoard(tile: Element | null): number {
+function restOfBoard(tile: Element | null, inside: number | null): number {
   const grid = tile?.parentElement;
   if (!tile || !grid) return 0;
-  const from = grid.getBoundingClientRect().top;
-  const bottom = Math.max(
-    ...[...grid.children].map((child) => child.getBoundingClientRect().bottom),
-    from,
-  );
-  const rest = bottom - from - tile.getBoundingClientRect().height;
+  const tileBox = tile.getBoundingClientRect();
+  const near = [...grid.children].filter((child) => {
+    if (child === tile || child.matches('[data-off]')) return false;
+    const box = child.getBoundingClientRect();
+    const isOnPage =
+      inside === null || (box.top < tileBox.top + inside && box.bottom > tileBox.top - inside);
+    return box.height > 0 && isOnPage;
+  });
+  const tops = [tileBox.top, ...near.map((child) => child.getBoundingClientRect().top)];
+  const bottoms = [tileBox.bottom, ...near.map((child) => child.getBoundingClientRect().bottom)];
+  const rest = Math.max(...bottoms) - Math.min(...tops) - tileBox.height;
   return rest > 1 ? rest + pixels(getComputedStyle(grid).rowGap) : 0;
 }
 
@@ -129,6 +135,10 @@ export function useFloor(
         const tile = list.closest('[data-tile]');
         const room = list.getBoundingClientRect().height;
         const style = page ? getComputedStyle(page) : null;
+        const inside =
+          page && tile && style
+            ? page.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom)
+            : null;
         look = {
           holder,
           room,
@@ -137,11 +147,8 @@ export function useFloor(
           top: box.getBoundingClientRect().top,
           rowGap: pixels(getComputedStyle(list).rowGap),
           tile: tile ? tile.getBoundingClientRect().height : 0,
-          inside:
-            page && tile && style
-              ? page.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom)
-              : null,
-          rest: restOfBoard(tile),
+          inside,
+          rest: restOfBoard(tile, inside),
           probe: document.createElement('div'),
           finger: 0,
           isGrowthSeen: false,
@@ -185,9 +192,9 @@ export function useFloor(
           return { signature, rows, line };
         };
         // A growing tile on a fitted board (data-grows) takes more rows for
-        // what it isHeld: the floor is what it asks for, so it is kept, where
-        // the tile can grow to hold it and the rest of the board still fits
-        // under it (no tile is taller than a page, and none pushes a tile past the fold).
+        // what it asks for: the floor is kept where the tile can grow to hold
+        // it and the rest of its page still fits (no tile is taller than a
+        // page, and none pushes another tile off the page).
         const isFitted = list.closest('[data-grows]') !== null;
         const isHeld = (floor: { rows: number; line: number }, more: number) =>
           inside === null || tile - room + (floor.rows + floor.line) + more <= inside + 1;
@@ -195,9 +202,9 @@ export function useFloor(
         const fixed = floorOf(least.fixed);
         const isRoomy = (floor: { rows: number; line: number }) =>
           canGrow || floor.rows + floor.line <= room + 1;
-        // What is asked when the board isHeld it with every other row; else
-        // one row and its line there; else one row with the tile alone on the
-        // page, the rest of the board paging after it. Never an empty tile.
+        // The first that fits: what is asked, with every other row of the
+        // page; else one row and its line there; else one row with the tile
+        // alone on the page. Never an empty tile.
         const chosen = [
           ...(isFitted
             ? [
