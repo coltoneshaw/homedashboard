@@ -90,4 +90,23 @@ describe('ChoiceDialog', () => {
     expect(onPick).toHaveBeenCalledWith('c33');
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('with 60 choices, the keys pick: type, arrow down, Enter', async () => {
+    const { dialog, onPick, onClose } = draw(60);
+    await userEvent.type(field(dialog) ?? dialog, 'pot 3');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(onPick).toHaveBeenCalledWith(expect.stringMatching(/^c3/));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('with 60 choices, Escape closes the list before the dialog', async () => {
+    const { dialog, onClose } = draw(60);
+    await userEvent.click(field(dialog) ?? dialog);
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalled();
+  });
 });
