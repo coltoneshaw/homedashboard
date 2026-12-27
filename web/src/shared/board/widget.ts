@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import type { Route } from '@/lib/api';
 import type { Routes } from '@/lib/routes';
-import type { Schedule, ShowWhen } from '@/lib/wire';
+import type { Schedule, ShowWhen, ShownState } from '@/lib/wire';
 import type { DayStripTone, TileSize } from '@/shared/ds';
 import type { Now } from './useNow';
 
@@ -59,6 +59,10 @@ export interface Placement {
   The number the tile shows only when. The server works out whether it is on.
   */
   showWhen?: ShowWhen;
+  /**
+  The server's answer to `showWhen` for now. Only `hidden` hides the tile.
+  */
+  shown?: ShownState;
 }
 
 /**

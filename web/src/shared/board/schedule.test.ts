@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Schedule } from '@/lib/wire';
-import { hoursOn, isOn, scheduleWords, shownAt } from './schedule';
+import type { Schedule, ShowWhen, ShownState } from '@/lib/wire';
+import { hiddenNow, hoursOn, isOn, scheduleWords, shownAt } from './schedule';
 import type { Placement } from './widget';
 
 /*
@@ -30,7 +30,7 @@ function plain(id: string, schedule?: Schedule): Placement {
 }
 
 function shownIds(items: readonly Placement[], day: string, minutes: number) {
-  return shownAt(items, day, minutes).map((placement) => placement.id);
+  return shownAt(items, { today: day, minutes }).map((placement) => placement.id);
 }
 
 function words(...masks: number[]) {
@@ -139,6 +139,42 @@ describe('shownAt', () => {
   });
 
   it('keeps every tile while arranging', () => {
-    expect(shownAt(items, MONDAY, at(12), true)).toBe(items);
+    expect(shownAt(items, { today: MONDAY, minutes: at(12) }, true)).toBe(items);
+  });
+});
+
+describe("shownAt with the server's answer", () => {
+  const ask: ShowWhen = { ask: { key: 'fitness.workouts' }, test: 'any', whileOff: 'closeUp' };
+  function when(id: string, state: ShownState['state'], schedule?: Schedule): Placement {
+    return { ...plain(id, schedule), showWhen: ask, shown: { state } };
+  }
+  const swap: Schedule = { hours: ALL_DAY, whileOff: 'replace', replaceWith: 'b' };
+
+  it.each([
+    { name: 'a clear no closes up', board: [when('a', 'hidden'), plain('c')], ids: ['c'] },
+    { name: 'a yes shows', board: [when('a', 'shown'), plain('c')], ids: ['a', 'c'] },
+    { name: 'unknown keeps the tile', board: [when('a', 'unknown'), plain('c')], ids: ['a', 'c'] },
+    { name: 'no answer yet keeps the tile', board: [{ ...plain('a'), showWhen: ask }], ids: ['a'] },
+    {
+      name: 'a clear no swaps in the stand-in',
+      board: [when('a', 'hidden', swap), plain('b')],
+      ids: ['b'],
+    },
+    {
+      name: 'a stand-in the server hides does not stand in',
+      board: [when('a', 'hidden', swap), when('b', 'hidden')],
+      ids: [],
+    },
+  ])('$name', ({ board, ids }) => {
+    const hidden = new Set(hiddenNow(board));
+    const shown = shownAt(board, { today: MONDAY, minutes: at(12), hidden });
+    expect(shown.map((placement) => placement.id)).toEqual(ids);
+  });
+
+  it('keeps a hidden tile while arranging', () => {
+    const board = [when('a', 'hidden')];
+    expect(shownAt(board, { today: MONDAY, minutes: at(12), hidden: new Set(['a']) }, true)).toBe(
+      board,
+    );
   });
 });

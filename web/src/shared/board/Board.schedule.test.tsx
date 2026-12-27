@@ -2,7 +2,8 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import type { ShownState } from '@/lib/wire';
+import { board, session } from '@/test/wireFixtures';
 import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
 import { defineModule } from './module';
@@ -104,5 +105,49 @@ describe('Board with times', () => {
     expect(bodies()).toEqual(['Day body', 'Leave body', 'Plan body', 'Jobs body']);
     expect(screen.queryByRole('img', { name: 'Now' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+/**
+Noon on the Monday, with the board as the server keeps it: Jobs shows only when a number says so.
+*/
+function saved(state: ShownState['state']) {
+  const utc = new Date(Date.UTC(2026, 11, 14, 18)).toISOString();
+  stubApi({
+    'GET /session': () => session({ serverTime: utc, timezone: 'America/Chicago' }),
+    'GET /boards/{key}': () =>
+      board({
+        key: 'timed',
+        isArranged: true,
+        items: [
+          { id: 't.day', widget: 't.day', size: '1x1' },
+          {
+            id: 't.jobs',
+            widget: 't.jobs',
+            size: '1x1',
+            showWhen: { ask: { key: 'chores.jobs_done' }, test: 'any', whileOff: 'closeUp' },
+            shown: { state },
+          },
+        ],
+      }),
+  });
+}
+
+describe("Board with the server's answer", () => {
+  it.each([
+    { state: 'hidden', want: ['Day body'] },
+    { state: 'shown', want: ['Day body', 'Jobs body'] },
+    { state: 'unknown', want: ['Day body', 'Jobs body'] },
+  ] as const)('a $state answer shows $want', async ({ state, want }) => {
+    saved(state);
+    renderUi(<Wall />);
+    await screen.findByText('Day body');
+    expect(bodies()).toEqual(want);
+  });
+
+  it('keeps a hidden tile while arranging', async () => {
+    saved('hidden');
+    renderUi(<Wall isArranging />);
+    expect(await screen.findByText('Jobs body')).toBeInTheDocument();
   });
 });

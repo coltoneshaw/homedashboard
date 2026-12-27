@@ -30,7 +30,7 @@ import { useNotices } from './useNotices';
 import type { BoardSubject, Frame, TileBox } from './frame';
 import { fitOffers } from './fitOffers';
 import { useRegistry } from './registry';
-import { isOn, scheduleWords, shownAt } from './schedule';
+import { hiddenNow, isOn, scheduleWords, shownAt } from './schedule';
 import { PlacedTile } from './PlacedTile';
 import { ScheduleDialog } from './ScheduleDialog';
 import { TileNames } from './TileNames';
@@ -295,9 +295,14 @@ export function Board({
   const now = useNow();
   // What is on right now. Arranging keeps every tile, so an off one cannot get lost.
   // While someone touches the screen the board stays at the moment they started,
-  // so a tile coming or going never moves another under a finger.
-  const at = useHeldWhileTouched(now, `${now.today} ${now.minutes}`);
-  const shown = shownAt(items, at.today, at.minutes, isArranging);
+  // so a tile coming or going never moves another under a finger. The same holds
+  // for a tile the server hides or shows again.
+  const offNow = hiddenNow(items);
+  const at = useHeldWhileTouched(
+    { today: now.today, minutes: now.minutes, hidden: new Set(offNow) },
+    `${now.today} ${now.minutes} ${offNow.join(' ')}`,
+  );
+  const shown = shownAt(items, at, isArranging);
   const [editing, setEditing] = useState<{
     id: string;
     box?: TileBox;

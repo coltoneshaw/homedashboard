@@ -64,7 +64,7 @@ A saved board as placements. A tile whose shape this build does not know is left
 */
 export function placementsOf(items: readonly BoardItem[]): readonly Placement[] {
   const placements: Placement[] = [];
-  for (const { id, widget, size, settings, schedule, showWhen } of items) {
+  for (const { id, widget, size, settings, schedule, showWhen, shown } of items) {
     if (isShape(size))
       placements.push({
         id,
@@ -73,6 +73,7 @@ export function placementsOf(items: readonly BoardItem[]): readonly Placement[] 
         ...(settings !== undefined && { settings }),
         ...(schedule && { schedule }),
         ...(showWhen && { showWhen }),
+        ...(shown && { shown }),
       });
   }
   return placements;
@@ -403,7 +404,8 @@ export function useBoardLayout(
       write(
         items.map((placement) => {
           if (placement.id !== id) return placement;
-          const { schedule: _gone, showWhen: _off, ...rest } = placement;
+          // A new number has no answer yet: the tile shows until the server says.
+          const { schedule: _gone, showWhen: _off, shown: _stale, ...rest } = placement;
           return { ...rest, ...(next && { schedule: next }), ...(showWhen && { showWhen }) };
         }),
       );
