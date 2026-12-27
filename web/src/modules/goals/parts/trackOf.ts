@@ -10,7 +10,7 @@ export function trackOf(goal: Pick<Goal, 'tracks'>, personId?: number): GoalTrac
 }
 
 /**
-The number a tile shows, or for a goal the server counts nothing for (a countdown to a date) a bare one that only says how long is left, so the goal still gets a tile. A goal everyone has left, which sends no tracks when each person was tracked apart, says the day it ended, quietly, as its tracks would.
+The number a tile shows, or for a goal the server counts nothing for (a countdown to a date) a bare one that only says how long is left, so the goal still gets a tile. A goal everyone has left, which sends no tracks when each person was tracked apart, says the day it ended, quietly, as its tracks would, and no days to go.
 */
 export function trackOrBare(goal: Goal, personId: number | undefined): GoalTrack {
   const own = trackOf(goal, personId);
@@ -21,7 +21,8 @@ export function trackOrBare(goal: Goal, personId: number | undefined): GoalTrack
     health: 'none',
     healthLabel: goal.endedOn === undefined ? '' : `Ended ${shortDay(goal.endedOn)}`,
     tone: goal.endedOn === undefined ? 'calm' : 'quiet',
-    standing: days === undefined ? '' : `${countOf(days, 'day')} to go`,
+    standing:
+      days === undefined || goal.endedOn !== undefined ? '' : `${countOf(days, 'day')} to go`,
     standingInWords: '',
     hasReachedTarget: false,
     cells: [],

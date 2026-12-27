@@ -87,18 +87,39 @@ describe('GoalTile', () => {
 
   // A goal with no owner is the household's; one whose owners have all left is no one's now.
   it.each([
-    { name: 'a household goal', endedOn: undefined, isFamily: true },
-    { name: 'a goal everyone has left', endedOn: '2026-03-10', isFamily: false },
+    { name: 'a household goal', audience: 'household' as const, isFamily: true },
+    { name: 'a goal everyone has left', audience: 'people' as const, isFamily: false },
   ])(
     "says Family beside the chip of $name only when it is the household's",
-    async ({ endedOn, isFamily }) => {
-      const detail = goalDetail({ ownerIds: [], ...(endedOn !== undefined && { endedOn }) });
+    async ({ audience, isFamily }) => {
+      const detail = goalDetail({
+        ownerIds: [],
+        audience,
+        ...(audience === 'people' && { endedOn: '2026-03-10' }),
+      });
       stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
       renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
       expect(await screen.findByText(detail.title)).toBeVisible();
       expect(screen.queryByText('Family') !== null).toBe(isFamily);
     },
   );
+
+  // A bare track says the days left to a due day, but not once the goal has ended.
+  it.each([
+    { name: 'a countdown', endedOn: undefined, isToGo: true },
+    { name: 'a goal everyone has left', endedOn: '2026-03-10', isToGo: false },
+  ])('says the days to go of $name only while it runs', async ({ endedOn, isToGo }) => {
+    const detail = goalDetail({
+      dueOn: '2027-01-08',
+      daysLeft: 12,
+      tracks: [],
+      ...(endedOn !== undefined && { endedOn }),
+    });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+    expect(await screen.findByText(detail.title)).toBeVisible();
+    expect(screen.queryByText('12 days to go') !== null).toBe(isToGo);
+  });
 
   // The server sends no cells for a goal nobody can tick: no strip, no empty row.
   it.each([
