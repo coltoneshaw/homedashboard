@@ -53,7 +53,7 @@ func withFakeOutputs(ts *testServer) {
 	closed := home.GoalChoice{Value: "2", Label: "Closed", Thing: "zz.closed"}
 	inside := home.GoalChoice{Value: "3", Label: "Inside", Thing: "zz.inside"}
 	unknown := home.GoalChoice{Value: "4", Label: "Not a thing", Thing: "zz.nope"}
-	plain := home.GoalChoice{Value: "5", Label: "Plain"}
+	plain := home.GoalChoice{Value: "5", Label: "Plain", Tag: "pot"}
 	level := fakeOutput("level", open)
 	level.Shape, level.Counting = home.GoalShapeLevel, ""
 	money := fakeOutput("money", open)
@@ -108,6 +108,9 @@ func TestListOutputs(t *testing.T) {
 			got := make([]string, 0, len(choices))
 			for _, c := range choices {
 				got = append(got, c.Value)
+				if c.Value == "5" && c.Tag != "pot" {
+					t.Errorf("the choice's tag is %q, want pot", c.Tag)
+				}
 			}
 			if !slices.Equal(got, tc.choices) {
 				t.Errorf("choices %v, want %v", got, tc.choices)

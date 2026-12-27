@@ -199,6 +199,10 @@ type GoalChoice struct {
 	// Thing is the id of the home.Thing this choice is, when it is one:
 	// "money.account.<ref>". One id for one thing, everywhere.
 	Thing string
+	// Tag is the module's own word for what sort of choice it is, for a
+	// picker to filter by when one field holds several sorts: "pot" or
+	// "limit". Empty for none.
+	Tag string
 }
 
 // GoalPicked is what was picked for one goal, by field key. Every value is

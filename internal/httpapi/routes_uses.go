@@ -116,9 +116,13 @@ func (s *Server) countTiles(ctx context.Context, uses func(widget string, f foll
 	if err != nil {
 		return 0, fmt.Errorf("httpapi: uses: %w", err)
 	}
+	var outputs []home.Output
+	if d := s.mods.Deps(); d.Src != nil {
+		outputs = d.Src.Outputs
+	}
 	n := 0
 	for i := range tiles {
-		ok, err := uses(tiles[i].Widget, followOf(tiles[i].Settings))
+		ok, err := uses(tiles[i].Widget, followOf(tiles[i].Settings, outputs))
 		if err != nil {
 			return 0, err
 		}
@@ -136,8 +140,10 @@ type follow struct {
 	metric string
 }
 
-// followOf reads a tile's follow. Anything it cannot read follows nothing.
-func followOf(settings []byte) follow {
+// followOf reads a tile's follow. An old link an output reads
+// (home.ResolveOldLink) is the ask it stands for, so it counts as the same
+// tile sent the new way. Anything it cannot read follows nothing.
+func followOf(settings []byte, outputs []home.Output) follow {
 	var raw struct {
 		Follow json.RawMessage `json:"follow"`
 	}
@@ -146,6 +152,9 @@ func followOf(settings []byte) follow {
 	}
 	var metric string
 	if json.Unmarshal(raw.Follow, &metric) == nil {
+		if o, picked, ok := home.ResolveOldLink(outputs, metric); ok {
+			return follow{ask: &wire.OutputAsk{Key: o.Key, Picked: map[string][]string(picked)}}
+		}
 		return follow{metric: metric}
 	}
 	var ask wire.OutputAsk

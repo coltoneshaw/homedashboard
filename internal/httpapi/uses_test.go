@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -85,5 +86,54 @@ func TestUses(t *testing.T) {
 				t.Errorf("Goals was asked %+v, want %+v", *asked, tc.ask)
 			}
 		})
+	}
+}
+
+// TestUsesCountsAnOldLinkAsItsAsk counts a tile that still follows an old
+// link the same as one that sends its ask the new way.
+func TestUsesCountsAnOldLinkAsItsAsk(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	src := ts.Server.home.Src
+	src.Visibles = append(src.Visibles, home.ModuleThings{Module: "money", Source: fakeThings{
+		{ID: "money.pot", Name: "Pot", Open: true}, {ID: "money.safe", Name: "Safe", Open: true},
+	}})
+	share := fakeOutput("count")
+	share.Key, share.Module = "money.fake_share", "money"
+	share.Reveals = func(_ context.Context, picked home.GoalPicked, _ int64) ([][]string, error) {
+		return [][]string{{"money." + picked["which"][0]}}, nil
+	}
+	share.OldLink = func(link string) (home.GoalPicked, bool) {
+		if link != "money.old-pot" {
+			return nil, false
+		}
+		return home.GoalPicked{"which": {"pot"}}, true
+	}
+	src.Outputs = append(src.Outputs, share)
+	ts.Server.home.Src.GoalUser = fakeGoalUser{&home.GoalUseQuery{}}
+	tile := func(id, follow string) store.BoardItem {
+		return store.BoardItem{ID: id, Widget: "basics.note", Cols: 2, Rows: 1, Settings: []byte(`{"follow":` + follow + `}`)}
+	}
+	count := func(path string) int {
+		return apitest.Decode[wire.Uses](t, apitest.Do(t, ts.AsParent(t), http.MethodGet, "/api/v1"+path, nil)).Tiles
+	}
+	newAsk := `{"key":"money.fake_share","picked":{"which":["pot"]}}`
+	inModule := count("/modules/money/uses")
+	for _, tc := range []struct {
+		name  string
+		tiles []store.BoardItem
+		pot   int
+		safe  int
+		added int
+	}{
+		{"the new ask", []store.BoardItem{tile("a", newAsk)}, 1, 0, 1},
+		{"the old link", []store.BoardItem{tile("a", `"money.old-pot"`)}, 1, 0, 1},
+		{"a link no output takes is the module's by its name", []store.BoardItem{tile("a", `"money.older-pot"`)}, 0, 0, 1},
+		{"both", []store.BoardItem{tile("a", `"money.old-pot"`), tile("b", newAsk)}, 2, 0, 2},
+	} {
+		plant(t, ts, "uses-old", tc.tiles...)
+		if got := []int{count("/visibility/money.pot/uses"), count("/visibility/money.safe/uses"), count("/modules/money/uses") - inModule}; !slices.Equal(got, []int{tc.pot, tc.safe, tc.added}) {
+			t.Errorf("%s: counted %v, want %v", tc.name, got, []int{tc.pot, tc.safe, tc.added})
+		}
 	}
 }

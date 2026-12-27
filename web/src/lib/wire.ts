@@ -2738,6 +2738,12 @@ export interface GoalChoice {
    * Thing is the id of the thing the choice is, when it is one.
    */
   thing?: string;
+  /**
+   * Tag is the module's own word for what sort of choice it is, for a
+   * picker to filter by: pot or limit for a budget category. Left out for
+   * none.
+   */
+  tag?: string;
 }
 /**
  * GoalChoiceList is the answer of GET /goal-types/{key}/fields/{field}/choices.
@@ -5067,11 +5073,14 @@ export interface OutputField {
 /**
  * OutputAsk is one tile's ask in GET /outputs/read, sent as JSON in one
  * `ask` query value: which output, what was picked, for whom and over which
- * window.
+ * window. A tile link saved before outputs, a plain string such as
+ * "money.category.<id>" or "money.flow", is sent as the key with nothing
+ * picked: the output's module reads it, for good.
  */
 export interface OutputAsk {
   /**
-   * Key is the output's key, as GET /outputs sends it.
+   * Key is the output's key, as GET /outputs sends it, or an old tile
+   * link.
    */
   key: string;
   /**
@@ -5163,6 +5172,22 @@ export interface OutputAnswer {
    * partial; the days of a sum add up to ValueMilli.
    */
   days?: OutputDay[];
+  /**
+   * Months is a value for each month the output keeps, oldest first, this
+   * month last, for a chart. Sent only by an output that has months, when
+   * the standing is ok, stale or partial.
+   */
+  months?: OutputMonth[];
+}
+/**
+ * OutputMonth is one month of OutputAnswer.Months.
+ */
+export interface OutputMonth {
+  /**
+   * Month is the month's first day, as YYYY-MM-DD.
+   */
+  month: string;
+  valueMilli: number /* int64 */;
 }
 /**
  * OutputDay is one day of a window asked by day. A total that adds amounts

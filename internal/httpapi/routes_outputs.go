@@ -190,7 +190,7 @@ func (s *Server) outputFields(ctx context.Context, d home.Deps, sight kit.Sight,
 					continue
 				}
 			}
-			field.Choices = append(field.Choices, wire.GoalChoice{Value: c.Value, Label: c.Label, Group: c.Group, Thing: c.Thing})
+			field.Choices = append(field.Choices, wire.GoalChoice{Value: c.Value, Label: c.Label, Group: c.Group, Thing: c.Thing, Tag: c.Tag})
 		}
 		fields = append(fields, field)
 	}
@@ -270,7 +270,10 @@ type readOutputsOutput struct {
 // outputRead is one ask on its way through the read: the output, the
 // question for its Now and the window, or the answer already given.
 type outputRead struct {
-	o      *home.Output
+	o *home.Output
+	// key is the key as asked, an old tile link included, and the key the
+	// answer carries back.
+	key    string
 	ask    home.NowAsk
 	window string
 	byDay  bool
@@ -342,12 +345,11 @@ func (s *Server) prepareOutputReads(ctx context.Context, asks []wire.OutputAsk) 
 	for i, ask := range asks {
 		r := &reads[i]
 		r.answer = wire.OutputAnswer{Key: ask.Key}
-		at := slices.IndexFunc(outputs, func(o home.Output) bool { return o.Key == ask.Key })
-		if at < 0 {
+		o, ok := askedOutput(outputs, &ask)
+		if !ok {
 			r.unavailable(sight, "gone")
 			continue
 		}
-		o := &outputs[at]
 		on, err := outputModuleOn(ctx, d, o.Module)
 		if err != nil {
 			return nil, err
@@ -368,7 +370,7 @@ func (s *Server) prepareOutputReads(ctx context.Context, asks []wire.OutputAsk) 
 			}
 		}
 		picked := home.GoalPicked(ask.Picked)
-		ok, err := kit.MayRead(ctx, d, sight, o, picked, ask.PersonID)
+		ok, err = kit.MayRead(ctx, d, sight, o, picked, ask.PersonID)
 		if err != nil {
 			return nil, err
 		}
@@ -383,10 +385,29 @@ func (s *Server) prepareOutputReads(ctx context.Context, asks []wire.OutputAsk) 
 		if err := askShapeFault(i, o, &ask); err != nil {
 			return nil, err
 		}
-		r.o, r.window, r.byDay = o, ask.Window, ask.ByDay
+		r.o, r.key, r.window, r.byDay = o, ask.Key, ask.Window, ask.ByDay
 		r.ask = home.NowAsk{Picked: picked, Person: ask.PersonID}
 	}
 	return reads, nil
+}
+
+// askedOutput is the output an ask names: by its key, or for a tile link
+// saved before outputs ("money.category.<ref>") the output its module reads
+// it as, with what it picks put in the ask. An old link carries no pick of
+// its own, so one sent with a pick is not one.
+func askedOutput(outputs []home.Output, ask *wire.OutputAsk) (*home.Output, bool) {
+	if at := slices.IndexFunc(outputs, func(o home.Output) bool { return o.Key == ask.Key }); at >= 0 {
+		return &outputs[at], true
+	}
+	if len(ask.Picked) > 0 {
+		return nil, false
+	}
+	o, picked, ok := home.ResolveOldLink(outputs, ask.Key)
+	if !ok {
+		return nil, false
+	}
+	ask.Picked = map[string][]string(picked)
+	return o, true
 }
 
 // askShapeFault is a 422 when an ask does not fit its output: a total
@@ -456,9 +477,9 @@ func (s *Server) runOutputReads(ctx context.Context, reads []outputRead) {
 			continue
 		}
 		wg.Go(func() {
-			answer, days, err := readOne(ctx, d, r)
+			got, err := readOne(ctx, d, r)
 			if err == nil {
-				err = nowShapeFault(&answer)
+				err = nowShapeFault(&got.answer)
 			}
 			if err != nil {
 				kit.Log(ctx, s.log).Warn("httpapi: an output did not answer", "output", r.o.Key, "err", err)
@@ -466,53 +487,62 @@ func (s *Server) runOutputReads(ctx context.Context, reads []outputRead) {
 				r.answer.Detail = outputFailed
 				return
 			}
-			r.answer = toWireAnswer(r.o, &answer, days)
+			r.answer = toWireAnswer(r.o, &got)
+			r.answer.Key = r.key
 		})
 	}
 	wg.Wait()
 }
 
+// readResult is what readOne read: the answer, its days when read by day
+// and its months when the output keeps months and has a number.
+type readResult struct {
+	answer home.NowAnswer
+	days   []home.DayValue
+	months []home.MonthValue
+	err    error
+}
+
 // readOne reads one output within outputReadLimit: its Now, or with none
-// its Read added up over the window, and by day when that was asked. It
-// returns when the time is up even if the module does not stop.
-func readOne(ctx context.Context, d home.Deps, r *outputRead) (home.NowAnswer, []home.DayValue, error) {
+// its Read added up over the window, by day when that was asked, and its
+// Months when it has them and a number. It returns when the time is up even
+// if the module does not stop.
+func readOne(ctx context.Context, d home.Deps, r *outputRead) (readResult, error) {
 	o, ask := r.o, r.ask
-	type result struct {
-		answer home.NowAnswer
-		days   []home.DayValue
-		err    error
-	}
-	read := func(ctx context.Context, ask home.NowAsk) result {
-		if o.Now != nil {
-			answer, err := o.Now(ctx, ask)
-			return result{answer: answer, err: err}
+	read := func(ctx context.Context, ask home.NowAsk) readResult {
+		var res readResult
+		switch {
+		case o.Now != nil:
+			res.answer, res.err = o.Now(ctx, ask)
+		case r.byDay:
+			res.answer, res.days, res.err = home.NowOverByDay(ctx, d, o, ask, r.window)
+		default:
+			res.answer, res.err = home.NowOver(ctx, d, o, ask, r.window)
 		}
-		if r.byDay {
-			answer, days, err := home.NowOverByDay(ctx, d, o, ask, r.window)
-			return result{answer: answer, days: days, err: err}
+		if res.err == nil && o.Months != nil && res.answer.Standing != home.NowEmpty {
+			res.months, res.err = o.Months(ctx, ask)
 		}
-		answer, err := home.NowOver(ctx, d, o, ask, r.window)
-		return result{answer: answer, err: err}
+		return res
 	}
 	ctx, cancel := context.WithTimeout(ctx, outputReadLimit)
 	defer cancel()
-	got := make(chan result, 1)
+	got := make(chan readResult, 1)
 	go func() {
 		defer func() {
 			if p := recover(); p != nil {
-				got <- result{err: fmt.Errorf("httpapi: %s now panicked: %v", o.Key, p)}
+				got <- readResult{err: fmt.Errorf("httpapi: %s now panicked: %v", o.Key, p)}
 			}
 		}()
 		got <- read(ctx, ask)
 	}()
 	select {
-	case r := <-got:
-		if r.err != nil {
-			return home.NowAnswer{}, nil, fmt.Errorf("httpapi: %s now: %w", o.Key, r.err)
+	case res := <-got:
+		if res.err != nil {
+			return readResult{}, fmt.Errorf("httpapi: %s now: %w", o.Key, res.err)
 		}
-		return r.answer, r.days, nil
+		return res, nil
 	case <-ctx.Done():
-		return home.NowAnswer{}, nil, fmt.Errorf("httpapi: %s now: %w", o.Key, ctx.Err())
+		return readResult{}, fmt.Errorf("httpapi: %s now: %w", o.Key, ctx.Err())
 	}
 }
 
@@ -530,11 +560,15 @@ func nowShapeFault(a *home.NowAnswer) error {
 	return nil
 }
 
-// toWireAnswer is a module's answer as the board reads it, with its days
-// when it was read by day and has a number.
-func toWireAnswer(o *home.Output, a *home.NowAnswer, days []home.DayValue) wire.OutputAnswer {
+// toWireAnswer is a module's answer as the board reads it, with its words
+// and status, and its days and months when it has them and a number.
+func toWireAnswer(o *home.Output, got *readResult) wire.OutputAnswer {
+	a, days := &got.answer, got.days
 	unit := wire.GoalUnit{Kind: o.Unit.Kind, Label: o.Unit.Label, Decimals: o.Unit.Decimals, StepMilli: o.Unit.Step.Reveal()}
-	out := wire.OutputAnswer{Key: o.Key, Standing: a.Standing, Name: a.Name, Unit: &unit}
+	out := wire.OutputAnswer{Key: o.Key, Standing: a.Standing, Name: a.Name, Unit: &unit, Words: a.Words}
+	if a.Status != nil {
+		out.Status = &wire.OutputStatus{Tone: a.Status.Tone, Words: a.Status.Words}
+	}
 	// Empty has no number, never a zero that looks real.
 	if a.Standing != home.NowEmpty {
 		value := a.Value.Reveal()
@@ -543,6 +577,12 @@ func toWireAnswer(o *home.Output, a *home.NowAnswer, days []home.DayValue) wire.
 			out.Days = make([]wire.OutputDay, 0, len(days))
 			for _, day := range days {
 				out.Days = append(out.Days, wire.OutputDay{On: day.On.String(), ValueMilli: day.Value.Reveal()})
+			}
+		}
+		if got.months != nil {
+			out.Months = make([]wire.OutputMonth, 0, len(got.months))
+			for _, m := range got.months {
+				out.Months = append(out.Months, wire.OutputMonth{Month: m.Month.String(), ValueMilli: m.Value.Reveal()})
 			}
 		}
 	}
