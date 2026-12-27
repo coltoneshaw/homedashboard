@@ -188,8 +188,25 @@ func withReadOutputs(ts *testServer) {
 	money.Key, money.ParentsOnly, money.Goal = "zz.money", true, home.OutputGoalLocked
 	level := fakeOutput("level")
 	level.Shape = home.GoalShapeLevel
+	// added is a total with no Now: the read adds up its Read over the
+	// window, by what was picked.
+	added := fakeOutput("added")
+	added.Read = func(_ context.Context, ask home.GoalAsk) (home.GoalAnswer, error) {
+		on := func(day dates.Date, whole int64) home.GoalReading {
+			return home.GoalReading{Ref: "day:" + day.String(), On: day, Value: quantity.Whole(whole)}
+		}
+		switch ask.Picked["which"][0] {
+		case "ok":
+			return home.GoalAnswer{Readings: []home.GoalReading{on(ask.From, 2), on(ask.To, 3)}}, nil
+		case "partial":
+			return home.GoalAnswer{Readings: []home.GoalReading{on(ask.From, 1)}, State: home.GoalSourceState{State: home.GoalSourcePartial}}, nil
+		case "empty":
+			return home.GoalAnswer{}, nil
+		}
+		return home.GoalAnswer{}, errors.New("the module broke")
+	}
 	src.Outputs = append(src.Outputs, onModule(level, "movies"),
-		onModule(now, "movies"), onModule(fakeOutput("added"), "movies"), onModule(money, "movies"), onModule(now, "chores"))
+		onModule(now, "movies"), onModule(added, "movies"), onModule(money, "movies"), onModule(now, "chores"))
 }
 
 // readAsks is the path of GET /outputs/read for these asks.
@@ -226,13 +243,14 @@ func TestReadOutputs(t *testing.T) {
 		pick("chores.now", "ok"),
 		{Key: "movies.now", Picked: wire.GoalPicked{"which": {"ok"}}, PersonID: 999999, Window: home.WindowWeek},
 		pick("movies.money", "ok"),
-		// A total with no Now waits on the window adding (step 5d): flip
-		// this row to ok when it is built.
 		pick("movies.added", "ok"),
 		pick("movies.now", "stale-no-time"),
 		pick("movies.now", "no-standing"),
 		pick("movies.now", "boom"),
 		pick("movies.now", "panic"),
+		pick("movies.added", "partial"),
+		pick("movies.added", "empty"),
+		pick("movies.added", "boom"),
 	}
 	type want struct{ standing, reason, detail string }
 	ok := want{"ok", "", ""}
@@ -244,13 +262,19 @@ func TestReadOutputs(t *testing.T) {
 		{"unavailable", "gone", outputGone},
 		{"unavailable", "off", outputOff},
 		{"unavailable", "gone", outputGone},
-		ok, failed, failed, failed, failed, failed,
+		ok, ok, failed, failed, failed, failed,
+		{"partial", "", ""},
+		{"empty", "", ""},
+		failed,
 	}
 	// Off, gone, no such person and not theirs are one answer to a kid.
 	asOthers := []want{
 		ok, stale, hidden,
 		hidden, hidden, hidden,
-		hidden, failed, failed, failed, failed, failed,
+		hidden, ok, failed, failed, failed, failed,
+		{"partial", "", ""},
+		{"empty", "", ""},
+		failed,
 	}
 	cases := []struct {
 		name   string
@@ -273,6 +297,9 @@ func TestReadOutputs(t *testing.T) {
 					t.Errorf("ask %d (%s %v): %s %q %q, want %s %q %q",
 						i, asks[i].Key, asks[i].Picked, a.Standing, a.Reason, a.Detail, w.standing, w.reason, w.detail)
 				}
+				if w.standing == "empty" && a.ValueMilli != nil {
+					t.Errorf("ask %d is empty and has the value %d", i, *a.ValueMilli)
+				}
 				noNumber := w.standing == "failed" || w.standing == "unavailable"
 				if noNumber && (a.ValueMilli != nil || a.Unit != nil || a.OfMilli != nil || a.AsOf != nil) {
 					t.Errorf("ask %d is %s and has a number", i, a.Standing)
@@ -288,6 +315,10 @@ func TestReadOutputs(t *testing.T) {
 			}
 			if got.Answers[1].Name != "Last known" || got.Answers[1].AsOf == nil {
 				t.Errorf("a stale answer %+v", got.Answers[1])
+			}
+			// Two readings in the week, 2 and 3, added up.
+			if a := got.Answers[7]; a.Name != "added" || a.ValueMilli == nil || *a.ValueMilli != 5000 {
+				t.Errorf("a total added over its window %+v", a)
 			}
 		})
 	}
@@ -345,30 +376,5 @@ func TestReadOutputsRefusesAMalformedAsk(t *testing.T) {
 		readAsks(t, wire.OutputAsk{Key: "movies.money", PersonID: kid.ID}), nil))
 	if a := got.Answers[0]; a.Standing != "unavailable" || a.Detail != outputUnavailable {
 		t.Errorf("a malformed ask of a hidden output: %+v", a)
-	}
-}
-
-func TestWindowDays(t *testing.T) {
-	t.Parallel()
-	// A Wednesday.
-	today := dates.New(2026, time.December, 30)
-	cases := []struct {
-		window   string
-		from, to string
-	}{
-		{home.WindowToday, "2026-12-30", "2026-12-30"},
-		{home.WindowWeek, "2026-12-28", "2027-01-03"},
-		{home.WindowMonth, "2026-12-01", "2026-12-31"},
-		{home.WindowYear, "2026-01-01", "2026-12-31"},
-		{"", "2026-12-30", "2026-12-30"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.window, func(t *testing.T) {
-			t.Parallel()
-			from, to := windowDays(today, tc.window)
-			if from.String() != tc.from || to.String() != tc.to {
-				t.Errorf("%s: %s to %s, want %s to %s", tc.window, from, to, tc.from, tc.to)
-			}
-		})
 	}
 }

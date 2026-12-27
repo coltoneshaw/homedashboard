@@ -14,7 +14,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
-	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -192,11 +191,6 @@ const (
 	outputFailed      = "Could not read this. It will try again."
 )
 
-// errNotAdded is what an output without Now answers until the window adding
-// (plugins step 5d) is built: its number is the module's Read added up over
-// the window, which this read does not do yet.
-var errNotAdded = errors.New("httpapi: window adding is not built yet")
-
 // outputAsksMax is the most bytes the ask parameter may hold: 32 asks
 // with room for their picks, and no more read before it is refused.
 const outputAsksMax = 16384
@@ -213,14 +207,13 @@ type readOutputsOutput struct {
 }
 
 // outputRead is one ask on its way through the read: the output, the
-// question for its Now and the window's days, or the answer already given.
+// question for its Now and the window, or the answer already given.
 type outputRead struct {
-	o        *home.Output
-	ask      home.NowAsk
-	window   string
-	from, to dates.Date
-	answer   wire.OutputAnswer
-	done     bool
+	o      *home.Output
+	ask    home.NowAsk
+	window string
+	answer wire.OutputAnswer
+	done   bool
 }
 
 func (s *Server) readOutputs(ctx context.Context, in *readOutputsInput) (*readOutputsOutput, error) {
@@ -279,10 +272,6 @@ func (s *Server) prepareOutputReads(ctx context.Context, asks []wire.OutputAsk) 
 	if err != nil {
 		return nil, err
 	}
-	local, err := home.LocalNow(ctx, d)
-	if err != nil {
-		return nil, err
-	}
 	var outputs []home.Output
 	if d.Src != nil {
 		outputs = d.Src.Outputs
@@ -330,7 +319,6 @@ func (s *Server) prepareOutputReads(ctx context.Context, asks []wire.OutputAsk) 
 			return nil, err
 		}
 		r.o, r.window = o, ask.Window
-		r.from, r.to = windowDays(local.Today, ask.Window)
 		r.ask = home.NowAsk{Picked: picked, Person: ask.PersonID}
 	}
 	return reads, nil
@@ -385,24 +373,12 @@ func (r *outputRead) unavailable(sight kit.Sight, reason string) {
 	}
 }
 
-// windowDays is a window's first and last days around today: a week from
-// Monday, a month and a year whole. A level's window is today alone.
-func windowDays(today dates.Date, window string) (from, to dates.Date) {
-	switch window {
-	case home.WindowWeek:
-		return today.Monday(), today.Monday().AddDays(6)
-	case home.WindowMonth:
-		return today.MonthStart(), today.MonthEnd()
-	case home.WindowYear:
-		return dates.New(today.Year, time.January, 1), dates.New(today.Year, time.December, 31)
-	}
-	return today, today
-}
-
-// runOutputReads calls Now for every ask still open, side by side, each
-// within outputReadLimit. A call that fails, panics, runs out of time or
+// runOutputReads reads every ask still open, side by side, each within
+// outputReadLimit: Now, or for a total without one its Read added up over
+// the window (home.NowOver). A call that fails, panics, runs out of time or
 // answers out of shape is failed; the rest still answer.
 func (s *Server) runOutputReads(ctx context.Context, reads []outputRead) {
+	d := s.mods.Deps()
 	var wg sync.WaitGroup
 	for i := range reads {
 		r := &reads[i]
@@ -410,7 +386,7 @@ func (s *Server) runOutputReads(ctx context.Context, reads []outputRead) {
 			continue
 		}
 		wg.Go(func() {
-			answer, err := s.readOne(ctx, r)
+			answer, err := readOne(ctx, d, r)
 			if err == nil {
 				err = nowShapeFault(&answer)
 			}
@@ -426,13 +402,16 @@ func (s *Server) runOutputReads(ctx context.Context, reads []outputRead) {
 	wg.Wait()
 }
 
-// readOne calls one output's Now within outputReadLimit. It returns when
-// the time is up even if the module does not stop. An output with no Now
-// goes through the window adding instead.
-func (s *Server) readOne(ctx context.Context, r *outputRead) (home.NowAnswer, error) {
+// readOne reads one output within outputReadLimit: its Now, or with none
+// its Read added up over the window. It returns when the time is up even
+// if the module does not stop.
+func readOne(ctx context.Context, d home.Deps, r *outputRead) (home.NowAnswer, error) {
 	o, ask := r.o, r.ask
-	if o.Now == nil {
-		return addWindow(ctx, r)
+	read := o.Now
+	if read == nil {
+		read = func(ctx context.Context, ask home.NowAsk) (home.NowAnswer, error) {
+			return home.NowOver(ctx, d, o, ask, r.window)
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, outputReadLimit)
 	defer cancel()
@@ -447,7 +426,7 @@ func (s *Server) readOne(ctx context.Context, r *outputRead) (home.NowAnswer, er
 				got <- result{err: fmt.Errorf("httpapi: %s now panicked: %v", o.Key, p)}
 			}
 		}()
-		answer, err := o.Now(ctx, ask)
+		answer, err := read(ctx, ask)
 		got <- result{answer: answer, err: err}
 	}()
 	select {
@@ -461,21 +440,15 @@ func (s *Server) readOne(ctx context.Context, r *outputRead) (home.NowAnswer, er
 	}
 }
 
-// addWindow is the seam for an output without Now, a total: its number is
-// its Read added up over r.window, from r.from to r.to. That adding is
-// plugins step 5d; until it is on main this answers errNotAdded and the ask
-// is failed.
-func addWindow(_ context.Context, _ *outputRead) (home.NowAnswer, error) {
-	return home.NowAnswer{}, errNotAdded
-}
-
-// nowShapeFault says what is wrong with a module's answer: a standing
-// that is not ok or stale, or a stale number with no time.
+// nowShapeFault says what is wrong with an answer: a standing that is not
+// ok, stale, empty or partial, or a stale number with no time.
 func nowShapeFault(a *home.NowAnswer) error {
-	switch {
-	case a.Standing != home.NowOK && a.Standing != home.NowStale:
-		return fmt.Errorf("httpapi: the standing %q is not ok or stale", a.Standing)
-	case a.Standing == home.NowStale && a.AsOf.IsZero():
+	switch a.Standing {
+	case home.NowOK, home.NowStale, home.NowEmpty, home.NowPartial:
+	default:
+		return fmt.Errorf("httpapi: the standing %q is not ok, stale, empty or partial", a.Standing)
+	}
+	if a.Standing == home.NowStale && a.AsOf.IsZero() {
 		return errors.New("httpapi: a stale answer has no asOf")
 	}
 	return nil
@@ -484,8 +457,12 @@ func nowShapeFault(a *home.NowAnswer) error {
 // toWireAnswer is a module's answer as the board reads it.
 func toWireAnswer(o *home.Output, a *home.NowAnswer) wire.OutputAnswer {
 	unit := wire.GoalUnit{Kind: o.Unit.Kind, Label: o.Unit.Label, Decimals: o.Unit.Decimals, StepMilli: o.Unit.Step.Reveal()}
-	value := a.Value.Reveal()
-	out := wire.OutputAnswer{Key: o.Key, Standing: a.Standing, Name: a.Name, Unit: &unit, ValueMilli: &value}
+	out := wire.OutputAnswer{Key: o.Key, Standing: a.Standing, Name: a.Name, Unit: &unit}
+	// Empty has no number, never a zero that looks real.
+	if a.Standing != home.NowEmpty {
+		value := a.Value.Reveal()
+		out.ValueMilli = &value
+	}
 	if out.Name == "" {
 		out.Name = o.Label
 	}
