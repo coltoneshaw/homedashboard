@@ -1,6 +1,6 @@
 import { Box } from '@mantine/core';
 import { useMediaQuery, useMergedRef } from '@mantine/hooks';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import { MoreLine } from '../layout/MoreLine';
@@ -56,6 +56,12 @@ interface FitListProperties<Item> {
   so the line says all that is unseen, once.
   */
   unlisted?: number;
+  /**
+  Takes the count of what is left out instead of a "+N more" line: rows not
+  shown and `unlisted`, told each time it changes. The caller shows it where it
+  fits better, such as a day's heading.
+  */
+  onHidden?: (count: number) => void;
   /**
   What the rows are, in the plural: "rewards". "+N more" then says what it
   opens, and with no row shown the line reads "6 rewards".
@@ -159,6 +165,7 @@ function RowsOrCards<Item>({
   onMore,
   isSpread = false,
   unlisted = 0,
+  onHidden,
   levels = 1,
   noun,
   singular,
@@ -181,7 +188,9 @@ function RowsOrCards<Item>({
   );
   const lists = useMergedRef(ref, shortBox);
   const count = isShort ? 1 : (shown ?? items.length);
-  const hasLine = count < items.length || unlisted > 0;
+  const hidden = items.length - count + unlisted;
+  const hasLine = !onHidden && hidden > 0;
+  useHidden(hidden, onHidden);
   useFloor(ref, shown === null, `${keys}#${signature}`);
   return (
     <Box className={pick(classes, 'list')} mod={{ short: isShort && isTight }}>
@@ -207,7 +216,7 @@ function RowsOrCards<Item>({
       </Box>
       {hasLine ? (
         <MoreLine
-          count={items.length - count + unlisted}
+          count={hidden}
           noun={noun}
           total={items.length + unlisted}
           {...(singular ? { singular } : {})}
@@ -217,6 +226,19 @@ function RowsOrCards<Item>({
       ) : null}
     </Box>
   );
+}
+
+/**
+Tells `onHidden` how many are left out, once for each new count, so a caller
+that keeps the count in state does not start the fit again.
+*/
+function useHidden(hidden: number, onHidden: ((count: number) => void) | undefined) {
+  const told = useRef<number | null>(null);
+  useEffect(() => {
+    if (!onHidden || told.current === hidden) return;
+    told.current = hidden;
+    onHidden(hidden);
+  }, [hidden, onHidden]);
 }
 
 /**

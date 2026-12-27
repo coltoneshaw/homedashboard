@@ -2,6 +2,7 @@ import { UnstyledButton } from '@mantine/core';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { moreWords } from './moreWords';
 import classes from './MoreLine.module.css';
 
 interface MoreLineProperties {
@@ -51,7 +52,7 @@ export function MoreLine({
 }: MoreLineProperties) {
   const named = all === 1 && singular ? singular : noun;
   const said = short ? (all === 1 ? short.one : short.many) : (named ?? noun);
-  const words = noun && count >= all ? `${String(all)} ${said ?? noun}` : `+${String(count)} more`;
+  const words = noun && count >= all ? `${String(all)} ${said ?? noun}` : moreWords(count).shown;
   const line = (
     <Panel kind="lane" radius="sm" px="sm" py="calc(var(--mantine-spacing-xs) / 4)">
       <Text size="sm" tone="quiet">

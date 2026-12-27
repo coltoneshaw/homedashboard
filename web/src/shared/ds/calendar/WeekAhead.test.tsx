@@ -80,12 +80,13 @@ function expectShown(shown: readonly string[], more: string | null) {
 }
 
 describe('the week on a tile that cannot grow', () => {
-  // Wide (seven columns) each day is its own list; narrow the week is one list.
+  // Wide (seven columns) each day is its own list and its heading says what did
+  // not fit, so the lines keep the room; narrow the week is one list.
   it.each([
     { width: 0, room: 400, shown: all, more: null },
-    { width: 0, room: 112, shown: ['Soccer', 'Piano', 'Dentist'], more: '+2 more' },
-    { width: 0, room: 72, shown: ['Soccer', 'Dentist'], more: '+3 more' },
-    { width: 0, room: 48, shown: ['Dentist'], more: '4 events' },
+    { width: 0, room: 112, shown: ['Soccer', 'Piano', 'Dentist'], more: '+2' },
+    { width: 0, room: 72, shown: ['Soccer', 'Dentist'], more: '+3' },
+    { width: 0, room: 48, shown: ['Soccer', 'Dentist'], more: '+3' },
     { width: 390, room: 400, shown: all, more: null },
     { width: 390, room: 112, shown: ['Soccer', 'Piano'], more: '+3 more' },
     { width: 390, room: 0, shown: [], more: '5 entries this week' },
@@ -98,17 +99,16 @@ describe('the week on a tile that cannot grow', () => {
     },
   );
 
-  it.each([{ width: 0 }, { width: 390 }])(
-    '$width wide, the line opens the calendar',
-    async ({ width }) => {
-      layout(72, width);
-      const onOpen = vi.fn();
-      renderUi(<WeekAhead days={days} onOpen={onOpen} />);
-      const [line] = screen.getAllByRole('button', { name: /^Show all \d+ / });
-      if (line) await userEvent.click(line);
-      expect(onOpen).toHaveBeenCalled();
-    },
-  );
+  it.each([
+    { width: 0, name: '3 more on Mon 14' },
+    { width: 390, name: 'Show all 5 entries this week' },
+  ])('$width wide, "$name" opens the calendar', async ({ width, name }) => {
+    layout(72, width);
+    const onOpen = vi.fn();
+    renderUi(<WeekAhead days={days} onOpen={onOpen} />);
+    await userEvent.click(screen.getByRole('button', { name }));
+    expect(onOpen).toHaveBeenCalled();
+  });
 
   it('names each day on its first row when narrow', () => {
     layout(400, 390);
@@ -154,7 +154,8 @@ describe('the week on a tile that cannot grow', () => {
     renderUi(<WeekAhead days={days} onOpen={vi.fn()} />);
     expect(screen.getByRole('list', { name: 'Events on Mon 14' })).toBeVisible();
     expect(screen.getByRole('list', { name: 'Events on Tue 15' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Show all 4 events on Mon 14' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '3 more on Mon 14' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /more on Tue 15/ })).toBeNull();
   });
 
   it('shows a day with nothing on when narrow', () => {

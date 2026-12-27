@@ -93,3 +93,9 @@
 .bar {
   grid-column: var(--bar-start) / span var(--bar-length);
 }
+
+/* A day's "+N": at the heading's end, its touch area a finger's height. */
+.dayMore {
+  margin-inline-start: auto;
+  padding-inline: calc(var(--mantine-spacing-xs) / 2);
+}

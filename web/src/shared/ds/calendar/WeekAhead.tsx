@@ -13,7 +13,9 @@ import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 import { MoreLine } from '../layout/MoreLine';
+import { moreWords } from '../layout/moreWords';
 import { Tile } from '../layout/Tile';
 import { FitList } from '../lists/FitList';
 import { spacingPx } from '../theme/tokens';
@@ -123,6 +125,7 @@ function DayLines({
   maxLines,
   onPick,
   onOpen,
+  onHidden,
 }: {
   /**
   The day, for a screen reader: "Wed 23".
@@ -132,6 +135,10 @@ function DayLines({
   maxLines: number | undefined;
   onPick?: (id: string) => void;
   onOpen?: (() => void) | undefined;
+  /**
+  How many of the day's lines are left out, for its heading to show.
+  */
+  onHidden?: (count: number) => void;
 }) {
   if (onOpen) {
     return (
@@ -143,6 +150,7 @@ function DayLines({
           items={lines}
           keyOf={(line) => line.id}
           onMore={onOpen}
+          {...(onHidden ? { onHidden } : {})}
           isTight
         >
           {(line) => <EventLine line={line} size="sm" {...(onPick && { onPick })} />}
@@ -191,6 +199,25 @@ function agendaOf(days: readonly AheadDay[], spans: readonly AheadSpan[]): Agend
       ...(at === 0 && { day }),
     }));
   });
+}
+
+/**
+A day's heading says how many of its lines did not fit, where a "+N more" under
+them would take a row: a tap opens what holds them all, as that line did.
+*/
+function DayMore({ count, name, onOpen }: { count: number; name: string; onOpen: () => void }) {
+  const words = moreWords(count, name);
+  return (
+    <UnstyledButton
+      onClick={onOpen}
+      aria-label={words.said}
+      className={`${pick(press, 'hit')} ${pick(classes, 'dayMore')}`}
+    >
+      <Text size="sm" kind="strong">
+        {words.mark}
+      </Text>
+    </UnstyledButton>
+  );
 }
 
 function DayName({ day }: { day: AheadDay }) {
@@ -300,6 +327,8 @@ export function WeekAhead({
 }: WeekAheadProperties) {
   const { reference, box: group, width } = useWidth<HTMLDivElement>();
   const weekBox = useRef<HTMLDivElement>(null);
+  // How many of each day's lines are left out, by date, for its heading.
+  const [hidden, setHidden] = useState<Record<string, number>>({});
   // The week needs room for a day's first line and its "+N more". A tile too short for that
   // (this height, these events) shows the agenda instead: whole rows and "+N more".
   const [isShort, setIsShort] = useState(false);
@@ -392,6 +421,13 @@ export function WeekAhead({
                   <Group gap="0 var(--mantine-spacing-xs)" align="baseline">
                     <Title order={5}>{day.weekday}</Title>
                     <Text size="sm">{day.day}</Text>
+                    {onOpen && (hidden[day.date] ?? 0) > 0 ? (
+                      <DayMore
+                        count={hidden[day.date] ?? 0}
+                        name={`${day.weekday} ${String(day.day)}`}
+                        onOpen={onOpen}
+                      />
+                    ) : null}
                   </Group>
                   {SkyIcon && day.weather ? (
                     <Group gap="xs" wrap="nowrap">
@@ -460,6 +496,9 @@ export function WeekAhead({
             lines={datesFirst(day.lines)}
             maxLines={maxLines}
             onOpen={onOpen}
+            onHidden={(count) => {
+              setHidden((was) => (was[day.date] === count ? was : { ...was, [day.date]: count }));
+            }}
             {...(onPick ? { onPick } : {})}
           />
         ))}
