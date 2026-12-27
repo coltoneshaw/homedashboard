@@ -103,8 +103,8 @@ An output's unit as the number writer takes it.
 function unitOf(unit: GoalUnit | undefined): NumberUnit {
   if (unit?.kind === 'money') return { kind: 'money' };
   if (unit?.kind === 'percent') return { kind: 'percent' };
-  const label = unit?.label ?? '';
-  return { kind: 'count', one: label, many: label, decimals: unit?.decimals ?? 0 };
+  const many = unit?.label ?? '';
+  return { kind: 'count', one: unit?.labelOne ?? many, many, decimals: unit?.decimals ?? 0 };
 }
 
 const TONES: Record<OutputStatus['tone'], NonNullable<MetricReading['status']>['tone']> = {

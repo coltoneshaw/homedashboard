@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { OutputAnswer, OutputAsk } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse, requestsSeen } from '@/test/stubApi';
-import { Text } from '@/shared/ds';
+import { Text, writeNumber } from '@/shared/ds';
 import { useFollowed } from './useFollowed';
 import { followedOf, outputKey } from './useOutputs';
 
@@ -44,6 +44,20 @@ describe('followedOf', () => {
       unit: { kind: 'count', one: 'mi', many: 'mi', decimals: 1 },
       status: { tone: 'good', label: 'On pace' },
     });
+  });
+
+  it.each([
+    { labelOne: 'job', value: 1, says: 'job' },
+    { labelOne: 'job', value: 0, says: 'jobs' },
+    { labelOne: 'job', value: 2, says: 'jobs' },
+    { labelOne: undefined, value: 1, says: 'jobs' },
+  ])('writes $value with labelOne $labelOne as $says', ({ labelOne, value, says }) => {
+    const jobs = { kind: 'count' as const, label: 'jobs', decimals: 0, stepMilli: 1000 };
+    const unit = labelOne === undefined ? jobs : { ...jobs, labelOne };
+    const followed = followedOf(answer({ unit, ...outOfNothing, valueMilli: value * 1000 }), retry);
+    if (followed.state !== 'ready' && followed.state !== 'empty') throw new Error(followed.state);
+    const { reading } = followed.metric;
+    expect(writeNumber({ value: reading.value, unit: reading.unit }).small).toBe(says);
   });
 
   it('is out of nothing when the server sends null', () => {
