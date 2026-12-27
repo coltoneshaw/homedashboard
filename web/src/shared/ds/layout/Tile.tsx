@@ -77,6 +77,11 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   picture?: string;
   /**
+  Told when the picture does not load, so the caller can draw what it shows
+  without one.
+  */
+  onPictureFail?: () => void;
+  /**
   Lifts the tile with the hard shadow. One or two per screen.
   */
   isRaised?: boolean;
@@ -399,6 +404,7 @@ export function Tile({
   tone = 'plain',
   color,
   picture,
+  onPictureFail,
   isRaised = false,
   hasFamilyDot = false,
   onOpen,
@@ -522,6 +528,7 @@ export function Tile({
           hidden
           onError={() => {
             setBroken(picture);
+            onPictureFail?.();
           }}
         />
       ) : null}
