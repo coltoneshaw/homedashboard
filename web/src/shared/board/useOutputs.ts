@@ -166,6 +166,7 @@ function metricOf(answer: OutputAnswer, group: string): Metric {
       ...(answer.days && {
         days: answer.days.map((day) => ({ on: day.on, value: day.valueMilli / 1000 })),
       }),
+      ...(answer.facts && { facts: answer.facts.map((fact) => fact.words) }),
       ...(answer.words !== '' && { words: answer.words }),
       ...(answer.status && {
         status: { tone: TONES[answer.status.tone], label: answer.status.words },

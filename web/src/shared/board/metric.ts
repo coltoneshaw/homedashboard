@@ -33,6 +33,11 @@ export interface MetricReading {
   to the value.
   */
   days?: readonly MetricDay[];
+  /**
+  What the server says about those days, in its order: the weekday that came
+  to the most, the week against the one before, the biggest day.
+  */
+  facts?: readonly string[];
 }
 
 /**

@@ -187,15 +187,24 @@ describe('the Money tiles at each size on the size sheet', () => {
     expect(screen.getByRole('list', { name: 'Where the money went' })).toBeVisible();
   });
 
-  it('draws this week at 1x1 and the whole month with facts from 2x1', async () => {
-    stubApi({ 'GET /money/budget': parentBudget });
+  it('draws this week at 1x1 and the whole month with the server facts from 2x1', async () => {
+    stubApi({
+      'GET /money/budget': () => ({
+        ...parentBudget(),
+        spendingFacts: [
+          { label: 'weekday', words: 'Sundays cost the most' },
+          { label: 'week', words: 'Quieter than last week' },
+          { label: 'biggest', words: 'Biggest: Sun 6' },
+        ],
+      }),
+    });
     const small = draw(spendCalendarWidget, '1x1');
     expect(await screen.findByRole('img', { name: 'Spending each day this week' })).toBeVisible();
     small.unmount();
     draw(spendCalendarWidget, '2x1');
-    expect(await screen.findByText(/cost the most/)).toBeVisible();
-    expect(screen.getByText(/^Biggest: /)).toBeVisible();
-    expect(screen.getByText(/(Quieter|Busier) than last week/)).toBeVisible();
+    expect(await screen.findByText('Sundays cost the most')).toBeVisible();
+    expect(screen.getByText('Biggest: Sun 6')).toBeVisible();
+    expect(screen.getByText('Quieter than last week')).toBeVisible();
   });
 
   it('shows how far the savings are at 1x1, as a step in points or dollars', async () => {

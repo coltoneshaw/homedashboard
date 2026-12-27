@@ -118,6 +118,8 @@ const sampleBudget: MoneyBudget = {
   ],
   goals: [],
   biggestDays: [],
+  // Only the fact these sample days bear out: their second week came to more than their first.
+  spendingFacts: [{ label: 'week', words: 'Busier than last week' }],
   isMoreForParents: false,
 };
 

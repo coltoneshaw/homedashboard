@@ -86,6 +86,37 @@ describe('day squares', () => {
     for (const day of shown) expect(levelOf(label, day)).toBe('4');
   });
 
+  it.each<{ size: TileSize; shown: string[] }>([
+    { size: '1x1', shown: [] },
+    { size: '2x1', shown: ['Most on Mondays', 'More than last week'] },
+    { size: '2x2', shown: ['Most on Mondays', 'More than last week', 'Top day: Mon 14'] },
+  ])('says what the server says about the days at $size', async ({ size, shown }) => {
+    const said = ['Most on Mondays', 'More than last week', 'Top day: Mon 14'];
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs/read': () => ({
+        answers: [
+          {
+            ...workouts([{ on: '2026-12-14', valueMilli: 1000 }]),
+            facts: [
+              { label: 'weekday', words: said[0] ?? '' },
+              { label: 'week', words: said[1] ?? '' },
+              { label: 'biggest', words: said[2] ?? '' },
+            ],
+          },
+        ],
+      }),
+    });
+    renderUi(
+      <DaySquaresTile
+        settings={{ title: '', follow: { key: 'fitness.workouts', window: 'month', byDay: true } }}
+        size={size}
+      />,
+    );
+    expect(await screen.findByText('1')).toBeInTheDocument();
+    expect(said.filter((words) => screen.queryByText(words))).toEqual(shown);
+  });
+
   it('draws a week that starts in the month before by date', async () => {
     // Friday 1 January 2027: its week runs Monday 28 December to Sunday 3 January.
     stubApi({
