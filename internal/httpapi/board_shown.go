@@ -113,6 +113,9 @@ type shownCache struct {
 	base context.Context //nolint:containedctx // the reads outlive the request that started them, as jobs do
 	// reads counts the reads started, for the tests.
 	reads atomic.Int64
+	// boards counts the boards that had a sent tile to answer and so read
+	// the household's day, for the tests.
+	boards atomic.Int64
 
 	mu      sync.Mutex
 	entries map[shownKey]*shownEntry
@@ -187,15 +190,22 @@ func (c *shownCache) sweep() {
 // shownFor answers every sent tile with a showWhen, in place. sight is the
 // reader, who has already passed kit.MayRead for every one of them.
 func (s *Server) shownFor(ctx context.Context, sight kit.Sight, items []wire.BoardItem, stored []store.BoardItem) error {
+	// Only the tiles this reader was sent: a reader sent none of them reads
+	// nothing more than a board without them.
+	sent := make(map[string]bool, len(items))
+	for i := range items {
+		sent[items[i].ID] = true
+	}
 	byID := make(map[string]*store.ShowWhen, len(stored))
 	for i := range stored {
-		if stored[i].ShowWhen != nil {
+		if stored[i].ShowWhen != nil && sent[stored[i].ID] {
 			byID[stored[i].ID] = stored[i].ShowWhen
 		}
 	}
 	if len(byID) == 0 {
 		return nil
 	}
+	s.shown.boards.Add(1)
 	d := s.mods.Deps()
 	local, err := home.LocalNow(ctx, d)
 	if err != nil {

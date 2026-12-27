@@ -213,7 +213,7 @@ func TestShownReadsNothingForAReaderWhoMayNot(t *testing.T) {
 	if status, body := put(t, w.parent, "today", w.shownTile("closed", "hidden", store.ShowAny, nil)); status != http.StatusOK {
 		t.Fatalf("put %d: %s", status, body)
 	}
-	before, started := calls.Load(), w.ts.Server.shown.reads.Load()
+	before, started, boards := calls.Load(), w.ts.Server.shown.reads.Load(), w.ts.Server.shown.boards.Load()
 	if b := readBoard(t, w.kid, "today"); len(b.Items) != 0 {
 		t.Fatalf("the kid was sent %+v", b.Items)
 	}
@@ -222,6 +222,9 @@ func TestShownReadsNothingForAReaderWhoMayNot(t *testing.T) {
 	}
 	if n := w.ts.Server.shown.reads.Load() - started; n != 0 {
 		t.Errorf("%d reads were started, want none", n)
+	}
+	if n := w.ts.Server.shown.boards.Load() - boards; n != 0 {
+		t.Errorf("the household's day was read %d times for a kid sent no tile to answer, want none", n)
 	}
 }
 
