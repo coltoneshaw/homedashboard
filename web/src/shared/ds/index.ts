@@ -127,7 +127,6 @@ export { writeNumber } from './progress/writeNumber';
 export type { NumberUnit } from './progress/writeNumber';
 export {
   flowColour,
-  heatColour,
   limitFill,
   limitMark,
   seriesColour,
