@@ -59,6 +59,21 @@ describe('GoalTile', () => {
     else expect(screen.queryByText(/streak/)).toBeNull();
   });
 
+  // A source the wall could not read: the server sends its words in place of the pace chip.
+  it.each([
+    { name: 'read three days ago', label: 'Not read since Dec 24' },
+    { name: 'never read', label: 'Not read yet' },
+  ])('says a source not $name, in place of the pace', async ({ label }) => {
+    const detail = goalDetail({
+      tracks: [goalTrack({ health: 'none', healthLabel: label, tone: 'quiet' })],
+    });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+    expect(await screen.findByText(label)).toBeVisible();
+    expect(screen.getAllByText(label)).toHaveLength(1);
+    expect(screen.queryByText('Behind')).toBeNull();
+  });
+
   // A 1x1 gives way a part at a time: the streak first, then the drawing,
   // whose place the goal's number takes. `over` is what does not fit.
   it.each([
