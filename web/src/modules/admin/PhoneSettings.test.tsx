@@ -3,16 +3,19 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { ModuleSettings, PushType, SettingsInput } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, phoneQuietHours, session, settings } from '@/test/wireFixtures';
+import {
+  moduleEntry,
+  moduleList,
+  moduleSettings,
+  phoneQuietHours,
+  pushType,
+  session,
+  settings,
+} from '@/test/wireFixtures';
 import { PhoneQuietHours } from './PhoneQuietHours';
 import { PhoneTypes } from './PhoneTypes';
 
-const LEAVE: PushType = {
-  type: 'calendar.leave',
-  module: 'calendar',
-  line: 'Time to leave',
-  phone: true,
-};
+const LEAVE: PushType = pushType();
 
 describe('PhoneQuietHours', () => {
   it.each([
@@ -83,19 +86,10 @@ function serve(stored: unknown, isReadFailing = false) {
     'GET /session': () => session({ kind: 'pin', canAdmin: true }),
     'GET /modules': () =>
       moduleList({
-        modules: [
-          {
-            id: 'calendar',
-            name: 'Calendar',
-            about: '',
-            isEnabled: true,
-            isCore: false,
-            pages: [],
-          },
-        ],
+        modules: [moduleEntry({ id: 'calendar', name: 'Calendar', about: '', pages: [] })],
       }),
     'GET /modules/{id}/settings': () =>
-      isReadFailing ? refuse(500, 'Could not read.') : { settings: stored },
+      isReadFailing ? refuse(500, 'Could not read.') : moduleSettings({ settings: stored }),
     'PUT /modules/{id}/settings': ({ body }) => {
       put.push(body);
       return body;

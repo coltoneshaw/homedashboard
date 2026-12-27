@@ -10,6 +10,7 @@ import {
   integrationTest,
   moduleList,
   personList,
+  integrationNeeds,
 } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
@@ -217,7 +218,7 @@ describe('the one dialog', () => {
         integrationField({ key: 'budget', label: 'Budget', kind: 'choice', value: '' }),
         integrationField({ key: 'other', label: 'Other pick', kind: 'choice', value: '' }),
       ],
-      needs: { field: 'budget', message: 'Pick which budget to use.' },
+      needs: integrationNeeds(),
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog'));
