@@ -15,7 +15,7 @@ const defaults: readonly Placement[] = [
 ];
 
 /**
-The Movies screen, a board drafted on sample data: the film for Friday's
+The Movies screen, a board: the film for Friday's
 family movie night, what is ready to watch at home, and new releases the
 kids can ask for. A request waits for a parent, who says yes or not this one.
 */

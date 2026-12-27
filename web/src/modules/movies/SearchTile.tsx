@@ -10,6 +10,8 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { AskButton } from './AskButton';
 import { FilmPoster } from './FilmPoster';
 import { stateWord } from './filmState';
+import { yearOf } from './filmWords';
+import { FILM_SHEET, searchSubject, SHELF_SHEET } from './sheets';
 import { MOST_LETTERS, useFilmSearch } from './useFilmSearch';
 
 /**
@@ -19,7 +21,7 @@ film sheet.
 */
 function SearchRow({ film }: { film: Film }) {
   const { open } = useOpenSheet();
-  const year = film.releaseDate?.slice(0, 4);
+  const year = yearOf(film);
   const line = [year, stateWord(film.state)].filter(Boolean).join(' · ');
   return (
     <Stack gap="xs">
@@ -27,7 +29,7 @@ function SearchRow({ film }: { film: Film }) {
         w="100%"
         aria-label={film.title}
         onClick={() => {
-          open('movies.film', String(film.id));
+          open(FILM_SHEET, String(film.id));
         }}
       >
         <Group gap="md" wrap="nowrap">
@@ -89,7 +91,7 @@ export function SearchTile({ size }: WidgetProperties<Record<string, never>>) {
         }}
         onKeyDown={(event) => {
           if (isRow && event.key === 'Enter' && typed.trim() !== '') {
-            open('movies.shelf', `q:${typed.trim()}`);
+            open(SHELF_SHEET, searchSubject(typed.trim()));
           }
         }}
       />
@@ -118,7 +120,7 @@ export function SearchTile({ size }: WidgetProperties<Record<string, never>>) {
                   <Button
                     kind="primary"
                     onClick={() => {
-                      open('movies.shelf', `q:${searched}`);
+                      open(SHELF_SHEET, searchSubject(searched));
                     }}
                   >
                     {`Show ${countOf(films.length, 'film')}`}
@@ -134,7 +136,7 @@ export function SearchTile({ size }: WidgetProperties<Record<string, never>>) {
                 keyOf={(film) => String(film.id)}
                 signature={films.map((film) => `${film.id}:${film.state}`).join(',')}
                 onMore={() => {
-                  open('movies.shelf', `q:${searched}`);
+                  open(SHELF_SHEET, searchSubject(searched));
                 }}
               >
                 {(film) => <SearchRow film={film} />}
@@ -156,7 +158,7 @@ export function HeadSearch() {
   const { open } = useOpenSheet();
   const search = () => {
     const text = typed.trim();
-    if (text !== '') open('movies.shelf', `q:${text}`);
+    if (text !== '') open(SHELF_SHEET, searchSubject(text));
   };
   return (
     <TextInput

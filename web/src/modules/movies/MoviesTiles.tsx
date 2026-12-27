@@ -6,6 +6,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { HeadSearch } from './SearchTile';
 import { HomeShelf, NewShelf, Queue, QueueRow, ShelfFilm } from './ServerShelf';
 import { MOST_LETTERS, useFilmSearch } from './useFilmSearch';
+import { searchText, SHELF_SHEET } from './sheets';
 import { useShelf } from './useShelf';
 import { serverFilmId } from './filmWords';
 import { ServerFilmSheet } from './ServerFilmSheet';
@@ -33,12 +34,6 @@ export function ComingTile() {
 }
 
 /**
-The id a shelf's full list goes by. Its subject is the shelf: new, home,
-waiting or coming, or a search as `q:text`.
-*/
-const SHELF = 'movies.shelf';
-
-/**
 What is ready to watch at home.
 */
 export function HomeShelfTile() {
@@ -48,7 +43,7 @@ export function HomeShelfTile() {
       label="Ready to watch at home"
       hint="Tap a film"
       onOpen={() => {
-        open(SHELF, 'home');
+        open(SHELF_SHEET, 'home');
       }}
     >
       <HomeShelf />
@@ -68,7 +63,7 @@ export function NewShelfTile({ size }: WidgetProperties<Record<string, never>>) 
       label="New releases"
       {...(isWide ? { actions: <HeadSearch /> } : { hint: 'Tap a film' })}
       onOpen={() => {
-        open(SHELF, 'new');
+        open(SHELF_SHEET, 'new');
       }}
     >
       <NewShelf />
@@ -86,10 +81,8 @@ export function ShelfSheet({ subject, onClose }: SheetProperties) {
   if (subject === 'waiting' || subject === 'coming') {
     return <QueueSheet shelf={subject} onClose={onClose} />;
   }
-  if (subject?.startsWith('q:')) {
-    return <SearchSheet text={subject.slice(2, 2 + MOST_LETTERS)} onClose={onClose} />;
-  }
-  return null;
+  const searched = searchText(subject);
+  return searched === undefined ? null : <SearchSheet text={searched.slice(0, MOST_LETTERS)} onClose={onClose} />;
 }
 
 /**
