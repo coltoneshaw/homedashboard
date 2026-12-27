@@ -2,9 +2,21 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { chorePerson, choresBoard, person, personList } from '@/test/wireFixtures';
+import {
+  chorePerson,
+  choreWeek,
+  choresBoard,
+  person,
+  personList,
+  without,
+} from '@/test/wireFixtures';
 import type { TileSize } from '@/shared/ds';
 import { PersonJobsTile } from './PersonJobsTile';
+
+/**
+A week the server sends without a place.
+*/
+const unplacedWeek = without(choreWeek({ weekStart: '2026-11-30', stars: 4 }), 'place');
 
 /**
 The people the household's chores belong to: Alex 2, Jo 3 and Fi 4.
@@ -45,10 +57,7 @@ describe('PersonJobsTile', () => {
           people: [
             chorePerson({
               personId: 2,
-              weeks: [
-                { weekStart: '2026-12-07', stars: 6, place: 1 },
-                { weekStart: '2026-11-30', stars: 4 },
-              ],
+              weeks: [choreWeek({ weekStart: '2026-12-07', stars: 6, place: 1 }), unplacedWeek],
             }),
           ],
         }),

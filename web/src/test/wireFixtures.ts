@@ -35,6 +35,7 @@ import type {
   Task,
   TaskList,
   Board,
+  Module,
   ModuleList,
   Sounds,
   ApiToken,
@@ -149,6 +150,8 @@ import type {
   ChoreJobs,
   ChoreTrip,
   ChoreTripJob,
+  ChoreAhead,
+  ChoreExtra,
   ChoreTrips,
   ChoreTripWeek,
   ChoreTripDay,
@@ -193,6 +196,16 @@ import type {
   TodoResult,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
+
+/**
+A built row with some of its optional fields left out, as the server leaves
+them out: `without(chorePerson(), 'place')`.
+*/
+export function without<T extends object, K extends keyof T>(row: T, ...keys: K[]): Omit<T, K> {
+  return Object.fromEntries(
+    Object.entries(row).filter(([key]) => keys.every((each) => each !== key)),
+  ) as Omit<T, K>;
+}
 
 /**
 10:05 on Monday 14 December 2026 in America/Chicago, the instant the seed data
@@ -647,6 +660,21 @@ export function moduleList(overrides: Partial<ModuleList> = {}): ModuleList {
   return {
     modules: [],
     widgets: modules.flatMap((module) => (module.widgets ?? []).map((widget) => widget.id)),
+    ...overrides,
+  };
+}
+
+/**
+One module as `GET /modules` lists it: on, not core, its own page open.
+*/
+export function moduleEntry(overrides: Partial<Module> = {}): Module {
+  return {
+    id: 'chores',
+    name: 'Chores',
+    about: 'Jobs, stars and what is up for grabs.',
+    isEnabled: true,
+    isCore: false,
+    pages: ['/chores'],
     ...overrides,
   };
 }
@@ -1166,6 +1194,14 @@ export function choreJob(overrides: Partial<ChoreJob> = {}): ChoreJob {
 
 export function choreJobs(overrides: Partial<ChoreJobs> = {}): ChoreJobs {
   return { jobs: [choreJob()], ...overrides };
+}
+
+export function choreAhead(overrides: Partial<ChoreAhead> = {}): ChoreAhead {
+  return { personId: 2, stars: 1, ...overrides };
+}
+
+export function choreExtra(overrides: Partial<ChoreExtra> = {}): ChoreExtra {
+  return { personId: 2, jobs: 1, stars: 2, ...overrides };
 }
 
 export function choreTripJob(overrides: Partial<ChoreTripJob> = {}): ChoreTripJob {

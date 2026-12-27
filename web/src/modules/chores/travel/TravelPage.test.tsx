@@ -13,9 +13,16 @@ import {
   choreTrip,
   choreTripJob,
   choreTrips,
+  moduleEntry,
   moduleList,
+  without,
 } from '@/test/wireFixtures';
 import { choresModule } from '../module';
+
+/**
+A job its owner is excused from on a trip: no stand-in.
+*/
+const excused = (jobId: number) => without(choreTripJob({ jobId }), 'standInId');
 
 interface Sent {
   added: ChoreTripInput[];
@@ -35,7 +42,7 @@ function server(extra: Stubs = {}) {
             title: 'Denver',
             firstDay: '2026-12-28',
             lastDay: '2026-12-31',
-            jobs: [choreTripJob({ jobId: 10, standInId: 2 }), { jobId: 11 }],
+            jobs: [choreTripJob({ jobId: 10, standInId: 2 }), excused(11)],
           }),
           choreTrip({
             id: 2,
@@ -221,16 +228,7 @@ function modulesSaid(pages: string[]): Stubs {
   return {
     'GET /modules': () =>
       moduleList({
-        modules: [
-          {
-            id: 'chores',
-            name: 'Chores',
-            about: 'Jobs, stars and what is up for grabs.',
-            isEnabled: true,
-            isCore: false,
-            pages,
-          },
-        ],
+        modules: [moduleEntry({ pages })],
       }),
   };
 }

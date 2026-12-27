@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ChoreTrip } from '@/lib/wire';
-import { choreTrip, choreTripJob } from '@/test/wireFixtures';
+import { choreTrip, choreTripJob, without } from '@/test/wireFixtures';
 import { awayThisYear, daysInYear, jobsWords, splitTrips, whenWords } from './tripWords';
+
+/**
+Job 3, which its owner is excused from on a trip: no stand-in.
+*/
+const excused = without(choreTripJob({ jobId: 3 }), 'standInId');
 
 function familyTrip(overrides: Partial<ChoreTrip>): ChoreTrip {
   const trip = choreTrip(overrides);
@@ -44,12 +49,12 @@ describe('jobsWords', () => {
         jobs: [
           choreTripJob({ jobId: 1, standInId: 2 }),
           choreTripJob({ jobId: 2, standInId: 3 }),
-          { jobId: 3 },
+          excused,
         ],
       }),
       '2 handed over, 1 excused',
     ],
-    [choreTrip({ personId: 1, jobs: [{ jobId: 3 }] }), '1 excused'],
+    [choreTrip({ personId: 1, jobs: [excused] }), '1 excused'],
   ])('%j reads %s', (trip, words) => {
     expect(jobsWords(trip)).toBe(words);
   });

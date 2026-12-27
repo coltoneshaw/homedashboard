@@ -8,6 +8,7 @@ import { stubApi } from '@/test/renderUi';
 import {
   choreTick,
   choreTickInput,
+  choreTickResult,
   rewardChoice,
   rewardGot,
   starAdjust,
@@ -121,11 +122,11 @@ describe('the chores write hooks', () => {
       ...choresStubs(),
       'PUT /chores/jobs/{id}/done': ({ path, query, body }) => {
         seen.push({ id: path['id'], query: query.toString(), body });
-        return {
+        return choreTickResult({
           item: choresHousehold().items.feed,
           starsAdded: 1,
           starBalance: 13,
-        };
+        });
       },
     });
     const view = renderHook(() => useChoreTick(), { wrapper });
