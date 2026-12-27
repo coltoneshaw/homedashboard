@@ -140,7 +140,8 @@ func getPoster(ctx context.Context, q store.Querier, id int64) (Poster, error) {
 }
 
 // putPoster keeps a poster, replacing the one before it. The film must be
-// kept. The content type is always image/jpeg: only a JPEG is accepted.
+// kept. The column's content type stays image/jpeg (its check allows no other);
+// what is served is read from the bytes, as a WebP is kept too.
 func putPoster(ctx context.Context, q store.Querier, p Poster) error {
 	return store.Exec(ctx, q, "put movie poster", `
 INSERT INTO movie_posters (tmdb_key, poster_path, content_type, bytes, fetched_at)

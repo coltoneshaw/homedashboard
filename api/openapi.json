@@ -25361,7 +25361,7 @@
     },
     "/movies/films/{id}/poster": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe poster as a JPEG, kept from Seerr's image proxy (asked again after 30 days). Carries an ETag and answers a conditional request with 304. Any query is ignored. 404 for a film that is unknown or not for the reader, one with no poster, and one whose poster could not be fetched (not asked again for 10 minutes).",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe poster as a JPEG or a WebP (image/webp), kept from Seerr's image proxy (asked again after 30 days). Carries an ETag and answers a conditional request with 304. Any query is ignored. 404 for a film that is unknown or not for the reader, one with no poster, and one whose poster could not be fetched (not asked again for 10 minutes).",
         "operationId": "get-movie-poster",
         "parameters": [
           {
@@ -25391,6 +25391,13 @@
           "200": {
             "content": {
               "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
                 "schema": {
                   "contentMediaType": "application/octet-stream",
                   "format": "binary",
