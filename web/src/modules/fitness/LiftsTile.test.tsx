@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList } from '@/test/wireFixtures';
+import { fitnessStrengthList, personList } from '@/test/wireFixtures';
 import type { FitnessStrength } from '@/lib/wire';
 import { fitnessPerson, fitnessStrength, fitnessWeek } from './fitnessFixtures';
 import { LiftsTile } from './LiftsTile';
@@ -35,7 +35,7 @@ function draw({ personId = 1, sent = [1, 2], isKept = false, strength = lifts })
     'GET /people': () => personList(),
     'GET /fitness/week': () =>
       fitnessWeek({ people: sent.map((id) => fitnessPerson({ personId: id })), isKept }),
-    'GET /fitness/strength': () => ({ lifts: strength, isKept }),
+    'GET /fitness/strength': () => fitnessStrengthList({ lifts: strength, isKept }),
   });
   renderUi(<LiftsTile settings={{ personId }} size="2x2" />);
 }

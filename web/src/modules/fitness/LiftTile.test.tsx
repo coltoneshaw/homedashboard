@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList } from '@/test/wireFixtures';
+import { fitnessRecent, fitnessStrengthList, personList } from '@/test/wireFixtures';
 import { fitnessPerson, fitnessStrength, fitnessWeek } from './fitnessFixtures';
 import { LiftTile } from './LiftTile';
 import { liftWidget } from './widgets';
@@ -13,11 +13,11 @@ const squat = fitnessStrength({
   nextTenths: 2500,
   lastDay: '2026-12-14',
   recent: [
-    { day: '2026-11-30', topTenths: 2250 },
-    { day: '2026-12-02', topTenths: 2300 },
-    { day: '2026-12-07', topTenths: 2350 },
-    { day: '2026-12-09', topTenths: 2400 },
-    { day: '2026-12-14', topTenths: 2450 },
+    fitnessRecent({ day: '2026-11-30', topTenths: 2250 }),
+    fitnessRecent({ day: '2026-12-02', topTenths: 2300 }),
+    fitnessRecent({ day: '2026-12-07', topTenths: 2350 }),
+    fitnessRecent({ day: '2026-12-09', topTenths: 2400 }),
+    fitnessRecent({ day: '2026-12-14', topTenths: 2450 }),
   ],
 });
 
@@ -26,7 +26,7 @@ function draw({ personId = 1, lift = 'Squat', sent = [1], isKept = false, lifts 
     'GET /people': () => personList(),
     'GET /fitness/week': () =>
       fitnessWeek({ people: sent.map((id) => fitnessPerson({ personId: id })), isKept }),
-    'GET /fitness/strength': () => ({ lifts, isKept }),
+    'GET /fitness/strength': () => fitnessStrengthList({ lifts, isKept }),
   });
   renderUi(<LiftTile settings={{ personId, lift }} size="2x1" />);
 }
@@ -107,7 +107,7 @@ describe('LiftTile', () => {
         {
           ...squat,
           unit: 'kg',
-          recent: [{ day: '2026-12-14', topTenths: 600 }],
+          recent: [fitnessRecent({ day: '2026-12-14', topTenths: 600 })],
           nextTenths: 625,
           lastTenths: 600,
           barTenth: 200,

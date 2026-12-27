@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { refuse, renderModule } from '@/test/renderUi';
 import type { FitnessWorkoutDetail, FitnessWorkoutEdit } from '@/lib/wire';
 import type { Stubs } from '@/test/stubApi';
-import { fitnessWeek, fitnessWorkout, fitnessWorkoutDetail } from './fitnessFixtures';
+import { fitnessLift, fitnessSet } from '@/test/wireFixtures';
+import { bareWorkout, fitnessWeek, fitnessWorkout, fitnessWorkoutDetail } from './fitnessFixtures';
 import { fitnessModule } from './module';
 
-const lift: FitnessWorkoutDetail = {
-  workout: {
+const lift: FitnessWorkoutDetail = fitnessWorkoutDetail({
+  workout: bareWorkout({
     id: 11,
     personId: 1,
     day: '2026-12-14',
@@ -20,19 +21,19 @@ const lift: FitnessWorkoutDetail = {
     isFromStrava: false,
     countsTowardPlan: false,
     regularId: 4,
-  },
+  }),
   splits: [],
   lifts: [
-    { name: 'Squat', sets: Array.from({ length: 5 }, () => ({ reps: 5, tenths: 2450 })) },
-    {
+    fitnessLift({
+      name: 'Squat',
+      sets: Array.from({ length: 5 }, () => ({ reps: 5, tenths: 2450 })),
+    }),
+    fitnessLift({
       name: 'Plank',
-      sets: [
-        { seconds: 60, tenths: 0 },
-        { seconds: 45, tenths: 0 },
-      ],
-    },
+      sets: [fitnessSet({ seconds: 60, tenths: 0 }), fitnessSet({ seconds: 45, tenths: 0 })],
+    }),
   ],
-};
+});
 
 function draw(detail: FitnessWorkoutDetail, api: Stubs = {}, who: 'parent' | 'kid' = 'parent') {
   return renderModule(fitnessModule, {
@@ -46,21 +47,22 @@ function draw(detail: FitnessWorkoutDetail, api: Stubs = {}, who: 'parent' | 'ki
   });
 }
 
-const yoga = (doesCount: boolean): FitnessWorkoutDetail => ({
-  workout: {
-    id: 12,
-    personId: 1,
-    day: '2026-12-14',
-    kind: 'other',
-    title: 'Yoga',
-    minutes: 45,
-    note: '',
-    isFromStrava: false,
-    countsTowardPlan: doesCount,
-  },
-  splits: [],
-  lifts: [],
-});
+const yoga = (doesCount: boolean): FitnessWorkoutDetail =>
+  fitnessWorkoutDetail({
+    workout: fitnessWorkout({
+      id: 12,
+      personId: 1,
+      day: '2026-12-14',
+      kind: 'other',
+      title: 'Yoga',
+      minutes: 45,
+      note: '',
+      isFromStrava: false,
+      countsTowardPlan: doesCount,
+    }),
+    splits: [],
+    lifts: [],
+  });
 
 describe('WorkoutSheet', () => {
   it.each([

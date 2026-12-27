@@ -10,7 +10,7 @@ const warmup = setsOf(fitnessSessionLift(), 'warmup');
 A held set: 45 seconds with no reps.
 */
 function timed(isDone = false): FitnessSessionSet {
-  return { n: 1, seconds: 45, tenths: 2400, done: isDone, isWarmup: false };
+  return fitnessSessionSet({ n: 1, seconds: 45, tenths: 2400, done: isDone, isWarmup: false });
 }
 
 describe('tapped', () => {

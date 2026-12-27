@@ -11,6 +11,17 @@ import type {
   FitnessSessionSetInput,
 } from '@/lib/wire';
 import {
+  fitnessComing,
+  fitnessExercise,
+  fitnessNext,
+  fitnessNextLift,
+  fitnessPlates,
+  fitnessRecent,
+  fitnessRegular,
+  fitnessRegulars,
+  fitnessStrengthList,
+} from '@/test/wireFixtures';
+import {
   fitnessSession,
   fitnessSessionLift,
   fitnessSessionSet,
@@ -19,7 +30,7 @@ import {
 } from './fitnessFixtures';
 import { fitnessModule } from './module';
 
-const planned: FitnessNext = {
+const planned: FitnessNext = fitnessNext({
   personId: 1,
   day: '2026-12-16',
   kind: 'lift',
@@ -27,7 +38,7 @@ const planned: FitnessNext = {
   regularId: 2,
   name: 'Workout B',
   lifts: [
-    {
+    fitnessNextLift({
       exercise: 'Squat',
       sets: 5,
       reps: 5,
@@ -35,8 +46,8 @@ const planned: FitnessNext = {
       stepTenths: 50,
       isAsPlanned: true,
       warmups: 3,
-    },
-    {
+    }),
+    fitnessNextLift({
       exercise: 'Deadlift',
       sets: 1,
       reps: 5,
@@ -44,9 +55,9 @@ const planned: FitnessNext = {
       stepTenths: 100,
       isAsPlanned: true,
       warmups: 0,
-    },
+    }),
   ],
-};
+});
 
 /**
 A session of one lift with these sets.
@@ -72,23 +83,25 @@ function draw(
     at: '/fitness/lift',
     api: {
       'GET /fitness/sessions': () => ({ sessions }),
-      'GET /fitness/strength': () => ({
-        lifts: [
-          fitnessStrength({
-            recent: [
-              { day: '2026-12-09', topTenths: 2350 },
-              { day: '2026-12-16', topTenths: 2450 },
-            ],
-          }),
-        ],
-        isKept: false,
-      }),
-      'GET /fitness/plates': ({ query }) => ({
-        weightUnit: 'lb',
-        tenths: Number(query.get('tenths')),
-        barTenth: 450,
-        platesPerSideHundredths: [4500, 2500, 1000, 250],
-      }),
+      'GET /fitness/strength': () =>
+        fitnessStrengthList({
+          lifts: [
+            fitnessStrength({
+              recent: [
+                fitnessRecent({ day: '2026-12-09', topTenths: 2350 }),
+                fitnessRecent({ day: '2026-12-16', topTenths: 2450 }),
+              ],
+            }),
+          ],
+          isKept: false,
+        }),
+      'GET /fitness/plates': ({ query }) =>
+        fitnessPlates({
+          weightUnit: 'lb',
+          tenths: Number(query.get('tenths')),
+          barTenth: 450,
+          platesPerSideHundredths: [4500, 2500, 1000, 250],
+        }),
       'PATCH /fitness/sessions/{id}/sets/{n}': ({ path, body }) => {
         sent.push({ n: Number(path['n']), body });
         if (writeRefused !== undefined) return refuse(404, writeRefused);
@@ -109,26 +122,28 @@ function draw(
       'DELETE /fitness/sessions/{id}': ({ path }) => {
         thrown.push(Number(path['id']));
       },
-      'GET /fitness/regulars': () => ({
-        regulars: [
-          { id: 2, personId: 1, name: 'Workout B', kind: 'lift', lifts: [] },
-          { id: 3, personId: 1, name: 'Workout A', kind: 'lift', lifts: [] },
-          { id: 4, personId: 2, name: 'Upper', kind: 'lift', lifts: [] },
-          {
-            id: 5,
-            personId: 2,
-            name: 'Easy run',
-            kind: 'run',
-            plannedHundredthMiles: 300,
-            lifts: [],
-          },
-        ],
-        isKept: false,
-      }),
-      'GET /fitness/coming': ({ query }) => ({
-        personId: Number(query.get('personId')),
-        sessions: query.get('personId') === '1' ? [planned] : [],
-      }),
+      'GET /fitness/regulars': () =>
+        fitnessRegulars({
+          regulars: [
+            fitnessRegular({ id: 2, personId: 1, name: 'Workout B', kind: 'lift', lifts: [] }),
+            fitnessRegular({ id: 3, personId: 1, name: 'Workout A', kind: 'lift', lifts: [] }),
+            fitnessRegular({ id: 4, personId: 2, name: 'Upper', kind: 'lift', lifts: [] }),
+            fitnessRegular({
+              id: 5,
+              personId: 2,
+              name: 'Easy run',
+              kind: 'run',
+              plannedHundredthMiles: 300,
+              lifts: [],
+            }),
+          ],
+          isKept: false,
+        }),
+      'GET /fitness/coming': ({ query }) =>
+        fitnessComing({
+          personId: Number(query.get('personId')),
+          sessions: query.get('personId') === '1' ? [planned] : [],
+        }),
       'GET /fitness/next': ({ query }) => ({
         ...planned,
         personId: Number(query.get('personId')),
@@ -137,9 +152,9 @@ function draw(
       }),
       'GET /fitness/exercises': () => ({
         exercises: [
-          { name: 'Squat', sets: 5, reps: 5, tenths: 2500 },
-          { name: 'Bench press', sets: 3, reps: 8, tenths: 1350 },
-          { name: 'Plank', sets: 3, seconds: 60, tenths: 0 },
+          fitnessExercise({ name: 'Squat', sets: 5, reps: 5, tenths: 2500 }),
+          fitnessExercise({ name: 'Bench press', sets: 3, reps: 8, tenths: 1350 }),
+          fitnessExercise({ name: 'Plank', sets: 3, seconds: 60, tenths: 0 }),
         ],
       }),
       'POST /fitness/sessions/{id}/lifts': ({ body }) => {
@@ -169,7 +184,16 @@ const run = fitnessSession({
   lifts: [
     fitnessSessionLift({
       name: 'Run',
-      sets: [{ n: 1, seconds: 1800, hundredthMiles: 300, tenths: 0, done: false, isWarmup: false }],
+      sets: [
+        fitnessSessionSet({
+          n: 1,
+          seconds: 1800,
+          hundredthMiles: 300,
+          tenths: 0,
+          done: false,
+          isWarmup: false,
+        }),
+      ],
     }),
   ],
 });
@@ -554,7 +578,14 @@ describe('LiftPage', () => {
         fitnessSessionLift({
           name: 'Run',
           sets: [
-            { n: 1, seconds: 10, hundredthMiles: 300, tenths: 0, done: false, isWarmup: false },
+            fitnessSessionSet({
+              n: 1,
+              seconds: 10,
+              hundredthMiles: 300,
+              tenths: 0,
+              done: false,
+              isWarmup: false,
+            }),
           ],
         }),
       ],

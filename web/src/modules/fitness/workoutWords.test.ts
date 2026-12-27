@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fitnessLift, fitnessSet } from '@/test/wireFixtures';
 import { fitnessWorkout, fitnessWorkoutDetail } from './fitnessFixtures';
 import { editOf, liftSummary, setWords } from './workoutWords';
 
@@ -13,19 +14,10 @@ describe('workout words', () => {
   });
 
   it("writes a set in the household's unit", () => {
-    expect(setWords({ reps: 5, tenths: 1000 }, 'kg')).toBe('5 reps at 100 kg');
-    expect(
-      liftSummary(
-        {
-          name: 'Squat',
-          sets: [
-            { reps: 5, tenths: 1000 },
-            { reps: 5, tenths: 1000 },
-          ],
-        },
-        'kg',
-      ),
-    ).toBe('2 x 5 at 100 kg');
+    expect(setWords(fitnessSet({ reps: 5, tenths: 1000 }), 'kg')).toBe('5 reps at 100 kg');
+    const five = fitnessSet({ reps: 5, tenths: 1000 });
+    const squat = fitnessLift({ name: 'Squat', sets: [five, five] });
+    expect(liftSummary(squat, 'kg')).toBe('2 x 5 at 100 kg');
   });
 
   it.each([

@@ -3,18 +3,20 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { FitnessNext, FitnessWorkoutInput } from '@/lib/wire';
 import { refuse, renderModule } from '@/test/renderUi';
+import { fitnessNext, fitnessNextLift, fitnessStrengthList } from '@/test/wireFixtures';
 import { fitnessWeek, fitnessWorkoutDetail } from './fitnessFixtures';
 import { fitnessModule } from './module';
 
-const notPlanned = (kind: 'lift' | 'run'): FitnessNext => ({
-  personId: 1,
-  day: '2026-12-14',
-  kind,
-  isPlanned: false,
-  lifts: [],
-});
+const notPlanned = (kind: 'lift' | 'run'): FitnessNext =>
+  fitnessNext({
+    personId: 1,
+    day: '2026-12-14',
+    kind,
+    isPlanned: false,
+    lifts: [],
+  });
 
-const workoutA: FitnessNext = {
+const workoutA: FitnessNext = fitnessNext({
   personId: 1,
   day: '2026-12-14',
   kind: 'lift',
@@ -22,7 +24,7 @@ const workoutA: FitnessNext = {
   regularId: 4,
   name: 'Workout A',
   lifts: [
-    {
+    fitnessNextLift({
       exercise: 'Squat',
       sets: 5,
       reps: 5,
@@ -31,8 +33,8 @@ const workoutA: FitnessNext = {
       lastTenths: 2450,
       isAsPlanned: true,
       warmups: 0,
-    },
-    {
+    }),
+    fitnessNextLift({
       exercise: 'Plank',
       sets: 3,
       seconds: 45,
@@ -40,11 +42,11 @@ const workoutA: FitnessNext = {
       stepTenths: 0,
       isAsPlanned: true,
       warmups: 0,
-    },
+    }),
   ],
-};
+});
 
-const longRun: FitnessNext = {
+const longRun: FitnessNext = fitnessNext({
   personId: 1,
   day: '2026-12-14',
   kind: 'run',
@@ -53,7 +55,7 @@ const longRun: FitnessNext = {
   name: 'Long run',
   plannedHundredthMiles: 600,
   lifts: [],
-};
+});
 
 function draw(answer?: string, next: (kind: 'lift' | 'run') => FitnessNext = notPlanned) {
   const sent: FitnessWorkoutInput[] = [];
@@ -61,7 +63,7 @@ function draw(answer?: string, next: (kind: 'lift' | 'run') => FitnessNext = not
     at: '/fitness',
     api: {
       'GET /fitness/week': () => fitnessWeek(),
-      'GET /fitness/strength': () => ({ lifts: [], isKept: false }),
+      'GET /fitness/strength': () => fitnessStrengthList({ lifts: [], isKept: false }),
       'GET /fitness/next': ({ query }) => next(query.get('kind') === 'run' ? 'run' : 'lift'),
       'POST /fitness/workouts': ({ body }) => {
         sent.push(body);
