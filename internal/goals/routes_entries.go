@@ -77,11 +77,14 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 	if g.typ.Hand == types.HandNone {
 		return wire.GoalEntry{}, kit.Refuse("This goal counts what another screen keeps.")
 	}
-	if g.halted() {
+	switch g.standing() {
+	case standingEnded:
+		return wire.GoalEntry{}, kit.Refuse("This goal has ended.")
+	case standingPaused:
 		return wire.GoalEntry{}, kit.Refuse("This goal is paused.")
-	}
-	if g.gone {
+	case standingGone:
 		return wire.GoalEntry{}, kit.Refuse("What this goal counts is no longer there.")
+	case standingUnread, standingLive:
 	}
 	if !canLogByHand(g) {
 		return wire.GoalEntry{}, kit.Refuse("This goal takes no entries by hand now.")
