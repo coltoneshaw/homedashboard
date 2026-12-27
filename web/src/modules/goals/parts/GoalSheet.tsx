@@ -148,7 +148,7 @@ interface GoalSheetBodyProperties {
 One goal, full screen: the quick facts a tile has no room for. Where it
 stands with its drawing, a few numbers at a glance, how it has moved over
 time, what has happened, and how it is set up. The same layout for every
-kind of goal; an overarching goal shows the goals under it instead of a log.
+kind of goal.
 */
 export function GoalSheetBody({
   goal,

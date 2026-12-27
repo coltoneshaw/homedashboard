@@ -6,12 +6,12 @@ import type { TileSize } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Goal, GoalList } from '@/lib/wire';
 import { useGoalList } from './api/useGoalList';
+import { ownersOf } from './parts/owners';
 import { previewList, previewPeople } from './previewGoals';
 import {
   goalsNeedingLook,
   groupsOf,
   nextOf,
-  ownersOf,
   squaresOf,
   standings,
   tracksOf,

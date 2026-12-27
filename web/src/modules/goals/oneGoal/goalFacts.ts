@@ -2,6 +2,7 @@ import { shortDay } from '@/lib/dates';
 import { formatQuantity } from '@/lib/quantity';
 import type { Day } from '@/lib/dates';
 import type { GoalDetail } from '@/lib/wire';
+import { ownersOf } from '../parts/owners';
 
 const windowNouns: Partial<Record<string, string>> = {
   day: 'day',
@@ -59,9 +60,7 @@ export function whoseWords(
   people: readonly { id: number; name: string }[],
 ): string | undefined {
   if (goal.audience === 'household') return 'For the whole family';
-  const names = people
-    .filter((person) => goal.ownerIds.includes(person.id))
-    .map((person) => person.name);
+  const names = ownersOf(goal, people).map((person) => person.name);
   return names.length === 0 ? undefined : `For ${names.join(' and ')}`;
 }
 

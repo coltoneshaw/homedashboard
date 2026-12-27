@@ -9,7 +9,8 @@ import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalList } from './api/useGoalList';
 import { standingOf } from './lists/goalLines';
 import { trackOf } from './parts/trackOf';
-import { partsOf, rollupTones, yearOf } from './yearContainers';
+import { toneOfChip } from './parts/chipTone';
+import { partsOf, yearOf } from './yearContainers';
 import classes from './YearPage.module.css';
 
 /**
@@ -64,7 +65,7 @@ export function YearPage() {
                           <GoalLines goals={within(pillar.id)} />
                           <Group gap="xs">
                             {pillar.rollup.parts.map((part) => (
-                              <Badge key={part.label} size="lg" tone={rollupTones[part.tone]}>
+                              <Badge key={part.label} size="lg" tone={toneOfChip(part.tone)}>
                                 {part.label}
                               </Badge>
                             ))}

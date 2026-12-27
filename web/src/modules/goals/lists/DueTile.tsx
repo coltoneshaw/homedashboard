@@ -9,8 +9,9 @@ import type { TileSize } from '@/shared/ds';
 import { useAllGoalEntries } from '../api/useAllGoalEntries';
 import { useGoalList } from '../api/useGoalList';
 import { LogButton } from '../parts/LogButton';
+import { ownersOfTrack } from '../parts/owners';
 import { cost, fitting, room } from './fit';
-import { askOf, openAsks, ownersOf } from './goalLines';
+import { askOf, openAsks } from './goalLines';
 import type { Ask, Who } from './goalLines';
 import { WhoMark } from './WhoMark';
 
@@ -30,14 +31,9 @@ function AskRow({
   people: readonly Who[];
   isLoggable: boolean;
 }) {
-  const person =
-    item.track.personId === undefined
-      ? undefined
-      : people.find((who) => who.id === item.track.personId);
-  const owners = person ? [person] : ownersOf(item.goal, people);
   return (
     <ListRow
-      lead={<WhoMark owners={owners} />}
+      lead={<WhoMark owners={ownersOfTrack(item.goal, item.track, people)} />}
       name={item.goal.title}
       secondLine={askOf(item.goal, item.ask)}
       value={isLoggable ? <LogButton goal={item.goal} track={item.track} /> : null}
@@ -46,23 +42,17 @@ function AskRow({
 }
 
 /**
-Whose an ask is: the person its number is for, else the goal's owners; nobody for a goal of the whole family.
-*/
-function askersOf(item: Ask, people: readonly Who[]): readonly Who[] {
-  const own = people.filter((who) => who.id === item.track.personId);
-  return own.length > 0 ? own : ownersOf(item.goal, people);
-}
-
-/**
 How many asks each person has left, a face with a count; the family's beside All.
 */
 function CountFaces({ asks, people }: { asks: readonly Ask[]; people: readonly Who[] }) {
-  const together = asks.filter((item) => askersOf(item, people).length === 0).length;
+  const together = asks.filter(
+    (item) => ownersOfTrack(item.goal, item.track, people).length === 0,
+  ).length;
   return (
     <Group gap="sm" wrap="wrap" aria-label="Left for each">
       {people.map((person) => {
         const left = asks.filter((item) =>
-          askersOf(item, people).some((who) => who.id === person.id),
+          ownersOfTrack(item.goal, item.track, people).some((who) => who.id === person.id),
         ).length;
         return left === 0 ? null : (
           <PersonAvatar

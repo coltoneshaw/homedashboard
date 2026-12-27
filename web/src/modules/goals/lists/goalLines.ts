@@ -24,13 +24,6 @@ export function askOf(goal: Goal, ask: GoalAsk): string {
 }
 
 /**
-The people a goal belongs to; none for a goal of the whole family.
-*/
-export function ownersOf(goal: Goal, people: readonly Who[]): readonly Who[] {
-  return people.filter((person) => goal.ownerIds.includes(person.id));
-}
-
-/**
 One thing a goal still asks for.
 */
 export interface Ask {
