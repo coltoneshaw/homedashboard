@@ -2114,6 +2114,13 @@ export interface GoalCan {
    * the goal is closed.
    */
   canLogByHand: boolean;
+  /**
+   * CanSwitchToHand is true for a parent while the goal's number is no
+   * longer offered (source.state retired), the goal is open, and its
+   * entries keep their meaning under the plain type of its shape: PATCH
+   * with toHand logs it by hand from now on.
+   */
+  canSwitchToHand: boolean;
 }
 /**
  * GoalContainerRef names one container on a goal's or a container's path.
@@ -2848,9 +2855,11 @@ export interface GoalSourceState {
    * State is the last read's (ok, partial, missing), paused while the
    * offering module is switched off and nothing reads it, or unread while
    * the module is on but no read has worked for two hours. While unread,
-   * the days since the last read are a gap, not misses.
+   * the days since the last read are a gap, not misses. Retired is a
+   * source whose offer no module's code has any more: paused for good,
+   * until a parent logs the goal by hand or puts it away.
    */
-  state: 'ok' | 'partial' | 'missing' | 'paused' | 'unread';
+  state: 'ok' | 'partial' | 'missing' | 'paused' | 'unread' | 'retired';
   /**
    * Hand says whether entries logged by hand count beside the module's.
    */
@@ -3015,6 +3024,13 @@ export interface GoalChange {
    * still reads back in the record. True keeps it, as it was.
    */
   isStreakKept?: boolean;
+  /**
+   * ToHand true logs a goal whose number is no longer offered by hand from
+   * now on: its source ends today and it becomes the plain type of its
+   * shape, keeping every entry. Only while can.canSwitchToHand; refused
+   * with any other field.
+   */
+  toHand?: boolean;
 }
 /**
  * GoalStepSet is a step ticked or put back.

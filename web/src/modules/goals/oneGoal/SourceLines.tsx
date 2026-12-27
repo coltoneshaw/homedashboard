@@ -11,6 +11,7 @@ const sourceWords: Record<NonNullable<GoalDetail['source']>['state'], string | u
   missing: 'No longer there',
   paused: 'Paused while its screen is off',
   unread: 'Not read yet',
+  retired: 'No longer offered',
 };
 
 /**

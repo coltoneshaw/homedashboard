@@ -30,6 +30,11 @@ const sourceUnread = "unread"
 // live. It is never stored: the module may come back at any moment.
 const sourcePaused = "paused"
 
+// sourceRetired is the state a reader is sent of a source whose offer no
+// module's code has any more. It is never stored: a module put back in
+// the code offers it again.
+const sourceRetired = "retired"
+
 // The bounds of what Goals keeps from a reading.
 const (
 	// detailMax is the most bytes a reading's detail may have as JSON: half

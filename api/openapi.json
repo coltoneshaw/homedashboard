@@ -4466,11 +4466,15 @@
           },
           "canManage": {
             "type": "boolean"
+          },
+          "canSwitchToHand": {
+            "type": "boolean"
           }
         },
         "required": [
           "canManage",
-          "canLogByHand"
+          "canLogByHand",
+          "canSwitchToHand"
         ],
         "type": "object"
       },
@@ -4631,6 +4635,9 @@
             "maxLength": 80,
             "minLength": 1,
             "type": "string"
+          },
+          "toHand": {
+            "type": "boolean"
           },
           "why": {
             "maxLength": 300,
@@ -6213,7 +6220,8 @@
               "partial",
               "missing",
               "paused",
-              "unread"
+              "unread",
+              "retired"
             ],
             "type": "string"
           }

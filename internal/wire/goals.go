@@ -264,6 +264,11 @@ type GoalCan struct {
 	// CanLogByHand is false when the goal's type takes no hand entry, or
 	// the goal is closed.
 	CanLogByHand bool `json:"canLogByHand"`
+	// CanSwitchToHand is true for a parent while the goal's number is no
+	// longer offered (source.state retired), the goal is open, and its
+	// entries keep their meaning under the plain type of its shape: PATCH
+	// with toHand logs it by hand from now on.
+	CanSwitchToHand bool `json:"canSwitchToHand"`
 }
 
 // GoalContainerRef names one container on a goal's or a container's path.

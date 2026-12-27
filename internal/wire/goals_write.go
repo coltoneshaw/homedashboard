@@ -88,6 +88,11 @@ type GoalChange struct {
 	// starts the streak again: it counts from today, and what was hit before
 	// still reads back in the record. True keeps it, as it was.
 	IsStreakKept *bool `json:"isStreakKept,omitempty"`
+	// ToHand true logs a goal whose number is no longer offered by hand from
+	// now on: its source ends today and it becomes the plain type of its
+	// shape, keeping every entry. Only while can.canSwitchToHand; refused
+	// with any other field.
+	ToHand bool `json:"toHand,omitempty"`
 }
 
 // GoalStepSet is a step ticked or put back.

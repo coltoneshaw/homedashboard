@@ -581,6 +581,18 @@ func updateGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (
 		g.ID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), g.StreakFromOn, at)
 }
 
+// setGoalType writes a goal's type key.
+func setGoalType(ctx context.Context, q store.Querier, id int64, typeKey string, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("set goal %d type", id), `
+		UPDATE goals SET type_key = $2, updated_at = $3 WHERE id = $1`, id, typeKey, at)
+}
+
+// endSource ends a goal's source on a day. Its entries stay and point at it.
+func endSource(ctx context.Context, q store.Querier, id int64, on dates.Date, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("end goal source %d", id), `
+		UPDATE goal_sources SET ended_on = $2, updated_at = $3 WHERE id = $1`, id, on, at)
+}
+
 // updateTrackTargets writes a track's target and floor.
 func updateTrackTargets(ctx context.Context, q store.Querier, tr trackRow, at time.Time) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("update goal track %d", tr.ID), `

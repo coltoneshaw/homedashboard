@@ -79,7 +79,7 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		State: stateOf(g, reads), Outcome: r.Outcome, StartOn: kit.Date(r.StartOn), IsCatchUp: r.IsCatchUp,
 		Tracks:   make([]wire.GoalTrack, 0, len(g.tracks)),
 		Drawings: drawingsOf(g),
-		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(g)},
+		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(g), CanSwitchToHand: canSwitchToHand(v, g)},
 	}
 	// Its container is named only with a path: a reader who may not see the
 	// container is not told its id.
@@ -1025,6 +1025,9 @@ func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
 	if g.paused {
 		out.State = sourcePaused
 	}
+	if g.retired {
+		out.State = sourceRetired
+	}
 	if g.unread {
 		out.State = sourceUnread
 	}
@@ -1035,6 +1038,8 @@ func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
 	switch lag := lagDays(src, v.loc, v.today); {
 	case g.stale:
 		out.Detail = staleSentence(src, v.loc)
+	case g.retired:
+		out.Detail = retiredWords
 	case g.paused:
 		out.Detail = "Its module is switched off. Nothing is read until it is on."
 	case lag > 0:
@@ -1281,6 +1286,10 @@ func endedOn(g *scoredGoal) dates.Date {
 	}
 	return on
 }
+
+// retiredWords is a parent's sentence for a goal whose offer no module's
+// code has any more (issue 216, comment 8121790035).
+const retiredWords = "The number this goal followed is no longer offered, so nothing is read. Log by hand, or put it away."
 
 // The words a parent reads about a source whose numbers lag behind
 // (home.GoalAnswer.AsOf), from the lead on issue 216 (comment 8124663187).

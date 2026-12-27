@@ -1723,7 +1723,7 @@ export function goalTrackDropped(overrides: Partial<GoalTrack> = {}): GoalTrack 
 }
 
 export function goalCan(overrides: Partial<GoalCan> = {}): GoalCan {
-  return { canManage: true, canLogByHand: true, ...overrides };
+  return { canManage: true, canLogByHand: true, canSwitchToHand: false, ...overrides };
 }
 
 export function goalContainerReference(

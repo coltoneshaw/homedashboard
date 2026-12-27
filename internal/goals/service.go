@@ -163,6 +163,10 @@ type scoredGoal struct {
 	// staleAfterDays whole days (isStale): the goal is paused too, scored as
 	// of the day they were last current, and paused stays true with it.
 	stale bool
+	// retired is set when no module's code offers the source's offer any
+	// more: the goal is paused for good, until a parent logs it by hand or
+	// puts it away, and paused stays true with it.
+	retired bool
 	// stoppedOn is the day the goal was closed or put away, the earlier;
 	// zero while neither. def.ScoreUntil is this or the paused day.
 	stoppedOn dates.Date
@@ -483,6 +487,7 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		if o, ok := s.offer(sources[i].OfferKey); ok {
 			g.offer = &o
 		}
+		g.retired = g.offer == nil
 		g.paused = !slices.ContainsFunc(live, func(o home.GoalOffer) bool { return o.Key == sources[i].OfferKey })
 		g.stale = !g.paused && isStale(g.source, v.loc, v.today)
 		g.paused = g.paused || g.stale
