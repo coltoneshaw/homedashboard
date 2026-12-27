@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -112,8 +113,8 @@ func TestAGoalWithNoOwnerLeftStopsCounting(t *testing.T) {
 				if tr.Can.CanLog {
 					t.Errorf("track %d may be logged", tr.TrackID)
 				}
-				if tr.Health != "none" || tr.HealthLabel != "Ended" || tr.Tone != "quiet" {
-					t.Errorf("track %d reads %s %q %s, want none \"Ended\" quiet", tr.TrackID, tr.Health, tr.HealthLabel, tr.Tone)
+				if tr.Health != "none" || tr.HealthLabel != "Ended Mar 10" || tr.Tone != "quiet" {
+					t.Errorf("track %d reads %s %q %s, want none \"Ended Mar 10\" quiet", tr.TrackID, tr.Health, tr.HealthLabel, tr.Tone)
 				}
 			}
 			body := wire.GoalEntryLog{TrackID: made.Tracks[0].ID, ValueMilli: 1000}
@@ -149,5 +150,36 @@ func TestAGoalWithNoOwnerLeftStopsCounting(t *testing.T) {
 				t.Errorf("roll-up counts %d numbers, want Fi's 1", got)
 			}
 		})
+	}
+}
+
+// A shared goal whose every owner left on Wednesday the 10th is judged as of
+// that day: the weeks after are not drawn as misses on its year.
+func TestAGoalWithNoOwnerLeftDrawsNoMissAfterItEnded(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	box := goals.AContainer(t, w.db)
+	made := goals.AHabit(t, w.db, goals.PlacedIn(box), goals.SharedBy(w.wren))
+	w.makeActive(t, w.wren, false)
+	w.runSources(t)
+	w.setToday(dates.New(2027, 4, 7))
+	y := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goal-series/%d?span=year", made.Goal.SeriesID)).Tracks[0].Year
+	if y == nil {
+		t.Fatal("no year sent")
+	}
+	marks := map[string]string{}
+	for _, m := range y.Marks {
+		marks[m.From] = m.Mark
+	}
+	for _, tc := range []struct{ from, want string }{
+		{"2027-03-01", "missed"},
+		{"2027-03-15", "not_yet"},
+		{"2027-03-22", "not_yet"},
+		{"2027-03-29", "not_yet"},
+		{"2027-04-05", "not_yet"},
+	} {
+		if got := marks[tc.from]; got != tc.want {
+			t.Errorf("week of %s is %q, want %q", tc.from, got, tc.want)
+		}
 	}
 }

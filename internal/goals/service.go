@@ -559,7 +559,9 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		}
 		g.def, g.stoppedOn = def, def.ScoreUntil
 		g.gone = !g.paused && g.source != nil && g.source.State == home.GoalSourceMissing
-		g.def.ScoreUntil = earliest(earliest(def.ScoreUntil, pausedOn(g, v.loc)), goneOn(g))
+		// A goal whose every owner has left is judged as of that day, so the
+		// days after are neither scored nor drawn as misses.
+		g.def.ScoreUntil = earliest(earliest(earliest(def.ScoreUntil, pausedOn(g, v.loc)), goneOn(g)), endedOn(g))
 		g.unread, g.gapFrom, g.gapTo, g.gapOK = unreadGap(g, v.now, v.loc, v.today)
 		if g.unread && g.source.LastReadAt != nil {
 			g.unreadSince = dates.Of(g.source.LastReadAt.In(v.loc))
