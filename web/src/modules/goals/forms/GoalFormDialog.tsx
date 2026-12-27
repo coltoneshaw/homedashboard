@@ -10,6 +10,7 @@ import { useGoalTypes } from '../api/useGoalTypes';
 import { useOfferCheck } from '../api/useOfferCheck';
 import { useOfferedChoices } from '../api/useOfferedChoices';
 import { useMakeGoal } from '../api/useMakeGoal';
+import { FollowsLines } from '../oneGoal/FollowsLines';
 import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraft';
 import type { GoalDraft } from './goalDraft';
 import { settle } from './newGoal';
@@ -88,6 +89,22 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted, onMade }: GoalFor
     containers: containerList,
     people: people.map((person) => ({ id: person.id, name: person.name, color: person.color })),
   });
+  const suggestion =
+    suggested !== undefined && shown.target === '' ? (
+      <Group gap="sm" align="center">
+        <Text size="sm" tone="quiet">
+          Suggested target
+        </Text>
+        <Button
+          kind="quiet"
+          onClick={() => {
+            setDraft({ ...shown, target: String(suggested / 1000) });
+          }}
+        >
+          {`Use ${String(suggested / 1000)}`}
+        </Button>
+      </Group>
+    ) : undefined;
   const attempt = goal ? change : make;
   // A second tap before the first answer is back sends nothing.
   const sending = useRef(false);
@@ -158,23 +175,7 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted, onMade }: GoalFor
           </>
         ) : undefined
       }
-      pinned={
-        suggested !== undefined && shown.target === '' ? (
-          <Group gap="sm" align="center">
-            <Text size="sm" tone="quiet">
-              Suggested target
-            </Text>
-            <Button
-              kind="quiet"
-              onClick={() => {
-                setDraft({ ...shown, target: String(suggested / 1000) });
-              }}
-            >
-              {`Use ${String(suggested / 1000)}`}
-            </Button>
-          </Group>
-        ) : undefined
-      }
+      pinned={goal?.source ? <FollowsLines goal={goal} /> : suggestion}
       onSubmit={(value) => {
         if (sending.current) return;
         sending.current = true;

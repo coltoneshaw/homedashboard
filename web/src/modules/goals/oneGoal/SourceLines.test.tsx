@@ -21,7 +21,7 @@ describe('SourceLines', () => {
     {
       name: 'all of it gone, for a kid',
       given: source({ state: 'missing' }),
-      said: ['What it counts is gone'],
+      said: ['No longer there'],
     },
     {
       name: 'its screen switched off',
@@ -36,7 +36,7 @@ describe('SourceLines', () => {
         openLabel: 'Open Tracker',
         openUrl: '/tracker',
       }),
-      said: ['What it counts is gone', 'That account is gone.', 'Open Tracker'],
+      said: ['No longer there', 'That account is gone.', 'Open Tracker'],
     },
   ])('says $name', ({ given, said }) => {
     const { container } = renderUi(<SourceLines source={given} />);
