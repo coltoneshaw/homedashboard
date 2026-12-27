@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { GoalChange, GoalDetail } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import {
+  goalCan,
   goalChoice,
   goalDetail,
   goalSourceState,
@@ -71,6 +72,24 @@ describe('FollowerActions', () => {
     },
     { name: 'hand entries are taken', goal: followed({ hand: 'beside' }), shown: [] },
     {
+      name: 'no screen offers it and it may switch to hand',
+      goal: followed({ state: 'retired' }, { can: goalCan({ canSwitchToHand: true }) }),
+      shown: ['Log by hand'],
+    },
+    {
+      name: 'no screen offers it and its entries would lose their meaning',
+      goal: followed({ state: 'retired' }),
+      shown: [],
+    },
+    {
+      name: 'no screen offers it, hand entries are taken, and it may switch',
+      goal: followed(
+        { state: 'retired', hand: 'beside' },
+        { can: goalCan({ canSwitchToHand: true }) },
+      ),
+      shown: ['Log by hand'],
+    },
+    {
       name: 'the goal is closed',
       goal: followed({ state: 'missing' }, { state: 'closed' }),
       shown: [],
@@ -108,6 +127,22 @@ describe('FollowerActions', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Log by hand' }));
     await waitFor(() => {
       expect(sent).toEqual([{ id: '21', body: { hand: 'beside' } }]);
+    });
+  });
+
+  it('asks before a goal no screen offers is logged by hand, and sends only that', async () => {
+    const sent = show(followed({ state: 'retired' }, { can: goalCan({ canSwitchToHand: true }) }));
+    await user.click(await screen.findByRole('button', { name: 'Log by hand' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Log by hand?' });
+    expect(
+      within(dialog).getByText(
+        'From now on this goal is logged by hand. Every entry stays. This cannot be undone.',
+      ),
+    ).toBeVisible();
+    expect(sent).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Log by hand' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ id: '21', body: { toHand: true } }]);
     });
   });
 

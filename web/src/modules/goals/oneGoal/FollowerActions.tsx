@@ -16,8 +16,9 @@ interface FollowerActionsProperties {
 
 /**
 What a parent may do with a goal that follows another screen's number: pick again when what it
-followed is gone, and take entries by hand too. The server decides both and its refusal shows as it
-wrote it. Nothing is drawn for anyone else, for a goal that follows nothing or for a closed one.
+followed is gone, and take entries by hand too. When no screen offers its number any more, the goal
+can only switch to being logged by hand, and only when the server says its entries keep their
+meaning. The server decides each and its refusal shows as it wrote it. Nothing is drawn for anyone else, for a goal that follows nothing or for a closed one.
 */
 export function FollowerActions({ goal, isManaged }: FollowerActionsProperties) {
   const types = useGoalTypes();
@@ -28,7 +29,9 @@ export function FollowerActions({ goal, isManaged }: FollowerActionsProperties) 
   if (!isManaged || !source || goal.state === 'closed') return null;
   const type = types.data?.types.find((each) => each.key === goal.typeKey);
   const canPickAgain = source.state === 'missing' && type !== undefined;
-  const canLogByHand = source.hand === 'none';
+  const isRetired = source.state === 'retired';
+  const canSwitch = isRetired && goal.can.canSwitchToHand;
+  const canLogByHand = canSwitch || (!isRetired && source.hand === 'none');
   if (!canPickAgain && !canLogByHand) return null;
   return (
     <Group gap="sm">
@@ -71,9 +74,16 @@ export function FollowerActions({ goal, isManaged }: FollowerActionsProperties) 
         onClose={() => {
           setIsAsking(false);
         }}
-        onConfirm={() => change.mutateAsync({ id: goal.id, change: { hand: 'beside' } })}
+        onConfirm={() =>
+          change.mutateAsync({
+            id: goal.id,
+            change: canSwitch ? { toHand: true } : { hand: 'beside' },
+          })
+        }
       >
-        Once on, this goal takes entries by hand too. This cannot be turned off.
+        {canSwitch
+          ? 'From now on this goal is logged by hand. Every entry stays. This cannot be undone.'
+          : 'Once on, this goal takes entries by hand too. This cannot be turned off.'}
       </ConfirmDialog>
     </Group>
   );
