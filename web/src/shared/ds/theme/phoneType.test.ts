@@ -39,8 +39,9 @@ describe('phone type scale', () => {
   const theme = createWallTheme(preset);
   const resolved = wallVariables({ other: { preset } } as never);
 
-  for (const [role, { variable, css, selector }] of Object.entries(roles)) {
-    it(`draws ${role} at its token below the phone breakpoint`, () => {
+  it.each(Object.entries(roles))(
+    'draws %s at its token below the phone breakpoint',
+    (role, { variable, css, selector }) => {
       const px = phoneTypePx[role as keyof typeof phoneTypePx];
       expect((resolved as { variables: Record<string, string> }).variables[variable]).toBe(
         `calc(${px / 16}rem * var(--mantine-scale))`,
@@ -49,8 +50,8 @@ describe('phone type scale', () => {
       expect(media).toContain(selector);
       const rule = media.slice(media.indexOf(selector));
       expect(rule.slice(0, rule.indexOf('}'))).toContain(`font-size: var(${variable})`);
-    });
-  }
+    },
+  );
 
   it('leaves the wall sizes alone above the breakpoint', () => {
     expect(theme.headings?.sizes?.h1?.fontSize).toContain('3.5rem');

@@ -6,7 +6,7 @@ import { Text } from './Text';
 /**
 One name and its value: "Pillar  Physical".
 */
-export interface Fact {
+interface Fact {
   name: string;
   value: string;
 }

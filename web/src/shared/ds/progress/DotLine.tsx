@@ -8,7 +8,7 @@ import classes from './DotLine.module.css';
 /**
 One value on one day.
 */
-export interface DotValue {
+interface DotValue {
   /**
   The day, as `YYYY-MM-DD`.
   */
