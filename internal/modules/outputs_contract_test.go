@@ -98,6 +98,9 @@ func checkOutput(t *testing.T, db *store.DB, deps home.Deps, who readers, people
 		t.Fatal(err)
 	}
 	picks := picksOf(as(ctx, who.parent), t, o, people)
+	if slices.Contains(o.For, home.GoalForPeople) {
+		revealsSomeoneGone(t, o, picks, people)
+	}
 	checked := 0
 	for _, p := range picks {
 		chains, err := o.Reveals(ctx, p.picked, p.person)
@@ -126,6 +129,23 @@ func checkOutput(t *testing.T, db *store.DB, deps home.Deps, who readers, people
 	}
 	if checked == 0 {
 		t.Fatal("nothing to pick")
+	}
+}
+
+// revealsSomeoneGone holds that an output for people answers Reveals for
+// a person who is not in the family, removed or never there, without an
+// error: a board's showWhen asks Reveals before it checks the person, and a
+// failure there would answer differently from the person check's no.
+func revealsSomeoneGone(t *testing.T, o *home.Output, picks []outputPick, people []store.Person) {
+	t.Helper()
+	gone := int64(1)
+	for _, p := range people {
+		gone = max(gone, p.ID+1000)
+	}
+	for _, p := range picks {
+		if _, err := o.Reveals(t.Context(), p.picked, gone); err != nil {
+			t.Errorf("reveals %v for person %d, who is gone: %v", p.picked, gone, err)
+		}
 	}
 }
 
