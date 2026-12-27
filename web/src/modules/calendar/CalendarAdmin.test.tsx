@@ -4,16 +4,17 @@ import { describe, expect, it } from 'vitest';
 import { renderAdmin } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
-import { calendarFeed } from '@/test/wireFixtures';
+import { calendarFeed, moduleSettings } from '@/test/wireFixtures';
 import { holdWrites } from '@/test/holdWrites';
 import { calendarModule } from './module';
 
 function settingsServer(sent: unknown[], answer?: () => Response): Stubs {
   return {
     'GET /calendar/feeds': () => ({ feeds: [] }),
-    'GET /modules/{id}/settings': () => ({
-      settings: { monthView: 'rolling', leaveAlert: true, leaveMinutes: 30 },
-    }),
+    'GET /modules/{id}/settings': () =>
+      moduleSettings({
+        settings: { monthView: 'rolling', leaveAlert: true, leaveMinutes: 30 },
+      }),
     'PUT /modules/{id}/settings': ({ body }) => {
       sent.push(body);
       return answer ? answer() : body;
@@ -91,7 +92,7 @@ describe('CalendarAdmin', () => {
         'GET /calendar/feeds': () => ({
           feeds: [calendarFeed({ id: 2, name: 'Work', shows: 'hidden', personId: 1 })],
         }),
-        'GET /modules/{id}/settings': () => ({ settings: { monthView: 'calendar' } }),
+        'GET /modules/{id}/settings': () => moduleSettings({ settings: { monthView: 'calendar' } }),
         'PUT /calendar/feeds/{id}': () => {
           sent.push('feed');
           return calendarFeed({ id: 2, name: 'Work' });
@@ -125,7 +126,7 @@ describe('CalendarAdmin', () => {
     renderAdmin(calendarModule, 'calendar', {
       api: {
         'GET /calendar/feeds': () => ({ feeds: [] }),
-        'GET /modules/{id}/settings': () => ({ settings: { monthView: 'rolling' } }),
+        'GET /modules/{id}/settings': () => moduleSettings({ settings: { monthView: 'rolling' } }),
         'PUT /modules/{id}/settings': ({ body }) => {
           saved.push(body);
           return body;

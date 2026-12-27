@@ -9,6 +9,7 @@ import type { Stubs } from '@/test/stubApi';
 import {
   calendarEvent,
   calendarEventDetail,
+  calendarEventSource,
   calendarFeed,
   personList,
   session,
@@ -376,7 +377,7 @@ describe("an event's sheet", () => {
         entryId: 5,
         personIds: [],
         isFamily: false,
-        sources: [{ feedId: 9, feedName: 'Book club' }],
+        sources: [calendarEventSource({ feedId: 9, feedName: 'Book club' })],
       }),
       detail: {},
     },
@@ -435,8 +436,8 @@ describe('an event a parent can change', () => {
     entryId: 7,
     isEditable: true,
     sources: [
-      { feedId: 1, feedName: 'Family' },
-      { feedId: 2, feedName: 'jo@home', personId: 2 },
+      calendarEventSource({ feedId: 1, feedName: 'Family' }),
+      calendarEventSource({ feedId: 2, feedName: 'jo@home', personId: 2 }),
     ],
   });
   const soccer = {

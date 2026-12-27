@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FamilyPerson } from '@/shared/board';
-import { calendarEvent } from '@/test/wireFixtures';
+import { calendarEvent, calendarEventSource } from '@/test/wireFixtures';
 import { aheadOf, monthOf, scheduleOf } from './calendarViews';
 
 const people: FamilyPerson[] = [
@@ -15,7 +15,7 @@ const inactive = calendarEvent({
   title: 'Old book club',
   personIds: [],
   isFamily: false,
-  sources: [{ feedId: 9, feedName: 'Book club' }],
+  sources: [calendarEventSource({ feedId: 9, feedName: 'Book club' })],
   start: '2026-12-14T23:00:00Z',
   end: '2026-12-15T00:00:00Z',
   timeLabel: '5:00 to 6:00',
