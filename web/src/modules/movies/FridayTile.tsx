@@ -18,14 +18,18 @@ picked that this reader may not see, the tile says one is picked and no more.
 One row high (2x1), and two rows high where the tile is wide (2x2, 3x2), the
 poster takes the tile's height and the words sit beside it. One column wide
 (1x2), the poster takes the room above the words. A film with a poster fills
-the whole tile with it, the words at its foot, and pressing the tile opens it.
+the whole tile with it, the words at its foot, and pressing the tile opens it;
+a poster that does not load draws the plain look.
 */
 export function FridayTile({ size }: { size: TileSize }) {
   const query = useFriday();
   const { open } = useOpenSheet();
   const [isPicking, setIsPicking] = useState(false);
   const film = query.data?.film;
-  const picture = film?.posterVersion ? posterUrl(film.id, film.posterVersion) : undefined;
+  const [failed, setFailed] = useState<string>();
+  const promised = film?.posterVersion ? posterUrl(film.id, film.posterVersion) : undefined;
+  // A poster the server promised but cannot send draws the plain look.
+  const picture = promised === failed ? undefined : promised;
   const onPick = () => {
     setIsPicking(true);
   };
@@ -39,6 +43,9 @@ export function FridayTile({ size }: { size: TileSize }) {
         {...(film && picture
           ? {
               picture,
+              onPictureFail: () => {
+                setFailed(picture);
+              },
               onPress: () => {
                 open(FILM, String(film.id));
               },
