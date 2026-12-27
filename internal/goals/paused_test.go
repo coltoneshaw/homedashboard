@@ -7,6 +7,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -138,6 +139,173 @@ func TestAPausedGoalSaysSoAndTheRollupCountsItApart(t *testing.T) {
 			}
 			if other := r.Counts.OnTrack + r.Counts.Push + r.Counts.Behind + r.Counts.Over + r.Counts.None; other != tc.wantOther {
 				t.Errorf("rollup counts %+v hold %d tracks, want %d", r.Counts, other, tc.wantOther)
+			}
+		})
+	}
+}
+
+// pausedGaps is a goal's paused gaps as a parent is sent them.
+func pausedGaps(t *testing.T, g *garden, goalID int64) []wire.GoalSkip {
+	t.Helper()
+	var out []wire.GoalSkip
+	for _, s := range read[wire.GoalDetail](t, g.parent(t), fmt.Sprintf("/api/v1/goals/%d", goalID)).Skips {
+		if s.Kind == "paused" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// A read that fails writes nothing; when a read works again more than a day
+// after the last good one, the days between are a paused gap, as for a
+// module that was off. This is the rule as it stands, whatever the reason
+// the reads stopped.
+func TestAReadThatWorksAgainAfterFailingLeavesAPausedGap(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name    string
+		back    dates.Date // the day a read works again
+		wantGap bool
+		gapTo   dates.Date
+	}{
+		{name: "works the same day", back: march10},
+		{name: "works the next day", back: dates.New(2027, 3, 11)},
+		{name: "works three days later", back: dates.New(2027, 3, 13), wantGap: true, gapTo: dates.New(2027, 3, 12)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := newGarden(t, march10)
+			box := goals.AContainer(t, g.db)
+			g.plants.set(liters, reading("a", march1, 2))
+			made := g.makeFed(t, aFedGoal(box.ID, liters))
+			g.run(t)
+
+			g.plants.fail(errDown)
+			g.env.Bus.Publish(t.Context(), events.Event{Type: "plants.poured", Topics: []string{plantsID}})
+			g.run(t)
+			if gaps := pausedGaps(t, g, made.ID); len(gaps) != 0 {
+				t.Fatalf("a failed read wrote gaps %+v", gaps)
+			}
+
+			g.setToday(tc.back)
+			g.run(t) // the failed module was marked again
+			gaps := pausedGaps(t, g, made.ID)
+			switch {
+			case !tc.wantGap && len(gaps) != 0:
+				t.Errorf("paused gaps = %+v, want none", gaps)
+			case tc.wantGap && (len(gaps) != 1 || gaps[0].FromOn != "2027-03-11" || gaps[0].ToOn != tc.gapTo.String()):
+				t.Errorf("paused gaps = %+v, want one from 2027-03-11 to %s", gaps, tc.gapTo)
+			}
+		})
+	}
+}
+
+// A parent takes a paused gap back like a skip; a kid may not. Once taken
+// back, the next read does not write it again.
+func TestAParentRemovesAPausedGap(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		client func(g *garden) *apitest.Client
+		want   int
+		isGone bool
+	}{
+		{name: "a parent", client: (*garden).asParent, want: http.StatusNoContent, isGone: true},
+		{name: "Fi, a kid", client: func(g *garden) *apitest.Client { return g.env.AsPerson(g.t, g.fi.ID) }, want: http.StatusForbidden},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := newGarden(t, march10)
+			box := goals.AContainer(t, g.db)
+			g.plants.set(liters, reading("a", march1, 2))
+			made := g.makeFed(t, aFedGoal(box.ID, liters))
+			g.switchPlants(t, false)
+			g.setToday(dates.New(2027, 3, 20))
+			g.switchPlants(t, true)
+			g.run(t)
+			gaps := pausedGaps(t, g, made.ID)
+			if len(gaps) != 1 {
+				t.Fatalf("paused gaps = %+v, want one", gaps)
+			}
+
+			resp := send(t, tc.client(g), http.MethodDelete, fmt.Sprintf("/api/v1/goal-skips/%d", gaps[0].ID), nil)
+			apitest.WantStatus(t, resp, tc.want)
+			g.run(t)
+			if left := pausedGaps(t, g, made.ID); (len(left) == 0) != tc.isGone {
+				t.Errorf("paused gaps after the delete = %+v, gone %v", left, tc.isGone)
+			}
+		})
+	}
+}
+
+// A closed goal is not read, and the days it was closed are not a gap: opened
+// again, it writes only a real gap from before the close, and its source is
+// read at once. When that read fails, the stamp of the reopening stands and
+// the job tries again.
+func TestAGoalOpenedAgainHasNoGapForTheDaysItWasClosed(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name      string
+		offBefore bool // the module was off for days before the close
+		failsOnce bool // the read at the reopening fails
+		wantGaps  []string
+	}{
+		{name: "closed ten days"},
+		{name: "a gap before the close is kept", offBefore: true, wantGaps: []string{"2027-03-11..2027-03-14"}},
+		{name: "the read at the reopening fails", failsOnce: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := newGarden(t, march10)
+			box := goals.AContainer(t, g.db)
+			g.plants.set(liters, reading("a", march1, 2))
+			made := g.makeFed(t, aFedGoal(box.ID, liters))
+			path := fmt.Sprintf("/api/v1/goals/%d", made.ID)
+			if tc.offBefore {
+				g.switchPlants(t, false)
+				g.setToday(dates.New(2027, 3, 15))
+			}
+			closed, dropped, open := "closed", "dropped", "active"
+			apitest.WantStatus(t, send(t, g.parent(t), http.MethodPatch, path, wire.GoalChange{State: &closed, Outcome: &dropped}), http.StatusOK)
+
+			g.setToday(dates.New(2027, 3, 25))
+			if tc.offBefore {
+				g.switchPlants(t, true)
+			}
+			g.run(t) // a closed goal is not read
+			if tc.failsOnce {
+				g.plants.fail(errDown)
+			}
+			reads := g.plants.readCount()
+			apitest.WantStatus(t, send(t, g.parent(t), http.MethodPatch, path, wire.GoalChange{State: &open}), http.StatusOK)
+			if g.plants.readCount() != reads+1 {
+				t.Errorf("reads at the reopening = %d, want 1", g.plants.readCount()-reads)
+			}
+			src := read[wire.GoalDetail](t, g.parent(t), path).Source
+			if src == nil || src.LastReadAt == nil || *src.LastReadAt != "2027-03-25T18:00:00Z" {
+				t.Errorf("source after the reopening = %+v, want last read at the reopening", src)
+			}
+			if tc.failsOnce {
+				reads = g.plants.readCount()
+				g.run(t)
+				if g.plants.readCount() != reads+1 {
+					t.Error("the job did not try the failed read again")
+				}
+			}
+
+			g.setToday(dates.New(2027, 3, 26))
+			g.env.Bus.Publish(t.Context(), events.Event{Type: "plants.poured", Topics: []string{plantsID}})
+			g.run(t)
+			gaps := pausedGaps(t, g, made.ID)
+			got := make([]string, 0, len(gaps))
+			for _, s := range gaps {
+				got = append(got, s.FromOn+".."+s.ToOn)
+			}
+			if fmt.Sprint(got) != fmt.Sprint(tc.wantGaps) {
+				t.Errorf("paused gaps = %v, want %v", got, tc.wantGaps)
 			}
 		})
 	}

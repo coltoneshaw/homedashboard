@@ -579,7 +579,8 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	// The row is read again inside the transaction and held, so two parents
 	// saving at once each change what the other left, and every column is
 	// written back from what is there now.
-	var moved bool // the goal's series moves to another container
+	var moved bool    // the goal's series moves to another container
+	var reopened bool // a closed goal is opened again
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		if err := lockSeries(ctx, tx, g.row.SeriesID); err != nil {
 			return err
@@ -614,8 +615,15 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		if err := changePace(&row, in); err != nil {
 			return err
 		}
+		closedOn := row.ClosedOn
 		if err := changeLife(&row, in, v.today); err != nil {
 			return err
+		}
+		reopened = !closedOn.IsZero() && row.ClosedOn.IsZero()
+		if reopened && g.source != nil {
+			if err := reopenSource(ctx, tx, g.source.ID, closedOn, v.loc, now); err != nil {
+				return err
+			}
 		}
 		if err := changeStreak(&row, in, was, v.today); err != nil {
 			return err
@@ -664,6 +672,9 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	})
 	if err != nil {
 		return wire.GoalDetail{}, fmt.Errorf("goals: change goal %d: %w", id, err)
+	}
+	if reopened && g.source != nil && len(follow.pick) == 0 {
+		s.readOpenedAgain(ctx, id, *g.source)
 	}
 	if len(follow.pick) > 0 {
 		// Read at once, as a new goal is, so a pick that was gone answers ok
