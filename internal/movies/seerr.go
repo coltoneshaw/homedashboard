@@ -122,9 +122,12 @@ func refused(err error) error {
 // why says in a few words why a call failed, for a log line. The error
 // itself names the address it called, so it never goes in a log.
 func why(err error) string {
+	var fault posterError
 	switch status := outside.StatusOf(err); {
 	case err == nil:
 		return ""
+	case errors.As(err, &fault):
+		return fault.words
 	case status != 0:
 		return "seerr answered " + strconv.Itoa(status)
 	case errors.Is(err, outside.ErrRefused):

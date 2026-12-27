@@ -351,7 +351,11 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 		if errors.Is(err, context.Canceled) {
 			return got, fmt.Errorf("outside: %s %s did not answer: %w: %w", got.method, got.host, ErrUnreachable, context.Canceled)
 		}
-		return got, fmt.Errorf("outside: %s %s did not answer: %w", got.method, got.host, ErrUnreachable)
+		var timeout net.Error
+		if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout()) {
+			return got, fmt.Errorf("outside: %s %s did not answer: %w", got.method, got.host, ErrUnreachable)
+		}
+		return got, fmt.Errorf("outside: %s %s did not answer: %w: %w", got.method, got.host, ErrUnreachable, ErrNoAnswer)
 	}
 	defer func() { _ = res.Body.Close() }()
 	got.status, made.Status = res.StatusCode, res.StatusCode
@@ -366,7 +370,10 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 	if got.status > 299 && err == nil && !call.NoNote {
 		made.Note = reasonIn(got.raw, append([]Secret{call.Bearer}, call.Redact...)...)
 	}
-	if err != nil || len(got.raw) > most {
+	if err == nil && len(got.raw) > most {
+		return got, fmt.Errorf("outside: %s %s sent an answer that could not be read: %w: %w", got.method, got.host, ErrUnreachable, ErrTooBig)
+	}
+	if err != nil {
 		return got, fmt.Errorf("outside: %s %s sent an answer that could not be read: %w", got.method, got.host, ErrUnreachable)
 	}
 	return got, nil
