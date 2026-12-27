@@ -1,6 +1,6 @@
 import { weekdayOf, WEEKDAYS } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
-import type { Schedule } from '@/lib/wire';
+import type { Schedule, ShowWhen } from '@/lib/wire';
 import type { Placement } from './widget';
 
 /**
@@ -10,6 +10,7 @@ export interface BoardTile {
   id: string;
   name: string;
   schedule?: Schedule;
+  showWhen?: ShowWhen;
 }
 
 export const DAY_NAMES = WEEKDAYS.short;
@@ -147,5 +148,10 @@ Tiles that may stand in for this one: any other on its board, except one
 that this tile already stands in for (two cannot stand in for each other).
 */
 export function standIns(selfId: string | undefined, tiles: readonly BoardTile[]): BoardTile[] {
-  return tiles.filter((tile) => tile.id !== selfId && tile.schedule?.replaceWith !== selfId);
+  return tiles.filter(
+    (tile) =>
+      tile.id !== selfId &&
+      tile.schedule?.replaceWith !== selfId &&
+      tile.showWhen?.replaceWith !== selfId,
+  );
 }
