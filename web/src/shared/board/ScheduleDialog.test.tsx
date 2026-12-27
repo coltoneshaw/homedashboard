@@ -296,10 +296,7 @@ describe('ScheduleDialog', () => {
       showWhen: { ask: { key: 'gone.away' }, test: 'any', whileOff: 'closeUp' },
     });
     expect(await screen.findByText('This number is no longer offered.')).toBeInTheDocument();
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Only when' }),
-      'No number',
-    );
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Only when' }), 'No number');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({});
   });
