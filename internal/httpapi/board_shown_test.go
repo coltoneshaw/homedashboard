@@ -60,6 +60,11 @@ func withShownOutput(ts *testServer) *atomic.Int64 {
 		}
 		return a, nil
 	}
+	// A shown read is the number alone: were Months read, every clear
+	// answer here would be failed.
+	o.Months = func(context.Context, home.NowAsk) ([]home.MonthValue, error) {
+		return nil, errors.New("a shown read reads no months")
+	}
 	src := ts.Server.home.Src
 	src.Outputs = append(src.Outputs, o)
 	return calls
