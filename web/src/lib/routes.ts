@@ -155,6 +155,7 @@ import type {
   Notice,
   NoticeInput,
   NoticeList,
+  OutputList,
   PersonDay,
   PersonDetail,
   PersonDetailList,
@@ -410,6 +411,7 @@ export interface Routes {
   'GET /notices': { response: NoticeList };
   'POST /notices': { body: NoticeInput; response: Notice };
   'DELETE /notices/{id}': { path: { id: number }; response: void };
+  'GET /outputs': { response: OutputList };
   'GET /people': { response: PersonList };
   'POST /people': { body: PersonInput; response: PersonDetail };
   'GET /people/details': { response: PersonDetailList };

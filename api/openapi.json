@@ -10444,6 +10444,154 @@
         ],
         "type": "object"
       },
+      "Output": {
+        "additionalProperties": false,
+        "properties": {
+          "blurb": {
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/OutputField"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "for": {
+            "items": {
+              "enum": [
+                "household",
+                "people"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isParentsOnly": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "number"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "shape": {
+            "enum": [
+              "total",
+              "level"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          },
+          "windows": {
+            "items": {
+              "enum": [
+                "today",
+                "week",
+                "month",
+                "year"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "module",
+          "label",
+          "blurb",
+          "kind",
+          "for",
+          "isParentsOnly",
+          "fields",
+          "unit",
+          "shape",
+          "windows"
+        ],
+        "type": "object"
+      },
+      "OutputField": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/GoalChoice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "help": {
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "one",
+              "many",
+              "switch"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "help",
+          "kind",
+          "isRequired",
+          "choices"
+        ],
+        "type": "object"
+      },
+      "OutputList": {
+        "additionalProperties": false,
+        "properties": {
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/Output"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "outputs"
+        ],
+        "type": "object"
+      },
       "Person": {
         "additionalProperties": false,
         "properties": {
@@ -25431,6 +25579,49 @@
         ],
         "x-topics": [
           "notices"
+        ]
+      }
+    },
+    "/outputs": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWhat this reader may pick for a tile, each with its fields' choices already cut down to what this reader may see. An output of a module that is off is left out, and so is one whose outside system is not connected. One only a parent may read is sent to a parent alone. A person may arrange their own page, so this is not for parents only.",
+        "operationId": "list-outputs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The numbers a tile can follow",
+        "tags": [
+          "Outputs"
         ]
       }
     },

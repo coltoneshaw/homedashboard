@@ -22,6 +22,22 @@ const (
 	OutputNumber = "number"
 )
 
+// The windows a tile may read a total over: today, this week (from Monday),
+// this month and this year, in the household's time.
+const (
+	// WindowToday is today.
+	WindowToday = "today"
+	// WindowWeek is this week, from Monday.
+	WindowWeek = "week"
+	// WindowMonth is this month.
+	WindowMonth = "month"
+	// WindowYear is this year.
+	WindowYear = "year"
+)
+
+// OutputWindows are the windows a total may be read over, in order.
+var OutputWindows = []string{WindowToday, WindowWeek, WindowMonth, WindowYear}
+
 // The values of Output.Goal: whether a goal can be made from the output.
 const (
 	// OutputGoalNo is an output no goal can be made from.
