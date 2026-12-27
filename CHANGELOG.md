@@ -1,5 +1,62 @@
 # Changelog
 
+## [0.18.0](https://github.com/coltoneshaw/homedashboard/compare/v0.17.0...v0.18.0) (2026-12-27)
+
+
+### Features
+
+* a board hides a tile when the server says its number is a clear no ([#1445](https://github.com/coltoneshaw/homedashboard/issues/1445)) ([5e43f5a](https://github.com/coltoneshaw/homedashboard/commit/5e43f5af1715a8253c8d918c122a7c12db1e3528))
+* a board holds its tiles still while someone touches the screen ([#1432](https://github.com/coltoneshaw/homedashboard/issues/1432)) ([b318f48](https://github.com/coltoneshaw/homedashboard/commit/b318f48baa0a40c97ec2e940e88131f26698516a))
+* a board tile can show only when a number says so ([#1426](https://github.com/coltoneshaw/homedashboard/issues/1426)) ([7175e9a](https://github.com/coltoneshaw/homedashboard/commit/7175e9ab06dee349e789dde1ea1f66842986d6a3))
+* a board tile's showWhen is answered as shown, hidden or unknown ([#1430](https://github.com/coltoneshaw/homedashboard/issues/1430)) ([c2c33f2](https://github.com/coltoneshaw/homedashboard/commit/c2c33f2bd7a8755c896f6897fb6ae7e441d72dfb))
+* a Day squares tile any module's number can feed, a day at a time ([#1416](https://github.com/coltoneshaw/homedashboard/issues/1416)) ([56b593a](https://github.com/coltoneshaw/homedashboard/commit/56b593a5df5d84af621a6f1910d7ed11f3d6437a))
+* a goal unit has a word for one as well as for many ([#1457](https://github.com/coltoneshaw/homedashboard/issues/1457)) ([f1547ed](https://github.com/coltoneshaw/homedashboard/commit/f1547ed67e55f206d082503c148c06896a377337))
+* a ready tile may ask for one choice, and Money offers Savings goal and Balance ([#1453](https://github.com/coltoneshaw/homedashboard/issues/1453)) ([39dc756](https://github.com/coltoneshaw/homedashboard/commit/39dc75692e7315da22a24a7313b699840cb583b4))
+* a tile's times dialog sets the number it shows only when ([#1431](https://github.com/coltoneshaw/homedashboard/issues/1431)) ([7d9a56d](https://github.com/coltoneshaw/homedashboard/commit/7d9a56db8fc814dca9345d5649021eccd180fbfb))
+* a widget may offer named looks, picked in Arrange, and the Friday movie tile offers Poster and Plain ([#1462](https://github.com/coltoneshaw/homedashboard/issues/1462)) ([80c66e4](https://github.com/coltoneshaw/homedashboard/commit/80c66e46bc805acdc73c1adc2e739a79dfaaf4f6))
+* Admin says what uses a module or a thing before it goes ([#1422](https://github.com/coltoneshaw/homedashboard/issues/1422)) ([acec0c1](https://github.com/coltoneshaw/homedashboard/commit/acec0c195cc3b2f5e608b39853cd13414b78a457))
+* an output can say its Now gives a status ([#1411](https://github.com/coltoneshaw/homedashboard/issues/1411)) ([015b7ec](https://github.com/coltoneshaw/homedashboard/commit/015b7ecda417ee98aba134f688d4248dc0d32bdb))
+* an output of Goals may not make a goal ([#1464](https://github.com/coltoneshaw/homedashboard/issues/1464)) ([6a5c384](https://github.com/coltoneshaw/homedashboard/commit/6a5c384281f1dee33303f270d7475e9df2bcd910))
+* chores offers jobs done and the star bank as outputs ([#1415](https://github.com/coltoneshaw/homedashboard/issues/1415)) ([56316c0](https://github.com/coltoneshaw/homedashboard/commit/56316c07d2f7dcae720d0d35daca4a01e1808137))
+* Chores offers Jobs done this week and Stars in the bank as ready tiles ([#1433](https://github.com/coltoneshaw/homedashboard/issues/1433)) ([a9f2e4e](https://github.com/coltoneshaw/homedashboard/commit/a9f2e4edaa194dff8c935c0958c4b201878ec4df))
+* day squares and Money's calendar say the server's facts about the days ([#1475](https://github.com/coltoneshaw/homedashboard/issues/1475)) ([aed55d2](https://github.com/coltoneshaw/homedashboard/commit/aed55d273bed6623ae0ca91d76ac997eee727123))
+* each goal card in the gallery draws its own goal ([#1461](https://github.com/coltoneshaw/homedashboard/issues/1461)) ([20069a2](https://github.com/coltoneshaw/homedashboard/commit/20069a268560c3c8d1c5421d2b43c3af90b3648e))
+* Fitness offers Days worked out as a ready tile ([#1435](https://github.com/coltoneshaw/homedashboard/issues/1435)) ([3b07903](https://github.com/coltoneshaw/homedashboard/commit/3b079035d74db263a032fe747eab3e823496f7c0))
+* GET /outputs lists the people each output may be read for ([#1420](https://github.com/coltoneshaw/homedashboard/issues/1420)) ([6623458](https://github.com/coltoneshaw/homedashboard/commit/662345831e3374a07b4e311e9d10c0d7ff295ec0))
+* GET /outputs/readers says who may read a number ([#1466](https://github.com/coltoneshaw/homedashboard/issues/1466)) ([92bc896](https://github.com/coltoneshaw/homedashboard/commit/92bc896fb9e9cd8673cf6936061ceb5d57ebc3a6))
+* in Arrange an icon says why the server hid or kept a tile, and opens its times ([#1449](https://github.com/coltoneshaw/homedashboard/issues/1449)) ([79ea8de](https://github.com/coltoneshaw/homedashboard/commit/79ea8de9865c4de51837290cd812b24692660ef8))
+* money shares and flow as outputs ([#1436](https://github.com/coltoneshaw/homedashboard/issues/1436)) ([862c20a](https://github.com/coltoneshaw/homedashboard/commit/862c20aae2ce70165c252c9e763b3b7b0c9a88d3))
+* Money's shares are outputs a linked tile reads ([#1439](https://github.com/coltoneshaw/homedashboard/issues/1439)) ([70e4b08](https://github.com/coltoneshaw/homedashboard/commit/70e4b08bae27779b13e53ea14f4ce748a725c146))
+* Only when says who will not see the tile ([#1471](https://github.com/coltoneshaw/homedashboard/issues/1471)) ([07adc33](https://github.com/coltoneshaw/homedashboard/commit/07adc3310cb289d8dd865dc8f6dadfb23503d12c))
+* ready tiles in the gallery, first Miles this week ([#1413](https://github.com/coltoneshaw/homedashboard/issues/1413)) ([8f89563](https://github.com/coltoneshaw/homedashboard/commit/8f89563d6c6864efe1ecc8efd25a41c8aea08650))
+* the facts under day squares are worked out on the server ([#1472](https://github.com/coltoneshaw/homedashboard/issues/1472)) ([ffa8172](https://github.com/coltoneshaw/homedashboard/commit/ffa81727e0bf8d49139070fb34d082d8c0400466))
+* the gallery offers New goal, which places a tile of the goal it makes ([#1459](https://github.com/coltoneshaw/homedashboard/issues/1459)) ([861791f](https://github.com/coltoneshaw/homedashboard/commit/861791f9c1b92cb6dbab4a2842887071be53e5d2))
+* what uses a module or a thing ([#1419](https://github.com/coltoneshaw/homedashboard/issues/1419)) ([100bf5f](https://github.com/coltoneshaw/homedashboard/commit/100bf5f85c6a50560a6809064bcc99aaa0f667de))
+* Which category? is one search field when there are many choices ([#1477](https://github.com/coltoneshaw/homedashboard/issues/1477)) ([9df33ee](https://github.com/coltoneshaw/homedashboard/commit/9df33eefce8eb014f1b71ff8c05023d810d858dc))
+
+
+### Fixes
+
+* a board's shown read reads the number alone, no months ([#1440](https://github.com/coltoneshaw/homedashboard/issues/1440)) ([faf5504](https://github.com/coltoneshaw/homedashboard/commit/faf55043d3fdaf71a976542c2ab6844eedbec6e9))
+* a failed poster says why in the log ([#1428](https://github.com/coltoneshaw/homedashboard/issues/1428)) ([6380f4c](https://github.com/coltoneshaw/homedashboard/commit/6380f4c84d93d8f03daa7efd875f390db336808f))
+* a followed count says the word for one after exactly one ([#1465](https://github.com/coltoneshaw/homedashboard/issues/1465)) ([b762a46](https://github.com/coltoneshaw/homedashboard/commit/b762a464e1cfa6eee88365cb8d950deccea6c5d4))
+* a Friday poster that does not load draws the plain look ([#1427](https://github.com/coltoneshaw/homedashboard/issues/1427)) ([37b5a49](https://github.com/coltoneshaw/homedashboard/commit/37b5a49f47ba62a17f84303e5de139c05c26562f))
+* a gallery card named for one lift draws that lift ([#1418](https://github.com/coltoneshaw/homedashboard/issues/1418)) ([b34b6f9](https://github.com/coltoneshaw/homedashboard/commit/b34b6f9f3ece8397fbb7e88d5beb55ef8ed0538a))
+* Fitness's Next scrolls on the fitted wall instead of cutting sessions ([#1482](https://github.com/coltoneshaw/homedashboard/issues/1482)) ([6bcd863](https://github.com/coltoneshaw/homedashboard/commit/6bcd863af31c64cc5ec241171488010f47c0963b))
+* GET /outputs lists only people with the thing, drops people-only outputs nobody may read ([#1424](https://github.com/coltoneshaw/homedashboard/issues/1424)) ([0facce7](https://github.com/coltoneshaw/homedashboard/commit/0facce73e4855c0fd77646c04824436005f4e4d3))
+* main builds again after readOne returns one result ([#1438](https://github.com/coltoneshaw/homedashboard/issues/1438)) ([b1f38f9](https://github.com/coltoneshaw/homedashboard/commit/b1f38f9827637f7f6db3ca4979d4028d91be6314))
+* record tile counts skipped windows apart and names months in full ([#1478](https://github.com/coltoneshaw/homedashboard/issues/1478)) ([0526ede](https://github.com/coltoneshaw/homedashboard/commit/0526edeccd3dd3432aad2a4620d73a54fa33ba4a))
+* Sunday reset and Our year fit the wall's window ([#1458](https://github.com/coltoneshaw/homedashboard/issues/1458)) ([efa1193](https://github.com/coltoneshaw/homedashboard/commit/efa11933c26fcb32afc1ccc43d1866057c177f93))
+* the narrow spending tile draws Monday to Sunday of this week ([#1447](https://github.com/coltoneshaw/homedashboard/issues/1447)) ([b92a433](https://github.com/coltoneshaw/homedashboard/commit/b92a4338dc9f63bb93e2fe497b93cfc475daa26d))
+* the read answer and the goal types carry the word for one ([#1463](https://github.com/coltoneshaw/homedashboard/issues/1463)) ([4c41904](https://github.com/coltoneshaw/homedashboard/commit/4c41904bc0dfd5421b0647b94a3699f04835435c))
+* tile setup asks whose only for whom a number may be read ([#1425](https://github.com/coltoneshaw/homedashboard/issues/1425)) ([0bf28c4](https://github.com/coltoneshaw/homedashboard/commit/0bf28c48fbdb4b59475ef8b5cf19e7c8d84f18bb))
+
+
+### Docs
+
+* say what readOne and the output read do now ([#1444](https://github.com/coltoneshaw/homedashboard/issues/1444)) ([da306fa](https://github.com/coltoneshaw/homedashboard/commit/da306fab30b4a70466da2688127a53c122252dd2))
+* what a tile that shows when says, with its end to end test ([#1437](https://github.com/coltoneshaw/homedashboard/issues/1437)) ([5efb57b](https://github.com/coltoneshaw/homedashboard/commit/5efb57ba1b32251e676beefa9ebc3e8736c20baf))
+
 ## [0.17.0](https://github.com/coltoneshaw/homedashboard/compare/v0.16.0...v0.17.0) (2026-12-27)
 
 
