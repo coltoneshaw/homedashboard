@@ -91,7 +91,7 @@ export const numberWidget = defineWidget({
   sizes: everySize('1x1'),
   isRepeatable: true,
   ...fieldSettings<NumberSettings>({
-    defaults: { title: 'Number', follow: '', value: 0, caption: '' },
+    defaults: { title: '', follow: '', value: 0, caption: '' },
     fields: [
       {
         kind: 'text',

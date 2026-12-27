@@ -4,6 +4,7 @@ import type { OutputAnswer } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { personList } from '@/test/wireFixtures';
 import { NumberTile } from './BasicTiles';
+import { numberWidget } from './widgets';
 
 const miles: OutputAnswer = {
   key: 'fitness.miles',
@@ -49,5 +50,22 @@ describe('a number', () => {
     );
     expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.getByText('read')).toBeInTheDocument();
+  });
+
+  it('is named after its number when it is new and linked', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs/read': () => ({ answers: [miles] }),
+    });
+    renderUi(
+      numberWidget.render({
+        id: 'n1',
+        widget: 'basics.number',
+        size: '1x1',
+        settings: { follow: { key: 'fitness.miles', window: 'week' } },
+      }),
+    );
+    expect(await screen.findByText('Miles run')).toBeInTheDocument();
+    expect(screen.queryByText('Number')).not.toBeInTheDocument();
   });
 });
