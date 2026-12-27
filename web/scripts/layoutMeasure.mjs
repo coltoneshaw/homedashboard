@@ -372,15 +372,32 @@ export function measure() {
     }
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
     else window.scrollTo(0, document.documentElement.scrollHeight);
-    // A board that fits its window scrolls inside its own room: that to its end too.
-    const holders = [];
-    for (let n = tiles[0].parentElement; n && n !== scroller; n = n.parentElement) {
-      if (/(auto|scroll)/.test(style(n).overflowY)) holders.push(n);
+    // A board that fits its window scrolls inside its own room, and a tile's list inside its
+    // panel: every one of those to its end too.
+    const holders = new Set();
+    for (const tile of tiles) {
+      for (let n = tile.parentElement; n && n !== scroller; n = n.parentElement) {
+        if (/(auto|scroll)/.test(style(n).overflowY)) holders.add(n);
+      }
     }
     for (const el of holders) el.scrollTop = el.scrollHeight;
+    // What a tile shows ends where the boxes it scrolls inside end: a row hidden past the end
+    // of a list is not under the dock.
+    const seen = (el) => {
+      const r = box(el);
+      let top = r.top;
+      let bottom = r.bottom;
+      for (let n = el.parentElement; n && n !== scroller; n = n.parentElement) {
+        if (!holders.has(n)) continue;
+        const h = box(n);
+        top = Math.max(top, h.top);
+        bottom = Math.min(bottom, h.bottom);
+      }
+      return { left: r.left, right: r.right, top, bottom };
+    };
     const d = box(dock);
-    const last = tiles.reduce((best, el) => (box(el).bottom > box(best).bottom ? el : best));
-    const l = box(last);
+    const last = tiles.reduce((best, el) => (seen(el).bottom > seen(best).bottom ? el : best));
+    const l = seen(last);
     const across = Math.min(d.right, l.right) - Math.max(d.left, l.left);
     const down = Math.min(d.bottom, l.bottom) - Math.max(d.top, l.top);
     if (across > 2 && down > 2) {

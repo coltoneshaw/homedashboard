@@ -42,7 +42,7 @@ WEB_SHARDS := 4
 E2E_SHARDS := 3
 
 E2E_FILES_1 := e2e/layoutDays.spec.ts
-E2E_FILES_2 := e2e/layout.spec.ts e2e/calendar.spec.ts e2e/today.spec.ts
+E2E_FILES_2 := e2e/layout.spec.ts e2e/layoutMeasure.spec.ts e2e/calendar.spec.ts e2e/today.spec.ts
 E2E_FILES_3 := e2e/loadAgain.spec.ts e2e/drawnAfterUpdate.spec.ts e2e/journeys.spec.ts \
   e2e/kidGate.spec.ts e2e/money.spec.ts e2e/phoneFit.spec.ts e2e/selfUpdate.spec.ts \
   e2e/smoke.spec.ts e2e/tileSpan.spec.ts
