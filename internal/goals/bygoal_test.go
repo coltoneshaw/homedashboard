@@ -74,7 +74,10 @@ func TestARollupCountsEachGoalOnce(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			g := &scoredGoal{paused: tc.stop == "paused", gone: tc.stop == "gone", unread: tc.stop == "unread"}
+			g := &scoredGoal{gone: tc.stop == "gone", unread: tc.stop == "unread"}
+			if tc.stop == "paused" {
+				g.pause = pauseOff
+			}
 			if tc.away {
 				g.stoppedOn = dates.New(2027, 1, 1)
 				g.asOf = dates.New(2027, 2, 1)

@@ -40,8 +40,11 @@ func TestAnUnreadTrackSaysWhenItWasLastRead(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			g := &scoredGoal{
-				ownerless: tc.ownerless, paused: tc.paused, gone: tc.gone,
+				ownerless: tc.ownerless, gone: tc.gone,
 				unread: !tc.read, unreadSince: tc.since,
+			}
+			if tc.paused {
+				g.pause = pauseOff
 			}
 			g.row.PausedOn, g.held = tc.heldOn, !tc.heldOn.IsZero()
 			if !tc.leftOn.IsZero() {
