@@ -190,15 +190,19 @@ function toDraft<Settings extends object>(
 /**
 The settings a draft holds: an output picked is asked for whoever and over
 whatever span was picked, or the first person and the week when nothing
-was.
+was. An output not in the list (not read yet, or no longer offered) keeps
+the ask the tile was opened with: what it follows may have gone since, and
+the tile finds that out when it reads it.
 */
 function fromDraft<Settings extends object>(
   draft: Settings,
+  opened: Settings,
   fields: readonly SettingField<Settings>[],
   outputs: readonly Output[],
   firstPerson: number | undefined,
 ): Settings {
   const held = new Map<string, unknown>(Object.entries(draft));
+  const was = new Map<string, unknown>(Object.entries(opened));
   const settings = new Map(held);
   for (const { key } of followFields(fields)) {
     settings.delete(`${key}~whose`);
@@ -207,7 +211,8 @@ function fromDraft<Settings extends object>(
     if (typeof value !== 'string' || !value.startsWith(OUTPUT)) continue;
     const output = outputs.find((each) => each.key === value.slice(OUTPUT.length));
     if (!output) {
-      settings.set(key, '');
+      const stored = parseAsk(was.get(key));
+      settings.set(key, stored?.key === value.slice(OUTPUT.length) ? stored : '');
       continue;
     }
     const whose = Number(held.get(`${key}~whose`) ?? '');
@@ -355,7 +360,7 @@ export function fieldSettings<Settings extends object>({
     const { people } = useFamily();
     const [draft, setDraft] = useState(() => toDraft(settings, fields));
     const formFields = useFormFields(fields, outputs);
-    const settled = (next: Settings) => fromDraft(next, fields, outputs, people[0]?.id);
+    const settled = (next: Settings) => fromDraft(next, settings, fields, outputs, people[0]?.id);
     return (
       <Form
         fields={formFields}

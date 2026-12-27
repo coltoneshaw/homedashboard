@@ -46,6 +46,9 @@ const { parse } = fieldSettings({
   ],
 });
 
+// A server that never answers, for what the panel does before GET /outputs lands.
+const never = new Promise<{ outputs: Output[] }>(() => undefined);
+
 const output = (overrides: Partial<Output>): Output => ({
   key: 'fitness.miles',
   module: 'fitness',
@@ -198,5 +201,27 @@ describe('fieldSettings', () => {
     expect(onChange).toHaveBeenCalledWith({
       follow: { key: 'fitness.miles', personId: 2, window: 'month' },
     });
+  });
+
+  it.each<{ name: string; answer: () => Promise<{ outputs: Output[] }> }>([
+    { name: 'is no longer offered', answer: () => Promise.resolve({ outputs: [] }) },
+    { name: 'has not been read yet', answer: () => never },
+  ])('keeps a link whose output $name when another setting is saved', async ({ answer }) => {
+    stubApi({ 'GET /people': () => personList(), 'GET /outputs': answer });
+    const onChange = vi.fn();
+    const ask: OutputAsk = { key: 'fitness.miles', personId: 2, window: 'week' };
+    const { Settings } = fieldSettings<{ title: string; follow: string | OutputAsk }>({
+      defaults: { title: '', follow: '' },
+      fields: [
+        { kind: 'text', key: 'title', label: 'Title' },
+        { kind: 'follow', key: 'follow', label: 'Linked to', offersOutputs: true },
+      ],
+    });
+    renderUi(createElement(Settings, { settings: { title: '', follow: ask }, onChange }), {
+      modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
+    });
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Run');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onChange).toHaveBeenCalledWith({ title: 'Run', follow: ask });
   });
 });
