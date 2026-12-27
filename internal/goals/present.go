@@ -1298,7 +1298,7 @@ func endedOn(g *scoredGoal) dates.Date {
 
 // retiredWords is a parent's sentence for a goal whose offer no module's
 // code has any more (issue 216, comment 8121790035).
-const retiredWords = "The number this goal followed is no longer offered, so nothing is read. Log by hand, or put it away."
+const retiredWords = "The number this goal followed is no longer offered, so nothing is read. Log by hand, or end it."
 
 // The words a parent reads about a source whose numbers lag behind
 // (home.GoalAnswer.AsOf), from the lead on issue 216 (comment 8124663187).
