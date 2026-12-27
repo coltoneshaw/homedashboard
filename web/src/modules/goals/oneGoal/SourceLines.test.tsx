@@ -29,6 +29,11 @@ describe('SourceLines', () => {
       said: ['Paused while its screen is off'],
     },
     {
+      name: 'a source never read',
+      given: source({ state: 'unread' }),
+      said: ['Not read yet'],
+    },
+    {
       name: 'a parent, who is told why and where to fix it',
       given: source({
         state: 'missing',
@@ -48,21 +53,45 @@ describe('SourceLines', () => {
 
   // The household's today is 14 December 2026 in Chicago.
   it.each([
-    { name: 'yesterday', lastReadAt: '2026-12-13T20:00:00Z', said: 'Paused since yesterday' },
+    {
+      name: 'unread since yesterday',
+      state: 'unread' as const,
+      lastReadAt: '2026-12-13T20:00:00Z',
+      said: 'Not read since yesterday',
+    },
+    {
+      name: 'unread since early December',
+      state: 'unread' as const,
+      lastReadAt: '2026-12-02T18:00:00Z',
+      said: 'Not read since December 2',
+    },
+    {
+      name: 'yesterday',
+      state: 'paused' as const,
+      lastReadAt: '2026-12-13T20:00:00Z',
+      said: 'Paused since yesterday',
+    },
     {
       name: 'a day further back',
+      state: 'paused' as const,
       lastReadAt: '2026-12-02T18:00:00Z',
       said: 'Paused since December 2',
     },
     {
       name: 'the household day, not UTC',
+      state: 'paused' as const,
       lastReadAt: '2026-12-03T03:00:00Z',
       said: 'Paused since December 2',
     },
-    { name: 'today', lastReadAt: '2026-12-14T15:00:00Z', said: 'Paused since today' },
-  ])('names the day of its last read: $name', async ({ lastReadAt, said }) => {
+    {
+      name: 'today',
+      state: 'paused' as const,
+      lastReadAt: '2026-12-14T15:00:00Z',
+      said: 'Paused since today',
+    },
+  ])('names the day of its last read: $name', async ({ state, lastReadAt, said }) => {
     stubApi({ 'GET /session': () => session() });
-    renderUi(<SourceLines source={source({ state: 'paused', lastReadAt })} />);
+    renderUi(<SourceLines source={source({ state, lastReadAt })} />);
     expect(await screen.findByText(said)).toBeVisible();
   });
 
