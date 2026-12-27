@@ -97,8 +97,52 @@ describe('followedOf', () => {
       given: answer({ standing: 'unavailable', name: '', detail: 'This is not available.' }),
       want: { state: 'unavailable' },
     },
+    {
+      case: 'a percent out of nothing as how far along it is',
+      given: answer({
+        unit: { kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 },
+        valueMilli: 74_000,
+        ...outOfNothing,
+      }),
+      want: { state: 'ready', metric: { reading: { percent: 74, value: 74 } } },
+    },
+    {
+      case: 'a percent over 100 as full',
+      given: answer({
+        unit: { kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 },
+        valueMilli: 130_000,
+        ...outOfNothing,
+      }),
+      want: { state: 'ready', metric: { reading: { percent: 100, value: 130 } } },
+    },
+    {
+      case: 'its months as a history, oldest first',
+      given: answer({
+        months: [
+          { month: '2026-11-01', valueMilli: 92_500 },
+          { month: '2026-12-01', valueMilli: 62_000 },
+        ],
+      }),
+      want: {
+        state: 'ready',
+        metric: {
+          reading: {
+            history: [
+              { label: 'Nov', value: 92.5 },
+              { label: 'Dec', value: 62 },
+            ],
+          },
+        },
+      },
+    },
   ])('reads $case', ({ given, want }) => {
     expect(followedOf(given, retry)).toMatchObject(want);
+  });
+
+  it('names the module it comes from, and carries no history without months', () => {
+    const followed = followedOf(answer(), retry, 'Fitness');
+    expect(followed).toMatchObject({ state: 'ready', metric: { group: 'Fitness' } });
+    expect(followed.state === 'ready' && followed.metric.reading.history).toBe(undefined);
   });
 });
 

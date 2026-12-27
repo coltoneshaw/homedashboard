@@ -4,7 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { refuse, renderModule, renderUi, stubApi } from '@/test/renderUi';
-import { board, moneyBudget, moneyCategory, moneyGroup, session } from '@/test/wireFixtures';
+import {
+  board,
+  moneyBudget,
+  moneyCategory,
+  moneyGroup,
+  outputAnswer,
+  session,
+} from '@/test/wireFixtures';
 import { moneyModule } from './module';
 import { MoneyPage } from './MoneyPage';
 import { moneyDefaults as defaults } from './moneyDefaults';
@@ -137,7 +144,7 @@ describe('MoneyPage', () => {
   });
 
   it('shows the year of the limit its tile follows, a mark a month', async () => {
-    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    stubApi({ 'GET /outputs/read': () => ({ answers: [outputAnswer()] }) });
     renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
       route: '/money',
     });
@@ -149,13 +156,13 @@ describe('MoneyPage', () => {
   });
 
   it('asks for a category until its tile follows one', async () => {
-    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    stubApi({});
     renderUi(<YearSoFarTile size="2x1" settings={{ follow: '' }} />, { route: '/money' });
     expect(await screen.findByText('No category picked')).toBeVisible();
   });
 
   it('says it is loading while the year of its limit is on the way', () => {
-    stubApi({ 'GET /money/budget': () => new Promise<never>(() => undefined) });
+    stubApi({ 'GET /outputs/read': () => new Promise<never>(() => undefined) });
     renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
       route: '/money',
     });
@@ -163,7 +170,7 @@ describe('MoneyPage', () => {
   });
 
   it('says why the year did not load and offers another try', async () => {
-    stubApi({ 'GET /money/budget': () => refuse(500, 'The budget would not answer') });
+    stubApi({ 'GET /outputs/read': () => refuse(500, 'The budget would not answer') });
     renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
       route: '/money',
     });
@@ -173,7 +180,16 @@ describe('MoneyPage', () => {
 
   it('tells a parent its category has gone, and how to pick another', async () => {
     stubApi({
-      'GET /money/budget': () => moneyBudget(),
+      'GET /outputs/read': () => ({
+        answers: [
+          outputAnswer({
+            key: 'money.category.c-removed',
+            standing: 'unavailable',
+            name: '',
+            reason: 'gone',
+          }),
+        ],
+      }),
       'GET /session': () => session({ kind: 'pin', personId: 1, role: 'parent', canAdmin: true }),
     });
     renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-removed' }} />, {

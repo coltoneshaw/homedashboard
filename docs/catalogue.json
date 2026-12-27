@@ -42,7 +42,6 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -173,7 +172,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "calendar",
@@ -361,7 +359,6 @@
           "follows": "chores.stars"
         }
       ],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "chores",
@@ -486,7 +483,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "meals",
@@ -781,7 +777,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "goals",
@@ -934,7 +929,6 @@
           "follows": "fitness.workouts"
         }
       ],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "fitness",
@@ -1038,7 +1032,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "things",
@@ -1165,7 +1158,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "seerr-users",
@@ -1600,7 +1592,6 @@
           ]
         }
       ],
-      "hasMetrics": true,
       "admin": [
         {
           "path": "money",
@@ -1699,7 +1690,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "tasks",
@@ -1995,7 +1985,6 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -2007,7 +1996,6 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -2019,7 +2007,6 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -2035,7 +2022,6 @@
       "talk": "voice.talk",
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "talk",
@@ -2142,7 +2128,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -2157,7 +2142,6 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     }
