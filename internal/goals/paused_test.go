@@ -2,8 +2,10 @@ package goals_test
 
 import (
 	"fmt"
+	"net/http"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -136,6 +138,91 @@ func TestAPausedGoalSaysSoAndTheRollupCountsItApart(t *testing.T) {
 			}
 			if other := r.Counts.OnTrack + r.Counts.Push + r.Counts.Behind + r.Counts.Over + r.Counts.None; other != tc.wantOther {
 				t.Errorf("rollup counts %+v hold %d tracks, want %d", r.Counts, other, tc.wantOther)
+			}
+		})
+	}
+}
+
+// A paused goal takes no entry by hand and sends no to-do: its answers say
+// nobody may log, the list leaves it out and an entry is refused with one
+// sentence. A live goal does all three.
+func TestAPausedGoalTakesNoEntryAndSendsNoTodo(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name     string
+		isPaused bool
+		wantLog  int // the answer to logging by hand
+	}{
+		{name: "paused", isPaused: true, wantLog: http.StatusConflict},
+		{name: "live", wantLog: http.StatusOK},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := newGarden(t, march10)
+			box := goals.AContainer(t, g.db)
+			g.plants.set(waterings, reading("a", march1, 1))
+			body := aFedGoal(box.ID, waterings)
+			body.Audience, body.Tracking, body.OwnerIDs = "people", "each", []int64{g.fi.ID}
+			made := g.makeFed(t, body)
+			if tc.isPaused {
+				g.switchPlants(t, false)
+			}
+			path := fmt.Sprintf("/api/v1/goals/%d", made.ID)
+			detail := read[wire.GoalDetail](t, g.parent(t), path)
+			if len(detail.Tracks) != 1 {
+				t.Fatalf("tracks = %d, want 1", len(detail.Tracks))
+			}
+			if detail.Can.CanLogByHand == tc.isPaused || detail.Tracks[0].Can.CanLog == tc.isPaused {
+				t.Errorf("can log by hand %v, track can log %v, want %v", detail.Can.CanLogByHand, detail.Tracks[0].Can.CanLog, !tc.isPaused)
+			}
+			if todos := goalTodos(t, g.parent(t), march10.String()); (len(todos) == 0) != tc.isPaused {
+				t.Errorf("to-dos = %+v, paused %v", todos, tc.isPaused)
+			}
+			resp := send(t, g.parent(t), http.MethodPost, path+"/entries", wire.GoalEntryLog{TrackID: detail.Tracks[0].TrackID, ValueMilli: 1000})
+			if !tc.isPaused {
+				apitest.WantStatus(t, resp, tc.wantLog)
+				return
+			}
+			if got := apitest.WantProblem(t, resp, tc.wantLog); got != "This goal is paused." {
+				t.Errorf("refused with %q", got)
+			}
+		})
+	}
+}
+
+// A paused goal whose source was never read is scored as of the day it
+// starts, not to today: it does not slide while nothing can be read.
+func TestAPausedGoalNeverReadIsScoredAsOfItsStart(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		today dates.Date
+	}{
+		{name: "the day it starts", today: march1},
+		{name: "a week later", today: dates.New(2027, 3, 8)},
+		{name: "months later", today: dates.New(2027, 6, 1)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := newGarden(t, march1)
+			box := goals.AContainer(t, g.db)
+			g.plants.fail(errDown)
+			body := aFedGoal(box.ID, liters)
+			body.Rhythm = "week"
+			made := g.makeFed(t, body)
+			path := fmt.Sprintf("/api/v1/goals/%d", made.ID)
+			start := read[wire.GoalDetail](t, g.parent(t), path).Tracks[0]
+
+			g.switchPlants(t, false)
+			g.setToday(tc.today)
+			got := read[wire.GoalDetail](t, g.parent(t), path)
+			if got.Source == nil || got.Source.State != "paused" || got.Source.LastReadAt != nil {
+				t.Fatalf("source = %+v, want paused and never read", got.Source)
+			}
+			if deref(got.Tracks[0].DueFraction) != deref(start.DueFraction) {
+				t.Errorf("due %v, want %v as on the day it starts", deref(got.Tracks[0].DueFraction), deref(start.DueFraction))
 			}
 		})
 	}

@@ -52,10 +52,10 @@ func isStopped(g *scoredGoal) bool {
 	return !g.stoppedOn.IsZero() && !g.stoppedOn.After(g.asOf)
 }
 
-// givesTodosOn reports whether a goal gives to-dos for a day: it had not
-// been closed or put away by then.
+// givesTodosOn reports whether a goal gives to-dos for a day: it is not
+// paused, and it had not been closed or put away by then.
 func givesTodosOn(g *scoredGoal, day dates.Date) bool {
-	return g.stoppedOn.IsZero() || g.stoppedOn.After(day)
+	return !g.paused && (g.stoppedOn.IsZero() || g.stoppedOn.After(day))
 }
 
 // scoreTracks has the kernel score every track of a goal as of a day. It is

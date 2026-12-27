@@ -77,7 +77,10 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 	if g.typ.Hand == types.HandNone {
 		return wire.GoalEntry{}, kit.Refuse("This goal counts what another screen keeps.")
 	}
-	if !canLogByHand(g.row, g.typ) {
+	if g.paused {
+		return wire.GoalEntry{}, kit.Refuse("This goal is paused.")
+	}
+	if !canLogByHand(g) {
 		return wire.GoalEntry{}, kit.Refuse("This goal takes no entries by hand now.")
 	}
 
@@ -278,7 +281,7 @@ func mayVoid(ctx context.Context, v *view, g *scoredGoal, e entryRow, owners boo
 	}
 	// A closed goal, or one that takes nothing by hand, keeps its entries as
 	// they are: nobody could log one back. A parent may still take one out.
-	if !canLogByHand(g.row, g.typ) && !canManage(v.who) {
+	if !canLogByHand(g) && !canManage(v.who) {
 		return kit.Refuse("This goal takes no entries by hand now.")
 	}
 	if e.StepID != nil && !canManage(v.who) &&

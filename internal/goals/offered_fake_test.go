@@ -86,7 +86,7 @@ func (p *plants) GoalOffers() []home.GoalOffer {
 		{
 			Output: home.Output{
 				Key: waterings, Label: "Times a plant was watered", Blurb: "Days a plant got water.", Kind: home.OutputNumber,
-				For: []string{home.GoalForHousehold}, Fields: p.plantField(), Reveals: plantChain, Goal: home.OutputGoalYes,
+				For: []string{home.GoalForHousehold, home.GoalForPeople}, Fields: p.plantField(), Reveals: plantChain, Goal: home.OutputGoalYes,
 				Check: p.check, Since: p.sinceOf, Open: open,
 				Number: home.Number{Shape: home.GoalShapeTotal, Counting: home.GoalCountDays, Unit: count, Read: p.reader(waterings)},
 			},
