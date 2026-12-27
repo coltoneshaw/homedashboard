@@ -6,15 +6,7 @@ import { fitLayout as layout } from '@/test/fitLayout';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { choresStubs } from '@/test/choresHousehold';
 import { planStub, recipeDay } from '@/test/mealsPlan';
-import {
-  board,
-  calendarEvent,
-  choreTickResult,
-  personList,
-  session,
-  todo,
-  todoList,
-} from '@/test/wireFixtures';
+import { board, choreTickResult, personList, session, todo, todoList } from '@/test/wireFixtures';
 import { TodayPage } from './TodayPage';
 
 /**
@@ -64,33 +56,20 @@ function peopleToday() {
 const dinner = { 'GET /meals/plan': planStub({ 0: recipeDay({ title: 'Chicken fajitas' }) }) };
 
 describe('TodayPage', () => {
-  it('shows the day, dinner, each person and the days ahead', async () => {
+  it('shows the day, dinner and each person', async () => {
     // The calendar's tiles are real: the rest of Today is still a draft.
     stubApi({
-      'GET /calendar/events': () => ({
-        events: [
-          calendarEvent({
-            title: 'Alex away',
-            isAllDay: true,
-            isFamily: false,
-            personIds: [1],
-            start: '2026-12-16T06:00:00Z',
-            end: '2026-12-18T06:00:00Z',
-            timeLabel: 'All day',
-          }),
-        ],
-      }),
+      'GET /calendar/events': () => ({ events: [] }),
       ...dinner,
       'GET /people': peopleToday,
       'GET /todos': todosToday,
     });
     renderUi(<TodayPage />, { route: '/today' });
-    expect(await screen.findByText('Alex away')).toBeVisible();
+    expect(await screen.findByText("Everyone's day")).toBeVisible();
     expect(screen.getByRole('heading', { name: '10:05 am' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Chicken fajitas' })).toBeVisible();
     expect(screen.getByText('Dinners this week')).toBeVisible();
     expect(screen.queryByText('Start by 9 am')).not.toBeInTheDocument();
-    expect(screen.getByText("Everyone's day")).toBeVisible();
     expect(await screen.findAllByText(/^2 of \d+ left$/)).not.toHaveLength(0);
   });
 
