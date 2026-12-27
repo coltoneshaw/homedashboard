@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Uses, VisibilityRule, VisibleThing } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { personList } from '@/test/wireFixtures';
+import {
+  goalUse,
+  personList,
+  uses,
+  visibility,
+  visibilityRule,
+  visibleThing,
+} from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
 type Seed = Omit<VisibleThing, 'effective' | 'rule' | 'inheritedFrom'>;
@@ -68,12 +75,7 @@ function visibilityServer(
   } = {},
 ) {
   let rules: VisibilityRule[] = [
-    ...(options.locked ?? []).map((thing) => ({
-      thing,
-      audience: 'parents' as const,
-      personIds: [],
-      isLocked: true,
-    })),
+    ...(options.locked ?? []).map((thing) => visibilityRule({ thing, isLocked: true })),
     ...(options.rulesToo ?? []),
   ];
   const puts: string[] = [];
@@ -114,11 +116,11 @@ function visibilityServer(
     });
   stubApi({
     'GET /people': () => personList(),
-    'GET /visibility': () => ({ things: things(), rules }),
+    'GET /visibility': () => visibility({ things: things(), rules }),
     'GET /visibility/{thing}/uses': ({ path }) => {
       const thing = path['thing'] ?? '';
       asked.push(thing);
-      return options.uses?.[thing] ?? { goals: [], hiddenGoals: 0, tiles: 0 };
+      return options.uses?.[thing] ?? uses();
     },
     'PUT /visibility/{thing}': ({ path, body }) => {
       const thing = path['thing'] ?? '';
@@ -128,15 +130,14 @@ function visibilityServer(
           status: 403,
           sentence: 'Only a parent can do that.',
         };
-        if (options.lockOnRefusal === thing)
-          rules = [{ thing, audience: 'parents', personIds: [], isLocked: true }];
+        if (options.lockOnRefusal === thing) rules = [visibilityRule({ thing, isLocked: true })];
         return refuse(status, sentence);
       }
       rules = [
         ...rules.filter((rule) => rule.thing !== thing),
-        { thing, audience: body.audience, personIds: body.personIds ?? [], isLocked: false },
+        visibilityRule({ thing, audience: body.audience, personIds: body.personIds ?? [] }),
       ];
-      return { things: things(), rules };
+      return visibility({ things: things(), rules });
     },
     'DELETE /visibility/{thing}': ({ path }) => {
       deletes.push(path['thing'] ?? '');
@@ -212,7 +213,7 @@ describe('VisibilityAdmin', () => {
     async ({ button, puts }) => {
       const server = visibilityServer({
         uses: {
-          'money.mine': { goals: [{ id: 4, title: 'Save for a bike' }], hiddenGoals: 0, tiles: 1 },
+          'money.mine': uses({ goals: [goalUse({ id: 4, title: 'Save for a bike' })], tiles: 1 }),
         },
       });
       show();
@@ -236,7 +237,7 @@ describe('VisibilityAdmin', () => {
 
   it('shows a thing to everyone without asking', async () => {
     const server = visibilityServer({
-      uses: { 'money.mine': { goals: [], hiddenGoals: 0, tiles: 3 } },
+      uses: { 'money.mine': uses({ tiles: 3 }) },
     });
     show();
     const dialog = await openEditor(['Budget'], "A child's own Money");
@@ -406,24 +407,7 @@ describe('VisibilityAdmin', () => {
     if (verb === 'DELETE') {
       stubApi({
         'GET /people': () => personList(),
-        'GET /visibility': () => ({
-          things: [
-            {
-              id: 'calendar.feed.2',
-              name: 'Work',
-              module: 'calendar',
-              isOpen: true,
-              effective: { audience: 'parents', personIds: [] },
-              rule: {
-                thing: 'calendar.feed.2',
-                audience: 'parents',
-                personIds: [],
-                isLocked: false,
-              },
-            },
-          ],
-          rules: [],
-        }),
+        'GET /visibility': () => visibility({ things: [visibleThing({ rule: visibilityRule() })] }),
         'DELETE /visibility/{thing}': () => refuse(409, sentence),
       });
     }
@@ -464,9 +448,7 @@ describe('VisibilityAdmin', () => {
   it('keeps a line with its own rule under a locked parent as locked by that parent, with no control', async () => {
     visibilityServer({
       locked: ['money.budget'],
-      rulesToo: [
-        { thing: 'money.group.kids', audience: 'people', personIds: [3], isLocked: false },
-      ],
+      rulesToo: [visibilityRule({ thing: 'money.group.kids', audience: 'people', personIds: [3] })],
     });
     show();
     await userEvent.click(await screen.findByRole('button', { name: 'Open Budget' }));

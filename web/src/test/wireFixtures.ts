@@ -233,6 +233,15 @@ import type {
   Sun,
   ThemeBanner,
   ThemeLook,
+  GoalUse,
+  PushPhone,
+  PushPhones,
+  PushType,
+  Uses,
+  Visibility,
+  VisibilityRule,
+  VisibleThing,
+  VisibilityAudience,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
 
@@ -2883,4 +2892,88 @@ export function themeLook(overrides: Partial<ThemeLook> = {}): ThemeLook {
     decoration: 'none',
     ...overrides,
   };
+}
+
+/**
+A goal that leans on what a parent is about to switch off or hide.
+*/
+export function goalUse(overrides: Partial<GoalUse> = {}): GoalUse {
+  return { id: 1, title: 'Save for a bike', ...overrides };
+}
+
+/**
+A parent's phone that takes notices.
+*/
+export function pushPhone(overrides: Partial<PushPhone> = {}): PushPhone {
+  return {
+    id: 1,
+    personId: 1,
+    person: 'Alex',
+    deviceId: 4,
+    device: 'Red phone',
+    service: 'apple',
+    needsTurningOnAgain: false,
+    createdAt: '2026-12-20T10:00:00Z',
+    updatedAt: '2026-12-20T10:00:00Z',
+    ...overrides,
+  };
+}
+
+/**
+Phone notices on, with nothing missing, no phones and no kinds.
+*/
+export function pushPhones(overrides: Partial<PushPhones> = {}): PushPhones {
+  return { enabled: true, missing: [], phones: [], types: [], ...overrides };
+}
+
+export function pushType(overrides: Partial<PushType> = {}): PushType {
+  return {
+    type: 'calendar.leave',
+    module: 'calendar',
+    line: 'Time to leave',
+    phone: true,
+    ...overrides,
+  };
+}
+
+/**
+What leans on a module or a thing: nothing, unless the test adds it.
+*/
+export function uses(overrides: Partial<Uses> = {}): Uses {
+  return { goals: [], hiddenGoals: 0, tiles: 0, ...overrides };
+}
+
+export function visibility(overrides: Partial<Visibility> = {}): Visibility {
+  return { things: [visibleThing()], rules: [], ...overrides };
+}
+
+/**
+A rule that keeps a thing to the parents, not locked.
+*/
+export function visibilityRule(overrides: Partial<VisibilityRule> = {}): VisibilityRule {
+  return {
+    thing: 'calendar.feed.2',
+    audience: 'parents',
+    personIds: [],
+    isLocked: false,
+    ...overrides,
+  };
+}
+
+/**
+A calendar feed open to everyone by its own default, shown to the parents.
+*/
+export function visibleThing(overrides: Partial<VisibleThing> = {}): VisibleThing {
+  return {
+    id: 'calendar.feed.2',
+    name: 'Work',
+    module: 'calendar',
+    isOpen: true,
+    effective: visibilityAudience(),
+    ...overrides,
+  };
+}
+
+function visibilityAudience(overrides: Partial<VisibilityAudience> = {}): VisibilityAudience {
+  return { audience: 'parents', personIds: [], ...overrides };
 }

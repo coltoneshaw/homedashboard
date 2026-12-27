@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { PersonDetail, PersonInput } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { personDetail, session } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 import { PeopleAdmin } from './PeopleAdmin';
 
@@ -22,7 +22,7 @@ const last: { saved?: PersonInput } = {};
 
 function familyServer(sam: Partial<PersonDetail> = {}) {
   let people: PersonDetail[] = [
-    {
+    personDetail({
       id: 1,
       name: 'Alex',
       initial: 'A',
@@ -32,8 +32,8 @@ function familyServer(sam: Partial<PersonDetail> = {}) {
       sortOrder: 0,
       active: true,
       boardLocked: false,
-    },
-    {
+    }),
+    personDetail({
       id: 2,
       name: 'Jo',
       initial: 'J',
@@ -43,8 +43,8 @@ function familyServer(sam: Partial<PersonDetail> = {}) {
       sortOrder: 0,
       active: true,
       boardLocked: false,
-    },
-    {
+    }),
+    personDetail({
       id: 3,
       name: 'Fi',
       initial: 'F',
@@ -55,9 +55,9 @@ function familyServer(sam: Partial<PersonDetail> = {}) {
       sortOrder: 1,
       active: true,
       boardLocked: false,
-    },
+    }),
     // A parent who signs in only through the household's sign-in.
-    {
+    personDetail({
       id: 4,
       name: 'Sam',
       initial: 'S',
@@ -69,7 +69,7 @@ function familyServer(sam: Partial<PersonDetail> = {}) {
       active: true,
       boardLocked: false,
       ...sam,
-    },
+    }),
   ];
   const sent: string[] = [];
   refusals.delete = 0;

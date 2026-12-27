@@ -3,23 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { PushPhone, PushPhones } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { phoneQuietHours, session, settings } from '@/test/wireFixtures';
+import {
+  phoneQuietHours,
+  pushPhone,
+  pushPhones,
+  pushType,
+  session,
+  settings,
+} from '@/test/wireFixtures';
 import { PhonesAdmin } from './PhonesAdmin';
 
-function phone(over: Partial<PushPhone> = {}): PushPhone {
-  return {
-    id: 1,
-    personId: 1,
-    person: 'Sam',
-    deviceId: 4,
-    device: 'Red phone',
-    service: 'apple',
-    needsTurningOnAgain: false,
-    createdAt: '2026-12-20T10:00:00Z',
-    updatedAt: '2026-12-20T10:00:00Z',
-    ...over,
-  };
-}
+const phone = (over: Partial<PushPhone> = {}) => pushPhone({ person: 'Sam', ...over });
 
 function serve(answer: Partial<PushPhones> = {}) {
   let rows = answer.phones ?? [phone()];
@@ -27,13 +21,11 @@ function serve(answer: Partial<PushPhones> = {}) {
   stubApi({
     'GET /session': () => session({ kind: 'pin', canAdmin: true, deviceId: 1 }),
     'GET /settings': () => settings(),
-    'GET /push/subscriptions': () => ({
-      enabled: true,
-      missing: [],
-      types: [],
-      ...answer,
-      phones: rows,
-    }),
+    'GET /push/subscriptions': () =>
+      pushPhones({
+        ...answer,
+        phones: rows,
+      }),
     'DELETE /push/subscriptions/{id}': ({ path }) => {
       removed.push(String(path['id']));
       rows = rows.filter((row) => String(row.id) !== String(path['id']));
@@ -110,12 +102,7 @@ describe('PhonesAdmin settings', () => {
     stubApi({
       'GET /session': () => session({ kind: 'pin', canAdmin: true, deviceId: 1 }),
       'GET /settings': () => settings({ phoneQuietHours: phoneQuietHours() }),
-      'GET /push/subscriptions': () => ({
-        enabled: true,
-        missing: [],
-        phones: [],
-        types: [{ type: 'calendar.leave', module: 'calendar', line: 'Time to leave', phone: true }],
-      }),
+      'GET /push/subscriptions': () => pushPhones({ types: [pushType()] }),
     });
     renderUi(<PhonesAdmin />, { surface: 'admin' });
     expect(await screen.findByRole('switch', { name: 'Quiet hours' })).toBeChecked();
@@ -131,7 +118,7 @@ describe('PhonesAdmin settings', () => {
         held = settings({ phoneQuietHours: phoneQuietHours({ enabled: false }) });
         return held;
       },
-      'GET /push/subscriptions': () => ({ enabled: true, missing: [], phones: [], types: [] }),
+      'GET /push/subscriptions': () => pushPhones(),
     });
     renderUi(<PhonesAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('switch', { name: 'Quiet hours' }));

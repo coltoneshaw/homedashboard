@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ThemeCopyInput, ThemeCustomInput, ThemeLook, ThemeRun, Themes } from '@/lib/wire';
 import { presets, shadesOf } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { theme, themeBanner, themeLook, themes } from '@/test/wireFixtures';
 import { ThemesAdmin } from './ThemesAdmin';
 
 /**
@@ -15,14 +16,12 @@ function themesServer() {
   let shown = '';
   let run: ThemeRun | undefined;
   const sent: string[] = [];
-  const state = (): Themes => ({
-    active: shown === '' ? (run ? 'christmas' : 'everyday') : shown,
-    shown,
-    themes: [
-      { key: 'everyday', isCustom: false },
-      { key: 'christmas', isCustom: false, ...(run && { run }) },
-    ],
-  });
+  const state = (): Themes =>
+    themes({
+      active: shown === '' ? (run ? 'christmas' : 'everyday') : shown,
+      shown,
+      themes: [theme({ key: 'everyday' }), theme({ key: 'christmas', ...(run && { run }) })],
+    });
   stubApi({
     'GET /themes': () => state(),
     'PUT /themes/shown': ({ body }) => {
@@ -93,33 +92,32 @@ function customServer(
       refuseRemove = undefined;
     },
   };
-  const state = (): Themes => ({
-    active: 'everyday',
-    shown: options.shownNow ? 'custom-1' : '',
-    themes: [
-      { key: 'everyday', isCustom: false },
-      { key: 'christmas', isCustom: false },
-      ...customs,
-    ],
-  });
+  const state = (): Themes =>
+    themes({
+      active: 'everyday',
+      shown: options.shownNow ? 'custom-1' : '',
+      themes: [theme({ key: 'everyday' }), theme({ key: 'christmas' }), ...customs],
+    });
   stubApi({
     'GET /themes': () => state(),
     'POST /themes': ({ body }) => {
       sent.copies += 1;
       if (options.refusing) return refuse(options.refusing.status, options.refusing.sentence);
       sent.copy = body;
-      customs.push({
-        key: 'custom-1',
-        isCustom: true,
-        name: body.name,
-        copiedFrom: body.copiedFrom,
-        look: body.look,
-      });
+      customs.push(
+        theme({
+          key: 'custom-1',
+          isCustom: true,
+          name: body.name,
+          copiedFrom: body.copiedFrom,
+          look: body.look,
+        }),
+      );
       return state();
     },
     'PUT /themes/{key}': ({ body }) => {
       sent.save = body;
-      customs[0] = { key: 'custom-1', isCustom: true, name: body.name, look: body.look };
+      customs[0] = theme({ key: 'custom-1', isCustom: true, name: body.name, look: body.look });
       return state();
     },
     'DELETE /themes/{key}': ({ path }) => {
@@ -201,14 +199,12 @@ describe('ThemesAdmin', () => {
 
   it('moves the Easter theme with Easter', async () => {
     let run: ThemeRun | undefined;
-    const state = (): Themes => ({
-      active: 'everyday',
-      shown: '',
-      themes: [
-        { key: 'everyday', isCustom: false },
-        { key: 'easter', isCustom: false, ...(run && { run }) },
-      ],
-    });
+    const state = (): Themes =>
+      themes({
+        active: 'everyday',
+        shown: '',
+        themes: [theme({ key: 'everyday' }), theme({ key: 'easter', ...(run && { run }) })],
+      });
     stubApi({
       'GET /themes': () => state(),
       'PUT /themes/{key}/run': ({ body }) => {
@@ -230,14 +226,7 @@ describe('ThemesAdmin', () => {
 
   it('says why when the server refuses', async () => {
     stubApi({
-      'GET /themes': () => ({
-        active: 'everyday',
-        shown: '',
-        themes: [
-          { key: 'everyday', isCustom: false },
-          { key: 'christmas', isCustom: false },
-        ],
-      }),
+      'GET /themes': () => themes(),
       'PUT /themes/shown': () => refuse(403, 'This needs a parent.'),
     });
     renderUi(<ThemesAdmin />, { surface: 'admin' });
@@ -248,16 +237,19 @@ describe('ThemesAdmin', () => {
   describe('custom themes', () => {
     const christmas = presets[1];
     if (!christmas) throw new Error('no second preset');
-    const christmasLook: ThemeLook = {
+    const christmasLook: ThemeLook = themeLook({
       ground: christmas.ground,
       primary: [...christmas.primary],
       accent: [...christmas.accent],
       active: [...christmas.active],
       ...(christmas.banner && {
-        banner: { fill: [...christmas.banner.fill], greeting: christmas.banner.greeting },
+        banner: themeBanner({
+          fill: [...christmas.banner.fill],
+          greeting: christmas.banner.greeting,
+        }),
       }),
       decoration: christmas.decoration,
-    };
+    });
 
     it('draws the look being made in one framed page, and nothing is saved while it changes', async () => {
       const sent = customServer();

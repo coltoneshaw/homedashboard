@@ -6,8 +6,11 @@ import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import {
   integration,
   integrationAccount,
+  integrationAuthorize,
+  integrationChoice,
   integrationField,
   integrationHeld,
+  integrationNeeds,
   integrationOAuth,
   integrationTest,
   moduleList,
@@ -27,7 +30,7 @@ const waitingBudget = () =>
     name: 'Budget',
     state: 'needs_choice',
     fields: [integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' })],
-    needs: { field: 'budget', message: 'Pick which budget to use.' },
+    needs: integrationNeeds(),
   });
 
 function Where() {
@@ -121,7 +124,7 @@ describe('IntegrationsAdmin', () => {
       'POST /integrations/{key}/authorize': ({ path, body }) => {
         asked.push(`${path['key'] ?? ''} for ${String(body.personId)}`);
         // The browser leaves for Google with this; the test stays put.
-        return { url: `#sent-to-google-${String(body.personId)}` };
+        return integrationAuthorize({ url: `#sent-to-google-${String(body.personId)}` });
       },
       'DELETE /integrations/{key}/accounts/{personId}': ({ path }) => {
         asked.push(`forget ${path['personId'] ?? ''}`);
@@ -195,12 +198,12 @@ describe('IntegrationsAdmin', () => {
       'POST /integrations/{key}/authorize': ({ body }) => {
         asked.push(body.personId);
         budget = { ...budget, state: 'connected', accounts: [integrationAccount()] };
-        return { url: '#sent-to-ynab' };
+        return integrationAuthorize({ url: '#sent-to-ynab' });
       },
       'GET /integrations/{key}/fields/{field}/choices': () => ({
         choices: [
-          { value: 'last-used', label: 'Whichever was opened last' },
-          { value: 'b-1', label: 'Family' },
+          integrationChoice({ value: 'last-used', label: 'Whichever was opened last' }),
+          integrationChoice({ value: 'b-1', label: 'Family' }),
         ],
       }),
       'PUT /integrations/{key}': ({ body }) => {
@@ -534,7 +537,7 @@ describe('IntegrationsAdmin', () => {
         integrationField({ key: 'address', label: 'Address', value: 'https://budget.test' }),
         integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
       ],
-      needs: { field: 'budget', message: 'Pick which budget to use.' },
+      needs: integrationNeeds(),
     });
     const saved: unknown[] = [];
     stubApi({
@@ -544,8 +547,8 @@ describe('IntegrationsAdmin', () => {
         saved.push(`${path['key']}/${path['field']}`);
         return {
           choices: [
-            { value: 'b-1', label: 'Family' },
-            { value: 'b-2', label: 'Trips' },
+            integrationChoice({ value: 'b-1', label: 'Family' }),
+            integrationChoice({ value: 'b-2', label: 'Trips' }),
           ],
         };
       },
@@ -595,12 +598,12 @@ describe('IntegrationsAdmin', () => {
             fields: [
               integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
             ],
-            needs: { field: 'budget', message: 'Pick which budget to use.' },
+            needs: integrationNeeds(),
           }),
         ],
       }),
       'GET /integrations/{key}/fields/{field}/choices': () => ({
-        choices: [{ value: 'b-1', label: 'Family' }],
+        choices: [integrationChoice({ value: 'b-1', label: 'Family' })],
       }),
       'PUT /integrations/{key}': () => refuse(status, sentence),
     });
@@ -626,7 +629,7 @@ describe('IntegrationsAdmin', () => {
         'GET /people': () => personList(),
         'GET /integrations': () => ({ integrations: [kept] }),
         'GET /integrations/{key}/fields/{field}/choices': () => ({
-          choices: [{ value: 'b-1', label: 'Family' }],
+          choices: [integrationChoice({ value: 'b-1', label: 'Family' })],
         }),
         'POST /session/pin': () => {
           server.isSignedIn = true;
@@ -697,7 +700,7 @@ describe('IntegrationsAdmin', () => {
             fields: [
               integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
             ],
-            needs: { field: 'budget', message: 'Pick which budget to use.' },
+            needs: integrationNeeds(),
           }),
         ],
       }),
@@ -725,7 +728,7 @@ describe('IntegrationsAdmin', () => {
             fields: [
               integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
             ],
-            needs: { field: 'budget', message: 'Pick which budget to use.' },
+            needs: integrationNeeds(),
           }),
         ],
       }),
@@ -759,7 +762,7 @@ describe('IntegrationsAdmin', () => {
                 kind: 'choice',
               }),
             ],
-            needs: { field: 'budget', message: 'Pick which budget to use.' },
+            needs: integrationNeeds(),
           }),
         ],
       }),
@@ -797,7 +800,7 @@ describe('IntegrationsAdmin', () => {
             canOpenHolds: true,
             holds: [
               integrationHeld({ id: '6', name: 'Family', detail: '88 events' }),
-              { id: '7', name: 'Work', detail: 'Hidden' },
+              integrationHeld({ id: '7', name: 'Work', detail: 'Hidden' }),
             ],
           }),
         ],
@@ -850,7 +853,7 @@ describe('IntegrationsAdmin', () => {
       }),
       'POST /integrations/{key}/authorize': () => {
         started += 1;
-        return { url: '#sent-again' };
+        return integrationAuthorize({ url: '#sent-again' });
       },
     });
     const { release } = holdWrites();

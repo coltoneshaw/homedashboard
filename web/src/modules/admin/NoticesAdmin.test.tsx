@@ -1,13 +1,13 @@
 import { act, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { moduleList, person } from '@/test/wireFixtures';
+import { moduleList, notice, person } from '@/test/wireFixtures';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import type { Notice } from '@/lib/wire';
 import { holdWrites } from '@/test/holdWrites';
 import { AdminPage } from './AdminPage';
 
-const garage: Notice = {
+const garage: Notice = notice({
   id: 7,
   type: 'house.garage',
   module: 'house',
@@ -18,7 +18,7 @@ const garage: Notice = {
   detail: '',
   count: 1,
   createdAt: '2026-12-14T08:00:00Z',
-};
+});
 
 describe('NoticesAdmin', () => {
   it('lists what is up, takes one down, and says when nothing is', async () => {

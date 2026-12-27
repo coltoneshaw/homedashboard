@@ -1,38 +1,28 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { moduleList } from '@/test/wireFixtures';
+import { goalUse, moduleEntry, moduleList, uses } from '@/test/wireFixtures';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { AdminPage } from './AdminPage';
 
-const unused = () => ({ goals: [], hiddenGoals: 0, tiles: 0 });
+const unused = () => uses();
 
 const list = moduleList({
   modules: [
-    {
+    moduleEntry({
       id: 'today',
       name: 'Today',
       about: 'The main page.',
-      isEnabled: true,
       isCore: true,
       pages: ['/today'],
-    },
-    {
-      id: 'chores',
-      name: 'Chores',
-      about: 'Jobs and stars.',
-      isEnabled: true,
-      isCore: false,
-      pages: ['/chores'],
-    },
-    {
+    }),
+    moduleEntry({ about: 'Jobs and stars.' }),
+    moduleEntry({
       id: 'movies',
       name: 'Movies',
       about: 'Family night.',
-      isEnabled: true,
-      isCore: false,
       pages: ['/movies'],
-    },
+    }),
   ],
 });
 
@@ -87,7 +77,11 @@ describe('ModulesAdmin', () => {
       'GET /modules': () => list,
       'GET /modules/{id}/uses': ({ path }) => {
         asked.push(path['id'] ?? '');
-        return { goals: [{ id: 1, title: 'Run 100 miles' }], hiddenGoals: 2, tiles: 2 };
+        return uses({
+          goals: [goalUse({ id: 1, title: 'Run 100 miles' })],
+          hiddenGoals: 2,
+          tiles: 2,
+        });
       },
       'PUT /modules/{id}': ({ body }) => {
         switched = body.isEnabled;
