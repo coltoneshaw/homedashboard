@@ -14,12 +14,13 @@ The active color for every ranked bar: the length says the share.
 const RANKED = 'var(--wall-active, var(--mantine-primary-color-filled))';
 
 /*
-One level per day of the month, index 0 the 1st, for the shared squares.
+One level for each of `length` days of the month from day `from`, for the
+shared squares.
 */
-function levelsOf(data: MoneyBudget): number[] {
+function levelsOf(data: MoneyBudget, from = 1, length = data.days): number[] {
   return Array.from(
-    { length: data.days },
-    (_, index) => data.spending.find((each) => each.day === index + 1)?.level ?? 0,
+    { length },
+    (_, index) => data.spending.find((each) => each.day === from + index)?.level ?? 0,
   );
 }
 
@@ -76,7 +77,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
                 month={data.month}
                 passedDays={data.day}
                 today={data.day}
-                levels={levelsOf(data)}
+                levels={levelsOf(data, weekStart, 7)}
                 label="Spending each day this week"
               />
             </Stack>

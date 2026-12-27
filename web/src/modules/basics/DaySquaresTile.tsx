@@ -68,7 +68,11 @@ export function DaySquaresTile({ settings, size }: WidgetProperties<DaySquaresSe
             <DaySquares
               {...(isMonth
                 ? {}
-                : { span: 'week' as const, from: dayOfMonth - daysBetween(monday, today) })}
+                : {
+                    span: 'week' as const,
+                    from: dayOfMonth - daysBetween(monday, today),
+                    isAcrossMonths: true,
+                  })}
               month={today}
               passedDays={dayOfMonth}
               today={dayOfMonth}

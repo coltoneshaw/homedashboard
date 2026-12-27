@@ -18,10 +18,14 @@ interface DaySquaresProperties {
   span?: 'month' | 'week';
   /**
   The day of the month the week starts on. Below 1 is in the month before and
-  past the month's end in the one after: the week is seven dates either way.
-  Only for the week.
+  past the month's end in the one after. Only for the week.
   */
   from?: number;
+  /**
+  Draw the week's days in the months either side as dates too. Without it they
+  are drawn as nothing. Only for the week.
+  */
+  isAcrossMonths?: boolean;
   /**
   How many days of the month have passed, today included. Later days are thin
   marks.
@@ -104,6 +108,7 @@ export function DaySquares({
   month,
   span = 'month',
   from = 1,
+  isAcrossMonths = false,
   passedDays,
   levels,
   today,
@@ -132,7 +137,7 @@ export function DaySquares({
       >
         {cells.map((day, index) => {
           const isWeek = span === 'week';
-          const isReal = isWeek || (day >= 1 && day <= dayCount);
+          const isReal = (isWeek && isAcrossMonths) || (day >= 1 && day <= dayCount);
           return (
             <Square
               key={index}
