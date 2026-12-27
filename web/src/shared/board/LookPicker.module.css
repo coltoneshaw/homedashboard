@@ -1,0 +1,34 @@
+/* One look: the tile drawn small in it, its name, and a button laid over both. */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  max-width: 100%;
+  padding: var(--mantine-spacing-sm);
+  overflow: hidden;
+  border-radius: var(--mantine-radius-lg);
+}
+
+/* The whole card is the button: big enough for a finger at the wall. */
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border: 0;
+  border-radius: var(--mantine-radius-lg);
+  background: transparent;
+  cursor: pointer;
+}
+
+.card:has(> .cover:focus-visible) {
+  outline: var(--wall-border-width) dashed var(--mantine-color-text);
+  outline-offset: 0;
+}
+
+/* The look the tile is in: the theme's active color, a wide ring and a wash, clear across a room. */
+.card:has(> .cover[aria-checked='true']) {
+  outline: calc(var(--wall-focus-ring) * 2) solid var(--wall-active);
+  outline-offset: calc(var(--wall-focus-ring) * -2);
+  background: color-mix(in srgb, var(--wall-active) 24%, transparent);
+}

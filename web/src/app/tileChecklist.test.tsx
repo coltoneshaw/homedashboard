@@ -387,6 +387,43 @@ describe('tile checklist', () => {
       },
     );
 
+    // Hole 30: every look of a widget with more than one, at every size, in
+    // the light and dark schemes, on the wall and on a phone.
+    const lookRows = widget.looks.flatMap((look) =>
+      widget.sizes.flatMap((size) =>
+        (['light', 'dark'] as const).flatMap((scheme) =>
+          [false, true].map((isPhone) => ({ look: look.id, size, scheme, isPhone })),
+        ),
+      ),
+    );
+    if (lookRows.length > 0)
+      it.each(lookRows)(
+        '7. the $look look at $size, $scheme, phone $isPhone, draws in theme colors',
+        async ({ look, size, scheme, isPhone }) => {
+          vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query.includes('dark')
+              ? scheme === 'dark'
+              : isPhone && query.includes('max-width'),
+            media: query,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+            addListener: () => undefined,
+            removeListener: () => undefined,
+          }));
+          serveEmpty(widget);
+          const { container } = draw(widget, size, { settings: { look } });
+          await waitFor(() => {
+            expect(screen.queryAllByText('Loading')).toHaveLength(0);
+          });
+          expect(document.documentElement.dataset['mantineColorScheme']).toBe(scheme);
+          expect(container.textContent.length).toBeGreaterThan(0);
+          for (const drawn of container.querySelectorAll('[style]'))
+            expect(drawn.getAttribute('style') ?? '').not.toMatch(
+              /#[\da-f]{3,8}\b|rgba?\(|hsla?\(/i,
+            );
+        },
+      );
+
     describe.each(widget.sizes)('size %s', (size) => {
       it('4. draws something when the server is down, and never goes blank', async () => {
         serve('down');

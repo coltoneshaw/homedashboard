@@ -38,7 +38,7 @@ export const thingDefaults: readonly Placement[] = [
     settings: {
       title: 'Try it',
       words: 'Press Arrange.\nAdd a widget, then set it from the sliders on its handle.',
-      look: 'normal',
+      emphasis: 'normal',
     },
   },
   {
@@ -85,7 +85,11 @@ export const thingSuggests: readonly Placement[] = [
     id: 'basics.note:pack',
     widget: 'basics.note',
     size: '2x1',
-    settings: { title: 'Pack', words: 'The tent, the stove, four sleeping bags.', look: 'normal' },
+    settings: {
+      title: 'Pack',
+      words: 'The tent, the stove, four sleeping bags.',
+      emphasis: 'normal',
+    },
   },
   {
     id: 'basics.number:nights',

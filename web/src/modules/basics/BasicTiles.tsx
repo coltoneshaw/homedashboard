@@ -39,7 +39,7 @@ What a parent writes on a note, and how loud the tile is.
 export interface NoteSettings {
   title: string;
   words: string;
-  look: 'normal' | 'lead' | 'quiet';
+  emphasis: 'normal' | 'lead' | 'quiet';
 }
 
 /**
@@ -97,7 +97,7 @@ export function NoteTile({ settings, size }: WidgetProperties<NoteSettings>) {
     <>
       <WidgetTile
         label={settings.title}
-        emphasis={settings.look}
+        emphasis={settings.emphasis}
         {...(lines.length > 0 && {
           onOpen: () => {
             setIsOpen(true);

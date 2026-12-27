@@ -33,13 +33,13 @@ export const noteWidget = defineWidget({
   sizes: everySize('2x1'),
   isRepeatable: true,
   ...fieldSettings<NoteSettings>({
-    defaults: { title: 'Note', words: '', look: 'normal' },
+    defaults: { title: 'Note', words: '', emphasis: 'normal' },
     fields: [
       { kind: 'text', key: 'title', label: 'Title', isRequired: true },
       { kind: 'textarea', key: 'words', label: 'Words', description: 'One line for each thought.' },
       {
         kind: 'select',
-        key: 'look',
+        key: 'emphasis',
         label: 'How much it stands out',
         options: [
           { value: 'normal', label: 'Like the others' },
@@ -52,7 +52,7 @@ export const noteWidget = defineWidget({
   preview: {
     title: 'Remember',
     words: 'Swimming bags by the door.\nGran comes on Sunday.',
-    look: 'normal',
+    emphasis: 'normal',
   },
   Component: NoteTile,
 });

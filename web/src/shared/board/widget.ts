@@ -5,6 +5,7 @@ import type { Route } from '@/lib/api';
 import type { Routes } from '@/lib/routes';
 import type { Schedule, ShowWhen, ShownState } from '@/lib/wire';
 import type { DayStripTone, TileSize } from '@/shared/ds';
+import { LookPicker } from './LookPicker';
 import type { Now } from './useNow';
 
 /**
@@ -95,7 +96,26 @@ export interface WidgetProperties<Settings> {
   size: TileSize;
 }
 
-interface WidgetSpec<Settings> {
+/**
+One way a tile can be drawn, which a parent picks while arranging.
+*/
+export interface WidgetLook<Settings> {
+  /**
+  What the pick is kept as, under `look` in the tile's settings. Never reuse
+  one for a different look: a tile that kept it would change.
+  */
+  id: string;
+  /**
+  What the picker calls it: "Poster", "Plain".
+  */
+  name: string;
+  /**
+  Draws the tile in this look. It returns one WidgetTile, or nothing.
+  */
+  Component: ComponentType<WidgetProperties<Settings>>;
+}
+
+interface WidgetSpecBase<Settings> {
   /**
   The tone of the tile, so its bar on the arranging day strip matches it.
   */
@@ -234,11 +254,30 @@ interface WidgetSpec<Settings> {
   its first draw. Leave out for a tile that reads nothing.
   */
   reads?: (settings: Settings, now: Now) => readonly TileRead[];
-  /**
-  Draws the tile. It returns one WidgetTile, or nothing when it has nothing to say.
-  */
-  Component: ComponentType<WidgetProperties<Settings>>;
 }
+
+type WidgetSpec<Settings> = WidgetSpecBase<Settings> &
+  (
+    | {
+        /**
+        Draws the tile. It returns one WidgetTile, or nothing when it has nothing to say.
+        */
+        Component: ComponentType<WidgetProperties<Settings>>;
+        looks?: never;
+      }
+    | {
+        /**
+        The ways the tile can be drawn, for a widget with more than one. A
+        parent picks one while arranging and it is kept as `look` in the
+        tile's settings; `parse` need not read it. The first is the one a
+        tile starts in, and the one it falls back to when what it kept is
+        not listed any more. Changing which is first changes every tile that
+        never picked.
+        */
+        looks: readonly [WidgetLook<Settings>, ...WidgetLook<Settings>[]];
+        Component?: never;
+      }
+  );
 
 /**
 What a widget's settings panel is given.
@@ -312,6 +351,11 @@ export interface Widget {
   */
   needs: readonly string[];
   notices: readonly string[];
+  /**
+  The ways it can be drawn, by id and name, the first being the one a tile
+  starts in. Empty for a widget with one way.
+  */
+  looks: readonly { id: string; name: string }[];
   useChoices: () => readonly WidgetChoice[];
   isDrawnWhileChoosing: boolean;
   /**
@@ -335,12 +379,19 @@ export interface Widget {
 Declares something a module can put in a tile.
 */
 export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
-  const { Component, Preview, Settings, parse } = spec;
+  const { Preview, Settings, parse } = spec;
   if (spec.isPersonal === true && spec.subject !== undefined && spec.subject !== 'person')
     throw new Error(`${spec.id}: a personal widget is for a person, not for a ${spec.subject}`);
   const subject = spec.subject ?? (spec.isPersonal === true ? 'person' : undefined);
+  const looks = spec.looks ?? [];
+  // The look a tile kept, or the first when it kept none or one no longer listed.
+  const drawnBy = (raw: unknown): ComponentType<WidgetProperties<Settings>> => {
+    if (spec.looks === undefined) return spec.Component;
+    const kept = lookKept(raw);
+    return (spec.looks.find((look) => look.id === kept) ?? spec.looks[0]).Component;
+  };
   const once: readonly WidgetChoice[] = [{ id: spec.id, label: spec.name }];
-  return {
+  const widget: Widget = {
     id: spec.id,
     name: spec.name,
     ...(spec.tone && { tone: spec.tone }),
@@ -358,25 +409,57 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     needsOutputs: spec.needsOutputs ?? [],
     needs: spec.needs ?? [],
     notices: spec.notices ?? [],
+    looks: looks.map(({ id, name }) => ({ id, name })),
     useChoices: spec.useChoices ?? (() => once),
     isDrawnWhileChoosing: spec.isDrawnWhileChoosing ?? false,
     readsFor: (placement, now) => spec.reads?.(parse(placement.settings), now) ?? [],
     render: (placement) =>
-      createElement(Component, { settings: parse(placement.settings), size: placement.size }),
+      createElement(drawnBy(placement.settings), {
+        settings: parse(placement.settings),
+        size: placement.size,
+      }),
     ...(Preview && {
       renderPreview: (placement: Placement) =>
         createElement(Preview, { settings: parse(placement.settings), size: placement.size }),
     }),
-    ...(Settings && {
+    ...((Settings !== undefined || looks.length > 1) && {
       renderSettings: (placement, onChange, onDraft, onCancel) =>
-        createElement(Settings, {
-          settings: parse(placement.settings),
-          onChange,
-          ...(onDraft && { onDraft }),
-          ...(onCancel && { onCancel }),
-        }),
+        looks.length > 1
+          ? createElement(LookPicker, {
+              widget,
+              placement,
+              kept: lookKept(placement.settings),
+              onChange,
+              ...(onDraft && { onDraft }),
+              ...(onCancel && { onCancel }),
+              ...(Settings && {
+                renderOwn: (own: SettingsProperties<unknown>) =>
+                  createElement(Settings, {
+                    settings: parse(own.settings),
+                    onChange: own.onChange,
+                    ...(own.onDraft && { onDraft: own.onDraft }),
+                    ...(own.onCancel && { onCancel: own.onCancel }),
+                  }),
+              }),
+            })
+          : Settings &&
+            createElement(Settings, {
+              settings: parse(placement.settings),
+              onChange,
+              ...(onDraft && { onDraft }),
+              ...(onCancel && { onCancel }),
+            }),
     }),
   };
+  return widget;
+}
+
+/**
+The look a tile kept in its settings, when it kept one.
+*/
+function lookKept(raw: unknown): string | undefined {
+  if (typeof raw !== 'object' || raw === null || !('look' in raw)) return undefined;
+  return typeof raw.look === 'string' ? raw.look : undefined;
 }
 
 /**
