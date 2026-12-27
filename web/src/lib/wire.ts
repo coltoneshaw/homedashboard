@@ -3878,6 +3878,31 @@ export interface ModuleSettings {
    */
   settings: unknown;
 }
+/**
+ * Uses is what uses a module or a thing, for the warning before a parent
+ * switches the module off or hides the thing.
+ */
+export interface Uses {
+  /**
+   * Goals are the goals that follow it, those the asker may see.
+   */
+  goals: GoalUse[];
+  /**
+   * HiddenGoals is how many more goals use it that the asker may not see.
+   */
+  hiddenGoals: number /* int */;
+  /**
+   * Tiles is how many tiles on boards use it, each counted once.
+   */
+  tiles: number /* int */;
+}
+/**
+ * GoalUse is one goal in Uses.
+ */
+export interface GoalUse {
+  id: number /* int64 */;
+  title: string;
+}
 
 //////////
 // source: money.go

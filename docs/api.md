@@ -453,6 +453,14 @@ A tile's total is so far: the board read ends a window at today in the household
 
 With `byDay`, the answer also has `days`: one `{on, valueMilli}` for each day from the window's first day to today, oldest first, a day with nothing at 0. `home.NowOverByDay` makes the days and the total from the same read, so `valueMilli` is what the same ask without `byDay` answers. A total that adds amounts (`GoalCountSum`) gives the day's sum, and the days add up to `valueMilli`. One that counts days (`GoalCountDays`) gives 1000 for a day with any reading and 0 for a day with none, so the days count to `valueMilli`. `days` is sent only when `byDay` was asked and the standing is `ok`, `stale` or `partial`; an `empty`, `failed` or `unavailable` answer has none. Who may read is asked first, as for any ask, so `days` tells nobody more than the total would. The 400-day window and 5,000-reading limits hold.
 
+### What uses a module or a thing
+
+`GET /modules/{id}/uses` and `GET /visibility/{thing}/uses`, for the warning before a parent switches a module off or hides a thing. Parent only, a read, 404 for an id that is not there. The answer is `{goals: [{id, title}], hiddenGoals, tiles}`.
+
+- Goals come from the service that offers `home.GoalUser`, so the platform never reads Goals' tables. For a module they are the goals with a live source on it, each once. For a thing they are the goals whose live source's pick names the thing or one it is in (through the output's `Reveals`). Goals the asker may not see (`kit.Sees`) are counted in `hiddenGoals`, not named.
+- Tiles are counted by the platform from every board, each once. For a module: tiles of its own widgets, and tiles whose settings `follow` (an output ask, or a metric key) is one of its outputs. For a thing: tiles whose `follow` reads it. A tile of the thing's own widget is not counted.
+- A module that is off answers the same. Hiding a thing does not pause goals: they still use it and still show.
+
 ### The plus button
 
 `GET /plus` (the wall, a bare one included) and `PUT /plus` (a parent; kid lock applies, no extra PIN) carry `{"actions": [{"id": "meals.grocery", "on": true}]}`: one list for the household, in its order. `PUT` replaces it whole. An `id` is what a module's manifest registers on the screen: a lower-case module id, a dot and a name, 3 to 64 characters, at most 64 entries, none twice (422). The server knows no action by name, so an id it has never seen is kept as sent. The screen ignores an id it does not have, and shows an action that is not in the list at the end, on, unless its manifest starts it off. Because `PUT` replaces the whole list, the screen must send back the entries it does not draw, in their places, such as those of a module that is switched off. The list is empty until a parent sets it. It only orders and hides: who may add each thing stays each module's own rule on its own endpoint. A change publishes `plus.changed` on the `plus` topic.

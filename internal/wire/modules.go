@@ -46,3 +46,20 @@ type ModuleSettings struct {
 	// keeps it and hands it back; the module reads it through its own parser.
 	Settings json.RawMessage `json:"settings"`
 }
+
+// Uses is what uses a module or a thing, for the warning before a parent
+// switches the module off or hides the thing.
+type Uses struct {
+	// Goals are the goals that follow it, those the asker may see.
+	Goals []GoalUse `json:"goals"`
+	// HiddenGoals is how many more goals use it that the asker may not see.
+	HiddenGoals int `json:"hiddenGoals"`
+	// Tiles is how many tiles on boards use it, each counted once.
+	Tiles int `json:"tiles"`
+}
+
+// GoalUse is one goal in Uses.
+type GoalUse struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+}
