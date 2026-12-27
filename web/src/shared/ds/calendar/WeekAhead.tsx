@@ -113,8 +113,7 @@ function datesFirst(lines: readonly DayLine[]): DayLine[] {
 
 /**
 One day's things in its column. Where the tile cannot grow they are a
-FitList: where boards fit the window every line, scrolling in the column with
-More; elsewhere whole lines, then "+N more" to the calendar. Where it grows (no
+FitList: whole lines, then "+N more" to the calendar. Where it grows (no
 calendar to open) every line shows, up to `maxLines`, and the rest are
 counted.
 */
@@ -145,7 +144,6 @@ function DayLines({
           keyOf={(line) => line.id}
           onMore={onOpen}
           isTight
-          isScrolled
         >
           {(line) => <EventLine line={line} size="sm" {...(onPick && { onPick })} />}
         </FitList>

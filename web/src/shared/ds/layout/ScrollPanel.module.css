@@ -44,7 +44,8 @@ window, the list is as long as it needs and the page scrolls.
 
 /*
 In a tile: where boards fit the window (boardFit's FIT_QUERY) the tile cannot
-grow, so the list takes the room the tile has left and scrolls inside it.
+grow, so the list takes the room the tile has left and scrolls inside it. The
+button stands under the list, never over a row's words.
 */
 @media (orientation: landscape) and (min-width: 56.25em) and (min-height: 35em) {
   .panel[data-tile] {
@@ -58,8 +59,14 @@ grow, so the list takes the room the tile has left and scrolls inside it.
     overscroll-behavior: contain;
   }
 
+  /* The last rows fade out above the button, which has its own strip under the list. */
   .panel[data-tile] .list[data-more] {
-    mask-image: linear-gradient(to bottom, black calc(100% - 3em), transparent calc(100% - 0.5em));
+    mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
+  }
+
+  .panel[data-tile] .more {
+    position: static;
+    padding-top: calc(var(--mantine-spacing-xs) / 2);
   }
 }
 

@@ -188,6 +188,7 @@ function ComingSessions({ personId }: { personId: number }) {
           items={sessions}
           keyOf={(next) => `${next.day}:${next.kind}`}
           noun="sessions"
+          isScrolled
         >
           {(next) =>
             next === sessions[0] ? (
