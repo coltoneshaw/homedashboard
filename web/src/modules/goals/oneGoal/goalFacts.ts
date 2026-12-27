@@ -1,17 +1,7 @@
 import { shortDay } from '@/lib/dates';
 import { formatQuantity } from '@/lib/quantity';
 import type { Day } from '@/lib/dates';
-import type { GoalDetail, GoalTrack } from '@/lib/wire';
-
-/**
-The number a one-goal tile shows: the reader's own when the goal is tracked by each, else the first.
-*/
-export function trackOf(
-  goal: Pick<GoalDetail, 'tracks'>,
-  personId?: number,
-): GoalTrack | undefined {
-  return goal.tracks.find((track) => track.personId === personId) ?? goal.tracks[0];
-}
+import type { GoalDetail } from '@/lib/wire';
 
 const windowNouns: Partial<Record<string, string>> = {
   day: 'day',

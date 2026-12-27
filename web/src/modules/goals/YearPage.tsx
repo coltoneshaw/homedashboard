@@ -7,7 +7,8 @@ import type { Goal } from '@/lib/wire';
 import { GOAL_SHEET } from './goalsBoard';
 import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalList } from './api/useGoalList';
-import { standingOf, trackOf } from './lists/goalLines';
+import { standingOf } from './lists/goalLines';
+import { trackOf } from './parts/trackOf';
 import { partsOf, rollupTones, yearOf } from './yearContainers';
 import classes from './YearPage.module.css';
 

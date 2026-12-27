@@ -1,7 +1,7 @@
 import { defineWidget, noSettings } from '@/shared/board';
 import { KEPT_TILE } from '../goalsBoard';
 import { KeptPreview, KeptTile } from '../KeptTile';
-import { noGoals } from './noGoals';
+import { noGoals } from './emptyGoals';
 
 export const keptWidget = defineWidget({
   id: KEPT_TILE,

@@ -5,7 +5,7 @@ import type { WidgetProperties } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useGoalSeries } from '../api/useGoalSeries';
 import type { GoalSpan } from '../api/useGoalSeries';
-import { trackOf } from './goalFacts';
+import { trackOf } from '../parts/trackOf';
 import type { OneGoalSettings } from './oneGoalSettings';
 
 interface OneGoalProperties extends WidgetProperties<OneGoalSettings> {

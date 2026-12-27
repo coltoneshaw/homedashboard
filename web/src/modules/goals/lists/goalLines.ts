@@ -10,13 +10,6 @@ export interface Who {
 }
 
 /**
-The number a list line shows for a goal: the first track, or the reader's own when the goal is tracked by each.
-*/
-export function trackOf(goal: Goal, personId?: number): GoalTrack | undefined {
-  return goal.tracks.find((track) => track.personId === personId) ?? goal.tracks[0];
-}
-
-/**
 Where a goal stands, in words. A goal in money never shows its amount on a list.
 */
 export function standingOf(goal: Goal, track: GoalTrack): string {
