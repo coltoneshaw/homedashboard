@@ -2,13 +2,18 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderAdmin, renderModule } from '@/test/renderModule';
-import { calendarEvent, calendarEventDetail, personList } from '@/test/wireFixtures';
+import {
+  calendarEvent,
+  calendarEventDetail,
+  calendarEventSource,
+  personList,
+} from '@/test/wireFixtures';
 import type { CalendarEventSource } from '@/lib/wire';
 import { calendarModule } from './module';
 
-const alex = { feedId: 1, feedName: "Alex's calendar", personId: 1 };
-const jo = { feedId: 2, feedName: "Jo's calendar", personId: 2 };
-const family: CalendarEventSource = { feedId: 3, feedName: 'Family' };
+const alex = calendarEventSource({ feedId: 1, feedName: "Alex's calendar", personId: 1 });
+const jo = calendarEventSource({ feedId: 2, feedName: "Jo's calendar", personId: 2 });
+const family: CalendarEventSource = calendarEventSource({ feedId: 3, feedName: 'Family' });
 
 // Today is Dec 14 in the tests.
 const together = calendarEvent({
@@ -20,12 +25,12 @@ const together = calendarEvent({
   sources: [alex, jo],
 });
 
-const moved = (id: string, who: typeof alex, start: string, end: string, label: string) =>
+const moved = (id: string, who: CalendarEventSource, start: string, end: string, label: string) =>
   calendarEvent({
     id,
     title: 'Piano',
     isFamily: false,
-    personIds: [who.personId],
+    personIds: [who.personId].filter((person) => person !== undefined),
     sources: [who],
     start,
     end,
@@ -86,27 +91,34 @@ describe('an event on two calendars', () => {
     },
     {
       name: 'two feeds of one person',
-      sources: [alex, { feedId: 4, feedName: 'Work', personId: 1 }],
+      sources: [alex, calendarEventSource({ feedId: 4, feedName: 'Work', personId: 1 })],
       line: "On Alex's calendar",
     },
     {
       name: 'three people',
-      sources: [alex, jo, { feedId: 5, feedName: "Fi's calendar", personId: 3 }],
+      sources: [
+        alex,
+        jo,
+        calendarEventSource({ feedId: 5, feedName: "Fi's calendar", personId: 3 }),
+      ],
       line: "On Alex's, Jo's and Fi's calendars",
     },
     {
       name: 'a name that ends in s',
-      sources: [alex, { feedId: 6, feedName: "Chris's calendar", personId: 4 }],
+      sources: [
+        alex,
+        calendarEventSource({ feedId: 6, feedName: "Chris's calendar", personId: 4 }),
+      ],
       line: "On Alex's and Chris's calendars",
     },
     {
       name: 'the family only',
-      sources: [family, { feedId: 7, feedName: 'School' }],
+      sources: [family, calendarEventSource({ feedId: 7, feedName: 'School' })],
       line: "On the family's calendar",
     },
     {
       name: 'a person who is gone, left out',
-      sources: [alex, { feedId: 8, feedName: 'Old', personId: 99 }],
+      sources: [alex, calendarEventSource({ feedId: 8, feedName: 'Old', personId: 99 })],
       line: "On Alex's calendar",
     },
   ] as { name: string; sources: CalendarEventSource[]; line: string }[])(
@@ -144,8 +156,8 @@ describe('an event on two calendars', () => {
     const event = calendarEvent({
       ...together,
       sources: [
-        { feedId: 8, feedName: 'Old', personId: 99 },
-        { feedId: 9, feedName: 'Older', personId: 98 },
+        calendarEventSource({ feedId: 8, feedName: 'Old', personId: 99 }),
+        calendarEventSource({ feedId: 9, feedName: 'Older', personId: 98 }),
       ],
     });
     renderModule(calendarModule, {
@@ -217,8 +229,8 @@ describe('a merged event with a busy-only copy', () => {
       isMasked: true,
       personIds: [1, 2],
       sources: [
-        { feedId: 1, feedName: 'Busy', personId: 1 },
-        { feedId: 2, feedName: 'Work', personId: 2 },
+        calendarEventSource({ feedId: 1, feedName: 'Busy', personId: 1 }),
+        calendarEventSource({ feedId: 2, feedName: 'Work', personId: 2 }),
       ],
     });
     renderModule(calendarModule, {
