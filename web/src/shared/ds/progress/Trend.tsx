@@ -5,6 +5,7 @@ import { Figure } from '../base/Figure';
 import { useIsNumbersHidden } from '../base/numbersHidden';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { DOT, MarkDot } from './MarkDot';
 import classes from './Trend.module.css';
 
 /**
@@ -108,31 +109,6 @@ interface Row {
 The one weight of every line in a trend; a second line is told apart by its dashes.
 */
 const LINE = 2;
-const DOT = 5;
-
-/**
-A dot on a marked point only. Recharts asks for every point; an unmarked one draws nothing.
-*/
-function markDot({
-  cx,
-  cy,
-  stroke,
-  payload,
-  index,
-}: {
-  cx?: number | undefined;
-  cy?: number | undefined;
-  stroke?: string | undefined;
-  payload?: { isMarked?: boolean | undefined } | undefined;
-  index?: number | undefined;
-}) {
-  const isDrawn = cx !== undefined && cy !== undefined && payload?.isMarked === true;
-  return isDrawn ? (
-    <circle key={index} cx={cx} cy={cy} r={DOT} fill={stroke} stroke="none" />
-  ) : (
-    <g key={index} />
-  );
-}
 
 function rowsOf(values: readonly TrendValue[], due: readonly TrendValue[] = []): Row[] {
   const days = [...new Set([...values, ...due].map((point) => point.on))].toSorted((a, b) =>
@@ -210,9 +186,9 @@ export function Trend(properties: TrendProperties) {
               areaProps: (item: { name: string }) =>
                 item.name === 'due'
                   ? { type: 'stepAfter', fill: 'none', strokeDasharray: '6 6', dot: false }
-                  : { dot: markDot },
+                  : { dot: MarkDot },
             }
-          : { unit: '%', areaProps: { dot: markDot } })}
+          : { unit: '%', areaProps: { dot: MarkDot } })}
         {...(percent?.pace === undefined
           ? {}
           : {
