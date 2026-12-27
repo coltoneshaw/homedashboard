@@ -1,5 +1,5 @@
-import { Box, SimpleGrid, Group, Stack } from '@mantine/core';
-import { Badge, ListRow, RowList, Text, Tile, Title } from '@/shared/ds';
+import { Box, Group } from '@mantine/core';
+import { Badge, ListRow, pick, RowList, Text, Tile, Title } from '@/shared/ds';
 import { Page, useOpenSheet } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { daySpan } from '@/lib/dates';
@@ -9,6 +9,7 @@ import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalList } from './api/useGoalList';
 import { standingOf, trackOf } from './lists/goalLines';
 import { partsOf, rollupTones, yearOf } from './yearContainers';
+import classes from './YearPage.module.css';
 
 /**
 Our year: the year's name and note, the parts of life the goals hang from,
@@ -20,6 +21,7 @@ export function YearPage() {
 
   return (
     <Page
+      isFitted
       status={
         <Box visibleFrom="md">
           <Text kind="strong">
@@ -30,7 +32,7 @@ export function YearPage() {
         </Box>
       }
     >
-      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" style={{ alignItems: 'start' }}>
+      <Box className={pick(classes, 'year')}>
         <QueryState query={containers} errorTitle="Could not load the year">
           {(list) => {
             const { year } = yearOf(list);
@@ -50,26 +52,24 @@ export function YearPage() {
                         )}
                         <GoalLines goals={within(year?.id)} />
                       </Tile>
-                      <Stack gap="lg">
-                        {parts.map((pillar) => (
-                          <Tile
-                            key={pillar.id}
-                            label={pillar.name}
-                            hint={pillar.rollup.label}
-                            h="auto"
-                          >
-                            {pillar.note === '' ? null : <Text>{pillar.note}</Text>}
-                            <GoalLines goals={within(pillar.id)} />
-                            <Group gap="xs">
-                              {pillar.rollup.parts.map((part) => (
-                                <Badge key={part.label} size="lg" tone={rollupTones[part.tone]}>
-                                  {part.label}
-                                </Badge>
-                              ))}
-                            </Group>
-                          </Tile>
-                        ))}
-                      </Stack>
+                      {parts.map((pillar) => (
+                        <Tile
+                          key={pillar.id}
+                          label={pillar.name}
+                          hint={pillar.rollup.label}
+                          h="auto"
+                        >
+                          {pillar.note === '' ? null : <Text>{pillar.note}</Text>}
+                          <GoalLines goals={within(pillar.id)} />
+                          <Group gap="xs">
+                            {pillar.rollup.parts.map((part) => (
+                              <Badge key={part.label} size="lg" tone={rollupTones[part.tone]}>
+                                {part.label}
+                              </Badge>
+                            ))}
+                          </Group>
+                        </Tile>
+                      ))}
                     </>
                   );
                 }}
@@ -77,7 +77,7 @@ export function YearPage() {
             );
           }}
         </QueryState>
-      </SimpleGrid>
+      </Box>
     </Page>
   );
 }

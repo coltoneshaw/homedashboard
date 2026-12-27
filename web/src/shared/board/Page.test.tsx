@@ -121,6 +121,16 @@ describe('Page', () => {
     expect(await screen.findByText(lands)).toBeVisible();
   });
 
+  // The screen's stylesheet fits a page to its window by this mark (WallScreen.module.css).
+  it.each([
+    { isFitted: true, marked: true },
+    { isFitted: false, marked: false },
+  ])('marks its body to fit the window: isFitted $isFitted', ({ isFitted, marked }) => {
+    stubApi({});
+    renderUi(<Page isFitted={isFitted}>The steps</Page>, { route: '/goals/reset' });
+    expect(screen.getByText('The steps').closest('[data-fits]') !== null).toBe(marked);
+  });
+
   it('takes its own title when the page is about one thing', () => {
     stubApi({});
     renderUi(<Page title="Winnie's day">Hers</Page>, { route: '/goals/reset' });

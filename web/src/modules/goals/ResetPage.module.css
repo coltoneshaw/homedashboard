@@ -1,0 +1,17 @@
+/*
+Three across (Mantine's md, as the grid), each step's list takes the height its
+panel has left and scrolls inside it: the step's heading stays at the top, and
+"Then each of us" and Go to Today stay at the bottom. Stacked, a list is as long
+as it needs and the page scrolls.
+*/
+.list {
+  min-height: 0;
+}
+
+@media (min-width: 62em) {
+  .list {
+    flex: 1 1 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

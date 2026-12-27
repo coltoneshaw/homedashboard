@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { Box } from '@mantine/core';
 import { matchPath, useLocation, useNavigate } from 'react-router';
 import { pageOf } from '@/lib/previewPath';
 import { PageBar } from '@/shared/ds';
@@ -87,6 +88,13 @@ interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
   */
   stay?: 'long';
   /**
+  The page fits its window like a board: on a window wider than tall the
+  screen never scrolls and the body takes the height between the header and
+  the dock, so the dock never sits over a row. What does not fit scrolls
+  inside the page's own panels. Narrow or tall, the page scrolls as before.
+  */
+  isFitted?: boolean;
+  /**
   Page not found: the address gives it no place. No module lit in the dock,
   no trail and no way back from the route it may look like, and the title
   takes focus when it is drawn.
@@ -116,6 +124,7 @@ export function Page({
   controls,
   header,
   stay,
+  isFitted = false,
   isNowhere = false,
   children,
   ...frame
@@ -182,7 +191,7 @@ export function Page({
   return (
     <StayContext value={stay}>
       <Screen active={active ?? here?.module.nav?.to ?? ''} header={header ?? bar} {...frame}>
-        {children}
+        {isFitted ? <Box mod={{ fits: true }}>{children}</Box> : children}
       </Screen>
     </StayContext>
   );
