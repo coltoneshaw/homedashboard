@@ -793,8 +793,26 @@ func (r *Registry) connect() {
 		panic(fmt.Sprintf("modules: %v", err))
 	}
 	src.ModuleOn = r.Enabled
+	src.Pages = r.pagesOf
 	src.NoticeReader = r.NoticeReader
 	*r.deps.Src = src
+}
+
+// pagesOf is module's pages as things, from PageThings, the one list of
+// them. A module that is off, or not listed, has none.
+func (r *Registry) pagesOf(ctx context.Context, module string) ([]home.Thing, error) {
+	m, ok := r.Find(module)
+	if !ok {
+		return nil, nil
+	}
+	things := m.PageThings()
+	if len(things) == 0 {
+		return nil, nil
+	}
+	if off, err := (gate{r: r, module: m.ID}).off(ctx); err != nil || off {
+		return nil, err
+	}
+	return things, nil
 }
 
 // Deps returns what the registry was built from, with Src filled in.
