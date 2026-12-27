@@ -36,14 +36,23 @@ func (s *Service) Start(context.Context) error {
 func (s *Service) readSources(ctx context.Context) error {
 	started := s.deps.Clock.Now()
 	modules, all := s.dirty.take(started)
+	// A failed people step is tried again next run and keeps no module
+	// waiting: the reads go on, and the run answers both failures.
+	var peopleErr error
 	if s.dirty.takePeople() || all {
-		if err := s.takeOffInactive(ctx); err != nil {
-			return err
+		if peopleErr = s.takeOffInactive(ctx); peopleErr != nil {
+			s.dirty.markPeople()
 		}
 	}
 	if !all && len(modules) == 0 {
-		return nil
+		return peopleErr
 	}
+	return errors.Join(peopleErr, s.readModules(ctx, started, modules, all))
+}
+
+// readModules reads the sources of these modules, or of every module when
+// all is true.
+func (s *Service) readModules(ctx context.Context, started time.Time, modules []string, all bool) error {
 	if all {
 		modules = []string{""}
 	}

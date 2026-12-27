@@ -8,6 +8,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -248,5 +249,64 @@ func TestAPersonMadeActiveAgainIsOnNoGoalUntilAParentAddsThem(t *testing.T) {
 	}
 	if _, err := goals.GetEntry(t.Context(), w.db, entry.ID); err != nil {
 		t.Errorf("Wren's entry: %v", err)
+	}
+}
+
+// A person made active again before the job reached them stays on: the job
+// asks again inside its transaction.
+func TestTheJobLeavesAPersonMadeActiveAgainOn(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	box := goals.AContainer(t, w.db)
+	each := goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi, w.wren))
+	goals.TakeOff(t, w.db, each.Goal.ID, w.wren.ID, march10)
+	if got := leftOn(t, w.db, each.Goal.ID, w.wren.ID); got != "" {
+		t.Errorf("an active Wren left on %q, want still on", got)
+	}
+	setInactive(t, w.db, w.wren.ID)
+	goals.TakeOff(t, w.db, each.Goal.ID, w.wren.ID, march10)
+	if got := leftOn(t, w.db, each.Goal.ID, w.wren.ID); got != "2027-03-10" {
+		t.Errorf("an inactive Wren left on %q, want 2027-03-10", got)
+	}
+}
+
+// When taking people off fails, the run still reads the modules an event
+// marked, and the people are tried again on the next run.
+func TestAFailedPeopleStepKeepsNoModuleWaiting(t *testing.T) {
+	t.Parallel()
+	g := newGarden(t, march10)
+	box := goals.AContainer(t, g.db)
+	fed := g.makeFed(t, aFedGoal(box.ID, liters))
+	each := goals.AHabit(t, g.db, goals.PlacedIn(box), goals.ForEach(g.fi, g.wren))
+	g.run(t) // the full pass at boot
+
+	// The database refuses any change to who is on a goal, for one run.
+	for _, sql := range []string{
+		`CREATE FUNCTION refuse_people() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$`,
+		`CREATE TRIGGER refuse_people BEFORE UPDATE ON goal_people FOR EACH ROW EXECUTE FUNCTION refuse_people()`,
+	} {
+		if err := store.Exec(t.Context(), g.db, "refuse goal people", sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g.makeActive(t, g.wren, false)
+	g.plants.set(liters, reading("a", march1, 2))
+	g.env.Bus.Publish(t.Context(), events.Event{Type: "plants.poured", Topics: []string{plantsID}})
+	if err := g.job(t).Run(t.Context()); err == nil {
+		t.Fatal("the run answered no error when taking people off failed")
+	}
+	if n := len(goals.AllEntries(t, g.db, fed.ID)); n != 1 {
+		t.Errorf("%d entries after the run, want the module read anyway", n)
+	}
+	if got := leftOn(t, g.db, each.Goal.ID, g.wren.ID); got != "" {
+		t.Fatalf("Wren left on %q while the change was refused", got)
+	}
+
+	if err := store.Exec(t.Context(), g.db, "allow goal people", `DROP TRIGGER refuse_people ON goal_people`); err != nil {
+		t.Fatal(err)
+	}
+	g.run(t)
+	if got := leftOn(t, g.db, each.Goal.ID, g.wren.ID); got != "2027-03-10" {
+		t.Errorf("Wren left on %q after the next run, want 2027-03-10", got)
 	}
 }
