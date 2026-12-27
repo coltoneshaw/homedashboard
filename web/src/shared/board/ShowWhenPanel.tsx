@@ -83,7 +83,7 @@ export function ShowWhenPanel({ draft, onChange }: ShowWhenPanelProperties) {
             onChange(picked(next, draft.test));
           }}
           data={[
-            { value: '', label: 'Any number' },
+            { value: '', label: 'No number' },
             ...(isGone ? [{ value: draft.key, label: draft.key }] : []),
             ...outputs.map((each) => ({
               value: each.key,

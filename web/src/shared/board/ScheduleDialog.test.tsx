@@ -298,7 +298,7 @@ describe('ScheduleDialog', () => {
     expect(await screen.findByText('This number is no longer offered.')).toBeInTheDocument();
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Only when' }),
-      'Any number',
+      'No number',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({});

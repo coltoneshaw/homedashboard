@@ -22,3 +22,16 @@
   flex: 0 1 calc(var(--mantine-spacing-xl) * 9);
   min-width: 0;
 }
+
+/* The number it shows only when beside what happens while it is off, when there is room, so the dialog fits a wall. */
+.conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-md);
+  align-items: flex-start;
+}
+
+.conditions > * {
+  flex: 1 1 calc(var(--mantine-spacing-xl) * 10);
+  min-width: 0;
+}
