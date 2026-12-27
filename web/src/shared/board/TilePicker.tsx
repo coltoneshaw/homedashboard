@@ -11,7 +11,7 @@ import type { Module } from './module';
 import { readySettings } from './readyTile';
 import type { ReadyTile } from './readyTile';
 import classes from './TilePicker.module.css';
-import { SampleMetric } from './sampleMetric';
+import { SampleAnswer } from './sampleAnswer';
 import { TilePreview } from './TilePreview';
 import { useFamily } from './useFamily';
 import { useOutputList } from './useOutputs';
@@ -67,7 +67,7 @@ function Card({
   const drawn: Placement = shown === undefined ? placement : { ...placement, settings: shown };
   return (
     <Box className={pick(classes, 'card')}>
-      <SampleMetric value={sample}>
+      <SampleAnswer value={sample}>
         <TilePreview
           widget={widget}
           placement={drawn}
@@ -76,7 +76,7 @@ function Card({
           isSample
           face={face}
         />
-      </SampleMetric>
+      </SampleAnswer>
       <Text kind="strong">{label}</Text>
       <Box
         component="button"
