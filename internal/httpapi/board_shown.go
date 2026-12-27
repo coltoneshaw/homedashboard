@@ -245,7 +245,7 @@ func (s *Server) shownFor(ctx context.Context, sight kit.Sight, items []wire.Boa
 		if w.ValueMilli != nil {
 			k.line = strconv.FormatInt(*w.ValueMilli, 10)
 		}
-		r := &outputRead{o: o, window: w.Ask.Window, ask: home.NowAsk{Picked: home.GoalPicked(w.Ask.Picked), Person: w.Ask.PersonID}}
+		r := &outputRead{o: o, window: w.Ask.Window, numberOnly: true, ask: home.NowAsk{Picked: home.GoalPicked(w.Ask.Picked), Person: w.Ask.PersonID}}
 		test, line := w.Test, w.ValueMilli
 		log := kit.Log(ctx, s.log)
 		waits = append(waits, waiting{i: i, e: s.shown.entry(k, func(base context.Context) shownAnswer {
