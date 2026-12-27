@@ -1,11 +1,14 @@
-import { Box, Group, Stack } from '@mantine/core';
-import { useState } from 'react';
+import { Group, Select, Stack } from '@mantine/core';
+import type { ComboboxData } from '@mantine/core';
+import { IconSearch } from '@tabler/icons-react';
 import type { GoalChoice } from '@/lib/wire';
-import { Button, Dialog, Filters, PressRow, Text, Title } from '@/shared/ds';
+import { Button, Dialog, Icon, searchListTall, Title } from '@/shared/ds';
+import classes from './ChoiceDialog.module.css';
 
 /**
-More choices than this and the dialog is a list with a search box on top: a
-real budget has dozens of categories, and that many buttons are a wall.
+More choices than this and the dialog is one field to search with the choices
+in a list under it: a real budget has dozens of categories, and that many
+buttons are a wall.
 */
 const MOST_BUTTONS = 12;
 
@@ -29,8 +32,8 @@ interface ChoiceDialogProperties {
 /**
 Asks which one of a number's choices a ready tile is for, as `WhoDialog` asks
 which of you: under the group the server puts each in, one tap, and it closes.
-A handful are buttons. Many are rows that scroll inside the dialog under a
-search box that stays put, the groups the search empties hidden.
+A handful are buttons. Many are one field: type to narrow the list under it,
+the server's groups its headings.
 */
 export function ChoiceDialog({ opened, title, choices, onPick, onClose }: ChoiceDialogProperties) {
   const pickOne = (value: string) => {
@@ -38,9 +41,15 @@ export function ChoiceDialog({ opened, title, choices, onPick, onClose }: Choice
     onClose();
   };
   return (
-    <Dialog opened={opened} onClose={onClose} title={title} size="lg" centered>
+    <Dialog
+      opened={opened}
+      onClose={onClose}
+      title={title}
+      size="lg"
+      centered={choices.length <= MOST_BUTTONS}
+    >
       {choices.length > MOST_BUTTONS ? (
-        <ChoiceList choices={choices} onPick={pickOne} />
+        <ChoiceField title={title} choices={choices} onPick={pickOne} />
       ) : (
         <Stack gap="lg">
           {grouped(choices).map(([group, inGroup]) => (
@@ -67,59 +76,36 @@ export function ChoiceDialog({ opened, title, choices, onPick, onClose }: Choice
   );
 }
 
-function ChoiceList({
+function ChoiceField({
+  title,
   choices,
   onPick,
 }: {
+  title: string;
   choices: readonly GoalChoice[];
   onPick: (value: string) => void;
 }) {
-  const [search, setSearch] = useState('');
-  const words = search.trim().toLocaleLowerCase();
-  const shown = grouped(
-    choices.filter(
-      (choice) =>
-        choice.label.toLocaleLowerCase().includes(words) ||
-        choice.group.toLocaleLowerCase().includes(words),
-    ),
-  );
+  const data = grouped(choices).flatMap(([group, inGroup]): ComboboxData => {
+    const items = inGroup.map((choice) => ({ value: choice.value, label: choice.label }));
+    return group === '' ? items : [{ group, items }];
+  });
   return (
-    <Stack gap="md" flex={1} mih={0}>
-      <Filters
-        fields={[{ kind: 'search', key: 'search', label: 'Search' }]}
-        value={{ search }}
-        onChange={(_, value) => {
-          setSearch(typeof value === 'string' ? value : '');
-        }}
-      />
-      <Box flex={1} mih={0} style={{ overflowY: 'auto' }}>
-        {shown.length === 0 ? (
-          <Text tone="quiet">No match</Text>
-        ) : (
-          <Stack gap="lg">
-            {shown.map(([group, inGroup]) => (
-              <Stack key={group} gap={0} role="group" aria-label={group || undefined}>
-                {group === '' ? null : (
-                  <Text kind="label" component="h3" m={0}>
-                    {group}
-                  </Text>
-                )}
-                {inGroup.map((choice) => (
-                  <PressRow
-                    key={choice.value}
-                    onClick={() => {
-                      onPick(choice.value);
-                    }}
-                  >
-                    <Text>{choice.label}</Text>
-                  </PressRow>
-                ))}
-              </Stack>
-            ))}
-          </Stack>
-        )}
-      </Box>
-    </Stack>
+    <Select
+      aria-label={title}
+      placeholder="Search"
+      leftSection={<Icon of={IconSearch} size="sm" tone="quiet" />}
+      data={data}
+      value={null}
+      searchable
+      nothingFoundMessage="No match"
+      // Inside the dialog under the field, above the keyboard on a phone; it scrolls inside itself.
+      maxDropdownHeight={searchListTall}
+      comboboxProps={{ withinPortal: false }}
+      classNames={{ dropdown: classes['dropdown'] }}
+      onChange={(value) => {
+        if (value !== null) onPick(value);
+      }}
+    />
   );
 }
 

@@ -27,45 +27,67 @@ function draw(count: number) {
   return { onPick, onClose, dialog: screen.getByRole('dialog', { name: 'Which category?' }) };
 }
 
+const field = (dialog: HTMLElement) =>
+  within(dialog).queryByRole('combobox', { name: 'Which category?' });
+
 describe('ChoiceDialog', () => {
   it.each([
-    { count: 7, hasSearch: false },
-    { count: 12, hasSearch: false },
-    { count: 13, hasSearch: true },
-    { count: 60, hasSearch: true },
-  ])('with $count choices, a search box is $hasSearch', ({ count, hasSearch }) => {
+    { count: 7, isField: false },
+    { count: 12, isField: false },
+    { count: 13, isField: true },
+    { count: 60, isField: true },
+  ])('with $count choices, one search field is $isField', ({ count, isField }) => {
     const { dialog } = draw(count);
-    expect(within(dialog).queryByRole('textbox', { name: 'Search' }) !== null).toBe(hasSearch);
-    expect(within(dialog).getByRole('button', { name: 'Pot 0' })).toBeVisible();
+    expect(field(dialog) !== null).toBe(isField);
+    expect(within(dialog).queryByRole('button', { name: 'Pot 0' }) === null).toBe(isField);
+  });
+
+  it("lists the choices under the server's groups when the field is tapped", async () => {
+    const { dialog } = draw(60);
+    await userEvent.click(field(dialog) ?? dialog);
+    const list = await screen.findByRole('listbox');
+    expect(within(list).getByText('Everyday')).toBeVisible();
+    expect(within(list).getByText('Holidays')).toBeVisible();
+    expect(within(list).getAllByRole('option')).toHaveLength(60);
   });
 
   it.each([
     { typed: 'pot 45', shown: ['Pot 45'], groups: ['Home'] },
-    { typed: 'saving', shown: ['Pot 2', 'Pot 58'], groups: ['Saving'] },
-  ])('narrows to "$typed" and hides the groups it empties', async ({ typed, shown, groups }) => {
+    {
+      typed: 'pot 5',
+      shown: ['Pot 5', 'Pot 50', 'Pot 59'],
+      groups: ['Home', 'Saving', 'Holidays'],
+    },
+  ])('narrows to "$typed" under its groups', async ({ typed, shown, groups }) => {
     const { dialog } = draw(60);
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Search' }), typed);
-    for (const label of shown)
-      expect(within(dialog).getByRole('button', { name: label })).toBeVisible();
-    expect(within(dialog).queryByRole('button', { name: 'Pot 1' })).toBeNull();
-    expect(
-      within(dialog)
-        .getAllByRole('group')
-        .map((group) => group.getAttribute('aria-label')),
-    ).toEqual(expect.arrayContaining(groups));
-    expect(within(dialog).queryByRole('group', { name: 'Everyday' })).toBeNull();
+    await userEvent.type(field(dialog) ?? dialog, typed);
+    const list = await screen.findByRole('listbox');
+    const options = within(list)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(options).toEqual(expect.arrayContaining(shown));
+    expect(options).not.toContain('Pot 1');
+    for (const group of groups) expect(within(list).getByText(group)).toBeVisible();
   });
 
-  it('says No match when the search empties every group', async () => {
+  it('says No match when nothing is left', async () => {
     const { dialog } = draw(60);
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Search' }), 'zzz');
-    expect(within(dialog).getByText('No match')).toBeVisible();
+    await userEvent.type(field(dialog) ?? dialog, 'zzz');
+    expect(await screen.findByText('No match')).toBeVisible();
   });
 
-  it.each([7, 60])('with %i choices, a tap picks one and closes', async (count) => {
-    const { dialog, onPick, onClose } = draw(count);
+  it('with 7 choices, a tap picks one and closes', async () => {
+    const { dialog, onPick, onClose } = draw(7);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Pot 3' }));
     expect(onPick).toHaveBeenCalledWith('c3');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('with 60 choices, picking from the list picks one and closes', async () => {
+    const { dialog, onPick, onClose } = draw(60);
+    await userEvent.type(field(dialog) ?? dialog, 'pot 33');
+    await userEvent.click(await screen.findByRole('option', { name: 'Pot 33' }));
+    expect(onPick).toHaveBeenCalledWith('c33');
     expect(onClose).toHaveBeenCalled();
   });
 });

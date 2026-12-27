@@ -1,4 +1,5 @@
 import {
+  Autocomplete,
   ActionIcon,
   Avatar,
   Badge,
@@ -12,6 +13,7 @@ import {
   Modal,
   Paper,
   Pill,
+  Select,
   Progress,
   rem,
   Switch,
@@ -178,6 +180,8 @@ export function createWallTheme(preset: WallPreset): MantineThemeOverride {
         }),
       }),
       Input: Input.extend({ classNames: touchClasses.input }),
+      Select: Select.extend({ classNames: touchClasses.combobox }),
+      Autocomplete: Autocomplete.extend({ classNames: touchClasses.combobox }),
       Pill: Pill.extend({ classNames: touchClasses.pill }),
       Switch: Switch.extend({ classNames: touchClasses.switch }),
       Badge: Badge.extend({

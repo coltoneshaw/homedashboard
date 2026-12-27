@@ -400,6 +400,11 @@ The most a note under a reading word may be wide (the server's sentence when a t
 wraps in a narrow tile and a phone instead of running off the screen.
 */
 export const readingNoteWide = '16rem';
+/**
+The most a list under a search field may be tall, so it stays above the keyboard on a phone and
+scrolls inside itself.
+*/
+export const searchListTall = 'min(22rem, 40dvh)';
 export const focusRingPx = 3;
 export const shadowPx = { sm: 3, md: 6 } as const;
 

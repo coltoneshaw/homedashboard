@@ -1,4 +1,5 @@
 import {
+  Autocomplete,
   ActionIcon,
   Avatar,
   Button,
@@ -7,6 +8,7 @@ import {
   Input,
   Modal,
   Pill,
+  Select,
   Switch,
 } from '@mantine/core';
 import { coral, surfaces } from './tokens';
@@ -37,6 +39,8 @@ export const adminTheme = createTheme({
       classNames: touchClasses.modal,
     }),
     Input: Input.extend({ classNames: touchClasses.input }),
+    Select: Select.extend({ classNames: touchClasses.combobox }),
+    Autocomplete: Autocomplete.extend({ classNames: touchClasses.combobox }),
     Pill: Pill.extend({ classNames: touchClasses.pill }),
     Switch: Switch.extend({ classNames: touchClasses.switch }),
     // Badges carry status words that Mantine otherwise clips with an ellipsis
