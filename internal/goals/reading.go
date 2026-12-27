@@ -110,31 +110,13 @@ type reading struct {
 func readTrack(g *scoredGoal, t *scoredTrack, past bool) reading {
 	r := reading{life: lifeOf(g), facts: t.kernel, counted: true}
 	r.gentle = isGentle(t.kernel, g.def)
-	if r.life == lifeOpen && g.ownerless {
-		r.health, r.label, r.tone = score.NoHealth, endedLabel(g), toneQuiet
-		r.counted = false
-		r.facts.Health = r.health
-		return r
-	}
-	if r.life == lifeOpen && g.halted() {
-		r.health, r.label, r.tone = score.NoHealth, pausedLabel(g), toneQuiet
-		r.counted, r.paused = false, true
-		r.facts.Health = r.health
-		return r
-	}
-	if r.life == lifeOpen && g.gone {
-		r.health, r.label, r.tone = score.NoHealth, "No longer there", toneQuiet
-		r.counted, r.gone = false, true
-		r.facts.Health = r.health
-		return r
-	}
-	if r.life == lifeOpen && g.unread {
-		r.health, r.label, r.tone = score.NoHealth, unreadLabel(g), toneQuiet
-		r.counted = false
-		r.facts.Health = r.health
-		return r
-	}
 	if r.life == lifeOpen {
+		if st := g.standing(); st != standingLive {
+			r.health, r.label, r.tone = score.NoHealth, standingLabel(g, st), toneQuiet
+			r.counted, r.paused, r.gone = false, st == standingPaused, st == standingGone
+			r.facts.Health = r.health
+			return r
+		}
 		r.health = t.kernel.Health
 		r.label, r.tone = chip(t.kernel, g.def, past)
 		return r
@@ -153,6 +135,22 @@ func readTrack(g *scoredGoal, t *scoredTrack, past bool) reading {
 	}
 	r.facts.Health = r.health
 	return r
+}
+
+// standingLabel is the chip of an open goal that is not live.
+func standingLabel(g *scoredGoal, st standing) string {
+	switch st {
+	case standingEnded:
+		return endedLabel(g)
+	case standingPaused:
+		return pausedLabel(g)
+	case standingGone:
+		return "No longer there"
+	case standingUnread:
+		return unreadLabel(g)
+	case standingLive:
+	}
+	return ""
 }
 
 // unreadLabel is an unread goal's chip: the day of its last good read, or
