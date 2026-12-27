@@ -43,5 +43,6 @@ export function parseAsk(stored: unknown): OutputAsk | undefined {
       Number.isSafeInteger(personId) &&
       personId > 0 && { personId }),
     ...(isWindow(window) && { window }),
+    ...(stored['byDay'] === true && { byDay: true }),
   };
 }

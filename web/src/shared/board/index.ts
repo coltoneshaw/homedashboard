@@ -14,7 +14,7 @@ export { moduleSettings } from './moduleSettings';
 export type { ModuleSettingField } from './moduleSettings';
 export { useFrame } from './frame';
 export type { BoardSubject } from './frame';
-export type { Metric, MetricReading, MetricSource, MetricStanding } from './metric';
+export type { Metric, MetricDay, MetricReading, MetricSource, MetricStanding } from './metric';
 export { defineGoalOffer } from './goalOffer';
 export { defineGoalTemplate, templateProblems } from './goalTemplate';
 export { defineModule } from './module';

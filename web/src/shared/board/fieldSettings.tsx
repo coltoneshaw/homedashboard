@@ -41,6 +41,11 @@ interface FollowField<Settings> {
   over what span when the output asks it.
   */
   offersOutputs?: boolean;
+  /**
+  Offer only outputs that answer day by day, over this week or this month, and
+  ask for their days. Only with `offersOutputs`.
+  */
+  isByDay?: boolean;
 }
 
 /**
@@ -159,6 +164,25 @@ function isFollowable(output: Output): boolean {
   return output.fields.every((field) => !field.isRequired);
 }
 
+const BY_DAY: ReadonlySet<NonNullable<OutputAsk['window']>> = new Set(['week', 'month']);
+
+/**
+The spans a field offers for an output: a field that asks day by day offers
+only the week and the month.
+*/
+function windowsOf(output: Output, isByDay: boolean) {
+  return isByDay ? output.windows.filter((window) => BY_DAY.has(window)) : output.windows;
+}
+
+/**
+Whether a field offers an output at all.
+*/
+function isOffered(output: Output, isByDay: boolean) {
+  return (
+    isFollowable(output) && (!isByDay || (output.isByDay && windowsOf(output, true).length > 0))
+  );
+}
+
 function isEveryones(output: Output | undefined): boolean {
   return output?.for.includes('household') ?? false;
 }
@@ -204,7 +228,7 @@ function fromDraft<Settings extends object>(
   const held = new Map<string, unknown>(Object.entries(draft));
   const was = new Map<string, unknown>(Object.entries(opened));
   const settings = new Map(held);
-  for (const { key } of followFields(fields)) {
+  for (const { key, isByDay = false } of followFields(fields)) {
     settings.delete(`${key}~whose`);
     settings.delete(`${key}~over`);
     const value = held.get(key);
@@ -218,12 +242,14 @@ function fromDraft<Settings extends object>(
     const whose = Number(held.get(`${key}~whose`) ?? '');
     const everyone = isEveryones(output) ? undefined : firstPerson;
     const personId = Number.isSafeInteger(whose) && whose > 0 ? whose : everyone;
-    const over = output.windows.find((window) => window === held.get(`${key}~over`));
-    const window = over ?? (output.windows.includes('week') ? 'week' : output.windows[0]);
+    const windows = windowsOf(output, isByDay);
+    const over = windows.find((window) => window === held.get(`${key}~over`));
+    const window = over ?? (windows.includes('week') ? 'week' : windows[0]);
     const ask: OutputAsk = {
       key: output.key,
       ...(personId !== undefined && { personId }),
       ...(window !== undefined && { window }),
+      ...(isByDay && { byDay: true }),
     };
     settings.set(key, ask);
   }
@@ -246,9 +272,12 @@ function useFormFields<Settings extends object>(
   const asked: FormField<Settings>[] = [];
   for (const field of fields) {
     if (field.kind === 'follow') {
-      const { kinds, offersOutputs, isShown, description } = field;
-      const offered = metrics.filter((metric) => !kinds || kinds.includes(metric.kind));
-      const linkable = offersOutputs ? outputs.filter((output) => isFollowable(output)) : [];
+      const { kinds, offersOutputs, isShown, description, isByDay = false } = field;
+      // A module's own numbers have no days, so a field that asks day by day offers none.
+      const offered = isByDay
+        ? []
+        : metrics.filter((metric) => !kinds || kinds.includes(metric.kind));
+      const linkable = offersOutputs ? outputs.filter((output) => isOffered(output, isByDay)) : [];
       // With nothing on this board to link to, the question is not asked.
       if (offered.length === 0 && linkable.length === 0) continue;
       const picked = (draft: object) => {
@@ -290,12 +319,17 @@ function useFormFields<Settings extends object>(
           kind: 'select',
           key: `${field.key}~over`,
           label: 'Over',
-          isShown: (draft) => (picked(draft)?.windows.length ?? 0) > 0,
-          options: (draft) =>
-            (picked(draft)?.windows ?? []).map((window) => ({
+          isShown: (draft) => {
+            const output = picked(draft);
+            return output !== undefined && windowsOf(output, isByDay).length > 0;
+          },
+          options: (draft) => {
+            const output = picked(draft);
+            return (output ? windowsOf(output, isByDay) : []).map((window) => ({
               value: window,
               label: SPANS[window],
-            })),
+            }));
+          },
         }),
       );
     } else asked.push(field.kind === 'people' ? { ...field, people } : field);

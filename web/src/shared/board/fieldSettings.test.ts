@@ -157,6 +157,16 @@ describe('fieldSettings', () => {
       stored: { key: 'fitness.miles', personId: -1, window: 'decade' },
       want: { key: 'fitness.miles' },
     },
+    {
+      name: 'a link day by day',
+      stored: { key: 'fitness.workouts', window: 'month', byDay: true },
+      want: { key: 'fitness.workouts', window: 'month', byDay: true },
+    },
+    {
+      name: 'a link whose day by day is not a yes',
+      stored: { key: 'fitness.workouts', byDay: 'yes' },
+      want: { key: 'fitness.workouts' },
+    },
     { name: 'a link with no key', stored: { personId: 3 }, want: '' },
     { name: 'a list', stored: ['fitness.miles'], want: '' },
   ])('reads back $name as what the tile follows', ({ stored, want }) => {
@@ -201,6 +211,41 @@ describe('fieldSettings', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onChange).toHaveBeenCalledWith({
       follow: { key: 'fitness.miles', personId: 2, window: 'month' },
+    });
+  });
+
+  it('offers a day by day field only numbers kept day by day, this week or this month', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs': () => ({
+        outputs: [
+          output({ isByDay: false }),
+          output({ key: 'fitness.workouts', label: 'Workouts' }),
+        ],
+      }),
+    });
+    const onChange = vi.fn();
+    const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
+      defaults: { follow: '' },
+      fields: [
+        { kind: 'follow', key: 'follow', label: 'Linked to', offersOutputs: true, isByDay: true },
+      ],
+    });
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange }), {
+      modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
+    });
+    const linked = await screen.findByRole('combobox', { name: 'Linked to' });
+    expect(within(linked).queryByRole('option', { name: 'Fitness: Miles run' })).toBeNull();
+    await userEvent.selectOptions(linked, 'Fitness: Workouts');
+    const over = screen.getByRole('combobox', { name: 'Over' });
+    expect(
+      within(over)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['This week', 'This month']);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onChange).toHaveBeenCalledWith({
+      follow: { key: 'fitness.workouts', personId: 1, window: 'week', byDay: true },
     });
   });
 

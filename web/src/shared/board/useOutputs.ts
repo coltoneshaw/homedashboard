@@ -27,6 +27,7 @@ function normal(ask: OutputAsk): OutputAsk {
     ...(Object.keys(picked).length > 0 && { picked }),
     ...(ask.personId !== undefined && ask.personId !== 0 && { personId: ask.personId }),
     ...(ask.window !== undefined && { window: ask.window }),
+    ...(ask.byDay === true && { byDay: true }),
   };
 }
 
@@ -128,6 +129,9 @@ function metricOf(answer: OutputAnswer): Metric {
       value,
       ...(of !== undefined && { of }),
       unit: unitOf(answer.unit),
+      ...(answer.days && {
+        days: answer.days.map((day) => ({ on: day.on, value: day.valueMilli / 1000 })),
+      }),
       ...(answer.words !== '' && { words: answer.words }),
       ...(answer.status && {
         status: { tone: TONES[answer.status.tone], label: answer.status.words },
