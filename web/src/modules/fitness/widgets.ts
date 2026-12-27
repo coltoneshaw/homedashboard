@@ -25,7 +25,7 @@ export const DONE_TILE = 'fitness.done';
 export const WEEK_TILE = 'fitness.week';
 export const LOG_TILE = 'fitness.log';
 export const PEOPLE_TILE = 'fitness.people';
-export const LIFTS_TILE = 'fitness.lifts';
+const LIFTS_TILE = 'fitness.lifts';
 export const NEXT_TILE = 'fitness.next';
 export const LIFT_TILE = 'fitness.lift';
 
