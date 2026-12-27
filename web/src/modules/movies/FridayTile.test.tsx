@@ -90,6 +90,28 @@ describe('the Friday tile', () => {
     if (shown !== 'The Night Kite') expect(screen.queryByText('The Night Kite')).toBeNull();
   });
 
+  it.each([
+    { name: 'a poster fills the tile', posterVersion: 'a1b2c3', isFilled: true },
+    { name: 'no poster draws the tile as before', posterVersion: undefined, isFilled: false },
+  ])('$name, and a press opens the film', async ({ posterVersion, isFilled }) => {
+    const { posterVersion: _kept, ...film } = filmDetail();
+    mount(
+      () => ({
+        on: '2026-12-25',
+        isPicked: true,
+        film: posterVersion === undefined ? film : { ...film, posterVersion },
+        pickedBy: 1,
+      }),
+      { 'GET /movies/films/{id}': () => filmDetail() },
+    );
+    expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Change the film' })).toBeVisible();
+    const open = screen.getByRole('button', { name: 'Open The Night Kite' });
+    expect(open.closest('[style*="--tile-picture"]') !== null).toBe(isFilled);
+    await user.click(open);
+    expect(await screen.findByRole('dialog', { name: 'The Night Kite' })).toBeVisible();
+  });
+
   it('says so in the server sentence when it cannot be read', async () => {
     mount(() => refuse(500, 'Movies is not answering.'));
     expect(await screen.findByText('Movies is not answering.')).toBeVisible();

@@ -1,8 +1,8 @@
 import { Box, Image } from '@mantine/core';
 import { IconMovie } from '@tabler/icons-react';
 import { useState } from 'react';
-import { apiUrl } from '@/lib/apiUrl';
 import { Icon, Panel, Text } from '@/shared/ds';
+import { posterUrl } from './posterUrl';
 
 interface FilmPosterProperties {
   /**
@@ -39,9 +39,7 @@ export function FilmPoster({
   isLabeled = false,
 }: FilmPosterProperties) {
   const [failed, setFailed] = useState<string>();
-  const source = version
-    ? apiUrl(`/movies/films/${id}/poster?v=${encodeURIComponent(version)}`)
-    : undefined;
+  const source = version ? posterUrl(id, version) : undefined;
   const isDrawn = source === undefined || failed === source;
   return (
     <Box w="100%" style={{ aspectRatio: '2 / 3' }}>
