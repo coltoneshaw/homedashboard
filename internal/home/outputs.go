@@ -335,6 +335,10 @@ func outputGoalFault(o *Output) string {
 	if !slices.Contains(outputGoals, o.Goal) {
 		return fmt.Sprintf("the goal %q is not no, yes or locked", o.Goal)
 	}
+	// A goal fed by an output of Goals itself would feed on its own numbers.
+	if outputKeyModule(o.Key) == "goals" && o.Goal != OutputGoalNo {
+		return "an output of goals may not make a goal: its Goal must be no"
+	}
 	if o.Unit.Kind == "money" {
 		// Real amounts go to a parent and nobody else (docs/money/README.md).
 		if !o.ParentsOnly {
