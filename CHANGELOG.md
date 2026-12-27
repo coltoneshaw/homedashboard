@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.19.0](https://github.com/coltoneshaw/homedashboard/compare/v0.18.0...v0.19.0) (2026-12-27)
+
+
+### Features
+
+* a goal everyone has left says the day it ended ([#1519](https://github.com/coltoneshaw/homedashboard/issues/1519)) ([e440900](https://github.com/coltoneshaw/homedashboard/commit/e440900110f4742abeac17f51ce6fa080ec0eadc))
+* a goal keeps a person who left, with their name, and stops counting when no owner is left ([#1506](https://github.com/coltoneshaw/homedashboard/issues/1506)) ([cd27442](https://github.com/coltoneshaw/homedashboard/commit/cd27442c44ed7ce6751608a30160c92836522ca0)), refs [#216](https://github.com/coltoneshaw/homedashboard/issues/216)
+* a goal says whose track ended, and the whole family only for the household ([#1510](https://github.com/coltoneshaw/homedashboard/issues/1510)) ([f8d783d](https://github.com/coltoneshaw/homedashboard/commit/f8d783d89d9bb9b3c0970709068d46e4862e0dcf))
+* a goal whose number is no longer offered is retired, and an ended goal says its day ([#1517](https://github.com/coltoneshaw/homedashboard/issues/1517)) ([06203dd](https://github.com/coltoneshaw/homedashboard/commit/06203dd5e68736cc903f8be21e1c6d92f4e9ecae))
+* a goal whose numbers lag says when they were last read and pauses after three whole days ([#1514](https://github.com/coltoneshaw/homedashboard/issues/1514)) ([2fa677b](https://github.com/coltoneshaw/homedashboard/commit/2fa677b194bba8af11f0606ee6ed5606ed3eeb3e))
+* a goal whose pick is gone or whose owners have left says so ([#1511](https://github.com/coltoneshaw/homedashboard/issues/1511)) ([b6c1f79](https://github.com/coltoneshaw/homedashboard/commit/b6c1f793f335e0cf12db946539c283dfcf7b18d3))
+* a goal whose source reads fail is unread, and the days not read are a gap ([#1509](https://github.com/coltoneshaw/homedashboard/issues/1509)) ([028903f](https://github.com/coltoneshaw/homedashboard/commit/028903f556e76c717c528c62bdfb14e0a0c9e8b1)), refs [#216](https://github.com/coltoneshaw/homedashboard/issues/216)
+* a goal whose source was not read says so ([#1513](https://github.com/coltoneshaw/homedashboard/issues/1513)) ([8d8b2ac](https://github.com/coltoneshaw/homedashboard/commit/8d8b2ace381f2905dd2adaac93a1ff92362deb39))
+* a parent logs a goal no screen offers by hand ([#1520](https://github.com/coltoneshaw/homedashboard/issues/1520)) ([6b4ab56](https://github.com/coltoneshaw/homedashboard/commit/6b4ab563b071b7b33a75e5c44734bbd9f5bf2a03))
+* a parent pauses a goal and resumes it, and the days between are a gap ([#1518](https://github.com/coltoneshaw/homedashboard/issues/1518)) ([63a7210](https://github.com/coltoneshaw/homedashboard/commit/63a7210d90f7c6e30ccd3fd2cb7e0dff867d9eae))
+* a parent pauses and resumes a goal from its sheet ([#1523](https://github.com/coltoneshaw/homedashboard/issues/1523)) ([577d874](https://github.com/coltoneshaw/homedashboard/commit/577d8742167d39240428c9d2764eba6de896c30c))
+* Edit goal shows what a goal follows and offers Pick again ([#1491](https://github.com/coltoneshaw/homedashboard/issues/1491)) ([92da47c](https://github.com/coltoneshaw/homedashboard/commit/92da47c83b907723f6ce66352b4bd4e0de4b403e))
+* the Fitness board starts with a tall Log, every workout on two lines ([#1503](https://github.com/coltoneshaw/homedashboard/issues/1503)) ([09fa8d1](https://github.com/coltoneshaw/homedashboard/commit/09fa8d178730d423a07d14a9f45808f7a363cd8b))
+* the week tile shows a day's hidden count in its heading ([#1499](https://github.com/coltoneshaw/homedashboard/issues/1499)) ([843e30e](https://github.com/coltoneshaw/homedashboard/commit/843e30e34bdc4a7d12f6499e649a93f2f47685db))
+* the year tile counts goals whose pick is gone apart ([#1516](https://github.com/coltoneshaw/homedashboard/issues/1516)) ([6a49c76](https://github.com/coltoneshaw/homedashboard/commit/6a49c76d257955e56f8c72620a0d0dffef73d6b2))
+
+
+### Fixes
+
+* a goal nobody can tick offers no skip ([#1526](https://github.com/coltoneshaw/homedashboard/issues/1526)) ([bd34f74](https://github.com/coltoneshaw/homedashboard/commit/bd34f740528c9eb9ae261d5a75609e94ba2261ab))
+* a goal nobody can tick sends no cells ([#1524](https://github.com/coltoneshaw/homedashboard/issues/1524)) ([3908f0e](https://github.com/coltoneshaw/homedashboard/commit/3908f0ed60047937f55898e423b07f6503723ea3))
+* a goal opened again has no paused gap for the days it was closed ([#1494](https://github.com/coltoneshaw/homedashboard/issues/1494)) ([8f48f0c](https://github.com/coltoneshaw/homedashboard/commit/8f48f0caa0e2ab9b57beb0c986846d8d2457e39b))
+* a goal's canSkip is its state, whoever reads it ([#1527](https://github.com/coltoneshaw/homedashboard/issues/1527)) ([0cd3b6c](https://github.com/coltoneshaw/homedashboard/commit/0cd3b6ce648f16a6a19f598a8847e12807c1acc4))
+* a paused goal takes no entry by hand and sends no to-do ([#1488](https://github.com/coltoneshaw/homedashboard/issues/1488)) ([3755ea4](https://github.com/coltoneshaw/homedashboard/commit/3755ea41d288f79dc8aebedf8a1cb997592fe4a3))
+* a person made inactive is taken off their goals ([#1501](https://github.com/coltoneshaw/homedashboard/issues/1501)) ([d32bdce](https://github.com/coltoneshaw/homedashboard/commit/d32bdce546f2afa16a001d8763a32cf380f972cc)), refs [#216](https://github.com/coltoneshaw/homedashboard/issues/216)
+* an ended goal offers no Skip ([#1528](https://github.com/coltoneshaw/homedashboard/issues/1528)) ([8fb3aa3](https://github.com/coltoneshaw/homedashboard/commit/8fb3aa3b21a969e15111b590b46988222a4c11cb))
+* movies accepts a WebP poster from his Seerr ([#1496](https://github.com/coltoneshaw/homedashboard/issues/1496)) ([ed87d95](https://github.com/coltoneshaw/homedashboard/commit/ed87d952d18ed79d681bdb567e33d6b453f5bace))
+* the layout check reads a row past the end of a list as hidden, not under the dock ([#1521](https://github.com/coltoneshaw/homedashboard/issues/1521)) ([3312808](https://github.com/coltoneshaw/homedashboard/commit/33128082986892ca5ccd9d8cec5ebcd0af70383d))
+
+
+### Docs
+
+* goals lifecycle says what the code does ([#1508](https://github.com/coltoneshaw/homedashboard/issues/1508)) ([1f4e336](https://github.com/coltoneshaw/homedashboard/commit/1f4e336034e065e5bff103646ee2d51bd984ca41)), refs [#216](https://github.com/coltoneshaw/homedashboard/issues/216)
+
 ## [0.18.0](https://github.com/coltoneshaw/homedashboard/compare/v0.17.0...v0.18.0) (2026-12-27)
 
 
