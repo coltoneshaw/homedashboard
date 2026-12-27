@@ -62,3 +62,59 @@ func TestTheOffersHoldTheContract(t *testing.T) {
 		t.Error("a range past the most Goals asks for was answered")
 	}
 }
+
+// Miles and days worked out add up over each window, in the household's
+// time, and a person with nothing in a window has no number, not a zero.
+func TestMilesAndDaysAddUpOverAWindow(t *testing.T) {
+	t.Parallel()
+	env := world(t, 5) // Friday 2026-12-18; the week began Monday 12-14
+	parent := env.AsParent(t)
+	alex, jo := env.Person(t, "Alex").ID, env.Person(t, "Jo").ID
+	logAs(t, parent, runOf(alex, "2025-12-20", 100, 900))
+	logAs(t, parent, runOf(alex, day(-14), 50, 450)) // 11-30: last month
+	logAs(t, parent, runOf(alex, day(-10), 200, 1800))
+	logAs(t, parent, runOf(alex, day(0), 310, 2790))
+	logAs(t, parent, runOf(alex, day(2), 250, 2000))
+	logAs(t, parent, liftOf(alex, day(2), "Squat", 2250))
+	logAs(t, parent, runOf(alex, day(4), 100, 900))
+	logAs(t, parent, runOf(jo, day(-10), 400, 3600))
+
+	offers := fitness.New(env.Modules.Deps().For("fitness")).GoalOffers()
+	deps := env.Modules.Deps()
+	cases := []struct {
+		name   string
+		offer  int
+		person int64
+		window string
+		want   quantity.Quantity
+		empty  bool
+	}{
+		{"miles today", 0, alex, home.WindowToday, quantity.Whole(1), false},
+		{"miles this week", 0, alex, home.WindowWeek, quantity.Whole(6) + quantity.Whole(60)/100, false},
+		{"miles this month", 0, alex, home.WindowMonth, quantity.Whole(8) + quantity.Whole(60)/100, false},
+		{"miles this year", 0, alex, home.WindowYear, quantity.Whole(9) + quantity.Whole(10)/100, false},
+		{"days today", 1, alex, home.WindowToday, quantity.Whole(1), false},
+		{"days this week", 1, alex, home.WindowWeek, quantity.Whole(3), false},
+		{"days this month", 1, alex, home.WindowMonth, quantity.Whole(4), false},
+		{"days this year", 1, alex, home.WindowYear, quantity.Whole(5), false},
+		{"another person's week", 0, jo, home.WindowWeek, 0, true},
+		{"another person's month", 0, jo, home.WindowMonth, quantity.Whole(4), false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := home.NowOver(t.Context(), deps, &offers[c.offer].Output, home.NowAsk{Person: c.person}, c.window)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.empty {
+				if got.Standing != home.NowEmpty || got.Value != 0 {
+					t.Errorf("got %+v, want empty", got)
+				}
+				return
+			}
+			if got.Standing != home.NowOK || got.Value != c.want {
+				t.Errorf("got %v (%s), want %v", got.Value, got.Standing, c.want)
+			}
+		})
+	}
+}

@@ -148,6 +148,11 @@ const (
 	NowOK = "ok"
 	// NowStale is a number from before the outside system stopped answering.
 	NowStale = "stale"
+	// NowEmpty is a number with nothing counted yet: no readings in the
+	// window, never a zero that looks real.
+	NowEmpty = "empty"
+	// NowPartial is a number counted from some of what was picked.
+	NowPartial = "partial"
 )
 
 // NowAsk is what a tile asks of Number.Now.
