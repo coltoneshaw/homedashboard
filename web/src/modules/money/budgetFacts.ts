@@ -76,15 +76,10 @@ export function climb(budget: MoneyBudget): { day: number; spent: number; pace: 
   });
 }
 
-const WEEKDAYS = [
-  'Mondays',
-  'Tuesdays',
-  'Wednesdays',
-  'Thursdays',
-  'Fridays',
-  'Saturdays',
-  'Sundays',
-];
+/**
+The weekdays as many of them: "Sundays".
+*/
+const WEEKDAYS = NAMES.long.map((name) => `${name}s`);
 
 function dayOfMonth(budget: Pick<MoneyBudget, 'month'>, day: number): string {
   return addDays(budget.month, day - 1);
