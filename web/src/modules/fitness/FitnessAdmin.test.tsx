@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderAdmin } from '@/test/renderModule';
 import type { Stubs } from '@/test/stubApi';
+import { moduleSettings } from '@/test/wireFixtures';
 import { fitnessModule } from './module';
 
 function server(saved: unknown, sent: unknown[]): Stubs {
   return {
-    'GET /modules/{id}/settings': () => ({ settings: saved }),
+    'GET /modules/{id}/settings': () => moduleSettings({ settings: saved }),
     'PUT /modules/{id}/settings': ({ body }) => {
       sent.push(body);
       return body;

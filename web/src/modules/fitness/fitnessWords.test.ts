@@ -7,7 +7,7 @@ import {
   tenthsText,
   workoutDetail,
 } from './fitnessWords';
-import { fitnessWorkout } from './fitnessFixtures';
+import { bareWorkout, fitnessWorkout } from './fitnessFixtures';
 
 describe('fitness words', () => {
   it.each([
@@ -56,7 +56,7 @@ describe('fitness words', () => {
     ['a run', fitnessWorkout(), '3.20 mi · 28:36 · 8:56 /mi'],
     [
       'a lift',
-      {
+      bareWorkout({
         id: 2,
         personId: 1,
         day: '2026-12-14',
@@ -67,7 +67,7 @@ describe('fitness words', () => {
         note: '',
         isFromStrava: false,
         countsTowardPlan: false,
-      },
+      }),
       '1 lift · 245 lb',
     ],
     [
@@ -77,7 +77,7 @@ describe('fitness words', () => {
     ],
     [
       'a run with no pace sent',
-      {
+      bareWorkout({
         id: 3,
         personId: 1,
         day: '2026-12-15',
@@ -88,12 +88,12 @@ describe('fitness words', () => {
         note: '',
         isFromStrava: false,
         countsTowardPlan: false,
-      },
+      }),
       '1.00 mi · 10:00',
     ],
     [
       'a run with nothing sent',
-      {
+      bareWorkout({
         id: 4,
         personId: 1,
         day: '2026-12-15',
@@ -102,7 +102,7 @@ describe('fitness words', () => {
         note: '',
         isFromStrava: false,
         countsTowardPlan: false,
-      },
+      }),
       '',
     ],
   ])('writes %s', (_name, workout, words) => {

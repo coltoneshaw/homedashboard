@@ -2,12 +2,19 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { FitnessNext } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList, session } from '@/test/wireFixtures';
+import {
+  fitnessComing,
+  fitnessNext,
+  fitnessNextLift,
+  moduleSettings,
+  personList,
+  session,
+} from '@/test/wireFixtures';
 import type { TileSize } from '@/shared/ds';
 import { fitnessPerson, fitnessWeek, fitnessWorkout } from './fitnessFixtures';
 import { NextTile } from './NextTile';
 
-const lift: FitnessNext = {
+const lift: FitnessNext = fitnessNext({
   personId: 1,
   day: '2026-12-16',
   kind: 'lift',
@@ -15,7 +22,7 @@ const lift: FitnessNext = {
   regularId: 2,
   name: 'Workout B',
   lifts: [
-    {
+    fitnessNextLift({
       exercise: 'Squat',
       sets: 5,
       reps: 5,
@@ -25,8 +32,8 @@ const lift: FitnessNext = {
       lastDay: '2026-12-14',
       isAsPlanned: true,
       warmups: 0,
-    },
-    {
+    }),
+    fitnessNextLift({
       exercise: 'Deadlift',
       sets: 1,
       reps: 5,
@@ -34,11 +41,11 @@ const lift: FitnessNext = {
       stepTenths: 100,
       isAsPlanned: false,
       warmups: 0,
-    },
+    }),
   ],
-};
+});
 
-const run: FitnessNext = {
+const run: FitnessNext = fitnessNext({
   personId: 1,
   day: '2026-12-17',
   kind: 'run',
@@ -52,7 +59,7 @@ const run: FitnessNext = {
     seconds: 1645,
     paceSeconds: 541,
   }),
-};
+});
 
 function draw({
   personId = 1,
@@ -66,7 +73,7 @@ function draw({
   stubApi({
     'GET /session': () => session({ serverTime: '2026-12-16T16:00:00Z' }),
     'GET /people': () => personList(),
-    'GET /modules/{id}/settings': () => ({ settings }),
+    'GET /modules/{id}/settings': () => moduleSettings({ settings }),
     'GET /fitness/week': () =>
       fitnessWeek({ people: sent.map((id) => ({ ...person, personId: id })), isKept }),
     'GET /fitness/next': ({ query }) => {
@@ -75,7 +82,10 @@ function draw({
     },
     'GET /fitness/coming': () => {
       asked.push('coming');
-      return { personId, sessions: [lift, run, { ...run, day: '2026-12-21', name: 'Long run' }] };
+      return fitnessComing({
+        personId,
+        sessions: [lift, run, { ...run, day: '2026-12-21', name: 'Long run' }],
+      });
     },
   });
   renderUi(<NextTile settings={{ personId }} size={size} />);

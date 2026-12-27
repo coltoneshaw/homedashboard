@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FitnessNextLift } from '@/lib/wire';
+import { fitnessNextLift } from '@/test/wireFixtures';
 import { fitnessPerson } from './fitnessFixtures';
 import {
   heardWeight,
@@ -10,17 +11,18 @@ import {
   whenText,
 } from './nextSessions';
 
-const lift = (overrides: Partial<FitnessNextLift> = {}): FitnessNextLift => ({
-  exercise: 'Squat',
-  sets: 5,
-  reps: 5,
-  tenths: 2500,
-  stepTenths: 50,
-  lastTenths: 2450,
-  isAsPlanned: true,
-  warmups: 0,
-  ...overrides,
-});
+const lift = (overrides: Partial<FitnessNextLift> = {}): FitnessNextLift =>
+  fitnessNextLift({
+    exercise: 'Squat',
+    sets: 5,
+    reps: 5,
+    tenths: 2500,
+    stepTenths: 50,
+    lastTenths: 2450,
+    isAsPlanned: true,
+    warmups: 0,
+    ...overrides,
+  });
 
 describe('next sessions', () => {
   it.each([

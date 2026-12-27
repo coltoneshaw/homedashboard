@@ -32,6 +32,19 @@ export function fitnessWorkout(overrides: Partial<FitnessWorkout> = {}): Fitness
   };
 }
 
+/*
+A workout with no distance, time or pace sent, as a lift or a bare entry comes.
+*/
+export function bareWorkout(overrides: Partial<FitnessWorkout> = {}): FitnessWorkout {
+  const {
+    hundredthMiles: _miles,
+    seconds: _seconds,
+    paceSeconds: _pace,
+    ...bare
+  } = fitnessWorkout();
+  return { ...bare, ...overrides };
+}
+
 function fitnessDay(overrides: Partial<FitnessDay> = {}): FitnessDay {
   return { day: '2026-12-14', isToday: false, planned: [], workouts: [], ...overrides };
 }

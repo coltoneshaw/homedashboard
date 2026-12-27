@@ -242,6 +242,16 @@ import type {
   VisibilityRule,
   VisibleThing,
   VisibilityAudience,
+  FitnessComing,
+  FitnessExercise,
+  FitnessLift,
+  FitnessNext,
+  FitnessNextLift,
+  FitnessPlates,
+  FitnessRecent,
+  FitnessRegular,
+  FitnessRegulars,
+  FitnessSet,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
 
@@ -2976,4 +2986,88 @@ export function visibleThing(overrides: Partial<VisibleThing> = {}): VisibleThin
 
 function visibilityAudience(overrides: Partial<VisibilityAudience> = {}): VisibilityAudience {
   return { audience: 'parents', personIds: [], ...overrides };
+}
+
+/**
+One person's coming sessions.
+*/
+export function fitnessComing(overrides: Partial<FitnessComing> = {}): FitnessComing {
+  return { personId: 1, sessions: [], ...overrides };
+}
+
+/**
+One exercise of a plan.
+*/
+export function fitnessExercise(overrides: Partial<FitnessExercise> = {}): FitnessExercise {
+  return { name: 'Squat', sets: 3, tenths: 1350, ...overrides };
+}
+
+/**
+One lift of a workout and its sets.
+*/
+export function fitnessLift(overrides: Partial<FitnessLift> = {}): FitnessLift {
+  return { name: 'Squat', sets: [], ...overrides };
+}
+
+/**
+The next session for one person: a run.
+*/
+export function fitnessNext(overrides: Partial<FitnessNext> = {}): FitnessNext {
+  return { personId: 1, day: '2026-12-14', kind: 'run', isPlanned: true, lifts: [], ...overrides };
+}
+
+/**
+One lift of the next session.
+*/
+export function fitnessNextLift(overrides: Partial<FitnessNextLift> = {}): FitnessNextLift {
+  return {
+    exercise: 'Squat',
+    sets: 3,
+    tenths: 1350,
+    stepTenths: 50,
+    isAsPlanned: true,
+    warmups: 0,
+    ...overrides,
+  };
+}
+
+/**
+The plates for a weight.
+*/
+export function fitnessPlates(overrides: Partial<FitnessPlates> = {}): FitnessPlates {
+  return {
+    weightUnit: 'lb',
+    tenths: 1350,
+    barTenth: 450,
+    platesPerSideHundredths: [],
+    ...overrides,
+  };
+}
+
+/**
+Best weight lifted on one day.
+*/
+export function fitnessRecent(overrides: Partial<FitnessRecent> = {}): FitnessRecent {
+  return { day: '2026-12-14', topTenths: 1350, ...overrides };
+}
+
+/**
+A regular session: a run.
+*/
+export function fitnessRegular(overrides: Partial<FitnessRegular> = {}): FitnessRegular {
+  return { id: 1, personId: 1, name: 'Easy run', kind: 'run', lifts: [], ...overrides };
+}
+
+/**
+The regular sessions, none yet.
+*/
+export function fitnessRegulars(overrides: Partial<FitnessRegulars> = {}): FitnessRegulars {
+  return { regulars: [], isKept: true, ...overrides };
+}
+
+/**
+One set of a lift.
+*/
+export function fitnessSet(overrides: Partial<FitnessSet> = {}): FitnessSet {
+  return { tenths: 1350, ...overrides };
 }
