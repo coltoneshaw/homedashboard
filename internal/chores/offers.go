@@ -11,6 +11,7 @@ import (
 
 const (
 	offerJobsDone = ID + ".jobs_done"
+	outputStars   = ID + ".stars"
 )
 
 // pageThing is the Chores page: whoever may open it sees every person's
@@ -42,6 +43,28 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 	}}
 }
 
+// Outputs are what Chores gives other screens beside its goal offers: the
+// stars in the bank. The bank is the household's, one number for everyone.
+// Its history is the platform's ledger, not Chores' own tables, so it has
+// no Read and no goal is made from it.
+func (s *Service) Outputs() []home.Output {
+	return []home.Output{{
+		Key:     outputStars,
+		Label:   "Stars in the bank",
+		Blurb:   "The stars the family has saved.",
+		Kind:    home.OutputNumber,
+		For:     []string{home.GoalForHousehold},
+		Reveals: revealsPage,
+		Goal:    home.OutputGoalNo,
+		Number: home.Number{
+			Shape:     home.GoalShapeLevel,
+			Aggregate: home.GoalLatest,
+			Unit:      home.GoalUnit{Kind: "count", Label: "stars", Step: quantity.Whole(1)},
+			Now:       s.nowStars,
+		},
+	}}
+}
+
 // revealsPage is the Chores page, for anyone's number: the page lists every
 // person's jobs and the bank to whoever may open it.
 func revealsPage(context.Context, home.GoalPicked, int64) ([][]string, error) {
@@ -68,4 +91,18 @@ func (s *Service) readJobsDone(ctx context.Context, ask home.GoalAsk) (home.Goal
 	return answer, nil
 }
 
-var _ home.GoalOfferer = (*Service)(nil)
+// nowStars is the bank as it stands.
+func (s *Service) nowStars(ctx context.Context, _ home.NowAsk) (home.NowAnswer, error) {
+	balance, err := s.deps.DB.StarsBalance(ctx)
+	if err != nil {
+		return home.NowAnswer{}, fmt.Errorf("chores: stars now: %w", err)
+	}
+	return home.NowAnswer{
+		Name: "Stars in the bank", Value: quantity.Whole(int64(balance)), Standing: home.NowOK, AsOf: s.deps.Clock.Now(),
+	}, nil
+}
+
+var (
+	_ home.GoalOfferer = (*Service)(nil)
+	_ home.Outputter   = (*Service)(nil)
+)
