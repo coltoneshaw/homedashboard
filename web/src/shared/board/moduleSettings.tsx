@@ -169,24 +169,27 @@ export function moduleSettings<Settings extends object>(
     return draft;
   };
 
-  const settingsOf = (draft: Draft): Settings => {
-    let settings = defaults;
+  // Only the keys the form asks: the server keeps the rest as they are.
+  const sentOf = (draft: Draft): Partial<Settings> => {
+    let sent: Partial<Settings> = {};
     for (const field of fields) {
       const value = draft[field.key];
       const saved = field.kind === 'amount' ? (value === '' ? 0 : Number(value)) : value;
-      settings = { ...settings, [field.key]: saved };
+      sent = { ...sent, [field.key]: saved };
     }
-    return settings;
+    return sent;
   };
 
   // The form holds an amount as text, so its draft is not the settings type.
   const formFields = fields.map((field) => {
     const { isShown } = field;
-    return isShown ? { ...field, isShown: (draft: Draft) => isShown(settingsOf(draft)) } : field;
+    return isShown
+      ? { ...field, isShown: (draft: Draft) => isShown({ ...defaults, ...sentOf(draft) }) }
+      : field;
   }) as unknown as readonly FormField<Draft>[];
 
   const useSettings = (): Settings => useModuleSettings(moduleId, parse);
-  const useSave = () => useSaveModuleSettings<Settings>(moduleId);
+  const useSave = () => useSaveModuleSettings<Partial<Settings>>(moduleId);
 
   function SettingsDraft({ saved }: { saved: Settings }) {
     const save = useSave();
@@ -200,7 +203,7 @@ export function moduleSettings<Settings extends object>(
         isBusy={save.isPending}
         onSubmit={(done) => {
           if (save.isPending) return;
-          save.mutate(settingsOf(done));
+          save.mutate(sentOf(done));
         }}
       />
     );

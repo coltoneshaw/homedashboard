@@ -1,4 +1,7 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { renderUi, stubApi } from '@/test/renderUi';
 import { moduleSettings } from './moduleSettings';
 
 interface Tried {
@@ -6,10 +9,14 @@ interface Tried {
   isOn: boolean;
   minutes: number;
   barTenth: number;
+  /**
+  Kept by the module, asked by no field.
+  */
+  kept: string;
 }
 
 const tried = moduleSettings<Tried>('tried', {
-  defaults: { mode: 'one', isOn: false, minutes: 30, barTenth: 0 },
+  defaults: { mode: 'one', isOn: false, minutes: 30, barTenth: 0, kept: 'default' },
   fields: [
     { kind: 'select', key: 'mode', label: 'Mode', options: ['one', 'two'] },
     { kind: 'switch', key: 'isOn', label: 'On' },
@@ -51,7 +58,31 @@ describe('moduleSettings parse', () => {
       isOn: false,
       minutes: 30,
       barTenth: 0,
+      kept: 'default',
       ...read,
+    });
+  });
+});
+
+describe('moduleSettings form', () => {
+  it('saves only the keys it asks, so a saved key no field asks is kept', async () => {
+    const bodies: unknown[] = [];
+    stubApi({
+      'GET /modules/{id}/settings': () => ({ settings: { mode: 'two', kept: 'saved' } }),
+      'PUT /modules/{id}/settings': ({ body }) => {
+        bodies.push(body);
+        return body;
+      },
+    });
+    renderUi(<tried.SettingsForm />);
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Mode' })).toHaveValue('two');
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(bodies).toEqual([
+        { settings: { mode: 'two', isOn: false, minutes: 30, barTenth: 0 } },
+      ]);
     });
   });
 });
