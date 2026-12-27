@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import { Group, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { Text, Title } from '@/shared/ds';
+import { Figure, Text, Title } from '@/shared/ds';
 import { useCanOpen, WidgetTile } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalRollup } from '@/lib/wire';
@@ -29,7 +30,7 @@ function Counts({ rollup }: { rollup: GoalRollup }) {
       {parts.map((part) => (
         <Stack key={part.words} gap={0}>
           <Title order={1} isHeading={false}>
-            {part.count}
+            <Figure value={String(part.count)} />
           </Title>
           <Text kind="strong">{part.words}</Text>
         </Stack>
@@ -38,12 +39,12 @@ function Counts({ rollup }: { rollup: GoalRollup }) {
   );
 }
 
-function YearFace({ name, note, rollup }: { name: string; note: string; rollup?: GoalRollup }) {
+function YearFace({ name, note, children }: { name: string; note: string; children?: ReactNode }) {
   return (
     <Stack gap="xs">
       <Title order={2}>{name}</Title>
       {note === '' ? null : <Text lineClamp={3}>{note}</Text>}
-      {rollup ? <Counts rollup={rollup} /> : null}
+      {children}
     </Stack>
   );
 }
@@ -70,11 +71,11 @@ export function YearTile() {
         {(list) => {
           const { year } = yearOf(list);
           return (
-            <YearFace
-              name={year?.name ?? 'Our year'}
-              note={year?.note ?? ''}
-              {...(goals.data ? { rollup: goals.data.rollup } : {})}
-            />
+            <YearFace name={year?.name ?? 'Our year'} note={year?.note ?? ''}>
+              <QueryState query={goals} errorTitle="Could not load the goals">
+                {(page) => <Counts rollup={page.rollup} />}
+              </QueryState>
+            </YearFace>
           );
         }}
       </QueryState>

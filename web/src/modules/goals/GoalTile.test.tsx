@@ -6,7 +6,7 @@ import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { goal, goalDetail, goalStreak, goalTrack } from '@/test/wireFixtures';
+import { goal, goalAmounts, goalDetail, goalStreak, goalTrack } from '@/test/wireFixtures';
 import { eachSeries } from '@/test/goalSeries';
 import { GOAL_SHEET } from './goalsBoard';
 import { GoalTile } from './GoalTile';
@@ -287,10 +287,34 @@ describe('the figure a goal tile leads with', () => {
       figure: undefined,
       beside: undefined,
     },
-  ])('$name', async ({ over, figure, beside = '' }) => {
+    {
+      name: 'a level goal',
+      over: { shape: 'level' as const },
+      track: { amounts: goalAmounts({ currentMilli: 45_000, beside: 'of 60 sec' }) },
+      figure: '45',
+      beside: 'of 60 sec',
+    },
+    {
+      name: 'a cap, at most',
+      over: {},
+      track: { amounts: goalAmounts({ currentMilli: 2000, beside: 'of at most 3 hours' }) },
+      figure: '2',
+      beside: 'of at most 3 hours',
+    },
+    { name: 'a date goal', over: { shape: 'date' as const }, figure: undefined, beside: undefined },
+    {
+      name: 'a goal sent no amounts',
+      over: {},
+      isBare: true,
+      figure: undefined,
+      beside: undefined,
+    },
+  ])('$name', async ({ over, track = {}, isBare = false, figure, beside = '' }) => {
+    const { amounts, ...rest } = goalTrack(track);
+    const sent = isBare || !amounts ? rest : { ...rest, amounts };
     stubApi({
       ...goalsStubs(),
-      ...eachSeries(() => goalDetail({ ...goal(), ...over, tracks: [goalTrack()] })),
+      ...eachSeries(() => goalDetail({ ...goal(), ...over, tracks: [sent] })),
     });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
     await screen.findByRole('heading', { name: 'Read twelve books' });
