@@ -24,6 +24,18 @@ describe('YearTile', () => {
       }),
       seen: [['7', 'on track']],
     },
+    {
+      name: 'the paused apart',
+      rollup: goalRollup({
+        goalsDone: 0,
+        paused: 2,
+        parts: [goalRollupPart({ count: 4, label: '4 on track' })],
+      }),
+      seen: [
+        ['4', 'on track'],
+        ['2', 'paused'],
+      ],
+    },
     { name: 'no counts with no goals', rollup: goalRollup({ goalsDone: 0, parts: [] }), seen: [] },
   ])('shows $name', async ({ rollup, seen }) => {
     stubApi({ ...goalsStubs(), 'GET /goals': () => goalList({ rollup }) });

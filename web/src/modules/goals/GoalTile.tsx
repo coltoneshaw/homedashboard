@@ -1,4 +1,4 @@
-import { Stack, VisuallyHidden } from '@mantine/core';
+import { Group, Stack, VisuallyHidden } from '@mantine/core';
 import { useFamily, useFrame, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import type { Goal, GoalDetail, GoalEntry, GoalStep, GoalTrack } from '@/lib/wire';
@@ -107,6 +107,14 @@ function GoalTileView({
   // How many levels a bigger tile can give way by.
   const biggest = size === '2x2' ? 3 : 2;
   const figure = figureOf(goal, track);
+  const hasStreak = Boolean(streak && streak.count > 0);
+  // On a small tile the streak sits beside the figure, so the day squares keep their size.
+  const isStreakBeside = hasStreak && figure !== undefined;
+  const streakLine = (
+    <Text size="sm" tone="quiet">
+      {streak?.label}
+    </Text>
+  );
   // The steps of a checklist, or the goal's drawing, filling what is left of a small tile.
   const picture = (isFilling: boolean) =>
     steps ? (
@@ -145,7 +153,13 @@ function GoalTileView({
                 isTitleShort={level === 3 || level === 0}
                 {...(onOpen ? { onOpen } : {})}
               >
-                {level >= 3 ? figure : null}
+                {level >= 3 && isStreakBeside ? (
+                  <Group justify="space-between" align="flex-end" wrap="nowrap" gap="xs" miw={0}>
+                    {figure}
+                    {level >= 5 ? streakLine : null}
+                  </Group>
+                ) : null}
+                {level >= 3 && !isStreakBeside ? figure : null}
                 {level >= 3 ? picture(true) : null}
                 {level === 2 ? (
                   <Text kind="strong" size="sm">
@@ -154,11 +168,7 @@ function GoalTileView({
                 ) : null}
                 {level < 2 ? <VisuallyHidden>{track.standing}</VisuallyHidden> : null}
               </GoalCardContent>
-              {streak && level >= 5 && streak.count > 0 ? (
-                <Text size="sm" tone="quiet">
-                  {streak.label}
-                </Text>
-              ) : null}
+              {hasStreak && !isStreakBeside && level >= 5 ? streakLine : null}
             </Stack>
           )}
         </Fit>

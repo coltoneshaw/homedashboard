@@ -22,6 +22,7 @@ function Counts({ rollup }: { rollup: GoalRollup }) {
         : part.label,
     })),
     ...(rollup.goalsDone > 0 ? [{ count: rollup.goalsDone, words: 'done' }] : []),
+    ...(rollup.paused > 0 ? [{ count: rollup.paused, words: 'paused' }] : []),
   ];
   return parts.length === 0 ? null : (
     <Group gap="xl" mt="md" align="flex-start">
