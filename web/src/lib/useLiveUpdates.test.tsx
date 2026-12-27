@@ -45,6 +45,18 @@ class FakeStream extends EventTarget {
   }
 }
 
+/**
+A board's tile whose showWhen reads the number `key`.
+*/
+function tile(id: string, key: string) {
+  return {
+    id,
+    widget: id,
+    size: '1x1',
+    showWhen: { ask: { key }, test: 'any', whileOff: 'closeUp' },
+  };
+}
+
 function connect() {
   vi.stubGlobal('EventSource', FakeStream);
   const client = new QueryClient();
@@ -64,7 +76,7 @@ function connect() {
   );
   const stream = FakeStream.last;
   if (!stream) throw new Error('the hook opened no stream');
-  return { stream, invalidated, view };
+  return { stream, invalidated, view, client };
 }
 
 describe('useLiveUpdates', () => {
@@ -80,6 +92,17 @@ describe('useLiveUpdates', () => {
     expect(invalidated).toEqual([]);
     stream.say('change', '{"type":"board.updated","topics":["dashboard","modules"]}');
     expect(invalidated).toEqual([['dashboard'], ['modules']]);
+  });
+
+  it('refetches a board whose showWhen tile reads the module that changed', () => {
+    const { stream, invalidated, client } = connect();
+    client.setQueryData(['dashboard', 'detail', 'today'], {
+      items: [tile('a', 'fitness.workouts')],
+    });
+    client.setQueryData(['dashboard', 'detail', 'kitchen'], { items: [tile('b', 'chores.stars')] });
+    client.setQueryData(['dashboard', 'detail', 'hall'], { items: [{ id: 'c' }] });
+    stream.say('change', '{"type":"workout.logged","topics":["fitness"]}');
+    expect(invalidated).toEqual([['fitness'], ['dashboard', 'detail', 'today']]);
   });
 
   it('refetches everything after the stream comes back', () => {

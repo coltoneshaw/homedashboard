@@ -91,16 +91,37 @@ function standInOf(schedule: Schedule | undefined): string | undefined {
 }
 
 /**
+The moment a board is drawn at: the day, the minute, and the tiles the
+server said to hide for now (`hiddenNow`).
+*/
+export interface Moment {
+  today: Day;
+  minutes: number;
+  hidden?: ReadonlySet<string>;
+}
+
+/**
+The tiles the server said to hide for now: a clear no to their `showWhen`.
+An unknown answer, or none, keeps the tile.
+*/
+export function hiddenNow(items: readonly Placement[]): string[] {
+  return items.filter(({ shown }) => shown?.state === 'hidden').map(({ id }) => id);
+}
+
+function isUp(placement: Placement, { today, minutes, hidden }: Moment): boolean {
+  return !hidden?.has(placement.id) && isOn(placement.schedule, today, minutes);
+}
+
+/**
 What a board shows at a moment, from every tile it holds. A tile whose
-schedule is off is dropped (`closeUp`: the others lay out again) or swapped
+schedule is off, or that the server hid, is dropped (`closeUp`: the others lay out again) or swapped
 for the tile it names (`replace`). A tile named as a stand-in shows only
-while it stands in, and only if its own schedule is on too. `isArranging`
+while it stands in, and only if it is up too. `isArranging`
 keeps every tile, so none can get lost.
 */
 export function shownAt(
   items: readonly Placement[],
-  today: Day,
-  minutes: number,
+  at: Moment,
   isArranging = false,
 ): readonly Placement[] {
   if (isArranging) return items;
@@ -110,13 +131,13 @@ export function shownAt(
   for (const placement of items) {
     const { schedule } = placement;
     if (standIns.has(placement.id)) continue;
-    if (isOn(schedule, today, minutes)) {
+    if (isUp(placement, at)) {
       shown.push(placement);
       continue;
     }
     const standInId = standInOf(schedule);
     const standIn = standInId === undefined ? undefined : byId.get(standInId);
-    if (standIn && isOn(standIn.schedule, today, minutes)) shown.push(standIn);
+    if (standIn && isUp(standIn, at)) shown.push(standIn);
   }
   return shown;
 }

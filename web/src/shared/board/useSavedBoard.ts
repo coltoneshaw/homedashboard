@@ -1,8 +1,33 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { QueryState } from '@tanstack/react-query';
 import { useChange } from '@/lib/useChange';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { Board, BoardInput } from '@/lib/wire';
+
+/**
+For each board, when it was first sent an unknown answer in a row: the
+quick ask is made after that answer only.
+*/
+const firstUnknown = new Map<string, number>();
+
+/**
+How often a board with a showWhen tile asks the server again, in ms: every
+5 minutes, which also rolls the day's windows at midnight. While an answer
+is unknown it asks 5 seconds later, once: the server has warmed its answer
+by then. A change in the module a tile reads asks at once (`useLiveUpdates`).
+*/
+export function askAgain(key: string, { data, dataUpdatedAt }: QueryState<Board>): number | false {
+  const asking = data?.items.filter(({ showWhen }) => showWhen !== undefined) ?? [];
+  if (asking.length === 0) return false;
+  if (asking.every(({ shown }) => shown?.state !== 'unknown')) {
+    firstUnknown.delete(key);
+    return 300_000;
+  }
+  const first = firstUnknown.get(key) ?? dataUpdatedAt;
+  firstUnknown.set(key, first);
+  return first === dataUpdatedAt ? 5000 : 300_000;
+}
 
 /**
 How the family arranged a board, as the server keeps it for every screen.
@@ -15,6 +40,7 @@ export function useSavedBoard(key: string, { isWanted = true }: { isWanted?: boo
     enabled: isWanted,
     // A screen with no server behind it (a draft, a test) shows its own layout at once.
     retry: false,
+    refetchInterval: ({ state }) => askAgain(key, state),
   });
 }
 

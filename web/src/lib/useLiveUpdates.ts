@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import { API_PREFIX } from './api';
 import { markStreamDown, markStreamUp } from './liveState';
 import { askServerVersion, noteServerVersion } from './newVersion';
-import type { LiveChange, LiveHello } from './wire';
+import { qk } from './queryKeys';
+import type { Board, LiveChange, LiveHello } from './wire';
 
 function topicsOf(data: unknown): readonly string[] {
   if (typeof data !== 'string') return [];
@@ -13,6 +14,18 @@ function topicsOf(data: unknown): readonly string[] {
   } catch {
     return [];
   }
+}
+
+/**
+Whether a board the server sent holds a tile whose showWhen asks the module
+`topic`: the part of its key before the dot. Its answer may have changed.
+*/
+function doesAsk(data: unknown, topic: string): boolean {
+  const items = (data as Partial<Board> | undefined)?.items;
+  return (
+    Array.isArray(items) &&
+    items.some(({ showWhen }) => showWhen?.ask.key.split('.', 1)[0] === topic)
+  );
 }
 
 const RETRY_FIRST = 1000;
@@ -101,6 +114,12 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
       alive();
       for (const topic of topicsOf(event.data)) {
         void client.invalidateQueries({ queryKey: [topic] });
+        // A board asks again when the module a showWhen tile reads changes.
+        const boards = client.getQueryCache().findAll({ queryKey: qk.dashboard.all() });
+        for (const query of boards) {
+          if (doesAsk(query.state.data, topic))
+            void client.invalidateQueries({ queryKey: query.queryKey, exact: true });
+        }
       }
     };
     const onError = () => {
