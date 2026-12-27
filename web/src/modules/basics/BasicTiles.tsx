@@ -289,9 +289,9 @@ export interface ProgressSettings {
   */
   title: string;
   /**
-  The id of the number it is linked to, or '' when it is typed in.
+  The number it is linked to, or '' when it is typed in.
   */
-  follow: string;
+  follow: string | OutputAsk;
   done: number;
   of: number;
   drawing: 'ring' | 'number';

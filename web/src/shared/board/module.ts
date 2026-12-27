@@ -3,7 +3,6 @@ import type { DockItem } from '@/shared/ds';
 import type { AddAction } from './addAction';
 import type { GoalOfferUi } from './goalOffer';
 import type { GoalTemplate } from './goalTemplate';
-import type { MetricSource } from './metric';
 import type { ReadyTile } from './readyTile';
 import type { Sheet } from './sheet';
 import type { Placement, Widget } from './widget';
@@ -77,10 +76,6 @@ export interface Module {
   Its sections in Admin.
   */
   admin?: readonly AdminSection[];
-  /**
-  Where the numbers it keeps come from, for a tile or a goal to follow.
-  */
-  metrics?: MetricSource;
   /**
   The screen half of the things it offers as goals.
   */

@@ -1,6 +1,7 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { followedMetric, useFollowed, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
+import type { OutputAsk } from '@/lib/wire';
 import { MarkRow, Notice, Text, Title } from '@/shared/ds';
 
 /**
@@ -8,9 +9,10 @@ Which budget category the year is shown for.
 */
 export interface YearSettings {
   /**
-  The id of the category it follows, or '' until a parent picks one.
+  The limit it follows, or '' until a parent picks one. A link saved as
+  words before shares were outputs is still read.
   */
-  follow: string;
+  follow: string | OutputAsk;
 }
 
 /**

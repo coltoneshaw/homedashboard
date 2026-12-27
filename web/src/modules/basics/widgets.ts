@@ -99,7 +99,6 @@ const numberSettings = fieldSettings<NumberSettings>({
       key: 'follow',
       label: 'Linked to',
       description: 'A number another page keeps. Linked, the tile follows it by itself.',
-      offersOutputs: true,
     },
     {
       kind: 'number',
@@ -154,6 +153,7 @@ export const progressWidget = defineWidget({
         key: 'follow',
         label: 'Linked to',
         description: 'A number another page keeps. Linked, the tile follows it by itself.',
+        units: ['percent'],
       },
       {
         kind: 'number',

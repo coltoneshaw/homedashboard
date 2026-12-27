@@ -4,7 +4,6 @@ import type { MoneyFlow } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, session } from '@/test/wireFixtures';
 import { FlowTile } from './FlowTile';
-import { moneyMetrics } from './metrics';
 
 const months = [
   { month: '2026-10-01', inOutPercent: 96 },
@@ -262,19 +261,5 @@ describe('the months when the cell changes after the first draw', () => {
     await waitFor(() => {
       expect(isOut()).toBe(false);
     });
-  });
-});
-
-describe('the flow as a metric', () => {
-  it('is published from the server share, and only when it was sent', async () => {
-    stubApi({ 'GET /money/budget': () => moneyBudget({ flow: share }) });
-    const withFlow = await moneyMetrics.read();
-    expect(withFlow.find((metric) => metric.id === 'money.flow')).toMatchObject({
-      name: 'Money out against money in',
-      reading: { percent: 82, value: 82, unit: { kind: 'percent' } },
-    });
-    stubApi({ 'GET /money/budget': () => moneyBudget() });
-    const without = await moneyMetrics.read();
-    expect(without.some((metric) => metric.id === 'money.flow')).toBe(false);
   });
 });

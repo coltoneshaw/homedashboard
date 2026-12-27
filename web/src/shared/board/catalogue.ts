@@ -86,11 +86,6 @@ export interface CatalogueEntry {
     size: string;
     follows: string;
   }[];
-  /**
-  True when it publishes numbers a tile or a goal can follow. Which ones
-  is the server's answer for whoever asks, so none is named here.
-  */
-  hasMetrics: boolean;
   admin: readonly { path: string; label: string }[];
   /**
   True when it tells the dock how much each person has left.
@@ -156,7 +151,6 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
           follows: tile.follows.ask.key,
         })),
       }),
-    hasMetrics: module.metrics !== undefined,
     admin: (module.admin ?? []).map((section) => ({
       path: section.path,
       label: section.label,
