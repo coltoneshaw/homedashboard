@@ -1,0 +1,6 @@
+/* The list opens inside the dialog, under the field, and the dialog grows to hold it. */
+.dropdown {
+  position: static !important;
+  margin-top: var(--mantine-spacing-xs);
+  box-shadow: none;
+}

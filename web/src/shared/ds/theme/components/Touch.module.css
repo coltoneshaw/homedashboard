@@ -94,3 +94,14 @@ press. Only its hit area grows, up and down; the chip keeps its look.
   min-width: var(--wall-touch);
   min-height: var(--wall-touch);
 }
+
+/* A row in a select's list (a searchable field): a finger's height to press. */
+@media (pointer: coarse) {
+  .option {
+    min-height: var(--wall-touch);
+  }
+}
+
+:global(:root[data-wall]) .option {
+  min-height: var(--wall-touch);
+}
