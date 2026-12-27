@@ -33,9 +33,34 @@ export interface ReadyTile {
   */
   isPersonal?: boolean;
   /**
+  One choice of the number's own a parent makes on adding it, as "Which of
+  you?" asks a person: the account, the category. The choices are the field's
+  as the server sends them to this reader, less those without one of `tags`
+  when it names some; the tile is offered only when there is one at least.
+  */
+  asks?: ReadyAsk;
+  /**
   The settings its picture in the gallery is drawn with.
   */
   preview?: unknown;
+}
+
+/**
+The one field of its number a ready tile asks for on adding it.
+*/
+export interface ReadyAsk {
+  /**
+  The output field, by key: "account".
+  */
+  field: string;
+  /**
+  The question: "Which account?".
+  */
+  question: string;
+  /**
+  Only the choices with one of these tags: a savings goal is a "pot".
+  */
+  tags?: readonly string[];
 }
 
 /**
@@ -47,11 +72,15 @@ export function defineReadyTile(tile: ReadyTile): ReadyTile {
 }
 
 /**
-The settings a ready tile is added with, for the person it is for when it
-is one person's.
+The settings a ready tile is added with: for the person it is for when it is
+one person's, and with the choice made when it asks for one.
 */
-export function readySettings(tile: ReadyTile, personId: number | undefined) {
-  const ask = personId === undefined ? tile.follows.ask : { ...tile.follows.ask, personId };
+export function readySettings(tile: ReadyTile, made: { personId?: number; choice?: string }) {
+  let ask = tile.follows.ask;
+  if (made.personId !== undefined) ask = { ...ask, personId: made.personId };
+  if (tile.asks && made.choice !== undefined) {
+    ask = { ...ask, picked: { ...ask.picked, [tile.asks.field]: [made.choice] } };
+  }
   return { ...tile.settings, [tile.follows.field]: ask };
 }
 
@@ -84,6 +113,9 @@ export function readyTileProblems(modules: readonly Module[]): readonly string[]
       }
       if (!widget.sizes.includes(tile.size)) {
         problems.push(`${named} is a "${tile.widget}" at ${tile.size}, which it does not allow`);
+      }
+      if (tile.asks && tile.isPersonal === true) {
+        problems.push(`${named} asks for a choice and which of you, and may ask only one`);
       }
       const { field } = tile.follows;
       if (widget.fields.every((each) => each.key !== field || each.kind !== 'follow')) {

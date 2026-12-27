@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { BoardItem, Output } from '@/lib/wire';
+import type { BoardItem, Output, OutputField } from '@/lib/wire';
 import { everySize, Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { personList, session } from '@/test/wireFixtures';
@@ -37,8 +37,18 @@ const miles = defineReadyTile({
   isPersonal: true,
 });
 
+const saved = defineReadyTile({
+  id: 'running.saved',
+  name: 'Saved up',
+  widget: 'numbers.number',
+  size: '1x1',
+  settings: { title: '' },
+  follows: { field: 'follow', ask: { key: 'running.pots' } },
+  asks: { field: 'pot', question: 'Which pot?', tags: ['pot'] },
+});
+
 const numbers = defineModule({ id: 'numbers', name: 'Numbers', widgets: [number] });
-const running = defineModule({ id: 'running', name: 'Running', readyTiles: [miles] });
+const running = defineModule({ id: 'running', name: 'Running', readyTiles: [miles, saved] });
 
 const output: Output = {
   key: 'running.miles',
@@ -54,6 +64,28 @@ const output: Output = {
   windows: ['week'],
   isByDay: false,
   personIds: [1, 2],
+};
+
+const potField: OutputField = {
+  key: 'pot',
+  label: 'Pot',
+  help: '',
+  kind: 'one',
+  isRequired: true,
+  choices: [
+    { value: 'p1', label: 'Shoes', group: 'Gear', tag: 'pot' },
+    { value: 'p2', label: 'Race fees', group: 'Gear', tag: 'pot' },
+    { value: 'p3', label: 'Snacks', group: 'Food', tag: 'limit' },
+    { value: 'p4', label: 'Camp', group: 'Trips', tag: 'pot' },
+  ],
+};
+
+const pots: Output = {
+  ...output,
+  key: 'running.pots',
+  label: 'A pot',
+  for: ['household'],
+  fields: [potField],
 };
 
 /**
@@ -198,11 +230,60 @@ describe('readyTileProblems', () => {
         'The ready tile "running.miles-week" follows into "title", which is not a follow field of its widget',
       ],
     },
+    {
+      name: "a choice asked of a person's number",
+      given: tile({ asks: { field: 'pot', question: 'Which pot?' } }),
+      problems: [
+        'The ready tile "running.miles-week" asks for a choice and which of you, and may ask only one',
+      ],
+    },
   ])('finds $name', ({ given, problems }) => {
     const modules = [
       defineModule({ id: 'numbers', name: 'Numbers', widgets: [number, once] }),
       defineModule({ id: 'running', name: 'Running', readyTiles: [given] }),
     ];
     expect(readyTileProblems(modules)).toEqual(problems);
+  });
+});
+
+describe('a ready tile that asks for a choice', () => {
+  it('asks which, from the choices the server sent with its tag, and adds that one', async () => {
+    const puts = serve([pots]);
+    const gallery = await openGallery();
+    await userEvent.click(
+      await within(gallery).findByRole('button', { name: 'Put Saved up on this page' }),
+    );
+    const which = await screen.findByRole('dialog', { name: 'Which pot?' });
+    expect(
+      within(which)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(expect.arrayContaining(['Shoes', 'Race fees', 'Camp']));
+    expect(within(which).queryByRole('button', { name: 'Snacks' })).not.toBeInTheDocument();
+    expect(within(which).getByRole('heading', { name: 'Gear' })).toBeVisible();
+    expect(within(which).queryByRole('heading', { name: 'Food' })).not.toBeInTheDocument();
+    await userEvent.click(within(which).getByRole('button', { name: 'Camp' }));
+    await waitFor(() => {
+      expect(puts).toHaveLength(1);
+    });
+    expect(added(puts[0])?.settings).toEqual({
+      title: '',
+      follow: { key: 'running.pots', picked: { pot: ['p4'] } },
+    });
+  });
+
+  it.each([
+    { name: 'a reader the server does not send its number', offered: [] },
+    { name: 'no choices sent', offered: [{ ...pots, fields: [{ ...potField, choices: [] }] }] },
+    {
+      name: 'no choice with its tag',
+      offered: [{ ...pots, fields: [{ ...potField, choices: potField.choices.slice(2, 3) }] }],
+    },
+    { name: 'its field not sent', offered: [{ ...pots, fields: [] }] },
+  ])('is not offered with $name', async ({ offered }) => {
+    serve([output, ...offered]);
+    const gallery = await openGallery();
+    expect(await within(gallery).findByText('Miles this week')).toBeVisible();
+    expect(within(gallery).queryByText('Saved up')).not.toBeInTheDocument();
   });
 });
