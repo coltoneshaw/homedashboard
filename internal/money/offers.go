@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -244,6 +245,10 @@ func (s *Service) readBalance(ctx context.Context, ask home.GoalAsk) (home.GoalA
 		}}, nil
 	}
 	answer := home.GoalAnswer{State: home.GoalSourceState{State: home.GoalSourceOK}}
+	if answer.AsOf, err = s.goalAsOf(ctx); err != nil {
+		return home.GoalAnswer{}, fmt.Errorf("money: read balance: %w", err)
+	}
+	answer.AsOfFrom = budgetApp
 	if !slices.Contains(ask.People, 0) {
 		return answer, nil
 	}
@@ -429,6 +434,10 @@ func (s *Service) readSpending(ctx context.Context, ask home.GoalAsk) (home.Goal
 		return home.GoalAnswer{}, fmt.Errorf("money: read spending: %w", err)
 	}
 	answer := home.GoalAnswer{State: state}
+	if answer.AsOf, err = s.goalAsOf(ctx); err != nil {
+		return home.GoalAnswer{}, fmt.Errorf("money: read spending: %w", err)
+	}
+	answer.AsOfFrom = budgetApp
 	if state.State == home.GoalSourceMissing || !slices.Contains(ask.People, 0) {
 		return answer, nil
 	}
@@ -477,4 +486,19 @@ func (s *Service) suggestSpending(ctx context.Context, picked home.GoalPicked) (
 		return 0, false, nil
 	}
 	return quantity.Quantity(sum), true, nil
+}
+
+// budgetApp is the budget app's own name, for a parent's sentence about a
+// goal whose numbers lag behind.
+const budgetApp = "YNAB"
+
+// goalAsOf is when a goal's numbers were last current: while the budget app
+// is failing, the last time it answered, the same moment a tile's stale
+// number is as of (withFreshness); zero while it answers.
+func (s *Service) goalAsOf(ctx context.Context) (time.Time, error) {
+	asOf, failing, err := s.lastRead(ctx)
+	if err != nil || !failing {
+		return time.Time{}, err
+	}
+	return asOf, nil
 }

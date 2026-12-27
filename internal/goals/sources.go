@@ -122,7 +122,7 @@ func (s *Service) readSource(ctx context.Context, sourceID int64, offer home.Goa
 		if from.After(to) {
 			// Nothing to ask, but the source was live now: the next read
 			// counts its days off from here.
-			return setSourceRead(ctx, tx, src.ID, src.State, src.StateDetail, s.deps.Clock.Now())
+			return setSourceRead(ctx, tx, src.ID, src.State, src.StateDetail, src.AsOf, src.AsOfFrom, s.deps.Clock.Now())
 		}
 		answer, err := ask(ctx, offer, picked, peopleOf(tracks), from, to, goal.Shape == "level")
 		if err != nil {
@@ -132,7 +132,17 @@ func (s *Service) readSource(ctx context.Context, sourceID int64, offer home.Goa
 		if counts, err = c.copy(ctx, answer.Readings, from, to); err != nil {
 			return err
 		}
-		return setSourceRead(ctx, tx, src.ID, answer.State.State, cut(answer.State.Detail, stateDetailMax), c.at)
+		if answer.AsOf.IsZero() {
+			if from, to, ok := staleGap(src, local); ok {
+				if err := insertPausedGap(ctx, tx, goal.ID, from, to, c.at); err != nil {
+					return err
+				}
+			}
+			return setSourceRead(ctx, tx, src.ID, answer.State.State, cut(answer.State.Detail, stateDetailMax), nil, "", c.at)
+		}
+		asOf := answer.AsOf.UTC()
+		return setSourceRead(ctx, tx, src.ID, answer.State.State, cut(answer.State.Detail, stateDetailMax),
+			&asOf, cut(answer.AsOfFrom, asOfFromMax), c.at)
 	})
 	if err != nil {
 		return readCounts{}, fmt.Errorf("goals: read source %d: %w", sourceID, err)
@@ -158,6 +168,46 @@ func gapBefore(src sourceRow, loc *time.Location, until dates.Date) (from, to da
 		return dates.Date{}, dates.Date{}, false
 	}
 	return gapDays(src, loc, until.AddDays(-1))
+}
+
+// staleAfterDays is how many whole days a source's numbers may lag behind
+// before its goal is paused: the owner's answer to q1005. Until then the
+// goal is scored as usual and says when it was last read.
+const staleAfterDays = 3
+
+// asOfFromMax is the most of an outside system's name a source keeps.
+const asOfFromMax = 80
+
+// lagDays is how many days ago a source's numbers were current, in the
+// household's zone: 0 while they are current or were current today.
+func lagDays(src *sourceRow, loc *time.Location, today dates.Date) int {
+	if src == nil || src.AsOf == nil {
+		return 0
+	}
+	return max(today.Sub(dates.Of(src.AsOf.In(loc))), 0)
+}
+
+// isStale says whether a source's numbers lag behind by more than
+// staleAfterDays whole days: its goal is paused, scored as of the day they
+// were last current.
+func isStale(src *sourceRow, loc *time.Location, today dates.Date) bool {
+	return lagDays(src, loc, today) > staleAfterDays
+}
+
+// staleGap is the days a stale source's goal was paused, written as a paused
+// gap when its numbers are current again: from the day after they were last
+// current to yesterday, inside the days it reads. ok is false for a source
+// that was not stale.
+func staleGap(src sourceRow, local home.Local) (from, to dates.Date, ok bool) {
+	if !isStale(&src, local.Loc, local.Today) {
+		return dates.Date{}, dates.Date{}, false
+	}
+	from = later(dates.Of(src.AsOf.In(local.Loc)).AddDays(1), src.ReadsFrom)
+	to = local.Today.AddDays(-1)
+	if !src.EndedOn.IsZero() && src.EndedOn.Before(to) {
+		to = src.EndedOn
+	}
+	return from, to, !from.After(to)
 }
 
 // unreadAfter is how long a live source may go without a good read before
@@ -220,7 +270,7 @@ func reopenSource(ctx context.Context, tx store.Tx, sourceID int64, closedOn dat
 			return err
 		}
 	}
-	return setSourceRead(ctx, tx, src.ID, src.State, src.StateDetail, now)
+	return setSourceRead(ctx, tx, src.ID, src.State, src.StateDetail, src.AsOf, src.AsOfFrom, now)
 }
 
 // readOpenedAgain reads the source of a goal opened again at once, as a new
@@ -300,6 +350,9 @@ func ask(ctx context.Context, offer home.GoalOffer, picked home.GoalPicked, peop
 		out.Readings = append(out.Readings, part.Readings...)
 		if rank(part.State.State) >= rank(out.State.State) {
 			out.State = part.State
+		}
+		if !part.AsOf.IsZero() && (out.AsOf.IsZero() || part.AsOf.Before(out.AsOf)) {
+			out.AsOf, out.AsOfFrom = part.AsOf, part.AsOfFrom
 		}
 	}
 	return out, nil

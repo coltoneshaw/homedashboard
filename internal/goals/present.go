@@ -1,6 +1,7 @@
 package goals
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -1016,6 +1017,9 @@ func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
 	if src.LastReadAt != nil {
 		out.LastReadAt = kit.Ptr(src.LastReadAt.UTC().Format(time.RFC3339))
 	}
+	if src.AsOf != nil {
+		out.AsOf = kit.Ptr(kit.Date(dates.Of(src.AsOf.In(v.loc))))
+	}
 	// While its module is off nothing reads the source: the last read's
 	// state would no longer be true.
 	if g.paused {
@@ -1028,8 +1032,13 @@ func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
 		return out
 	}
 	out.Detail = src.StateDetail
-	if g.paused {
+	switch lag := lagDays(src, v.loc, v.today); {
+	case g.stale:
+		out.Detail = staleSentence(src, v.loc)
+	case g.paused:
 		out.Detail = "Its module is switched off. Nothing is read until it is on."
+	case lag > 0:
+		out.Detail = strings.TrimSpace(lagSentence(lag) + " " + src.StateDetail)
 	}
 	picked := pickedOf(src.Picked)
 	if len(picked) > 0 {
@@ -1271,4 +1280,41 @@ func endedOn(g *scoredGoal) dates.Date {
 		}
 	}
 	return on
+}
+
+// The words a parent reads about a source whose numbers lag behind
+// (home.GoalAnswer.AsOf), from the lead on issue 216 (comment 8124663187).
+const (
+	// staleWords is said once the goal is paused: the outside system's
+	// name and the day its numbers were last current.
+	staleWords = "No new numbers from %s since %s, so this goal is paused. It picks up when they come back."
+	// lagWords and lagWordsOne are said before that, with the days.
+	lagWords    = "Last read %d days ago"
+	lagWordsOne = "Last read 1 day ago"
+)
+
+// staleSentence is a parent's sentence for a stale source.
+func staleSentence(src *sourceRow, loc *time.Location) string {
+	return fmt.Sprintf(staleWords, asOfName(src), dates.Of(src.AsOf.In(loc)).Short())
+}
+
+// lagSentence says how many days ago a source's numbers were current.
+func lagSentence(days int) string {
+	if days == 1 {
+		return lagWordsOne
+	}
+	return fmt.Sprintf(lagWords, days)
+}
+
+// asOfName is the outside system a source's numbers come from, by the name
+// its module gave, else the module's own: its id with a capital, which is
+// its title for every module that sets AsOf without a name.
+func asOfName(src *sourceRow) string {
+	if src.AsOfFrom != "" {
+		return src.AsOfFrom
+	}
+	if src.Module == "" {
+		return src.Module
+	}
+	return strings.ToUpper(src.Module[:1]) + src.Module[1:]
 }

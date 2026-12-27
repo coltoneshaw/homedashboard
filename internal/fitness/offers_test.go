@@ -118,3 +118,57 @@ func TestMilesAndDaysAddUpOverAWindow(t *testing.T) {
 		})
 	}
 }
+
+// A goal's numbers are current unless the Strava of someone asked about is
+// failing: then they are as of the last time it answered. Someone who never
+// connected Strava logs by hand, so their numbers are always current.
+func TestAGoalReadIsAsOfTheirStrava(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name    string
+		connect bool
+		fail    bool
+		askJo   bool // ask about Jo, who has no Strava, while Alex's fails
+		current bool
+	}{
+		{name: "no Strava", current: true},
+		{name: "Strava answering", connect: true, current: true},
+		{name: "Strava failing", connect: true, fail: true},
+		{name: "someone else's Strava failing", connect: true, fail: true, askJo: true, current: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := world(t, 5)
+			ctx := t.Context()
+			alex, jo := env.Person(t, "Alex").ID, env.Person(t, "Jo").ID
+			if tc.connect {
+				acct, err := env.DB.IntegrationAccountSave(ctx, fitness.Strava, alex, "sealed", "read", false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := env.DB.IntegrationAccountChecked(ctx, acct.ID, "", ""); err != nil {
+					t.Fatal(err)
+				}
+				if tc.fail {
+					if err := env.DB.IntegrationAccountChecked(ctx, acct.ID, "down", ""); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			who := alex
+			if tc.askJo {
+				who = jo
+			}
+			offers := fitness.New(env.Modules.Deps().For("fitness")).GoalOffers()
+			d := dates.MustParse(day(0))
+			got, err := offers[0].Read(ctx, home.GoalAsk{People: []int64{who}, From: d, To: d})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.AsOf.IsZero() != tc.current || got.AsOfFrom != "Strava" {
+				t.Errorf("as of %v from %q, want current %v from Strava", got.AsOf, got.AsOfFrom, tc.current)
+			}
+		})
+	}
+}

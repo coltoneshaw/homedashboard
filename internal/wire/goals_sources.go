@@ -79,6 +79,10 @@ type GoalSourceState struct {
 	// LastReadAt is when the module was last read well, in UTC; left out
 	// before the first good read, unread included.
 	LastReadAt *string `json:"lastReadAt,omitempty" format:"date-time"`
+	// AsOf is the household's day the module's numbers were last current,
+	// while the outside system they come from is not answering; left out
+	// while they are current. Three whole days after it the goal is paused.
+	AsOf *string `json:"asOf,omitempty" format:"date"`
 	// Detail is the module's sentence about the state, for a parent; empty
 	// when all is well.
 	Detail string `json:"detail,omitempty"`

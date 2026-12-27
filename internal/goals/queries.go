@@ -672,17 +672,19 @@ type sourceRow struct {
 	StateDetail string
 	Hand        string     // beside when a parent keeps logging by hand; empty is the offer's own
 	LastReadAt  *time.Time // last read, or opened again: reopenSource moves it so a closed goal's days are no gap
+	AsOf        *time.Time // when the last read's numbers were current; nil while they are (home.GoalAnswer.AsOf)
+	AsOfFrom    string     // the outside system's name while AsOf is set; empty is the module's title
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
 const sourceColumns = `id, goal_id, offer_key, module, picked, reads_from, ended_on, state, state_detail,
-	COALESCE(hand, ''), last_read_at, created_at, updated_at`
+	COALESCE(hand, ''), last_read_at, current_at, current_from, created_at, updated_at`
 
 func scanSource(row store.Row) (sourceRow, error) {
 	var r sourceRow
 	err := row.Scan(&r.ID, &r.GoalID, &r.OfferKey, &r.Module, &r.Picked, &r.ReadsFrom, &r.EndedOn, &r.State,
-		&r.StateDetail, &r.Hand, &r.LastReadAt, &r.CreatedAt, &r.UpdatedAt)
+		&r.StateDetail, &r.Hand, &r.LastReadAt, &r.AsOf, &r.AsOfFrom, &r.CreatedAt, &r.UpdatedAt)
 	return r, err
 }
 
@@ -727,10 +729,11 @@ func setSourceHand(ctx context.Context, q store.Querier, id int64, at time.Time)
 }
 
 // setSourceRead keeps what a read of a source said, and when.
-func setSourceRead(ctx context.Context, q store.Querier, id int64, state, detail string, at time.Time) error {
+func setSourceRead(ctx context.Context, q store.Querier, id int64, state, detail string, asOf *time.Time, asOfFrom string, at time.Time) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("set goal source %d read", id), `
-		UPDATE goal_sources SET state = $2, state_detail = $3, last_read_at = $4, updated_at = $4 WHERE id = $1`,
-		id, state, detail, at)
+		UPDATE goal_sources SET state = $2, state_detail = $3, last_read_at = $4, updated_at = $4,
+			current_at = $5, current_from = $6 WHERE id = $1`,
+		id, state, detail, at, asOf, asOfFrom)
 }
 
 // listReadableSources reads the sources the job reads: live, of
