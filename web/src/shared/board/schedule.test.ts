@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { outputAsk, showWhen, shownState } from '@/test/wireFixtures';
 import type { Schedule, ShowWhen, ShownState } from '@/lib/wire';
 import { hiddenNow, hoursOn, isOn, scheduleWords, shownAt, shownWords } from './schedule';
 import type { Placement } from './widget';
@@ -144,9 +145,13 @@ describe('shownAt', () => {
 });
 
 describe("shownAt with the server's answer", () => {
-  const ask: ShowWhen = { ask: { key: 'fitness.workouts' }, test: 'any', whileOff: 'closeUp' };
+  const ask: ShowWhen = showWhen({
+    ask: outputAsk({ key: 'fitness.workouts' }),
+    test: 'any',
+    whileOff: 'closeUp',
+  });
   function when(id: string, state: ShownState['state'], schedule?: Schedule): Placement {
-    return { ...plain(id, schedule), showWhen: ask, shown: { state } };
+    return { ...plain(id, schedule), showWhen: ask, shown: shownState({ state }) };
   }
   const swap: Schedule = { hours: ALL_DAY, whileOff: 'replace', replaceWith: 'b' };
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import type { ShownState } from '@/lib/wire';
-import { board, session } from '@/test/wireFixtures';
+import { board, boardItem, outputAsk, session, showWhen, shownState } from '@/test/wireFixtures';
 import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
 import { defineModule } from './module';
@@ -109,6 +109,8 @@ describe('Board with times', () => {
   });
 });
 
+const jobsDone = showWhen({ ask: outputAsk({ key: 'chores.jobs_done' }) });
+
 /**
 Noon on the Monday, with the board as the server keeps it: Jobs shows only when a number says so.
 */
@@ -121,14 +123,14 @@ function saved(shown: ShownState) {
         key: 'timed',
         isArranged: true,
         items: [
-          { id: 't.day', widget: 't.day', size: '1x1' },
-          {
+          boardItem({ id: 't.day', widget: 't.day', size: '1x1' }),
+          boardItem({
             id: 't.jobs',
             widget: 't.jobs',
             size: '1x1',
-            showWhen: { ask: { key: 'chores.jobs_done' }, test: 'any', whileOff: 'closeUp' },
+            showWhen: jobsDone,
             shown,
-          },
+          }),
         ],
       }),
   });
@@ -140,7 +142,7 @@ describe("Board with the server's answer", () => {
     { state: 'shown', want: ['Day body', 'Jobs body'] },
     { state: 'unknown', want: ['Day body', 'Jobs body'] },
   ] as const)('a $state answer shows $want', async ({ state, want }) => {
-    saved({ state });
+    saved(shownState({ state }));
     renderUi(<Wall />);
     await screen.findByText('Day body');
     expect(bodies()).toEqual(want);
@@ -164,7 +166,7 @@ describe("Board with the server's answer", () => {
   );
 
   it('has no icon for a yes while arranging', async () => {
-    saved({ state: 'shown' });
+    saved(shownState({ state: 'shown' }));
     renderUi(<Wall isArranging />);
     await screen.findByText('Jobs body');
     expect(screen.queryByRole('button', { name: /Hidden now|No answer/ })).not.toBeInTheDocument();

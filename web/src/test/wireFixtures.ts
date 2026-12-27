@@ -197,6 +197,7 @@ import type {
   OutputFact,
   OutputField,
   OutputMonth,
+  OutputReaders,
   OutputStatus,
   Person,
   PersonDay,
@@ -236,6 +237,8 @@ import type {
   SetupCheckInput,
   SetupInput,
   ShopReward,
+  ShowWhen,
+  ShownState,
   Sounds,
   StarAdjust,
   StarBank,
@@ -3210,4 +3213,25 @@ A name the reader guessed from what was heard.
 */
 export function voiceGuess(overrides: Partial<VoiceGuess> = {}): VoiceGuess {
   return { field: 'personId', heard: 'wrenn', name: 'Wren', ...overrides };
+}
+
+/**
+A tile shown only while a number says so: any answer, closed up while off.
+*/
+export function showWhen(overrides: Partial<ShowWhen> = {}): ShowWhen {
+  return { ask: outputAsk(), test: 'any', whileOff: 'closeUp', ...overrides };
+}
+
+/**
+What the server says of a tile shown by a number: shown.
+*/
+export function shownState(overrides: Partial<ShownState> = {}): ShownState {
+  return { state: 'shown', ...overrides };
+}
+
+/**
+Who may read a number: the whole family and the wall.
+*/
+export function outputReaders(overrides: Partial<OutputReaders> = {}): OutputReaders {
+  return { personIds: [1, 2, 3, 4], wall: true, ...overrides };
 }

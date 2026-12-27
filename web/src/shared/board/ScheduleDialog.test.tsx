@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Output, OutputReaders, Schedule, ShowWhen } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList } from '@/test/wireFixtures';
+import {
+  goalUnit,
+  offeredOutput,
+  outputAsk,
+  outputReaders,
+  personList,
+  showWhen,
+} from '@/test/wireFixtures';
 import { paintHour, standIns } from './schedule';
 import type { BoardTile } from './schedule';
 import { ScheduleDialog } from './ScheduleDialog';
@@ -33,7 +40,8 @@ function open(
       properties.isOutputsSlow === true
         ? new Promise<{ outputs: Output[] }>(() => undefined)
         : { outputs: properties.outputs ?? [] },
-    'GET /outputs/readers': () => properties.readers ?? { personIds: [1, 2, 3, 4], wall: true },
+    'GET /outputs/readers': () =>
+      properties.readers ?? outputReaders({ personIds: [1, 2, 3, 4], wall: true }),
   });
   renderUi(
     <ScheduleDialog
@@ -50,29 +58,30 @@ function open(
   return onSave;
 }
 
-const output = (overrides: Partial<Output>): Output => ({
-  key: 'fitness.miles',
-  module: 'fitness',
-  label: 'Miles run',
-  blurb: '',
-  kind: 'number',
-  for: ['people'],
-  personIds: [1, 2],
-  isParentsOnly: false,
-  fields: [],
-  unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
-  shape: 'total',
-  windows: ['today', 'week', 'month', 'year'],
-  isByDay: true,
-  ...overrides,
-});
+const output = (overrides: Partial<Output>): Output =>
+  offeredOutput({
+    key: 'fitness.miles',
+    module: 'fitness',
+    label: 'Miles run',
+    blurb: '',
+    kind: 'number',
+    for: ['people'],
+    personIds: [1, 2],
+    isParentsOnly: false,
+    fields: [],
+    unit: goalUnit({ kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 }),
+    shape: 'total',
+    windows: ['today', 'week', 'month', 'year'],
+    isByDay: true,
+    ...overrides,
+  });
 
 const stars = output({
   key: 'chores.bank',
   module: 'chores',
   label: 'Stars in the bank',
   for: ['household'],
-  unit: { kind: 'count', label: 'stars', decimals: 0, stepMilli: 1000 },
+  unit: goalUnit({ kind: 'count', label: 'stars', decimals: 0, stepMilli: 1000 }),
   windows: [],
 });
 
@@ -112,12 +121,12 @@ describe('standIns', () => {
       {
         id: 'miles',
         name: 'Miles',
-        showWhen: {
-          ask: { key: 'fitness.miles' },
+        showWhen: showWhen({
+          ask: outputAsk({ key: 'fitness.miles' }),
           test: 'any',
           whileOff: 'replace',
           replaceWith: 'leave',
-        },
+        }),
       },
     ];
     expect(standIns('leave', list).map((tile) => tile.id)).toEqual(['plan', 'jobs']);
@@ -278,20 +287,24 @@ describe('ScheduleDialog', () => {
   });
 
   it.each<{ name: string; readers: OutputReaders; line: string | null }>([
-    { name: 'everyone may see it', readers: { personIds: [1, 2, 3, 4], wall: true }, line: null },
+    {
+      name: 'everyone may see it',
+      readers: outputReaders({ personIds: [1, 2, 3, 4], wall: true }),
+      line: null,
+    },
     {
       name: 'some of the family may not',
-      readers: { personIds: [1, 4], wall: true },
+      readers: outputReaders({ personIds: [1, 4], wall: true }),
       line: 'Not shown to Jo and Fi',
     },
     {
       name: 'the wall may not',
-      readers: { personIds: [1, 2, 3, 4], wall: false },
+      readers: outputReaders({ personIds: [1, 2, 3, 4], wall: false }),
       line: 'Not shown to the wall with nobody signed in',
     },
     {
       name: 'one person and the wall may not',
-      readers: { personIds: [1, 3, 4], wall: false },
+      readers: outputReaders({ personIds: [1, 3, 4], wall: false }),
       line: 'Not shown to Jo and the wall with nobody signed in',
     },
   ])('says who will not see the tile when $name', async ({ readers, line }) => {
@@ -306,29 +319,33 @@ describe('ScheduleDialog', () => {
   });
 
   it('keeps one answer for when it is off, for its times and its number', async () => {
-    const showWhen: ShowWhen = {
-      ask: { key: 'chores.bank' },
+    const when = showWhen({
+      ask: outputAsk({ key: 'chores.bank' }),
       test: 'attention',
       whileOff: 'replace',
       replaceWith: 'plan',
-    };
+    });
     const onSave = open({
       outputs: [stars],
       schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'replace', replaceWith: 'plan' },
-      showWhen,
+      showWhen: when,
     });
     expect(await screen.findByRole('combobox', { name: 'Only when' })).toHaveValue('chores.bank');
     expect(screen.getAllByText('When it is off')).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({
       schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'replace', replaceWith: 'plan' },
-      showWhen,
+      showWhen: when,
     });
   });
 
   it('keeps a number that is no longer offered until it is changed', async () => {
     const onSave = open({
-      showWhen: { ask: { key: 'gone.away' }, test: 'any', whileOff: 'closeUp' },
+      showWhen: showWhen({
+        ask: outputAsk({ key: 'gone.away' }),
+        test: 'any',
+        whileOff: 'closeUp',
+      }),
     });
     expect(await screen.findByText('This number is no longer offered.')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Only when' }), 'No number');
@@ -337,12 +354,12 @@ describe('ScheduleDialog', () => {
   });
 
   it('keeps a saved number and says nothing while GET /outputs has not answered', async () => {
-    const showWhen: ShowWhen = { ask: { key: 'gone.away' }, test: 'any', whileOff: 'closeUp' };
-    const onSave = open({ showWhen, isOutputsSlow: true });
+    const when = showWhen({ ask: outputAsk({ key: 'gone.away' }) });
+    const onSave = open({ showWhen: when, isOutputsSlow: true });
     expect(await screen.findByRole('combobox', { name: 'Only when' })).toHaveValue('gone.away');
     expect(screen.queryByText('This number is no longer offered.')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenCalledWith({ showWhen });
+    expect(onSave).toHaveBeenCalledWith({ showWhen: when });
   });
 
   it('a whole view is never shown only when', () => {

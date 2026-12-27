@@ -5,10 +5,13 @@ import type { BoardItem, GoalUnit, Output, OutputAsk, OutputField } from '@/lib/
 import { everySize, Text, writeNumber } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import {
+  board,
+  goalChoice,
   goalUnit,
   offeredOutput,
   outputAnswer,
   outputAsk,
+  outputField,
   personList,
   session,
 } from '@/test/wireFixtures';
@@ -72,7 +75,7 @@ const saved = defineReadyTile({
   widget: 'numbers.number',
   size: '1x1',
   settings: { title: '' },
-  follows: { field: 'follow', ask: { key: 'running.pots' } },
+  follows: { field: 'follow', ask: outputAsk({ key: 'running.pots' }) },
   asks: { field: 'pot', question: 'Which pot?', tags: ['pot'] },
   preview: { title: '' },
   sample: { value: 4250 },
@@ -97,19 +100,19 @@ const output: Output = offeredOutput({
   personIds: [1, 2],
 });
 
-const potField: OutputField = {
+const potField: OutputField = outputField({
   key: 'pot',
   label: 'Pot',
   help: '',
   kind: 'one',
   isRequired: true,
   choices: [
-    { value: 'p1', label: 'Shoes', group: 'Gear', tag: 'pot' },
-    { value: 'p2', label: 'Race fees', group: 'Gear', tag: 'pot' },
-    { value: 'p3', label: 'Snacks', group: 'Food', tag: 'limit' },
-    { value: 'p4', label: 'Camp', group: 'Trips', tag: 'pot' },
+    goalChoice({ value: 'p1', label: 'Shoes', group: 'Gear', tag: 'pot' }),
+    goalChoice({ value: 'p2', label: 'Race fees', group: 'Gear', tag: 'pot' }),
+    goalChoice({ value: 'p3', label: 'Snacks', group: 'Food', tag: 'limit' }),
+    goalChoice({ value: 'p4', label: 'Camp', group: 'Trips', tag: 'pot' }),
   ],
-};
+});
 
 const pots: Output = {
   ...output,
@@ -197,13 +200,13 @@ describe('ready tiles in the gallery', () => {
   it.each<{ name: string; unit: GoalUnit; sample: ReadySample; shows: string }>([
     {
       name: 'money',
-      unit: { kind: 'money', label: 'dollars', decimals: 0, stepMilli: 1000 },
+      unit: goalUnit({ kind: 'money', label: 'dollars', decimals: 0, stepMilli: 1000 }),
       sample: { value: 4250 },
       shows: '$4,250',
     },
     {
       name: 'a share',
-      unit: { kind: 'percent', label: 'percent', decimals: 0, stepMilli: 1000 },
+      unit: goalUnit({ kind: 'percent', label: 'percent', decimals: 0, stepMilli: 1000 }),
       sample: { value: 74, words: 'of the way' },
       shows: '74% of the way',
     },
@@ -230,13 +233,14 @@ describe('ready tiles in the gallery', () => {
         'GET /session': () => session(),
         'GET /people': () => personList(),
         'GET /outputs/read': () => ({ answers: [{ ...real, words: sample.words ?? '' }] }),
-        'GET /boards/{key}': () => ({
-          key: 'sample',
-          isArranged: true,
-          canArrange: true,
-          isLocked: false,
-          items: [{ ...placed, settings: { follow: tile.follows.ask } }],
-        }),
+        'GET /boards/{key}': () =>
+          board({
+            key: 'sample',
+            isArranged: true,
+            canArrange: true,
+            isLocked: false,
+            items: [{ ...placed, settings: { follow: tile.follows.ask } }],
+          }),
       });
       renderUi(page());
       expect(await screen.findByText(shows)).toBeVisible();

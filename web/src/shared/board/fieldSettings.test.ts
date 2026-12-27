@@ -224,12 +224,12 @@ describe('fieldSettings', () => {
     {
       name: 'a link day by day',
       stored: { key: 'fitness.workouts', window: 'month', byDay: true },
-      want: { key: 'fitness.workouts', window: 'month', byDay: true },
+      want: outputAsk({ key: 'fitness.workouts', window: 'month', byDay: true }),
     },
     {
       name: 'a link whose day by day is not a yes',
       stored: { key: 'fitness.workouts', byDay: 'yes' },
-      want: { key: 'fitness.workouts' },
+      want: outputAsk({ key: 'fitness.workouts' }),
     },
     { name: 'a link with no key', stored: { personId: 3 }, want: '' },
     { name: 'a list', stored: ['fitness.miles'], want: '' },
