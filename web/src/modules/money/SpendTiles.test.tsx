@@ -73,27 +73,36 @@ describe('the narrow spending squares', () => {
 });
 
 // The narrow tile is this week, Monday to Sunday, so the letters over the
-// squares and the dates under them agree.
+// squares and the dates under them agree. December 2026 starts on a Tuesday:
+// the Monday before it is drawn as nothing, days after today as thin marks.
 describe('the narrow spending tile', () => {
-  it('draws Monday to Sunday and counts the big days of that week', async () => {
-    layout(400);
-    stubApi({
-      'GET /money/budget': () =>
-        moneyBudget({
-          day: 16,
-          spending: [
-            { day: 13, percent: 100, level: 4 },
-            { day: 15, percent: 100, level: 4 },
-          ],
-        }),
-    });
-    renderUi(<SpendCalendarTile settings={undefined} size="1x1" />, { route: '/money' });
-    const week = await screen.findByRole('img', { name: 'Spending each day this week' });
-    const days = [...week.querySelectorAll('[data-day]')].map((each) =>
-      each.getAttribute('data-day'),
-    );
-    expect(days).toEqual(['14', '15', '16', '17', '18', '19', '20']);
-    expect(week.querySelector('[data-today]')?.getAttribute('data-day')).toBe('16');
-    expect(screen.getByText('big day this week')).toBeInTheDocument();
-  });
+  it.each([
+    ['a Wednesday mid month', 16, ['14', '15', '16', '17', '18', '19', '20'], 0, 4],
+    ['the 1st, not a Monday', 1, ['1', '2', '3', '4', '5', '6'], 1, 5],
+  ])(
+    'on %s draws Monday to Sunday and counts the big days of that week',
+    async (_, day, dates, before, later) => {
+      layout(400);
+      stubApi({
+        'GET /money/budget': () =>
+          moneyBudget({
+            day,
+            spending: [
+              { day: day - 3, percent: 100, level: 4 },
+              { day, percent: 100, level: 4 },
+            ],
+          }),
+      });
+      renderUi(<SpendCalendarTile settings={undefined} size="1x1" />, { route: '/money' });
+      const week = await screen.findByRole('img', { name: 'Spending each day this week' });
+      const days = [...week.querySelectorAll<HTMLElement>('[data-day]')].map(
+        (each) => each.dataset['day'],
+      );
+      expect(days).toEqual(dates);
+      expect(week.querySelectorAll('[data-after]')).toHaveLength(before);
+      expect(week.querySelectorAll('[data-later]')).toHaveLength(later);
+      expect(week.querySelector<HTMLElement>('[data-today]')?.dataset['day']).toBe(String(day));
+      expect(screen.getByText('big day this week')).toBeInTheDocument();
+    },
+  );
 });
