@@ -2,8 +2,8 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
-import type { DeviceClaim, DeviceClaimState } from '@/lib/wire';
+import { deviceClaim, deviceClaimState, session, without } from '@/test/wireFixtures';
+import type { DeviceClaim } from '@/lib/wire';
 import { holdWrites } from '@/test/holdWrites';
 import { ClaimScreen } from './ClaimScreen';
 
@@ -13,12 +13,7 @@ const clockAt = (serverTime: string) => ({ serverTime, readAt: Date.now() });
 const FAR = '2099-01-01T00:00:00Z';
 const PAST = '2000-01-01T00:00:00Z';
 
-const claim = (over: Partial<DeviceClaim> = {}): DeviceClaim => ({
-  code: 'K7QM-3XPD',
-  expiresAt: FAR,
-  pollSeconds: 1,
-  ...over,
-});
+const claim = (over: Partial<DeviceClaim> = {}) => deviceClaim({ pollSeconds: 1, ...over });
 
 afterEach(() => {
   vi.useRealTimers();
@@ -58,7 +53,7 @@ describe('the screen of a browser that is not enrolled', () => {
   ])('shows $case', async ({ start, shows, hidden }) => {
     stubApi({
       'POST /session/claim': start,
-      'GET /session/claim': () => ({ state: 'waiting', expiresAt: FAR }),
+      'GET /session/claim': () => deviceClaimState(),
     });
     renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     for (const text of shows) expect(await screen.findByText(text)).toBeVisible();
@@ -70,7 +65,7 @@ describe('the screen of a browser that is not enrolled', () => {
     vi.setSystemTime(Date.parse('2026-12-22T18:01:00Z'));
     stubApi({
       'POST /session/claim': () => claim({ expiresAt: '2026-12-22T18:10:00Z' }),
-      'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2026-12-22T18:10:00Z' }),
+      'GET /session/claim': () => deviceClaimState({ expiresAt: '2026-12-22T18:10:00Z' }),
     });
     renderUi(<ClaimScreen serverClock={clockAt('2026-12-22T18:01:00Z')} />, { surface: 'admin' });
     expect(await screen.findByRole('group', { name: 'Code K7QM 3XPD' })).toBeVisible();
@@ -94,23 +89,22 @@ describe('the screen of a browser that is not enrolled', () => {
     expect(asked).toBe(2);
   });
 
-  it.each([{ case: 'the code is gone', state: { state: 'gone' } satisfies DeviceClaimState }])(
-    'says the code ran out when $case',
-    async ({ state }) => {
-      stubApi({
-        'POST /session/claim': () => claim(),
-        'GET /session/claim': () => state,
-      });
-      renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
-      expect(await screen.findByText('Code ran out', {}, { timeout: 4000 })).toBeVisible();
-    },
-  );
+  it.each([
+    { case: 'the code is gone', state: without(deviceClaimState({ state: 'gone' }), 'expiresAt') },
+  ])('says the code ran out when $case', async ({ state }) => {
+    stubApi({
+      'POST /session/claim': () => claim(),
+      'GET /session/claim': () => state,
+    });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
+    expect(await screen.findByText('Code ran out', {}, { timeout: 4000 })).toBeVisible();
+  });
 
   it('finishes the claim when a parent has typed the code', async () => {
     let finished = 0;
     stubApi({
       'POST /session/claim': () => claim(),
-      'GET /session/claim': () => ({ state: 'claimed', expiresAt: FAR }),
+      'GET /session/claim': () => deviceClaimState({ state: 'claimed', expiresAt: FAR }),
       'POST /session/claim/finish': () => {
         finished += 1;
         return undefined;
@@ -174,7 +168,7 @@ describe('the screen of a browser that is not enrolled', () => {
     vi.setSystemTime(Date.parse('2026-12-22T18:09:30Z'));
     stubApi({
       'POST /session/claim': () => claim({ expiresAt: '2026-12-22T18:10:00Z' }),
-      'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2026-12-22T18:10:00Z' }),
+      'GET /session/claim': () => deviceClaimState({ expiresAt: '2026-12-22T18:10:00Z' }),
     });
     renderUi(<ClaimScreen serverClock={clockAt('2026-12-22T18:09:30Z')} />, { surface: 'admin' });
     expect(await screen.findByText('Less than a minute left')).toBeVisible();
@@ -190,7 +184,7 @@ describe('the screen of a browser that is not enrolled', () => {
         asked += 1;
         return claim({ code: asked === 1 ? 'AAAA-BBBB' : 'CCCC-DDDD' });
       },
-      'GET /session/claim': () => ({ state: asked === 1 ? 'claimed' : 'waiting', expiresAt: FAR }),
+      'GET /session/claim': () => deviceClaimState({ state: asked === 1 ? 'claimed' : 'waiting' }),
       'POST /session/claim/finish': () => {
         finished += 1;
         return refuse(401, 'This code ran out. Ask for a new one.');
@@ -211,7 +205,7 @@ describe('the screen of a browser that is not enrolled', () => {
     vi.setSystemTime(Date.parse('2031-05-05T09:00:00Z'));
     stubApi({
       'POST /session/claim': () => claim({ expiresAt: '2026-12-22T18:10:00Z' }),
-      'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2026-12-22T18:10:00Z' }),
+      'GET /session/claim': () => deviceClaimState({ expiresAt: '2026-12-22T18:10:00Z' }),
     });
     renderUi(<ClaimScreen serverClock={clockAt('2026-12-22T18:00:00Z')} />, { surface: 'admin' });
     expect(await screen.findByText('Add this screen')).toBeVisible();
@@ -222,7 +216,7 @@ describe('the screen of a browser that is not enrolled', () => {
     const user = userEvent.setup();
     stubApi({
       'POST /session/claim': () => claim(),
-      'GET /session/claim': () => ({ state: 'waiting', expiresAt: FAR }),
+      'GET /session/claim': () => deviceClaimState(),
     });
     renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     await user.click(await screen.findByRole('button', { name: 'Copy code' }));
@@ -236,7 +230,7 @@ describe('the screen of a browser that is not enrolled', () => {
     Object.defineProperty(document, 'execCommand', { value: isCopyRun, configurable: true });
     stubApi({
       'POST /session/claim': () => claim(),
-      'GET /session/claim': () => ({ state: 'waiting', expiresAt: FAR }),
+      'GET /session/claim': () => deviceClaimState(),
     });
     renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     const button = await screen.findByRole('button', { name: 'Copy code' });
@@ -258,7 +252,7 @@ describe('the screen of a browser that is not enrolled', () => {
               { status: 429, headers: { 'Retry-After': '40' } },
             );
       },
-      'GET /session/claim': () => ({ state: 'waiting', expiresAt: FAR }),
+      'GET /session/claim': () => deviceClaimState(),
     });
     renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'New code' }));

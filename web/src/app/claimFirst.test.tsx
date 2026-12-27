@@ -6,7 +6,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import { samplePeople } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { board, health, moduleList, personList, session } from '@/test/wireFixtures';
+import {
+  board,
+  deviceClaim,
+  deviceClaimState,
+  health,
+  moduleList,
+  personList,
+  session,
+} from '@/test/wireFixtures';
 import { App } from './App';
 
 const notEnrolled = () => refuse(401, 'This browser is not enrolled.');
@@ -29,12 +37,8 @@ function unclaimed() {
     'GET /themes': notEnrolled,
     'GET /notices': notEnrolled,
     'GET /boards/{key}': notEnrolled,
-    'POST /session/claim': () => ({
-      code: 'K7QM-3XPD',
-      expiresAt: '2099-01-01T00:00:00Z',
-      pollSeconds: 3,
-    }),
-    'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2099-01-01T00:00:00Z' }),
+    'POST /session/claim': () => deviceClaim(),
+    'GET /session/claim': () => deviceClaimState(),
   });
   return {
     notEnrolled: () => {
@@ -133,12 +137,8 @@ function faulty(fault: Fault) {
       return Promise.reject(new TypeError('Failed to fetch'));
     },
     'GET /health': () => health({ version: 'v0.0.0' }),
-    'POST /session/claim': () => ({
-      code: 'K7QM-3XPD',
-      expiresAt: '2099-01-01T00:00:00Z',
-      pollSeconds: 3,
-    }),
-    'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2099-01-01T00:00:00Z' }),
+    'POST /session/claim': () => deviceClaim(),
+    'GET /session/claim': () => deviceClaimState(),
   });
   return {
     heal: () => {

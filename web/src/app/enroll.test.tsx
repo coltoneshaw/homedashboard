@@ -2,7 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { board, health, moduleList, personList, session } from '@/test/wireFixtures';
+import {
+  board,
+  deviceClaim,
+  deviceClaimState,
+  health,
+  moduleList,
+  personList,
+  session,
+} from '@/test/wireFixtures';
 import { App } from './App';
 
 const TOKEN = 'inert-enroll-token';
@@ -149,12 +157,8 @@ describe('a screen that is not enrolled', () => {
     server();
     stubApi({
       'GET /session': answer,
-      'POST /session/claim': () => ({
-        code: 'K7QM-3XPD',
-        expiresAt: '2099-01-01T00:00:00Z',
-        pollSeconds: 3,
-      }),
-      'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2099-01-01T00:00:00Z' }),
+      'POST /session/claim': () => deviceClaim(),
+      'GET /session/claim': () => deviceClaimState(),
     });
     open('/today');
     expect(await screen.findByText('Add this screen')).toBeVisible();
@@ -174,12 +178,8 @@ describe('a browser with no device cookie', () => {
       'GET /notices': refused,
       'GET /settings': refused,
       'GET /boards/{key}': refused,
-      'POST /session/claim': () => ({
-        code: 'K7QM-3XPD',
-        expiresAt: '2099-01-01T00:00:00Z',
-        pollSeconds: 3,
-      }),
-      'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2099-01-01T00:00:00Z' }),
+      'POST /session/claim': () => deviceClaim(),
+      'GET /session/claim': () => deviceClaimState(),
     });
     open('/');
     expect(await screen.findByText('Add this screen')).toBeVisible();
