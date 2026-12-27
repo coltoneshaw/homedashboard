@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { NumbersHiddenContext } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
+import { stockQuotes } from '@/test/wireFixtures';
 import { StocksTile } from './StocksTile';
 import { symbolsOf } from './symbolsOf';
 import type { StocksSettings } from './StocksTile';
@@ -109,7 +110,7 @@ describe('StocksTile', () => {
     stubApi({
       'GET /stocks/quotes': (request) => {
         asked = request.query.get('symbols') ?? '';
-        return { connected: true, quotes, stale: false };
+        return stockQuotes({ quotes });
       },
     });
     renderUi(<StocksTile settings={settings} size="2x1" />);

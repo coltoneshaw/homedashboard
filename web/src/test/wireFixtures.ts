@@ -238,6 +238,9 @@ import type {
   TomorrowPlan,
   FilmList,
   Friday,
+  NewsHeadlines,
+  OutputFact,
+  StockQuotes,
   GoalUse,
   PushPhone,
   PushPhones,
@@ -3116,4 +3119,25 @@ Christmas Friday, with no film picked yet.
 */
 export function friday(overrides: Partial<Friday> = {}): Friday {
   return { on: '2026-12-25', isPicked: false, ...overrides };
+}
+
+/**
+Live quotes from a connected service, with none listed unless a test names them.
+*/
+export function stockQuotes(overrides: Partial<StockQuotes> = {}): StockQuotes {
+  return { connected: true, quotes: [], stale: false, ...overrides };
+}
+
+/**
+Live headlines from the local paper, with none listed unless a test names them.
+*/
+export function newsHeadlines(overrides: Partial<NewsHeadlines> = {}): NewsHeadlines {
+  return { connected: true, source: 'local', headlines: [], stale: false, ...overrides };
+}
+
+/**
+One thing the server says about the days of a number.
+*/
+export function outputFact(overrides: Partial<OutputFact> = {}): OutputFact {
+  return { label: 'weekday', words: 'Most on Mondays', ...overrides };
 }

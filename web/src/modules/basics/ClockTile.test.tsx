@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import type { TileSize } from '@/shared/ds';
+import { sun } from '@/test/wireFixtures';
 import { ClockTile } from './ClockTile';
 import type { ClockSettings } from './ClockTile';
 
@@ -11,15 +12,11 @@ const settings: ClockSettings = {
   showDate: true,
 };
 
-const sun = {
-  configured: true,
-  sunrise: '2026-12-14T13:18:00Z',
-  sunset: '2026-12-14T22:21:00Z',
-};
+const daylight = sun({ sunrise: '2026-12-14T13:18:00Z', sunset: '2026-12-14T22:21:00Z' });
 
 describe('ClockTile', () => {
   beforeEach(() => {
-    stubApi({ 'GET /sun': () => sun });
+    stubApi({ 'GET /sun': () => daylight });
   });
 
   it('draws the sample moment, 10:05 on Monday 14 December, small', async () => {
@@ -48,7 +45,7 @@ describe('ClockTile', () => {
   it('counts daylight left from sunrise when the sun is not up yet', async () => {
     // The sample moment is 10:05; sunrise at noon and sunset at 4:21 pm.
     stubApi({
-      'GET /sun': () => ({ ...sun, sunrise: '2026-12-14T18:00:00Z' }),
+      'GET /sun': () => ({ ...daylight, sunrise: '2026-12-14T18:00:00Z' }),
     });
     renderUi(<ClockTile settings={settings} size="1x2" />);
     expect(await screen.findByText('Daylight left: 4 hr 21 min')).toBeVisible();
@@ -69,7 +66,7 @@ describe('ClockTile', () => {
 
   it('leaves the daylight out when no place is set', async () => {
     stubApi({
-      'GET /sun': () => ({ configured: false, sunrise: '', sunset: '' }),
+      'GET /sun': () => sun({ configured: false, sunrise: '', sunset: '' }),
     });
     renderUi(<ClockTile settings={settings} size="1x2" />);
     expect(await screen.findByText('10:05')).toBeVisible();

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubApi } from '@/test/stubApi';
-import { idlePhotos, session, todoList } from '@/test/wireFixtures';
+import { idlePhotos, session, themes, todoList } from '@/test/wireFixtures';
 import { activeWindowMs, neverActive, resetActivity, touchedBy } from './activity';
 import { api } from './api';
 import { setLeaving } from './leaving';
@@ -46,7 +46,7 @@ function listen() {
     },
     'GET /themes': ({ headers }) => {
       note(headers);
-      return { active: 'everyday', shown: '', themes: [] };
+      return themes({ themes: [] });
     },
   });
   return seen;

@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
+import { newsHeadlines, stockQuotes, sun } from '@/test/wireFixtures';
 import { ClockTile } from './ClockTile';
 import { NewsTile } from './NewsTile';
 import { StocksTile } from './StocksTile';
@@ -42,11 +43,12 @@ describe('a tile with less height than its face', () => {
     { room: 60, daylight: false, date: false },
   ])('the clock at room $room keeps daylight $daylight and date $date', async (expected) => {
     stubApi({
-      'GET /sun': () => ({
-        configured: true,
-        sunrise: '2026-12-14T13:18:00Z',
-        sunset: '2026-12-14T22:21:00Z',
-      }),
+      'GET /sun': () =>
+        sun({
+          configured: true,
+          sunrise: '2026-12-14T13:18:00Z',
+          sunset: '2026-12-14T22:21:00Z',
+        }),
     });
     layout(expected.room, (column) => {
       const words = column.textContent;
@@ -66,11 +68,12 @@ describe('a tile with less height than its face', () => {
     { room: 10, rows: 1, more: '+3 more' },
   ])('stocks at room $room draw $rows whole rows and say $more', async ({ room, rows, more }) => {
     stubApi({
-      'GET /stocks/quotes': () => ({
-        connected: true,
-        quotes: ['AAPL', 'MSFT', 'VTI', 'NVDA'].map((symbol) => quote(symbol)),
-        stale: false,
-      }),
+      'GET /stocks/quotes': () =>
+        stockQuotes({
+          connected: true,
+          quotes: ['AAPL', 'MSFT', 'VTI', 'NVDA'].map((symbol) => quote(symbol)),
+          stale: false,
+        }),
     });
     layout(room, (column) => column.querySelectorAll(':scope > [role="row"]').length * 40);
     renderUi(
@@ -90,15 +93,16 @@ describe('a tile with less height than its face', () => {
     'news at room $room draws $rows whole headlines and says $more',
     async ({ room, rows, more }) => {
       stubApi({
-        'GET /news/headlines': () => ({
-          connected: true,
-          source: 'local',
-          headlines: ['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map((title) => ({
-            title,
-            topic: 'Town',
-          })),
-          stale: false,
-        }),
+        'GET /news/headlines': () =>
+          newsHeadlines({
+            connected: true,
+            source: 'local',
+            headlines: ['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map((title) => ({
+              title,
+              topic: 'Town',
+            })),
+            stale: false,
+          }),
       });
       layout(room, (column) => column.querySelectorAll('[role="listitem"]').length * 40);
       renderUi(<NewsTile settings={{ source: 'local', count: 5, showAge: false }} size="2x2" />);
