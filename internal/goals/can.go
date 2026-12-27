@@ -52,11 +52,11 @@ func canLog(who auth.Principal, ids []int64) bool {
 func canManage(who auth.Principal) bool { return who.Parent() }
 
 // canLogByHand reports whether a goal takes an entry by hand now: it is open,
-// not archived and not paused, and its type is logged by hand (a countdown
+// not archived, not paused and not without an owner, and its type is logged by hand (a countdown
 // has nothing to log).
 func canLogByHand(g *scoredGoal) bool {
 	r, t := g.row, g.typ
-	return r.Outcome == "" && r.ArchivedAt == nil && !g.paused && t.Log != types.LogNone && t.Hand != types.HandNone
+	return r.Outcome == "" && r.ArchivedAt == nil && !g.paused && !g.ownerless && t.Log != types.LogNone && t.Hand != types.HandNone
 }
 
 // isActive reports whether a person is in the family and active.

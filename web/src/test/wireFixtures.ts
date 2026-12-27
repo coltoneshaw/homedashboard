@@ -1778,7 +1778,7 @@ export function goalStep(overrides: Partial<GoalStep> = {}): GoalStep {
 }
 
 export function goalPerson(overrides: Partial<GoalPerson> = {}): GoalPerson {
-  return { personId: 1, role: 'owner', note: '', ...overrides };
+  return { personId: 1, name: 'Alex', role: 'owner', note: '', ...overrides };
 }
 
 export function goalNeighbor(overrides: Partial<GoalNeighbor> = {}): GoalNeighbor {

@@ -52,7 +52,7 @@ func (s *Service) takeOffInactive(ctx context.Context) error {
 	took := 0
 	for _, r := range rows {
 		err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-			return takeOff(ctx, tx, r.GoalID, r.PersonID, local.Today, started)
+			return takeOff(ctx, s.deps.DB, tx, r.GoalID, r.PersonID, local.Today, started)
 		})
 		if err != nil {
 			return fmt.Errorf("goals: take off inactive: %w", err)
@@ -72,10 +72,18 @@ func (s *Service) takeOffInactive(ctx context.Context) error {
 
 // takeOff takes one person off one goal, unless a change since the list was
 // read did it already.
-func takeOff(ctx context.Context, tx store.Tx, goalID, personID int64, today dates.Date, at time.Time) error {
+func takeOff(ctx context.Context, db *store.DB, tx store.Tx, goalID, personID int64, today dates.Date, at time.Time) error {
 	g, err := lockGoal(ctx, tx, goalID)
 	if err != nil {
 		return err
+	}
+	// Made active again since the list was read: they stay on.
+	people, err := db.PeopleListTx(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if at := slices.IndexFunc(people, func(p store.Person) bool { return p.ID == personID }); at < 0 || people[at].Active {
+		return nil
 	}
 	rows, err := listGoalPeople(ctx, tx, []int64{g.ID})
 	if err != nil {

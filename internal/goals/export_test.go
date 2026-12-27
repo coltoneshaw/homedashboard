@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -127,4 +128,16 @@ func RevisionsOf(t *testing.T, db *store.DB, goalID int64) []RevisionRow {
 		t.Fatal(err)
 	}
 	return rows
+}
+
+// TakeOff takes a person off a goal as the job does, in its own
+// transaction, for the tests.
+func TakeOff(t *testing.T, db *store.DB, goalID, personID int64, today dates.Date) {
+	t.Helper()
+	err := db.InTx(t.Context(), func(tx store.Tx) error {
+		return takeOff(t.Context(), db, tx, goalID, personID, today, db.Now())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
