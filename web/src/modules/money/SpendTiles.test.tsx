@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fitLayout as layout } from '@/test/fitLayout';
-import { moneyBudget } from '@/test/wireFixtures';
+import { moneyBudget, moneyDay, outputFact } from '@/test/wireFixtures';
 import { stubResizeObservers } from '@/test/resizeObservers';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { SpendCalendarTile } from './SpendTiles';
@@ -23,9 +23,9 @@ describe('the facts of the spending calendar when the cell changes after the fir
           day: 20,
           gone: 65,
           spendingFacts: [
-            { label: 'weekday', words: 'Sundays cost the most' },
-            { label: 'week', words: 'Quieter than last week' },
-            { label: 'biggest', words: 'Biggest: Sun 6' },
+            outputFact({ label: 'weekday', words: 'Sundays cost the most' }),
+            outputFact({ label: 'week', words: 'Quieter than last week' }),
+            outputFact({ label: 'biggest', words: 'Biggest: Sun 6' }),
           ],
         }),
     });
@@ -99,8 +99,8 @@ describe('the narrow spending tile', () => {
           moneyBudget({
             day,
             spending: [
-              { day: day - 3, percent: 100, level: 4 },
-              { day, percent: 100, level: 4 },
+              moneyDay({ day: day - 3, percent: 100, level: 4 }),
+              moneyDay({ day, percent: 100, level: 4 }),
             ],
           }),
       });

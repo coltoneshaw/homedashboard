@@ -7,6 +7,9 @@ import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import {
   dayItem,
+  dayLink,
+  filmList,
+  moduleEntry,
   moduleList,
   personDay,
   personList,
@@ -24,7 +27,14 @@ const noAdminTab = {
   'GET /modules': () =>
     moduleList({
       modules: [
-        { id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages: [] },
+        moduleEntry({
+          id: 'admin',
+          name: 'Admin',
+          about: '',
+          isEnabled: true,
+          isCore: true,
+          pages: [],
+        }),
       ],
     }),
 };
@@ -54,7 +64,7 @@ describe('PersonPage', () => {
               startsAt: '2026-12-14T17:00:00-06:00',
               endsAt: '2026-12-14T17:30:00-06:00',
               personIds: [3],
-              link: { module: 'calendar', id: 'bjj' },
+              link: dayLink({ module: 'calendar', id: 'bjj' }),
             }),
           ],
         }),
@@ -122,7 +132,7 @@ describe('PersonPage', () => {
         ...choresStubs(),
         'GET /session': reader,
         'GET /todos': () => todoList({ items: [], list: personTodoList() }),
-        'GET /movies/films': () => ({ films: [], kept: true }),
+        'GET /movies/films': () => filmList({ kept: true }),
       });
       renderUi(page, { route: at });
       expect(await screen.findByText('To do')).toBeVisible();

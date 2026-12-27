@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { VoiceConfirm, VoiceListened, VoiceProposal } from '@/lib/wire';
+import { voiceGuess, voiceItem, voiceListened, voiceProposal } from '@/test/wireFixtures';
 import { defineModule, SheetHost } from '@/shared/board';
 import { voiceModule } from './module';
 
@@ -47,27 +48,27 @@ const HOST = defineModule({
 const AT = '/?sheet=voice.talk&subject=1';
 
 const WORDS = 'add milk and remind Wren to feed the dog';
-const listened: VoiceListened = { heard: WORDS };
+const listened = voiceListened({ heard: WORDS });
 
-const heard: VoiceProposal = {
+const heard = voiceProposal({
   items: [
-    {
+    voiceItem({
       kind: 'grocery',
       summary: 'Add milk to the groceries',
       fields: { name: 'milk' },
       isSure: true,
-    },
-    {
+    }),
+    voiceItem({
       kind: 'todo',
       summary: 'Feed the dog for Wren',
       fields: { title: 'Feed the dog' },
       isSure: false,
-      guessed: [{ field: 'personId', heard: 'wrenn', name: 'Wren' }],
-    },
+      guessed: [voiceGuess({ field: 'personId', heard: 'wrenn', name: 'Wren' })],
+    }),
   ],
   unclear: [],
   placedBy: 'reader',
-};
+});
 
 function show(
   listen: () => VoiceListened | Response,

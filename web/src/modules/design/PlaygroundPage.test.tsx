@@ -5,7 +5,17 @@ import type { BoardItem, OutputAnswer } from '@/lib/wire';
 import { Board, useBoardLayout, useFamily } from '@/shared/board';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, moduleList, moneyShare, outputAnswer, person, session } from '@/test/wireFixtures';
+import {
+  board,
+  moduleEntry,
+  moduleList,
+  moneyShare,
+  outputAnswer,
+  outputStatus,
+  person,
+  session,
+  themes,
+} from '@/test/wireFixtures';
 import { PlaygroundPage } from './PlaygroundPage';
 
 // No wait between steps: each click is one tick, not a timer.
@@ -52,7 +62,7 @@ function groceries(answer: Partial<OutputAnswer> = {}) {
           name: 'Groceries budget',
           valueMilli: 52_000,
           words: 'of the limit used',
-          status: { tone: 'good', words: 'On track' },
+          status: outputStatus({ tone: 'good' }),
           months: [],
           ...answer,
         }),
@@ -256,38 +266,38 @@ function playground({
   stubApi({
     'GET /session': () => who(),
     'GET /people': () => ({ people: family }),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /modules': () =>
       moduleList({
         modules: [
-          {
+          moduleEntry({
             id: 'money',
             name: 'Money',
             about: '',
             isEnabled: isMoneyOn,
             isCore: false,
             pages: ['/money'],
-          },
+          }),
         ],
       }),
     'GET /outputs': () => ({ outputs: [] }),
     'GET /boards/{key}': ({ path }) => {
       const key = path['key'] ?? '';
       const items = stored.get(key);
-      return {
+      return board({
         key,
         isArranged: items !== undefined,
         items: items ?? [],
         canArrange,
         isLocked: false,
-      };
+      });
     },
     'PUT /boards/{key}': ({ path, body }) => {
       const key = path['key'] ?? '';
       sent.puts.push({ key, items: body.items });
       stored.set(key, body.items);
-      return { key, isArranged: true, items: body.items, canArrange, isLocked: false };
+      return board({ key, isArranged: true, items: body.items, canArrange, isLocked: false });
     },
     'POST /session/face': ({ body }) => {
       sent.faces.push(body.personId);

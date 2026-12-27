@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { VoiceConfirm, VoiceConfirmed, VoiceHear, VoiceProposal } from '@/lib/wire';
+import { voiceItem, voiceProposal } from '@/test/wireFixtures';
 import { defineModule, SheetHost } from '@/shared/board';
 import { voiceModule } from './module';
 
@@ -45,24 +46,24 @@ const HOST = defineModule({
 
 const AT = '/?sheet=voice.type&subject=1';
 
-const proposal: VoiceProposal = {
+const proposal = voiceProposal({
   items: [
-    {
+    voiceItem({
       kind: 'grocery',
       summary: 'Add milk to the groceries',
       fields: { name: 'milk' },
       isSure: true,
-    },
-    {
+    }),
+    voiceItem({
       kind: 'todo',
       summary: 'Feed the dog for Wren',
       fields: { title: 'Feed the dog', personId: '4' },
       isSure: true,
-    },
+    }),
   ],
   unclear: ['the sky is blue'],
   placedBy: 'rules',
-};
+});
 
 interface Served {
   onConfirm?: (body: VoiceConfirm) => void;
@@ -132,18 +133,18 @@ describe('Talk', () => {
       onConfirm: (body) => {
         confirmed.push(body);
       },
-      hearing: {
+      hearing: voiceProposal({
         items: [
-          {
+          voiceItem({
             kind: 'grocery',
             summary: 'Add milk to the groceries',
             fields: { name: 'milk' },
             isSure: false,
-          },
+          }),
         ],
         unclear: ['what is the weather'],
         placedBy: 'rules',
-      },
+      }),
     });
     const user = await say('milk, what is the weather');
     const milk = await screen.findByRole('checkbox', { name: 'Add milk to the groceries' });
@@ -176,7 +177,9 @@ describe('Talk', () => {
   });
 
   it('says so when nothing could be placed', async () => {
-    show({ hearing: { items: [], unclear: ['what is the weather'], placedBy: 'rules' } });
+    show({
+      hearing: voiceProposal({ items: [], unclear: ['what is the weather'], placedBy: 'rules' }),
+    });
     const user = await say('what is the weather');
     expect(await screen.findByText('Nothing to add.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
