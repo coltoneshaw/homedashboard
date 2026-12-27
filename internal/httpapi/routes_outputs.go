@@ -295,11 +295,14 @@ func (s *Server) prepareOutputReads(ctx context.Context, asks []wire.OutputAsk) 
 			continue
 		}
 		if ask.PersonID != 0 {
-			if _, err := s.db.PersonGet(ctx, ask.PersonID); errors.Is(err, store.ErrNotFound) {
+			// A person who has left is still a row: gone, as one never there.
+			p, err := s.db.PersonGet(ctx, ask.PersonID)
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				return nil, err
+			}
+			if err != nil || !p.Active {
 				r.unavailable(sight, "gone")
 				continue
-			} else if err != nil {
-				return nil, err
 			}
 		}
 		picked := home.GoalPicked(ask.Picked)
