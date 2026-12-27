@@ -65,6 +65,7 @@ describe('the goals read contract', () => {
       goalsOpen: 4,
       goalsDone: 1,
       paused: 0,
+      byGoal: { paused: 0, done: 1, over: 0, behind: 0, push: 0, onTrack: 3, none: 0 },
     };
     expect(rollup.parts[0]).toEqual({ tone: 'good', count: 4, label: 'on track' });
     expect(rollup.label).toBe('4 on track');

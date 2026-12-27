@@ -13,6 +13,7 @@ export const noGoals = {
       goalsOpen: 0,
       goalsDone: 0,
       paused: 0,
+      byGoal: { paused: 0, done: 0, over: 0, behind: 0, push: 0, onTrack: 0, none: 0 },
     },
     isMoreForParents: false,
   }),

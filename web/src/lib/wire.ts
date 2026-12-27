@@ -2326,6 +2326,18 @@ export interface GoalHealthCounts {
   none: number /* int */;
 }
 /**
+ * GoalByGoal is how many goals stand in each group, each goal in exactly one.
+ */
+export interface GoalByGoal {
+  paused: number /* int */;
+  done: number /* int */;
+  over: number /* int */;
+  behind: number /* int */;
+  push: number /* int */;
+  onTrack: number /* int */;
+  none: number /* int */;
+}
+/**
  * GoalRollupPart is one group of a roll-up's chip: "2 to pick up".
  */
 export interface GoalRollupPart {
@@ -2370,6 +2382,12 @@ export interface GoalRollup {
    * GoalsDone counts the open goals whose every number is reached.
    */
   goalsDone: number /* int */;
+  /**
+   * ByGoal counts each open goal once: paused first, then done, then its
+   * gravest status (over, behind, push, on track), none when it has none.
+   * The seven add up to goalsOpen.
+   */
+  byGoal: GoalByGoal;
 }
 /**
  * GoalContainer is a name that holds goals and other containers, up to four

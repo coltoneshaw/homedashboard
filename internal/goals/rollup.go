@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/goals/score"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -77,6 +78,7 @@ func (h *held) rollup(containerID int64) wire.GoalRollup {
 // adds to goalsOpen and to no status.
 func rollupOf(goals []*scoredGoal) wire.GoalRollup {
 	open, done := 0, 0
+	var by wire.GoalByGoal
 	var tracks []reading
 	for _, g := range goals {
 		reads := readTracks(g, false)
@@ -84,13 +86,62 @@ func rollupOf(goals []*scoredGoal) wire.GoalRollup {
 		if lifeOf(g) == lifePutAway {
 			continue
 		}
-		switch stateOf(g, reads) {
+		state := stateOf(g, reads)
+		switch state {
 		case stateDone:
 			open++
 			done++
 		case stateActive:
 			open++
+		default:
+			continue
+		}
+		countByGoal(&by, g, reads, state == stateDone)
+	}
+	out := presentRollup(tracks, open, done)
+	out.ByGoal = by
+	return out
+}
+
+// countByGoal puts one open goal in exactly one group: paused first, even at
+// target, then done, then the gravest status among its tracks, none when it
+// has no status.
+func countByGoal(by *wire.GoalByGoal, g *scoredGoal, reads []reading, done bool) {
+	if g.paused {
+		by.Paused++
+		return
+	}
+	if done {
+		by.Done++
+		return
+	}
+	var seen [4]bool // over, behind, push, on track
+	for i := range reads {
+		if !reads[i].counted {
+			continue
+		}
+		switch reads[i].health {
+		case score.Over:
+			seen[0] = true
+		case score.Behind:
+			seen[1] = true
+		case score.Push:
+			seen[2] = true
+		case score.OnTrack:
+			seen[3] = true
+		case score.NoHealth:
 		}
 	}
-	return presentRollup(tracks, open, done)
+	switch {
+	case seen[0]:
+		by.Over++
+	case seen[1]:
+		by.Behind++
+	case seen[2]:
+		by.Push++
+	case seen[3]:
+		by.OnTrack++
+	default:
+		by.None++
+	}
 }

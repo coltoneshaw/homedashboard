@@ -9,6 +9,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 // A fresh seed fills every one of Goals' tables, and each of its lists
@@ -52,4 +53,21 @@ func count(t *testing.T, env *apitest.Env, query string) int {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// Over the seed, every roll-up's byGoal groups add up to its goalsOpen.
+func TestTheSeedRollupGroupsAddUpToGoalsOpen(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	env.Seeded(t)
+	list := read[wire.GoalContainerList](t, env.AsParent(t), "/api/v1/goal-containers?state=all")
+	if len(list.Containers) == 0 {
+		t.Fatal("the seed has no containers")
+	}
+	for _, gc := range list.Containers {
+		b := gc.Rollup.ByGoal
+		if sum := b.Paused + b.Done + b.Over + b.Behind + b.Push + b.OnTrack + b.None; sum != gc.Rollup.GoalsOpen {
+			t.Errorf("%s: groups %+v add up to %d, goalsOpen %d", gc.Name, b, sum, gc.Rollup.GoalsOpen)
+		}
+	}
 }
