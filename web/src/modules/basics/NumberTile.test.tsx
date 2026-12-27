@@ -70,4 +70,16 @@ describe('a number', () => {
     expect(await screen.findByText('Miles run')).toBeInTheDocument();
     expect(screen.queryByText('Number')).not.toBeInTheDocument();
   });
+
+  it.each<{ name: string; title: string; heading: string }>([
+    { name: 'no title of its own', title: '', heading: 'Number' },
+    { name: 'the title it was saved with', title: 'Number', heading: 'Number' },
+  ])('typed in with $name, it is headed $heading', ({ title, heading }) => {
+    stubApi({ 'GET /people': () => personList() });
+    renderUi(
+      <NumberTile settings={{ title, follow: '', value: 12, caption: 'read' }} size="1x1" />,
+    );
+    expect(screen.getByText(heading)).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
+  });
 });
