@@ -794,3 +794,86 @@ func TestASayingIsListedWithItsModule(t *testing.T) {
 		t.Errorf("sayings: %+v", src.Sayings)
 	}
 }
+
+// todoKeyed is a to-do source with a key and nothing behind it.
+type todoKeyed struct {
+	home.TodoSource
+	key string
+}
+
+func (t todoKeyed) Key() string { return t.key }
+
+// Two modules offering one single-slot source stop the server at start,
+// naming both, so a second never replaces the first in silence.
+func TestTwoModulesOfferingOneSlotIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		svc  func() any
+		want string
+	}{
+		{"events", func() any { return struct{ home.EventSource }{} }, "events"},
+		{"day", func() any { return struct{ home.DaySource }{} }, "day"},
+		{"weather", func() any { return struct{ home.WeatherSource }{} }, "weather"},
+		{"dinners", func() any { return struct{ home.DinnerSource }{} }, "dinners"},
+		{"chores", func() any { return struct{ home.ChoreSource }{} }, "chores"},
+		{"year", func() any { return struct{ home.YearSource }{} }, "year"},
+		{"quiet hours", func() any { return struct{ home.QuietHours }{} }, "quiet hours"},
+		{"to-do key", func() any { return todoKeyed{key: "pet"} }, `the to-do key "pet"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			defer func() {
+				got, _ := recover().(string)
+				if !strings.Contains(got, "both a and b offer "+tc.want) {
+					t.Errorf("panic: %q", got)
+				}
+			}()
+			modules.Of(home.Deps{}, []modules.Module{
+				{ID: "a", Name: "A", About: "a", Services: []any{tc.svc()}},
+				{ID: "b", Name: "B", About: "b", Services: []any{tc.svc()}},
+			})
+			t.Error("two modules offered one slot and the registry was built")
+		})
+	}
+}
+
+type offersGoals struct{ offers []home.GoalOffer }
+
+func (o offersGoals) GoalOffers() []home.GoalOffer { return o.offers }
+
+// A goal offer the list refuses stops the server at start.
+func TestABadGoalOfferListIsRefusedAtStart(t *testing.T) {
+	t.Parallel()
+	read := func(context.Context, home.GoalAsk) (home.GoalAnswer, error) { return home.GoalAnswer{}, nil }
+	offer := func(key string, unit home.GoalUnit, locked bool) home.GoalOffer {
+		return home.GoalOffer{
+			Key: key, Label: "Things", Shape: home.GoalShapeTotal, Direction: home.GoalAtLeast, Counting: home.GoalCountDays,
+			Unit: unit, For: []string{home.GoalForHousehold}, Hand: home.GoalHandBeside, AudienceLocked: locked, Read: read,
+		}
+	}
+	count := home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)}
+	money := home.GoalUnit{Kind: "money", Label: "dollars", Decimals: 2, Step: quantity.Whole(1)}
+	for _, tc := range []struct {
+		name   string
+		offers []home.GoalOffer
+		want   string
+	}{
+		{"a key twice", []home.GoalOffer{offer("pets.walks", count, false), offer("pets.walks", count, false)}, "listed twice"},
+		{"money that does not lock", []home.GoalOffer{offer("pets.cash", money, false)}, "must lock"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			defer func() {
+				got, _ := recover().(string)
+				if !strings.Contains(got, tc.want) {
+					t.Errorf("panic: %q", got)
+				}
+			}()
+			modules.Of(home.Deps{}, []modules.Module{
+				{ID: "pets", Name: "Pets", About: "a", Services: []any{offersGoals{tc.offers}}},
+			})
+			t.Error("a bad goal offer list and the registry was built")
+		})
+	}
+}
