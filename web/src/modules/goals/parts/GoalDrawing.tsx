@@ -142,9 +142,12 @@ function Drawn({
       );
     }
     case 'trend': {
-      const points: TrendPoint[] = track.series.map((point) => ({
+      // A dot where a new month starts, and on the latest point.
+      const points: TrendPoint[] = track.series.map((point, index, all) => ({
         label: point.on,
         value: Math.round((point.fraction ?? 0) * 100),
+        isMarked:
+          index === all.length - 1 || point.on.slice(0, 7) !== all[index - 1]?.on.slice(0, 7),
       }));
       return (
         <Trend

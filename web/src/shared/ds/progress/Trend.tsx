@@ -19,6 +19,10 @@ export interface TrendPoint {
   How far along, 0 to 100.
   */
   value: number;
+  /**
+  A point that marks something, such as a month's end: drawn as a dot.
+  */
+  isMarked?: boolean;
 }
 
 /**
@@ -33,6 +37,10 @@ export interface TrendValue {
   The value on that day, already scaled for display.
   */
   value: number;
+  /**
+  A point that marks something, such as a month's end: drawn as a dot.
+  */
+  isMarked?: boolean;
 }
 
 interface TrendShared {
@@ -93,6 +101,37 @@ interface Row {
   on: string;
   value: number | undefined;
   due: number | undefined;
+  isMarked: boolean;
+}
+
+/**
+The one weight of every line in a trend; a second line is told apart by its dashes.
+*/
+const LINE = 2;
+const DOT = 5;
+
+/**
+A dot on a marked point only. Recharts asks for every point; an unmarked one draws nothing.
+*/
+function markDot({
+  cx,
+  cy,
+  stroke,
+  payload,
+  index,
+}: {
+  cx?: number | undefined;
+  cy?: number | undefined;
+  stroke?: string | undefined;
+  payload?: { isMarked?: boolean | undefined } | undefined;
+  index?: number | undefined;
+}) {
+  const isDrawn = cx !== undefined && cy !== undefined && payload?.isMarked === true;
+  return isDrawn ? (
+    <circle key={index} cx={cx} cy={cy} r={DOT} fill={stroke} stroke="none" />
+  ) : (
+    <g key={index} />
+  );
 }
 
 function rowsOf(values: readonly TrendValue[], due: readonly TrendValue[] = []): Row[] {
@@ -103,6 +142,7 @@ function rowsOf(values: readonly TrendValue[], due: readonly TrendValue[] = []):
     on,
     value: values.find((point) => point.on === on)?.value,
     due: due.find((point) => point.on === on)?.value,
+    isMarked: values.some((point) => point.on === on && point.isMarked === true),
   }));
 }
 
@@ -139,10 +179,10 @@ export function Trend(properties: TrendProperties) {
         dataKey={real ? 'on' : 'label'}
         series={real?.series(color) ?? [{ name: 'value', label: 'How far', color }]}
         curveType="monotone"
-        strokeWidth={3}
-        fillOpacity={0.16}
-        withGradient={false}
-        withDots={isDetailed}
+        strokeWidth={LINE}
+        fillOpacity={0.5}
+        withGradient
+        withDots
         withXAxis={isDetailed}
         withYAxis={isDetailed}
         withTooltip={isDetailed && !isHidden}
@@ -162,17 +202,17 @@ export function Trend(properties: TrendProperties) {
           ...(isDetailed && percent && { ticks: [0, 25, 50, 75, 100] }),
           ...(real && { tickFormatter: real.tick }),
         }}
-        areaChartProps={{ margin: { top: 12, right: 12, bottom: 0, left: 0 } }}
+        areaChartProps={{ margin: { top: DOT, right: 0, bottom: 0, left: 0 } }}
         {...(real
           ? {
               valueFormatter: real.format,
               connectNulls: true,
               areaProps: (item: { name: string }) =>
                 item.name === 'due'
-                  ? { type: 'stepAfter', fillOpacity: 0, strokeDasharray: '6 6', strokeWidth: 2 }
-                  : {},
+                  ? { type: 'stepAfter', fill: 'none', strokeDasharray: '6 6', dot: false }
+                  : { dot: markDot },
             }
-          : { unit: '%' })}
+          : { unit: '%', areaProps: { dot: markDot } })}
         {...(percent?.pace === undefined
           ? {}
           : {
@@ -181,6 +221,7 @@ export function Trend(properties: TrendProperties) {
                   y: percent.pace,
                   color: INK,
                   strokeDasharray: '6 6',
+                  strokeWidth: LINE,
                   ...(isDetailed && { label: 'On pace today', labelPosition: 'insideBottomLeft' }),
                 },
               ],
