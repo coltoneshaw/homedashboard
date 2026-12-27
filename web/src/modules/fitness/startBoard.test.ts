@@ -16,80 +16,38 @@ const four = [
   lift(1, 'Row', '2026-12-15'),
 ];
 
+const first = (one: string, two: string) => [
+  'fitness.next:1 2x2',
+  'fitness.log:1 2x2',
+  `${one} 2x1`,
+  `${two} 2x1`,
+];
 describe('the starting Fitness board', () => {
   it.each([
     {
-      name: 'four lifts: Next, the three lifted most lately, then the log',
+      name: 'four lifts: the two lifted most lately',
       lifts: four,
-      tiles: [
-        'fitness.next:1 2x2',
-        'fitness.lift:1:Bench press 2x1',
-        'fitness.lift:1:Row 2x1',
-        'fitness.lift:1:Squat 2x1',
-        'fitness.log:1 2x1',
-      ],
+      tiles: first('fitness.lift:1:Bench press', 'fitness.lift:1:Row'),
     },
     {
-      name: 'three lifts: no filler',
-      lifts: four.slice(0, 3),
-      tiles: [
-        'fitness.next:1 2x2',
-        'fitness.lift:1:Bench press 2x1',
-        'fitness.lift:1:Squat 2x1',
-        'fitness.lift:1:Deadlift 2x1',
-        'fitness.log:1 2x1',
-      ],
-    },
-    {
-      name: 'two lifts: Week takes the third place',
-      lifts: four.slice(0, 2),
-      tiles: [
-        'fitness.next:1 2x2',
-        'fitness.lift:1:Bench press 2x1',
-        'fitness.lift:1:Squat 2x1',
-        'fitness.week:1 2x1',
-        'fitness.log:1 2x1',
-      ],
-    },
-    {
-      name: 'one lift: Week and Done take the places of the others',
+      name: 'one lift: Week beside it',
       lifts: [lift(1, 'Squat', '2026-12-14')],
-      tiles: [
-        'fitness.next:1 2x2',
-        'fitness.lift:1:Squat 2x1',
-        'fitness.week:1 2x1',
-        'fitness.done:1 2x1',
-        'fitness.log:1 2x1',
-      ],
+      tiles: first('fitness.lift:1:Squat', 'fitness.week:1'),
     },
     {
-      name: 'no lifts: Week, Done and the Lifts bars',
+      name: 'no lifts: Week and Done',
       lifts: [],
-      tiles: [
-        'fitness.next:1 2x2',
-        'fitness.week:1 2x1',
-        'fitness.done:1 2x1',
-        'fitness.lifts:1 2x1',
-        'fitness.log:1 2x1',
-      ],
+      tiles: first('fitness.week:1', 'fitness.done:1'),
     },
     {
       name: "another parent's lifts are not this one's",
       lifts: [lift(2, 'Curl', '2026-12-16')],
-      tiles: [
-        'fitness.next:1 2x2',
-        'fitness.week:1 2x1',
-        'fitness.done:1 2x1',
-        'fitness.lifts:1 2x1',
-        'fitness.log:1 2x1',
-      ],
+      tiles: first('fitness.week:1', 'fitness.done:1'),
     },
   ])('$name', ({ lifts, tiles }) => {
     const board = startBoard(fitnessWeek({ people: [fitnessPerson()] }), lifts);
     expect(board.map((tile) => `${tile.id} ${tile.size}`)).toEqual(tiles);
-    // A parent's block is one 2x2 and four half rows: 12 cells, whole rows at
-    // six columns and at four, so the board has no hole.
-    expect(board.map((tile) => tile.size)).toEqual(['2x2', '2x1', '2x1', '2x1', '2x1']);
+    // Two 2x2 and two half rows, 12 cells: whole rows at six columns and at four.
     expect(board.reduce((cells, tile) => cells + cellsOf(tile.size), 0)).toBe(12);
   });
 
