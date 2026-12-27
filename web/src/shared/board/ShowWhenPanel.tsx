@@ -141,7 +141,10 @@ export function ShowWhenPanel({ draft, onChange }: ShowWhenPanelProperties) {
                     const window = output.windows.find((each) => each === value);
                     if (window) onChange({ ...draft, window });
                   }}
-                  data={output.windows.map((window) => ({ value: window, label: SPAN_LABELS[window] }))}
+                  data={output.windows.map((window) => ({
+                    value: window,
+                    label: SPAN_LABELS[window],
+                  }))}
                 />
               ) : null}
             </Group>

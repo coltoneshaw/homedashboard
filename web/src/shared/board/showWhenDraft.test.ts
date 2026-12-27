@@ -81,7 +81,10 @@ describe('showWhenOf', () => {
   });
 
   it.each<{ name: string; draft: ShowWhenDraft }>([
-    { name: 'with no amount', draft: { key: 'a.b', personId: 2, window: 'week', test: 'attention' } },
+    {
+      name: 'with no amount',
+      draft: { key: 'a.b', personId: 2, window: 'week', test: 'attention' },
+    },
     { name: 'with an amount', draft: { key: 'a.b', test: 'over', value: 7 } },
   ])('opens again as it was saved, $name', ({ draft }) => {
     expect(draftOf(showWhenOf(draft, off))).toEqual(draft);
