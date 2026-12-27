@@ -8,8 +8,6 @@ import { milesText, workoutDetail, workoutName } from './fitnessWords';
 import classes from './WeekStrip.module.css';
 import { useShownUnit } from './shownUnit';
 
-const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
-
 function weekdayIndex(day: FitnessDay): number {
   return weekdayOf(day.day) - 1;
 }
@@ -70,7 +68,7 @@ export function WeekStrip({
               data-today={day.isToday || undefined}
               aria-hidden
             >
-              {LETTERS[index]}
+              {WEEKDAYS.short[index]?.charAt(0)}
             </Text>
             <DayCircle day={day} />
             {words ? (

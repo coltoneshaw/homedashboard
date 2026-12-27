@@ -281,16 +281,19 @@ describe('LiftPage', () => {
     expect(await within(card).findByText('That session is gone.')).toBeVisible();
   });
 
-  it('offers no remove on the only set of a lift', async () => {
-    draw(oneLift(fitnessSessionSet({ n: 1 })));
-    await screen.findByRole('button', { name: 'Add set' });
-    expect(screen.queryByRole('button', { name: 'Remove set' })).toBeNull();
-  });
-
-  it('adds no set to the warmup', async () => {
-    draw();
-    await userEvent.click(await screen.findByRole('radio', { name: 'Warmup' }));
-    expect(screen.queryByRole('button', { name: 'Add set' })).toBeNull();
+  it.each([
+    {
+      name: 'offers no remove on the only set of a lift',
+      sessions: oneLift(fitnessSessionSet({ n: 1 })),
+      round: undefined,
+      missing: 'Remove set',
+    },
+    { name: 'adds no set to the warmup', sessions: undefined, round: 'Warmup', missing: 'Add set' },
+  ])('$name', async ({ sessions, round, missing }) => {
+    draw(sessions);
+    await screen.findByRole('region', { name: 'Squat' });
+    if (round !== undefined) await userEvent.click(screen.getByRole('radio', { name: round }));
+    expect(screen.queryByRole('button', { name: missing })).toBeNull();
   });
 
   it('opens the weight of a set with the plates on the bar', async () => {

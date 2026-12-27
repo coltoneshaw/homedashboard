@@ -162,6 +162,14 @@ export function DoneTile({ settings, size }: WidgetProperties<PersonSettings>) {
 
 // ------------------------------------------------------------ the week
 
+// Opens one session in the workout sheet, from the week or the log.
+function useOpenWorkout(): (id: number) => void {
+  const { open } = useOpenSheet();
+  return (id) => {
+    open(WORKOUT_SHEET, String(id));
+  };
+}
+
 function WeekBody({
   person,
   size,
@@ -186,7 +194,7 @@ function WeekBody({
 One parent's week, Monday to Sunday: what was done and what is still planned.
 */
 export function WeekTile({ settings, size }: WidgetProperties<PersonSettings>) {
-  const { open } = useOpenSheet();
+  const openWorkout = useOpenWorkout();
   return (
     <PersonTile
       personId={settings.personId}
@@ -194,15 +202,7 @@ export function WeekTile({ settings, size }: WidgetProperties<PersonSettings>) {
       emptyTitle="No plan yet"
       isEmpty={hasNothing}
     >
-      {(person) => (
-        <WeekBody
-          person={person}
-          size={size}
-          onOpen={(id) => {
-            open(WORKOUT_SHEET, String(id));
-          }}
-        />
-      )}
+      {(person) => <WeekBody person={person} size={size} onOpen={openWorkout} />}
     </PersonTile>
   );
 }
@@ -317,7 +317,7 @@ function LogBody({
 One parent's sessions this week, newest first, as many as fit.
 */
 export function LogTile({ settings, size }: WidgetProperties<PersonSettings>) {
-  const { open } = useOpenSheet();
+  const openWorkout = useOpenWorkout();
   return (
     <PersonTile
       personId={settings.personId}
@@ -325,16 +325,7 @@ export function LogTile({ settings, size }: WidgetProperties<PersonSettings>) {
       emptyTitle="Nothing yet this week"
       isEmpty={() => false}
     >
-      {(person) => (
-        <LogBody
-          person={person}
-          size={size}
-          canAdd
-          onOpen={(id) => {
-            open(WORKOUT_SHEET, String(id));
-          }}
-        />
-      )}
+      {(person) => <LogBody person={person} size={size} canAdd onOpen={openWorkout} />}
     </PersonTile>
   );
 }
