@@ -638,6 +638,37 @@ func definitionOf(g goalRow, steps []stepRow, t types.Type, v *view) (score.Defi
 // parent paused it. It takes no entries, is not read and counts as paused.
 func (g *scoredGoal) halted() bool { return g.paused || g.held }
 
+// standing is what keeps an open goal from being scored as it runs, apart
+// from closing or putting it away. The constants are in the one order every
+// reader takes, and the first that holds wins.
+type standing int
+
+// The standings a goal can have, in order.
+const (
+	standingLive   standing = iota // scored by the kernel
+	standingEnded                  // no owner left (ownerless)
+	standingPaused                 // its source is paused or a parent paused it (halted)
+	standingGone                   // what its source was picked from is gone
+	standingUnread                 // its source's reads fail
+)
+
+// standing is the goal's standing: ended, then paused, then gone, then
+// unread, then live.
+func (g *scoredGoal) standing() standing {
+	switch {
+	case g.ownerless:
+		return standingEnded
+	case g.halted():
+		return standingPaused
+	case g.gone:
+		return standingGone
+	case g.unread:
+		return standingUnread
+	default:
+		return standingLive
+	}
+}
+
 // pausedOn is the day a paused goal is scored as of: the household's day
 // of its source's last read, or the day the goal starts when its source was
 // never read; for a stale source, the day its numbers were last current. Zero for a goal that is not paused.

@@ -110,21 +110,17 @@ func rollupOf(goals []*scoredGoal) wire.GoalRollup {
 // (none: it cannot be judged meanwhile), then done, then the gravest status
 // among its tracks, none when it has no status.
 func countByGoal(by *wire.GoalByGoal, g *scoredGoal, reads []reading, done bool) {
-	if g.ownerless {
+	switch g.standing() {
+	case standingEnded, standingUnread:
 		by.None++
 		return
-	}
-	if g.halted() {
+	case standingPaused:
 		by.Paused++
 		return
-	}
-	if g.gone {
+	case standingGone:
 		by.Gone++
 		return
-	}
-	if g.unread {
-		by.None++
-		return
+	case standingLive:
 	}
 	if done {
 		by.Done++
