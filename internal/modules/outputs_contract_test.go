@@ -309,7 +309,7 @@ func checkStatus(t *testing.T, o *home.Output, p outputPick) {
 	if got.Status == nil {
 		t.Fatalf("now %v: %s gives a status, but the answer has none", p.picked, o.Key)
 	}
-	if !slices.Contains([]string{home.NowToneQuiet, home.NowToneAttention, home.NowToneAlert}, got.Status.Tone) || got.Status.Words == "" {
+	if !slices.Contains([]string{home.NowToneQuiet, home.NowToneAttention, home.NowToneAlert, home.NowToneGood}, got.Status.Tone) || got.Status.Words == "" {
 		t.Errorf("now %v: status %+v wants a known tone and words", p.picked, *got.Status)
 	}
 }

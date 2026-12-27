@@ -24,6 +24,10 @@ type GoalChoice struct {
 	Group string `json:"group"`
 	// Thing is the id of the thing the choice is, when it is one.
 	Thing string `json:"thing,omitempty"`
+	// Tag is the module's own word for what sort of choice it is, for a
+	// picker to filter by: pot or limit for a budget category. Left out for
+	// none.
+	Tag string `json:"tag,omitempty"`
 }
 
 // GoalChoiceList is the answer of GET /goal-types/{key}/fields/{field}/choices.

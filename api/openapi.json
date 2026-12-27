@@ -4638,6 +4638,9 @@
           "label": {
             "type": "string"
           },
+          "tag": {
+            "type": "string"
+          },
           "thing": {
             "type": "string"
           },
@@ -10651,6 +10654,15 @@
           "key": {
             "type": "string"
           },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/OutputMonth"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -10818,6 +10830,24 @@
         },
         "required": [
           "outputs"
+        ],
+        "type": "object"
+      },
+      "OutputMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "format": "date",
+            "type": "string"
+          },
+          "valueMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "valueMilli"
         ],
         "type": "object"
       },

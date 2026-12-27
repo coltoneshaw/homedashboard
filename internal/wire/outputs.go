@@ -57,9 +57,12 @@ type OutputField struct {
 
 // OutputAsk is one tile's ask in GET /outputs/read, sent as JSON in one
 // `ask` query value: which output, what was picked, for whom and over which
-// window.
+// window. A tile link saved before outputs, a plain string such as
+// "money.category.<id>" or "money.flow", is sent as the key with nothing
+// picked: the output's module reads it, for good.
 type OutputAsk struct {
-	// Key is the output's key, as GET /outputs sends it.
+	// Key is the output's key, as GET /outputs sends it, or an old tile
+	// link.
 	Key string `json:"key" minLength:"3" maxLength:"64"`
 	// Picked is what was picked for its fields.
 	Picked GoalPicked `json:"picked,omitempty"`
@@ -116,6 +119,17 @@ type OutputAnswer struct {
 	// Sent only when ByDay was asked and the standing is ok, stale or
 	// partial; the days of a sum add up to ValueMilli.
 	Days []OutputDay `json:"days,omitempty"`
+	// Months is a value for each month the output keeps, oldest first, this
+	// month last, for a chart. Sent only by an output that has months, when
+	// the standing is ok, stale or partial.
+	Months []OutputMonth `json:"months,omitempty"`
+}
+
+// OutputMonth is one month of OutputAnswer.Months.
+type OutputMonth struct {
+	// Month is the month's first day, as YYYY-MM-DD.
+	Month      string `json:"month" format:"date"`
+	ValueMilli int64  `json:"valueMilli"`
 }
 
 // OutputDay is one day of a window asked by day. A total that adds amounts
