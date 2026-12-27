@@ -2,14 +2,14 @@ import { Box, Group } from '@mantine/core';
 import type { ReactNode } from 'react';
 import type { FitnessStrength } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
-import { useFamily, WidgetTile } from '@/shared/board';
+import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { Barbell, DotLine, Figure, pick, Text, Tile, Title } from '@/shared/ds';
 import { Kept } from './FitnessTiles';
 import classes from './LiftTile.module.css';
 import { platesOf, tenthsText, weightOf } from './fitnessWords';
+import { useSentParent } from './useSentParent';
 import { previewLiftNamed } from './previewWeek';
-import { useFitnessWeek } from './useFitnessWeek';
 import { useStrength } from './useStrength';
 
 /**
@@ -112,9 +112,8 @@ One lift of a parent: the load the server worked out for today, the bar with
 its plates for a barbell lift, and its last sessions as a line of dots.
 */
 export function LiftTile({ settings }: WidgetProperties<LiftSettings>) {
-  const week = useFitnessWeek();
+  const { week, isSent, who } = useSentParent(settings.personId);
   const strength = useStrength();
-  const family = useFamily();
   if (!week.data) {
     return (
       <WidgetTile label={settings.lift} query={week}>
@@ -122,15 +121,10 @@ export function LiftTile({ settings }: WidgetProperties<LiftSettings>) {
       </WidgetTile>
     );
   }
-  const who = family.people.find((person) => person.id === settings.personId);
-  const isSent = week.data.people.some((person) => person.personId === settings.personId);
   const isKept = week.data.isKept;
   const find = (lifts: readonly FitnessStrength[]) =>
     lifts.find((lift) => lift.personId === settings.personId && lift.lift === settings.lift);
-  const frame =
-    isSent && who !== undefined
-      ? { owner: { color: who.color }, title: `${who.name}: ${settings.lift}` }
-      : {};
+  const frame = who ? { owner: { color: who.color }, title: `${who.name}: ${settings.lift}` } : {};
   const found = strength.data && find(strength.data.lifts);
   return (
     <WidgetTile

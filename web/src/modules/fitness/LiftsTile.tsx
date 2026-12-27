@@ -1,14 +1,14 @@
 import { Group, Stack } from '@mantine/core';
 import type { FitnessStrength } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
-import { useFamily, WidgetTile } from '@/shared/board';
+import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { FitList, Text, Tile } from '@/shared/ds';
 import { Kept } from './FitnessTiles';
 import type { PersonSettings } from './FitnessTiles';
 import { tenthsText } from './fitnessWords';
 import { previewLifts } from './previewWeek';
-import { useFitnessWeek } from './useFitnessWeek';
+import { useSentParent } from './useSentParent';
 import { useStrength } from './useStrength';
 
 function LiftRow({ lift }: { lift: FitnessStrength }) {
@@ -44,9 +44,8 @@ function LiftsBody({ lifts }: { lifts: readonly FitnessStrength[] }) {
 A parent's lifts, latest first: each one's last weight, its best and the day.
 */
 export function LiftsTile({ settings }: WidgetProperties<PersonSettings>) {
-  const week = useFitnessWeek();
+  const { week, isSent, who } = useSentParent(settings.personId);
   const strength = useStrength();
-  const family = useFamily();
   // Whose tile it is comes from the week the server sent; until it is read the tile waits.
   if (!week.data) {
     return (
@@ -55,13 +54,10 @@ export function LiftsTile({ settings }: WidgetProperties<PersonSettings>) {
       </WidgetTile>
     );
   }
-  const who = family.people.find((person) => person.id === settings.personId);
-  const isSent = week.data.people.some((person) => person.personId === settings.personId);
   const isKept = week.data.isKept;
-  const frame =
-    isSent && who !== undefined
-      ? { hint: who.name, owner: { color: who.color }, title: `${who.name}: Lifts` }
-      : {};
+  const frame = who
+    ? { hint: who.name, owner: { color: who.color }, title: `${who.name}: Lifts` }
+    : {};
   const theirs = (lifts: readonly FitnessStrength[]) =>
     lifts
       .filter((lift) => lift.personId === settings.personId)
