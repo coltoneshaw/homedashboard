@@ -4,7 +4,7 @@ import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { choresStubs } from '@/test/choresHousehold';
 import { refuse, renderModule } from '@/test/renderUi';
 import type { ChorePerson } from '@/lib/wire';
-import { chorePerson, choresBoard } from '@/test/wireFixtures';
+import { choreAhead, chorePerson, choresBoard, without } from '@/test/wireFixtures';
 import { BoardPage, defineModule } from '@/shared/board';
 import type { TileSize } from '@/shared/ds';
 import { choresModule } from '../module';
@@ -36,18 +36,8 @@ function show(size: TileSize, api: ReturnType<typeof choresStubs>, who?: 'kid') 
 /**
 A person with no stars yet, as the server sends them: no place.
 */
-const start = (personId: number): ChorePerson => ({
-  personId,
-  starsThisWeek: 0,
-  starsLastWeek: 0,
-  doneSoFar: 0,
-  dueSoFar: 0,
-  leftThisWeek: 0,
-  leftStars: 0,
-  leftToday: 0,
-  canTick: true,
-  jobs: [],
-});
+const start = (personId: number): ChorePerson =>
+  without(chorePerson({ personId }), 'place', 'placeLastWeek', 'weeks');
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -141,7 +131,7 @@ describe('RaceTile', () => {
               starsThisWeek: 8,
               starsLastWeek: 9,
               place: 2,
-              behindNext: { personId: 2, stars: 1 },
+              behindNext: choreAhead({ personId: 2, stars: 1 }),
             }),
           ],
         }),
@@ -206,7 +196,7 @@ describe('RaceTile', () => {
               personId: 3,
               starsThisWeek: 8,
               place: 2,
-              behindNext: { personId: 2, stars: 1 },
+              behindNext: choreAhead({ personId: 2, stars: 1 }),
             }),
           ],
         }),
@@ -290,7 +280,7 @@ describe('RaceTile', () => {
               personId: 3,
               starsThisWeek: 8,
               place: 2,
-              behindNext: { personId: 2, stars: 4 },
+              behindNext: choreAhead({ personId: 2, stars: 4 }),
             }),
           ],
         }),

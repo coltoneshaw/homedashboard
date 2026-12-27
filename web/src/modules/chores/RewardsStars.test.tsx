@@ -6,12 +6,13 @@ import { refuse, renderAdmin } from '@/test/renderUi';
 import {
   redemption,
   redemptionList,
-  shopReward,
   rewardShop,
+  shopReward,
   starBank,
   starEntry,
   starLedger,
   starRules,
+  without,
 } from '@/test/wireFixtures';
 import { choresModule } from './module';
 
@@ -53,14 +54,17 @@ function serverWith(refusals: Refusals = {}) {
     'GET /stars/ledger': () =>
       starLedger({
         entries: [
-          {
-            id: 3,
-            kind: 'adjust',
-            amount: -3,
-            source: 'admin',
-            note: 'Lost bet',
-            at: '2026-12-14T09:00:00Z',
-          },
+          without(
+            starEntry({
+              id: 3,
+              kind: 'adjust',
+              amount: -3,
+              source: 'admin',
+              note: 'Lost bet',
+              at: '2026-12-14T09:00:00Z',
+            }),
+            'personId',
+          ),
           starEntry({ id: 2, kind: 'earn', amount: 2, personId: 1, source: 'chore', note: '' }),
         ],
       }),

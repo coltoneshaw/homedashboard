@@ -4,7 +4,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ChorePerson } from '@/lib/wire';
 import { choresHousehold, choresStubs } from '@/test/choresHousehold';
 import { renderModule, refuse } from '@/test/renderUi';
-import { choreFamily, chorePerson, choreTickResult, choresBoard } from '@/test/wireFixtures';
+import {
+  choreFamily,
+  chorePerson,
+  choreTickResult,
+  choresBoard,
+  without,
+} from '@/test/wireFixtures';
 import { BoardPage, defineModule } from '@/shared/board';
 import type { TileSize } from '@/shared/ds';
 import { choresModule } from '../module';
@@ -176,18 +182,8 @@ A person as a kid's reader gets them: stars and jobs, no place, change or weeks.
 */
 const withoutLastWeek = ({ starsLastWeek: _last, ...rest }: ChorePerson): ChorePerson => rest;
 
-const unplaced = (personId: number): ChorePerson => ({
-  personId,
-  starsThisWeek: 0,
-  starsLastWeek: 0,
-  doneSoFar: 0,
-  dueSoFar: 0,
-  leftThisWeek: 0,
-  leftStars: 0,
-  leftToday: 0,
-  canTick: true,
-  jobs: [],
-});
+const unplaced = (personId: number): ChorePerson =>
+  without(chorePerson({ personId }), 'place', 'placeLastWeek', 'weeks');
 
 describe('My stars', () => {
   const rows: [string, TileSize, number, string[]][] = [

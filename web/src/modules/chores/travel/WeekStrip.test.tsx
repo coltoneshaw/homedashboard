@@ -5,7 +5,7 @@ import { choresStubs } from '@/test/choresHousehold';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
-import { choreTripDay, choreTripWeek, choreWeekJob } from '@/test/wireFixtures';
+import { choreExtra, choreTripDay, choreTripWeek, choreWeekJob } from '@/test/wireFixtures';
 import { choresModule } from '../module';
 
 // The seed family is Alex 1, Jo 2, Fi 3, Wren 4; today is Monday 2026-12-14.
@@ -44,7 +44,7 @@ const monday = () =>
       }),
       ...choreTripWeek().days.slice(1),
     ],
-    extra: [{ personId: 2, jobs: 1, stars: 2 }],
+    extra: [choreExtra({ personId: 2, jobs: 1, stars: 2 })],
   });
 
 describe('the Travel week strip', () => {
