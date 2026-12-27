@@ -562,20 +562,30 @@ it('a growing tile on a fitted board keeps its floor in a short room', () => {
 // where the page holds its three rows only with the rest of the board pushed
 // past the fold, it keeps one row and the line, so nothing is left below.
 it.each([
-  { name: 'nothing else on the board', top: 0, other: 0, floor: 3 * row },
-  { name: 'another row under it', top: 0, other: 100, floor: row },
+  { name: 'nothing else on the board', top: 0, other: 0, mark: null, floor: 3 * row },
+  { name: 'another row under it', top: 0, other: 100, mark: null, floor: row },
   // Even one row and its line leave no room for what is under it: the tile
   // keeps its one row alone on the page, the rest paging after it.
-  { name: 'a row under it that fills the page', top: 0, other: 3 * row + line + 40, floor: row },
+  {
+    name: 'a row under it that fills the page',
+    top: 0,
+    other: 3 * row + line + 40,
+    mark: null,
+    floor: row,
+  },
   // Rows of a later page are not on this page and take nothing from it.
-  { name: 'a row on a later page only', top: 2000, other: 2100, floor: 3 * row },
-])('a growing tile with $name keeps $floor px', ({ top, other, floor }) => {
+  { name: 'a row on a later page only', top: 2000, other: 2100, mark: 1500, floor: 3 * row },
+  // A tile at the top of a later page: the rows of the page before it do not count.
+  { name: 'rows on the page before it', top: -500, other: -100, mark: 0, floor: 3 * row },
+])('a growing tile with $name keeps $floor px', ({ top, other, mark, floor }) => {
   layout(0, { canGrow: true });
   const base = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
   const draw = base.getMockImplementation();
   base.mockImplementation(function (this: HTMLElement) {
     if (this.dataset['other'] !== undefined)
       return { top, bottom: other, height: other - top } as DOMRect;
+    if (this.dataset['rest'] !== undefined)
+      return { top: mark ?? 0, bottom: mark ?? 0, height: 0 } as DOMRect;
     return draw ? draw.call(this) : ({ top: 0, bottom: 0, height: 0 } as DOMRect);
   });
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
@@ -594,6 +604,7 @@ it.each([
           </div>
         </div>
         <div data-other />
+        {mark === null ? null : <div data-rest />}
       </div>
     </div>,
   );

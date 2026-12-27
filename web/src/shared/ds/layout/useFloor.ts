@@ -41,18 +41,23 @@ function isGrowing(list: HTMLElement, room: number): boolean {
 /**
 The height of the rows on the tile's own page besides the ones the tile is on
 (and the gap to them): what a tile that takes more rows must leave on that
-page. Other pages, rows cut from the room and the paging marks are not counted.
+page. A page runs from the last paging mark (`data-rest`) at or above the
+tile's top to the next one; a board that does not page is one page. Tiles
+marked off and the marks themselves are not counted.
 */
-function restOfBoard(tile: Element | null, inside: number | null): number {
+function restOfBoard(tile: Element | null): number {
   const grid = tile?.parentElement;
   if (!tile || !grid) return 0;
   const tileBox = tile.getBoundingClientRect();
+  const marks = [...grid.querySelectorAll(':scope > [data-rest]')].map(
+    (mark) => mark.getBoundingClientRect().top,
+  );
+  const start = Math.max(-Infinity, ...marks.filter((top) => top <= tileBox.top + 1));
+  const end = Math.min(Infinity, ...marks.filter((top) => top > tileBox.top + 1));
   const near = [...grid.children].filter((child) => {
-    if (child === tile || child.matches('[data-off]')) return false;
+    if (child === tile || child.matches('[data-off], [data-rest]')) return false;
     const box = child.getBoundingClientRect();
-    const isOnPage =
-      inside === null || (box.top < tileBox.top + inside && box.bottom > tileBox.top - inside);
-    return box.height > 0 && isOnPage;
+    return box.height > 0 && box.top >= start - 1 && box.top < end - 1;
   });
   const tops = [tileBox.top, ...near.map((child) => child.getBoundingClientRect().top)];
   const bottoms = [tileBox.bottom, ...near.map((child) => child.getBoundingClientRect().bottom)];
@@ -148,7 +153,7 @@ export function useFloor(
           rowGap: pixels(getComputedStyle(list).rowGap),
           tile: tile ? tile.getBoundingClientRect().height : 0,
           inside,
-          rest: restOfBoard(tile, inside),
+          rest: restOfBoard(tile),
           probe: document.createElement('div'),
           finger: 0,
           isGrowthSeen: false,
