@@ -5,6 +5,7 @@ import {
   followedMetric,
   OffBoard,
   useFamily,
+  useIsPhone,
   useFollowed,
   useNow,
   WidgetTile,
@@ -248,9 +249,16 @@ export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>)
   const whose = who
     ? { hint: who.name, owner: { color: who.color } }
     : metric?.group && { hint: metric.group };
+  // A phone stacks tiles in one column and draws each one tall, so the number fills it there too.
+  const isPhone = useIsPhone();
   const show = (big: string, small: string) =>
-    isTall(size) ? (
-      <GlanceNumber top={name} value={big} words={small} isWide={isWide(size)} />
+    isPhone || isTall(size) ? (
+      <GlanceNumber
+        {...(isTall(size) && { top: name })}
+        value={big}
+        words={small}
+        isWide={isWide(size)}
+      />
     ) : (
       <Grow size={size}>
         <BigNumber big={big} small={small} />

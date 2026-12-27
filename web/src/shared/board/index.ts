@@ -40,6 +40,7 @@ export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
 export { useCanOpen, useIsModulesKnown } from './useCanOpen';
 export { useFamily, usePeopleIds } from './useFamily';
+export { useIsPhone } from './useIsPhone';
 export { moduleSettingsQuery, useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
 export { useAskParent } from './useAskParent';
 export { useAskWho } from './useAskWho';
