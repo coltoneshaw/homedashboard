@@ -4953,6 +4953,12 @@ export interface Output {
    */
   for: ('household' | 'people')[];
   /**
+   * PersonIDs is the active people, in the family's order, this reader may
+   * read the output for, with nothing picked. Left out for an output that
+   * has only the household's number.
+   */
+  personIds?: number /* int64 */[];
+  /**
    * IsParentsOnly is true when only a parent may read it. Only a parent is
    * sent one.
    */

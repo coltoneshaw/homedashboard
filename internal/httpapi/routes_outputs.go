@@ -63,6 +63,7 @@ func (s *Server) outputList(ctx context.Context) (wire.OutputList, error) {
 		return out, err
 	}
 	var states map[string]string
+	var people []int64
 	if slices.ContainsFunc(live, func(o home.Output) bool { return len(o.Integrations) > 0 }) {
 		if states, err = kit.IntegrationStates(ctx, d); err != nil {
 			return out, err
@@ -81,9 +82,34 @@ func (s *Server) outputList(ctx context.Context) (wire.OutputList, error) {
 		if err != nil {
 			return out, err
 		}
-		out.Outputs = append(out.Outputs, toWireOutput(o, fields))
+		w := toWireOutput(o, fields)
+		if w.PersonIDs, err = s.outputPeople(ctx, d, sight, o, &people); err != nil {
+			return out, err
+		}
+		out.Outputs = append(out.Outputs, w)
 	}
 	return out, nil
+}
+
+// outputPeople is who of the active family this reader may read output o
+// for, with nothing picked: nil for an output with only the household's
+// number. The family is read once for the list, the first time it is
+// needed, and each output's people are asked in one batch.
+func (s *Server) outputPeople(ctx context.Context, d home.Deps, sight kit.Sight, o *home.Output, people *[]int64) ([]int64, error) {
+	if !slices.Contains(o.For, home.GoalForPeople) {
+		return nil, nil
+	}
+	if *people == nil {
+		list, err := s.db.PeopleList(ctx, true)
+		if err != nil {
+			return nil, err
+		}
+		*people = make([]int64, len(list))
+		for i := range list {
+			(*people)[i] = list[i].ID
+		}
+	}
+	return kit.MayReadEach(ctx, d, sight, o, home.GoalPicked{}, *people)
 }
 
 // anyIntegrationConnected says whether an output can be read now: its

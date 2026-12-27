@@ -23,6 +23,10 @@ type Output struct {
 	// For says whose numbers it has: the household's (one number, nobody's),
 	// each person's, or both.
 	For []string `json:"for" enum:"household,people" tstype:"('household' | 'people')[]"`
+	// PersonIDs is the active people, in the family's order, this reader may
+	// read the output for, with nothing picked. Left out for an output that
+	// has only the household's number.
+	PersonIDs []int64 `json:"personIds,omitempty"`
 	// IsParentsOnly is true when only a parent may read it. Only a parent is
 	// sent one.
 	IsParentsOnly bool `json:"isParentsOnly"`
