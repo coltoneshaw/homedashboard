@@ -70,7 +70,8 @@ describe('GoalTile', () => {
     stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
     expect(await screen.findByText(label)).toBeVisible();
-    expect(screen.queryByText('Pick it back up')).toBeNull();
+    expect(screen.getAllByText(label)).toHaveLength(1);
+    expect(screen.queryByText('Behind')).toBeNull();
   });
 
   // A 1x1 gives way a part at a time: the streak first, then the drawing,
