@@ -17,7 +17,7 @@ How often a board with a showWhen tile asks the server again, in ms: every
 is unknown it asks 5 seconds later, once: the server has warmed its answer
 by then. A change in the module a tile reads asks at once (`useLiveUpdates`).
 */
-function askAgain(key: string, { data, dataUpdatedAt }: QueryState<Board>): number | false {
+export function askAgain(key: string, { data, dataUpdatedAt }: QueryState<Board>): number | false {
   const asking = data?.items.filter(({ showWhen }) => showWhen !== undefined) ?? [];
   if (asking.length === 0) return false;
   if (asking.every(({ shown }) => shown?.state !== 'unknown')) {

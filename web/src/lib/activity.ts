@@ -35,6 +35,8 @@ export const neverActive: ReadonlySet<string> = new Set([
   'GET /today/leave-times',
   'GET /people',
   'GET /today/tomorrow',
+  // A board with a tile that shows only when asks again every 5 minutes for the server's answer.
+  'GET /boards/{key}',
 ]);
 
 const seen: { at: number | undefined; isWatching: boolean } = {
