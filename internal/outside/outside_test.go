@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 )
@@ -64,6 +66,35 @@ func TestSecretsComeFromTheEnvironmentByName(t *testing.T) {
 	}
 }
 
+// chainOf lists every error in a chain, so a red run names the one that
+// was not wanted.
+func chainOf(err error) string {
+	switch wrapped := err.(type) { //nolint:errorlint // walking the whole tree on purpose
+	case nil:
+		return ""
+	case interface{ Unwrap() []error }:
+		var parts []string
+		for _, inner := range wrapped.Unwrap() {
+			parts = append(parts, chainOf(inner))
+		}
+		return fmt.Sprintf("%T(%s)", err, strings.Join(parts, ", "))
+	case interface{ Unwrap() error }:
+		return fmt.Sprintf("%T > %s", err, chainOf(wrapped.Unwrap()))
+	}
+	return fmt.Sprintf("%T", err)
+}
+
+// dialState says whether the test's own server takes a connection right now,
+// to tell a server that went away from a dial that failed on its own.
+func dialState(address string) string {
+	conn, err := (&net.Dialer{Timeout: time.Second}).DialContext(context.Background(), "tcp", address)
+	if err != nil {
+		return "a direct dial to " + address + " failed: " + err.Error()
+	}
+	_ = conn.Close()
+	return "a direct dial to " + address + " works"
+}
+
 func TestTheClientTellsThreeFailuresApartAndNamesNoSecret(t *testing.T) {
 	t.Parallel()
 	system := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -104,7 +135,7 @@ func TestTheClientTellsThreeFailuresApartAndNamesNoSecret(t *testing.T) {
 	} {
 		err := client.JSON(ctx, outside.Call{URL: system.URL + path, Bearer: conn.Secret("TOKEN")}, &reading)
 		if !errors.Is(err, want) {
-			t.Errorf("%s: %v, want %v", path, err, want)
+			t.Errorf("%s: %v, want %v\nchain: %s\n%s", path, err, want, chainOf(err), dialState(system.Listener.Addr().String()))
 		}
 		if strings.Contains(err.Error(), "sesame") {
 			t.Errorf("%s: the error names the secret: %v", path, err)
