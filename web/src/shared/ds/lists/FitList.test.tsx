@@ -137,7 +137,7 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     { name: 'every row shown', room: 400, unlisted: 0, told: 0 },
   ])('with $name onHidden is told $told and no line is drawn', ({ room, unlisted, told }) => {
     layout(room);
-    const onHidden = vi.fn();
+    const onHidden = vi.fn<(count: number) => void>();
     renderUi(
       <FitList
         label="The list"
