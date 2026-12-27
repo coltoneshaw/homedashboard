@@ -415,7 +415,7 @@ describe('tile checklist', () => {
           await waitFor(() => {
             expect(screen.queryAllByText('Loading')).toHaveLength(0);
           });
-          expect(document.documentElement.dataset.mantineColorScheme).toBe(scheme);
+          expect(document.documentElement.dataset['mantineColorScheme']).toBe(scheme);
           expect(container.textContent.length).toBeGreaterThan(0);
           for (const drawn of container.querySelectorAll('[style]'))
             expect(drawn.getAttribute('style') ?? '').not.toMatch(

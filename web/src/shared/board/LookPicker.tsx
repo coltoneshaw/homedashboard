@@ -107,5 +107,5 @@ export function LookPicker({
 
 // The settings with the look put beside the rest.
 function withLook(settings: unknown, look: string): Record<string, unknown> {
-  return { ...(typeof settings === 'object' && settings !== null ? settings : {}), look };
+  return { ...(typeof settings === 'object' && settings), look };
 }

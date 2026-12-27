@@ -380,6 +380,9 @@ Declares something a module can put in a tile.
 */
 export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
   const { Preview, Settings, parse } = spec;
+  if (spec.isPersonal === true && spec.subject !== undefined && spec.subject !== 'person')
+    throw new Error(`${spec.id}: a personal widget is for a person, not for a ${spec.subject}`);
+  const subject = spec.subject ?? (spec.isPersonal === true ? 'person' : undefined);
   const looks = spec.looks ?? [];
   // The look a tile kept, or the first when it kept none or one no longer listed.
   const drawnBy = (raw: unknown): ComponentType<WidgetProperties<Settings>> => {
@@ -387,9 +390,6 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     const kept = lookKept(raw);
     return (spec.looks.find((look) => look.id === kept) ?? spec.looks[0]).Component;
   };
-  if (spec.isPersonal === true && spec.subject !== undefined && spec.subject !== 'person')
-    throw new Error(`${spec.id}: a personal widget is for a person, not for a ${spec.subject}`);
-  const subject = spec.subject ?? (spec.isPersonal === true ? 'person' : undefined);
   const once: readonly WidgetChoice[] = [{ id: spec.id, label: spec.name }];
   const widget: Widget = {
     id: spec.id,
@@ -422,7 +422,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
       renderPreview: (placement: Placement) =>
         createElement(Preview, { settings: parse(placement.settings), size: placement.size }),
     }),
-    ...((Settings || looks.length > 1) && {
+    ...((Settings !== undefined || looks.length > 1) && {
       renderSettings: (placement, onChange, onDraft, onCancel) =>
         looks.length > 1
           ? createElement(LookPicker, {
