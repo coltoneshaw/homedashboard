@@ -825,6 +825,9 @@ func changeLife(row *goalRow, in wire.GoalChange, today dates.Date, by *int64) e
 		if closed {
 			return kit.Refuse("This goal is closed.")
 		}
+		if row.ArchivedAt != nil {
+			return kit.Refuse("This goal is archived.")
+		}
 		if paused {
 			return kit.Refuse("This goal is paused already.")
 		}

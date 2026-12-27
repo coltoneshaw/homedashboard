@@ -153,3 +153,13 @@ func Retire(t *testing.T, db *store.DB, goalID int64, module, offerKey string) {
 		t.Fatal(err)
 	}
 }
+
+// Archive marks a goal made by mistake, for the tests: no route does.
+func Archive(t *testing.T, db *store.DB, goalID int64) {
+	t.Helper()
+	err := store.ExecOne(t.Context(), db, "archive a goal", `
+		UPDATE goals SET archived_at = now() WHERE id = $1`, goalID)
+	if err != nil {
+		t.Fatal(err)
+	}
+}

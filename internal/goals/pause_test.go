@@ -81,14 +81,19 @@ func TestPausingRefusals(t *testing.T) {
 	cases := []struct {
 		name    string
 		closeIt bool // the goal is closed first
+		archive bool // the goal is archived first
 		body    wire.GoalChange
-		asWall  bool
+		who     string // "" a parent, or wall, kid
 		status  int
 		message string
 	}{
 		{
 			name: "a closed goal", closeIt: true, body: wire.GoalChange{State: &paused},
 			status: http.StatusConflict, message: "This goal is closed.",
+		},
+		{
+			name: "an archived goal", archive: true, body: wire.GoalChange{State: &paused},
+			status: http.StatusConflict, message: "This goal is archived.",
 		},
 		{
 			name: "with an outcome", body: wire.GoalChange{State: &paused, Outcome: &dropped},
@@ -98,7 +103,8 @@ func TestPausingRefusals(t *testing.T) {
 			name: "resume a goal not paused", body: wire.GoalChange{State: &active},
 			status: http.StatusConflict, message: "This goal is neither paused nor closed.",
 		},
-		{name: "not a parent", asWall: true, body: wire.GoalChange{State: &paused, Title: &title}, status: http.StatusForbidden},
+		{name: "the wall", who: "wall", body: wire.GoalChange{State: &paused, Title: &title}, status: http.StatusForbidden},
+		{name: "a kid", who: "kid", body: wire.GoalChange{State: &paused, Title: &title}, status: http.StatusForbidden},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -112,9 +118,15 @@ func TestPausingRefusals(t *testing.T) {
 				apitest.WantStatus(t, send(t, g.parent(t), http.MethodPatch, path,
 					wire.GoalChange{State: &closed, Outcome: &dropped}), http.StatusOK)
 			}
+			if tc.archive {
+				goals.Archive(t, g.db, made.ID)
+			}
 			c := g.parent(t)
-			if tc.asWall {
+			switch tc.who {
+			case "wall":
 				c = g.wall(t)
+			case "kid":
+				c = g.env.AsPerson(t, g.fi.ID)
 			}
 			got := apitest.WantProblemOf(t, send(t, c, http.MethodPatch, path, tc.body), tc.status)
 			if tc.message != "" && got.Detail != tc.message {
