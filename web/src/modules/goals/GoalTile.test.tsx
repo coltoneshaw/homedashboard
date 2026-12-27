@@ -60,12 +60,22 @@ describe('GoalTile', () => {
   });
 
   // A source the wall could not read: the server sends its words in place of the pace chip.
+  // A goal whose people have all left: the server says the day it ended on each
+  // track; a goal tracked for each person sends none, and the screen says it.
   it.each([
-    { name: 'read three days ago', label: 'Not read since Dec 24' },
-    { name: 'never read', label: 'Not read yet' },
-  ])('says a source not $name, in place of the pace', async ({ label }) => {
+    { name: 'a source not read three days ago', label: 'Not read since Dec 24' },
+    { name: 'a source never read', label: 'Not read yet' },
+    { name: 'a goal everyone has left', label: 'Ended Mar 10', endedOn: '2026-03-10' },
+    {
+      name: 'a goal everyone has left, with no tracks',
+      label: 'Ended Mar 10',
+      endedOn: '2026-03-10',
+      hasNoTracks: true,
+    },
+  ])('says $name, in place of the pace', async ({ label, endedOn, hasNoTracks = false }) => {
     const detail = goalDetail({
-      tracks: [goalTrack({ health: 'none', healthLabel: label, tone: 'quiet' })],
+      ...(endedOn !== undefined && { endedOn }),
+      tracks: hasNoTracks ? [] : [goalTrack({ health: 'none', healthLabel: label, tone: 'quiet' })],
     });
     stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);

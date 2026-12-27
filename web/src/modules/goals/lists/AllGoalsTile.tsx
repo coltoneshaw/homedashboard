@@ -8,7 +8,7 @@ import type { TileSize } from '@/shared/ds';
 import { useGoalList } from '../api/useGoalList';
 import { GoalStatus } from '../parts/GoalStatus';
 import { toneOfChip } from '../parts/chipTone';
-import { trackOf } from '../parts/trackOf';
+import { listedTrack, trackOf } from '../parts/trackOf';
 import { cost, fitting, room } from './fit';
 import { ownersOf, standingOf } from './goalLines';
 import type { Who } from './goalLines';
@@ -18,7 +18,7 @@ import { WhoMark } from './WhoMark';
 A goal as a small dot: coral when it needs a look, the active color once reached, quiet otherwise.
 */
 function Dot({ goal }: { goal: Goal }) {
-  const track = trackOf(goal);
+  const track = listedTrack(goal);
   const said = track?.healthLabel ?? '';
   const chip = toneOfChip(track?.tone ?? 'quiet');
   const dots = {
@@ -149,7 +149,7 @@ function Grouped({ goals, people }: { goals: readonly Goal[]; people: readonly W
           </Group>
           <RowList label={group.name} isRuled>
             {kept.map((goal) => {
-              const track = trackOf(goal);
+              const track = listedTrack(goal);
               return (
                 <ListRow
                   key={goal.id}
