@@ -55,6 +55,7 @@ interface Options {
   travel?: boolean;
   removal?: { status: number; sentence: string };
   away?: number;
+  isEnded?: boolean;
 }
 
 function show({
@@ -67,12 +68,20 @@ function show({
   travel = false,
   removal,
   away = 1,
+  isEnded = false,
 }: Options) {
   const posted: GoalSkipInput[] = [];
   const removed: string[] = [];
   const base = goalDetail({
-    ...goal({ id: 1, seriesId: 1, period: 'week', ownerIds: owners, tracking }),
-    can: { ...goal().can, canManage: who === 'parent' },
+    ...goal({
+      id: 1,
+      seriesId: 1,
+      period: 'week',
+      ownerIds: owners,
+      tracking,
+      ...(isEnded && { endedOn: '2026-12-20' }),
+    }),
+    can: { ...goal().can, canManage: who === 'parent', canSkip: !isEnded },
     skips,
   });
   const year = goalYear({
@@ -143,6 +152,22 @@ describe('Skips on the goal sheet', () => {
     });
     // A gap Goals left is nobody's to remove: only the one skip has Remove.
     expect(screen.queryAllByRole('button', { name: 'Remove' })).toHaveLength(canSkip ? 1 : 0);
+  });
+
+  // An ended goal: the server says it cannot be skipped. With no skips
+  // the box is not drawn; with some it lists them and offers no Skip.
+  it.each([
+    { name: 'no skips', skips: [], isBox: false },
+    {
+      name: 'a skip',
+      skips: [goalSkip({ id: 5, fromOn: '2026-12-07', toOn: '2026-12-13' })],
+      isBox: true,
+    },
+  ])('offers no Skip on an ended goal, with $name', async ({ skips, isBox }) => {
+    show({ who: 'parent', skips, isEnded: true });
+    expect(await screen.findByRole('button', { name: 'Edit this goal' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Skip (this|today)/ })).toBeNull();
+    expect(screen.queryByText('Skips') !== null).toBe(isBox);
   });
 
   it('shows a reason only where the server sent one', async () => {
