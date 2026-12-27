@@ -8,11 +8,13 @@ import {
   goalDetail,
   goalEntry,
   goalEntryList,
+  goalPerson,
   goalStep,
   goalTrack,
   goalTrackCan,
   goalType,
   goalUnit,
+  personList,
 } from '@/test/wireFixtures';
 import { refuse } from '@/test/stubApi';
 import { renderUi, stubApi } from '@/test/renderUi';
@@ -76,6 +78,44 @@ describe('GoalSheetView', () => {
     await screen.findByText('Where it stands');
     expect(screen.queryByText('6 books from next week') !== null).toBe(isShown);
   });
+
+  it.each([
+    {
+      name: 'a person whose only owner left',
+      audience: 'people' as const,
+      ended: true,
+      family: false,
+    },
+    { name: 'the household', audience: 'household' as const, ended: false, family: true },
+  ])(
+    'says whose track ended for $name, and the whole family only for the household',
+    async ({ audience, ended, family }) => {
+      const owner = personList().people[0];
+      stubApi({
+        ...goalsStubs(),
+        ...eachSeries(() =>
+          goalDetail({
+            ...goal({ id: 1, seriesId: 1, audience, ownerIds: [] }),
+            people:
+              ended && owner
+                ? [
+                    goalPerson({
+                      personId: owner.id,
+                      name: owner.name,
+                      role: 'owner',
+                      leftOn: '2026-12-27',
+                    }),
+                  ]
+                : [],
+          }),
+        ),
+      });
+      renderUi(sheet('1'));
+      await screen.findByText('About this goal');
+      expect(screen.queryByText(`${owner?.name ?? ''}'s track ended Dec 27`) !== null).toBe(ended);
+      expect(screen.queryByText('The whole family') !== null).toBe(family);
+    },
+  );
 
   it('keeps Close and the way to log in the sheet, whatever the width', async () => {
     stubApi(goalsStubs());

@@ -18,7 +18,7 @@ import { LogButton } from './parts/LogButton';
 import { shouldShowGoalEdits } from './parts/goalEdits';
 import { isMonthMark } from './parts/monthMarks';
 import { trackOrBare } from './parts/trackOf';
-import { counted, inUnits } from './oneGoal/goalFacts';
+import { counted, inUnits, leftWords } from './oneGoal/goalFacts';
 import { YearSection } from './oneGoal/YearSection';
 import { FollowerActions } from './oneGoal/FollowerActions';
 import { SkipsTile } from './skips/SkipsTile';
@@ -173,6 +173,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                       ...(goal.steps.length > 0 && { steps: goal.steps }),
                       ...(goal.source && { source: goal.source }),
                       owners: people.filter((person) => goal.ownerIds.includes(person.id)),
+                      left: leftWords(goal),
                       helpers: people.filter((person) => goal.supportIds.includes(person.id)),
                       ...(goal.why && { why: goal.why }),
                       ...(goal.dueOn && { due: shortDay(goal.dueOn) }),
