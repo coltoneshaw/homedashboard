@@ -1034,13 +1034,11 @@ func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
 	if src.AsOf != nil {
 		out.AsOf = kit.Ptr(kit.Date(dates.Of(src.AsOf.In(v.loc))))
 	}
-	// While its module is off nothing reads the source: the last read's
-	// state would no longer be true.
-	if g.paused {
-		out.State = sourcePaused
-	}
-	if g.retired {
-		out.State = sourceRetired
+	// While it is paused nothing reads the source: the last read's state
+	// would no longer be true.
+	state, detail := pauseWords(g.pause, src, v.loc)
+	if state != "" {
+		out.State = state
 	}
 	if g.unread {
 		out.State = sourceUnread
@@ -1050,12 +1048,8 @@ func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
 	}
 	out.Detail = src.StateDetail
 	switch lag := lagDays(src, v.loc, v.today); {
-	case g.stale:
-		out.Detail = staleSentence(src, v.loc)
-	case g.retired:
-		out.Detail = retiredWords
-	case g.paused:
-		out.Detail = "Its module is switched off. Nothing is read until it is on."
+	case detail != "":
+		out.Detail = detail
 	case lag > 0:
 		out.Detail = strings.TrimSpace(lagSentence(lag) + " " + src.StateDetail)
 	}
@@ -1063,10 +1057,25 @@ func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
 	if len(picked) > 0 {
 		out.Picked = wire.GoalPicked(picked)
 	}
-	if !g.paused && g.offer != nil && g.offer.Open != nil {
+	if g.pause == pauseNone && g.offer != nil && g.offer.Open != nil {
 		out.OpenLabel, out.OpenURL = g.offer.Open(picked)
 	}
 	return out
+}
+
+// pauseWords is what a reader is sent of a paused source: its state, and a
+// parent's sentence. Both are empty for a source that is not paused.
+func pauseWords(p sourcePause, src *sourceRow, loc *time.Location) (state, detail string) {
+	switch p {
+	case pauseOff:
+		return sourcePaused, "Its module is switched off. Nothing is read until it is on."
+	case pauseStale:
+		return sourcePaused, staleSentence(src, loc)
+	case pauseRetired:
+		return sourceRetired, retiredWords
+	case pauseNone:
+	}
+	return "", ""
 }
 
 // presentPickSaid is what a module said of a pick, for the parent who asked.

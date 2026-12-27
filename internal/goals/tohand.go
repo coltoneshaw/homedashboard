@@ -29,7 +29,7 @@ func handType(g *scoredGoal) types.Type {
 // its source's offer is retired, it is open, and its entries mean the same
 // under the plain type of its shape.
 func canSwitchToHand(v *view, g *scoredGoal) bool {
-	return canManage(v.who) && g.retired && g.row.Outcome == "" && g.row.ArchivedAt == nil &&
+	return canManage(v.who) && g.pause == pauseRetired && g.row.Outcome == "" && g.row.ArchivedAt == nil &&
 		types.CanBecome(g.typ, handType(g), g.def) == nil
 }
 
@@ -43,7 +43,7 @@ func (s *Service) switchToHand(ctx context.Context, v *view, g *scoredGoal, in w
 	if !reflect.DeepEqual(rest, wire.GoalChange{}) {
 		return wire.GoalDetail{}, kit.Invalid(toHandAlone)
 	}
-	if !g.retired || g.source == nil {
+	if g.pause != pauseRetired || g.source == nil {
 		return wire.GoalDetail{}, kit.Refuse(toHandNotRetired)
 	}
 	if g.row.Outcome != "" || g.row.ArchivedAt != nil {

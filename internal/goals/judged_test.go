@@ -42,10 +42,10 @@ func TestAGoalJudgedAsOfADayDrawsNoMissAfterIt(t *testing.T) {
 			g.tracks[0].entries = append(g.tracks[0].entries, entryRow{ID: 2, OnDate: wed, SourceID: new(int64(7))})
 		}, cells: ""},
 		{name: "its numbers lag three days", set: func(g *scoredGoal) {
-			g.paused, g.stale, g.source = true, true, &sourceRow{AsOf: &noon}
+			g.pause, g.source = pauseStale, &sourceRow{AsOf: &noon}
 		}, cells: judgedWeek},
 		{name: "its module is off", set: func(g *scoredGoal) {
-			g.paused, g.source = true, &sourceRow{LastReadAt: &noon}
+			g.pause, g.source = pauseOff, &sourceRow{LastReadAt: &noon}
 		}, cells: judgedWeek},
 	}
 	for _, tc := range cases {
@@ -88,7 +88,7 @@ func TestAClosedListGoalSendsNoSteps(t *testing.T) {
 		{name: "archived", set: func(g *scoredGoal) { g.row.ArchivedAt = new(time.Time) }, want: 0},
 		{name: "ended", set: func(g *scoredGoal) { g.ownerless = true }, want: 0},
 		{name: "gone", set: func(g *scoredGoal) { g.gone = true }, want: 0},
-		{name: "paused", set: func(g *scoredGoal) { g.paused = true }, want: 2},
+		{name: "paused", set: func(g *scoredGoal) { g.pause = pauseOff }, want: 2},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

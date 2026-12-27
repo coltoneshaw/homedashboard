@@ -153,20 +153,12 @@ type scoredGoal struct {
 
 	// source is the goal's live source, and offer the offer it reads, for a
 	// goal made from a module's offer; offer is nil when it is gone from code.
-	// paused is true while the offer is not live: its module is off, or the
-	// offer is gone. Nothing reads it then, and the goal is scored as of the
-	// day of the source's last read (pausedOn).
+	// pause is why the source is paused, pauseNone while it is not
+	// (sourcePause). Nothing reads a paused source, and the goal is scored
+	// as of pausedOn.
 	source *sourceRow
 	offer  *home.GoalOffer
-	paused bool
-	// stale is set while the source's numbers lag behind by more than
-	// staleAfterDays whole days (isStale): the goal is paused too, scored as
-	// of the day they were last current, and paused stays true with it.
-	stale bool
-	// retired is set when no module's code offers the source's offer any
-	// more: the goal is paused for good, until a parent logs it by hand or
-	// puts it away, and paused stays true with it.
-	retired bool
+	pause  sourcePause
 	// held is that a parent paused the goal (row.PausedOn): it is judged as
 	// of that day and counted, logged and read as a paused goal is.
 	held bool
@@ -491,10 +483,14 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		if o, ok := s.offer(sources[i].OfferKey); ok {
 			g.offer = &o
 		}
-		g.retired = g.offer == nil
-		g.paused = !slices.ContainsFunc(live, func(o home.GoalOffer) bool { return o.Key == sources[i].OfferKey })
-		g.stale = !g.paused && isStale(g.source, v.loc, v.today)
-		g.paused = g.paused || g.stale
+		switch {
+		case g.offer == nil:
+			g.pause = pauseRetired
+		case !slices.ContainsFunc(live, func(o home.GoalOffer) bool { return o.Key == sources[i].OfferKey }):
+			g.pause = pauseOff
+		case isStale(g.source, v.loc, v.today):
+			g.pause = pauseStale
+		}
 	}
 	for i := range people {
 		g := byID[people[i].GoalID]
@@ -562,7 +558,7 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 			return nil, err
 		}
 		g.def, g.stoppedOn = def, def.ScoreUntil
-		g.gone = !g.paused && g.source != nil && g.source.State == home.GoalSourceMissing
+		g.gone = g.pause == pauseNone && g.source != nil && g.source.State == home.GoalSourceMissing
 		g.held = !g.row.PausedOn.IsZero()
 		g.def.ScoreUntil = judgedUntil(g, v.loc)
 		g.unread, g.gapFrom, g.gapTo, g.gapOK = unreadGap(g, v.now, v.loc, v.today)
@@ -637,7 +633,20 @@ func definitionOf(g goalRow, steps []stepRow, t types.Type, v *view) (score.Defi
 
 // halted says whether the goal stands still: its source is paused or a
 // parent paused it. It takes no entries, is not read and counts as paused.
-func (g *scoredGoal) halted() bool { return g.paused || g.held }
+func (g *scoredGoal) halted() bool { return g.pause != pauseNone || g.held }
+
+// sourcePause is why a goal's source is paused. Live offers are a subset of
+// the offers in code, so a retired offer is never live, and a source is
+// stale only while its offer is live.
+type sourcePause int
+
+// The reasons a source is paused.
+const (
+	pauseNone    sourcePause = iota // read as usual
+	pauseOff                        // its module is switched off
+	pauseStale                      // its numbers lag more than staleAfterDays whole days (isStale)
+	pauseRetired                    // no module's code offers it: paused until a parent logs the goal by hand or puts it away
+)
 
 // standing is what keeps an open goal from being scored as it runs, apart
 // from closing or putting it away. The constants are in the one order every
@@ -676,9 +685,9 @@ func (g *scoredGoal) standing() standing {
 // Zero for a goal that is not paused.
 func pausedOn(g *scoredGoal, loc *time.Location) dates.Date {
 	switch {
-	case !g.paused || g.source == nil:
+	case g.pause == pauseNone || g.source == nil:
 		return dates.Date{}
-	case g.stale:
+	case g.pause == pauseStale:
 		return dates.Of(g.source.AsOf.In(loc))
 	case g.source.LastReadAt == nil:
 		return g.row.StartOn
