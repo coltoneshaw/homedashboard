@@ -3,7 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { outputAsks } from '@/lib/outputAsks';
 import { keysFor, qk } from '@/lib/queryKeys';
-import type { GoalUnit, Output, OutputAnswer, OutputAsk, OutputStatus } from '@/lib/wire';
+import type {
+  GoalUnit,
+  Output,
+  OutputAnswer,
+  OutputAsk,
+  OutputReaders,
+  OutputStatus,
+} from '@/lib/wire';
 import { MONTHS } from '@/lib/dates';
 import type { NumberUnit, TrendPoint } from '@/shared/ds';
 import type { Followed } from './useFollowed';
@@ -251,4 +258,20 @@ export function useOutputsSaid(isWanted: boolean): readonly Output[] | undefined
     retry: false,
   });
   return query.data?.outputs;
+}
+
+/**
+Who would see a tile shown while `ask` passes: the people the server says may
+read it, and whether a wall with nobody signed in may. Nothing is asked while
+`ask` is undefined.
+*/
+export function useOutputReaders(ask: OutputAsk | undefined): OutputReaders | undefined {
+  const said = ask ? JSON.stringify(normal(ask)) : '';
+  const query = useQuery({
+    queryKey: qk.outputs.sub('readers', { ask: said }),
+    queryFn: () => api('GET /outputs/readers', { query: { ask: said } }),
+    enabled: ask !== undefined,
+    retry: false,
+  });
+  return query.data;
 }
