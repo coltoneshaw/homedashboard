@@ -6,7 +6,7 @@ import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { goal, goalDetail, goalStreak, goalTrack } from '@/test/wireFixtures';
+import { goal, goalAmounts, goalDetail, goalStreak, goalTrack } from '@/test/wireFixtures';
 import { eachSeries } from '@/test/goalSeries';
 import { GOAL_SHEET } from './goalsBoard';
 import { GoalTile } from './GoalTile';
@@ -269,5 +269,67 @@ describe('GoalTile', () => {
     for (const title of hidden) expect(screen.queryByText(title)).not.toBeInTheDocument();
     if (more) expect(screen.getByText(more)).toBeVisible();
     else expect(screen.queryByText(/^\+\d+ more$|^\d+ steps$/)).not.toBeInTheDocument();
+  });
+});
+
+describe('the figure a goal tile leads with', () => {
+  it.each([
+    { name: 'a total goal', over: {}, figure: '4', beside: 'of 12 books' },
+    {
+      name: 'a goal drawn as its number',
+      over: { drawings: ['number' as const] },
+      figure: undefined,
+      beside: undefined,
+    },
+    {
+      name: 'a checklist',
+      over: { shape: 'steps' as const },
+      figure: undefined,
+      beside: undefined,
+    },
+    {
+      name: 'a level goal',
+      over: { shape: 'level' as const },
+      track: { amounts: goalAmounts({ currentMilli: 45_000, beside: 'of 60 sec' }) },
+      figure: '45',
+      beside: 'of 60 sec',
+    },
+    {
+      name: 'a cap, at most',
+      over: {},
+      track: { amounts: goalAmounts({ currentMilli: 2000, beside: 'of at most 3 hours' }) },
+      figure: '2',
+      beside: 'of at most 3 hours',
+    },
+    { name: 'a date goal', over: { shape: 'date' as const }, figure: undefined, beside: undefined },
+    {
+      name: 'a goal sent no amounts',
+      over: {},
+      isBare: true,
+      figure: undefined,
+      beside: undefined,
+    },
+  ])('$name', async ({ over, track = {}, isBare = false, figure, beside = '' }) => {
+    const { amounts, ...rest } = goalTrack(track);
+    const sent = isBare || !amounts ? rest : { ...rest, amounts };
+    stubApi({
+      ...goalsStubs(),
+      ...eachSeries(() => goalDetail({ ...goal(), ...over, tracks: [sent] })),
+    });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+    await screen.findByRole('heading', { name: 'Read twelve books' });
+    const big = document.querySelector('[data-layout="beside"]');
+    if (figure === undefined) expect(big).toBeNull();
+    else {
+      expect(big).toHaveTextContent(figure);
+      expect(big).toHaveTextContent(beside);
+    }
+  });
+
+  it('has no label heading over the title', async () => {
+    stubApi(goalsStubs());
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+    await screen.findByRole('heading', { name: 'Read twelve books' });
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
 });
