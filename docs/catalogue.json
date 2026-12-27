@@ -345,6 +345,22 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
+      "readyTiles": [
+        {
+          "id": "chores.jobs-week",
+          "name": "Jobs done this week",
+          "widget": "basics.number",
+          "size": "1x1",
+          "follows": "chores.jobs_done"
+        },
+        {
+          "id": "chores.stars-bank",
+          "name": "Stars in the bank",
+          "widget": "basics.number",
+          "size": "1x1",
+          "follows": "chores.stars"
+        }
+      ],
       "hasMetrics": false,
       "admin": [
         {
