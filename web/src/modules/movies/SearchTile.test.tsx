@@ -5,7 +5,7 @@ import type { Film, FilmList } from '@/lib/wire';
 import { fitLayout as layout } from '@/test/fitLayout';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
-import { board, filmDetail } from '@/test/wireFixtures';
+import { board, boardItem, filmDetail, filmList } from '@/test/wireFixtures';
 import { moviesModule } from './module';
 
 // These tests measure the typing pause and the hold after a refusal, so they
@@ -27,12 +27,8 @@ const later = (answer: FilmList, ms: number) =>
       resolve(answer);
     }, ms);
   });
-const live = (films: Film[]): FilmList => ({
-  films,
-  kept: false,
-  syncedAt: '2026-12-14T07:30:00Z',
-});
-const held = (films: Film[]): FilmList => ({ films, kept: false });
+const live = (films: Film[]): FilmList => filmList({ films, syncedAt: '2026-12-14T07:30:00Z' });
+const held = (films: Film[]): FilmList => filmList({ films });
 
 // The tile is drawn once the screen knows which widgets it may show.
 const box = () => screen.findByRole('textbox', { name: 'Search for a film' });
@@ -52,7 +48,7 @@ const atFull = () =>
   board({
     key: 'movies',
     isArranged: true,
-    items: [{ id: 'movies.search', widget: 'movies.search', size: '4x2' }],
+    items: [boardItem({ id: 'movies.search', widget: 'movies.search', size: '4x2' })],
   });
 
 type Answer = (q: string) => FilmList | Response | Promise<FilmList | Response>;
@@ -65,7 +61,7 @@ function open(answer: Answer, at = '/movies') {
       'GET /boards/{key}': atFull,
       'GET /movies/films': ({ query }) => {
         const q = query.get('q');
-        if (q === null) return { films: [], kept: false };
+        if (q === null) return filmList();
         asked.push(q);
         return answer(q);
       },
@@ -257,9 +253,7 @@ describe('asking from a found film', () => {
       api: {
         'GET /boards/{key}': atFull,
         'GET /movies/films': ({ query }) =>
-          query.has('q')
-            ? live(found(1).map((film) => ({ ...film, state })))
-            : { films: [], kept: false },
+          query.has('q') ? live(found(1).map((film) => ({ ...film, state }))) : filmList(),
         'POST /movies/films/{id}/ask': () => {
           state = 'waiting';
           return filmDetail({ id: 300, state: 'waiting' });
@@ -286,7 +280,7 @@ describe('asking from a found film is refused', () => {
         'GET /movies/films': ({ query }) =>
           query.has('q')
             ? live(found(1).map((film) => ({ ...film, state: 'available' as const })))
-            : { films: [], kept: false },
+            : filmList(),
         'POST /movies/films/{id}/ask': () =>
           refuse(429, 'You have asked for five films this hour.'),
       },
@@ -334,10 +328,9 @@ const row = (films: Film[]) =>
         board({
           key: 'movies',
           isArranged: true,
-          items: [{ id: 'movies.search', widget: 'movies.search', size: '2x1' }],
+          items: [boardItem({ id: 'movies.search', widget: 'movies.search', size: '2x1' })],
         }),
-      'GET /movies/films': ({ query }) =>
-        query.has('q') ? live(films) : { films: [], kept: false },
+      'GET /movies/films': ({ query }) => (query.has('q') ? live(films) : filmList()),
     },
   });
 
@@ -375,10 +368,9 @@ describe('a search tile stored at a size it no longer offers', () => {
             board({
               key: 'movies',
               isArranged: true,
-              items: [{ id: 'movies.search', widget: 'movies.search', size: saved }],
+              items: [boardItem({ id: 'movies.search', widget: 'movies.search', size: saved })],
             }),
-          'GET /movies/films': ({ query }) =>
-            query.has('q') ? live(found(1)) : { films: [], kept: false },
+          'GET /movies/films': ({ query }) => (query.has('q') ? live(found(1)) : filmList()),
         },
       });
       await typer().type(await box(), 'found');

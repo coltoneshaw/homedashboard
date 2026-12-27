@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Film, FilmDetail } from '@/lib/wire';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
-import { filmDetail } from '@/test/wireFixtures';
+import { filmDetail, filmList } from '@/test/wireFixtures';
 import { moviesModule } from './module';
 
 const sheet = '/movies?sheet=movies.film&subject=101';
@@ -152,10 +152,8 @@ describe('answering from the waiting shelf', () => {
     renderModule(moviesModule, {
       at: '/movies',
       api: {
-        'GET /movies/films': ({ query }) => ({
-          films: query.get('shelf') === 'waiting' ? films : [],
-          kept: false,
-        }),
+        'GET /movies/films': ({ query }) =>
+          filmList({ films: query.get('shelf') === 'waiting' ? films : [] }),
         'POST /movies/films/{id}/yes': () => {
           films = films.filter((film) => film.id !== 301);
           return filmDetail({ id: 301, state: 'coming', seerrStatus: 'approved' });
@@ -180,10 +178,8 @@ describe('two answers in a row at a bare screen', () => {
     renderModule(moviesModule, {
       at: '/movies',
       api: {
-        'GET /movies/films': ({ query }) => ({
-          films: query.get('shelf') === 'waiting' ? films : [],
-          kept: false,
-        }),
+        'GET /movies/films': ({ query }) =>
+          filmList({ films: query.get('shelf') === 'waiting' ? films : [] }),
         'POST /movies/films/{id}/yes': ({ path }) => {
           const id = Number(path['id']);
           posted.push(id);
