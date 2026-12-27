@@ -17,7 +17,6 @@ function answer(overrides: Partial<OutputAnswer> = {}): OutputAnswer {
     ofMilli: 50_000,
     words: '12.5 of 50 mi',
     status: { tone: 'good', words: 'On pace' },
-    asOf: null,
     detail: '',
     ...overrides,
   };

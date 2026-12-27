@@ -20,7 +20,7 @@ function normal(ask: OutputAsk): OutputAsk {
   const picked = Object.fromEntries(
     Object.entries(ask.picked ?? {})
       .toSorted(([a], [b]) => a.localeCompare(b))
-      .map(([field, values]) => [field, [...(values ?? [])].toSorted()]),
+      .map(([field, values]) => [field, values.toSorted((a, b) => a.localeCompare(b))]),
   );
   return {
     key: ask.key,
@@ -35,7 +35,7 @@ The module an output belongs to: the first part of its key, "money" in
 "money.used". It is also the topic its changes are told on.
 */
 function moduleOf(key: string): string {
-  return key.split('.')[0] ?? key;
+  return key.split('.', 1)[0] ?? key;
 }
 
 /**
@@ -52,17 +52,16 @@ interface Waiting {
   reject: (error: unknown) => void;
 }
 
-let waiting: Waiting[] = [];
-let isQueued = false;
+const queue: { waiting: Waiting[]; isQueued: boolean } = { waiting: [], isQueued: false };
 
 /**
 Sends every ask gathered since the last read, up to the most the server takes
 in each request. Every tile drawn in one go is asked for in one read.
 */
 async function flush() {
-  isQueued = false;
-  const batch = waiting;
-  waiting = [];
+  queue.isQueued = false;
+  const batch = queue.waiting;
+  queue.waiting = [];
   for (let start = 0; start < batch.length; start += MOST_ASKS) {
     const part = batch.slice(start, start + MOST_ASKS);
     try {
@@ -86,9 +85,9 @@ turn.
 */
 function readOutput(ask: OutputAsk): Promise<OutputAnswer> {
   return new Promise((resolve, reject) => {
-    waiting.push({ ask, resolve, reject });
-    if (isQueued) return;
-    isQueued = true;
+    queue.waiting.push({ ask, resolve, reject });
+    if (queue.isQueued) return;
+    queue.isQueued = true;
     setTimeout(() => void flush(), 0);
   });
 }
@@ -96,7 +95,7 @@ function readOutput(ask: OutputAsk): Promise<OutputAnswer> {
 /**
 An output's unit as the number writer takes it.
 */
-function unitOf(unit: GoalUnit | null): NumberUnit {
+function unitOf(unit: GoalUnit | undefined): NumberUnit {
   if (unit?.kind === 'money') return { kind: 'money' };
   if (unit?.kind === 'percent') return { kind: 'percent' };
   const label = unit?.label ?? '';
@@ -116,7 +115,7 @@ An answer that carries a number, as the tile draws it.
 */
 function metricOf(answer: OutputAnswer): Metric {
   const value = (answer.valueMilli ?? 0) / 1000;
-  const of = answer.ofMilli === null ? undefined : answer.ofMilli / 1000;
+  const of = answer.ofMilli === undefined ? undefined : answer.ofMilli / 1000;
   const percent = of ? Math.min(100, Math.max(0, (value / of) * 100)) : 0;
   return {
     id: answer.key,
@@ -145,7 +144,7 @@ export function followedOf(answer: OutputAnswer, retry: () => void): Followed {
       return { state: 'ready', metric: metricOf(answer) };
     }
     case 'stale': {
-      const asOf = answer.asOf === null ? Number.NaN : Date.parse(answer.asOf);
+      const asOf = answer.asOf === undefined ? NaN : Date.parse(answer.asOf);
       return {
         state: 'ready',
         metric: {
@@ -183,8 +182,8 @@ export function useOutput(ask: OutputAsk | undefined): Followed {
     enabled: ask !== undefined,
     retry: false,
   });
-  const retry = () => void query.refetch();
   if (ask === undefined) return { state: 'unlinked' };
+  const retry = () => void query.refetch();
   if (query.isPending)
     return { state: 'loading', isFetching: query.fetchStatus === 'fetching', retry };
   if (query.isError) return { state: 'failed', error: query.error, retry };
