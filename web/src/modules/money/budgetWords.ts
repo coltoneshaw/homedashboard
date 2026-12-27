@@ -23,7 +23,7 @@ export function monthName(month: string): string {
 /**
 Whether a category has used all of its limit.
 */
-export function isOverLimit(category: Pick<MoneyCategory, 'percent'>): boolean {
+function isOverLimit(category: Pick<MoneyCategory, 'percent'>): boolean {
   return category.percent >= 100;
 }
 
