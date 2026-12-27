@@ -131,6 +131,9 @@ type Sources struct {
 	Dinners      DinnerSource
 	Chores       ChoreSource
 	Year         YearSource
+	// GoalUser answers which goals use a module or a thing; nil when no
+	// module offers it.
+	GoalUser GoalUser
 	// Quiet says whether the wall is in its quiet hours: nil when no module
 	// offers it.
 	Quiet QuietHours
