@@ -9,6 +9,7 @@ import type { TileSize } from '@/shared/ds';
 import { counted, inUnits, spanWords, windowNoun } from './goalFacts';
 import { FitList } from './FitList';
 import { OneGoal } from './OneGoal';
+import { hitWords, missedWords, nameOf } from './recordWords';
 import type { OneGoalSettings } from './oneGoalSettings';
 import classes from './oneGoal.module.css';
 
@@ -34,26 +35,10 @@ How many windows the tile reads, and how many it lists at its size.
 const SHOWN = 12;
 const LISTED = 8;
 
-/**
-What a window is called in a box and in a list: its week of the year for a week, else the dates.
-*/
-function nameOf(mark: GoalMark, noun: string): string {
-  return noun === 'week' ? `Week ${String(isoWeekOf(mark.from))}` : mark.label;
-}
-
 function letterOf(mark: GoalMark, noun: string): string {
   if (noun === 'week') return String(isoWeekOf(mark.from));
   if (noun === 'day') return String(Number(mark.from.slice(8)));
   return shortDay(mark.from).slice(0, 3);
-}
-
-/**
-Which windows were missed, in a line.
-*/
-function missedWords(missed: readonly GoalMark[], noun: string): string {
-  return missed.length === 0
-    ? `No ${noun} missed`
-    : `Missed ${missed.map((mark) => nameOf(mark, noun).toLowerCase()).join(' and ')}`;
 }
 
 interface RecordViewProperties {
@@ -68,9 +53,8 @@ The last windows of a goal as marks, how many were hit, the streak, and at the l
 export function RecordView({ goal, track, size }: RecordViewProperties) {
   const noun = windowNoun(goal);
   const marks = (track.record?.marks ?? []).slice(-SHOWN);
-  const hit = marks.filter((mark) => mark.outcome === 'hit' || mark.outcome === 'caught_up').length;
+  const { hit, words } = hitWords(marks, noun);
   const streak = track.streak;
-  const missed = marks.filter((mark) => mark.outcome === 'missed');
   const running = track.running;
   const isDone = running?.ofMilli !== undefined;
   return (
@@ -84,7 +68,7 @@ export function RecordView({ goal, track, size }: RecordViewProperties) {
           }))}
         />
         <Box className={pick(classes, 'row')}>
-          <BigNumber big={String(hit)} small={`of ${String(marks.length)} ${noun}s hit`} />
+          <BigNumber big={String(hit)} small={words} />
           {streak ? (
             <Stack gap={0} align="flex-end">
               <Group gap="xs" wrap="nowrap">
@@ -133,7 +117,7 @@ export function RecordView({ goal, track, size }: RecordViewProperties) {
               ))}
           </FitList>
         ) : (
-          <Text size="sm">{missedWords(missed, noun)}</Text>
+          <Text size="sm">{missedWords(marks, noun)}</Text>
         )}
       </Box>
     </WidgetTile>
