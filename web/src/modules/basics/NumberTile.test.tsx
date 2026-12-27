@@ -58,12 +58,14 @@ describe('a number', () => {
       'GET /outputs/read': () => ({ answers: [miles] }),
     });
     renderUi(
-      numberWidget.render({
-        id: 'n1',
-        widget: 'basics.number',
-        size: '1x1',
-        settings: { follow: { key: 'fitness.miles', window: 'week' } },
-      }),
+      <>
+        {numberWidget.render({
+          id: 'n1',
+          widget: 'basics.number',
+          size: '1x1',
+          settings: { follow: { key: 'fitness.miles', window: 'week' } },
+        })}
+      </>,
     );
     expect(await screen.findByText('Miles run')).toBeInTheDocument();
     expect(screen.queryByText('Number')).not.toBeInTheDocument();
