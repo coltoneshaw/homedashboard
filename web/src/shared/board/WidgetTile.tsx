@@ -490,24 +490,28 @@ export function WidgetTile<Data = never>({
       {...(countLabel === undefined ? {} : { countLabel })}
       {...(onOpen ? { onOpen } : {})}
       actions={
-        <>
-          {status}
-          {isArranging || actions.length === 0 ? null : <Actions actions={actions} title={title} />}
-          {settings ? (
-            <Popover position="bottom-end" withArrow>
-              <Popover.Target>
-                <IconButton
-                  kind="ghost"
-                  className={pick(classes, 'above')}
-                  my="calc(var(--mantine-spacing-sm) * -1)"
-                  label={`Settings for ${title}`}
-                  icon={IconAdjustmentsHorizontal}
-                />
-              </Popover.Target>
-              <Popover.Dropdown>{settings}</Popover.Dropdown>
-            </Popover>
-          ) : null}
-        </>
+        Boolean(status) || Boolean(settings) || (!isArranging && actions.length > 0) ? (
+          <>
+            {status}
+            {isArranging || actions.length === 0 ? null : (
+              <Actions actions={actions} title={title} />
+            )}
+            {settings ? (
+              <Popover position="bottom-end" withArrow>
+                <Popover.Target>
+                  <IconButton
+                    kind="ghost"
+                    className={pick(classes, 'above')}
+                    my="calc(var(--mantine-spacing-sm) * -1)"
+                    label={`Settings for ${title}`}
+                    icon={IconAdjustmentsHorizontal}
+                  />
+                </Popover.Target>
+                <Popover.Dropdown>{settings}</Popover.Dropdown>
+              </Popover>
+            ) : null}
+          </>
+        ) : null
       }
     >
       {notConnected ? (
