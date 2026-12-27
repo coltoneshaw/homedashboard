@@ -82,7 +82,9 @@ export function ShelfSheet({ subject, onClose }: SheetProperties) {
     return <QueueSheet shelf={subject} onClose={onClose} />;
   }
   const searched = searchText(subject);
-  return searched === undefined ? null : <SearchSheet text={searched.slice(0, MOST_LETTERS)} onClose={onClose} />;
+  return searched === undefined ? null : (
+    <SearchSheet text={searched.slice(0, MOST_LETTERS)} onClose={onClose} />
+  );
 }
 
 /**

@@ -11,7 +11,6 @@ import { filmLine } from './filmWords';
 import { FILM_SHEET } from './sheets';
 import { PICKER_PAGE, useFriday, useFridayFilms, usePickFriday } from './useFriday';
 
-
 /**
 The film for Friday's family movie night, and changing it. When a film is
 picked that this reader may not see, the tile says one is picked and no more.

@@ -11,7 +11,6 @@ import { FILM_SHEET, SHELF_SHEET } from './sheets';
 import { ageWords } from './filmWords';
 import { useQueue, useShelf } from './useShelf';
 
-
 /**
 One film of a shelf: its poster, its title, and a short word when it has been
 asked for. Pressing it opens the film sheet.
