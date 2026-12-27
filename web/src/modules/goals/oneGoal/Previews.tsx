@@ -4,8 +4,6 @@ import { useFamily, useFrame, useNow, WidgetTile } from '@/shared/board';
 import { BigNumber, pick, Text, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useGoalTypes } from '../api/useGoalTypes';
-import { HistoryLine } from './HistoryLine';
-import { readYear } from './historyFacts';
 import classes from './oneGoal.module.css';
 import { inUnits, trackOf, whoseWords, windowNoun } from './goalFacts';
 import type { OneGoalSettings } from './oneGoalSettings';
@@ -65,10 +63,9 @@ function sinceWhen(goal: Goal): string {
 }
 
 /**
-A listed goal over the year: its own total so far in its own unit; the line is the sample's shape, so nothing else is read off it.
+A listed goal over the year: its own total so far in its own unit. The list holds no year of marks, so no line is drawn.
 */
 function ListedHistory({ goal }: { goal: Goal }) {
-  const line = track ? readYear(track.series).running : [];
   const running = trackOf(goal)?.running;
   return (
     <WidgetTile label="Over the year" title={`${goal.title} over the year`}>
@@ -83,7 +80,6 @@ function ListedHistory({ goal }: { goal: Goal }) {
             <Text size="sm">{trackOf(goal)?.standing ?? ''}</Text>
           )}
         </Stack>
-        <HistoryLine points={line} />
       </Box>
     </WidgetTile>
   );
