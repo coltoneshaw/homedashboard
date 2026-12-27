@@ -59,7 +59,8 @@ interface FitListProperties<Item> {
   /**
   Takes the count of what is left out instead of a "+N more" line: rows not
   shown and `unlisted`, told each time it changes. The caller shows it where it
-  fits better, such as a day's heading.
+  fits better, such as a day's heading. Posters and `isScrolled` rows do not
+  read it and keep their line.
   */
   onHidden?: (count: number) => void;
   /**
