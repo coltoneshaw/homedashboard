@@ -82,18 +82,18 @@ type OutputAnswer struct {
 	// Empty when failed or unavailable.
 	Name string `json:"name"`
 	// Unit is what the value is in; null when there is no value.
-	Unit *GoalUnit `json:"unit"`
+	Unit *GoalUnit `json:"unit,omitempty"`
 	// ValueMilli is the number in thousandths: set when ok, stale or partial.
-	ValueMilli *int64 `json:"valueMilli"`
+	ValueMilli *int64 `json:"valueMilli,omitempty"`
 	// OfMilli is what it is out of, when there is such a thing.
-	OfMilli *int64 `json:"ofMilli"`
+	OfMilli *int64 `json:"ofMilli,omitempty"`
 	// Words is a short line the module says beside it; empty for none.
 	Words string `json:"words"`
 	// Status is how it is going, when the module says.
-	Status *OutputStatus `json:"status"`
+	Status *OutputStatus `json:"status,omitempty"`
 	// AsOf is when the number was true: set when stale, and when the module
 	// says.
-	AsOf *time.Time `json:"asOf"`
+	AsOf *time.Time `json:"asOf,omitempty"`
 	// Reason says why it is unavailable, to a parent alone: off (its module
 	// is switched off) or gone (no such output, or no such person). Empty
 	// for anyone else, who is told the same sentence for all of them.

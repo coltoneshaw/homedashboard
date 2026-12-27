@@ -388,3 +388,55 @@ func TestReadOutputsRefusesAMalformedAsk(t *testing.T) {
 		t.Errorf("a malformed ask of a hidden output: %+v", a)
 	}
 }
+
+// TestReadOutputsLeavesOutWhatIsAbsent holds the JSON itself: a value that
+// is not there has no key, not a null.
+func TestReadOutputsLeavesOutWhatIsAbsent(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	withReadOutputs(ts)
+	kid := ts.Person(t, "Fi")
+	parent := ts.AsParent(t)
+	asks := []wire.OutputAsk{
+		{Key: "movies.now", Picked: wire.GoalPicked{"which": {"ok"}}, PersonID: kid.ID, Window: home.WindowWeek},
+		{Key: "movies.added", Picked: wire.GoalPicked{"which": {"empty"}}, PersonID: kid.ID, Window: home.WindowWeek},
+		{Key: "movies.now", Picked: wire.GoalPicked{"which": {"boom"}}, PersonID: kid.ID, Window: home.WindowWeek},
+	}
+	resp := apitest.Do(t, parent, http.MethodGet, readAsks(t, asks...), nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	defer resp.Body.Close()
+	var raw struct {
+		Answers []map[string]json.RawMessage `json:"answers"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if len(raw.Answers) != len(asks) {
+		t.Fatalf("%d answers to %d asks", len(raw.Answers), len(asks))
+	}
+	cases := []struct {
+		name    string
+		answer  int
+		absent  []string
+		present []string
+	}{
+		{"an answer with no of", 0, []string{"ofMilli", "status"}, []string{"valueMilli", "unit", "asOf"}},
+		{"an empty answer", 1, []string{"valueMilli", "ofMilli", "status"}, nil},
+		{"a failed answer", 2, []string{"valueMilli", "ofMilli", "unit", "status", "asOf"}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a := raw.Answers[tc.answer]
+			for _, k := range tc.absent {
+				if v, has := a[k]; has {
+					t.Errorf("has %s: %s", k, v)
+				}
+			}
+			for _, k := range tc.present {
+				if _, has := a[k]; !has {
+					t.Errorf("has no %s", k)
+				}
+			}
+		})
+	}
+}
