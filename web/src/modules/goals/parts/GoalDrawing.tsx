@@ -13,6 +13,7 @@ import {
 } from '@/shared/ds';
 import type { TrendPoint } from '@/shared/ds';
 import { GroupList } from './GroupList';
+import { isMonthMark } from './monthMarks';
 import { StepLines } from './StepLines';
 
 /**
@@ -146,8 +147,7 @@ function Drawn({
       const points: TrendPoint[] = track.series.map((point, index, all) => ({
         label: point.on,
         value: Math.round((point.fraction ?? 0) * 100),
-        isMarked:
-          index === all.length - 1 || point.on.slice(0, 7) !== all[index - 1]?.on.slice(0, 7),
+        isMarked: isMonthMark(all, index),
       }));
       return (
         <Trend

@@ -16,6 +16,7 @@ import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
 import { LogButton } from './parts/LogButton';
 import { shouldShowGoalEdits } from './parts/goalEdits';
+import { isMonthMark } from './parts/monthMarks';
 import { trackOrBare } from './parts/trackOf';
 import { counted, inUnits } from './oneGoal/goalFacts';
 import { YearSection } from './oneGoal/YearSection';
@@ -177,9 +178,10 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                       ...(goal.dueOn && { due: shortDay(goal.dueOn) }),
                       history: track.series
                         .filter((point) => point.fraction !== undefined)
-                        .map((point) => ({
+                        .map((point, index, all) => ({
                           label: shortDay(point.on),
                           value: Math.round((point.fraction ?? 0) * 100),
+                          isMarked: isMonthMark(all, index),
                         })),
                       log: list.entries.map((entry) => {
                         const takenBack = takenBackWords(entry, people);
