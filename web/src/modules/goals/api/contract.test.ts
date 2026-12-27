@@ -55,8 +55,11 @@ describe('the goals read contract', () => {
   });
 
   it('G3: a roll-up carries its words, its tone and its parts', () => {
+    // eslint-disable-next-line local/wire-fixtures -- a contract test spells the wire shape out
     const part: GoalRollupPart = { tone: 'good', count: 4, label: 'on track' };
+    // eslint-disable-next-line local/wire-fixtures -- a contract test spells the wire shape out
     const rollup: GoalRollup = {
+      // eslint-disable-next-line local/wire-fixtures -- a contract test spells the wire shape out
       counts: { onTrack: 4, push: 0, behind: 0, over: 0, none: 0 },
       worst: 'on_track',
       label: '4 on track',
@@ -65,6 +68,7 @@ describe('the goals read contract', () => {
       goalsOpen: 4,
       goalsDone: 1,
       paused: 0,
+      // eslint-disable-next-line local/wire-fixtures -- a contract test spells the wire shape out
       byGoal: { paused: 0, done: 1, over: 0, behind: 0, push: 0, onTrack: 3, none: 0 },
     };
     expect(rollup.parts[0]).toEqual({ tone: 'good', count: 4, label: 'on track' });

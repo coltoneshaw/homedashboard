@@ -50,7 +50,7 @@ stubApi({
 
 ### The data: `wireFixtures`
 
-One builder per wire type (`session()`, `person()`, `todoList()`, ...), each a complete, believable value taking the fields a test cares about as overrides. Use them for an answer instead of writing the object out; a test names only what it asserts on. A new wire type gets a builder in the same change.
+One builder per wire type (`session()`, `person()`, `todoList()`, ...), each a complete, believable value taking the fields a test cares about as overrides. Use them for an answer instead of writing the object out; a test names only what it asserts on. A new wire type gets a builder in the same change. A lint rule (`local/wire-fixtures`, `web/lint/wireFixtures.js`) refuses an answer written out by hand in a test.
 
 ### The screen: three ways to mount
 

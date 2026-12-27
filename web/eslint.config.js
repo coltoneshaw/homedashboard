@@ -4,6 +4,7 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import unicorn from 'eslint-plugin-unicorn';
+import { wireFixturesRule } from './lint/wireFixtures.js';
 import importX from 'eslint-plugin-import-x';
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
@@ -316,6 +317,14 @@ export default tseslint.config(
   {
     files: ['src/test/**/*.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
+  },
+
+  // A test builds what the server sends with the builders in wireFixtures, so
+  // a new required field on the wire is filled in one place.
+  {
+    files: ['src/**/*.test.{ts,tsx}'],
+    plugins: { local: { rules: { 'wire-fixtures': wireFixturesRule } } },
+    rules: { 'local/wire-fixtures': 'error' },
   },
 
   // Node-side files: Playwright specs and tool configs run in Node, not the
