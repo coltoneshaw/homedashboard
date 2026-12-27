@@ -18,42 +18,28 @@ import {
 } from '@mantine/core';
 import type { DataAttributes } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
-import { IconCheck, IconTrash } from '@tabler/icons-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { IconCheck } from '@tabler/icons-react';
+import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { holdUnsaved } from '@/lib/unsaved';
-import { formRowWide, personColours, surfaces, touchPx } from '../theme/tokens';
+import { personColours, surfaces, touchPx } from '../theme/tokens';
 import { PeoplePicker } from '../people/PeoplePicker';
-import { pick } from '../internal/pick';
-import groupFields from './GroupFields.module.css';
 import classes from './Swatch.module.css';
 import { Icon } from './Icon';
 import { Button } from './Button';
-import { IconButton } from './IconButton';
 import { NumberField } from './NumberField';
 import { FailCallout } from './FailCallout';
 import { Panel } from './Panel';
 import { useIsInDialog } from './inDialog';
 import { Text } from './Text';
-import type { FormField, GroupRow, GroupSpec, SetRow } from './formFields';
+import type { FieldInputProperties, FormField, GroupRow, SetRow } from './formFields';
 export type { FormField } from './formFields';
-import {
-  askedOf,
-  fieldsOf,
-  inSetOf,
-  isNeeded,
-  numbersOf,
-  problemWith,
-  rowsOf,
-  setRowsOf,
-  setsOf,
-  settledName,
-  settledOf,
-  specOf,
-} from './formRules';
+import { isNeeded, problemWith, setsOf, settledName, settledOf, specOf } from './formRules';
 import { DurationInput } from './DurationInput';
 import { AmountInput } from './AmountInput';
 import { ChoicesInput } from './ChoicesInput';
+import { SetsInput } from './SetsInput';
+import { GroupInput } from './GroupInput';
 
 // What each arrow key does in a radio group: back or forward one.
 const ARROWS: Record<string, number | undefined> = {
@@ -65,379 +51,6 @@ const ARROWS: Record<string, number | undefined> = {
 
 // A swatch is a touch-sized target; the circle leaves room around it for its ring.
 const SWATCH_GAP = 8;
-
-interface SetsInputProperties {
-  field: ReturnType<typeof setsOf>;
-  row: GroupRow;
-  value: unknown;
-  hasProblem: boolean;
-  write: (next: readonly SetRow[]) => void;
-}
-
-/**
-A row's nested list: a quiet button while it is closed, then a row for each set: its number, a column
-for each field (named once above the rows) and a remove, at every width, an add after the last and a button that closes
-it and clears the sets. A new set starts blank with the cursor in its first field.
-*/
-function SetsInput({ field, row, value, hasProblem, write }: SetsInputProperties) {
-  const sets = setRowsOf(value);
-  const [isOpen, setOpen] = useState(sets.length > 0);
-  const noteId = useId();
-  const box = useRef<HTMLDivElement>(null);
-  const [goTo, setGoTo] = useState<{ target: number | 'add' }>();
-  useEffect(() => {
-    if (!goTo) return;
-    const where =
-      goTo.target === 'add'
-        ? '[data-sets-add]'
-        : `[data-set-at="${String(goTo.target)}"] :is(input, select, textarea)`;
-    box.current?.querySelector<HTMLElement>(where)?.focus();
-  }, [goTo]);
-  // What starts() last gave: sets still equal to it are untouched, and follow the row when it
-  // changes (Sets, Reps or Weight); a set the person has edited is left alone.
-  const given = useRef<string | undefined>(undefined);
-  const wanted = JSON.stringify(field.starts?.(row).slice(0, field.max) ?? []);
-  const held = JSON.stringify(sets);
-  useEffect(() => {
-    if (!isOpen || field.starts === undefined) return;
-    // Sets that were not what starts() gives when first seen (saved and edited) count as edited.
-    given.current ??= held === wanted ? held : 'edited';
-    const isUntouched = given.current === held;
-    if (isUntouched && held !== wanted) {
-      given.current = wanted;
-      write(JSON.parse(wanted) as SetRow[]);
-    } else if (!isUntouched && held === wanted) {
-      given.current = held;
-    }
-  }, [isOpen, field, wanted, held, write]);
-  const name = field.rowName.charAt(0).toUpperCase() + field.rowName.slice(1);
-  if (!isOpen) {
-    return (
-      <Button
-        kind="quiet"
-        h={touchPx}
-        onClick={() => {
-          write(field.starts?.(row).slice(0, field.max) ?? []);
-          setOpen(true);
-        }}
-      >
-        {field.label}
-      </Button>
-    );
-  }
-  const isAtMost = sets.length >= field.max;
-  // One row at every width: the number, one column for each field (its name said once, above), the bin.
-  const columns = field.fields.filter((each) =>
-    sets.some((set) => each.isShown?.(set, row) ?? true),
-  );
-  const rowStyle = {
-    display: 'grid',
-    alignItems: 'center',
-    gap: 'var(--mantine-spacing-xs)',
-    gridTemplateColumns: `var(--mantine-spacing-lg) repeat(${String(columns.length)}, minmax(0, 1fr)) ${String(touchPx)}px`,
-  };
-  return (
-    <Stack ref={box} gap="xs" role="group" aria-label={field.label}>
-      <Box aria-hidden style={{ ...rowStyle, alignItems: 'end' }}>
-        <span />
-        {columns.map((each) => (
-          <Text key={each.key} size="xs" kind="strong" tone="quiet">
-            {each.kind === 'amount' && each.unit !== undefined
-              ? `${each.label} (${each.unit})`
-              : each.label}
-          </Text>
-        ))}
-        <span />
-      </Box>
-      {sets.map((set, index) => (
-        // A set has no id of its own: its place in the list is its key.
-        <Box
-          key={index}
-          data-set-at={index}
-          role="group"
-          aria-label={`${name} ${String(index + 1)}`}
-          style={rowStyle}
-        >
-          <Text kind="strong">{index + 1}</Text>
-          {columns.map((each) =>
-            (each.isShown?.(set, row) ?? true) ? (
-              <FieldInput
-                key={each.key}
-                field={inSetOf(each)}
-                draft={set}
-                ariaLabel={`${name} ${String(index + 1)} ${each.label.toLowerCase()}`}
-                error={hasProblem ? problemWith(inSetOf(each), set[each.key], set) : undefined}
-                onChange={(next) => {
-                  write(sets.map((existing, at) => (at === index ? next : existing)));
-                }}
-              />
-            ) : (
-              <span key={each.key} />
-            ),
-          )}
-          <IconButton
-            kind="soft-danger"
-            isTouchSized
-            label={`Remove ${field.rowName} ${String(index + 1)}`}
-            icon={IconTrash}
-            onClick={() => {
-              setGoTo({ target: sets.length > index + 1 ? index : 'add' });
-              write(sets.filter((_set, at) => at !== index));
-            }}
-          />
-        </Box>
-      ))}
-      <Group gap="sm">
-        <Button
-          kind="quiet"
-          h={touchPx}
-          data-sets-add
-          disabled={isAtMost}
-          {...(isAtMost && { 'aria-describedby': noteId })}
-          onClick={() => {
-            setGoTo({ target: sets.length });
-            write([...sets, { ...field.blank }]);
-          }}
-        >
-          {field.addLabel}
-        </Button>
-        <Button
-          kind="quiet"
-          h={touchPx}
-          onClick={() => {
-            write([]);
-            setOpen(false);
-          }}
-        >
-          {field.closeLabel}
-        </Button>
-        {isAtMost ? (
-          <Text id={noteId} size="sm" tone="quiet">
-            {field.maxNote}
-          </Text>
-        ) : null}
-      </Group>
-    </Stack>
-  );
-}
-
-interface GroupInputProperties {
-  field: GroupSpec;
-  value: unknown;
-  /**
-  The person has tried to send and a row is wrong: say what is wrong under its fields.
-  */
-  hasProblem: boolean;
-  write: (next: readonly GroupRow[]) => void;
-}
-
-/**
-A repeated group: a heading, one row of fields for each entry, a remove on every
-row and an add after the last. A new row starts blank with the cursor in its
-first field; after a remove the cursor goes to the row that took its place, or
-to the add button when the last row went.
-*/
-function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
-  const rows = rowsOf(value);
-  const noteId = useId();
-  const box = useRef<HTMLDivElement>(null);
-  // A row is not its place in the list: each keeps an id, so a row below a removed
-  // one stays the same input, with what was typed in it and the cursor. They are
-  // kept here, in step with add and remove, never on the value.
-  const [held, setHeld] = useState(() => ({ ids: rows.map((_row, at) => at), next: rows.length }));
-  const ids = held.ids.length === rows.length ? held.ids : rows.map((_row, at) => -1 - at);
-  // Where the cursor goes after the next draw: a row by id, or the add button.
-  const [goTo, setGoTo] = useState<{ target: number | 'add' }>();
-  useEffect(() => {
-    if (!goTo) return;
-    const where =
-      goTo.target === 'add'
-        ? '[data-group-add]'
-        : `[data-row-id="${String(goTo.target)}"] :is(input, select, textarea)`;
-    box.current?.querySelector<HTMLElement>(where)?.focus();
-  }, [goTo]);
-  const name = field.rowName.charAt(0).toUpperCase() + field.rowName.slice(1);
-  const isAtMost = rows.length >= field.max;
-  return (
-    <Stack ref={box} gap="sm" role="group" aria-label={field.label}>
-      <Stack gap={0}>
-        <Text kind="strong">{field.label}</Text>
-        {field.description ? (
-          <Text size="sm" tone="quiet">
-            {field.description}
-          </Text>
-        ) : null}
-      </Stack>
-      {rows.map((row, index) => {
-        const fieldOf = (each: FormField<GroupRow>) => (
-          <FieldInput
-            field={each}
-            draft={row}
-            error={
-              hasProblem && problemWith(each, row[each.key], row) !== undefined
-                ? problemWith(each, row[each.key], row)
-                : undefined
-            }
-            onChange={(next) => {
-              write(rows.map((existing, at) => (at === index ? next : existing)));
-            }}
-          />
-        );
-        const remove = (
-          <IconButton
-            kind="soft-danger"
-            isTouchSized
-            label={`Remove ${field.rowName} ${String(index + 1)}`}
-            icon={IconTrash}
-            onClick={() => {
-              const taken = ids[index + 1];
-              setHeld({ ids: ids.filter((_id, at) => at !== index), next: held.next });
-              setGoTo({ target: taken ?? 'add' });
-              write(rows.filter((_row, at) => at !== index));
-            }}
-          />
-        );
-        const hasNumbers = numbersOf(field, row) >= 2;
-        return (
-          <Panel key={ids[index]} kind="outlined" radius="sm" px="sm" py="sm">
-            <Group
-              data-row-id={ids[index]}
-              role="group"
-              aria-label={`${name} ${String(index + 1)}`}
-              {...(field.note?.(row) !== undefined && {
-                'aria-describedby': `${noteId}-note-${String(ids[index])}`,
-              })}
-              wrap="nowrap"
-              align="flex-end"
-              gap="sm"
-            >
-              <Stack gap="sm" flex={1} miw={0}>
-                {hasNumbers ? (
-                  <Box className={pick(groupFields, 'room')}>
-                    <Box
-                      className={pick(groupFields, 'fields')}
-                      style={{ '--fields-numbers': String(numbersOf(field, row)) }}
-                    >
-                      {fieldsOf(field, row)
-                        .filter((each) => each.kind !== 'amount')
-                        .map((each, at) => (
-                          <Box key={each.key} miw={0} mod={{ wide: true, head: at === 0 }}>
-                            {fieldOf(each)}
-                          </Box>
-                        ))}
-                      <Box className={pick(groupFields, 'numbers')}>
-                        {fieldsOf(field, row)
-                          .filter((each) => each.kind === 'amount')
-                          .map((each) => (
-                            <Box key={each.key} miw={0}>
-                              {fieldOf(each)}
-                            </Box>
-                          ))}
-                      </Box>
-                      <Box className={pick(groupFields, 'bin')}>{remove}</Box>
-                    </Box>
-                  </Box>
-                ) : (
-                  <SimpleGrid
-                    // By the row's own width, not the screen's: a row in a narrow column stays readable.
-                    type="container"
-                    cols={{
-                      base: 1,
-                      [formRowWide.two]: 2,
-                      [formRowWide.all]: Math.min(
-                        4,
-                        Math.max(
-                          1,
-                          askedOf(field, row).filter((each) => each.kind !== 'sets').length,
-                        ),
-                      ),
-                    }}
-                    spacing="md"
-                    miw={0}
-                  >
-                    {askedOf(field, row)
-                      .filter((each) => each.kind !== 'sets')
-                      .map((each) => (
-                        <FieldInput
-                          key={each.key}
-                          field={each}
-                          draft={row}
-                          error={
-                            hasProblem && problemWith(each, row[each.key], row) !== undefined
-                              ? problemWith(each, row[each.key], row)
-                              : undefined
-                          }
-                          onChange={(next) => {
-                            write(rows.map((existing, at) => (at === index ? next : existing)));
-                          }}
-                        />
-                      ))}
-                  </SimpleGrid>
-                )}
-                {askedOf(field, row)
-                  .filter((each) => each.kind === 'sets')
-                  .map((each) => (
-                    <FieldInput
-                      key={each.key}
-                      field={each}
-                      draft={row}
-                      error={
-                        hasProblem && problemWith(each, row[each.key], row) !== undefined
-                          ? problemWith(each, row[each.key], row)
-                          : undefined
-                      }
-                      onChange={(next) => {
-                        write(rows.map((existing, at) => (at === index ? next : existing)));
-                      }}
-                    />
-                  ))}
-                {field.note?.(row) === undefined ? null : (
-                  <Text id={`${noteId}-note-${String(ids[index])}`} size="sm" tone="quiet">
-                    {field.note(row)}
-                  </Text>
-                )}
-              </Stack>
-              {hasNumbers ? null : remove}
-            </Group>
-          </Panel>
-        );
-      })}
-      <Group gap="sm">
-        <Button
-          kind="quiet"
-          h={touchPx}
-          data-group-add
-          disabled={isAtMost}
-          {...(isAtMost && { 'aria-describedby': noteId })}
-          onClick={() => {
-            setHeld({ ids: [...ids, held.next], next: held.next + 1 });
-            setGoTo({ target: held.next });
-            write([...rows, { ...field.blank }]);
-          }}
-        >
-          {field.addLabel}
-        </Button>
-        {isAtMost ? (
-          <Text id={noteId} size="sm" tone="quiet">
-            {field.maxNote}
-          </Text>
-        ) : null}
-      </Group>
-    </Stack>
-  );
-}
-
-interface FieldInputProperties<Values> {
-  field: FormField<Values>;
-  draft: Values;
-  /**
-  Names a field by itself, with no label drawn, no stepper arrows on a number and its unit left
-  to the column head: for a row whose columns are headed once, above it.
-  */
-  ariaLabel?: string;
-  error: string | undefined;
-  onChange: (next: Values) => void;
-}
 
 function FieldInput<Values>({
   field,
@@ -856,6 +469,7 @@ function FieldInput<Values>({
     case 'sets': {
       return (
         <SetsInput
+          Field={FieldInput}
           field={setsOf(field)}
           row={draft as unknown as GroupRow}
           value={value}
@@ -906,6 +520,7 @@ function FieldInput<Values>({
     case 'group': {
       return (
         <GroupInput
+          Field={FieldInput}
           field={specOf(field)}
           value={value}
           hasProblem={error !== undefined}
