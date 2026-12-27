@@ -86,6 +86,11 @@ func (s *Server) outputList(ctx context.Context) (wire.OutputList, error) {
 		if w.PersonIDs, err = s.outputPeople(ctx, d, sight, o, &people); err != nil {
 			return out, err
 		}
+		// A number only for people, and for nobody this reader may read it
+		// for, is left out as a parents-only one is.
+		if len(w.PersonIDs) == 0 && !slices.Contains(o.For, home.GoalForHousehold) {
+			continue
+		}
 		out.Outputs = append(out.Outputs, w)
 	}
 	return out, nil
@@ -109,7 +114,37 @@ func (s *Server) outputPeople(ctx context.Context, d home.Deps, sight kit.Sight,
 			(*people)[i] = list[i].ID
 		}
 	}
-	return kit.MayReadEach(ctx, d, sight, o, home.GoalPicked{}, *people)
+	ids, err := kit.MayReadEach(ctx, d, sight, o, home.GoalPicked{}, *people)
+	if err != nil || len(ids) == 0 || !sight.Parent() {
+		return ids, err
+	}
+	return s.withListedChains(ctx, d, o, ids)
+}
+
+// withListedChains keeps, of the people a parent may read o for, those whose
+// chains of things (nothing picked) the module lists, the test a reader who is
+// not a parent already goes through. A parent's sight passes any chain, so
+// without it a person with no such thing would be offered. It narrows the
+// list only: what GET /outputs/read answers is kit.MayRead's.
+func (s *Server) withListedChains(ctx context.Context, d home.Deps, o *home.Output, ids []int64) ([]int64, error) {
+	if o.Reveals == nil {
+		return nil, nil
+	}
+	things, err := kit.ThingsOf(ctx, d, o.Module)
+	if err != nil {
+		return nil, err
+	}
+	var out []int64
+	for _, id := range ids {
+		chains, err := o.Reveals(ctx, home.GoalPicked{}, id)
+		if err != nil {
+			return nil, fmt.Errorf("httpapi: %s reveals: %w", o.Key, err)
+		}
+		if len(chains) > 0 && !slices.ContainsFunc(chains, func(c []string) bool { return !kit.Listed(things, c) }) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // anyIntegrationConnected says whether an output can be read now: its

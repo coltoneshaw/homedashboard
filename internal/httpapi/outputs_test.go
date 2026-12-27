@@ -61,7 +61,14 @@ func withFakeOutputs(ts *testServer) {
 	money.Unit = home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: quantity.Scale}
 	fed := fakeOutput("fed", open)
 	fed.Integrations = []string{"zz.system"}
-	src.Outputs = append(src.Outputs, fakeOutput("count", open, closed, inside, unknown, plain), level, money, fed)
+	// For people only, and for nobody this reader may read it for: left out.
+	solo := fakeOutput("solo", open)
+	// The rest are for the household too, so they stay with no people.
+	count := fakeOutput("count", open, closed, inside, unknown, plain)
+	for _, o := range []*home.Output{&count, &level, &money, &fed} {
+		o.For = []string{home.GoalForHousehold, home.GoalForPeople}
+	}
+	src.Outputs = append(src.Outputs, solo, count, level, money, fed)
 }
 
 func TestListOutputs(t *testing.T) {
@@ -120,6 +127,7 @@ func TestListOutputsLeavesOutAnOffModule(t *testing.T) {
 	ts := newTestServer(t)
 	// An output hung on a real module, so it can be switched off.
 	movies := fakeOutput("count")
+	movies.For = []string{home.GoalForHousehold, home.GoalForPeople}
 	movies.Key, movies.Module = "movies.count", "movies"
 	ts.Server.home.Src.Outputs = append(ts.Server.home.Src.Outputs, movies)
 	parent := ts.AsParent(t)

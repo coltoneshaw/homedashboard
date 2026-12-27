@@ -105,25 +105,38 @@ func TestOutputsListWhoEachIsFor(t *testing.T) {
 	viewers := []struct {
 		name   string
 		client *apitest.Client
-		all    bool
+		miles  bool
+		parent bool
+		chores bool
 	}{
-		{"a parent", env.AsParent(t), true},
-		{"a kid", env.AsPerson(t, env.Person(t, "Fi").ID), false},
-		{"the wall", env.AsDevice(t), false},
+		{"a parent", env.AsParent(t), true, true, true},
+		{"a kid", env.AsPerson(t, env.Person(t, "Fi").ID), false, false, true},
+		{"the wall", env.AsDevice(t), false, false, false},
 	}
 	for _, v := range viewers {
 		byKey := list(t, v.client)
 		miles, ok := byKey["fitness.miles"]
+		if ok != v.miles {
+			t.Fatalf("%s: fitness.miles listed %v, want %v", v.name, ok, v.miles)
+		}
 		if !ok {
-			t.Fatalf("%s: fitness.miles is not listed", v.name)
+			if _, has := byKey["fitness.workouts"]; has {
+				t.Errorf("%s: fitness.workouts is listed for nobody", v.name)
+			}
 		}
-		if v.all && !slices.Equal(miles.PersonIDs, active) {
-			t.Errorf("%s: miles for %v, want the whole active family %v", v.name, miles.PersonIDs, active)
+		if v.parent {
+			if len(miles.PersonIDs) == 0 || len(miles.PersonIDs) >= len(active) {
+				t.Errorf("%s: miles for %v, want only the people with a Fitness thing of %v", v.name, miles.PersonIDs, active)
+			}
 		}
-		for _, person := range active {
-			listed := slices.Contains(miles.PersonIDs, person)
-			if got := readable(t, v.client, "fitness.miles", person); got != listed {
-				t.Errorf("%s: person %d listed %v, read answers %v", v.name, person, listed, got)
+		for _, person := range miles.PersonIDs {
+			if !readable(t, v.client, "fitness.miles", person) {
+				t.Errorf("%s: person %d is listed but read refuses", v.name, person)
+			}
+		}
+		if v.chores {
+			if jobs := byKey["chores.jobs_done"]; len(jobs.PersonIDs) == 0 {
+				t.Errorf("%s: chores.jobs_done lists nobody", v.name)
 			}
 		}
 		for key, out := range byKey {
@@ -133,11 +146,12 @@ func TestOutputsListWhoEachIsFor(t *testing.T) {
 		}
 	}
 
-	gone := active[len(active)-1]
+	listed := list(t, env.AsParent(t))["fitness.miles"].PersonIDs
+	gone := listed[len(listed)-1]
 	if err := store.ExecOne(t.Context(), env.DB, "set a person inactive", `UPDATE people SET active = false WHERE id = $1`, gone); err != nil {
 		t.Fatal(err)
 	}
-	if ids := list(t, env.AsParent(t))["fitness.miles"].PersonIDs; slices.Contains(ids, gone) || len(ids) != len(active)-1 {
+	if ids := list(t, env.AsParent(t))["fitness.miles"].PersonIDs; slices.Contains(ids, gone) || len(ids) != len(listed)-1 {
 		t.Errorf("with person %d inactive, miles for %v", gone, ids)
 	}
 
