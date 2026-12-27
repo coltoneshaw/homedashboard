@@ -142,13 +142,15 @@ func canSkip(v *view, g *scoredGoal) bool {
 // skips a goal nobody can tick (noCells). A paused goal and a goal put away
 // may still be skipped.
 func skipRefusal(g *scoredGoal) error {
-	switch {
-	case g.row.Outcome != "" || g.row.ArchivedAt != nil:
+	if g.row.Outcome != "" || g.row.ArchivedAt != nil {
 		return kit.Refuse("This goal is closed.")
-	case g.ownerless:
+	}
+	switch g.standing() {
+	case standingEnded:
 		return kit.Refuse("This goal has ended.")
-	case g.gone:
+	case standingGone:
 		return kit.Refuse("What this goal counts is no longer there.")
+	case standingPaused, standingUnread, standingLive:
 	}
 	return nil
 }
