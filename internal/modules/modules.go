@@ -793,8 +793,40 @@ func (r *Registry) connect() {
 		panic(fmt.Sprintf("modules: %v", err))
 	}
 	src.ModuleOn = r.Enabled
+	src.Pages = r.pagesOf
 	src.NoticeReader = r.NoticeReader
 	*r.deps.Src = src
+}
+
+// pagesOf is module's plain pages as things, from PageThings, the one list
+// of them, for an output to name. A thing whose page asks more than the
+// rule on it is left out, so an output that names it is read by a parent
+// alone: a child's own screen (only a child, kidMaySee) and a
+// ParentsOrWallOnly page (no rule widens it, opens). A page under one of
+// them is left out too, since its chain is no longer listed. A module that
+// is off, or not listed, has none.
+func (r *Registry) pagesOf(ctx context.Context, module string) ([]home.Thing, error) {
+	m, ok := r.Find(module)
+	if !ok {
+		return nil, nil
+	}
+	things := m.PageThings()
+	if len(things) == 0 {
+		return nil, nil
+	}
+	if off, err := (gate{r: r, module: m.ID}).off(ctx); err != nil || off {
+		return nil, err
+	}
+	asksMore := map[string]bool{}
+	for _, p := range m.Pages {
+		if p.KidName != "" {
+			asksMore[m.kidThing(p)] = true
+		}
+		if p.ParentsOrWallOnly {
+			asksMore[pageThing(m.ID, p)] = true
+		}
+	}
+	return slices.DeleteFunc(things, func(t home.Thing) bool { return asksMore[t.ID] }), nil
 }
 
 // Deps returns what the registry was built from, with Src filled in.

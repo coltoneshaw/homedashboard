@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { everyday, Text, ThemedMantine } from '@/shared/ds';
-import { stubApi } from '@/test/renderUi';
+import { refuse, stubApi } from '@/test/renderUi';
 import { board, moduleList, session } from '@/test/wireFixtures';
-import type { ConnectionState, Session } from '@/lib/wire';
+import type { ConnectionState, Output, Session } from '@/lib/wire';
 import { Board } from './Board';
 import { BoardPage } from './BoardPage';
 import { useBoardLayout } from './boardStore';
@@ -190,5 +190,97 @@ describe('widgets of a connection that is off', () => {
     show(both);
     expect(await screen.findByText('Clock tile')).toBeInTheDocument();
     expect(screen.queryByText('Nothing to show here yet')).not.toBeInTheDocument();
+  });
+});
+
+const miles = defineWidget({
+  id: 'bank.miles',
+  name: 'Miles',
+  sizes: ['1x1'],
+  needsOutputs: ['fitness.miles'],
+  parse: noSettings,
+  Component: () => (
+    <WidgetTile label="Miles">
+      <Text>Miles tile</Text>
+    </WidgetTile>
+  ),
+});
+
+// A server that never answers, for a list that has not come yet.
+const never = new Promise<{ outputs: Output[] }>(() => undefined);
+
+/**
+GET /outputs offering these keys, each a number for one of the family.
+*/
+function offering(keys: readonly string[]) {
+  return () =>
+    Promise.resolve({
+      outputs: keys.map((key): Output => ({
+        key,
+        module: 'fitness',
+        label: 'Miles run',
+        blurb: '',
+        kind: 'number',
+        for: ['people'],
+        isParentsOnly: false,
+        fields: [],
+        unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
+        shape: 'total',
+        windows: ['week'],
+      })),
+    });
+}
+
+const running = defineModule({ id: 'bank', name: 'Bank', widgets: [miles, clock] });
+
+function showRunning() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ThemedMantine surface={everyday}>
+        <RegistryProvider modules={[running]}>
+          <MemoryRouter>
+            <Page defaults={[clockAt, { id: 'bank.miles', widget: 'bank.miles', size: '1x1' }]} />
+          </MemoryRouter>
+        </RegistryProvider>
+      </ThemedMantine>
+    </QueryClientProvider>,
+  );
+}
+
+describe('widgets that read an output', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    server.who = session();
+  });
+
+  it.each<{
+    name: string;
+    outputs: () => Promise<{ outputs: Output[] }> | Response;
+    isShown: boolean;
+  }>([
+    {
+      name: 'shows while its output is offered',
+      outputs: offering(['fitness.miles']),
+      isShown: true,
+    },
+    { name: 'is left out when its output is not offered', outputs: offering([]), isShown: false },
+    { name: 'stays while the list has not answered', outputs: () => never, isShown: true },
+    { name: 'stays when the list fails', outputs: () => refuse(500, 'Down'), isShown: true },
+  ])('$name', async ({ outputs, isShown }) => {
+    stubApi({
+      'GET /boards/{key}': () => board({ canArrange: true }),
+      'GET /integrations/states': () => ({ states: [] }),
+      'GET /modules': () => moduleList({ widgets: ['bank.miles', 'bank.clock'] }),
+      'GET /session': () => server.who,
+      'GET /outputs': outputs,
+    });
+    showRunning();
+    expect(await screen.findByText('Clock tile')).toBeInTheDocument();
+    if (isShown) expect(await screen.findByText('Miles tile')).toBeInTheDocument();
+    else
+      await waitFor(() => {
+        expect(screen.queryByText('Miles tile')).not.toBeInTheDocument();
+      });
   });
 });

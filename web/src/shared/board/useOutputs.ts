@@ -196,11 +196,19 @@ The outputs a reader may link a tile to, as the server sends them: only those
 they may read. Nothing is asked while `isWanted` is false.
 */
 export function useOutputList(isWanted = true): readonly Output[] {
+  return useOutputsSaid(isWanted) ?? [];
+}
+
+/**
+The outputs the server offers this reader, or nothing until it has answered
+or when it fails.
+*/
+export function useOutputsSaid(isWanted: boolean): readonly Output[] | undefined {
   const query = useQuery({
     queryKey: qk.outputs.all(),
     queryFn: () => api('GET /outputs'),
     enabled: isWanted,
     retry: false,
   });
-  return query.data?.outputs ?? [];
+  return query.data?.outputs;
 }
