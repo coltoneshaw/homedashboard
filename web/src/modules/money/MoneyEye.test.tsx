@@ -9,6 +9,7 @@ import {
   moneyBudget,
   moneyCheckin,
   moneyComing,
+  moneyFlowMonth,
   moneyReview,
   session,
 } from '@/test/wireFixtures';
@@ -143,9 +144,24 @@ describe('the eye on Money: every figure hides with the screen', () => {
           flow: {
             inOutPercent: 82,
             months: [
-              { month: '2026-10-01', inOutPercent: 90, inCents: 500_000, outCents: 450_000 },
-              { month: '2026-11-01', inOutPercent: 80, inCents: 600_000, outCents: 480_000 },
-              { month: '2026-12-01', inOutPercent: 82, inCents: 592_100, outCents: 400_000 },
+              moneyFlowMonth({
+                month: '2026-10-01',
+                inOutPercent: 90,
+                inCents: 500_000,
+                outCents: 450_000,
+              }),
+              moneyFlowMonth({
+                month: '2026-11-01',
+                inOutPercent: 80,
+                inCents: 600_000,
+                outCents: 480_000,
+              }),
+              moneyFlowMonth({
+                month: '2026-12-01',
+                inOutPercent: 82,
+                inCents: 592_100,
+                outCents: 400_000,
+              }),
             ],
           },
         }),

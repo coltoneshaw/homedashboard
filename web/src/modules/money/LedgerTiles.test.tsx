@@ -2,7 +2,17 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, moneyComing, moneyGroup, moneyReview, session } from '@/test/wireFixtures';
+import {
+  moneyBudget,
+  moneyComing,
+  moneyComingHidden,
+  moneyComingItem,
+  moneyGroup,
+  moneyReview,
+  moneyReviewHidden,
+  moneySpend,
+  session,
+} from '@/test/wireFixtures';
 import { sentence } from '@/test/sentence';
 import { ComingTile, WaitingSheet, WaitingTile } from './LedgerTiles';
 import { DaysLeftTile } from './UsedTiles';
@@ -89,7 +99,7 @@ describe('The Waiting sheet', () => {
   it('never says nothing waits to a reader who may not see it', async () => {
     stubApi({
       'GET /session': () => session({ kind: 'pin', role: 'kid', personId: 3 }),
-      'GET /money/review': () => ({ isMoreForParents: true }),
+      'GET /money/review': moneyReviewHidden,
     });
     renderUi(<WaitingSheet subject="open" onClose={() => undefined} />);
     expect(await screen.findByText('Only parents see what waits')).toBeInTheDocument();
@@ -138,7 +148,7 @@ describe.each(readers)('for %s without the ledger', (_name, who) => {
   it('Waiting for a parent says there is more, never that nothing waits', async () => {
     stubApi({
       'GET /session': who,
-      'GET /money/review': () => ({ isMoreForParents: true }),
+      'GET /money/review': moneyReviewHidden,
     });
     renderUi(<WaitingTile />);
     expect(await screen.findByText(/More for parents/)).toBeInTheDocument();
@@ -148,7 +158,7 @@ describe.each(readers)('for %s without the ledger', (_name, who) => {
   it('Coming up says there is more, never that nothing is coming', async () => {
     stubApi({
       'GET /session': who,
-      'GET /money/coming': () => ({ until: '2026-12-27', isMoreForParents: true }),
+      'GET /money/coming': moneyComingHidden,
     });
     renderUi(<ComingTile />);
     expect(await screen.findByText(/More for parents/)).toBeInTheDocument();
@@ -232,17 +242,7 @@ describe('Coming up amounts', () => {
       'GET /session': parent,
       'GET /money/coming': () =>
         moneyComing({
-          items: [
-            {
-              id: 'a',
-              payee: 'Water company',
-              on: '2026-12-15',
-              category: 'Bills',
-              every: 'monthly',
-              isIncome: false,
-              amountCents: 5400,
-            },
-          ],
+          items: [moneyComingItem({ amountCents: 5400 })],
         }),
     });
     renderUi(<ComingTile />);
@@ -256,7 +256,7 @@ describe('Days left, for a parent', () => {
       id: 'money.budget',
       name: 'The whole budget',
       percent: 61,
-      amounts: { spentCents: 122_000, limitCents: 200_000 },
+      amounts: moneySpend(),
     });
     stubApi({
       'GET /session': parent,

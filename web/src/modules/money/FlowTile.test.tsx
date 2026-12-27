@@ -2,13 +2,13 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyFlow } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, session } from '@/test/wireFixtures';
+import { moneyBudget, moneyFlowMonth, session } from '@/test/wireFixtures';
 import { FlowTile } from './FlowTile';
 
 const months = [
-  { month: '2026-10-01', inOutPercent: 96 },
-  { month: '2026-11-01', inOutPercent: 112 },
-  { month: '2026-12-01', inOutPercent: 82 },
+  moneyFlowMonth({ month: '2026-10-01', inOutPercent: 96 }),
+  moneyFlowMonth({ month: '2026-11-01', inOutPercent: 112 }),
+  moneyFlowMonth({ month: '2026-12-01', inOutPercent: 82 }),
 ];
 const share: MoneyFlow = { inOutPercent: 82, months };
 const parent = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
@@ -84,8 +84,18 @@ describe('Money in and out', () => {
         inCents: 500_000,
         outCents: 410_000,
         months: [
-          { month: '2026-11-01', inOutPercent: 112, inCents: 400_000, outCents: 448_000 },
-          { month: '2026-12-01', inOutPercent: 82, inCents: 500_000, outCents: 410_000 },
+          moneyFlowMonth({
+            month: '2026-11-01',
+            inOutPercent: 112,
+            inCents: 400_000,
+            outCents: 448_000,
+          }),
+          moneyFlowMonth({
+            month: '2026-12-01',
+            inOutPercent: 82,
+            inCents: 500_000,
+            outCents: 410_000,
+          }),
         ],
       },
       shows: ['+$900', '-$480'],
@@ -105,8 +115,18 @@ describe('Money in and out', () => {
         inCents: 2_000_000,
         outCents: 708_700,
         months: [
-          { month: '2026-11-01', inOutPercent: 40, inCents: 2_000_000, outCents: 708_700 },
-          { month: '2026-12-01', inOutPercent: 150, inCents: 1_000_000, outCents: 1_102_200 },
+          moneyFlowMonth({
+            month: '2026-11-01',
+            inOutPercent: 40,
+            inCents: 2_000_000,
+            outCents: 708_700,
+          }),
+          moneyFlowMonth({
+            month: '2026-12-01',
+            inOutPercent: 150,
+            inCents: 1_000_000,
+            outCents: 1_102_200,
+          }),
         ],
       },
       shows: ['+$12,913', '+$12.9k', '-$1,022', '-$1k'],
@@ -117,8 +137,8 @@ describe('Money in and out', () => {
       flow: {
         inOutPercent: 40,
         months: [
-          { month: '2026-11-01', inOutPercent: 999 },
-          { month: '2026-12-01', inOutPercent: 40 },
+          moneyFlowMonth({ month: '2026-11-01', inOutPercent: 999 }),
+          moneyFlowMonth({ month: '2026-12-01', inOutPercent: 40 }),
         ],
       },
       shows: ['None in'],
@@ -133,8 +153,13 @@ describe('Money in and out', () => {
         inCents: 100_000,
         outCents: 40_000,
         months: [
-          { month: '2026-11-01', inOutPercent: 999, inCents: 0, outCents: 20_000 },
-          { month: '2026-12-01', inOutPercent: 40, inCents: 100_000, outCents: 40_000 },
+          moneyFlowMonth({ month: '2026-11-01', inOutPercent: 999, inCents: 0, outCents: 20_000 }),
+          moneyFlowMonth({
+            month: '2026-12-01',
+            inOutPercent: 40,
+            inCents: 100_000,
+            outCents: 40_000,
+          }),
         ],
       },
       shows: ['None in'],

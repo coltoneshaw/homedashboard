@@ -132,6 +132,12 @@ import type {
   MoneyBudget,
   MoneyCheckin,
   MoneyKid,
+  MoneyCheckinNote,
+  MoneyComingItem,
+  MoneyFlowMonth,
+  MoneySavings,
+  MoneySpend,
+  MoneyWentShare,
   MoneyCategory,
   MoneyCategoryKind,
   MoneyGroup,
@@ -2104,6 +2110,59 @@ export function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): M
     quiet: false,
     ...overrides,
   };
+}
+
+/**
+What waits, as a reader who is not a parent is sent it: only the flag that more is kept.
+*/
+export function moneyReviewHidden(): MoneyReview {
+  return { isMoreForParents: true };
+}
+
+/**
+What is coming, as a reader who is not a parent is sent it.
+*/
+export function moneyComingHidden(): MoneyComing {
+  return { until: '2026-12-27', isMoreForParents: true };
+}
+
+export function moneyComingItem(overrides: Partial<MoneyComingItem> = {}): MoneyComingItem {
+  return {
+    id: 'a',
+    payee: 'Water company',
+    on: '2026-12-15',
+    category: 'Bills',
+    every: 'monthly',
+    isIncome: false,
+    ...overrides,
+  };
+}
+
+export function moneyCheckinNote(overrides: Partial<MoneyCheckinNote> = {}): MoneyCheckinNote {
+  return { step: 'goals', body: 'On track', ...overrides };
+}
+
+/**
+One month of in and out as a share, the way a reader without amounts is sent it.
+*/
+export function moneyFlowMonth(overrides: Partial<MoneyFlowMonth> = {}): MoneyFlowMonth {
+  return {
+    month: '2026-12-01',
+    inOutPercent: 82,
+    ...overrides,
+  };
+}
+
+export function moneySpend(overrides: Partial<MoneySpend> = {}): MoneySpend {
+  return { spentCents: 122_000, limitCents: 200_000, ...overrides };
+}
+
+export function moneySavings(overrides: Partial<MoneySavings> = {}): MoneySavings {
+  return { month: '2026-12-01', ofHighest: 100, ...overrides };
+}
+
+export function moneyWentShare(overrides: Partial<MoneyWentShare> = {}): MoneyWentShare {
+  return { id: 'a', name: 'Groceries', percent: 45, ...overrides };
 }
 
 /**

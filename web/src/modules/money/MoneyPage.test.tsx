@@ -9,6 +9,7 @@ import {
   moneyBudget,
   moneyCategory,
   moneyGroup,
+  moneySpend,
   outputAnswer,
   session,
 } from '@/test/wireFixtures';
@@ -223,11 +224,11 @@ describe('MoneyPage', () => {
         id: 'money.budget',
         name: 'The whole budget',
         percent: 61,
-        amounts: { spentCents: 124_600, limitCents: 160_000 },
+        amounts: moneySpend({ spentCents: 124_600, limitCents: 160_000 }),
       }),
       categories: plain.categories.map((category, index) =>
         index === 0
-          ? { ...category, amounts: { spentCents: 30_000, limitCents: 25_000 } }
+          ? { ...category, amounts: moneySpend({ spentCents: 30_000, limitCents: 25_000 }) }
           : category,
       ),
       spending: plain.spending.map((day) => ({ ...day, spentCents: 1000 })),
@@ -251,11 +252,11 @@ describe('MoneyPage', () => {
         id: 'money.budget',
         name: 'The whole budget',
         percent: 61,
-        amounts: { spentCents: 124_600, limitCents: 160_000 },
+        amounts: moneySpend({ spentCents: 124_600, limitCents: 160_000 }),
       }),
       categories: plain.categories.map((category, index) =>
         index === 0
-          ? { ...category, amounts: { spentCents: 30_000, limitCents: 25_000 } }
+          ? { ...category, amounts: moneySpend({ spentCents: 30_000, limitCents: 25_000 }) }
           : category,
       ),
       spending: plain.spending.map((day) => ({ ...day, spentCents: 1000 })),
