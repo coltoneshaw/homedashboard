@@ -9,6 +9,7 @@ import { refuse } from '@/test/stubApi';
 import { filmDetail, session } from '@/test/wireFixtures';
 import { FridayTile } from './FridayTile';
 import { moviesModule } from './module';
+import { fridayWidget } from './widgets';
 
 const user = userEvent.setup({ delay: null });
 
@@ -279,5 +280,61 @@ describe('picking the film', () => {
       expect(within(picker).getAllByRole('button', { name: /Home film/ })).toHaveLength(30);
     });
     expect(within(picker).queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+});
+
+describe('the Friday tile looks', () => {
+  it.each([
+    {
+      name: 'a placement with no look saved draws as main does',
+      settings: undefined,
+      isFilled: true,
+    },
+    { name: 'the poster look fills the tile', settings: { look: 'poster' }, isFilled: true },
+    {
+      name: 'the plain look keeps the poster beside the words',
+      settings: { look: 'plain' },
+      isFilled: false,
+    },
+    {
+      name: 'a look no longer offered falls back to the poster',
+      settings: { look: 'gone' },
+      isFilled: true,
+    },
+  ])('$name', async ({ settings, isFilled }) => {
+    const host = defineModule({
+      id: 'tilehost',
+      name: 'Host',
+      routes: [
+        {
+          path: '/host',
+          Component: () => (
+            <Page title="Host">
+              {fridayWidget.render({
+                id: 'tile-1',
+                widget: fridayWidget.id,
+                size: '2x2',
+                settings,
+              })}
+            </Page>
+          ),
+        },
+      ],
+    });
+    renderModule(host, {
+      at: '/host',
+      beside: [moviesModule],
+      who: 'parent',
+      api: {
+        'GET /movies/friday': () => ({
+          on: '2026-12-25',
+          isPicked: true,
+          film: { ...filmDetail(), posterVersion: 'a1b2c3' },
+          pickedBy: 1,
+        }),
+      },
+    });
+    expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();
+    expect(document.querySelector('[style*="--tile-picture"]') !== null).toBe(isFilled);
   });
 });

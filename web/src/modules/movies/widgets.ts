@@ -1,6 +1,6 @@
 import { defineSheet, defineWidget, noSettings } from '@/shared/board';
 import { ComingPreview, HomeShelfPreview, NewShelfPreview, WaitingPreview } from './ServerShelf';
-import { FridayPreview, FridayTile } from './FridayTile';
+import { FridayPreview, FridayTile, PlainFridayTile } from './FridayTile';
 import { SearchTile } from './SearchTile';
 import {
   ComingTile,
@@ -18,7 +18,10 @@ export const fridayWidget = defineWidget({
   // Its poster does not fit 2x1 yet: a fitted board never steps it down to it.
   lastSizes: ['2x1'],
   parse: noSettings,
-  Component: FridayTile,
+  looks: [
+    { id: 'poster', name: 'Poster', Component: FridayTile },
+    { id: 'plain', name: 'Plain', Component: PlainFridayTile },
+  ],
   Preview: FridayPreview,
   // What the server sends before anything is picked.
   emptyState: { 'GET /movies/friday': () => ({ on: '', isPicked: false }) },

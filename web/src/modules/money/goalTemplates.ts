@@ -30,7 +30,7 @@ export const moneyGoalTemplates = [
       {
         widget: 'basics.note',
         size: '2x1',
-        settings: { title: 'What it is for', words: '', look: 'normal' },
+        settings: { title: 'What it is for', words: '', emphasis: 'normal' },
       },
     ],
   }),

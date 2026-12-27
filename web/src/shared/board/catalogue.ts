@@ -52,6 +52,11 @@ export interface CatalogueEntry {
     The notice types whose count the tile carries.
     */
     notices: readonly string[];
+    /**
+    The ways a tile can be drawn, by id, the first being the one it starts
+    in, for a widget with more than one.
+    */
+    looks?: readonly string[];
   }[];
   sheets: readonly string[];
   /**
@@ -117,6 +122,7 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       ...(widget.needsModules.length > 0 && { needs: widget.needsModules }),
       ...(widget.needsOutputs.length > 0 && { needsOutputs: widget.needsOutputs }),
       notices: widget.notices,
+      ...(widget.looks.length > 0 && { looks: widget.looks.map((look) => look.id) }),
     })),
     sheets: (module.sheets ?? []).map((sheet) => sheet.id),
     ...(module.talk !== undefined && { talk: module.talk }),

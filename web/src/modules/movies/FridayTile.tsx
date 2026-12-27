@@ -17,17 +17,30 @@ The film for Friday's family movie night, and changing it. When a film is
 picked that this reader may not see, the tile says one is picked and no more.
 One row high (2x1), and two rows high where the tile is wide (2x2, 3x2), the
 poster takes the tile's height and the words sit beside it. One column wide
-(1x2), the poster takes the room above the words. A film with a poster fills
-the whole tile with it, the words at its foot, and pressing the tile opens it;
-a poster that does not load draws the plain look.
+(1x2), the poster takes the room above the words. In the poster look, a film
+with a poster fills the whole tile with it, the words at its foot, and pressing
+the tile opens it; a poster that does not load draws the plain look.
 */
 export function FridayTile({ size }: { size: TileSize }) {
+  return <FridayLook size={size} isPlain={false} />;
+}
+
+/**
+The film for Friday in the plain look: the words and a small poster, never
+the poster across the whole tile.
+*/
+export function PlainFridayTile({ size }: { size: TileSize }) {
+  return <FridayLook size={size} isPlain />;
+}
+
+function FridayLook({ size, isPlain }: { size: TileSize; isPlain: boolean }) {
   const query = useFriday();
   const { open } = useOpenSheet();
   const [isPicking, setIsPicking] = useState(false);
   const film = query.data?.film;
   const [failed, setFailed] = useState<string>();
-  const promised = film?.posterVersion ? posterUrl(film.id, film.posterVersion) : undefined;
+  const promised =
+    !isPlain && film?.posterVersion ? posterUrl(film.id, film.posterVersion) : undefined;
   // A poster the server promised but cannot send draws the plain look.
   const picture = promised === failed ? undefined : promised;
   const onPick = () => {

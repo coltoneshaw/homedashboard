@@ -1062,7 +1062,11 @@
           "settings": [],
           "isPersonal": false,
           "isParentsOnly": false,
-          "notices": []
+          "notices": [],
+          "looks": [
+            "poster",
+            "plain"
+          ]
         },
         {
           "id": "movies.search",
@@ -1787,7 +1791,7 @@
               "kind": "textarea"
             },
             {
-              "key": "look",
+              "key": "emphasis",
               "label": "How much it stands out",
               "kind": "select"
             }
