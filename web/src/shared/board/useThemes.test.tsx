@@ -2,7 +2,7 @@ import { useMantineTheme } from '@mantine/core';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { moduleList } from '@/test/wireFixtures';
+import { moduleList, theme, themeLook, themes as themeList } from '@/test/wireFixtures';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { presets } from '@/shared/ds';
 import { Screen } from './Screen';
@@ -94,14 +94,15 @@ describe('the wall theme', () => {
       decoration: 'none' as const,
     };
     stubApi({
-      'GET /themes': () => ({
-        active: 'custom-1',
-        shown: 'custom-1',
-        themes: [
-          { key: 'everyday', isCustom: false },
-          { key: 'custom-1', isCustom: true, name: 'Ours', copiedFrom: 'christmas', look },
-        ],
-      }),
+      'GET /themes': () =>
+        themeList({
+          active: 'custom-1',
+          shown: 'custom-1',
+          themes: [
+            theme({ key: 'everyday', isCustom: false }),
+            theme({ key: 'custom-1', isCustom: true, name: 'Ours', copiedFrom: 'christmas', look }),
+          ],
+        }),
     });
     renderWall();
     expect(await screen.findByText('Drawn as Ours')).toBeVisible();
@@ -109,20 +110,27 @@ describe('the wall theme', () => {
 
   it('is the preset a custom theme was copied from when its look is broken', async () => {
     stubApi({
-      'GET /themes': () => ({
-        active: 'custom-1',
-        shown: 'custom-1',
-        themes: [
-          { key: 'everyday', isCustom: false },
-          {
-            key: 'custom-1',
-            isCustom: true,
-            name: 'Ours',
-            copiedFrom: 'christmas',
-            look: { ground: 'x', primary: [], accent: [], active: [], decoration: 'none' as const },
-          },
-        ],
-      }),
+      'GET /themes': () =>
+        themeList({
+          active: 'custom-1',
+          shown: 'custom-1',
+          themes: [
+            theme({ key: 'everyday', isCustom: false }),
+            theme({
+              key: 'custom-1',
+              isCustom: true,
+              name: 'Ours',
+              copiedFrom: 'christmas',
+              look: themeLook({
+                ground: 'x',
+                primary: [],
+                accent: [],
+                active: [],
+                decoration: 'none' as const,
+              }),
+            }),
+          ],
+        }),
     });
     renderWall();
     expect(await screen.findByText('Drawn as Christmas')).toBeVisible();

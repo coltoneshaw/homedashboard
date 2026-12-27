@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { MadeBoard } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, session } from '@/test/wireFixtures';
+import { madeBoard, moduleList, session } from '@/test/wireFixtures';
 import { Screen } from './Screen';
 
 const made = (count: number): MadeBoard[] =>
@@ -20,7 +20,7 @@ function draw(who: ReturnType<typeof session>, boards: MadeBoard[], sent: unknow
     'GET /made-boards': () => ({ boards }),
     'POST /made-boards': ({ body }) => {
       sent.push(body);
-      return { key: 'new', name: body.name, madeAt: '2026-12-20T10:00:00Z' };
+      return madeBoard({ key: 'new', name: body.name, madeAt: '2026-12-20T10:00:00Z' });
     },
   });
   renderUi(

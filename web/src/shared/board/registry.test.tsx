@@ -1,7 +1,7 @@
 import { IconPlus, IconRun } from '@tabler/icons-react';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { moduleList } from '@/test/wireFixtures';
+import { moduleEntry, moduleList } from '@/test/wireFixtures';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { defineGoalOffer } from './goalOffer';
 import { defineGoalTemplate, templateProblems } from './goalTemplate';
@@ -146,7 +146,7 @@ describe('goal offers and templates', () => {
 
 const said = (isEnabled: boolean, pages: string[]) =>
   moduleList({
-    modules: [{ id: 'a', name: 'A', about: '', isEnabled, isCore: false, pages }],
+    modules: [moduleEntry({ id: 'a', name: 'A', about: '', isEnabled, isCore: false, pages })],
   });
 
 function Counts() {

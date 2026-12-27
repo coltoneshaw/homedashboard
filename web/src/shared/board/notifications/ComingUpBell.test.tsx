@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { lockAudio } from '@/shared/sounds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { calendarEvent, sounds } from '@/test/wireFixtures';
+import { calendarEvent, notice, sounds } from '@/test/wireFixtures';
 import { ComingUpBell } from './ComingUpBell';
 
 function serve(minutes: readonly number[]) {
@@ -62,7 +62,7 @@ describe('ComingUpBell', () => {
       'GET /calendar/events': () => ({ events: [] }),
       'GET /notices': () => ({
         notices: [
-          {
+          notice({
             id: 7,
             type: 'money.waiting',
             module: 'money',
@@ -73,7 +73,7 @@ describe('ComingUpBell', () => {
             detail: '3 to look at',
             count: 3,
             createdAt: '2026-12-25T10:00:00Z',
-          },
+          }),
         ],
       }),
     });
@@ -95,7 +95,7 @@ describe('ComingUpBell', () => {
       'GET /calendar/events': () => ({ events: [] }),
       'GET /notices': () => ({
         notices: [
-          {
+          notice({
             id: 9,
             type: 'movies.failed',
             module: 'movies',
@@ -106,7 +106,7 @@ describe('ComingUpBell', () => {
             detail: 'Seerr could not get it.',
             count: 1,
             createdAt: '2026-12-25T10:00:00Z',
-          },
+          }),
         ],
       }),
       'DELETE /notices/{id}': () => {

@@ -4,22 +4,23 @@ import type { OutputAnswer, OutputAsk } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse, requestsSeen } from '@/test/stubApi';
 import { Text, writeNumber } from '@/shared/ds';
+import { goalUnit, outputAnswer, outputAsk, outputMonth, outputStatus } from '@/test/wireFixtures';
 import { useFollowed } from './useFollowed';
 import { followedOf, outputKey } from './useOutputs';
 
 function answer(overrides: Partial<OutputAnswer> = {}): OutputAnswer {
-  return {
+  return outputAnswer({
     key: 'fitness.miles',
     standing: 'ok',
     name: 'Miles run',
-    unit: { kind: 'distance', label: 'mi', decimals: 1, stepMilli: 100 },
+    unit: goalUnit({ kind: 'distance', label: 'mi', decimals: 1, stepMilli: 100 }),
     valueMilli: 12_500,
     ofMilli: 50_000,
     words: '12.5 of 50 mi',
-    status: { tone: 'good', words: 'On pace' },
+    status: outputStatus({ tone: 'good', words: 'On pace' }),
     detail: '',
     ...overrides,
-  };
+  });
 }
 
 const retry = () => undefined;
@@ -79,7 +80,7 @@ describe('followedOf', () => {
     { kind: 'percent', unit: { kind: 'percent' } },
   ] as const)('writes a $kind number as $kind', ({ kind, unit }) => {
     const followed = followedOf(
-      answer({ unit: { kind, label: '', decimals: 0, stepMilli: 1000 } }),
+      answer({ unit: goalUnit({ kind, label: '', decimals: 0, stepMilli: 1000 }) }),
       retry,
     );
     expect(followed).toMatchObject({ metric: { reading: { unit } } });
@@ -91,7 +92,7 @@ describe('followedOf', () => {
     { tone: 'attention', is: 'attention' },
     { tone: 'alert', is: 'urgent' },
   ] as const)('draws a $tone status as $is', ({ tone, is }) => {
-    const followed = followedOf(answer({ status: { tone, words: 'x' } }), retry);
+    const followed = followedOf(answer({ status: outputStatus({ tone, words: 'x' }) }), retry);
     expect(followed).toMatchObject({ metric: { reading: { status: { tone: is } } } });
   });
 
@@ -114,7 +115,7 @@ describe('followedOf', () => {
     {
       case: 'a percent out of nothing as how far along it is',
       given: answer({
-        unit: { kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 },
+        unit: goalUnit({ kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 }),
         valueMilli: 74_000,
         ...outOfNothing,
       }),
@@ -123,7 +124,7 @@ describe('followedOf', () => {
     {
       case: 'a percent over 100 as full',
       given: answer({
-        unit: { kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 },
+        unit: goalUnit({ kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 }),
         valueMilli: 130_000,
         ...outOfNothing,
       }),
@@ -133,8 +134,8 @@ describe('followedOf', () => {
       case: 'its months as a history, oldest first',
       given: answer({
         months: [
-          { month: '2026-11-01', valueMilli: 92_500 },
-          { month: '2026-12-01', valueMilli: 62_000 },
+          outputMonth({ month: '2026-11-01', valueMilli: 92_500 }),
+          outputMonth({ month: '2026-12-01', valueMilli: 62_000 }),
         ],
       }),
       want: {
@@ -154,7 +155,8 @@ describe('followedOf', () => {
   });
 
   it('names the module it comes from, and carries no history without months', () => {
-    const followed = followedOf(answer(), retry, 'Fitness');
+    const { months: _none, ...noMonths } = answer();
+    const followed = followedOf(noMonths, retry, 'Fitness');
     expect(followed).toMatchObject({ state: 'ready', metric: { group: 'Fitness' } });
     expect(followed.state === 'ready' && followed.metric.reading.history).toBe(undefined);
   });
@@ -162,12 +164,15 @@ describe('followedOf', () => {
 
 describe('outputKey', () => {
   it('is under the module, the same however the ask was written', () => {
-    const one: OutputAsk = {
+    const one: OutputAsk = outputAsk({
       key: 'goals.done',
       picked: { goal: ['2', '1'], kind: ['a'] },
       personId: 0,
-    };
-    const two: OutputAsk = { picked: { kind: ['a'], goal: ['1', '2'] }, key: 'goals.done' };
+    });
+    const two: OutputAsk = outputAsk({
+      picked: { kind: ['a'], goal: ['1', '2'] },
+      key: 'goals.done',
+    });
     expect(outputKey(one)[0]).toBe('goals');
     expect(outputKey(one)).toEqual(outputKey(two));
   });
@@ -196,8 +201,8 @@ describe('useFollowed with an output', () => {
     });
     renderUi(
       <>
-        <Probe follow={{ key: 'fitness.miles', window: 'week' }} />
-        <Probe follow={{ key: 'money.left', personId: 3 }} />
+        <Probe follow={outputAsk({ key: 'fitness.miles', window: 'week' })} />
+        <Probe follow={outputAsk({ key: 'money.left', personId: 3 })} />
       </>,
     );
     expect(await screen.findByText('fitness.miles 13')).toBeVisible();
@@ -212,7 +217,7 @@ describe('useFollowed with an output', () => {
 
   it('is failed when the read is refused', async () => {
     stubApi({ 'GET /outputs/read': () => refuse(422, 'That ask is not one the server reads.') });
-    renderUi(<Probe follow={{ key: 'fitness.miles' }} />);
+    renderUi(<Probe follow={outputAsk({ key: 'fitness.miles' })} />);
     expect(await screen.findByText('failed')).toBeVisible();
   });
 });

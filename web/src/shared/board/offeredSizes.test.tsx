@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Button, Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board } from '@/test/wireFixtures';
+import { board, boardItem } from '@/test/wireFixtures';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
@@ -75,7 +75,7 @@ describe('a saved size its widget no longer offers', () => {
           key: 'test',
           isArranged: true,
           canArrange: true,
-          items: [{ id: 'test.movies', widget: 'test.movies', size: '1x1' }],
+          items: [boardItem({ id: 'test.movies', widget: 'test.movies', size: '1x1' })],
         }),
       'PUT /boards/{key}': ({ body }) => {
         writes.push(body);
@@ -100,8 +100,8 @@ describe('a saved size its widget no longer offers', () => {
           isArranged: true,
           canArrange: true,
           items: [
-            { id: 'test.movies', widget: 'test.movies', size: '1x1' },
-            { id: 'test.other', widget: 'test.other', size: '1x1' },
+            boardItem({ id: 'test.movies', widget: 'test.movies', size: '1x1' }),
+            boardItem({ id: 'test.other', widget: 'test.other', size: '1x1' }),
           ],
         }),
       'PUT /boards/{key}': ({ body }) => {

@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Notice } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { notice } from '@/test/wireFixtures';
 import { useClearNotice, useNoticeList } from './useNotices';
 
-const bins: Notice = {
+const bins: Notice = notice({
   id: 1,
   type: 'house.bins',
   module: 'house',
@@ -16,7 +17,7 @@ const bins: Notice = {
   detail: '',
   count: 1,
   createdAt: '2026-12-14T16:05:00Z',
-};
+});
 
 function Notices() {
   const list = useNoticeList();

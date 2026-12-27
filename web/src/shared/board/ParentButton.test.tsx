@@ -7,7 +7,7 @@ import { qk } from '@/lib/queryKeys';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { useBudgetProbe } from '@/test/useBudgetProbe';
 import { PageBar, Text } from '@/shared/ds';
-import { moduleList, person, session } from '@/test/wireFixtures';
+import { moduleList, person, session, themes } from '@/test/wireFixtures';
 import { ParentButton } from './ParentButton';
 import { Screen } from './Screen';
 import { useSessionEnds } from './useSession';
@@ -219,7 +219,7 @@ describe('the one way out on the wall', () => {
   ] as const)('for $who', async ({ here, family, key, signOut, done }) => {
     stubApi({
       'GET /session': () => here,
-      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /themes': () => themes({ active: 'everyday', shown: '', themes: [] }),
       'GET /modules': () => moduleList(),
       'GET /notices': () => ({ notices: [] }),
       'GET /people': () => (family === 'read' ? household : refuse(500, 'internal error')),

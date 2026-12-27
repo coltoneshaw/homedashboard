@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
+import { moduleSettings as settingsAnswer } from '@/test/wireFixtures';
 import { moduleSettings } from './moduleSettings';
 
 interface Tried {
@@ -68,7 +69,8 @@ describe('moduleSettings form', () => {
   it('saves only the keys it asks, so a saved key no field asks is kept', async () => {
     const bodies: unknown[] = [];
     stubApi({
-      'GET /modules/{id}/settings': () => ({ settings: { mode: 'two', kept: 'saved' } }),
+      'GET /modules/{id}/settings': () =>
+        settingsAnswer({ settings: { mode: 'two', kept: 'saved' } }),
       'PUT /modules/{id}/settings': ({ body }) => {
         bodies.push(body);
         return body;

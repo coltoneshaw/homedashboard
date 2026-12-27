@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Button, PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, person, session } from '@/test/wireFixtures';
+import { moduleList, person, session, themes } from '@/test/wireFixtures';
 import type { PersonList } from '@/lib/wire';
 import { Screen } from './Screen';
 import { useFamily } from './useFamily';
@@ -29,7 +29,7 @@ function wall(afterwards: 'held' | 'fails') {
   stubApi({
     'GET /session': () =>
       session(state.isParent ? { kind: 'pin', canAdmin: true, personId: 11, role: 'parent' } : {}),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ active: 'everyday', shown: '', themes: [] }),
     'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
     'GET /people': () => {
@@ -117,7 +117,7 @@ describe('the family that cannot be read', () => {
     let reads = 0;
     stubApi({
       'GET /session': () => session({ kind: 'device', canAdmin: false }),
-      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /themes': () => themes({ active: 'everyday', shown: '', themes: [] }),
       'GET /modules': () => moduleList(),
       'GET /notices': () => ({ notices: [] }),
       'GET /people': () => {

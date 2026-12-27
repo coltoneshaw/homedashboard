@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@/lib/wire';
 import { Figure, PageBar } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, session } from '@/test/wireFixtures';
+import { moduleList, session, themes } from '@/test/wireFixtures';
 import { resetNumbersHidden } from './useNumbersHidden';
 import { Screen } from './Screen';
 
@@ -20,7 +20,7 @@ function wall(who: { now: Session }) {
     'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
     'GET /session': () => who.now,
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ active: 'everyday', shown: '', themes: [] }),
     'DELETE /session/pin': () => {
       who.now = nobody;
       return undefined;

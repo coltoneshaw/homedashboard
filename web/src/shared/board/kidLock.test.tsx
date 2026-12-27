@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Button, PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, person, session } from '@/test/wireFixtures';
+import { moduleList, notice, person, session, themes } from '@/test/wireFixtures';
 import { Screen } from './Screen';
 import { useRaiseNotice } from './useNotices';
 
@@ -45,7 +45,7 @@ function wallServer({ isLocked = false } = {}) {
     });
   stubApi({
     'GET /session': () => who(),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ active: 'everyday', shown: '', themes: [] }),
     'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
     'GET /people': () => ({
@@ -76,7 +76,7 @@ function wallServer({ isLocked = false } = {}) {
         return refuse(423, "This screen is locked. It needs a parent's PIN.");
       }
       log.push('raised');
-      return {
+      return notice({
         id: 1,
         type: 'sample.cookie',
         module: 'sample',
@@ -87,7 +87,7 @@ function wallServer({ isLocked = false } = {}) {
         detail: '',
         count: 1,
         createdAt: '2026-12-14T08:00:00Z',
-      };
+      });
     },
   });
   return { wall, log };

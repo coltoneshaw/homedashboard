@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { BoardItem, GoalUnit, Output, OutputAsk, OutputField } from '@/lib/wire';
 import { everySize, Text, writeNumber } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { outputAnswer, personList, session } from '@/test/wireFixtures';
+import {
+  goalUnit,
+  offeredOutput,
+  outputAnswer,
+  outputAsk,
+  personList,
+  session,
+} from '@/test/wireFixtures';
 import { BoardPage } from './BoardPage';
 import { defineModule } from './module';
 import type { MetricReading } from './metric';
@@ -55,7 +62,7 @@ const miles = defineReadyTile({
   widget: 'numbers.number',
   size: '1x1',
   settings: { title: 'Miles this week' },
-  follows: { field: 'follow', ask: { key: 'running.miles', window: 'week' } },
+  follows: { field: 'follow', ask: outputAsk({ key: 'running.miles', window: 'week' }) },
   isPersonal: true,
 });
 
@@ -74,7 +81,7 @@ const saved = defineReadyTile({
 const numbers = defineModule({ id: 'numbers', name: 'Numbers', widgets: [number] });
 const running = defineModule({ id: 'running', name: 'Running', readyTiles: [miles, saved] });
 
-const output: Output = {
+const output: Output = offeredOutput({
   key: 'running.miles',
   module: 'running',
   label: 'Miles run',
@@ -83,12 +90,12 @@ const output: Output = {
   for: ['people'],
   isParentsOnly: false,
   fields: [],
-  unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
+  unit: goalUnit({ kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 }),
   shape: 'total',
   windows: ['week'],
   isByDay: false,
   personIds: [1, 2],
-};
+});
 
 const potField: OutputField = {
   key: 'pot',
@@ -298,7 +305,7 @@ describe('readyTileProblems', () => {
     },
     {
       name: 'a field that does not follow',
-      given: tile({ follows: { field: 'title', ask: { key: 'running.miles' } } }),
+      given: tile({ follows: { field: 'title', ask: outputAsk({ key: 'running.miles' }) } }),
       problems: [
         'The ready tile "running.miles-week" follows into "title", which is not a follow field of its widget',
       ],

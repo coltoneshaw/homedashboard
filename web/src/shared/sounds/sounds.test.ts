@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { calendarEvent, sounds } from '@/test/wireFixtures';
+import { calendarEvent, calendarEventSource, sounds } from '@/test/wireFixtures';
 import { dueChimes, canSound } from './chimes';
 import { clockOf, isRinging, leftOn, parseTimers, resetTimers, timerActions } from './timers';
 
@@ -18,12 +18,12 @@ describe('dueChimes', () => {
     expect(dueChimes([event], sounds(), at('2026-12-14T23:00:00Z'))).toEqual([]);
   });
   it('is quiet for a calendar that is off, and reads the feed from the event sources', () => {
-    const jos = calendarEvent({ sources: [{ feedId: 2, feedName: 'Jo' }] });
+    const jos = calendarEvent({ sources: [calendarEventSource({ feedId: 2, feedName: 'Jo' })] });
     expect(dueChimes([jos], sounds(), at('2026-12-14T22:57:00Z'))).toEqual([]);
     const both = calendarEvent({
       sources: [
-        { feedId: 2, feedName: 'Jo' },
-        { feedId: 1, feedName: 'Family' },
+        calendarEventSource({ feedId: 2, feedName: 'Jo' }),
+        calendarEventSource({ feedId: 1, feedName: 'Family' }),
       ],
     });
     expect(dueChimes([both], sounds(), at('2026-12-14T22:57:00Z'))).toHaveLength(1);

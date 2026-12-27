@@ -1,6 +1,7 @@
 import { IconPlus } from '@tabler/icons-react';
 import { describe, expect, it } from 'vitest';
 import type { PlusAction } from '@/lib/wire';
+import { plusAction } from '@/test/wireFixtures';
 import type { AddAction } from './addAction';
 import { fullPlusList, movedPlusList, orderedAdds, switchedPlusList } from './plusOrder';
 
@@ -14,7 +15,7 @@ const action = (id: string, rank: number, isOffAtFirst?: boolean): AddAction => 
   ...(isOffAtFirst !== undefined && { isOffAtFirst }),
 });
 const adds = [action('me.todo', 1), action('movies.film', 2), action('fitness.workout', 3, true)];
-const on = (id: string, isOn = true): PlusAction => ({ id, on: isOn });
+const on = (id: string, isOn = true): PlusAction => plusAction({ id, on: isOn });
 
 describe('the plus list', () => {
   it.each<{ about: string; held: PlusAction[]; offered: string[] }>([

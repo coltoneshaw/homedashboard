@@ -4,7 +4,14 @@ import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Output, OutputAsk } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList } from '@/test/wireFixtures';
+import {
+  goalChoice,
+  goalUnit,
+  offeredOutput,
+  outputAsk,
+  outputField,
+  personList,
+} from '@/test/wireFixtures';
 import { fieldSettings } from './fieldSettings';
 import { defineModule } from './module';
 
@@ -21,21 +28,22 @@ const { parse } = fieldSettings({
 // A server that never answers, for what the panel does before GET /outputs lands.
 const never = new Promise<{ outputs: Output[] }>(() => undefined);
 
-const output = (overrides: Partial<Output>): Output => ({
-  key: 'fitness.miles',
-  module: 'fitness',
-  label: 'Miles run',
-  blurb: '',
-  kind: 'number',
-  for: ['people'],
-  isParentsOnly: false,
-  fields: [],
-  unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
-  shape: 'total',
-  windows: ['today', 'week', 'month', 'year'],
-  isByDay: true,
-  ...overrides,
-});
+const output = (overrides: Partial<Output>): Output =>
+  offeredOutput({
+    key: 'fitness.miles',
+    module: 'fitness',
+    label: 'Miles run',
+    blurb: '',
+    kind: 'number',
+    for: ['people'],
+    isParentsOnly: false,
+    fields: [],
+    unit: goalUnit({ kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 }),
+    shape: 'total',
+    windows: ['today', 'week', 'month', 'year'],
+    isByDay: true,
+    ...overrides,
+  });
 
 // A share of each budget category, picked by category, and one with nothing to pick.
 const percent = { kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 } as const;
@@ -50,17 +58,17 @@ const shares = [
     windows: [],
     isByDay: false,
     fields: [
-      {
+      outputField({
         key: 'category',
         label: 'Category',
         help: '',
         kind: 'one',
         isRequired: true,
         choices: [
-          { value: '7', label: 'Groceries', group: '', tag: 'limit' },
-          { value: '9', label: 'Camp fund', group: '', tag: 'pot' },
+          goalChoice({ value: '7', label: 'Groceries', group: '', tag: 'limit' }),
+          goalChoice({ value: '9', label: 'Camp fund', group: '', tag: 'pot' }),
         ],
-      },
+      }),
     ],
   }),
   output({
@@ -201,17 +209,17 @@ describe('fieldSettings', () => {
     {
       name: 'a link to an output',
       stored: { key: 'fitness.miles', personId: 3, window: 'week' },
-      want: { key: 'fitness.miles', personId: 3, window: 'week' },
+      want: outputAsk({ key: 'fitness.miles', personId: 3, window: 'week' }),
     },
     {
       name: 'a link with picks, keeping only words',
       stored: { key: 'money.spent', picked: { category: ['7', 8], bad: 'x' } },
-      want: { key: 'money.spent', picked: { category: ['7'] } },
+      want: outputAsk({ key: 'money.spent', picked: { category: ['7'] } }),
     },
     {
       name: 'a link that drops a window and a person it cannot read',
       stored: { key: 'fitness.miles', personId: -1, window: 'decade' },
-      want: { key: 'fitness.miles' },
+      want: outputAsk({ key: 'fitness.miles' }),
     },
     {
       name: 'a link day by day',
@@ -244,7 +252,14 @@ describe('fieldSettings', () => {
             module: 'goals',
             label: 'Goals done',
             fields: [
-              { key: 'goal', label: 'Goal', help: '', kind: 'one', isRequired: true, choices: [] },
+              outputField({
+                key: 'goal',
+                label: 'Goal',
+                help: '',
+                kind: 'one',
+                isRequired: true,
+                choices: [],
+              }),
             ],
           }),
         ],
@@ -309,7 +324,7 @@ describe('fieldSettings', () => {
   ])('keeps a link whose output $name when another setting is saved', async ({ answer }) => {
     stubApi({ 'GET /people': () => personList(), 'GET /outputs': answer });
     const onChange = vi.fn();
-    const ask: OutputAsk = { key: 'fitness.miles', personId: 2, window: 'week' };
+    const ask: OutputAsk = outputAsk({ key: 'fitness.miles', personId: 2, window: 'week' });
     const { Settings } = fieldSettings<{ title: string; follow: string | OutputAsk }>({
       defaults: { title: '', follow: '' },
       fields: [

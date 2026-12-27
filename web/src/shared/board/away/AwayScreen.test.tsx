@@ -5,14 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import type { Notice } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { away, notice, session } from '@/test/wireFixtures';
 import { AwayButton } from '../AwayButton';
 import { AwayScreen } from './AwayScreen';
 
 const awayWall = session({ away: true, deviceKind: 'wall' });
 
 function urgent(id: number, title: string): Notice {
-  return {
+  return notice({
     id,
     type: 'system.test',
     module: 'system',
@@ -23,7 +23,7 @@ function urgent(id: number, title: string): Notice {
     detail: '',
     count: 1,
     createdAt: '2026-12-26T09:00:00Z',
-  };
+  });
 }
 
 async function tapPin(pin: string) {
@@ -120,7 +120,7 @@ describe('AwayScreen', () => {
       'PUT /away': ({ headers, body }) => {
         sent.push(headers.get('X-Parent-Pin'));
         return headers.has('X-Parent-Pin')
-          ? { away: body.away }
+          ? away({ away: body.away })
           : refuse(403, 'This needs a parent.', { type: 'parent_needed' });
       },
     });
@@ -184,7 +184,7 @@ describe('AwayButton', () => {
       'GET /session': () => session({ deviceKind: 'wall' }),
       'PUT /away': ({ body }) => {
         said.push(body.away);
-        return { away: body.away };
+        return away({ away: body.away });
       },
     });
     renderUi(<AwayButton />);

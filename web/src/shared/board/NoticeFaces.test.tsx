@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import type { Notice } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { person } from '@/test/wireFixtures';
+import { notice, person } from '@/test/wireFixtures';
 import { AlertHost } from './AlertHost';
 import { NoticeFaces } from './NoticeFaces';
 
@@ -62,7 +62,7 @@ describe("a notice's faces", () => {
   });
 });
 
-const forKids: Notice = {
+const forKids: Notice = notice({
   id: 9,
   type: 'chores.late',
   module: 'chores',
@@ -75,7 +75,7 @@ const forKids: Notice = {
   count: 1,
   personIds: [3, 4],
   createdAt: '2026-12-14T08:00:00Z',
-};
+});
 
 describe('the wall', () => {
   it('shows whose a notice is beside it', async () => {

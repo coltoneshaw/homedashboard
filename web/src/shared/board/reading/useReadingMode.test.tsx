@@ -6,7 +6,7 @@ import { qk } from '@/lib/queryKeys';
 import { ReadWords, ReadingContext } from '@/shared/ds';
 import { renderUi } from '@/test/renderUi';
 import { stubApi } from '@/test/stubApi';
-import { session } from '@/test/wireFixtures';
+import { connectionState, session } from '@/test/wireFixtures';
 import { resetIdle, setIdle } from '../idle/idleState';
 import { SpeakerContext } from './speakerContext';
 import { BUSY_WAIT_MS } from './speech';
@@ -66,7 +66,9 @@ function serve({
 }: { state?: 'connected' | 'needs_setup'; isOn?: boolean; who?: number } = {}) {
   stubApi({
     'GET /integrations/states': () => ({
-      states: isOn ? [{ key: 'speech', name: 'Speech', state, sample: false }] : [],
+      states: isOn
+        ? [connectionState({ key: 'speech', name: 'Speech', state, sample: false })]
+        : [],
     }),
     'GET /session': () =>
       session(who === undefined ? {} : { kind: 'pin', personId: who, role: 'kid' }),
@@ -115,7 +117,11 @@ describe('reading mode', () => {
       stubApi({
         'GET /integrations/states': () => {
           asked.push('states');
-          return { states: [{ key: 'speech', name: 'Speech', state: 'connected', sample: false }] };
+          return {
+            states: [
+              connectionState({ key: 'speech', name: 'Speech', state: 'connected', sample: false }),
+            ],
+          };
         },
         'GET /session': () => session(here),
       });
