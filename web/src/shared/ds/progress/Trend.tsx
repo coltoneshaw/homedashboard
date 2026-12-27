@@ -7,6 +7,7 @@ import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { DOT, MarkDot } from './MarkDot';
 import classes from './Trend.module.css';
+import { HIDDEN_TICK, tickWords } from './trendTicks';
 
 /**
 How far along a goal was at one point in time.
@@ -120,10 +121,6 @@ type TrendProperties = TrendInPercent | TrendInValues;
 
 const INK = 'var(--mantine-color-text)';
 const tick = { fontSize: 'var(--mantine-font-size-sm)', fill: 'currentColor' };
-/**
-What an axis label is when numbers are hidden: a mark, never a figure.
-*/
-const HIDDEN_TICK = '\u{25AA}\u{25AA}\u{25AA}';
 
 interface Row {
   on: string;
@@ -208,7 +205,7 @@ export function Trend(properties: TrendProperties) {
           ...(isDetailed && percent && { ticks: [0, 25, 50, 75, 100] }),
           ...(yTicks && {
             ticks: [...yTicks.at],
-            tickFormatter: (value: number) => (isHidden ? HIDDEN_TICK : yTicks.write(value)),
+            tickFormatter: tickWords(yTicks.write, isHidden),
           }),
           ...(real && { tickFormatter: real.tick }),
         }}

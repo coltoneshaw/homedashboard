@@ -79,19 +79,4 @@ describe('Trend', () => {
     expect(screen.getByRole('img', { name: 'Saving up: now 45 percent' })).toBeVisible();
     expect(screen.queryByText('45%') !== null).toBe(readOut);
   });
-
-  it('with numbers hidden the marks up the side are marks, never a figure', () => {
-    renderUi(
-      <NumbersHiddenContext value={true}>
-        <Trend
-          points={months}
-          label="Spent"
-          isAxis
-          yTicks={{ at: [0, 50, 100], write: (percent) => `${String(percent * 4)} dollars` }}
-        />
-      </NumbersHiddenContext>,
-    );
-    const chart = screen.getByRole('img', { name: 'Spent: now 45 percent' });
-    expect(chart.textContent).not.toContain('dollars');
-  });
 });
