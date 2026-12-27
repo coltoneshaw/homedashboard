@@ -10596,10 +10596,7 @@
         "properties": {
           "asOf": {
             "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "detail": {
             "type": "string"
@@ -10612,10 +10609,7 @@
           },
           "ofMilli": {
             "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": "integer"
           },
           "reason": {
             "enum": [
@@ -10643,10 +10637,7 @@
           },
           "valueMilli": {
             "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": "integer"
           },
           "words": {
             "type": "string"
@@ -10656,12 +10647,7 @@
           "key",
           "standing",
           "name",
-          "unit",
-          "valueMilli",
-          "ofMilli",
           "words",
-          "status",
-          "asOf",
           "detail"
         ],
         "type": "object"
