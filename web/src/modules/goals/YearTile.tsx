@@ -5,6 +5,7 @@ import { Figure, Text, Title } from '@/shared/ds';
 import { useCanOpen, WidgetTile } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalRollup } from '@/lib/wire';
+import { Fit } from './Fit';
 import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalList } from './api/useGoalList';
 import { yearOf } from './yearContainers';
@@ -40,12 +41,17 @@ function Counts({ rollup }: { rollup: GoalRollup }) {
 }
 
 function YearFace({ name, note, children }: { name: string; note: string; children?: ReactNode }) {
+  // In a short tile the note gives way first, then the counts; the name stays.
   return (
-    <Stack gap="xs">
-      <Title order={2}>{name}</Title>
-      {note === '' ? null : <Text lineClamp={3}>{note}</Text>}
-      {children}
-    </Stack>
+    <Fit max={2}>
+      {(level) => (
+        <Stack gap="xs" flex="1 0 auto" miw={0}>
+          <Title order={2}>{name}</Title>
+          {note !== '' && level >= 2 ? <Text lineClamp={3}>{note}</Text> : null}
+          {level >= 1 ? children : null}
+        </Stack>
+      )}
+    </Fit>
   );
 }
 
