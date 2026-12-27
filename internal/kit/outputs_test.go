@@ -86,3 +86,50 @@ func TestMayReadFollowsTheRuleOnTheChain(t *testing.T) {
 		t.Error("a kid may read a thing a parent kept for parents")
 	}
 }
+
+// TestMayReadAsksNothingOfAModuleThatIsOff holds that the switch is asked
+// first: an off module's Reveals and things are not run, for a parent or a
+// kid, and the answer is no.
+func TestMayReadAsksNothingOfAModuleThatIsOff(t *testing.T) {
+	t.Parallel()
+	kid := auth.Principal{Kind: auth.KindPIN, DeviceID: 1, PersonID: 1, Role: auth.RoleKid}
+	parent := auth.Principal{Kind: auth.KindPIN, DeviceID: 1, PersonID: 2, Role: auth.RoleParent}
+	cases := []struct {
+		name   string
+		viewer auth.Principal
+		on     bool
+		want   bool
+	}{
+		{"off, by a kid", kid, false, false},
+		{"off, by a parent", parent, false, false},
+		{"on, by a kid", kid, true, true},
+		{"on, by a parent", parent, true, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			asked := false
+			out := &home.Output{
+				Key: "pets.walks", Module: "pets",
+				Reveals: func(context.Context, home.GoalPicked, int64) ([][]string, error) {
+					asked = true
+					return [][]string{{"pets.pet.rex", "pets.pets"}}, nil
+				},
+			}
+			d := home.Deps{Src: &home.Sources{
+				Visibles: []home.ModuleThings{{Module: "pets", Source: pets}},
+				ModuleOn: func(_ context.Context, module string) (bool, error) { return module != "pets" || c.on, nil },
+			}}
+			got, err := kit.MayRead(t.Context(), d, sightWith(t, c.viewer), out, home.GoalPicked{}, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != c.want {
+				t.Errorf("may read %v, want %v", got, c.want)
+			}
+			if !c.on && asked {
+				t.Error("Reveals was asked of a module that is off")
+			}
+		})
+	}
+}

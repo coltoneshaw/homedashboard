@@ -10531,6 +10531,81 @@
         ],
         "type": "object"
       },
+      "OutputAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ofMilli": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "off",
+              "gone"
+            ],
+            "type": "string"
+          },
+          "standing": {
+            "enum": [
+              "ok",
+              "empty",
+              "stale",
+              "partial",
+              "failed",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OutputStatus"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          },
+          "valueMilli": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "words": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "standing",
+          "name",
+          "unit",
+          "valueMilli",
+          "ofMilli",
+          "words",
+          "status",
+          "asOf",
+          "detail"
+        ],
+        "type": "object"
+      },
       "OutputField": {
         "additionalProperties": false,
         "properties": {
@@ -10589,6 +10664,47 @@
         },
         "required": [
           "outputs"
+        ],
+        "type": "object"
+      },
+      "OutputReadList": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/OutputAnswer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "type": "object"
+      },
+      "OutputStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "tone": {
+            "enum": [
+              "quiet",
+              "calm",
+              "good",
+              "attention",
+              "alert"
+            ],
+            "type": "string"
+          },
+          "words": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tone",
+          "words"
         ],
         "type": "object"
       },
@@ -25620,6 +25736,70 @@
           }
         ],
         "summary": "The numbers a tile can follow",
+        "tags": [
+          "Outputs"
+        ]
+      }
+    },
+    "/outputs/read": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne read for every followed number on a board. Each ask is one OutputAsk as JSON; the answers come back in the same order, each with how it stands. A module that is slow or fails answers failed and the rest still answer. To anyone but a parent, an output that is off, gone or not theirs to read is the same answer with the same sentence; a parent is told which. A malformed ask refuses the whole read. It is a GET, so a locked wall reads it without a PIN.",
+        "operationId": "read-outputs",
+        "parameters": [
+          {
+            "description": "Each one OutputAsk as JSON.",
+            "explode": true,
+            "in": "query",
+            "name": "ask",
+            "required": true,
+            "schema": {
+              "description": "Each one OutputAsk as JSON.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 32,
+              "minItems": 1,
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputReadList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The numbers on a board",
         "tags": [
           "Outputs"
         ]

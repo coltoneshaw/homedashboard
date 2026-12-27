@@ -2,15 +2,21 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
+	"sync"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -23,6 +29,14 @@ func (s *Server) registerOutputs(api huma.API) {
 			"is not connected. One only a parent may read is sent to a parent alone. A person may arrange their own "+
 			"page, so this is not for parents only.")),
 		s.listOutputs)
+	huma.Register(api, kit.Op("read-outputs", http.MethodGet, "/outputs/read", "The numbers on a board", "Outputs",
+		auth.CapWall,
+		kit.Describe("One read for every followed number on a board. Each ask is one OutputAsk as JSON; the answers "+
+			"come back in the same order, each with how it stands. A module that is slow or fails answers failed "+
+			"and the rest still answer. To anyone but a parent, an output that is off, gone or not theirs to read "+
+			"is the same answer with the same sentence; a parent is told which. A malformed ask refuses the whole "+
+			"read. It is a GET, so a locked wall reads it without a PIN.")),
+		s.readOutputs)
 }
 
 type outputListOutput struct {
@@ -161,6 +175,307 @@ func toWireOutput(o *home.Output, fields []wire.OutputField) wire.Output {
 	}
 	if o.Shape == home.GoalShapeTotal {
 		out.Windows = slices.Clone(home.OutputWindows)
+	}
+	return out
+}
+
+// outputReadLimit is how long one output's Now may take before its answer
+// is failed, so one slow module does not hold the rest of the board.
+const outputReadLimit = 2 * time.Second
+
+// The sentences of an answer that has no number.
+const (
+	outputUnavailable = "This is not available."
+	outputOff         = "Its module is switched off."
+	outputGone        = "This number is not there any more."
+	outputFailed      = "Could not read this. It will try again."
+)
+
+// errNotAdded is what an output without Now answers until the window adding
+// (plugins step 5d) is built: its number is the module's Read added up over
+// the window, which this read does not do yet.
+var errNotAdded = errors.New("httpapi: window adding is not built yet")
+
+type readOutputsInput struct {
+	Asks []string `query:"ask,explode" required:"true" minItems:"1" maxItems:"32" doc:"Each one OutputAsk as JSON."`
+}
+
+type readOutputsOutput struct {
+	Body wire.OutputReadList
+}
+
+// outputRead is one ask on its way through the read: the output, the
+// question for its Now and the window's days, or the answer already given.
+type outputRead struct {
+	o        *home.Output
+	ask      home.NowAsk
+	window   string
+	from, to dates.Date
+	answer   wire.OutputAnswer
+	done     bool
+}
+
+func (s *Server) readOutputs(ctx context.Context, in *readOutputsInput) (*readOutputsOutput, error) {
+	asks, err := parseOutputAsks(in.Asks)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	reads, err := s.prepareOutputReads(ctx, asks)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, fmt.Errorf("httpapi: read outputs: %w", err))
+	}
+	s.runOutputReads(ctx, reads)
+	out := wire.OutputReadList{Answers: make([]wire.OutputAnswer, 0, len(reads))}
+	for i := range reads {
+		out.Answers = append(out.Answers, reads[i].answer)
+	}
+	return &readOutputsOutput{Body: out}, nil
+}
+
+// parseOutputAsks reads each ask's JSON. One that does not read refuses
+// the whole read.
+func parseOutputAsks(raw []string) ([]wire.OutputAsk, error) {
+	asks := make([]wire.OutputAsk, 0, len(raw))
+	for i, each := range raw {
+		var ask wire.OutputAsk
+		if err := json.Unmarshal([]byte(each), &ask); err != nil {
+			return nil, kit.Invalid(fmt.Sprintf("Ask %d is not an output ask.", i+1))
+		}
+		if len(ask.Key) < 3 || len(ask.Key) > 64 || ask.PersonID < 0 {
+			return nil, kit.Invalid(fmt.Sprintf("Ask %d is not an output ask.", i+1))
+		}
+		if ask.Window != "" && !slices.Contains(home.OutputWindows, ask.Window) {
+			return nil, kit.Invalid(fmt.Sprintf("Ask %d has a window that is not today, week, month or year.", i+1))
+		}
+		asks = append(asks, ask)
+	}
+	return asks, nil
+}
+
+// prepareOutputReads decides every ask that has no number to read: off,
+// gone and not this reader's; an ask this reader may read that does not
+// fit its output refuses the whole read.
+// It runs one ask after another, since a Sight is not shared between
+// goroutines; only the Now calls run side by side.
+func (s *Server) prepareOutputReads(ctx context.Context, asks []wire.OutputAsk) ([]outputRead, error) {
+	d := s.mods.Deps()
+	sight, err := kit.Sees(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	local, err := home.LocalNow(ctx, d)
+	if err != nil {
+		return nil, err
+	}
+	var outputs []home.Output
+	if d.Src != nil {
+		outputs = d.Src.Outputs
+	}
+	reads := make([]outputRead, len(asks))
+	for i, ask := range asks {
+		r := &reads[i]
+		r.answer = wire.OutputAnswer{Key: ask.Key}
+		at := slices.IndexFunc(outputs, func(o home.Output) bool { return o.Key == ask.Key })
+		if at < 0 {
+			r.unavailable(sight, "gone")
+			continue
+		}
+		o := &outputs[at]
+		on, err := outputModuleOn(ctx, d, o.Module)
+		if err != nil {
+			return nil, err
+		}
+		if !on {
+			r.unavailable(sight, "off")
+			continue
+		}
+		if ask.PersonID != 0 {
+			if _, err := s.db.PersonGet(ctx, ask.PersonID); errors.Is(err, store.ErrNotFound) {
+				r.unavailable(sight, "gone")
+				continue
+			} else if err != nil {
+				return nil, err
+			}
+		}
+		picked := home.GoalPicked(ask.Picked)
+		ok, err := kit.MayRead(ctx, d, sight, o, picked, ask.PersonID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			// Not this reader's: to a parent that cannot happen, since a
+			// parent reads every output of a module that is on.
+			r.unavailable(sight, "")
+			continue
+		}
+		// Asked only of what this reader may read, so a refusal tells
+		// nobody of an output they may not see.
+		if err := askShapeFault(i, o, &ask); err != nil {
+			return nil, err
+		}
+		r.o, r.window = o, ask.Window
+		r.from, r.to = windowDays(local.Today, ask.Window)
+		r.ask = home.NowAsk{Picked: picked, Person: ask.PersonID}
+	}
+	return reads, nil
+}
+
+// askShapeFault is a 422 when an ask does not fit its output: a total
+// needs a window and a level takes none, and a person's number is asked of
+// an output that has people's numbers, the household's of one that has the
+// household's.
+func askShapeFault(i int, o *home.Output, ask *wire.OutputAsk) error {
+	switch {
+	case o.Shape == home.GoalShapeTotal && ask.Window == "":
+		return kit.Invalid(fmt.Sprintf("Ask %d is a total and needs a window.", i+1))
+	case o.Shape == home.GoalShapeLevel && ask.Window != "":
+		return kit.Invalid(fmt.Sprintf("Ask %d is a level and takes no window.", i+1))
+	case ask.PersonID != 0 && !slices.Contains(o.For, home.GoalForPeople):
+		return kit.Invalid(fmt.Sprintf("Ask %d names a person, and this number is the household's.", i+1))
+	case ask.PersonID == 0 && !slices.Contains(o.For, home.GoalForHousehold):
+		return kit.Invalid(fmt.Sprintf("Ask %d names nobody, and this number is a person's.", i+1))
+	}
+	return nil
+}
+
+// outputModuleOn reads a module's switch; with no switch to read it is on.
+func outputModuleOn(ctx context.Context, d home.Deps, module string) (bool, error) {
+	if d.Src == nil || d.Src.ModuleOn == nil {
+		return true, nil
+	}
+	on, err := d.Src.ModuleOn(ctx, module)
+	if err != nil {
+		return false, fmt.Errorf("httpapi: %s switch: %w", module, err)
+	}
+	return on, nil
+}
+
+// unavailable answers an ask with no number. A parent is told why; anyone
+// else gets one sentence for off, gone and not theirs, so nothing tells
+// the three apart.
+func (r *outputRead) unavailable(sight kit.Sight, reason string) {
+	r.done = true
+	r.answer.Standing = "unavailable"
+	r.answer.Detail = outputUnavailable
+	if !sight.Parent() {
+		return
+	}
+	r.answer.Reason = reason
+	switch reason {
+	case "off":
+		r.answer.Detail = outputOff
+	case "gone":
+		r.answer.Detail = outputGone
+	}
+}
+
+// windowDays is a window's first and last days around today: a week from
+// Monday, a month and a year whole. A level's window is today alone.
+func windowDays(today dates.Date, window string) (from, to dates.Date) {
+	switch window {
+	case home.WindowWeek:
+		return today.Monday(), today.Monday().AddDays(6)
+	case home.WindowMonth:
+		return today.MonthStart(), today.MonthEnd()
+	case home.WindowYear:
+		return dates.New(today.Year, time.January, 1), dates.New(today.Year, time.December, 31)
+	}
+	return today, today
+}
+
+// runOutputReads calls Now for every ask still open, side by side, each
+// within outputReadLimit. A call that fails, panics, runs out of time or
+// answers out of shape is failed; the rest still answer.
+func (s *Server) runOutputReads(ctx context.Context, reads []outputRead) {
+	var wg sync.WaitGroup
+	for i := range reads {
+		r := &reads[i]
+		if r.done {
+			continue
+		}
+		wg.Go(func() {
+			answer, err := s.readOne(ctx, r)
+			if err == nil {
+				err = nowShapeFault(&answer)
+			}
+			if err != nil {
+				kit.Log(ctx, s.log).Warn("httpapi: an output did not answer", "output", r.o.Key, "err", err)
+				r.answer.Standing = "failed"
+				r.answer.Detail = outputFailed
+				return
+			}
+			r.answer = toWireAnswer(r.o, &answer)
+		})
+	}
+	wg.Wait()
+}
+
+// readOne calls one output's Now within outputReadLimit. It returns when
+// the time is up even if the module does not stop. An output with no Now
+// goes through the window adding instead.
+func (s *Server) readOne(ctx context.Context, r *outputRead) (home.NowAnswer, error) {
+	o, ask := r.o, r.ask
+	if o.Now == nil {
+		return addWindow(ctx, r)
+	}
+	ctx, cancel := context.WithTimeout(ctx, outputReadLimit)
+	defer cancel()
+	type result struct {
+		answer home.NowAnswer
+		err    error
+	}
+	got := make(chan result, 1)
+	go func() {
+		defer func() {
+			if p := recover(); p != nil {
+				got <- result{err: fmt.Errorf("httpapi: %s now panicked: %v", o.Key, p)}
+			}
+		}()
+		answer, err := o.Now(ctx, ask)
+		got <- result{answer: answer, err: err}
+	}()
+	select {
+	case r := <-got:
+		if r.err != nil {
+			return home.NowAnswer{}, fmt.Errorf("httpapi: %s now: %w", o.Key, r.err)
+		}
+		return r.answer, nil
+	case <-ctx.Done():
+		return home.NowAnswer{}, fmt.Errorf("httpapi: %s now: %w", o.Key, ctx.Err())
+	}
+}
+
+// addWindow is the seam for an output without Now, a total: its number is
+// its Read added up over r.window, from r.from to r.to. That adding is
+// plugins step 5d; until it is on main this answers errNotAdded and the ask
+// is failed.
+func addWindow(_ context.Context, _ *outputRead) (home.NowAnswer, error) {
+	return home.NowAnswer{}, errNotAdded
+}
+
+// nowShapeFault says what is wrong with a module's answer: a standing
+// that is not ok or stale, or a stale number with no time.
+func nowShapeFault(a *home.NowAnswer) error {
+	switch {
+	case a.Standing != home.NowOK && a.Standing != home.NowStale:
+		return fmt.Errorf("httpapi: the standing %q is not ok or stale", a.Standing)
+	case a.Standing == home.NowStale && a.AsOf.IsZero():
+		return errors.New("httpapi: a stale answer has no asOf")
+	}
+	return nil
+}
+
+// toWireAnswer is a module's answer as the board reads it.
+func toWireAnswer(o *home.Output, a *home.NowAnswer) wire.OutputAnswer {
+	unit := wire.GoalUnit{Kind: o.Unit.Kind, Label: o.Unit.Label, Decimals: o.Unit.Decimals, StepMilli: o.Unit.Step.Reveal()}
+	value := a.Value.Reveal()
+	out := wire.OutputAnswer{Key: o.Key, Standing: a.Standing, Name: a.Name, Unit: &unit, ValueMilli: &value}
+	if out.Name == "" {
+		out.Name = o.Label
+	}
+	if !a.AsOf.IsZero() {
+		asOf := a.AsOf
+		out.AsOf = &asOf
 	}
 	return out
 }

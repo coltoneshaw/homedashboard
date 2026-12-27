@@ -4966,6 +4966,100 @@ export interface OutputField {
    */
   choices: GoalChoice[];
 }
+/**
+ * OutputAsk is one tile's ask in GET /outputs/read, sent as JSON in one
+ * `ask` query value: which output, what was picked, for whom and over which
+ * window.
+ */
+export interface OutputAsk {
+  /**
+   * Key is the output's key, as GET /outputs sends it.
+   */
+  key: string;
+  /**
+   * Picked is what was picked for its fields.
+   */
+  picked?: GoalPicked;
+  /**
+   * PersonID is whose number it is; 0 or left out for the household's.
+   */
+  personId?: number /* int64 */;
+  /**
+   * Window is what a total is read over; left out for a level.
+   */
+  window?: 'today' | 'week' | 'month' | 'year';
+}
+/**
+ * OutputReadList is the answer of GET /outputs/read: one answer for each
+ * ask, in the order they were sent.
+ */
+export interface OutputReadList {
+  answers: OutputAnswer[];
+}
+/**
+ * OutputAnswer is one output's number for one ask, with how it stands.
+ */
+export interface OutputAnswer {
+  /**
+   * Key is the ask's key, as it was sent.
+   */
+  key: string;
+  /**
+   * Standing is how the answer stands: ok (the number), empty (nothing
+   * yet, not 0), stale (the last number, from asOf, because its outside
+   * system is not answering), partial (part of what was picked is gone),
+   * failed (it did not answer: try again) or unavailable (switched off,
+   * removed, or not for this reader).
+   */
+  standing: 'ok' | 'empty' | 'stale' | 'partial' | 'failed' | 'unavailable';
+  /**
+   * Name is what the number is, with the pick in it: "Groceries budget".
+   * Empty when failed or unavailable.
+   */
+  name: string;
+  /**
+   * Unit is what the value is in; null when there is no value.
+   */
+  unit?: GoalUnit;
+  /**
+   * ValueMilli is the number in thousandths: set when ok, stale or partial.
+   */
+  valueMilli?: number /* int64 */;
+  /**
+   * OfMilli is what it is out of, when there is such a thing.
+   */
+  ofMilli?: number /* int64 */;
+  /**
+   * Words is a short line the module says beside it; empty for none.
+   */
+  words: string;
+  /**
+   * Status is how it is going, when the module says.
+   */
+  status?: OutputStatus;
+  /**
+   * AsOf is when the number was true: set when stale, and when the module
+   * says.
+   */
+  asOf?: string /* RFC3339 */;
+  /**
+   * Reason says why it is unavailable, to a parent alone: off (its module
+   * is switched off) or gone (no such output, or no such person). Empty
+   * for anyone else, who is told the same sentence for all of them.
+   */
+  reason?: 'off' | 'gone';
+  /**
+   * Detail is the sentence for failed and unavailable; empty otherwise.
+   */
+  detail: string;
+}
+/**
+ * OutputStatus is how a number is going, as its module says it.
+ */
+export interface OutputStatus {
+  tone: 'quiet' | 'calm' | 'good' | 'attention' | 'alert';
+  words: string;
+}
 
 //////////
 // source: people.go

@@ -11,7 +11,9 @@ import (
 // was picked and for person (0 when it is not about one person). It is the
 // platform's rule for every output, so a module never writes it again:
 //
-//   - a parent may read every output, and an output that is ParentsOnly
+//   - nobody reads an output of a module that is switched off, and nothing
+//     of the module is asked then;
+//   - a parent may read every other output, and an output that is ParentsOnly
 //     is for a parent alone;
 //   - the output's Reveals names the chains of things the read is about,
 //     and each must be a chain of things its module lists (home.Visibles),
@@ -22,6 +24,17 @@ import (
 // A Reveals that names no chain says no: an output is always about
 // something. Anything it cannot check says no.
 func MayRead(ctx context.Context, d home.Deps, sight Sight, o *home.Output, picked home.GoalPicked, person int64) (bool, error) {
+	// Off is asked first, so nothing of a module that is off runs: not its
+	// Reveals, not its things.
+	if d.Src != nil && d.Src.ModuleOn != nil {
+		on, err := d.Src.ModuleOn(ctx, o.Module)
+		if err != nil {
+			return false, fmt.Errorf("kit: %s switch: %w", o.Key, err)
+		}
+		if !on {
+			return false, nil
+		}
+	}
 	if sight.Parent() {
 		return true, nil
 	}
