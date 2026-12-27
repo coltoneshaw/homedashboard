@@ -17,39 +17,58 @@ const (
 // GoalOffers are the numbers of the module's that can become goals: the miles
 // a person ran and the days they worked out. Each is one number per person.
 //
-// Training is health-like and a person's own, so both are for the parents
-// alone and the platform refuses to make a goal from them that anyone else
-// sees (AudienceLocked): a person a parent has not shown to the family can
-// never reach it through a goal tile.
+// Training is health-like and a person's own, so a goal made from either is
+// locked to the parents: the platform refuses to make one that anyone else
+// sees, and a person a parent has not shown to the family can never be
+// reached through a goal tile. A live read reveals the person's training,
+// as the module's own screens ask about it.
 func (s *Service) GoalOffers() []home.GoalOffer {
 	return []home.GoalOffer{{
-		Key:       offerMiles,
-		Label:     "Miles run",
-		Blurb:     "Adds up the miles of every run a person logs.",
-		Shape:     home.GoalShapeTotal,
+		Output: home.Output{
+			Key:     offerMiles,
+			Label:   "Miles run",
+			Blurb:   "Adds up the miles of every run a person logs.",
+			Kind:    home.OutputNumber,
+			For:     []string{home.GoalForPeople},
+			Reveals: revealsPerson,
+			Goal:    home.OutputGoalLocked,
+			Number: home.Number{
+				Shape:    home.GoalShapeTotal,
+				Counting: home.GoalCountSum,
+				Unit:     home.GoalUnit{Kind: "distance", Label: "miles", Decimals: 2, Step: quantity.Quantity(10)},
+				Read:     s.readMiles,
+			},
+		},
 		Direction: home.GoalAtLeast,
-		Counting:  home.GoalCountSum,
-		Unit:      home.GoalUnit{Kind: "distance", Label: "miles", Decimals: 2, Step: quantity.Quantity(10)},
-		For:       []string{home.GoalForPeople},
 		Hand:      home.GoalHandBeside,
 		// A run typed by hand and the same run from Strava are one run: within
 		// a tenth of a mile, as the sync takes them.
-		Match:    home.GoalMatch{Within: quantity.Quantity(100)},
-		Audience: home.GoalAudienceParents, AudienceLocked: true,
-		Read: s.readMiles,
+		Match: home.GoalMatch{Within: quantity.Quantity(100)},
 	}, {
-		Key:       offerWorkouts,
-		Label:     "Days worked out",
-		Blurb:     "Counts the days a person logs a run, a lift or another session.",
-		Shape:     home.GoalShapeTotal,
+		Output: home.Output{
+			Key:     offerWorkouts,
+			Label:   "Days worked out",
+			Blurb:   "Counts the days a person logs a run, a lift or another session.",
+			Kind:    home.OutputNumber,
+			For:     []string{home.GoalForPeople},
+			Reveals: revealsPerson,
+			Goal:    home.OutputGoalLocked,
+			Number: home.Number{
+				Shape:    home.GoalShapeTotal,
+				Counting: home.GoalCountDays,
+				Unit:     home.GoalUnit{Kind: "count", Label: "workouts", Step: quantity.Whole(1)},
+				Read:     s.readWorkouts,
+			},
+		},
 		Direction: home.GoalAtLeast,
-		Counting:  home.GoalCountDays,
-		Unit:      home.GoalUnit{Kind: "count", Label: "workouts", Step: quantity.Whole(1)},
-		For:       []string{home.GoalForPeople},
 		Hand:      home.GoalHandBeside,
-		Audience:  home.GoalAudienceParents, AudienceLocked: true,
-		Read: s.readWorkouts,
 	}}
+}
+
+// revealsPerson is the person's training, then everyone's. Nobody's (the
+// household's, a zero id) is not one of the module's things.
+func revealsPerson(_ context.Context, _ home.GoalPicked, person int64) ([][]string, error) {
+	return [][]string{{personThing(person), peopleThing}}, nil
 }
 
 // readMiles answers one reading for each run of the people asked for in the

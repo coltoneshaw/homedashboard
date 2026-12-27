@@ -544,7 +544,7 @@ After a save the form closes and the new goal's sheet opens on its own board.
 | Some of the kids, picked by face | A rule on the goal naming them. |
 
 - Anything but the first is sent with the create and written in the same transaction through `kit.Show` (S3, new), so a goal is never visible to the wrong reader between two requests.
-- **All goals are treated the same.** There is no rule by type. When an offer declares the parents as its audience, the field **starts** on "Parents only"; the person making the goal may change it. When they widen it, the form says once what that means: "Everyone who sees this goal sees its amounts." When the offer locks it (`AudienceLocked`, Money's two offers, which read real amounts), the field shows "Parents only" with no way to change it ([10-decisions.md](10-decisions.md), R12.6).
+- **All goals are treated the same.** There is no rule by type. When an offer declares the parents as its audience, the field **starts** on "Parents only"; the person making the goal may change it. When they widen it, the form says once what that means: "Everyone who sees this goal sees its amounts." When the offer locks it (`Goal: OutputGoalLocked`, Money's two offers, which read real amounts), the field shows "Parents only" with no way to change it ([10-decisions.md](10-decisions.md), R12.6).
 - A template cannot skip this step.
 - After creation, who sees a goal is changed in Admin under Visibility, like every module's things. The goal's settings say who sees it in words and link there.
 
