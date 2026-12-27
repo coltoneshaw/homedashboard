@@ -34,7 +34,7 @@ export interface TrendPoint {
 /**
 A real value on one day, in whatever unit the caller scales it to.
 */
-export interface TrendValue {
+interface TrendValue {
   /**
   The day, as `YYYY-MM-DD`.
   */

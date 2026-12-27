@@ -9,7 +9,7 @@ folds under More with the page's actions; `spare` (the sound pill) goes there
 last, when even alone it would leave the title less than its room. `tools`
 are the controls, which fold under More when the row is narrow.
 */
-export interface ShellHeader {
+interface ShellHeader {
   says?: ReactNode;
   spare?: ReactNode;
   status?: ReactNode;
