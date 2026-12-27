@@ -112,11 +112,11 @@ func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, erro
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	sees, err := s.seesWidgets(ctx, sight)
+	sees, switches, err := s.seesWidgets(ctx, sight)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	reads, err := s.showReadsFor(ctx, sight, b.Items)
+	reads, err := s.showReadsFor(ctx, sight, switches, b.Items)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -251,7 +251,7 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	if g := in.Body.Grid; g != nil {
 		grid = &store.BoardGrid{Across: g.Across, Down: g.Down}
 	}
-	sees, err := s.seesWidgets(ctx, sight)
+	sees, switches, err := s.seesWidgets(ctx, sight)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -266,7 +266,7 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	if before != nil {
 		storedItems = before.Items
 	}
-	reads, err := s.showReadsFor(ctx, sight, items, storedItems)
+	reads, err := s.showReadsFor(ctx, sight, switches, items, storedItems)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -342,7 +342,7 @@ func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, erro
 	if err := s.mayArrange(ctx, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	sees, err := s.seesWidgets(ctx, sight)
+	sees, switches, err := s.seesWidgets(ctx, sight)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -352,7 +352,7 @@ func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, erro
 	}
 	var reads showReads
 	if before != nil {
-		if reads, err = s.showReadsFor(ctx, sight, before.Items); err != nil {
+		if reads, err = s.showReadsFor(ctx, sight, switches, before.Items); err != nil {
 			return nil, kit.Fail(ctx, s.log, err)
 		}
 	}

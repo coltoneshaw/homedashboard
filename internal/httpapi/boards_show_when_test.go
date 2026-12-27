@@ -252,3 +252,55 @@ func TestAShowWhenAKidMayNotReadIsLeftOut(t *testing.T) {
 func equalIDs(got, want []string) bool {
 	return strings.Join(got, ",") == strings.Join(want, ",")
 }
+
+// A showWhen tile is sent to a kid exactly when GET /outputs/read would
+// read its number for them, right after each change a parent makes: a
+// thing hidden and opened again, the module switched off and on, the
+// person it names set inactive. No answer from before a change is kept.
+func TestAShowWhenIsSentExactlyWhenItsNumberIsRead(t *testing.T) {
+	t.Parallel()
+	w := newShowWorld(t)
+	pip, err := w.ts.DB.PersonCreate(t.Context(), store.PersonParams{Name: "Pip", Initial: "P", Color: "#0c8599", Role: "kid", SortOrder: 9, Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := note("own", w.ask("movies.now", "ok"))
+	theirs := note("theirs", w.ask("movies.now", "ok"))
+	theirs.ShowWhen.Ask.PersonID = pip.ID
+	if status, got := put(t, w.parent, w.key, own, theirs); status != http.StatusOK {
+		t.Fatalf("parent's save: %d %s", status, got)
+	}
+	do := func(method, path string, body any) func() {
+		return func() { apitest.WantStatus(t, apitest.Do(t, w.parent, method, path, body), http.StatusOK) }
+	}
+	steps := []struct {
+		name   string
+		change func()
+		want   []string
+	}{
+		{"as saved", func() {}, []string{"own", "theirs"}},
+		{"the thing hidden", do(http.MethodPut, "/api/v1/visibility/zz.open", wire.VisibilityInput{Audience: "parents"}), nil},
+		{"the thing opened", do(http.MethodPut, "/api/v1/visibility/zz.open", wire.VisibilityInput{Audience: "everyone"}), []string{"own", "theirs"}},
+		{"the module off", do(http.MethodPut, "/api/v1/modules/movies", wire.ModuleInput{IsEnabled: false}), nil},
+		{"the module on", do(http.MethodPut, "/api/v1/modules/movies", wire.ModuleInput{IsEnabled: true}), []string{"own", "theirs"}},
+		{"the person inactive", do(http.MethodPut, fmt.Sprintf("/api/v1/people/%d", pip.ID),
+			wire.PersonInput{Name: pip.Name, Initial: pip.Initial, Color: pip.Color, Role: pip.Role, Active: false}), []string{"own"}},
+	}
+	for _, step := range steps {
+		step.change()
+		sent := boardIDs(readBoard(t, w.kid, w.key))
+		if !equalIDs(sent, step.want) {
+			t.Errorf("%s: the kid is sent %v, want %v", step.name, sent, step.want)
+		}
+		reads := apitest.Decode[wire.OutputReadList](t, apitest.Do(t, w.kid, http.MethodGet, readAsks(t, own.ShowWhen.Ask, theirs.ShowWhen.Ask), nil))
+		var read []string
+		for i, id := range []string{"own", "theirs"} {
+			if reads.Answers[i].Standing != "unavailable" {
+				read = append(read, id)
+			}
+		}
+		if !equalIDs(sent, read) {
+			t.Errorf("%s: the kid is sent %v but may read %v", step.name, sent, read)
+		}
+	}
+}
