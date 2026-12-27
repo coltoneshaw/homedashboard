@@ -2238,6 +2238,11 @@ export interface GoalStep {
  */
 export interface GoalPerson {
   personId: number /* int64 */;
+  /**
+   * Name is what the family calls them, sent because a person made
+   * inactive is in no family list.
+   */
+  name: string;
   role: 'owner' | 'support';
   note: string;
   /**

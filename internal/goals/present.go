@@ -13,6 +13,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -190,10 +191,13 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 		})
 	}
 	for _, p := range g.people {
-		if !isActive(v.people, p.PersonID) {
-			continue // a person who is not active is named on no read
+		i := slices.IndexFunc(v.people, func(sp store.Person) bool { return sp.ID == p.PersonID })
+		if i < 0 || (!v.people[i].Active && p.LeftOn.IsZero()) {
+			continue // not active and not yet taken off: named on no read
 		}
-		out.People = append(out.People, wire.GoalPerson{PersonID: p.PersonID, Role: p.Role, Note: p.Note, LeftOn: optDate(p.LeftOn)})
+		out.People = append(out.People, wire.GoalPerson{
+			PersonID: p.PersonID, Name: v.people[i].Name, Role: p.Role, Note: p.Note, LeftOn: optDate(p.LeftOn),
+		})
 	}
 	for _, l := range v.links {
 		if !v.seenGoal(l.ID) {

@@ -351,9 +351,12 @@ type GoalStep struct {
 // GoalPerson is someone on a goal: an owner, whose goal it is, or a
 // supporter, who backs it.
 type GoalPerson struct {
-	PersonID int64  `json:"personId"`
-	Role     string `json:"role" enum:"owner,support" tstype:"'owner' | 'support'"`
-	Note     string `json:"note"`
+	PersonID int64 `json:"personId"`
+	// Name is what the family calls them, sent because a person made
+	// inactive is in no family list.
+	Name string `json:"name"`
+	Role string `json:"role" enum:"owner,support" tstype:"'owner' | 'support'"`
+	Note string `json:"note"`
 	// LeftOn is the day they came off the goal; left out while they are on
 	// it.
 	LeftOn *string `json:"leftOn,omitempty" format:"date"`

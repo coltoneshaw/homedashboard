@@ -5737,6 +5737,9 @@
             "format": "date",
             "type": "string"
           },
+          "name": {
+            "type": "string"
+          },
           "note": {
             "type": "string"
           },
@@ -5754,6 +5757,7 @@
         },
         "required": [
           "personId",
+          "name",
           "role",
           "note"
         ],

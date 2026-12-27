@@ -163,6 +163,10 @@ type scoredGoal struct {
 	stoppedOn dates.Date
 	// skips are the goal's goal_skips rows, by first day.
 	skips []skipRow
+	// ownerless is true for a goal of some of the family whose every owner
+	// has left it or is no longer active. It stops counting: no entry by
+	// hand, no to-do, and on the roll-up in byGoal.none.
+	ownerless bool
 }
 
 // scoredTrack is one live track of a goal.
@@ -465,6 +469,11 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 	for i := range people {
 		g := byID[people[i].GoalID]
 		g.people = append(g.people, people[i])
+	}
+	for _, g := range out {
+		g.ownerless = g.row.Audience != audienceHousehold && !slices.ContainsFunc(g.people, func(gp goalPersonRow) bool {
+			return gp.Role == roleOwner && gp.LeftOn.IsZero() && isActive(v.people, gp.PersonID)
+		})
 	}
 	for i := range skips {
 		g := byID[skips[i].GoalID]

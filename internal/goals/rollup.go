@@ -82,7 +82,9 @@ func rollupOf(goals []*scoredGoal) wire.GoalRollup {
 	var tracks []reading
 	for _, g := range goals {
 		reads := readTracks(g, false)
-		tracks = append(tracks, reads...)
+		if !g.ownerless {
+			tracks = append(tracks, reads...)
+		}
 		if lifeOf(g) == lifePutAway {
 			continue
 		}
@@ -103,10 +105,14 @@ func rollupOf(goals []*scoredGoal) wire.GoalRollup {
 	return out
 }
 
-// countByGoal puts one open goal in exactly one group: paused first, even at
-// target, then done, then the gravest status among its tracks, none when it
+// countByGoal puts one open goal in exactly one group: none first for a goal
+// with no owner left, then paused, even at target, then done, then the gravest status among its tracks, none when it
 // has no status.
 func countByGoal(by *wire.GoalByGoal, g *scoredGoal, reads []reading, done bool) {
+	if g.ownerless {
+		by.None++
+		return
+	}
 	if g.paused {
 		by.Paused++
 		return
