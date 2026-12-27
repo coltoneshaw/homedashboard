@@ -4,6 +4,7 @@ import type { OutputAnswer } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { personList } from '@/test/wireFixtures';
 import { NumberTile } from './BasicTiles';
+import { numberWidget } from './widgets';
 
 const miles: OutputAnswer = {
   key: 'fitness.miles',
@@ -49,5 +50,49 @@ describe('a number', () => {
     );
     expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.getByText('read')).toBeInTheDocument();
+  });
+
+  it.each<{ name: string; settings: object; heading: string }>([
+    {
+      name: 'new and linked',
+      settings: { follow: { key: 'fitness.miles', window: 'week' } },
+      heading: 'Miles run',
+    },
+    {
+      name: 'linked and saved with the old default title',
+      settings: { title: 'Number', follow: { key: 'fitness.miles', window: 'week' } },
+      heading: 'Miles run',
+    },
+    {
+      name: 'linked and given a title',
+      settings: { title: 'Running', follow: { key: 'fitness.miles', window: 'week' } },
+      heading: 'Running',
+    },
+    {
+      name: 'typed in with the old default title',
+      settings: { title: 'Number' },
+      heading: 'Number',
+    },
+  ])('$name, it is headed $heading', async ({ settings, heading }) => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs/read': () => ({ answers: [miles] }),
+    });
+    renderUi(
+      <>{numberWidget.render({ id: 'n1', widget: 'basics.number', size: '1x1', settings })}</>,
+    );
+    expect(await screen.findByText(heading)).toBeInTheDocument();
+  });
+
+  it.each<{ name: string; title: string; heading: string }>([
+    { name: 'no title of its own', title: '', heading: 'Number' },
+    { name: 'the title it was saved with', title: 'Number', heading: 'Number' },
+  ])('typed in with $name, it is headed $heading', ({ title, heading }) => {
+    stubApi({ 'GET /people': () => personList() });
+    renderUi(
+      <NumberTile settings={{ title, follow: '', value: 12, caption: 'read' }} size="1x1" />,
+    );
+    expect(screen.getByText(heading)).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
   });
 });

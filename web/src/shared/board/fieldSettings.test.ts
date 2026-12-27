@@ -172,7 +172,7 @@ describe('fieldSettings', () => {
       'GET /people': () => personList(),
       'GET /outputs': () => ({
         outputs: [
-          output({}),
+          output({ personIds: [1, 2] }),
           output({
             key: 'goals.done',
             module: 'goals',
@@ -224,5 +224,78 @@ describe('fieldSettings', () => {
     await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Run');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onChange).toHaveBeenCalledWith({ title: 'Run', follow: ask });
+  });
+
+  it.each<{ name: string; offered: Partial<Output>; whose: string[] | undefined }>([
+    { name: 'one the server names', offered: { personIds: [1, 2] }, whose: ['Alex', 'Jo'] },
+    {
+      name: 'the household or one the server names',
+      offered: { for: ['household', 'people'], personIds: [2] },
+      whose: ['Everyone', 'Jo'],
+    },
+    { name: 'the household only', offered: { for: ['household'] }, whose: undefined },
+  ])('asks whose for $name', async ({ offered, whose }) => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs': () => ({ outputs: [output(offered)] }),
+    });
+    const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
+      defaults: { follow: '' },
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to', offersOutputs: true }],
+    });
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange: vi.fn() }), {
+      modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
+    });
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: 'Linked to' }),
+      'Fitness: Miles run',
+    );
+    const asked = screen.queryByRole('combobox', { name: 'Whose' });
+    expect(
+      asked &&
+        within(asked)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+    ).toEqual(whose ?? null);
+  });
+
+  it('links a household number for nobody', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs': () => ({ outputs: [output({ for: ['household'], label: 'Stars' })] }),
+    });
+    const onChange = vi.fn();
+    const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
+      defaults: { follow: '' },
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to', offersOutputs: true }],
+    });
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange }), {
+      modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
+    });
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: 'Linked to' }),
+      'Fitness: Stars',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onChange).toHaveBeenCalledWith({ follow: { key: 'fitness.miles', window: 'week' } });
+  });
+
+  it('does not offer a number the server names nobody for', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs': () => ({
+        outputs: [output({}), output({ key: 'fitness.days', label: 'Days', personIds: [3] })],
+      }),
+    });
+    const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
+      defaults: { follow: '' },
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to', offersOutputs: true }],
+    });
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange: vi.fn() }), {
+      modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
+    });
+    const linked = await screen.findByRole('combobox', { name: 'Linked to' });
+    expect(await within(linked).findByRole('option', { name: 'Fitness: Days' })).toBeVisible();
+    expect(within(linked).queryByRole('option', { name: 'Fitness: Miles run' })).toBeNull();
   });
 });

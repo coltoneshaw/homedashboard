@@ -163,6 +163,26 @@ function isEveryones(output: Output | undefined): boolean {
   return output?.for.includes('household') ?? false;
 }
 
+/**
+The people of the family an output may be read for, in the family's order:
+only those the server names, and nobody for a number that is the household's.
+*/
+function whoseOf<Person extends { id: number }>(
+  output: Output | undefined,
+  people: readonly Person[],
+): readonly Person[] {
+  const named = output?.for.includes('people') === true ? (output.personIds ?? []) : [];
+  return people.filter((person) => named.includes(person.id));
+}
+
+/**
+Whether a tile can be linked to an output: it asks nothing more than whose
+and when, and it can be read for the household or for someone.
+*/
+function isLinkable(output: Output, people: readonly { id: number }[]): boolean {
+  return isFollowable(output) && (isEveryones(output) || whoseOf(output, people).length > 0);
+}
+
 function followFields<Settings>(fields: readonly SettingField<Settings>[]) {
   return fields.filter((field) => field.kind === 'follow');
 }
@@ -190,7 +210,7 @@ function toDraft<Settings extends object>(
 /**
 The settings a draft holds: an output picked is asked for whoever and over
 whatever span was picked, or the first person and the week when nothing
-was. An output not in the list (not read yet, or no longer offered) keeps
+was. Only someone the output may be read for is kept. An output not in the list (not read yet, or no longer offered) keeps
 the ask the tile was opened with: what it follows may have gone since, and
 the tile finds that out when it reads it.
 */
@@ -199,7 +219,7 @@ function fromDraft<Settings extends object>(
   opened: Settings,
   fields: readonly SettingField<Settings>[],
   outputs: readonly Output[],
-  firstPerson: number | undefined,
+  people: readonly { id: number }[],
 ): Settings {
   const held = new Map<string, unknown>(Object.entries(draft));
   const was = new Map<string, unknown>(Object.entries(opened));
@@ -215,9 +235,10 @@ function fromDraft<Settings extends object>(
       settings.set(key, stored?.key === value.slice(OUTPUT.length) ? stored : '');
       continue;
     }
+    const readable = whoseOf(output, people).map((person) => person.id);
     const whose = Number(held.get(`${key}~whose`) ?? '');
-    const everyone = isEveryones(output) ? undefined : firstPerson;
-    const personId = Number.isSafeInteger(whose) && whose > 0 ? whose : everyone;
+    const everyone = isEveryones(output) ? undefined : readable[0];
+    const personId = readable.includes(whose) ? whose : everyone;
     const over = output.windows.find((window) => window === held.get(`${key}~over`));
     const window = over ?? (output.windows.includes('week') ? 'week' : output.windows[0]);
     const ask: OutputAsk = {
@@ -248,7 +269,7 @@ function useFormFields<Settings extends object>(
     if (field.kind === 'follow') {
       const { kinds, offersOutputs, isShown, description } = field;
       const offered = metrics.filter((metric) => !kinds || kinds.includes(metric.kind));
-      const linkable = offersOutputs ? outputs.filter((output) => isFollowable(output)) : [];
+      const linkable = offersOutputs ? outputs.filter((output) => isLinkable(output, people)) : [];
       // With nothing on this board to link to, the question is not asked.
       if (offered.length === 0 && linkable.length === 0) continue;
       const picked = (draft: object) => {
@@ -280,10 +301,14 @@ function useFormFields<Settings extends object>(
           kind: 'select',
           key: `${field.key}~whose`,
           label: 'Whose',
-          isShown: (draft) => picked(draft) !== undefined,
+          // A number that is the household's only is nobody's, so the question is not asked.
+          isShown: (draft) => whoseOf(picked(draft), people).length > 0,
           options: (draft) => [
             ...(isEveryones(picked(draft)) ? [{ value: '', label: 'Everyone' }] : []),
-            ...people.map((person) => ({ value: String(person.id), label: person.name })),
+            ...whoseOf(picked(draft), people).map((person) => ({
+              value: String(person.id),
+              label: person.name,
+            })),
           ],
         }),
         draftField({
@@ -360,7 +385,7 @@ export function fieldSettings<Settings extends object>({
     const { people } = useFamily();
     const [draft, setDraft] = useState(() => toDraft(settings, fields));
     const formFields = useFormFields(fields, outputs);
-    const settled = (next: Settings) => fromDraft(next, settings, fields, outputs, people[0]?.id);
+    const settled = (next: Settings) => fromDraft(next, settings, fields, outputs, people);
     return (
       <Form
         fields={formFields}
