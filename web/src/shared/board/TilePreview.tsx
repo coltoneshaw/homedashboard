@@ -1,4 +1,5 @@
 import { Box } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { pick, TileFrameContext, tileSpan } from '@/shared/ds';
 import { FrameContext, framedSubject } from './frame';
 import type { BoardSubject, Frame, TileBox } from './frame';
@@ -26,6 +27,10 @@ interface TilePreviewProperties {
   */
   isSample?: boolean;
   /**
+  What to draw in the tile's place, at the tile's size: a card that makes a new thing.
+  */
+  face?: ReactNode;
+  /**
   Exactly this big, in place of the size its shape gives: the tile as it is on the board.
   */
   box?: TileBox;
@@ -42,6 +47,7 @@ export function TilePreview({
   isSmall = false,
   isSample = false,
   box,
+  face,
 }: TilePreviewProperties) {
   const shape = tileSpan(placement.size);
   const frame: Frame = {
@@ -65,7 +71,9 @@ export function TilePreview({
     >
       <FrameContext value={frame}>
         <TileFrameContext value={undefined}>
-          {(isSample ? widget.renderPreview?.(placement) : undefined) ?? widget.render(placement)}
+          {face ??
+            (isSample ? widget.renderPreview?.(placement) : undefined) ??
+            widget.render(placement)}
         </TileFrameContext>
       </FrameContext>
     </Box>

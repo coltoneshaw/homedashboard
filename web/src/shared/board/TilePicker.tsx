@@ -1,7 +1,9 @@
 import { Box, Group, Stack } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { GoalChoice, Output, OutputAnswer } from '@/lib/wire';
-import { Button, Dialog, pick, Text, Title, WhoDialog } from '@/shared/ds';
+import { Button, Dialog, Icon, Panel, pick, Text, Title, WhoDialog } from '@/shared/ds';
 import { ChoiceDialog } from './ChoiceDialog';
 import type { BoardLayout } from './boardStore';
 import type { BoardSubject } from './frame';
@@ -35,6 +37,10 @@ interface Offer {
   The made-up number the picture draws, in place of asking the server.
   */
   sample?: OutputAnswer;
+  /**
+  Drawn in place of the tile: the card for making a new thing has no tile yet.
+  */
+  face?: ReactNode;
 }
 
 /**
@@ -57,12 +63,19 @@ function Card({
   */
   isSuggested?: boolean;
 }) {
-  const { widget, placement, label, shown, sample } = offer;
+  const { widget, placement, label, shown, sample, face } = offer;
   const drawn: Placement = shown === undefined ? placement : { ...placement, settings: shown };
   return (
     <Box className={pick(classes, 'card')}>
       <SampleMetric value={sample}>
-        <TilePreview widget={widget} placement={drawn} subject={subject} isSmall isSample />
+        <TilePreview
+          widget={widget}
+          placement={drawn}
+          subject={subject}
+          isSmall
+          isSample
+          face={face}
+        />
       </SampleMetric>
       <Text kind="strong">{label}</Text>
       <Box
@@ -172,6 +185,13 @@ function OfferMade({
           widget,
           label: make.label,
           placement: { id: `${widget.id}:new`, widget: widget.id, size: first },
+          face: (
+            <Panel kind="dashed">
+              <Stack align="center" justify="center" h="100%">
+                <Icon of={IconPlus} size="xl" tone="quiet" />
+              </Stack>
+            </Panel>
+          ),
         }}
       />
       {isMaking ? (
