@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { stubApi, renderUi } from '@/test/renderUi';
 import { sentence } from '@/test/sentence';
-import { moneyBudget, moneyGroup } from '@/test/wireFixtures';
+import { moneyBudget, moneyGroup, moneySavings, moneySpend } from '@/test/wireFixtures';
 import {
   budgetUsedWidget,
   budgetWidget,
@@ -36,11 +36,11 @@ function parentBudget(): MoneyBudget {
       id: 'money.budget',
       name: 'The whole budget',
       percent: 71,
-      amounts: { spentCents: 124_600, limitCents: 160_000 },
+      amounts: moneySpend({ spentCents: 124_600, limitCents: 160_000 }),
     }),
     categories: plain.categories.map((category) => ({
       ...category,
-      amounts: { spentCents: 30_000, limitCents: 25_000 },
+      amounts: moneySpend({ spentCents: 30_000, limitCents: 25_000 }),
     })),
     spending: Array.from({ length: 20 }, (_, index) => ({
       day: index + 1,
@@ -49,20 +49,14 @@ function parentBudget(): MoneyBudget {
       spentCents: 1000,
     })),
     savings: [
-      {
+      moneySavings({
         month: '2026-11-01',
         ofHighest: 90,
         ofTarget: 38,
         savedCents: 300_000,
         targetCents: 800_000,
-      },
-      {
-        month: '2026-12-01',
-        ofHighest: 100,
-        ofTarget: 42,
-        savedCents: 360_000,
-        targetCents: 800_000,
-      },
+      }),
+      moneySavings({ ofTarget: 42, savedCents: 360_000, targetCents: 800_000 }),
     ],
   };
 }

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import type { MoneyCheckin } from '@/lib/wire';
-import { moneyCheckin, session } from '@/test/wireFixtures';
+import { moneyCheckin, moneyCheckinNote, session } from '@/test/wireFixtures';
 import { CheckinSheet } from './CheckinSheet';
 import { CheckinTile } from './CheckinTile';
 
@@ -12,15 +12,15 @@ const parent = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: '
 describe('Check-in tile', () => {
   it.each([
     [{}, '4 steps', 'Start'],
-    [{ notes: [{ step: 'goals', body: 'On track' }] }, 'Step 2 of 4', 'Continue'],
-    [{ notes: [{ step: 'budget', body: 'Tight' }] }, 'Step 1 of 4', 'Continue'],
+    [{ notes: [moneyCheckinNote()] }, 'Step 2 of 4', 'Continue'],
+    [{ notes: [moneyCheckinNote({ step: 'budget', body: 'Tight' })] }, 'Step 1 of 4', 'Continue'],
     [
       {
         notes: [
-          { step: 'goals', body: 'a' },
-          { step: 'budget', body: 'b' },
-          { step: 'savings', body: 'c' },
-          { step: 'waiting', body: 'd' },
+          moneyCheckinNote({ body: 'a' }),
+          moneyCheckinNote({ step: 'budget', body: 'b' }),
+          moneyCheckinNote({ step: 'savings', body: 'c' }),
+          moneyCheckinNote({ step: 'waiting', body: 'd' }),
         ],
       },
       'Step 4 of 4',
@@ -52,7 +52,8 @@ describe('Check-in sheet', () => {
     const closed: string[] = [];
     stubApi({
       'GET /session': parent,
-      'GET /money/checkin': () => moneyCheckin({ last: [{ step: 'goals', body: 'Slow start' }] }),
+      'GET /money/checkin': () =>
+        moneyCheckin({ last: [moneyCheckinNote({ body: 'Slow start' })] }),
       'PUT /money/checkin/{month}/notes/{step}': ({ path, body }) => {
         saved.push(`${path['step'] ?? ''}:${body.body}`);
       },
@@ -89,7 +90,7 @@ describe('Check-in sheet', () => {
   it('opens at the first step without a saved note', async () => {
     stubApi({
       'GET /session': parent,
-      'GET /money/checkin': () => moneyCheckin({ notes: [{ step: 'goals', body: 'On track' }] }),
+      'GET /money/checkin': () => moneyCheckin({ notes: [moneyCheckinNote()] }),
     });
     renderUi(<CheckinSheet subject="" onClose={() => undefined} />);
     expect(await screen.findByRole('button', { name: 'Back' })).toBeInTheDocument();
@@ -112,7 +113,7 @@ describe('Check-in sheet', () => {
         moneyCheckin({
           finished: true,
           readOnly: true,
-          notes: [{ step: 'goals', body: 'All good' }],
+          notes: [moneyCheckinNote({ body: 'All good' })],
         }),
     });
     renderUi(<CheckinSheet subject="" onClose={() => undefined} />);
