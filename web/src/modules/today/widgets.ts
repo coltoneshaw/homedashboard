@@ -1,6 +1,9 @@
 import { defineWidget, noSettings } from '@/shared/board';
 import { LeaveTimes, TomorrowsPlan } from './TimedTiles';
 
+/**
+When each person leaves this morning, by the first event that names them.
+*/
 export const leaveTimesWidget = defineWidget({
   id: 'today.leave',
   name: 'Leave times',
@@ -11,6 +14,9 @@ export const leaveTimesWidget = defineWidget({
   emptyState: { 'GET /today/leave-times': () => ({ leaveTimes: [] }) },
 });
 
+/**
+What tomorrow holds, for the evening.
+*/
 export const tomorrowsPlanWidget = defineWidget({
   id: 'today.plan',
   name: "Tomorrow's plan",
