@@ -13,19 +13,19 @@ import (
 // things once (ThingsOf) and the sight's rules once (Prepare) for every
 // person's chains, where MayRead for each would read them again each time.
 // Each chain is then asked as MayRead asks it (Listed, then Can with the
-// open default of its head). A test holds the two equal.
+// open default of its head), in the same order: the switch, a parent, then
+// ParentsOnly and Reveals. A test holds the two equal. An empty people is
+// answered before anything is asked, nil.
 func MayReadEach(ctx context.Context, d home.Deps, sight Sight, o *home.Output, picked home.GoalPicked, people []int64) ([]int64, error) {
 	if len(people) == 0 {
 		return nil, nil
 	}
-	if d.Src != nil && d.Src.ModuleOn != nil {
-		on, err := d.Src.ModuleOn(ctx, o.Module)
-		if err != nil {
-			return nil, fmt.Errorf("kit: %s switch: %w", o.Key, err)
-		}
-		if !on {
-			return nil, nil
-		}
+	on, err := moduleOn(ctx, d, o)
+	if err != nil {
+		return nil, err
+	}
+	if !on {
+		return nil, nil
 	}
 	if sight.Parent() {
 		return append([]int64(nil), people...), nil
@@ -98,13 +98,11 @@ func MayReadAll(ctx context.Context, d home.Deps, sight Sight, asks []ReadAsk) (
 			continue
 		}
 		on[m] = true
-		if d.Src != nil && d.Src.ModuleOn != nil {
-			yes, err := d.Src.ModuleOn(ctx, m)
-			if err != nil {
-				return nil, fmt.Errorf("kit: %s switch: %w", a.Output.Key, err)
-			}
-			on[m] = yes
+		yes, err := moduleOn(ctx, d, a.Output)
+		if err != nil {
+			return nil, err
 		}
+		on[m] = yes
 	}
 	if sight.Parent() {
 		for i, a := range asks {
