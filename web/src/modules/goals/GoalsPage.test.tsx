@@ -27,7 +27,8 @@ describe('GoalsPage', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Goals' })).toBeVisible();
     expect(await screen.findByText('No goals yet')).toBeVisible();
-    expect(asked).toEqual(['state=active']);
+    // The page's list and the year tile's counts ask the same.
+    expect(new Set(asked)).toEqual(new Set(['state=active']));
   });
 
   it("asks for one person's goals on their page", async () => {

@@ -27,11 +27,25 @@ import { goalsModule } from './module';
 What the server sends for a goal in each state: the chip's words and tone, and
 for a goal that is closed or put away, no pace, no running line and no ask.
 */
-const states: { name: string; track: GoalTrack; chip: string | undefined; look: string }[] = [
+const states: {
+  name: string;
+  track: GoalTrack;
+  chip: string | undefined;
+  look: string;
+  /** A tile says nothing while a goal is simply on track; its sheet still does. */
+  isQuietOnTile?: boolean;
+}[] = [
   {
     name: 'open and on track',
     track: goalTrack({ healthLabel: 'On track', tone: 'calm', health: 'on_track' }),
     chip: 'On track',
+    look: 'default',
+    isQuietOnTile: true,
+  },
+  {
+    name: 'paused while its screen is off',
+    track: goalTrack({ healthLabel: 'Paused', tone: 'quiet', health: 'none' }),
+    chip: 'Paused',
     look: 'default',
   },
   {
@@ -70,7 +84,7 @@ const states: { name: string; track: GoalTrack; chip: string | undefined; look: 
 ];
 
 const stoppedStates = states.filter((each) => each.track.pace === undefined);
-const chipWords = /Reached|Not reached|Put away|Behind|On track|Needs a push|Special/;
+const chipWords = /Reached|Not reached|Put away|Behind|On track|Needs a push|Paused|Special/;
 
 function serve(track: GoalTrack) {
   stubApi({
@@ -85,11 +99,12 @@ function expectClean() {
 }
 
 describe('the chip on a goal, from what the server sends', () => {
-  it.each(states)('a tile for a goal $name', async ({ track, chip }) => {
+  it.each(states)('a tile for a goal $name', async ({ track, chip, isQuietOnTile }) => {
     serve(track);
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
     await screen.findByRole('heading', { name: 'Read twelve books' });
-    if (chip === undefined) expect(screen.queryByText(chipWords)).not.toBeInTheDocument();
+    if (chip === undefined || isQuietOnTile)
+      expect(screen.queryByText(chipWords)).not.toBeInTheDocument();
     else expect(await screen.findByText(chip)).toBeVisible();
     expectClean();
   });
@@ -119,7 +134,7 @@ describe('the chip on a goal, from what the server sends', () => {
     },
   );
 
-  it.each(states.filter((each) => each.chip !== undefined))(
+  it.each(states.filter((each) => each.chip !== undefined && !each.isQuietOnTile))(
     'draws the $chip chip by its tone, not its words',
     async ({ track, chip = '', look }) => {
       serve(track);

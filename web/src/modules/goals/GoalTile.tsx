@@ -4,7 +4,8 @@ import type { WidgetProperties } from '@/shared/board';
 import type { Goal, GoalDetail, GoalEntry, GoalStep, GoalTrack } from '@/lib/wire';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
-import { MarkRow, Text } from '@/shared/ds';
+import { BigNumber, MarkRow, Text } from '@/shared/ds';
+import { formatQuantity } from '@/lib/quantity';
 import type { TileSize } from '@/shared/ds';
 import { useGoalEntries } from './api/useGoalEntries';
 import { useGoalSeries } from './api/useGoalSeries';
@@ -22,6 +23,34 @@ The tile's drawing for its size: the usual picture of the goal when small, the d
 */
 function displayFor(goal: Goal, size: TileSize): string | undefined {
   return size !== '1x1' && goal.drawings.includes('days') ? 'days' : undefined;
+}
+
+/**
+The one figure a child can read from across the room, in the server's numbers:
+"11" beside "of 12 books". None for a checklist, a countdown, a goal whose
+drawing is already its number, or a goal the server sends no amounts for.
+*/
+function figureOf(goal: Goal, track: GoalTrack) {
+  const amounts = track.amounts;
+  if (goal.shape === 'steps' || goal.shape === 'date' || goal.drawings[0] === 'number') {
+    return undefined;
+  }
+  if (amounts?.currentMilli === undefined) return undefined;
+  return (
+    <BigNumber
+      big={formatQuantity(amounts.currentMilli, 0)}
+      small={amounts.beside ?? ''}
+      layout="beside"
+    />
+  );
+}
+
+/**
+A tile says nothing while a goal is simply on track: its word shows only when
+it asks something (a push, behind, paused, not started) or says it is done.
+*/
+function isQuiet(track: GoalTrack): boolean {
+  return track.health === 'on_track' && track.healthLabel === 'On track';
 }
 
 const outcomeStates = {
@@ -77,6 +106,7 @@ function GoalTileView({
   const marks = track.record?.marks ?? [];
   // How many levels a bigger tile can give way by.
   const biggest = size === '2x2' ? 3 : 2;
+  const figure = figureOf(goal, track);
   // The steps of a checklist, or the goal's drawing, filling what is left of a small tile.
   const picture = (isFilling: boolean) =>
     steps ? (
@@ -92,10 +122,10 @@ function GoalTileView({
     );
   return (
     <WidgetTile
-      label={goal.containerPath.at(-1)?.name ?? ''}
+      label=""
       title={goal.title}
       {...(owners.length === 0 ? { hint: 'Family' } : {})}
-      status={<GoalStatus track={track} />}
+      status={isQuiet(track) ? null : <GoalStatus track={track} />}
       {...(log?.action ? { actions: [log.action] } : {})}
     >
       {size === '1x1' ? (
@@ -115,6 +145,7 @@ function GoalTileView({
                 isTitleShort={level === 3 || level === 0}
                 {...(onOpen ? { onOpen } : {})}
               >
+                {level >= 3 ? figure : null}
                 {level >= 3 ? picture(true) : null}
                 {level === 2 ? (
                   <Text kind="strong" size="sm">
@@ -148,9 +179,12 @@ function GoalTileView({
                 <GoalCardContent
                   title={goal.title}
                   owners={owners}
-                  {...(display || !hasStanding ? {} : { standing: track.standing })}
+                  {...(display || !hasStanding || (hasPicture && figure)
+                    ? {}
+                    : { standing: track.standing })}
                   {...(onOpen ? { onOpen } : {})}
                 >
+                  {hasPicture ? figure : null}
                   {hasPicture ? picture(false) : null}
                   {hasPicture || hasStanding ? null : (
                     <VisuallyHidden>{track.standing}</VisuallyHidden>

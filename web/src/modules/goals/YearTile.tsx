@@ -1,27 +1,60 @@
-import { Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
 import { Text, Title } from '@/shared/ds';
 import { useCanOpen, WidgetTile } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
+import type { GoalRollup } from '@/lib/wire';
 import { useGoalContainers } from './api/useGoalContainers';
+import { useGoalList } from './api/useGoalList';
 import { yearOf } from './yearContainers';
 
-function YearFace({ name, note }: { name: string; note: string }) {
+/**
+How the year's goals stand, each count large over its words, read from across
+the room: 19 on track, 3 to pick up, 1 behind, 2 done. Counts only, as the
+server groups them; a group with none is left out.
+*/
+function Counts({ rollup }: { rollup: GoalRollup }) {
+  const parts = [
+    ...rollup.parts.map((part) => ({
+      count: part.count,
+      words: part.label.startsWith(`${String(part.count)} `)
+        ? part.label.slice(String(part.count).length + 1)
+        : part.label,
+    })),
+    ...(rollup.goalsDone > 0 ? [{ count: rollup.goalsDone, words: 'done' }] : []),
+  ];
+  return parts.length === 0 ? null : (
+    <Group gap="xl" mt="md" align="flex-start">
+      {parts.map((part) => (
+        <Stack key={part.words} gap={0}>
+          <Title order={1} isHeading={false}>
+            {part.count}
+          </Title>
+          <Text kind="strong">{part.words}</Text>
+        </Stack>
+      ))}
+    </Group>
+  );
+}
+
+function YearFace({ name, note, rollup }: { name: string; note: string; rollup?: GoalRollup }) {
   return (
     <Stack gap="xs">
       <Title order={2}>{name}</Title>
       {note === '' ? null : <Text lineClamp={3}>{note}</Text>}
+      {rollup ? <Counts rollup={rollup} /> : null}
     </Stack>
   );
 }
 
 /**
-The year's name and note, the loud tile of the goals page. It opens Our year.
+The year's name and note and how its goals stand, the loud tile of the goals page. It opens Our year.
 */
 export function YearTile() {
   const navigate = useNavigate();
   const canOpen = useCanOpen('/goals/year');
   const containers = useGoalContainers();
+  const goals = useGoalList({ state: 'active' });
   return (
     <WidgetTile
       label="Our year"
@@ -35,7 +68,13 @@ export function YearTile() {
       <QueryState query={containers} errorTitle="Could not load the year">
         {(list) => {
           const { year } = yearOf(list);
-          return <YearFace name={year?.name ?? 'Our year'} note={year?.note ?? ''} />;
+          return (
+            <YearFace
+              name={year?.name ?? 'Our year'}
+              note={year?.note ?? ''}
+              {...(goals.data ? { rollup: goals.data.rollup } : {})}
+            />
+          );
         }}
       </QueryState>
     </WidgetTile>

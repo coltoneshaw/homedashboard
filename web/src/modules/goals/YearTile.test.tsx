@@ -1,0 +1,38 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { goalsStubs } from '@/test/goalsHousehold';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { goalList, goalRollup, goalRollupPart } from '@/test/wireFixtures';
+import { YearTile } from './YearTile';
+
+describe('YearTile', () => {
+  it.each([
+    {
+      name: 'each group the server counts, and the done',
+      rollup: goalRollup(),
+      seen: [
+        ['3', 'on track'],
+        ['1', 'to pick up'],
+        ['1', 'done'],
+      ],
+    },
+    {
+      name: 'nothing done left out',
+      rollup: goalRollup({
+        goalsDone: 0,
+        parts: [goalRollupPart({ count: 7, label: '7 on track' })],
+      }),
+      seen: [['7', 'on track']],
+    },
+    { name: 'no counts with no goals', rollup: goalRollup({ goalsDone: 0, parts: [] }), seen: [] },
+  ])('shows $name', async ({ rollup, seen }) => {
+    stubApi({ ...goalsStubs(), 'GET /goals': () => goalList({ rollup }) });
+    renderUi(<YearTile />);
+    await screen.findByRole('heading', { level: 2 });
+    for (const [count, words] of seen) {
+      expect(await screen.findByText(words ?? '')).toBeVisible();
+      expect(screen.getAllByText(count ?? '').length).toBeGreaterThan(0);
+    }
+    if (seen.length === 0) expect(screen.queryByText('on track')).toBeNull();
+  });
+});

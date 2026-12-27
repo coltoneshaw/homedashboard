@@ -271,3 +271,41 @@ describe('GoalTile', () => {
     else expect(screen.queryByText(/^\+\d+ more$|^\d+ steps$/)).not.toBeInTheDocument();
   });
 });
+
+describe('the figure a goal tile leads with', () => {
+  it.each([
+    { name: 'a total goal', over: {}, figure: '4', beside: 'of 12 books' },
+    {
+      name: 'a goal drawn as its number',
+      over: { drawings: ['number' as const] },
+      figure: undefined,
+      beside: undefined,
+    },
+    {
+      name: 'a checklist',
+      over: { shape: 'steps' as const },
+      figure: undefined,
+      beside: undefined,
+    },
+  ])('$name', async ({ over, figure, beside }) => {
+    stubApi({
+      ...goalsStubs(),
+      ...eachSeries(() => goalDetail({ ...goal(), ...over, tracks: [goalTrack()] })),
+    });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+    await screen.findByRole('heading', { name: 'Read twelve books' });
+    const big = document.querySelector('[data-layout="beside"]');
+    if (figure === undefined) expect(big).toBeNull();
+    else {
+      expect(big).toHaveTextContent(figure);
+      expect(big).toHaveTextContent(beside ?? '');
+    }
+  });
+
+  it('has no label heading over the title', async () => {
+    stubApi(goalsStubs());
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+    await screen.findByRole('heading', { name: 'Read twelve books' });
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  });
+});
