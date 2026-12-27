@@ -4,11 +4,17 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { renderModule, renderUi, refuse, stubApi } from '@/test/renderUi';
 import {
   house,
+  houseBins,
   houseDoor,
+  houseGarage,
+  houseLaundry,
   houseLight,
   houseScene,
+  houseSignals,
   houseSpeaker,
+  houseThermostat,
   moduleList,
+  notice,
 } from '@/test/wireFixtures';
 import type { House } from '@/lib/wire';
 import type { Stubs } from '@/test/stubApi';
@@ -229,11 +235,11 @@ describe('HousePage', () => {
         signals: {
           ...house().signals,
           doors: [houseDoor({ isLocked: false })],
-          garage: { id: 'cover.garage', isOpen: true, needsPin: true },
+          garage: houseGarage({ isOpen: true }),
           lightsLeftOn: 2,
         },
-        laundry: { isWasherWaiting: true, isDryerRunning: true, minutesLeft: 25 },
-        bins: { areOut: true },
+        laundry: houseLaundry({ isWasherWaiting: true, isDryerRunning: true, minutesLeft: 25 }),
+        bins: houseBins({ areOut: true }),
       }),
     );
     expect(await screen.findByText('4 need a look')).toBeVisible();
@@ -251,7 +257,7 @@ describe('HousePage', () => {
     draw(() => ({
       ...rest,
       isMoreForParents: true,
-      signals: { doors: [], lightsLeftOn: 0 },
+      signals: houseSignals({ doors: [] }),
     }));
     const more = await screen.findAllByText(/More for parents/);
     expect(more.length).toBeGreaterThan(0);
@@ -267,14 +273,7 @@ describe('HousePage', () => {
         house({
           signals: {
             ...base.signals,
-            thermostat: {
-              id: 'climate.house',
-              current: 70,
-              target: 90,
-              min: 50,
-              max: 90,
-              needsPin: false,
-            },
+            thermostat: houseThermostat({ current: 70, target: 90, needsPin: false }),
           },
         }),
     });
@@ -299,21 +298,14 @@ describe('HousePage', () => {
   });
 
   it('carries what is up for a tile as its count, and nothing from a module that is off', async () => {
-    const notice = {
-      subject: '',
-      kind: 'standing',
-      level: 'attention',
-      detail: '',
-      createdAt: '2026-12-14T08:00:00Z',
-    } as const;
     stubApi({
       'GET /house': () => house(),
       'GET /modules': () => moduleList(),
       'GET /notices': () => ({
         notices: [
-          { ...notice, id: 1, type: 'house.doorbell', module: 'house', title: 'Bell', count: 2 },
-          { ...notice, id: 2, type: 'house.garage', module: 'house', title: 'Garage', count: 1 },
-          { ...notice, id: 3, type: 'garden.gnome', module: 'garden', title: 'Gnome', count: 9 },
+          notice({ id: 1, type: 'house.doorbell', module: 'house', title: 'Bell', count: 2 }),
+          notice({ id: 2, type: 'house.garage', module: 'house', title: 'Garage', count: 1 }),
+          notice({ id: 3, type: 'garden.gnome', module: 'garden', title: 'Gnome', count: 9 }),
         ],
       }),
     });
@@ -340,7 +332,7 @@ function emptied(isMoreForParents: boolean): House {
     scenes: [],
     speakers: [],
     cameras: [],
-    signals: { doors: [], lightsLeftOn: 0 },
+    signals: houseSignals({ doors: [] }),
     isMoreForParents,
   };
 }

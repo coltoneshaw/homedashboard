@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { renderModule } from '@/test/renderUi';
-import { house, houseLight, houseScene, houseSpeaker } from '@/test/wireFixtures';
+import { house, houseCamera, houseLight, houseScene, houseSpeaker } from '@/test/wireFixtures';
 import { houseModule } from './module';
 
 afterEach(() => {
@@ -30,9 +30,9 @@ const crowded = () =>
       houseScene({ id: 'scene.morning', name: 'Good morning' }),
     ],
     cameras: [
-      { id: 'camera.driveway', name: 'Driveway' },
-      { id: 'camera.porch', name: 'Porch' },
-      { id: 'camera.yard', name: 'Back yard' },
+      houseCamera(),
+      houseCamera({ id: 'camera.porch', name: 'Porch' }),
+      houseCamera({ id: 'camera.yard', name: 'Back yard' }),
     ],
   });
 

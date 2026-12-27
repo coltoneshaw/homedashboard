@@ -206,6 +206,13 @@ import type {
   TodoList,
   TodoNotice,
   TodoResult,
+  HouseBins,
+  HouseCamera,
+  HouseGarage,
+  HouseLaundry,
+  HouseSignals,
+  HouseThermostat,
+  Notice,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
 
@@ -2609,6 +2616,65 @@ export function moneyShare(overrides: Partial<Output> = {}): Output {
     shape: 'level',
     windows: [],
     isByDay: false,
+    ...overrides,
+  };
+}
+
+/**
+A connected house: one lit kitchen, one scene, one speaker, one door, the
+garage shut, the heat at 68, nothing waiting. Pass `isConnected: false` for
+a house with no Home Assistant, as the server sends it: empty lists.
+*/
+export function houseCamera(overrides: Partial<HouseCamera> = {}): HouseCamera {
+  return { id: 'camera.driveway', name: 'Driveway', ...overrides };
+}
+
+/**
+The front door shut and no light left on: no garage or thermostat unless the test adds one.
+*/
+export function houseSignals(overrides: Partial<HouseSignals> = {}): HouseSignals {
+  return { doors: [houseDoor()], lightsLeftOn: 0, ...overrides };
+}
+
+export function houseThermostat(overrides: Partial<HouseThermostat> = {}): HouseThermostat {
+  return {
+    id: 'climate.house',
+    current: 67,
+    target: 68,
+    min: 50,
+    max: 90,
+    needsPin: true,
+    ...overrides,
+  };
+}
+
+export function houseLaundry(overrides: Partial<HouseLaundry> = {}): HouseLaundry {
+  return { isWasherWaiting: false, isDryerRunning: false, ...overrides };
+}
+
+export function houseGarage(overrides: Partial<HouseGarage> = {}): HouseGarage {
+  return { id: 'cover.garage', isOpen: false, needsPin: true, ...overrides };
+}
+
+export function houseBins(overrides: Partial<HouseBins> = {}): HouseBins {
+  return { areOut: false, ...overrides };
+}
+
+/**
+A standing notice from chores, raised on the morning of the 14th.
+*/
+export function notice(overrides: Partial<Notice> = {}): Notice {
+  return {
+    id: 1,
+    type: 'chores.due',
+    module: 'chores',
+    subject: '',
+    kind: 'standing',
+    level: 'attention',
+    title: 'Jobs to do',
+    detail: '',
+    count: 1,
+    createdAt: '2026-12-14T08:00:00Z',
     ...overrides,
   };
 }
