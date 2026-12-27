@@ -1,7 +1,8 @@
 /*
-Three across (Mantine's md, as the page's grid), the panel takes the height its
-step has left and the list scrolls inside it. Stacked, the list is as long as it
-needs and the page scrolls.
+Where the page fits the window (WallScreen's fit query) and the steps stand
+three across (Mantine's md, as the page's grid), the panel takes the height its
+step has left and the list scrolls inside it. Elsewhere, stacked or on a tall
+window, the list is as long as it needs and the page scrolls.
 */
 .panel {
   position: relative;
@@ -23,7 +24,7 @@ needs and the page scrolls.
   pointer-events: auto;
 }
 
-@media (min-width: 62em) {
+@media (orientation: landscape) and (min-width: 62em) and (min-height: 35em) {
   .panel {
     flex: 1 1 0;
   }

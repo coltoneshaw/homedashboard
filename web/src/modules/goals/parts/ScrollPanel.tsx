@@ -12,6 +12,7 @@ the list is as long as it needs and the end is always in sight, so nothing shows
 */
 export function ScrollPanel({ label, children }: { label: string; children: ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLDivElement>(null);
   const [isMore, setMore] = useState(false);
 
   // Watches the end of the rows from inside the box: while the end is out of
@@ -23,7 +24,13 @@ export function ScrollPanel({ label, children }: { label: string; children: Reac
     if (!end || !('IntersectionObserver' in globalThis)) return () => undefined;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setMore(entry !== undefined && !entry.isIntersecting);
+        const isBelow = entry !== undefined && !entry.isIntersecting;
+        // The button goes once the end is in sight. If it had the focus, the
+        // focus moves to the list rather than falling back to the page's top.
+        if (!isBelow && more.current?.contains(document.activeElement)) {
+          box.focus({ preventScroll: true });
+        }
+        setMore(isBelow);
       },
       { root: box },
     );
@@ -49,7 +56,7 @@ export function ScrollPanel({ label, children }: { label: string; children: Reac
         <Box className={pick(classes, 'end')} aria-hidden />
       </Box>
       {isMore && (
-        <Box className={pick(classes, 'more')}>
+        <Box ref={more} className={pick(classes, 'more')}>
           <Button
             kind="soft"
             size="lg"
