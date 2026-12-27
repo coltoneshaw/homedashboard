@@ -15,9 +15,11 @@ import (
 // TestATileShowsWhenARealNumberSays drives a showWhen tile on a kid's page
 // through the listed modules, over the server: the parent saves it on
 // Chores' stars, and each reader is sent it, and told shown or hidden,
-// exactly as they may read the stars. The page set to the parents takes it
-// from the kid; the module switched off takes it from the kid and tells a
-// parent why.
+// exactly as they may read the stars. The wall with nobody signed in reads
+// it as the kid does, a locked wall too, with no PIN; the page set to the
+// kid alone takes it from the wall, the page set to the parents takes it
+// from the kid as well, and the module switched off takes it from both and
+// tells a parent why.
 func TestATileShowsWhenARealNumberSays(t *testing.T) {
 	t.Parallel()
 	env := moduletest.New(t)
@@ -33,6 +35,7 @@ func TestATileShowsWhenARealNumberSays(t *testing.T) {
 		t.Fatal("no kid in the seeded family")
 	}
 	parent, kid := env.AsParent(t), env.AsPerson(t, kidID)
+	wall, locked := env.AsDevice(t), env.AsLockedWall(t)
 	key := fmt.Sprintf("me.%d", kidID)
 	big := int64(1_000_000_000_000)
 	when := func(id, test string) wire.BoardItem {
@@ -48,25 +51,29 @@ func TestATileShowsWhenARealNumberSays(t *testing.T) {
 		apitest.WantStatus(t, apitest.Do(t, parent, method, path, body), http.StatusOK)
 	}
 	both := map[string]wire.ShownState{"under": {State: "shown"}, "over": {State: "hidden"}}
+	none := map[string]wire.ShownState{}
 	off := map[string]wire.ShownState{"under": {State: "unknown", Reason: "off"}, "over": {State: "unknown", Reason: "off"}}
 	steps := []struct {
-		name          string
-		change        func()
-		kid, asParent map[string]wire.ShownState
+		name                string
+		change              func()
+		kid, wall, asParent map[string]wire.ShownState
 	}{
-		{"as saved", func() {}, both, both},
+		{"as saved", func() {}, both, both, both},
+		{"the page for the kid alone", func() {
+			ok(http.MethodPut, "/api/v1/visibility/chores.page", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{kidID}})
+		}, both, none, both},
 		{"the page set to the parents", func() {
 			ok(http.MethodPut, "/api/v1/visibility/chores.page", wire.VisibilityInput{Audience: "parents"})
-		}, map[string]wire.ShownState{}, both},
+		}, none, none, both},
 		{"the page opened again", func() {
 			ok(http.MethodPut, "/api/v1/visibility/chores.page", wire.VisibilityInput{Audience: "everyone"})
-		}, both, both},
+		}, both, both, both},
 		{"the module off", func() {
 			ok(http.MethodPut, "/api/v1/modules/chores", wire.ModuleInput{IsEnabled: false})
-		}, map[string]wire.ShownState{}, off},
+		}, none, none, off},
 		{"the module on", func() {
 			ok(http.MethodPut, "/api/v1/modules/chores", wire.ModuleInput{IsEnabled: true})
-		}, both, both},
+		}, both, both, both},
 	}
 	for _, step := range steps {
 		step.change()
@@ -74,8 +81,12 @@ func TestATileShowsWhenARealNumberSays(t *testing.T) {
 			who  string
 			c    *apitest.Client
 			want map[string]wire.ShownState
-		}{{"kid", kid, step.kid}, {"parent", parent, step.asParent}} {
-			b := apitest.Decode[wire.Board](t, apitest.Do(t, r.c, http.MethodGet, "/api/v1/boards/"+key, nil))
+		}{{"kid", kid, step.kid}, {"wall", wall, step.wall}, {"locked wall", locked, step.wall}, {"parent", parent, step.asParent}} {
+			resp := apitest.Do(t, r.c, http.MethodGet, "/api/v1/boards/"+key, nil)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("%s, %s: read the board: %d", step.name, r.who, resp.StatusCode)
+			}
+			b := apitest.Decode[wire.Board](t, resp)
 			got := map[string]wire.ShownState{}
 			for _, it := range b.Items {
 				if it.Shown == nil {
