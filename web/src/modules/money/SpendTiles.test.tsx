@@ -34,8 +34,8 @@ describe('the facts of the spending calendar when the cell changes after the fir
   });
 });
 
-// The narrow tile is the last seven days; early in the month only the days of
-// the month are drawn, each with its own level.
+// The narrow tile is this week, Monday to Sunday; days of the month before are
+// not drawn, each day so far has its own level and days to come have none.
 describe('the narrow spending squares', () => {
   it.each([
     {
@@ -44,18 +44,21 @@ describe('the narrow spending squares', () => {
         ['1', '2'],
         ['2', '0'],
         ['3', '4'],
+        ['4', undefined],
+        ['5', undefined],
+        ['6', undefined],
       ],
     },
     {
       day: 9,
       want: [
-        ['3', '4'],
-        ['4', '0'],
-        ['5', '0'],
-        ['6', '0'],
         ['7', '0'],
         ['8', '0'],
         ['9', '0'],
+        ['10', undefined],
+        ['11', undefined],
+        ['12', undefined],
+        ['13', undefined],
       ],
     },
   ])('shade the right dates on day $day', async ({ day, want }) => {
@@ -66,5 +69,31 @@ describe('the narrow spending squares', () => {
       .filter((cell) => 'day' in cell.dataset)
       .map((cell) => [cell.dataset['day'], cell.dataset['level']]);
     expect(drawn).toEqual(want);
+  });
+});
+
+// The narrow tile is this week, Monday to Sunday, so the letters over the
+// squares and the dates under them agree.
+describe('the narrow spending tile', () => {
+  it('draws Monday to Sunday and counts the big days of that week', async () => {
+    layout(400);
+    stubApi({
+      'GET /money/budget': () =>
+        moneyBudget({
+          day: 16,
+          spending: [
+            { day: 13, percent: 100, level: 4 },
+            { day: 15, percent: 100, level: 4 },
+          ],
+        }),
+    });
+    renderUi(<SpendCalendarTile settings={undefined} size="1x1" />, { route: '/money' });
+    const week = await screen.findByRole('img', { name: 'Spending each day this week' });
+    const days = [...week.querySelectorAll('[data-day]')].map((each) =>
+      each.getAttribute('data-day'),
+    );
+    expect(days).toEqual(['14', '15', '16', '17', '18', '19', '20']);
+    expect(week.querySelector('[data-today]')?.getAttribute('data-day')).toBe('16');
+    expect(screen.getByText('big day this week')).toBeInTheDocument();
   });
 });

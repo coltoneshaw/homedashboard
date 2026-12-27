@@ -4,7 +4,13 @@ import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { DaySquares, Figure, FitList, pick, Text, tileSpan, BigNumber, PaceBar } from '@/shared/ds';
 import { Cents } from './amounts';
-import { againstLastWeek, bigDayCount, biggestDay, dearestWeekday } from './budgetFacts';
+import {
+  againstLastWeek,
+  bigDayCount,
+  biggestDay,
+  dearestWeekday,
+  weekStartOf,
+} from './budgetFacts';
 import classes from './Money.module.css';
 import { useBudget } from './useBudget';
 
@@ -37,7 +43,7 @@ function Month({ data }: { data: MoneyBudget }) {
 }
 
 /**
-Spending day by day. The smallest size is this week as seven squares; the
+Spending day by day. The smallest size is this week, Monday to Sunday, as seven squares; the
 wide one the whole month beside the big days, the dearest weekday, how it
 compares with last week and the biggest day; the big one the month across
 the full width. A darker square is a bigger day, days to come are thin marks.
@@ -62,7 +68,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
         const week = againstLastWeek(data);
         const weekday = dearestWeekday(data);
         if (cols === 1) {
-          const weekStart = data.day - 6;
+          const weekStart = weekStartOf(data);
           const bigThisWeek = bigDayCount(data, weekStart);
           return (
             <Stack flex={1} gap="xs" justify="space-between" mih={0}>
