@@ -308,7 +308,8 @@ func (s *Server) shownStands(ctx context.Context, d home.Deps, o *home.Output, a
 // further than this function.
 func readShown(ctx context.Context, d home.Deps, r *outputRead, test string, line *int64) (shownAnswer, error) {
 	failed := shownAnswer{state: shownUnknown, reason: reasonFailed}
-	answer, _, err := readOne(ctx, d, r)
+	res, err := readOne(ctx, d, r)
+	answer := res.answer
 	if err == nil {
 		err = nowShapeFault(&answer)
 	}
