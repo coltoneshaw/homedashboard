@@ -117,13 +117,12 @@ function Probe({ follow }: { follow: OutputAsk }) {
 
 describe('useFollowed with an output', () => {
   it('asks for every tile on the screen in one read, each its own answer', async () => {
-    const read = vi.fn((asks: readonly string[]) => ({
-      answers: asks.map((ask) => {
-        const { key } = JSON.parse(ask) as OutputAsk;
+    const read = vi.fn((asks: readonly OutputAsk[]) => ({
+      answers: asks.map(({ key }) => {
         return answer({ key, name: key, valueMilli: key.length * 1000 });
       }),
     }));
-    stubApi({ 'GET /outputs/read': ({ query }) => read(query.getAll('ask')) });
+    stubApi({ 'GET /outputs/read': ({ query }) => read(JSON.parse(query.get('ask') ?? '[]') as OutputAsk[]) });
     renderUi(
       <>
         <Probe follow={{ key: 'fitness.miles', window: 'week' }} />
@@ -134,8 +133,8 @@ describe('useFollowed with an output', () => {
     expect(screen.getByText('money.left 10')).toBeVisible();
     expect(read).toHaveBeenCalledOnce();
     expect(read).toHaveBeenCalledWith([
-      '{"key":"fitness.miles","window":"week"}',
-      '{"key":"money.left","personId":3}',
+      { key: 'fitness.miles', window: 'week' },
+      { key: 'money.left', personId: 3 },
     ]);
     expect(requestsSeen()).toHaveLength(1);
   });

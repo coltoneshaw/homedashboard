@@ -66,7 +66,7 @@ async function flush() {
     const part = batch.slice(start, start + MOST_ASKS);
     try {
       const { answers } = await api('GET /outputs/read', {
-        query: { ask: part.map((each) => each.ask) },
+        query: { ask: `[${part.map((each) => each.ask).join(',')}]` },
       });
       for (const [index, each] of part.entries()) {
         const answer = answers[index];
