@@ -28,7 +28,7 @@
 
 /* The look the tile is in: the theme's active color, a wide ring and a wash, clear across a room. */
 .card:has(> .cover[aria-checked='true']) {
-  outline: calc(var(--wall-border-width) * 3) solid var(--wall-active);
-  outline-offset: calc(var(--wall-border-width) * -3);
-  background: color-mix(in srgb, var(--wall-active) 18%, transparent);
+  outline: calc(var(--wall-focus-ring) * 2) solid var(--wall-active);
+  outline-offset: calc(var(--wall-focus-ring) * -2);
+  background: color-mix(in srgb, var(--wall-active) 24%, transparent);
 }
