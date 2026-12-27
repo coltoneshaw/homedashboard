@@ -88,6 +88,28 @@ export interface WidgetChoice {
   size?: TileSize;
 }
 
+/**
+Making a new thing from the gallery: its card's name, and the form that makes
+it. The form says what it made as the choice to place, or closes having
+placed nothing.
+*/
+export interface WidgetMake {
+  label: string;
+  Form: ComponentType<WidgetMakeProperties>;
+}
+
+/**
+What the form that makes a thing from the gallery is given.
+*/
+export interface WidgetMakeProperties {
+  /**
+  The person whose board it is, for a thing that starts out as theirs.
+  */
+  personId?: number;
+  onMade: (choice: WidgetChoice) => void;
+  onClose: () => void;
+}
+
 export interface WidgetProperties<Settings> {
   settings: Settings;
   /**
@@ -155,6 +177,12 @@ interface WidgetSpecBase<Settings> {
   answer comes. With choices, one that is not among them is still left off.
   */
   isDrawnWhileChoosing?: boolean;
+  /**
+  For a widget with `useChoices`: a way to make a new thing from the gallery
+  and place a tile of it, as "New goal". It is offered where the screen shows
+  a parent's buttons, as the module's own Add is.
+  */
+  make?: WidgetMake;
   /**
   It can go on one board as many times as a parent likes, each tile with
   its own settings: a note, a countdown. Each one added gets an id of its
@@ -313,6 +341,7 @@ export interface Widget {
   Its tiles are named by what they show (`useChoices`), not by the widget.
   */
   hasChoices: boolean;
+  make?: WidgetMake;
   /**
   The settings it is drawn with in the gallery, when it has some of its own for that.
   */
@@ -399,6 +428,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     ...(spec.lastSizes && { lastSizes: spec.lastSizes }),
     isRepeatable: spec.isRepeatable ?? false,
     hasChoices: spec.useChoices !== undefined,
+    ...(spec.make && { make: spec.make }),
     ...(spec.emptyState && { emptyState: spec.emptyState }),
     ...(spec.preview !== undefined && { preview: spec.preview }),
     fields: (spec.fields ?? []).map(({ key, label, kind }) => ({ key, label, kind })),

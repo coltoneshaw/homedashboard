@@ -1,7 +1,9 @@
 import { Box, Group, Stack } from '@mantine/core';
-import { useState } from 'react';
+import { IconPlus } from '@tabler/icons-react';
+import { Fragment, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { GoalChoice, Output, OutputAnswer } from '@/lib/wire';
-import { Button, Dialog, pick, Text, Title, WhoDialog } from '@/shared/ds';
+import { Button, Dialog, Icon, Panel, pick, Text, Title, WhoDialog } from '@/shared/ds';
 import { ChoiceDialog } from './ChoiceDialog';
 import type { BoardLayout } from './boardStore';
 import type { BoardSubject } from './frame';
@@ -13,7 +15,8 @@ import { SampleMetric } from './sampleMetric';
 import { TilePreview } from './TilePreview';
 import { useFamily } from './useFamily';
 import { useOutputList } from './useOutputs';
-import type { Placement, Widget } from './widget';
+import { useShouldShowParentButtons } from './useShouldShowParentButtons';
+import type { Placement, Widget, WidgetMake } from './widget';
 
 interface Offer {
   widget: Widget;
@@ -34,6 +37,10 @@ interface Offer {
   The made-up number the picture draws, in place of asking the server.
   */
   sample?: OutputAnswer;
+  /**
+  Drawn in place of the tile: the card for making a new thing has no tile yet.
+  */
+  face?: ReactNode;
 }
 
 /**
@@ -56,12 +63,19 @@ function Card({
   */
   isSuggested?: boolean;
 }) {
-  const { widget, placement, label, shown, sample } = offer;
+  const { widget, placement, label, shown, sample, face } = offer;
   const drawn: Placement = shown === undefined ? placement : { ...placement, settings: shown };
   return (
     <Box className={pick(classes, 'card')}>
       <SampleMetric value={sample}>
-        <TilePreview widget={widget} placement={drawn} subject={subject} isSmall isSample />
+        <TilePreview
+          widget={widget}
+          placement={drawn}
+          subject={subject}
+          isSmall
+          isSample
+          face={face}
+        />
       </SampleMetric>
       <Text kind="strong">{label}</Text>
       <Box
@@ -139,6 +153,65 @@ function OfferAnother({ widget, layout, subject, onPick }: OffersProperties) {
         ...(widget.preview !== undefined && { shown: widget.preview }),
       }}
     />
+  );
+}
+
+/**
+A card that makes a new thing and places a tile of it: "New goal". Its form
+is the module's; closing it places nothing.
+*/
+function OfferMade({
+  widget,
+  make,
+  subject,
+  onPick,
+}: {
+  widget: Widget;
+  make: WidgetMake;
+  subject: BoardSubject | undefined;
+  onPick: (placement: Placement) => void;
+}) {
+  const [isMaking, setMaking] = useState(false);
+  const [first] = widget.sizes;
+  const { Form } = make;
+  return (
+    <>
+      <Card
+        subject={subject}
+        onPick={() => {
+          setMaking(true);
+        }}
+        offer={{
+          widget,
+          label: make.label,
+          placement: { id: `${widget.id}:new`, widget: widget.id, size: first },
+          face: (
+            <Panel kind="dashed">
+              <Stack align="center" justify="center" h="100%">
+                <Icon of={IconPlus} size="xl" tone="quiet" />
+              </Stack>
+            </Panel>
+          ),
+        }}
+      />
+      {isMaking ? (
+        <Form
+          {...(subject?.kind === 'person' && { personId: Number(subject.id) })}
+          onMade={(choice) => {
+            setMaking(false);
+            onPick({
+              id: choice.id,
+              widget: widget.id,
+              size: choice.size ?? first,
+              ...(choice.settings !== undefined && { settings: choice.settings }),
+            });
+          }}
+          onClose={() => {
+            setMaking(false);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -297,6 +370,8 @@ export function TilePicker({
     | { add: (made: Made) => void; question: string; choices: readonly GoalChoice[] }
   >();
   const { people } = useFamily();
+  // Making a thing is offered where the module's own Add would be.
+  const canMake = useShouldShowParentButtons();
   const add = (placement: Placement) => {
     layout.add(placement);
     onClose();
@@ -427,13 +502,17 @@ export function TilePicker({
                         onPick={add}
                       />
                     ) : (
-                      <Offers
-                        key={widget.id}
-                        widget={widget}
-                        layout={layout}
-                        subject={subject}
-                        onPick={add}
-                      />
+                      <Fragment key={widget.id}>
+                        <Offers widget={widget} layout={layout} subject={subject} onPick={add} />
+                        {canMake && widget.make ? (
+                          <OfferMade
+                            widget={widget}
+                            make={widget.make}
+                            subject={subject}
+                            onPick={add}
+                          />
+                        ) : null}
+                      </Fragment>
                     ),
                   )}
                   {ready.map(({ tile, widget, output }) => (
