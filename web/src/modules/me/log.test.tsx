@@ -3,7 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { personLog, personLogEntry, personTodoList, session, todoList } from '@/test/wireFixtures';
+import {
+  personLog,
+  personLogEntry,
+  personLogLink,
+  personLogSeen,
+  personTodoList,
+  session,
+  todoList,
+} from '@/test/wireFixtures';
 import type { PersonLog, PersonLogSeenInput } from '@/lib/wire';
 import { defineModule, defineSheet } from '@/shared/board';
 import { meModule } from './module';
@@ -62,7 +70,7 @@ const older = personLogEntry({
   title: 'You checked in on Read 20 pages',
   module: 'goals',
   kind: 'checkin',
-  link: { module: 'goals', id: '7' },
+  link: personLogLink({ module: 'goals', id: '7' }),
 });
 
 const GOAL_SEEN = defineModule({
@@ -122,7 +130,7 @@ function show({
       },
       'PUT /log/seen': ({ body }) => {
         seen.push(body);
-        return seenAnswer ? seenAnswer() : { seenAt: body.upTo };
+        return seenAnswer ? seenAnswer() : personLogSeen({ seenAt: body.upTo });
       },
     },
   });

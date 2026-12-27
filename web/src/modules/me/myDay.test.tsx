@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { dayItem, personDay } from '@/test/wireFixtures';
+import { dayItem, dayLink, personDay } from '@/test/wireFixtures';
 import type { DayItem } from '@/lib/wire';
 import { meModule } from './module';
 
@@ -16,7 +16,7 @@ const timed = (id: string, title: string, from: string, to?: string): DayItem =>
     title,
     startsAt: from,
     ...(to !== undefined && { endsAt: to }),
-    link: { module: 'calendar', id },
+    link: dayLink({ module: 'calendar', id }),
   });
 
 function show(
@@ -57,7 +57,7 @@ describe('My day', () => {
         isAllDay: true,
         startsAt: at(0),
         endsAt: at(0, '2026-12-15'),
-        link: { module: 'calendar', id: 'h' },
+        link: dayLink({ module: 'calendar', id: 'h' }),
       }),
       timed('a', 'Dentist', at(9), at(10)),
       timed('b', 'Lunch', at(12), at(13)),
@@ -89,7 +89,7 @@ describe('My day', () => {
         startsAt: from,
         endsAt: to,
         isAllDay: allDay === true,
-        link: { module: 'calendar', id: 'x' },
+        link: dayLink({ module: 'calendar', id: 'x' }),
       }),
     ]);
     const mine = await tile();
@@ -131,7 +131,7 @@ describe('My day', () => {
       title: 'Tacos',
       startsAt: at(18),
       personIds: [],
-      link: { module: 'meals', id: D },
+      link: dayLink({ module: 'meals', id: D }),
       ...item,
     });
     show([dinner]);

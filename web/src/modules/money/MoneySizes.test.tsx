@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { stubApi, renderUi } from '@/test/renderUi';
 import { sentence } from '@/test/sentence';
-import { moneyBudget, moneyGroup, moneySavings, moneySpend } from '@/test/wireFixtures';
+import { moneyBudget, moneyGroup, moneySavings, moneySpend, outputFact } from '@/test/wireFixtures';
 import {
   budgetUsedWidget,
   budgetWidget,
@@ -192,9 +192,9 @@ describe('the Money tiles at each size on the size sheet', () => {
       'GET /money/budget': () => ({
         ...parentBudget(),
         spendingFacts: [
-          { label: 'weekday', words: 'Sundays cost the most' },
-          { label: 'week', words: 'Quieter than last week' },
-          { label: 'biggest', words: 'Biggest: Sun 6' },
+          outputFact({ label: 'weekday', words: 'Sundays cost the most' }),
+          outputFact({ label: 'week', words: 'Quieter than last week' }),
+          outputFact({ label: 'biggest', words: 'Biggest: Sun 6' }),
         ],
       }),
     });
