@@ -75,6 +75,27 @@ export interface BoardItem {
    * tile whose number they may not read is not sent at all.
    */
   showWhen?: ShowWhen;
+  /**
+   * Shown is whether the showWhen passes now, sent with every showWhen and
+   * never asked for: a save ignores it.
+   */
+  shown?: ShownState;
+}
+/**
+ * ShownState is a showWhen's answer for now. It carries no number, name or
+ * status: only whether the tile shows.
+ */
+export interface ShownState {
+  /**
+   * State is shown or hidden when the number gave a clear answer, and
+   * unknown when it did not. Only a clear no is hidden.
+   */
+  state: 'shown' | 'hidden' | 'unknown';
+  /**
+   * Reason says why it is unknown, to a parent only: the module is off,
+   * the number or its person is gone, the number was slow, or it failed.
+   */
+  reason?: 'off' | 'gone' | 'slow' | 'failed';
 }
 /**
  * ShowWhen says a tile shows only when a number another module offers

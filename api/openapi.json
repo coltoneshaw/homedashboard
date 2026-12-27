@@ -352,6 +352,10 @@
           "showWhen": {
             "$ref": "#/components/schemas/ShowWhen"
           },
+          "shown": {
+            "$ref": "#/components/schemas/ShownState",
+            "readOnly": true
+          },
           "size": {
             "pattern": "^[12346]x[123]$",
             "type": "string"
@@ -12504,6 +12508,32 @@
           "ask",
           "test",
           "whileOff"
+        ],
+        "type": "object"
+      },
+      "ShownState": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "enum": [
+              "off",
+              "gone",
+              "slow",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "shown",
+              "hidden",
+              "unknown"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
         ],
         "type": "object"
       },

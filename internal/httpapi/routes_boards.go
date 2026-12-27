@@ -120,7 +120,11 @@ func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, erro
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: s.boardFor(reads.hides(sees), b, can, locked)}, nil
+	body, err := s.sentBoard(ctx, sight, reads.hides(sees), b, can, locked)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &boardOutput{Body: body}, nil
 }
 
 // badSchedule is a refused schedule as its plain sentence.
@@ -183,6 +187,15 @@ func (s *Server) boardFor(hides func(store.BoardItem) bool, b store.Board, canAr
 		return unarranged(b.Key, canArrange, locked)
 	}
 	return toWireBoard(view, canArrange, locked)
+}
+
+// sentBoard is boardFor with each sent showWhen's answer for now.
+func (s *Server) sentBoard(ctx context.Context, sight kit.Sight, hides func(store.BoardItem) bool, b store.Board, canArrange, locked bool) (wire.Board, error) {
+	out := s.boardFor(hides, b, canArrange, locked)
+	if err := s.shownFor(ctx, sight, out.Items, b.Items); err != nil {
+		return wire.Board{}, err
+	}
+	return out, nil
 }
 
 // putBoardInput names the key itself: huma does not read a path parameter
@@ -295,7 +308,11 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: s.boardFor(hides, b, true, locked)}, nil
+	body, err := s.sentBoard(ctx, sight, hides, b, true, locked)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &boardOutput{Body: body}, nil
 }
 
 // tileNames refuses a tile the screen could not draw: one of a widget that
