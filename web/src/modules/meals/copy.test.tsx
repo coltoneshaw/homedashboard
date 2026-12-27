@@ -6,7 +6,7 @@ import { planStub, recipeDay } from '@/test/mealsPlan';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
-import { mealPlanDay, session } from '@/test/wireFixtures';
+import { mealPlanCopy, mealPlanDay, session } from '@/test/wireFixtures';
 import { mealsModule } from './module';
 
 // The screen's today is Monday 14 December, so next week starts on the 21st.
@@ -17,10 +17,10 @@ Next week as the server answers: `planned` days are on the plan, `copied` ones
 were just filled.
 */
 function copied(planned: number, copiedCount: number): MealPlanCopy {
-  return {
+  return mealPlanCopy({
     days: NEXT.map((date, index) => mealPlanDay({ date, planned: index < planned })),
     copiedDays: NEXT.slice(0, copiedCount),
-  };
+  });
 }
 
 function show(

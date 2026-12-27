@@ -29,6 +29,7 @@ import type {
   MealStockList,
   MealRecipeList,
   MealRecipeSummary,
+  MealPlanCopy,
   MealPlanDay,
   MealPlanPrep,
   MealToBuy,
@@ -2275,6 +2276,13 @@ The plan: one day, or the days given.
 */
 export function mealPlan(overrides: Partial<MealPlan> = {}): MealPlan {
   return { days: [mealPlanDay()], ...overrides };
+}
+
+/**
+What copying a week answers: the days, and the ones it filled.
+*/
+export function mealPlanCopy(overrides: Partial<MealPlanCopy> = {}): MealPlanCopy {
+  return { days: [mealPlanDay()], copiedDays: ['2026-12-14'], ...overrides };
 }
 
 /**
