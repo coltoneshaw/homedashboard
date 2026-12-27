@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { outputAsks } from '@/lib/outputAsks';
 import { keysFor } from '@/lib/queryKeys';
 import type { GoalUnit, OutputAnswer, OutputAsk, OutputStatus } from '@/lib/wire';
 import type { NumberUnit } from '@/shared/ds';
@@ -15,18 +16,18 @@ const MOST_ASKS = 32;
 An ask written one way, whatever order its fields were set in, so two tiles
 that ask the same thing share one query.
 */
-function canonical(ask: OutputAsk): string {
+function normal(ask: OutputAsk): OutputAsk {
   const picked = Object.fromEntries(
     Object.entries(ask.picked ?? {})
       .toSorted(([a], [b]) => a.localeCompare(b))
       .map(([field, values]) => [field, [...(values ?? [])].toSorted()]),
   );
-  return JSON.stringify({
+  return {
     key: ask.key,
     ...(Object.keys(picked).length > 0 && { picked }),
     ...(ask.personId !== undefined && ask.personId !== 0 && { personId: ask.personId }),
     ...(ask.window !== undefined && { window: ask.window }),
-  });
+  };
 }
 
 /**
@@ -42,11 +43,11 @@ The query key of one output: under its module's root, so a change the module
 tells of reads it again, and one key for each ask.
 */
 export function outputKey(ask: OutputAsk) {
-  return keysFor(moduleOf(ask.key)).sub('output', { ask: canonical(ask) });
+  return keysFor(moduleOf(ask.key)).sub('output', { ask: JSON.stringify(normal(ask)) });
 }
 
 interface Waiting {
-  ask: string;
+  ask: OutputAsk;
   resolve: (answer: OutputAnswer) => void;
   reject: (error: unknown) => void;
 }
@@ -66,7 +67,7 @@ async function flush() {
     const part = batch.slice(start, start + MOST_ASKS);
     try {
       const { answers } = await api('GET /outputs/read', {
-        query: { ask: `[${part.map((each) => each.ask).join(',')}]` },
+        query: outputAsks(part.map((each) => each.ask)),
       });
       for (const [index, each] of part.entries()) {
         const answer = answers[index];
@@ -83,7 +84,7 @@ async function flush() {
 One output's answer, read together with every other ask made in the same
 turn.
 */
-function readOutput(ask: string): Promise<OutputAnswer> {
+function readOutput(ask: OutputAsk): Promise<OutputAnswer> {
   return new Promise((resolve, reject) => {
     waiting.push({ ask, resolve, reject });
     if (isQueued) return;
@@ -176,7 +177,7 @@ is undefined.
 export function useOutput(ask: OutputAsk | undefined): Followed {
   const query = useQuery({
     queryKey: ask ? outputKey(ask) : ['outputs', 'none'],
-    queryFn: () => (ask ? readOutput(canonical(ask)) : Promise.reject(new Error('outputs: no ask'))),
+    queryFn: () => (ask ? readOutput(normal(ask)) : Promise.reject(new Error('outputs: no ask'))),
     enabled: ask !== undefined,
     retry: false,
   });
