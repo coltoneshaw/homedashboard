@@ -39,6 +39,33 @@ function isGrowing(list: HTMLElement, room: number): boolean {
 }
 
 /**
+The height of the rows on the tile's own page besides the ones the tile is on
+(and the gap to them): what a tile that takes more rows must leave on that
+page. A page runs from the last paging mark (`data-rest`) at or above the
+tile's top to the next one; a board that does not page is one page. Tiles
+marked off and the marks themselves are not counted.
+*/
+function restOfBoard(tile: Element | null): number {
+  const grid = tile?.parentElement;
+  if (!tile || !grid) return 0;
+  const tileBox = tile.getBoundingClientRect();
+  const marks = [...grid.querySelectorAll(':scope > [data-rest]')].map(
+    (mark) => mark.getBoundingClientRect().top,
+  );
+  const start = Math.max(-Infinity, ...marks.filter((top) => top <= tileBox.top + 1));
+  const end = Math.min(Infinity, ...marks.filter((top) => top > tileBox.top + 1));
+  const near = [...grid.children].filter((child) => {
+    if (child === tile || child.matches('[data-off], [data-rest]')) return false;
+    const box = child.getBoundingClientRect();
+    return box.height > 0 && box.top >= start - 1 && box.top < end - 1;
+  });
+  const tops = [tileBox.top, ...near.map((child) => child.getBoundingClientRect().top)];
+  const bottoms = [tileBox.bottom, ...near.map((child) => child.getBoundingClientRect().bottom)];
+  const rest = Math.max(...bottoms) - Math.min(...tops) - tileBox.height;
+  return rest > 1 ? rest + pixels(getComputedStyle(grid).rowGap) : 0;
+}
+
+/**
 What one list read for its floor, and what it decided.
 */
 interface Look {
@@ -50,6 +77,10 @@ interface Look {
   rowGap: number;
   tile: number;
   inside: number | null;
+  /**
+  The height the board's other rows take under or over this tile's rows, with the gap to them.
+  */
+  rest: number;
   probe: HTMLElement;
   finger: number;
   isGrowthSeen: boolean;
@@ -109,6 +140,10 @@ export function useFloor(
         const tile = list.closest('[data-tile]');
         const room = list.getBoundingClientRect().height;
         const style = page ? getComputedStyle(page) : null;
+        const inside =
+          page && tile && style
+            ? page.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom)
+            : null;
         look = {
           holder,
           room,
@@ -117,10 +152,8 @@ export function useFloor(
           top: box.getBoundingClientRect().top,
           rowGap: pixels(getComputedStyle(list).rowGap),
           tile: tile ? tile.getBoundingClientRect().height : 0,
-          inside:
-            page && tile && style
-              ? page.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom)
-              : null,
+          inside,
+          rest: restOfBoard(tile),
           probe: document.createElement('div'),
           finger: 0,
           isGrowthSeen: false,
@@ -150,23 +183,43 @@ export function useFloor(
       // same row, so those are asked again, one by one. Then the floors are set.
       () => {
         if (!look) return;
-        const { room, tops, top, rowGap, tile, inside } = look;
+        const { room, tops, top, rowGap, tile, inside, rest, finger } = look;
         const canGrow = look.isGrowthSeen && isGrowing(list, room);
-        const last = tops.slice(0, canGrow ? least.growing : least.fixed).at(-1);
-        const rows = last === undefined ? 0 : last - top;
-        // Cards side by side: a row of the floor can hold more than one.
-        const within = tops.filter((bottom) => bottom - top <= rows + 1);
-        // Room for the line is kept whenever the floor cannot hold every row,
-        // so the line never has to take a row back.
-        const line = within.length < tops.length ? rowGap + look.finger : 0;
+        // The floor of the first `count` rows: its height, and the room kept for the line.
+        const floorOf = (count: number) => {
+          const last = tops.slice(0, count).at(-1);
+          const rows = last === undefined ? 0 : last - top;
+          // Cards side by side: a row of the floor can hold more than one.
+          const within = tops.filter((bottom) => bottom - top <= rows + 1);
+          // Room for the line is kept whenever the floor cannot hold every row,
+          // so the line never has to take a row back.
+          const line = within.length < tops.length ? rowGap + finger : 0;
+          return { signature, rows, line };
+        };
         // A growing tile on a fitted board (data-grows) takes more rows for
-        // what it holds: the floor is what it asks for, so it is kept, where
-        // the tile can grow to hold it (no tile is taller than a page).
-        const isAsked =
-          list.closest('[data-grows]') !== null &&
-          (inside === null || tile - room + (rows + line) <= inside + 1);
-        const isRoomy = canGrow || isAsked || rows + line <= room + 1;
-        floor.current = isRoomy ? { signature, rows, line } : { signature, rows: 0, line: 0 };
+        // what it asks for: the floor is kept where the tile can grow to hold
+        // it and the rest of its page still fits (no tile is taller than a
+        // page, and none pushes another tile off the page).
+        const isFitted = list.closest('[data-grows]') !== null;
+        const isHeld = (floor: { rows: number; line: number }, more: number) =>
+          inside === null || tile - room + (floor.rows + floor.line) + more <= inside + 1;
+        const asked = floorOf(canGrow ? least.growing : least.fixed);
+        const fixed = floorOf(least.fixed);
+        const isRoomy = (floor: { rows: number; line: number }) =>
+          canGrow || floor.rows + floor.line <= room + 1;
+        // The first that fits: what is asked, with every other row of the
+        // page; else one row and its line there; else one row with the tile
+        // alone on the page. Never an empty tile.
+        const chosen = [
+          ...(isFitted
+            ? [
+                ...[asked, fixed].filter((floor) => isHeld(floor, rest)),
+                ...[fixed].filter((floor) => isHeld(floor, 0)),
+              ]
+            : []),
+          ...[asked, fixed].filter((floor) => isRoomy(floor)),
+        ][0];
+        floor.current = chosen ?? { signature, rows: 0, line: 0 };
         apply();
       },
     );

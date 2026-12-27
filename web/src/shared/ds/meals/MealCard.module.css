@@ -124,3 +124,24 @@ height the card is the same as above, so the tile asks no more.
     margin-top: auto;
   }
 }
+
+/*
+A short window: the picture is left out, so a row of cards is low enough for
+a board that is one page tall. The words and the pills are the dinner.
+*/
+@media (max-height: 38em) {
+  .card .picture,
+  [data-grows] [data-fill] .card .picture {
+    display: none;
+  }
+
+  .card,
+  [data-grows] [data-fill] .card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'day'
+      'words'
+      'meta';
+    grid-template-rows: auto 1fr auto;
+  }
+}
