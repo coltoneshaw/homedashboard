@@ -149,8 +149,11 @@ function ListedAbout({ goal, size }: { goal: Goal; size: TileSize }) {
 export function AboutPreview({ settings }: PreviewProperties) {
   const size = useDrawnSize('1x1');
   const listed = useListedGoal(settings.seriesId);
-  if (listed !== undefined) return <ListedAbout goal={listed} size={size} />;
-  return <AboutView goal={previewGoal} size={size} whose="For the whole family" />;
+  return listed === undefined ? (
+    <AboutView goal={previewGoal} size={size} whose="For the whole family" />
+  ) : (
+    <ListedAbout goal={listed} size={size} />
+  );
 }
 
 /**
