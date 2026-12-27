@@ -5234,6 +5234,20 @@ export interface OutputStatus {
   tone: 'quiet' | 'calm' | 'good' | 'attention' | 'alert';
   words: string;
 }
+/**
+ * OutputReaders is the answer of GET /outputs/readers: who may read one
+ * ask, by the rule GET /outputs/read answers by.
+ */
+export interface OutputReaders {
+  /**
+   * PersonIDs are the active people who may read it, in the family's order.
+   */
+  personIds: number /* int64 */[];
+  /**
+   * Wall is whether a wall with nobody signed in may read it.
+   */
+  wall: boolean;
+}
 
 //////////
 // source: people.go
