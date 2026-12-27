@@ -10,6 +10,7 @@ import { useGoalTypes } from '../api/useGoalTypes';
 import { useOfferCheck } from '../api/useOfferCheck';
 import { useOfferedChoices } from '../api/useOfferedChoices';
 import { useMakeGoal } from '../api/useMakeGoal';
+import { FollowsLines } from '../oneGoal/FollowsLines';
 import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraft';
 import type { GoalDraft } from './goalDraft';
 import { settle } from './newGoal';
@@ -159,7 +160,9 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted, onMade }: GoalFor
         ) : undefined
       }
       pinned={
-        suggested !== undefined && shown.target === '' ? (
+        goal?.source ? (
+          <FollowsLines goal={goal} />
+        ) : suggested !== undefined && shown.target === '' ? (
           <Group gap="sm" align="center">
             <Text size="sm" tone="quiet">
               Suggested target
