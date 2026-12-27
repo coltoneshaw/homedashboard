@@ -13,10 +13,14 @@ const sourceWords: Record<NonNullable<GoalDetail['source']>['state'], string | u
 };
 
 /**
-"yesterday", or "December 14" further back.
+"Paused since yesterday", or "Paused since December 14" further back: the day of the last read, in the household's zone.
 */
-function sinceWords(day: Day, today: Day): string {
-  return nearDay(day, today)?.toLowerCase() ?? monthDay(day);
+function PausedSince({ lastReadAt }: { lastReadAt: string }) {
+  const now = useNow();
+  const day: Day = dayOf(lastReadAt, now.timezone);
+  return (
+    <Text size="sm">Paused since {nearDay(day, now.today)?.toLowerCase() ?? monthDay(day)}</Text>
+  );
 }
 
 /**
@@ -25,19 +29,15 @@ sentence and the way to open the number come only for a parent, and only when th
 A paused goal is scored as of its last read, so it names that day.
 */
 export function SourceLines({ source }: { source: GoalDetail['source'] }) {
-  const now = useNow();
   if (!source) return null;
-  const since =
-    source.state === 'paused' && source.lastReadAt !== undefined
-      ? dayOf(source.lastReadAt, now.timezone)
-      : undefined;
-  const words =
-    since === undefined
-      ? sourceWords[source.state]
-      : `Paused since ${sinceWords(since, now.today)}`;
+  const isSince = source.state === 'paused' && source.lastReadAt !== undefined;
+  const words = sourceWords[source.state];
   return (
     <>
-      {words ? <Text size="sm">{words}</Text> : null}
+      {isSince && source.lastReadAt !== undefined ? (
+        <PausedSince lastReadAt={source.lastReadAt} />
+      ) : null}
+      {!isSince && words ? <Text size="sm">{words}</Text> : null}
       {source.detail ? (
         <Text size="sm" tone="quiet">
           {source.detail}
