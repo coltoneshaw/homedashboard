@@ -1,5 +1,5 @@
 /*
-Where the page fits the window (WallScreen's fit query) and the steps stand
+On a page: where the page fits the window (WallScreen's fit query) and the steps stand
 three across (Mantine's md, as the page's grid), the panel takes the height its
 step has left and the list scrolls inside it. Elsewhere, stacked or on a tall
 window, the list is as long as it needs and the page scrolls.
@@ -39,6 +39,34 @@ window, the list is as long as it needs and the page scrolls.
   /* While rows are below the edge the last ones fade under the More button. */
   .list[data-more] {
     mask-image: linear-gradient(to bottom, black calc(100% - 6em), transparent calc(100% - 1em));
+  }
+}
+
+/*
+In a tile: where boards fit the window (boardFit's FIT_QUERY) the tile cannot
+grow, so the list takes the room the tile has left and scrolls inside it. The
+button stands under the list, never over a row's words.
+*/
+@media (orientation: landscape) and (min-width: 56.25em) and (min-height: 35em) {
+  .panel[data-tile] {
+    flex: 1 1 0;
+  }
+
+  .panel[data-tile] .list {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* The last rows fade out above the button, which has its own strip under the list. */
+  .panel[data-tile] .list[data-more] {
+    mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
+  }
+
+  .panel[data-tile] .more {
+    position: static;
+    padding-top: calc(var(--mantine-spacing-xs) / 2);
   }
 }
 

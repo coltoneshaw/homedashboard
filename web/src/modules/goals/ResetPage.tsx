@@ -1,6 +1,6 @@
 import { Group, SimpleGrid, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { Badge, Button, Notice, PersonAvatar, Text, Tile } from '@/shared/ds';
+import { Badge, Button, Notice, PersonAvatar, ScrollPanel, Text, Tile } from '@/shared/ds';
 import { Page, useFamily, useNow, WidgetSlot } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { addDays, weekdayOf, weekdayShortDay } from '@/lib/dates';
@@ -8,7 +8,6 @@ import type { Goal } from '@/lib/wire';
 import { useGoalList } from './api/useGoalList';
 import { GoalStatus } from './parts/GoalStatus';
 import { LogButton } from './parts/LogButton';
-import { ScrollPanel } from './parts/ScrollPanel';
 import { trackOf } from './parts/trackOf';
 
 /**

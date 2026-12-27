@@ -1,9 +1,11 @@
 import { Box } from '@mantine/core';
-import { useMergedRef } from '@mantine/hooks';
+import { useMediaQuery, useMergedRef } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import { MoreLine } from '../layout/MoreLine';
+import { ScrollPanel } from '../layout/ScrollPanel';
+import { FIT_QUERY } from '../layout/boardFit';
 import fit from '../layout/fit.module.css';
 import { afterFonts } from '../layout/afterFonts';
 import { useFitting } from '../layout/useFitting';
@@ -41,6 +43,13 @@ interface FitListProperties<Item> {
   the room does and no band is left under it.
   */
   isSpread?: boolean;
+  /**
+  Where boards fit the window, every row is drawn and the list scrolls inside
+  the tile, with a More button while rows are below its edge, rather than
+  ending in "+N more". Elsewhere (a phone, a tall window) it fits as any list.
+  For rows the family reads through at the wall: a session's lifts, a log.
+  */
+  isScrolled?: boolean;
   /**
   How many more the caller holds that are not in `items` (a server that sends
   the first five of ten). They are counted in "+N more" with the rows left out,
@@ -334,10 +343,52 @@ grows its tile. Posters (`cardWidth="poster"`) fill the room instead: see
 PosterList.
 */
 export function FitList<Item>(properties: FitListProperties<Item>) {
-  return properties.isCards === true && properties.cardWidth === 'poster' ? (
-    <PosterList {...properties} />
+  const isFitted = useMediaQuery(FIT_QUERY, false, { getInitialValueInEffect: false });
+  if (properties.isCards === true && properties.cardWidth === 'poster') {
+    return <PosterList {...properties} />;
+  }
+  return isFitted && properties.isScrolled === true ? (
+    <ScrolledRows {...properties} />
   ) : (
     <RowsOrCards {...properties} />
+  );
+}
+
+/**
+Every row, in a list that scrolls inside the tile (`isScrolled` where boards
+fit the window). Rows the server held back are still counted under it.
+*/
+function ScrolledRows<Item>({
+  label,
+  items,
+  keyOf,
+  children,
+  onMore,
+  unlisted = 0,
+  noun,
+  singular,
+}: FitListProperties<Item>) {
+  return (
+    <Box className={pick(classes, 'list')}>
+      <ScrollPanel label={label} isTile>
+        <Box role="list" aria-label={label} className={pick(classes, 'rows')}>
+          {items.map((item) => (
+            <Box key={keyOf(item)} role="listitem" miw={0}>
+              <InListItem value>{children(item, 0)}</InListItem>
+            </Box>
+          ))}
+        </Box>
+      </ScrollPanel>
+      {unlisted > 0 ? (
+        <MoreLine
+          count={unlisted}
+          noun={noun}
+          total={items.length + unlisted}
+          {...(singular ? { singular } : {})}
+          {...(onMore ? { onOpen: onMore } : {})}
+        />
+      ) : null}
+    </Box>
   );
 }
 
