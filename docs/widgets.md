@@ -60,7 +60,7 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
    | `number` | a whole number between `min` and `max` | a count |
    | `select` | one of `options` | how it is drawn |
    | `switch` | true or false | show or hide a part |
-   | `follow` | the id of a number another module keeps, or `''` | linking the tile to data |
+   | `follow` | the id of a number another module keeps, an output it asks for (`OutputAsk`), or `''` | linking the tile to data |
    | `people` | the ids of the family members picked | narrowing the tile to some people |
 
    Any field can have `isShown: (settings) => boolean`, for one that only applies sometimes: the numbers typed by hand are not asked for once a tile is linked. A field that is not asked is not checked.
@@ -95,7 +95,7 @@ The test in `web/src/app/tileChecklist.test.tsx` checks the bar heights and the 
 
 A `follow` field lets a parent link a tile to a number a module publishes, in place of keeping it up by hand.
 
-- **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. It gets one of the six standings back, or `unlinked` (nothing followed): `loading`, `ready` (with the `metric`; an old reading or a part gone is said by `metric.standing`), `empty` (nothing read yet), `failed` (with `error` and `retry`) and `unavailable` (what was followed is not sent: its module is off, it was removed, or it is not for this reader). `followedMetric` gives the metric while it is ready or empty, to name the tile. Pass it to `WidgetTile` as `followed`, with `ifUnlinked` for the tile as it is by hand, and the standings are drawn: "Nothing yet" in place of a 0, "Last read 2 hours ago" or "Part of this has gone" under the number, "Could not read" with a way to try again. `unavailable` tells a parent why, worded by `goneTitle` and `goneDetail`; anyone else reads "Not available here", the same for every reason. The render child gets the metric.
+- **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. With `offersOutputs: true` the field offers the outputs the modules read as well (`GET /outputs`, only those with nothing to pick but whose and when), and asks **Whose** and **Over** (today, this week, this month, this year) for one; the setting then holds the ask, `{ key, personId, window }`, and an old metric id still reads as before. The Number tile offers them. It gets one of the six standings back, or `unlinked` (nothing followed): `loading`, `ready` (with the `metric`; an old reading or a part gone is said by `metric.standing`), `empty` (nothing read yet), `failed` (with `error` and `retry`) and `unavailable` (what was followed is not sent: its module is off, it was removed, or it is not for this reader). `followedMetric` gives the metric while it is ready or empty, to name the tile. Pass it to `WidgetTile` as `followed`, with `ifUnlinked` for the tile as it is by hand, and the standings are drawn: "Nothing yet" in place of a 0, "Last read 2 hours ago" or "Part of this has gone" under the number, "Could not read" with a way to try again. `unavailable` tells a parent why, worded by `goneTitle` and `goneDetail`; anyone else reads "Not available here", the same for every reason. The render child gets the metric.
 
   ```ts
   { kind: 'follow', key: 'follow', label: 'Follow', kinds: ['limit'] }

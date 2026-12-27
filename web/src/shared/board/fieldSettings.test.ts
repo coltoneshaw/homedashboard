@@ -1,7 +1,10 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
-import { describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
+import { describe, expect, it, vi } from 'vitest';
+import type { Output, OutputAsk } from '@/lib/wire';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { personList } from '@/test/wireFixtures';
 import { fieldSettings } from './fieldSettings';
 import type { Metric } from './metric';
 import { defineModule } from './module';
@@ -41,6 +44,24 @@ const { parse } = fieldSettings({
     { kind: 'select', key: 'look', label: 'Look', options: ['plain', 'loud'] },
     { kind: 'switch', key: 'isOn', label: 'On' },
   ],
+});
+
+// A server that never answers, for what the panel does before GET /outputs lands.
+const never = new Promise<{ outputs: Output[] }>(() => undefined);
+
+const output = (overrides: Partial<Output>): Output => ({
+  key: 'fitness.miles',
+  module: 'fitness',
+  label: 'Miles run',
+  blurb: '',
+  kind: 'number',
+  for: ['people'],
+  isParentsOnly: false,
+  fields: [],
+  unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
+  shape: 'total',
+  windows: ['today', 'week', 'month', 'year'],
+  ...overrides,
 });
 
 describe('fieldSettings', () => {
@@ -116,5 +137,91 @@ describe('fieldSettings', () => {
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Nothing: typed in below', 'Design: Marble jar', 'Design: Screen time']);
+  });
+
+  it.each<{ name: string; stored: unknown; want: string | OutputAsk }>([
+    { name: 'an old metric id', stored: 'money.limit.42', want: 'money.limit.42' },
+    {
+      name: 'a link to an output',
+      stored: { key: 'fitness.miles', personId: 3, window: 'week' },
+      want: { key: 'fitness.miles', personId: 3, window: 'week' },
+    },
+    {
+      name: 'a link with picks, keeping only words',
+      stored: { key: 'money.spent', picked: { category: ['7', 8], bad: 'x' } },
+      want: { key: 'money.spent', picked: { category: ['7'] } },
+    },
+    {
+      name: 'a link that drops a window and a person it cannot read',
+      stored: { key: 'fitness.miles', personId: -1, window: 'decade' },
+      want: { key: 'fitness.miles' },
+    },
+    { name: 'a link with no key', stored: { personId: 3 }, want: '' },
+    { name: 'a list', stored: ['fitness.miles'], want: '' },
+  ])('reads back $name as what the tile follows', ({ stored, want }) => {
+    const { parse: read } = fieldSettings<{ follow: string | OutputAsk }>({
+      defaults: { follow: '' },
+      fields: [{ kind: 'follow', key: 'follow', label: 'Follow', offersOutputs: true }],
+    });
+    expect(read({ follow: stored })).toEqual({ follow: want });
+  });
+
+  it('links to an output for one of the family over the span picked', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs': () => ({
+        outputs: [
+          output({}),
+          output({
+            key: 'goals.done',
+            module: 'goals',
+            label: 'Goals done',
+            fields: [
+              { key: 'goal', label: 'Goal', help: '', kind: 'one', isRequired: true, choices: [] },
+            ],
+          }),
+        ],
+      }),
+    });
+    const onChange = vi.fn();
+    const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
+      defaults: { follow: '' },
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to', offersOutputs: true }],
+    });
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange }), {
+      modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
+    });
+    const linked = await screen.findByRole('combobox', { name: 'Linked to' });
+    expect(within(linked).queryByRole('option', { name: 'goals: Goals done' })).toBeNull();
+    await userEvent.selectOptions(linked, 'Fitness: Miles run');
+    expect(screen.getByRole('combobox', { name: 'Over' })).toHaveValue('week');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Whose' }), 'Jo');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Over' }), 'This month');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onChange).toHaveBeenCalledWith({
+      follow: { key: 'fitness.miles', personId: 2, window: 'month' },
+    });
+  });
+
+  it.each<{ name: string; answer: () => Promise<{ outputs: Output[] }> }>([
+    { name: 'is no longer offered', answer: () => Promise.resolve({ outputs: [] }) },
+    { name: 'has not been read yet', answer: () => never },
+  ])('keeps a link whose output $name when another setting is saved', async ({ answer }) => {
+    stubApi({ 'GET /people': () => personList(), 'GET /outputs': answer });
+    const onChange = vi.fn();
+    const ask: OutputAsk = { key: 'fitness.miles', personId: 2, window: 'week' };
+    const { Settings } = fieldSettings<{ title: string; follow: string | OutputAsk }>({
+      defaults: { title: '', follow: '' },
+      fields: [
+        { kind: 'text', key: 'title', label: 'Title' },
+        { kind: 'follow', key: 'follow', label: 'Linked to', offersOutputs: true },
+      ],
+    });
+    renderUi(createElement(Settings, { settings: { title: '', follow: ask }, onChange }), {
+      modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
+    });
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Run');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onChange).toHaveBeenCalledWith({ title: 'Run', follow: ask });
   });
 });

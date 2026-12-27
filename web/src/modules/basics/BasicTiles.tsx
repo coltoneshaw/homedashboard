@@ -1,7 +1,15 @@
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { followedMetric, OffBoard, useFollowed, useNow, WidgetTile } from '@/shared/board';
+import {
+  followedMetric,
+  OffBoard,
+  useFamily,
+  useIsPhone,
+  useFollowed,
+  useNow,
+  WidgetTile,
+} from '@/shared/board';
 import type { MetricReading, WidgetProperties } from '@/shared/board';
 import {
   Badge,
@@ -23,6 +31,7 @@ import {
 } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { daysBetween, isDay, longDay } from '@/lib/dates';
+import type { OutputAsk } from '@/lib/wire';
 
 /**
 What a parent writes on a note, and how loud the tile is.
@@ -207,12 +216,20 @@ export interface NumberSettings {
   */
   title: string;
   /**
-  The id of the number it is linked to, or '' when it is typed in.
+  What it is linked to: the id of a module's number, the output it asks
+  for, or '' when it is typed in.
   */
-  follow: string;
+  follow: string | OutputAsk;
   value: number;
   caption: string;
 }
+
+const SPAN_WORDS: Readonly<Record<NonNullable<OutputAsk['window']>, string>> = {
+  today: 'today',
+  week: 'this week',
+  month: 'this month',
+  year: 'this year',
+};
 
 /**
 A number to read from across the room. Linked, it shows that number, how
@@ -223,9 +240,25 @@ export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>)
   const title = settings.title.trim();
   const metric = followedMetric(followed);
   const name = title || (metric?.name ?? 'Number');
+  // Linked to one person's number, the tile is theirs, like their other tiles.
+  const ask = typeof settings.follow === 'string' ? undefined : settings.follow;
+  const personId = ask?.personId;
+  // Over what the number is counted, said under it; a number with no span says nothing more.
+  const span = ask?.window === undefined ? undefined : SPAN_WORDS[ask.window];
+  const who = useFamily().people.find((person) => person.id === personId);
+  const whose = who
+    ? { hint: who.name, owner: { color: who.color } }
+    : metric?.group && { hint: metric.group };
+  // A phone stacks tiles in one column and draws each one tall, so the number fills it there too.
+  const isPhone = useIsPhone();
   const show = (big: string, small: string) =>
-    isTall(size) ? (
-      <GlanceNumber top={name} value={big} words={small} isWide={isWide(size)} />
+    isPhone || isTall(size) ? (
+      <GlanceNumber
+        {...(isTall(size) && { top: name })}
+        value={big}
+        words={small}
+        isWide={isWide(size)}
+      />
     ) : (
       <Grow size={size}>
         <BigNumber big={big} small={small} />
@@ -234,14 +267,14 @@ export function NumberTile({ settings, size }: WidgetProperties<NumberSettings>)
   return (
     <WidgetTile
       label={name}
-      {...(metric && { hint: metric.group })}
+      {...whose}
       {...(followed.state === 'ready' && statusOf(followed.metric.reading))}
       followed={followed}
       ifUnlinked={show(String(settings.value), settings.caption)}
     >
       {({ reading }) => {
         const { big, small } = writeNumber(reading);
-        return show(big, small);
+        return show(big, span ? `${small} ${span}`.trim() : small);
       }}
     </WidgetTile>
   );

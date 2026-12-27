@@ -24,6 +24,9 @@ function answer(overrides: Partial<OutputAnswer> = {}): OutputAnswer {
 
 const retry = () => undefined;
 
+// What the server sends for a number out of nothing: null, not a missing field.
+const outOfNothing = JSON.parse('{"ofMilli":null}') as Partial<OutputAnswer>;
+
 describe('followedOf', () => {
   it.each([
     { standing: 'ok', state: 'ready', is: undefined },
@@ -41,6 +44,12 @@ describe('followedOf', () => {
       unit: { kind: 'count', one: 'mi', many: 'mi', decimals: 1 },
       status: { tone: 'good', label: 'On pace' },
     });
+  });
+
+  it('is out of nothing when the server sends null', () => {
+    const followed = followedOf(answer(outOfNothing), retry);
+    if (followed.state !== 'ready') throw new Error(followed.state);
+    expect(followed.metric.reading.of).toBeUndefined();
   });
 
   it('keeps when a stale number was read', () => {

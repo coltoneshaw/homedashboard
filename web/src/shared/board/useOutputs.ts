@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { outputAsks } from '@/lib/outputAsks';
-import { keysFor } from '@/lib/queryKeys';
-import type { GoalUnit, OutputAnswer, OutputAsk, OutputStatus } from '@/lib/wire';
+import { keysFor, qk } from '@/lib/queryKeys';
+import type { GoalUnit, Output, OutputAnswer, OutputAsk, OutputStatus } from '@/lib/wire';
 import type { NumberUnit } from '@/shared/ds';
 import type { Followed } from './useFollowed';
 import type { Metric, MetricReading } from './metric';
@@ -115,7 +115,8 @@ An answer that carries a number, as the tile draws it.
 */
 function metricOf(answer: OutputAnswer): Metric {
   const value = (answer.valueMilli ?? 0) / 1000;
-  const of = answer.ofMilli === undefined ? undefined : answer.ofMilli / 1000;
+  // The server sends null, not nothing, when there is nothing it is out of.
+  const of = typeof answer.ofMilli === 'number' ? answer.ofMilli / 1000 : undefined;
   const percent = of ? Math.min(100, Math.max(0, (value / of) * 100)) : 0;
   return {
     id: answer.key,
@@ -188,4 +189,18 @@ export function useOutput(ask: OutputAsk | undefined): Followed {
     return { state: 'loading', isFetching: query.fetchStatus === 'fetching', retry };
   if (query.isError) return { state: 'failed', error: query.error, retry };
   return followedOf(query.data, retry);
+}
+
+/**
+The outputs a reader may link a tile to, as the server sends them: only those
+they may read. Nothing is asked while `isWanted` is false.
+*/
+export function useOutputList(isWanted = true): readonly Output[] {
+  const query = useQuery({
+    queryKey: qk.outputs.all(),
+    queryFn: () => api('GET /outputs'),
+    enabled: isWanted,
+    retry: false,
+  });
+  return query.data?.outputs ?? [];
 }
