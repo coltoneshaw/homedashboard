@@ -1,20 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { MealPlanCopy } from '@/lib/wire';
 import { planStub } from '@/test/mealsPlan';
 import { renderModule } from '@/test/renderUi';
-import { mealPlanDay } from '@/test/wireFixtures';
+import { mealPlanCopy, mealPlanDay } from '@/test/wireFixtures';
 import { mealsModule } from './module';
 
 // The screen's today is Monday 14 December 2026.
 function show(at: string, who: 'parent' | 'kid' = 'parent') {
-  const copied: MealPlanCopy = {
+  const copied = mealPlanCopy({
     days: ['21', '22', '23', '24', '25', '26', '27'].map((day) =>
       mealPlanDay({ date: `2026-12-${day}` }),
     ),
     copiedDays: ['2026-12-21'],
-  };
+  });
   renderModule(mealsModule, {
     at,
     who,
