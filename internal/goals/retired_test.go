@@ -1,6 +1,7 @@
 package goals_test
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"strings"
@@ -13,7 +14,7 @@ import (
 )
 
 // retiredWords is what a parent reads of a goal whose number is gone.
-const retiredWords = "The number this goal followed is no longer offered, so nothing is read. Log by hand, or put it away."
+const retiredWords = "The number this goal followed is no longer offered, so nothing is read. Log by hand, or end it."
 
 func TestAGoalWhoseOfferIsGoneFromTheCodeIsRetired(t *testing.T) {
 	t.Parallel()
@@ -100,6 +101,7 @@ func TestLoggingByHandRefusals(t *testing.T) {
 	title := "Water more"
 	cases := []struct {
 		name    string
+		key     string // the offer; "" is liters
 		retire  bool
 		body    wire.GoalChange
 		asWall  bool
@@ -115,6 +117,10 @@ func TestLoggingByHandRefusals(t *testing.T) {
 			status: http.StatusConflict, message: "Only a goal whose number is no longer offered is logged by hand this way.",
 		},
 		{name: "not a parent", retire: true, asWall: true, body: wire.GoalChange{ToHand: true}, status: http.StatusForbidden},
+		{
+			name: "its plain type is logged another way", key: waterings, retire: true, body: wire.GoalChange{ToHand: true},
+			status: http.StatusConflict, message: "That kind of goal is logged a different way.",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -122,21 +128,25 @@ func TestLoggingByHandRefusals(t *testing.T) {
 			g := newGarden(t, march10)
 			box := goals.AContainer(t, g.db)
 			g.plants.set(liters, reading("a", march1, 2))
-			made := g.makeFed(t, aFedGoal(box.ID, liters))
+			key := cmp.Or(tc.key, liters)
+			made := g.makeFed(t, aFedGoal(box.ID, key))
 			if tc.retire {
 				goals.Retire(t, g.db, made.ID, plantsID, "plants.pruned")
+			}
+			path := fmt.Sprintf("/api/v1/goals/%d", made.ID)
+			if before := read[wire.GoalDetail](t, g.parent(t), path); before.Can.CanSwitchToHand != (tc.retire && tc.key == "") {
+				t.Errorf("canSwitchToHand = %v before", before.Can.CanSwitchToHand)
 			}
 			c := g.parent(t)
 			if tc.asWall {
 				c = g.wall(t)
 			}
-			path := fmt.Sprintf("/api/v1/goals/%d", made.ID)
 			got := apitest.WantProblemOf(t, send(t, c, http.MethodPatch, path, tc.body), tc.status)
 			if tc.message != "" && got.Detail != tc.message {
 				t.Errorf("detail = %q, want %q", got.Detail, tc.message)
 			}
 			after := read[wire.GoalDetail](t, g.parent(t), path)
-			if after.Source == nil || after.TypeKey != liters || after.Title == title {
+			if after.Source == nil || after.TypeKey != key || after.Title == title {
 				t.Errorf("goal changed: source %+v, type %q, title %q", after.Source, after.TypeKey, after.Title)
 			}
 		})

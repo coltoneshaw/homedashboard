@@ -70,8 +70,10 @@ type GoalChange struct {
 	// A goal for people keeps at least one owner; a household goal has none.
 	OwnerIDs   []int64 `json:"ownerIds,omitempty" maxItems:"20" uniqueItems:"true"`
 	SupportIDs []int64 `json:"supportIds,omitempty" maxItems:"20" uniqueItems:"true"`
-	// State closed needs an Outcome. State active opens a closed goal again.
-	State   *string `json:"state,omitempty" enum:"active,closed" tstype:"'active' | 'closed'"`
+	// State closed needs an Outcome, and ends a parent's pause. State paused
+	// pauses an open goal; state active resumes a paused goal, or opens a
+	// closed one again.
+	State   *string `json:"state,omitempty" enum:"active,paused,closed" tstype:"'active' | 'paused' | 'closed'"`
 	Outcome *string `json:"outcome,omitempty" enum:"reached,missed,dropped" tstype:"'reached' | 'missed' | 'dropped'"`
 	// Picked, for a goal that follows another module, is the whole new pick:
 	// it is checked as when the goal was made, and read at once. It is how a

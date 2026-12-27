@@ -2218,6 +2218,14 @@ export interface Goal {
    */
   endedOn?: string;
   /**
+   * PausedOn is the day a parent paused the goal, and PausedByID who did
+   * (left out when that person is gone); both left out while no parent's
+   * pause is on. A goal paused because its module is off says so in
+   * source.state instead; both can be true at once.
+   */
+  pausedOn?: string;
+  pausedById?: number /* int64 */;
+  /**
    * DaysLeft is from today to the end date, negative once it has passed;
    * left out with no end date.
    */
@@ -2999,9 +3007,11 @@ export interface GoalChange {
   ownerIds?: number /* int64 */[];
   supportIds?: number /* int64 */[];
   /**
-   * State closed needs an Outcome. State active opens a closed goal again.
+   * State closed needs an Outcome, and ends a parent's pause. State paused
+   * pauses an open goal; state active resumes a paused goal, or opens a
+   * closed one again.
    */
-  state?: 'active' | 'closed';
+  state?: 'active' | 'paused' | 'closed';
   outcome?: 'reached' | 'missed' | 'dropped';
   /**
    * Picked, for a goal that follows another module, is the whole new pick:

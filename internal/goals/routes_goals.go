@@ -618,9 +618,14 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		if err := changePace(&row, in); err != nil {
 			return err
 		}
-		closedOn := row.ClosedOn
-		if err := changeLife(&row, in, v.today); err != nil {
+		closedOn, pausedOn := row.ClosedOn, row.PausedOn
+		if err := changeLife(&row, in, v.today, by); err != nil {
 			return err
+		}
+		if !pausedOn.IsZero() && row.PausedOn.IsZero() {
+			if err := endPause(ctx, tx, g, pausedOn, v.today, v.loc, now); err != nil {
+				return err
+			}
 		}
 		reopened = !closedOn.IsZero() && row.ClosedOn.IsZero()
 		if reopened && g.source != nil {
@@ -798,9 +803,10 @@ func changePace(row *goalRow, in wire.GoalChange) error {
 	return nil
 }
 
-// changeLife closes a goal, or opens a closed one again.
-func changeLife(row *goalRow, in wire.GoalChange, today dates.Date) error {
-	closed := row.Outcome != ""
+// changeLife closes a goal, opens a closed one again, or pauses and
+// resumes an open one. Closing ends a parent's pause; by is who pauses.
+func changeLife(row *goalRow, in wire.GoalChange, today dates.Date, by *int64) error {
+	closed, paused := row.Outcome != "", !row.PausedOn.IsZero()
 	switch {
 	case in.State == nil && in.Outcome != nil:
 		return kit.Invalid("An outcome goes with closing the goal.")
@@ -812,12 +818,25 @@ func changeLife(row *goalRow, in wire.GoalChange, today dates.Date) error {
 			return kit.Refuse("This goal is closed already.")
 		}
 		row.ClosedOn, row.Outcome = today, *in.Outcome
-	case in.State != nil:
-		if in.Outcome != nil {
-			return kit.Invalid("An open goal has no outcome.")
+		row.PausedOn, row.PausedByID = dates.Date{}, nil
+	case in.State != nil && in.Outcome != nil:
+		return kit.Invalid("An open goal has no outcome.")
+	case in.State != nil && *in.State == "paused":
+		if closed {
+			return kit.Refuse("This goal is closed.")
 		}
+		if row.ArchivedAt != nil {
+			return kit.Refuse("This goal is archived.")
+		}
+		if paused {
+			return kit.Refuse("This goal is paused already.")
+		}
+		row.PausedOn, row.PausedByID = today, by
+	case in.State != nil && paused:
+		row.PausedOn, row.PausedByID = dates.Date{}, nil
+	case in.State != nil:
 		if !closed {
-			return kit.Refuse("This goal is not closed.")
+			return kit.Refuse("This goal is neither paused nor closed.")
 		}
 		if row.Outcome == "replaced" {
 			return kit.Refuse("A goal that was replaced stays closed.")

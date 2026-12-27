@@ -149,16 +149,20 @@ type goalRow struct {
 	ContinuesKind   string // "" unless ContinuesGoalID is set
 	StreakFromOn    dates.Date
 	ArchivedAt      *time.Time
-	CreatedByID     *int64
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// PausedOn is the day a parent paused the goal, and PausedByID who did;
+	// zero and nil while it is not paused by a parent.
+	PausedOn    dates.Date
+	PausedByID  *int64
+	CreatedByID *int64
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 const goalColumns = `id, container_id, series_id, title, short_title, why,
 	type_key, shape, direction, aggregate, counting, steps_ordered, unit_kind, unit_label, decimals, step_milli,
 	frame, start_on, due_on, period, weekdays, rhythm, audience, tracking, is_catch_up,
 	closed_on, outcome, continues_goal_id, continues_kind, streak_from_on, archived_at, created_by_id,
-	created_at, updated_at`
+	created_at, updated_at, paused_on, paused_by_id`
 
 func scanGoal(row store.Row) (goalRow, error) {
 	var (
@@ -171,7 +175,7 @@ func scanGoal(row store.Row) (goalRow, error) {
 		&g.Decimals, &g.StepMilli,
 		&g.Frame, &g.StartOn, &g.DueOn, &period, &weekdays, &rhythm, &g.Audience, &g.Tracking, &g.IsCatchUp,
 		&g.ClosedOn, &outcome, &g.ContinuesGoalID, &continues, &g.StreakFromOn, &g.ArchivedAt, &g.CreatedByID,
-		&g.CreatedAt, &g.UpdatedAt)
+		&g.CreatedAt, &g.UpdatedAt, &g.PausedOn, &g.PausedByID)
 	g.Direction, g.Aggregate, g.Counting = text(direction), text(aggregate), text(counting)
 	g.Period, g.Rhythm, g.Outcome, g.ContinuesKind = text(period), text(rhythm), text(outcome), text(continues)
 	if weekdays != nil {
@@ -575,10 +579,11 @@ func maskOrNull(mask int) *int {
 func updateGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (goalRow, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("update goal %d", g.ID), scanGoal, `
 		UPDATE goals SET title = $2, short_title = $3, why = $4, due_on = $5, rhythm = $6,
-			closed_on = $7, outcome = $8, streak_from_on = $9, updated_at = $10
+			closed_on = $7, outcome = $8, streak_from_on = $9, updated_at = $10, paused_on = $11, paused_by_id = $12
 		WHERE id = $1
 		RETURNING `+goalColumns,
-		g.ID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), g.StreakFromOn, at)
+		g.ID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), g.StreakFromOn, at,
+		g.PausedOn, g.PausedByID)
 }
 
 // setGoalType writes a goal's type key.
@@ -749,12 +754,12 @@ func setSourceRead(ctx context.Context, q store.Querier, id int64, state, detail
 }
 
 // listReadableSources reads the sources the job reads: live, of
-// a goal that is open and not archived. An empty module is every module.
+// a goal that is open, not archived and not paused by a parent. An empty module is every module.
 func listReadableSources(ctx context.Context, q store.Querier, module string) ([]sourceRow, error) {
 	return store.QueryAll(ctx, q, "list readable goal sources", scanSource, `
 		SELECT `+sourceColumns+` FROM goal_sources
 		WHERE ended_on IS NULL AND ($1 = '' OR module = $1)
-			AND goal_id IN (SELECT id FROM goals WHERE closed_on IS NULL AND archived_at IS NULL)
+			AND goal_id IN (SELECT id FROM goals WHERE closed_on IS NULL AND archived_at IS NULL AND paused_on IS NULL)
 		ORDER BY id`, module)
 }
 

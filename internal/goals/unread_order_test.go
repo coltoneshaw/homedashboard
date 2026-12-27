@@ -17,6 +17,7 @@ func TestAnUnreadTrackSaysWhenItWasLastRead(t *testing.T) {
 	cases := []struct {
 		name                          string
 		ownerless, paused, gone, read bool
+		heldOn                        dates.Date // the day a parent paused it
 		leftOn                        dates.Date // the day the last owner left
 		since                         dates.Date
 		health                        score.Health
@@ -27,6 +28,8 @@ func TestAnUnreadTrackSaysWhenItWasLastRead(t *testing.T) {
 		{name: "unread since a day", since: mar10, health: score.NoHealth, label: "Not read since Mar 10"},
 		{name: "never read", health: score.NoHealth, label: "Not read yet"},
 		{name: "gone over unread", gone: true, since: mar10, health: score.NoHealth, label: "No longer there"},
+		{name: "a parent's pause says its day", heldOn: mar10, read: true, health: score.NoHealth, label: "Paused since Mar 10"},
+		{name: "a parent's pause wins over a module off", heldOn: mar10, paused: true, health: score.NoHealth, label: "Paused since Mar 10"},
 		{name: "paused over gone", paused: true, gone: true, health: score.NoHealth, label: "Paused"},
 		{name: "ownerless over paused", ownerless: true, paused: true, gone: true, leftOn: mar10, health: score.NoHealth, label: "Ended Mar 10"},
 		{name: "ended says its day", ownerless: true, read: true, leftOn: mar10, health: score.NoHealth, label: "Ended Mar 10"},
@@ -40,6 +43,7 @@ func TestAnUnreadTrackSaysWhenItWasLastRead(t *testing.T) {
 				ownerless: tc.ownerless, paused: tc.paused, gone: tc.gone,
 				unread: !tc.read, unreadSince: tc.since,
 			}
+			g.row.PausedOn, g.held = tc.heldOn, !tc.heldOn.IsZero()
 			if !tc.leftOn.IsZero() {
 				g.people = []goalPersonRow{{Role: roleOwner, LeftOn: tc.leftOn}}
 			}
