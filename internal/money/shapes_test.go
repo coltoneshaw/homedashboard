@@ -2,6 +2,7 @@ package money_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"regexp"
@@ -91,6 +92,17 @@ func TestTheMonthsShapesAreSharesOfWhatTheReaderMaySee(t *testing.T) {
 		got.Savings[0].SavedCents == nil || *got.Savings[0].SavedCents != 50_000 || *got.Savings[2].TargetCents != 200_000 {
 		t.Fatalf("the amounts behind the shapes: %s", body)
 	}
+	// The last week (day 9) is quieter than the one before (days 2 and 5),
+	// and day 2's weekday has day 9 as well.
+	facts := func(of wire.MoneyBudget) string { return fmt.Sprint(of.SpendingFacts) }
+	on := func(n int) dates.Date { return this.AddDays(n - 1) }
+	if want := fmt.Sprint([]wire.OutputFact{
+		{Label: "weekday", Words: on(2).WeekdayName() + "s cost the most"},
+		{Label: "week", Words: "Quieter than last week"},
+		{Label: "biggest", Words: "Biggest: " + on(2).WeekdayShort() + " 2"},
+	}); facts(got) != want {
+		t.Fatalf("the facts of the month: %s, want %s", facts(got), want)
+	}
 	if regexp.MustCompile(`milli`).Match(body) {
 		t.Fatalf("a thousandth in the answer: %s", body)
 	}
@@ -99,6 +111,9 @@ func TestTheMonthsShapesAreSharesOfWhatTheReaderMaySee(t *testing.T) {
 	wall, _ := read(env.AsDevice(t))
 	if len(wall.Went) != 0 || len(wall.Savings) != 0 || len(wall.Spending) != 14 || wall.Spending[1].Percent != 0 {
 		t.Fatalf("the wall is sent: %+v", wall)
+	}
+	if want := fmt.Sprint([]wire.OutputFact{{Label: "week", Words: "Same as last week"}}); facts(wall) != want {
+		t.Fatalf("the wall's facts: %s, want %s", facts(wall), want)
 	}
 
 	// Only the pocket money is given to a child, and it has nothing spent.
@@ -109,5 +124,13 @@ func TestTheMonthsShapesAreSharesOfWhatTheReaderMaySee(t *testing.T) {
 	if len(child.Went) != 1 ||
 		child.Spending[4].Percent != 100 || child.Spending[1].Percent != 0 || len(child.Savings) != 0 {
 		t.Fatalf("a child is sent only what they were given: %+v", child)
+	}
+	// A child's facts are of what they were given alone: day 5 and day 9.
+	if want := fmt.Sprint([]wire.OutputFact{
+		{Label: "weekday", Words: on(5).WeekdayName() + "s cost the most"},
+		{Label: "week", Words: "Quieter than last week"},
+		{Label: "biggest", Words: "Biggest: " + on(5).WeekdayShort() + " 5"},
+	}); facts(child) != want {
+		t.Fatalf("a child's facts: %s, want %s", facts(child), want)
 	}
 }

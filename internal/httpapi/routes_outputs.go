@@ -602,6 +602,7 @@ func toWireAnswer(o *home.Output, got *readResult) wire.OutputAnswer {
 			for _, day := range days {
 				out.Days = append(out.Days, wire.OutputDay{On: day.On.String(), ValueMilli: day.Value.Reveal()})
 			}
+			out.Facts = kit.DayFacts(days, o.DayWords)
 		}
 		if got.months != nil {
 			out.Months = make([]wire.OutputMonth, 0, len(got.months))

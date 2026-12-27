@@ -85,6 +85,7 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 				Counting: home.GoalCountSum,
 				Unit:     money,
 				Read:     s.readSpending,
+				DayWords: &dayWords,
 			},
 		},
 		Direction: home.GoalAtMost,

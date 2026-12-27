@@ -4106,6 +4106,12 @@ export interface MoneyBudget {
    */
   spending: MoneyDay[];
   /**
+   * SpendingFacts are what Spending says, in words, as OutputAnswer.Facts:
+   * worked out from each day's Percent, so they say nothing the shares do
+   * not. Left out when there is nothing to say.
+   */
+  spendingFacts?: OutputFact[];
+  /**
    * Savings is the pots the reader may see, added up, at the end of each
    * month that is kept: the oldest month first and this month last. Empty
    * when they may see no pot. A balance is sent only to a parent (SavedCents).
@@ -5204,6 +5210,22 @@ export interface OutputAnswer {
    * the standing is ok, stale or partial.
    */
   months?: OutputMonth[];
+  /**
+   * Facts are what the days say, in words, for under the day squares: at
+   * most one of each label, in the order weekday, week, biggest, a fact
+   * with nothing to say left out. Sent only with Days.
+   */
+  facts?: OutputFact[];
+}
+/**
+ * OutputFact is one fact of a window's days. Label is which: weekday (the
+ * weekday that came to the most), week (the last seven days against the
+ * seven before, from the fourteenth day of a window) or biggest (the
+ * biggest day). Words is the line its module gives it.
+ */
+export interface OutputFact {
+  label: 'weekday' | 'week' | 'biggest';
+  words: string;
 }
 /**
  * OutputMonth is one month of OutputAnswer.Months.

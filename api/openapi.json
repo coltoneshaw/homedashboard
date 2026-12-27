@@ -9396,6 +9396,15 @@
               "null"
             ]
           },
+          "spendingFacts": {
+            "items": {
+              "$ref": "#/components/schemas/OutputFact"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "total": {
             "$ref": "#/components/schemas/MoneyGroup"
           },
@@ -10654,6 +10663,15 @@
           "detail": {
             "type": "string"
           },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/OutputFact"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "key": {
             "type": "string"
           },
@@ -10772,6 +10790,28 @@
         "required": [
           "on",
           "valueMilli"
+        ],
+        "type": "object"
+      },
+      "OutputFact": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "enum": [
+              "weekday",
+              "week",
+              "biggest"
+            ],
+            "type": "string"
+          },
+          "words": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "words"
         ],
         "type": "object"
       },

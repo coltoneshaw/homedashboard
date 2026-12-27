@@ -87,6 +87,10 @@ type MoneyBudget struct {
 	// 1st to today is in it, a day with nothing spent too. Only a parent
 	// is sent the amounts (SpentCents).
 	Spending []MoneyDay `json:"spending"`
+	// SpendingFacts are what Spending says, in words, as OutputAnswer.Facts:
+	// worked out from each day's Percent, so they say nothing the shares do
+	// not. Left out when there is nothing to say.
+	SpendingFacts []OutputFact `json:"spendingFacts,omitempty"`
 	// Savings is the pots the reader may see, added up, at the end of each
 	// month that is kept: the oldest month first and this month last. Empty
 	// when they may see no pot. A balance is sent only to a parent (SavedCents).
