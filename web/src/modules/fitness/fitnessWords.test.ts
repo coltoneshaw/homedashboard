@@ -56,7 +56,7 @@ describe('fitness words', () => {
     ['a run', fitnessWorkout(), '3.20 mi · 28:36 · 8:56 /mi'],
     [
       'a lift',
-      fitnessWorkout({
+      bareWorkout({
         id: 2,
         personId: 1,
         day: '2026-12-14',

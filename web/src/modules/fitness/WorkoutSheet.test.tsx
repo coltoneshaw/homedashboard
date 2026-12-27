@@ -49,7 +49,7 @@ function draw(detail: FitnessWorkoutDetail, api: Stubs = {}, who: 'parent' | 'ki
 
 const yoga = (doesCount: boolean): FitnessWorkoutDetail =>
   fitnessWorkoutDetail({
-    workout: fitnessWorkout({
+    workout: bareWorkout({
       id: 12,
       personId: 1,
       day: '2026-12-14',
