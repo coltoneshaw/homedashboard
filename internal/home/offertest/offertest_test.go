@@ -86,7 +86,7 @@ func walks(r read) home.GoalOffer {
 			Goal: home.OutputGoalYes,
 			Number: home.Number{
 				Shape: home.GoalShapeTotal, Counting: home.GoalCountDays,
-				Unit: home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Whole(1)},
+				Unit: home.GoalUnit{Kind: "count", Label: "times", LabelOne: "time", Step: quantity.Whole(1)},
 				Read: r,
 			},
 		},

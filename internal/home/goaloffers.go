@@ -174,8 +174,11 @@ type GoalOffer struct {
 // GoalUnit is what a value of an offer is.
 type GoalUnit struct {
 	Kind, Label string
-	Decimals    int
-	Step        quantity.Quantity
+	// LabelOne is the word for exactly one ("job"); Label is the word for
+	// many ("jobs"). Empty when both are the same word. A count has one.
+	LabelOne string
+	Decimals int
+	Step     quantity.Quantity
 }
 
 // GoalField is one thing a parent picks for a goal made from an offer.

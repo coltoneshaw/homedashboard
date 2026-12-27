@@ -300,6 +300,9 @@ func numberFault(o *Output) string {
 	if !slices.Contains(goalUnitKinds, n.Unit.Kind) {
 		return fmt.Sprintf("the unit kind %q is not one of %s", n.Unit.Kind, strings.Join(goalUnitKinds, ", "))
 	}
+	if n.Unit.Kind == "count" && n.Unit.LabelOne == "" {
+		return "a count needs the word for one, as in job and jobs"
+	}
 	if n.Unit.Step <= 0 {
 		return "the unit's step must be more than nothing"
 	}

@@ -13,6 +13,9 @@ type GoalUnit struct {
 	Kind string `json:"kind" enum:"none,count,distance,weight,duration,money,percent" tstype:"'none' | 'count' | 'distance' | 'weight' | 'duration' | 'money' | 'percent'"`
 	// Label is what follows a number: "mi", "books". Empty for none.
 	Label string `json:"label"`
+	// LabelOne is the word after exactly one: "book" where Label is "books".
+	// Absent when it is the same word as Label.
+	LabelOne string `json:"labelOne,omitempty"`
 	// Decimals is how many places a value is shown with.
 	Decimals int `json:"decimals" minimum:"0" maximum:"2"`
 	// StepMilli is the smallest change a value takes.

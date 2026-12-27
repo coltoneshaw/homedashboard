@@ -1732,6 +1732,11 @@ export interface GoalUnit {
    */
   label: string;
   /**
+   * LabelOne is the word after exactly one: "book" where Label is "books".
+   * Absent when it is the same word as Label.
+   */
+  labelOne?: string;
+  /**
    * Decimals is how many places a value is shown with.
    */
   decimals: number /* int */;

@@ -35,7 +35,7 @@ func fakeOutput(name string, choices ...home.GoalChoice) home.Output {
 		}},
 		Reveals: func(context.Context, home.GoalPicked, int64) ([][]string, error) { return [][]string{{"zz.open"}}, nil },
 		Goal:    home.OutputGoalNo,
-		Number:  home.Number{Unit: home.GoalUnit{Kind: "count", Label: "times", Step: quantity.Scale}, Shape: home.GoalShapeTotal},
+		Number:  home.Number{Unit: home.GoalUnit{Kind: "count", Label: "times", LabelOne: "time", Step: quantity.Scale}, Shape: home.GoalShapeTotal},
 	}
 }
 
