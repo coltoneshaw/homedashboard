@@ -49,3 +49,35 @@ describe('a tile that presses as a whole', () => {
     expect(container.querySelector('[class*="pressable"]')).not.toBeNull();
   });
 });
+
+describe('a tile the server hid or kept, while arranging', () => {
+  it.each([
+    {
+      state: 'with an expand button',
+      onOpen: () => undefined,
+      words: 'Hidden now',
+      isHidden: true,
+    },
+    { state: 'with no expand button', onOpen: undefined, words: 'Number failed', isHidden: false },
+  ])(
+    'has its icon in place of the expand button, the title whole: $state',
+    ({ onOpen, words, isHidden }) => {
+      renderUi(
+        <TileFrameContext
+          value={{ ...arranged, shown: { words, isHidden, onOpen: () => undefined } }}
+        >
+          <Tile label="Dinners this week" {...(onOpen && { onOpen })}>
+            <p>Body</p>
+          </Tile>
+        </TileFrameContext>,
+      );
+      expect(screen.getByRole('button', { name: words })).toBeEnabled();
+      expect(
+        screen.queryByRole('button', { name: 'Open Dinners this week full screen' }),
+      ).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Dinners this week' })).toHaveTextContent(
+        /^Dinners this week$/,
+      );
+    },
+  );
+});

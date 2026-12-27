@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
@@ -111,7 +112,7 @@ describe('Board with times', () => {
 /**
 Noon on the Monday, with the board as the server keeps it: Jobs shows only when a number says so.
 */
-function saved(state: ShownState['state']) {
+function saved(shown: ShownState) {
   const utc = new Date(Date.UTC(2026, 11, 14, 18)).toISOString();
   stubApi({
     'GET /session': () => session({ serverTime: utc, timezone: 'America/Chicago' }),
@@ -126,7 +127,7 @@ function saved(state: ShownState['state']) {
             widget: 't.jobs',
             size: '1x1',
             showWhen: { ask: { key: 'chores.jobs_done' }, test: 'any', whileOff: 'closeUp' },
-            shown: { state },
+            shown,
           },
         ],
       }),
@@ -139,15 +140,33 @@ describe("Board with the server's answer", () => {
     { state: 'shown', want: ['Day body', 'Jobs body'] },
     { state: 'unknown', want: ['Day body', 'Jobs body'] },
   ] as const)('a $state answer shows $want', async ({ state, want }) => {
-    saved(state);
+    saved({ state });
     renderUi(<Wall />);
     await screen.findByText('Day body');
     expect(bodies()).toEqual(want);
   });
 
-  it('keeps a hidden tile while arranging', async () => {
-    saved('hidden');
+  it.each([
+    { shown: { state: 'hidden' }, words: 'Hidden now' },
+    { shown: { state: 'unknown', reason: 'failed' }, words: 'Number failed' },
+    { shown: { state: 'unknown' }, words: 'No answer' },
+  ] as const)(
+    'keeps the tile while arranging, with an icon that opens $words',
+    async ({ shown, words }) => {
+      saved(shown);
+      renderUi(<Wall isArranging />);
+      const icon = await screen.findByRole('button', { name: words });
+      expect(bodies()).toEqual(['Day body', 'Jobs body']);
+      await userEvent.click(icon);
+      const dialog = await screen.findByRole('dialog', { name: 'When should this show?' });
+      expect(within(dialog).getByText(words)).toBeVisible();
+    },
+  );
+
+  it('has no icon for a yes while arranging', async () => {
+    saved({ state: 'shown' });
     renderUi(<Wall isArranging />);
-    expect(await screen.findByText('Jobs body')).toBeInTheDocument();
+    await screen.findByText('Jobs body');
+    expect(screen.queryByRole('button', { name: /Hidden now|No answer/ })).not.toBeInTheDocument();
   });
 });

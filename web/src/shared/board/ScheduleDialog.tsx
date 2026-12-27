@@ -1,11 +1,11 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Schedule, ShowWhen } from '@/lib/wire';
-import { Badge, Button, Dialog, Panel, pick, Text } from '@/shared/ds';
+import type { Schedule, ShowWhen, ShownState } from '@/lib/wire';
+import { Badge, Button, Callout, Dialog, Panel, pick, Text } from '@/shared/ds';
 import classes from './ScheduleDialog.module.css';
 import type { TileWhen } from './widget';
-import { scheduleWords, standIns } from './schedule';
+import { scheduleWords, shownWords, standIns } from './schedule';
 import type { BoardTile } from './schedule';
 import { ShowWhenPanel } from './ShowWhenPanel';
 import { draftOf, isAmountTest, showWhenOf } from './showWhenDraft';
@@ -29,6 +29,11 @@ interface ScheduleDialogProperties {
   The number a tile shows only when, if it has one. Only a tile has one.
   */
   showWhen?: ShowWhen;
+  /**
+  Whether the server shows the tile right now, when it hid or kept it: said
+  at the top.
+  */
+  shown?: ShownState;
   /**
   The id of the tile being set, so it can never be picked to stand in for itself.
   */
@@ -61,6 +66,7 @@ export function ScheduleDialog({
   kind,
   schedule,
   showWhen,
+  shown,
   selfId,
   tiles = [],
   children,
@@ -77,6 +83,7 @@ export function ScheduleDialog({
   const isWhen = kind === 'tile' && when.key !== '';
   const choices = standIns(selfId, tiles);
   const others = tiles.filter((tile) => tile.schedule && tile.id !== selfId);
+  const shownSaid = shownWords(shown);
   const isPainted = hours.some((mask) => mask !== 0);
   const hasStandIn = replaceWith !== undefined && choices.some((tile) => tile.id === replaceWith);
   const isOffSet = kind === 'view' || whileOff === 'closeUp' || hasStandIn;
@@ -99,6 +106,9 @@ export function ScheduleDialog({
           {children}
         </Stack>
         <Stack gap="md" className={pick(classes, 'week')}>
+          {shownSaid ? (
+            <Callout kind={shown?.state === 'hidden' ? 'info' : 'attention'} title={shownSaid} />
+          ) : null}
           <Group gap="sm">
             <Button
               kind={isTimed ? 'quiet' : 'primary'}

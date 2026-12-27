@@ -81,6 +81,11 @@ export interface Frame {
   */
   onSchedule?: (from?: TileBox) => void;
   /**
+  Opens when the tile shows on its own, for any widget: the icon of a tile the
+  server hid or kept opens it.
+  */
+  onTimes: (from?: TileBox) => void;
+  /**
   Asks to take it off the board, by the name the tile shows: the board asks
   before it does. Left out on a board whose tiles follow its data.
   */

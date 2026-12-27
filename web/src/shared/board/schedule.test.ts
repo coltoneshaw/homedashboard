@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Schedule, ShowWhen, ShownState } from '@/lib/wire';
-import { hiddenNow, hoursOn, isOn, scheduleWords, shownAt } from './schedule';
+import { hiddenNow, hoursOn, isOn, scheduleWords, shownAt, shownWords } from './schedule';
 import type { Placement } from './widget';
 
 /*
@@ -176,5 +176,20 @@ describe("shownAt with the server's answer", () => {
     expect(shownAt(board, { today: MONDAY, minutes: at(12), hidden: new Set(['a']) }, true)).toBe(
       board,
     );
+  });
+});
+
+describe('shownWords', () => {
+  it.each([
+    { shown: undefined, want: undefined },
+    { shown: { state: 'shown' }, want: undefined },
+    { shown: { state: 'hidden' }, want: 'Hidden now' },
+    { shown: { state: 'unknown' }, want: 'No answer' },
+    { shown: { state: 'unknown', reason: 'off' }, want: 'Module is off' },
+    { shown: { state: 'unknown', reason: 'gone' }, want: 'Number is gone' },
+    { shown: { state: 'unknown', reason: 'slow' }, want: 'No answer' },
+    { shown: { state: 'unknown', reason: 'failed' }, want: 'Number failed' },
+  ] as const)('$shown says $want', ({ shown, want }) => {
+    expect(shownWords(shown)).toBe(want);
   });
 });

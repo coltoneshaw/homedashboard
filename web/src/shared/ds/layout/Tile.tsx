@@ -7,7 +7,14 @@ import {
   UnstyledButton,
   VisuallyHidden,
 } from '@mantine/core';
-import { IconArrowsMaximize, IconClock, IconClockOff, IconInfoCircle } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconArrowsMaximize,
+  IconClock,
+  IconClockOff,
+  IconEyeOff,
+  IconInfoCircle,
+} from '@tabler/icons-react';
 import type { PaperProps } from '@mantine/core';
 import { use, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -442,12 +449,13 @@ export function Tile({
   const arranging = frame?.arranging;
   // The picked tile's own controls take its top right corner, so what is usually there steps aside.
   const isPicked = arranging?.drag['data-picked'] === true;
-  // A tile that is off right now stays on the page while arranging, faded, whatever it is otherwise.
-  const isOff = frame?.when?.isOff === true;
+  // A tile that is off right now, by its times or by the server's answer, stays on the page
+  // while arranging, faded, whatever it is otherwise.
+  const isOff = frame?.when?.isOff === true || frame?.shown?.isHidden === true;
   const surface = surfaceOf(isPictured, Boolean(color), tone);
   const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
-  const hasTools = [onOpen, roomyHint, info, actions, frame?.when].some(Boolean);
+  const hasTools = [onOpen, roomyHint, info, actions, frame?.when, frame?.shown].some(Boolean);
   const tools = (
     <Group
       gap="sm"
@@ -486,7 +494,23 @@ export function Tile({
           {frame.when.words}
         </Badge>
       ) : null}
-      {onOpen ? (
+      {frame?.shown ? (
+        // Only while arranging, in the place of the switched off expand button and its size:
+        // the controls keep their width, so the label fits as it does without it.
+        <IconButton
+          kind="ghost"
+          my="calc(var(--mantine-spacing-sm) * -1)"
+          label={frame.shown.words}
+          className={pick(classes, 'above')}
+          onClick={frame.shown.onOpen}
+        >
+          <Icon
+            of={frame.shown.isHidden ? IconEyeOff : IconAlertTriangle}
+            tone={frame.shown.isHidden ? 'quiet' : 'attention'}
+          />
+        </IconButton>
+      ) : null}
+      {onOpen && !frame?.shown ? (
         // Kept, and switched off, while arranging: a tile is the same size either way.
         <IconButton
           disabled={arranging !== undefined}
@@ -619,7 +643,6 @@ export function Tile({
       {...arranging?.drag}
     >
       {panel}
-      {/* On the tile's top edge, outside its box: it takes no room from the title or the content. */}
     </Indicator>
   );
 }

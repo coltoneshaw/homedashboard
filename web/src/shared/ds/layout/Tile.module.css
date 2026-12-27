@@ -206,3 +206,9 @@ fades in above them so the picture shows clear at the top.
     var(--mantine-spacing-lg);
   background: linear-gradient(to bottom, transparent, var(--wall-shade) var(--mantine-spacing-xl));
 }
+
+/* The icon of a tile the server hid or kept: a control above the arranging pick. */
+.above {
+  position: relative;
+  z-index: 2;
+}

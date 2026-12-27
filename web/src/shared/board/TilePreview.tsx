@@ -50,6 +50,7 @@ export function TilePreview({
     ...framedSubject(subject),
     isArranging: false,
     onResize: nothing,
+    onTimes: nothing,
   };
   return (
     <Box

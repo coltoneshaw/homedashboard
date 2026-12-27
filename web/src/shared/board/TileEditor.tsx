@@ -52,7 +52,7 @@ export function TileEditor({
 }: TileEditorProperties) {
   const [draft, setDraft] = useState<{ settings: unknown }>();
   const [isTiming, setIsTiming] = useState(false);
-  const { schedule, showWhen } = frame.placement;
+  const { schedule, showWhen, shown } = frame.placement;
   const drawn: Placement =
     draft === undefined ? frame.placement : { ...frame.placement, settings: draft.settings };
   return (
@@ -97,6 +97,7 @@ export function TileEditor({
           kind="tile"
           {...(schedule && { schedule })}
           {...(showWhen && { showWhen })}
+          {...(shown && { shown })}
           selfId={frame.placement.id}
           tiles={tiles}
           onSave={(when) => {

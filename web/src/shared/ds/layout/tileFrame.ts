@@ -25,6 +25,11 @@ export interface TileFrame {
   */
   when?: { words: string; isOff: boolean };
   /**
+  The server hid the tile, or kept it because it could not say: a small icon
+  while arranging, named by `words`, that opens when it shows.
+  */
+  shown?: { words: string; isHidden: boolean; onOpen: () => void };
+  /**
   Present while the board is being arranged.
   */
   arranging?: {
