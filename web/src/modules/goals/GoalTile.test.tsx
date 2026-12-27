@@ -6,7 +6,14 @@ import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { goal, goalAmounts, goalDetail, goalStreak, goalTrack } from '@/test/wireFixtures';
+import {
+  goal,
+  goalAmounts,
+  goalAmountsOpen,
+  goalDetail,
+  goalStreak,
+  goalTrack,
+} from '@/test/wireFixtures';
 import { eachSeries } from '@/test/goalSeries';
 import { GOAL_SHEET } from './goalsBoard';
 import { GoalTile } from './GoalTile';
@@ -209,7 +216,9 @@ describe('GoalTile', () => {
     const detail = goalDetail({
       ...goal({ drawings: ['number'] }),
       tracks: [
-        goalTrack({ amounts: { currentMilli: 4000, targetMilli: 5000, beside: 'of 5 pull-ups' } }),
+        goalTrack({
+          amounts: goalAmountsOpen({ targetMilli: 5000, beside: 'of 5 pull-ups' }),
+        }),
       ],
     });
     stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { goal, goalDetail } from '@/test/wireFixtures';
+import { goal, goalDetail, goalSeriesList } from '@/test/wireFixtures';
 import { useGoalSeries } from './api/useGoalSeries';
 import type { GoalSpan } from './api/useGoalSeries';
 import { GoalTile } from './GoalTile';
@@ -28,12 +28,11 @@ function board({ known, fails = false }: { known: readonly number[]; fails?: boo
       reads.push(query.get('ids') ?? '');
       if (fails) return refuse(500, 'Down');
       const asked = (query.get('ids') ?? '').split(',').map(Number);
-      return {
+      return goalSeriesList({
         goals: asked
           .filter((id) => known.includes(id))
           .map((id) => goalDetail(goal({ id, seriesId: id, title: titles[id] ?? '' }))),
-        isMoreForParents: false,
-      };
+      });
     },
   });
   renderUi(
@@ -152,15 +151,14 @@ function serve() {
       const ids = query.get('ids') ?? '';
       const span = query.get('span') ?? 'period';
       asked.push({ ids, span });
-      return {
+      return goalSeriesList({
         goals: ids
           .split(',')
           .map(Number)
           .map((id) =>
             goalDetail(goal({ id, seriesId: id, title: `series ${String(id)} ${span}` })),
           ),
-        isMoreForParents: false,
-      };
+      });
     },
   });
   return asked;

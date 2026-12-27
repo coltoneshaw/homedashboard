@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { GoalChange, GoalDetail } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { goalDetail, goalType, goalTypeField, goalTypeList } from '@/test/wireFixtures';
+import {
+  goalChoice,
+  goalDetail,
+  goalSourceState,
+  goalType,
+  goalTypeField,
+  goalTypeList,
+} from '@/test/wireFixtures';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { FollowerActions } from './FollowerActions';
 
@@ -23,7 +30,7 @@ const followed = (source: Partial<Source>, overrides: Partial<GoalDetail> = {}):
   ...goalDetail(),
   typeKey: 'tracker.saving',
   state: 'active',
-  source: { offerKey: 'tracker.saving', module: 'tracker', state: 'ok', hand: 'none', ...source },
+  source: goalSourceState(source),
   ...overrides,
 });
 
@@ -34,8 +41,8 @@ function show(goal: GoalDetail, isManaged = true, patch?: () => Response | GoalD
     'GET /goal-types': () => goalTypeList({ types: [offer] }),
     'GET /goal-types/{key}/fields/{field}/choices': () => ({
       choices: [
-        { value: 'a1', label: 'Everyday', group: '' },
-        { value: 'a2', label: 'Holiday', group: '' },
+        goalChoice({ value: 'a1', label: 'Everyday' }),
+        goalChoice({ value: 'a2', label: 'Holiday' }),
       ],
     }),
     'PATCH /goals/{id}': ({ path, body }: { path: Record<string, string>; body: GoalChange }) => {

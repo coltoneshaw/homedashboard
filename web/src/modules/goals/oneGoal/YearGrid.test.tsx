@@ -92,7 +92,7 @@ describe('YearGrid', () => {
 
   it('marks today and the streak running now', () => {
     const marks: YearMark[] = [
-      { from: '2026-12-21', to: '2026-12-21', mark: 'done', inStreak: true, isToday: true },
+      goalYearMark({ from: '2026-12-21', to: '2026-12-21', isToday: true }),
     ];
     const { container } = renderUi(<YearGrid marks={marks} counts={counts} />);
     const cell = container.querySelector('[data-mark="done"]');

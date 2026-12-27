@@ -5,7 +5,14 @@ import type { GoalNew } from '@/lib/wire';
 import { defineGoalTemplate, defineModule } from '@/shared/board';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderModule } from '@/test/renderUi';
-import { goalDetail, goalType, goalTypeField, goalTypeList, goalUnit } from '@/test/wireFixtures';
+import {
+  goalChoice,
+  goalDetail,
+  goalType,
+  goalTypeField,
+  goalTypeList,
+  goalUnit,
+} from '@/test/wireFixtures';
 import { goalsModule } from '../module';
 
 const user = userEvent.setup({ delay: null });
@@ -59,8 +66,8 @@ function show(types = [handType, offer], who: 'parent' | 'kid' | 'wall' = 'paren
       'GET /goal-types': () => goalTypeList({ types }),
       'GET /goal-types/{key}/fields/{field}/choices': () => ({
         choices: [
-          { value: 'a1', label: 'Everyday', group: '' },
-          { value: 'a2', label: 'Holiday', group: '' },
+          goalChoice({ value: 'a1', label: 'Everyday' }),
+          goalChoice({ value: 'a2', label: 'Holiday' }),
         ],
       }),
       'POST /goals': ({ body }: { body: GoalNew }) => {

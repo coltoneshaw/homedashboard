@@ -5,7 +5,18 @@ import type { GoalDetail, GoalSkipInput } from '@/lib/wire';
 import { Page, defineModule } from '@/shared/board';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse, renderModule } from '@/test/renderUi';
-import { goal, goalDetail, goalSkip, goalTrack, goalYear, goalYearMark } from '@/test/wireFixtures';
+import {
+  goal,
+  goalDetail,
+  goalLostStreak,
+  goalSeriesList,
+  goalSkip,
+  goalTrack,
+  goalYear,
+  goalYearMark,
+  moduleEntry,
+  moduleList,
+} from '@/test/wireFixtures';
 import { GoalSheetView } from '../GoalSheetView';
 import { goalsModule } from '../module';
 
@@ -64,50 +75,39 @@ function show({
     can: { ...goal().can, canManage: who === 'parent' },
     skips,
   });
+  const year = goalYear({
+    marks: [
+      goalYearMark({ mark: 'done' }),
+      goalYearMark({ from: '2026-12-22', to: '2026-12-22', mark: 'missed' }),
+    ],
+    doneCount: 305,
+    missedCount: 33,
+    skippedCount: 20,
+    awayCount: away,
+    lostStreak: goalLostStreak({ count: 5, label: 'A 5 day streak ended' }),
+  });
   renderModule(host, {
     at: '/host',
     beside: [goalsModule, travelPage],
     who,
     api: {
       ...goalsStubs(),
-      'GET /modules': () => ({
-        widgets: [],
-        modules: [
-          {
-            id: 'chores',
-            name: 'Chores',
-            about: 'Chores.',
-            isEnabled: true,
-            isCore: false,
-            pages: travel ? ['/chores/travel'] : [],
-          },
-        ],
-      }),
-      'GET /goal-series': ({ query }) => ({
-        goals: [
-          withYear && query.get('span') === 'year'
-            ? {
-                ...base,
-                tracks: [
-                  goalTrack({
-                    year: goalYear({
-                      marks: [
-                        goalYearMark({ mark: 'done' }),
-                        goalYearMark({ from: '2026-12-22', to: '2026-12-22', mark: 'missed' }),
-                      ],
-                      doneCount: 305,
-                      missedCount: 33,
-                      skippedCount: 20,
-                      awayCount: away,
-                      lostStreak: { count: 5, label: 'A 5 day streak ended' },
-                    }),
-                  }),
-                ],
-              }
-            : base,
-        ],
-        isMoreForParents: false,
-      }),
+      'GET /modules': () =>
+        moduleList({
+          widgets: [],
+          modules: [moduleEntry({ about: 'Chores.', pages: travel ? ['/chores/travel'] : [] })],
+        }),
+      'GET /goal-series': ({ query }) =>
+        goalSeriesList({
+          goals: [
+            withYear && query.get('span') === 'year'
+              ? {
+                  ...base,
+                  tracks: [goalTrack({ year })],
+                }
+              : base,
+          ],
+        }),
       'POST /goal-skips': ({ body }: { body: GoalSkipInput }) => {
         if (refusal !== undefined) return refuse(409, refusal);
         posted.push(body);
