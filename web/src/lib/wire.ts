@@ -2122,10 +2122,11 @@ export interface GoalCan {
    */
   canSwitchToHand: boolean;
   /**
-   * CanSkip is true when POST /goal-skips would take a skip of the window
-   * holding today from this reader: a parent, on a goal that is not ended,
-   * gone, closed or archived, that has a window which is not before it
-   * began. A window already skipped is not counted here.
+   * CanSkip is true when the window holding today may be skipped by
+   * someone who may skip, whoever reads it: the goal is not ended, gone,
+   * closed or archived, and it has a window that is not before it began.
+   * POST /goal-skips takes such a skip from a parent; a kid is refused and
+   * a wall asks a parent's PIN. A window already skipped is not counted.
    */
   canSkip: boolean;
 }

@@ -12,21 +12,21 @@ import (
 )
 
 // TestCanSkipIsWhatTheRouteTakes holds a goal's can.canSkip equal to what
-// POST /goal-skips does with a skip of the window holding today, over every
-// kind of goal: the flag and the route read one rule.
+// POST /goal-skips does with a parent's skip of the window holding today,
+// over every kind of goal: the flag and the route read one rule. A kid and
+// the wall are sent the same flag, the goal's state, and the route still
+// refuses them: the wall's refusal is what asks a parent's PIN.
 func TestCanSkipIsWhatTheRouteTakes(t *testing.T) {
 	t.Parallel()
 	paused := "paused"
 	for _, tc := range []struct {
 		name    string
-		asKid   bool
 		make    func(g *garden, t *testing.T, in goals.GoalOpt, box int64) int64
 		canSkip bool
 		status  int
 		want    string
 	}{
 		{name: "an open goal", make: func(g *garden, t *testing.T, in goals.GoalOpt, _ int64) int64 { return aSkippableHabit(g, t, in) }, canSkip: true, status: http.StatusOK},
-		{name: "a kid", asKid: true, make: func(g *garden, t *testing.T, in goals.GoalOpt, _ int64) int64 { return aSkippableHabit(g, t, in) }, status: http.StatusForbidden, want: "This needs a parent."},
 		{
 			name: "a closed goal",
 			make: func(g *garden, t *testing.T, in goals.GoalOpt, box int64) int64 {
@@ -86,17 +86,28 @@ func TestCanSkipIsWhatTheRouteTakes(t *testing.T) {
 			g := newGarden(t, march10)
 			box := goals.AContainer(t, g.db)
 			id := tc.make(g, t, goals.PlacedIn(box), box.ID)
-			c := g.parent(t)
-			if tc.asKid {
-				c = g.env.AsPerson(t, g.fi.ID)
-			}
-			if got := read[wire.GoalDetail](t, g.parent(t), fmt.Sprintf("/api/v1/goals/%d", id)).Can.CanSkip; !tc.asKid && got != tc.canSkip {
-				t.Errorf("canSkip = %v, want %v", got, tc.canSkip)
-			}
-			if tc.asKid {
-				if got := read[wire.GoalDetail](t, c, fmt.Sprintf("/api/v1/goals/%d", id)).Can.CanSkip; got != tc.canSkip {
-					t.Errorf("canSkip for the kid = %v, want %v", got, tc.canSkip)
+			for _, r := range []struct {
+				who    string
+				c      *apitest.Client
+				status int
+				want   string
+			}{
+				{"Fi", g.env.AsPerson(t, g.fi.ID), http.StatusForbidden, "This needs a parent."},
+				{"the wall", g.wall(t), http.StatusForbidden, ""},
+			} {
+				if got := read[wire.GoalDetail](t, r.c, fmt.Sprintf("/api/v1/goals/%d", id)).Can.CanSkip; got != tc.canSkip {
+					t.Errorf("canSkip for %s = %v, want %v", r.who, got, tc.canSkip)
 				}
+				resp := send(t, r.c, http.MethodPost, "/api/v1/goal-skips", skipBody(id, march10))
+				if r.want == "" {
+					apitest.WantStatus(t, resp, r.status)
+				} else if got := apitest.WantProblem(t, resp, r.status); got != r.want {
+					t.Errorf("%s refused with %q, want %q", r.who, got, r.want)
+				}
+			}
+			c := g.parent(t)
+			if got := read[wire.GoalDetail](t, c, fmt.Sprintf("/api/v1/goals/%d", id)).Can.CanSkip; got != tc.canSkip {
+				t.Errorf("canSkip = %v, want %v", got, tc.canSkip)
 			}
 			resp := send(t, c, http.MethodPost, "/api/v1/goal-skips", skipBody(id, march10))
 			if tc.want == "" {
