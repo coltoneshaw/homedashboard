@@ -153,6 +153,9 @@ type Number struct {
 	// last, for a chart. Asked only for a reader the platform has let
 	// through, as Now is. It is never fed to a goal. Optional.
 	Months func(ctx context.Context, ask NowAsk) ([]MonthValue, error)
+	// DayWords are the words for the facts under its day squares
+	// (DayFacts), for an output read by day. Nil gives DefaultDayWords.
+	DayWords *DayWords
 }
 
 // MonthValue is one month of Number.Months.
@@ -308,6 +311,9 @@ func numberFault(o *Output) string {
 	}
 	if n.Unit.Kind == "money" && n.Unit.Decimals != 0 && n.Unit.Decimals != 2 {
 		return "money has no decimals or two"
+	}
+	if w := n.DayWords; w != nil && (w.Weekday == nil || w.Biggest == nil || w.Less == "" || w.More == "" || w.Same == "") {
+		return "its day words must say every fact"
 	}
 	return ""
 }

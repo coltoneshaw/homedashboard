@@ -203,6 +203,7 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	if out.Spending, out.BiggestDays, err = s.dailySpending(ctx, this, local.Today, names, amounts); err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
 	}
+	out.SpendingFacts = spendingFacts(out.Spending, this)
 	// Whether a category was kept back, read after the last question about
 	// one. Money in and out is not asked yet: its absence says it is not
 	// this reader's, and asking first would tell every child there is

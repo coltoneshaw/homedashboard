@@ -123,6 +123,19 @@ type OutputAnswer struct {
 	// month last, for a chart. Sent only by an output that has months, when
 	// the standing is ok, stale or partial.
 	Months []OutputMonth `json:"months,omitempty"`
+	// Facts are what the days say, in words, for under the day squares: at
+	// most one of each label, in the order weekday, week, biggest, a fact
+	// with nothing to say left out. Sent only with Days.
+	Facts []OutputFact `json:"facts,omitempty"`
+}
+
+// OutputFact is one fact of a window's days. Label is which: weekday (the
+// weekday that came to the most), week (the last seven days against the
+// seven before, from the fourteenth day of a window) or biggest (the
+// biggest day). Words is the line its module gives it.
+type OutputFact struct {
+	Label string `json:"label" enum:"weekday,week,biggest" tstype:"'weekday' | 'week' | 'biggest'"`
+	Words string `json:"words" minLength:"1"`
 }
 
 // OutputMonth is one month of OutputAnswer.Months.

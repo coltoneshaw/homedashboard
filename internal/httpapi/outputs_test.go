@@ -372,6 +372,9 @@ func TestReadOutputs(t *testing.T) {
 				if hasDays := asks[i].ByDay && (w.standing == "ok" || w.standing == "partial"); hasDays != (a.Days != nil) {
 					t.Errorf("ask %d is %s and has the days %v", i, a.Standing, a.Days)
 				}
+				if a.Days == nil && a.Facts != nil {
+					t.Errorf("ask %d has facts and no days: %v", i, a.Facts)
+				}
 			}
 			first := got.Answers[0]
 			if first.Name != "now" || first.ValueMilli == nil || *first.ValueMilli != 4000 || first.OfMilli != nil ||
@@ -399,6 +402,14 @@ func TestReadOutputs(t *testing.T) {
 			}
 			if a.Days[0].ValueMilli != 2000 || a.Days[13].ValueMilli != 3000 || sum != *a.ValueMilli {
 				t.Errorf("the days %v add up to %d", a.Days, sum)
+			}
+			// The platform's words, as the output gives none.
+			if want := []wire.OutputFact{
+				{Label: "weekday", Words: "Most on Mondays"},
+				{Label: "week", Words: "More than last week"},
+				{Label: "biggest", Words: "Top day: Mon 14"},
+			}; !slices.Equal(a.Facts, want) {
+				t.Errorf("the facts %v, want %v", a.Facts, want)
 			}
 		})
 	}
