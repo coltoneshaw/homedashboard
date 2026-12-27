@@ -269,7 +269,8 @@ function LogBody({
   const last = size === '2x2' ? lastWeekText(person.lastWeek) : undefined;
   const workouts = workoutsOf(person);
   // A wide, short tile keeps the buttons beside the list, so the list has the
-  // tile's height for at least one row.
+  // tile's height for at least one row, and may drop the numbers to show more.
+  // The tall log keeps every row on two lines.
   const isBeside = size === '2x1';
   const add = canAdd ? <AddButtons personId={person.personId} isStacked={isBeside} /> : null;
   const list = (
@@ -281,7 +282,7 @@ function LogBody({
         keyOf={(workout) => String(workout.id)}
         noun="workouts"
         singular="workout"
-        levels={2}
+        levels={isBeside ? 2 : 1}
       >
         {(workout, level) => (
           <LogRow
