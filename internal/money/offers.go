@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -58,6 +59,7 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 				Aggregate: home.GoalLatest,
 				Unit:      money,
 				Read:      s.readBalance,
+				Now:       s.nowBalance,
 			},
 		},
 		Hand: home.GoalHandNone,
@@ -290,6 +292,44 @@ func (s *Service) readBalance(ctx context.Context, ask home.GoalAsk) (home.GoalA
 	slices.Reverse(readings)
 	answer.Readings = readings
 	return answer, nil
+}
+
+// nowBalance is the picked account's balance as it stands, for a tile. It
+// is stale while the budget app is not answering, as of the last time it
+// did. The platform lets only a parent ask (the output is ParentsOnly); the
+// balance is never answered to anyone else, whatever a parent has shown.
+func (s *Service) nowBalance(ctx context.Context, ask home.NowAsk) (home.NowAnswer, error) {
+	a, err := s.pickedAccount(ctx, ask.Picked)
+	if err != nil {
+		return home.NowAnswer{}, err
+	}
+	if a == nil {
+		return home.NowAnswer{}, kit.Refuse("The account is closed or no longer in the budget.")
+	}
+	in, err := s.deps.DB.Integration(ctx, ynab.Key)
+	if err != nil {
+		return home.NowAnswer{}, fmt.Errorf("money: now balance: %w", err)
+	}
+	reads, err := listReads(ctx, s.deps.DB)
+	if err != nil {
+		return home.NowAnswer{}, fmt.Errorf("money: now balance: %w", err)
+	}
+	var asOf time.Time
+	switch {
+	case in.OKAt != nil:
+		asOf = *in.OKAt
+	case reads[readTransactions].FilledAt != nil:
+		asOf = *reads[readTransactions].FilledAt
+	}
+	value := a.BalanceMilli
+	if a.Kind.IsOwed() {
+		value = -value
+	}
+	standing := home.NowOK
+	if in.Failures > 0 {
+		standing = home.NowStale
+	}
+	return home.NowAnswer{Name: a.Name, Value: quantity.Quantity(value), Standing: standing, AsOf: asOf}, nil
 }
 
 // categoryChoices lists the categories of the latest month kept that the

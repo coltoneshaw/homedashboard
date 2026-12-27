@@ -96,6 +96,9 @@ func contract(t reporter, offer home.GoalOffer, ask home.GoalAsk) {
 			t.Errorf("Since is %s, after the last day asked for, %s", since, ask.To)
 		}
 	}
+	if offer.Now != nil {
+		now(t, offer, ask)
+	}
 	for i := range offer.Fields {
 		choices(t, &offer.Fields[i])
 	}
@@ -209,5 +212,28 @@ func choices(t reporter, f *home.GoalField) {
 		if c.Value == "" || c.Label == "" {
 			t.Errorf("a choice of the field %q has no value or no label", f.Key)
 		}
+	}
+}
+
+// now checks Number.Now: a name, a known standing, and a time it was right.
+func now(t reporter, offer home.GoalOffer, ask home.GoalAsk) {
+	t.Helper()
+	var person int64
+	if len(ask.People) > 0 {
+		person = ask.People[0]
+	}
+	got, err := offer.Now(t.Context(), home.NowAsk{Picked: ask.Picked, Person: person})
+	if err != nil {
+		t.Errorf("Now: %v", err)
+		return
+	}
+	if got.Name == "" {
+		t.Errorf("Now answered no name")
+	}
+	if got.AsOf.IsZero() {
+		t.Errorf("Now answered no time it was right as of")
+	}
+	if got.Standing != home.NowOK && got.Standing != home.NowStale {
+		t.Errorf("Now answered the standing %q, not ok or stale", got.Standing)
 	}
 }
