@@ -3,7 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModuleList, Session } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { board, moduleList, moneyBudget, moneyKid, personList, session } from '@/test/wireFixtures';
+import {
+  board,
+  moduleEntry,
+  moduleList,
+  moneyBudget,
+  moneyKid,
+  personList,
+  session,
+  themes,
+} from '@/test/wireFixtures';
 import { qk } from '@/lib/queryKeys';
 import { App } from './App';
 
@@ -32,7 +41,7 @@ function server(who: () => Session, canSeeMoney: () => boolean) {
     'GET /session': () => who(),
     'GET /modules': () => said(canSeeMoney()),
     'GET /people': () => personList(),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': () => board(),
     'GET /made-boards': () => ({ boards: [] }),
@@ -88,21 +97,28 @@ describe('the shell and who sees a page', () => {
       stubApi({
         'GET /session': () => who(),
         'GET /people': () => personList(),
-        'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+        'GET /themes': () => themes({ themes: [] }),
         'GET /notices': () => ({ notices: [] }),
         'GET /boards/{key}': () => board(),
         'GET /modules': () =>
           moduleList({
             modules: [
-              {
+              moduleEntry({
                 id: 'today',
                 name: 'Today',
                 about: '',
                 isEnabled: true,
                 isCore: true,
                 pages: ['/today'],
-              },
-              { id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages },
+              }),
+              moduleEntry({
+                id: 'admin',
+                name: 'Admin',
+                about: '',
+                isEnabled: true,
+                isCore: true,
+                pages,
+              }),
             ],
           }),
       });
@@ -164,7 +180,7 @@ function asFiOnHerPhone() {
     'GET /session': () => child(),
     'GET /modules': () => said(true),
     'GET /people': () => personList(),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': ({ path }) => {
       boards.push(path['key'] ?? '');

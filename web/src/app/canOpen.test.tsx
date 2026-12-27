@@ -11,12 +11,15 @@ import {
   board,
   choreTrip,
   choreTrips,
+  goalContainerList,
   idlePhotos,
   mealGroceryItem,
+  moduleEntry,
   moduleList,
   person,
   personList,
   session,
+  themes,
 } from '@/test/wireFixtures';
 import type { Module, ModuleList } from '@/lib/wire';
 import { qk } from '@/lib/queryKeys';
@@ -27,14 +30,14 @@ What the server says a module's pages are for this reader: `closed` names
 the manifest paths it keeps from them.
 */
 function said(id: string, pages: readonly string[], closed: readonly string[] = []): Module {
-  return {
+  return moduleEntry({
     id,
     name: id,
     about: '',
     isEnabled: true,
     isCore: false,
     pages: pages.filter((page) => !closed.includes(page)),
-  };
+  });
 }
 
 const goals = ['/goals/year', '/goals/reset', '/goals/:personId?'];
@@ -86,7 +89,7 @@ before then is no answer about the page.
 function Probe({ to }: { to: string }) {
   const canOpen = useCanOpen(to);
   const isKnown = useIsModulesKnown();
-  const { modules } = useModuleSwitches().data ?? {};
+  const modules = useModuleSwitches().data?.modules;
   if (!isKnown || modules === undefined) return <p>{`${to}: waiting`}</p>;
   return <p>{`${to}: ${canOpen ? 'opens' : 'closed'}`}</p>;
 }
@@ -143,7 +146,7 @@ function tileServer(pages: () => ModuleList | Response | Promise<ModuleList>): S
     'GET /people': () => personList(),
     'GET /notices': () => ({ notices: [] }),
     'GET /modules': pages,
-    'GET /goal-containers': () => ({ containers: [], isMoreForParents: false }),
+    'GET /goal-containers': () => goalContainerList({ containers: [], isMoreForParents: false }),
     'GET /meals/stock': () => ({ items: [] }),
     'GET /chores/trips': () =>
       choreTrips({
@@ -269,7 +272,7 @@ describe('the shell before the server says which pages are this reader’s', () 
     const held = heldList();
     stubApi({
       ...tileServer(() => held.promise),
-      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /themes': () => themes({ themes: [] }),
       'GET /boards/{key}': () => board(),
     });
     renderUi(<App />, { route: '/meals' });
@@ -295,7 +298,7 @@ describe('Admin while the server says which pages are this reader’s', () => {
       ...tileServer(() => held.promise),
       'GET /session': () =>
         session({ kind: 'device', deviceKind: 'wall', canAdmin: true, personId: 1 }),
-      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /themes': () => themes({ themes: [] }),
       'GET /made-boards': wallReads,
       'GET /idle/photos': () => {
         wallReads();
@@ -335,7 +338,7 @@ describe('Page not found', () => {
   ])('is a page of the wall when $why, with one way to Today', async ({ at }) => {
     stubApi({
       ...tileServer(() => fiPages()),
-      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /themes': () => themes({ themes: [] }),
       'GET /boards/{key}': () => board(),
       'GET /made-boards': () => ({ boards: [] }),
       'GET /calendar/events': () => ({ events: [] }),

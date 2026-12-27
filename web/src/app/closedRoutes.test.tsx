@@ -3,7 +3,7 @@ import { matchPath } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { RegistryProvider, useRegistry } from '@/shared/board';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { board, moduleList, personList, session } from '@/test/wireFixtures';
+import { board, moduleEntry, moduleList, personList, session, themes } from '@/test/wireFixtures';
 import { App } from './App';
 import { modules } from './modules';
 
@@ -51,14 +51,14 @@ describe('a page the server keeps from a reader', () => {
         'GET /modules': () =>
           moduleList({
             modules: [
-              {
+              moduleEntry({
                 id: module.id,
                 name: module.name,
                 about: '',
                 isEnabled: true,
                 isCore: false,
                 pages,
-              },
+              }),
             ],
           }),
       });
@@ -93,20 +93,20 @@ describe('a page the server keeps from a reader', () => {
       stubApi({
         'GET /session': () => session(),
         'GET /people': () => personList(),
-        'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+        'GET /themes': () => themes({ themes: [] }),
         'GET /notices': () => ({ notices: [] }),
         'GET /boards/{key}': () => board(),
         'GET /modules': () =>
           moduleList({
             modules: [
-              {
+              moduleEntry({
                 id: module.id,
                 name: module.name,
                 about: '',
                 isEnabled: true,
                 isCore: false,
                 pages,
-              },
+              }),
             ],
           }),
       });

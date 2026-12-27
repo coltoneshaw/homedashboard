@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, personList, session } from '@/test/wireFixtures';
+import { moduleList, personList, plusAction, session } from '@/test/wireFixtures';
 import type { PlusAction, Session } from '@/lib/wire';
 import { App } from './App';
 
@@ -43,9 +43,9 @@ describe("the dock's Add list", () => {
       reader: "a parent, in the household's order",
       who: parent,
       plus: [
-        { id: 'movies.film', on: true },
-        { id: 'me.todo', on: false },
-        { id: 'fitness.workout', on: true },
+        plusAction({ id: 'movies.film', on: true }),
+        plusAction({ id: 'me.todo', on: false }),
+        plusAction({ id: 'fitness.workout', on: true }),
       ],
       sees: ['Movie', 'Workout', 'Grocery item', 'Event', 'Dinner', 'Chore', 'Goal'],
     },

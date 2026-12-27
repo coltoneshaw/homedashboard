@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { board, moduleList, personList, session } from '@/test/wireFixtures';
+import { board, moduleEntry, moduleList, personList, session, themes } from '@/test/wireFixtures';
 import { App } from './App';
 
 /**
@@ -17,18 +17,18 @@ function failing() {
         ? refuse(500, 'Something went wrong.')
         : moduleList({
             modules: [
-              {
+              moduleEntry({
                 id: 'today',
                 name: 'Today',
                 about: '',
                 isEnabled: true,
                 isCore: true,
                 pages: ['/today'],
-              },
+              }),
             ],
           }),
     'GET /people': () => personList(),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': () => board(),
   });

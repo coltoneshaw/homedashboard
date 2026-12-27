@@ -10,6 +10,7 @@ import {
   moduleList,
   personList,
   session,
+  themes,
 } from '@/test/wireFixtures';
 import { App } from './App';
 
@@ -49,7 +50,7 @@ function server({ isEnrolledAlready = false } = {}) {
     'GET /health': () => health({ version: 'v0.0.0' }),
     'GET /modules': () => moduleList(),
     'GET /people': () => personList(),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': () => board(),
   });

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, idlePhotos, moduleList, personList, session } from '@/test/wireFixtures';
+import { board, idlePhotos, moduleList, personList, session, themes } from '@/test/wireFixtures';
 import { App } from './App';
 
 const PIN_IDLE = 10;
@@ -55,7 +55,7 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
         return new Response(null, { status: 204 });
       },
       'GET /people': () => personList(),
-      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /themes': () => themes({ themes: [] }),
       'GET /notices': () => ({ notices: [] }),
       'GET /boards/{key}': () => board(),
       // The album takes a while: the page has to stay as it was until the photos are up.
@@ -133,7 +133,7 @@ describe('a signed-in parent timing out on a page closed to the wall', () => {
           return new Response(null, { status: 204 });
         },
         'GET /people': () => personList(),
-        'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+        'GET /themes': () => themes({ themes: [] }),
         'GET /notices': () => ({ notices: [] }),
         'GET /boards/{key}': () => board(),
         // The parent's album is never asked for; the wall's own comes after the sign-out.
@@ -210,7 +210,7 @@ describe('a signed-in parent signing out on a page closed to the wall', () => {
         return new Response(null, { status: 204 });
       },
       'GET /people': () => personList(),
-      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /themes': () => themes({ themes: [] }),
       'GET /notices': () => ({ notices: [] }),
       'GET /boards/{key}': () => board(),
       'GET /idle/photos': () => idlePhotos({ state: 'notFound', photos: [] }),

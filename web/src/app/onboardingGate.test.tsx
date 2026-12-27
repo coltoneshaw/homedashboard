@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, person, session } from '@/test/wireFixtures';
+import { moduleEntry, moduleList, person, session } from '@/test/wireFixtures';
 import { App } from './App';
 
 const alex = person({ id: 1, name: 'Alex', color: '#9ec9ff', role: 'parent' });
@@ -11,7 +11,14 @@ const manifest = () =>
   moduleList({
     widgets: [],
     modules: [
-      { id: 'today', name: 'Today', about: '', isEnabled: true, isCore: true, pages: ['/today'] },
+      moduleEntry({
+        id: 'today',
+        name: 'Today',
+        about: '',
+        isEnabled: true,
+        isCore: true,
+        pages: ['/today'],
+      }),
     ],
   });
 

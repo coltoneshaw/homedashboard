@@ -5,17 +5,18 @@ import { describe, expect, it } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import type { MadeBoard } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { board, moduleList, session } from '@/test/wireFixtures';
+import { board, madeBoard, moduleList, session } from '@/test/wireFixtures';
 import { MadeBoardPage } from './MadeBoardPage';
 
 const parentSession = session({ kind: 'pin', personId: 1, canAdmin: true });
 const kidSession = session({ kind: 'pin', personId: 3, canAdmin: false });
 
-const made = (name: string): MadeBoard => ({
-  key: 'garage',
-  name,
-  madeAt: '2026-12-20T10:00:00Z',
-});
+const made = (name: string): MadeBoard =>
+  madeBoard({
+    key: 'garage',
+    name,
+    madeAt: '2026-12-20T10:00:00Z',
+  });
 
 function open(at: string) {
   return renderUi(
@@ -126,7 +127,7 @@ describe('a board a parent made', () => {
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
       'GET /boards/{key}': () => board({ key: 'garage' }),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList({ modules: [], widgets: [] }),
       'PUT /made-boards/{key}': () => refuse(409, 'There is already a board called Workshop.'),
     });
     open('/boards/garage');
@@ -163,7 +164,7 @@ describe('a board a parent made', () => {
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
       'GET /boards/{key}': () => board({ key: 'garage', canArrange: true }),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList({ modules: [], widgets: [] }),
     });
     renderUi(
       <Routes>
