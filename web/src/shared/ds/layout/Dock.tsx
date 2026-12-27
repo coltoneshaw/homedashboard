@@ -577,7 +577,7 @@ export function Dock({
                 setIsMoreOpen(false);
               }}
               entries={tucked}
-              {...(active !== undefined && { active })}
+              active={active}
               {...(me && { forName: me.name })}
               more={menu}
             />
