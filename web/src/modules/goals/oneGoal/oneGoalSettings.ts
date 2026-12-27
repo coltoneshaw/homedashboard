@@ -1,6 +1,6 @@
 import type { Goal } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { useGoalList } from '../api/useGoalList';
+import { useGoalList, useReadGoalList } from '../api/useGoalList';
 
 /**
 What every one-goal tile keeps: the goal's series, so the tile carries on when the goal repeats.
@@ -15,6 +15,15 @@ Reads a tile's settings and never throws.
 export function parseOneGoal(raw: unknown): OneGoalSettings {
   const id = typeof raw === 'object' && raw !== null && 'seriesId' in raw ? raw.seriesId : 0;
   return { seriesId: typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : 0 };
+}
+
+/**
+The goal a card in the gallery is for, from the list of goals the gallery
+already read: no read of its own. Undefined when the list has no such goal.
+*/
+export function useListedGoal(seriesId: number): Goal | undefined {
+  const { data } = useReadGoalList({ state: 'active' });
+  return seriesId > 0 ? data?.goals.find((goal) => goal.seriesId === seriesId) : undefined;
 }
 
 /**
