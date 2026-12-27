@@ -22,6 +22,22 @@ export function runtimeWords(minutes: number): string {
 }
 
 /**
+Who a film is for and how long it runs: "7 and up · 1 hr 32 min".
+*/
+export function filmLine(film: Pick<Film, 'age' | 'runtimeMin'>): string {
+  return film.runtimeMin
+    ? `${ageWords[film.age]} · ${runtimeWords(film.runtimeMin)}`
+    : ageWords[film.age];
+}
+
+/**
+The year a film came out, when the server knows it.
+*/
+export function yearOf(film: Pick<Film, 'releaseDate'>): string | undefined {
+  return film.releaseDate?.slice(0, 4);
+}
+
+/**
 The film sheet's subject is a server film id when it is all digits.
 */
 export function serverFilmId(subject: string | undefined): number | undefined {

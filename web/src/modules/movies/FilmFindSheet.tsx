@@ -3,6 +3,7 @@ import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
+import { searchSubject, SHELF_SHEET } from './sheets';
 
 interface Draft {
   name: string;
@@ -28,7 +29,7 @@ export function FilmFindSheet({ onClose }: SheetProperties) {
         submitLabel="Search"
         onCancel={onClose}
         onSubmit={(done) => {
-          open('movies.shelf', `q:${done.name.trim()}`);
+          open(SHELF_SHEET, searchSubject(done.name.trim()));
         }}
       />
     </Dialog>

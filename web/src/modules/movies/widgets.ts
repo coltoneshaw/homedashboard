@@ -2,6 +2,7 @@ import { defineSheet, defineWidget, noSettings } from '@/shared/board';
 import { ComingPreview, HomeShelfPreview, NewShelfPreview, WaitingPreview } from './ServerShelf';
 import { FridayPreview, FridayTile, PlainFridayTile } from './FridayTile';
 import { SearchTile } from './SearchTile';
+import { FILM_SHEET, SHELF_SHEET } from './sheets';
 import {
   ComingTile,
   FilmSheet,
@@ -80,6 +81,12 @@ export const newShelfWidget = defineWidget({
   emptyState: { 'GET /movies/films': () => ({ films: [], kept: false }) },
 });
 
-export const shelfSheet = defineSheet({ id: 'movies.shelf', Component: ShelfSheet });
+/**
+A shelf's full list, or a search.
+*/
+export const shelfSheet = defineSheet({ id: SHELF_SHEET, Component: ShelfSheet });
 
-export const filmSheet = defineSheet({ id: 'movies.film', Component: FilmSheet });
+/**
+One film, to read about and ask for.
+*/
+export const filmSheet = defineSheet({ id: FILM_SHEET, Component: FilmSheet });

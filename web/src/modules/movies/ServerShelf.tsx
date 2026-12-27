@@ -7,11 +7,9 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { AnswerButtons } from './AnswerButtons';
 import { FilmPoster } from './FilmPoster';
 import { stateWord } from './filmState';
+import { FILM_SHEET, SHELF_SHEET } from './sheets';
 import { ageWords } from './filmWords';
 import { useQueue, useShelf } from './useShelf';
-
-const FILM = 'movies.film';
-const SHELF = 'movies.shelf';
 
 /**
 One film of a shelf: its poster, its title, and a short word when it has been
@@ -25,7 +23,7 @@ export function ShelfFilm({ film }: { film: Film }) {
       w="100%"
       aria-label={film.title}
       onClick={() => {
-        open(FILM, String(film.id));
+        open(FILM_SHEET, String(film.id));
       }}
     >
       {/* In a shelf of posters the picture takes its height from the room. */}
@@ -92,7 +90,7 @@ function PosterShelf({
               cardWidth={isPhone ? 'narrow' : 'poster'}
               signature={films.map((film) => `${String(film.id)}:${film.state}`).join(',')}
               onMore={() => {
-                open(SHELF, shelf);
+                open(SHELF_SHEET, shelf);
               }}
             >
               {(film) => <ShelfFilm film={film} />}
@@ -148,7 +146,7 @@ export function QueueRow({ film }: { film: Film }) {
         w="100%"
         aria-label={film.title}
         onClick={() => {
-          open(FILM, String(film.id));
+          open(FILM_SHEET, String(film.id));
         }}
       >
         <Group gap="sm" wrap="nowrap">
@@ -227,7 +225,7 @@ function QueueList({
         .map((film) => `${film.id}:${film.state}:${film.seerrStatus ?? ''}`)
         .join(',')}
       onMore={() => {
-        open(SHELF, shelf);
+        open(SHELF_SHEET, shelf);
       }}
     >
       {(film) => <QueueRow film={film} />}

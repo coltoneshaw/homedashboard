@@ -3,6 +3,7 @@ import { defineModule } from '@/shared/board';
 import { filmFindSheet, moviesAdds } from './adds';
 import { MoviesPage } from './MoviesPage';
 import { SeerrUsersAdmin } from './SeerrUsersAdmin';
+import { FILM_SHEET } from './sheets';
 import {
   comingWidget,
   filmSheet,
@@ -32,7 +33,7 @@ export const moviesModule = defineModule({
   ],
   sheets: [filmSheet, shelfSheet, filmFindSheet],
   adds: moviesAdds,
-  noticeSheets: { 'movies.failed': 'movies.film', 'movies.ready': 'movies.film' },
+  noticeSheets: { 'movies.failed': FILM_SHEET, 'movies.ready': FILM_SHEET },
   dismissibleNotices: ['movies.failed'],
   admin: [
     {

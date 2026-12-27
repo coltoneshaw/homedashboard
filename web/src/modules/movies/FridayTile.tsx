@@ -7,10 +7,9 @@ import type { TileSize } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { FilmPoster } from './FilmPoster';
 import { posterUrl } from './posterUrl';
-import { ageWords, runtimeWords } from './filmWords';
+import { filmLine } from './filmWords';
+import { FILM_SHEET } from './sheets';
 import { PICKER_PAGE, useFriday, useFridayFilms, usePickFriday } from './useFriday';
-
-const FILM = 'movies.film';
 
 /**
 The film for Friday's family movie night, and changing it. When a film is
@@ -60,7 +59,7 @@ function FridayLook({ size, isPlain }: { size: TileSize; isPlain: boolean }) {
                 setFailed(picture);
               },
               onPress: () => {
-                open(FILM, String(film.id));
+                open(FILM_SHEET, String(film.id));
               },
               pressLabel: `Open ${film.title}`,
             }
@@ -181,7 +180,7 @@ function FridayBody({
       w="100%"
       aria-label={`Open ${film.title}`}
       onClick={() => {
-        open(FILM, String(film.id));
+        open(FILM_SHEET, String(film.id));
       }}
     >
       <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
@@ -197,7 +196,7 @@ function FridayBody({
     <UnstyledButton
       ta="start"
       onClick={() => {
-        open(FILM, String(film.id));
+        open(FILM_SHEET, String(film.id));
       }}
     >
       {/* A long title clamps to two lines; the film's sheet has it whole. */}
@@ -253,12 +252,6 @@ function FridayBody({
       </Stack>
     </Group>
   );
-}
-
-function filmLine(film: Pick<Film, 'age' | 'runtimeMin'>): string {
-  return film.runtimeMin
-    ? `${ageWords[film.age]} · ${runtimeWords(film.runtimeMin)}`
-    : ageWords[film.age];
 }
 
 /**
