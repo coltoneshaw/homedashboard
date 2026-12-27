@@ -277,8 +277,11 @@ type outputRead struct {
 	ask    home.NowAsk
 	window string
 	byDay  bool
-	answer wire.OutputAnswer
-	done   bool
+	// numberOnly reads the number alone, without its Months: a board's
+	// showWhen tests the number and needs nothing else.
+	numberOnly bool
+	answer     wire.OutputAnswer
+	done       bool
 }
 
 func (s *Server) readOutputs(ctx context.Context, in *readOutputsInput) (*readOutputsOutput, error) {
@@ -519,7 +522,7 @@ func readOne(ctx context.Context, d home.Deps, r *outputRead) (readResult, error
 		default:
 			res.answer, res.err = home.NowOver(ctx, d, o, ask, r.window)
 		}
-		if res.err == nil && o.Months != nil && res.answer.Standing != home.NowEmpty {
+		if res.err == nil && !r.numberOnly && o.Months != nil && res.answer.Standing != home.NowEmpty {
 			res.months, res.err = o.Months(ctx, ask)
 		}
 		return res
