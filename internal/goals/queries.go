@@ -356,6 +356,17 @@ func listGoalPeople(ctx context.Context, q store.Querier, goalIDs []int64) ([]go
 		ORDER BY goal_id, person_id`, goalIDs)
 }
 
+// listOnGoals lists which of these people are still on an open goal. The
+// platform's store says who is inactive; goals asks it, never its table.
+func listOnGoals(ctx context.Context, q store.Querier, personIDs []int64) ([]goalPersonRow, error) {
+	return store.QueryAll(ctx, q, "list people on goals", scanGoalPerson, `
+		SELECT `+goalPersonColumns+` FROM goal_people
+		WHERE left_on IS NULL
+		  AND person_id = ANY($1)
+		  AND goal_id IN (SELECT id FROM goals WHERE closed_on IS NULL AND archived_at IS NULL)
+		ORDER BY goal_id, person_id`, personIDs)
+}
+
 // trackRow is one goal_tracks row: one scored number of a goal, a person's
 // or, with no person, the goal's shared or household one.
 type trackRow struct {

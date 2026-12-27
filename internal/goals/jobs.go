@@ -19,7 +19,8 @@ const sourcesRead = "goals.sources.read"
 
 // Jobs is the job that copies what modules offer into the goals made from
 // it: each minute it reads the sources of the modules whose events marked
-// them, and every source once an hour.
+// them, and every source once an hour. The same run takes a person made
+// inactive off their goals (takeOffInactive).
 func (s *Service) Jobs() []worker.Job {
 	return []worker.Job{{Name: "goals.sources", Every: time.Minute, Run: s.readSources}}
 }
@@ -35,6 +36,11 @@ func (s *Service) Start(context.Context) error {
 func (s *Service) readSources(ctx context.Context) error {
 	started := s.deps.Clock.Now()
 	modules, all := s.dirty.take(started)
+	if s.dirty.takePeople() || all {
+		if err := s.takeOffInactive(ctx); err != nil {
+			return err
+		}
+	}
 	if !all && len(modules) == 0 {
 		return nil
 	}
