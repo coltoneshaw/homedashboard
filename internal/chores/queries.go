@@ -310,3 +310,27 @@ func deleteTrip(ctx context.Context, q store.Querier, id int64) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("delete chore trip %d", id),
 		`DELETE FROM chore_trips WHERE id = $1`, id)
 }
+
+// dayDone is how many jobs one person ticked on one day.
+type dayDone struct {
+	PersonID int64
+	Day      dates.Date
+	Jobs     int64
+}
+
+func scanDayDone(row store.Row) (dayDone, error) {
+	var d dayDone
+	err := row.Scan(&d.PersonID, &d.Day, &d.Jobs)
+	return d, err
+}
+
+// listDoneByDay counts the ticks of some people from one day to another
+// inclusive, one row for each person and day with any.
+func listDoneByDay(ctx context.Context, q store.Querier, people []int64, from, to dates.Date) ([]dayDone, error) {
+	return store.QueryAll(ctx, q, "count done chore jobs by day", scanDayDone, `
+		SELECT t.person_id, t.ticked_on, count(*) AS jobs
+		FROM chore_ticks t
+		WHERE t.person_id = ANY($1) AND t.ticked_on BETWEEN $2 AND $3
+		GROUP BY t.person_id, t.ticked_on
+		ORDER BY t.ticked_on, t.person_id`, people, from, to)
+}
