@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
 import {
   goal,
+  goalAmountsOpen,
   goalDetail,
   goalEntry,
   goalEntryList,
@@ -65,7 +66,7 @@ describe('GoalSheetView', () => {
           ...goal({ id: 1, seriesId: 1 }),
           tracks: [
             goalTrack({
-              amounts: { currentMilli: 4000, beside: 'of 12 books', ...(next && { next }) },
+              amounts: goalAmountsOpen({ beside: 'of 12 books', ...(next && { next }) }),
             }),
           ],
         }),

@@ -2,18 +2,12 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { GoalDetail } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { goalSourceState, session } from '@/test/wireFixtures';
 import { SourceLines } from './SourceLines';
 
 type Source = NonNullable<GoalDetail['source']>;
 
-const source = (overrides: Partial<Source>): Source => ({
-  offerKey: 'tracker.saving',
-  module: 'tracker',
-  state: 'ok',
-  hand: 'none',
-  ...overrides,
-});
+const source = (overrides: Partial<Source>): Source => goalSourceState(overrides);
 
 describe('SourceLines', () => {
   it.each([

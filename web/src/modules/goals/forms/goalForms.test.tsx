@@ -6,6 +6,7 @@ import { goalsStubs } from '@/test/goalsHousehold';
 import { renderModule, renderUi, refuse, stubApi } from '@/test/renderUi';
 import {
   goal,
+  goalAmountsOpen,
   goalDetail,
   goalTrack,
   goalType,
@@ -581,7 +582,11 @@ describe('the target, in Edit goal', () => {
     const { api } = writes();
     const detail = goalDetail({
       ...goal({ id: 1, seriesId: 1, state: 'active' }),
-      tracks: [goalTrack({ amounts: { currentMilli: 4000, beside: '' } })],
+      tracks: [
+        goalTrack({
+          amounts: goalAmountsOpen({ beside: '' }),
+        }),
+      ],
       can: { ...goal().can, canManage: true },
     });
     const dialog = await openEdit({

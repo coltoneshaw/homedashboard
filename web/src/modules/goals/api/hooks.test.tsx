@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
-import { goalRollup } from '@/test/wireFixtures';
+import { goalList } from '@/test/wireFixtures';
 import { stubApi } from '@/test/renderUi';
 import { goalKeys } from './goalKeys';
 import { useAllGoalEntries } from './useAllGoalEntries';
@@ -58,7 +58,7 @@ describe('the goals read hooks', () => {
       ...goalsStubs(),
       'GET /goals': ({ query }) => {
         asked.push(query.toString());
-        return { goals: [], rollup: goalRollup(), isMoreForParents: false };
+        return goalList({ goals: [], isMoreForParents: false });
       },
     });
     await read(() => useGoalList({ containerId: 2, state: 'done' }));

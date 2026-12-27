@@ -4,7 +4,15 @@ import { describe, expect, it } from 'vitest';
 import type { GoalChoice, GoalNew, GoalSourceCheck, GoalSourcePick } from '@/lib/wire';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse, renderModule } from '@/test/renderUi';
-import { goalDetail, goalType, goalTypeField, goalTypeList, goalUnit } from '@/test/wireFixtures';
+import {
+  goalChoice,
+  goalDetail,
+  goalSourceCheck,
+  goalType,
+  goalTypeField,
+  goalTypeList,
+  goalUnit,
+} from '@/test/wireFixtures';
 import { goalsModule } from '../module';
 
 const user = userEvent.setup({ delay: null });
@@ -23,8 +31,8 @@ const offer = goalType({
 });
 
 const accounts: GoalChoice[] = [
-  { value: 'a1', label: 'Everyday', group: '' },
-  { value: 'a2', label: 'Holiday', group: '' },
+  goalChoice({ value: 'a1', label: 'Everyday' }),
+  goalChoice({ value: 'a2', label: 'Holiday' }),
 ];
 
 interface Server {
@@ -49,7 +57,7 @@ function show({ checks, make, accounts: list = accounts, types = [offer, handTyp
         path: Record<string, string>;
       }) => {
         if (path['field'] !== 'account') {
-          return { choices: [{ value: 't1', label: 'Fun', group: 'Kinds' }] };
+          return { choices: [goalChoice({ value: 't1', label: 'Fun', group: 'Kinds' })] };
         }
         // A list that never answers is still on its way; one that fails is refused.
         if (list === 'pending') return new Promise<never>(() => undefined);
@@ -63,7 +71,7 @@ function show({ checks, make, accounts: list = accounts, types = [offer, handTyp
         body: GoalSourcePick;
       }) => {
         asked.push({ key: path['key'], body });
-        const ok: GoalSourceCheck = { state: 'ok', detail: '', openLabel: '', openUrl: '' };
+        const ok = goalSourceCheck();
         return typeof checks === 'function' ? checks() : (checks ?? ok);
       },
       'POST /goals': ({ body }: { body: GoalNew }) => {
@@ -190,13 +198,9 @@ describe('Add goal for a type a module offers', () => {
     },
   ])('offers $name beside the pick', async ({ suggested, shown, typed }) => {
     show({
-      checks: {
-        state: 'ok',
-        detail: '',
-        openLabel: '',
-        openUrl: '',
+      checks: goalSourceCheck({
         ...(suggested !== undefined && { suggestedTargetMilli: suggested }),
-      },
+      }),
     });
     const dialog = await openDialog();
     await user.selectOptions(await within(dialog).findByLabelText('Kind'), 'Saved this month');

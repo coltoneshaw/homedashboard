@@ -65,6 +65,7 @@ import type {
   GoalTrack,
   GoalSkip,
   GoalCan,
+  GoalChoice,
   GoalContainerRef,
   Goal,
   GoalStep,
@@ -73,6 +74,8 @@ import type {
   GoalDetail,
   GoalList,
   GoalSeriesList,
+  GoalSourceCheck,
+  GoalSourceState,
   GoalType,
   GoalTypeField,
   GoalTypeList,
@@ -1540,6 +1543,13 @@ export function goalAmounts(overrides: Partial<GoalAmounts> = {}): GoalAmounts {
   };
 }
 
+/**
+Amounts with no target: how far along, and nothing to reach.
+*/
+export function goalAmountsOpen(overrides: Partial<GoalAmounts> = {}): GoalAmounts {
+  return { currentMilli: 4000, ...overrides };
+}
+
 export function goalTrackCan(overrides: Partial<GoalTrackCan> = {}): GoalTrackCan {
   return { canLog: true, logPersonIds: [1, 2], ...overrides };
 }
@@ -1735,6 +1745,21 @@ export function goalList(overrides: Partial<GoalList> = {}): GoalList {
     isMoreForParents: false,
     ...overrides,
   };
+}
+
+export function goalChoice(overrides: Partial<GoalChoice> = {}): GoalChoice {
+  return { value: 'a1', label: 'Everyday', group: '', ...overrides };
+}
+
+export function goalSourceCheck(overrides: Partial<GoalSourceCheck> = {}): GoalSourceCheck {
+  return { state: 'ok', detail: '', openLabel: '', openUrl: '', ...overrides };
+}
+
+/**
+A goal that follows another module's number, read fine and not changed by hand.
+*/
+export function goalSourceState(overrides: Partial<GoalSourceState> = {}): GoalSourceState {
+  return { offerKey: 'tracker.saving', module: 'tracker', state: 'ok', hand: 'none', ...overrides };
 }
 
 export function goalSeriesList(overrides: Partial<GoalSeriesList> = {}): GoalSeriesList {

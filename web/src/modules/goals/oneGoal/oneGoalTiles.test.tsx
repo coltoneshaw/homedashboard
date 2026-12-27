@@ -8,11 +8,12 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import {
   goalAsk,
+  goalCan,
+  goalContainerReference,
   goalDetail,
   goalEntry,
   goalEntryList,
   goalMark,
-  goalCan,
   goalPace,
   goalPoint,
   goalRecord,
@@ -21,9 +22,12 @@ import {
   goalStreak,
   goalTrack,
   goalTrackCan,
+  goalType,
   goalTypeList,
+  goalUnit,
   personList,
   session,
+  without,
 } from '@/test/wireFixtures';
 import { holdWrites } from '@/test/holdWrites';
 import { eachSeries } from '@/test/goalSeries';
@@ -64,13 +68,10 @@ function habit(overrides: Partial<GoalDetail> = {}): GoalDetail {
     rhythm: 'week',
     period: 'week',
     startOn: '2026-01-05',
-    unit: { kind: 'count', label: 'runs', decimals: 0, stepMilli: 1000 },
+    unit: goalUnit({ label: 'runs' }),
     tracking: 'shared',
     why: 'Keep my head clear',
-    containerPath: [
-      { id: 1, name: 'Our year' },
-      { id: 3, name: 'Physical' },
-    ],
+    containerPath: [goalContainerReference(), goalContainerReference({ id: 3, name: 'Physical' })],
     tracks: [
       goalTrack({
         trackId: 11,
@@ -112,19 +113,19 @@ function serve(goal: GoalDetail, more: Parameters<typeof stubApi>[0] = {}) {
     'GET /goal-types': () =>
       goalTypeList({
         types: [
-          {
-            key: 'habit',
-            label: 'Keep a rhythm',
-            blurb: '',
-            shape: 'total',
-            unit: goal.unit,
-            frames: [],
-            periods: [],
-            rhythms: [],
-            quickAddsMilli: [1000],
-            drawings: [],
-            canCatchUp: false,
-          },
+          without(
+            goalType({
+              key: 'habit',
+              label: 'Keep a rhythm',
+              blurb: '',
+              unit: goal.unit,
+              frames: [],
+              periods: [],
+              rhythms: [],
+              drawings: [],
+            }),
+            'direction',
+          ),
         ],
       }),
     ...more,

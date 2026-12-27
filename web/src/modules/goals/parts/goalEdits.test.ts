@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { goalCan } from '@/test/wireFixtures';
 import { shouldShowGoalEdits } from './goalEdits';
 
 // `parentButtons` is what useShouldShowParentButtons answers for each reader
 // (its own table is in shared/board): a parent and a wall, locked or not, yes; a kid no.
+
 describe("who sees a goal's Edit and End", () => {
   it.each([
     { who: 'a parent', parentButtons: true, canManage: true, shows: true },
@@ -14,6 +16,8 @@ describe("who sees a goal's Edit and End", () => {
     { who: 'a locked wall', parentButtons: true, canManage: false, shows: true },
     { who: 'a locked wall', parentButtons: true, canManage: true, shows: true },
   ])('$who, canManage $canManage: $shows', ({ parentButtons, canManage, shows }) => {
-    expect(shouldShowGoalEdits({ canManage, canLogByHand: false }, parentButtons)).toBe(shows);
+    expect(shouldShowGoalEdits(goalCan({ canManage, canLogByHand: false }), parentButtons)).toBe(
+      shows,
+    );
   });
 });

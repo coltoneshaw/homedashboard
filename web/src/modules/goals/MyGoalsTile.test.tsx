@@ -6,7 +6,7 @@ import { NumbersHiddenContext } from '@/shared/ds';
 import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { goalList, goalRollup } from '@/test/wireFixtures';
+import { goalList, goalRollup, goalStreak } from '@/test/wireFixtures';
 import { GoalSheetView } from './GoalSheetView';
 import { MyGoalsFor, MyGoalsTile, MyGoalsView } from './MyGoalsTile';
 
@@ -70,9 +70,7 @@ describe('MyGoalsView', () => {
     const streaked = {
       ...books,
       tracks: books.tracks.map((track) =>
-        track.personId === 1
-          ? { ...track, streak: { count: 5, best: 5, label: '5 week streak' } }
-          : track,
+        track.personId === 1 ? { ...track, streak: goalStreak({ count: 5, best: 5 }) } : track,
       ),
     };
     renderUi(
