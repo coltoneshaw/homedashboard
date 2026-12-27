@@ -14,3 +14,14 @@ export function useGoalList(query: GoalListQuery = {}) {
     queryFn: () => api('GET /goals', { query }),
   });
 }
+
+/**
+The goals list as already read, without reading it: undefined until something else has asked for it. For a gallery card, which must not ask the server.
+*/
+export function useReadGoalList(query: GoalListQuery = {}) {
+  return useQuery({
+    queryKey: goalKeys.list(query),
+    queryFn: () => api('GET /goals', { query }),
+    enabled: false,
+  });
+}

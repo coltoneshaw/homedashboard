@@ -53,25 +53,31 @@ const shapes: Partial<Record<TileSize, { goal: Goal; track: GoalTrack }>> & {
 };
 
 /**
+A listed goal's own card, with its owners' faces.
+*/
+function ListedGoalCard({ goal }: { goal: Goal }) {
+  const { people } = useFamily();
+  const track = trackOf(goal);
+  if (!track) return null;
+  return (
+    <GoalCard
+      goal={goal}
+      track={track}
+      owners={people.filter((person) => goal.ownerIds.includes(person.id))}
+      standing={track.standing}
+    >
+      <GoalDrawing goal={goal} track={track} isFilling />
+    </GoalCard>
+  );
+}
+
+/**
 The goal tile as the gallery shows it: the card's own goal, from the list the gallery read; for a card that names none, the tile at the size it is offered at, so a plan reads as a plan and a count as a count.
 */
 export function GoalPreview({ settings }: { settings: { seriesId: number } }) {
   const size = useFrame()?.placement.size ?? '1x1';
-  const { people } = useFamily();
   const listed = useListedGoal(settings.seriesId);
-  const listedTrack = listed && trackOf(listed);
-  if (listed && listedTrack) {
-    return (
-      <GoalCard
-        goal={listed}
-        track={listedTrack}
-        owners={people.filter((person) => listed.ownerIds.includes(person.id))}
-        standing={listedTrack.standing}
-      >
-        <GoalDrawing goal={listed} track={listedTrack} isFilling />
-      </GoalCard>
-    );
-  }
+  if (listed) return <ListedGoalCard goal={listed} />;
   const { goal, track } = shapes[size] ?? shapes['1x1'];
   return (
     <GoalCard goal={goal} track={track} owners={[]} standing={track.standing}>

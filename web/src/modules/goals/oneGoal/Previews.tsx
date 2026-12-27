@@ -96,17 +96,21 @@ export function HistoryPreview({ settings }: PreviewProperties) {
   return track ? <HistoryView goal={previewGoal} track={track} size={size} /> : null;
 }
 
+/**
+A listed goal's pace, as of the household's today.
+*/
+function ListedPace({ goal, size }: { goal: Goal; size: TileSize }) {
+  const { today } = useNow();
+  const shown = trackOf(goal);
+  return shown ? <PaceView goal={goal} track={shown} size={size} today={today} /> : null;
+}
+
 export function PacePreview({ settings }: PreviewProperties) {
   const size = useDrawnSize('1x1');
-  const shown = useShownGoal(settings);
-  const { today } = useNow();
-  return shown.track ? (
-    <PaceView
-      goal={shown.goal}
-      track={shown.track}
-      size={size}
-      today={shown.goal === previewGoal ? '2026-12-15' : today}
-    />
+  const listed = useListedGoal(settings.seriesId);
+  if (listed !== undefined) return <ListedPace goal={listed} size={size} />;
+  return track ? (
+    <PaceView goal={previewGoal} track={track} size={size} today="2026-12-15" />
   ) : null;
 }
 
@@ -126,35 +130,45 @@ export function StepsPreview({ settings }: PreviewProperties) {
   return <StepsView goal={previewGoal} size={size} today="2026-12-15" />;
 }
 
+/**
+A listed goal described, with its kind from the types and whose it is from the family.
+*/
+function ListedAbout({ goal, size }: { goal: Goal; size: TileSize }) {
+  const types = useGoalTypes();
+  const { people } = useFamily();
+  return (
+    <AboutView
+      goal={asDetail(goal)}
+      size={size}
+      type={types.data?.types.find((type) => type.key === goal.typeKey)}
+      whose={whoseWords(goal, people)}
+    />
+  );
+}
+
 export function AboutPreview({ settings }: PreviewProperties) {
   const size = useDrawnSize('1x1');
   const listed = useListedGoal(settings.seriesId);
-  const types = useGoalTypes();
-  const { people } = useFamily();
-  if (listed !== undefined) {
-    return (
-      <AboutView
-        goal={asDetail(listed)}
-        size={size}
-        type={types.data?.types.find((type) => type.key === listed.typeKey)}
-        whose={whoseWords(listed, people)}
-      />
-    );
-  }
+  if (listed !== undefined) return <ListedAbout goal={listed} size={size} />;
   return <AboutView goal={previewGoal} size={size} whose="For the whole family" />;
+}
+
+/**
+A listed goal's people, each beside their own track.
+*/
+function ListedPeople({ goal, size }: { goal: Goal; size: TileSize }) {
+  const { people } = useFamily();
+  const rows = goal.tracks.flatMap((each) => {
+    const person = people.find((one) => one.id === each.personId);
+    return person === undefined ? [] : { person, track: each };
+  });
+  return rows.length > 0 ? <PeopleView goal={goal} rows={rows} size={size} /> : null;
 }
 
 export function PeoplePreview({ settings }: PreviewProperties) {
   const size = useDrawnSize('1x1');
-  const { people } = useFamily();
   const listed = useListedGoal(settings.seriesId);
-  if (listed !== undefined) {
-    const rows = listed.tracks.flatMap((each) => {
-      const person = people.find((one) => one.id === each.personId);
-      return person === undefined ? [] : { person, track: each };
-    });
-    return rows.length > 0 ? <PeopleView goal={listed} rows={rows} size={size} /> : null;
-  }
+  if (listed !== undefined) return <ListedPeople goal={listed} size={size} />;
   return track ? (
     <PeopleView
       goal={previewGoal}
