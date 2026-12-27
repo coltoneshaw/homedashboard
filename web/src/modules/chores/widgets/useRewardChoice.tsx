@@ -10,7 +10,7 @@ import { starsWords } from './shop';
 /**
 What is being chosen: a reward to buy, or a spin of the wheel.
 */
-export type Choice =
+type Choice =
   | { kind: 'buy'; rewardId: number; title: string; cost: number }
   | { kind: 'spin'; cost: number };
 

@@ -3,7 +3,7 @@ import { useChange } from '@/lib/useChange';
 /**
 What a buy is given: the reward and, at the bare wall, who is buying.
 */
-export interface RewardBuy {
+interface RewardBuy {
   rewardId: number;
   personId?: number;
 }

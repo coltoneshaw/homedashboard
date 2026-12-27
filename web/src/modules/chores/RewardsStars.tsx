@@ -1,7 +1,7 @@
 import { Group, Stack } from '@mantine/core';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { PersonCell } from '@/shared/admin';
-import { useFamily, useSession } from '@/shared/board';
+import { useSession } from '@/shared/board';
 import {
   Badge,
   Button,
@@ -16,12 +16,14 @@ import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { countOf } from '@/lib/words';
 import { whenWords } from '@/lib/dates';
-import type { Redemption, StarEntry, StarRules } from '@/lib/wire';
+import type { Redemption, StarEntry } from '@/lib/wire';
 import { useRedemptions } from './api/useRedemptions';
 import { useAdjustStars, useRefundRedemption, useSetStarRules } from './api/useStarEdits';
 import { useStarBank } from './api/useStarBank';
 import { useStarLedger } from './api/useStarLedger';
 import { useStarRules } from './api/useStarRules';
+import { useFamilyRows } from './parts/useFamilyRows';
+import { useOnce } from './parts/useOnce';
 
 const kindWords: Record<StarEntry['kind'], string> = {
   earn: 'Earned',
@@ -32,36 +34,11 @@ const kindWords: Record<StarEntry['kind'], string> = {
   adjust: 'Adjusted',
 };
 
-function useAdminPeople() {
-  const family = useFamily();
-  return family.people.map((person) => ({
-    id: String(person.id),
-    name: person.name,
-    color: person.color,
-  }));
-}
-
 /**
 The sign the server's amount already carries, written for a ledger: "+3", "-20".
 */
 function signed(amount: number): string {
   return amount > 0 ? `+${String(amount)}` : String(amount);
-}
-
-/**
-One guard for a write: a second press before the first is answered sends nothing. The flag is set at once, because pending state reaches the screen a beat late.
-*/
-function useOnce() {
-  const sending = useRef(false);
-  return (send: (settled: { onSettled: () => void }) => void) => {
-    if (sending.current) return;
-    sending.current = true;
-    send({
-      onSettled: () => {
-        sending.current = false;
-      },
-    });
-  };
 }
 
 /**
@@ -91,7 +68,7 @@ export function SpinCost() {
     <Stack gap="xs">
       <Title order={3}>Spin</Title>
       <QueryState query={rules} errorTitle="Could not load the spin cost">
-        {(held: StarRules) => (
+        {(held) => (
           <Form
             fields={fields}
             value={draft ?? { spinCost: String(held.spinCost) }}
@@ -206,7 +183,7 @@ The ledger, newest first, every line as the server wrote it.
 */
 export function Ledger() {
   const ledger = useStarLedger(50);
-  const people = useAdminPeople();
+  const people = useFamilyRows();
   const timezone = useSession().data?.timezone ?? 'UTC';
   return (
     <Stack gap="xs">
@@ -253,7 +230,7 @@ What the family bought or spun for, each of which a parent can give back.
 export function Choices() {
   const redemptions = useRedemptions(50);
   const refund = useRefundRedemption();
-  const people = useAdminPeople();
+  const people = useFamilyRows();
   const timezone = useSession().data?.timezone ?? 'UTC';
   const once = useOnce();
   const [giving, setGiving] = useState<Redemption>();
@@ -332,7 +309,7 @@ export function Choices() {
         onClose={() => {
           setGiving(undefined);
         }}
-        title={`Give ${String(stars)} ${stars === 1 ? 'star' : 'stars'} back${who ? ` to ${who}` : ''} for ${giving?.title ?? ''}?`}
+        title={`Give ${countOf(stars, 'star')} back${who ? ` to ${who}` : ''} for ${giving?.title ?? ''}?`}
         confirmLabel="Give back"
         cancelLabel="Cancel"
         onConfirm={() => {

@@ -108,7 +108,7 @@ function Smallest({ person, color, taps }: ViewProperties) {
   const done = today.find((job) => job.isDone);
   const [next, after] = open;
   const entries: Entry[] = [
-    ...(next ? [{ ...jobEntry(next, { color, taps, withWhen: false, size: 'md' }) }] : []),
+    ...(next ? [jobEntry(next, { color, taps, withWhen: false, size: 'md' })] : []),
     ...(after ? [{ key: 'after', node: <Text size="sm">{`Then: ${after.title}`}</Text> }] : []),
     ...(done
       ? [{ key: 'done', node: <Text size="sm" tone="quiet">{`Done today: ${done.title}`}</Text> }]

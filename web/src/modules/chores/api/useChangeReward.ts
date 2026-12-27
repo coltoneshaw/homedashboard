@@ -4,7 +4,7 @@ import { useChange } from '@/lib/useChange';
 /**
 A reward and what it should now be.
 */
-export interface RewardChange {
+interface RewardChange {
   id: number;
   input: RewardInput;
 }

@@ -196,11 +196,7 @@ export function StarBankTile({ size }: WidgetProperties<Record<string, never>>) 
                       bank={stars}
                       shop={rewards}
                       board={chores}
-                      people={family.people.map((each) => ({
-                        id: each.id,
-                        name: each.name,
-                        color: each.color,
-                      }))}
+                      people={family.people}
                       timezone={timezone}
                       size={size}
                     />

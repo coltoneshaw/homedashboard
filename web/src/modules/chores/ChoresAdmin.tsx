@@ -1,8 +1,6 @@
 import { Stack } from '@mantine/core';
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
-import { useRef } from 'react';
 import { CrudAdmin, PersonCell } from '@/shared/admin';
-import { useFamily } from '@/shared/board';
 import { Button, FailCallout, DataTable, IconButton, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
@@ -17,6 +15,8 @@ import {
 import { useChoreJobs } from './api/useChoreJobs';
 import { useChoreTicks } from './api/useChoreTicks';
 import { useStarRules } from './api/useStarRules';
+import { useFamilyRows } from './parts/useFamilyRows';
+import { useOnce } from './parts/useOnce';
 import { blankJob, cadences, dayParts, inputOf, jobFields, labelOf, rowOf } from './parts/jobForm';
 
 /**
@@ -26,27 +26,13 @@ export function ChoresAdmin() {
   const jobs = useChoreJobs();
   const ticks = useChoreTicks();
   const rules = useStarRules();
-  const family = useFamily();
   const add = useAddChoreJob();
   const change = useChangeChoreJob();
   const remove = useRemoveChoreJob();
   const order = useOrderChoreJobs();
   const undo = useUndoChoreTick();
-  // A second tap before the first is answered is not sent: pending state reaches the screen a beat late.
-  const sending = useRef(false);
-  const once = (send: (done: () => void) => void) => {
-    if (sending.current) return;
-    sending.current = true;
-    send(() => {
-      sending.current = false;
-    });
-  };
-
-  const people = family.people.map((person) => ({
-    id: String(person.id),
-    name: person.name,
-    color: person.color,
-  }));
+  const once = useOnce();
+  const people = useFamilyRows();
   const refusal = order.error ?? undo.error;
   const isBusy = add.isPending || change.isPending || remove.isPending || order.isPending;
 
@@ -55,8 +41,8 @@ export function ChoresAdmin() {
     const [moved] = ids.splice(index, 1);
     if (moved === undefined) return;
     ids.splice(index + by, 0, moved);
-    once((done) => {
-      order.mutate(ids, { onSettled: done });
+    once((settled) => {
+      order.mutate(ids, settled);
     });
   };
 
@@ -121,8 +107,8 @@ export function ChoresAdmin() {
             people={people}
             isUndoing={undo.isPending}
             onUndo={(tick) => {
-              once((done) => {
-                undo.mutate(tick.id, { onSettled: done });
+              once((settled) => {
+                undo.mutate(tick.id, settled);
               });
             }}
           />

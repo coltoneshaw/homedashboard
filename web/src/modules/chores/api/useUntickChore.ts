@@ -1,6 +1,6 @@
-import { useRef } from 'react';
 import { useChange } from '@/lib/useChange';
 import { useAskWho } from '@/shared/board';
+import { useOnce } from '../parts/useOnce';
 import type { ChoreTap } from './useTickChore';
 
 /**
@@ -19,17 +19,12 @@ Unticks a job for whoever is here, asking "Who is it?" first when nobody is.
 export function useUntickChore() {
   const untick = useChoreUntick();
   const who = useAskWho('untick a job');
-  // A second tap before the first is answered is not sent: pending state reaches the screen a beat late.
-  const sending = useRef(false);
+  const once = useOnce();
   return {
     untick: (tap: ChoreTap) => {
       who.ask(() => {
-        if (sending.current) return;
-        sending.current = true;
-        untick.mutate(tap, {
-          onSettled: () => {
-            sending.current = false;
-          },
+        once((settled) => {
+          untick.mutate(tap, settled);
         });
       });
     },

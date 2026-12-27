@@ -1,4 +1,5 @@
 import { defineWidget, noSettings } from '@/shared/board';
+import { noChores } from './noChores';
 import { StarBankPreview, StarBankTile } from './StarBankTile';
 
 export const starBankWidget = defineWidget({
@@ -19,17 +20,6 @@ export const starBankWidget = defineWidget({
       lights: [],
     }),
     'GET /rewards': () => ({ balance: 0, spinCost: 20, starsToSpin: 20, rewards: [] }),
-    'GET /chores': () => ({
-      date: '2026-12-14',
-      weekStart: '2026-12-14',
-      weekEnd: '2026-12-20',
-      monthStart: '2026-12-01',
-      family: { doneSoFar: 0, dueSoFar: 0, starsThisWeek: 0, starsLastWeek: 0 },
-      people: [],
-      grabs: [],
-      days: [],
-      isMoreForParents: false,
-      defaultStars: 1,
-    }),
+    ...noChores,
   },
 });
