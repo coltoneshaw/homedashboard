@@ -131,6 +131,32 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     else expect(screen.queryByText(/more$/)).toBeNull();
   });
 
+  it.each([
+    { name: 'rows left out', room: twoRows, unlisted: 0, told: 2 },
+    { name: 'rows left out and more unlisted', room: twoRows, unlisted: 3, told: 5 },
+    { name: 'every row shown', room: 400, unlisted: 0, told: 0 },
+  ])('with $name onHidden is told $told and no line is drawn', ({ room, unlisted, told }) => {
+    layout(room);
+    const onHidden = vi.fn<(count: number) => void>();
+    renderUi(
+      <FitList
+        label="The list"
+        noun="rewards"
+        items={lists.rewards}
+        keyOf={(item) => item}
+        unlisted={unlisted}
+        onHidden={onHidden}
+      >
+        {(item) => <Text>{item}</Text>}
+      </FitList>,
+    );
+    expect(onHidden).toHaveBeenLastCalledWith(told);
+    expect(new Set(onHidden.mock.calls.map(([count]) => count)).size).toBe(
+      onHidden.mock.calls.length,
+    );
+    expect(screen.queryByText(/more$|rewards$/)).toBeNull();
+  });
+
   // What it lacks to show every row, measured with every row drawn and no
   // line, so a tile on a fitted board can take the rows that cover it.
   it.each([
