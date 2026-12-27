@@ -1,0 +1,236 @@
+package modules_test
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
+)
+
+// internalPath is where every package of this repository's server lives.
+const internalPath = "github.com/coltoneshaw/homedashboard/internal/"
+
+// moduleDirs maps each directory under internal/ that holds a module's
+// service to the module's id. Every package under such a directory is that
+// module's: internal/money/ynab is Money's.
+func moduleDirs(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, m := range modules.New(home.Deps{}).All() {
+		for _, svc := range m.Services {
+			typ := reflect.TypeOf(svc)
+			if typ.Kind() == reflect.Pointer {
+				typ = typ.Elem()
+			}
+			dir, ok := strings.CutPrefix(typ.PkgPath(), internalPath)
+			if !ok {
+				t.Fatalf("module %s: service %s is outside internal/", m.ID, typ)
+			}
+			dir, _, _ = strings.Cut(dir, "/")
+			if was, seen := out[dir]; seen && was != m.ID {
+				t.Fatalf("internal/%s holds services of %s and %s", dir, was, m.ID)
+			}
+			out[dir] = m.ID
+		}
+	}
+	if len(out) < 10 {
+		t.Fatalf("found %d module directories: the test is not seeing the list", len(out))
+	}
+	return out
+}
+
+// goFile is one parsed Go file of the repository, its path from internal/.
+type goFile struct {
+	path string
+	file *ast.File
+}
+
+// parseDir parses every Go file under internal/<dir>, tests included when
+// tests is set.
+func parseDir(t *testing.T, dir string, tests bool) []goFile {
+	t.Helper()
+	var out []goFile
+	fset := token.NewFileSet()
+	root := filepath.Join("..", dir)
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || (!tests && strings.HasSuffix(path, "_test.go")) {
+			return err
+		}
+		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel("..", path)
+		if err != nil {
+			return err
+		}
+		out = append(out, goFile{path: filepath.ToSlash(rel), file: f})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// importExceptions are the files that import another module's package, each
+// with why. A new one needs a reason as good.
+var importExceptions = map[string]string{
+	"push/send_test.go": "tests a phone's line with a real module's notice type, calendar.LeaveNotice",
+}
+
+// No module's package imports another module's (docs/building-a-module.md):
+// what one needs of another it asks through the interfaces in internal/home.
+// Tests are read too.
+func TestNoModuleImportsAnother(t *testing.T) {
+	t.Parallel()
+	dirs := moduleDirs(t)
+	used := map[string]bool{}
+	for dir, id := range dirs {
+		for _, f := range parseDir(t, dir, true) {
+			for _, imp := range f.file.Imports {
+				path, err := strconv.Unquote(imp.Path.Value)
+				if err != nil {
+					t.Fatal(err)
+				}
+				rest, ok := strings.CutPrefix(path, internalPath)
+				if !ok {
+					continue
+				}
+				top, _, _ := strings.Cut(rest, "/")
+				other, isModule := dirs[top]
+				if !isModule || other == id {
+					continue
+				}
+				if _, ok := importExceptions[f.path]; ok {
+					used[f.path] = true
+					continue
+				}
+				t.Errorf("%s: module %s imports %s, module %s's; ask through internal/home", f.path, id, path, other)
+			}
+		}
+	}
+	for path := range importExceptions {
+		if !used[path] {
+			t.Errorf("%s is listed as an exception but imports no other module: take it off the list", path)
+		}
+	}
+}
+
+// sqlTable is a table a statement names: after FROM, JOIN, INTO, UPDATE or
+// TABLE.
+var sqlTable = regexp.MustCompile(`(?i)\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+([a-z_][a-z0-9_]*)`)
+
+// createTable is a table a migration makes.
+var createTable = regexp.MustCompile(`(?i)CREATE TABLE (?:IF NOT EXISTS )?([a-z_][a-z0-9_]*)`)
+
+// schemaTables is every table a migration makes.
+func schemaTables(t *testing.T) map[string]bool {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join("..", "store", "migrations", "*.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]bool{}
+	for _, p := range paths {
+		src, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range createTable.FindAllStringSubmatch(string(src), -1) {
+			out[strings.ToLower(m[1])] = true
+		}
+	}
+	if len(out) < 30 {
+		t.Fatalf("found %d tables: the test is not reading the migrations", len(out))
+	}
+	return out
+}
+
+// tablesNamed is every schema table the string literals of the files name in
+// a statement, by table, with the files that name it.
+func tablesNamed(files []goFile, tables map[string]bool) map[string][]string {
+	out := map[string][]string{}
+	for _, f := range files {
+		ast.Inspect(f.file, func(n ast.Node) bool {
+			lit, ok := n.(*ast.BasicLit)
+			if !ok || lit.Kind != token.STRING {
+				return true
+			}
+			for _, m := range sqlTable.FindAllStringSubmatch(lit.Value, -1) {
+				name := strings.ToLower(m[1])
+				if tables[name] && !slices.Contains(out[name], f.path) {
+					out[name] = append(out[name], f.path)
+				}
+			}
+			return true
+		})
+	}
+	return out
+}
+
+// tableExceptions are the tables a module's code names that are not its
+// own, by module and table, each with why. A new one needs a reason as good.
+var tableExceptions = map[string]string{
+	"meals household_settings": "reads the household's zone inside a query, to bound a plan and a prep by the household's day",
+	"meals people":             "keeps a recipe's cook only while that person is active, inside the recipe query",
+	"movies people":            "joins who asked for a film on the active people, and its seed picks a person",
+	"me people":                "locks a person's row while a to-do is added, so none is added for someone being put away",
+}
+
+// A module's queries touch only its own tables (docs/sql.md section 1): no
+// table is named by two modules, nor by a module and the platform's store.
+// What it needs from the platform it asks the store for, and what it needs
+// from another module it asks that module for.
+func TestAModuleTouchesOnlyItsOwnTables(t *testing.T) {
+	t.Parallel()
+	tables := schemaTables(t)
+	platform := tablesNamed(parseDir(t, "store", false), tables)
+	owner := map[string]string{} // table to the first module seen naming it
+	dirs := moduleDirs(t)
+	ids := slices.Sorted(func(yield func(string) bool) {
+		for dir := range dirs {
+			if !yield(dir) {
+				return
+			}
+		}
+	})
+	used := map[string]bool{}
+	for _, dir := range ids {
+		id := dirs[dir]
+		for table, files := range tablesNamed(parseDir(t, dir, false), tables) {
+			key := id + " " + table
+			switch was, seen := owner[table]; {
+			case platform[table] != nil:
+			case seen && was != id:
+			default:
+				owner[table] = id
+				continue
+			}
+			if _, ok := tableExceptions[key]; ok {
+				used[key] = true
+				continue
+			}
+			whose := "the platform's store"
+			if platform[table] == nil {
+				whose = "module " + owner[table]
+			}
+			t.Errorf("%s: module %s names %s, which %s names too; ask its owner", strings.Join(files, ", "), id, table, whose)
+		}
+	}
+	for key := range tableExceptions {
+		if !used[key] {
+			t.Errorf("%q is listed as an exception but is not named: take it off the list", key)
+		}
+	}
+}
