@@ -114,6 +114,10 @@ interface GoalSheetBodyProperties {
   */
   onEnd?: { label: string; run: () => void; isBusy?: boolean };
   /**
+  Pauses the goal, or resumes it: its words ("Pause", "Resume"). Leave out to hide it.
+  */
+  onPause?: { label: string; run: () => void; isBusy?: boolean };
+  /**
   Ticks a step of a checklist. Leave out where this reader has no tick.
   */
   onTick?: (step: GoalStep) => void;
@@ -151,6 +155,7 @@ export function GoalSheetBody({
   log,
   onEdit,
   onEnd,
+  onPause,
   onTick,
   onUndo,
   isGateTickable = false,
@@ -295,11 +300,16 @@ export function GoalSheetBody({
               {sourceActions}
               {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
             </Stack>
-            {onEdit || onEnd ? (
+            {onEdit || onPause || onEnd ? (
               <Group mt="auto" gap="sm">
                 {onEdit ? (
                   <Button kind="quiet" onClick={onEdit}>
                     Edit this goal
+                  </Button>
+                ) : null}
+                {onPause ? (
+                  <Button kind="quiet" onClick={onPause.run} disabled={onPause.isBusy === true}>
+                    {onPause.label}
                   </Button>
                 ) : null}
                 {onEnd ? (
