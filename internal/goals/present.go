@@ -1018,6 +1018,9 @@ func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
 	if g.paused {
 		out.State = sourcePaused
 	}
+	if g.unread {
+		out.State = sourceUnread
+	}
 	if !v.who.Parent() {
 		return out
 	}

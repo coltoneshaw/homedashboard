@@ -10,6 +10,7 @@ const sourceWords: Record<NonNullable<GoalDetail['source']>['state'], string | u
   partial: 'Some of what it counts is gone',
   missing: 'No longer there',
   paused: 'Paused while its screen is off',
+  unread: undefined,
 };
 
 /**
