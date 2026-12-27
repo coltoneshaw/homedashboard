@@ -9,15 +9,6 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 )
 
-// The windows a total can be added up over, in the household's time.
-const (
-	WindowToday = "today"
-	// WindowWeek starts on Monday.
-	WindowWeek  = "week"
-	WindowMonth = "month"
-	WindowYear  = "year"
-)
-
 // WindowDays is the first and last day of a window that holds today. A week
 // runs Monday to Sunday and may cross a month; a window is never longer than
 // a year, inside GoalAskMaxDays.
