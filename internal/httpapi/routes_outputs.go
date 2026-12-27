@@ -697,7 +697,8 @@ func (s *Server) outputReadersOf(ctx context.Context, ask *wire.OutputAsk) (wire
 	}
 	picked := home.GoalPicked(ask.Picked)
 	out := wire.OutputReaders{PersonIDs: []int64{}}
-	for _, p := range people {
+	for i := range people {
+		p := &people[i]
 		sight, err := kit.SeesAs(ctx, s.db, kit.ReaderOf(p.ID, p.Role))
 		if err != nil {
 			return wire.OutputReaders{}, err
