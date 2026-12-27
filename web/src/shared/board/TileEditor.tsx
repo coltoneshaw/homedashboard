@@ -7,7 +7,7 @@ import { FrameContext } from './frame';
 import type { Frame, TileBox } from './frame';
 import classes from './TileEditor.module.css';
 import { TilePreview } from './TilePreview';
-import type { Placement, Widget } from './widget';
+import type { Placement, TileWhen, Widget } from './widget';
 
 interface TileEditorProperties {
   widget: Widget;
@@ -28,9 +28,10 @@ interface TileEditorProperties {
   */
   tiles: readonly { id: string; name: string; schedule?: Schedule }[];
   /**
-  Keeps when the tile shows, or with nothing given makes it always shown.
+  Keeps when the tile shows and the number it shows only when, or with
+  neither given makes it always shown.
   */
-  onSchedule: (schedule?: Schedule) => void;
+  onSchedule: (when: TileWhen) => void;
   onClose: () => void;
 }
 
@@ -51,7 +52,7 @@ export function TileEditor({
 }: TileEditorProperties) {
   const [draft, setDraft] = useState<{ settings: unknown }>();
   const [isTiming, setIsTiming] = useState(false);
-  const { schedule } = frame.placement;
+  const { schedule, showWhen } = frame.placement;
   const drawn: Placement =
     draft === undefined ? frame.placement : { ...frame.placement, settings: draft.settings };
   return (
@@ -95,10 +96,11 @@ export function TileEditor({
           subject={tiles.find((tile) => tile.id === frame.placement.id)?.name ?? widget.name}
           kind="tile"
           {...(schedule && { schedule })}
+          {...(showWhen && { showWhen })}
           selfId={frame.placement.id}
           tiles={tiles}
-          onSave={(next) => {
-            onSchedule(next);
+          onSave={(when) => {
+            onSchedule(when);
             setIsTiming(false);
           }}
           onClose={() => {

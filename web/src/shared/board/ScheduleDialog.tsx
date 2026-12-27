@@ -1,11 +1,14 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Schedule } from '@/lib/wire';
+import type { Schedule, ShowWhen } from '@/lib/wire';
 import { Badge, Button, Dialog, Panel, pick, Text } from '@/shared/ds';
 import classes from './ScheduleDialog.module.css';
+import type { TileWhen } from './widget';
 import { scheduleWords, standIns } from './schedule';
 import type { BoardTile } from './schedule';
+import { ShowWhenPanel } from './ShowWhenPanel';
+import { draftOf, isAmountTest, showWhenOf } from './showWhenDraft';
 import { WeekGridPainter } from './WeekGridPainter';
 
 interface ScheduleDialogProperties {
@@ -23,6 +26,10 @@ interface ScheduleDialogProperties {
   */
   schedule?: Schedule;
   /**
+  The number a tile shows only when, if it has one. Only a tile has one.
+  */
+  showWhen?: ShowWhen;
+  /**
   The id of the tile being set, so it can never be picked to stand in for itself.
   */
   selfId?: string;
@@ -35,9 +42,10 @@ interface ScheduleDialogProperties {
   */
   children?: ReactNode;
   /**
-  Keeps the times, or with nothing given makes it always shown.
+  Keeps the times and the number it shows only when; with neither given it
+  is always shown.
   */
-  onSave: (schedule?: Schedule) => void;
+  onSave: (when: TileWhen) => void;
   onClose: () => void;
 }
 
@@ -52,6 +60,7 @@ export function ScheduleDialog({
   subject,
   kind,
   schedule,
+  showWhen,
   selfId,
   tiles = [],
   children,
@@ -61,27 +70,26 @@ export function ScheduleDialog({
   const [isTimed, setIsTimed] = useState(schedule !== undefined);
   const [hours, setHours] = useState<number[]>(schedule ? [...schedule.hours] : WEEK());
   const [whileOff, setWhileOff] = useState<'closeUp' | 'replace'>(
-    schedule?.whileOff === 'replace' ? 'replace' : 'closeUp',
+    (schedule?.whileOff ?? showWhen?.whileOff) === 'replace' ? 'replace' : 'closeUp',
   );
-  const [replaceWith, setReplaceWith] = useState(schedule?.replaceWith);
+  const [replaceWith, setReplaceWith] = useState(schedule?.replaceWith ?? showWhen?.replaceWith);
+  const [when, setWhen] = useState(() => draftOf(showWhen));
+  const isWhen = kind === 'tile' && when.key !== '';
   const choices = standIns(selfId, tiles);
   const others = tiles.filter((tile) => tile.schedule && tile.id !== selfId);
   const isPainted = hours.some((mask) => mask !== 0);
   const hasStandIn = replaceWith !== undefined && choices.some((tile) => tile.id === replaceWith);
-  const isReady =
-    !isTimed || (isPainted && (kind === 'view' || whileOff === 'closeUp' || hasStandIn));
+  const isOffSet = kind === 'view' || whileOff === 'closeUp' || hasStandIn;
+  const isWhenSet = !isWhen || !isAmountTest(when.test) || when.value !== undefined;
+  const isReady = (!isTimed || isPainted) && ((!isTimed && !isWhen) || isOffSet) && isWhenSet;
   const save = () => {
-    if (!isTimed) {
-      onSave();
-      return;
-    }
-    if (kind === 'view') {
-      onSave({ hours });
-    } else if (whileOff === 'replace' && replaceWith !== undefined) {
-      onSave({ hours, whileOff, replaceWith });
-    } else {
-      onSave({ hours, whileOff: 'closeUp' });
-    }
+    const off =
+      whileOff === 'replace' && replaceWith !== undefined
+        ? { whileOff, replaceWith }
+        : { whileOff: 'closeUp' as const };
+    const times = isTimed ? (kind === 'view' ? { hours } : { hours, ...off }) : undefined;
+    const showWhen = isWhen ? showWhenOf(when, off) : undefined;
+    onSave({ ...(times && { schedule: times }), ...(showWhen && { showWhen }) });
   };
   return (
     <Dialog opened onClose={onClose} title="When should this show?" size="auto" centered>
@@ -132,58 +140,59 @@ export function ScheduleDialog({
                   Clear
                 </Button>
               </Group>
-              {kind === 'view' ? null : (
-                <Panel kind="fill" p="md">
-                  <Text kind="label" size="sm">
-                    When it is off
-                  </Text>
-                  <Group gap="sm" mt="xs">
-                    <Button
-                      kind={whileOff === 'closeUp' ? 'primary' : 'quiet'}
-                      aria-pressed={whileOff === 'closeUp'}
-                      onClick={() => {
-                        setWhileOff('closeUp');
-                      }}
-                    >
-                      Others close up
-                    </Button>
-                    <Button
-                      kind={whileOff === 'replace' ? 'primary' : 'quiet'}
-                      aria-pressed={whileOff === 'replace'}
-                      onClick={() => {
-                        setWhileOff('replace');
-                      }}
-                    >
-                      Another tile shows
-                    </Button>
-                  </Group>
-                  {whileOff === 'replace' ? (
-                    <Box mt="sm" role="group" aria-label="Which tile shows in its place">
-                      {choices.length === 0 ? (
-                        <Text tone="quiet">There is no other tile on this board.</Text>
-                      ) : (
-                        <Group gap="xs">
-                          {choices.map((tile) => (
-                            <Button
-                              key={tile.id}
-                              kind={replaceWith === tile.id ? 'primary' : 'quiet'}
-                              aria-pressed={replaceWith === tile.id}
-                              onClick={() => {
-                                setReplaceWith(tile.id);
-                              }}
-                            >
-                              {tile.name}
-                            </Button>
-                          ))}
-                        </Group>
-                      )}
-                    </Box>
-                  ) : null}
-                </Panel>
-              )}
             </>
           ) : (
-            <Text tone="quiet">It shows all day, every day.</Text>
+            isWhen || <Text tone="quiet">It shows all day, every day.</Text>
+          )}
+          {kind === 'tile' ? <ShowWhenPanel draft={when} onChange={setWhen} /> : null}
+          {kind === 'view' || (!isTimed && !isWhen) ? null : (
+            <Panel kind="fill" p="md">
+              <Text kind="label" size="sm">
+                When it is off
+              </Text>
+              <Group gap="sm" mt="xs">
+                <Button
+                  kind={whileOff === 'closeUp' ? 'primary' : 'quiet'}
+                  aria-pressed={whileOff === 'closeUp'}
+                  onClick={() => {
+                    setWhileOff('closeUp');
+                  }}
+                >
+                  Others close up
+                </Button>
+                <Button
+                  kind={whileOff === 'replace' ? 'primary' : 'quiet'}
+                  aria-pressed={whileOff === 'replace'}
+                  onClick={() => {
+                    setWhileOff('replace');
+                  }}
+                >
+                  Another tile shows
+                </Button>
+              </Group>
+              {whileOff === 'replace' ? (
+                <Box mt="sm" role="group" aria-label="Which tile shows in its place">
+                  {choices.length === 0 ? (
+                    <Text tone="quiet">There is no other tile on this board.</Text>
+                  ) : (
+                    <Group gap="xs">
+                      {choices.map((tile) => (
+                        <Button
+                          key={tile.id}
+                          kind={replaceWith === tile.id ? 'primary' : 'quiet'}
+                          aria-pressed={replaceWith === tile.id}
+                          onClick={() => {
+                            setReplaceWith(tile.id);
+                          }}
+                        >
+                          {tile.name}
+                        </Button>
+                      ))}
+                    </Group>
+                  )}
+                </Box>
+              ) : null}
+            </Panel>
           )}
         </Stack>
         <Stack gap="xs" className={pick(classes, 'others')}>

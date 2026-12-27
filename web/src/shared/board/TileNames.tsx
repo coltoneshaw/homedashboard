@@ -41,6 +41,7 @@ function Level({ items, widgets, rest, labels, children }: LevelProperties) {
         widgets(placement.widget)?.name ??
         placement.id,
       ...(placement.schedule && { schedule: placement.schedule }),
+      ...(placement.showWhen && { showWhen: placement.showWhen }),
     })),
   );
 }

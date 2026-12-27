@@ -332,7 +332,7 @@ export function ArrangePill({
               kind="view"
               {...(layout.schedule && { schedule: layout.schedule })}
               tiles={tiles}
-              onSave={(next) => {
+              onSave={({ schedule: next }) => {
                 layout.setSchedule(next);
                 setIsTiming(false);
               }}

@@ -604,10 +604,11 @@ export function Board({
                 subject={tiles.find((tile) => tile.id === edited.id)?.name ?? editedWidget.name}
                 kind="tile"
                 {...(edited.schedule && { schedule: edited.schedule })}
+                {...(edited.showWhen && { showWhen: edited.showWhen })}
                 selfId={edited.id}
                 tiles={tiles}
-                onSave={(next) => {
-                  layout.setTileSchedule(edited.id, next);
+                onSave={(when) => {
+                  layout.setTileSchedule(edited.id, when);
                   setEditing(undefined);
                 }}
                 onClose={() => {
@@ -630,8 +631,8 @@ export function Board({
                 onSave={(settings) => {
                   layout.configure(edited.id, settings);
                 }}
-                onSchedule={(next) => {
-                  layout.setTileSchedule(edited.id, next);
+                onSchedule={(when) => {
+                  layout.setTileSchedule(edited.id, when);
                 }}
                 onClose={() => {
                   setEditing(undefined);

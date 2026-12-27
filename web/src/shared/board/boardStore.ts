@@ -7,7 +7,7 @@ import { useResetBoard, useSaveBoard, useSaveBoardAs, useSavedBoard } from './us
 import { offeredSizes } from './nearestSize';
 import { useRegistry } from './registry';
 import { useAskAgain } from './useAskAgain';
-import type { Placement } from './widget';
+import type { Placement, TileWhen } from './widget';
 
 /**
 A board's grid of squares: how many cells go across the screen and how many down.
@@ -64,7 +64,7 @@ A saved board as placements. A tile whose shape this build does not know is left
 */
 export function placementsOf(items: readonly BoardItem[]): readonly Placement[] {
   const placements: Placement[] = [];
-  for (const { id, widget, size, settings, schedule } of items) {
+  for (const { id, widget, size, settings, schedule, showWhen } of items) {
     if (isShape(size))
       placements.push({
         id,
@@ -72,6 +72,7 @@ export function placementsOf(items: readonly BoardItem[]): readonly Placement[] 
         size,
         ...(settings !== undefined && { settings }),
         ...(schedule && { schedule }),
+        ...(showWhen && { showWhen }),
       });
   }
   return placements;
@@ -233,7 +234,7 @@ export interface BoardLayout {
   /**
   Sets when a tile shows, or with nothing given makes it always shown.
   */
-  setTileSchedule: (id: string, schedule?: Schedule) => void;
+  setTileSchedule: (id: string, when: TileWhen) => void;
   /**
   Sets when the whole board shows, or with nothing given makes it always shown.
   */
@@ -398,12 +399,12 @@ export function useBoardLayout(
     resize: (id, size) => {
       write(items.map((placement) => (placement.id === id ? { ...placement, size } : placement)));
     },
-    setTileSchedule: (id, next) => {
+    setTileSchedule: (id, { schedule: next, showWhen }) => {
       write(
         items.map((placement) => {
           if (placement.id !== id) return placement;
-          const { schedule: _gone, ...rest } = placement;
-          return next ? { ...rest, schedule: next } : rest;
+          const { schedule: _gone, showWhen: _off, ...rest } = placement;
+          return { ...rest, ...(next && { schedule: next }), ...(showWhen && { showWhen }) };
         }),
       );
     },

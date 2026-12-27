@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import type { Route } from '@/lib/api';
 import type { Routes } from '@/lib/routes';
-import type { Schedule } from '@/lib/wire';
+import type { Schedule, ShowWhen } from '@/lib/wire';
 import type { DayStripTone, TileSize } from '@/shared/ds';
 import type { Now } from './useNow';
 
@@ -55,7 +55,17 @@ export interface Placement {
   When the tile shows. Left out, always.
   */
   schedule?: Schedule;
+  /**
+  The number the tile shows only when. The server works out whether it is on.
+  */
+  showWhen?: ShowWhen;
 }
+
+/**
+When a tile shows: its times, the number it shows only when, both or
+neither.
+*/
+export type TileWhen = Pick<Placement, 'schedule' | 'showWhen'>;
 
 /**
 One thing a parent can put on a board from a widget: a goal, a room, a person.

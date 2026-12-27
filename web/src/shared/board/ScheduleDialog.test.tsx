@@ -1,8 +1,9 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { Schedule } from '@/lib/wire';
-import { renderUi } from '@/test/renderUi';
+import type { Output, Schedule, ShowWhen } from '@/lib/wire';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { personList } from '@/test/wireFixtures';
 import { paintHour, standIns } from './schedule';
 import type { BoardTile } from './schedule';
 import { ScheduleDialog } from './ScheduleDialog';
@@ -16,11 +17,17 @@ const tiles: BoardTile[] = [
 function open(
   properties: {
     schedule?: Schedule;
+    showWhen?: ShowWhen;
     kind?: 'tile' | 'view';
     tiles?: BoardTile[];
+    outputs?: Output[];
   } = {},
 ) {
   const onSave = vi.fn();
+  stubApi({
+    'GET /people': () => personList(),
+    'GET /outputs': () => ({ outputs: properties.outputs ?? [] }),
+  });
   renderUi(
     <ScheduleDialog
       subject="Leave times"
@@ -28,11 +35,46 @@ function open(
       selfId="leave"
       tiles={properties.tiles ?? tiles}
       {...(properties.schedule && { schedule: properties.schedule })}
+      {...(properties.showWhen && { showWhen: properties.showWhen })}
       onSave={onSave}
       onClose={() => undefined}
     />,
   );
   return onSave;
+}
+
+const output = (overrides: Partial<Output>): Output => ({
+  key: 'fitness.miles',
+  module: 'fitness',
+  label: 'Miles run',
+  blurb: '',
+  kind: 'number',
+  for: ['people'],
+  personIds: [1, 2],
+  isParentsOnly: false,
+  fields: [],
+  unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
+  shape: 'total',
+  windows: ['today', 'week', 'month', 'year'],
+  isByDay: true,
+  ...overrides,
+});
+
+const stars = output({
+  key: 'chores.bank',
+  module: 'chores',
+  label: 'Stars in the bank',
+  for: ['household'],
+  unit: { kind: 'count', label: 'stars', decimals: 0, stepMilli: 1000 },
+  windows: [],
+});
+
+/**
+Picks a number under Only when once GET /outputs has offered it.
+*/
+async function pickNumber(label: string) {
+  const option = await screen.findByRole('option', { name: new RegExp(`: ${label}$`, 'u') });
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Only when' }), option);
 }
 
 const cell = (name: string) => screen.getByRole('button', { name });
@@ -60,6 +102,16 @@ describe('standIns', () => {
           replaceWith: 'leave',
         },
       },
+      {
+        id: 'miles',
+        name: 'Miles',
+        showWhen: {
+          ask: { key: 'fitness.miles' },
+          test: 'any',
+          whileOff: 'replace',
+          replaceWith: 'leave',
+        },
+      },
     ];
     expect(standIns('leave', list).map((tile) => tile.id)).toEqual(['plan', 'jobs']);
   });
@@ -72,7 +124,7 @@ describe('ScheduleDialog', () => {
     });
     await userEvent.click(screen.getByRole('button', { name: 'Always' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenCalledWith();
+    expect(onSave).toHaveBeenCalledWith({});
   });
 
   it('paints hours by dragging over squares and saves them', async () => {
@@ -84,8 +136,10 @@ describe('ScheduleDialog', () => {
     expect(cell('Mon 6:00')).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({
-      hours: [64, 0, 0, 0, 0, 0, 0],
-      whileOff: 'closeUp',
+      schedule: {
+        hours: [64, 0, 0, 0, 0, 0, 0],
+        whileOff: 'closeUp',
+      },
     });
   });
 
@@ -114,8 +168,10 @@ describe('ScheduleDialog', () => {
     expect(cell('Sun 23:00')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({
-      hours: [64, 0, 0, 0, 0, 0, 1 << 23],
-      whileOff: 'closeUp',
+      schedule: {
+        hours: [64, 0, 0, 0, 0, 0, 1 << 23],
+        whileOff: 'closeUp',
+      },
     });
   });
 
@@ -157,9 +213,11 @@ describe('ScheduleDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: "Tomorrow's plan" }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({
-      hours: [64, 0, 0, 0, 0, 0, 0],
-      whileOff: 'replace',
-      replaceWith: 'plan',
+      schedule: {
+        hours: [64, 0, 0, 0, 0, 0, 0],
+        whileOff: 'replace',
+        replaceWith: 'plan',
+      },
     });
   });
 
@@ -170,6 +228,84 @@ describe('ScheduleDialog', () => {
     });
     expect(screen.queryByText('When it is off')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenCalledWith({ hours: [64, 0, 0, 0, 0, 0, 0] });
+    expect(onSave).toHaveBeenCalledWith({ schedule: { hours: [64, 0, 0, 0, 0, 0, 0] } });
+  });
+  it('shows only while a number is over an amount', async () => {
+    const onSave = open({ outputs: [output({}), stars] });
+    expect(screen.getByText('It shows all day, every day.')).toBeInTheDocument();
+    await pickNumber('Miles run');
+    expect(screen.queryByText('It shows all day, every day.')).toBeNull();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Whose' }), 'Jo');
+    await userEvent.click(screen.getByRole('button', { name: 'Is over' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Amount in miles' }), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith({
+      showWhen: {
+        ask: { key: 'fitness.miles', personId: 2, window: 'week' },
+        test: 'over',
+        valueMilli: 5000,
+        whileOff: 'closeUp',
+      },
+    });
+  });
+
+  it.each<{ name: string; of: Output; whose: string[] | null }>([
+    { name: 'a number of the household', of: stars, whose: null },
+    {
+      name: 'a number of the household or one of the family',
+      of: output({ for: ['household', 'people'], personIds: [2] }),
+      whose: ['Everyone', 'Jo'],
+    },
+    { name: 'a number of the family', of: output({}), whose: ['Alex', 'Jo'] },
+  ])('asks whose only for the people $name may be read for', async ({ of, whose }) => {
+    open({ outputs: [of] });
+    await pickNumber(of.label);
+    const picker = screen.queryByRole('combobox', { name: 'Whose' });
+    expect(
+      picker &&
+        within(picker)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+    ).toEqual(whose);
+  });
+
+  it('keeps one answer for when it is off, for its times and its number', async () => {
+    const showWhen: ShowWhen = {
+      ask: { key: 'chores.bank' },
+      test: 'attention',
+      whileOff: 'replace',
+      replaceWith: 'plan',
+    };
+    const onSave = open({
+      outputs: [stars],
+      schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'replace', replaceWith: 'plan' },
+      showWhen,
+    });
+    expect(await screen.findByRole('combobox', { name: 'Only when' })).toHaveValue('chores.bank');
+    expect(screen.getAllByText('When it is off')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith({
+      schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'replace', replaceWith: 'plan' },
+      showWhen,
+    });
+  });
+
+  it('keeps a number that is no longer offered until it is changed', async () => {
+    const onSave = open({
+      showWhen: { ask: { key: 'gone.away' }, test: 'any', whileOff: 'closeUp' },
+    });
+    expect(await screen.findByText('This number is no longer offered.')).toBeInTheDocument();
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Only when' }),
+      'Any number',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith({});
+  });
+
+  it('a whole view is never shown only when', () => {
+    open({ kind: 'view', outputs: [stars] });
+    expect(screen.queryByRole('combobox', { name: 'Only when' })).toBeNull();
   });
 });
