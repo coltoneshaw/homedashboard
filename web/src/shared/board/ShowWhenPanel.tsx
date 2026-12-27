@@ -1,10 +1,11 @@
 import { Group, NativeSelect, Stack } from '@mantine/core';
-import type { Output, OutputAsk, OutputReaders, ShowWhen } from '@/lib/wire';
+import type { Output, OutputReaders, ShowWhen } from '@/lib/wire';
 import { Button, NumberField, Panel, Text } from '@/shared/ds';
 import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
 import { useOutputReaders, useOutputsSaid } from './useOutputs';
-import { type ShowWhenDraft, isAmountTest } from './showWhenDraft';
+import { type ShowWhenDraft, askOf, isAmountTest } from './showWhenDraft';
+import { SPAN_LABELS } from './spanLabels';
 
 const TESTS: readonly { test: ShowWhen['test']; label: string }[] = [
   { test: 'over', label: 'Is over' },
@@ -12,13 +13,6 @@ const TESTS: readonly { test: ShowWhen['test']; label: string }[] = [
   { test: 'attention', label: 'Needs attention' },
   { test: 'any', label: 'Has anything' },
 ];
-
-const SPANS: Readonly<Record<NonNullable<OutputAsk['window']>, string>> = {
-  today: 'Today',
-  week: 'This week',
-  month: 'This month',
-  year: 'This year',
-};
 
 /**
 The people an output may be read for, as the server names them, and nobody
@@ -98,11 +92,7 @@ export function ShowWhenPanel({ draft, onChange }: ShowWhenPanelProperties) {
   // A saved number not in the list is kept; it is gone only once the server has answered without it.
   const isMissing = draft.key !== '' && !output;
   const isGone = isMissing && said !== undefined;
-  const ask: OutputAsk | undefined = output && {
-    key: output.key,
-    ...(draft.personId !== undefined && { personId: draft.personId }),
-    ...(draft.window !== undefined && { window: draft.window }),
-  };
+  const ask = output && askOf(draft);
   const hidden = notShownTo(useOutputReaders(ask), people);
   return (
     <Panel kind="fill" p="md">
@@ -151,7 +141,10 @@ export function ShowWhenPanel({ draft, onChange }: ShowWhenPanelProperties) {
                     const window = output.windows.find((each) => each === value);
                     if (window) onChange({ ...draft, window });
                   }}
-                  data={output.windows.map((window) => ({ value: window, label: SPANS[window] }))}
+                  data={output.windows.map((window) => ({
+                    value: window,
+                    label: SPAN_LABELS[window],
+                  }))}
                 />
               ) : null}
             </Group>

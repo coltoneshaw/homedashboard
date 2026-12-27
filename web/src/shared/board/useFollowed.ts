@@ -3,7 +3,7 @@ import type { Metric } from './metric';
 import { useOutput } from './useOutputs';
 
 /**
-Where a followed number stands, for a tile to draw: the six standings of a
+Where a followed number stands, for a tile to draw: the five standings of a
 linked tile, and `unlinked` for one that follows nothing (show what was typed
 in). `ready` is a number to draw, fine, old (`metric.standing` says since
 when) or with part of it gone; `empty` is one with nothing read yet;

@@ -38,6 +38,17 @@ export function isAmountTest(test: ShowWhen['test']): boolean {
 }
 
 /**
+The ask a draft reads: its number, whose and over what span.
+*/
+export function askOf(draft: ShowWhenDraft): OutputAsk {
+  return {
+    key: draft.key,
+    ...(draft.personId !== undefined && { personId: draft.personId }),
+    ...(draft.window !== undefined && { window: draft.window }),
+  };
+}
+
+/**
 The show-when a draft saves, with what the board does while it is off, or
 nothing when no number is picked or an amount is missing.
 */
@@ -47,13 +58,8 @@ export function showWhenOf(
 ): ShowWhen | undefined {
   if (draft.key === '') return undefined;
   if (isAmountTest(draft.test) && draft.value === undefined) return undefined;
-  const ask: OutputAsk = {
-    key: draft.key,
-    ...(draft.personId !== undefined && { personId: draft.personId }),
-    ...(draft.window !== undefined && { window: draft.window }),
-  };
   return {
-    ask,
+    ask: askOf(draft),
     test: draft.test,
     ...(isAmountTest(draft.test) &&
       draft.value !== undefined && { valueMilli: Math.round(draft.value * 1000) }),

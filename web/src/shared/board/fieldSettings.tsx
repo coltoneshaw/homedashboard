@@ -4,6 +4,7 @@ import { Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import type { GoalUnit, Output, OutputAsk, OutputField } from '@/lib/wire';
 import { parseAsk } from './followAsk';
+import { SPAN_LABELS } from './spanLabels';
 import { useFamily } from './useFamily';
 import { useOutputList } from './useOutputs';
 import { useRegistry } from './registry';
@@ -128,6 +129,13 @@ function kept<Settings>(field: SettingField<Settings>, value: unknown) {
 }
 
 /**
+What an object keeps under a key it may not name.
+*/
+function storedAt(kept: object, key: string): unknown {
+  return new Map<string, unknown>(Object.entries(kept)).get(key);
+}
+
+/**
 A follow field is drawn as a select of what there is to link to and, for an
 output, two more asks under its own key: whose (`~whose`) and over what span
 (`~over`). The form holds them in the draft beside the settings, and the
@@ -144,13 +152,6 @@ function draftField<Settings>(field: FormField<Words>): FormField<Settings> {
 }
 
 const OUTPUT = 'output:';
-
-const SPANS: Record<NonNullable<OutputAsk['window']>, string> = {
-  today: 'Today',
-  week: 'This week',
-  month: 'This month',
-  year: 'This year',
-};
 
 /**
 The one thing a tile picks in an output to follow it, when it asks one: a
@@ -258,7 +259,7 @@ function toDraft<Settings extends object>(
 ): Settings {
   let draft = settings;
   for (const { key } of followFields(fields)) {
-    const ask = parseAsk(new Map<string, unknown>(Object.entries(settings)).get(key));
+    const ask = parseAsk(storedAt(settings, key));
     draft = {
       ...draft,
       ...(ask && { [key]: optionOfAsk(ask) }),
@@ -357,7 +358,7 @@ function useFormFields<Settings extends object>(
       // With nothing on this board to link to, the question is not asked.
       if (options.length === 0) continue;
       const picked = (draft: object) => {
-        const option = readOption(new Map<string, unknown>(Object.entries(draft)).get(field.key));
+        const option = readOption(storedAt(draft, field.key));
         return linkable.find((each) => each.key === option?.key);
       };
       asked.push(
@@ -395,7 +396,7 @@ function useFormFields<Settings extends object>(
             const output = picked(draft);
             return (output ? windowsOf(output, isByDay) : []).map((window) => ({
               value: window,
-              label: SPANS[window],
+              label: SPAN_LABELS[window],
             }));
           },
         }),

@@ -7,4 +7,4 @@ ready tile's made-up numbers in its output's own unit, so its card is drawn
 exactly as the linked tile draws a real answer. Left out, a linked tile reads
 its number.
 */
-export const SampleMetric = createContext<OutputAnswer | undefined>(undefined);
+export const SampleAnswer = createContext<OutputAnswer | undefined>(undefined);
