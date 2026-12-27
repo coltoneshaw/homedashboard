@@ -38,6 +38,7 @@ import { TileEditor } from './TileEditor';
 import { TilePicker } from './TilePicker';
 import { TilePreview } from './TilePreview';
 import { useSession } from './useSession';
+import { useHeldWhileTouched } from './useHeld';
 import { useNow } from './useNow';
 import { useTileDrag } from './useTileDrag';
 import type { Placement, Widget } from './widget';
@@ -293,7 +294,10 @@ export function Board({
   });
   const now = useNow();
   // What is on right now. Arranging keeps every tile, so an off one cannot get lost.
-  const shown = shownAt(items, now.today, now.minutes, isArranging);
+  // While someone touches the screen the board stays at the moment they started,
+  // so a tile coming or going never moves another under a finger.
+  const at = useHeldWhileTouched(now, `${now.today} ${now.minutes}`);
+  const shown = shownAt(items, at.today, at.minutes, isArranging);
   const [editing, setEditing] = useState<{
     id: string;
     box?: TileBox;
