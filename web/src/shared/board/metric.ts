@@ -58,11 +58,6 @@ export interface Metric {
   Where it lives, as a parent reads it: "Money".
   */
   group: string;
-  /**
-  The publishing module's own word for what sort of number it is: 'pot',
-  'limit'. A `follow` field may offer only some kinds.
-  */
-  kind: string;
   reading: MetricReading;
   /**
   How the number stands, when it is not simply fine: nothing read yet
@@ -78,15 +73,3 @@ export interface Metric {
 A number that was sent but is not simply fine.
 */
 export type MetricStanding = { is: 'empty' } | { is: 'stale'; asOf: number } | { is: 'partial' };
-
-/**
-Where a module's numbers come from: its server, asked as whoever is at the
-screen. The server leaves out what that reader may not see
-(`docs/visibility.md`), so every number that arrives can be offered and
-shown, on any board. The key starts with the module's id, so a change the
-module tells of reads them again.
-*/
-export interface MetricSource {
-  queryKey: readonly unknown[];
-  read: () => Promise<readonly Metric[]>;
-}

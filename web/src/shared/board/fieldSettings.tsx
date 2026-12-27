@@ -2,11 +2,9 @@ import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
-import type { Output, OutputAsk } from '@/lib/wire';
+import type { GoalUnit, Output, OutputAsk, OutputField } from '@/lib/wire';
 import { parseAsk } from './followAsk';
-import type { Metric } from './metric';
 import { useFamily } from './useFamily';
-import { useFollowable } from './useFollowed';
 import { useOutputList } from './useOutputs';
 import { useRegistry } from './registry';
 import type { SettingsProperties } from './widget';
@@ -32,18 +30,16 @@ interface FollowField<Settings> {
   label: string;
   description?: string;
   /**
-  Offer only numbers of these kinds, in the publishing module's words
-  ('limit'). Left out, every number there is.
+  Offer only numbers in these units ('percent'). Left out, every unit.
   */
-  kinds?: readonly Metric['kind'][];
+  units?: readonly GoalUnit['kind'][];
   /**
-  Offer the outputs the modules read as well (GET /outputs), with whose and
-  over what span when the output asks it.
+  Offer only the picks the module tags so ('limit'). Left out, every pick.
   */
-  offersOutputs?: boolean;
+  tags?: readonly string[];
   /**
   Offer only outputs that answer day by day, over this week or this month, and
-  ask for their days. Only with `offersOutputs`.
+  ask for their days.
   */
   isByDay?: boolean;
 }
@@ -157,11 +153,54 @@ const SPANS: Record<NonNullable<OutputAsk['window']>, string> = {
 };
 
 /**
+The one thing a tile picks in an output to follow it, when it asks one: a
+budget category in a share. An output that asks more is not offered.
+*/
+function pickOf(output: Output): OutputField | undefined {
+  return output.fields.find((field) => field.isRequired);
+}
+
+/**
 An output a tile can follow from one select: a number with nothing more to
-pick than whose and over what span.
+pick than whose and over what span, or one thing of one list, offered as a
+choice of its own.
 */
 function isFollowable(output: Output): boolean {
-  return output.fields.every((field) => !field.isRequired);
+  const required = output.fields.filter((field) => field.isRequired);
+  return required.length === 0 || (required.length === 1 && required[0]?.kind === 'one');
+}
+
+/**
+What the select holds for an output, and the one thing picked in it.
+*/
+function optionOf(key: string, pick?: { field: string; value: string }): string {
+  return pick ? `${OUTPUT}${key}|${pick.field}=${pick.value}` : `${OUTPUT}${key}`;
+}
+
+/**
+The output and the one thing picked that the select holds, or nothing when it
+holds no output.
+*/
+function readOption(
+  value: unknown,
+): { key: string; pick?: { field: string; value: string } } | undefined {
+  if (typeof value !== 'string' || !value.startsWith(OUTPUT)) return;
+  const [key = '', picked] = value.slice(OUTPUT.length).split('|', 2);
+  if (picked === undefined) return { key };
+  const at = picked.indexOf('=');
+  return { key, pick: { field: picked.slice(0, at), value: picked.slice(at + 1) } };
+}
+
+/**
+What the select holds for a tile's ask.
+*/
+function optionOfAsk(ask: OutputAsk): string {
+  const [field, values] = Object.entries(ask.picked ?? {})[0] ?? [];
+  const value = values?.[0];
+  return optionOf(
+    ask.key,
+    field === undefined || value === undefined ? undefined : { field, value },
+  );
 }
 
 const BY_DAY: ReadonlySet<NonNullable<OutputAsk['window']>> = new Set(['week', 'month']);
@@ -175,16 +214,35 @@ function windowsOf(output: Output, isByDay: boolean) {
 }
 
 /**
-Whether a field offers an output at all.
+Whether a field offers an output: one that asks day by day offers only an
+output with days, over the week or the month.
 */
 function isOffered(output: Output, isByDay: boolean) {
-  return (
-    isFollowable(output) && (!isByDay || (output.isByDay && windowsOf(output, true).length > 0))
-  );
+  return !isByDay || (output.isByDay && windowsOf(output, true).length > 0);
 }
 
 function isEveryones(output: Output | undefined): boolean {
   return output?.for.includes('household') ?? false;
+}
+
+/**
+The people of the family an output may be read for, in the family's order:
+only those the server names, and nobody for a number that is the household's.
+*/
+function whoseOf<Person extends { id: number }>(
+  output: Output | undefined,
+  people: readonly Person[],
+): readonly Person[] {
+  const named = output?.for.includes('people') === true ? (output.personIds ?? []) : [];
+  return people.filter((person) => named.includes(person.id));
+}
+
+/**
+Whether a tile can be linked to an output: it asks nothing more than whose
+and when, and it can be read for the household or for someone.
+*/
+function isLinkable(output: Output, people: readonly { id: number }[]): boolean {
+  return isFollowable(output) && (isEveryones(output) || whoseOf(output, people).length > 0);
 }
 
 function followFields<Settings>(fields: readonly SettingField<Settings>[]) {
@@ -203,7 +261,7 @@ function toDraft<Settings extends object>(
     const ask = parseAsk(new Map<string, unknown>(Object.entries(settings)).get(key));
     draft = {
       ...draft,
-      ...(ask && { [key]: `${OUTPUT}${ask.key}` }),
+      ...(ask && { [key]: optionOfAsk(ask) }),
       [`${key}~whose`]: ask?.personId === undefined ? '' : String(ask.personId),
       [`${key}~over`]: ask?.window ?? '',
     };
@@ -214,7 +272,7 @@ function toDraft<Settings extends object>(
 /**
 The settings a draft holds: an output picked is asked for whoever and over
 whatever span was picked, or the first person and the week when nothing
-was. An output not in the list (not read yet, or no longer offered) keeps
+was. Only someone the output may be read for is kept. An output not in the list (not read yet, or no longer offered) keeps
 the ask the tile was opened with: what it follows may have gone since, and
 the tile finds that out when it reads it.
 */
@@ -223,7 +281,7 @@ function fromDraft<Settings extends object>(
   opened: Settings,
   fields: readonly SettingField<Settings>[],
   outputs: readonly Output[],
-  firstPerson: number | undefined,
+  people: readonly { id: number }[],
 ): Settings {
   const held = new Map<string, unknown>(Object.entries(draft));
   const was = new Map<string, unknown>(Object.entries(opened));
@@ -231,22 +289,24 @@ function fromDraft<Settings extends object>(
   for (const { key, isByDay = false } of followFields(fields)) {
     settings.delete(`${key}~whose`);
     settings.delete(`${key}~over`);
-    const value = held.get(key);
-    if (typeof value !== 'string' || !value.startsWith(OUTPUT)) continue;
-    const output = outputs.find((each) => each.key === value.slice(OUTPUT.length));
+    const option = readOption(held.get(key));
+    if (!option) continue;
+    const output = outputs.find((each) => each.key === option.key);
     if (!output) {
       const stored = parseAsk(was.get(key));
-      settings.set(key, stored?.key === value.slice(OUTPUT.length) ? stored : '');
+      settings.set(key, stored && optionOfAsk(stored) === held.get(key) ? stored : '');
       continue;
     }
+    const readable = whoseOf(output, people).map((person) => person.id);
     const whose = Number(held.get(`${key}~whose`) ?? '');
-    const everyone = isEveryones(output) ? undefined : firstPerson;
-    const personId = Number.isSafeInteger(whose) && whose > 0 ? whose : everyone;
+    const everyone = isEveryones(output) ? undefined : readable[0];
+    const personId = readable.includes(whose) ? whose : everyone;
     const windows = windowsOf(output, isByDay);
     const over = windows.find((window) => window === held.get(`${key}~over`));
     const window = over ?? (windows.includes('week') ? 'week' : windows[0]);
     const ask: OutputAsk = {
       key: output.key,
+      ...(option.pick && { picked: { [option.pick.field]: [option.pick.value] } }),
       ...(personId !== undefined && { personId }),
       ...(window !== undefined && { window }),
       ...(isByDay && { byDay: true }),
@@ -265,26 +325,40 @@ function useFormFields<Settings extends object>(
   fields: readonly SettingField<Settings>[],
   outputs: readonly Output[],
 ): readonly FormField<Settings>[] {
-  const metrics = useFollowable();
   const { people } = useFamily();
   const { modules } = useRegistry();
   const moduleName = (id: string) => modules.find((each) => each.id === id)?.name ?? id;
   const asked: FormField<Settings>[] = [];
   for (const field of fields) {
     if (field.kind === 'follow') {
-      const { kinds, offersOutputs, isShown, description, isByDay = false } = field;
-      // A module's own numbers have no days, so a field that asks day by day offers none.
-      const offered = isByDay
-        ? []
-        : metrics.filter((metric) => !kinds || kinds.includes(metric.kind));
-      const linkable = offersOutputs ? outputs.filter((output) => isOffered(output, isByDay)) : [];
+      const { units, tags, isShown, description, isByDay = false } = field;
+      const linkable = outputs.filter(
+        (output) =>
+          isLinkable(output, people) &&
+          isOffered(output, isByDay) &&
+          (!units || units.includes(output.unit.kind)),
+      );
+      const options = linkable.flatMap((output) => {
+        const pick = pickOf(output);
+        if (!pick && tags) {
+          return [];
+        }
+        const module = moduleName(output.module);
+        if (!pick) {
+          return { value: optionOf(output.key), label: `${module}: ${output.label}` };
+        }
+        return pick.choices
+          .filter((choice) => !tags || (choice.tag !== undefined && tags.includes(choice.tag)))
+          .map((choice) => ({
+            value: optionOf(output.key, { field: pick.key, value: choice.value }),
+            label: `${module}: ${choice.label}`,
+          }));
+      });
       // With nothing on this board to link to, the question is not asked.
-      if (offered.length === 0 && linkable.length === 0) continue;
+      if (options.length === 0) continue;
       const picked = (draft: object) => {
-        const value = new Map<string, unknown>(Object.entries(draft)).get(field.key);
-        return typeof value === 'string' && value.startsWith(OUTPUT)
-          ? linkable.find((each) => each.key === value.slice(OUTPUT.length))
-          : undefined;
+        const option = readOption(new Map<string, unknown>(Object.entries(draft)).get(field.key));
+        return linkable.find((each) => each.key === option?.key);
       };
       asked.push(
         draftField({
@@ -293,26 +367,20 @@ function useFormFields<Settings extends object>(
           label: field.label,
           ...(description !== undefined && { description }),
           ...(isShown && { isShown: (draft) => isShown(draft as unknown as Settings) }),
-          options: [
-            { value: '', label: 'Nothing: typed in below' },
-            ...offered.map((metric) => ({
-              value: metric.id,
-              label: `${metric.group}: ${metric.name}`,
-            })),
-            ...linkable.map((output) => ({
-              value: `${OUTPUT}${output.key}`,
-              label: `${moduleName(output.module)}: ${output.label}`,
-            })),
-          ],
+          options: [{ value: '', label: 'Nothing: typed in below' }, ...options],
         }),
         draftField({
           kind: 'select',
           key: `${field.key}~whose`,
           label: 'Whose',
-          isShown: (draft) => picked(draft) !== undefined,
+          // A number that is the household's only is nobody's, so the question is not asked.
+          isShown: (draft) => whoseOf(picked(draft), people).length > 0,
           options: (draft) => [
             ...(isEveryones(picked(draft)) ? [{ value: '', label: 'Everyone' }] : []),
-            ...people.map((person) => ({ value: String(person.id), label: person.name })),
+            ...whoseOf(picked(draft), people).map((person) => ({
+              value: String(person.id),
+              label: person.name,
+            })),
           ],
         }),
         draftField({
@@ -388,13 +456,11 @@ export function fieldSettings<Settings extends object>({
     return settings;
   };
   function FieldsPanel({ settings, onChange, onDraft, onCancel }: SettingsProperties<Settings>) {
-    const outputs = useOutputList(
-      fields.some((field) => field.kind === 'follow' && field.offersOutputs === true),
-    );
+    const outputs = useOutputList(fields.some((field) => field.kind === 'follow'));
     const { people } = useFamily();
     const [draft, setDraft] = useState(() => toDraft(settings, fields));
     const formFields = useFormFields(fields, outputs);
-    const settled = (next: Settings) => fromDraft(next, settings, fields, outputs, people[0]?.id);
+    const settled = (next: Settings) => fromDraft(next, settings, fields, outputs, people);
     return (
       <Form
         fields={formFields}

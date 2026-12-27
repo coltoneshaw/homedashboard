@@ -53,7 +53,7 @@ func withFakeOutputs(ts *testServer) {
 	closed := home.GoalChoice{Value: "2", Label: "Closed", Thing: "zz.closed"}
 	inside := home.GoalChoice{Value: "3", Label: "Inside", Thing: "zz.inside"}
 	unknown := home.GoalChoice{Value: "4", Label: "Not a thing", Thing: "zz.nope"}
-	plain := home.GoalChoice{Value: "5", Label: "Plain"}
+	plain := home.GoalChoice{Value: "5", Label: "Plain", Tag: "pot"}
 	level := fakeOutput("level", open)
 	level.Shape, level.Counting = home.GoalShapeLevel, ""
 	money := fakeOutput("money", open)
@@ -61,7 +61,14 @@ func withFakeOutputs(ts *testServer) {
 	money.Unit = home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: quantity.Scale}
 	fed := fakeOutput("fed", open)
 	fed.Integrations = []string{"zz.system"}
-	src.Outputs = append(src.Outputs, fakeOutput("count", open, closed, inside, unknown, plain), level, money, fed)
+	// For people only, and for nobody this reader may read it for: left out.
+	solo := fakeOutput("solo", open)
+	// The rest are for the household too, so they stay with no people.
+	count := fakeOutput("count", open, closed, inside, unknown, plain)
+	for _, o := range []*home.Output{&count, &level, &money, &fed} {
+		o.For = []string{home.GoalForHousehold, home.GoalForPeople}
+	}
+	src.Outputs = append(src.Outputs, solo, count, level, money, fed)
 }
 
 func TestListOutputs(t *testing.T) {
@@ -101,6 +108,9 @@ func TestListOutputs(t *testing.T) {
 			got := make([]string, 0, len(choices))
 			for _, c := range choices {
 				got = append(got, c.Value)
+				if c.Value == "5" && c.Tag != "pot" {
+					t.Errorf("the choice's tag is %q, want pot", c.Tag)
+				}
 			}
 			if !slices.Equal(got, tc.choices) {
 				t.Errorf("choices %v, want %v", got, tc.choices)
@@ -120,6 +130,7 @@ func TestListOutputsLeavesOutAnOffModule(t *testing.T) {
 	ts := newTestServer(t)
 	// An output hung on a real module, so it can be switched off.
 	movies := fakeOutput("count")
+	movies.For = []string{home.GoalForHousehold, home.GoalForPeople}
 	movies.Key, movies.Module = "movies.count", "movies"
 	ts.Server.home.Src.Outputs = append(ts.Server.home.Src.Outputs, movies)
 	parent := ts.AsParent(t)

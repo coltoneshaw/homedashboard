@@ -3,9 +3,11 @@ import { api } from '@/lib/api';
 import { outputAsks } from '@/lib/outputAsks';
 import { keysFor, qk } from '@/lib/queryKeys';
 import type { GoalUnit, Output, OutputAnswer, OutputAsk, OutputStatus } from '@/lib/wire';
-import type { NumberUnit } from '@/shared/ds';
+import { MONTHS } from '@/lib/dates';
+import type { NumberUnit, TrendPoint } from '@/shared/ds';
 import type { Followed } from './useFollowed';
 import type { Metric, MetricReading } from './metric';
+import { useRegistry } from './registry';
 
 /**
 The most asks the server takes in one read.
@@ -111,21 +113,44 @@ const TONES: Record<OutputStatus['tone'], NonNullable<MetricReading['status']>['
   alert: 'urgent',
 };
 
+function clamped(percent: number): number {
+  return Math.min(100, Math.max(0, percent));
+}
+
 /**
-An answer that carries a number, as the tile draws it.
+How far along a number is: its share of what it is out of, or itself when it
+is a percent out of nothing.
 */
-function metricOf(answer: OutputAnswer): Metric {
+function percentOf(value: number, of: number | undefined, unit: GoalUnit | undefined): number {
+  if (of) return clamped((value / of) * 100);
+  return unit?.kind === 'percent' ? clamped(value) : 0;
+}
+
+/**
+The months an answer carries, oldest first, as a chart draws them: "Mar".
+*/
+function historyOf(answer: OutputAnswer): TrendPoint[] | undefined {
+  return answer.months?.map((each) => ({
+    label: MONTHS.short[Number(each.month.slice(5, 7)) - 1] ?? '',
+    value: each.valueMilli / 1000,
+  }));
+}
+
+/**
+An answer that carries a number, as the tile draws it, under the name of the
+module it comes from.
+*/
+function metricOf(answer: OutputAnswer, group: string): Metric {
   const value = (answer.valueMilli ?? 0) / 1000;
   // The server sends null, not nothing, when there is nothing it is out of.
   const of = typeof answer.ofMilli === 'number' ? answer.ofMilli / 1000 : undefined;
-  const percent = of ? Math.min(100, Math.max(0, (value / of) * 100)) : 0;
+  const history = historyOf(answer);
   return {
     id: answer.key,
     name: answer.name,
-    group: '',
-    kind: 'number',
+    group,
     reading: {
-      percent,
+      percent: percentOf(value, of, answer.unit),
       value,
       ...(of !== undefined && { of }),
       unit: unitOf(answer.unit),
@@ -136,33 +161,38 @@ function metricOf(answer: OutputAnswer): Metric {
       ...(answer.status && {
         status: { tone: TONES[answer.status.tone], label: answer.status.words },
       }),
+      ...(history && { history }),
     },
   };
 }
 
 /**
-Where an answer stands, in the standings every linked tile draws.
+Where an answer stands, in the standings every linked tile draws. `group` is
+the name of the module it comes from: "Money".
 */
-export function followedOf(answer: OutputAnswer, retry: () => void): Followed {
+export function followedOf(answer: OutputAnswer, retry: () => void, group = ''): Followed {
   switch (answer.standing) {
     case 'ok': {
-      return { state: 'ready', metric: metricOf(answer) };
+      return { state: 'ready', metric: metricOf(answer, group) };
     }
     case 'stale': {
       const asOf = answer.asOf === undefined ? NaN : Date.parse(answer.asOf);
       return {
         state: 'ready',
         metric: {
-          ...metricOf(answer),
+          ...metricOf(answer, group),
           ...(Number.isFinite(asOf) && { standing: { is: 'stale', asOf } }),
         },
       };
     }
     case 'partial': {
-      return { state: 'ready', metric: { ...metricOf(answer), standing: { is: 'partial' } } };
+      return {
+        state: 'ready',
+        metric: { ...metricOf(answer, group), standing: { is: 'partial' } },
+      };
     }
     case 'empty': {
-      return { state: 'empty', metric: { ...metricOf(answer), standing: { is: 'empty' } } };
+      return { state: 'empty', metric: { ...metricOf(answer, group), standing: { is: 'empty' } } };
     }
     case 'failed': {
       return { state: 'failed', error: new Error(answer.detail), retry };
@@ -181,6 +211,8 @@ screen in one request, kept under its own key. Nothing is asked while `ask`
 is undefined.
 */
 export function useOutput(ask: OutputAsk | undefined): Followed {
+  const { modules } = useRegistry();
+  const group = modules.find((each) => each.id === moduleOf(ask?.key ?? ''))?.name ?? '';
   const query = useQuery({
     queryKey: ask ? outputKey(ask) : ['outputs', 'none'],
     queryFn: () => (ask ? readOutput(normal(ask)) : Promise.reject(new Error('outputs: no ask'))),
@@ -192,7 +224,7 @@ export function useOutput(ask: OutputAsk | undefined): Followed {
   if (query.isPending)
     return { state: 'loading', isFetching: query.fetchStatus === 'fetching', retry };
   if (query.isError) return { state: 'failed', error: query.error, retry };
-  return followedOf(query.data, retry);
+  return followedOf(query.data, retry, group);
 }
 
 /**

@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -131,6 +132,9 @@ type Sources struct {
 	Dinners      DinnerSource
 	Chores       ChoreSource
 	Year         YearSource
+	// GoalUser answers which goals use a module or a thing; nil when no
+	// module offers it.
+	GoalUser GoalUser
 	// Quiet says whether the wall is in its quiet hours: nil when no module
 	// offers it.
 	Quiet QuietHours
@@ -144,6 +148,9 @@ type Sources struct {
 // map has never been switched and is on. Read it where the plain rows would
 // be, so the two rules are one.
 func Switches(ctx context.Context, d Deps) (map[string]bool, error) {
+	if read, ok := ctx.Value(switchesKey{}).(map[string]bool); ok {
+		return maps.Clone(read), nil
+	}
 	switches, err := d.DB.ModuleSwitches(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("home: read module switches: %w", err)
@@ -156,6 +163,20 @@ func Switches(ctx context.Context, d Deps) (map[string]bool, error) {
 		}
 	}
 	return switches, nil
+}
+
+// switchesKey holds, in a request's context, the switches it has read.
+type switchesKey struct{}
+
+// WithSwitches is ctx carrying switches, the answer of Switches read earlier
+// in the same request, so that what runs under it reads them no more. It is
+// for one request alone: never keep the context past it. With nil switches
+// it is ctx as it is.
+func WithSwitches(ctx context.Context, switches map[string]bool) context.Context {
+	if switches == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, switchesKey{}, maps.Clone(switches))
 }
 
 // The values of Todo.Due.

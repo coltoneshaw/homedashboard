@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { TileSize } from '@/shared/ds';
@@ -110,6 +110,24 @@ describe('the Friday tile', () => {
     expect(open.closest('[style*="--tile-picture"]') !== null).toBe(isFilled);
     await user.click(open);
     expect(await screen.findByRole('dialog', { name: 'The Night Kite' })).toBeVisible();
+  });
+
+  it('draws the plain look when the promised poster does not load', async () => {
+    mount(() => ({
+      on: '2026-12-25',
+      isPicked: true,
+      film: { ...filmDetail(), posterVersion: 'a1b2c3' },
+      pickedBy: 1,
+    }));
+    expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();
+    const probe = document.querySelector('img[hidden]');
+    if (!probe) throw new Error('no picture to fail');
+    fireEvent.error(probe);
+    // The plain look: the poster beside the words, which draws its own stand-in.
+    expect(
+      await screen.findByRole('img', { name: 'Poster of The Night Kite' }),
+    ).toBeInTheDocument();
+    expect(document.querySelector('[style*="--tile-picture"]')).toBeNull();
   });
 
   it('says so in the server sentence when it cannot be read', async () => {

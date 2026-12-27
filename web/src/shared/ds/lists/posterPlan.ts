@@ -33,7 +33,7 @@ export interface PosterPlan {
 /**
 The room a list of posters has and what each card needs besides its picture.
 */
-export interface PosterRoom {
+interface PosterRoom {
   width: number;
   height: number;
   gap: number;

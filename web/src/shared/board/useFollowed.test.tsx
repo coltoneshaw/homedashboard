@@ -1,65 +1,78 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import type { OutputAnswer, OutputAsk } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, requestsSeen } from '@/test/stubApi';
 import { session } from '@/test/wireFixtures';
 import { Text } from '@/shared/ds';
 import { defineModule } from './module';
-import type { Metric } from './metric';
 import { useFollowed } from './useFollowed';
 import type { Followed } from './useFollowed';
 import { ageWords } from './ageWords';
 import { WidgetTile } from './WidgetTile';
 
-// The fixtures' frozen server clock.
-const NOW = Date.parse('2026-12-14T16:05:00Z');
+const money = [defineModule({ id: 'money', name: 'Money' })];
 
-const pot: Metric = {
-  id: 'pot',
-  name: 'Camp pot',
-  group: 'Money',
-  kind: 'limit',
-  reading: { percent: 60, value: 3, of: 5, unit: { kind: 'count', one: 'job', many: 'jobs' } },
-};
+function pot(overrides: Partial<OutputAnswer> = {}): OutputAnswer {
+  return {
+    key: 'money.category.camp',
+    standing: 'ok',
+    name: 'Camp pot',
+    unit: { kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 },
+    valueMilli: 60_000,
+    words: 'of the way',
+    detail: '',
+    ...overrides,
+  };
+}
+
+/**
+Answers every ask with the same answer under the key it was sent with.
+*/
+function answering(answer: OutputAnswer, more: Parameters<typeof stubApi>[0] = {}) {
+  stubApi({
+    ...more,
+    'GET /outputs/read': ({ query }) => ({
+      answers: (JSON.parse(query.get('ask') ?? '[]') as OutputAsk[]).map(({ key }) => ({
+        ...answer,
+        key,
+      })),
+    }),
+  });
+}
 
 function Tile({ id }: { id: string }) {
   const followed = useFollowed(id);
   return (
     <WidgetTile label="Linked" followed={followed} ifUnlinked={<Text>By hand</Text>}>
-      {(metric) => <Text>{`Value ${metric.name}`}</Text>}
+      {(metric) => <Text>{`Value ${metric.name} in ${metric.group}`}</Text>}
     </WidgetTile>
   );
 }
 
-const moduleReading = (read: () => Promise<readonly Metric[]>) =>
-  defineModule({ id: 'money', name: 'Money', metrics: { queryKey: ['money', 'metrics'], read } });
-
 describe('useFollowed', () => {
   it('is unlinked when nothing is followed', () => {
-    renderUi(<Tile id="" />, { modules: [moduleReading(() => Promise.resolve([pot]))] });
+    answering(pot());
+    renderUi(<Tile id="" />, { modules: money });
     expect(screen.getByText('By hand')).toBeVisible();
   });
 
-  it('is loading, then the value', async () => {
-    renderUi(<Tile id="pot" />, { modules: [moduleReading(() => Promise.resolve([pot]))] });
+  it('asks for a link saved as words by its key, then names it after its module', async () => {
+    answering(pot());
+    renderUi(<Tile id="money.category.camp" />, { modules: money });
     expect(screen.getByText('Loading')).toBeVisible();
-    expect(await screen.findByText('Value Camp pot')).toBeVisible();
+    expect(await screen.findByText('Value Camp pot in Money')).toBeVisible();
+    const asked = requestsSeen().find((line) => line.includes('/outputs/read')) ?? '';
+    const ask = new URL(asked.split(' ', 2)[1] ?? '', 'http://localhost').searchParams.get('ask');
+    expect(JSON.parse(ask ?? '[]')).toEqual([{ key: 'money.category.camp' }]);
   });
 
-  it.each([
-    {
-      case: 'the number is not sent',
-      id: 'closed',
-      modules: [moduleReading(() => Promise.resolve([pot]))],
-    },
-    { case: 'no module sends numbers', id: 'pot', modules: [] },
-  ])(
-    'is not available when $case, in one sentence for anyone but a parent',
-    async ({ id, modules }) => {
-      renderUi(<Tile id={id} />, { modules });
-      expect(await screen.findByText('Not available here')).toBeVisible();
-    },
-  );
+  it('is not available when the number is not sent, in one sentence for anyone but a parent', async () => {
+    answering(pot({ standing: 'unavailable', name: '', reason: 'gone' }));
+    renderUi(<Tile id="money.category.closed" />, { modules: money });
+    expect(await screen.findByText('Not available here')).toBeVisible();
+  });
 
   it.each([
     { case: 'hidden from this reader', reason: undefined },
@@ -96,36 +109,35 @@ describe('useFollowed', () => {
   });
 
   it('tells a parent what is not available, and how to pick again', async () => {
-    stubApi({
+    answering(pot({ standing: 'unavailable', name: '', reason: 'gone' }), {
       'GET /session': () => session({ kind: 'pin', personId: 1, role: 'parent', canAdmin: true }),
     });
-    renderUi(<Tile id="closed" />, { modules: [moduleReading(() => Promise.resolve([pot]))] });
+    renderUi(<Tile id="money.category.closed" />, { modules: money });
     expect(await screen.findByText('This is no longer there')).toBeVisible();
   });
 
   it.each([
     {
       case: 'nothing read yet says so, never a 0',
-      standing: { is: 'empty' } as const,
+      given: { standing: 'empty' } as const,
       shows: ['Nothing yet'],
-      hides: 'Value Camp pot',
+      hides: 'Value Camp pot in Money',
     },
     {
       case: 'an old reading keeps its number and says its age',
-      standing: { is: 'stale', asOf: NOW - 2 * 3_600_000 } as const,
-      shows: ['Value Camp pot', 'Last read 2 hours ago'],
+      given: { standing: 'stale', asOf: '2026-12-14T14:05:00Z' } as const,
+      shows: ['Value Camp pot in Money', 'Last read 2 hours ago'],
       hides: 'Nothing yet',
     },
     {
       case: 'a part gone keeps its number with a quiet note',
-      standing: { is: 'partial' } as const,
-      shows: ['Value Camp pot', 'Part of this has gone'],
+      given: { standing: 'partial' } as const,
+      shows: ['Value Camp pot in Money', 'Part of this has gone'],
       hides: 'Nothing yet',
     },
-  ])('$case', async ({ standing, shows, hides }) => {
-    renderUi(<Tile id="pot" />, {
-      modules: [moduleReading(() => Promise.resolve([{ ...pot, standing }]))],
-    });
+  ])('$case', async ({ given, shows, hides }) => {
+    answering(pot(given));
+    renderUi(<Tile id="money.category.camp" />, { modules: money });
     for (const words of shows) expect(await screen.findByText(words)).toBeVisible();
     expect(screen.queryByText(hides)).not.toBeInTheDocument();
   });
@@ -141,14 +153,12 @@ describe('useFollowed', () => {
     expect(ageWords(milliseconds)).toBe(words);
   });
 
-  it('has failed when the module cannot be reached, and tries again', async () => {
-    let isUp = false;
-    const read = () =>
-      isUp ? Promise.resolve([pot]) : Promise.reject(new Error('Money is down.'));
-    renderUi(<Tile id="pot" />, { modules: [moduleReading(read)] });
+  it('has failed when the read cannot be made, and tries again', async () => {
+    stubApi({ 'GET /outputs/read': () => refuse(503, 'Money is down.') });
+    renderUi(<Tile id="money.category.camp" />, { modules: money });
     expect(await screen.findByRole('alert')).toHaveTextContent('Money is down.');
-    isUp = true;
+    answering(pot());
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Value Camp pot')).toBeVisible();
+    expect(await screen.findByText('Value Camp pot in Money')).toBeVisible();
   });
 });

@@ -6,35 +6,7 @@ import type { Output, OutputAsk } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { personList } from '@/test/wireFixtures';
 import { fieldSettings } from './fieldSettings';
-import type { Metric } from './metric';
 import { defineModule } from './module';
-
-/**
-A made-up number some module publishes, read as it stands.
-*/
-function thing(id: string, name: string, kind: string): Metric {
-  return {
-    id,
-    name,
-    group: 'Design',
-    kind,
-    reading: { percent: 40, value: 40, unit: { kind: 'percent' }, words: 'of the way' },
-  };
-}
-
-// A module that publishes two kinds of number, with no server to ask.
-const publishing = defineModule({
-  id: 'design',
-  name: 'Design',
-  metrics: {
-    queryKey: ['design', 'metrics'],
-    read: () =>
-      Promise.resolve([
-        thing('design.thing.jar', 'Marble jar', 'jar'),
-        thing('design.thing.cap', 'Screen time', 'cap'),
-      ]),
-  },
-});
 
 const { parse } = fieldSettings({
   defaults: { title: 'Note', count: 3, look: 'plain', isOn: false },
@@ -64,6 +36,55 @@ const output = (overrides: Partial<Output>): Output => ({
   isByDay: true,
   ...overrides,
 });
+
+// A share of each budget category, picked by category, and one with nothing to pick.
+const percent = { kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 } as const;
+const shares = [
+  output({
+    key: 'money.share',
+    module: 'money',
+    label: 'Share',
+    for: ['household'],
+    unit: percent,
+    shape: 'level',
+    windows: [],
+    isByDay: false,
+    fields: [
+      {
+        key: 'category',
+        label: 'Category',
+        help: '',
+        kind: 'one',
+        isRequired: true,
+        choices: [
+          { value: '7', label: 'Groceries', group: '', tag: 'limit' },
+          { value: '9', label: 'Camp fund', group: '', tag: 'pot' },
+        ],
+      },
+    ],
+  }),
+  output({
+    key: 'money.flow',
+    module: 'money',
+    label: 'Money out against money in',
+    for: ['household'],
+    unit: percent,
+    shape: 'level',
+    windows: [],
+    isByDay: false,
+  }),
+  output({ for: ['household'] }),
+];
+const moneyAndFitness = [
+  defineModule({ id: 'money', name: 'Money' }),
+  defineModule({ id: 'fitness', name: 'Fitness' }),
+];
+
+function optionsOf(select: HTMLElement): (string | null)[] {
+  return within(select)
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+}
 
 describe('fieldSettings', () => {
   it('reads back what its fields allow', () => {
@@ -111,33 +132,68 @@ describe('fieldSettings', () => {
     expect(linked.parse({ follow: 7, people: 'everyone' })).toEqual({ follow: '', people: [] });
   });
 
-  it('offers only the kinds of number a follow field is narrowed to', async () => {
-    const { Settings } = fieldSettings({
+  it.each<{
+    name: string;
+    narrowed: { tags?: readonly string[]; units?: readonly Output['unit']['kind'][] };
+    want: string[];
+  }>([
+    {
+      name: 'every number and every pick to a field narrowed to nothing',
+      narrowed: {},
+      want: [
+        'Money: Groceries',
+        'Money: Camp fund',
+        'Money: Money out against money in',
+        'Fitness: Miles run',
+      ],
+    },
+    { name: 'only the picks tagged so', narrowed: { tags: ['limit'] }, want: ['Money: Groceries'] },
+    {
+      name: 'only numbers in a unit',
+      narrowed: { units: ['percent'] },
+      want: ['Money: Groceries', 'Money: Camp fund', 'Money: Money out against money in'],
+    },
+  ])('offers $name', async ({ narrowed, want }) => {
+    stubApi({ 'GET /people': () => personList(), 'GET /outputs': () => ({ outputs: shares }) });
+    const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
       defaults: { follow: '' },
-      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to', kinds: ['cap'] }],
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to', ...narrowed }],
     });
-    renderUi(createElement(Settings, { settings: { follow: '' }, onChange: () => undefined }), {
-      modules: [publishing],
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange: vi.fn() }), {
+      modules: moneyAndFitness,
     });
     const linked = await screen.findByRole('combobox', { name: 'Linked to' });
-    expect(within(linked).getByRole('option', { name: 'Design: Screen time' })).toBeInTheDocument();
-    expect(within(linked).queryByRole('option', { name: 'Design: Marble jar' })).toBeNull();
+    await within(linked).findByRole('option', { name: want[0] ?? '' });
+    expect(optionsOf(linked)).toEqual(['Nothing: typed in below', ...want]);
   });
 
-  it('offers every number there is to a follow field of no kind', async () => {
-    const { Settings } = fieldSettings({
+  it('links to one category of a share, and shows it picked when opened again', async () => {
+    stubApi({ 'GET /people': () => personList(), 'GET /outputs': () => ({ outputs: shares }) });
+    const onChange = vi.fn();
+    const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
       defaults: { follow: '' },
       fields: [{ kind: 'follow', key: 'follow', label: 'Linked to' }],
     });
-    renderUi(createElement(Settings, { settings: { follow: '' }, onChange: () => undefined }), {
-      modules: [publishing],
+    const { unmount } = renderUi(createElement(Settings, { settings: { follow: '' }, onChange }), {
+      modules: moneyAndFitness,
     });
     const linked = await screen.findByRole('combobox', { name: 'Linked to' });
-    expect(
-      within(linked)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Nothing: typed in below', 'Design: Marble jar', 'Design: Screen time']);
+    await userEvent.selectOptions(
+      linked,
+      await within(linked).findByRole('option', { name: 'Money: Camp fund' }),
+    );
+    expect(screen.queryByRole('combobox', { name: 'Whose' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Over' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const saved = { key: 'money.share', picked: { category: ['9'] } };
+    expect(onChange).toHaveBeenCalledWith({ follow: saved });
+    unmount();
+    renderUi(createElement(Settings, { settings: { follow: saved }, onChange }), {
+      modules: moneyAndFitness,
+    });
+    const again = await screen.findByRole('combobox', { name: 'Linked to' });
+    await within(again).findByRole('option', { name: 'Money: Camp fund' });
+    expect(again).toHaveDisplayValue('Money: Camp fund');
   });
 
   it.each<{ name: string; stored: unknown; want: string | OutputAsk }>([
@@ -172,7 +228,7 @@ describe('fieldSettings', () => {
   ])('reads back $name as what the tile follows', ({ stored, want }) => {
     const { parse: read } = fieldSettings<{ follow: string | OutputAsk }>({
       defaults: { follow: '' },
-      fields: [{ kind: 'follow', key: 'follow', label: 'Follow', offersOutputs: true }],
+      fields: [{ kind: 'follow', key: 'follow', label: 'Follow' }],
     });
     expect(read({ follow: stored })).toEqual({ follow: want });
   });
@@ -182,7 +238,7 @@ describe('fieldSettings', () => {
       'GET /people': () => personList(),
       'GET /outputs': () => ({
         outputs: [
-          output({}),
+          output({ personIds: [1, 2] }),
           output({
             key: 'goals.done',
             module: 'goals',
@@ -197,7 +253,7 @@ describe('fieldSettings', () => {
     const onChange = vi.fn();
     const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
       defaults: { follow: '' },
-      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to', offersOutputs: true }],
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to' }],
     });
     renderUi(createElement(Settings, { settings: { follow: '' }, onChange }), {
       modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
@@ -219,17 +275,15 @@ describe('fieldSettings', () => {
       'GET /people': () => personList(),
       'GET /outputs': () => ({
         outputs: [
-          output({ isByDay: false }),
-          output({ key: 'fitness.workouts', label: 'Workouts' }),
+          output({ isByDay: false, personIds: [1, 2] }),
+          output({ key: 'fitness.workouts', label: 'Workouts', personIds: [1, 2] }),
         ],
       }),
     });
     const onChange = vi.fn();
     const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
       defaults: { follow: '' },
-      fields: [
-        { kind: 'follow', key: 'follow', label: 'Linked to', offersOutputs: true, isByDay: true },
-      ],
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to', isByDay: true }],
     });
     renderUi(createElement(Settings, { settings: { follow: '' }, onChange }), {
       modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
@@ -260,7 +314,7 @@ describe('fieldSettings', () => {
       defaults: { title: '', follow: '' },
       fields: [
         { kind: 'text', key: 'title', label: 'Title' },
-        { kind: 'follow', key: 'follow', label: 'Linked to', offersOutputs: true },
+        { kind: 'follow', key: 'follow', label: 'Linked to' },
       ],
     });
     renderUi(createElement(Settings, { settings: { title: '', follow: ask }, onChange }), {
@@ -269,5 +323,78 @@ describe('fieldSettings', () => {
     await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Run');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onChange).toHaveBeenCalledWith({ title: 'Run', follow: ask });
+  });
+
+  it.each<{ name: string; offered: Partial<Output>; whose: string[] | undefined }>([
+    { name: 'one the server names', offered: { personIds: [1, 2] }, whose: ['Alex', 'Jo'] },
+    {
+      name: 'the household or one the server names',
+      offered: { for: ['household', 'people'], personIds: [2] },
+      whose: ['Everyone', 'Jo'],
+    },
+    { name: 'the household only', offered: { for: ['household'] }, whose: undefined },
+  ])('asks whose for $name', async ({ offered, whose }) => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs': () => ({ outputs: [output(offered)] }),
+    });
+    const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
+      defaults: { follow: '' },
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to' }],
+    });
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange: vi.fn() }), {
+      modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
+    });
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: 'Linked to' }),
+      'Fitness: Miles run',
+    );
+    const asked = screen.queryByRole('combobox', { name: 'Whose' });
+    expect(
+      asked &&
+        within(asked)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+    ).toEqual(whose ?? null);
+  });
+
+  it('links a household number for nobody', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs': () => ({ outputs: [output({ for: ['household'], label: 'Stars' })] }),
+    });
+    const onChange = vi.fn();
+    const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
+      defaults: { follow: '' },
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to' }],
+    });
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange }), {
+      modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
+    });
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: 'Linked to' }),
+      'Fitness: Stars',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onChange).toHaveBeenCalledWith({ follow: { key: 'fitness.miles', window: 'week' } });
+  });
+
+  it('does not offer a number the server names nobody for', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /outputs': () => ({
+        outputs: [output({}), output({ key: 'fitness.days', label: 'Days', personIds: [3] })],
+      }),
+    });
+    const { Settings } = fieldSettings<{ follow: string | OutputAsk }>({
+      defaults: { follow: '' },
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to' }],
+    });
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange: vi.fn() }), {
+      modules: [defineModule({ id: 'fitness', name: 'Fitness' })],
+    });
+    const linked = await screen.findByRole('combobox', { name: 'Linked to' });
+    expect(await within(linked).findByRole('option', { name: 'Fitness: Days' })).toBeVisible();
+    expect(within(linked).queryByRole('option', { name: 'Fitness: Miles run' })).toBeNull();
   });
 });

@@ -98,6 +98,10 @@ type Output struct {
 	// OutputGoalYes or OutputGoalLocked. It must be stated. An output whose
 	// unit is money is never OutputGoalYes.
 	Goal string
+	// GivesStatus says the output's Now gives a status (a tone and words),
+	// so a tile can show only when it needs attention. An output that never
+	// gives one leaves it false. When true, Now must give a status.
+	GivesStatus bool
 	// Integrations are the keys of the home.Integrations its numbers can
 	// come from, any one of them; empty when they are the module's own.
 	// Each is one its module declares.
@@ -112,6 +116,11 @@ type Output struct {
 	// Open is where the number is kept up: "Open in YNAB" and its address.
 	// Nil when there is nowhere to send a person.
 	Open func(picked GoalPicked) (label, url string)
+	// OldLink reads a tile link saved before outputs, a plain string such as
+	// "money.category.<ref>", and says what it picks of this output. False
+	// when the string is not one of this output's. Nil for an output that
+	// never had one. Kept for good: saved boards are never rewritten.
+	OldLink func(link string) (GoalPicked, bool)
 
 	// Number is what a number output is.
 	Number
@@ -140,6 +149,32 @@ type Number struct {
 	// total may leave it out. It is asked only for a reader the platform has
 	// let through (kit.MayRead), and answers about the pick alone.
 	Now func(ctx context.Context, ask NowAsk) (NowAnswer, error)
+	// Months answers a value for each month it has, oldest first, this month
+	// last, for a chart. Asked only for a reader the platform has let
+	// through, as Now is. It is never fed to a goal. Optional.
+	Months func(ctx context.Context, ask NowAsk) ([]MonthValue, error)
+}
+
+// MonthValue is one month of Number.Months.
+type MonthValue struct {
+	// Month is the month's first day.
+	Month dates.Date
+	// Value is in thousandths, as NowAnswer.Value.
+	Value quantity.Quantity
+}
+
+// ResolveOldLink is the output and the pick an old tile link stands for:
+// the first output whose OldLink takes it. False when none does.
+func ResolveOldLink(outputs []Output, link string) (*Output, GoalPicked, bool) {
+	for i := range outputs {
+		if outputs[i].OldLink == nil {
+			continue
+		}
+		if picked, ok := outputs[i].OldLink(link); ok {
+			return &outputs[i], picked, true
+		}
+	}
+	return nil, nil, false
 }
 
 // The standings a NowAnswer may have.
@@ -172,7 +207,33 @@ type NowAnswer struct {
 	Standing string
 	// AsOf is when the value was last known to be right.
 	AsOf time.Time
+	// Words is a short line beside the number, "of the limit used"; empty
+	// for none.
+	Words string
+	// Status is the number's tone and words, or nil when it gives none. An
+	// output that sets Output.GivesStatus always gives one.
+	Status *NowStatus
 }
+
+// NowStatus is how a number stands in a tone and a few words.
+type NowStatus struct {
+	// Tone is NowToneQuiet, NowToneGood, NowToneAttention or NowToneAlert.
+	Tone string
+	// Words say it: "Low".
+	Words string
+}
+
+// The tones a NowStatus may have.
+const (
+	// NowToneQuiet is a number that needs nothing.
+	NowToneQuiet = "quiet"
+	// NowToneGood is a number that has done what it was for.
+	NowToneGood = "good"
+	// NowToneAttention is a number worth a look.
+	NowToneAttention = "attention"
+	// NowToneAlert is a number that needs action.
+	NowToneAlert = "alert"
+)
 
 // outputGoals are the words Output.Goal may hold.
 var outputGoals = []string{OutputGoalNo, OutputGoalYes, OutputGoalLocked}

@@ -349,6 +349,13 @@
             "$ref": "#/components/schemas/Schedule"
           },
           "settings": {},
+          "showWhen": {
+            "$ref": "#/components/schemas/ShowWhen"
+          },
+          "shown": {
+            "$ref": "#/components/schemas/ShownState",
+            "readOnly": true
+          },
           "size": {
             "pattern": "^[12346]x[123]$",
             "type": "string"
@@ -4631,6 +4638,9 @@
           "label": {
             "type": "string"
           },
+          "tag": {
+            "type": "string"
+          },
           "thing": {
             "type": "string"
           },
@@ -6646,6 +6656,23 @@
           "label",
           "decimals",
           "stepMilli"
+        ],
+        "type": "object"
+      },
+      "GoalUse": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
         ],
         "type": "object"
       },
@@ -10553,6 +10580,16 @@
           "module": {
             "type": "string"
           },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "shape": {
             "enum": [
               "total",
@@ -10617,6 +10654,15 @@
           "key": {
             "type": "string"
           },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/OutputMonth"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -10662,6 +10708,49 @@
           "name",
           "words",
           "detail"
+        ],
+        "type": "object"
+      },
+      "OutputAsk": {
+        "additionalProperties": false,
+        "properties": {
+          "byDay": {
+            "type": "boolean"
+          },
+          "key": {
+            "maxLength": 64,
+            "minLength": 3,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
+          },
+          "window": {
+            "enum": [
+              "today",
+              "week",
+              "month",
+              "year"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
         ],
         "type": "object"
       },
@@ -10741,6 +10830,24 @@
         },
         "required": [
           "outputs"
+        ],
+        "type": "object"
+      },
+      "OutputMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "format": "date",
+            "type": "string"
+          },
+          "valueMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "valueMilli"
         ],
         "type": "object"
       },
@@ -12396,6 +12503,70 @@
         ],
         "type": "object"
       },
+      "ShowWhen": {
+        "additionalProperties": false,
+        "properties": {
+          "ask": {
+            "$ref": "#/components/schemas/OutputAsk"
+          },
+          "replaceWith": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "test": {
+            "enum": [
+              "over",
+              "under",
+              "attention",
+              "any"
+            ],
+            "type": "string"
+          },
+          "valueMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "whileOff": {
+            "enum": [
+              "closeUp",
+              "replace"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "ask",
+          "test",
+          "whileOff"
+        ],
+        "type": "object"
+      },
+      "ShownState": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "enum": [
+              "off",
+              "gone",
+              "slow",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "shown",
+              "hidden",
+              "unknown"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
       "Sounds": {
         "additionalProperties": false,
         "properties": {
@@ -13440,6 +13611,34 @@
           "date",
           "items",
           "more"
+        ],
+        "type": "object"
+      },
+      "Uses": {
+        "additionalProperties": false,
+        "properties": {
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/GoalUse"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "hiddenGoals": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tiles": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "goals",
+          "hiddenGoals",
+          "tiles"
         ],
         "type": "object"
       },
@@ -24223,6 +24422,62 @@
         ]
       }
     },
+    "/modules/{id}/uses": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe goals with a live source on the module, each once, and how many tiles use it: tiles of its own widgets on every board, and tiles of other modules that follow one of its outputs. Goals the asker may not see are counted in hiddenGoals, not named. A module that is off answers the same, since that is the warning for switching it off.",
+        "operationId": "get-module-uses",
+        "parameters": [
+          {
+            "description": "The module, such as meals",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The module, such as meals",
+              "pattern": "^[a-z][a-z0-9]{0,29}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Uses"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What uses a module",
+        "tags": [
+          "Modules"
+        ]
+      }
+    },
     "/money/accounts": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach open account by name and kind, and whether it is money owed. A reader is sent only the accounts a parent has given them (Admin, Visibility; closed until then), with isMoreForParents when one was left out. The balance, in whole cents, only to a parent. An account number is never sent.",
@@ -29918,6 +30173,62 @@
           "money",
           "me",
           "idle"
+        ]
+      }
+    },
+    "/visibility/{thing}/uses": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe goals whose live source's pick names the thing or one it is in, and the tiles whose follow reads it. These goals keep showing to whoever they were shared with when the thing is hidden. A tile of the thing's own widget is not counted.",
+        "operationId": "get-visibility-uses",
+        "parameters": [
+          {
+            "description": "The thing, such as c-groceries or money.categories",
+            "in": "path",
+            "name": "thing",
+            "required": true,
+            "schema": {
+              "description": "The thing, such as c-groceries or money.categories",
+              "pattern": "^[a-z0-9][a-zA-Z0-9._:-]{0,119}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Uses"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What uses a thing",
+        "tags": [
+          "Visibility"
         ]
       }
     },

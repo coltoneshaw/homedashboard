@@ -42,7 +42,10 @@ type stand struct {
 	// detailsDown makes only film details fail.
 	detailsDown bool
 	posterBody  []byte
-	movieEdit   func(map[string]any)
+	// posterMode makes the image proxy misbehave: "redirect" sends the
+	// reader to another host, "drop" closes the connection unanswered.
+	posterMode string
+	movieEdit  func(map[string]any)
 	// listEdit changes what a discover list answers; path is the list's.
 	listEdit func(path string, page int, m map[string]any)
 	// mirrorEdit changes what the request and media lists answer.
@@ -127,7 +130,7 @@ func newStand(t *testing.T) *stand {
 			gone = s.missing[id]
 			broke = s.broken[id]
 		}
-		down, detailsDown, body, edit, listEdit, mirrorEdit, fileStatus := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit, s.fileStatus
+		posterMode, down, detailsDown, body, edit, listEdit, mirrorEdit, fileStatus := s.posterMode, s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit, s.fileStatus
 		answerStatus, requestGone, answerDelay, dropAfter := s.answerStatus, s.requestGone, s.answerDelay, s.answerThenDrop
 		gate := s.answerGate
 		s.mu.Unlock()
@@ -155,6 +158,12 @@ func newStand(t *testing.T) *stand {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(m)
+		case kind == "poster" && posterMode == "redirect":
+			http.Redirect(w, r, "http://elsewhere.invalid/secret/p.jpg", http.StatusFound)
+		case kind == "poster" && posterMode == "drop":
+			if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
+				_ = conn.Close()
+			}
 		case gone:
 			w.WriteHeader(http.StatusNotFound)
 		case broke:

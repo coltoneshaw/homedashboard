@@ -2,6 +2,7 @@ package modules_test
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -97,6 +98,9 @@ func checkOutput(t *testing.T, db *store.DB, deps home.Deps, who readers, people
 		t.Fatal(err)
 	}
 	picks := picksOf(as(ctx, who.parent), t, o, people)
+	if slices.Contains(o.For, home.GoalForPeople) {
+		revealsSomeoneGone(t, o, picks, people)
+	}
 	checked := 0
 	for _, p := range picks {
 		chains, err := o.Reveals(ctx, p.picked, p.person)
@@ -120,9 +124,28 @@ func checkOutput(t *testing.T, db *store.DB, deps home.Deps, who readers, people
 			t.Errorf("reveals %v: %v, want the chain of %s, which its choice was filtered by", p.picked, chains, p.choice.Thing)
 		}
 		checkReaders(t, db, deps, who, o, p, chains)
+		checkStatus(t, o, p)
+		checkSameForAll(t, deps, who, o, p)
 	}
 	if checked == 0 {
 		t.Fatal("nothing to pick")
+	}
+}
+
+// revealsSomeoneGone holds that an output for people answers Reveals for
+// a person who is not in the family, removed or never there, without an
+// error: a board's showWhen asks Reveals before it checks the person, and a
+// failure there would answer differently from the person check's no.
+func revealsSomeoneGone(t *testing.T, o *home.Output, picks []outputPick, people []store.Person) {
+	t.Helper()
+	gone := int64(1)
+	for _, p := range people {
+		gone = max(gone, p.ID+1000)
+	}
+	for _, p := range picks {
+		if _, err := o.Reveals(t.Context(), p.picked, gone); err != nil {
+			t.Errorf("reveals %v for person %d, who is gone: %v", p.picked, gone, err)
+		}
 	}
 }
 
@@ -257,5 +280,56 @@ func checkChoices(t *testing.T, o *home.Output, p outputPick, who readers, kidA,
 		if got != want {
 			t.Errorf("%v: person %d is offered it %v, want %v", p.picked, viewer.PersonID, got, want)
 		}
+	}
+}
+
+// checkSameForAll holds that a number is the same whoever reads it: Now
+// (or, for a total the platform adds up, its week) answers the wall, a kid,
+// another kid, a parent and nobody at all the same. A board's showWhen
+// reads it with nobody signed in and keeps the answer for every reader who
+// may read it, so an answer that changed by reader would leak.
+func checkSameForAll(t *testing.T, deps home.Deps, who readers, o *home.Output, p outputPick) {
+	t.Helper()
+	read := func(ctx context.Context) (home.NowAnswer, error) {
+		ask := home.NowAsk{Picked: p.picked, Person: p.person}
+		if o.Now != nil {
+			return o.Now(ctx, ask)
+		}
+		window := ""
+		if o.Shape == home.GoalShapeTotal {
+			window = home.WindowWeek
+		}
+		return home.NowOver(ctx, deps, o, ask, window)
+	}
+	want, wantErr := read(t.Context())
+	for _, viewer := range []auth.Principal{who.wall, who.kidA, who.kidB, who.parent} {
+		got, err := read(as(t.Context(), viewer))
+		if (err == nil) != (wantErr == nil) || !reflect.DeepEqual(got, want) {
+			t.Errorf("now %v as %+v: %+v (%v), but with nobody signed in %+v (%v)", p.picked, viewer, got, err, want, wantErr)
+		}
+	}
+}
+
+// checkStatus holds an output that says it gives a status to giving one:
+// when GivesStatus is true, Now answers with a status for every pick, with a
+// known tone and words. An output that does not say so need not.
+func checkStatus(t *testing.T, o *home.Output, p outputPick) {
+	t.Helper()
+	if !o.GivesStatus {
+		return
+	}
+	if o.Now == nil {
+		t.Errorf("%s gives a status but has no Now", o.Key)
+		return
+	}
+	got, err := o.Now(t.Context(), home.NowAsk{Picked: p.picked, Person: p.person})
+	if err != nil {
+		t.Fatalf("now %v: %v", p.picked, err)
+	}
+	if got.Status == nil {
+		t.Fatalf("now %v: %s gives a status, but the answer has none", p.picked, o.Key)
+	}
+	if !slices.Contains([]string{home.NowToneQuiet, home.NowToneAttention, home.NowToneAlert, home.NowToneGood}, got.Status.Tone) || got.Status.Words == "" {
+		t.Errorf("now %v: status %+v wants a known tone and words", p.picked, *got.Status)
 	}
 }

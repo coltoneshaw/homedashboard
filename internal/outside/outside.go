@@ -47,6 +47,13 @@ var (
 	// ErrUnreachable means there was no usable answer: no route, a timeout,
 	// a 500, a body that is not what was asked for.
 	ErrUnreachable = errors.New("outside: unreachable")
+	// ErrNoAnswer means the call never got an answer: the connection could
+	// not be made or was dropped. A timeout is not this. It is always
+	// wrapped with ErrUnreachable and carries no address.
+	ErrNoAnswer = errors.New("outside: no connection")
+	// ErrTooBig means the answer was longer than the most that is read. It
+	// is always wrapped with ErrUnreachable and carries no address.
+	ErrTooBig = errors.New("outside: answer too large")
 	// ErrRevoked means the lasting permission a person gave is gone: they
 	// took it back, it lapsed, or it cannot be read with the key the server
 	// now has. Only connecting again mends it.

@@ -64,6 +64,7 @@ func toWireBoard(b store.Board, canArrange, locked bool) wire.Board {
 			Size:     fmt.Sprintf("%dx%d", it.Cols, it.Rows),
 			Settings: it.Settings,
 			Schedule: toWireSchedule(it.Schedule),
+			ShowWhen: toWireShowWhen(it.ShowWhen),
 		})
 	}
 	return out
@@ -111,11 +112,19 @@ func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, erro
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	sees, err := s.seesWidgets(ctx, sight)
+	sees, switches, err := s.seesWidgets(ctx, sight)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: s.boardFor(sees, b, can, locked)}, nil
+	reads, err := s.showReadsFor(ctx, sight, switches, b.Items)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	body, err := s.sentBoard(ctx, sight, reads.hides(sees), b, can, locked)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &boardOutput{Body: body}, nil
 }
 
 // badSchedule is a refused schedule as its plain sentence.
@@ -170,14 +179,23 @@ func unarranged(key string, canArrange, locked bool) wire.Board {
 	return wire.Board{Key: key, Items: []wire.BoardItem{}, CanArrange: canArrange, IsLocked: locked}
 }
 
-// boardFor is a stored board as its reader is sent it: only the tiles they
-// may see, and no arrangement at all when they may see none of its tiles.
-func (s *Server) boardFor(sees func(widget string) bool, b store.Board, canArrange, locked bool) wire.Board {
-	view, arranged := boardView(b, sees)
+// boardFor is a stored board as its reader is sent it: only the tiles hides
+// lets through, and no arrangement at all when it lets none through.
+func (s *Server) boardFor(hides func(store.BoardItem) bool, b store.Board, canArrange, locked bool) wire.Board {
+	view, arranged := boardView(b, hides)
 	if !arranged {
 		return unarranged(b.Key, canArrange, locked)
 	}
 	return toWireBoard(view, canArrange, locked)
+}
+
+// sentBoard is boardFor with each sent showWhen's answer for now.
+func (s *Server) sentBoard(ctx context.Context, sight kit.Sight, hides func(store.BoardItem) bool, b store.Board, canArrange, locked bool) (wire.Board, error) {
+	out := s.boardFor(hides, b, canArrange, locked)
+	if err := s.shownFor(ctx, sight, out.Items, b.Items); err != nil {
+		return wire.Board{}, err
+	}
+	return out, nil
 }
 
 // putBoardInput names the key itself: huma does not read a path parameter
@@ -197,6 +215,7 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	}
 	items := make([]store.BoardItem, 0, len(in.Body.Items))
 	seen := make(map[string]bool, len(in.Body.Items))
+	byDay := map[string]bool{}
 	for _, it := range in.Body.Items {
 		if seen[it.ID] {
 			return nil, kit.Fail(ctx, s.log, kit.Invalid("the tile "+it.ID+" is on the board twice"))
@@ -211,6 +230,9 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 		if len(it.Settings) > 0 && string(it.Settings) != "null" {
 			settings = it.Settings
 		}
+		if it.ShowWhen != nil && it.ShowWhen.Ask.ByDay {
+			byDay[it.ID] = true
+		}
 		// The pattern on Size has already held: one digit, an x, one digit.
 		items = append(items, store.BoardItem{
 			ID:       it.ID,
@@ -219,13 +241,32 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 			Rows:     int(it.Size[2] - '0'),
 			Settings: settings,
 			Schedule: fromWireSchedule(it.Schedule),
+			ShowWhen: fromWireShowWhen(it.ShowWhen),
 		})
+	}
+	if err := showWhenCaps(items); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	var grid *store.BoardGrid
 	if g := in.Body.Grid; g != nil {
 		grid = &store.BoardGrid{Across: g.Across, Down: g.Down}
 	}
-	sees, err := s.seesWidgets(ctx, sight)
+	sees, switches, err := s.seesWidgets(ctx, sight)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	// The board as it was, for the numbers its hidden tiles read and the
+	// showWhens a parent sends back unchanged. A tile saved after this read
+	// has a number nobody asked about, so this write keeps it unseen.
+	before, err := s.storedBoard(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	var storedItems []store.BoardItem
+	if before != nil {
+		storedItems = before.Items
+	}
+	reads, err := s.showReadsFor(ctx, sight, switches, items, storedItems)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -237,6 +278,12 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 				return nil, kit.Fail(ctx, s.log, kit.Invalid(notHere))
 			}
 		}
+	}
+	if err := s.checkShowWhen(ctx, reads, before, items, byDay); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	hides := reads.hides(sees)
+	if !sight.Parent() {
 		// What they sent is checked as if it were the whole board, so a
 		// schedule naming a tile they were not sent is refused as one naming
 		// a tile that is not there.
@@ -249,7 +296,7 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 			return nil, err
 		}
 		// What the writer was not sent, they cannot have meant to take off.
-		return &store.Board{Items: mergeHidden(stored, items, sees), Grid: grid, Schedule: fromWireSchedule(in.Body.Schedule)}, nil
+		return &store.Board{Items: mergeHidden(stored, items, hides), Grid: grid, Schedule: fromWireSchedule(in.Body.Schedule)}, nil
 	})
 	if errors.Is(err, store.ErrBadSchedule) {
 		return nil, kit.Fail(ctx, s.log, badSchedule(err))
@@ -261,7 +308,11 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: s.boardFor(sees, b, true, locked)}, nil
+	body, err := s.sentBoard(ctx, sight, hides, b, true, locked)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &boardOutput{Body: body}, nil
 }
 
 // tileNames refuses a tile the screen could not draw: one of a widget that
@@ -291,22 +342,46 @@ func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, erro
 	if err := s.mayArrange(ctx, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	sees, err := s.seesWidgets(ctx, sight)
+	sees, switches, err := s.seesWidgets(ctx, sight)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	before, err := s.storedBoard(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	var reads showReads
+	if before != nil {
+		if reads, err = s.showReadsFor(ctx, sight, switches, before.Items); err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+	}
+	hides := reads.hides(sees)
 	_, _, err = s.db.BoardChange(ctx, in.Key, func(stored *store.Board) (*store.Board, error) {
 		if stored == nil {
 			return nil, store.ErrNotFound
 		}
 		// The tiles a person was not sent stay; the rest of the board is put
 		// back, and reads to them as its starting layout.
-		return keptForDelete(*stored, sees, sight.Parent())
+		return keptForDelete(*stored, hides, sight.Parent())
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
+}
+
+// storedBoard is the board under key as it is kept, or nil when nobody
+// arranged it.
+func (s *Server) storedBoard(ctx context.Context, key string) (*store.Board, error) {
+	b, err := s.db.BoardGet(ctx, key)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &b, nil
 }
 
 // personBoard is the key of the one board that is a person's own: their

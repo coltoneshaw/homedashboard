@@ -6,7 +6,7 @@ import { measureInSteps } from './measureQueue';
 The least rows a list shows: where the tile grows to hold them, and where
 something fixes the tile's height (all when there are fewer).
 */
-export interface Least {
+interface Least {
   growing: number;
   fixed: number;
 }

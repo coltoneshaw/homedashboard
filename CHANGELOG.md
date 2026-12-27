@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.17.0](https://github.com/coltoneshaw/homedashboard/compare/v0.16.0...v0.17.0) (2026-12-27)
+
+
+### Features
+
+* a linked tile draws its six standings, and one writer writes every followed number ([#1376](https://github.com/coltoneshaw/homedashboard/issues/1376)) ([9977feb](https://github.com/coltoneshaw/homedashboard/commit/9977feb82f9847eb9f3c3e72bd059b029abf65d7))
+* a module's settings are declared as fields and Admin draws its form from them ([#1404](https://github.com/coltoneshaw/homedashboard/issues/1404)) ([bf30549](https://github.com/coltoneshaw/homedashboard/commit/bf30549971ba2b5842f11d4934a769bf5187c97f))
+* a Number tile can follow an output, such as miles run ([#1406](https://github.com/coltoneshaw/homedashboard/issues/1406)) ([9e606be](https://github.com/coltoneshaw/homedashboard/commit/9e606be7c6c735fddb6bcfe9e5e1542d0e2f4522))
+* a paused goal names the day of its last read ([#1386](https://github.com/coltoneshaw/homedashboard/issues/1386)) ([4f19ed0](https://github.com/coltoneshaw/homedashboard/commit/4f19ed04dabc515fac0a2b86516af69e02df04dc))
+* a paused goal says Paused on its tracks and the rollup counts it apart ([#1399](https://github.com/coltoneshaw/homedashboard/issues/1399)) ([d30a146](https://github.com/coltoneshaw/homedashboard/commit/d30a14622981fcc3ace0f140d8e0a52248c98666))
+* a tile can be a picture, and the movie night poster fills its tile ([#1383](https://github.com/coltoneshaw/homedashboard/issues/1383)) ([52f5ea9](https://github.com/coltoneshaw/homedashboard/commit/52f5ea9024bfaa810238cdce6215e01425a499db))
+* a tile with no label still draws its controls ([#1398](https://github.com/coltoneshaw/homedashboard/issues/1398)) ([1421d94](https://github.com/coltoneshaw/homedashboard/commit/1421d943f9f9ad4bcd3be41cd07b3b3cfa866702))
+* a total with no Now adds up over today, week, month or year ([#1395](https://github.com/coltoneshaw/homedashboard/issues/1395)) ([dcdf040](https://github.com/coltoneshaw/homedashboard/commit/dcdf04054838f35b46e3fc464e2fe03d78350164))
+* a widget can say which outputs it needs ([#1410](https://github.com/coltoneshaw/homedashboard/issues/1410)) ([f3e2bbc](https://github.com/coltoneshaw/homedashboard/commit/f3e2bbca0863f61952899d9d9589058819115dd1))
+* an output may name its own module's page ([#1408](https://github.com/coltoneshaw/homedashboard/issues/1408)) ([10f28a2](https://github.com/coltoneshaw/homedashboard/commit/10f28a2001800475360cac8feaeb802d04531e35))
+* Calendar's month view and time to leave are declared as fields ([#1409](https://github.com/coltoneshaw/homedashboard/issues/1409)) ([bb47c01](https://github.com/coltoneshaw/homedashboard/commit/bb47c012daa4e93655a98fed850ed220b6b0c436))
+* GET /outputs lists the numbers a tile can follow, cut to the reader ([#1393](https://github.com/coltoneshaw/homedashboard/issues/1393)) ([8f96da6](https://github.com/coltoneshaw/homedashboard/commit/8f96da6bd7ce236680028795ba79ca7799775ad5))
+* GET /outputs/read answers a board's followed numbers, each with how it stands ([#1397](https://github.com/coltoneshaw/homedashboard/issues/1397)) ([e70771b](https://github.com/coltoneshaw/homedashboard/commit/e70771bf061df665598d34ce7446e89a5d50a801))
+* goal tiles lead with the figure, and Our year counts ([#1403](https://github.com/coltoneshaw/homedashboard/issues/1403)) ([37d2438](https://github.com/coltoneshaw/homedashboard/commit/37d2438894f716e25c2411900f1ec76d634b5cd4))
+* Money's account balance reads for a tile, for a parent only ([#1392](https://github.com/coltoneshaw/homedashboard/issues/1392)) ([fbb625d](https://github.com/coltoneshaw/homedashboard/commit/fbb625d3caa70d6d9e714e741ee69ade80687ce9))
+* one read for every output a board follows ([#1401](https://github.com/coltoneshaw/homedashboard/issues/1401)) ([54fa325](https://github.com/coltoneshaw/homedashboard/commit/54fa32545051bd51fb7c6d5d580fb7861691ff68))
+* one trend look on every page ([#1394](https://github.com/coltoneshaw/homedashboard/issues/1394)) ([d8ee074](https://github.com/coltoneshaw/homedashboard/commit/d8ee07469c9d8d1370089c93f30341e0c3983d44))
+* outputs grow from goal offers, with who may read each ([#1389](https://github.com/coltoneshaw/homedashboard/issues/1389)) ([f832a5a](https://github.com/coltoneshaw/homedashboard/commit/f832a5a89940b3f653dab45e0fd605cdceae46a9))
+* the app refuses at start a second module for one source and a bad goal offer list ([#1384](https://github.com/coltoneshaw/homedashboard/issues/1384)) ([cf0bdb9](https://github.com/coltoneshaw/homedashboard/commit/cf0bdb9dee269da6b2c6edf6fc70f85d1fde32a9))
+* the board read answers a total by day, and a tile's total is so far ([#1412](https://github.com/coltoneshaw/homedashboard/issues/1412)) ([7dff261](https://github.com/coltoneshaw/homedashboard/commit/7dff2614bf35dfd2fcc7c548013e32656605b7b5))
+* the phone's More is a grid of pages, yours with a count first ([#1400](https://github.com/coltoneshaw/homedashboard/issues/1400)) ([34fcdba](https://github.com/coltoneshaw/homedashboard/commit/34fcdba41bb92e0618fa10e59cd8c32334d777d9))
+* the roll-up counts each goal once in byGoal ([#216](https://github.com/coltoneshaw/homedashboard/issues/216)) ([#1405](https://github.com/coltoneshaw/homedashboard/issues/1405)) ([4dfa664](https://github.com/coltoneshaw/homedashboard/commit/4dfa664c48c4a1ce8f4ef8a4ec667373f29b4c95))
+
+
+### Fixes
+
+* a paused goal is scored as of its last read, and its days off are a paused gap ([#1375](https://github.com/coltoneshaw/homedashboard/issues/1375)) ([def1a75](https://github.com/coltoneshaw/homedashboard/commit/def1a757430f981aa0a78f104a788de61bdad834))
+* a week with no room for one card leaves the picture out (t908) ([#1396](https://github.com/coltoneshaw/homedashboard/issues/1396)) ([ee00a0c](https://github.com/coltoneshaw/homedashboard/commit/ee00a0c6357c9391e571ab1344e100707749c452))
+* an output answer leaves out a value that is not there ([#1407](https://github.com/coltoneshaw/homedashboard/issues/1407)) ([2f90436](https://github.com/coltoneshaw/homedashboard/commit/2f904368d44a0120e2677161df042f1d0d3eb50a))
+* GET /outputs/read answers unavailable for a person who was removed ([#1402](https://github.com/coltoneshaw/homedashboard/issues/1402)) ([3ad0ad0](https://github.com/coltoneshaw/homedashboard/commit/3ad0ad091d9815ba9f89198c969f6614bb5d4bbe))
+* past travel stays readable while Chores is off ([#1368](https://github.com/coltoneshaw/homedashboard/issues/1368)) ([7a4ecfc](https://github.com/coltoneshaw/homedashboard/commit/7a4ecfc7ac8e27df9450c0b3824ce915714c8032))
+* the connections test's output says isByDay ([#1417](https://github.com/coltoneshaw/homedashboard/issues/1417)) ([d838871](https://github.com/coltoneshaw/homedashboard/commit/d838871fc4e2c25e382950a8c460f6531d321b1a))
+* the week's dinners tile leaves the rest of the board its place at mid heights (t869) ([#1379](https://github.com/coltoneshaw/homedashboard/issues/1379)) ([3d5dfa2](https://github.com/coltoneshaw/homedashboard/commit/3d5dfa21cbf659615bfaf7e78209ab52fa3fc881))
+* watchSizes ignores a missing ResizeObserver ([#1290](https://github.com/coltoneshaw/homedashboard/issues/1290) follow-up) ([#1377](https://github.com/coltoneshaw/homedashboard/issues/1377)) ([0d386f1](https://github.com/coltoneshaw/homedashboard/commit/0d386f1df6fdc3953bfe3dd15ad07a189cd2fd2e))
+
 ## [0.16.0](https://github.com/coltoneshaw/homedashboard/compare/v0.15.0...v0.16.0) (2026-12-26)
 
 

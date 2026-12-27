@@ -3,7 +3,7 @@ import type { DockItem } from '@/shared/ds';
 import type { AddAction } from './addAction';
 import type { GoalOfferUi } from './goalOffer';
 import type { GoalTemplate } from './goalTemplate';
-import type { MetricSource } from './metric';
+import type { ReadyTile } from './readyTile';
 import type { Sheet } from './sheet';
 import type { Placement, Widget } from './widget';
 
@@ -77,10 +77,6 @@ export interface Module {
   */
   admin?: readonly AdminSection[];
   /**
-  Where the numbers it keeps come from, for a tile or a goal to follow.
-  */
-  metrics?: MetricSource;
-  /**
   The screen half of the things it offers as goals.
   */
   goalOffers?: readonly GoalOfferUi[];
@@ -88,6 +84,10 @@ export interface Module {
   Ready-made goals it brings.
   */
   goalTemplates?: readonly GoalTemplate[];
+  /**
+  Tiles already filled in that it offers in the gallery.
+  */
+  readyTiles?: readonly ReadyTile[];
   /**
   How many things each person still has to do because of this module, by
   person id. The shell adds every module's together for the faces in the dock.

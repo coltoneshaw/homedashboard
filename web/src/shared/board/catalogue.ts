@@ -76,10 +76,16 @@ export interface CatalogueEntry {
     board: readonly { widget: string; size: string }[];
   }[];
   /**
-  True when it publishes numbers a tile or a goal can follow. Which ones
-  is the server's answer for whoever asks, so none is named here.
+  The tiles already filled in it offers: the widget each is and the output
+  it follows.
   */
-  hasMetrics: boolean;
+  readyTiles?: readonly {
+    id: string;
+    name: string;
+    widget: string;
+    size: string;
+    follows: string;
+  }[];
   admin: readonly { path: string; label: string }[];
   /**
   True when it tells the dock how much each person has left.
@@ -135,7 +141,16 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
         size: tile.size,
       })),
     })),
-    hasMetrics: module.metrics !== undefined,
+    ...(module.readyTiles &&
+      module.readyTiles.length > 0 && {
+        readyTiles: module.readyTiles.map((tile) => ({
+          id: tile.id,
+          name: tile.name,
+          widget: tile.widget,
+          size: tile.size,
+          follows: tile.follows.ask.key,
+        })),
+      }),
     admin: (module.admin ?? []).map((section) => ({
       path: section.path,
       label: section.label,

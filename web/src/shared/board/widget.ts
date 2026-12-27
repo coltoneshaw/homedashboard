@@ -138,9 +138,10 @@ interface WidgetSpec<Settings> {
   The tile with made-up content, for the gallery a parent adds tiles from.
   For a widget whose real content has to be fetched: the gallery then shows
   what the tile is for at once, and never the family's own things. Left
-  out, the gallery draws the tile itself.
+  out, the gallery draws the tile itself. It is handed the card's settings
+  and size, so a card named for one thing draws that thing.
   */
-  Preview?: ComponentType;
+  Preview?: ComponentType<{ settings: Settings; size: TileSize }>;
   /**
   Sample answers for the routes the tile fetches, as the server gives them
   when there is nothing to show. The tile checklist test draws the tile
@@ -266,7 +267,7 @@ export interface Widget {
   /**
   Draws it with made-up content for the gallery, when it has a picture of its own for that.
   */
-  renderPreview?: () => ReactNode;
+  renderPreview?: (placement: Placement) => ReactNode;
   /**
   What the server answers when there is nothing to show, for the checklist test.
   */
@@ -348,7 +349,10 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     readsFor: (placement, now) => spec.reads?.(parse(placement.settings), now) ?? [],
     render: (placement) =>
       createElement(Component, { settings: parse(placement.settings), size: placement.size }),
-    ...(Preview && { renderPreview: () => createElement(Preview) }),
+    ...(Preview && {
+      renderPreview: (placement: Placement) =>
+        createElement(Preview, { settings: parse(placement.settings), size: placement.size }),
+    }),
     ...(Settings && {
       renderSettings: (placement, onChange, onDraft, onCancel) =>
         createElement(Settings, {

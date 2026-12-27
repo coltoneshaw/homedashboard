@@ -137,3 +137,37 @@ func TestACanceledCallKeepsItsCancel(t *testing.T) {
 		t.Fatalf("a canceled call: %v", err)
 	}
 }
+
+func TestAFailedConnectAndATooLargeAnswerHaveTheirOwnValues(t *testing.T) {
+	t.Parallel()
+	big := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(make([]byte, 5<<20))
+	}))
+	t.Cleanup(big.Close)
+	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	gone := closed.URL
+	closed.Close()
+
+	tests := []struct {
+		name     string
+		url      string
+		want     error
+		notWant  error
+		wantText string
+	}{
+		{"nothing listening", gone + "/x", outside.ErrNoAnswer, outside.ErrTooBig, gone},
+		{"an answer past the cap", big.URL + "/x", outside.ErrTooBig, outside.ErrNoAnswer, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := outside.NewClient("test").Bytes(t.Context(), outside.Call{URL: tt.url})
+			if !errors.Is(err, tt.want) || !errors.Is(err, outside.ErrUnreachable) || errors.Is(err, tt.notWant) {
+				t.Fatalf("got %v", err)
+			}
+			if strings.Contains(tt.want.Error(), "127.0.0.1") {
+				t.Fatalf("the value carries an address: %v", tt.want)
+			}
+		})
+	}
+}

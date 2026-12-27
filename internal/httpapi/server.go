@@ -101,6 +101,8 @@ type Server struct {
 	// when it is. Requests keep their own context, so only streams stop.
 	streamsEnd chan struct{}
 	endOnce    sync.Once
+	// shown keeps what the showWhen reads decided (board_shown.go).
+	shown *shownCache
 }
 
 // Drain makes the health endpoint answer 503 from now on. The process calls
@@ -131,6 +133,10 @@ func New(d Deps) *Server {
 		auth:       d.Auth,
 		ui:         d.UI,
 		streamsEnd: make(chan struct{}),
+		shown:      newShownCache(d.Home.Clock),
+	}
+	if s.bus != nil {
+		s.bus.AddSink(s.shown)
 	}
 	if d.Auth != nil {
 		d.Auth.OnPinDayFull(s.pinDayFull)

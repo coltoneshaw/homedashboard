@@ -19,6 +19,9 @@ type BoardItem struct {
 	Settings []byte
 	// Schedule is when the tile shows, or nil for always.
 	Schedule *Schedule
+	// ShowWhen is the number the tile shows by, or nil for a tile that
+	// does not depend on one.
+	ShowWhen *ShowWhen
 }
 
 // BoardGrid is how many square cells a board has across the screen and down it.
@@ -58,12 +61,15 @@ func scanBoardHead(row Row) (Board, error) {
 
 func scanBoardItem(row Row) (BoardItem, error) {
 	var it BoardItem
-	var sched []byte
-	if err := row.Scan(&it.ID, &it.Widget, &it.Cols, &it.Rows, &it.Settings, &sched); err != nil {
+	var sched, showWhen []byte
+	if err := row.Scan(&it.ID, &it.Widget, &it.Cols, &it.Rows, &it.Settings, &sched, &showWhen); err != nil {
 		return it, err
 	}
 	var err error
-	it.Schedule, err = decodeSchedule(sched)
+	if it.Schedule, err = decodeSchedule(sched); err != nil {
+		return it, err
+	}
+	it.ShowWhen, err = decodeShowWhen(showWhen)
 	return it, err
 }
 
@@ -80,7 +86,7 @@ func boardGet(ctx context.Context, q Querier, key string) (Board, error) {
 		return Board{}, err
 	}
 	items, err := QueryAll(ctx, q, "list board items", scanBoardItem, `
-		SELECT item_id, widget, cols, rows, settings, schedule
+		SELECT item_id, widget, cols, rows, settings, schedule, show_when
 		FROM board_items WHERE board_key = $1 ORDER BY position`, key)
 	if err != nil {
 		return Board{}, err
@@ -176,10 +182,14 @@ func (db *DB) boardPutTx(ctx context.Context, tx Tx, key string, items []BoardIt
 		if err != nil {
 			return Board{}, err
 		}
+		showWhen, err := encodeShowWhen(it.ShowWhen)
+		if err != nil {
+			return Board{}, err
+		}
 		err = Exec(ctx, tx, "put board item", `
-			INSERT INTO board_items (board_key, position, item_id, widget, cols, rows, settings, schedule)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			key, i, it.ID, it.Widget, it.Cols, it.Rows, it.Settings, sched)
+			INSERT INTO board_items (board_key, position, item_id, widget, cols, rows, settings, schedule, show_when)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			key, i, it.ID, it.Widget, it.Cols, it.Rows, it.Settings, sched, showWhen)
 		if err != nil {
 			return Board{}, err
 		}
@@ -191,4 +201,20 @@ func (db *DB) boardPutTx(ctx context.Context, tx Tx, key string, items []BoardIt
 // layout again. ErrNotFound when it was never arranged.
 func (db *DB) BoardDelete(ctx context.Context, key string) error {
 	return ExecOne(ctx, db, "delete board", `DELETE FROM boards WHERE key = $1`, key)
+}
+
+// BoardTile is one tile and the board it is on.
+type BoardTile struct {
+	Board string
+	BoardItem
+}
+
+// BoardTiles lists every tile of every board, for what counts them: which
+// widget and which settings, in no order that matters.
+func (db *DB) BoardTiles(ctx context.Context) ([]BoardTile, error) {
+	return QueryAll(ctx, db, "list every board tile", func(row Row) (BoardTile, error) {
+		var t BoardTile
+		err := row.Scan(&t.Board, &t.ID, &t.Widget, &t.Settings)
+		return t, err
+	}, `SELECT board_key, item_id, widget, settings FROM board_items ORDER BY board_key, position`)
 }

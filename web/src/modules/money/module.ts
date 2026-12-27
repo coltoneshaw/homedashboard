@@ -1,7 +1,6 @@
 import { IconWallet } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { moneyGoalOffers, moneyGoalTemplates } from './goalTemplates';
-import { moneyMetrics } from './metrics';
 import { MoneyAdmin } from './MoneyAdmin';
 import { MoneyPage } from './MoneyPage';
 import {
@@ -68,7 +67,6 @@ export const moneyModule = defineModule({
   sheets: [budgetSheet, waitingSheet, checkinSheet],
   goalOffers: moneyGoalOffers,
   goalTemplates: moneyGoalTemplates,
-  metrics: moneyMetrics,
   admin: [
     {
       path: 'money',

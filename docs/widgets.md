@@ -93,17 +93,17 @@ The test in `web/src/app/tileChecklist.test.tsx` checks the bar heights and the 
 
 ## Linking a tile to data
 
-A `follow` field lets a parent link a tile to a number a module publishes, in place of keeping it up by hand.
+A `follow` field lets a parent link a tile to a number a module answers, in place of keeping it up by hand.
 
-- **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. With `offersOutputs: true` the field offers the outputs the modules read as well (`GET /outputs`, only those with nothing to pick but whose and when), and asks **Whose** and **Over** (today, this week, this month, this year) for one; the setting then holds the ask, `{ key, personId, window }`, and an old metric id still reads as before. The Number tile offers them. It gets one of the six standings back, or `unlinked` (nothing followed): `loading`, `ready` (with the `metric`; an old reading or a part gone is said by `metric.standing`), `empty` (nothing read yet), `failed` (with `error` and `retry`) and `unavailable` (what was followed is not sent: its module is off, it was removed, or it is not for this reader). `followedMetric` gives the metric while it is ready or empty, to name the tile. Pass it to `WidgetTile` as `followed`, with `ifUnlinked` for the tile as it is by hand, and the standings are drawn: "Nothing yet" in place of a 0, "Last read 2 hours ago" or "Part of this has gone" under the number, "Could not read" with a way to try again. `unavailable` tells a parent why, worded by `goneTitle` and `goneDetail`; anyone else reads "Not available here", the same for every reason. The render child gets the metric.
+- **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. The field offers the outputs the server sends this reader (`GET /outputs`): one with nothing to pick, and one with a single pick of one choice, offered once for each choice ("Money: Groceries budget"). For one counted by person and over time it asks **Whose** and **Over** (today, this week, this month, this year). The setting holds the ask, `{ key, picked, personId, window }`; an old string (`money.category.<id>`) is sent as a key with nothing picked and the server reads it as before. It gets one of the six standings back, or `unlinked` (nothing followed): `loading`, `ready` (with the `metric`; an old reading or a part gone is said by `metric.standing`), `empty` (nothing read yet), `failed` (with `error` and `retry`) and `unavailable` (what was followed is not sent: its module is off, it was removed, or it is not for this reader). `followedMetric` gives the metric while it is ready or empty, to name the tile. Pass it to `WidgetTile` as `followed`, with `ifUnlinked` for the tile as it is by hand, and the standings are drawn: "Nothing yet" in place of a 0, "Last read 2 hours ago" or "Part of this has gone" under the number, "Could not read" with a way to try again. `unavailable` tells a parent why, worded by `goneTitle` and `goneDetail`; anyone else reads "Not available here", the same for every reason. The render child gets the metric.
 
   ```ts
-  { kind: 'follow', key: 'follow', label: 'Follow', kinds: ['limit'] }
+  { kind: 'follow', key: 'follow', label: 'Follow', units: ['percent'], tags: ['limit'] }
   ```
 
-  `kinds` narrows what is offered, by the publishing module's own word for a sort of number (`metric.kind`): a tile that only makes sense for a budget limit offers only those. Each is offered as "group: name", "Money: Groceries budget".
+  `units` narrows what is offered by the output's unit, and `tags` by the tag the module puts on a choice (Money's are `pot` and `limit`): a tile that only makes sense for a budget limit offers only those.
 
-- **A module** publishes numbers by giving `metrics` on its manifest: a query key under its own id and a `read` that asks its server and answers with the numbers (`modules/money/metrics.ts`). Each number (`Metric`) has an id, a name, a `group` (where it lives, as a parent reads it: "Money"), a `kind` in the module's own words ('pot', 'limit'), and a `reading`: where it stands now, ready to draw (`MetricReading`: `percent` 0 to 100, the `value`, what it is `of`, its `unit` (`NumberUnit`: a count with its word for one and for many and its decimals, a percent, or money) and the `words` after it, a `status` as a `Badge` tone and the module's own label, and a `history` when it has one), and a `standing` when it is not simply fine (`empty`, `stale` with `asOf`, `partial`). A number names no type of anything that follows it. They are fetched the first time a tile, a `follow` field or a goal asks, and again when the module tells of a change.
+- **A module** answers numbers as outputs on the server (`home.Outputs`, read through `GET /outputs/read`); nothing in the browser publishes one. The answer becomes a `Metric`: its name, the module's name as its `group` ("Money"), and a `reading` ready to draw (`percent` 0 to 100, the `value`, what it is `of`, its `unit`, the module's `words` after it, a `status`, and a `history` from the months it sends), with a `standing` when it is not simply fine (`empty`, `stale` with `asOf`, `partial`). Answers are read the first time a tile asks, and again when the module tells of a change.
 
 - **Who can link to what is the server's answer.** The module's endpoint asks `kit.Sees` and sends each reader only the numbers they may see (`docs/visibility.md`), so every number that arrives is offered and shown, on any board. Nothing in the browser holds one back: a tile linked to a number its reader is not sent shows the `unavailable` state, and a `follow` field with nothing to offer is not asked. The same tile on the wall and on a parent's phone can so show two different things.
 
@@ -168,6 +168,21 @@ A widget says what it reads on its first draw with `reads: (settings, now) => [.
 The platform uses it to ready a board before anyone opens it (`shared/board/warm.ts`, `useWarm`). Once the page on the screen has drawn and the main thread is idle, it fetches each dock tab's board (its arrangement, then every placed tile's reads), in dock order, two reads at a time. It does it again after a sign-in and a wake. A tab's intent (a pointer over it, a focus, a touch starting) fetches that one board at once. Nothing is fetched while the idle photos show, when the browser asks to save data, before the server has said which pages this reader has, or for a page it did not give them. A parents-only tile is not fetched for anyone else. Everything is asked as the reader the screen is now and stops when the reader changes; a read in flight is called off by the drop (`forget.ts`). A read already fresh is not asked again, and what is fetched stays fresh the usual way, by events and the routes' tells. No polling.
 
 The board itself is named on the page's route in the manifest: `board: { key, defaults }`, the same two the page gives `BoardPage`. A page with no `board` is not fetched ahead.
+
+## A tile already filled in
+
+A module can offer a tile already set up from another widget: "Miles this
+week" is the Number tile following `fitness.miles` over the week. It is a
+`defineReadyTile` in the manifest's `readyTiles`: the widget by id, a size,
+its settings, and `follows`, the follow field and the `OutputAsk` that goes
+in it. The gallery shows it under the module that brings it, and only to a
+reader the server offers that output (`GET /outputs`). With `isPersonal`,
+adding it on a family board asks "Which of you?", offering only the people
+the output's `personIds` names, and puts that person in the ask; on a
+person's own board it is theirs, and it is not offered there when that person
+is not in `personIds`. The widget must be one a parent
+can add more than once, and `readyTileProblems` checks the rest in
+`app/modules.test.ts`.
 
 ## A goal template's board
 

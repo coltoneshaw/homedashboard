@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { BoardItem } from '@/lib/wire';
+import type { BoardItem, OutputAnswer } from '@/lib/wire';
 import { Board, useBoardLayout, useFamily } from '@/shared/board';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, moduleList, moneyBudget, person, session } from '@/test/wireFixtures';
+import { board, moduleList, moneyShare, outputAnswer, person, session } from '@/test/wireFixtures';
 import { PlaygroundPage } from './PlaygroundPage';
 
 // No wait between steps: each click is one tick, not a timer.
@@ -38,6 +38,27 @@ function LinkedBoard() {
     ],
   });
   return <Board layout={layout} />;
+}
+
+// The server offers Money's shares and answers every ask with the Groceries
+// budget, 52% used, as it answers.
+function groceries(answer: Partial<OutputAnswer> = {}) {
+  return {
+    'GET /outputs': () => ({ outputs: [moneyShare()] }),
+    'GET /outputs/read': ({ query }: { query: URLSearchParams }) => ({
+      answers: (JSON.parse(query.get('ask') ?? '[]') as { key: string }[]).map(({ key }) =>
+        outputAnswer({
+          key,
+          name: 'Groceries budget',
+          valueMilli: 52_000,
+          words: 'of the limit used',
+          status: { tone: 'good', words: 'On track' },
+          months: [],
+          ...answer,
+        }),
+      ),
+    }),
+  } as const;
 }
 
 describe('PlaygroundPage', () => {
@@ -120,7 +141,7 @@ describe('PlaygroundPage', () => {
   it('does not ask for a link when the server sends this reader no numbers', async () => {
     stubApi({
       'GET /boards/{key}': () => board({ canArrange: true }),
-      'GET /money/budget': () => moneyBudget({ categories: [] }),
+      'GET /outputs': () => ({ outputs: [] }),
     });
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
@@ -133,7 +154,7 @@ describe('PlaygroundPage', () => {
   });
 
   it('links a tile to any number the server sends this reader, on any board', async () => {
-    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    stubApi(groceries());
     renderUi(<AnyBoard />);
     await user.click(await screen.findByRole('button', { name: 'Swimming lessons' }));
     await user.click(await screen.findByRole('button', { name: 'Settings for Swimming lessons' }));
@@ -144,7 +165,7 @@ describe('PlaygroundPage', () => {
     );
     // The tile beside the form shows the link before it is kept, and the
     // numbers typed by hand are no longer asked for.
-    expect(within(panel).getByText('52% of the limit used')).toBeVisible();
+    expect(await within(panel).findByText('52% of the limit used')).toBeVisible();
     expect(within(panel).queryByRole('textbox', { name: /Done so far/ })).toBeNull();
     // With no title of its own it is named after what it is linked to.
     await user.clear(within(panel).getByRole('textbox', { name: 'Title' }));
@@ -161,7 +182,7 @@ describe('PlaygroundPage', () => {
     // nothing says what is hidden.
     stubApi({
       'GET /boards/{key}': () => board({ canArrange: true }),
-      'GET /money/budget': () => moneyBudget({ categories: [] }),
+      ...groceries({ standing: 'unavailable', name: '', words: '' }),
     });
     renderUi(<LinkedBoard />);
     expect(await screen.findByText('Not available here')).toBeVisible();
@@ -170,7 +191,7 @@ describe('PlaygroundPage', () => {
   });
 
   it('shows the number on a linked tile to a reader the server sends it to', async () => {
-    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    stubApi(groceries());
     renderUi(<LinkedBoard />);
     expect(await screen.findByRole('img', { name: 'Swimming lessons: 52 percent' })).toBeVisible();
   });
@@ -250,7 +271,7 @@ function playground({
           },
         ],
       }),
-    'GET /money/budget': () => moneyBudget({ categories: [] }),
+    'GET /outputs': () => ({ outputs: [] }),
     'GET /boards/{key}': ({ path }) => {
       const key = path['key'] ?? '';
       const items = stored.get(key);

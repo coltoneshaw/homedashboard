@@ -125,13 +125,58 @@ func (s *Service) downloadPoster(ctx context.Context, path string) ([]byte, erro
 		SameHost: true,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("movies: fetch poster: %w", err)
+		return nil, fmt.Errorf("movies: fetch poster: %w", posterCause(err))
 	}
 	// Seerr says image/jpg; what counts is that the bytes are a JPEG.
-	if len(raw) == 0 || len(raw) > maxPoster || !bytes.HasPrefix(raw, []byte{0xFF, 0xD8, 0xFF}) {
-		return nil, fmt.Errorf("movies: seerr sent a poster that is not a JPEG of at most 2 MiB: %w", outside.ErrUnreachable)
+	if len(raw) > maxPoster {
+		return nil, posterError{fmt.Sprintf("larger than 2 MiB (%d bytes)", len(raw))}
+	}
+	if !bytes.HasPrefix(raw, []byte{0xFF, 0xD8, 0xFF}) {
+		return nil, posterError{fmt.Sprintf("not a JPEG (%s, %d bytes)", kindOf(raw), len(raw))}
 	}
 	return raw, nil
+}
+
+// posterError is why a poster could not be had, in words for a log line. It
+// never holds an address, a path or a key. It is still an unreachable call.
+type posterError struct{ words string }
+
+func (f posterError) Error() string { return "movies: seerr's poster: " + f.words }
+
+func (f posterError) Unwrap() error { return outside.ErrUnreachable }
+
+// posterCause names a failed poster call when the client can say why: no
+// connection, a redirect it would not follow, an answer past its cap. Any
+// other failure is returned as it came.
+func posterCause(err error) error {
+	status := outside.StatusOf(err)
+	switch {
+	case errors.Is(err, outside.ErrNoAnswer):
+		return posterError{"could not connect"}
+	case status >= 300 && status < 400:
+		return posterError{"redirected to another host"}
+	case errors.Is(err, outside.ErrTooBig):
+		return posterError{"larger than 2 MiB (more than 4 MiB)"}
+	}
+	return err
+}
+
+// kindOf guesses what an answer that is not a JPEG is from its first bytes.
+func kindOf(raw []byte) string {
+	head := bytes.ToLower(bytes.TrimSpace(raw[:min(len(raw), 64)]))
+	switch {
+	case bytes.HasPrefix(raw, []byte("\x89PNG")):
+		return "png"
+	case len(raw) >= 12 && bytes.HasPrefix(raw, []byte("RIFF")) && bytes.Equal(raw[8:12], []byte("WEBP")):
+		return "webp"
+	case bytes.HasPrefix(raw, []byte("GIF8")):
+		return "gif"
+	case bytes.HasPrefix(head, []byte("<!doctype html")), bytes.HasPrefix(head, []byte("<html")):
+		return "html"
+	case bytes.HasPrefix(head, []byte("{")), bytes.HasPrefix(head, []byte("[")):
+		return "json"
+	}
+	return "other"
 }
 
 // etagOf names one kept poster: its path and when it was fetched.

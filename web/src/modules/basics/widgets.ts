@@ -87,38 +87,51 @@ export const countdownWidget = defineWidget({
   Component: CountdownTile,
 });
 
+const numberSettings = fieldSettings<NumberSettings>({
+  defaults: { title: '', follow: '', value: 0, caption: '' },
+  fields: [
+    {
+      kind: 'text',
+      key: 'title',
+      label: 'Title',
+      description: 'Left empty, a linked tile is named after what it is linked to.',
+    },
+    {
+      kind: 'follow',
+      key: 'follow',
+      label: 'Linked to',
+      description: 'A number another page keeps. Linked, the tile follows it by itself.',
+    },
+    {
+      kind: 'number',
+      key: 'value',
+      label: 'The number',
+      min: -99_999,
+      max: 999_999,
+      isShown: isTypedIn,
+    },
+    { kind: 'text', key: 'caption', label: 'What it is a number of', isShown: isTypedIn },
+  ],
+});
+
+/**
+A linked tile saved with the title "Number" has no title of its own: that was
+the old prefilled default, so it takes its number's name.
+*/
+function parseNumber(raw: unknown): NumberSettings {
+  const settings = numberSettings.parse(raw);
+  return settings.follow !== '' && settings.title === 'Number'
+    ? { ...settings, title: '' }
+    : settings;
+}
+
 export const numberWidget = defineWidget({
   id: 'basics.number',
   name: 'A number',
   sizes: everySize('1x1'),
   isRepeatable: true,
-  ...fieldSettings<NumberSettings>({
-    defaults: { title: 'Number', follow: '', value: 0, caption: '' },
-    fields: [
-      {
-        kind: 'text',
-        key: 'title',
-        label: 'Title',
-        description: 'Left empty, a linked tile is named after what it is linked to.',
-      },
-      {
-        kind: 'follow',
-        key: 'follow',
-        label: 'Linked to',
-        description: 'A number another page keeps. Linked, the tile follows it by itself.',
-        offersOutputs: true,
-      },
-      {
-        kind: 'number',
-        key: 'value',
-        label: 'The number',
-        min: -99_999,
-        max: 999_999,
-        isShown: isTypedIn,
-      },
-      { kind: 'text', key: 'caption', label: 'What it is a number of', isShown: isTypedIn },
-    ],
-  }),
+  ...numberSettings,
+  parse: parseNumber,
   preview: { title: 'Books', follow: '', value: 12, caption: 'read this year' },
   Component: NumberTile,
 });
@@ -142,7 +155,6 @@ export const daySquaresWidget = defineWidget({
         key: 'follow',
         label: 'Linked to',
         description: 'A number another page keeps, a day at a time.',
-        offersOutputs: true,
         isByDay: true,
       },
     ],
@@ -170,6 +182,7 @@ export const progressWidget = defineWidget({
         key: 'follow',
         label: 'Linked to',
         description: 'A number another page keeps. Linked, the tile follows it by itself.',
+        units: ['percent'],
       },
       {
         kind: 'number',

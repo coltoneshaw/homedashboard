@@ -7,6 +7,8 @@ Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
   House,
+  Output,
+  OutputAnswer,
   HouseDoor,
   HouseLight,
   HouseScene,
@@ -2406,6 +2408,63 @@ export function houseThing(overrides: Partial<HouseThing> = {}): HouseThing {
     room: 'Kitchen',
     needsPin: false,
     isGone: false,
+    ...overrides,
+  };
+}
+
+/**
+One answer of GET /outputs/read: a limit's share used this month, with the
+months before it, oldest first.
+*/
+export function outputAnswer(overrides: Partial<OutputAnswer> = {}): OutputAnswer {
+  return {
+    key: 'money.category.c-eating',
+    standing: 'ok',
+    name: 'Eating out budget',
+    unit: { kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 },
+    valueMilli: 132_000,
+    words: 'Limit reached',
+    status: { tone: 'alert', words: 'Behind' },
+    months: [
+      { month: '2026-10-01', valueMilli: 80_000 },
+      { month: '2026-11-01', valueMilli: 115_000 },
+      { month: '2026-12-01', valueMilli: 132_000 },
+    ],
+    detail: '',
+    ...overrides,
+  };
+}
+
+/**
+Money's share of each budget category, as GET /outputs offers it: one
+category picked, Groceries a limit and Camp fund a pot.
+*/
+export function moneyShare(overrides: Partial<Output> = {}): Output {
+  return {
+    key: 'money.share',
+    module: 'money',
+    label: 'Share',
+    blurb: '',
+    kind: 'number',
+    for: ['household'],
+    isParentsOnly: false,
+    fields: [
+      {
+        key: 'category',
+        label: 'Category',
+        help: '',
+        kind: 'one',
+        isRequired: true,
+        choices: [
+          { value: 'c-groceries', label: 'Groceries budget', group: '', tag: 'limit' },
+          { value: 'c-camp', label: 'Camp fund', group: '', tag: 'pot' },
+        ],
+      },
+    ],
+    unit: { kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 },
+    shape: 'level',
+    windows: [],
+    isByDay: false,
     ...overrides,
   };
 }

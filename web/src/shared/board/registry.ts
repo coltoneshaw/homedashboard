@@ -4,7 +4,6 @@ import type { DockItem } from '@/shared/ds';
 import type { AddAction } from './addAction';
 import type { GoalOfferUi } from './goalOffer';
 import type { GoalTemplate } from './goalTemplate';
-import type { MetricSource } from './metric';
 import type { Module } from './module';
 import type { Sheet } from './sheet';
 import type { Widget } from './widget';
@@ -34,7 +33,6 @@ export interface Registry {
   The notice types the bell lets a reader dismiss, from every module's manifest.
   */
   dismissibleNotices: ReadonlySet<string>;
-  metrics: readonly MetricSource[];
   goalOffers: readonly GoalOfferUi[];
   goalTemplates: readonly GoalTemplate[];
   widget: (id: string) => Widget | undefined;
@@ -184,6 +182,12 @@ export function createRegistry(
     }
     templateIds.add(template.id);
   }
+  const readyIds = new Set<string>();
+  const readyTiles = modules.flatMap((module) => module.readyTiles ?? []);
+  for (const tile of readyTiles) {
+    if (readyIds.has(tile.id)) throw new Error(`Two ready tiles are called "${tile.id}"`);
+    readyIds.add(tile.id);
+  }
   const offerByType = new Map(goalOffers.map((offer) => [offer.type, offer]));
   return {
     modules,
@@ -194,7 +198,6 @@ export function createRegistry(
     adds,
     noticeSheets,
     dismissibleNotices,
-    metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),
     goalOffers,
     goalTemplates,
     widget: (id) => byId.get(id),

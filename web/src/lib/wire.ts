@@ -69,6 +69,66 @@ export interface BoardItem {
    * Schedule is when the tile shows. Left out, it is always shown.
    */
   schedule?: Schedule;
+  /**
+   * ShowWhen is the number the tile shows by. Left out, it does not depend
+   * on one. A reader is sent it only when they may read that number; a
+   * tile whose number they may not read is not sent at all.
+   */
+  showWhen?: ShowWhen;
+  /**
+   * Shown is whether the showWhen passes now, sent with every showWhen and
+   * never asked for: a save ignores it.
+   */
+  shown?: ShownState;
+}
+/**
+ * ShownState is a showWhen's answer for now. It carries no number, name or
+ * status: only whether the tile shows.
+ */
+export interface ShownState {
+  /**
+   * State is shown or hidden when the number gave a clear answer, and
+   * unknown when it did not. Only a clear no is hidden.
+   */
+  state: 'shown' | 'hidden' | 'unknown';
+  /**
+   * Reason says why it is unknown, to a parent only: the module is off,
+   * the number or its person is gone, the number was slow, or it failed.
+   */
+  reason?: 'off' | 'gone' | 'slow' | 'failed';
+}
+/**
+ * ShowWhen says a tile shows only when a number another module offers
+ * passes a test. Whoever saves it must be able to read the number: every
+ * refusal about the ask before that is one sentence, the same as a tile
+ * they cannot add. A board holds at most 16 tiles with one.
+ */
+export interface ShowWhen {
+  /**
+   * Ask is the number, as GET /outputs/read takes it. byDay is refused.
+   */
+  ask: OutputAsk;
+  /**
+   * Test is "over" or "under" valueMilli, "attention" (the number's status
+   * asks for attention) or "any" (a value that is not zero).
+   */
+  test: 'over' | 'under' | 'attention' | 'any';
+  /**
+   * ValueMilli is the line for over and under, in thousandths of the
+   * output's own unit, as an answer's valueMilli. Required for over and
+   * under, refused for the others.
+   */
+  valueMilli?: number /* int64 */;
+  /**
+   * WhileOff is what the tile does while the test does not pass: "closeUp"
+   * (the other tiles fill the space) or "replace", as in a Schedule.
+   */
+  whileOff: 'closeUp' | 'replace';
+  /**
+   * ReplaceWith is the id of another tile on the same board. Required when
+   * WhileOff is "replace", and left out otherwise.
+   */
+  replaceWith?: string;
 }
 /**
  * Schedule says when a tile, or a whole board, shows, in the household's local
@@ -2699,6 +2759,12 @@ export interface GoalChoice {
    * Thing is the id of the thing the choice is, when it is one.
    */
   thing?: string;
+  /**
+   * Tag is the module's own word for what sort of choice it is, for a
+   * picker to filter by: pot or limit for a budget category. Left out for
+   * none.
+   */
+  tag?: string;
 }
 /**
  * GoalChoiceList is the answer of GET /goal-types/{key}/fields/{field}/choices.
@@ -3878,6 +3944,31 @@ export interface ModuleSettings {
    */
   settings: unknown;
 }
+/**
+ * Uses is what uses a module or a thing, for the warning before a parent
+ * switches the module off or hides the thing.
+ */
+export interface Uses {
+  /**
+   * Goals are the goals that follow it, those the asker may see.
+   */
+  goals: GoalUse[];
+  /**
+   * HiddenGoals is how many more goals use it that the asker may not see.
+   */
+  hiddenGoals: number /* int */;
+  /**
+   * Tiles is how many tiles on boards use it, each counted once.
+   */
+  tiles: number /* int */;
+}
+/**
+ * GoalUse is one goal in Uses.
+ */
+export interface GoalUse {
+  id: number /* int64 */;
+  title: string;
+}
 
 //////////
 // source: money.go
@@ -4953,6 +5044,12 @@ export interface Output {
    */
   for: ('household' | 'people')[];
   /**
+   * PersonIDs is the active people, in the family's order, this reader may
+   * read the output for, with nothing picked. Left out for an output that
+   * has only the household's number.
+   */
+  personIds?: number /* int64 */[];
+  /**
    * IsParentsOnly is true when only a parent may read it. Only a parent is
    * sent one.
    */
@@ -4997,11 +5094,14 @@ export interface OutputField {
 /**
  * OutputAsk is one tile's ask in GET /outputs/read, sent as JSON in one
  * `ask` query value: which output, what was picked, for whom and over which
- * window.
+ * window. A tile link saved before outputs, a plain string such as
+ * "money.category.<id>" or "money.flow", is sent as the key with nothing
+ * picked: the output's module reads it, for good.
  */
 export interface OutputAsk {
   /**
-   * Key is the output's key, as GET /outputs sends it.
+   * Key is the output's key, as GET /outputs sends it, or an old tile
+   * link.
    */
   key: string;
   /**
@@ -5093,6 +5193,22 @@ export interface OutputAnswer {
    * partial; the days of a sum add up to ValueMilli.
    */
   days?: OutputDay[];
+  /**
+   * Months is a value for each month the output keeps, oldest first, this
+   * month last, for a chart. Sent only by an output that has months, when
+   * the standing is ok, stale or partial.
+   */
+  months?: OutputMonth[];
+}
+/**
+ * OutputMonth is one month of OutputAnswer.Months.
+ */
+export interface OutputMonth {
+  /**
+   * Month is the month's first day, as YYYY-MM-DD.
+   */
+  month: string;
+  valueMilli: number /* int64 */;
 }
 /**
  * OutputDay is one day of a window asked by day. A total that adds amounts

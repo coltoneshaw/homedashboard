@@ -42,7 +42,6 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -173,7 +172,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "calendar",
@@ -345,7 +343,22 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
+      "readyTiles": [
+        {
+          "id": "chores.jobs-week",
+          "name": "Jobs done this week",
+          "widget": "basics.number",
+          "size": "1x1",
+          "follows": "chores.jobs_done"
+        },
+        {
+          "id": "chores.stars-bank",
+          "name": "Stars in the bank",
+          "widget": "basics.number",
+          "size": "1x1",
+          "follows": "chores.stars"
+        }
+      ],
       "admin": [
         {
           "path": "chores",
@@ -470,7 +483,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "meals",
@@ -765,7 +777,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "goals",
@@ -902,7 +913,22 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
+      "readyTiles": [
+        {
+          "id": "fitness.miles-week",
+          "name": "Miles this week",
+          "widget": "basics.number",
+          "size": "1x1",
+          "follows": "fitness.miles"
+        },
+        {
+          "id": "fitness.workouts-week",
+          "name": "Days worked out",
+          "widget": "basics.number",
+          "size": "1x1",
+          "follows": "fitness.workouts"
+        }
+      ],
       "admin": [
         {
           "path": "fitness",
@@ -1006,7 +1032,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "things",
@@ -1133,7 +1158,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "seerr-users",
@@ -1568,7 +1592,6 @@
           ]
         }
       ],
-      "hasMetrics": true,
       "admin": [
         {
           "path": "money",
@@ -1667,7 +1690,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "tasks",
@@ -2001,7 +2023,6 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -2013,7 +2034,6 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -2025,7 +2045,6 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -2041,7 +2060,6 @@
       "talk": "voice.talk",
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [
         {
           "path": "talk",
@@ -2148,7 +2166,6 @@
       ],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -2163,7 +2180,6 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     }

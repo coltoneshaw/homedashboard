@@ -6,7 +6,7 @@ import classes from './PaceBar.module.css';
 A mark on a `band` bar, at a value on its scale: today, a limit. `plain` is
 drawn in the color of the words around it.
 */
-export interface PaceMark {
+interface PaceMark {
   at: number;
   tone?: 'plain' | 'active' | 'attention';
 }
