@@ -4,7 +4,7 @@ import type { OutputAsk } from '@/lib/wire';
 import { followedMetric, useFamily, useFollowed, useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { BigNumber, DaySquares, Text, tileSpan, writeNumber } from '@/shared/ds';
-import { levelsOf } from './daySquareLevels';
+import { levelsOf, monthOf } from './daySquareLevels';
 
 /**
 Any number another module keeps, a day at a time.
@@ -58,7 +58,10 @@ export function DaySquaresTile({ settings, size }: WidgetProperties<DaySquaresSe
     >
       {({ reading }) => {
         const { big, small } = writeNumber(reading);
-        const levels = levelsOf(reading.days ?? [], today);
+        const month = monthOf(today);
+        const levels = isMonth
+          ? levelsOf(reading.days ?? [], month.first, month.length)
+          : levelsOf(reading.days ?? [], monday, 7);
         return (
           <Stack flex={1} gap="xs" justify="space-between" mih={0}>
             <BigNumber layout="beside" big={big} small={`${small} ${span}`.trim()} />

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { OutputAnswer, OutputAsk } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList } from '@/test/wireFixtures';
-import { levelsOf } from './daySquareLevels';
+import { personList, session } from '@/test/wireFixtures';
+import { levelsOf, monthOf } from './daySquareLevels';
 import { DaySquaresTile } from './DaySquaresTile';
 
 // The fixtures' clock stands at Monday 14 December 2026.
@@ -46,7 +46,7 @@ describe('levelsOf', () => {
       want: { 1: 2, 31: 0 },
     },
   ])('reads $name', ({ days, want }) => {
-    const levels = levelsOf(days, '2026-12-14');
+    const levels = levelsOf(days, monthOf('2026-12-14').first, monthOf('2026-12-14').length);
     expect(levels).toHaveLength(31);
     for (const [day, level] of Object.entries(want)) expect(levels[Number(day) - 1]).toBe(level);
   });
@@ -84,6 +84,43 @@ describe('day squares', () => {
     expect(await screen.findByText('2')).toBeInTheDocument();
     expect(screen.getByText('Workouts')).toBeInTheDocument();
     for (const day of shown) expect(levelOf(label, day)).toBe('4');
+  });
+
+  it('draws a week that starts in the month before by date', async () => {
+    // Friday 1 January 2027: its week runs Monday 28 December to Sunday 3 January.
+    stubApi({
+      'GET /session': () => session({ serverTime: '2027-01-01T15:00:00Z' }),
+      'GET /people': () => personList(),
+      'GET /outputs/read': () => ({
+        answers: [
+          workouts([
+            { on: '2026-12-28', valueMilli: 2000 },
+            { on: '2026-12-29', valueMilli: 1000 },
+            { on: '2027-01-01', valueMilli: 2000 },
+          ]),
+        ],
+      }),
+    });
+    renderUi(
+      <DaySquaresTile
+        settings={{ title: '', follow: { key: 'fitness.workouts', window: 'week', byDay: true } }}
+        size="2x1"
+      />,
+    );
+    expect(await screen.findByText('5')).toBeInTheDocument();
+    const label = 'Workouts, each day this week';
+    const drawn = [
+      ...(screen.getByRole('img', { name: label }).children as HTMLCollectionOf<HTMLElement>),
+    ].map((cell) => [cell.dataset['day'], cell.dataset['level']]);
+    expect(drawn).toEqual([
+      ['28', '4'],
+      ['29', '2'],
+      ['30', '0'],
+      ['31', '0'],
+      ['1', '4'],
+      ['2', undefined],
+      ['3', undefined],
+    ]);
   });
 
   it('asks for a number when it follows nothing', () => {

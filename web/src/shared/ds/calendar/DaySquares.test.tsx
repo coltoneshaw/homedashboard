@@ -21,9 +21,9 @@ describe('DaySquares', () => {
 
   it.each([
     { from: 8, drawn: [8, 9, 10, 11, 12, 13, 14] },
-    { from: -2, drawn: [1, 2, 3, 4] },
-    { from: 27, drawn: [27, 28, 29, 30] },
-  ])('draws seven cells for the week from $from, the days of June in them', ({ from, drawn }) => {
+    { from: -2, drawn: [29, 30, 31, 1, 2, 3, 4] },
+    { from: 27, drawn: [27, 28, 29, 30, 1, 2, 3] },
+  ])('draws seven dates for the week from $from, across the month', ({ from, drawn }) => {
     renderUi(
       <DaySquares
         span="week"
@@ -36,6 +36,22 @@ describe('DaySquares', () => {
     );
     expect(cellsOf('Week')).toHaveLength(7);
     expect(days('Week').map((cell) => Number(cell.dataset['day']))).toEqual(drawn);
+  });
+
+  it("shades the days of the month before by the week's own levels", () => {
+    renderUi(
+      <DaySquares
+        span="week"
+        from={-2}
+        month="2026-06-01"
+        passedDays={1}
+        today={1}
+        levels={[3, 0, 1, 2]}
+        label="Week"
+      />,
+    );
+    const levels = days('Week').map((cell) => cell.dataset['level']);
+    expect(levels).toEqual(['3', '0', '1', '2', undefined, undefined, undefined]);
   });
 
   it('shades past days, marks days to come and rings today', () => {
