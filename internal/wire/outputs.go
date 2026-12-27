@@ -34,6 +34,9 @@ type Output struct {
 	// Windows are the windows a tile may pick: today, this week, this month
 	// or this year for a total, none for a level, which reads as it stands.
 	Windows []string `json:"windows" enum:"today,week,month,year" tstype:"('today' | 'week' | 'month' | 'year')[]"`
+	// IsByDay is true when it can answer a week or a month day by day
+	// (OutputAsk.ByDay): a total the platform adds up from its readings.
+	IsByDay bool `json:"isByDay"`
 }
 
 // OutputField is one thing a reader picks for a tile that follows an output.
@@ -60,6 +63,9 @@ type OutputAsk struct {
 	PersonID int64 `json:"personId,omitempty" minimum:"0"`
 	// Window is what a total is read over; left out for a level.
 	Window string `json:"window,omitempty" enum:"today,week,month,year" tstype:"'today' | 'week' | 'month' | 'year'"`
+	// ByDay asks for the window day by day as well (OutputAnswer.Days):
+	// only of an output whose IsByDay is true, over a week or a month.
+	ByDay bool `json:"byDay,omitempty"`
 }
 
 // OutputReadList is the answer of GET /outputs/read: one answer for each
@@ -100,6 +106,21 @@ type OutputAnswer struct {
 	Reason string `json:"reason,omitempty" enum:"off,gone" tstype:"'off' | 'gone'"`
 	// Detail is the sentence for failed and unavailable; empty otherwise.
 	Detail string `json:"detail"`
+	// Days is the window day by day, oldest first, from its first day to
+	// today in the household's time, a day with nothing at 0. No day after
+	// today is sent: a tile's total is so far.
+	// Sent only when ByDay was asked and the standing is ok, stale or
+	// partial; the days of a sum add up to ValueMilli.
+	Days []OutputDay `json:"days,omitempty"`
+}
+
+// OutputDay is one day of a window asked by day. A total that adds amounts
+// gives the day's sum; one that counts days gives 1000 (one) for a day with
+// any reading and 0 for a day with none.
+type OutputDay struct {
+	// On is the day, as YYYY-MM-DD.
+	On         string `json:"on" format:"date"`
+	ValueMilli int64  `json:"valueMilli"`
 }
 
 // OutputStatus is how a number is going, as its module says it.

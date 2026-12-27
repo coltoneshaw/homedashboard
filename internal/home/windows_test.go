@@ -3,6 +3,7 @@ package home
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -59,24 +60,44 @@ func TestNowOver(t *testing.T) {
 		standing string
 		wantErr  bool
 		shape    string
+		// days are the whole values of the days from the window's first day
+		// to today; nil when there are none.
+		days []int64
 	}{
 		{
-			name: "a sum over a week that crosses a month", counting: GoalCountSum, window: WindowWeek,
+			name: "a sum over a week that crosses a month, so far", counting: GoalCountSum, window: WindowWeek,
 			answer:   GoalAnswer{State: GoalSourceState{State: GoalSourceOK}, Readings: []GoalReading{reading("2026-12-28", 2), reading("2027-01-01", 3), reading("2027-01-03", 4)}},
-			value:    quantity.Whole(9),
+			value:    quantity.Whole(5),
 			standing: NowOK,
+			days:     []int64{2, 0, 0, 0, 3},
+		},
+		{
+			name: "two readings on one day add up in that day", counting: GoalCountSum, window: WindowWeek,
+			answer:   GoalAnswer{State: GoalSourceState{State: GoalSourceOK}, Readings: []GoalReading{reading("2026-12-29", 1), reading("2026-12-29", 2)}},
+			value:    quantity.Whole(3),
+			standing: NowOK,
+			days:     []int64{0, 3, 0, 0, 0},
+		},
+		{
+			name: "a spend dated later this month is in neither the total nor the days", counting: GoalCountSum, window: WindowMonth,
+			answer:   GoalAnswer{State: GoalSourceState{State: GoalSourceOK}, Readings: []GoalReading{reading("2027-01-01", 3), reading("2027-01-20", 50)}},
+			value:    quantity.Whole(3),
+			standing: NowOK,
+			days:     []int64{3},
 		},
 		{
 			name: "a reading outside the window is left out", counting: GoalCountSum, window: WindowToday,
 			answer:   GoalAnswer{State: GoalSourceState{State: GoalSourceOK}, Readings: []GoalReading{reading("2026-12-31", 5), reading("2027-01-01", 1)}},
 			value:    quantity.Whole(1),
 			standing: NowOK,
+			days:     []int64{1},
 		},
 		{
-			name: "distinct days, not readings", counting: GoalCountDays, window: WindowMonth,
-			answer:   GoalAnswer{State: GoalSourceState{State: GoalSourceOK}, Readings: []GoalReading{reading("2027-01-01", 1), reading("2027-01-01", 2), reading("2027-01-02", 1)}},
+			name: "distinct days, not readings", counting: GoalCountDays, window: WindowWeek,
+			answer:   GoalAnswer{State: GoalSourceState{State: GoalSourceOK}, Readings: []GoalReading{reading("2026-12-30", 1), reading("2026-12-30", 2), reading("2027-01-01", 1), reading("2027-01-02", 1)}},
 			value:    quantity.Whole(2),
 			standing: NowOK,
+			days:     []int64{0, 0, 1, 0, 1},
 		},
 		{
 			name: "nothing read is empty, not zero", counting: GoalCountSum, window: WindowYear,
@@ -91,6 +112,7 @@ func TestNowOver(t *testing.T) {
 			answer:   GoalAnswer{State: GoalSourceState{State: GoalSourcePartial}, Readings: []GoalReading{reading("2027-01-01", 2)}},
 			value:    quantity.Whole(2),
 			standing: NowPartial,
+			days:     []int64{2},
 		},
 		{name: "a read that fails", counting: GoalCountSum, window: WindowYear, readErr: errors.New("down"), wantErr: true},
 		{
@@ -107,7 +129,7 @@ func TestNowOver(t *testing.T) {
 			o := &Output{Key: "pets.walks", Label: "Walks", Number: Number{
 				Shape: GoalShapeTotal, Counting: c.counting,
 				Read: func(_ context.Context, ask GoalAsk) (GoalAnswer, error) {
-					if len(ask.People) != 1 || ask.People[0] != 7 || ask.To.Sub(ask.From) >= GoalAskMaxDays {
+					if len(ask.People) != 1 || ask.People[0] != 7 || ask.To.Sub(ask.From) >= GoalAskMaxDays || ask.To.After(today) {
 						t.Errorf("the ask was %+v", ask)
 					}
 					return c.answer, c.readErr
@@ -117,7 +139,7 @@ func TestNowOver(t *testing.T) {
 				o.Shape = c.shape
 			}
 			at := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
-			got, err := nowOver(t.Context(), o, NowAsk{Person: 7}, c.window, today, at)
+			got, days, err := nowOver(t.Context(), o, NowAsk{Person: 7}, c.window, today, at)
 			if (err != nil) != c.wantErr {
 				t.Fatalf("error %v, want error %v", err, c.wantErr)
 			}
@@ -126,6 +148,22 @@ func TestNowOver(t *testing.T) {
 			}
 			if got.Value != c.value || got.Standing != c.standing || got.Name != "Walks" || !got.AsOf.Equal(at) {
 				t.Errorf("got %+v, want value %v standing %s", got, c.value, c.standing)
+			}
+			from, _, _ := WindowDays(today, c.window)
+			gotDays := []int64(nil)
+			var sum quantity.Quantity
+			for i, d := range days {
+				if d.On != from.AddDays(i) {
+					t.Errorf("day %d is %s, want %s", i, d.On, from.AddDays(i))
+				}
+				gotDays = append(gotDays, d.Value.Reveal()/1000)
+				sum += d.Value
+			}
+			if !slices.Equal(gotDays, c.days) {
+				t.Errorf("days %v, want %v", gotDays, c.days)
+			}
+			if days != nil && c.counting == GoalCountSum && sum != got.Value {
+				t.Errorf("the days add up to %v, the total is %v", sum, got.Value)
 			}
 		})
 	}
