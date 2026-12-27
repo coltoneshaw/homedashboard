@@ -192,18 +192,19 @@ func withReadOutputs(ts *testServer) {
 		onModule(now, "movies"), onModule(fakeOutput("added"), "movies"), onModule(money, "movies"), onModule(now, "chores"))
 }
 
-// readAsks is the query of GET /outputs/read for these asks.
+// readAsks is the path of GET /outputs/read for these asks.
 func readAsks(t *testing.T, asks ...wire.OutputAsk) string {
 	t.Helper()
-	q := url.Values{}
-	for _, ask := range asks {
-		b, err := json.Marshal(ask)
-		if err != nil {
-			t.Fatal(err)
-		}
-		q.Add("ask", string(b))
+	b, err := json.Marshal(asks)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return "/api/v1/outputs/read?" + q.Encode()
+	return readPath(string(b))
+}
+
+// readPath is the path of GET /outputs/read with ask as given.
+func readPath(ask string) string {
+	return "/api/v1/outputs/read?" + url.Values{"ask": {ask}}.Encode()
 }
 
 func TestReadOutputs(t *testing.T) {
@@ -322,7 +323,13 @@ func TestReadOutputsRefusesAMalformedAsk(t *testing.T) {
 		path string
 	}{
 		{"no ask", "/api/v1/outputs/read"},
-		{"not JSON", "/api/v1/outputs/read?ask=" + url.QueryEscape("{not json")},
+		{"not JSON", readPath("[{not json")},
+		{"one ask, not a list", readPath(`{"key":"movies.now","window":"week"}`)},
+		{"an empty list", readPath("[]")},
+		{"two lists", readPath(`[{"key":"movies.now","window":"week"}][]`)},
+		{"a field it does not know", readPath(`[{"key":"movies.now","window":"week","who":"all"}]`)},
+		{"33 asks", readAsks(t, slices.Repeat([]wire.OutputAsk{good}, 33)...)},
+		{"too long", readPath(`[{"key":"movies.now","picked":{"which":["` + strings.Repeat("x", outputAsksMax) + `"]}}]`)},
 		{"a total with no window", readAsks(t, good, wire.OutputAsk{Key: "movies.now", PersonID: kid.ID})},
 		{"a level with a window", readAsks(t, wire.OutputAsk{Key: "movies.level", PersonID: kid.ID, Window: home.WindowWeek})},
 		{"a window that is not one", readAsks(t, wire.OutputAsk{Key: "movies.now", PersonID: kid.ID, Window: "decade"})},

@@ -25743,26 +25743,20 @@
     },
     "/outputs/read": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne read for every followed number on a board. Each ask is one OutputAsk as JSON; the answers come back in the same order, each with how it stands. A module that is slow or fails answers failed and the rest still answer. To anyone but a parent, an output that is off, gone or not theirs to read is the same answer with the same sentence; a parent is told which. A malformed ask refuses the whole read. It is a GET, so a locked wall reads it without a PIN.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne read for every followed number on a board. The ask parameter is a JSON array of OutputAsk; the answers come back in the same order, each with how it stands. A module that is slow or fails answers failed and the rest still answer. To anyone but a parent, an output that is off, gone or not theirs to read is the same answer with the same sentence; a parent is told which. A malformed ask refuses the whole read. It is a GET, so a locked wall reads it without a PIN.",
         "operationId": "read-outputs",
         "parameters": [
           {
-            "description": "Each one OutputAsk as JSON.",
-            "explode": true,
+            "description": "A JSON array of 1 to 32 OutputAsk.",
+            "explode": false,
             "in": "query",
             "name": "ask",
             "required": true,
             "schema": {
-              "description": "Each one OutputAsk as JSON.",
-              "items": {
-                "type": "string"
-              },
-              "maxItems": 32,
-              "minItems": 1,
-              "type": [
-                "array",
-                "null"
-              ]
+              "description": "A JSON array of 1 to 32 OutputAsk.",
+              "maxLength": 16384,
+              "minLength": 2,
+              "type": "string"
             }
           }
         ],

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -31,7 +32,7 @@ func (s *Server) registerOutputs(api huma.API) {
 		s.listOutputs)
 	huma.Register(api, kit.Op("read-outputs", http.MethodGet, "/outputs/read", "The numbers on a board", "Outputs",
 		auth.CapWall,
-		kit.Describe("One read for every followed number on a board. Each ask is one OutputAsk as JSON; the answers "+
+		kit.Describe("One read for every followed number on a board. The ask parameter is a JSON array of OutputAsk; the answers "+
 			"come back in the same order, each with how it stands. A module that is slow or fails answers failed "+
 			"and the rest still answer. To anyone but a parent, an output that is off, gone or not theirs to read "+
 			"is the same answer with the same sentence; a parent is told which. A malformed ask refuses the whole "+
@@ -196,8 +197,15 @@ const (
 // the window, which this read does not do yet.
 var errNotAdded = errors.New("httpapi: window adding is not built yet")
 
+// outputAsksMax is the most bytes the ask parameter may hold: 32 asks
+// with room for their picks, and no more read before it is refused.
+const outputAsksMax = 16384
+
+// outputAsksMost is the most asks one read takes.
+const outputAsksMost = 32
+
 type readOutputsInput struct {
-	Asks []string `query:"ask,explode" required:"true" minItems:"1" maxItems:"32" doc:"Each one OutputAsk as JSON."`
+	Ask string `query:"ask" required:"true" minLength:"2" maxLength:"16384" doc:"A JSON array of 1 to 32 OutputAsk."`
 }
 
 type readOutputsOutput struct {
@@ -216,7 +224,7 @@ type outputRead struct {
 }
 
 func (s *Server) readOutputs(ctx context.Context, in *readOutputsInput) (*readOutputsOutput, error) {
-	asks, err := parseOutputAsks(in.Asks)
+	asks, err := parseOutputAsks(in.Ask)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -232,22 +240,30 @@ func (s *Server) readOutputs(ctx context.Context, in *readOutputsInput) (*readOu
 	return &readOutputsOutput{Body: out}, nil
 }
 
-// parseOutputAsks reads each ask's JSON. One that does not read refuses
-// the whole read.
-func parseOutputAsks(raw []string) ([]wire.OutputAsk, error) {
-	asks := make([]wire.OutputAsk, 0, len(raw))
-	for i, each := range raw {
-		var ask wire.OutputAsk
-		if err := json.Unmarshal([]byte(each), &ask); err != nil {
-			return nil, kit.Invalid(fmt.Sprintf("Ask %d is not an output ask.", i+1))
-		}
+// parseOutputAsks reads the ask parameter: a JSON array of 1 to 32
+// OutputAsk, no field unknown. Anything else refuses the whole read.
+func parseOutputAsks(raw string) ([]wire.OutputAsk, error) {
+	// huma holds maxLength already; this keeps the cap if the tag moves.
+	if len(raw) > outputAsksMax {
+		return nil, kit.Invalid("The asks are too long.")
+	}
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var asks []wire.OutputAsk
+	if err := dec.Decode(&asks); err != nil || dec.More() {
+		return nil, kit.Invalid("The asks are not a list of output asks.")
+	}
+	if len(asks) == 0 || len(asks) > outputAsksMost {
+		return nil, kit.Invalid(fmt.Sprintf("A read takes 1 to %d asks.", outputAsksMost))
+	}
+	for i := range asks {
+		ask := &asks[i]
 		if len(ask.Key) < 3 || len(ask.Key) > 64 || ask.PersonID < 0 {
 			return nil, kit.Invalid(fmt.Sprintf("Ask %d is not an output ask.", i+1))
 		}
 		if ask.Window != "" && !slices.Contains(home.OutputWindows, ask.Window) {
 			return nil, kit.Invalid(fmt.Sprintf("Ask %d has a window that is not today, week, month or year.", i+1))
 		}
-		asks = append(asks, ask)
 	}
 	return asks, nil
 }
