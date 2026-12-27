@@ -120,6 +120,7 @@ func checkOutput(t *testing.T, db *store.DB, deps home.Deps, who readers, people
 			t.Errorf("reveals %v: %v, want the chain of %s, which its choice was filtered by", p.picked, chains, p.choice.Thing)
 		}
 		checkReaders(t, db, deps, who, o, p, chains)
+		checkStatus(t, o, p)
 	}
 	if checked == 0 {
 		t.Fatal("nothing to pick")
@@ -257,5 +258,29 @@ func checkChoices(t *testing.T, o *home.Output, p outputPick, who readers, kidA,
 		if got != want {
 			t.Errorf("%v: person %d is offered it %v, want %v", p.picked, viewer.PersonID, got, want)
 		}
+	}
+}
+
+// checkStatus holds an output that says it gives a status to giving one:
+// when GivesStatus is true, Now answers with a status for every pick, with a
+// known tone and words. An output that does not say so need not.
+func checkStatus(t *testing.T, o *home.Output, p outputPick) {
+	t.Helper()
+	if !o.GivesStatus {
+		return
+	}
+	if o.Now == nil {
+		t.Errorf("%s gives a status but has no Now", o.Key)
+		return
+	}
+	got, err := o.Now(t.Context(), home.NowAsk{Picked: p.picked, Person: p.person})
+	if err != nil {
+		t.Fatalf("now %v: %v", p.picked, err)
+	}
+	if got.Status == nil {
+		t.Fatalf("now %v: %s gives a status, but the answer has none", p.picked, o.Key)
+	}
+	if !slices.Contains([]string{home.NowToneQuiet, home.NowToneAttention, home.NowToneAlert}, got.Status.Tone) || got.Status.Words == "" {
+		t.Errorf("now %v: status %+v wants a known tone and words", p.picked, *got.Status)
 	}
 }
