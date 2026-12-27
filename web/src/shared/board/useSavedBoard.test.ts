@@ -1,7 +1,7 @@
 import type { QueryState } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import type { Board, ShownState } from '@/lib/wire';
-import { board } from '@/test/wireFixtures';
+import { board, boardItem, shownState } from '@/test/wireFixtures';
 import { askAgain } from './useSavedBoard';
 
 const asking = { ask: { key: 'chores.jobs_done' }, test: 'any', whileOff: 'closeUp' } as const;
@@ -14,14 +14,14 @@ function answered(at: number, shown: ShownState | undefined, isPlain = false): Q
   return {
     data: board({
       items: [
-        { id: 'day', widget: 'day', size: '1x1' },
-        {
+        boardItem({ id: 'day', widget: 'day', size: '1x1' }),
+        boardItem({
           id: 'jobs',
           widget: 'jobs',
           size: '1x1',
           ...(!isPlain && { showWhen: asking }),
           ...(shown && { shown }),
-        },
+        }),
       ],
     }),
     dataUpdateCount: 1,
@@ -38,9 +38,9 @@ function answered(at: number, shown: ShownState | undefined, isPlain = false): Q
   };
 }
 
-const clear: ShownState = { state: 'shown' };
-const hidden: ShownState = { state: 'hidden' };
-const unknown: ShownState = { state: 'unknown', reason: 'slow' };
+const clear: ShownState = shownState({ state: 'shown' });
+const hidden: ShownState = shownState({ state: 'hidden' });
+const unknown: ShownState = shownState({ state: 'unknown', reason: 'slow' });
 
 describe('askAgain', () => {
   it.each([
