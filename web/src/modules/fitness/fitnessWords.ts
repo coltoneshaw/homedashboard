@@ -36,8 +36,9 @@ Minutes and seconds a mile: "9:03 /mi". Nothing until both the time and the
 distance are above nothing.
 */
 export function paceText(seconds: number, hundredthMiles: number): string | undefined {
-  if (seconds <= 0 || hundredthMiles <= 0) return undefined;
-  return `${clockOfSeconds(Math.round((seconds * HUNDREDTHS) / hundredthMiles))} /mi`;
+  return seconds <= 0 || hundredthMiles <= 0
+    ? undefined
+    : `${clockOfSeconds(Math.round((seconds * HUNDREDTHS) / hundredthMiles))} /mi`;
 }
 
 /**
