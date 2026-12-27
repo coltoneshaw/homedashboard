@@ -2,6 +2,7 @@ package modules_test
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -121,6 +122,7 @@ func checkOutput(t *testing.T, db *store.DB, deps home.Deps, who readers, people
 		}
 		checkReaders(t, db, deps, who, o, p, chains)
 		checkStatus(t, o, p)
+		checkSameForAll(t, deps, who, o, p)
 	}
 	if checked == 0 {
 		t.Fatal("nothing to pick")
@@ -257,6 +259,33 @@ func checkChoices(t *testing.T, o *home.Output, p outputPick, who readers, kidA,
 		got := slices.ContainsFunc(choices, func(c home.GoalChoice) bool { return c.Value == p.choice.Value })
 		if got != want {
 			t.Errorf("%v: person %d is offered it %v, want %v", p.picked, viewer.PersonID, got, want)
+		}
+	}
+}
+
+// checkSameForAll holds that a number is the same whoever reads it: Now
+// (or, for a total the platform adds up, its week) answers the wall, a kid,
+// another kid, a parent and nobody at all the same. A board's showWhen
+// reads it with nobody signed in and keeps the answer for every reader who
+// may read it, so an answer that changed by reader would leak.
+func checkSameForAll(t *testing.T, deps home.Deps, who readers, o *home.Output, p outputPick) {
+	t.Helper()
+	read := func(ctx context.Context) (home.NowAnswer, error) {
+		ask := home.NowAsk{Picked: p.picked, Person: p.person}
+		if o.Now != nil {
+			return o.Now(ctx, ask)
+		}
+		window := ""
+		if o.Shape == home.GoalShapeTotal {
+			window = home.WindowWeek
+		}
+		return home.NowOver(ctx, deps, o, ask, window)
+	}
+	want, wantErr := read(t.Context())
+	for _, viewer := range []auth.Principal{who.wall, who.kidA, who.kidB, who.parent} {
+		got, err := read(as(t.Context(), viewer))
+		if (err == nil) != (wantErr == nil) || !reflect.DeepEqual(got, want) {
+			t.Errorf("now %v as %+v: %+v (%v), but with nobody signed in %+v (%v)", p.picked, viewer, got, err, want, wantErr)
 		}
 	}
 }

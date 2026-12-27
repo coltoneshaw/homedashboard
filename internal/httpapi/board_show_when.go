@@ -66,10 +66,12 @@ func (r showReads) hides(sees func(widget string) bool) func(store.BoardItem) bo
 // showReadsFor reads, in one batch, which of the asks of the tiles in each
 // list the reader may read: the output is there and its module on, the
 // person named is in the family, and kit.MayRead passes. It reads the
-// people once and every module's switch and things once, however many
-// tiles there are, and nothing at all for a parent or a board with no
-// showWhen.
-func (s *Server) showReadsFor(ctx context.Context, sight kit.Sight, lists ...[]store.BoardItem) (showReads, error) {
+// people once, only for the asks it may otherwise read, and every module's
+// things once, however many tiles there are, and nothing at all for a
+// parent or a board with no showWhen. switches are the module switches the
+// request has already read (seesWidgets), so the may-read check takes every
+// module's switch from those and does not read them again.
+func (s *Server) showReadsFor(ctx context.Context, sight kit.Sight, switches map[string]bool, lists ...[]store.BoardItem) (showReads, error) {
 	r := showReads{parent: sight.Parent(), may: map[string]bool{}}
 	if r.parent {
 		return r, nil
@@ -90,29 +92,37 @@ func (s *Server) showReadsFor(ctx context.Context, sight kit.Sight, lists ...[]s
 	if len(asks) == 0 {
 		return r, nil
 	}
-	active, err := s.activePeople(ctx, asks)
-	if err != nil {
-		return r, err
-	}
 	var reads []kit.ReadAsk
-	var keys []string
+	var kept []store.ShowAsk
 	for _, a := range asks {
 		o := s.outputOf(a.Key)
-		if o == nil || (a.PersonID != 0 && !active[a.PersonID]) {
+		if o == nil {
 			continue
 		}
 		reads = append(reads, kit.ReadAsk{Output: o, Picked: home.GoalPicked(a.Picked), Person: a.PersonID})
-		keys = append(keys, askKey(a))
+		kept = append(kept, a)
 	}
 	if len(reads) == 0 {
 		return r, nil
 	}
-	may, err := kit.MayReadAll(ctx, s.mods.Deps(), sight, reads)
+	may, err := kit.MayReadAll(home.WithSwitches(ctx, switches), s.mods.Deps(), sight, reads)
 	if err != nil {
 		return r, err
 	}
-	for i, k := range keys {
-		r.may[k] = may[i]
+	// The people are read only for the asks the reader may otherwise read:
+	// a tile they may not read costs no read of the family.
+	var allowed []store.ShowAsk
+	for i, a := range kept {
+		if may[i] {
+			allowed = append(allowed, a)
+		}
+	}
+	active, err := s.activePeople(ctx, allowed)
+	if err != nil {
+		return r, err
+	}
+	for i, a := range kept {
+		r.may[askKey(a)] = may[i] && (a.PersonID == 0 || active[a.PersonID])
 	}
 	return r, nil
 }

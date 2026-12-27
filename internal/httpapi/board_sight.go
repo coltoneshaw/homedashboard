@@ -295,21 +295,22 @@ func keptForDelete(stored store.Board, hides func(store.BoardItem) bool, parent 
 // seesWidgets is the widget test for one reader's sight. A parent is sent
 // every tile the sight allows, those of a module that is off too, so they
 // can arrange it before it is switched on; anyone else is not sent a tile
-// of a module that is off, as they are not sent its pages.
-func (s *Server) seesWidgets(ctx context.Context, sight kit.Sight) (func(widget string) bool, error) {
+// of a module that is off, as they are not sent its pages. switches are the
+// module switches it read, nil for a parent, for the rest of the request.
+func (s *Server) seesWidgets(ctx context.Context, sight kit.Sight) (sees func(widget string) bool, switches map[string]bool, err error) {
 	if sight.Parent() {
-		return func(widget string) bool { return s.mods.SeesWidget(sight, widget) }, nil
+		return func(widget string) bool { return s.mods.SeesWidget(sight, widget) }, nil, nil
 	}
-	switches, err := home.Switches(ctx, s.mods.Deps())
+	switches, err = home.Switches(ctx, s.mods.Deps())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	return func(widget string) bool {
 		if m, ok := s.mods.ModuleOf(widget); ok && !moduleOn(m, switches) {
 			return false
 		}
 		return s.mods.SeesWidget(sight, widget)
-	}, nil
+	}, switches, nil
 }
 
 // moduleOn is whether a module is switched on, given the switches a parent
