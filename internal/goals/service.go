@@ -563,10 +563,7 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		g.def, g.stoppedOn = def, def.ScoreUntil
 		g.gone = !g.paused && g.source != nil && g.source.State == home.GoalSourceMissing
 		g.held = !g.row.PausedOn.IsZero()
-		// A goal whose every owner has left is judged as of that day, so the
-		// days after are neither scored nor drawn as misses.
-		until := earliest(earliest(def.ScoreUntil, pausedOn(g, v.loc)), goneOn(g))
-		g.def.ScoreUntil = earliest(earliest(until, g.row.PausedOn), endedOn(g))
+		g.def.ScoreUntil = judgedUntil(g, v.loc)
 		g.unread, g.gapFrom, g.gapTo, g.gapOK = unreadGap(g, v.now, v.loc, v.today)
 		if g.unread && g.source.LastReadAt != nil {
 			g.unreadSince = dates.Of(g.source.LastReadAt.In(v.loc))
@@ -697,6 +694,23 @@ func weekBound(shape score.Shape, steps []stepRow) bool {
 
 // earliest is the earlier of two days that are set, or the zero day when
 // neither is.
+// judgedUntil is the day a goal is judged as of, the earliest of: the day
+// it was closed or put away (g.stoppedOn), the day its numbers were last
+// current while its module is off or they lag, the last day its gone pick
+// gave a number, the day a parent paused it, and the day its last owner
+// left. Zero while none is set. The days after are neither scored nor drawn
+// as misses, and nothing is asked for them.
+func judgedUntil(g *scoredGoal, loc *time.Location) dates.Date {
+	until := earliest(earliest(g.stoppedOn, pausedOn(g, loc)), goneOn(g))
+	return earliest(earliest(until, g.row.PausedOn), endedOn(g))
+}
+
+// judged reports whether a goal is judged as of a day on or before the day
+// it is read for: it asks for nothing and its cells after that day are off.
+func judged(g *scoredGoal) bool {
+	return !g.def.ScoreUntil.IsZero() && !g.def.ScoreUntil.After(g.asOf)
+}
+
 func earliest(a, b dates.Date) dates.Date {
 	switch {
 	case a.IsZero():

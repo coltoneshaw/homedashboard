@@ -265,11 +265,13 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, r reading, o presentOp
 		out.LastOn = kit.Ptr(kit.Date(f.LastOn))
 		out.LastLabel = fill(g.typ.Words.Last.InWords, map[string]string{"{ago}": agoWords(f.LastOn, g.asOf)})
 	}
-	out.Ask = w.ask(f)
+	if !judged(g) {
+		out.Ask = w.ask(f)
+	}
 	if out.Ask != nil {
 		out.Ask.TodoID = todoIDOfAsk(v, g, t, out.Ask)
 	}
-	if r.life == lifeOpen && !w.past {
+	if r.life == lifeOpen && !w.past && !judged(g) {
 		out.NextAsk = w.ask(nextWeek(g, t))
 	}
 	out.Amounts = amountsOf(g, t, f, w)
@@ -698,7 +700,9 @@ func markLabel(m score.Mark) string {
 }
 
 // cellsOf is what a tile can tick: a day of the running window for a goal
-// that counts days, a step for a list, and nothing for anything else.
+// that counts days, a step for a list, and nothing for anything else. A goal
+// judged as of a day shows the window holding that day, and the days after
+// it are off: never past, so never drawn as a miss.
 func cellsOf(g *scoredGoal, t *scoredTrack, f score.Facts) []wire.GoalCell {
 	cells := []wire.GoalCell{}
 	switch {
@@ -736,7 +740,8 @@ func cellsOf(g *scoredGoal, t *scoredTrack, f score.Facts) []wire.GoalCell {
 			switch {
 			case done:
 				c.State, c.EntryID = "done", kit.Ptr(id)
-			case day.Before(g.row.StartOn), g.def.Weekdays != 0 && !g.def.Weekdays.Has(day.Weekday()):
+			case day.Before(g.row.StartOn), g.def.Weekdays != 0 && !g.def.Weekdays.Has(day.Weekday()),
+				judged(g) && day.After(g.def.ScoreUntil):
 				c.State = "off"
 			case day.Before(g.asOf):
 				c.State = "past"
@@ -753,12 +758,13 @@ func cellsOf(g *scoredGoal, t *scoredTrack, f score.Facts) []wire.GoalCell {
 const maxCellDays = 31
 
 // runningDays is the window a goal that counts days shows a cell per day
-// for: its period when it repeats, else its running rhythm. False when there
+// for: its period when it repeats (the one holding the day it is judged as
+// of, when that is earlier), else its running rhythm. False when there
 // is none, or it is longer than a month.
 func runningDays(g *scoredGoal, f score.Facts) (from, to dates.Date, ok bool) {
 	switch {
 	case g.def.Frame == score.FrameRepeating:
-		from, to, ok = score.WindowOf(g.def, g.asOf)
+		from, to, ok = score.WindowOf(g.def, earliest(g.def.ScoreUntil, g.asOf))
 	case f.Running != nil:
 		from, to, ok = f.Running.From, f.Running.To, true
 	}
