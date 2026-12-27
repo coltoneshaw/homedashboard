@@ -236,6 +236,8 @@ import type {
   LeaveTime,
   PlanItem,
   TomorrowPlan,
+  FilmList,
+  Friday,
   GoalUse,
   PushPhone,
   PushPhones,
@@ -3100,4 +3102,18 @@ Tomorrow, with nothing planned unless a test names it.
 */
 export function tomorrowPlan(overrides: Partial<TomorrowPlan> = {}): TomorrowPlan {
   return { date: '2026-12-15', items: [], more: 0, ...overrides };
+}
+
+/**
+A page of films from one shelf, kept from no earlier read.
+*/
+export function filmList(overrides: Partial<FilmList> = {}): FilmList {
+  return { films: [], kept: false, ...overrides };
+}
+
+/**
+Christmas Friday, with no film picked yet.
+*/
+export function friday(overrides: Partial<Friday> = {}): Friday {
+  return { on: '2026-12-25', isPicked: false, ...overrides };
 }

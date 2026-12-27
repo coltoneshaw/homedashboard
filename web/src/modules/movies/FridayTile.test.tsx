@@ -6,7 +6,7 @@ import { Page, defineModule } from '@/shared/board';
 import type { Film, Friday, FridayInput } from '@/lib/wire';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
-import { filmDetail, session } from '@/test/wireFixtures';
+import { filmDetail, filmList, friday, session } from '@/test/wireFixtures';
 import { FridayTile } from './FridayTile';
 import { moviesModule } from './module';
 import { fridayWidget } from './widgets';
@@ -51,11 +51,11 @@ function mount(
     api: {
       'GET /movies/friday': answer,
       'GET /movies/films': ({ query }: { query: URLSearchParams }) => {
-        return { films: query.get('shelf') === 'friday' ? films(3) : [], kept: false };
+        return filmList({ films: query.get('shelf') === 'friday' ? films(3) : [] });
       },
       'PUT /movies/friday': ({ body }: { body: FridayInput }) => {
         picks.push(body);
-        return { on: '2026-12-25', isPicked: true, film: filmDetail({ id: body.filmId }) };
+        return friday({ isPicked: true, film: filmDetail({ id: body.filmId }) });
       },
       'POST /session/face': () => session({ kind: 'pin', personId: 3, role: 'kid' }),
       ...extra,
@@ -97,12 +97,13 @@ describe('the Friday tile', () => {
   ])('$name, and a press opens the film', async ({ posterVersion, isFilled }) => {
     const { posterVersion: _kept, ...film } = filmDetail();
     mount(
-      () => ({
-        on: '2026-12-25',
-        isPicked: true,
-        film: posterVersion === undefined ? film : { ...film, posterVersion },
-        pickedBy: 1,
-      }),
+      () =>
+        friday({
+          on: '2026-12-25',
+          isPicked: true,
+          film: posterVersion === undefined ? film : { ...film, posterVersion },
+          pickedBy: 1,
+        }),
       { 'GET /movies/films/{id}': () => filmDetail() },
     );
     expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();
@@ -114,12 +115,14 @@ describe('the Friday tile', () => {
   });
 
   it('draws the plain look when the promised poster does not load', async () => {
-    mount(() => ({
-      on: '2026-12-25',
-      isPicked: true,
-      film: { ...filmDetail(), posterVersion: 'a1b2c3' },
-      pickedBy: 1,
-    }));
+    mount(() =>
+      friday({
+        on: '2026-12-25',
+        isPicked: true,
+        film: { ...filmDetail(), posterVersion: 'a1b2c3' },
+        pickedBy: 1,
+      }),
+    );
     expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();
     const probe = document.querySelector('img[hidden]');
     if (!probe) throw new Error('no picture to fail');
@@ -160,12 +163,13 @@ function atSize(size: TileSize) {
     beside: [moviesModule],
     who: 'parent',
     api: {
-      'GET /movies/friday': () => ({
-        on: '2026-12-25',
-        isPicked: true,
-        film: filmDetail({ title: 'A Very Long Film Title That Goes On Past Two Lines' }),
-        pickedBy: 1,
-      }),
+      'GET /movies/friday': () =>
+        friday({
+          on: '2026-12-25',
+          isPicked: true,
+          film: filmDetail({ title: 'A Very Long Film Title That Goes On Past Two Lines' }),
+          pickedBy: 1,
+        }),
     },
   });
 }
@@ -195,7 +199,7 @@ const open = async () => {
 
 describe('picking the film', () => {
   it('lists the shelf the server sends and sends the pick for the person here', async () => {
-    const { picks } = mount(() => ({ on: '2026-12-25', isPicked: false }));
+    const { picks } = mount(() => friday());
     const picker = await open();
     expect(await within(picker).findAllByRole('button', { name: /Home film/ })).toHaveLength(3);
     await user.click(within(picker).getByRole('button', { name: 'Home film 201' }));
@@ -210,7 +214,7 @@ describe('picking the film', () => {
   });
 
   it('asks which of you at a bare wall before it sends', async () => {
-    const { picks } = mount(() => ({ on: '2026-12-25', isPicked: false }), {}, 'wall');
+    const { picks } = mount(() => friday(), {}, 'wall');
     const picker = await open();
     await user.click(await within(picker).findByRole('button', { name: 'Home film 200' }));
     expect(picks).toHaveLength(0);
@@ -227,7 +231,7 @@ describe('picking the film', () => {
     'That person may not see this film. Pick another.',
     'Pick a film that is ready to watch and for the family.',
   ])('shows the refusal "%s" as the server said it', async (sentence) => {
-    mount(() => ({ on: '2026-12-25', isPicked: false }), {
+    mount(() => friday(), {
       'PUT /movies/friday': () => refuse(422, sentence),
     });
     const picker = await open();
@@ -239,11 +243,11 @@ describe('picking the film', () => {
   it('sends nothing more while a pick is in flight', async () => {
     const picks: FridayInput[] = [];
     const held = gate();
-    mount(() => ({ on: '2026-12-25', isPicked: false }), {
+    mount(() => friday(), {
       'PUT /movies/friday': async ({ body }: { body: FridayInput }) => {
         picks.push(body);
         await held.promise;
-        return { on: '2026-12-25', isPicked: true, film: filmDetail({ id: body.filmId }) };
+        return friday({ isPicked: true, film: filmDetail({ id: body.filmId }) });
       },
     });
     const picker = await open();
@@ -259,18 +263,18 @@ describe('picking the film', () => {
   });
 
   it('says so when nothing is ready', async () => {
-    mount(() => ({ on: '2026-12-25', isPicked: false }), {
-      'GET /movies/films': () => ({ films: [], kept: false }),
+    mount(() => friday(), {
+      'GET /movies/films': () => filmList(),
     });
     const picker = await open();
     expect(await within(picker).findByText('Nothing is ready for Friday yet')).toBeVisible();
   });
 
   it('shows more when a full page came back', async () => {
-    mount(() => ({ on: '2026-12-25', isPicked: false }), {
+    mount(() => friday(), {
       'GET /movies/films': ({ query }: { query: URLSearchParams }) => {
         const limit = Number(query.get('limit') ?? 20);
-        return { films: films(Math.min(limit, 30)), kept: false };
+        return filmList({ films: films(Math.min(limit, 30)) });
       },
     });
     const picker = await open();
@@ -326,12 +330,13 @@ describe('the Friday tile looks', () => {
       beside: [moviesModule],
       who: 'parent',
       api: {
-        'GET /movies/friday': () => ({
-          on: '2026-12-25',
-          isPicked: true,
-          film: { ...filmDetail(), posterVersion: 'a1b2c3' },
-          pickedBy: 1,
-        }),
+        'GET /movies/friday': () =>
+          friday({
+            on: '2026-12-25',
+            isPicked: true,
+            film: { ...filmDetail(), posterVersion: 'a1b2c3' },
+            pickedBy: 1,
+          }),
       },
     });
     expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();

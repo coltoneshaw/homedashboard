@@ -5,7 +5,7 @@ import type { Film, Friday } from '@/lib/wire';
 import { posterLayout } from '@/test/fitLayout';
 import { renderModule } from '@/test/renderModule';
 import type { TileSize } from '@/shared/ds';
-import { board, filmDetail } from '@/test/wireFixtures';
+import { board, filmDetail, filmList, friday } from '@/test/wireFixtures';
 import { refuse } from '@/test/stubApi';
 import { moviesModule } from './module';
 
@@ -19,16 +19,17 @@ const newFilms = (count = 3): Film[] =>
     return film;
   });
 
-const friday = (): Friday => ({
-  on: '2026-12-25',
-  isPicked: true,
-  film: filmDetail(),
-  pickedBy: 1,
-});
+const pickedFriday = (): Friday =>
+  friday({
+    on: '2026-12-25',
+    isPicked: true,
+    film: filmDetail(),
+    pickedBy: 1,
+  });
 
 const shelf = (films: Film[]) => ({
-  'GET /movies/friday': () => friday(),
-  'GET /movies/films': () => ({ films, kept: false }),
+  'GET /movies/friday': () => pickedFriday(),
+  'GET /movies/films': () => filmList({ films }),
 });
 
 type Shelves = Partial<Record<'new' | 'home' | 'waiting' | 'coming' | 'failed', Film[]>>;
@@ -38,7 +39,7 @@ Each shelf answers its own films; one nobody filled answers none. The coming
 shelf answers what Seerr could not get apart, in failed.
 */
 const shelves = (answers: Shelves) => ({
-  'GET /movies/friday': () => friday(),
+  'GET /movies/friday': () => pickedFriday(),
   'GET /movies/films': ({ query }: { query: URLSearchParams }) => ({
     films: answers[query.get('shelf') as keyof Shelves] ?? [],
     ...(query.get('shelf') === 'coming' && answers.failed && { failed: answers.failed }),

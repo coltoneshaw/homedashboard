@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { FilmDetail } from '@/lib/wire';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
-import { filmDetail, session } from '@/test/wireFixtures';
+import { filmDetail, filmList, session } from '@/test/wireFixtures';
 import { moviesModule } from './module';
 
 const sheet = '/movies?sheet=movies.film&subject=101';
@@ -139,10 +139,8 @@ describe("Yes, when the server wants a parent's PIN", () => {
       at: '/movies',
       who: 'wall',
       api: {
-        'GET /movies/films': ({ query }) => ({
-          films: query.get('shelf') === 'waiting' ? films : [],
-          kept: false,
-        }),
+        'GET /movies/films': ({ query }) =>
+          filmList({ films: query.get('shelf') === 'waiting' ? films : [] }),
         'POST /session/pin': () => {
           isSignedIn = true;
           return session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
