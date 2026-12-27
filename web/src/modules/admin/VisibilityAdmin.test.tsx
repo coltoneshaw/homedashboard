@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { VisibilityRule, VisibleThing } from '@/lib/wire';
+import type { Uses, VisibilityRule, VisibleThing } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { personList } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
@@ -63,6 +63,8 @@ function visibilityServer(
     lockOnRefusal?: string;
     // Rules already kept besides the locked ones.
     rulesToo?: VisibilityRule[];
+    // What the server says uses each thing; nothing when unnamed.
+    uses?: Record<string, Uses>;
   } = {},
 ) {
   let rules: VisibilityRule[] = [
@@ -75,6 +77,7 @@ function visibilityServer(
     ...(options.rulesToo ?? []),
   ];
   const puts: string[] = [];
+  const asked: string[] = [];
   const deletes: string[] = [];
   const decide = (
     seed: Seed,
@@ -112,6 +115,11 @@ function visibilityServer(
   stubApi({
     'GET /people': () => personList(),
     'GET /visibility': () => ({ things: things(), rules }),
+    'GET /visibility/{thing}/uses': ({ path }) => {
+      const thing = path['thing'] ?? '';
+      asked.push(thing);
+      return options.uses?.[thing] ?? { goals: [], hiddenGoals: 0, tiles: 0 };
+    },
     'PUT /visibility/{thing}': ({ path, body }) => {
       const thing = path['thing'] ?? '';
       puts.push(thing);
@@ -136,7 +144,7 @@ function visibilityServer(
       return new Response(null, { status: 204 });
     },
   });
-  return { rules: () => rules, puts, deletes };
+  return { rules: () => rules, puts, deletes, asked };
 }
 
 const line = (name: string) => within(screen.getByRole('treeitem', { name }));
@@ -194,6 +202,51 @@ describe('VisibilityAdmin', () => {
       ]);
     });
     expect(await line("A child's own Money").findByLabelText('Only parents')).toBeVisible();
+  });
+
+  it.each([
+    { button: 'Cancel', puts: [] },
+    { button: 'Save', puts: ['money.mine'] },
+  ])(
+    'asks first when goals and tiles use what is hidden, then $button',
+    async ({ button, puts }) => {
+      const server = visibilityServer({
+        uses: {
+          'money.mine': { goals: [{ id: 4, title: 'Save for a bike' }], hiddenGoals: 0, tiles: 1 },
+        },
+      });
+      show();
+      const editor = await openEditor(['Budget'], "A child's own Money");
+      await userEvent.click(within(editor).getByRole('switch', { name: /Everyone/ }));
+      await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+      const dialog = await screen.findByRole('dialog', { name: "Hide A child's own Money?" });
+      expect(dialog).toHaveTextContent('1 goal and 1 tile use this');
+      expect(dialog).toHaveTextContent('Save for a bike');
+      expect(dialog).toHaveTextContent(
+        'These goals still use it and still show to whoever they are shared with.',
+      );
+      expect(server.asked).toEqual(['money.mine']);
+      await userEvent.click(within(dialog).getByRole('button', { name: button }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: /Hide/ })).not.toBeInTheDocument();
+      });
+      expect(server.puts).toEqual(puts);
+    },
+  );
+
+  it('shows a thing to everyone without asking', async () => {
+    const server = visibilityServer({
+      uses: { 'money.mine': { goals: [], hiddenGoals: 0, tiles: 3 } },
+    });
+    show();
+    const dialog = await openEditor(['Budget'], "A child's own Money");
+    await userEvent.click(within(dialog).getByRole('switch', { name: /Everyone/ }));
+    await userEvent.click(within(dialog).getByRole('switch', { name: /Everyone/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(server.puts).toEqual(['money.mine']);
+    });
+    expect(server.asked).toEqual([]);
   });
 
   it('says where a line gets its audience, and clears its own rule', async () => {

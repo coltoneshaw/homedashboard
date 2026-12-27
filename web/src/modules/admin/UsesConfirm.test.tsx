@@ -1,11 +1,12 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
-import { UsesConfirm, isUsed, usesLine } from './UsesConfirm';
-import type { Uses } from './UsesConfirm';
+import type { Uses } from '@/lib/wire';
+import { UsesConfirm } from './UsesConfirm';
+import { isUsed, mergeUses, usesLine } from './uses';
 
 const goal = (id: number) => ({ id, title: `Goal ${String(id)}` });
-const goals = (count: number) => Array.from({ length: count }, (_, i) => goal(i + 1));
+const goals = (count: number) => Array.from({ length: count }, (_, index) => goal(index + 1));
 
 describe('usesLine', () => {
   it.each<[string, Uses, string]>([
@@ -79,5 +80,16 @@ describe('UsesConfirm', () => {
     } else {
       expect(screen.getByText(words)).toBeInTheDocument();
     }
+  });
+});
+
+describe('mergeUses', () => {
+  it('names each goal once and adds the hidden and the tiles', () => {
+    expect(
+      mergeUses([
+        { goals: [goal(1), goal(2)], hiddenGoals: 1, tiles: 2 },
+        { goals: [goal(2), goal(3)], hiddenGoals: 0, tiles: 1 },
+      ]),
+    ).toEqual({ goals: [goal(1), goal(2), goal(3)], hiddenGoals: 1, tiles: 3 });
   });
 });

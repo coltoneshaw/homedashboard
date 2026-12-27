@@ -1,46 +1,12 @@
 import { List, Stack } from '@mantine/core';
+import type { Uses } from '@/lib/wire';
 import { ConfirmDialog, Text } from '@/shared/ds';
-
-/**
-What uses a module or a thing, as the server counts it: the goals that
-read it, named when the asker may see them and counted when not, and how
-many tiles follow it.
-*/
-export interface Uses {
-  goals: readonly { id: number; title: string }[];
-  hiddenGoals: number;
-  tiles: number;
-}
+import { usesLine } from './uses';
 
 /**
 At most this many goals are named; the rest are "and N more".
 */
 const namedGoals = 5;
-
-function counted(count: number, one: string, many: string) {
-  return `${String(count)} ${count === 1 ? one : many}`;
-}
-
-/**
-The count line: "3 goals and 2 tiles use this". Empty when nothing does.
-*/
-export function usesLine({ goals, hiddenGoals, tiles }: Uses) {
-  const goalCount = goals.length + hiddenGoals;
-  const parts = [
-    goalCount > 0 ? counted(goalCount, 'goal', 'goals') : '',
-    tiles > 0 ? counted(tiles, 'tile', 'tiles') : '',
-  ].filter(Boolean);
-  if (parts.length === 0) return '';
-  const isOne = goalCount + tiles === 1;
-  return `${parts.join(' and ')} ${isOne ? 'uses' : 'use'} this`;
-}
-
-/**
-Whether anything uses it, so there is something to ask.
-*/
-export function isUsed(uses: Uses) {
-  return uses.goals.length + uses.hiddenGoals + uses.tiles > 0;
-}
 
 /**
 What happens to them: a module switched off pauses its goals; a thing
@@ -89,7 +55,7 @@ export function UsesConfirm({
       <Stack gap="xs">
         <Text kind="strong">{usesLine(uses)}</Text>
         {hasGoals ? (
-          <List aria-label="Goals" size="sm" spacing={2}>
+          <List aria-label="Goals" size="sm" spacing="xs">
             {named.map((goal) => (
               <List.Item key={goal.id}>{goal.title}</List.Item>
             ))}
