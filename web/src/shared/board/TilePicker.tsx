@@ -1,11 +1,10 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import type { GoalChoice } from '@/lib/wire';
+import type { GoalChoice, Output, OutputAnswer } from '@/lib/wire';
 import { Button, Dialog, pick, Text, Title, WhoDialog } from '@/shared/ds';
 import { ChoiceDialog } from './ChoiceDialog';
 import type { BoardLayout } from './boardStore';
 import type { BoardSubject } from './frame';
-import type { Metric } from './metric';
 import type { Module } from './module';
 import { readySettings } from './readyTile';
 import type { ReadyTile } from './readyTile';
@@ -34,7 +33,7 @@ interface Offer {
   /**
   The made-up number the picture draws, in place of asking the server.
   */
-  sample?: Metric;
+  sample?: OutputAnswer;
 }
 
 /**
@@ -178,6 +177,7 @@ you first; one that asks for a choice asks it first.
 */
 function OfferReady({
   tile,
+  output,
   widget,
   layout,
   subject,
@@ -185,6 +185,7 @@ function OfferReady({
   onAsk,
 }: {
   tile: ReadyTile;
+  output: Output;
   widget: Widget;
   layout: BoardLayout;
   subject: BoardSubject | undefined;
@@ -213,7 +214,7 @@ function OfferReady({
         widget,
         label: tile.name,
         placement: at(mine),
-        ...shownOf(tile),
+        ...shownOf(tile, output),
       }}
     />
   );
@@ -223,12 +224,23 @@ function OfferReady({
 A ready tile's picture: its preview settings, and with a made-up reading,
 linked to its number so the picture draws that reading as the tile will.
 */
-function shownOf(tile: ReadyTile): Pick<Offer, 'shown' | 'sample'> {
-  if (tile.sample === undefined) return tile.preview === undefined ? {} : { shown: tile.preview };
+function shownOf(tile: ReadyTile, output: Output): Pick<Offer, 'shown' | 'sample'> {
+  const { sample } = tile;
+  if (sample === undefined) return tile.preview === undefined ? {} : { shown: tile.preview };
   const preview = typeof tile.preview === 'object' && tile.preview !== null ? tile.preview : {};
   return {
     shown: { ...preview, [tile.follows.field]: tile.follows.ask },
-    sample: { id: tile.follows.ask.key, name: tile.name, group: '', reading: tile.sample },
+    sample: {
+      key: output.key,
+      standing: 'ok',
+      name: tile.name,
+      detail: '',
+      unit: output.unit,
+      valueMilli: Math.round(sample.value * 1000),
+      ...(sample.of !== undefined && { ofMilli: Math.round(sample.of * 1000) }),
+      words: sample.words ?? '',
+      ...(sample.status && { status: sample.status }),
+    },
   };
 }
 
@@ -325,10 +337,12 @@ export function TilePicker({
   };
   const readyOf = (module: Module) => {
     const tiles = module.readyTiles ?? [];
-    const ready: { tile: ReadyTile; widget: Widget }[] = [];
+    const ready: { tile: ReadyTile; widget: Widget; output: Output }[] = [];
     for (const tile of tiles) {
       const widget = widgets.get(tile.widget);
-      if (widget && isOffered(widget) && canOffer(tile)) ready.push({ tile, widget });
+      const output = outputs.get(tile.follows.ask.key);
+      if (widget && output && isOffered(widget) && canOffer(tile))
+        ready.push({ tile, widget, output });
     }
     return ready;
   };
@@ -422,10 +436,11 @@ export function TilePicker({
                       />
                     ),
                   )}
-                  {ready.map(({ tile, widget }) => (
+                  {ready.map(({ tile, widget, output }) => (
                     <OfferReady
                       key={tile.id}
                       tile={tile}
+                      output={output}
                       widget={widget}
                       layout={layout}
                       subject={subject}

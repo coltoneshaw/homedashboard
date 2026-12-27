@@ -1,6 +1,5 @@
-import type { OutputAsk } from '@/lib/wire';
+import type { OutputAsk, OutputStatus } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import type { MetricReading } from './metric';
 import type { Module } from './module';
 
 /**
@@ -45,11 +44,22 @@ export interface ReadyTile {
   */
   preview?: unknown;
   /**
-  A made-up reading its picture draws, linked to its number, so the card
-  looks as the linked tile will: "$4,250", where typed-in settings would say
-  "4250". Nothing is asked of the server for it.
+  Made-up numbers its picture draws as an answer of its number, in that
+  number's own unit as the server sends it, so the card is drawn exactly as
+  the linked tile will be. Nothing is asked of the server for it.
   */
-  sample?: MetricReading;
+  sample?: ReadySample;
+}
+
+/**
+The numbers of a made-up answer, as the server would send them: 74 and "of
+the way" for a share, 4250 for a balance. The unit is the output's own.
+*/
+export interface ReadySample {
+  value: number;
+  of?: number;
+  words?: string;
+  status?: OutputStatus;
 }
 
 /**

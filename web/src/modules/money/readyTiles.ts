@@ -13,7 +13,7 @@ export const savingsGoal = defineReadyTile({
   follows: { field: 'follow', ask: { key: 'money.share' } },
   asks: { field: 'category', question: 'Which category?', tags: ['pot'] },
   preview: { title: '', follow: '', done: 0, of: 100, drawing: 'ring' },
-  sample: { percent: 62, value: 620, of: 1000, unit: { kind: 'money' } },
+  sample: { value: 74, words: 'of the way', status: { tone: 'quiet', words: 'On track' } },
 });
 
 /**
@@ -29,5 +29,5 @@ export const balance = defineReadyTile({
   follows: { field: 'follow', ask: { key: 'money.balance' } },
   asks: { field: 'account', question: 'Which account?' },
   preview: { title: '', follow: '', value: 0, caption: '' },
-  sample: { percent: 0, value: 4250, unit: { kind: 'money' } },
+  sample: { value: 4250 },
 });

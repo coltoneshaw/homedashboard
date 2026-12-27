@@ -223,8 +223,8 @@ export function useOutput(ask: OutputAsk | undefined): Followed {
     retry: false,
   });
   if (ask === undefined) return { state: 'unlinked' };
-  if (sample !== undefined) return { state: 'ready', metric: { ...sample, group } };
   const retry = () => void query.refetch();
+  if (sample !== undefined) return followedOf(sample, retry, group);
   if (query.isPending)
     return { state: 'loading', isFetching: query.fetchStatus === 'fetching', retry };
   if (query.isError) return { state: 'failed', error: query.error, retry };

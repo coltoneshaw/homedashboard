@@ -1,14 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { BoardItem, Output, OutputAsk, OutputField } from '@/lib/wire';
+import type { BoardItem, GoalUnit, Output, OutputAsk, OutputField } from '@/lib/wire';
 import { everySize, Text, writeNumber } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList, session } from '@/test/wireFixtures';
+import { outputAnswer, personList, session } from '@/test/wireFixtures';
 import { BoardPage } from './BoardPage';
 import { defineModule } from './module';
+import type { MetricReading } from './metric';
 import { defineReadyTile, readyTileProblems } from './readyTile';
-import type { ReadyTile } from './readyTile';
+import type { ReadySample, ReadyTile } from './readyTile';
 import { RegistryProvider } from './RegistryProvider';
 import { useFollowed } from './useFollowed';
 import { defineWidget } from './widget';
@@ -25,6 +26,14 @@ const number = defineWidget({
 });
 
 /**
+A reading as the test tile writes it: "$4,250", "74% of the way".
+*/
+function written(reading: MetricReading): string {
+  const { big, small } = writeNumber(reading);
+  return `${big} ${small}`.trim();
+}
+
+/**
 The number a tile is linked to, as it draws it: "$4,250", or "Not linked".
 */
 function FollowedNumber({ settings }: { settings: unknown }) {
@@ -35,9 +44,7 @@ function FollowedNumber({ settings }: { settings: unknown }) {
   const followed = useFollowed(follow);
   return (
     <WidgetTile label="Number">
-      <Text>
-        {followed.state === 'ready' ? writeNumber(followed.metric.reading).big : 'Not linked'}
-      </Text>
+      <Text>{followed.state === 'ready' ? written(followed.metric.reading) : 'Not linked'}</Text>
     </WidgetTile>
   );
 }
@@ -61,7 +68,7 @@ const saved = defineReadyTile({
   follows: { field: 'follow', ask: { key: 'running.pots' } },
   asks: { field: 'pot', question: 'Which pot?', tags: ['pot'] },
   preview: { title: '' },
-  sample: { percent: 0, value: 4250, unit: { kind: 'money' } },
+  sample: { value: 4250 },
 });
 
 const numbers = defineModule({ id: 'numbers', name: 'Numbers', widgets: [number] });
@@ -180,11 +187,54 @@ describe('ready tiles in the gallery', () => {
     });
   });
 
-  it('draws a made-up reading as the linked tile would, without asking the server', async () => {
-    serve([pots]);
-    const gallery = await openGallery();
-    expect(await within(gallery).findByText('$4,250')).toBeVisible();
-  });
+  it.each<{ name: string; unit: GoalUnit; sample: ReadySample; shows: string }>([
+    {
+      name: 'money',
+      unit: { kind: 'money', label: 'dollars', decimals: 0, stepMilli: 1000 },
+      sample: { value: 4250 },
+      shows: '$4,250',
+    },
+    {
+      name: 'a share',
+      unit: { kind: 'percent', label: 'percent', decimals: 0, stepMilli: 1000 },
+      sample: { value: 74, words: 'of the way' },
+      shows: '74% of the way',
+    },
+  ])(
+    'draws a made-up $name answer exactly as the linked tile draws a real one',
+    async ({ unit, sample, shows }) => {
+      const tile = defineReadyTile({ ...saved, preview: { title: '' }, sample });
+      const module = defineModule({ id: 'running', name: 'Running', readyTiles: [tile] });
+      const offered = { ...pots, unit };
+      const placed = { id: 'numbers.number:1', widget: 'numbers.number', size: '1x1' };
+      const real = outputAnswer({ key: offered.key, unit, valueMilli: sample.value * 1000 });
+      const page = () => (
+        <RegistryProvider modules={[numbers, module]}>
+          <BoardPage board="sample" title="Sample" defaults={[]} />
+        </RegistryProvider>
+      );
+      serve([offered]);
+      const card = renderUi(page());
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a widget' }));
+      const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+      expect(await within(gallery).findByText(shows)).toBeVisible();
+      card.unmount();
+      stubApi({
+        'GET /session': () => session(),
+        'GET /people': () => personList(),
+        'GET /outputs/read': () => ({ answers: [{ ...real, words: sample.words ?? '' }] }),
+        'GET /boards/{key}': () => ({
+          key: 'sample',
+          isArranged: true,
+          canArrange: true,
+          isLocked: false,
+          items: [{ ...placed, settings: { follow: tile.follows.ask } }],
+        }),
+      });
+      renderUi(page());
+      expect(await screen.findByText(shows)).toBeVisible();
+    },
+  );
 
   it.each([
     { name: 'a reader the server does not offer its number', offered: [], personId: undefined },

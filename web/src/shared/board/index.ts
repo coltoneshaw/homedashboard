@@ -18,7 +18,7 @@ export type { Metric, MetricDay, MetricReading, MetricStanding } from './metric'
 export { defineGoalOffer } from './goalOffer';
 export { defineGoalTemplate, templateProblems } from './goalTemplate';
 export { defineReadyTile, readyTileProblems } from './readyTile';
-export type { ReadyAsk, ReadyTile } from './readyTile';
+export type { ReadyAsk, ReadySample, ReadyTile } from './readyTile';
 export { defineModule } from './module';
 export type { AddAction } from './addAction';
 export type { AdminSection, Module } from './module';

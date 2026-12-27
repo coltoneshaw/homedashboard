@@ -1,9 +1,10 @@
 import { createContext } from 'react';
-import type { Metric } from './metric';
+import type { OutputAnswer } from '@/lib/wire';
 
 /**
-The number a picture in the gallery draws in place of asking the server: a
-ready tile's made-up reading, so its card looks as the linked tile will. Left
-out, a linked tile reads its number.
+The answer a picture in the gallery draws in place of asking the server: a
+ready tile's made-up numbers in its output's own unit, so its card is drawn
+exactly as the linked tile draws a real answer. Left out, a linked tile reads
+its number.
 */
-export const SampleMetric = createContext<Metric | undefined>(undefined);
+export const SampleMetric = createContext<OutputAnswer | undefined>(undefined);
