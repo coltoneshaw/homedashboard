@@ -64,7 +64,7 @@ export function TilePreview({
     >
       <FrameContext value={frame}>
         <TileFrameContext value={undefined}>
-          {(isSample ? widget.renderPreview?.() : undefined) ?? widget.render(placement)}
+          {(isSample ? widget.renderPreview?.(placement) : undefined) ?? widget.render(placement)}
         </TileFrameContext>
       </FrameContext>
     </Box>
