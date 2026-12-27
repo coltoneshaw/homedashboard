@@ -460,3 +460,59 @@ func TestTheBalanceCheckInvalidAndRefused(t *testing.T) {
 		t.Errorf("an unread budget: %v, want a refusal", err)
 	}
 }
+
+// The balance reads for a tile as it stands: a debt as its size, stale while
+// the budget app is not answering, and nothing for an account that is closed.
+// Who may ask is the platform's rule on ParentsOnly (kit.MayRead).
+func TestTheBalanceReadsForATile(t *testing.T) {
+	t.Parallel()
+	o := newOffers(t)
+	ctx := context.WithoutCancel(t.Context())
+	for _, a := range []money.Account{
+		{Ref: "a-save", Name: "Savings", Kind: source.AccountSavings, BalanceMilli: 1_000_000},
+		{Ref: "a-card", Name: "Card", Kind: source.AccountCreditCard, BalanceMilli: -300_000},
+		{Ref: "a-old", Name: "Old", Kind: source.AccountChecking, Closed: true},
+	} {
+		if err := money.SaveAccount(ctx, o.env.DB, &a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if o.balance.Now == nil || !o.balance.ParentsOnly {
+		t.Fatalf("the balance needs Now and parents only: now %v, parents only %v", o.balance.Now != nil, o.balance.ParentsOnly)
+	}
+	ask := func(ref string) home.NowAsk { return home.NowAsk{Picked: home.GoalPicked{"account": {ref}}} }
+	cases := []struct {
+		name     string
+		ref      string
+		fail     string
+		label    string
+		value    int64
+		standing string
+		refused  bool
+	}{
+		{name: "savings", ref: "a-save", label: "Savings", value: 1_000_000, standing: home.NowOK},
+		{name: "a debt is its size", ref: "a-card", label: "Card", value: 300_000, standing: home.NowOK},
+		{name: "the budget app not answering", ref: "a-save", fail: "down", label: "Savings", value: 1_000_000, standing: home.NowStale},
+		{name: "a closed account", ref: "a-old", refused: true},
+	}
+	for _, c := range cases {
+		if c.fail != "" {
+			if _, err := o.env.DB.IntegrationChecked(ctx, ynab.Key, c.fail, "unreachable", ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := o.balance.Now(ctx, ask(c.ref))
+		if c.refused {
+			if err == nil {
+				t.Errorf("%s: answered %+v", c.name, got)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got.Name != c.label || got.Value.Reveal() != c.value || got.Standing != c.standing || got.AsOf.IsZero() {
+			t.Errorf("%s: %+v, want %s %d %s", c.name, got, c.label, c.value, c.standing)
+		}
+	}
+}

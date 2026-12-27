@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/quantity"
 )
 
 // What follows is the one list of what modules give: each Output is a
@@ -118,6 +120,37 @@ type Number struct {
 	// offertest.Contract checks what a test can. Optional for an output;
 	// a goal offer needs it.
 	Read func(ctx context.Context, ask GoalAsk) (GoalAnswer, error)
+	// Now answers the number as it stands, for a tile. A level needs it; a
+	// total may leave it out. It is asked only for a reader the platform has
+	// let through (kit.MayRead), and answers about the pick alone.
+	Now func(ctx context.Context, ask NowAsk) (NowAnswer, error)
+}
+
+// The standings a NowAnswer may have.
+const (
+	// NowOK is a number that is current.
+	NowOK = "ok"
+	// NowStale is a number from before the outside system stopped answering.
+	NowStale = "stale"
+)
+
+// NowAsk is what a tile asks of Number.Now.
+type NowAsk struct {
+	Picked GoalPicked
+	// Person is whose number is wanted; zero is the household's.
+	Person int64
+}
+
+// NowAnswer is a number as it stands.
+type NowAnswer struct {
+	// Name says what it is, with the pick in it: "Savings".
+	Name string
+	// Value is in thousandths, turned the way a goal counts it.
+	Value quantity.Quantity
+	// Standing is NowOK or NowStale.
+	Standing string
+	// AsOf is when the value was last known to be right.
+	AsOf time.Time
 }
 
 // outputGoals are the words Output.Goal may hold.
