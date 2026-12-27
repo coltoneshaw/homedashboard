@@ -10532,6 +10532,9 @@
               "null"
             ]
           },
+          "isByDay": {
+            "type": "boolean"
+          },
           "isParentsOnly": {
             "type": "boolean"
           },
@@ -10587,7 +10590,8 @@
           "fields",
           "unit",
           "shape",
-          "windows"
+          "windows",
+          "isByDay"
         ],
         "type": "object"
       },
@@ -10597,6 +10601,15 @@
           "asOf": {
             "format": "date-time",
             "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/OutputDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "detail": {
             "type": "string"
@@ -10649,6 +10662,24 @@
           "name",
           "words",
           "detail"
+        ],
+        "type": "object"
+      },
+      "OutputDay": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "format": "date",
+            "type": "string"
+          },
+          "valueMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "valueMilli"
         ],
         "type": "object"
       },
