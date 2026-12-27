@@ -130,6 +130,14 @@ export function biggestDay(budget: MoneyBudget): string | undefined {
 }
 
 /**
+The day of the month this week's Monday falls on. Below 1 is in the month
+before.
+*/
+export function weekStartOf(budget: Pick<MoneyBudget, 'month' | 'day'>): number {
+  return budget.day + 1 - weekdayOf(dayOfMonth(budget, budget.day));
+}
+
+/**
 Days at the top of the shade scale, in the days given.
 */
 export function bigDayCount(budget: MoneyBudget, from: number): number {
