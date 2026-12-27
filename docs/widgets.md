@@ -169,8 +169,10 @@ week" is the Number tile following `fitness.miles` over the week. It is a
 its settings, and `follows`, the follow field and the `OutputAsk` that goes
 in it. The gallery shows it under the module that brings it, and only to a
 reader the server offers that output (`GET /outputs`). With `isPersonal`,
-adding it on a family board asks "Which of you?" and puts that person in the
-ask; on a person's own board it is theirs. The widget must be one a parent
+adding it on a family board asks "Which of you?", offering only the people
+the output's `personIds` names, and puts that person in the ask; on a
+person's own board it is theirs, and it is not offered there when that person
+is not in `personIds`. The widget must be one a parent
 can add more than once, and `readyTileProblems` checks the rest in
 `app/modules.test.ts`.
 

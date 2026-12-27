@@ -248,7 +248,10 @@ export function TilePicker({
   suggests = [],
 }: TilePickerProperties) {
   const [only, setOnly] = useState<string>();
-  const [asking, setAsking] = useState<{ add: (personId: number) => void }>();
+  const [asking, setAsking] = useState<{
+    add: (personId: number) => void;
+    personIds: readonly number[];
+  }>();
   const { people } = useFamily();
   const add = (placement: Placement) => {
     layout.add(placement);
@@ -257,18 +260,31 @@ export function TilePicker({
   const widgets = new Map(
     modules.flatMap((module) => module.widgets ?? []).map((widget) => [widget.id, widget]),
   );
-  // A ready tile is offered only to a reader the server offers its number.
-  const offered = new Set(
+  // A ready tile is offered only to a reader the server offers its number,
+  // and only for the people the server says that reader may read it for.
+  const outputs = new Map(
     useOutputList(isOpen && modules.some((module) => (module.readyTiles ?? []).length > 0)).map(
-      (output) => output.key,
+      (output) => [output.key, output],
     ),
   );
+  const whose = subject?.kind === 'person' ? Number(subject.id) : undefined;
+  const readableFor = (tile: ReadyTile) => {
+    const output = outputs.get(tile.follows.ask.key);
+    if (output === undefined) return;
+    return output.personIds ?? [];
+  };
+  const canOffer = (tile: ReadyTile) => {
+    const personIds = readableFor(tile);
+    if (personIds === undefined) return false;
+    if (tile.isPersonal !== true) return true;
+    return whose === undefined ? personIds.length > 0 : personIds.includes(whose);
+  };
   const readyOf = (module: Module) => {
     const tiles = module.readyTiles ?? [];
     const ready: { tile: ReadyTile; widget: Widget }[] = [];
     for (const tile of tiles) {
       const widget = widgets.get(tile.widget);
-      if (widget && isOffered(widget) && offered.has(tile.follows.ask.key))
+      if (widget && isOffered(widget) && canOffer(tile))
         ready.push({ tile, widget });
     }
     return ready;
@@ -372,7 +388,7 @@ export function TilePicker({
                       subject={subject}
                       onPick={add}
                       onAsk={(then) => {
-                        setAsking({ add: then });
+                        setAsking({ add: then, personIds: readableFor(tile) ?? [] });
                       }}
                     />
                   ))}
@@ -386,7 +402,7 @@ export function TilePicker({
       <WhoDialog
         opened={asking !== undefined}
         title="Which of you?"
-        people={people}
+        people={people.filter((person) => asking?.personIds.includes(person.id) === true)}
         onPick={(personId) => {
           asking?.add(personId);
           setAsking(undefined);

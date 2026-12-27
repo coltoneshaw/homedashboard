@@ -52,6 +52,7 @@ const output: Output = {
   unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
   shape: 'total',
   windows: ['week'],
+  personIds: [1, 2],
 };
 
 /**
@@ -101,6 +102,8 @@ describe('ready tiles in the gallery', () => {
       within(gallery).getByRole('button', { name: 'Put Miles this week on this page' }),
     );
     const who = await screen.findByRole('dialog', { name: 'Which of you?' });
+    expect(within(who).getAllByRole('button', { name: /Alex|Jo|Fi|Wren/ })).toHaveLength(2);
+    expect(within(who).queryByRole('button', { name: /Fi|Wren/ })).not.toBeInTheDocument();
     await userEvent.click(within(who).getByRole('button', { name: /Jo/ }));
     await waitFor(() => {
       expect(puts).toHaveLength(1);
@@ -127,9 +130,13 @@ describe('ready tiles in the gallery', () => {
     });
   });
 
-  it('is not offered to a reader the server does not offer its number', async () => {
-    serve([]);
-    const gallery = await openGallery();
+  it.each([
+    { name: 'a reader the server does not offer its number', offered: [], personId: undefined },
+    { name: 'nobody it may be read for', offered: [{ ...output, personIds: [] }], personId: undefined },
+    { name: 'a board of someone it may not be read for', offered: [output], personId: 3 },
+  ])('is not offered to $name', async ({ offered, personId }) => {
+    serve(offered);
+    const gallery = await openGallery(personId);
     expect(await within(gallery).findByRole('heading', { name: 'Numbers' })).toBeVisible();
     expect(within(gallery).queryByText('Miles this week')).not.toBeInTheDocument();
     expect(within(gallery).queryByRole('heading', { name: 'Running' })).not.toBeInTheDocument();
