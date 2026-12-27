@@ -8,7 +8,7 @@ import {
 } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { VisibleThing } from '@/lib/wire';
+import type { Uses, VisibleThing } from '@/lib/wire';
 import { useFamily, useRegistry } from '@/shared/board';
 import type { FamilyPerson } from '@/shared/board';
 import {
@@ -28,6 +28,9 @@ import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useSetVisibility, useVisibility } from './useVisibility';
 import type { Audience } from './useVisibility';
+import { UsesConfirm } from './UsesConfirm';
+import { isUsed } from './uses';
+import { useAskUses } from './useUses';
 import classes from './VisibilityAdmin.module.css';
 
 // What a parent answers in the dialog: everyone, or the children ticked. The parents are never asked about.
@@ -127,6 +130,10 @@ export function VisibilityAdmin() {
   const [open, setOpen] = useState<readonly string[]>([]);
   const [picked, setPicked] = useState<readonly string[]>();
   const [editing, setEditing] = useState<{ ids: readonly string[]; answer: Answer }>();
+  const ask = useAskUses();
+  const [hiding, setHiding] = useState<{ audience: Audience; uses: Uses }>();
+  const [isReading, setReading] = useState(false);
+  const [readError, setReadError] = useState<Error>();
   const kids = people.filter((person) => person.isKid);
   const parents = people.filter((person) => !person.isKid);
   const { things } = visibility;
@@ -160,11 +167,40 @@ export function VisibilityAdmin() {
   );
   const close = () => {
     set.reset();
+    setReadError(undefined);
+    setHiding(undefined);
     setEditing(undefined);
   };
   const edit = (ids: readonly string[], answer: Answer) => {
     set.reset();
+    setReadError(undefined);
     setEditing({ ids, answer });
+  };
+  const give = (ids: readonly string[], audience: Audience) => {
+    setHiding(undefined);
+    void set.give(ids, audience).then((isDone) => {
+      if (!isDone) return;
+      close();
+      setPicked(undefined);
+    });
+  };
+  // Showing it to fewer than everyone asks first when goals or tiles use it.
+  const save = async (ids: readonly string[], audience: Audience) => {
+    if (audience.audience === 'everyone') {
+      give(ids, audience);
+      return;
+    }
+    setReadError(undefined);
+    setReading(true);
+    try {
+      const uses = await ask.ofThings(ids);
+      if (isUsed(uses)) setHiding({ audience, uses });
+      else give(ids, audience);
+    } catch (error: unknown) {
+      setReadError(error instanceof Error ? error : new Error('That did not work.'));
+    } finally {
+      setReading(false);
+    }
   };
 
   const branch = (thing: VisibleThing, depth: number) => {
@@ -317,7 +353,7 @@ export function VisibilityAdmin() {
         )}
       </QueryState>
       <Dialog
-        opened={editing !== undefined && !isLocked}
+        opened={editing !== undefined && !isLocked && hiding === undefined}
         onClose={close}
         title={
           edited.length === 1
@@ -334,14 +370,10 @@ export function VisibilityAdmin() {
               setEditing({ ...editing, answer });
             }}
             onSubmit={(answer) => {
-              void set.give(editing.ids, audienceOf(answer)).then((isDone) => {
-                if (!isDone) return;
-                close();
-                setPicked(undefined);
-              });
+              void save(editing.ids, audienceOf(answer));
             }}
-            isBusy={set.isBusy}
-            error={set.error?.message}
+            isBusy={set.isBusy || isReading}
+            error={(set.error ?? readError)?.message}
             onCancel={close}
           />
         ) : null}
@@ -363,6 +395,25 @@ export function VisibilityAdmin() {
           </Button>
         ) : null}
       </Dialog>
+      {editing && hiding ? (
+        <UsesConfirm
+          opened
+          title={
+            edited.length === 1
+              ? `Hide ${edited[0]?.name ?? ''}?`
+              : `Hide the ${String(edited.length)} picked?`
+          }
+          uses={hiding.uses}
+          effect="hide"
+          confirmLabel="Save"
+          onConfirm={() => {
+            give(editing.ids, hiding.audience);
+          }}
+          onClose={() => {
+            setHiding(undefined);
+          }}
+        />
+      ) : null}
     </Stack>
   );
 }
