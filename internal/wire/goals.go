@@ -326,6 +326,10 @@ type Goal struct {
 	ArchivedAt *string `json:"archivedAt,omitempty" format:"date-time"`
 	StartOn    string  `json:"startOn" format:"date"`
 	DueOn      *string `json:"dueOn,omitempty" format:"date"`
+	// EndedOn is the day the last owner left a goal whose every owner has
+	// left it or is no longer active: such a goal stops counting. Left out
+	// for any other goal.
+	EndedOn *string `json:"endedOn,omitempty" format:"date"`
 	// DaysLeft is from today to the end date, negative once it has passed;
 	// left out with no end date.
 	DaysLeft  *int        `json:"daysLeft,omitempty"`

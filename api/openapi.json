@@ -4166,6 +4166,10 @@
             "format": "date",
             "type": "string"
           },
+          "endedOn": {
+            "format": "date",
+            "type": "string"
+          },
           "frame": {
             "enum": [
               "by_date",
@@ -5046,6 +5050,10 @@
             ]
           },
           "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "endedOn": {
             "format": "date",
             "type": "string"
           },

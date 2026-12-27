@@ -2205,6 +2205,12 @@ export interface Goal {
   startOn: string;
   dueOn?: string;
   /**
+   * EndedOn is the day the last owner left a goal whose every owner has
+   * left it or is no longer active: such a goal stops counting. Left out
+   * for any other goal.
+   */
+  endedOn?: string;
+  /**
    * DaysLeft is from today to the end date, negative once it has passed;
    * left out with no end date.
    */

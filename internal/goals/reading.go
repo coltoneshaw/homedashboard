@@ -110,6 +110,12 @@ type reading struct {
 func readTrack(g *scoredGoal, t *scoredTrack, past bool) reading {
 	r := reading{life: lifeOf(g), facts: t.kernel, counted: true}
 	r.gentle = isGentle(t.kernel, g.def)
+	if r.life == lifeOpen && g.ownerless {
+		r.health, r.label, r.tone = score.NoHealth, "Ended", toneQuiet
+		r.counted = false
+		r.facts.Health = r.health
+		return r
+	}
 	if r.life == lifeOpen && g.paused {
 		r.health, r.label, r.tone = score.NoHealth, "Paused", toneQuiet
 		r.counted, r.paused = false, true
