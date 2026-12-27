@@ -233,6 +233,9 @@ import type {
   Sun,
   ThemeBanner,
   ThemeLook,
+  LeaveTime,
+  PlanItem,
+  TomorrowPlan,
   GoalUse,
   PushPhone,
   PushPhones,
@@ -3070,4 +3073,31 @@ One set of a lift.
 */
 export function fitnessSet(overrides: Partial<FitnessSet> = {}): FitnessSet {
   return { tenths: 1350, ...overrides };
+}
+
+/**
+Someone who leaves the house early today.
+*/
+export function leaveTime(overrides: Partial<LeaveTime> = {}): LeaveTime {
+  return { personId: 1, start: '2026-12-14T09:00:00-06:00', title: 'School', ...overrides };
+}
+
+/**
+One thing on tomorrow's plan, with a time.
+*/
+export function planItem(overrides: Partial<PlanItem> = {}): PlanItem {
+  return {
+    start: '2026-12-15T14:00:00Z',
+    isAllDay: false,
+    title: 'School run',
+    personIds: [1],
+    ...overrides,
+  };
+}
+
+/**
+Tomorrow, with nothing planned unless a test names it.
+*/
+export function tomorrowPlan(overrides: Partial<TomorrowPlan> = {}): TomorrowPlan {
+  return { date: '2026-12-15', items: [], more: 0, ...overrides };
 }
