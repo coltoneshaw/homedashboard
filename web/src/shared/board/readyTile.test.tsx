@@ -132,7 +132,11 @@ describe('ready tiles in the gallery', () => {
 
   it.each([
     { name: 'a reader the server does not offer its number', offered: [], personId: undefined },
-    { name: 'nobody it may be read for', offered: [{ ...output, personIds: [] }], personId: undefined },
+    {
+      name: 'nobody it may be read for',
+      offered: [{ ...output, personIds: [] }],
+      personId: undefined,
+    },
     { name: 'a board of someone it may not be read for', offered: [output], personId: 3 },
   ])('is not offered to $name', async ({ offered, personId }) => {
     serve(offered);

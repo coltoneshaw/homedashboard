@@ -284,8 +284,7 @@ export function TilePicker({
     const ready: { tile: ReadyTile; widget: Widget }[] = [];
     for (const tile of tiles) {
       const widget = widgets.get(tile.widget);
-      if (widget && isOffered(widget) && canOffer(tile))
-        ready.push({ tile, widget });
+      if (widget && isOffered(widget) && canOffer(tile)) ready.push({ tile, widget });
     }
     return ready;
   };
