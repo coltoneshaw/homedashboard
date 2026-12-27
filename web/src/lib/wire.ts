@@ -2833,17 +2833,19 @@ export interface GoalSourceState {
    */
   module: string;
   /**
-   * State is the last read's (ok, partial, missing), or paused while
-   * the offering module is switched off and nothing reads it.
+   * State is the last read's (ok, partial, missing), paused while the
+   * offering module is switched off and nothing reads it, or unread while
+   * the module is on but no read has worked for two hours. While unread,
+   * the days since the last read are a gap, not misses.
    */
-  state: 'ok' | 'partial' | 'missing' | 'paused';
+  state: 'ok' | 'partial' | 'missing' | 'paused' | 'unread';
   /**
    * Hand says whether entries logged by hand count beside the module's.
    */
   hand: 'none' | 'beside';
   /**
-   * LastReadAt is when the module was last read, in UTC; left out before
-   * the first read.
+   * LastReadAt is when the module was last read well, in UTC; left out
+   * before the first good read, unread included.
    */
   lastReadAt?: string;
   /**

@@ -69,6 +69,7 @@ func (s *Service) Routes(api huma.API) {
 type view struct {
 	sight  kit.Sight
 	today  dates.Date
+	now    time.Time      // the clock when the request began; zero in a test that names only today
 	loc    *time.Location // the household's zone
 	tree   containerTree
 	set    Settings
@@ -104,7 +105,7 @@ func (s *Service) open(ctx context.Context) (*view, error) {
 		return nil, fmt.Errorf("goals: open: %w", err)
 	}
 	return &view{
-		sight: sight, today: local.Today, loc: local.Loc, tree: newContainerTree(rows), set: set, people: people,
+		sight: sight, today: local.Today, now: local.Now, loc: local.Loc, tree: newContainerTree(rows), set: set, people: people,
 		who: auth.From(ctx),
 	}, nil
 }
@@ -167,6 +168,13 @@ type scoredGoal struct {
 	// has left it or is no longer active. It stops counting: no entry by
 	// hand, no to-do, and on the roll-up in byGoal.none.
 	ownerless bool
+	// unread is set while the goal's source is live but its reads fail
+	// (unreadGap). Its gap, gapFrom to gapTo when gapOK, is scored as a
+	// paused gap, not misses, and stored as one by the next good read.
+	unread  bool
+	gapFrom dates.Date
+	gapTo   dates.Date
+	gapOK   bool
 }
 
 // scoredTrack is one live track of a goal.
@@ -533,6 +541,7 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		}
 		g.def, g.stoppedOn = def, def.ScoreUntil
 		g.def.ScoreUntil = earliest(def.ScoreUntil, pausedOn(g, v.loc))
+		g.unread, g.gapFrom, g.gapTo, g.gapOK = unreadGap(g, v.now, v.loc, v.today)
 		for _, t := range g.tracks {
 			if err := score.Validate(def, t.trk); err != nil {
 				return nil, fmt.Errorf("goals: goal %d: track %d: %w", g.row.ID, t.row.ID, err)

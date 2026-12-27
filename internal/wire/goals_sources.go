@@ -69,13 +69,15 @@ type GoalSourceState struct {
 	OfferKey string `json:"offerKey"`
 	// Module is the id of the module that offered it.
 	Module string `json:"module"`
-	// State is the last read's (ok, partial, missing), or paused while
-	// the offering module is switched off and nothing reads it.
-	State string `json:"state" enum:"ok,partial,missing,paused" tstype:"'ok' | 'partial' | 'missing' | 'paused'"`
+	// State is the last read's (ok, partial, missing), paused while the
+	// offering module is switched off and nothing reads it, or unread while
+	// the module is on but no read has worked for two hours. While unread,
+	// the days since the last read are a gap, not misses.
+	State string `json:"state" enum:"ok,partial,missing,paused,unread" tstype:"'ok' | 'partial' | 'missing' | 'paused' | 'unread'"`
 	// Hand says whether entries logged by hand count beside the module's.
 	Hand string `json:"hand" enum:"none,beside" tstype:"'none' | 'beside'"`
-	// LastReadAt is when the module was last read, in UTC; left out before
-	// the first read.
+	// LastReadAt is when the module was last read well, in UTC; left out
+	// before the first good read, unread included.
 	LastReadAt *string `json:"lastReadAt,omitempty" format:"date-time"`
 	// Detail is the module's sentence about the state, for a parent; empty
 	// when all is well.

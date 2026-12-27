@@ -39,7 +39,7 @@ func (s *Service) travelIn(ctx context.Context, from, to dates.Date) ([]home.Tra
 }
 
 // skipsOf hands each track of a goal the skips and time away that apply to
-// it, for the kernel. travel runs up to yesterday.
+// it, for the kernel, and the gap of an unread source. travel runs up to yesterday.
 func skipsOf(g *scoredGoal, v *view, travel []home.Travel, yesterday dates.Date) {
 	for _, t := range g.tracks {
 		t.kSkips, t.kAway = nil, nil
@@ -48,6 +48,9 @@ func skipsOf(g *scoredGoal, v *view, travel []home.Travel, yesterday dates.Date)
 			if sk.PersonID == nil || samePerson(sk.PersonID, t.row.PersonID) {
 				t.kSkips = append(t.kSkips, score.Skip{From: sk.FromOn, To: sk.ToOn})
 			}
+		}
+		if g.gapOK {
+			t.kSkips = append(t.kSkips, score.Skip{From: g.gapFrom, To: g.gapTo})
 		}
 		for _, run := range awayRuns(g, t, v, travel, g.row.StartOn, yesterday) {
 			t.kAway = append(t.kAway, score.Away(g.def, run.From, run.To))

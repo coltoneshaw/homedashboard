@@ -22,6 +22,10 @@ import (
 // follows.
 const originSource = "source"
 
+// sourceUnread is the state a reader is sent of a live source whose reads
+// have failed for longer than unreadAfter. It is never stored.
+const sourceUnread = "unread"
+
 // sourcePaused is the state a reader is sent of a source whose offer is not
 // live. It is never stored: the module may come back at any moment.
 const sourcePaused = "paused"
@@ -140,7 +144,8 @@ func (s *Service) readSource(ctx context.Context, sourceID int64, offer home.Goa
 // household's zone: from the day after its last read to the day before this
 // one, inside the days it reads. Its module was off or could not answer, so
 // those days are a paused gap and not misses. ok is false for a source never
-// read, or one read yesterday or today.
+// read, or one read yesterday or today. The days are gapDays', so they are
+// the days an unread source was scored without until this read.
 func pausedGap(src sourceRow, local home.Local) (from, to dates.Date, ok bool) {
 	return gapBefore(src, local.Loc, local.Today)
 }
@@ -152,8 +157,44 @@ func gapBefore(src sourceRow, loc *time.Location, until dates.Date) (from, to da
 	if src.LastReadAt == nil {
 		return dates.Date{}, dates.Date{}, false
 	}
-	from = later(dates.Of(src.LastReadAt.In(loc)).AddDays(1), src.ReadsFrom)
-	to = until.AddDays(-1)
+	return gapDays(src, loc, until.AddDays(-1))
+}
+
+// unreadAfter is how long a live source may go without a good read before
+// it is unread. The job reads every source at least once an hour, in its
+// full pass, so a source not read for two hours is failing.
+const unreadAfter = 2 * time.Hour
+
+// unreadGap says whether a source is unread: not read well for longer than
+// unreadAfter. Its gap is gapDays up to yesterday, as pausedGap stores on the
+// next good read, from the first day it reads for a source never read; today
+// is scored as any day still going. ok is false when the gap has no day yet.
+// A paused goal's or a stopped goal's source is not read on purpose and is
+// never unread.
+func unreadGap(g *scoredGoal, now time.Time, loc *time.Location, today dates.Date) (unread bool, from, to dates.Date, ok bool) {
+	src := g.source
+	if src == nil || g.paused || !g.stoppedOn.IsZero() || now.IsZero() {
+		return false, dates.Date{}, dates.Date{}, false
+	}
+	last := src.CreatedAt
+	if src.LastReadAt != nil {
+		last = *src.LastReadAt
+	}
+	if now.Sub(last) <= unreadAfter {
+		return false, dates.Date{}, dates.Date{}, false
+	}
+	from, to, ok = gapDays(*src, loc, today.AddDays(-1))
+	return true, from, to, ok
+}
+
+// gapDays is the days from the day after a source's last read, or the first
+// day it reads when it was never read, to the day to, inside the days it
+// reads. ok is false when there is no such day.
+func gapDays(src sourceRow, loc *time.Location, to dates.Date) (from, until dates.Date, ok bool) {
+	from = src.ReadsFrom
+	if src.LastReadAt != nil {
+		from = later(dates.Of(src.LastReadAt.In(loc)).AddDays(1), src.ReadsFrom)
+	}
 	if !src.EndedOn.IsZero() && src.EndedOn.Before(to) {
 		to = src.EndedOn
 	}
