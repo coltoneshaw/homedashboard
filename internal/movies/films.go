@@ -66,12 +66,15 @@ func (s *Service) Routes(api huma.API) {
 			"cannot be asked about when nothing is kept. `state` is what Seerr's requests say once they have been read, else its media status.")),
 		s.get)
 	poster := kit.Op("get-movie-poster", http.MethodGet, "/movies/films/{id}/poster", "A film's poster", "Movies", auth.CapWall,
-		kit.Describe("The poster as a JPEG, kept from Seerr's image proxy (asked again after 30 days). Carries an ETag "+
+		kit.Describe("The poster as a JPEG or a WebP (image/webp), kept from Seerr's image proxy (asked again after 30 days). Carries an ETag "+
 			"and answers a conditional request with 304. Any query is ignored. 404 for a film that is unknown or not "+
 			"for the reader, one with no poster, and one whose poster could not be fetched (not asked again for 10 minutes)."))
 	// Bytes, not a JSON answer: an <img> follows it as a link.
 	poster.Responses = map[string]*huma.Response{
-		"200": {Description: "The poster", Content: map[string]*huma.MediaType{"image/jpeg": {Schema: &huma.Schema{Type: "string", Format: "binary"}}}},
+		"200": {Description: "The poster", Content: map[string]*huma.MediaType{
+			"image/jpeg": {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+			"image/webp": {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+		}},
 		"304": {Description: "The screen's copy is current"},
 	}
 	poster.Errors = []int{http.StatusNotFound, http.StatusUnprocessableEntity}

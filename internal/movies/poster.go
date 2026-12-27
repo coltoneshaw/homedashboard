@@ -77,7 +77,7 @@ func (s *Service) poster(ctx context.Context, in *posterInput) (*posterOutput, e
 		return &posterOutput{Status: http.StatusNotModified, ETag: etag, CacheControl: posterCache}, nil
 	}
 	return &posterOutput{
-		Status: http.StatusOK, ContentType: "image/jpeg", ETag: etag, CacheControl: posterCache,
+		Status: http.StatusOK, ContentType: posterType(kept.Bytes), ETag: etag, CacheControl: posterCache,
 		NoSniff: "nosniff", Body: kept.Bytes,
 	}, nil
 }
@@ -85,7 +85,7 @@ func (s *Service) poster(ctx context.Context, in *posterInput) (*posterOutput, e
 // fetchPoster gets a poster from the configured Seerr's image proxy and keeps
 // it. The path is the film's own, from our row, and has been checked against
 // the pattern the schema holds. A recent failure is not tried again for ten
-// minutes. Only a JPEG of at most 2 MiB is kept.
+// minutes. Only a JPEG or a WebP of at most 2 MiB is kept.
 func (s *Service) fetchPoster(ctx context.Context, f Film) (Poster, error) {
 	key := ask{"poster", f.ID}
 	if s.recentlyFailed(key) {
@@ -121,18 +121,19 @@ func (s *Service) downloadPoster(ctx context.Context, path string) ([]byte, erro
 	// Seerr's image proxy needs no key and none is sent.
 	raw, err := conn.Bytes(ctx, outside.Call{
 		URL:      root + "/imageproxy/tmdb/t/p/w500" + (&url.URL{Path: path}).EscapedPath(),
-		Header:   http.Header{"Accept": {"image/jpeg, image/jpg"}},
+		Header:   http.Header{"Accept": {"image/jpeg, image/jpg, image/webp"}},
 		SameHost: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("movies: fetch poster: %w", posterCause(err))
 	}
-	// Seerr says image/jpg; what counts is that the bytes are a JPEG.
+	// Seerr says image/jpg and sometimes sends a WebP; what counts is the
+	// bytes, never the Content-Type header.
 	if len(raw) > maxPoster {
 		return nil, posterError{fmt.Sprintf("larger than 2 MiB (%d bytes)", len(raw))}
 	}
-	if !bytes.HasPrefix(raw, []byte{0xFF, 0xD8, 0xFF}) {
-		return nil, posterError{fmt.Sprintf("not a JPEG (%s, %d bytes)", kindOf(raw), len(raw))}
+	if posterType(raw) == "" {
+		return nil, posterError{fmt.Sprintf("not a JPEG or WebP (%s, %d bytes)", kindOf(raw), len(raw))}
 	}
 	return raw, nil
 }
@@ -161,14 +162,25 @@ func posterCause(err error) error {
 	return err
 }
 
-// kindOf guesses what an answer that is not a JPEG is from its first bytes.
+// posterType is the content type of a poster by its first bytes: a JPEG's
+// three, or a WebP's full twelve (RIFF, four size bytes, WEBP). It is empty
+// for anything else, so a WAV, which is RIFF too, does not pass.
+func posterType(raw []byte) string {
+	switch {
+	case bytes.HasPrefix(raw, []byte{0xFF, 0xD8, 0xFF}):
+		return "image/jpeg"
+	case len(raw) >= 12 && bytes.HasPrefix(raw, []byte("RIFF")) && bytes.Equal(raw[8:12], []byte("WEBP")):
+		return "image/webp"
+	}
+	return ""
+}
+
+// kindOf guesses what an answer that is neither a JPEG nor a WebP is from its first bytes.
 func kindOf(raw []byte) string {
 	head := bytes.ToLower(bytes.TrimSpace(raw[:min(len(raw), 64)]))
 	switch {
 	case bytes.HasPrefix(raw, []byte("\x89PNG")):
 		return "png"
-	case len(raw) >= 12 && bytes.HasPrefix(raw, []byte("RIFF")) && bytes.Equal(raw[8:12], []byte("WEBP")):
-		return "webp"
 	case bytes.HasPrefix(raw, []byte("GIF8")):
 		return "gif"
 	case bytes.HasPrefix(head, []byte("<!doctype html")), bytes.HasPrefix(head, []byte("<html")):
@@ -179,9 +191,11 @@ func kindOf(raw []byte) string {
 	return "other"
 }
 
-// etagOf names one kept poster: its path and when it was fetched.
+// etagOf names one kept poster: its path, when it was fetched and its bytes,
+// so other bytes never share an ETag.
 func etagOf(p Poster) string {
-	sum := sha256.Sum256([]byte(p.Path + "@" + strconv.FormatInt(p.FetchedAt.UnixNano(), 10)))
+	body := sha256.Sum256(p.Bytes)
+	sum := sha256.Sum256([]byte(p.Path + "@" + strconv.FormatInt(p.FetchedAt.UnixNano(), 10) + "@" + hex.EncodeToString(body[:])))
 	return `"` + hex.EncodeToString(sum[:])[:20] + `"`
 }
 
