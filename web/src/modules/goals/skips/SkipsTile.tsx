@@ -18,7 +18,8 @@ export function SkipsTile({ goal, isManaged }: { goal: GoalDetail; isManaged: bo
   const remove = useRemoveGoalSkip();
   const { today } = useNow();
   const [isAsking, setIsAsking] = useState(false);
-  const canSkip = isManaged && goal.state !== 'closed' && !skippedNow(goal, today).isAll;
+  // The server says whether the goal can be skipped now: no for one that ended or closed.
+  const canSkip = isManaged && goal.can.canSkip && !skippedNow(goal, today).isAll;
   if (!canSkip && goal.skips.length === 0) return null;
   return (
     <Tile label="Skips">
