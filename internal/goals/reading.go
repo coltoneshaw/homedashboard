@@ -55,7 +55,7 @@ func isStopped(g *scoredGoal) bool {
 // givesTodosOn reports whether a goal gives to-dos for a day: it is not
 // paused, and it had not been closed or put away by then.
 func givesTodosOn(g *scoredGoal, day dates.Date) bool {
-	return !g.paused && (g.stoppedOn.IsZero() || g.stoppedOn.After(day))
+	return !g.halted() && (g.stoppedOn.IsZero() || g.stoppedOn.After(day))
 }
 
 // scoreTracks has the kernel score every track of a goal as of a day. It is
@@ -116,8 +116,8 @@ func readTrack(g *scoredGoal, t *scoredTrack, past bool) reading {
 		r.facts.Health = r.health
 		return r
 	}
-	if r.life == lifeOpen && g.paused {
-		r.health, r.label, r.tone = score.NoHealth, "Paused", toneQuiet
+	if r.life == lifeOpen && g.halted() {
+		r.health, r.label, r.tone = score.NoHealth, pausedLabel(g), toneQuiet
 		r.counted, r.paused = false, true
 		r.facts.Health = r.health
 		return r
@@ -162,6 +162,16 @@ func unreadLabel(g *scoredGoal) string {
 		return "Not read yet"
 	}
 	return "Not read since " + g.unreadSince.Short()
+}
+
+// pausedLabel is the chip of a paused goal: the day a parent paused it,
+// which wins over a module switched off or numbers that lag, or the bare
+// word for those.
+func pausedLabel(g *scoredGoal) string {
+	if g.held {
+		return "Paused since " + g.row.PausedOn.Short()
+	}
+	return "Paused"
 }
 
 // endedLabel is the chip of a goal whose every owner has left: the day the

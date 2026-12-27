@@ -335,6 +335,12 @@ type Goal struct {
 	// left it or is no longer active: such a goal stops counting. Left out
 	// for any other goal.
 	EndedOn *string `json:"endedOn,omitempty" format:"date"`
+	// PausedOn is the day a parent paused the goal, and PausedByID who did
+	// (left out when that person is gone); both left out while no parent's
+	// pause is on. A goal paused because its module is off says so in
+	// source.state instead; both can be true at once.
+	PausedOn   *string `json:"pausedOn,omitempty" format:"date"`
+	PausedByID *int64  `json:"pausedById,omitempty"`
 	// DaysLeft is from today to the end date, negative once it has passed;
 	// left out with no end date.
 	DaysLeft  *int        `json:"daysLeft,omitempty"`

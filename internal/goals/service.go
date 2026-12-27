@@ -167,6 +167,9 @@ type scoredGoal struct {
 	// more: the goal is paused for good, until a parent logs it by hand or
 	// puts it away, and paused stays true with it.
 	retired bool
+	// held is that a parent paused the goal (row.PausedOn): it is judged as
+	// of that day and counted, logged and read as a paused goal is.
+	held bool
 	// stoppedOn is the day the goal was closed or put away, the earlier;
 	// zero while neither. def.ScoreUntil is this or the paused day.
 	stoppedOn dates.Date
@@ -559,9 +562,11 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		}
 		g.def, g.stoppedOn = def, def.ScoreUntil
 		g.gone = !g.paused && g.source != nil && g.source.State == home.GoalSourceMissing
+		g.held = !g.row.PausedOn.IsZero()
 		// A goal whose every owner has left is judged as of that day, so the
 		// days after are neither scored nor drawn as misses.
-		g.def.ScoreUntil = earliest(earliest(earliest(def.ScoreUntil, pausedOn(g, v.loc)), goneOn(g)), endedOn(g))
+		until := earliest(earliest(def.ScoreUntil, pausedOn(g, v.loc)), goneOn(g))
+		g.def.ScoreUntil = earliest(earliest(until, g.row.PausedOn), endedOn(g))
 		g.unread, g.gapFrom, g.gapTo, g.gapOK = unreadGap(g, v.now, v.loc, v.today)
 		if g.unread && g.source.LastReadAt != nil {
 			g.unreadSince = dates.Of(g.source.LastReadAt.In(v.loc))
@@ -631,6 +636,10 @@ func definitionOf(g goalRow, steps []stepRow, t types.Type, v *view) (score.Defi
 	d.ScoreUntil = earliest(g.ClosedOn, until)
 	return d, nil
 }
+
+// halted says whether the goal stands still: its source is paused or a
+// parent paused it. It takes no entries, is not read and counts as paused.
+func (g *scoredGoal) halted() bool { return g.paused || g.held }
 
 // pausedOn is the day a paused goal is scored as of: the household's day
 // of its source's last read, or the day the goal starts when its source was

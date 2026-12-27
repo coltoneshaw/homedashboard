@@ -104,6 +104,9 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 	if on := endedOn(g); !on.IsZero() {
 		out.EndedOn = kit.Ptr(kit.Date(on))
 	}
+	if g.held {
+		out.PausedOn, out.PausedByID = kit.Ptr(kit.Date(r.PausedOn)), r.PausedByID
+	}
 	if !r.DueOn.IsZero() {
 		out.DueOn = kit.Ptr(kit.Date(r.DueOn))
 		out.DaysLeft = kit.Ptr(score.DaysLeft(r.DueOn, g.asOf))

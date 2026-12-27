@@ -4208,6 +4208,14 @@
               "null"
             ]
           },
+          "pausedById": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pausedOn": {
+            "format": "date",
+            "type": "string"
+          },
           "period": {
             "enum": [
               "day",
@@ -4611,6 +4619,7 @@
           "state": {
             "enum": [
               "active",
+              "paused",
               "closed"
             ],
             "type": "string"
@@ -5101,6 +5110,14 @@
               "array",
               "null"
             ]
+          },
+          "pausedById": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pausedOn": {
+            "format": "date",
+            "type": "string"
           },
           "people": {
             "items": {

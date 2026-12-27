@@ -228,7 +228,7 @@ const unreadAfter = 2 * time.Hour
 // never unread.
 func unreadGap(g *scoredGoal, now time.Time, loc *time.Location, today dates.Date) (unread bool, from, to dates.Date, ok bool) {
 	src := g.source
-	if src == nil || g.paused || !g.stoppedOn.IsZero() || now.IsZero() {
+	if src == nil || g.halted() || !g.stoppedOn.IsZero() || now.IsZero() {
 		return false, dates.Date{}, dates.Date{}, false
 	}
 	last := src.CreatedAt

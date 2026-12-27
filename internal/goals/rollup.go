@@ -114,7 +114,7 @@ func countByGoal(by *wire.GoalByGoal, g *scoredGoal, reads []reading, done bool)
 		by.None++
 		return
 	}
-	if g.paused {
+	if g.halted() {
 		by.Paused++
 		return
 	}

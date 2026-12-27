@@ -56,7 +56,7 @@ func canManage(who auth.Principal) bool { return who.Parent() }
 // by hand (a countdown has nothing to log).
 func canLogByHand(g *scoredGoal) bool {
 	r, t := g.row, g.typ
-	return r.Outcome == "" && r.ArchivedAt == nil && !g.paused && !g.ownerless && !g.gone && t.Log != types.LogNone && t.Hand != types.HandNone
+	return r.Outcome == "" && r.ArchivedAt == nil && !g.halted() && !g.ownerless && !g.gone && t.Log != types.LogNone && t.Hand != types.HandNone
 }
 
 // isActive reports whether a person is in the family and active.
