@@ -129,6 +129,7 @@ export const previewList: GoalList = {
     parts: [],
     goalsOpen: 4,
     goalsDone: 0,
+    paused: 0,
   },
 };
 

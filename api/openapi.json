@@ -5779,6 +5779,11 @@
               "null"
             ]
           },
+          "paused": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "tone": {
             "enum": [
               "quiet",
@@ -5806,6 +5811,7 @@
           "label",
           "tone",
           "parts",
+          "paused",
           "goalsOpen",
           "goalsDone"
         ],
