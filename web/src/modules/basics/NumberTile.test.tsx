@@ -52,23 +52,36 @@ describe('a number', () => {
     expect(screen.getByText('read')).toBeInTheDocument();
   });
 
-  it('is named after its number when it is new and linked', async () => {
+  it.each<{ name: string; settings: object; heading: string }>([
+    {
+      name: 'new and linked',
+      settings: { follow: { key: 'fitness.miles', window: 'week' } },
+      heading: 'Miles run',
+    },
+    {
+      name: 'linked and saved with the old default title',
+      settings: { title: 'Number', follow: { key: 'fitness.miles', window: 'week' } },
+      heading: 'Miles run',
+    },
+    {
+      name: 'linked and given a title',
+      settings: { title: 'Running', follow: { key: 'fitness.miles', window: 'week' } },
+      heading: 'Running',
+    },
+    {
+      name: 'typed in with the old default title',
+      settings: { title: 'Number' },
+      heading: 'Number',
+    },
+  ])('$name, it is headed $heading', async ({ settings, heading }) => {
     stubApi({
       'GET /people': () => personList(),
       'GET /outputs/read': () => ({ answers: [miles] }),
     });
     renderUi(
-      <>
-        {numberWidget.render({
-          id: 'n1',
-          widget: 'basics.number',
-          size: '1x1',
-          settings: { follow: { key: 'fitness.miles', window: 'week' } },
-        })}
-      </>,
+      <>{numberWidget.render({ id: 'n1', widget: 'basics.number', size: '1x1', settings })}</>,
     );
-    expect(await screen.findByText('Miles run')).toBeInTheDocument();
-    expect(screen.queryByText('Number')).not.toBeInTheDocument();
+    expect(await screen.findByText(heading)).toBeInTheDocument();
   });
 
   it.each<{ name: string; title: string; heading: string }>([
