@@ -2,19 +2,29 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { OutputAnswer } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList } from '@/test/wireFixtures';
+import { goalUnit, outputAnswer, outputAsk, personList } from '@/test/wireFixtures';
 import { NumberTile } from './BasicTiles';
 import { numberWidget } from './widgets';
 
-const miles: OutputAnswer = {
+/*
+A number as these tests know it: no status or months unless one names them.
+*/
+function plainAnswer(overrides: Partial<OutputAnswer>): OutputAnswer {
+  const made = outputAnswer(overrides);
+  delete made.status;
+  delete made.months;
+  return made;
+}
+
+const miles = plainAnswer({
   key: 'fitness.miles',
   standing: 'ok',
   name: 'Miles run',
-  unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
+  unit: goalUnit({ kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 }),
   valueMilli: 4000,
   words: '',
   detail: '',
-};
+});
 
 describe('a number', () => {
   it('follows one person’s miles, named for them', async () => {
@@ -26,7 +36,7 @@ describe('a number', () => {
       <NumberTile
         settings={{
           title: '',
-          follow: { key: 'fitness.miles', personId: 2, window: 'week' },
+          follow: outputAsk({ key: 'fitness.miles', personId: 2, window: 'week' }),
           value: 0,
           caption: '',
         }}
@@ -55,17 +65,17 @@ describe('a number', () => {
   it.each<{ name: string; settings: object; heading: string }>([
     {
       name: 'new and linked',
-      settings: { follow: { key: 'fitness.miles', window: 'week' } },
+      settings: { follow: outputAsk({ key: 'fitness.miles', window: 'week' }) },
       heading: 'Miles run',
     },
     {
       name: 'linked and saved with the old default title',
-      settings: { title: 'Number', follow: { key: 'fitness.miles', window: 'week' } },
+      settings: { title: 'Number', follow: outputAsk({ key: 'fitness.miles', window: 'week' }) },
       heading: 'Miles run',
     },
     {
       name: 'linked and given a title',
-      settings: { title: 'Running', follow: { key: 'fitness.miles', window: 'week' } },
+      settings: { title: 'Running', follow: outputAsk({ key: 'fitness.miles', window: 'week' }) },
       heading: 'Running',
     },
     {

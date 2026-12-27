@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { refuse, stubApi } from '@/test/renderUi';
-import { health, session, todoList } from '@/test/wireFixtures';
+import { board, health, session, todoList } from '@/test/wireFixtures';
 import { api, apiBlob, ApiError } from './api';
 import { setLeaving } from './leaving';
 
@@ -238,13 +238,7 @@ describe('api, building the address', () => {
       },
       'GET /boards/{key}': ({ path }) => {
         asked.push(`board ${path['key'] ?? ''}`);
-        return {
-          key: path['key'] ?? '',
-          isArranged: false,
-          items: [],
-          canArrange: false,
-          isLocked: false,
-        };
+        return board({ key: path['key'] ?? '' });
       },
     });
     await api('GET /todos');

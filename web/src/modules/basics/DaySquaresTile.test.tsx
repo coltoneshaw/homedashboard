@@ -3,21 +3,39 @@ import { describe, expect, it } from 'vitest';
 import type { OutputAnswer, OutputAsk } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList, session } from '@/test/wireFixtures';
+import {
+  goalUnit,
+  outputAnswer,
+  outputAsk,
+  outputFact,
+  personList,
+  session,
+} from '@/test/wireFixtures';
 import { levelsOf, monthOf } from './daySquareLevels';
 import { DaySquaresTile } from './DaySquaresTile';
 
 // The fixtures' clock stands at Monday 14 December 2026.
-const workouts = (days: { on: string; valueMilli: number }[]): OutputAnswer => ({
-  key: 'fitness.workouts',
-  standing: 'ok',
-  name: 'Workouts',
-  unit: { kind: 'count', label: 'days', decimals: 0, stepMilli: 1000 },
-  valueMilli: days.reduce((sum, day) => sum + day.valueMilli, 0),
-  words: '',
-  detail: '',
-  days,
-});
+/*
+A number as these tests know it: no status or months unless one names them.
+*/
+function plainAnswer(overrides: Partial<OutputAnswer>): OutputAnswer {
+  const made = outputAnswer(overrides);
+  delete made.status;
+  delete made.months;
+  return made;
+}
+
+const workouts = (days: { on: string; valueMilli: number }[]): OutputAnswer =>
+  plainAnswer({
+    key: 'fitness.workouts',
+    standing: 'ok',
+    name: 'Workouts',
+    unit: goalUnit({ label: 'days' }),
+    valueMilli: days.reduce((sum, day) => sum + day.valueMilli, 0),
+    words: '',
+    detail: '',
+    days,
+  });
 
 const levelOf = (label: string, day: number) =>
   screen
@@ -77,7 +95,10 @@ describe('day squares', () => {
     });
     renderUi(
       <DaySquaresTile
-        settings={{ title: '', follow: { key: 'fitness.workouts', window, byDay: true } }}
+        settings={{
+          title: '',
+          follow: outputAsk({ key: 'fitness.workouts', window, byDay: true }),
+        }}
         size={size}
       />,
     );
@@ -99,9 +120,9 @@ describe('day squares', () => {
           {
             ...workouts([{ on: '2026-12-14', valueMilli: 1000 }]),
             facts: [
-              { label: 'weekday', words: said[0] ?? '' },
-              { label: 'week', words: said[1] ?? '' },
-              { label: 'biggest', words: said[2] ?? '' },
+              outputFact({ label: 'weekday', words: said[0] ?? '' }),
+              outputFact({ label: 'week', words: said[1] ?? '' }),
+              outputFact({ label: 'biggest', words: said[2] ?? '' }),
             ],
           },
         ],
@@ -109,7 +130,10 @@ describe('day squares', () => {
     });
     renderUi(
       <DaySquaresTile
-        settings={{ title: '', follow: { key: 'fitness.workouts', window: 'month', byDay: true } }}
+        settings={{
+          title: '',
+          follow: outputAsk({ key: 'fitness.workouts', window: 'month', byDay: true }),
+        }}
         size={size}
       />,
     );
@@ -134,7 +158,10 @@ describe('day squares', () => {
     });
     renderUi(
       <DaySquaresTile
-        settings={{ title: '', follow: { key: 'fitness.workouts', window: 'week', byDay: true } }}
+        settings={{
+          title: '',
+          follow: outputAsk({ key: 'fitness.workouts', window: 'week', byDay: true }),
+        }}
         size="2x1"
       />,
     );
