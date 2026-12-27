@@ -10570,6 +10570,16 @@
           "module": {
             "type": "string"
           },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "shape": {
             "enum": [
               "total",
