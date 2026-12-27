@@ -12,6 +12,7 @@ export const noGoals = {
       parts: [],
       goalsOpen: 0,
       goalsDone: 0,
+      paused: 0,
     },
     isMoreForParents: false,
   }),

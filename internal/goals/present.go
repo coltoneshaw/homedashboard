@@ -1102,9 +1102,13 @@ func presentEntry(e entryRow, g goalRow, r entryReader, withGoal bool) wire.Goal
 // that adds up. Nothing is averaged and no amount is added.
 func presentRollup(tracks []reading, goalsOpen, goalsDone int) wire.GoalRollup {
 	facts := make([]score.Facts, 0, len(tracks))
-	pickUp, behind := 0, 0
+	pickUp, behind, paused := 0, 0, 0
 	for i := range tracks {
 		r := &tracks[i]
+		if r.paused {
+			paused++
+			continue
+		}
 		if !r.counted {
 			continue
 		}
@@ -1120,7 +1124,7 @@ func presentRollup(tracks []reading, goalsOpen, goalsDone int) wire.GoalRollup {
 	out := wire.GoalRollup{
 		Counts: wire.GoalHealthCounts{OnTrack: c.OnTrack, Push: c.Push, Behind: c.Behind, Over: c.Over, None: c.None},
 		Worst:  string(c.Worst), Tone: toneQuiet, Parts: []wire.GoalRollupPart{},
-		GoalsOpen: goalsOpen, GoalsDone: goalsDone,
+		GoalsOpen: goalsOpen, GoalsDone: goalsDone, Paused: paused,
 	}
 	parts := []wire.GoalRollupPart{
 		{Tone: toneCalm, Count: c.OnTrack, Label: "on track"},

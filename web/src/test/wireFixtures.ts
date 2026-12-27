@@ -1679,6 +1679,7 @@ export function goalRollup(overrides: Partial<GoalRollup> = {}): GoalRollup {
     ],
     goalsOpen: 5,
     goalsDone: 1,
+    paused: 0,
     ...overrides,
   };
 }

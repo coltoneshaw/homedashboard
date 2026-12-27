@@ -94,6 +94,9 @@ type reading struct {
 	label, tone string
 	// counted reports whether a roll-up counts this track's health.
 	counted bool
+	// paused is that the goal's source is paused: the chip says so, and a
+	// roll-up counts the track as paused and in no other group.
+	paused bool
 	// gentle is that it is worded as a goal that stands alone (03 section
 	// 15.2): a roll-up counts its behind as one to pick up.
 	gentle bool
@@ -104,6 +107,12 @@ type reading struct {
 func readTrack(g *scoredGoal, t *scoredTrack, past bool) reading {
 	r := reading{life: lifeOf(g), facts: t.kernel, counted: true}
 	r.gentle = isGentle(t.kernel, g.def)
+	if r.life == lifeOpen && g.paused {
+		r.health, r.label, r.tone = score.NoHealth, "Paused", toneQuiet
+		r.counted, r.paused = false, true
+		r.facts.Health = r.health
+		return r
+	}
 	if r.life == lifeOpen {
 		r.health = t.kernel.Health
 		r.label, r.tone = chip(t.kernel, g.def, past)

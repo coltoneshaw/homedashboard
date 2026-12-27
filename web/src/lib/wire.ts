@@ -2358,6 +2358,11 @@ export interface GoalRollup {
    */
   parts: GoalRollupPart[];
   /**
+   * Paused counts the tracks of goals whose source is paused. They are in
+   * no other count and no part.
+   */
+  paused: number /* int */;
+  /**
    * GoalsOpen counts the goals that are not closed, a countdown included.
    */
   goalsOpen: number /* int */;

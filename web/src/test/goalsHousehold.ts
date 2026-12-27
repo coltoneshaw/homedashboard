@@ -119,6 +119,7 @@ export function goalsHousehold() {
       }),
       goalsOpen: inside.length,
       goalsDone: 0,
+      paused: 0,
     });
   const top: GoalContainer = goalContainer({
     id: 1,

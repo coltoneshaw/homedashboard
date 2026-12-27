@@ -301,6 +301,7 @@ export function MyGoalsPreview() {
     parts: [],
     goalsOpen: 3,
     goalsDone: 0,
+    paused: 0,
   };
   return (
     <WidgetTile label="My goals">

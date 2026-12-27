@@ -47,9 +47,9 @@ func TestAPausedGoalIsScoredAsOfItsLastReadAndItsDaysOffAreAGap(t *testing.T) {
 				t.Fatalf("source while off = %+v", paused.Source)
 			}
 			got := paused.Tracks[0]
-			if deref(got.DueFraction) != deref(asRead.DueFraction) || got.Health != asRead.Health || got.HealthLabel != asRead.HealthLabel {
-				t.Errorf("paused on %s: due %v %s %q, want as read: due %v %s %q", tc.back,
-					deref(got.DueFraction), got.Health, got.HealthLabel, deref(asRead.DueFraction), asRead.Health, asRead.HealthLabel)
+			if deref(got.DueFraction) != deref(asRead.DueFraction) || got.Health != "none" || got.HealthLabel != "Paused" || got.Tone != "quiet" {
+				t.Errorf("paused on %s: due %v %s %q, want as read: due %v, and none, Paused, quiet", tc.back,
+					deref(got.DueFraction), got.Health, got.HealthLabel, deref(asRead.DueFraction))
 			}
 
 			g.switchPlants(t, true)
@@ -84,4 +84,59 @@ func deref(f *float64) float64 {
 		return -1
 	}
 	return *f
+}
+
+// A paused goal says so on every track, on the list and on its own answer,
+// and the roll-up counts it as paused and in no other group. A live goal
+// reads as it did.
+func TestAPausedGoalSaysSoAndTheRollupCountsItApart(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name       string
+		isPaused   bool
+		wantHealth string
+		wantLabel  string
+		wantPaused int
+		wantOther  int // tracks in the other counts
+	}{
+		{name: "paused", isPaused: true, wantHealth: "none", wantLabel: "Paused", wantPaused: 1, wantOther: 0},
+		{name: "live", wantPaused: 0, wantOther: 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := newGarden(t, march10)
+			box := goals.AContainer(t, g.db)
+			g.plants.set(liters, reading("a", march1, 2))
+			made := g.makeFed(t, aFedGoal(box.ID, liters))
+			if tc.isPaused {
+				g.switchPlants(t, false)
+			}
+			detail := read[wire.GoalDetail](t, g.parent(t), fmt.Sprintf("/api/v1/goals/%d", made.ID))
+			list := read[wire.GoalList](t, g.parent(t), "/api/v1/goals")
+			if len(list.Goals) != 1 {
+				t.Fatalf("list has %d goals, want 1", len(list.Goals))
+			}
+			for where, tracks := range map[string][]wire.GoalTrack{"detail": detail.Tracks, "list": list.Goals[0].Tracks} {
+				if len(tracks) == 0 {
+					t.Fatalf("%s has no tracks", where)
+				}
+				for _, tr := range tracks {
+					if tc.isPaused && (tr.Health != tc.wantHealth || tr.HealthLabel != tc.wantLabel || tr.Tone != "quiet") {
+						t.Errorf("%s track = %s %q %s, want none Paused quiet", where, tr.Health, tr.HealthLabel, tr.Tone)
+					}
+					if !tc.isPaused && tr.HealthLabel == "Paused" {
+						t.Errorf("%s: a live track says Paused", where)
+					}
+				}
+			}
+			r := list.Rollup
+			if r.Paused != tc.wantPaused {
+				t.Errorf("rollup paused = %d, want %d", r.Paused, tc.wantPaused)
+			}
+			if other := r.Counts.OnTrack + r.Counts.Push + r.Counts.Behind + r.Counts.Over + r.Counts.None; other != tc.wantOther {
+				t.Errorf("rollup counts %+v hold %d tracks, want %d", r.Counts, other, tc.wantOther)
+			}
+		})
+	}
 }

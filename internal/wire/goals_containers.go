@@ -31,6 +31,9 @@ type GoalRollup struct {
 	Tone string `json:"tone" enum:"quiet,calm,good,attention,alert" tstype:"'quiet' | 'calm' | 'good' | 'attention' | 'alert'"`
 	// Parts are the chip's groups in its order, none with a count of zero.
 	Parts []GoalRollupPart `json:"parts"`
+	// Paused counts the tracks of goals whose source is paused. They are in
+	// no other count and no part.
+	Paused int `json:"paused" minimum:"0"`
 	// GoalsOpen counts the goals that are not closed, a countdown included.
 	GoalsOpen int `json:"goalsOpen" minimum:"0"`
 	// GoalsDone counts the open goals whose every number is reached.
