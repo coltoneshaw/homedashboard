@@ -156,6 +156,7 @@ export function DaySquares({
             key={level}
             className={pick(classes, 'swatch')}
             style={{ background: heatColour(level) }}
+            aria-hidden
           />
         ))}
         <Text size="sm" tone="quiet">
