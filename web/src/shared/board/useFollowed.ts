@@ -1,6 +1,8 @@
 import { useQueries } from '@tanstack/react-query';
+import type { OutputAsk } from '@/lib/wire';
 import type { Metric } from './metric';
 import { useRegistry } from './registry';
+import { useOutput } from './useOutputs';
 
 /**
 The numbers a tile or a goal here may follow: every one the modules that
@@ -48,11 +50,23 @@ export function followedMetric(followed: Followed): Metric | undefined {
 }
 
 /**
-The number a tile follows, by the id kept in its settings: what a `follow`
-field stored. Says which of its standings it is in.
+The number a tile follows, by what its settings keep: an output it asks for
+(read with every other ask on the screen in one request), or the id of a
+module's metric. Says which of its standings it is in.
 Hand it to `WidgetTile` as `followed` and the shared states are drawn.
 */
-export function useFollowed(id: string): Followed {
+export function useFollowed(follow: string | OutputAsk): Followed {
+  const isAsk = typeof follow !== 'string';
+  const output = useOutput(isAsk && follow.key !== '' ? follow : undefined);
+  const metric = useMetric(isAsk ? '' : follow);
+  return isAsk ? output : metric;
+}
+
+/**
+A metric a module lists in its manifest, by id: the old way a tile follows a
+number, until every module offers its numbers as outputs.
+*/
+function useMetric(id: string): Followed {
   const { metrics } = useRegistry();
   const isLinked = id !== '';
   return useQueries({

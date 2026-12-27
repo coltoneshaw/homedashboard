@@ -1,0 +1,188 @@
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { keysFor } from '@/lib/queryKeys';
+import type { GoalUnit, OutputAnswer, OutputAsk, OutputStatus } from '@/lib/wire';
+import type { NumberUnit } from '@/shared/ds';
+import type { Followed } from './useFollowed';
+import type { Metric, MetricReading } from './metric';
+
+/**
+The most asks the server takes in one read.
+*/
+const MOST_ASKS = 32;
+
+/**
+An ask written one way, whatever order its fields were set in, so two tiles
+that ask the same thing share one query.
+*/
+function canonical(ask: OutputAsk): string {
+  const picked = Object.fromEntries(
+    Object.entries(ask.picked ?? {})
+      .toSorted(([a], [b]) => a.localeCompare(b))
+      .map(([field, values]) => [field, [...(values ?? [])].toSorted()]),
+  );
+  return JSON.stringify({
+    key: ask.key,
+    ...(Object.keys(picked).length > 0 && { picked }),
+    ...(ask.personId !== undefined && ask.personId !== 0 && { personId: ask.personId }),
+    ...(ask.window !== undefined && { window: ask.window }),
+  });
+}
+
+/**
+The module an output belongs to: the first part of its key, "money" in
+"money.used". It is also the topic its changes are told on.
+*/
+function moduleOf(key: string): string {
+  return key.split('.')[0] ?? key;
+}
+
+/**
+The query key of one output: under its module's root, so a change the module
+tells of reads it again, and one key for each ask.
+*/
+export function outputKey(ask: OutputAsk) {
+  return keysFor(moduleOf(ask.key)).sub('output', { ask: canonical(ask) });
+}
+
+interface Waiting {
+  ask: string;
+  resolve: (answer: OutputAnswer) => void;
+  reject: (error: unknown) => void;
+}
+
+let waiting: Waiting[] = [];
+let isQueued = false;
+
+/**
+Sends every ask gathered since the last read, up to the most the server takes
+in each request. Every tile drawn in one go is asked for in one read.
+*/
+async function flush() {
+  isQueued = false;
+  const batch = waiting;
+  waiting = [];
+  for (let start = 0; start < batch.length; start += MOST_ASKS) {
+    const part = batch.slice(start, start + MOST_ASKS);
+    try {
+      const { answers } = await api('GET /outputs/read', {
+        query: { ask: part.map((each) => each.ask) },
+      });
+      for (const [index, each] of part.entries()) {
+        const answer = answers[index];
+        if (answer) each.resolve(answer);
+        else each.reject(new Error('outputs: the server sent fewer answers than asks'));
+      }
+    } catch (error) {
+      for (const each of part) each.reject(error);
+    }
+  }
+}
+
+/**
+One output's answer, read together with every other ask made in the same
+turn.
+*/
+function readOutput(ask: string): Promise<OutputAnswer> {
+  return new Promise((resolve, reject) => {
+    waiting.push({ ask, resolve, reject });
+    if (isQueued) return;
+    isQueued = true;
+    setTimeout(() => void flush(), 0);
+  });
+}
+
+/**
+An output's unit as the number writer takes it.
+*/
+function unitOf(unit: GoalUnit | null): NumberUnit {
+  if (unit?.kind === 'money') return { kind: 'money' };
+  if (unit?.kind === 'percent') return { kind: 'percent' };
+  const label = unit?.label ?? '';
+  return { kind: 'count', one: label, many: label, decimals: unit?.decimals ?? 0 };
+}
+
+const TONES: Record<OutputStatus['tone'], NonNullable<MetricReading['status']>['tone']> = {
+  quiet: 'plain',
+  calm: 'plain',
+  good: 'good',
+  attention: 'attention',
+  alert: 'urgent',
+};
+
+/**
+An answer that carries a number, as the tile draws it.
+*/
+function metricOf(answer: OutputAnswer): Metric {
+  const value = (answer.valueMilli ?? 0) / 1000;
+  const of = answer.ofMilli === null ? undefined : answer.ofMilli / 1000;
+  const percent = of ? Math.min(100, Math.max(0, (value / of) * 100)) : 0;
+  return {
+    id: answer.key,
+    name: answer.name,
+    group: '',
+    kind: 'number',
+    reading: {
+      percent,
+      value,
+      ...(of !== undefined && { of }),
+      unit: unitOf(answer.unit),
+      ...(answer.words !== '' && { words: answer.words }),
+      ...(answer.status && {
+        status: { tone: TONES[answer.status.tone], label: answer.status.words },
+      }),
+    },
+  };
+}
+
+/**
+Where an answer stands, in the standings every linked tile draws.
+*/
+export function followedOf(answer: OutputAnswer, retry: () => void): Followed {
+  switch (answer.standing) {
+    case 'ok': {
+      return { state: 'ready', metric: metricOf(answer) };
+    }
+    case 'stale': {
+      const asOf = answer.asOf === null ? Number.NaN : Date.parse(answer.asOf);
+      return {
+        state: 'ready',
+        metric: {
+          ...metricOf(answer),
+          ...(Number.isFinite(asOf) && { standing: { is: 'stale', asOf } }),
+        },
+      };
+    }
+    case 'partial': {
+      return { state: 'ready', metric: { ...metricOf(answer), standing: { is: 'partial' } } };
+    }
+    case 'empty': {
+      return { state: 'empty', metric: { ...metricOf(answer), standing: { is: 'empty' } } };
+    }
+    case 'failed': {
+      return { state: 'failed', error: new Error(answer.detail), retry };
+    }
+    case 'unavailable': {
+      return answer.reason ? { state: 'unavailable', reason: answer.reason } : { state: 'unavailable' };
+    }
+  }
+}
+
+/**
+The output a tile follows, by what it asks: read with every other ask on the
+screen in one request, kept under its own key. Nothing is asked while `ask`
+is undefined.
+*/
+export function useOutput(ask: OutputAsk | undefined): Followed {
+  const query = useQuery({
+    queryKey: ask ? outputKey(ask) : ['outputs', 'none'],
+    queryFn: () => (ask ? readOutput(canonical(ask)) : Promise.reject(new Error('outputs: no ask'))),
+    enabled: ask !== undefined,
+    retry: false,
+  });
+  const retry = () => void query.refetch();
+  if (ask === undefined) return { state: 'unlinked' };
+  if (query.isPending) return { state: 'loading', isFetching: query.fetchStatus === 'fetching', retry };
+  if (query.isError) return { state: 'failed', error: query.error, retry };
+  return followedOf(query.data, retry);
+}
