@@ -284,6 +284,9 @@ type outputRead struct {
 	done       bool
 }
 
+// readOutputs answers GET /outputs/read: each ask is decided first
+// (prepareOutputReads), the open ones are read side by side
+// (runOutputReads), and the answers come back in the order asked.
 func (s *Server) readOutputs(ctx context.Context, in *readOutputsInput) (*readOutputsOutput, error) {
 	asks, err := parseOutputAsks(in.Ask)
 	if err != nil {
@@ -498,7 +501,8 @@ func (s *Server) runOutputReads(ctx context.Context, reads []outputRead) {
 }
 
 // readResult is what readOne read: the answer, its days when read by day
-// and its months when the output keeps months and has a number.
+// and its months when the output keeps months, the read is not numberOnly
+// and the answer has a number (its standing is not empty).
 type readResult struct {
 	answer home.NowAnswer
 	days   []home.DayValue
@@ -507,9 +511,10 @@ type readResult struct {
 }
 
 // readOne reads one output within outputReadLimit: its Now, or with none
-// its Read added up over the window, by day when that was asked, and its
-// Months when it has them and a number. It returns when the time is up even
-// if the module does not stop.
+// its Read added up over the window (home.NowOver, or NowOverByDay when
+// byDay was asked), and its Months when the output has them, the answer is
+// not empty and the read is not numberOnly. A failure, a panic or the time
+// running out returns an error, even if the module does not stop.
 func readOne(ctx context.Context, d home.Deps, r *outputRead) (readResult, error) {
 	o, ask := r.o, r.ask
 	read := func(ctx context.Context, ask home.NowAsk) readResult {
