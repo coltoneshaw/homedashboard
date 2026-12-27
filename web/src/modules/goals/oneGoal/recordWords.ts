@@ -21,25 +21,25 @@ function listed(names: readonly string[]): string {
 }
 
 /**
-Which windows were missed, in a line: "Missed week 41 and week 46", "Missed October and November".
+Which windows were missed, in a line, and how many were skipped: "Missed week 41 and week 46", "No week missed, 1 skipped".
 */
 export function missedWords(marks: readonly GoalMark[], noun: string): string {
   const missed = marks.filter((mark) => mark.outcome === 'missed');
-  if (missed.length === 0) return `No ${noun} missed`;
+  const skipped = marks.filter((mark) => mark.outcome === 'skipped').length;
   const names = missed.map((mark) => {
     const name = nameOf(mark, noun);
     return noun === 'week' ? name.toLowerCase() : name;
   });
-  return `Missed ${listed(names)}`;
+  const words = missed.length === 0 ? `No ${noun} missed` : `Missed ${listed(names)}`;
+  return skipped > 0 ? `${words}, ${String(skipped)} skipped` : words;
 }
 
 /**
-How many windows were hit, beside the big number: a skipped window is not counted, and is named after.
+How many windows were hit, beside the big number: a skipped window is not counted.
 */
 export function hitWords(marks: readonly GoalMark[], noun: string): { hit: number; words: string } {
   const hit = marks.filter((mark) => mark.outcome === 'hit' || mark.outcome === 'caught_up').length;
   const skipped = marks.filter((mark) => mark.outcome === 'skipped').length;
   const counted = marks.length - skipped;
-  const words = `of ${String(counted)} ${nounFor(counted, `${noun}s`)} hit`;
-  return { hit, words: skipped > 0 ? `${words}, ${String(skipped)} skipped` : words };
+  return { hit, words: `of ${String(counted)} ${nounFor(counted, `${noun}s`)} hit` };
 }

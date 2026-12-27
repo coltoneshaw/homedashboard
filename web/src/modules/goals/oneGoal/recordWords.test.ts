@@ -21,7 +21,7 @@ describe('record words', () => {
       marks: [hit('2026-11-23'), skipped('2026-11-30'), hit('2026-12-07')],
       noun: 'week',
       hit: 2,
-      words: 'of 2 weeks hit, 1 skipped',
+      words: 'of 2 weeks hit',
     },
   ])('$words', ({ marks, noun, ...want }) => {
     expect(hitWords(marks, noun)).toEqual(want);
@@ -29,6 +29,11 @@ describe('record words', () => {
 
   it.each([
     { marks: [hit('2026-12-07')], noun: 'week', words: 'No week missed' },
+    {
+      marks: [hit('2026-11-30'), skipped('2026-12-07')],
+      noun: 'week',
+      words: 'No week missed, 1 skipped',
+    },
     {
       marks: [missed('2026-10-05'), missed('2026-11-09')],
       noun: 'week',
