@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { isMonthMark } from './monthMarks';
 
-const days = [{ on: '2026-10-30' }, { on: '2026-10-31' }, { on: '2026-11-01' }, { on: '2026-11-02' }];
+const days = [
+  { on: '2026-10-30' },
+  { on: '2026-10-31' },
+  { on: '2026-11-01' },
+  { on: '2026-11-02' },
+];
 
 describe('isMonthMark', () => {
   it.each([
