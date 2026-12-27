@@ -51,6 +51,8 @@ func TestJSONBColumnsAreChecked(t *testing.T) {
 		{"boards.schedule not an object", `UPDATE boards SET schedule = '[1]'`, nil},
 		{"boards.schedule too big", `UPDATE boards SET schedule = jsonb_build_object('x', repeat('a', 2000))`, nil},
 		{"board_items.schedule not an object", `UPDATE board_items SET schedule = '"x"'`, nil},
+		{"board_items.show_when not an object", `UPDATE board_items SET show_when = '[1]'`, nil},
+		{"board_items.show_when too big", `UPDATE board_items SET show_when = jsonb_build_object('x', repeat(md5('a'), 100))`, nil},
 		{"worker_state.data not an object", `INSERT INTO worker_state (name, last_run_at, data) VALUES ('t', $1, '[]')`, []any{foundationAt}},
 		{"worker_state.data too big", `INSERT INTO worker_state (name, last_run_at, data) VALUES ('t', $1, jsonb_build_object('x', repeat('a', 20000)))`, []any{foundationAt}},
 	}

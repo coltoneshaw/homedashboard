@@ -349,6 +349,9 @@
             "$ref": "#/components/schemas/Schedule"
           },
           "settings": {},
+          "showWhen": {
+            "$ref": "#/components/schemas/ShowWhen"
+          },
           "size": {
             "pattern": "^[12346]x[123]$",
             "type": "string"
@@ -10692,6 +10695,49 @@
         ],
         "type": "object"
       },
+      "OutputAsk": {
+        "additionalProperties": false,
+        "properties": {
+          "byDay": {
+            "type": "boolean"
+          },
+          "key": {
+            "maxLength": 64,
+            "minLength": 3,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
+          },
+          "window": {
+            "enum": [
+              "today",
+              "week",
+              "month",
+              "year"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
       "OutputDay": {
         "additionalProperties": false,
         "properties": {
@@ -12420,6 +12466,44 @@
           "title",
           "cost",
           "isOnWheel"
+        ],
+        "type": "object"
+      },
+      "ShowWhen": {
+        "additionalProperties": false,
+        "properties": {
+          "ask": {
+            "$ref": "#/components/schemas/OutputAsk"
+          },
+          "replaceWith": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "test": {
+            "enum": [
+              "over",
+              "under",
+              "attention",
+              "any"
+            ],
+            "type": "string"
+          },
+          "valueMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "whileOff": {
+            "enum": [
+              "closeUp",
+              "replace"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "ask",
+          "test",
+          "whileOff"
         ],
         "type": "object"
       },

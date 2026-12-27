@@ -457,6 +457,14 @@ A tile's total is so far: the board read ends a window at today in the household
 
 With `byDay`, the answer also has `days`: one `{on, valueMilli}` for each day from the window's first day to today, oldest first, a day with nothing at 0. `home.NowOverByDay` makes the days and the total from the same read, so `valueMilli` is what the same ask without `byDay` answers. A total that adds amounts (`GoalCountSum`) gives the day's sum, and the days add up to `valueMilli`. One that counts days (`GoalCountDays`) gives 1000 for a day with any reading and 0 for a day with none, so the days count to `valueMilli`. `days` is sent only when `byDay` was asked and the standing is `ok`, `stale` or `partial`; an `empty`, `failed` or `unavailable` answer has none. Who may read is asked first, as for any ask, so `days` tells nobody more than the total would. The 400-day window and 5,000-reading limits hold.
 
+### A tile shown by a number: `showWhen`
+
+A board tile may carry `showWhen` (`PUT /boards/{key}`, sent back by `GET /boards/{key}`): `ask`, one `OutputAsk` as `GET /outputs/read` takes it, `byDay` refused; `test`, `over` or `under` `valueMilli` (in thousandths of the output's unit, required for these two and refused for the others), `attention` (the number's status asks for attention; only an output whose Now gives a status) or `any` (a value that is not zero); and `whileOff`, `closeUp` or `replace` with `replaceWith`, as in a tile's `schedule`. It is stored in `board_items.show_when`. Who may set one is who may arrange the board: a person on their own page, for a number they may read. A board holds at most 16 tiles with one, at most 32 distinct numbers, and one `showWhen` is at most 1024 bytes of JSON.
+
+The save is held to the same check as a read, for every tile with one in one batched read. To anyone but a parent, every reason they may not read the number (no such output, its module off, for parents only, not theirs to read, a person gone from the family) is the one 422 for a tile they cannot add, "a tile on this board is not one you can add", the same bytes each time. Only after that is the ask held to its output, with a sentence that says what is wrong. A parent is told every reason, and may send back unchanged a `showWhen` whose number has gone or is off.
+
+`GET /boards/{key}` sends a tile with `showWhen` only to a reader who may read its number. To anyone else the tile is left out, and the board is byte for byte the board without it; a tile in its place `whileOff` closes up instead of naming it. A save or a delete by that reader keeps it as it was. The test itself (`shown`) is not answered yet. A save tells nothing new: the board's own event.
+
 ### What uses a module or a thing
 
 `GET /modules/{id}/uses` and `GET /visibility/{thing}/uses`, for the warning before a parent switches a module off or hides a thing. Parent only, a read, 404 for an id that is not there. The answer is `{goals: [{id, title}], hiddenGoals, tiles}`.

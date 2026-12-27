@@ -11,8 +11,34 @@ import (
 )
 
 // In these tests a widget whose name starts with "p" is one the reader may
-// not see.
-func seesTest(widget string) bool { return !strings.HasPrefix(widget, "x.p") }
+// not see, and a number whose key starts with "p" one they may not read.
+func hidesTest(it store.BoardItem) bool {
+	return strings.HasPrefix(it.Widget, "x.p") || it.ShowWhen != nil && strings.HasPrefix(it.ShowWhen.Ask.Key, "p.")
+}
+
+// showBy is a showWhen on the number key that closes up, or gives way to
+// replaceWith when that is set.
+func showBy(key, replaceWith string) *store.ShowWhen {
+	w := &store.ShowWhen{Ask: store.ShowAsk{Key: key, Window: "week"}, Test: store.ShowAny, WhileOff: store.WhileOffCloseUp}
+	if replaceWith != "" {
+		w.WhileOff, w.ReplaceWith = store.WhileOffReplace, replaceWith
+	}
+	return w
+}
+
+// shownBy is a tile the reader sees that shows by w; unread one whose
+// widget they see but whose number they may not read.
+func shownBy(id string, w *store.ShowWhen) store.BoardItem {
+	it := shown(id, nil)
+	it.ShowWhen = w
+	return it
+}
+
+func unread(id string, replaceWith string) store.BoardItem {
+	it := store.BoardItem{ID: id, Widget: "x.u" + id, Cols: 2, Rows: 2, Settings: []byte(`{"u":"` + id + `"}`)}
+	it.ShowWhen = showBy("p.count", replaceWith)
+	return it
+}
 
 func week() []int { return []int{1, 1, 1, 1, 1, 1, 1} }
 
@@ -55,6 +81,18 @@ func TestAWriteKeepsWhatTheWriterWasNotSent(t *testing.T) {
 		},
 		"hidden with a schedule of its own": {
 			shown("a", nil), hidden("h1", closeUp()), shown("b", nil),
+		},
+		"a number they may not read": {
+			shown("a", nil), unread("h1", ""), shownBy("b", showBy("x.count", "")),
+		},
+		"a number they may not read gives way to a shown tile kept": {
+			unread("h1", "keep"), shown("keep", nil), shown("b", nil),
+		},
+		"a number they may not read gives way to hidden": {
+			shown("a", nil), unread("h1", "h2"), hidden("h2", nil),
+		},
+		"a shown tile gives way by its number to hidden": {
+			shownBy("a", showBy("x.count", "h1")), unread("h1", ""), shown("b", nil),
 		},
 	}
 	// Each edit is what the reader sends, given what they were sent.
@@ -101,9 +139,9 @@ func TestAWriteKeepsWhatTheWriterWasNotSent(t *testing.T) {
 			t.Run(boardName+"/"+editName, func(t *testing.T) {
 				t.Parallel()
 				b := store.Board{Key: "me.1", Items: stored}
-				view, _ := boardView(b, seesTest)
+				view, _ := boardView(b, hidesTest)
 				sent := edit(cloneItems(view.Items))
-				got := mergeHidden(&b, cloneItems(sent), seesTest)
+				got := mergeHidden(&b, cloneItems(sent), hidesTest)
 
 				ids := map[string]bool{}
 				for _, it := range got {
@@ -128,13 +166,13 @@ func TestAWriteKeepsWhatTheWriterWasNotSent(t *testing.T) {
 				var wantHidden, gotHidden []store.BoardItem
 				hiddenStored := map[string]bool{}
 				for _, it := range stored {
-					if !seesTest(it.Widget) {
+					if hidesTest(it) {
 						wantHidden = append(wantHidden, it)
 						hiddenStored[it.ID] = true
 					}
 				}
 				for _, it := range got {
-					if !seesTest(it.Widget) {
+					if hidesTest(it) {
 						gotHidden = append(gotHidden, it)
 					}
 				}
@@ -163,13 +201,22 @@ func TestAWriteKeepsWhatTheWriterWasNotSent(t *testing.T) {
 							it.Schedule = closeUp()
 						}
 					}
+					if w := it.ShowWhen; w != nil && w.ReplaceWith != "" {
+						switch {
+						case renamed[w.ReplaceWith] != "":
+							it.ShowWhen = showBy(w.Ask.Key, renamed[w.ReplaceWith])
+						case hiddenStored[w.ReplaceWith] || ids[w.ReplaceWith]:
+						default:
+							it.ShowWhen = showBy(w.Ask.Key, "")
+						}
+					}
 					if !reflect.DeepEqual(gotHidden[i], it) {
 						t.Errorf("hidden tile %d\n got  %+v\n want %+v", i, gotHidden[i], it)
 					}
 				}
 
 				// What the writer reads next is exactly what they sent.
-				next, _ := boardView(store.Board{Key: "me.1", Items: got}, seesTest)
+				next, _ := boardView(store.Board{Key: "me.1", Items: got}, hidesTest)
 				if !reflect.DeepEqual(next.Items, sent) && (len(next.Items) > 0 || len(sent) > 0) {
 					t.Errorf("they read\n %+v\nafter sending\n %+v", next.Items, sent)
 				}
@@ -184,13 +231,34 @@ func TestAWriteKeepsWhatTheWriterWasNotSent(t *testing.T) {
 func TestATileGivingWayToAHiddenOneKeepsDoingSo(t *testing.T) {
 	t.Parallel()
 	b := store.Board{Key: "me.1", Items: []store.BoardItem{shown("a", replaceBy("h1")), hidden("h1", nil)}}
-	view, arranged := boardView(b, seesTest)
+	view, arranged := boardView(b, hidesTest)
 	if !arranged || len(view.Items) != 1 || view.Items[0].Schedule != nil {
 		t.Fatalf("view %+v", view)
 	}
-	got := mergeHidden(&b, cloneItems(view.Items), seesTest)
+	got := mergeHidden(&b, cloneItems(view.Items), hidesTest)
 	if !reflect.DeepEqual(got, b.Items) {
 		t.Errorf("got %+v, want the stored board %+v", got, b.Items)
+	}
+}
+
+// A tile that shows by a number and gives way to a tile left out is sent
+// closing up instead, as on a board where that tile never was; sent back
+// so, it keeps giving way. Sent back changed, it is kept as sent.
+func TestAShowWhenGivingWayToAHiddenOneKeepsDoingSo(t *testing.T) {
+	t.Parallel()
+	b := store.Board{Key: "me.1", Items: []store.BoardItem{shownBy("a", showBy("x.count", "h1")), unread("h1", "")}}
+	view, arranged := boardView(b, hidesTest)
+	if !arranged || len(view.Items) != 1 || !reflect.DeepEqual(view.Items[0].ShowWhen, showBy("x.count", "")) {
+		t.Fatalf("view %+v", view)
+	}
+	if got := mergeHidden(&b, cloneItems(view.Items), hidesTest); !reflect.DeepEqual(got, b.Items) {
+		t.Errorf("got %+v, want the stored board %+v", got, b.Items)
+	}
+	changed := cloneItems(view.Items)
+	changed[0].ShowWhen = showBy("x.other", "")
+	want := []store.BoardItem{changed[0], b.Items[1]}
+	if got := mergeHidden(&b, cloneItems(changed), hidesTest); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
 
@@ -217,13 +285,18 @@ func TestPuttingBackKeepsWhatTheWriterWasNotSent(t *testing.T) {
 			stored: []store.BoardItem{hidden("h1", replaceBy("a")), shown("a", nil)},
 			want:   []store.BoardItem{hidden("h1", closeUp())},
 		},
+		{
+			name:   "a number they may not read stays and closes up",
+			stored: []store.BoardItem{unread("h1", "a"), shown("a", nil)},
+			want:   []store.BoardItem{unread("h1", "")},
+		},
 		{name: "only hidden", stored: []store.BoardItem{hidden("h1", nil), hidden("h2", nil)}, gone: true},
 		{name: "no tiles at all", stored: []store.BoardItem{}, gone: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			kept, err := keptForDelete(store.Board{Items: tc.stored}, seesTest, false)
-			if parentKept, err := keptForDelete(store.Board{Items: tc.stored}, seesTest, true); parentKept != nil || err != nil {
+			kept, err := keptForDelete(store.Board{Items: tc.stored}, hidesTest, false)
+			if parentKept, err := keptForDelete(store.Board{Items: tc.stored}, hidesTest, true); parentKept != nil || err != nil {
 				t.Errorf("a parent's put back kept %+v, %v", parentKept, err)
 			}
 			if tc.gone {
@@ -244,7 +317,7 @@ func TestPuttingBackKeepsWhatTheWriterWasNotSent(t *testing.T) {
 			if kept == nil || !reflect.DeepEqual(kept.Items, tc.want) {
 				t.Fatalf("kept %+v, want %+v", kept, tc.want)
 			}
-			if _, arranged := boardView(*kept, seesTest); arranged {
+			if _, arranged := boardView(*kept, hidesTest); arranged {
 				t.Error("what was kept reads to the writer as an arrangement")
 			}
 		})
@@ -258,6 +331,10 @@ func cloneItems(items []store.BoardItem) []store.BoardItem {
 			s := *it.Schedule
 			s.Hours = slices.Clone(s.Hours)
 			it.Schedule = &s
+		}
+		if it.ShowWhen != nil {
+			w := *it.ShowWhen
+			it.ShowWhen = &w
 		}
 		it.Settings = slices.Clone(it.Settings)
 		out[i] = it
