@@ -4411,6 +4411,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "gone": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "none": {
             "format": "int64",
             "minimum": 0,
@@ -4439,6 +4444,7 @@
         },
         "required": [
           "paused",
+          "gone",
           "done",
           "over",
           "behind",
@@ -5834,6 +5840,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "gone": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "label": {
             "type": "string"
           },
@@ -5879,6 +5890,7 @@
           "tone",
           "parts",
           "paused",
+          "gone",
           "goalsOpen",
           "goalsDone",
           "byGoal"

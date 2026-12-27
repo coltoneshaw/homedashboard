@@ -2400,6 +2400,7 @@ export interface GoalHealthCounts {
  */
 export interface GoalByGoal {
   paused: number /* int */;
+  gone: number /* int */;
   done: number /* int */;
   over: number /* int */;
   behind: number /* int */;
@@ -2444,6 +2445,11 @@ export interface GoalRollup {
    * no other count and no part.
    */
   paused: number /* int */;
+  /**
+   * Gone counts the tracks of goals whose pick is gone (their source said
+   * missing). They are in no other count and no part.
+   */
+  gone: number /* int */;
   /**
    * GoalsOpen counts the goals that are not closed, a countdown included.
    */

@@ -13,6 +13,7 @@ type GoalHealthCounts struct {
 // GoalByGoal is how many goals stand in each group, each goal in exactly one.
 type GoalByGoal struct {
 	Paused  int `json:"paused" minimum:"0"`
+	Gone    int `json:"gone" minimum:"0"`
 	Done    int `json:"done" minimum:"0"`
 	Over    int `json:"over" minimum:"0"`
 	Behind  int `json:"behind" minimum:"0"`
@@ -45,6 +46,9 @@ type GoalRollup struct {
 	// Paused counts the tracks of goals whose source is paused. They are in
 	// no other count and no part.
 	Paused int `json:"paused" minimum:"0"`
+	// Gone counts the tracks of goals whose pick is gone (their source said
+	// missing). They are in no other count and no part.
+	Gone int `json:"gone" minimum:"0"`
 	// GoalsOpen counts the goals that are not closed, a countdown included.
 	GoalsOpen int `json:"goalsOpen" minimum:"0"`
 	// GoalsDone counts the open goals whose every number is reached.
