@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { GoalTypeField } from '@/lib/wire';
+import { goalTypeField } from '@/test/wireFixtures';
 import { pickFields, pickKeyOf, pickedOf, settlePicks, wholePick } from './picks';
 import type { PickFields, Picks } from './picks';
 
-const field = (key: string, kind: GoalTypeField['kind'], isRequired = true): GoalTypeField => ({
-  key,
-  kind,
-  label: key,
-  help: '',
-  isRequired,
-});
+const field = (key: string, kind: GoalTypeField['kind'], isRequired = true): GoalTypeField =>
+  goalTypeField({
+    key,
+    kind,
+    label: key,
+    help: '',
+    isRequired,
+  });
 
 const route = field('route', 'one');
 const days = field('days', 'many');

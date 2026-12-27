@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BoardItem } from '@/lib/wire';
 import { Button, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { board, session } from '@/test/wireFixtures';
+import { board, moduleSettings, session } from '@/test/wireFixtures';
 import { useHeldQuery } from '@/test/useHeldQuery';
 import { useTestDinner } from '@/test/useTestDinner';
 import { ArrangeButton } from './ArrangeButton';
@@ -70,7 +70,7 @@ describe('WidgetTile with a query', () => {
     stubApi({
       'GET /modules/{id}/settings': () =>
         isOpen
-          ? { settings: { dishes: ['Fajitas', 'rice'] } }
+          ? moduleSettings({ settings: { dishes: ['Fajitas', 'rice'] } })
           : refuse(502, 'The kitchen is closed.'),
     });
     renderUi(<DinnerTile />);
@@ -84,7 +84,7 @@ describe('WidgetTile with a query', () => {
   });
 
   it('says so when there is nothing to show', async () => {
-    stubApi({ 'GET /modules/{id}/settings': () => ({ settings: { dishes: [] } }) });
+    stubApi({ 'GET /modules/{id}/settings': () => moduleSettings({ settings: { dishes: [] } }) });
     renderUi(<DinnerTile />);
     expect(await screen.findByText('No dinner planned')).toBeVisible();
   });
@@ -112,7 +112,9 @@ function MoneyTile({ isLive = false }: { isLive?: boolean }) {
 
 describe('WidgetTile not connected', () => {
   it('draws the not-connected notice, not an error or an empty list, and goes live without it', async () => {
-    stubApi({ 'GET /modules/{id}/settings': () => ({ settings: { dishes: ['Fajitas'] } }) });
+    stubApi({
+      'GET /modules/{id}/settings': () => moduleSettings({ settings: { dishes: ['Fajitas'] } }),
+    });
     const view = renderUi(<MoneyTile />);
     expect(screen.getByRole('status')).toHaveTextContent('Budget is not connected');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -169,7 +171,7 @@ describe('WidgetTile refused reads', () => {
         return { ...wall, kind: 'pin', canAdmin: true, personId: 1, role: 'parent' };
       },
       'GET /modules/{id}/settings': () =>
-        isOpen ? { settings: { dishes: ['Soup'] } } : refuse(423, 'locked'),
+        isOpen ? moduleSettings({ settings: { dishes: ['Soup'] } }) : refuse(423, 'locked'),
     });
     renderUi(<DinnerTile />);
     await userEvent.click(await screen.findByRole('button', { name: 'Unlock' }));

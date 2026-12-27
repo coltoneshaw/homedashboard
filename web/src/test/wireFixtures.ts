@@ -221,6 +221,18 @@ import type {
   Weather,
   Theme,
   FitnessStrengthList,
+  Away,
+  BoardItem,
+  CalendarEventSource,
+  OutputAsk,
+  OutputField,
+  OutputMonth,
+  OutputStatus,
+  Push,
+  PushThisPhone,
+  Sun,
+  ThemeBanner,
+  ThemeLook,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
 
@@ -2746,6 +2758,129 @@ export function weather(overrides: Partial<Weather> = {}): Weather {
   };
 }
 
-function theme(overrides: Partial<Theme> = {}): Theme {
+export function theme(overrides: Partial<Theme> = {}): Theme {
   return { key: 'everyday', isCustom: false, ...overrides };
+}
+
+/**
+Whether the house is away: home.
+*/
+export function away(overrides: Partial<Away> = {}): Away {
+  return { away: false, ...overrides };
+}
+
+/**
+A tile on a board: its id, widget and size, nothing more.
+*/
+export function boardItem(overrides: Partial<BoardItem> = {}): BoardItem {
+  return { id: 'tile-1', widget: 'numbers.number', size: '1x1', ...overrides };
+}
+
+/**
+Where a calendar event came from: one feed.
+*/
+export function calendarEventSource(
+  overrides: Partial<CalendarEventSource> = {},
+): CalendarEventSource {
+  return { feedId: 1, feedName: 'Family', ...overrides };
+}
+
+/**
+An output another module offers a tile: miles run, a total by week.
+*/
+export function offeredOutput(overrides: Partial<Output> = {}): Output {
+  return {
+    key: 'running.miles',
+    module: 'running',
+    label: 'Miles run',
+    blurb: '',
+    kind: 'number',
+    for: ['people'],
+    isParentsOnly: false,
+    fields: [],
+    unit: goalUnit({ kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 }),
+    shape: 'total',
+    windows: ['week'],
+    isByDay: false,
+    ...overrides,
+  };
+}
+
+/**
+What a tile asks of an output: its key, nothing more.
+*/
+export function outputAsk(overrides: Partial<OutputAsk> = {}): OutputAsk {
+  return { key: 'running.miles', ...overrides };
+}
+
+/**
+One field an output asks for: pick one.
+*/
+export function outputField(overrides: Partial<OutputField> = {}): OutputField {
+  return {
+    key: 'category',
+    label: 'Category',
+    help: '',
+    kind: 'one',
+    isRequired: true,
+    choices: [],
+    ...overrides,
+  };
+}
+
+/**
+One month of an output's history.
+*/
+export function outputMonth(overrides: Partial<OutputMonth> = {}): OutputMonth {
+  return { month: '2026-12-01', valueMilli: 0, ...overrides };
+}
+
+/**
+An output's standing, in a tone and words.
+*/
+export function outputStatus(overrides: Partial<OutputStatus> = {}): OutputStatus {
+  return { tone: 'calm', words: 'On track', ...overrides };
+}
+
+/**
+Phone notices: on, this phone not yet asked.
+*/
+export function push(overrides: Partial<Push> = {}): Push {
+  return { enabled: true, thisPhone: pushThisPhone(), ...overrides };
+}
+
+/**
+Whether this phone is told: not yet.
+*/
+export function pushThisPhone(overrides: Partial<PushThisPhone> = {}): PushThisPhone {
+  return { subscribed: false, ...overrides };
+}
+
+/**
+Sunrise and sunset today.
+*/
+export function sun(overrides: Partial<Sun> = {}): Sun {
+  return {
+    configured: true,
+    sunrise: '2026-12-14T07:15:00-06:00',
+    sunset: '2026-12-14T17:20:00-06:00',
+    ...overrides,
+  };
+}
+
+const shades = (color: string) => Array.from({ length: 10 }, () => color);
+
+export function themeBanner(overrides: Partial<ThemeBanner> = {}): ThemeBanner {
+  return { fill: shades('#b22222'), greeting: 'Merry Christmas', ...overrides };
+}
+
+export function themeLook(overrides: Partial<ThemeLook> = {}): ThemeLook {
+  return {
+    ground: '#fbf7ef',
+    primary: shades('#1f2a44'),
+    accent: shades('#c8553d'),
+    active: shades('#2a9d8f'),
+    decoration: 'none',
+    ...overrides,
+  };
 }

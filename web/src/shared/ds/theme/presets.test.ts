@@ -1,25 +1,31 @@
 import { DEFAULT_THEME } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import type { MantineTheme } from '@mantine/core';
+import { themeBanner, themeLook } from '@/test/wireFixtures';
 import { wallVariables } from './wallVariables';
 import { presetOfLook } from './customPreset';
 import { lookColors, shadesOf } from './lookColors';
 import { dateBandOf, everyday, presetOf, presets } from './presets';
 import { ACTIVE_SHADE, chalk, coral, FILL_SHADE, personColours, sun, surfaces } from './tokens';
 
+const madeBanner = themeBanner({
+  fill: [...shadesOf(lookColors.banner[1].value)],
+  greeting: 'Hello',
+});
+
 /**
 A theme a parent made, from colors of each list they are offered:
 held to every rule a preset is.
 */
 const made = presetOfLook(
-  {
+  themeLook({
     ground: lookColors.ground[0].value,
     primary: [...shadesOf(lookColors.primary[1].value)],
     accent: [...shadesOf(lookColors.accent[1].value)],
     active: [...shadesOf(lookColors.active[0].value)],
-    banner: { fill: [...shadesOf(lookColors.banner[1].value)], greeting: 'Hello' },
+    banner: madeBanner,
     decoration: 'lights',
-  },
+  }),
   { key: 'custom-1', name: 'Made by a parent' },
 );
 if (!made) throw new Error('the made theme is not whole');

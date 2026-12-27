@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, person, session } from '@/test/wireFixtures';
+import { moduleList, notice, person, session, sun, themes } from '@/test/wireFixtures';
 import { newQueryClient } from '@/lib/queryClient';
 import { api } from '@/lib/api';
 import type { Notice, NoticeList, Session } from '@/lib/wire';
@@ -32,7 +32,7 @@ function Pad({ name, personId }: { name: string; personId: number }) {
   );
 }
 
-const parentsOnly: Notice = {
+const parentsOnly: Notice = notice({
   id: 7,
   type: 'admin.pinDayFull',
   module: 'admin',
@@ -43,7 +43,7 @@ const parentsOnly: Notice = {
   detail: 'PIN sign-in is locked on this screen.',
   count: 1,
   createdAt: '2026-12-14T08:00:00Z',
-};
+});
 
 /**
 What the server sends Fi alone: a notice for her and nobody else.
@@ -92,14 +92,14 @@ function wallServer(afterwards: Afterwards, from: Who = 'parent') {
   const sessionNow = () => session(sessions[wall.who]);
   stubApi({
     'GET /session': () => sessionNow(),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ active: 'everyday', shown: '', themes: [] }),
     'GET /sun': () => {
       wall.sunReads += 1;
-      return {
+      return sun({
         configured: true,
         sunrise: '2026-12-14T07:14:00-06:00',
         sunset: '2026-12-14T16:35:00-06:00',
-      };
+      });
     },
     'GET /modules': () => moduleList(),
     'GET /notices': () => {

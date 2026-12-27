@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { moduleList } from '@/test/wireFixtures';
+import { board, boardItem, moduleEntry, moduleList } from '@/test/wireFixtures';
 import type { Module as Said } from '@/lib/wire';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
@@ -78,31 +78,32 @@ on or off, with its page sent to this reader or kept from them.
 */
 function server(isMoneyOn: boolean, moneyPages: readonly string[]) {
   const puts: unknown[] = [];
-  const said: Said = {
+  const said: Said = moduleEntry({
     id: 'money',
     name: 'Money',
     about: '',
     isEnabled: isMoneyOn,
     isCore: false,
     pages: [...moneyPages],
-  };
+  });
   stubApi({
     'GET /modules': () =>
       moduleList({
         modules: [said],
         widgets: (sample.widgets ?? []).map((widget) => widget.id),
       }),
-    'GET /boards/{key}': () => ({
-      key: 'sample',
-      isArranged: true,
-      canArrange: true,
-      isLocked: false,
-      items: [
-        { id: 'sample.first', widget: 'sample.first', size: '1x1' },
-        { id: 'sample.saved', widget: 'sample.saved', size: '1x1' },
-        { id: 'sample.last', widget: 'sample.last', size: '1x1' },
-      ],
-    }),
+    'GET /boards/{key}': () =>
+      board({
+        key: 'sample',
+        isArranged: true,
+        canArrange: true,
+        isLocked: false,
+        items: [
+          boardItem({ id: 'sample.first', widget: 'sample.first', size: '1x1' }),
+          boardItem({ id: 'sample.saved', widget: 'sample.saved', size: '1x1' }),
+          boardItem({ id: 'sample.last', widget: 'sample.last', size: '1x1' }),
+        ],
+      }),
     'PUT /boards/{key}': () => {
       puts.push('put');
       return new Response(null, { status: 500 });

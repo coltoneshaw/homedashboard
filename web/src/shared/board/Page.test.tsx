@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import { Badge } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moduleList } from '@/test/wireFixtures';
+import { moduleEntry, moduleList } from '@/test/wireFixtures';
 import { Page } from './Page';
 
 describe('Page', () => {
@@ -45,22 +45,22 @@ describe('Page', () => {
         'GET /modules': () =>
           moduleList({
             modules: [
-              {
+              moduleEntry({
                 id: 'meals',
                 name: 'Meals',
                 about: '',
                 isEnabled: true,
                 isCore: false,
                 pages: pages.filter((page) => !page.startsWith('/goals') && !closed.includes(page)),
-              },
-              {
+              }),
+              moduleEntry({
                 id: 'goals',
                 name: 'Goals',
                 about: '',
                 isEnabled: true,
                 isCore: false,
                 pages: pages.filter((page) => page.startsWith('/goals') && !closed.includes(page)),
-              },
+              }),
             ],
           }),
       });
@@ -92,7 +92,7 @@ describe('Page', () => {
       'GET /modules': () =>
         moduleList({
           modules: [
-            {
+            moduleEntry({
               id: 'goals',
               name: 'Goals',
               about: '',
@@ -101,7 +101,7 @@ describe('Page', () => {
               pages: ['/goals/year', '/goals/reset', '/goals/:personId?'].filter(
                 (page) => !closed.includes(page),
               ),
-            },
+            }),
           ],
         }),
     });

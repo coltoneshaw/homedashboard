@@ -5,7 +5,14 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { everyday, Text, ThemedMantine } from '@/shared/ds';
 import { refuse, stubApi } from '@/test/renderUi';
-import { board, moduleList, session } from '@/test/wireFixtures';
+import {
+  board,
+  connectionState,
+  goalUnit,
+  moduleList,
+  offeredOutput,
+  session,
+} from '@/test/wireFixtures';
 import type { ConnectionState, Output, Session } from '@/lib/wire';
 import { Board } from './Board';
 import { BoardPage } from './BoardPage';
@@ -56,7 +63,7 @@ function connection(
   state: ConnectionState['state'],
   isSample = false,
 ): ConnectionState {
-  return { key, name, state, sample: isSample };
+  return connectionState({ key, name, state, sample: isSample });
 }
 
 const server: { states: ConnectionState[]; who: Session } = { states: [], who: session() };
@@ -215,20 +222,22 @@ GET /outputs offering these keys, each a number for one of the family.
 function offering(keys: readonly string[]) {
   return () =>
     Promise.resolve({
-      outputs: keys.map((key): Output => ({
-        key,
-        module: 'fitness',
-        label: 'Miles run',
-        blurb: '',
-        kind: 'number',
-        for: ['people'],
-        isParentsOnly: false,
-        fields: [],
-        unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
-        shape: 'total',
-        windows: ['week'],
-        isByDay: false,
-      })),
+      outputs: keys.map((key): Output =>
+        offeredOutput({
+          key,
+          module: 'fitness',
+          label: 'Miles run',
+          blurb: '',
+          kind: 'number',
+          for: ['people'],
+          isParentsOnly: false,
+          fields: [],
+          unit: goalUnit({ kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 }),
+          shape: 'total',
+          windows: ['week'],
+          isByDay: false,
+        }),
+      ),
     });
 }
 

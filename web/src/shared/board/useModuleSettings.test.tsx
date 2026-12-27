@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { moduleSettings } from '@/test/wireFixtures';
 import { useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
 
 interface MealSettings {
@@ -38,7 +39,7 @@ describe('useModuleSettings', () => {
     renderUi(<Probe />);
     expect(screen.getByText('Shops at Costco')).toBeVisible();
 
-    stubApi({ 'GET /modules/{id}/settings': () => ({ settings: { store: 7 } }) });
+    stubApi({ 'GET /modules/{id}/settings': () => moduleSettings({ settings: { store: 7 } }) });
     renderUi(<Probe />);
     expect(await screen.findAllByText('Shops at Costco')).toHaveLength(2);
   });
@@ -46,7 +47,7 @@ describe('useModuleSettings', () => {
   it('reads what is stored, and shows what was saved at once', async () => {
     let sent: unknown;
     stubApi({
-      'GET /modules/{id}/settings': () => ({ settings: { store: "Trader Joe's" } }),
+      'GET /modules/{id}/settings': () => moduleSettings({ settings: { store: "Trader Joe's" } }),
       'PUT /modules/{id}/settings': ({ body }) => {
         sent = body;
         return body;
@@ -62,7 +63,7 @@ describe('useModuleSettings', () => {
 
   it('says why when the save is refused', async () => {
     stubApi({
-      'GET /modules/{id}/settings': () => ({ settings: {} }),
+      'GET /modules/{id}/settings': () => moduleSettings({ settings: {} }),
       'PUT /modules/{id}/settings': () => refuse(403, 'A parent has to do this.'),
     });
     renderUi(<Probe />);

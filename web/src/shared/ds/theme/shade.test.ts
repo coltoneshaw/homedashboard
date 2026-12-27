@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MantineTheme } from '@mantine/core';
+import { themeLook } from '@/test/wireFixtures';
 import { presetOfLook } from './customPreset';
 import { isLegibleOn, shadeColor } from './shade';
 import { presets } from './presets';
@@ -8,13 +9,13 @@ import { wallVariables } from './wallVariables';
 
 // A theme a parent made with a pale page color as its dark surface: the shade must still hold.
 const pale = presetOfLook(
-  {
+  themeLook({
     ground: '#fdfcf7',
     primary: [...sun],
     accent: [...sun],
     active: [...sun],
     decoration: 'none',
-  },
+  }),
   { key: 'pale', name: 'Pale' },
 );
 if (!pale) throw new Error('shade.test: the pale theme did not build');

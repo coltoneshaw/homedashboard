@@ -1,6 +1,7 @@
 import { DEFAULT_THEME } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import type { ThemeLook } from '@/lib/wire';
+import { themeBanner, themeLook } from '@/test/wireFixtures';
 import { illegible } from './legible';
 import { berry, ink, pine, spruce, sun } from './tokens';
 
@@ -9,24 +10,29 @@ The server's own cases (internal/themes/legible_test.go): the warning and the
 refusal say the same thing about the same look.
 */
 const indigo = [...DEFAULT_THEME.colors.indigo];
-const base = (): ThemeLook => ({
-  ground: ink[0],
-  primary: [...ink],
-  accent: [...sun],
-  active: [...indigo],
-  decoration: 'none',
-});
-const christmas = (): ThemeLook => ({
-  ground: pine[0],
-  primary: [...pine],
-  accent: [...sun],
-  active: [...spruce],
-  banner: { fill: [...berry], greeting: 'Merry Christmas' },
-  decoration: 'lights',
-});
+const base = (): ThemeLook =>
+  themeLook({
+    ground: ink[0],
+    primary: [...ink],
+    accent: [...sun],
+    active: [...indigo],
+    decoration: 'none',
+  });
+const christmas = (): ThemeLook =>
+  themeLook({
+    ground: pine[0],
+    primary: [...pine],
+    accent: [...sun],
+    active: [...spruce],
+    banner: themeBanner({ fill: [...berry], greeting: 'Merry Christmas' }),
+    decoration: 'lights',
+  });
 const edit = (look: ThemeLook, change: Partial<ThemeLook>): ThemeLook => ({ ...look, ...change });
 const at = (shades: readonly string[], index: number, value: string) =>
   shades.map((shade, place) => (place === index ? value : shade));
+
+const nineShades = themeBanner({ fill: berry.slice(0, 9), greeting: 'Hello' });
+const grayBanner = themeBanner({ fill: at(berry, 5, '#777777'), greeting: 'Hello' });
 
 describe('illegible', () => {
   it.each<[string, ThemeLook, string]>([
@@ -62,7 +68,7 @@ describe('illegible', () => {
     ],
     [
       'banner of nine',
-      edit(christmas(), { banner: { fill: berry.slice(0, 9), greeting: 'Hello' } }),
+      edit(christmas(), { banner: nineShades }),
       'The banner color needs ten shades.',
     ],
     [
@@ -102,7 +108,7 @@ describe('illegible', () => {
     ],
     [
       'gray banner',
-      edit(christmas(), { banner: { fill: at(berry, 5, '#777777'), greeting: 'Hello' } }),
+      edit(christmas(), { banner: grayBanner }),
       'The greeting cannot be read on the banner color.',
     ],
     [

@@ -7,7 +7,7 @@ import { useAskParent, useModuleSettings, useSaveModuleSettings } from '@/shared
 import type { BoardSubject } from '@/shared/board';
 import { everySize, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { board, session } from '@/test/wireFixtures';
+import { board, boardItem, session } from '@/test/wireFixtures';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { BoardPage } from './BoardPage';
@@ -314,30 +314,31 @@ describe('Board', () => {
   it('saves the times of a tile and of the whole view', async () => {
     const saved: unknown[] = [];
     stubApi({
-      'GET /boards/{key}': () => ({
-        key: 'sample',
-        isArranged: true,
-        canArrange: true,
-        isLocked: false,
-        items: [
-          { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
-          {
-            id: 'sample.pet:Tom',
-            widget: 'sample.pet',
-            size: '1x1',
-            settings: 'Tom',
-          },
-        ],
-      }),
+      'GET /boards/{key}': () =>
+        board({
+          key: 'sample',
+          isArranged: true,
+          canArrange: true,
+          isLocked: false,
+          items: [
+            boardItem({ id: 'sample.clock', widget: 'sample.clock', size: '1x1' }),
+            boardItem({
+              id: 'sample.pet:Tom',
+              widget: 'sample.pet',
+              size: '1x1',
+              settings: 'Tom',
+            }),
+          ],
+        }),
       'PUT /boards/{key}': ({ body }) => {
         saved.push(body);
-        return {
+        return board({
           key: 'sample',
           isArranged: true,
           canArrange: true,
           isLocked: false,
           items: body.items,
-        };
+        });
       },
     });
     renderUi(<SampleBoard />);
@@ -381,28 +382,29 @@ describe('Board', () => {
   it('names each tile by what it shows in the picker and the list of what is scheduled', async () => {
     const timed = { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' as const };
     stubApi({
-      'GET /boards/{key}': () => ({
-        key: 'sample',
-        isArranged: true,
-        canArrange: true,
-        isLocked: false,
-        items: [
-          { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
-          {
-            id: 'sample.pet:Tom',
-            widget: 'sample.pet',
-            size: '1x1',
-            settings: 'Tom',
-            schedule: timed,
-          },
-          {
-            id: 'sample.pet:Rex',
-            widget: 'sample.pet',
-            size: '1x1',
-            settings: 'Rex',
-          },
-        ],
-      }),
+      'GET /boards/{key}': () =>
+        board({
+          key: 'sample',
+          isArranged: true,
+          canArrange: true,
+          isLocked: false,
+          items: [
+            boardItem({ id: 'sample.clock', widget: 'sample.clock', size: '1x1' }),
+            boardItem({
+              id: 'sample.pet:Tom',
+              widget: 'sample.pet',
+              size: '1x1',
+              settings: 'Tom',
+              schedule: timed,
+            }),
+            boardItem({
+              id: 'sample.pet:Rex',
+              widget: 'sample.pet',
+              size: '1x1',
+              settings: 'Rex',
+            }),
+          ],
+        }),
     });
     renderUi(<SampleBoard />);
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
@@ -422,13 +424,14 @@ describe('Board', () => {
 
   it('keeps a change on this screen and says so when it cannot be saved', async () => {
     stubApi({
-      'GET /boards/{key}': () => ({
-        key: 'sample',
-        isArranged: false,
-        items: [],
-        canArrange: true,
-        isLocked: false,
-      }),
+      'GET /boards/{key}': () =>
+        board({
+          key: 'sample',
+          isArranged: false,
+          items: [],
+          canArrange: true,
+          isLocked: false,
+        }),
       'PUT /boards/{key}': () => refuse(403, 'Needs a parent.'),
     });
     renderUi(<SampleBoard />);
@@ -441,13 +444,14 @@ describe('Board', () => {
   it('offers arranging only to someone the server says may arrange the board', async () => {
     let canArrange = false;
     stubApi({
-      'GET /boards/{key}': () => ({
-        key: 'sample',
-        isArranged: false,
-        items: [],
-        canArrange,
-        isLocked: false,
-      }),
+      'GET /boards/{key}': () =>
+        board({
+          key: 'sample',
+          isArranged: false,
+          items: [],
+          canArrange,
+          isLocked: false,
+        }),
     });
     const first = renderUi(<SampleBoard />);
     // The tiles are there for everyone; the way to move them is not.
@@ -514,13 +518,16 @@ describe('A tile the board keeps', () => {
   it('puts a kept tile first on a stored arrangement that lacks it', async () => {
     const puts: unknown[] = [];
     stubApi({
-      'GET /boards/{key}': () => ({
-        key: 'sample',
-        isArranged: true,
-        canArrange: true,
-        isLocked: false,
-        items: [{ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }],
-      }),
+      'GET /boards/{key}': () =>
+        board({
+          key: 'sample',
+          isArranged: true,
+          canArrange: true,
+          isLocked: false,
+          items: [
+            boardItem({ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }),
+          ],
+        }),
       'PUT /boards/{key}': ({ body }) => {
         puts.push(body);
         return refuse(500, 'Not expected.');
@@ -719,8 +726,8 @@ function twoBoards({
 }
 
 const templateTiles: BoardItem[] = [
-  { id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' },
-  { id: 'sample.clock', widget: 'sample.clock', size: '2x1' },
+  boardItem({ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }),
+  boardItem({ id: 'sample.clock', widget: 'sample.clock', size: '2x1' }),
 ];
 
 describe('A board that starts from another', () => {
@@ -749,7 +756,7 @@ describe('A board that starts from another', () => {
       own: {
         isArranged: true,
         canArrange: true,
-        items: [{ id: 'sample.clock', widget: 'sample.clock', size: '2x1' }],
+        items: [boardItem({ id: 'sample.clock', widget: 'sample.clock', size: '2x1' })],
       },
       template: { isArranged: true, canArrange: true, items: templateTiles },
     });
@@ -831,7 +838,7 @@ describe('A board that starts from another', () => {
       own: {
         isArranged: true,
         canArrange: true,
-        items: [{ id: 'sample.clock', widget: 'sample.clock', size: '1x1' }],
+        items: [boardItem({ id: 'sample.clock', widget: 'sample.clock', size: '1x1' })],
       },
       template: { isArranged: true, canArrange: true, items: templateTiles },
     });
@@ -863,7 +870,9 @@ describe('A board that starts from another', () => {
     served.template = {
       isArranged: true,
       canArrange: true,
-      items: [{ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }],
+      items: [
+        boardItem({ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }),
+      ],
     };
     const asked = served.asked.length;
     await moveTile('Clock', 'earlier');
@@ -881,7 +890,9 @@ describe('A board that starts from another', () => {
       template: {
         isArranged: true,
         canArrange: true,
-        items: [{ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }],
+        items: [
+          boardItem({ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }),
+        ],
       },
     });
     renderUi(<RexBoard keeps={kept} />);
@@ -1341,7 +1352,7 @@ describe('The "Add a widget" square', () => {
 
   it('shows no square on a full grid', async () => {
     const full: BoardItem[] = [
-      { id: 'notes.note:1', widget: 'notes.note', size: '4x2', settings: 'Full' },
+      boardItem({ id: 'notes.note:1', widget: 'notes.note', size: '4x2', settings: 'Full' }),
     ];
     serve({ items: full, grid: { across: 4, down: 2 } });
     const first = renderUi(<SamplePage />);
@@ -1354,7 +1365,9 @@ describe('The "Add a widget" square', () => {
     // One row less, and there is room for it.
     resetBoards();
     serve({
-      items: [{ id: 'notes.note:1', widget: 'notes.note', size: '3x2', settings: 'Full' }],
+      items: [
+        boardItem({ id: 'notes.note:1', widget: 'notes.note', size: '3x2', settings: 'Full' }),
+      ],
       grid: { across: 4, down: 2 },
     });
     renderUi(<SamplePage />);

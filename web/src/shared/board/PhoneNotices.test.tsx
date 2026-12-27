@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, personList, session } from '@/test/wireFixtures';
+import { moduleList, personList, push, pushThisPhone, session } from '@/test/wireFixtures';
 import type { Push, PushSubscribe, Session } from '@/lib/wire';
 import { Screen } from './Screen';
 
@@ -81,21 +81,22 @@ function server({
   subscribed = false,
 }: { who?: Partial<Session>; enabled?: boolean; subscribed?: boolean } = {}) {
   const sent: { put: PushSubscribe[]; deletes: number } = { put: [], deletes: 0 };
-  const push = (): Push => ({
-    enabled,
-    ...(enabled && { publicKey: KEY }),
-    thisPhone: { subscribed },
-  });
+  const answer = (): Push =>
+    push({
+      enabled,
+      ...(enabled && { publicKey: KEY }),
+      thisPhone: pushThisPhone({ subscribed }),
+    });
   stubApi({
     'GET /session': () => session(who),
     'GET /people': () => personList(),
     'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
-    'GET /push': push,
+    'GET /push': answer,
     'PUT /push/subscription': ({ body }) => {
       sent.put.push(body);
       subscribed = true;
-      return push();
+      return answer();
     },
     'DELETE /push/subscription': () => {
       sent.deletes += 1;

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { OutputAnswer, OutputAsk } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse, requestsSeen } from '@/test/stubApi';
-import { session } from '@/test/wireFixtures';
+import { goalUnit, outputAnswer, session } from '@/test/wireFixtures';
 import { Text } from '@/shared/ds';
 import { defineModule } from './module';
 import { useFollowed } from './useFollowed';
@@ -15,16 +15,16 @@ import { WidgetTile } from './WidgetTile';
 const money = [defineModule({ id: 'money', name: 'Money' })];
 
 function pot(overrides: Partial<OutputAnswer> = {}): OutputAnswer {
-  return {
+  return outputAnswer({
     key: 'money.category.camp',
     standing: 'ok',
     name: 'Camp pot',
-    unit: { kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 },
+    unit: goalUnit({ kind: 'percent', label: '%', decimals: 0, stepMilli: 1000 }),
     valueMilli: 60_000,
     words: 'of the way',
     detail: '',
     ...overrides,
-  };
+  });
 }
 
 /**

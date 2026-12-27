@@ -5,7 +5,7 @@ import { useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { Button, PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, person, session } from '@/test/wireFixtures';
+import { board, moduleList, notice, person, session, themes } from '@/test/wireFixtures';
 import { BoardPage } from './BoardPage';
 import { Screen } from './Screen';
 import { useFamily } from './useFamily';
@@ -78,19 +78,20 @@ function wallServer(start: Partial<Wall> = {}) {
   stubApi({
     'GET /session': () => who(),
     'GET /people': () => ({ people: family }),
-    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /themes': () => themes({ active: 'everyday', shown: '', themes: [] }),
     'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
-    'GET /boards/{key}': ({ path }) => ({
-      key: path['key'] ?? '',
-      isArranged: false,
-      items: [],
-      isLocked: false,
-      // The server's rule: a person arranges their own page, a parent any.
-      canArrange:
-        wall.personId !== undefined &&
-        (roleOf(wall.personId) === 'parent' || path['key'] === `me.${String(wall.personId)}`),
-    }),
+    'GET /boards/{key}': ({ path }) =>
+      board({
+        key: path['key'] ?? '',
+        isArranged: false,
+        items: [],
+        isLocked: false,
+        // The server's rule: a person arranges their own page, a parent any.
+        canArrange:
+          wall.personId !== undefined &&
+          (roleOf(wall.personId) === 'parent' || path['key'] === `me.${String(wall.personId)}`),
+      }),
     'POST /session/pin': ({ body }) => {
       log.push(
         body.personId === undefined
@@ -126,7 +127,7 @@ function wallServer(start: Partial<Wall> = {}) {
         return refuse(423, "This screen is locked. It needs a parent's PIN.");
       }
       log.push('raised');
-      return {
+      return notice({
         id: 1,
         type: 'design.thing',
         module: 'design',
@@ -137,7 +138,7 @@ function wallServer(start: Partial<Wall> = {}) {
         detail: '',
         count: 1,
         createdAt: '2026-12-14T08:00:00Z',
-      };
+      });
     },
   });
   return { wall, log };
