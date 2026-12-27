@@ -159,6 +159,7 @@ func TestMakeAGoalFromAnOfferRefusals(t *testing.T) {
 			http.StatusUnprocessableEntity, "That plant is no longer here.",
 		},
 		{"a number for people the offer does not keep", (*garden).asParent, func(b *wire.GoalNew) {
+			b.TypeKey, b.Picked = rain, wire.GoalPicked{}
 			b.Audience, b.Tracking = "people", "each"
 		}, false, http.StatusUnprocessableEntity, "That goal type does not keep a number for that."},
 		{

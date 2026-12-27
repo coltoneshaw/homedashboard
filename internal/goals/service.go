@@ -591,11 +591,14 @@ func definitionOf(g goalRow, steps []stepRow, t types.Type, v *view) (score.Defi
 }
 
 // pausedOn is the day a paused goal is scored as of: the household's day
-// of its source's last read. Zero for a goal that is not paused, or whose
-// source was never read.
+// of its source's last read, or the day the goal starts when its source was
+// never read. Zero for a goal that is not paused.
 func pausedOn(g *scoredGoal, loc *time.Location) dates.Date {
-	if !g.paused || g.source == nil || g.source.LastReadAt == nil {
+	switch {
+	case !g.paused || g.source == nil:
 		return dates.Date{}
+	case g.source.LastReadAt == nil:
+		return g.row.StartOn
 	}
 	return dates.Of(g.source.LastReadAt.In(loc))
 }

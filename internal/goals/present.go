@@ -77,7 +77,7 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		State: stateOf(g, reads), Outcome: r.Outcome, StartOn: kit.Date(r.StartOn), IsCatchUp: r.IsCatchUp,
 		Tracks:   make([]wire.GoalTrack, 0, len(g.tracks)),
 		Drawings: drawingsOf(g),
-		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(r, g.typ)},
+		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(g)},
 	}
 	// Its container is named only with a path: a reader who may not see the
 	// container is not told its id.
@@ -230,7 +230,7 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, r reading, o presentOp
 		Cells:            cellsOf(g, t, f),
 		Series:           seriesOfTrack(g, t, f, o),
 		Year:             yearIn(g, t, v, o),
-		Can:              wire.GoalTrackCan{CanLog: canLogByHand(g.row, g.typ) && canLog(v.who, ids), LogPersonIDs: ids},
+		Can:              wire.GoalTrackCan{CanLog: canLogByHand(g) && canLog(v.who, ids), LogPersonIDs: ids},
 	}
 	if g.row.Audience == audienceHousehold {
 		out.PersonID = nil
