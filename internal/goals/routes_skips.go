@@ -86,7 +86,10 @@ func (s *Service) skip(ctx context.Context, in wire.GoalSkipInput) (wire.GoalSki
 	if err != nil {
 		return wire.GoalSkip{}, err
 	}
-	if err := skipRefusal(v, g); err != nil {
+	if !canManage(v.who) {
+		return wire.GoalSkip{}, kit.NeedsParent()
+	}
+	if err := skipRefusal(g); err != nil {
 		return wire.GoalSkip{}, err
 	}
 	on, err := kit.ParseDate("on", in.On)
@@ -122,24 +125,24 @@ func (s *Service) skip(ctx context.Context, in wire.GoalSkipInput) (wire.GoalSki
 	return presentSkip(v, made), nil
 }
 
-// canSkip reports whether a skip of the window holding today would be
-// taken from this reader: what the route refuses before it reads the store.
-// A window already skipped is the store's to refuse.
+// canSkip reports whether the window holding today may be skipped by
+// someone who may skip: what the route refuses about the goal before it
+// reads the store, whoever the reader is. Who may skip is the route's own
+// check, so a wall still offers it and asks a parent's PIN. A window
+// already skipped is the store's to refuse.
 func canSkip(v *view, g *scoredGoal) bool {
-	if skipRefusal(v, g) != nil {
+	if skipRefusal(g) != nil {
 		return false
 	}
 	_, _, err := skipWindow(g, v.today)
 	return err == nil
 }
 
-// skipRefusal is why this reader may not skip any window of a goal, or nil:
-// only a parent skips, and nobody skips a goal nobody can tick (noCells). A
-// paused goal and a goal put away may still be skipped.
-func skipRefusal(v *view, g *scoredGoal) error {
+// skipRefusal is why no window of a goal may be skipped, or nil: nobody
+// skips a goal nobody can tick (noCells). A paused goal and a goal put away
+// may still be skipped.
+func skipRefusal(g *scoredGoal) error {
 	switch {
-	case !canManage(v.who):
-		return kit.NeedsParent()
 	case g.row.Outcome != "" || g.row.ArchivedAt != nil:
 		return kit.Refuse("This goal is closed.")
 	case g.ownerless:
