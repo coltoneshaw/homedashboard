@@ -1,13 +1,6 @@
 import type { FitnessStrength, FitnessWeek } from '@/lib/wire';
 import type { Placement } from '@/shared/board';
-import {
-  DONE_TILE,
-  LIFT_TILE,
-  LOG_TILE,
-  NEXT_TILE,
-  PEOPLE_TILE,
-  WEEK_TILE,
-} from './widgets';
+import { DONE_TILE, LIFT_TILE, LOG_TILE, NEXT_TILE, PEOPLE_TILE, WEEK_TILE } from './widgets';
 
 // Beside Next and the log (2x2 each), a column of two half rows.
 const BESIDE = 2;
@@ -39,14 +32,12 @@ export function startBoard(
         .filter((lift) => lift.personId === personId)
         .toSorted((a, b) => b.lastDay.localeCompare(a.lastDay))
         .slice(0, BESIDE)
-        .map(
-          (lift): Placement => ({
-            id: `${LIFT_TILE}:${String(personId)}:${lift.lift}`,
-            widget: LIFT_TILE,
-            size: '2x1',
-            settings: { personId, lift: lift.lift },
-          }),
-        ),
+        .map((lift): Placement => ({
+          id: `${LIFT_TILE}:${String(personId)}:${lift.lift}`,
+          widget: LIFT_TILE,
+          size: '2x1',
+          settings: { personId, lift: lift.lift },
+        })),
       tile(WEEK_TILE, '2x1', personId),
       tile(DONE_TILE, '2x1', personId),
     ];
