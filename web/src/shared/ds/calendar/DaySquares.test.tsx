@@ -20,22 +20,65 @@ describe('DaySquares', () => {
   });
 
   it.each([
-    { from: 8, drawn: [8, 9, 10, 11, 12, 13, 14] },
-    { from: -2, drawn: [1, 2, 3, 4] },
-    { from: 27, drawn: [27, 28, 29, 30] },
-  ])('draws seven cells for the week from $from, the days of June in them', ({ from, drawn }) => {
+    { from: 8, across: false, drawn: [8, 9, 10, 11, 12, 13, 14] },
+    { from: -2, across: false, drawn: [1, 2, 3, 4] },
+    { from: 27, across: false, drawn: [27, 28, 29, 30] },
+    { from: -2, across: true, drawn: [29, 30, 31, 1, 2, 3, 4] },
+    { from: 27, across: true, drawn: [27, 28, 29, 30, 1, 2, 3] },
+  ])(
+    'draws seven cells for the week from $from, across months $across',
+    ({ from, across, drawn }) => {
+      renderUi(
+        <DaySquares
+          span="week"
+          from={from}
+          isAcrossMonths={across}
+          month="2026-06-01"
+          passedDays={0}
+          levels={[]}
+          label="Week"
+        />,
+      );
+      expect(cellsOf('Week')).toHaveLength(7);
+      expect(days('Week').map((cell) => Number(cell.dataset['day']))).toEqual(drawn);
+    },
+  );
+
+  it("shades the days of the month before by the week's own levels", () => {
     renderUi(
       <DaySquares
         span="week"
-        from={from}
+        from={-2}
+        isAcrossMonths
         month="2026-06-01"
-        passedDays={0}
-        levels={[]}
+        passedDays={1}
+        today={1}
+        levels={[3, 0, 1, 2]}
         label="Week"
       />,
     );
-    expect(cellsOf('Week')).toHaveLength(7);
-    expect(days('Week').map((cell) => Number(cell.dataset['day']))).toEqual(drawn);
+    const levels = days('Week').map((cell) => cell.dataset['level']);
+    expect(levels).toEqual(['3', '0', '1', '2', undefined, undefined, undefined]);
+  });
+
+  it("reads the week's levels from its first day", () => {
+    renderUi(
+      <DaySquares
+        span="week"
+        from={-2}
+        month="2026-06-01"
+        passedDays={2}
+        today={2}
+        levels={[0, 0, 0, 4, 1]}
+        label="Week"
+      />,
+    );
+    expect(days('Week').map((cell) => cell.dataset['level'])).toEqual([
+      '4',
+      '1',
+      undefined,
+      undefined,
+    ]);
   });
 
   it('shades past days, marks days to come and rings today', () => {

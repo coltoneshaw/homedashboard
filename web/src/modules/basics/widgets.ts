@@ -8,6 +8,8 @@ import { newsSources } from './newsSources';
 import type { NewsSettings } from './NewsTile';
 import { StocksPreview, StocksTile } from './StocksTile';
 import type { StocksSettings } from './StocksTile';
+import { DaySquaresTile } from './DaySquaresTile';
+import type { DaySquaresSettings } from './DaySquaresTile';
 import { CountdownTile, NoteTile, NumberTile, ProgressTile } from './BasicTiles';
 import type {
   CountdownSettings,
@@ -132,6 +134,33 @@ export const numberWidget = defineWidget({
   parse: parseNumber,
   preview: { title: 'Books', follow: '', value: 12, caption: 'read this year' },
   Component: NumberTile,
+});
+
+export const daySquaresWidget = defineWidget({
+  id: 'basics.daySquares',
+  name: 'Day squares',
+  sizes: everySize('1x1'),
+  isRepeatable: true,
+  ...fieldSettings<DaySquaresSettings>({
+    defaults: { title: '', follow: '' },
+    fields: [
+      {
+        kind: 'text',
+        key: 'title',
+        label: 'Title',
+        description: 'Left empty, the tile is named after what it is linked to.',
+      },
+      {
+        kind: 'follow',
+        key: 'follow',
+        label: 'Linked to',
+        description: 'A number another page keeps, a day at a time.',
+        isByDay: true,
+      },
+    ],
+  }),
+  preview: { title: 'Workouts', follow: '' },
+  Component: DaySquaresTile,
 });
 
 export const progressWidget = defineWidget({

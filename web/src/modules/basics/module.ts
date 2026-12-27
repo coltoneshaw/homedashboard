@@ -5,6 +5,7 @@ import {
   newsWidget,
   noteWidget,
   numberWidget,
+  daySquaresWidget,
   progressWidget,
   stocksWidget,
 } from './widgets';
@@ -21,6 +22,7 @@ export const basicsModule = defineModule({
     noteWidget,
     countdownWidget,
     numberWidget,
+    daySquaresWidget,
     progressWidget,
     newsWidget,
     stocksWidget,

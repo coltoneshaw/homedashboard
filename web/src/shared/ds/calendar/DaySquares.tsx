@@ -17,18 +17,24 @@ interface DaySquaresProperties {
   */
   span?: 'month' | 'week';
   /**
-  The day of the month the week starts on. Below 1 is before the month, drawn
-  as nothing. Only for the week.
+  The day of the month the week starts on. Below 1 is in the month before and
+  past the month's end in the one after. Only for the week.
   */
   from?: number;
+  /**
+  Draw the week's days in the months either side as dates too. Without it they
+  are drawn as nothing. Only for the week.
+  */
+  isAcrossMonths?: boolean;
   /**
   How many days of the month have passed, today included. Later days are thin
   marks.
   */
   passedDays: number;
   /**
-  One level per day, from 0 (lightest) to 4 (darkest); index 0 is the 1st.
-  Values outside the scale are held to it.
+  One level per day, from 0 (lightest) to 4 (darkest); index 0 is the 1st, or
+  in the week the first of its seven days. Values outside the scale are held
+  to it.
   */
   levels: readonly number[];
   /**
@@ -61,33 +67,31 @@ function Letters() {
 }
 
 function Square({
-  day,
-  dayCount,
-  passedDays,
-  levels,
-  today,
+  date,
+  isReal,
+  isPast,
+  level,
+  isToday,
 }: {
-  day: number;
-  dayCount: number;
-  passedDays: number;
-  levels: readonly number[];
-  today: number | undefined;
+  date: number;
+  isReal: boolean;
+  isPast: boolean;
+  level: number;
+  isToday: boolean;
 }) {
-  const isReal = day >= 1 && day <= dayCount;
-  const isPast = isReal && day <= passedDays;
-  const level = Math.max(0, Math.min(SCALE_TOP, Math.round(levels[day - 1] ?? 0)));
+  const shade = Math.max(0, Math.min(SCALE_TOP, Math.round(level)));
   let background = 'transparent';
-  if (isPast) background = heatColour(level);
+  if (isPast) background = heatColour(shade);
   else if (isReal) background = heatColour(0);
   return (
     <Box
       className={pick(classes, 'square')}
       mod={{
-        day: isReal ? day : undefined,
-        level: isPast ? level : undefined,
+        day: isReal ? date : undefined,
+        level: isPast ? shade : undefined,
         later: isReal && !isPast,
         after: !isReal,
-        today: day === today,
+        today: isToday,
       }}
       style={{ background }}
     />
@@ -104,6 +108,7 @@ export function DaySquares({
   month,
   span = 'month',
   from = 1,
+  isAcrossMonths = false,
   passedDays,
   levels,
   today,
@@ -130,16 +135,20 @@ export function DaySquares({
         role="img"
         aria-label={label}
       >
-        {cells.map((day, index) => (
-          <Square
-            key={index}
-            day={day}
-            dayCount={dayCount}
-            passedDays={passedDays}
-            levels={levels}
-            today={today}
-          />
-        ))}
+        {cells.map((day, index) => {
+          const isWeek = span === 'week';
+          const isReal = (isWeek && isAcrossMonths) || (day >= 1 && day <= dayCount);
+          return (
+            <Square
+              key={index}
+              date={Number(addDays(first, day - 1).slice(8, 10))}
+              isReal={isReal}
+              isPast={isReal && day <= passedDays}
+              level={levels[isWeek ? index : day - 1] ?? 0}
+              isToday={day === today}
+            />
+          );
+        })}
       </Box>
     </Stack>
   );

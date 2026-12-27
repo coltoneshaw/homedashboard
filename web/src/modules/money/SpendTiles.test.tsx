@@ -33,3 +33,38 @@ describe('the facts of the spending calendar when the cell changes after the fir
     expect(await screen.findByText('+2 more')).toBeInTheDocument();
   });
 });
+
+// The narrow tile is the last seven days; early in the month only the days of
+// the month are drawn, each with its own level.
+describe('the narrow spending squares', () => {
+  it.each([
+    {
+      day: 3,
+      want: [
+        ['1', '2'],
+        ['2', '0'],
+        ['3', '4'],
+      ],
+    },
+    {
+      day: 9,
+      want: [
+        ['3', '4'],
+        ['4', '0'],
+        ['5', '0'],
+        ['6', '0'],
+        ['7', '0'],
+        ['8', '0'],
+        ['9', '0'],
+      ],
+    },
+  ])('shade the right dates on day $day', async ({ day, want }) => {
+    stubApi({ 'GET /money/budget': () => moneyBudget({ day }) });
+    renderUi(<SpendCalendarTile settings={undefined} size="1x1" />, { route: '/money' });
+    const week = await screen.findByRole('img', { name: 'Spending each day this week' });
+    const drawn = [...(week.children as HTMLCollectionOf<HTMLElement>)]
+      .filter((cell) => 'day' in cell.dataset)
+      .map((cell) => [cell.dataset['day'], cell.dataset['level']]);
+    expect(drawn).toEqual(want);
+  });
+});

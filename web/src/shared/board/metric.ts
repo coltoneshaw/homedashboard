@@ -1,3 +1,4 @@
+import type { Day } from '@/lib/dates';
 import type { NumberUnit, TrendPoint } from '@/shared/ds';
 
 /**
@@ -26,6 +27,20 @@ export interface MetricReading {
   Where it stood before, oldest first, for a tile that charts it.
   */
   history?: readonly TrendPoint[];
+  /**
+  The number on each day of the span, oldest first, when it was asked day by
+  day: from the span's first day to today, a day with nothing as 0. They add up
+  to the value.
+  */
+  days?: readonly MetricDay[];
+}
+
+/**
+The number on one day.
+*/
+export interface MetricDay {
+  on: Day;
+  value: number;
 }
 
 /**

@@ -430,7 +430,7 @@ func New(deps home.Deps) *Registry {
 		{
 			ID: "basics", Name: "Basic tiles", About: "Tiles a parent fills in: a note, a countdown, a number, progress, news headlines and stock prices.",
 			Services: []any{feeds.New(deps.For("basics"))},
-			Widgets:  open("basics.clock", "basics.note", "basics.countdown", "basics.number", "basics.progress", "basics.news", "basics.stocks"),
+			Widgets:  open("basics.clock", "basics.note", "basics.countdown", "basics.number", "basics.progress", "basics.daySquares", "basics.news", "basics.stocks"),
 		},
 		{
 			ID: "idle", Name: "Idle photos", About: "A collage of photos on the wall when nobody is touching it.",
