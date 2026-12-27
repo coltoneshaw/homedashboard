@@ -13,6 +13,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals/score"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -141,15 +142,65 @@ func (s *Service) readSource(ctx context.Context, sourceID int64, offer home.Goa
 // those days are a paused gap and not misses. ok is false for a source never
 // read, or one read yesterday or today.
 func pausedGap(src sourceRow, local home.Local) (from, to dates.Date, ok bool) {
+	return gapBefore(src, local.Loc, local.Today)
+}
+
+// gapBefore is the days a source was not read from the day after its last
+// read to the day before until, inside the days it reads. ok is false for a
+// source never read, or when no whole day lies between.
+func gapBefore(src sourceRow, loc *time.Location, until dates.Date) (from, to dates.Date, ok bool) {
 	if src.LastReadAt == nil {
 		return dates.Date{}, dates.Date{}, false
 	}
-	from = later(dates.Of(src.LastReadAt.In(local.Loc)).AddDays(1), src.ReadsFrom)
-	to = local.Today.AddDays(-1)
+	from = later(dates.Of(src.LastReadAt.In(loc)).AddDays(1), src.ReadsFrom)
+	to = until.AddDays(-1)
 	if !src.EndedOn.IsZero() && src.EndedOn.Before(to) {
 		to = src.EndedOn
 	}
 	return from, to, !from.After(to)
+}
+
+// reopenSource settles the source of a goal opened again, inside the change
+// that opens it. A closed goal is not read, so the days it was closed are not
+// a gap (02-model.md, "A closed goal"): the days its source was not read
+// before it was closed are written as a paused gap now, and its last read is
+// moved to this moment, so the next read finds no gap for the closed days.
+// A source never read is left as it is.
+func reopenSource(ctx context.Context, tx store.Tx, sourceID int64, closedOn dates.Date, loc *time.Location, now time.Time) error {
+	src, err := lockSource(ctx, tx, sourceID)
+	if err != nil {
+		return err
+	}
+	if src.LastReadAt == nil || !src.EndedOn.IsZero() {
+		return nil
+	}
+	if from, to, ok := gapBefore(src, loc, closedOn); ok {
+		if err := insertPausedGap(ctx, tx, src.GoalID, from, to, now); err != nil {
+			return err
+		}
+	}
+	return setSourceRead(ctx, tx, src.ID, src.State, src.StateDetail, now)
+}
+
+// readOpenedAgain reads the source of a goal opened again at once, as a new
+// pick is read, so its last read is a real read a moment after the stamp
+// reopenSource left. Nothing is read while its offer is not live; when the
+// read fails the job tries again.
+func (s *Service) readOpenedAgain(ctx context.Context, goalID int64, src sourceRow) {
+	live, err := home.LiveGoalOffers(ctx, s.deps)
+	if err != nil {
+		kit.Log(ctx, s.deps.Log).Warn("goals: read a goal opened again", "goal", goalID, "err", err)
+		s.dirty.mark(src.Module)
+		return
+	}
+	at := slices.IndexFunc(live, func(o home.GoalOffer) bool { return o.Key == src.OfferKey })
+	if at < 0 {
+		return
+	}
+	if _, err := s.readSource(ctx, src.ID, live[at], false); err != nil {
+		kit.Log(ctx, s.deps.Log).Warn("goals: read a goal opened again", "goal", goalID, "err", err)
+		s.dirty.mark(src.Module)
+	}
 }
 
 // peopleOf is whose numbers a goal's live tracks are: a person's id, or zero

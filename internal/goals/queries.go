@@ -659,8 +659,8 @@ type sourceRow struct {
 	EndedOn     dates.Date // zero while it is live
 	State       string     // ok, partial or missing: what the last read said
 	StateDetail string
-	Hand        string // beside when a parent keeps logging by hand; empty is the offer's own
-	LastReadAt  *time.Time
+	Hand        string     // beside when a parent keeps logging by hand; empty is the offer's own
+	LastReadAt  *time.Time // last read, or opened again: reopenSource moves it so a closed goal's days are no gap
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
