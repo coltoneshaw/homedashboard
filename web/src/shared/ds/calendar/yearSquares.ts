@@ -27,7 +27,7 @@ export interface YearSquare {
 /**
 A square placed on the grid.
 */
-export interface PlacedSquare {
+interface PlacedSquare {
   mark: YearSquare;
   column: number;
   row: number;
@@ -36,7 +36,7 @@ export interface PlacedSquare {
 /**
 A month's name over the week its first window falls in.
 */
-export interface MonthLabel {
+interface MonthLabel {
   name: string;
   column: number;
 }

@@ -22,11 +22,6 @@ The doubled class beats Mantine's own one-class font-size rule in any load order
   font-size: var(--mantine-h3-font-size);
 }
 
-/* The biggest name in a tile, such as tonight's dinner steps down two heading sizes. */
-.headline.headline {
-  font-size: var(--mantine-h2-font-size);
-}
-
 @container tile (max-width: 17em) {
   .rowName.rowName {
     font-size: var(--mantine-font-size-sm);
@@ -34,10 +29,6 @@ The doubled class beats Mantine's own one-class font-size rule in any load order
 
   .name.name {
     font-size: var(--mantine-h4-font-size);
-  }
-
-  .headline.headline {
-    font-size: var(--mantine-h3-font-size);
   }
 }
 
@@ -48,9 +39,5 @@ The doubled class beats Mantine's own one-class font-size rule in any load order
 
   .name.name {
     font-size: var(--mantine-h5-font-size);
-  }
-
-  .headline.headline {
-    font-size: var(--mantine-h4-font-size);
   }
 }
