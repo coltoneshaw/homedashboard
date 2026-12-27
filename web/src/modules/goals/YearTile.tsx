@@ -20,7 +20,7 @@ const groups: { key: keyof GoalByGoal; words: string }[] = [
   { key: 'push', words: 'to pick up' },
   { key: 'behind', words: 'behind' },
   { key: 'over', words: 'over' },
-  { key: 'none', words: 'other' },
+  { key: 'none', words: 'no pace' },
   { key: 'done', words: 'done' },
   { key: 'paused', words: 'paused' },
 ];

@@ -37,6 +37,16 @@ describe('YearTile', () => {
       ],
     },
     {
+      name: 'a goal with no standing as no pace',
+      rollup: goalRollup({
+        byGoal: goalByGoal({ done: 0, behind: 0, push: 0, onTrack: 3, none: 2 }),
+      }),
+      seen: [
+        ['3', 'on track'],
+        ['2', 'no pace'],
+      ],
+    },
+    {
       name: 'no counts with no goals',
       rollup: goalRollup({ byGoal: goalByGoal({ done: 0, behind: 0, push: 0, onTrack: 0 }) }),
       seen: [],
