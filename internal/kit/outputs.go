@@ -16,8 +16,10 @@ import (
 //   - a parent may read every other output, and an output that is ParentsOnly
 //     is for a parent alone;
 //   - the output's Reveals names the chains of things the read is about,
-//     and each must be a chain of things its module lists (home.Visibles),
-//     each id's parent the next; a module that is off lists none;
+//     and each must be a chain of things its module lists (home.Visibles,
+//     and its own plain pages), each id's parent the next; another module's
+//     things, its pages too, are not listed, and a module that is off
+//     lists none;
 //   - each chain is asked of sight with the open default of its first
 //     thing (home.Thing.Open), and every one must pass.
 //
@@ -68,8 +70,9 @@ func MayRead(ctx context.Context, d home.Deps, sight Sight, o *home.Output, pick
 	return true, nil
 }
 
-// ThingsOf is every thing module lists, by id. A module that is off lists
-// none, because its sources are gated.
+// ThingsOf is every thing module lists, by id: its own things and its
+// plain pages (home.Sources.Pages), each with its own open default. A
+// module that is off lists none, because its sources are gated.
 func ThingsOf(ctx context.Context, d home.Deps, module string) (map[string]home.Thing, error) {
 	out := map[string]home.Thing{}
 	if d.Src == nil {
@@ -84,6 +87,15 @@ func ThingsOf(ctx context.Context, d home.Deps, module string) (map[string]home.
 			return nil, fmt.Errorf("kit: %s things: %w", module, err)
 		}
 		for _, t := range list {
+			out[t.ID] = t
+		}
+	}
+	if d.Src.Pages != nil {
+		pages, err := d.Src.Pages(ctx, module)
+		if err != nil {
+			return nil, fmt.Errorf("kit: %s pages: %w", module, err)
+		}
+		for _, t := range pages {
 			out[t.ID] = t
 		}
 	}

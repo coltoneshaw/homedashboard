@@ -84,6 +84,12 @@ type Sources struct {
 	// ModuleOn says whether a module is switched on. modules.New sets it to
 	// the registry's own answer, for the kit, which cannot import modules.
 	ModuleOn func(ctx context.Context, module string) (bool, error)
+	// Pages are a module's plain pages as things (modules.Module.PageThings),
+	// so an output's Reveals may name its own module's page. A child's own
+	// screen and a page for parents or the wall are left out: their page
+	// asks more than the rule on the thing. modules.New sets it, for the
+	// kit; a module that is off lists none.
+	Pages func(ctx context.Context, module string) ([]Thing, error)
 	// NoticeReader is a viewer as a reader of notices, with the modules they
 	// may open no page of. modules.New sets it, for NoticeReaderFor.
 	NoticeReader func(ctx context.Context, viewer auth.Principal) (store.NoticeReader, error)
