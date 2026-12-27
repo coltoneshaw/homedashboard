@@ -56,6 +56,15 @@ function asDetail(goal: Goal): GoalDetail {
 }
 
 /**
+Over what the list's running total counts: today, this week and so on for a repeating goal, so far for the rest.
+*/
+function sinceWhen(goal: Goal): string {
+  if (goal.frame !== 'repeating') return 'so far';
+  const noun = windowNoun(goal);
+  return noun === 'day' ? 'today' : `this ${noun}`;
+}
+
+/**
 A listed goal over the year: its own total so far in its own unit; the line is the sample's shape, so nothing else is read off it.
 */
 function ListedHistory({ goal }: { goal: Goal }) {
@@ -68,7 +77,7 @@ function ListedHistory({ goal }: { goal: Goal }) {
           {running ? (
             <BigNumber
               big={inUnits(running.doneMilli, goal.unit.decimals)}
-              small={`${goal.unit.label} this ${windowNoun(goal)}`}
+              small={`${goal.unit.label} ${sinceWhen(goal)}`}
             />
           ) : (
             <Text size="sm">{trackOf(goal)?.standing ?? ''}</Text>
