@@ -23,6 +23,7 @@ const groups: { key: keyof GoalByGoal; words: string }[] = [
   { key: 'none', words: 'no pace' },
   { key: 'done', words: 'done' },
   { key: 'paused', words: 'paused' },
+  { key: 'gone', words: 'no longer there' },
 ];
 
 function Counts({ rollup }: { rollup: GoalRollup }) {

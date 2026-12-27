@@ -38,6 +38,17 @@ describe('YearTile', () => {
       ],
     },
     {
+      name: 'a goal whose pick is gone apart, as no longer there',
+      rollup: goalRollup({
+        gone: 1,
+        byGoal: goalByGoal({ paused: 0, gone: 1, done: 0, behind: 0, push: 0, onTrack: 4 }),
+      }),
+      seen: [
+        ['4', 'on track'],
+        ['1', 'no longer there'],
+      ],
+    },
+    {
       name: 'a goal with no standing as no pace',
       rollup: goalRollup({
         byGoal: goalByGoal({ done: 0, behind: 0, push: 0, onTrack: 3, none: 2 }),
