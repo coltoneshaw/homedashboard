@@ -136,7 +136,7 @@ function GoalTileView({
     <WidgetTile
       label=""
       title={goal.title}
-      {...(owners.length === 0 ? { hint: 'Family' } : {})}
+      {...(owners.length === 0 && goal.endedOn === undefined ? { hint: 'Family' } : {})}
       status={isQuiet(track) ? null : <GoalStatus track={track} />}
       {...(log?.action ? { actions: [log.action] } : {})}
     >

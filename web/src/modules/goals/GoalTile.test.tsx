@@ -84,6 +84,21 @@ describe('GoalTile', () => {
     expect(screen.queryByText('Behind')).toBeNull();
   });
 
+  // A goal with no owner is the household's; one whose owners have all left is no one's now.
+  it.each([
+    { name: 'a household goal', endedOn: undefined, isFamily: true },
+    { name: 'a goal everyone has left', endedOn: '2026-03-10', isFamily: false },
+  ])(
+    "says Family beside the chip of $name only when it is the household's",
+    async ({ endedOn, isFamily }) => {
+      const detail = goalDetail({ ownerIds: [], ...(endedOn !== undefined && { endedOn }) });
+      stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
+      renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
+      expect(await screen.findByText(detail.title)).toBeVisible();
+      expect(screen.queryByText('Family') !== null).toBe(isFamily);
+    },
+  );
+
   // A 1x1 gives way a part at a time: the streak first, then the drawing,
   // whose place the goal's number takes. `over` is what does not fit.
   it.each([
