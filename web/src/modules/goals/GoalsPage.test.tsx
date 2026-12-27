@@ -5,7 +5,7 @@ import { renderModule } from '@/test/renderModule';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse } from '@/test/stubApi';
 import { board, goal, goalContainerReference, goalDetail, goalList } from '@/test/wireFixtures';
-import type { Board, BoardInput, BoardItem, Goal } from '@/lib/wire';
+import type { Board, BoardInput, BoardItem, Goal, GoalDetail } from '@/lib/wire';
 import { eachSeries } from '@/test/goalSeries';
 import { goalsModule } from './module';
 
@@ -152,6 +152,7 @@ interface Arranged {
   goals?: Goal[];
   who?: 'parent' | 'kid';
   onPut?: (body: BoardInput) => void;
+  onMake?: () => GoalDetail;
 }
 
 function arrangedGoals({
@@ -159,6 +160,7 @@ function arrangedGoals({
   goals = [gamma, beta, alpha],
   who = 'parent',
   onPut,
+  onMake,
 }: Arranged) {
   const savedAt = '2026-09-01T00:00:00Z';
   // The server keeps what it was last given, so a read after a save answers the save.
@@ -182,6 +184,7 @@ function arrangedGoals({
         return kept;
       },
       'GET /goals': () => goalList({ goals }),
+      ...(onMake && { 'POST /goals': onMake }),
       ...eachSeries(({ path }) =>
         goalDetail(goals.find((each) => String(each.seriesId) === path['id']) ?? alpha),
       ),
@@ -328,6 +331,74 @@ describe('GoalsPage on an arranged board', () => {
     expect(within(gallery).queryByText('Read 20 books')).not.toBeInTheDocument();
     // Over the year draws only the sample's shape: no made-up figure under a real goal's name.
     expect(within(gallery).queryByText(/runs this year/)).not.toBeInTheDocument();
+  });
+
+  it('places a tile for a goal made from the gallery', async () => {
+    const sent: BoardInput[] = [];
+    arrangedGoals({
+      board: arrangedAt([tileOf(1)], SAVED),
+      onPut: (body) => {
+        sent.push(body);
+      },
+      onMake: () => goalDetail({ ...made(9, 'Camp out', '2026-09-02T14:00:00Z') }),
+    });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    await user.click(within(gallery).getByRole('button', { name: 'Put New goal on this page' }));
+    const form = await screen.findByRole('dialog', { name: 'Add goal' });
+    await user.type(within(form).getByRole('textbox', { name: 'Goal' }), 'Camp out');
+    await user.selectOptions(within(form).getByRole('combobox', { name: 'Kind' }), 'Count');
+    await user.type(within(form).getByRole('textbox', { name: /Target/ }), '12');
+    await user.click(within(form).getByRole('button', { name: /^(Save|Add goal)$/ }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.items.map((item) => item.id)).toContain('goals.goal:9');
+  });
+
+  it('places nothing when the new goal is cancelled', async () => {
+    const sent: BoardInput[] = [];
+    arrangedGoals({
+      board: arrangedAt([tileOf(1)], SAVED),
+      onPut: (body) => {
+        sent.push(body);
+      },
+      onMake: () => goalDetail(),
+    });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    await user.click(within(gallery).getByRole('button', { name: 'Put New goal on this page' }));
+    const form = await screen.findByRole('dialog', { name: 'Add goal' });
+    await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Add goal' })).not.toBeInTheDocument();
+    });
+    expect(
+      within(gallery).getByRole('button', { name: 'Put New goal on this page' }),
+    ).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  it('offers a kid who may arrange no new goal, only the goals the server sent', async () => {
+    arrangedGoals({
+      board: { ...arrangedAt([tileOf(1)], SAVED), canArrange: true },
+      goals: [alpha, beta],
+      who: 'kid',
+    });
+    await screen.findByRole('heading', { name: 'Alpha goal' });
+    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    expect(
+      within(gallery).getAllByRole('button', { name: 'Put Beta goal on this page' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      within(gallery).queryByRole('button', { name: 'Put New goal on this page' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(gallery).queryByRole('button', { name: 'Put Gamma goal on this page' }),
+    ).not.toBeInTheDocument();
   });
 
   it('sends the board as drawn, the new tile included, when a tile is taken off', async () => {

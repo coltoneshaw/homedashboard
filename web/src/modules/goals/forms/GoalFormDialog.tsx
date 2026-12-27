@@ -32,6 +32,10 @@ interface GoalFormDialogProperties {
   Called after the goal is deleted, so the screen that showed it can leave.
   */
   onDeleted?: () => void;
+  /**
+  Called with a goal it added, before it closes.
+  */
+  onMade?: (goal: GoalDetail) => void;
 }
 
 /**
@@ -52,7 +56,7 @@ export function GoalFormDialog(properties: GoalFormDialogProperties) {
   );
 }
 
-function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogProperties) {
+function GoalFormBody({ goal, owners = [], onClose, onDeleted, onMade }: GoalFormDialogProperties) {
   const { people } = useFamily();
   const now = useNow();
   const types = useGoalTypes();
@@ -177,7 +181,13 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
         if (goal) {
           change.mutate({ id: goal.id, change: changeOf(value, goal) }, done);
         } else {
-          make.mutate(newGoalOf(value, typeList, now.today), done);
+          make.mutate(newGoalOf(value, typeList, now.today), {
+            ...done,
+            onSuccess: (made) => {
+              onMade?.(made);
+              onClose();
+            },
+          });
         }
       }}
     />

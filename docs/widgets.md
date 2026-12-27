@@ -46,6 +46,8 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
    | One for each thing | One per goal, per room, per person. The board names each tile after the thing | `useChoices` |
    | Any number | A parent adds as many as they like and fills each in: a note, a countdown | `isRepeatable: true` |
 
+   A widget of one for each thing may also make a new thing from the gallery: `make: { label: 'New goal', Form }`. The card opens the module's own form, given the person whose board it is, and the form calls `onMade` with the choice to place, or `onClose` to place nothing. It is offered where the screen shows a parent's buttons, as the module's own Add is.
+
 2. **Say what shapes it takes.** `sizes` lists them, first the one it starts in. Each size a widget lists is its own designed view: it shows something different, chosen on purpose, not the same view with detail left out. The clock shows the time when small, adds the next calendar event at 2 wide, and adds the agenda at 2 by 2. The component is given `size` and draws the view for that size.
 
    A widget lists only the sizes drawn on its module's approved size sheet (Tracy draws one per module). No drawing, no size. `everySize(...)` claims all 15 shapes and is for the four basic widgets (note, countdown, number, progress) only, until their size sheet is approved; a new widget does not use it.

@@ -3,6 +3,7 @@ import { useGoalList } from '../api/useGoalList';
 import { GOAL_TILE, goalSizes, sizeOfGoal } from '../goalsBoard';
 import { GoalTile } from '../GoalTile';
 import { GoalPreview } from '../parts/GoalPreview';
+import { GoalMakeForm } from './GoalMakeForm';
 import { noBudget } from './noBudget';
 
 function parseGoal(raw: unknown): { seriesId: number } {
@@ -29,6 +30,7 @@ export const goalWidget = defineWidget({
   sizes: goalSizes,
   parse: parseGoal,
   useChoices: useGoalChoices,
+  make: { label: 'New goal', Form: GoalMakeForm },
   emptyState: noBudget,
   Preview: GoalPreview,
   Component: GoalTile,
