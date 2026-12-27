@@ -4996,6 +4996,11 @@ export interface Output {
    * or this year for a total, none for a level, which reads as it stands.
    */
   windows: ('today' | 'week' | 'month' | 'year')[];
+  /**
+   * IsByDay is true when it can answer a week or a month day by day
+   * (OutputAsk.ByDay): a total the platform adds up from its readings.
+   */
+  isByDay: boolean;
 }
 /**
  * OutputField is one thing a reader picks for a tile that follows an output.
@@ -5036,6 +5041,11 @@ export interface OutputAsk {
    * Window is what a total is read over; left out for a level.
    */
   window?: 'today' | 'week' | 'month' | 'year';
+  /**
+   * ByDay asks for the window day by day as well (OutputAnswer.Days):
+   * only of an output whose IsByDay is true, over a week or a month.
+   */
+  byDay?: boolean;
 }
 /**
  * OutputReadList is the answer of GET /outputs/read: one answer for each
@@ -5100,6 +5110,26 @@ export interface OutputAnswer {
    * Detail is the sentence for failed and unavailable; empty otherwise.
    */
   detail: string;
+  /**
+   * Days is the window day by day, oldest first, from its first day to
+   * today in the household's time, a day with nothing at 0. No day after
+   * today is sent: a tile's total is so far.
+   * Sent only when ByDay was asked and the standing is ok, stale or
+   * partial; the days of a sum add up to ValueMilli.
+   */
+  days?: OutputDay[];
+}
+/**
+ * OutputDay is one day of a window asked by day. A total that adds amounts
+ * gives the day's sum; one that counts days gives 1000 (one) for a day with
+ * any reading and 0 for a day with none.
+ */
+export interface OutputDay {
+  /**
+   * On is the day, as YYYY-MM-DD.
+   */
+  on: string;
+  valueMilli: number /* int64 */;
 }
 /**
  * OutputStatus is how a number is going, as its module says it.
