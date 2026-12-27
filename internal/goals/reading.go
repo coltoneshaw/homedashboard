@@ -53,7 +53,8 @@ func isStopped(g *scoredGoal) bool {
 }
 
 // givesTodosOn reports whether a goal gives to-dos for a day: it is not
-// paused, and it had not been closed or put away by then.
+// paused (its source or by a parent), and it had not been closed or put away
+// by then. Ended and gone are canLogByHand's, which the to-do list asks too.
 func givesTodosOn(g *scoredGoal, day dates.Date) bool {
 	return !g.halted() && (g.stoppedOn.IsZero() || g.stoppedOn.After(day))
 }

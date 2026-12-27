@@ -1337,7 +1337,7 @@ func asOfName(src *sourceRow) string {
 		return src.AsOfFrom
 	}
 	if src.Module == "" {
-		return src.Module
+		return ""
 	}
 	return strings.ToUpper(src.Module[:1]) + src.Module[1:]
 }

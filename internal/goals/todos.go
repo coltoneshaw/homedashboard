@@ -59,9 +59,10 @@ func parseTodoID(id string) (trackID, stepID int64, ok bool) {
 	return trackID, stepID, true
 }
 
-// ticksOnList reports whether a track of this goal can be on the to-do list on
-// a day: a number that is a person's or an owner's, on a goal still open that takes entries by
-// hand, that has begun and has not ended, on a day it asks for.
+// ticksOnList reports whether a track of this goal can be on the to-do list
+// on a day: a number that is a person's or an owner's, on a goal still open
+// that takes entries by hand, that has begun and has not ended, on a day it
+// asks for.
 func ticksOnList(g *scoredGoal, t *scoredTrack, day dates.Date) bool {
 	if (t.row.PersonID == nil && g.row.Audience == audienceHousehold) || !givesTodosOn(g, day) || !canLogByHand(g) || day.Before(g.row.StartOn) ||
 		(!g.row.DueOn.IsZero() && day.After(g.row.DueOn)) {
