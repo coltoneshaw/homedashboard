@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setIdle } from '@/shared/board';
 import { refuse } from '@/test/renderUi';
 import { renderModule } from '@/test/renderModule';
-import { house } from '@/test/wireFixtures';
+import { house, houseCamera } from '@/test/wireFixtures';
 import { houseModule } from './module';
 
 const made: string[] = [];
@@ -31,7 +31,7 @@ const picture = (size = 3) => new Blob([new Uint8Array(size)], { type: 'image/jp
 
 function draw(
   api: Parameters<typeof renderModule>[1]['api'] = {},
-  houseAnswer = () => house({ cameras: [{ id: 'camera.driveway', name: 'Driveway' }] }),
+  houseAnswer = () => house({ cameras: [houseCamera()] }),
 ) {
   return renderModule(houseModule, {
     at: '/house',
@@ -68,7 +68,7 @@ describe('a camera picture', () => {
   it('is not asked for when Home Assistant is not connected, or the house could not be read', async () => {
     const asked = vi.fn(() => picture());
     draw({ 'GET /house/cameras/{id}/snapshot': asked }, () =>
-      house({ isConnected: false, cameras: [{ id: 'camera.driveway', name: 'Driveway' }] }),
+      house({ isConnected: false, cameras: [houseCamera()] }),
     );
     const notices = await screen.findAllByText('Home Assistant is not connected');
     expect(notices.length).toBeGreaterThan(0);
