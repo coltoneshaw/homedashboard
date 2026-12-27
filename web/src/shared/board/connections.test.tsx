@@ -227,6 +227,7 @@ function offering(keys: readonly string[]) {
         unit: { kind: 'distance', label: 'miles', decimals: 2, stepMilli: 10 },
         shape: 'total',
         windows: ['week'],
+        isByDay: false,
       })),
     });
 }
