@@ -59,13 +59,13 @@ describe('Edit goal on a goal that follows a number', () => {
     {
       name: 'what it counted is gone, for a parent',
       goal: followed({ state: 'missing', picked: { account: ['gone'] } }),
-      shown: ['Saved this month', 'What it counts is gone'],
+      shown: ['Saved this month', 'No longer there'],
       canPickAgain: true,
     },
     {
       name: 'what it counted is gone, for a reader who may not change it',
       goal: followed({ state: 'missing' }, false),
-      shown: ['What it counts is gone'],
+      shown: ['No longer there'],
       canPickAgain: false,
     },
     {

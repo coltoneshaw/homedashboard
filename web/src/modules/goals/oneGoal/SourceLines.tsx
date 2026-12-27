@@ -8,7 +8,7 @@ import { Text, TextLink } from '@/shared/ds';
 const sourceWords: Record<NonNullable<GoalDetail['source']>['state'], string | undefined> = {
   ok: undefined,
   partial: 'Some of what it counts is gone',
-  missing: 'What it counts is gone',
+  missing: 'No longer there',
   paused: 'Paused while its screen is off',
 };
 

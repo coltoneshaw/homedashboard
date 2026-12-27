@@ -1,7 +1,7 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useRegistry, useShouldShowParentButtons } from '@/shared/board';
-import { Button, Text } from '@/shared/ds';
+import { Button, Callout, Text } from '@/shared/ds';
 import type { GoalChoice, GoalDetail, GoalPicked } from '@/lib/wire';
 import { useGoalTypes } from '../api/useGoalTypes';
 import { useOfferedChoices } from '../api/useOfferedChoices';
@@ -28,8 +28,8 @@ function pickedNames(
 /**
 What a goal that counts another screen's number follows, said in Edit goal: the number and what was
 picked, where it stands, and Pick again when what it counted is gone, for whoever the full screen
-offers it to. While its module is off the
-offer is not listed, so the module's name stands in. Nothing for a goal that follows nothing.
+offers it to, in one callout apart from the fields: the attention color when something it counts is
+gone. While its module is off the offer is not listed, so the module's name stands in. Nothing for a goal that follows nothing.
 */
 export function FollowsLines({ goal }: { goal: GoalDetail }) {
   const types = useGoalTypes();
@@ -46,33 +46,33 @@ export function FollowsLines({ goal }: { goal: GoalDetail }) {
     shouldShowGoalEdits(goal.can, isShowingParentButtons) &&
     source.state === 'missing' &&
     type !== undefined;
+  const isGone = source.state === 'missing' || source.state === 'partial';
   return (
-    <Stack gap="xs">
-      <Text size="sm" tone="quiet">
-        Follows
-      </Text>
-      {what ? <Text>{[what, ...names].join(' · ')}</Text> : null}
-      <SourceLines source={source} />
-      {canPickAgain ? (
-        <Group>
-          <Button
-            kind="quiet"
-            onClick={() => {
-              setIsPicking(true);
-            }}
-          >
-            Pick again
-          </Button>
-          <PickAgainDialog
-            goal={goal}
-            type={type}
-            isOpen={isPicking}
-            onClose={() => {
-              setIsPicking(false);
-            }}
-          />
-        </Group>
-      ) : null}
-    </Stack>
+    <Callout kind={isGone ? 'attention' : 'info'} title="Follows">
+      <Stack gap="xs">
+        {what ? <Text>{[what, ...names].join(' · ')}</Text> : null}
+        <SourceLines source={source} />
+        {canPickAgain ? (
+          <Group>
+            <Button
+              kind="quiet"
+              onClick={() => {
+                setIsPicking(true);
+              }}
+            >
+              Pick again
+            </Button>
+            <PickAgainDialog
+              goal={goal}
+              type={type}
+              isOpen={isPicking}
+              onClose={() => {
+                setIsPicking(false);
+              }}
+            />
+          </Group>
+        ) : null}
+      </Stack>
+    </Callout>
   );
 }
