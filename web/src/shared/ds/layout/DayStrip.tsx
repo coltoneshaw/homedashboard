@@ -11,7 +11,7 @@ hours from midnight ([6, 9] is 6:00 to 9:00).
 export type DayStripTone = 'sun' | 'green' | 'dark' | 'blue' | 'grape';
 const TONES: readonly DayStripTone[] = ['sun', 'green', 'dark', 'blue', 'grape'];
 
-export interface DayStripBar {
+interface DayStripBar {
   /**
   The tone of the tile it stands for. Left out, the next color in turn.
   */

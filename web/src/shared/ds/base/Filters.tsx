@@ -41,7 +41,7 @@ export type FilterField = SearchFilter | PickFilter | ManyFilter;
 What a list is narrowed to, by each field's key. A search or a pick is a
 string, '' when it does not narrow; many is the values chosen.
 */
-export type FilterValues = Readonly<Record<string, string | readonly string[]>>;
+type FilterValues = Readonly<Record<string, string | readonly string[]>>;
 
 interface FiltersProperties {
   fields: readonly FilterField[];

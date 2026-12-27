@@ -13,7 +13,7 @@ type FillingSteps = 'standard' | 'large';
 /**
 What a Filling holds.
 */
-export interface FillingProperties {
+interface FillingProperties {
   /**
   The drawing: a number, a countdown, a ring and the like.
   */
