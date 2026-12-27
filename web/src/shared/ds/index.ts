@@ -125,12 +125,7 @@ export { DotLine } from './progress/DotLine';
 export { BigNumber } from './progress/BigNumber';
 export { writeNumber } from './progress/writeNumber';
 export type { NumberUnit } from './progress/writeNumber';
-export {
-  flowColour,
-  limitFill,
-  limitMark,
-  seriesColour,
-} from './progress/chartColours';
+export { flowColour, limitFill, limitMark, seriesColour } from './progress/chartColours';
 export { Countdown } from './progress/Countdown';
 export { Filling } from './progress/Filling';
 export { CountStrip } from './progress/CountStrip';
