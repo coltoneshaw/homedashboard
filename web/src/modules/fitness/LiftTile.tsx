@@ -8,7 +8,7 @@ import { Barbell, DotLine, Figure, pick, Text, Tile, Title } from '@/shared/ds';
 import { Kept } from './FitnessTiles';
 import classes from './LiftTile.module.css';
 import { platesOf, tenthsText, weightOf } from './fitnessWords';
-import { previewLifts } from './previewWeek';
+import { previewLiftNamed } from './previewWeek';
 import { useFitnessWeek } from './useFitnessWeek';
 import { useStrength } from './useStrength';
 
@@ -149,11 +149,11 @@ export function LiftTile({ settings }: WidgetProperties<LiftSettings>) {
   );
 }
 
-export function LiftPreview() {
-  const lift = previewLifts[0];
-  return lift ? (
+export function LiftPreview({ settings }: { settings: LiftSettings }) {
+  const lift = previewLiftNamed(settings.lift);
+  return (
     <Tile label={lift.lift} hint={lastWords(lift)}>
       <LiftBody lift={lift} />
     </Tile>
-  ) : null;
+  );
 }

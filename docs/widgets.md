@@ -153,6 +153,14 @@ defineWidget({ id: 'design.needs', name: 'Needs Money', needsModules: ['money'],
 
 A module whose page is kept from the reader is still on, so the tile is still offered and asks the server for what that reader is sent. The catalogue lists each widget's `needsModules` as `needs`. `needs` on `defineWidget` is a different list: the outside systems a widget reads (`docs/modules.md` section 7).
 
+
+## A widget that needs data
+
+A tile that reads another module's number says which with `needsOutputs`, a list of output keys from `GET /outputs`, such as `fitness.miles`. One line covers every case: while any of them is not offered to this reader (its module is off, its outside system is not connected, or a parent keeps it from them) the widget is left out of the gallery and a placed tile is skipped with its place kept, as with `needsModules`. Until the list has answered, or when it fails, the widget stays: only a clear no leaves it out, and the tile says when it cannot read its number. The catalogue lists the keys as `needsOutputs`.
+
+```ts
+defineWidget({ id: 'design.miles', name: 'Miles', needsOutputs: ['fitness.miles'], ... })
+```
 ## What a tile reads, fetched before the board opens
 
 A widget says what it reads on its first draw with `reads: (settings, now) => [...]`: the query options its own hooks run. Keep them in one place: the hook spreads the same function (`useQuery({ ...eventsQuery(from, to), refetchInterval })`) and `reads` returns it through `tileRead` (`reads: (_settings, now) => [tileRead(eventsQuery(now.today, now.today))]`), so the key and the request can never drift apart. Leave out what the tile reads only later (a picker, a sheet, a second step).

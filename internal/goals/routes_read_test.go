@@ -103,8 +103,18 @@ func TestTheTypeCatalogueIsTheRegistry(t *testing.T) {
 	}
 	got := read[wire.GoalTypeList](t, w.wall(t), "/api/v1/goal-types").Types
 	all := reg.All()
-	if len(got) != len(all) {
+	if len(got) < len(all) {
 		t.Fatalf("answered %d types, the registry has %d", len(got), len(all))
+	}
+	// After the built-in types come the modules' offers the wall may read
+	// with nothing connected, pinned by name: a new one reaching the wall
+	// fails here until it is added on purpose.
+	extras := make([]string, 0, len(got)-len(all))
+	for _, typ := range got[len(all):] {
+		extras = append(extras, typ.Key)
+	}
+	if want := []string{"chores.jobs_done"}; !slices.Equal(extras, want) {
+		t.Errorf("the wall is offered %v after the built-in types, want %v", extras, want)
 	}
 	for i := range all {
 		want, typ := &all[i], got[i]

@@ -133,3 +133,57 @@ func TestMayReadAsksNothingOfAModuleThatIsOff(t *testing.T) {
 		})
 	}
 }
+
+// petPages are the pages each module lists as things (home.Sources.Pages).
+func petPages(_ context.Context, module string) ([]home.Thing, error) {
+	switch module {
+	case "pets":
+		return []home.Thing{
+			{ID: "pets.page", Name: "Pets", Open: true},
+			{ID: "pets.page.vet", Name: "Vet", Parent: "pets.page", Open: false},
+		}, nil
+	case "vets":
+		return []home.Thing{{ID: "vets.page", Name: "Vets", Open: true}}, nil
+	}
+	return nil, nil
+}
+
+// TestMayReadKnowsItsOwnModulesPages holds that an output may name its own
+// module's pages, each with its own open default and the rule a parent set
+// on it, and never another module's page.
+func TestMayReadKnowsItsOwnModulesPages(t *testing.T) {
+	t.Parallel()
+	kid := auth.Principal{Kind: auth.KindPIN, DeviceID: 1, PersonID: 1, Role: auth.RoleKid}
+	parent := auth.Principal{Kind: auth.KindPIN, DeviceID: 1, PersonID: 2, Role: auth.RoleParent}
+	page := []string{"pets.page"}
+	kept := store.VisibilityRule{Thing: "pets.page", Audience: store.AudienceParents}
+	cases := []struct {
+		name   string
+		viewer auth.Principal
+		rules  []store.VisibilityRule
+		chain  []string
+		want   bool
+	}{
+		{"its own page, by a kid", kid, nil, page, true},
+		{"its own page, by the wall", theWall, nil, page, true},
+		{"its own page kept for parents, by a kid", kid, []store.VisibilityRule{kept}, page, false},
+		{"its own closed page, by a kid", kid, nil, []string{"pets.page.vet", "pets.page"}, false},
+		{"its own closed page, by a parent", parent, nil, []string{"pets.page.vet", "pets.page"}, true},
+		{"another module's page, by a kid", kid, nil, []string{"vets.page"}, false},
+		{"another module's page, by the wall", theWall, nil, []string{"vets.page"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			sight := sightWith(t, c.viewer, c.rules...)
+			d := home.Deps{Src: &home.Sources{Visibles: []home.ModuleThings{{Module: "pets", Source: pets}}, Pages: petPages}}
+			got, err := kit.MayRead(t.Context(), d, sight, petOutput(false, c.chain), home.GoalPicked{}, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != c.want {
+				t.Errorf("may read %v, want %v", got, c.want)
+			}
+		})
+	}
+}

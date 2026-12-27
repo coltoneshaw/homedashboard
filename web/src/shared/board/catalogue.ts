@@ -45,6 +45,10 @@ export interface CatalogueEntry {
     */
     needs?: readonly string[];
     /**
+    The outputs it reads, for a widget that reads any.
+    */
+    needsOutputs?: readonly string[];
+    /**
     The notice types whose count the tile carries.
     */
     notices: readonly string[];
@@ -116,6 +120,7 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       isPersonal: widget.isPersonal,
       isParentsOnly: widget.isParentsOnly,
       ...(widget.needsModules.length > 0 && { needs: widget.needsModules }),
+      ...(widget.needsOutputs.length > 0 && { needsOutputs: widget.needsOutputs }),
       notices: widget.notices,
     })),
     sheets: (module.sheets ?? []).map((sheet) => sheet.id),

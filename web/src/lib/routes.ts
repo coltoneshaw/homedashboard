@@ -220,6 +220,7 @@ import type {
   TodoResult,
   TodoTickInput,
   TomorrowPlan,
+  Uses,
   Visibility,
   VisibilityInput,
   VoiceConfirm,
@@ -386,6 +387,7 @@ export interface Routes {
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };
   'PUT /modules/{id}/settings': { path: { id: string }; body: ModuleSettings; response: ModuleSettings };
+  'GET /modules/{id}/uses': { path: { id: string }; response: Uses };
   'GET /money/accounts': { response: MoneyAccounts };
   'GET /money/budget': { response: MoneyBudget };
   'GET /money/categories': { response: MoneyCategoryKinds };
@@ -485,6 +487,7 @@ export interface Routes {
   'GET /visibility': { response: Visibility };
   'DELETE /visibility/{thing}': { path: { thing: string }; response: void };
   'PUT /visibility/{thing}': { path: { thing: string }; body: VisibilityInput; response: Visibility };
+  'GET /visibility/{thing}/uses': { path: { thing: string }; response: Uses };
   'POST /voice/confirm': { body: VoiceConfirm; response: VoiceConfirmed };
   'POST /voice/hear': { body: VoiceHear; response: VoiceProposal };
   'POST /voice/listen': { response: VoiceListened };

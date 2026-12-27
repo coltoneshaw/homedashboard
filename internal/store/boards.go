@@ -192,3 +192,19 @@ func (db *DB) boardPutTx(ctx context.Context, tx Tx, key string, items []BoardIt
 func (db *DB) BoardDelete(ctx context.Context, key string) error {
 	return ExecOne(ctx, db, "delete board", `DELETE FROM boards WHERE key = $1`, key)
 }
+
+// BoardTile is one tile and the board it is on.
+type BoardTile struct {
+	Board string
+	BoardItem
+}
+
+// BoardTiles lists every tile of every board, for what counts them: which
+// widget and which settings, in no order that matters.
+func (db *DB) BoardTiles(ctx context.Context) ([]BoardTile, error) {
+	return QueryAll(ctx, db, "list every board tile", func(row Row) (BoardTile, error) {
+		var t BoardTile
+		err := row.Scan(&t.Board, &t.ID, &t.Widget, &t.Settings)
+		return t, err
+	}, `SELECT board_key, item_id, widget, settings FROM board_items ORDER BY board_key, position`)
+}

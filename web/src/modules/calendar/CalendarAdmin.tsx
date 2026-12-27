@@ -8,13 +8,7 @@ import { personChoices, PersonCell, useAdminPeople, SectionHeader } from '@/shar
 import { DataTable, Dialog, Form, IconButton, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import {
-  leaveMinutesLeast,
-  leaveMinutesMost,
-  useCalendarSettings,
-  useSaveCalendarSettings,
-} from './calendarSettings';
-import type { CalendarSettings } from './calendarSettings';
+import { calendarSettings } from './calendarSettings';
 import { useCalendarFeeds, useSetCalendarFeed } from './useCalendar';
 
 const shows = [
@@ -30,64 +24,18 @@ interface Draft {
   shows: string;
 }
 
-const monthViews = [
-  { value: 'calendar', label: 'Calendar month' },
-  { value: 'rolling', label: 'Rolling' },
-] as const;
-
-const monthFields: readonly FormField<CalendarSettings>[] = [
-  {
-    kind: 'select',
-    key: 'monthView',
-    label: 'Month view',
-    options: monthViews,
-  },
-  {
-    kind: 'switch',
-    key: 'leaveAlert',
-    label: 'Time to leave',
-    description: 'A notice when it is time to leave for an event with a place.',
-  },
-  {
-    kind: 'number',
-    key: 'leaveMinutes',
-    label: 'Minutes before it starts',
-    min: leaveMinutesLeast,
-    max: leaveMinutesMost,
-    isShown: (values) => values.leaveAlert,
-  },
-];
-
 /**
 How the wall draws the month (the calendar month, or rolling, which starts at
 the start of this week and runs five weeks) and whether it says when to leave.
 */
 function MonthViewSetting() {
-  const saved = useCalendarSettings();
-  // Starts again from what is saved when that changes, such as when it first arrives.
-  return <MonthViewForm key={JSON.stringify(saved)} saved={saved} />;
-}
-
-function MonthViewForm({ saved }: { saved: CalendarSettings }) {
-  const save = useSaveCalendarSettings();
-  const [draft, setDraft] = useState(saved);
   return (
     <Stack gap="xs">
       <Text tone="quiet">
         Calendar month shows the month as printed. Rolling starts at the start of this week and runs
         five weeks, so weeks that are over are not shown.
       </Text>
-      <Form
-        fields={monthFields}
-        value={draft}
-        onChange={setDraft}
-        error={save.error?.message}
-        isBusy={save.isPending}
-        onSubmit={(done) => {
-          if (save.isPending) return;
-          save.mutate(done);
-        }}
-      />
+      <calendarSettings.SettingsForm />
     </Stack>
   );
 }

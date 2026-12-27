@@ -98,6 +98,10 @@ type Output struct {
 	// OutputGoalYes or OutputGoalLocked. It must be stated. An output whose
 	// unit is money is never OutputGoalYes.
 	Goal string
+	// GivesStatus says the output's Now gives a status (a tone and words),
+	// so a tile can show only when it needs attention. An output that never
+	// gives one leaves it false. When true, Now must give a status.
+	GivesStatus bool
 	// Integrations are the keys of the home.Integrations its numbers can
 	// come from, any one of them; empty when they are the module's own.
 	// Each is one its module declares.
@@ -172,7 +176,28 @@ type NowAnswer struct {
 	Standing string
 	// AsOf is when the value was last known to be right.
 	AsOf time.Time
+	// Status is the number's tone and words, or nil when it gives none. An
+	// output that sets Output.GivesStatus always gives one.
+	Status *NowStatus
 }
+
+// NowStatus is how a number stands in a tone and a few words.
+type NowStatus struct {
+	// Tone is NowToneQuiet, NowToneAttention or NowToneAlert.
+	Tone string
+	// Words say it: "Low".
+	Words string
+}
+
+// The tones a NowStatus may have.
+const (
+	// NowToneQuiet is a number that needs nothing.
+	NowToneQuiet = "quiet"
+	// NowToneAttention is a number worth a look.
+	NowToneAttention = "attention"
+	// NowToneAlert is a number that needs action.
+	NowToneAlert = "alert"
+)
 
 // outputGoals are the words Output.Goal may hold.
 var outputGoals = []string{OutputGoalNo, OutputGoalYes, OutputGoalLocked}

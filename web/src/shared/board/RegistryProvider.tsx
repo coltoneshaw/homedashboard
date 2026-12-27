@@ -1,11 +1,12 @@
 import { use } from 'react';
 import type { ReactNode } from 'react';
 import { matchPath } from 'react-router';
-import type { ConnectionState, Module as Said } from '@/lib/wire';
+import type { ConnectionState, Output, Module as Said } from '@/lib/wire';
 import type { Module } from './module';
 import { createRegistry, RegistryContext } from './registry';
 import { ServerlessContext } from './serverless';
 import { isConnectionOn, useConnectionsSaid } from './useConnections';
+import { useOutputsSaid } from './useOutputs';
 import { useModulesSaid } from './useModuleSwitches';
 
 /**
@@ -99,6 +100,23 @@ function whileConnected(
 }
 
 /**
+Leaves out the widgets that read an output this reader is not offered
+(`needsOutputs`). Until the server has said which, or when it fails, every
+widget stays: only a clear no leaves one out.
+*/
+function whileOffered(modules: readonly Module[], outputs: readonly Output[] | undefined) {
+  if (outputs === undefined) return modules;
+  const offered = new Set(outputs.map((output) => output.key));
+  return modules.map((module) => {
+    if (!module.widgets?.some((widget) => widget.needsOutputs.length > 0)) return module;
+    const widgets = module.widgets.filter((widget) =>
+      widget.needsOutputs.every((key) => offered.has(key)),
+    );
+    return { ...module, widgets };
+  });
+}
+
+/**
 Makes a list of modules the ones the shell is built from, as the server
 says whoever is at this screen has them: less any a parent has switched
 off, and less any page a parent keeps from this reader
@@ -134,7 +152,10 @@ export function RegistryProvider({
       : listed;
   // With no server every widget is there; with one, only those it sent this reader.
   const isWidgetsKnown = said === undefined || said.widgets !== undefined;
-  const on = said === undefined ? docked : seenOnly(docked, said.widgets);
+  const outputs = useOutputsSaid(
+    modules.some((module) => module.widgets?.some((widget) => widget.needsOutputs.length > 0)),
+  );
+  const on = whileOffered(said === undefined ? docked : seenOnly(docked, said.widgets), outputs);
   const { modules: shown, waiting } = connections
     ? whileConnected(on, connections)
     : { modules: on, waiting: undefined };

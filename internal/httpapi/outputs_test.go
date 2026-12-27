@@ -136,6 +136,32 @@ func TestListOutputsLeavesOutAnOffModule(t *testing.T) {
 	}
 }
 
+// TestListOutputsSaysWhichAnswerByDay: only a total the platform adds up
+// from its Read, with no Now of its own.
+func TestListOutputsSaysWhichAnswerByDay(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	withReadOutputs(ts)
+	list := apitest.Decode[wire.OutputList](t, apitest.Do(t, ts.AsParent(t), http.MethodGet, "/api/v1/outputs", nil))
+	got := map[string]bool{}
+	for _, o := range list.Outputs {
+		got[o.Key] = o.IsByDay
+	}
+	for _, c := range []struct {
+		key   string
+		byDay bool
+	}{
+		{"movies.added", true},
+		{"movies.now", false},
+		{"movies.level", false},
+		{"movies.bare", false},
+	} {
+		if v, ok := got[c.key]; !ok || v != c.byDay {
+			t.Errorf("%s: listed %v, isByDay %v, want %v", c.key, ok, v, c.byDay)
+		}
+	}
+}
+
 // onModule is a test output moved onto a real module, whose switch reads.
 // A module the registry does not know reads as off.
 func onModule(o home.Output, module string) home.Output {
@@ -145,8 +171,9 @@ func onModule(o home.Output, module string) home.Output {
 
 // withReadOutputs adds outputs with Now to a server that has answered
 // nothing yet, on movies with zz's things: movies.now answers by what was
-// picked, movies.added has no Now, movies.money is for parents, and
-// chores.now is on a module a test switches off.
+// picked, movies.added has no Now, movies.money is for parents,
+// chores.now is on a module a test switches off, and movies.bare is a total
+// with neither Now nor Read.
 func withReadOutputs(ts *testServer) {
 	withFakeOutputs(ts)
 	src := ts.Server.home.Src
@@ -207,7 +234,8 @@ func withReadOutputs(ts *testServer) {
 		return home.GoalAnswer{}, errors.New("the module broke")
 	}
 	src.Outputs = append(src.Outputs, onModule(level, "movies"),
-		onModule(now, "movies"), onModule(added, "movies"), onModule(money, "movies"), onModule(now, "chores"))
+		onModule(now, "movies"), onModule(added, "movies"), onModule(money, "movies"), onModule(now, "chores"),
+		onModule(fakeOutput("bare"), "movies"))
 }
 
 // readAsks is the path of GET /outputs/read for these asks.
@@ -241,6 +269,10 @@ func TestReadOutputs(t *testing.T) {
 	pick := func(key, which string) wire.OutputAsk {
 		return wire.OutputAsk{Key: key, Picked: wire.GoalPicked{"which": {which}}, PersonID: kid.ID, Window: home.WindowWeek}
 	}
+	// The test clock's day is Monday 14 December: the month so far is 14 days.
+	byDay := func(which string) wire.OutputAsk {
+		return wire.OutputAsk{Key: "movies.added", Picked: wire.GoalPicked{"which": {which}}, PersonID: kid.ID, Window: home.WindowMonth, ByDay: true}
+	}
 	asks := []wire.OutputAsk{
 		pick("movies.now", "ok"),
 		pick("movies.now", "stale"),
@@ -258,6 +290,9 @@ func TestReadOutputs(t *testing.T) {
 		pick("movies.added", "empty"),
 		pick("movies.added", "boom"),
 		{Key: "movies.now", Picked: wire.GoalPicked{"which": {"ok"}}, PersonID: wren.ID, Window: home.WindowWeek},
+		byDay("ok"),
+		byDay("partial"),
+		byDay("empty"),
 	}
 	type want struct{ standing, reason, detail string }
 	ok := want{"ok", "", ""}
@@ -274,6 +309,9 @@ func TestReadOutputs(t *testing.T) {
 		{"empty", "", ""},
 		failed,
 		{"unavailable", "gone", outputGone},
+		ok,
+		{"partial", "", ""},
+		{"empty", "", ""},
 	}
 	// Off, gone, no such person, one who has left and not theirs are one
 	// answer to a kid.
@@ -285,6 +323,9 @@ func TestReadOutputs(t *testing.T) {
 		{"empty", "", ""},
 		failed,
 		hidden,
+		ok,
+		{"partial", "", ""},
+		{"empty", "", ""},
 	}
 	cases := []struct {
 		name   string
@@ -317,6 +358,9 @@ func TestReadOutputs(t *testing.T) {
 				if noNumber && a.Name != "" {
 					t.Errorf("ask %d is %s and has the name %q", i, a.Standing, a.Name)
 				}
+				if hasDays := asks[i].ByDay && (w.standing == "ok" || w.standing == "partial"); hasDays != (a.Days != nil) {
+					t.Errorf("ask %d is %s and has the days %v", i, a.Standing, a.Days)
+				}
 			}
 			first := got.Answers[0]
 			if first.Name != "now" || first.ValueMilli == nil || *first.ValueMilli != 4000 || first.OfMilli != nil ||
@@ -329,6 +373,21 @@ func TestReadOutputs(t *testing.T) {
 			// Two readings in the week, 2 and 3, added up.
 			if a := got.Answers[7]; a.Name != "added" || a.ValueMilli == nil || *a.ValueMilli != 5000 {
 				t.Errorf("a total added over its window %+v", a)
+			}
+			// The same readings by day: 2 on the 1st and 3 today, the 14th.
+			a := got.Answers[16]
+			if a.ValueMilli == nil || *a.ValueMilli != 5000 || len(a.Days) != 14 {
+				t.Fatalf("a total by day %+v", a)
+			}
+			var sum int64
+			for i, d := range a.Days {
+				if want := fmt.Sprintf("2026-12-%02d", i+1); d.On != want {
+					t.Errorf("day %d is %s, want %s", i, d.On, want)
+				}
+				sum += d.ValueMilli
+			}
+			if a.Days[0].ValueMilli != 2000 || a.Days[13].ValueMilli != 3000 || sum != *a.ValueMilli {
+				t.Errorf("the days %v add up to %d", a.Days, sum)
 			}
 		})
 	}
@@ -375,6 +434,11 @@ func TestReadOutputsRefusesAMalformedAsk(t *testing.T) {
 		{"a level with a window", readAsks(t, wire.OutputAsk{Key: "movies.level", PersonID: kid.ID, Window: home.WindowWeek})},
 		{"a window that is not one", readAsks(t, wire.OutputAsk{Key: "movies.now", PersonID: kid.ID, Window: "decade"})},
 		{"nobody for a person's number", readAsks(t, wire.OutputAsk{Key: "movies.added", Window: home.WindowWeek})},
+		{"by day of a level", readAsks(t, wire.OutputAsk{Key: "movies.level", PersonID: kid.ID, ByDay: true})},
+		{"by day of a total with its own Now", readAsks(t, wire.OutputAsk{Key: "movies.now", PersonID: kid.ID, Window: home.WindowWeek, ByDay: true})},
+		{"by day of a total with no Read", readAsks(t, wire.OutputAsk{Key: "movies.bare", PersonID: kid.ID, Window: home.WindowWeek, ByDay: true})},
+		{"by day over today", readAsks(t, wire.OutputAsk{Key: "movies.added", PersonID: kid.ID, Window: home.WindowToday, ByDay: true})},
+		{"by day over a year", readAsks(t, wire.OutputAsk{Key: "movies.added", PersonID: kid.ID, Window: home.WindowYear, ByDay: true})},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -420,9 +484,9 @@ func TestReadOutputsLeavesOutWhatIsAbsent(t *testing.T) {
 		absent  []string
 		present []string
 	}{
-		{"an answer with no of", 0, []string{"ofMilli", "status"}, []string{"valueMilli", "unit", "asOf"}},
-		{"an empty answer", 1, []string{"valueMilli", "ofMilli", "status"}, nil},
-		{"a failed answer", 2, []string{"valueMilli", "ofMilli", "unit", "status", "asOf"}, nil},
+		{"an answer with no of", 0, []string{"ofMilli", "status", "days"}, []string{"valueMilli", "unit", "asOf"}},
+		{"an empty answer", 1, []string{"valueMilli", "ofMilli", "status", "days"}, nil},
+		{"a failed answer", 2, []string{"valueMilli", "ofMilli", "unit", "status", "asOf", "days"}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

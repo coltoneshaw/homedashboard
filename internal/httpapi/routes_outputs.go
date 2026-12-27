@@ -63,6 +63,7 @@ func (s *Server) outputList(ctx context.Context) (wire.OutputList, error) {
 		return out, err
 	}
 	var states map[string]string
+	var people []int64
 	if slices.ContainsFunc(live, func(o home.Output) bool { return len(o.Integrations) > 0 }) {
 		if states, err = kit.IntegrationStates(ctx, d); err != nil {
 			return out, err
@@ -81,9 +82,34 @@ func (s *Server) outputList(ctx context.Context) (wire.OutputList, error) {
 		if err != nil {
 			return out, err
 		}
-		out.Outputs = append(out.Outputs, toWireOutput(o, fields))
+		w := toWireOutput(o, fields)
+		if w.PersonIDs, err = s.outputPeople(ctx, d, sight, o, &people); err != nil {
+			return out, err
+		}
+		out.Outputs = append(out.Outputs, w)
 	}
 	return out, nil
+}
+
+// outputPeople is who of the active family this reader may read output o
+// for, with nothing picked: nil for an output with only the household's
+// number. The family is read once for the list, the first time it is
+// needed, and each output's people are asked in one batch.
+func (s *Server) outputPeople(ctx context.Context, d home.Deps, sight kit.Sight, o *home.Output, people *[]int64) ([]int64, error) {
+	if !slices.Contains(o.For, home.GoalForPeople) {
+		return nil, nil
+	}
+	if *people == nil {
+		list, err := s.db.PeopleList(ctx, true)
+		if err != nil {
+			return nil, err
+		}
+		*people = make([]int64, len(list))
+		for i := range list {
+			(*people)[i] = list[i].ID
+		}
+	}
+	return kit.MayReadEach(ctx, d, sight, o, home.GoalPicked{}, *people)
 }
 
 // anyIntegrationConnected says whether an output can be read now: its
@@ -171,7 +197,7 @@ func toWireOutput(o *home.Output, fields []wire.OutputField) wire.Output {
 		Unit: wire.GoalUnit{
 			Kind: o.Unit.Kind, Label: o.Unit.Label, Decimals: o.Unit.Decimals, StepMilli: o.Unit.Step.Reveal(),
 		},
-		Shape: o.Shape, Windows: []string{},
+		Shape: o.Shape, Windows: []string{}, IsByDay: home.ByDay(o),
 	}
 	if o.Shape == home.GoalShapeTotal {
 		out.Windows = slices.Clone(home.OutputWindows)
@@ -212,6 +238,7 @@ type outputRead struct {
 	o      *home.Output
 	ask    home.NowAsk
 	window string
+	byDay  bool
 	answer wire.OutputAnswer
 	done   bool
 }
@@ -321,7 +348,7 @@ func (s *Server) prepareOutputReads(ctx context.Context, asks []wire.OutputAsk) 
 		if err := askShapeFault(i, o, &ask); err != nil {
 			return nil, err
 		}
-		r.o, r.window = o, ask.Window
+		r.o, r.window, r.byDay = o, ask.Window, ask.ByDay
 		r.ask = home.NowAsk{Picked: picked, Person: ask.PersonID}
 	}
 	return reads, nil
@@ -330,7 +357,8 @@ func (s *Server) prepareOutputReads(ctx context.Context, asks []wire.OutputAsk) 
 // askShapeFault is a 422 when an ask does not fit its output: a total
 // needs a window and a level takes none, and a person's number is asked of
 // an output that has people's numbers, the household's of one that has the
-// household's.
+// household's, and by day only of a total the platform adds up, over a week
+// or a month.
 func askShapeFault(i int, o *home.Output, ask *wire.OutputAsk) error {
 	switch {
 	case o.Shape == home.GoalShapeTotal && ask.Window == "":
@@ -341,6 +369,10 @@ func askShapeFault(i int, o *home.Output, ask *wire.OutputAsk) error {
 		return kit.Invalid(fmt.Sprintf("Ask %d names a person, and this number is the household's.", i+1))
 	case ask.PersonID == 0 && !slices.Contains(o.For, home.GoalForHousehold):
 		return kit.Invalid(fmt.Sprintf("Ask %d names nobody, and this number is a person's.", i+1))
+	case ask.ByDay && !home.ByDay(o):
+		return kit.Invalid(fmt.Sprintf("Ask %d asks by day, and this number has no days.", i+1))
+	case ask.ByDay && ask.Window != home.WindowWeek && ask.Window != home.WindowMonth:
+		return kit.Invalid(fmt.Sprintf("Ask %d asks by day, and only a week or a month is read by day.", i+1))
 	}
 	return nil
 }
@@ -389,7 +421,7 @@ func (s *Server) runOutputReads(ctx context.Context, reads []outputRead) {
 			continue
 		}
 		wg.Go(func() {
-			answer, err := readOne(ctx, d, r)
+			answer, days, err := readOne(ctx, d, r)
 			if err == nil {
 				err = nowShapeFault(&answer)
 			}
@@ -399,29 +431,36 @@ func (s *Server) runOutputReads(ctx context.Context, reads []outputRead) {
 				r.answer.Detail = outputFailed
 				return
 			}
-			r.answer = toWireAnswer(r.o, &answer)
+			r.answer = toWireAnswer(r.o, &answer, days)
 		})
 	}
 	wg.Wait()
 }
 
 // readOne reads one output within outputReadLimit: its Now, or with none
-// its Read added up over the window. It returns when the time is up even
-// if the module does not stop.
-func readOne(ctx context.Context, d home.Deps, r *outputRead) (home.NowAnswer, error) {
+// its Read added up over the window, and by day when that was asked. It
+// returns when the time is up even if the module does not stop.
+func readOne(ctx context.Context, d home.Deps, r *outputRead) (home.NowAnswer, []home.DayValue, error) {
 	o, ask := r.o, r.ask
-	read := o.Now
-	if read == nil {
-		read = func(ctx context.Context, ask home.NowAsk) (home.NowAnswer, error) {
-			return home.NowOver(ctx, d, o, ask, r.window)
+	type result struct {
+		answer home.NowAnswer
+		days   []home.DayValue
+		err    error
+	}
+	read := func(ctx context.Context, ask home.NowAsk) result {
+		if o.Now != nil {
+			answer, err := o.Now(ctx, ask)
+			return result{answer: answer, err: err}
 		}
+		if r.byDay {
+			answer, days, err := home.NowOverByDay(ctx, d, o, ask, r.window)
+			return result{answer: answer, days: days, err: err}
+		}
+		answer, err := home.NowOver(ctx, d, o, ask, r.window)
+		return result{answer: answer, err: err}
 	}
 	ctx, cancel := context.WithTimeout(ctx, outputReadLimit)
 	defer cancel()
-	type result struct {
-		answer home.NowAnswer
-		err    error
-	}
 	got := make(chan result, 1)
 	go func() {
 		defer func() {
@@ -429,17 +468,16 @@ func readOne(ctx context.Context, d home.Deps, r *outputRead) (home.NowAnswer, e
 				got <- result{err: fmt.Errorf("httpapi: %s now panicked: %v", o.Key, p)}
 			}
 		}()
-		answer, err := read(ctx, ask)
-		got <- result{answer: answer, err: err}
+		got <- read(ctx, ask)
 	}()
 	select {
 	case r := <-got:
 		if r.err != nil {
-			return home.NowAnswer{}, fmt.Errorf("httpapi: %s now: %w", o.Key, r.err)
+			return home.NowAnswer{}, nil, fmt.Errorf("httpapi: %s now: %w", o.Key, r.err)
 		}
-		return r.answer, nil
+		return r.answer, r.days, nil
 	case <-ctx.Done():
-		return home.NowAnswer{}, fmt.Errorf("httpapi: %s now: %w", o.Key, ctx.Err())
+		return home.NowAnswer{}, nil, fmt.Errorf("httpapi: %s now: %w", o.Key, ctx.Err())
 	}
 }
 
@@ -457,14 +495,21 @@ func nowShapeFault(a *home.NowAnswer) error {
 	return nil
 }
 
-// toWireAnswer is a module's answer as the board reads it.
-func toWireAnswer(o *home.Output, a *home.NowAnswer) wire.OutputAnswer {
+// toWireAnswer is a module's answer as the board reads it, with its days
+// when it was read by day and has a number.
+func toWireAnswer(o *home.Output, a *home.NowAnswer, days []home.DayValue) wire.OutputAnswer {
 	unit := wire.GoalUnit{Kind: o.Unit.Kind, Label: o.Unit.Label, Decimals: o.Unit.Decimals, StepMilli: o.Unit.Step.Reveal()}
 	out := wire.OutputAnswer{Key: o.Key, Standing: a.Standing, Name: a.Name, Unit: &unit}
 	// Empty has no number, never a zero that looks real.
 	if a.Standing != home.NowEmpty {
 		value := a.Value.Reveal()
 		out.ValueMilli = &value
+		if days != nil {
+			out.Days = make([]wire.OutputDay, 0, len(days))
+			for _, day := range days {
+				out.Days = append(out.Days, wire.OutputDay{On: day.On.String(), ValueMilli: day.Value.Reveal()})
+			}
+		}
 	}
 	if out.Name == "" {
 		out.Name = o.Label

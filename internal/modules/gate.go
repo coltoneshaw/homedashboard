@@ -93,6 +93,13 @@ func (g gate) year(v home.YearSource) home.YearSource {
 	return gatedYear{g, v}
 }
 
+func (g gate) goalUser(v home.GoalUser) home.GoalUser {
+	if g.core {
+		return v
+	}
+	return gatedGoalUser{g, v}
+}
+
 func (g gate) quiet(v home.QuietHours) home.QuietHours {
 	if g.core {
 		return v
@@ -289,6 +296,19 @@ func (g gatedYear) Current(ctx context.Context) (year int, word string, ok bool,
 		return 0, "", false, err
 	}
 	return g.inner.Current(ctx)
+}
+
+type gatedGoalUser struct {
+	gate
+	inner home.GoalUser
+}
+
+// GoalUses is no goals for a module that is off: it has none running.
+func (g gatedGoalUser) GoalUses(ctx context.Context, q home.GoalUseQuery) (home.GoalUseAnswer, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return home.GoalUseAnswer{}, err
+	}
+	return g.inner.GoalUses(ctx, q)
 }
 
 type gatedQuiet struct {
