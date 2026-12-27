@@ -5,6 +5,7 @@ import { Figure } from '../base/Figure';
 import { useIsNumbersHidden } from '../base/numbersHidden';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { DOT, MarkDot } from './MarkDot';
 import classes from './Trend.module.css';
 
 /**
@@ -19,6 +20,10 @@ export interface TrendPoint {
   How far along, 0 to 100.
   */
   value: number;
+  /**
+  A point that marks something, such as a month's end: drawn as a dot.
+  */
+  isMarked?: boolean;
 }
 
 /**
@@ -33,6 +38,10 @@ export interface TrendValue {
   The value on that day, already scaled for display.
   */
   value: number;
+  /**
+  A point that marks something, such as a month's end: drawn as a dot.
+  */
+  isMarked?: boolean;
 }
 
 interface TrendShared {
@@ -93,7 +102,13 @@ interface Row {
   on: string;
   value: number | undefined;
   due: number | undefined;
+  isMarked: boolean;
 }
+
+/**
+The one weight of every line in a trend; a second line is told apart by its dashes.
+*/
+const LINE = 2;
 
 function rowsOf(values: readonly TrendValue[], due: readonly TrendValue[] = []): Row[] {
   const days = [...new Set([...values, ...due].map((point) => point.on))].toSorted((a, b) =>
@@ -103,6 +118,7 @@ function rowsOf(values: readonly TrendValue[], due: readonly TrendValue[] = []):
     on,
     value: values.find((point) => point.on === on)?.value,
     due: due.find((point) => point.on === on)?.value,
+    isMarked: values.some((point) => point.on === on && point.isMarked === true),
   }));
 }
 
@@ -139,10 +155,10 @@ export function Trend(properties: TrendProperties) {
         dataKey={real ? 'on' : 'label'}
         series={real?.series(color) ?? [{ name: 'value', label: 'How far', color }]}
         curveType="monotone"
-        strokeWidth={3}
-        fillOpacity={0.16}
-        withGradient={false}
-        withDots={isDetailed}
+        strokeWidth={LINE}
+        fillOpacity={0.5}
+        withGradient
+        withDots
         withXAxis={isDetailed}
         withYAxis={isDetailed}
         withTooltip={isDetailed && !isHidden}
@@ -152,6 +168,7 @@ export function Trend(properties: TrendProperties) {
         xAxisProps={{
           tick,
           interval: 'preserveStartEnd',
+          minTickGap: 24,
           tickMargin: 10,
           ...(real && { tickFormatter: (on: string) => shortDay(on) }),
         }}
@@ -162,17 +179,17 @@ export function Trend(properties: TrendProperties) {
           ...(isDetailed && percent && { ticks: [0, 25, 50, 75, 100] }),
           ...(real && { tickFormatter: real.tick }),
         }}
-        areaChartProps={{ margin: { top: 12, right: 12, bottom: 0, left: 0 } }}
+        areaChartProps={{ margin: { top: DOT, right: 0, bottom: 0, left: 0 } }}
         {...(real
           ? {
               valueFormatter: real.format,
               connectNulls: true,
               areaProps: (item: { name: string }) =>
                 item.name === 'due'
-                  ? { type: 'stepAfter', fillOpacity: 0, strokeDasharray: '6 6', strokeWidth: 2 }
-                  : {},
+                  ? { type: 'stepAfter', fill: 'none', strokeDasharray: '6 6', dot: false }
+                  : { dot: MarkDot },
             }
-          : { unit: '%' })}
+          : { unit: '%', areaProps: { dot: MarkDot } })}
         {...(percent?.pace === undefined
           ? {}
           : {
@@ -181,6 +198,7 @@ export function Trend(properties: TrendProperties) {
                   y: percent.pace,
                   color: INK,
                   strokeDasharray: '6 6',
+                  strokeWidth: LINE,
                   ...(isDetailed && { label: 'On pace today', labelPosition: 'insideBottomLeft' }),
                 },
               ],
