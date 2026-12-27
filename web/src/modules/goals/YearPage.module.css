@@ -2,7 +2,7 @@
 Our year's tiles, in reading order: the year, then its parts. One under the
 other on a phone; from Mantine's md in columns that each tile keeps whole, so
 the short ones fill the room beside a long one. On a window wider than tall the
-page fits its window (Page's isFitted): three columns share the room above the
+page fits its window (Page's isFitted); from 90em three columns share the room above the
 dock, and anything more scrolls inside it.
 */
 .year {
@@ -24,8 +24,8 @@ dock, and anything more scrolls inside it.
   }
 }
 
-@media (orientation: landscape) and (min-width: 62em) and (min-height: 35em) {
+@media (orientation: landscape) and (min-width: 90em) and (min-height: 35em) {
   .year {
-    columns: 3 22rem;
+    columns: 3;
   }
 }
