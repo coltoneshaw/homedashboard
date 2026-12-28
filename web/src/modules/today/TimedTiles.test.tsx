@@ -127,6 +127,11 @@ describe('TomorrowsPlan', () => {
     // jsdom has no layout, so FitList fits every row; which rows fit is FitList's own test.
     expect(screen.getByText('Five')).toBeVisible();
     expect(screen.getByText('+1 more')).toBeVisible();
+    // The events sit together at the top, not spread over the tile.
+    expect(screen.getByRole('list', { name: "Tomorrow's plan" })).not.toHaveAttribute(
+      'data-spread',
+      'true',
+    );
   });
 
   it('says nothing is planned', async () => {
