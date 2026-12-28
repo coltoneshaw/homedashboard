@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { MoneyCategoryKind } from '@/lib/wire';
@@ -21,17 +21,20 @@ describe('MoneyAdmin', () => {
   it.each<{
     name: string;
     category: MoneyCategoryKind;
+    heading: string;
     shows: readonly string[];
   }>([
     {
       name: 'spending money, as its target says',
       category: moneyCategoryKind(),
-      shows: ['Groceries', 'Everyday', 'Spending', 'Automatic: Spent every month'],
+      heading: 'Spending 1',
+      shows: ['Groceries', 'Everyday', 'Target'],
     },
     {
       name: 'a sinking fund, as its target says',
       category: escrow,
-      shows: ['Home escrow', 'Building up', 'Automatic: Due once a year'],
+      heading: 'Pots 1',
+      shows: ['Home escrow', 'Target'],
     },
     {
       name: 'what a parent chose, whatever its target says',
@@ -41,36 +44,17 @@ describe('MoneyAdmin', () => {
         target: 'No target',
         chosen: 'building',
       }),
-      shows: ['Rainy day', 'Building up', 'A parent'],
+      heading: 'Pots 1',
+      shows: ['Rainy day', 'A parent'],
     },
-  ])('lists $name', async ({ category, shows }) => {
+  ])('lists $name', async ({ category, heading, shows }) => {
     renderAdmin(moneyModule, 'money', {
       api: { 'GET /money/categories': () => ({ categories: [category] }) },
     });
-    const [, row] = await screen.findAllByRole('row');
-    for (const words of shows) expect(row).toHaveTextContent(words);
-  });
-
-  it('explains what spending and building up mean, with no amount', async () => {
-    renderAdmin(moneyModule, 'money', {
-      api: {
-        'GET /money/categories': () => ({ categories: [moneyCategoryKind()] }),
-      },
-    });
-    await screen.findByRole('rowheader', { name: 'Groceries' });
-    expect(screen.getByText(/is money for this month/)).toBeVisible();
-    expect(screen.getByText(/is a pot that grows from month to month/)).toBeVisible();
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
+    const row = screen.getByRole('rowheader', { name: category.name });
+    for (const words of shows) expect(row.parentElement).toHaveTextContent(words);
     expect(document.body.textContent).not.toMatch(/[$£€]\s?\d/);
-  });
-
-  // The answer starts but never finishes, so the page stays loading.
-  it('shows it is loading, with the meanings already visible', async () => {
-    renderAdmin(moneyModule, 'money', {
-      api: { 'GET /money/categories': () => new Response(new ReadableStream()) },
-    });
-    expect(await screen.findByRole('status')).toHaveTextContent('Loading');
-    expect(screen.getByText(/is money for this month/)).toBeVisible();
-    expect(screen.getByText(/is a pot that grows from month to month/)).toBeVisible();
   });
 
   it('says so when there are no categories', async () => {
@@ -91,7 +75,68 @@ describe('MoneyAdmin', () => {
     expect(await screen.findByText("Could not load the budget's categories")).toBeVisible();
   });
 
-  describe('suggestions', () => {
+  it.each<{ name: string; category: MoneyCategoryKind; button: string; kind: string }>([
+    {
+      name: 'spending money to the pots',
+      category: moneyCategoryKind({ id: 'money.category.c-one', name: 'Gifts' }),
+      button: 'To pots',
+      kind: 'building',
+    },
+    {
+      name: 'a pot its target made to spending',
+      category: { ...escrow, id: 'money.category.c-one' },
+      button: 'To spending',
+      kind: 'spending',
+    },
+    {
+      name: 'a pot a parent made back to what its target says',
+      category: moneyCategoryKind({
+        id: 'money.category.c-one',
+        name: 'Gifts',
+        is: 'building',
+        chosen: 'building',
+      }),
+      button: 'To spending',
+      kind: 'target',
+    },
+  ])('moves $name', async ({ category, button, kind }) => {
+    const saved: unknown[] = [];
+    renderAdmin(moneyModule, 'money', {
+      api: {
+        'GET /money/categories': () => ({ categories: [category] }),
+        'PUT /money/categories/{ref}/kind': ({ path, body }) => {
+          saved.push([path['ref'], body]);
+          return { categories: [category] };
+        },
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: button }));
+    await waitFor(() => {
+      expect(saved).toEqual([['c-one', { kind }]]);
+    });
+  });
+
+  it('two quick taps send one request, and a refusal is shown', async () => {
+    let saves = 0;
+    renderAdmin(moneyModule, 'money', {
+      api: {
+        'GET /money/categories': () => ({ categories: [moneyCategoryKind()] }),
+        'PUT /money/categories/{ref}/kind': () => {
+          saves += 1;
+          return refuse(422, 'Not that one');
+        },
+      },
+    });
+    const { release } = holdWrites();
+    const button = await screen.findByRole('button', { name: 'To pots' });
+    await userEvent.click(button);
+    await userEvent.click(button);
+    release();
+    expect(await screen.findByText('Not that one')).toBeVisible();
+    expect(saves).toBe(1);
+  });
+
+  describe('Pot or spending?', () => {
     const quiet = moneyCategoryKind({
       id: 'money.category.c-escrow2',
       name: 'Car repairs',
@@ -100,9 +145,9 @@ describe('MoneyAdmin', () => {
     });
 
     it.each([
-      ['Building up', 'building'],
+      ['Pot', 'building'],
       ['Spending', 'spending'],
-    ])('%s is saved as %s and the suggestion goes', async (button, kind) => {
+    ])('%s is saved as %s and the question goes', async (button, kind) => {
       const saved: unknown[] = [];
       let category = quiet;
       renderAdmin(moneyModule, 'money', {
@@ -115,92 +160,32 @@ describe('MoneyAdmin', () => {
           },
         },
       });
-      expect(await screen.findByText('Nothing spent for 4 months')).toBeVisible();
+      expect(await screen.findByText('Nothing for 4 months')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: button }));
       await waitFor(() => {
-        expect(screen.queryByText('Nothing spent for 4 months')).not.toBeInTheDocument();
+        expect(screen.queryByText('Nothing for 4 months')).not.toBeInTheDocument();
       });
       expect(saved).toEqual([['c-escrow2', { kind }]]);
     });
 
-    it.each([
-      ['Building up', 'building'],
-      ['Spending', 'spending'],
-    ])('keeps the suggestion and shows the refusal when %s is refused', async (button) => {
+    it('keeps the question and shows the refusal', async () => {
       renderAdmin(moneyModule, 'money', {
         api: {
           'GET /money/categories': () => ({ categories: [quiet] }),
           'PUT /money/categories/{ref}/kind': () => refuse(422, 'Only a parent can say'),
         },
       });
-      expect(await screen.findByText('Nothing spent for 4 months')).toBeVisible();
-      await userEvent.click(screen.getByRole('button', { name: button }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Pot' }));
       expect(await screen.findByText('Only a parent can say')).toBeVisible();
-      expect(screen.getByText('Nothing spent for 4 months')).toBeVisible();
+      expect(screen.getByText('Nothing for 4 months')).toBeVisible();
     });
 
-    it('draws no panel when nothing might be building up', async () => {
+    it('is not drawn when nothing is quiet', async () => {
       renderAdmin(moneyModule, 'money', {
         api: { 'GET /money/categories': () => ({ categories: [moneyCategoryKind()] }) },
       });
       await screen.findByRole('rowheader', { name: 'Groceries' });
-      expect(screen.queryByText('Might be building up')).not.toBeInTheDocument();
+      expect(screen.queryByText('Pot or spending?')).not.toBeInTheDocument();
     });
-  });
-
-  it('says a category builds up, and it is saved', async () => {
-    const saved: unknown[] = [];
-    let rainy = moneyCategoryKind({
-      id: 'money.category.c-rainy',
-      name: 'Rainy day',
-      target: 'No target',
-    });
-    renderAdmin(moneyModule, 'money', {
-      api: {
-        'GET /money/categories': () => ({ categories: [rainy] }),
-        'PUT /money/categories/{ref}/kind': ({ path, body }) => {
-          saved.push([path['ref'], body]);
-          rainy = { ...rainy, is: 'building', chosen: 'building' };
-          return { categories: [rainy] };
-        },
-      },
-    });
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit Rainy day' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Rainy day' }));
-    const which = dialog.getByRole('combobox', { name: 'This category is' });
-    expect(within(which).getByRole('option', { name: 'Automatic: Spending' })).toBeVisible();
-    await userEvent.selectOptions(which, 'Building up');
-    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('cell', { name: 'A parent' })).toBeVisible();
-    expect(saved).toEqual([['c-rainy', { kind: 'building' }]]);
-  });
-
-  it('two quick taps on Save send one request, and the refusal is gone when it opens again', async () => {
-    let saves = 0;
-    const rainy = moneyCategoryKind({
-      id: 'money.category.c-rainy',
-      name: 'Rainy day',
-      target: 'No target',
-    });
-    renderAdmin(moneyModule, 'money', {
-      api: {
-        'GET /money/categories': () => ({ categories: [rainy] }),
-        'PUT /money/categories/{ref}/kind': () => {
-          saves += 1;
-          return saves === 1 ? refuse(422, 'Not that one') : { categories: [rainy] };
-        },
-      },
-    });
-    const { release } = holdWrites();
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit Rainy day' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Rainy day' }));
-    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    release();
-    expect(await dialog.findByText('Not that one')).toBeVisible();
-    expect(saves).toBe(1);
-    await userEvent.keyboard('{Escape}');
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit Rainy day' }));
-    expect(screen.queryByText('Not that one')).toBeNull();
   });
 });
