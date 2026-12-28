@@ -1,14 +1,18 @@
-import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Group, rem, Stack, UnstyledButton } from '@mantine/core';
 import { Button } from '../base/Button';
 import { ReadWords } from '../base/Reading';
 import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { Tile } from '../layout/Tile';
+import { controlPx } from '../theme/tokens';
 import { pick } from '../internal/pick';
 import { DinnerMarks } from './DinnerMarks';
 import classes from './MealCard.module.css';
 import { MealPicture } from './MealPicture';
+
+// The last row of a card's foot is as tall as a cook row (a small face) when empty.
+const footHeight = rem(controlPx.avatar.sm);
 
 interface PlannedMeal {
   title: string;
@@ -107,16 +111,21 @@ export function MealCard({
             </ReadWords>
           </Text>
           {onPick ? (
-            <Group className={pick(classes, 'meta')}>
-              <Button kind="family" size="sm" onClick={onPick}>
-                Pick a dinner
-              </Button>
-            </Group>
+            // An empty foot the height of a cook row, so Pick a dinner sits on Change's line.
+            <Stack gap="xs" className={pick(classes, 'meta')}>
+              <Group>
+                <Button kind="family" size="sm" onClick={onPick}>
+                  Pick a dinner
+                </Button>
+              </Group>
+              <Box mih={footHeight} />
+            </Stack>
           ) : null}
         </Box>
       </Tile>
     );
   }
+  const hasToDo = (meal.prep?.length ?? 0) > 0 || meal.toBuy !== undefined;
   const words = (
     <Stack gap={0}>
       <Title order={4} lineClamp={3} isWholeOnTap>
@@ -164,20 +173,33 @@ export function MealCard({
             words
           )}
         </Box>
-        <Group gap="xs" className={pick(classes, 'meta')}>
-          <DinnerMarks
-            {...(meal.cook ? { cook: meal.cook } : {})}
-            {...(meal.serveTime ? { serveTime: meal.serveTime } : {})}
-            {...(meal.prep ? { prep: meal.prep } : {})}
-            {...(meal.toBuy ? { toBuy: meal.toBuy } : {})}
-            {...(onPrepToggle ? { onPrepToggle } : {})}
-          />
-          {onChange ? (
-            <Button kind="quiet" size="xs" ml="auto" onClick={onChange}>
-              Change
-            </Button>
+        {/* Who cooks and when is the last row, kept even when empty, so it and Change sit on one line across the week. */}
+        <Stack gap="xs" className={pick(classes, 'meta')} data-rows>
+          {hasToDo || onChange ? (
+            <Group gap="xs" align="center">
+              {hasToDo ? (
+                <DinnerMarks
+                  {...(meal.prep ? { prep: meal.prep } : {})}
+                  {...(meal.toBuy ? { toBuy: meal.toBuy } : {})}
+                  {...(onPrepToggle ? { onPrepToggle } : {})}
+                />
+              ) : null}
+              {onChange ? (
+                <Button kind="quiet" size="xs" ml="auto" onClick={onChange}>
+                  Change
+                </Button>
+              ) : null}
+            </Group>
           ) : null}
-        </Group>
+          <Box mih={footHeight}>
+            {meal.cook || meal.serveTime ? (
+              <DinnerMarks
+                {...(meal.cook ? { cook: meal.cook } : {})}
+                {...(meal.serveTime ? { serveTime: meal.serveTime } : {})}
+              />
+            ) : null}
+          </Box>
+        </Stack>
       </Box>
     </Tile>
   );

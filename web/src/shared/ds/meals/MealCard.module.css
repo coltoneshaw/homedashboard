@@ -123,6 +123,11 @@ height the card is the same as above, so the tile asks no more.
   [data-grows] [data-fill] .card .meta {
     margin-top: auto;
   }
+
+  /* In this column, end would mean the right edge: a dinner's rows keep the card's width. */
+  [data-grows] [data-fill] .card .meta[data-rows] {
+    align-self: stretch;
+  }
 }
 
 /*
