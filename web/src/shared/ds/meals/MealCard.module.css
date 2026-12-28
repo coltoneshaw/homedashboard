@@ -90,43 +90,28 @@ It is one set of parts moved about, so the same things show at every size.
   }
 }
 
-/* The roomy card's picture is 3:2, a little shorter, so the week fits two board rows. */
-@container week (min-width: 47.5em) {
-  .card .picture > * {
-    aspect-ratio: 3 / 2;
-  }
-}
-
 /*
-A roomy card stretched in a growing tile: the picture takes the height first,
-from 3:2 up to square, then the words and the pills move apart. At its own
-height the card is the same as above, so the tile asks no more.
+The roomy card is low, so the week takes one board row and the grocery list
+keeps its room: the day across the top, a small square picture beside the
+name, then the marks and one last line of who cooks with Change.
 */
 @container week (min-width: 47.5em) {
-  [data-grows] [data-fill] .card {
-    display: flex;
-    flex-direction: column;
-    container-type: inline-size;
+  .card {
+    grid-template-columns: calc(var(--mantine-spacing-xl) * 2.7) minmax(0, 1fr);
+    column-gap: var(--mantine-spacing-sm);
+    grid-template-areas:
+      'day day'
+      'picture words'
+      'meta meta';
+    grid-template-rows: auto 1fr auto;
   }
 
-  [data-grows] [data-fill] .card .picture {
-    flex: 1 1 auto;
-    min-height: calc(100cqw * 2 / 3);
-    max-height: 100cqw;
+  .card .picture {
+    align-self: start;
   }
 
-  [data-grows] [data-fill] .card .picture > * {
-    height: 100%;
-    aspect-ratio: auto;
-  }
-
-  [data-grows] [data-fill] .card .meta {
-    margin-top: auto;
-  }
-
-  /* In this column, end would mean the right edge: a dinner's rows keep the card's width. */
-  [data-grows] [data-fill] .card .meta[data-rows] {
-    align-self: stretch;
+  .card .picture > * {
+    aspect-ratio: 1 / 1;
   }
 }
 

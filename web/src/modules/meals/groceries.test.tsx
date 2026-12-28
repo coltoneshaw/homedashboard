@@ -124,6 +124,16 @@ describe('the grocery list', () => {
     expect(screen.queryByRole('button', { name: 'Remove Buns' })).toBeNull();
   });
 
+  it('puts Remove inside its own row, at the end', async () => {
+    show(groceryServer().api);
+    const milk = await screen.findByRole('checkbox', { name: /Milk/ });
+    const remove = screen.getByRole('button', { name: 'Remove Milk' });
+    let row = remove.parentElement;
+    while (row && !row.contains(milk)) row = row.parentElement;
+    expect(row).not.toContainElement(screen.getByRole('checkbox', { name: /Buns/ }));
+    expect(row?.lastElementChild).toContainElement(remove);
+  });
+
   it('removes an item', async () => {
     const server = groceryServer();
     show(server.api);
