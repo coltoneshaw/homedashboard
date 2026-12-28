@@ -51,8 +51,9 @@ const money = goal({
   ],
 });
 
-function EveryGoalTile({ size }: { settings: Record<string, never>; size: TileSize }) {
-  return <AllGoalsTile settings={{ module: '' }} size={size} />;
+// Takes the settings a tile is given and draws every goal whatever they are.
+function EveryGoalTile(tile: { settings: Record<string, never>; size: TileSize }) {
+  return <AllGoalsTile settings={{ module: '' }} size={tile.size} />;
 }
 
 describe('the goal list tiles', () => {
