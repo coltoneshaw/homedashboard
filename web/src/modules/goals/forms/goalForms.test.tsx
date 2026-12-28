@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { GoalChange, GoalNew } from '@/lib/wire';
@@ -351,6 +351,7 @@ function sheetServer(
   return {
     made,
     changed,
+    detail,
     api: {
       ...goalsStubs(),
       'GET /people': () => personList(),
@@ -444,6 +445,21 @@ describe('the goal sheet', () => {
     await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
     await waitFor(() => {
       expect(changed).toEqual([{ id: '1', change: { state: 'closed', outcome } }]);
+    });
+  });
+
+  it('offers how it ends from the state when End goal is pressed, not when the sheet loaded', async () => {
+    const { changed, detail, api } = sheetServer({ canManage: true }, { state: 'done' });
+    stubApi(api);
+    const { client } = renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+    await screen.findByRole('button', { name: 'End goal' });
+    detail.state = 'active';
+    await act(() => client.refetchQueries());
+    await user.click(screen.getByRole('button', { name: 'End goal' }));
+    const dialog = await screen.findByRole('dialog', { name: /End/ });
+    await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
+    await waitFor(() => {
+      expect(changed).toEqual([{ id: '1', change: { state: 'closed', outcome: 'missed' } }]);
     });
   });
 
