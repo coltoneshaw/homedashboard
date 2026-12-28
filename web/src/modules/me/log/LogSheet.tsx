@@ -165,10 +165,11 @@ export function LogSheetView({ subject, onClose }: SheetProperties) {
   const person = useFamily().people.find((each) => each.id === personId);
   return (
     <Sheet
+      isPopOut
       isOpen={subject !== undefined}
       onClose={onClose}
       title={person ? `${person.name}'s log` : 'Log'}
-      {...(person && { lead: <PersonAvatar name={person.name} color={person.color} size="lg" /> })}
+      {...(person && { lead: <PersonAvatar name={person.name} color={person.color} size="md" /> })}
     >
       {personId === undefined ? null : <Entries personId={personId} />}
     </Sheet>

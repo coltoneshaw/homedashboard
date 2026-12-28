@@ -43,6 +43,7 @@ parent buttons show, and every row (a sheet scrolls, so nothing is cut).
 export function GrabsSheet({ subject, onClose }: SheetProperties) {
   return (
     <Sheet
+      isPopOut
       isOpen={subject !== undefined}
       onClose={onClose}
       title="Up for grabs"

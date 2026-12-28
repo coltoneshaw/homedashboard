@@ -1,15 +1,16 @@
 import { Group, Progress, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router';
 import type { ChoreItem, ChorePerson, ChoresBoard } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 import { FailCallout, FitList, Notice, Text, Tile, Title } from '@/shared/ds';
+import { useFrame, useOpenSheet } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useTickChore } from '../api/useTickChore';
 import { useUntickChore } from '../api/useUntickChore';
 import { GrabRow } from '../parts/GrabRow';
 import { JobRow } from '../parts/JobRow';
 import { previewJobOf } from '../parts/previewJob';
+import { PERSON_JOBS } from './ids';
 import { periodWords, splitJobs } from './mineJobs';
 import { useMine, useTileSize } from './useMine';
 
@@ -37,10 +38,11 @@ interface Entry {
 }
 
 /**
-Rows that take the room the tile has left: as many as fit, then "+N more" to the Chores page.
+Rows that take the room the tile has left: as many as fit, then "+N more" to every one of them.
 */
 function Fitted({ entries }: { entries: readonly Entry[] }) {
-  const navigate = useNavigate();
+  const { open } = useOpenSheet();
+  const personId = useFrame()?.personId;
   return (
     <FitList
       label="Jobs"
@@ -49,7 +51,7 @@ function Fitted({ entries }: { entries: readonly Entry[] }) {
       keyOf={(entry) => entry.key}
       levels={2}
       onMore={() => {
-        void navigate('/chores');
+        if (personId !== undefined) open(PERSON_JOBS, String(personId));
       }}
     >
       {(entry, level) => (
@@ -148,11 +150,12 @@ function Wide({ person, color, taps }: ViewProperties) {
 }
 
 /**
-Today, then the week and month so far, then what is up for grabs.
+Today, then the week and month so far, then what is up for grabs: every row,
+each group under its word.
 */
-function Whole({ person, color, taps, grabs }: ViewProperties) {
+function wholeEntries({ person, color, taps, grabs }: ViewProperties): Entry[] {
   const { today, later } = splitJobs(person);
-  const entries: Entry[] = [
+  return [
     ...today.map((job, index) =>
       jobEntry(job, { color, taps, withWhen: true, ...(index === 0 && { heading: 'Today' }) }),
     ),
@@ -180,15 +183,49 @@ function Whole({ person, color, taps, grabs }: ViewProperties) {
         ),
       })),
   ];
+}
+
+function StarsLeft({ person }: { person: ChorePerson }) {
+  return person.leftStars > 0 ? (
+    <Text size="sm" tone="quiet" mt="auto">
+      {`Up to ${person.leftStars} more stars from my jobs this week.`}
+    </Text>
+  ) : null;
+}
+
+/**
+Today, then the week and month so far, then what is up for grabs.
+*/
+function Whole(properties: ViewProperties) {
   return (
     <>
-      <Fitted entries={entries} />
-      {person.leftStars > 0 ? (
-        <Text size="sm" tone="quiet" mt="auto">
-          {`Up to ${person.leftStars} more stars from my jobs this week.`}
-        </Text>
-      ) : null}
+      <Fitted entries={wholeEntries(properties)} />
+      <StarsLeft person={properties.person} />
     </>
+  );
+}
+
+/**
+Every row of the whole view, for the pop-out "+N more" opens: no row is left out.
+*/
+function All(properties: ViewProperties) {
+  const sections: Entry[][] = [];
+  for (const entry of wholeEntries(properties)) {
+    if (entry.heading !== undefined || sections.length === 0) sections.push([]);
+    sections.at(-1)?.push(entry);
+  }
+  return (
+    <Stack gap="md">
+      {sections.map((section) => (
+        <Stack key={section[0]?.key} gap="xs" component="section" aria-label={section[0]?.heading}>
+          {section[0]?.heading ? <Title order={2}>{section[0].heading}</Title> : null}
+          {section.map((entry) => (
+            <div key={entry.key}>{entry.node}</div>
+          ))}
+        </Stack>
+      ))}
+      <StarsLeft person={properties.person} />
+    </Stack>
   );
 }
 
@@ -199,7 +236,10 @@ interface ViewProperties {
   grabs: readonly ChoreItem[];
 }
 
-function ViewOf({ size, ...properties }: ViewProperties & { size: TileSize }) {
+type ViewSize = TileSize | 'all';
+
+function ViewOf({ size, ...properties }: ViewProperties & { size: ViewSize }) {
+  if (size === 'all') return <All {...properties} />;
   if (size === '1x1') return <Smallest {...properties} />;
   if (size === '2x1') return <Wide {...properties} />;
   return <Whole {...properties} />;
@@ -213,7 +253,7 @@ function lockedWords(name: string | undefined): string {
   return name === undefined ? 'Not your job' : `${name}'s job`;
 }
 
-function Body({
+export function Body({
   board,
   personId,
   color,
@@ -224,7 +264,7 @@ function Body({
   personId: number;
   color?: string | undefined;
   name?: string | undefined;
-  size: TileSize;
+  size: ViewSize;
 }) {
   const ticker = useTickChore(undefined, personId);
   const unticker = useUntickChore();
@@ -247,7 +287,7 @@ function Body({
   const failure = ticker.error ?? unticker.error;
   return (
     <>
-      {size === '1x1' ? null : (
+      {size === '1x1' || size === 'all' ? null : (
         <Group gap="sm" wrap="nowrap" justify="flex-end">
           {size === '2x2' && person.dueSoFar > 0 ? (
             <Progress

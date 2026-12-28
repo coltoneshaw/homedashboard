@@ -14,6 +14,7 @@ import { myStarsWidget } from './widgets/stars';
 import { travelWidget } from './widgets/travel';
 import { weekWidget } from './widgets/week';
 import { wheelSheet } from './widgets/wheel';
+import { personJobsSheet } from './widgets/personJobs';
 import { ChoresAdmin } from './ChoresAdmin';
 import { RewardsAdmin } from './RewardsAdmin';
 
@@ -40,7 +41,7 @@ export const choresModule = defineModule({
     travelWidget,
   ],
   readyTiles: [jobsThisWeek, starsInTheBank],
-  sheets: [grabsSheet, wheelSheet, choreAddSheet],
+  sheets: [grabsSheet, wheelSheet, choreAddSheet, personJobsSheet],
   adds: choresAdds,
   admin: [
     {
