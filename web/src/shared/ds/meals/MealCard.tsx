@@ -107,11 +107,15 @@ export function MealCard({
             </ReadWords>
           </Text>
           {onPick ? (
-            <Group className={pick(classes, 'meta')}>
-              <Button kind="family" size="sm" onClick={onPick}>
-                Pick a dinner
-              </Button>
-            </Group>
+            // An empty foot the height of a cook row, so Pick a dinner sits on Change's line.
+            <Stack gap="xs" className={pick(classes, 'meta')}>
+              <Group>
+                <Button kind="family" size="sm" onClick={onPick}>
+                  Pick a dinner
+                </Button>
+              </Group>
+              <Box className={pick(classes, 'foot')} />
+            </Stack>
           ) : null}
         </Box>
       </Tile>
@@ -165,7 +169,7 @@ export function MealCard({
             words
           )}
         </Box>
-        {/* Who cooks and when is the last row, so it sits on one line across the week; what is to be done and Change go above it. */}
+        {/* Who cooks and when is the last row, kept even when empty, so it and Change sit on one line across the week. */}
         <Stack gap="xs" className={pick(classes, 'meta')} data-rows>
           {hasToDo || onChange ? (
             <Group gap="xs" align="center">
@@ -183,12 +187,14 @@ export function MealCard({
               ) : null}
             </Group>
           ) : null}
-          {meal.cook || meal.serveTime ? (
-            <DinnerMarks
-              {...(meal.cook ? { cook: meal.cook } : {})}
-              {...(meal.serveTime ? { serveTime: meal.serveTime } : {})}
-            />
-          ) : null}
+          <Box className={pick(classes, 'foot')}>
+            {meal.cook || meal.serveTime ? (
+              <DinnerMarks
+                {...(meal.cook ? { cook: meal.cook } : {})}
+                {...(meal.serveTime ? { serveTime: meal.serveTime } : {})}
+              />
+            ) : null}
+          </Box>
         </Stack>
       </Box>
     </Tile>
