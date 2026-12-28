@@ -8,7 +8,7 @@ import { newsSources } from './newsSources';
 import type { NewsSettings } from './NewsTile';
 import { StocksPreview, StocksTile } from './StocksTile';
 import type { StocksSettings } from './StocksTile';
-import { DaySquaresTile } from './DaySquaresTile';
+import { DaySquaresPreview, DaySquaresTile } from './DaySquaresTile';
 import type { DaySquaresSettings } from './DaySquaresTile';
 import { CountdownTile, NoteTile, NumberTile, ProgressTile } from './BasicTiles';
 import type {
@@ -160,6 +160,7 @@ export const daySquaresWidget = defineWidget({
     ],
   }),
   preview: { title: 'Workouts', follow: '' },
+  Preview: DaySquaresPreview,
   Component: DaySquaresTile,
 });
 

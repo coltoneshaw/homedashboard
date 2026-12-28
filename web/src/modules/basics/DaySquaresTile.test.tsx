@@ -12,7 +12,7 @@ import {
   session,
 } from '@/test/wireFixtures';
 import { levelsOf, monthOf } from './daySquareLevels';
-import { DaySquaresTile } from './DaySquaresTile';
+import { DaySquaresPreview, DaySquaresTile } from './DaySquaresTile';
 
 // The fixtures' clock stands at Monday 14 December 2026.
 /*
@@ -71,6 +71,16 @@ describe('levelsOf', () => {
 });
 
 describe('day squares', () => {
+  it.each<{ size: TileSize; label: string }>([
+    { size: '1x1', label: 'Workouts, each day this week' },
+    { size: '2x2', label: 'Workouts, each day this week' },
+  ])('the gallery draws a made-up week at $size', ({ size, label }) => {
+    renderUi(<DaySquaresPreview size={size} />);
+    expect(screen.getByText('Workouts')).toBeInTheDocument();
+    expect(screen.getByLabelText(label)).toBeInTheDocument();
+    expect(screen.queryByText('Pick a number')).toBeNull();
+  });
+
   it.each<{
     size: TileSize;
     window: NonNullable<OutputAsk['window']>;

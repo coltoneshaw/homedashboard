@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetTimers, timerActions } from '@/shared/sounds';
 import { renderUi } from '@/test/renderUi';
-import { TimerTile } from './TimerTile';
+import { TimerPreview, TimerTile } from './TimerTile';
 
 const draw = () => renderUi(<TimerTile />);
 
@@ -71,5 +71,11 @@ describe('TimerTile', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Stop alarm' }));
     expect(screen.queryByText('Pasta is done')).toBeNull();
     expect(screen.getByRole('button', { name: 'Set your own time' })).toBeVisible();
+  });
+
+  it('the gallery draws the buttons to start one', () => {
+    renderUi(<TimerPreview />);
+    expect(screen.getByRole('button', { name: 'Set your own time' })).toBeVisible();
+    expect(screen.getAllByRole('button').length).toBeGreaterThan(1);
   });
 });
