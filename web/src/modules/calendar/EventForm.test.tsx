@@ -561,15 +561,22 @@ describe('an event a parent can change', () => {
     expect(screen.queryByRole('button', { name: 'This one' })).toBeNull();
   });
 
-  it('sends the same rule as no rule, and asks which', async () => {
+  it.each([
+    { pick: 'This one', series: null },
+    { pick: 'Every one', series: 'true' },
+  ])('asks which for a title change with the rule kept: $pick', async ({ pick, series }) => {
     const { sent, sheet } = await openDetails({ events: [repeating], detail: ruled });
     await user.click(await sheet.findByRole('button', { name: 'Edit' }));
     const edit = within(await screen.findByRole('dialog', { name: 'Edit event' }));
+    const title = edit.getByRole('textbox', { name: 'Title' });
+    await user.clear(title);
+    await user.type(title, 'Soccer game');
     await user.click(edit.getByRole('button', { name: 'Save' }));
-    await user.click(await screen.findByRole('button', { name: 'This one' }));
+    await user.click(await screen.findByRole('button', { name: pick }));
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
+    expect(sent[0]).toMatchObject({ route: 'PUT 7', series, body: { title: 'Soccer game' } });
     expect(sent[0]?.body).not.toHaveProperty('repeat');
     expect(sent[0]?.body).not.toHaveProperty('repeats');
   });

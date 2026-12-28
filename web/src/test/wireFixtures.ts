@@ -626,7 +626,6 @@ export function calendarEventDetail(
     guests: [{ name: 'Jo', response: 'yes' }],
     repeatLabel: '',
     seenBy: { audience: 'everyone', personIds: [] },
-    repeatLabel: '',
     ...overrides,
   };
 }
