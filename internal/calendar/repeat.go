@@ -10,54 +10,16 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-const repeatsNever = "never"
-
-// The old four words for how an event repeats, and their units.
-var (
-	unitOf = map[string]repeat.Every{"daily": repeat.Day, "weekly": repeat.Week, "monthly": repeat.Month, "yearly": repeat.Year}
-	wordOf = map[repeat.Every]string{repeat.Day: "daily", repeat.Week: "weekly", repeat.Month: "monthly", repeat.Year: "yearly"}
-)
-
 // ruleAsked is the rule a write asks for, from its start: nil when it asks
-// for none or for "never". Repeats and RepeatCount beside a Repeat must say
-// what a read of that rule answers, so a read sent back as it came is a
-// valid write. A Repeat sets Repeats to its unit's word, so every later
-// check that a rule was asked for sees one.
+// for none. A ClearRepeat beside a Repeat is refused.
 func ruleAsked(in *wire.CalendarEventInput, loc *time.Location) (*repeat.Rule, error) {
-	if in.ClearRepeat {
-		if _, sets := unitOf[in.Repeats]; sets || in.Repeat != nil {
-			return nil, kit.Invalid("Clear the repeat or set one, not both.")
-		}
-		in.Repeats = repeatsNever
+	if in.Repeat == nil {
 		return nil, nil
 	}
-	if in.Repeat == nil {
-		every, ok := unitOf[in.Repeats]
-		if !ok {
-			return nil, nil
-		}
-		return &repeat.Rule{Every: every, Interval: 1, Count: in.RepeatCount}, nil
+	if in.ClearRepeat {
+		return nil, kit.Invalid("Clear the repeat or set one, not both.")
 	}
-	r, err := kit.RepeatOf(in.Repeat, dates.In(in.Start, loc))
-	if err != nil {
-		return nil, err
-	}
-	word, count := plainOf(r)
-	if in.Repeats != "" && in.Repeats != word || in.RepeatCount != 0 && in.RepeatCount != count {
-		return nil, kit.Invalid("Repeats says something different from the rule sent with it.")
-	}
-	in.Repeats = wordOf[r.Every]
-	return r, nil
-}
-
-// plainOf is a rule as one of the old four words and a count, when it is no
-// more than that; nothing for a rule on certain days, every few units or
-// until a date.
-func plainOf(r *repeat.Rule) (word string, count int) {
-	if r == nil || r.Interval > 1 || r.Weekdays != 0 || r.MonthDay != 0 || r.Nth != 0 || !r.EndsOn.IsZero() {
-		return "", 0
-	}
-	return wordOf[r.Every], r.Count
+	return kit.RepeatOf(in.Repeat, dates.In(in.Start, loc))
 }
 
 // rruleOf is the rule as Google is given it. A timed event's last day is

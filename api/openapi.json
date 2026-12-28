@@ -499,20 +499,7 @@
           "repeat": {
             "$ref": "#/components/schemas/Repeat"
           },
-          "repeatCount": {
-            "format": "int64",
-            "type": "integer"
-          },
           "repeatLabel": {
-            "type": "string"
-          },
-          "repeats": {
-            "enum": [
-              "daily",
-              "weekly",
-              "monthly",
-              "yearly"
-            ],
             "type": "string"
           },
           "seenBy": {
@@ -558,22 +545,6 @@
           },
           "repeat": {
             "$ref": "#/components/schemas/Repeat"
-          },
-          "repeatCount": {
-            "format": "int64",
-            "maximum": 730,
-            "minimum": 2,
-            "type": "integer"
-          },
-          "repeats": {
-            "enum": [
-              "daily",
-              "weekly",
-              "monthly",
-              "yearly",
-              "never"
-            ],
-            "type": "string"
           },
           "start": {
             "format": "date-time",
@@ -14918,7 +14889,7 @@
         "x-module": "calendar"
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanges it in Google. One occurrence of a repeating event is changed on its own, or every occurrence with series. Naming another calendar moves it there. Repeats sets how it repeats for every occurrence (so with series), \"never\" stops it repeating, and on an event that happens once it starts it repeating from that event.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanges it in Google. One occurrence of a repeating event is changed on its own, or every occurrence with series. Naming another calendar moves it there. Repeat sets how it repeats for every occurrence (so with series), clearRepeat stops it repeating, and on an event that happens once Repeat starts it repeating from that event.",
         "operationId": "set-calendar-event",
         "parameters": [
           {

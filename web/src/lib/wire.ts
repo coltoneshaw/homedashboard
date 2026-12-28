@@ -404,17 +404,6 @@ export interface CalendarEventDetail {
    */
   repeatLabel: string;
   /**
-   * Repeats is Repeat as one of the old four, daily, weekly, monthly or
-   * yearly, when it is no more than that and a count: left out for a
-   * rule on certain days, every other week or until a date.
-   */
-  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly';
-  /**
-   * RepeatCount is how many times it happens in all, when Repeats is set
-   * and it stops after that many. Left out when it goes on or Repeats is left out.
-   */
-  repeatCount?: number /* int */;
-  /**
    * SeenBy is who may see the event, from the rules a parent set on its
    * calendar, so the screen never reads a rule.
    */
@@ -462,36 +451,18 @@ export interface CalendarEventInput {
   end: string /* RFC3339 */;
   isAllDay: boolean;
   /**
-   * Repeat says how it repeats, from the event's start. Repeats and
-   * RepeatCount are shorthand for a plain rule: beside a Repeat they are
-   * taken when they say what a read of it answers, and refused when they
-   * say something else. Changing a repeating event's rule needs
-   * series=true, as Repeats does.
+   * Repeat says how it repeats, from the event's start. On an event that
+   * happens once it starts it repeating from there. Changing a repeating
+   * event's rule needs series=true. Left out, how it repeats stays as it is.
    */
   repeat?: Repeat;
   /**
    * ClearRepeat makes a repeating event happen once, as the first of its
    * occurrences. It needs series=true like any change to how an event
-   * repeats, and is refused beside a Repeat or a Repeats that sets a rule.
+   * repeats, and is refused beside a Repeat.
    * On a new event it means nothing.
    */
   clearRepeat?: boolean;
-  /**
-   * Repeats says how it repeats. Adding: left out (or "never"), it
-   * happens once. Changing: left out, how it repeats stays as it is;
-   * "never" stops a repeating event repeating (it becomes one event, the
-   * first of them); daily, weekly, monthly or yearly sets the rule, and
-   * starts an event that happens once repeating from its start. A rule
-   * is changed for every occurrence, so on a repeating event it needs
-   * series=true; given for one occurrence on its own it is refused.
-   */
-  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
-  /**
-   * RepeatCount is how many times it happens in all, with a Repeats of
-   * daily, weekly, monthly or yearly. Left out, it goes on. Ignored
-   * without one.
-   */
-  repeatCount?: number /* int */;
   /**
    * Location is where it is and Notes what to say about it. Left out,
    * each stays as it is; given empty, it is cleared.
