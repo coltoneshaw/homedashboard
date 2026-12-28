@@ -893,7 +893,7 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		f.events["family@group.example.test"], f.changes["family@group.example.test"] = "", ""
 	})
 	weekly := picnic
-	weekly.Title, weekly.Repeats, weekly.RepeatCount = "Swim lesson", "weekly", 2
+	weekly.Title, weekly.Repeat = "Swim lesson", &wire.Repeat{Every: "week", Interval: 1, Count: 2}
 	resp = add("Family", weekly)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	first := apitest.Decode[wire.CalendarEvent](t, resp)
@@ -992,7 +992,7 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	apitest.WantStatus(t, add("Family", weekly), http.StatusOK)
 	both = lessons()
 	later := weekly
-	later.Repeats, later.RepeatCount, later.Title = "", 0, "Swim squad"
+	later.Repeat, later.Title = nil, "Swim squad"
 	later.Start, later.End = both[1].Start.Add(time.Hour), both[1].End.Add(time.Hour)
 	if got := apitest.WantProblem(t, set(thrown.EntryID, "?series=true", later), http.StatusNotFound); got == "" {
 		t.Fatal("a series change to an event that is gone said nothing")
@@ -1015,34 +1015,34 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 
 	// How it repeats is told in the details, and changed with the series.
 	// A repeat that was set on one occurrence alone is refused.
-	if got := about(both[1].EntryID); got.Repeats != "weekly" || got.RepeatCount != 2 {
+	if got := about(both[1].EntryID); got.Repeat == nil || got.Repeat.Every != "week" || got.Repeat.Count != 2 {
 		t.Fatalf("the details of an occurrence: %+v", got)
 	}
 	again := later
-	again.Repeats = "daily"
+	again.Repeat = &wire.Repeat{Every: "day", Interval: 1}
 	if got := apitest.WantProblem(t, set(both[1].EntryID, "", again), http.StatusUnprocessableEntity); got !=
 		"How an event repeats is changed for every occurrence, not one. Change the whole series." {
 		t.Fatalf("a repeat for one occurrence: %q", got)
 	}
-	again.Repeats = ""
+	again.Repeat = nil
 	again.ClearRepeat = true
 	if got := apitest.WantProblem(t, set(both[1].EntryID, "", again), http.StatusUnprocessableEntity); got !=
 		"How an event repeats is changed for every occurrence, not one. Change the whole series." {
 		t.Fatalf("a clear for one occurrence: %q", got)
 	}
-	again.Repeats = "daily"
+	again.Repeat = &wire.Repeat{Every: "day", Interval: 1}
 	if got := apitest.WantProblem(t, set(both[1].EntryID, "?series=true", again), http.StatusUnprocessableEntity); got !=
 		"Clear the repeat or set one, not both." {
 		t.Fatalf("a clear beside a rule: %q", got)
 	}
 	again.ClearRepeat = false
-	again.Repeats, again.RepeatCount = "monthly", 12
+	again.Repeat = &wire.Repeat{Every: "month", Interval: 1, Count: 12}
 	apitest.WantStatus(t, set(both[1].EntryID, "?series=true", again), http.StatusOK)
 	if said := last(); !strings.Contains(said, `"recurrence":["RRULE:FREQ=MONTHLY;COUNT=12"]`) {
 		t.Fatalf("what Google was given for a new rule: %s", said)
 	}
 	both = lessons()
-	if got := about(both[0].EntryID); len(both) != 2 || got.Repeats != "monthly" || got.RepeatCount != 12 {
+	if got := about(both[0].EntryID); len(both) != 2 || got.Repeat == nil || got.Repeat.Every != "month" || got.Repeat.Count != 12 {
 		t.Fatalf("after the rule changed: %+v, %+v", got, both)
 	}
 	// A health calendar holds back how its events repeat, as it holds back
@@ -1056,7 +1056,7 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	} {
 		one := apitest.Do(t, c, http.MethodGet, fmt.Sprintf("/api/v1/calendar/events/%d", both[0].EntryID), nil)
 		apitest.WantStatus(t, one, http.StatusOK)
-		if got := apitest.Decode[wire.CalendarEventDetail](t, one); got.Repeats != "" || got.RepeatCount != 0 || got.Event.Title != "Appointment" {
+		if got := apitest.Decode[wire.CalendarEventDetail](t, one); got.Repeat != nil || got.Event.Title != "Appointment" {
 			t.Fatalf("a health event's repeat, as the %s: %+v", name, got)
 		}
 	}
@@ -1064,43 +1064,32 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", feeds["Family"].ID),
 		wire.CalendarFeedInput{Shows: "everything", IsHealth: &health}), http.StatusOK)
 	// Left out, how it repeats stays as it is.
-	again.Repeats, again.RepeatCount = "", 0
+	again.Repeat = nil
 	apitest.WantStatus(t, set(both[0].EntryID, "?series=true", again), http.StatusOK)
 	if strings.Contains(last(), "recurrence") {
 		t.Fatalf("a change that left the rule alone sent it: %s", last())
 	}
 	// Stopped: one event is left, which no longer repeats.
-	again.Repeats = "never"
+	again.ClearRepeat = true
 	resp = set(lessons()[0].EntryID, "?series=true", again)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	if said := last(); !strings.Contains(said, `"recurrence":null`) {
 		t.Fatalf("what Google was given to stop it: %s", said)
 	}
-	if one := lessons(); len(one) != 1 || one[0].IsRepeating || about(one[0].EntryID).Repeats != "" {
+	if one := lessons(); len(one) != 1 || one[0].IsRepeating || about(one[0].EntryID).Repeat != nil {
 		t.Fatalf("after it stopped repeating: %+v", one)
 	}
 	// An event that happens once starts repeating from itself.
 	single := lessons()[0]
-	again.Repeats, again.RepeatCount = "weekly", 2
+	again.ClearRepeat = false
+	again.Repeat = &wire.Repeat{Every: "week", Interval: 1, Count: 2}
 	apitest.WantStatus(t, set(single.EntryID, "", again), http.StatusOK)
 	if said := last(); !strings.Contains(said, `"recurrence":["RRULE:FREQ=WEEKLY;COUNT=2"]`) {
 		t.Fatalf("what Google was given to start a repeat: %s", said)
 	}
-	if two := lessons(); len(two) != 2 || !two[0].IsRepeating || about(two[0].EntryID).Repeats != "weekly" {
+	if two := lessons(); len(two) != 2 || !two[0].IsRepeating || about(two[0].EntryID).Repeat == nil {
 		t.Fatalf("after it started repeating: %+v", two)
 	}
-	// Cleared by name, it is the same as "never".
-	again.Repeats, again.RepeatCount, again.ClearRepeat = "", 0, true
-	apitest.WantStatus(t, set(lessons()[0].EntryID, "?series=true", again), http.StatusOK)
-	if said := last(); !strings.Contains(said, `"recurrence":null`) {
-		t.Fatalf("what Google was given to clear it: %s", said)
-	}
-	if one := lessons(); len(one) != 1 || one[0].IsRepeating {
-		t.Fatalf("after it was cleared: %+v", one)
-	}
-	again.ClearRepeat = false
-	again.Repeats, again.RepeatCount = "weekly", 2
-	apitest.WantStatus(t, set(lessons()[0].EntryID, "", again), http.StatusOK)
 	// Its rule names no day, so it reads back on its first day's weekday.
 	chicago, err := time.LoadLocation("America/Chicago")
 	if err != nil {
@@ -1111,29 +1100,20 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	}
 	// A full rule goes to Google whole, its last day the end of that day
 	// where the household lives, and reads back as itself and its words.
-	// The old words are left out of a rule they cannot say; a read sent
-	// back as it came is a valid write, and words that say something else
-	// are refused.
+	// A read sent back as it came is a valid write.
 	two := lessons()
-	again.Repeats, again.RepeatCount = "", 0
 	again.Repeat = &wire.Repeat{Every: "week", Interval: 2, Weekdays: 1 | 4, EndsOn: "2027-06-30"}
 	apitest.WantStatus(t, set(two[0].EntryID, "?series=true", again), http.StatusOK)
 	if said := last(); !strings.Contains(said, `"recurrence":["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20270701T045959Z"]`) {
 		t.Fatalf("what Google was given for a full rule: %s", said)
 	}
 	full := about(lessons()[0].EntryID)
-	if full.Repeat == nil || *full.Repeat != *again.Repeat || full.RepeatLabel != "Every 2 weeks on Mon, Wed, until Jun 30, 2027" ||
-		full.Repeats != "" || full.RepeatCount != 0 {
+	if full.Repeat == nil || *full.Repeat != *again.Repeat || full.RepeatLabel != "Every 2 weeks on Mon, Wed, until Jun 30, 2027" {
 		t.Fatalf("the details of a full rule: %+v", full)
 	}
-	again.Repeat, again.Repeats, again.RepeatCount = full.Repeat, full.Repeats, full.RepeatCount
+	again.Repeat = full.Repeat
 	apitest.WantStatus(t, set(lessons()[0].EntryID, "?series=true", again), http.StatusOK)
-	again.Repeats = "weekly"
-	if got := apitest.WantProblem(t, set(lessons()[0].EntryID, "?series=true", again), http.StatusUnprocessableEntity); got !=
-		"Repeats says something different from the rule sent with it." {
-		t.Fatalf("old words that say something else: %q", got)
-	}
-	again.Repeat, again.Repeats = nil, ""
+	again.Repeat = nil
 
 	// What Google says about an event is read with it: where, the notes,
 	// its page, and who is invited. Not for a calendar that shows only its

@@ -9,8 +9,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// A write's rule comes from Repeat or the old words; the two together must
-// agree, and the old words alone write the rule they always did.
+// A write's rule comes from Repeat; a clear beside one is refused.
 func TestRuleAsked(t *testing.T) {
 	t.Parallel()
 	chicago, err := time.LoadLocation("America/Chicago")
@@ -19,38 +18,25 @@ func TestRuleAsked(t *testing.T) {
 	}
 	start := time.Date(2026, time.December, 14, 9, 0, 0, 0, chicago)
 	week := &wire.Repeat{Every: "week", Interval: 1}
-	fortnight := &wire.Repeat{Every: "week", Interval: 2, Weekdays: 1}
-	counted := &wire.Repeat{Every: "month", Interval: 1, Count: 12}
 	tests := []struct {
 		name    string
 		repeat  *wire.Repeat
-		repeats string
-		count   int
 		rrule   string
 		refused bool
 		clear   bool
 	}{
-		{"nothing", nil, "", 0, "", false, false},
-		{"never", nil, "never", 0, "", false, false},
-		{"the old words", nil, "weekly", 2, "RRULE:FREQ=WEEKLY;COUNT=2", false, false},
-		{"a count with no words is ignored", nil, "", 5, "", false, false},
-		{"a rule alone", fortnight, "", 0, "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", false, false},
-		{"a plain rule and its word", week, "weekly", 0, "RRULE:FREQ=WEEKLY", false, false},
-		{"a counted rule, its word and count", counted, "monthly", 12, "RRULE:FREQ=MONTHLY;COUNT=12", false, false},
-		{"another word", week, "daily", 0, "", true, false},
-		{"never beside a rule", week, "never", 0, "", true, false},
-		{"another count", counted, "monthly", 6, "", true, false},
-		{"a word beside a rule it cannot say", fortnight, "weekly", 0, "", true, false},
-		{"a rule Valid refuses", &wire.Repeat{Every: "day", Interval: 1, Weekdays: 1}, "", 0, "", true, false},
-		{"clear alone", nil, "", 0, "", false, true},
-		{"clear beside never", nil, "never", 0, "", false, true},
-		{"clear beside a rule", week, "", 0, "", true, true},
-		{"clear beside a word", nil, "weekly", 0, "", true, true},
+		{"nothing", nil, "", false, false},
+		{"a rule alone", &wire.Repeat{Every: "week", Interval: 2, Weekdays: 1}, "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", false, false},
+		{"a plain counted rule", &wire.Repeat{Every: "week", Interval: 1, Count: 2}, "RRULE:FREQ=WEEKLY;COUNT=2", false, false},
+		{"a counted rule", &wire.Repeat{Every: "month", Interval: 1, Count: 12}, "RRULE:FREQ=MONTHLY;COUNT=12", false, false},
+		{"a rule Valid refuses", &wire.Repeat{Every: "day", Interval: 1, Weekdays: 1}, "", true, false},
+		{"clear alone", nil, "", false, true},
+		{"clear beside a rule", week, "", true, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			in := wire.CalendarEventInput{Start: start, End: start.Add(time.Hour), Repeat: tt.repeat, Repeats: tt.repeats, RepeatCount: tt.count, ClearRepeat: tt.clear}
+			in := wire.CalendarEventInput{Start: start, End: start.Add(time.Hour), Repeat: tt.repeat, ClearRepeat: tt.clear}
 			r, err := ruleAsked(&in, chicago)
 			if (err != nil) != tt.refused {
 				t.Fatalf("err = %v, refused %v", err, tt.refused)
@@ -80,26 +66,24 @@ func TestRuleRead(t *testing.T) {
 		name  string
 		rules []string
 		want  *repeat.Rule
-		word  string
-		count int
 		first string // the event's first day; empty is Thursday the 14th
 		label string
 	}{
-		{"plain weekly", []string{"RRULE:FREQ=WEEKLY"}, &repeat.Rule{Every: repeat.Week, Interval: 1}, "weekly", 0, "", "Every week on Thu"},
-		{"plain monthly", []string{"RRULE:FREQ=MONTHLY"}, &repeat.Rule{Every: repeat.Month, Interval: 1}, "monthly", 0, "", "Monthly on the 14th"},
-		{"every 2 weeks", []string{"RRULE:FREQ=WEEKLY;INTERVAL=2"}, &repeat.Rule{Every: repeat.Week, Interval: 2}, "", 0, "", "Every 2 weeks on Thu"},
-		{"every 3 months", []string{"RRULE:FREQ=MONTHLY;INTERVAL=3"}, &repeat.Rule{Every: repeat.Month, Interval: 3}, "", 0, "", "Every 3 months on the 14th"},
-		{"plain with a count", []string{"RRULE:FREQ=WEEKLY;COUNT=26"}, &repeat.Rule{Every: repeat.Week, Interval: 1, Count: 26}, "weekly", 26, "", "Every week on Thu, 26 times"},
-		{"monthly until a day", []string{"RRULE:FREQ=MONTHLY;UNTIL=20270630"}, &repeat.Rule{Every: repeat.Month, Interval: 1, EndsOn: until}, "", 0, "", "Monthly on the 14th, until Jun 30"},
-		{"on the 31st", []string{"RRULE:FREQ=MONTHLY"}, &repeat.Rule{Every: repeat.Month, Interval: 1}, "monthly", 0, "2027-01-31", "Monthly on the 31st"},
-		{"its own days", []string{"RRULE:FREQ=WEEKLY;BYDAY=MO,WE"}, &repeat.Rule{Every: repeat.Week, Interval: 1, Weekdays: 1 | 4}, "", 0, "", "Every week on Mon, Wed"},
-		{"until a day", []string{"RRULE:FREQ=DAILY;UNTIL=20270630"}, &repeat.Rule{Every: repeat.Day, Interval: 1, EndsOn: until}, "", 0, "", "Every day, until Jun 30"},
-		{"until a time", []string{"RRULE:FREQ=DAILY;UNTIL=20270701T045959Z"}, &repeat.Rule{Every: repeat.Day, Interval: 1, EndsOn: until}, "", 0, "", "Every day, until Jun 30"},
-		{"the last Friday", []string{"RRULE:FREQ=MONTHLY;BYDAY=-1FR"}, &repeat.Rule{Every: repeat.Month, Interval: 1, Nth: -1, Weekday: 5}, "", 0, "", "Monthly on the last Friday"},
-		{"two rules", []string{"RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"}, nil, "", 0, "", ""},
-		{"an exception date", []string{"EXDATE:20270101"}, nil, "", 0, "", ""},
-		{"hourly", []string{"RRULE:FREQ=HOURLY"}, nil, "", 0, "", ""},
-		{"certain months", []string{"RRULE:FREQ=YEARLY;BYMONTH=1,7"}, nil, "", 0, "", ""},
+		{"plain weekly", []string{"RRULE:FREQ=WEEKLY"}, &repeat.Rule{Every: repeat.Week, Interval: 1}, "", "Every week on Thu"},
+		{"plain monthly", []string{"RRULE:FREQ=MONTHLY"}, &repeat.Rule{Every: repeat.Month, Interval: 1}, "", "Monthly on the 14th"},
+		{"every 2 weeks", []string{"RRULE:FREQ=WEEKLY;INTERVAL=2"}, &repeat.Rule{Every: repeat.Week, Interval: 2}, "", "Every 2 weeks on Thu"},
+		{"every 3 months", []string{"RRULE:FREQ=MONTHLY;INTERVAL=3"}, &repeat.Rule{Every: repeat.Month, Interval: 3}, "", "Every 3 months on the 14th"},
+		{"plain with a count", []string{"RRULE:FREQ=WEEKLY;COUNT=26"}, &repeat.Rule{Every: repeat.Week, Interval: 1, Count: 26}, "", "Every week on Thu, 26 times"},
+		{"monthly until a day", []string{"RRULE:FREQ=MONTHLY;UNTIL=20270630"}, &repeat.Rule{Every: repeat.Month, Interval: 1, EndsOn: until}, "", "Monthly on the 14th, until Jun 30"},
+		{"on the 31st", []string{"RRULE:FREQ=MONTHLY"}, &repeat.Rule{Every: repeat.Month, Interval: 1}, "2027-01-31", "Monthly on the 31st"},
+		{"its own days", []string{"RRULE:FREQ=WEEKLY;BYDAY=MO,WE"}, &repeat.Rule{Every: repeat.Week, Interval: 1, Weekdays: 1 | 4}, "", "Every week on Mon, Wed"},
+		{"until a day", []string{"RRULE:FREQ=DAILY;UNTIL=20270630"}, &repeat.Rule{Every: repeat.Day, Interval: 1, EndsOn: until}, "", "Every day, until Jun 30"},
+		{"until a time", []string{"RRULE:FREQ=DAILY;UNTIL=20270701T045959Z"}, &repeat.Rule{Every: repeat.Day, Interval: 1, EndsOn: until}, "", "Every day, until Jun 30"},
+		{"the last Friday", []string{"RRULE:FREQ=MONTHLY;BYDAY=-1FR"}, &repeat.Rule{Every: repeat.Month, Interval: 1, Nth: -1, Weekday: 5}, "", "Monthly on the last Friday"},
+		{"two rules", []string{"RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"}, nil, "", ""},
+		{"an exception date", []string{"EXDATE:20270101"}, nil, "", ""},
+		{"hourly", []string{"RRULE:FREQ=HOURLY"}, nil, "", ""},
+		{"certain months", []string{"RRULE:FREQ=YEARLY;BYMONTH=1,7"}, nil, "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -107,9 +91,6 @@ func TestRuleRead(t *testing.T) {
 			got := ruleRead(tt.rules, chicago)
 			if (got == nil) != (tt.want == nil) || got != nil && *got != *tt.want {
 				t.Fatalf("rule = %+v, want %+v", got, tt.want)
-			}
-			if word, count := plainOf(got); word != tt.word || count != tt.count {
-				t.Fatalf("old words = %q %d, want %q %d", word, count, tt.word, tt.count)
 			}
 			if got == nil {
 				return

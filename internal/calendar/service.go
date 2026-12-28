@@ -209,8 +209,8 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("set-calendar-event", http.MethodPut, "/calendar/events/{id}",
 		"Change an event", "Calendar", auth.CapParent,
 		kit.Describe("Changes it in Google. One occurrence of a repeating event is changed on its own, or every "+
-			"occurrence with series. Naming another calendar moves it there. Repeats sets how it repeats for every "+
-			"occurrence (so with series), \"never\" stops it repeating, and on an event that happens once it starts it "+
+			"occurrence with series. Naming another calendar moves it there. Repeat sets how it repeats for every "+
+			"occurrence (so with series), clearRepeat stops it repeating, and on an event that happens once Repeat starts it "+
 			"repeating from that event."),
 		kit.Tells("calendar.event_changed", ID, "today")), s.setEvent)
 	huma.Register(api, kit.Op("remove-calendar-event", http.MethodDelete, "/calendar/events/{id}",

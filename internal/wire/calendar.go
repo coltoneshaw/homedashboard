@@ -81,13 +81,6 @@ type CalendarEventDetail struct {
 	Repeat *Repeat `json:"repeat,omitempty"`
 	// RepeatLabel is Repeat in words, empty when Repeat is left out.
 	RepeatLabel string `json:"repeatLabel"`
-	// Repeats is Repeat as one of the old four, daily, weekly, monthly or
-	// yearly, when it is no more than that and a count: left out for a
-	// rule on certain days, every other week or until a date.
-	Repeats string `json:"repeats,omitempty" enum:"daily,weekly,monthly,yearly" tstype:"'daily' | 'weekly' | 'monthly' | 'yearly'"`
-	// RepeatCount is how many times it happens in all, when Repeats is set
-	// and it stops after that many. Left out when it goes on or Repeats is left out.
-	RepeatCount int `json:"repeatCount,omitempty"`
 	// SeenBy is who may see the event, from the rules a parent set on its
 	// calendar, so the screen never reads a rule.
 	SeenBy CalendarSeenBy `json:"seenBy"`
@@ -122,29 +115,15 @@ type CalendarEventInput struct {
 	Start    time.Time `json:"start"`
 	End      time.Time `json:"end"`
 	IsAllDay bool      `json:"isAllDay"`
-	// Repeat says how it repeats, from the event's start. Repeats and
-	// RepeatCount are shorthand for a plain rule: beside a Repeat they are
-	// taken when they say what a read of it answers, and refused when they
-	// say something else. Changing a repeating event's rule needs
-	// series=true, as Repeats does.
+	// Repeat says how it repeats, from the event's start. On an event that
+	// happens once it starts it repeating from there. Changing a repeating
+	// event's rule needs series=true. Left out, how it repeats stays as it is.
 	Repeat *Repeat `json:"repeat,omitempty"`
 	// ClearRepeat makes a repeating event happen once, as the first of its
 	// occurrences. It needs series=true like any change to how an event
-	// repeats, and is refused beside a Repeat or a Repeats that sets a rule.
+	// repeats, and is refused beside a Repeat.
 	// On a new event it means nothing.
 	ClearRepeat bool `json:"clearRepeat,omitempty"`
-	// Repeats says how it repeats. Adding: left out (or "never"), it
-	// happens once. Changing: left out, how it repeats stays as it is;
-	// "never" stops a repeating event repeating (it becomes one event, the
-	// first of them); daily, weekly, monthly or yearly sets the rule, and
-	// starts an event that happens once repeating from its start. A rule
-	// is changed for every occurrence, so on a repeating event it needs
-	// series=true; given for one occurrence on its own it is refused.
-	Repeats string `json:"repeats,omitempty" enum:"daily,weekly,monthly,yearly,never" tstype:"'daily' | 'weekly' | 'monthly' | 'yearly' | 'never'"`
-	// RepeatCount is how many times it happens in all, with a Repeats of
-	// daily, weekly, monthly or yearly. Left out, it goes on. Ignored
-	// without one.
-	RepeatCount int `json:"repeatCount,omitempty" minimum:"2" maximum:"730"`
 	// Location is where it is and Notes what to say about it. Left out,
 	// each stays as it is; given empty, it is cleared.
 	Location *string `json:"location,omitempty" maxLength:"500"`

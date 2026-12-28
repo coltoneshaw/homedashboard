@@ -280,7 +280,6 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if !shownAs.Masked && !shownAs.Health && chosen.SeriesRef != "" {
 		if rule, first := s.seriesRepeat(ctx, chosen, local.Loc); rule != nil {
 			out.Repeat, out.RepeatLabel = kit.WireRepeat(rule), labelOf(rule, first)
-			out.Repeats, out.RepeatCount = plainOf(rule)
 		}
 	}
 	if !shownAs.Masked && !shownAs.Health {
@@ -324,7 +323,7 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	if in.Body.Repeats != "" && e.SeriesRef != "" && !in.Series {
+	if (rule != nil || in.Body.ClearRepeat) && e.SeriesRef != "" && !in.Series {
 		return nil, kit.Invalid("How an event repeats is changed for every occurrence, not one. Change the whole series.")
 	}
 	moving := in.Body.FeedID != 0 && in.Body.FeedID != e.FeedID
@@ -449,7 +448,7 @@ func (s *Service) setSeries(
 	body.Location, body.Description = details(in, e)
 	if rule != nil {
 		body.Recurrence = &[]string{rruleOf(rule, in.IsAllDay, local.Loc)}
-	} else if in.Repeats == repeatsNever {
+	} else if in.ClearRepeat {
 		var none []string
 		body.Recurrence = &none
 	}
@@ -482,14 +481,14 @@ func (s *Service) setSeries(
 	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPatch, URL: address + url.PathEscape(e.SeriesRef), Body: body}, &changed); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: change series: %w", err)))
 	}
-	if moved || in.Repeats != "" {
+	if moved || rule != nil || in.ClearRepeat {
 		// Google names an occurrence by when it starts, so each comes back
 		// under a new name: the ones kept under the old are let go first.
 		if _, err := deleteSeries(ctx, s.deps.DB, f.ID, e.SeriesRef); err != nil {
 			return nil, kit.Fail(ctx, s.deps.Log, err)
 		}
 	}
-	if in.Repeats == repeatsNever {
+	if in.ClearRepeat {
 		// It no longer repeats: Google answered with the one event that is
 		// left, which is the first of them.
 		out, err := s.keep(ctx, f, &changed, local)
