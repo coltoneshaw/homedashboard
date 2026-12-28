@@ -19,7 +19,7 @@ import { FULL, WEEK_FULL } from './calendarBoardIds';
 import { useCalendarSettings } from './calendarSettings';
 import {
   aheadOf,
-  monthAround,
+  monthWeeksAround,
   monthFrom,
   monthOf,
   rollingOf,
@@ -27,6 +27,7 @@ import {
   spansOf,
 } from './calendarViews';
 import { useAdding } from './useAdding';
+import { useDayOpen } from './useDayOpen';
 import { useHasSteps } from './useSteps';
 import { usePicked } from './usePicked';
 import { useStepped } from './useStepped';
@@ -224,43 +225,50 @@ function CalendarMonth() {
   const family = useFamily();
   const [months, setMonths] = useStepped();
   const month = months === 0 ? now.today : monthFrom(now.today, months);
-  const { from, to } = monthAround(month);
+  const { from, to } = monthWeeksAround(month);
   const events = useCalendarEvents(from, to);
   const { onPick, details } = usePicked(events.data?.events ?? []);
-  const { add, adding } = useAdding();
+  const { add, actions, adding } = useAdding();
+  const { onOpen, popOut } = useDayOpen(events.data?.events ?? [], onPick, add);
+  // The month and its arrows share the tile's head with Add event; a phone has no room, so they drop to a line of their own.
+  const isPhone = useMediaQuery('(max-width: 36em)');
+  const nav = (
+    <Group gap="sm" wrap="nowrap" justify="space-between">
+      <Text kind="strong">{monthYear(month)}</Text>
+      <StepNav
+        unit="month"
+        onStep={(by) => {
+          setMonths(months + by);
+        }}
+        {...(months !== 0 && {
+          onToday: () => {
+            setMonths(0);
+          },
+        })}
+      />
+    </Group>
+  );
   return (
     <>
-      <WidgetTile label="This month" query={events}>
+      <WidgetTile
+        label="This month"
+        query={events}
+        {...(!isPhone && { status: nav })}
+        {...(actions && { actions })}
+      >
         {(list) => (
           <Stack gap="xs" flex={1} mih={0}>
-            <Group justify="space-between" wrap="nowrap">
-              <Text kind="strong">{monthYear(month)}</Text>
-              <StepNav
-                unit="month"
-                onStep={(by) => {
-                  setMonths(months + by);
-                }}
-                {...(months !== 0 && {
-                  onToday: () => {
-                    setMonths(0);
-                  },
-                })}
-              />
-            </Group>
+            {isPhone ? nav : null}
             <MonthGrid
               month={month}
               today={now.today}
               lines={monthOf(list.events, family.people, now.timezone)}
-              onPick={onPick}
-              {...(add && {
-                onAdd: (day: string) => {
-                  add(day);
-                },
-              })}
+              onOpen={onOpen}
             />
           </Stack>
         )}
       </WidgetTile>
+      {popOut}
       {details}
       {adding}
     </>
@@ -279,6 +287,7 @@ function RollingMonth() {
   const events = useCalendarEvents(from, to);
   const { onPick, details } = usePicked(events.data?.events ?? []);
   const { add, adding } = useAdding();
+  const { onOpen, popOut } = useDayOpen(events.data?.events ?? [], onPick, add);
   return (
     <>
       <WidgetTile
@@ -330,16 +339,12 @@ function RollingMonth() {
             <RollingGrid
               weeks={weeks}
               lines={monthOf(list.events, family.people, now.timezone)}
-              onPick={onPick}
-              {...(add && {
-                onAdd: (day: string) => {
-                  add(day);
-                },
-              })}
+              onOpen={onOpen}
             />
           </Stack>
         )}
       </WidgetTile>
+      {popOut}
       {details}
       {adding}
     </>

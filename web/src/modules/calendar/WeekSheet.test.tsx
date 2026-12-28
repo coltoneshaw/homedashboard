@@ -130,13 +130,13 @@ describe('the opened week', () => {
 
 describe('This month', () => {
   it.each([
-    { steps: ['Next month'], month: 'January 2027', asks: '2027-01-01 to 2027-01-31' },
+    { steps: ['Next month'], month: 'January 2027', asks: '2026-12-28 to 2027-01-31' },
     {
       steps: ['Last month', 'Last month'],
       month: 'October 2026',
-      asks: '2026-10-01 to 2026-10-31',
+      asks: '2026-09-28 to 2026-11-01',
     },
-    { steps: ['Next month', 'Today'], month: 'December 2026', asks: '2026-12-01 to 2026-12-31' },
+    { steps: ['Next month', 'Today'], month: 'December 2026', asks: '2026-11-30 to 2027-01-03' },
   ])('after $steps shows $month', async ({ steps, month, asks }) => {
     const asked = open();
     for (const step of steps) {

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -73,19 +73,34 @@ describe('MonthGrid', () => {
     ({ box, shown, more }) => {
       layout(box);
       renderUi(<MonthGrid month="2026-12-22" today="2026-12-22" lines={four} />);
-      const day = screen.getByRole('button', { name: 'Dec 22: 4 on the calendar' });
       expect(screen.queryAllByText(/^(Soccer|Piano|Swim|Book club)$/)).toHaveLength(shown);
-      if (more === null) expect(within(day).queryByText(/more/)).toBeNull();
-      else expect(within(day).getByText(more)).toBeVisible();
+      if (more === null) expect(screen.queryByText(/more/)).toBeNull();
+      else expect(screen.getByText(more)).toBeVisible();
     },
   );
 
-  it('opens the whole day from its number line', async () => {
+  it.each([
+    { what: 'a day with events', name: 'Dec 22: 4 on the calendar', day: '2026-12-22' },
+    { what: 'an empty day', name: 'Dec 23: nothing on the calendar', day: '2026-12-23' },
+    { what: "next month's day", name: 'Jan 1: nothing on the calendar', day: '2027-01-01' },
+  ])('opens $what from anywhere on it', async ({ name, day }) => {
     layout(50);
-    renderUi(<MonthGrid month="2026-12-22" today="2026-12-22" lines={four} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Dec 22: 4 on the calendar' }));
-    for (const name of ['Piano', 'Swim', 'Book club'])
-      expect(await screen.findByText(name)).toBeVisible();
+    const onOpen = vi.fn();
+    const onPick = vi.fn();
+    renderUi(
+      <MonthGrid
+        month="2026-12-22"
+        today="2026-12-22"
+        lines={four}
+        onOpen={onOpen}
+        onPick={onPick}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name }));
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(day);
+    // Its lines are part of the day, not buttons of their own.
+    expect(screen.queryByRole('button', { name: /Soccer/ })).toBeNull();
+    expect(onPick).not.toHaveBeenCalled();
   });
 
   it.each([{ kind: 'special' as const }, { kind: 'travel' as const }, { kind: 'allDay' as const }])(

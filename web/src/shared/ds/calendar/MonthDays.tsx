@@ -1,4 +1,4 @@
-import { Box, Popover, Stack, UnstyledButton } from '@mantine/core';
+import { Box, UnstyledButton } from '@mantine/core';
 import { shortDay, WEEKDAYS } from '@/lib/dates';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
@@ -48,10 +48,10 @@ interface MonthDaysProperties {
   */
   onPick?: (id: string) => void;
   /**
-  Called with a day when its empty space is tapped: adding an event on it.
-  Left out, a day's space does nothing.
+  Called with a day when it is tapped anywhere: opening it, with its whole
+  list. Its lines are then part of the day and not pressed on their own.
   */
-  onAdd?: (day: string) => void;
+  onOpen?: (day: string) => void;
 }
 
 /**
@@ -63,18 +63,18 @@ function ordered(lines: readonly MonthLine[]): MonthLine[] {
 
 /**
 One day: its number, as many lines as fit, and "+N more" on the number's line
-for the rest. The number's line opens the whole day's list.
+for the rest. With `onOpen` the whole day is one button that opens it.
 */
 function Day({
   day,
   lines,
   onPick,
-  onAdd,
+  onOpen,
 }: {
   day: MonthDay;
   lines: readonly MonthLine[];
   onPick?: (id: string) => void;
-  onAdd?: (day: string) => void;
+  onOpen?: (day: string) => void;
 }) {
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
@@ -111,44 +111,22 @@ function Day({
       className={pick(classes, 'day')}
       data-today={day.isToday || undefined}
       data-outside={day.isOutside === true || undefined}
-      data-adds={onAdd ? true : undefined}
+      data-opens={onOpen ? true : undefined}
     >
-      {onAdd ? (
-        // The day's empty space, under its number and lines. Out of the tab order: the + on the tile's head is the way there by keyboard.
+      {onOpen ? (
+        // The whole day, under its number and lines: one press opens it.
         <UnstyledButton
-          className={pick(classes, 'add')}
-          tabIndex={-1}
-          aria-label={`Add event on ${shortDay(day.date)}`}
+          className={pick(classes, 'open')}
+          aria-label={`${shortDay(day.date)}: ${lines.length === 0 ? 'nothing' : String(lines.length)} on the calendar`}
           onClick={() => {
-            onAdd(day.date);
+            onOpen(day.date);
           }}
         />
       ) : null}
-      {lines.length > 0 ? (
-        <Popover position="bottom" withArrow shadow="md" withinPortal>
-          <Popover.Target>
-            <UnstyledButton
-              className={pick(classes, 'head')}
-              aria-label={`${shortDay(day.date)}: ${String(lines.length)} on the calendar`}
-            >
-              {head}
-            </UnstyledButton>
-          </Popover.Target>
-          {/* The whole day's list, kept on the screen: it scrolls rather than spill. */}
-          <Popover.Dropdown className={pick(classes, 'list')}>
-            <Stack gap="xs">
-              {lines.map((line) => (
-                <EventLine key={line.id} line={line} size="sm" isTall {...(onPick && { onPick })} />
-              ))}
-            </Stack>
-          </Popover.Dropdown>
-        </Popover>
-      ) : (
-        <div className={pick(classes, 'head')}>{head}</div>
-      )}
+      <div className={pick(classes, 'head')}>{head}</div>
       <div ref={ref} className={pick(classes, 'lines')}>
         {lines.slice(0, count).map((line) => (
-          <EventLine key={line.id} line={line} size="xs" {...(onPick && { onPick })} />
+          <EventLine key={line.id} line={line} size="xs" {...(onPick && !onOpen && { onPick })} />
         ))}
       </div>
     </Box>
@@ -159,9 +137,9 @@ function Day({
 Whole weeks from Monday, every day the same size, today's number ringed.
 Each day shows the dates that matter in their pale band, then plain lines
 with a dot for each person, as many as fit; "+N more" on the number's line
-says how many did not, and the number's line opens them all.
+says how many did not, and a press on the day opens them all.
 */
-export function MonthDays({ weeks, lines, onPick, onAdd }: MonthDaysProperties) {
+export function MonthDays({ weeks, lines, onPick, onOpen }: MonthDaysProperties) {
   const byDay = new Map<string, MonthLine[]>();
   for (const line of ordered(lines)) byDay.set(line.on, [...(byDay.get(line.on) ?? []), line]);
   return (
@@ -180,7 +158,7 @@ export function MonthDays({ weeks, lines, onPick, onAdd }: MonthDaysProperties) 
             day={day}
             lines={byDay.get(day.date) ?? []}
             {...(onPick && { onPick })}
-            {...(onAdd && { onAdd })}
+            {...(onOpen && { onOpen })}
           />
         ))}
       </Box>

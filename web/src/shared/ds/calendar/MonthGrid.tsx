@@ -17,9 +17,9 @@ interface MonthGridProperties {
   */
   onPick?: (id: string) => void;
   /**
-  Called with a day when its empty space is tapped.
+  Called with a day when it is tapped: opening it.
   */
-  onAdd?: (day: string) => void;
+  onOpen?: (day: string) => void;
 }
 
 /**
@@ -27,13 +27,13 @@ A month at a glance: its whole weeks from Monday, every day the same size,
 today ringed, and each day's dates and events as plain lines with a dot
 for each person.
 */
-export function MonthGrid({ month, today, lines, onPick, onAdd }: MonthGridProperties) {
+export function MonthGrid({ month, today, lines, onPick, onOpen }: MonthGridProperties) {
   return (
     <MonthDays
       weeks={weeksOfMonth(month, today)}
       lines={lines}
       {...(onPick && { onPick })}
-      {...(onAdd && { onAdd })}
+      {...(onOpen && { onOpen })}
     />
   );
 }

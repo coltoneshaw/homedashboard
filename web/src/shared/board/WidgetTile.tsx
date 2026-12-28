@@ -79,7 +79,8 @@ interface Frame {
   */
   onOpen?: () => void;
   /**
-  A word on how it is going, at the end of the label row: a badge, not a control.
+  A word on how it is going at the end of the label row, or a tile's own step
+  through time there (a month and its arrows). Not the tile's actions.
   */
   status?: ReactNode;
   /**

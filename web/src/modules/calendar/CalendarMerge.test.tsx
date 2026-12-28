@@ -326,7 +326,7 @@ describe('the rolling month', () => {
     });
     expect(await screen.findByText('This month')).toBeVisible();
     await waitFor(() => {
-      expect(asked).toContain('2026-12-01 to 2026-12-31');
+      expect(asked).toContain('2026-11-30 to 2027-01-03');
     });
     expect(screen.queryByRole('button', { name: /Earlier weeks/ })).toBeNull();
   });

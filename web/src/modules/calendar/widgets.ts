@@ -8,7 +8,7 @@ import {
   tileRead,
 } from '@/shared/board';
 import { DAY, FULL, MONTH, TIMER, WEEK, WEEK_FULL } from './calendarBoardIds';
-import { monthAround, rollingOf } from './calendarViews';
+import { monthWeeksAround, rollingOf } from './calendarViews';
 import { eventsQuery } from './useCalendar';
 import { weatherQuery } from './useWeather';
 import { DayPreview, MonthPreview, WeekPreview } from './CalendarPreviews';
@@ -62,7 +62,7 @@ export const monthWidget = defineWidget({
   emptyState: noEvents,
   // Whichever month a parent chose: both are asked, as the choice is a read too.
   reads: (_settings, now) => {
-    const month = monthAround(now.today);
+    const month = monthWeeksAround(now.today);
     const rolling = rollingOf(now.today, 0);
     return [
       tileRead(moduleSettingsQuery('calendar')),

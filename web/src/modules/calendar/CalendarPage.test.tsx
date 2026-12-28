@@ -57,7 +57,7 @@ describe('CalendarPage', () => {
       expect.arrayContaining([
         '2026-12-14 to 2026-12-14',
         '2026-12-14 to 2026-12-20',
-        '2026-12-01 to 2026-12-31',
+        '2026-11-30 to 2027-01-03',
       ]),
     );
   });
@@ -128,6 +128,68 @@ describe('CalendarPage', () => {
     await userEvent.click(first);
     await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(`${name}: today`)).toBeVisible();
+  });
+});
+
+describe('a day of the month', () => {
+  // Today is Monday, Dec 14; Saturday, Jan 2 is in the grid's last week.
+  const practice = calendarEvent({ id: 'feed-7', entryId: 7, title: 'Soccer practice' });
+  const events = [
+    practice,
+    calendarEvent({
+      id: 'feed-8',
+      title: 'Skating',
+      start: '2027-01-02T16:00:00Z',
+      end: '2027-01-02T17:00:00Z',
+      timeLabel: '10:00 to 11:00',
+      startLabel: '10:00',
+    }),
+  ];
+
+  it.each([
+    { who: 'parent' as const, adds: 1 },
+    { who: 'kid' as const, adds: 0 },
+  ])('opens in a pop-out for a $who', async ({ who, adds }) => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      who,
+      api: { 'GET /calendar/events': () => ({ events }) },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Dec 14: 1 on the calendar' }));
+    const day = within(await screen.findByRole('dialog', { name: 'Monday, December 14' }));
+    expect(day.getByText('5:00')).toBeVisible();
+    expect(day.getByText('Soccer practice')).toBeVisible();
+    expect(day.queryAllByRole('button', { name: 'Add event' })).toHaveLength(adds);
+  });
+
+  it("shows next month's days with their events", async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: { 'GET /calendar/events': () => ({ events }) },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Jan 2: 1 on the calendar' }));
+    const day = within(await screen.findByRole('dialog', { name: 'Saturday, January 2' }));
+    expect(day.getByText('Skating')).toBeVisible();
+  });
+
+  it.each([
+    { press: /Soccer practice/, opens: 'Soccer practice' },
+    { press: 'Add event', opens: 'Add event' },
+  ])('closes for $opens when it is pressed', async ({ press, opens }) => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': () => ({ events }),
+        'GET /calendar/events/{id}': () => calendarEventDetail({ event: practice }),
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Dec 14: 1 on the calendar' }));
+    const day = await screen.findByRole('dialog', { name: 'Monday, December 14' });
+    await userEvent.click(within(day).getByRole('button', { name: press }));
+    expect(await screen.findByRole('dialog', { name: opens })).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Monday, December 14' })).toBeNull();
+    });
   });
 });
 
