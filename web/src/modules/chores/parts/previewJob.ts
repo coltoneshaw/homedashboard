@@ -6,7 +6,6 @@ A made-up job for the gallery, never the family's own: a daily job worth one sta
 export function previewJobOf(job: Partial<ChoreItem> & Pick<ChoreItem, 'id' | 'title'>): ChoreItem {
   return {
     note: '',
-    cadence: 'daily',
     repeatLabel: 'Every day',
     stretchLabel: '',
     stretchName: '',
