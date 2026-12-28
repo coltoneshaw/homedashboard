@@ -37,8 +37,12 @@ export function MoneyAdmin() {
       <SectionHeader title="Money" />
       <QueryState query={kinds} errorTitle="Could not load the budget's categories">
         {(list) => {
-          const quiet = list.categories.filter((category) => category.quiet && category.is === 'spending');
-          const spending = list.categories.filter((category) => category.is === 'spending' && !quiet.includes(category));
+          const quiet = list.categories.filter(
+            (category) => category.quiet && category.is === 'spending',
+          );
+          const spending = list.categories.filter(
+            (category) => category.is === 'spending' && !quiet.includes(category),
+          );
           const pots = list.categories.filter((category) => category.is === 'building');
           return (
             <AdminColumns
