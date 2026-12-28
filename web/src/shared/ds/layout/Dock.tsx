@@ -261,6 +261,8 @@ export function Dock({
   // badge, the name beside the faces): fold again from the start.
   // While a board is arranged the dock goes quiet: its page links stay and Done goes (the arranging pill has its own).
   const isArranging = useIsArranging();
+  // Arranging takes the screen: More closes rather than stand over it.
+  if (isArranging && isMoreOpen) setIsMoreOpen(false);
   const shape = [
     items.map((item) => `${item.to}:${String(item.count ?? 0)}`).join(' '),
     String(always.length),

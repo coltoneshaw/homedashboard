@@ -54,12 +54,6 @@ export function ChoresPage() {
       title="Chores"
       detail="this week"
       actions={<TravelLink />}
-      people={family.flatMap((who) => {
-        const person = people.find((candidate) => candidate.personId === who.id);
-        return person
-          ? { id: who.id, name: who.name, color: who.color, left: person.leftThisWeek }
-          : [];
-      })}
     />
   );
 }

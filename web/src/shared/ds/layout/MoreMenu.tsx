@@ -1,5 +1,5 @@
 import { Box, Divider, Popover, SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { useMediaQuery, useWindowEvent } from '@mantine/hooks';
 import type { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { BottomSheet } from '../base/BottomSheet';
@@ -50,7 +50,8 @@ The dock's More: the pages that did not fit, four across with the icon over
 one word and the count on the icon, then a line and the buttons. Whoever is
 signed in sees their pages with a count first, as big rows. Under 600 pixels
 wide (37.5em) it is a bottom sheet like Add's; wider, the same grid in a box
-above More. Picking anything closes it.
+above More. Picking anything closes it, and so does Escape wherever the
+focus is.
 */
 export function MoreMenu({
   face,
@@ -62,6 +63,9 @@ export function MoreMenu({
   more,
 }: MoreMenuProperties) {
   const isPhone = useMediaQuery('(max-width: 37.49em)', false, { getInitialValueInEffect: false });
+  useWindowEvent('keydown', (event) => {
+    if (opened && event.key === 'Escape') onClose();
+  });
   const buttons = entries.filter((entry) => entry.onPress !== undefined);
   const pages = entries.filter((entry) => entry.onPress === undefined);
   const mine = forName === undefined ? [] : pages.filter((entry) => (entry.count ?? 0) > 0);

@@ -103,4 +103,14 @@ describe('MoreMenu', () => {
     expect(onPress).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('closes on Escape while the focus is outside it', async () => {
+    atPhone(false);
+    const onClose = vi.fn();
+    menu({ onClose });
+    await screen.findByRole('dialog');
+    (document.activeElement as HTMLElement | null)?.blur();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalled();
+  });
 });
