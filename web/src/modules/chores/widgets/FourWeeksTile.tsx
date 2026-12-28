@@ -11,7 +11,7 @@ import { ordinal } from '../parts/ordinal';
 /**
 Each person's stars and place in the weeks before this one, one row a person; nothing when there are none.
 */
-export function FourWeeksGrid({ board }: { board: ChoresBoard }) {
+function FourWeeksGrid({ board }: { board: ChoresBoard }) {
   const { people } = useFamily();
   const isPhone = useIsPhone();
   const rows = [];
