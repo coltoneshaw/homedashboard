@@ -125,6 +125,23 @@ tile's, small enough to sit well inside the band's room below it.
   &[data-quiet] {
     padding-inline-end: calc(var(--mantine-spacing-xs) / 2);
   }
+
+  /* Their own page: the same dot a face in the row has. */
+  &[aria-current='page'] {
+    position: relative;
+  }
+
+  &[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--mantine-spacing-xs) * -1.25);
+    width: calc(var(--mantine-spacing-xs) * 0.75);
+    height: calc(var(--mantine-spacing-xs) * 0.75);
+    border-radius: 50%;
+    background: var(--mantine-color-text);
+    transform: translateX(-50%);
+  }
 }
 
 /*
