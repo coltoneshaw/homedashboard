@@ -1106,7 +1106,8 @@
             "4x2",
             "3x2",
             "2x2",
-            "6x2"
+            "6x2",
+            "6x1"
           ],
           "isRepeatable": false,
           "hasChoices": false,

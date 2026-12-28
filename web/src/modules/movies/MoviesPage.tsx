@@ -2,13 +2,13 @@ import { BoardPage } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 
 /**
-How the Movies screen starts, one page on a wall: New releases with a search
-box in its head, Friday's film and the requests across the top two rows,
-Waiting for a parent first; then what is at home across the row under them.
+How the Movies screen starts, one page on a wall: New releases across the top
+row with a search box in its head; Friday's film and the requests across the
+second, Waiting for a parent first; then what is at home across the third.
 */
 const defaults: readonly Placement[] = [
-  { id: 'movies.new', widget: 'movies.new', size: '3x2' },
-  { id: 'movies.friday', widget: 'movies.friday', size: '1x2' },
+  { id: 'movies.new', widget: 'movies.new', size: '6x1' },
+  { id: 'movies.friday', widget: 'movies.friday', size: '2x1' },
   { id: 'movies.waiting', widget: 'movies.waiting', size: '2x1' },
   { id: 'movies.coming', widget: 'movies.coming', size: '2x1' },
   { id: 'movies.home', widget: 'movies.home', size: '6x1' },

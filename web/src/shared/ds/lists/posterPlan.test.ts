@@ -80,6 +80,33 @@ describe('posters fill their room', () => {
   );
 
   it.each([
+    // Cells of 225 px: the picture takes the row less nothing, held to half its cell wide.
+    { name: 'a wide row of few posters', width: 1800, height: 200, count: 8, posterHeight: 168.75 },
+    // Cells of 600 px: the whole 200 px row.
+    { name: 'a wide row of three', width: 1800, height: 200, count: 3, posterHeight: 200 },
+  ])(
+    'words beside the picture leave it the whole row in $name',
+    ({ width, height, count, posterHeight }) => {
+      expect(planPosters({ ...room, width, height }, count)).toMatchObject({
+        isBeside: true,
+        posterHeight,
+      });
+    },
+  );
+
+  it.each([
+    // The Movies board's rooms at 1920x1080: New releases 6x1 and Ready to watch.
+    { name: 'twelve new releases across the top', width: 1840, height: 188, count: 12 },
+    { name: 'six films ready to watch', width: 1840, height: 204, count: 6 },
+  ])('$name read as one row, all shown', ({ width, height, count }) => {
+    expect(planPosters({ ...room, width, height }, count)).toMatchObject({
+      rows: 1,
+      shown: count,
+      hasMore: false,
+    });
+  });
+
+  it.each([
     { name: 'a full row', width: 600, height: 300, count: 4, isSpread: true },
     { name: 'a few posters in a wide room', width: 1800, height: 200, count: 3, isSpread: false },
     { name: 'posters left out', width: 600, height: 300, count: 30, isSpread: true },
