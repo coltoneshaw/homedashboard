@@ -105,7 +105,6 @@ export function TomorrowsPlan() {
           items={plan.items}
           keyOf={(item) => `${item.start}|${item.title}`}
           unlisted={plan.more}
-          isSpread
         >
           {(item) => (
             <Box
