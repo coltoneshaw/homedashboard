@@ -1,4 +1,4 @@
-import { startTransition, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 
 /**
 Whether an element has come near the screen yet, and the ref that watches
@@ -7,7 +7,10 @@ counts as seen at once.
 */
 export function useSeen() {
   const [isSeen, setSeen] = useState(!('IntersectionObserver' in globalThis));
-  const watch = (node: Element | null) => {
+  // The ref is the state setter, so it stays the same function and one
+  // observer watches a card until it is seen.
+  const [node, watch] = useState<Element | null>(null);
+  useEffect(() => {
     if (node === null || isSeen) return;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -18,7 +21,6 @@ export function useSeen() {
         });
         observer.disconnect();
       },
-      // A little ahead of the scroll, so a picture is there as it comes in.
       // One screen ahead, so a picture is ready before it scrolls in.
       { rootMargin: '100%' },
     );
@@ -26,6 +28,6 @@ export function useSeen() {
     return () => {
       observer.disconnect();
     };
-  };
+  }, [node, isSeen]);
   return { watch, isSeen };
 }
