@@ -491,8 +491,7 @@ function FittedGrid({
     : undefined;
   const fitted = measured ? (rowsOf?.(measured) ?? rowsFor(measured, shapes, rows)) : undefined;
   // A board whose rows do not all fit is pages of whole rows, with its pager
-  // (`pager`) in a strip at its right edge. The strip is kept for a board that
-  // has a pager whether or not it pages, so a second page never narrows a tile.
+  // (`pager`) in a strip at its right edge.
   const isScrolling = fitted?.scrolls === true;
   const isSpareShown = measured !== undefined && hasFreeCell(shapes, measured.columns);
   // Where a scrolling board comes to rest: rows where no tile is cut at the
@@ -509,10 +508,7 @@ function FittedGrid({
   const gap = measured?.gap ?? 0;
   useGrowing({ grid, sizes, room: roomKey, height, gap, setGrown });
   return (
-    <Box
-      className={pick(classes, 'frame')}
-      mod={{ paged: isScrolling && pager !== undefined, dots: pager !== undefined }}
-    >
+    <Box className={pick(classes, 'frame')} mod={{ paged: isScrolling && pager !== undefined }}>
       <Box
         ref={room}
         className={pick(classes, 'room')}

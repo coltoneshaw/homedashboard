@@ -234,9 +234,7 @@ it is room for a tile's count, which sits over its corner.
   /*
   A board and its page dots. The dots take a strip at the right edge, so the
   rows are worked out beside them. The columns are counted on the frame, which
-  the strip does not narrow: paging never changes them. A board with a pager
-  keeps the strip with one page too, so tiles are as wide when a second page
-  comes (opening Arrange can add one).
+  the strip does not narrow: paging never changes them.
   */
   .frame {
     --room-edge: var(--mantine-spacing-sm);
@@ -249,7 +247,7 @@ it is room for a tile's count, which sits over its corner.
     min-height: 0;
   }
 
-  .frame[data-dots] > .room {
+  .frame[data-paged] > .room {
     padding-right: calc(var(--room-edge) + var(--wall-touch));
   }
 
