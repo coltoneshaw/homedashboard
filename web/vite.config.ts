@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import babel from '@rolldown/plugin-babel';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
+import postcss from 'postcss';
 import { defineConfig, type Plugin } from 'vite';
 import { WHOLE_MARK } from './src/lib/wholeMark';
 
@@ -83,6 +84,58 @@ function precompress(): Plugin {
   };
 }
 
+// @mantine/schedule ships one styles.css for every view, and every change in
+// the page restyles against all of it. The app draws only these parts (and
+// what each draws inside it): the rules for any other part's classes are left
+// out, in the dev server as in a build. A part's classes are in its own
+// .module.css.mjs under esm/components/<part>. src/app/scheduleStyles.test.ts
+// fails when a part is imported from @mantine/schedule without its name here.
+const scheduleParts = [
+  'AgendaView',
+  'CurrentTimeIndicator',
+  'DayView',
+  'MonthView',
+  'MoreEvents',
+  'ScheduleEvent',
+  'ScheduleHeader',
+];
+const scheduleStyles = /@mantine\/schedule\/styles\.css(?:\?.*)?$/;
+const mantineClass = /\.(m_[\da-f]+)/g;
+function classesIn(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) return classesIn(file);
+    if (!entry.name.endsWith('.module.css.mjs')) return [];
+    return readFileSync(file, 'utf8').match(/m_[\da-f]+/g) ?? [];
+  });
+}
+function scheduleStylesInUse(): Plugin {
+  return {
+    name: 'schedule-styles-in-use',
+    transform(code, id) {
+      if (!scheduleStyles.test(id)) return;
+      const components = path.join(path.dirname(id.replace(/\?.*$/, '')), 'esm/components');
+      const kept = new Set(scheduleParts.flatMap((part) => classesIn(path.join(components, part))));
+      const isKept = (selector: string) => {
+        for (const [, name] of selector.matchAll(mantineClass)) {
+          if (name === undefined || !kept.has(name)) return false;
+        }
+        return true;
+      };
+      const root = postcss.parse(code);
+      root.walkRules((rule) => {
+        const selectors = rule.selectors.filter((selector) => isKept(selector));
+        if (selectors.length === 0) rule.remove();
+        else rule.selectors = selectors;
+      });
+      root.walkAtRules((atRule) => {
+        if (atRule.nodes?.length === 0) atRule.remove();
+      });
+      return { code: root.toString(), map: null };
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -91,6 +144,7 @@ export default defineConfig({
     // plugin-react v6 dropped its `babel` option; passing it there is silently
     // ignored, which is how a project ends up with the compiler quietly off.
     babel({ presets: [reactCompilerPreset()] }),
+    scheduleStylesInUse(),
     markWhole(),
     precompress(),
   ],
