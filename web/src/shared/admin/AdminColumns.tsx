@@ -25,13 +25,13 @@ the narrow column alone.
 export function AdminColumns({ children, aside }: AdminColumnsProperties) {
   if (children === undefined || children === null) {
     return (
-      <Stack gap="xl" className={classes.narrow} style={asideWide} data-column="narrow">
+      <Stack gap="xl" className={classes['narrow']} style={asideWide} data-column="narrow">
         {aside}
       </Stack>
     );
   }
   return (
-    <div className={classes.columns} style={asideWide}>
+    <div className={classes['columns']} style={asideWide}>
       <Stack gap="xl" miw={0} data-column="wide">
         {children}
       </Stack>

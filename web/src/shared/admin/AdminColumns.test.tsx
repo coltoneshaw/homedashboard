@@ -7,7 +7,7 @@ import { NewestRows } from './NewestRows';
 
 function columnOf(text: string) {
   const column = screen.getByText(text).closest<HTMLElement>('[data-column]');
-  return column?.dataset.column;
+  return column?.dataset['column'];
 }
 
 describe('AdminColumns', () => {
