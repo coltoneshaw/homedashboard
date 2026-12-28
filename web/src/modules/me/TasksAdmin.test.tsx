@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { PersonList, TaskChange, TaskInput } from '@/lib/wire';
 import { refuse, renderAdmin } from '@/test/renderUi';
-import { task, taskList } from '@/test/wireFixtures';
+import { repeat, task, taskList } from '@/test/wireFixtures';
 import { meModule } from './module';
 
 // The seed family is Alex 1, Jo 2, Fi 3 and Wren 4.
@@ -26,7 +26,14 @@ function serve({
         sent.reads.push(String(query));
         return taskList({
           items: [
-            task({ id: 5, title: 'Pack the library books', personId: 3, due: '2026-12-28' }),
+            task({
+              id: 5,
+              title: 'Pack the library books',
+              personId: 3,
+              due: '2026-12-28',
+              repeat: repeat(),
+              repeatLabel: 'Every week on Thursday',
+            }),
             task({ id: 6, title: 'Book the vet', personId: 1, doneOn: '2026-12-22' }),
           ],
         });
@@ -52,7 +59,9 @@ describe('Admin, Tasks', () => {
   it("lists everyone's tasks from the server, done and not", async () => {
     const sent = serve();
     expect(
-      await screen.findByRole('row', { name: /Pack the library books.*Fi.*Dec 28.*To do/ }),
+      await screen.findByRole('row', {
+        name: /Pack the library books.*Fi.*Dec 28.*Every week on Thursday.*To do/,
+      }),
     ).toBeVisible();
     expect(screen.getByRole('row', { name: /Book the vet.*Alex.*Done/ })).toBeVisible();
     expect(sent.reads).toEqual(['']);

@@ -10,6 +10,10 @@ export interface TaskRow {
   title: string;
   personId: string;
   due: string;
+  /**
+  The server's words for how often; empty for once.
+  */
+  repeatLabel: string;
   note: string;
   isDone: boolean;
 }
@@ -23,6 +27,7 @@ export function rowOf(task: Task): TaskRow {
     title: task.title,
     personId: String(task.personId),
     due: task.due ?? '',
+    repeatLabel: task.repeatLabel,
     note: task.note,
     isDone: task.doneOn !== undefined,
   };

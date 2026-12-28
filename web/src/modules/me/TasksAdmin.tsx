@@ -24,6 +24,7 @@ export function TasksAdmin() {
     title: '',
     personId: people[0]?.id ?? '',
     due: '',
+    repeatLabel: '',
     note: '',
     isDone: false,
   };
@@ -32,7 +33,7 @@ export function TasksAdmin() {
       {({ items }) => (
         <CrudAdmin
           title="Tasks"
-          about="To-dos that happen once. Chores are the ones that come back."
+          about="Each person's to-dos."
           addLabel="Add a task"
           rows={items.map((task) => rowOf(task))}
           blank={blank}
@@ -49,6 +50,7 @@ export function TasksAdmin() {
               ),
             },
             { header: 'Due', cell: (task) => (task.due === '' ? '' : shortDay(task.due)) },
+            { header: 'How often', cell: (task) => task.repeatLabel },
             {
               header: 'Done',
               cell: (task) =>

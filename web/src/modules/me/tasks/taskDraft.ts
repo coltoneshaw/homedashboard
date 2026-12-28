@@ -25,9 +25,8 @@ export function taskFields(today: Day): readonly FormField<TaskDraft>[] {
     {
       kind: 'repeat',
       key: 'repeat',
-      label: 'Repeat',
+      label: 'How often',
       start: (draft) => (draft.due === '' ? today : draft.due),
-      isAnyDay: true,
     },
     { kind: 'textarea', key: 'note', label: 'Note' },
   ];

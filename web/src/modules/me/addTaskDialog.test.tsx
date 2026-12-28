@@ -90,7 +90,7 @@ describe('Add a to-do', () => {
     const added = serve('parent', 1);
     const dialog = await open();
     await userEvent.type(within(dialog).getByRole('textbox', { name: /To-do/ }), 'Trash out');
-    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Repeat' }));
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'How often' }));
     await userEvent.click(
       await screen.findByRole('option', { name: 'Every week on Monday', hidden: true }),
     );
