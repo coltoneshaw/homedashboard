@@ -108,7 +108,7 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 		if !item.IsDone && (item.Due == home.DueToday || item.Due == home.DueLate) {
 			p.LeftToday++
 		}
-		if !item.IsDone && (item.Cadence != "monthly" || item.Due != home.DueMonth) {
+		if !item.IsDone && item.Due != home.DueMonth {
 			p.LeftThisWeek++
 			p.LeftStars += item.Stars
 		}

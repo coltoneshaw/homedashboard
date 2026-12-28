@@ -16,7 +16,6 @@ import (
 func TestChoresRoutesRefuse(t *testing.T) {
 	t.Parallel()
 	gone := int64(99999)
-	weekday := 3
 	id := func(n int64) string { return strconv.FormatInt(n, 10) }
 	type ask struct {
 		client *apitest.Client
@@ -48,12 +47,6 @@ func TestChoresRoutesRefuse(t *testing.T) {
 		{"the board for a date that is not a date", func(t *testing.T, w *world) ask {
 			return ask{w.parent, http.MethodGet, "/api/v1/chores?date=soon", nil}
 		}, http.StatusUnprocessableEntity, ""},
-		{"change a job with a day on a daily job", func(t *testing.T, w *world) ask {
-			job := w.owned(t, w.fiID, "daily", 1)
-			in := validJob(w)
-			in.DueWeekday = &weekday
-			return ask{w.parent, http.MethodPut, jobsPath + "/" + id(job), in}
-		}, http.StatusUnprocessableEntity, "Only a weekly job has a day it is due."},
 		{"change a job to someone who is not there", func(t *testing.T, w *world) ask {
 			job := w.owned(t, w.fiID, "daily", 1)
 			in := validJob(w)
@@ -126,7 +119,7 @@ func TestChoresRoutesRefuse(t *testing.T) {
 }
 
 func validJob(w *world) wire.ChoreJobInput {
-	return wire.ChoreJobInput{Title: "Feed the dogs", Cadence: "daily", PersonID: &w.fiID, Stars: 1, DayPart: "morning"}
+	return wire.ChoreJobInput{Title: "Feed the dogs", Repeat: every("daily"), PersonID: &w.fiID, Stars: 1, DayPart: "morning"}
 }
 
 func validTrip(w *world, change func(*wire.ChoreTripInput)) wire.ChoreTripInput {

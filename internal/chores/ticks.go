@@ -376,7 +376,7 @@ func toTodo(j *job, item *wire.ChoreItem, owner int64) home.Todo {
 	}
 	t := home.Todo{
 		Source: "chore", ID: strconv.FormatInt(j.ID, 10), Title: j.Title, PersonID: who, Done: item.IsDone,
-		Due: item.Due, Cadence: cadenceOf(j.Rule), Stars: j.Stars, Note: j.Note, DayPart: j.DayPart, Order: j.SortOrder,
+		Due: item.Due, Stars: j.Stars, Note: j.Note, DayPart: j.DayPart, Order: j.SortOrder,
 	}
 	// A job with no day (monthly, or weekly with no weekday) leaves DueOn out.
 	// A job records no one who gave it, so GivenBy stays empty.

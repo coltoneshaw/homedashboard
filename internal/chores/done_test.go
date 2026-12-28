@@ -41,7 +41,7 @@ func TestTheDoneListIsNewestFirstAndKeepsRemovedJobs(t *testing.T) {
 		t.Fatalf("done = %+v", got)
 	}
 	first := got[0]
-	if first.JobID != bins || first.Title != "weekly job" || first.Cadence != "weekly" || first.PersonID != w.wrenID ||
+	if first.JobID != bins || first.Title != "weekly job" || first.PersonID != w.wrenID ||
 		first.Stars != 3 || first.PeriodStart != monday || first.TickedBy == nil || *first.TickedBy != w.wrenID {
 		t.Fatalf("a removed job is still listed: %+v", first)
 	}

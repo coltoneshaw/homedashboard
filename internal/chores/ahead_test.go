@@ -31,8 +31,6 @@ func (w *world) hideRace(t *testing.T, id int64) {
 	apitest.WantStatus(t, rule, http.StatusOK)
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // deactivate retires a person: they stay in the database and leave the family.
 func (w *world) deactivate(t *testing.T, id int64) {
 	t.Helper()
@@ -67,7 +65,7 @@ func TestLeftTodayCountsTheOpenJobsDueNow(t *testing.T) {
 		}, 0},
 		{"a weekly job with no day is later in the week", func(t *testing.T, w *world) { w.owned(t, w.fiID, "weekly", 1) }, 0},
 		{"a weekly job due today", func(t *testing.T, w *world) {
-			w.job(t, wire.ChoreJobInput{Title: "Bins", Cadence: "weekly", PersonID: &w.fiID, Stars: 2, DayPart: "anytime", DueWeekday: ptr(1)})
+			w.job(t, wire.ChoreJobInput{Title: "Bins", Repeat: every("weekly", 1), PersonID: &w.fiID, Stars: 2, DayPart: "anytime"})
 		}, 1},
 		{"a monthly job is not due today", func(t *testing.T, w *world) { w.owned(t, w.fiID, "monthly", 3) }, 0},
 		{"two daily jobs and one weekly", func(t *testing.T, w *world) {

@@ -14,49 +14,6 @@ import (
 // "this month" to "today".
 const lastDays = 7
 
-// Cadence names, as the wire still says them: the nearest of the four.
-const (
-	cadenceDaily   = "daily"
-	cadenceWeekly  = "weekly"
-	cadenceMonthly = "monthly"
-	cadenceOnce    = "once"
-)
-
-// cadenceOf is the nearest of the four old cadences to a job's rule: day is
-// daily, week weekly, month and year monthly, no rule once.
-func cadenceOf(r *repeat.Rule) string {
-	if r == nil {
-		return cadenceOnce
-	}
-	return cadenceOfEvery(&r.Every)
-}
-
-// cadenceOfEvery is cadenceOf for a rule's unit alone, nil for no rule.
-func cadenceOfEvery(every *repeat.Every) string {
-	if every == nil {
-		return cadenceOnce
-	}
-	switch *every {
-	case repeat.Day:
-		return cadenceDaily
-	case repeat.Week:
-		return cadenceWeekly
-	default:
-		return cadenceMonthly
-	}
-}
-
-// dueWeekdayOf is the weekday a weekly rule names first, nil for any other.
-func dueWeekdayOf(r *repeat.Rule) *int {
-	if r == nil || r.Every != repeat.Week {
-		return nil
-	}
-	if days := r.Weekdays.Days(); len(days) > 0 {
-		return &days[0]
-	}
-	return nil
-}
-
 // isEveryDay says whether a job falls on every day, with no day to name.
 func isEveryDay(j *job) bool {
 	return j.Rule != nil && j.Rule.Every == repeat.Day && j.Rule.Interval <= 1
@@ -207,7 +164,7 @@ func itemFor(j *job, date dates.Date, ticks []tick) wire.ChoreItem {
 		part = dayParts[j.DayPart]
 	}
 	item := wire.ChoreItem{
-		ID: j.ID, Title: j.Title, Note: j.Note, Cadence: cadenceOf(j.Rule), RepeatLabel: labelOf(j), Stars: j.Stars, DayPart: part,
+		ID: j.ID, Title: j.Title, Note: j.Note, RepeatLabel: labelOf(j), Stars: j.Stars, DayPart: part,
 		SortOrder: j.SortOrder, Due: state, DueOn: kit.DatePtr(on), IsDone: t != nil,
 	}
 	if j.Rule != nil {
@@ -313,7 +270,7 @@ func labelOf(j *job) string {
 // anchorFor is the start a job's rule is read from for date: its own, or,
 // for a date before a start that has come (job.Back), the same start moved
 // back by whole repeats. So past weeks are drawn by the rule, and a parent
-// may still mark a time from before the job was made, as with a cadence. A
+// may still mark a time from before the job was made. A
 // rule that ends after a count, or a month or year rule that starts after
 // the 28th, is not moved: the count, or the day, would change.
 func anchorFor(j *job, date dates.Date) dates.Date {

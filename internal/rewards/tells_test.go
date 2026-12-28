@@ -24,7 +24,7 @@ func TestEveryRouteThatMovesStarsTellsEveryBalanceRoot(t *testing.T) {
 	bought := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, kid, http.MethodPost,
 		"/api/v1/rewards/"+itoa(prize.ID)+"/buy", wire.RewardChoice{})).Redemption
 	job := apitest.Decode[wire.ChoreJob](t, apitest.Do(t, parent, http.MethodPost, "/api/v1/chores/jobs",
-		wire.ChoreJobInput{Title: "Dishes", Cadence: "daily", DayPart: "anytime", PersonID: &fi.ID, Stars: 1}))
+		wire.ChoreJobInput{Title: "Dishes", Repeat: &wire.Repeat{Every: "day", Interval: 1}, DayPart: "anytime", PersonID: &fi.ID, Stars: 1}))
 	published := env.Published(t)
 
 	tests := []struct {

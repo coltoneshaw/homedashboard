@@ -241,19 +241,17 @@ func getTick(ctx context.Context, q store.Querier, id int64) (tick, error) {
 		WHERE t.id = $1`, id)
 }
 
-// doneJob is a tick with what a parent needs to read it: the job's title and
-// rule, kept after the job is removed.
+// doneJob is a tick with what a parent needs to read it: the job's title,
+// kept after the job is removed.
 type doneJob struct {
 	tick
 	Title string
-	// Every is the rule's unit; nil for a one-off.
-	Every *repeat.Every
 }
 
 func scanDoneJob(row store.Row) (doneJob, error) {
 	var d doneJob
 	err := row.Scan(&d.ID, &d.JobID, &d.PeriodStart, &d.OccursOn, &d.PersonID, &d.TickedByID, &d.TickedOn, &d.StarEntryID, &d.Stars,
-		&d.Title, &d.Every)
+		&d.Title)
 	return d, err
 }
 
@@ -262,7 +260,7 @@ func scanDoneJob(row store.Row) (doneJob, error) {
 func listDone(ctx context.Context, q store.Querier, from, to dates.Date) ([]doneJob, error) {
 	return store.QueryAll(ctx, q, "list done chore jobs", scanDoneJob, `
 		SELECT t.id, t.job_id, t.period_start, t.occurs_on, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, t.stars,
-		       j.title, j.repeat_every
+		       j.title
 		FROM chore_ticks t
 		JOIN chore_jobs j ON j.id = t.job_id
 		WHERE t.ticked_on BETWEEN $1 AND $2

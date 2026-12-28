@@ -20,11 +20,11 @@ func TestAddingAJobChecksTheRequest(t *testing.T) {
 	parent := env.AsParent(t)
 	published := env.Published(t)
 
-	weekday, badWeekday := 4, 8
+	weekday := 4
 	day, notADay := "2026-12-18", "soon"
 	missing := int64(9999)
 	base := func(change func(*wire.ChoreJobInput)) wire.ChoreJobInput {
-		in := wire.ChoreJobInput{Title: "Feed the dogs", Cadence: "daily", PersonID: &fi, Stars: 1, DayPart: "morning"}
+		in := wire.ChoreJobInput{Title: "Feed the dogs", Repeat: every("daily"), PersonID: &fi, Stars: 1, DayPart: "morning"}
 		change(&in)
 		return in
 	}
@@ -34,19 +34,18 @@ func TestAddingAJobChecksTheRequest(t *testing.T) {
 		status int
 	}{
 		{"a daily job", base(func(*wire.ChoreJobInput) {}), http.StatusCreated},
-		{"a weekly job due on a day", base(func(in *wire.ChoreJobInput) { in.Cadence = "weekly"; in.DueWeekday = &weekday }), http.StatusCreated},
-		{"a grab that repeats", base(func(in *wire.ChoreJobInput) { in.Cadence = "monthly"; in.PersonID = nil }), http.StatusCreated},
-		{"a one-off grab with a day", base(func(in *wire.ChoreJobInput) { in.Cadence = "once"; in.PersonID = nil; in.DueOn = &day }), http.StatusCreated},
-		{"a one-off grab with no day", base(func(in *wire.ChoreJobInput) { in.Cadence = "once"; in.PersonID = nil }), http.StatusCreated},
-		{"a one-off with an owner", base(func(in *wire.ChoreJobInput) { in.Cadence = "once" }), http.StatusUnprocessableEntity},
+		{"a weekly job due on a day", base(func(in *wire.ChoreJobInput) { in.Repeat = every("weekly", weekday) }), http.StatusCreated},
+		{"a grab that repeats", base(func(in *wire.ChoreJobInput) { in.Repeat = every("monthly"); in.PersonID = nil }), http.StatusCreated},
+		{"a one-off grab with a day", base(func(in *wire.ChoreJobInput) { in.Repeat = nil; in.PersonID = nil; in.DueOn = &day }), http.StatusCreated},
+		{"a one-off grab with no day", base(func(in *wire.ChoreJobInput) { in.Repeat = nil; in.PersonID = nil }), http.StatusCreated},
+		{"a one-off with an owner", base(func(in *wire.ChoreJobInput) { in.Repeat = nil }), http.StatusUnprocessableEntity},
 		{"a day on a repeating job", base(func(in *wire.ChoreJobInput) { in.DueOn = &day }), http.StatusUnprocessableEntity},
-		{"a bad day", base(func(in *wire.ChoreJobInput) { in.Cadence = "once"; in.PersonID = nil; in.DueOn = &notADay }), http.StatusUnprocessableEntity},
-		{"a weekday on a daily job", base(func(in *wire.ChoreJobInput) { in.DueWeekday = &weekday }), http.StatusUnprocessableEntity},
-		{"a weekday past Sunday", base(func(in *wire.ChoreJobInput) { in.Cadence = "weekly"; in.DueWeekday = &badWeekday }), http.StatusUnprocessableEntity},
+		{"a bad day", base(func(in *wire.ChoreJobInput) { in.Repeat = nil; in.PersonID = nil; in.DueOn = &notADay }), http.StatusUnprocessableEntity},
+		{"a weekday past Sunday", base(func(in *wire.ChoreJobInput) { in.Repeat = &wire.Repeat{Every: "week", Interval: 1, Weekdays: 128} }), http.StatusUnprocessableEntity},
 		{"no title", base(func(in *wire.ChoreJobInput) { in.Title = "" }), http.StatusUnprocessableEntity},
 		{"too many stars", base(func(in *wire.ChoreJobInput) { in.Stars = 11 }), http.StatusUnprocessableEntity},
 		{"no stars", base(func(in *wire.ChoreJobInput) { in.Stars = 0 }), http.StatusUnprocessableEntity},
-		{"an unknown cadence", base(func(in *wire.ChoreJobInput) { in.Cadence = "yearly" }), http.StatusUnprocessableEntity},
+		{"an unknown unit", base(func(in *wire.ChoreJobInput) { in.Repeat = &wire.Repeat{Every: "fortnight", Interval: 1} }), http.StatusUnprocessableEntity},
 		{"an unknown day part", base(func(in *wire.ChoreJobInput) { in.DayPart = "noon" }), http.StatusUnprocessableEntity},
 		{"someone who is not in the family", base(func(in *wire.ChoreJobInput) { in.PersonID = &missing }), http.StatusConflict},
 	}
@@ -56,7 +55,7 @@ func TestAddingAJobChecksTheRequest(t *testing.T) {
 			apitest.WantStatus(t, resp, tt.status)
 			if tt.status == http.StatusCreated {
 				got := apitest.Decode[wire.ChoreJob](t, resp)
-				if got.ID == 0 || got.Title != tt.in.Title || got.Cadence != tt.in.Cadence || got.DayPart != tt.in.DayPart {
+				if got.ID == 0 || got.Title != tt.in.Title || got.DayPart != tt.in.DayPart {
 					t.Fatalf("job = %+v", got)
 				}
 			}
@@ -82,7 +81,7 @@ func TestOnlyAParentManagesJobs(t *testing.T) {
 	t.Parallel()
 	env := moduletest.New(t)
 	fi := env.Person(t, "Fi").ID
-	in := wire.ChoreJobInput{Title: "Sweep", Cadence: "daily", PersonID: &fi, Stars: 1, DayPart: "anytime"}
+	in := wire.ChoreJobInput{Title: "Sweep", Repeat: every("daily"), PersonID: &fi, Stars: 1, DayPart: "anytime"}
 	tests := []struct {
 		name   string
 		client *apitest.Client
@@ -112,7 +111,7 @@ func TestChangeRemoveAndOrderJobs(t *testing.T) {
 	add := func(title string, who int64) wire.ChoreJob {
 		t.Helper()
 		resp := apitest.Do(t, parent, http.MethodPost, jobsPath,
-			wire.ChoreJobInput{Title: title, Cadence: "weekly", PersonID: &who, Stars: 2, DayPart: "anytime"})
+			wire.ChoreJobInput{Title: title, Repeat: every("weekly"), PersonID: &who, Stars: 2, DayPart: "anytime"})
 		apitest.WantStatus(t, resp, http.StatusCreated)
 		return apitest.Decode[wire.ChoreJob](t, resp)
 	}
@@ -194,7 +193,7 @@ func TestTheSeedWritesEveryoneJobs(t *testing.T) {
 		} else {
 			owners[*j.PersonID]++
 		}
-		if j.Cadence == "once" {
+		if j.Repeat == nil {
 			once++
 		}
 	}

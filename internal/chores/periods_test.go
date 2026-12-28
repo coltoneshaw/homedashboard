@@ -70,9 +70,12 @@ func TestDue(t *testing.T) {
 // cadenced is a job of one of the four old cadences, started long ago, so it
 // falls as the cadence always did.
 func cadenced(cadence string, dueWeekday *int) *job {
-	r := ruleOf(cadence, dueWeekday)
+	r := everyOne(map[string]string{"daily": "day", "weekly": "week", "monthly": "month"}[cadence])
 	if r == nil {
 		return &job{}
+	}
+	if dueWeekday != nil {
+		r.Weekdays = dates.Weekdays(1) << (*dueWeekday - 1)
 	}
 	return &job{Rule: r, StartsOn: dates.MustParse("2025-12-01")}
 }

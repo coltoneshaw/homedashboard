@@ -602,9 +602,8 @@ export interface ChoreJobInput {
   title: string;
   note?: string;
   /**
-   * Repeat is how often the job comes round. Left out with no cadence (or
-   * "once"), the job is a one-off: done once and then gone, and only a grab
-   * can be one.
+   * Repeat is how often the job comes round. Left out, the job is a
+   * one-off: done once and then gone, and only a grab can be one.
    */
   repeat?: Repeat;
   /**
@@ -612,12 +611,6 @@ export interface ChoreJobInput {
    * counts from. Left out, it stays, or is today when the rule changes.
    */
   startsOn?: string;
-  /**
-   * Cadence is the nearest of four to the rule, answered on a read. On a
-   * write it is shorthand for a rule, taken beside repeat only when it is
-   * what a read of that rule answers. Each day ticked earns its stars.
-   */
-  cadence?: 'daily' | 'weekly' | 'monthly' | 'once';
   /**
    * PersonID is who does it. Left out, the job is up for grabs.
    */
@@ -627,12 +620,6 @@ export interface ChoreJobInput {
    */
   stars: number /* int */;
   dayPart: 'morning' | 'anytime' | 'evening';
-  /**
-   * DueWeekday is the day a weekly job is due, Monday 1 to Sunday 7: on a
-   * read a week rule's first weekday, on a write shorthand beside a weekly
-   * cadence. A job of any other cadence cannot have one.
-   */
-  dueWeekday?: number /* int */;
   /**
    * DueOn is the day a one-off is due. Optional, and only a one-off has one.
    */
@@ -673,10 +660,6 @@ export interface ChoreItem {
   id: number /* int64 */;
   title: string;
   note: string;
-  /**
-   * Cadence is how often the job comes round.
-   */
-  cadence: 'daily' | 'weekly' | 'monthly' | 'once';
   /**
    * RepeatLabel is the rule in words, empty for a one-off.
    */
@@ -934,10 +917,6 @@ export interface ChoreTick {
   id: number /* int64 */;
   jobId: number /* int64 */;
   title: string;
-  /**
-   * Cadence is how often the job comes round.
-   */
-  cadence: 'daily' | 'weekly' | 'monthly' | 'once';
   /**
    * PersonID is who got the stars.
    */
@@ -6293,10 +6272,6 @@ export interface Todo {
   helperIds: number /* int64 */[];
   done: boolean;
   due: 'late' | 'today' | 'later' | 'month';
-  /**
-   * Cadence is set for chores.
-   */
-  cadence?: 'daily' | 'weekly' | 'monthly' | 'once';
   /**
    * Stars is what ticking it earns; zero for anything but a chore.
    */
