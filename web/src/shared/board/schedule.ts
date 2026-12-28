@@ -65,8 +65,16 @@ function daysWords(days: readonly number[]): string {
 }
 
 /**
-A schedule in a few words for a tile's badge: "Mon to Fri, 6 to 9", "Every
-day, 19 to 22". Days that keep different hours say "Different hours each day".
+An hour on the clock as people read it: 19 is "7 PM", 0 and 24 are "12 AM".
+*/
+export function hourText(hour: number): string {
+  const wrapped = ((hour % 24) + 24) % 24;
+  return `${wrapped % 12 === 0 ? 12 : wrapped % 12} ${wrapped < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+A schedule in a few words for a tile's badge: "Mon to Fri, 6 AM to 9 AM",
+"Every day, 7 PM to 10 PM". Days that keep different hours say "Different hours each day".
 */
 export function scheduleWords(schedule: Schedule): string {
   const days: number[] = [];
@@ -81,7 +89,7 @@ export function scheduleWords(schedule: Schedule): string {
     mask === ALL_HOURS
       ? 'all day'
       : runsOf(mask)
-          .map(([from, to]) => `${from} to ${to}`)
+          .map(([from, to]) => `${hourText(from)} to ${hourText(to)}`)
           .join(' and ');
   return `${daysWords(days)}, ${hours}`;
 }

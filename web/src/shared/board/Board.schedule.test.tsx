@@ -101,8 +101,8 @@ describe('Board with times', () => {
   it('keeps every tile while arranging and says its times, and opens no day strip by itself', async () => {
     at(7, 30);
     renderUi(<Wall isArranging />);
-    expect(await screen.findByText('Mon to Fri, 6 to 9')).toBeVisible();
-    expect(screen.getByText('Every day, 19 to 22')).toBeVisible();
+    expect(await screen.findByText('Mon to Fri, 6 AM to 9 AM')).toBeVisible();
+    expect(screen.getByText('Every day, 7 PM to 10 PM')).toBeVisible();
     expect(bodies()).toEqual(['Day body', 'Leave body', 'Plan body', 'Jobs body']);
     expect(screen.queryByRole('img', { name: 'Now' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

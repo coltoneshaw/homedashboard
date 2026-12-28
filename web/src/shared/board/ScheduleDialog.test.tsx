@@ -147,9 +147,9 @@ describe('ScheduleDialog', () => {
     const onSave = open();
     await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    fireEvent.pointerDown(cell('Mon 6:00'));
-    fireEvent.pointerUp(cell('Mon 6:00'));
-    expect(cell('Mon 6:00')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.pointerDown(cell('Mon 6 AM'));
+    fireEvent.pointerUp(cell('Mon 6 AM'));
+    expect(cell('Mon 6 AM')).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({
       schedule: {
@@ -163,11 +163,11 @@ describe('ScheduleDialog', () => {
     open({ schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' } });
     // The dialog moves focus into itself as it opens; wait for that before taking it.
     await new Promise((resolve) => setTimeout(resolve, 100));
-    cell('Tue 6:00').focus();
+    cell('Tue 6 AM').focus();
     await userEvent.keyboard('{Enter}');
-    expect(cell('Tue 6:00')).toHaveAttribute('aria-pressed', 'true');
+    expect(cell('Tue 6 AM')).toHaveAttribute('aria-pressed', 'true');
     await userEvent.keyboard(' ');
-    expect(cell('Tue 6:00')).toHaveAttribute('aria-pressed', 'false');
+    expect(cell('Tue 6 AM')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('lets a finger scroll the grid and turns a square over by a tap, even the last hour', () => {
@@ -176,12 +176,12 @@ describe('ScheduleDialog', () => {
     });
     const grid = screen.getByRole('group', { name: 'Days and hours it shows' });
     // A touch never starts a drag, so the scroller is free to move under the finger.
-    fireEvent.pointerDown(cell('Sun 23:00'), { pointerType: 'touch' });
-    fireEvent.pointerMove(cell('Sun 22:00'), { pointerType: 'touch' });
-    fireEvent.pointerUp(cell('Sun 22:00'), { pointerType: 'touch' });
+    fireEvent.pointerDown(cell('Sun 11 PM'), { pointerType: 'touch' });
+    fireEvent.pointerMove(cell('Sun 10 PM'), { pointerType: 'touch' });
+    fireEvent.pointerUp(cell('Sun 10 PM'), { pointerType: 'touch' });
     expect(grid.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
-    fireEvent.click(cell('Sun 23:00'));
-    expect(cell('Sun 23:00')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(cell('Sun 11 PM'));
+    expect(cell('Sun 11 PM')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({
       schedule: {
@@ -210,9 +210,9 @@ describe('ScheduleDialog', () => {
   it('paints a whole day, then Clear takes every hour off', async () => {
     open({ schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' } });
     await userEvent.click(screen.getByRole('button', { name: 'Every hour of Wed' }));
-    expect(cell('Wed 23:00')).toHaveAttribute('aria-pressed', 'true');
+    expect(cell('Wed 11 PM')).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
-    expect(cell('Mon 6:00')).toHaveAttribute('aria-pressed', 'false');
+    expect(cell('Mon 6 AM')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 

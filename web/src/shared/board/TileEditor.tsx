@@ -1,7 +1,7 @@
 import { Box } from '@mantine/core';
 import { useState } from 'react';
 import type { Schedule } from '@/lib/wire';
-import { Button, Dialog, pick, Text } from '@/shared/ds';
+import { Button, Dialog, pick } from '@/shared/ds';
 import { ScheduleDialog } from './ScheduleDialog';
 import { FrameContext } from './frame';
 import type { Frame, TileBox } from './frame';
@@ -67,7 +67,6 @@ export function TileEditor({
           />
         </Box>
         <Box className={pick(classes, 'form')}>
-          <Text tone="quiet">The tile changes as you choose. Nothing is kept until you save.</Text>
           <Button
             kind="quiet"
             onClick={() => {

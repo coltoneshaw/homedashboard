@@ -102,9 +102,9 @@ describe('hoursOn and scheduleWords', () => {
   });
 
   it('writes days and hours', () => {
-    expect(scheduleWords({ hours: WORKDAYS })).toBe('Mon to Fri, 6 to 9');
-    expect(scheduleWords({ hours: EVENINGS })).toBe('Every day, 19 to 22');
-    expect(words(SIX_TO_NINE, 0, SIX_TO_NINE)).toBe('Mon, Wed, 6 to 9');
+    expect(scheduleWords({ hours: WORKDAYS })).toBe('Mon to Fri, 6 AM to 9 AM');
+    expect(scheduleWords({ hours: EVENINGS })).toBe('Every day, 7 PM to 10 PM');
+    expect(words(SIX_TO_NINE, 0, SIX_TO_NINE)).toBe('Mon, Wed, 6 AM to 9 AM');
     expect(scheduleWords({ hours: ALL_DAY })).toBe('Every day, all day');
     expect(words(SIX_TO_NINE, SEVEN_TO_EIGHT)).toBe('Different hours each day');
   });

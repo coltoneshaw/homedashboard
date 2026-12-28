@@ -346,6 +346,10 @@ interface TilePickerProperties {
   sizes: the first group, less any already on it or not offered here.
   */
   suggests?: readonly Placement[];
+  /**
+  Told of each tile the gallery put on the board, after it is there.
+  */
+  onAdded?: (placement: Placement) => void;
 }
 
 /**
@@ -363,6 +367,7 @@ export function TilePicker({
   isOffered,
   subject,
   suggests = [],
+  onAdded,
 }: TilePickerProperties) {
   const [only, setOnly] = useState<string>();
   const [asking, setAsking] = useState<
@@ -375,6 +380,7 @@ export function TilePicker({
   const add = (placement: Placement) => {
     layout.add(placement);
     onClose();
+    onAdded?.(placement);
   };
   const widgets = new Map(
     modules.flatMap((module) => module.widgets ?? []).map((widget) => [widget.id, widget]),

@@ -148,11 +148,7 @@ export function CountdownTile({ settings, size }: WidgetProperties<CountdownSett
   if (!isDay(settings.day)) {
     return (
       <WidgetTile label="Countdown">
-        <Notice
-          kind="empty"
-          title="No day picked yet"
-          detail="Arrange this page to say what it counts down to."
-        />
+        <Notice kind="empty" title="No day picked yet" />
       </WidgetTile>
     );
   }

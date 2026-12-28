@@ -1,7 +1,7 @@
 import { Box } from '@mantine/core';
 import { useEffect, useRef } from 'react';
 import { pick, Text } from '@/shared/ds';
-import { DAY_NAMES, isHourOn, paintHour } from './schedule';
+import { DAY_NAMES, hourText, isHourOn, paintHour } from './schedule';
 import classes from './WeekGridPainter.module.css';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -40,11 +40,13 @@ export function WeekGridPainter({ hours, onChange }: WeekGridPainterProperties) 
   // Opens at the first hour that is lit, so a parent does not hunt for it.
   useEffect(() => {
     const first = HOURS.find((hour) => DAY_NAMES.some((_, day) => isHourOn(hours, day, hour)));
-    const cell = scroller.current?.querySelector<HTMLElement>(
-      `[data-hour="${CSS.escape(String(first))}"]`,
-    );
-    if (first !== undefined && cell && scroller.current)
-      scroller.current.scrollTop = cell.offsetTop - (head.current?.offsetHeight ?? 0);
+    const rowOf = (hour: number) =>
+      scroller.current?.querySelector<HTMLElement>(`[data-hour="${CSS.escape(String(hour))}"]`);
+    const cell = first === undefined ? undefined : rowOf(first);
+    const top = rowOf(0);
+    // Where the first hour sits when the grid is at its top is just under the days, whole.
+    if (cell && top && scroller.current)
+      scroller.current.scrollTop = cell.offsetTop - top.offsetTop;
     // Only on opening: painting must not move the grid under the hand.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -109,12 +111,14 @@ export function WeekGridPainter({ hours, onChange }: WeekGridPainterProperties) 
             component="button"
             type="button"
             className={`${pick(classes, 'edge')} ${pick(classes, 'hour')}`}
-            aria-label={`${hour}:00 on every day`}
+            aria-label={`${hourText(hour)} on every day`}
             onClick={() => {
               setHour(hour);
             }}
           >
-            <Text size="xs" tone="quiet">{`${hour}:00`}</Text>
+            <Text size="xs" tone="quiet">
+              {hourText(hour)}
+            </Text>
           </Box>,
           ...DAY_NAMES.map((name, day) => {
             const isOn = isHourOn(hours, day, hour);
@@ -127,7 +131,7 @@ export function WeekGridPainter({ hours, onChange }: WeekGridPainterProperties) 
                 data-day={day}
                 data-hour={hour}
                 data-on={isOn || undefined}
-                aria-label={`${name} ${hour}:00`}
+                aria-label={`${name} ${hourText(hour)}`}
                 aria-pressed={isOn}
                 onClick={() => {
                   // A finger turns a square over by tapping it; a drag already painted it.

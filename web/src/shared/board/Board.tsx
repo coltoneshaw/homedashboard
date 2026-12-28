@@ -291,6 +291,7 @@ export function Board({
   const [said, setSaid] = useState('');
   // The tile whose press takes the focus back once the board has moved it.
   const focusOn = useRef<string>(undefined);
+  const showAdded = useRef<string>(undefined);
   const hintId = useId();
   // Only while arranging, and only a tile that is still there, is picked.
   const picked = isArranging ? items.find((placement) => placement.id === pickedId) : undefined;
@@ -316,6 +317,8 @@ export function Board({
     id: string;
     box?: TileBox;
     isOnlyTimes?: boolean;
+    // Just put on from the gallery: closing without saving takes it off again.
+    isNew?: boolean;
   }>();
   const [removing, setRemoving] = useState<{ id: string; name: string }>();
   const [isPicking, setIsPicking] = useState(false);
@@ -369,6 +372,16 @@ export function Board({
       document.removeEventListener('click', onTap);
     };
   }, [picked, wasDragged]);
+
+  // A tile just added from the gallery is brought into view, wherever it went.
+  useEffect(() => {
+    const id = showAdded.current;
+    if (id === undefined) return;
+    const tile = document.querySelector<HTMLElement>(`[data-placement="${CSS.escape(id)}"]`);
+    if (!tile) return;
+    showAdded.current = undefined;
+    tile.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
 
   // A tile the keys moved keeps the focus on its press, wherever it went.
   useEffect(() => {
@@ -593,6 +606,16 @@ export function Board({
           isOffered={offeredOn({ ...(palette && { palette }), subject: about, isParentsBoard })}
           {...(about && { subject: about })}
           {...(suggests && { suggests })}
+          onAdded={(placement) => {
+            // A tile a parent fills in is asked for at once, and is not kept unless saved.
+            const widget = registry.widget(placement.widget);
+            if (widget?.isRepeatable === true && widget.renderSettings) {
+              setEditing({ id: placement.id, isNew: true });
+            } else {
+              showAdded.current = placement.id;
+              setSaid('Added to this page');
+            }
+          }}
         />
       ) : null}
       <ConfirmDialog
@@ -612,7 +635,7 @@ export function Board({
       >
         Its settings go with it.
       </ConfirmDialog>
-      {isArranging && edited && editedWidget ? (
+      {edited && editedWidget && (isArranging || editing?.isNew === true) ? (
         <TileNames items={items} widgets={registry.widget}>
           {(tiles) =>
             editing?.isOnlyTimes ? (
@@ -647,11 +670,18 @@ export function Board({
                 tiles={tiles}
                 onSave={(settings) => {
                   layout.configure(edited.id, settings);
+                  if (editing?.isNew !== true) return;
+                  showAdded.current = edited.id;
+                  setSaid('Added to this page');
                 }}
                 onSchedule={(when) => {
                   layout.setTileSchedule(edited.id, when);
                 }}
                 onClose={() => {
+                  // A new tile left without saving was never asked for.
+                  if (editing?.isNew === true && showAdded.current !== edited.id) {
+                    layout.remove(edited.id);
+                  }
                   setEditing(undefined);
                 }}
               />
