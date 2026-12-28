@@ -410,6 +410,10 @@ The most a list under a search field may be tall, so it stays above the keyboard
 scrolls inside itself.
 */
 export const searchListTall = 'min(22rem, 40dvh)';
+/**
+How wide a pop-out is on a wall or a laptop: a third of the screen, never narrow.
+*/
+export const popOutWide = 'max(30rem, 34vw)';
 export const focusRingPx = 3;
 export const shadowPx = { sm: 3, md: 6 } as const;
 

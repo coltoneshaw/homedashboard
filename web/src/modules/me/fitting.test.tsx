@@ -88,7 +88,7 @@ const tiles = [
   {
     tile: "Alex's card",
     list: "Alex's list",
-    opens: { role: 'dialog', name: 'Everything for Alex today' as string | undefined },
+    opens: { role: 'dialog', name: /Alex's day/ as RegExp | string | undefined },
     show: () => renderModule(cards, { at: '/cards', beside: [meModule], api }),
   },
 ];

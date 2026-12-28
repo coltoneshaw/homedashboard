@@ -1,6 +1,6 @@
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Sheet, TaskListBlock } from '@/shared/ds';
+import { PopOut, TaskListBlock } from '@/shared/ds';
 import { GrabsSheetBody, GrabsTileBody } from '../Grabs';
 import { AddJobButton } from '../parts/AddJobButton';
 import { GRABS } from './ids';
@@ -42,13 +42,13 @@ parent buttons show, and every row (a sheet scrolls, so nothing is cut).
 */
 export function GrabsSheet({ subject, onClose }: SheetProperties) {
   return (
-    <Sheet
+    <PopOut
       isOpen={subject !== undefined}
       onClose={onClose}
       title="Up for grabs"
       actions={<AddJobButton />}
     >
       <GrabsSheetBody />
-    </Sheet>
+    </PopOut>
   );
 }
