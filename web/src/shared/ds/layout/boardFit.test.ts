@@ -6,6 +6,7 @@ import {
   claimRows,
   mostRows,
   packPlaces,
+  rowEnds,
   pagedRows,
   rowsShown,
   pagesOf,
@@ -20,7 +21,7 @@ import {
   restRows,
   rowsFor,
 } from './boardFit';
-import type { Offer } from './boardFit';
+import type { Offer, Shape } from './boardFit';
 import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
 
@@ -865,4 +866,68 @@ describe('packPlaces in pages', () => {
       expect(packPlaces(sizes, 6, stride).map((place) => place.row)).toEqual(rows);
     },
   );
+});
+
+// Shapes as cells, one that begins a row and one that does not.
+const start = (cols: number, rows: number): Shape => ({ cols, rows, isRowStart: true });
+const tile = (cols: number, rows: number): Shape => ({ cols, rows });
+
+describe('packPlaces with row starts', () => {
+  it.each([
+    // The 1x1 would fill the room right of the 2x2; begun on its own row, it goes under.
+    { name: 'starts under the tiles before', shapes: [tile(2, 2), start(1, 1)], rows: [0, 2] },
+    // Nothing after a row start goes up into the room left before it.
+    {
+      name: 'keeps later tiles under it',
+      shapes: [tile(2, 1), start(4, 1), tile(1, 1)],
+      rows: [0, 1, 1],
+    },
+    // On the first tile it means nothing.
+    { name: 'means nothing first', shapes: [start(2, 1), tile(2, 1)], rows: [0, 0] },
+    // Under a tall tile, it starts where that tile ends.
+    {
+      name: 'starts under a tall one',
+      shapes: [tile(2, 3), tile(2, 1), start(1, 1)],
+      rows: [0, 0, 3],
+    },
+  ])('$name', ({ shapes, rows }) => {
+    expect(packPlaces(shapes, 6).map((place) => place.row)).toEqual(rows);
+  });
+
+  it('still keeps a page whole', () => {
+    // Pages of two rows: the 2x2 after the break would cross into the second page.
+    expect(packPlaces([tile(6, 1), start(2, 2)], 6, 2).map((place) => place.row)).toEqual([0, 2]);
+  });
+});
+
+describe('rowEnds', () => {
+  it.each([
+    {
+      name: 'the room right of the last tile',
+      shapes: [tile(2, 1), start(1, 1)],
+      ends: [{ row: 0, rows: 1, col: 2, cols: 4 }],
+    },
+    {
+      name: 'as high as it is free',
+      shapes: [tile(2, 2), tile(2, 1), start(1, 1)],
+      ends: [{ row: 1, rows: 1, col: 2, cols: 4 }],
+    },
+    {
+      name: 'up past a short tile beside a tall one',
+      shapes: [tile(4, 2), start(1, 1)],
+      ends: [{ row: 0, rows: 2, col: 4, cols: 2 }],
+    },
+    { name: 'nothing for a full row', shapes: [tile(6, 1), start(1, 1)], ends: [] },
+    { name: 'nothing without a start', shapes: [tile(2, 1), tile(1, 1)], ends: [] },
+    {
+      name: 'never into the stretch before',
+      shapes: [tile(1, 1), start(2, 1), start(1, 1)],
+      ends: [
+        { row: 0, rows: 1, col: 1, cols: 5 },
+        { row: 1, rows: 1, col: 2, cols: 4 },
+      ],
+    },
+  ])('$name', ({ shapes, ends }) => {
+    expect(rowEnds(shapes, packPlaces(shapes, 6), 6)).toEqual(ends);
+  });
 });

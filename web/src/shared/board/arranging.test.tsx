@@ -313,3 +313,56 @@ describe('What a hand can hit while arranging', () => {
     expect(sheets[1]).toContain('--apart: var(--wall-float-apart)');
   });
 });
+
+describe('New row', () => {
+  // What the board saved last, as each tile's id and whether it begins a row.
+  let saved: { id: string; isRowStart?: boolean }[] = [];
+  beforeEach(() => {
+    saved = [];
+    let kept = board({ key: 'test', canArrange: true });
+    stubApi({
+      'GET /boards/{key}': () => kept,
+      'PUT /boards/{key}': ({ body }) => {
+        saved = body.items.map(({ id, isRowStart }) => ({ id, ...(isRowStart && { isRowStart }) }));
+        kept = { ...kept, ...body, isArranged: true };
+        return kept;
+      },
+    });
+  });
+
+  it.each([
+    { presses: 1, isRowStart: true },
+    { presses: 2, isRowStart: false },
+  ])('pressed $presses times, saves isRowStart $isRowStart', async ({ presses, isRowStart }) => {
+    await arrange();
+    await userEvent.click(press('Rex'));
+    const toggle = within(screen.getByRole('toolbar', { name: 'Arranging' })).getByRole('button', {
+      name: 'New row',
+    });
+    for (let time = 0; time < presses; time++) await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', String(isRowStart));
+    await waitFor(() => {
+      expect(saved.find((each) => each.id === 'rex')).toEqual({
+        id: 'rex',
+        ...(isRowStart && { isRowStart }),
+      });
+    });
+  });
+
+  it('is not offered on the first tile', async () => {
+    await arrange();
+    await userEvent.click(press('Clock'));
+    expect(screen.queryByRole('button', { name: 'New row' })).toBeNull();
+  });
+
+  it('travels with its tile when the tile moves', async () => {
+    await arrange();
+    await userEvent.click(press('Rex'));
+    await userEvent.click(screen.getByRole('button', { name: 'New row' }));
+    press('Rex').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => {
+      expect(saved).toEqual([{ id: 'test.clock' }, { id: 'tom' }, { id: 'rex', isRowStart: true }]);
+    });
+  });
+});

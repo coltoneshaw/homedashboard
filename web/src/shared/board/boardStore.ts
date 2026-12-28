@@ -64,7 +64,7 @@ A saved board as placements. A tile whose shape this build does not know is left
 */
 export function placementsOf(items: readonly BoardItem[]): readonly Placement[] {
   const placements: Placement[] = [];
-  for (const { id, widget, size, settings, schedule, showWhen, shown } of items) {
+  for (const { id, widget, size, settings, schedule, showWhen, shown, isRowStart } of items) {
     if (isShape(size))
       placements.push({
         id,
@@ -74,6 +74,7 @@ export function placementsOf(items: readonly BoardItem[]): readonly Placement[] 
         ...(schedule && { schedule }),
         ...(showWhen && { showWhen }),
         ...(shown && { shown }),
+        ...(isRowStart && { isRowStart }),
       });
   }
   return placements;
@@ -218,6 +219,10 @@ export interface BoardLayout {
   */
   moveBefore: (id: string, beforeId?: string) => void;
   resize: (id: string, size: TileSize) => void;
+  /**
+  Makes a tile begin a row, or go back to following the tile before it.
+  */
+  setRowStart: (id: string, isRowStart: boolean) => void;
   /**
   Keeps a tile's own settings: whatever its widget's settings panel gave.
   */
@@ -409,6 +414,15 @@ export function useBoardLayout(
     },
     resize: (id, size) => {
       write(items.map((placement) => (placement.id === id ? { ...placement, size } : placement)));
+    },
+    setRowStart: (id, isRowStart) => {
+      write(
+        items.map((placement) => {
+          if (placement.id !== id) return placement;
+          const { isRowStart: _was, ...rest } = placement;
+          return isRowStart ? { ...rest, isRowStart } : rest;
+        }),
+      );
     },
     setTileSchedule: (id, { schedule: next, showWhen }) => {
       write(
