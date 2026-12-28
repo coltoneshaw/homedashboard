@@ -1,11 +1,27 @@
 import { act, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { noteServerVersion, resetNewVersion } from '@/lib/newVersion';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ASKED_RETRY_WAITS, noteServerVersion, resetNewVersion } from '@/lib/newVersion';
+import { checkWholeApp } from '@/lib/wholeApp';
 import { renderUi } from '@/test/renderUi';
 import { VersionLine } from './VersionLine';
 
+// Whether the files came whole is wholeApp's own test; here it says ready
+// unless a test says otherwise.
+vi.mock('@/lib/wholeApp', () => ({ checkWholeApp: vi.fn() }));
+const check = vi.mocked(checkWholeApp);
+
 beforeEach(() => {
   resetNewVersion();
+  check.mockReset();
+  check.mockReturnValue(
+    new Promise((resolve) => {
+      setTimeout(resolve, 3_600_000, 'stalled');
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('the version line', () => {
@@ -46,8 +62,9 @@ describe('the version line', () => {
     expect(screen.getByRole('button', { name: 'Getting the update' })).toBeVisible();
   });
 
-  it('says the update failed and offers Try again when the new version does not come down', async () => {
-    // No server in this test: the try for the new version fails.
+  it('says the update failed, why, that this page keeps working, and offers Try again', async () => {
+    vi.useFakeTimers();
+    check.mockResolvedValue('stalled');
     renderUi(<VersionLine />);
     act(() => {
       noteServerVersion('1');
@@ -56,8 +73,14 @@ describe('the version line', () => {
     act(() => {
       screen.getByRole('button', { name: 'Update' }).click();
     });
-    expect(await screen.findByText('Update failed')).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('Update failed');
+    for (const gap of [0, ...ASKED_RETRY_WAITS]) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(gap);
+      });
+    }
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Update failedThe connection stopped sending.Still working on 1.',
+    );
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 

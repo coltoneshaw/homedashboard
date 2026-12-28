@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { api } from './api';
-import { isWholeAppReady } from './wholeApp';
+import { checkWholeApp, type WhyNot } from './wholeApp';
 
 const TRIED_KEY = 'homedashboard.reloadedFor';
 const CHECK_EVERY = 5000;
@@ -15,6 +15,22 @@ server that never serves it whole costs less and less, never more.
 */
 const LONGEST_WAIT = 300_000;
 const PREPARE_WAITS: readonly number[] = [15_000, 60_000, LONGEST_WAIT];
+/**
+After a tap on Update, a try that fails is tried again on its own after each
+of these waits before the screen says it failed: a slow link that drops one
+try often brings the next.
+*/
+export const ASKED_RETRY_WAITS: readonly number[] = [5000, 15_000, 45_000];
+
+/**
+Why the last tapped update failed, as a short line for the screen.
+*/
+const WHY_WORDS: Record<WhyNot, string> = {
+  server: 'The server is not ready on the new version.',
+  stalled: 'The connection stopped sending.',
+  broken: 'A file came down incomplete.',
+  unreachable: 'The server could not be reached.',
+};
 
 /**
 Where a tap on Update is.
@@ -40,6 +56,10 @@ interface State {
   failed (a plain line and Try again, never a wait forever).
   */
   update: UpdateStatus;
+  /**
+  Why the last try failed, while `update` is failed.
+  */
+  why: WhyNot | undefined;
 }
 
 /**
@@ -77,11 +97,16 @@ const store: {
   */
   wantsNow: boolean;
   /**
+  How many tries since the tap have failed, and the wait for the next.
+  */
+  askedFailures: number;
+  retry: ReturnType<typeof setTimeout> | undefined;
+  /**
   How many writes are on their way, from the shell's query client.
   */
   writes: () => number;
 } = {
-  state: { loaded: stamped(), seen: undefined, isOverdue: false, update: 'idle' },
+  state: { loaded: stamped(), seen: undefined, isOverdue: false, update: 'idle', why: undefined },
   waitingSince: undefined,
   lastInput: Date.now(),
   askedAt: undefined,
@@ -91,6 +116,8 @@ const store: {
   failures: 0,
   nextTryAt: undefined,
   wantsNow: false,
+  askedFailures: 0,
+  retry: undefined,
   writes: () => 0,
 };
 const listeners = new Set<() => void>();
@@ -128,8 +155,11 @@ export function resetNewVersion() {
   store.failedFor = undefined;
   store.failures = 0;
   store.nextTryAt = undefined;
+  clearTimeout(store.retry);
+  store.retry = undefined;
+  store.askedFailures = 0;
   store.wantsNow = false;
-  set({ loaded: stamped(), seen: undefined, isOverdue: false, update: 'idle' });
+  set({ loaded: stamped(), seen: undefined, isOverdue: false, update: 'idle', why: undefined });
 }
 
 /**
@@ -145,7 +175,7 @@ export function noteServerVersion(version: string) {
   if (version === store.state.loaded) {
     store.waitingSince = undefined;
     store.wantsNow = false;
-    set({ ...store.state, seen: undefined, isOverdue: false, update: 'idle' });
+    set({ ...store.state, seen: undefined, isOverdue: false, update: 'idle', why: undefined });
     return;
   }
   if (version !== store.state.seen) set({ ...store.state, seen: version, isOverdue: false });
@@ -204,7 +234,7 @@ function isSafe(now: number, writesInFlight: number): boolean {
 }
 
 /**
-Makes the waiting version ready to reload onto (`isWholeAppReady`): the server
+Makes the waiting version ready to reload onto (`checkWholeApp`): the server
 healthy on it twice, a few seconds apart, and its files fetched whole into the
 browser's cache. A reload in the first seconds of a new server, on a shaky
 network, could get the app's script cut short and leave a blank page. Until
@@ -218,17 +248,17 @@ function prepare(version: string, isAsked = false) {
     store.failedFor = version;
     store.failures = 0;
     store.nextTryAt = undefined;
+    clearTimeout(store.retry);
+    store.retry = undefined;
+    store.askedFailures = 0;
   }
   if (!isAsked && store.nextTryAt !== undefined && Date.now() < store.nextTryAt) return;
   store.preparing = version;
-  void isWholeAppReady(version).then((isReady) => {
+  void checkWholeApp(version).then((found) => {
     if (store.preparing === version) store.preparing = undefined;
     if (store.state.seen !== version) return;
-    if (!isReady) {
-      if (store.wantsNow) {
-        store.wantsNow = false;
-        set({ ...store.state, update: 'failed' });
-      }
+    if (found !== 'ready') {
+      if (store.wantsNow) retryOrFail(version, found);
       const wait =
         PREPARE_WAITS[Math.min(store.failures, PREPARE_WAITS.length - 1)] ?? LONGEST_WAIT;
       store.failures += 1;
@@ -243,6 +273,26 @@ function prepare(version: string, isAsked = false) {
   });
 }
 
+/**
+A tapped update whose try failed: tries again on its own after each of
+`ASKED_RETRY_WAITS`, then says it failed and why.
+*/
+function retryOrFail(version: string, why: WhyNot) {
+  const wait = ASKED_RETRY_WAITS[store.askedFailures];
+  store.askedFailures += 1;
+  if (wait !== undefined) {
+    clearTimeout(store.retry);
+    store.retry = setTimeout(() => {
+      store.retry = undefined;
+      if (store.wantsNow && store.state.seen === version) prepare(version, true);
+    }, wait);
+    return;
+  }
+  store.wantsNow = false;
+  store.askedFailures = 0;
+  set({ ...store.state, update: 'failed', why });
+}
+
 function isReady(s: State): boolean {
   return s.seen !== undefined && store.readyFor === s.seen;
 }
@@ -254,8 +304,11 @@ ready to load (`prepare`): at once if it is, or the moment it becomes so.
 export function updateNow() {
   const { seen } = store.state;
   if (seen !== undefined && store.readyFor !== seen) {
+    if (store.state.update !== 'getting') {
+      store.askedFailures = 0;
+      set({ ...store.state, update: 'getting', why: undefined });
+    }
     store.wantsNow = true;
-    if (store.state.update !== 'getting') set({ ...store.state, update: 'getting' });
     prepare(seen, true);
     return;
   }
@@ -359,4 +412,12 @@ if that try did not bring it whole within its limits.
 */
 export function useUpdateStatus(): UpdateStatus {
   return useSyncExternalStore(subscribe, getState).update;
+}
+
+/**
+Why the last tapped update failed, as a short line, while it says failed.
+*/
+export function useUpdateFailure(): string | undefined {
+  const { update, why } = useSyncExternalStore(subscribe, getState);
+  return update === 'failed' && why !== undefined ? WHY_WORDS[why] : undefined;
 }
