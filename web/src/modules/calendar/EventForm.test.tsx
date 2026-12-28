@@ -114,13 +114,12 @@ describe('Add event', () => {
     open({ who });
     await screen.findAllByText('This month');
     if (isDrawn) {
-      // One way to add on the board: Everyone's day. The week and month tiles keep their room.
+      // Everyone's day and the month add from their heads. The week tile keeps its room.
       const pluses = await screen.findAllByRole('button', { name: 'Add event' });
-      expect(pluses).toHaveLength(1);
+      expect(pluses).toHaveLength(2);
     } else {
       expect(screen.queryByRole('button', { name: 'Add event' })).toBeNull();
     }
-    expect(screen.queryAllByRole('button', { name: /^Add event on/ }).length > 0).toBe(isDrawn);
   });
 
   it('is on the opened week too, which is where the week adds from', async () => {
@@ -223,9 +222,13 @@ describe('Add event', () => {
     expect(await add.findByText('It cannot end before it starts.')).toBeVisible();
   });
 
-  it('opens on the day tapped in the month, at 9', async () => {
+  it('opens on the day opened in the month, at 9', async () => {
     const sent = open();
-    await user.click(await screen.findByRole('button', { name: 'Add event on Dec 20' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Dec 20: nothing on the calendar' }),
+    );
+    const day = within(await screen.findByRole('dialog', { name: 'Sunday, December 20' }));
+    await user.click(day.getByRole('button', { name: 'Add event' }));
     const add = within(await screen.findByRole('dialog', { name: 'Add event' }));
     await user.type(add.getByRole('textbox', { name: 'Title' }), 'Party');
     await user.click(add.getByRole('button', { name: 'Save' }));

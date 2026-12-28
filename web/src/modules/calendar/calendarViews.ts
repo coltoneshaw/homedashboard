@@ -308,6 +308,16 @@ export function monthAround(day: Day): { from: Day; to: Day } {
   return { from, to };
 }
 
+/**
+The whole weeks a month's grid draws, Monday to Sunday: the days of the
+months either side show what is on them too.
+*/
+export function monthWeeksAround(day: Day): { from: Day; to: Day } {
+  const month = monthAround(day);
+  const [from = month.from] = weekOf(month.from);
+  return { from, to: weekOf(month.to).at(-1) ?? month.to };
+}
+
 function cleanWords(words: string): string {
   return words.toLowerCase().split(/\s+/).filter(Boolean).join(' ');
 }

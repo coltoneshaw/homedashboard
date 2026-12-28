@@ -119,6 +119,7 @@ export { TickRow } from './tasks/TickRow';
 export { ComingUp } from './calendar/ComingUp';
 export { DaySchedule } from './calendar/DaySchedule';
 export type { DateKind } from './calendar/EventLine';
+export { DayPopOut } from './calendar/DayPopOut';
 export { MonthGrid } from './calendar/MonthGrid';
 export { RollingGrid } from './calendar/RollingGrid';
 export { DaySquares } from './calendar/DaySquares';

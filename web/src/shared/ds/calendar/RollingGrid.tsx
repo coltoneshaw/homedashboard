@@ -13,9 +13,9 @@ interface RollingGridProperties {
   */
   onPick?: (id: string) => void;
   /**
-  Called with a day when its empty space is tapped.
+  Called with a day when it is tapped: opening it.
   */
-  onAdd?: (day: string) => void;
+  onOpen?: (day: string) => void;
 }
 
 /**
@@ -24,7 +24,7 @@ same size, today marked, a month's name under each first day. It is the
 month's other shape, for a wall that shows what is coming and not the
 weeks that are over.
 */
-export function RollingGrid({ weeks, lines, onPick, onAdd }: RollingGridProperties) {
+export function RollingGrid({ weeks, lines, onPick, onOpen }: RollingGridProperties) {
   const named = weeks.map((week) =>
     week.map((day) =>
       day.day === 1
@@ -33,6 +33,11 @@ export function RollingGrid({ weeks, lines, onPick, onAdd }: RollingGridProperti
     ),
   );
   return (
-    <MonthDays weeks={named} lines={lines} {...(onPick && { onPick })} {...(onAdd && { onAdd })} />
+    <MonthDays
+      weeks={named}
+      lines={lines}
+      {...(onPick && { onPick })}
+      {...(onOpen && { onOpen })}
+    />
   );
 }

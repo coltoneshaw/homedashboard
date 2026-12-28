@@ -1,0 +1,28 @@
+/* One row a finger can press: the time, the people's dots, the title. */
+.row {
+  display: grid;
+  grid-template-columns: 5em auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-height: var(--wall-touch);
+  padding: calc(var(--mantine-spacing-xs) / 2) var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-md);
+  text-align: start;
+}
+
+.row + .row {
+  border-top: var(--wall-border-width) solid var(--wall-lane);
+}
+
+.row:hover {
+  background: var(--wall-surface);
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+.words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

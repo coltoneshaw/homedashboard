@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FamilyPerson } from '@/shared/board';
 import { calendarEvent, calendarEventSource } from '@/test/wireFixtures';
-import { aheadOf, monthOf, scheduleOf } from './calendarViews';
+import { aheadOf, monthOf, monthWeeksAround, scheduleOf } from './calendarViews';
 
 const people: FamilyPerson[] = [
   { id: 1, name: 'Alex', color: 'blue', isKid: false, hasPin: true, left: 0 },
@@ -39,5 +39,15 @@ describe('an event whose people have all left the family', () => {
   it('shows in the month with no dots', () => {
     const [line] = monthOf([inactive], people, 'America/Chicago');
     expect(line).toMatchObject({ text: 'Old book club', colors: [] });
+  });
+});
+
+describe("a month's grid", () => {
+  it.each([
+    { day: '2026-12-14', from: '2026-11-30', to: '2027-01-03' },
+    { day: '2027-02-10', from: '2027-02-01', to: '2027-02-28' },
+    { day: '2026-11-01', from: '2026-10-26', to: '2026-12-06' },
+  ])('asks for the whole weeks around $day', ({ day, from, to }) => {
+    expect(monthWeeksAround(day)).toEqual({ from, to });
   });
 });
