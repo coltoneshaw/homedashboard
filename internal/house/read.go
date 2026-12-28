@@ -17,8 +17,8 @@ type houseOutput struct{ Body wire.House }
 func (s *Service) registerRead(api huma.API) {
 	huma.Register(api, kit.Op("get-house", http.MethodGet, "/house", "The house", "House", auth.CapWall,
 		kit.Describe("The lights with their rooms, the scenes, speakers and cameras, the doors, the garage, the heating, the laundry and the bins, "+
-			"as Home Assistant last said them (read every 5 minutes, every minute while a House screen is open). Before it has been "+
-			"read `isConnected` is false and every list is empty: that is an answer, not a refusal. `needsPin` on a thing says "+
+			"as Home Assistant last said them (read every 5 minutes, every minute while a House screen is open). `isConnected` says whether Home Assistant is connected now; when it is not, the lists are what an earlier read kept, "+
+			"and empty before the first: that is an answer, not a refusal. `needsPin` on a thing says "+
 			"changing it asks for a parent's PIN; a parent chooses. Nothing here is an address: no camera's, and not Home Assistant's.")),
 		s.read)
 	s.registerPicture(api)
@@ -43,7 +43,13 @@ func (s *Service) house(ctx context.Context) (*houseOutput, error) {
 	}
 	shown := slices.DeleteFunc(slices.Clone(things), func(d device) bool { return !sight.Can(true, partOf(d.Kind), thingAll) })
 	h := houseOf(shown)
-	h.IsConnected = len(things) > 0
+	states, err := kit.IntegrationStates(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	// Whether Home Assistant answers now, not whether rows were kept: devices
+	// from an earlier sync still list when it does not.
+	h.IsConnected = states[Key] == kit.IntegrationConnected
 	h.IsMoreForParents = sight.Kept()
 	return &houseOutput{Body: h}, nil
 }
