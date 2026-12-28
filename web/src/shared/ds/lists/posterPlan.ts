@@ -131,6 +131,9 @@ export function planPosters(room: PosterRoom, count: number): PosterPlan {
     // A cell twice a picture wide or more lays the words beside the picture.
     const cell = (width - (spread - 1) * gap) / spread;
     const isBeside = posterHeight > 0 && cell >= (posterHeight * 4) / 3;
+    // Words beside the picture take no height, so the picture takes the whole
+    // row, never more than half its cell wide.
+    if (isBeside) posterHeight = Math.min(rowHeight, (cell * 3) / 4);
     const wide = posterHeight * (2 / 3);
     const isSpread = hasMore || spread < 2 || (width - spread * wide) / (spread - 1) <= wide;
     best = { rows, columns: spread, posterHeight, rowHeight, shown, hasMore, isBeside, isSpread };

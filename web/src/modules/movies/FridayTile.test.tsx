@@ -91,59 +91,18 @@ describe('the Friday tile', () => {
     if (shown !== 'The Night Kite') expect(screen.queryByText('The Night Kite')).toBeNull();
   });
 
-  it.each([
-    { name: 'a poster fills the tile', posterVersion: 'a1b2c3', isFilled: true },
-    { name: 'no poster draws the tile as before', posterVersion: undefined, isFilled: false },
-  ])('$name, and a press opens the film', async ({ posterVersion, isFilled }) => {
-    const { posterVersion: _kept, ...film } = filmDetail();
-    mount(
-      () =>
-        friday({
-          on: '2026-12-25',
-          isPicked: true,
-          film: posterVersion === undefined ? film : { ...film, posterVersion },
-          pickedBy: 1,
-        }),
-      { 'GET /movies/films/{id}': () => filmDetail() },
-    );
-    expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Change the film' })).toBeVisible();
-    const open = screen.getByRole('button', { name: 'Open The Night Kite' });
-    expect(open.closest('[style*="--tile-picture"]') !== null).toBe(isFilled);
-    await user.click(open);
-    expect(await screen.findByRole('dialog', { name: 'The Night Kite' })).toBeVisible();
-  });
-
-  it('draws the plain look when the promised poster does not load', async () => {
-    mount(() =>
-      friday({
-        on: '2026-12-25',
-        isPicked: true,
-        film: { ...filmDetail(), posterVersion: 'a1b2c3' },
-        pickedBy: 1,
-      }),
-    );
-    expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();
-    const probe = document.querySelector('img[hidden]');
-    if (!probe) throw new Error('no picture to fail');
-    fireEvent.error(probe);
-    // The plain look: the poster beside the words, which draws its own stand-in.
-    expect(
-      await screen.findByRole('img', { name: 'Poster of The Night Kite' }),
-    ).toBeInTheDocument();
-    expect(document.querySelector('[style*="--tile-picture"]')).toBeNull();
-  });
-
   it('says so in the server sentence when it cannot be read', async () => {
     mount(() => refuse(500, 'Movies is not answering.'));
     expect(await screen.findByText('Movies is not answering.')).toBeVisible();
   });
 });
 
+const LONG = 'A Very Long Film Title That Goes On Past Two Lines';
+
 /**
 The tile alone at one size, on a page of its own.
 */
-function atSize(size: TileSize) {
+function atSize(size: TileSize, film: Film = filmDetail({ title: LONG })) {
   const host = defineModule({
     id: 'tilehost',
     name: 'Host',
@@ -167,28 +126,59 @@ function atSize(size: TileSize) {
         friday({
           on: '2026-12-25',
           isPicked: true,
-          film: filmDetail({ title: 'A Very Long Film Title That Goes On Past Two Lines' }),
+          film,
           pickedBy: 1,
         }),
+      'GET /movies/films/{id}': () => filmDetail(),
     },
   });
 }
 
 describe('the Friday tile at each size', () => {
-  it.each<{ size: TileSize; level: number; isPickerNamed: boolean }>([
-    // One row high: the poster takes the height, the title clamps beside it,
-    // and who picked it drops.
-    { size: '2x1', level: 3, isPickerNamed: false },
-    { size: '2x2', level: 2, isPickerNamed: true },
-    { size: '1x2', level: 3, isPickerNamed: true },
-    { size: '3x2', level: 2, isPickerNamed: true },
-  ])('at $size', async ({ size, level, isPickerNamed }) => {
+  it.each<{ size: TileSize; level: number }>([
+    // One row high: the poster takes the height, the title clamps beside it.
+    { size: '2x1', level: 3 },
+    { size: '2x2', level: 2 },
+    { size: '1x2', level: 3 },
+    { size: '3x2', level: 2 },
+  ])('at $size it names the film and who picked it', async ({ size, level }) => {
     atSize(size);
-    const title = 'A Very Long Film Title That Goes On Past Two Lines';
-    expect(await screen.findByRole('heading', { level, name: title })).toBeVisible();
-    expect(screen.getByRole('button', { name: `Open ${title}` })).toBeVisible();
+    expect(await screen.findByRole('heading', { level, name: LONG })).toBeVisible();
+    expect(screen.getByRole('button', { name: `Open ${LONG}` })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Change the film' })).toBeVisible();
-    expect(screen.queryByText(/picked it$/u) !== null).toBe(isPickerNamed);
+    expect(screen.getByText('Alex picked it')).toBeVisible();
+  });
+
+  it.each([
+    { name: 'a poster fills the tile', size: '2x2', posterVersion: 'a1b2c3', isFilled: true },
+    // One row high, the whole poster stands at the left instead.
+    { name: 'a poster stands beside', size: '2x1', posterVersion: 'a1b2c3', isFilled: false },
+    { name: 'no poster draws the tile as before', size: '2x2', posterVersion: '', isFilled: false },
+  ] as const)(
+    '$name at $size, and a press opens the film',
+    async ({ size, posterVersion, isFilled }) => {
+      const { posterVersion: _kept, ...film } = filmDetail();
+      atSize(size, posterVersion === '' ? film : { ...film, posterVersion });
+      expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Change the film' })).toBeVisible();
+      const open = screen.getByRole('button', { name: 'Open The Night Kite' });
+      expect(open.closest('[style*="--tile-picture"]') !== null).toBe(isFilled);
+      await user.click(open);
+      expect(await screen.findByRole('dialog', { name: 'The Night Kite' })).toBeVisible();
+    },
+  );
+
+  it('draws the plain look when the promised poster does not load', async () => {
+    atSize('2x2', { ...filmDetail(), posterVersion: 'a1b2c3' });
+    expect(await screen.findByRole('heading', { name: 'The Night Kite' })).toBeVisible();
+    const probe = document.querySelector('img[hidden]');
+    if (!probe) throw new Error('no picture to fail');
+    fireEvent.error(probe);
+    // The plain look: the poster beside the words, which draws its own stand-in.
+    expect(
+      await screen.findByRole('img', { name: 'Poster of The Night Kite' }),
+    ).toBeInTheDocument();
+    expect(document.querySelector('[style*="--tile-picture"]')).toBeNull();
   });
 });
 

@@ -18,7 +18,8 @@ One row high (2x1), and two rows high where the tile is wide (2x2, 3x2), the
 poster takes the tile's height and the words sit beside it. One column wide
 (1x2), the poster takes the room above the words. In the poster look, a film
 with a poster fills the whole tile with it, the words at its foot, and pressing
-the tile opens it; a poster that does not load draws the plain look.
+the tile opens it, except one row high, where the whole poster stands at the
+left as in the plain look; a poster that does not load draws the plain look.
 */
 export function FridayTile({ size }: { size: TileSize }) {
   return <FridayLook size={size} isPlain={false} />;
@@ -39,7 +40,9 @@ function FridayLook({ size, isPlain }: { size: TileSize; isPlain: boolean }) {
   const film = query.data?.film;
   const [failed, setFailed] = useState<string>();
   const promised =
-    !isPlain && film?.posterVersion ? posterUrl(film.id, film.posterVersion) : undefined;
+    !isPlain && shapeOf(size) !== 'row' && film?.posterVersion
+      ? posterUrl(film.id, film.posterVersion)
+      : undefined;
   // A poster the server promised but cannot send draws the plain look.
   const picture = promised === failed ? undefined : promised;
   const onPick = () => {
@@ -247,7 +250,7 @@ function FridayBody({
       <Stack gap={shape === 'row' ? 'xs' : 'sm'} justify="center" flex={1} miw={0}>
         {title}
         <Text size={shape === 'row' ? 'sm' : 'md'}>{filmLine(film)}</Text>
-        {shape === 'row' ? null : picked}
+        {picked}
         {change}
       </Stack>
     </Group>
