@@ -27,13 +27,14 @@ export function totalCents(budget: MoneyBudget): { spent: number; limit: number 
 How a limit is doing, in words, against how much of the month has gone.
 */
 export function categoryWords(percent: number, gone: number): string {
-  if (percent >= 100) return 'Over the limit';
+  if (percent > 100) return 'Over the limit';
+  if (percent === 100) return 'At the limit';
   if (percent >= 85) return 'Going fast';
   return percent < gone - 20 ? 'Room to spare' : 'On track';
 }
 
 /**
-How many limits are over, close (85 to under 100) and on track.
+How many limits are over, close (85 up to exactly at the limit) and on track.
 */
 export function limitCounts(categories: readonly MoneyCategory[]): {
   over: number;
@@ -41,9 +42,9 @@ export function limitCounts(categories: readonly MoneyCategory[]): {
   onTrack: number;
 } {
   const limits = byAttention(categories);
-  const over = limits.filter((category) => category.percent >= 100).length;
+  const over = limits.filter((category) => category.percent > 100).length;
   const close = limits.filter(
-    (category) => category.percent >= 85 && category.percent < 100,
+    (category) => category.percent >= 85 && category.percent <= 100,
   ).length;
   return { over, close, onTrack: limits.length - over - close };
 }

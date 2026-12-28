@@ -36,6 +36,8 @@ export function KidMoneyPage({ personId }: { personId: number }) {
   // The tiles' own answer, the same request: when the server refuses this
   // reader all of it, the page says so once, not every tile.
   const money = useKidMoney(personId);
+  // The board waits for that answer: a reader refused the whole of it never asks for the board.
+  if (money.isPending) return <Page {...frame}>{null}</Page>;
   if (money.error instanceof ApiError && money.error.status === NOT_ALLOWED) {
     return (
       <Page {...frame}>

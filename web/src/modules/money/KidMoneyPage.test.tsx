@@ -90,7 +90,7 @@ describe('KidMoneyPage', () => {
     });
     expect(await screen.findByRole('heading', { name: "Fi's money" })).toBeVisible();
     expect(await screen.findByText('A little behind')).toBeVisible();
-    expect(screen.getByText('Done around Jul')).toBeVisible();
+    expect(screen.getByText('On pace for July')).toBeVisible();
     expect(screen.getByText('Nearly gone')).toBeVisible();
     expect(screen.getByText('12%')).toBeVisible();
     expect(
@@ -306,16 +306,20 @@ describe('KidMoneyPage', () => {
   });
 
   it('draws nothing of Fi when the server refuses the read', async () => {
+    const server = watching();
     renderModule(moneyModule, {
       who: 'wall',
       at: AT,
       api: {
+        ...server.api,
         'GET /session': asFi,
         'GET /money/kid': () => refuse(403, 'Fi only'),
       },
     });
     // One line for the page, never the server's own words.
     expect(await screen.findByText("Fi's money is not shown here.")).toBeVisible();
+    // The board waits for the read, so a refused reader never asks for it.
+    expect(server.boards).toEqual([]);
     expect(screen.queryByText('Not shown here')).toBeNull();
     expect(screen.queryByText('A little behind')).toBeNull();
     expect(wordsOnScreen()).not.toContain('Fi only');

@@ -11,6 +11,17 @@ export function formatCents(cents: number): string {
 }
 
 /**
+What a limit spent, against the limit: whole dollars, with the cents only when
+the two would read the same and are not, so "$150.20" of "$150" is plainly over.
+*/
+export function formatSpent(spentCents: number, limitCents: number): string {
+  const isSameDollars = Math.round(spentCents / 100) === Math.round(limitCents / 100);
+  return isSameDollars && spentCents !== limitCents
+    ? formatDollars(spentCents / 100, { cents: true })
+    : formatCents(spentCents);
+}
+
+/**
 Whole cents as a short figure for a narrow place: 124600 is "$1,246" and 1291300
 is "$12.9k". Under a thousand it is the same as formatCents.
 */
@@ -29,7 +40,7 @@ shares.
 export function amountWords(amounts: MoneyAmounts | undefined): string | undefined {
   if (amounts === undefined) return undefined;
   if (amounts.spentCents !== undefined && amounts.limitCents !== undefined) {
-    return `${formatCents(amounts.spentCents)} of ${formatCents(amounts.limitCents)}`;
+    return `${formatSpent(amounts.spentCents, amounts.limitCents)} of ${formatCents(amounts.limitCents)}`;
   }
   if (amounts.savedCents !== undefined) {
     return amounts.targetCents === undefined

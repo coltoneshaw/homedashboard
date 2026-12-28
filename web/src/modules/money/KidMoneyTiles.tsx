@@ -5,7 +5,7 @@ import { Badge, BigNumber, MarkRow, PaceBar, Ring, Text, Trend } from '@/shared/
 import type { MoneyMonth } from '@/lib/wire';
 import { monthDay } from '@/lib/dates';
 import { countOf } from '@/lib/words';
-import { monthShort } from './budgetWords';
+import { monthName, monthShort } from './budgetWords';
 import { useKidMoney } from './useKidMoney';
 
 /**
@@ -95,7 +95,7 @@ export function KidGoalTile({ size }: WidgetProperties<unknown>) {
                 {goal.words}
               </Badge>
               {goal.doneBy ? (
-                <Text size="md" kind="strong">{`Done around ${monthShort(goal.doneBy)}`}</Text>
+                <Text size="md" kind="strong">{`On pace for ${monthName(goal.doneBy)}`}</Text>
               ) : null}
             </Flex>
           </Stack>
@@ -397,7 +397,8 @@ export function KidFamilyGoalsTile() {
       emptyDetail="A parent can share one with everyone in Admin."
     >
       {(data) => (
-        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xl" flex={1}>
+        // One column for each goal, up to three, so a single goal fills the tile.
+        <SimpleGrid cols={{ base: 1, sm: Math.min(data.family.length, 3) }} spacing="xl" flex={1}>
           {data.family.map((goal) => (
             <Stack key={goal.id} gap="sm" miw={0} justify="space-between">
               <Text size="md" kind="strong" truncate>

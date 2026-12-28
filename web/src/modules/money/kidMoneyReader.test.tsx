@@ -84,7 +84,7 @@ describe("a kid's Money tile, by who reads it", () => {
       // The refusal is drawn as the tile's own answer, so the read has settled.
       expect(await screen.findByText('Not shown here')).toBeVisible();
       expect(screen.queryByText('A little behind')).not.toBeInTheDocument();
-      expect(screen.queryByText('Done around Jul')).not.toBeInTheDocument();
+      expect(screen.queryByText('On pace for July')).not.toBeInTheDocument();
     }
     expect(asked.length).toBeGreaterThan(0);
     expect(new Set(asked)).toEqual(new Set([named]));
