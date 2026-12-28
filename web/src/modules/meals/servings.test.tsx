@@ -127,7 +127,7 @@ describe('keeping the servings for a dinner', () => {
     });
     await userEvent.click(more());
     await userEvent.click(await screen.findByRole('button', { name: 'Save for this dinner' }));
-    expect(await screen.findByRole('dialog', { name: "Parent's PIN" })).toBeVisible();
+    expect(await screen.findByRole('dialog', { name: "A parent's PIN" })).toBeVisible();
   });
 
   it('shows the server’s sentence in "Not changed" and keeps the number asked', async () => {
@@ -175,7 +175,7 @@ describe('keeping the servings for a dinner', () => {
     await openSheet({ who: 'kid', answer: parentsOnly });
     await userEvent.click(more());
     await userEvent.click(await screen.findByRole('button', { name: 'Save for this dinner' }));
-    await tap(await screen.findByRole('dialog', { name: "Parent's PIN" }), '4821');
+    await tap(await screen.findByRole('dialog', { name: "A parent's PIN" }), '4821');
     await waitFor(() => {
       expect(save()).toBeNull();
     });

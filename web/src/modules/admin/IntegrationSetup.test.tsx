@@ -562,12 +562,12 @@ describe('what the dialog keeps and sends', () => {
     await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'https://ha.test');
     await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    const pad = await screen.findByRole('dialog', { name: "A parent's PIN" });
     const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
     expect(cross).not.toBeNull();
     if (cross) await userEvent.click(cross);
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
     });
     // One write was tried, with no PIN; the dialog is still open with the key in its box.
     expect(writes).toEqual(['no pin']);

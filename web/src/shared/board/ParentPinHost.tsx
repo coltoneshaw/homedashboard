@@ -76,7 +76,7 @@ export function ParentPinHost() {
         close();
       }}
       isAbove
-      title="Parent's PIN"
+      title="A parent's PIN"
       centered
       size="lg"
     >

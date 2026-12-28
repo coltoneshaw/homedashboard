@@ -63,7 +63,7 @@ function serveLock() {
 }
 
 async function tap(pin: string) {
-  const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+  const pad = within(await screen.findByRole('dialog', { name: "A parent's PIN" }));
   for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
   await userEvent.click(pad.getByRole('button', { name: 'OK' }));
 }
@@ -145,10 +145,10 @@ describe('Admin, House', () => {
     it('says nothing and leaves the switch on when the pad is closed', async () => {
       const sent = serveLock();
       await userEvent.click(await lock());
-      await screen.findByRole('dialog', { name: "Parent's PIN" });
+      await screen.findByRole('dialog', { name: "A parent's PIN" });
       await userEvent.keyboard('{Escape}');
       await waitFor(() => {
-        expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+        expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
       });
       expect(screen.queryByRole('alert')).toBeNull();
       expect(screen.getByRole('switch', { name: 'Needs a PIN: Front door' })).toBeChecked();
@@ -161,7 +161,7 @@ describe('Admin, House', () => {
       await tap('9999');
       const said = await screen.findAllByText('That PIN is not right.');
       expect(said.length).toBeGreaterThan(0);
-      expect(screen.getByRole('dialog', { name: "Parent's PIN" })).toBeVisible();
+      expect(screen.getByRole('dialog', { name: "A parent's PIN" })).toBeVisible();
       expect(screen.getByRole('switch', { name: 'Needs a PIN: Front door' })).toBeChecked();
       expect(sent).toEqual([null, '9999']);
     });

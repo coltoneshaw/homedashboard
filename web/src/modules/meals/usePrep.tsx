@@ -56,15 +56,14 @@ export function usePrep(): {
     toggle: (step) => {
       if (isBusy) return;
       setError(undefined);
-      who.ask(() => {
+      who.ask((_here, arrived) => {
         if (step.isDone) {
           untick.mutate(step.id, settle);
         } else {
-          // Who it is for is the step's person; the server says who may tick it.
-          tick.mutate(
-            { id: step.id, ...(step.personId !== undefined && { personId: step.personId }) },
-            settle,
-          );
+          // Who it is for is the step's person, else a kid picked on a locked
+          // wall (not signed in); the server says who may tick it.
+          const personId = step.personId ?? (arrived.isPicked === true ? arrived.forId : undefined);
+          tick.mutate({ id: step.id, ...(personId !== undefined && { personId }) }, settle);
         }
       });
     },

@@ -231,7 +231,7 @@ describe('clearing what is ticked', () => {
     expect(server.writes).toEqual([]);
     await userEvent.click(within(ask).getByRole('button', { name: 'Clear ticked' }));
     if (needsPin) {
-      const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+      const pad = await screen.findByRole('dialog', { name: "A parent's PIN" });
       for (const digit of '4821')
         await userEvent.click(within(pad).getByRole('button', { name: digit }));
       await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
@@ -345,7 +345,7 @@ describe('when the server says no', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Clear ticked' }));
     const ask = await screen.findByRole('dialog', { name: 'Clear everything that is ticked?' });
     await userEvent.click(within(ask).getByRole('button', { name: 'Clear ticked' }));
-    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    const pad = await screen.findByRole('dialog', { name: "A parent's PIN" });
     for (const digit of '1111')
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
     await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));

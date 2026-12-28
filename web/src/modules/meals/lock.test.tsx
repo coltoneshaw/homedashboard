@@ -161,27 +161,81 @@ describe('a get-ahead step this reader may not tick', () => {
     });
   });
 
-  it('a locked wall asks only for a parent, never a kid, and sends nothing until one is here', async () => {
-    const open = server(step(true));
-    const sent: string[] = [];
-    renderModule(mealsModule, {
-      at: '/meals',
-      who: 'wall',
-      api: {
-        ...open.api,
-        'GET /session': () => session({ isLocked: true }),
-        'PUT /todos/{source}/{id}/done': ({ path }) => {
-          sent.push(`PUT ${path['id'] ?? ''}`);
-          return refuse(423, "This screen is locked. It needs a parent's PIN.");
+  it.each([
+    {
+      pin: '1111',
+      note: "a parent's PIN sends the tick again, for Fi",
+      sent: ['PUT 7 for 3', 'pin 1111', 'PUT 7 for 3 as a parent'],
+      says: undefined,
+    },
+    {
+      pin: '3333',
+      note: "a kid's PIN is refused in words",
+      sent: ['PUT 7 for 3', 'pin 3333'],
+      says: "That is not a parent's PIN.",
+    },
+  ])(
+    'a locked wall asks who it is for, never signs them in, and then: $note',
+    async ({ pin, sent: expected, says }) => {
+      const open = server(step(true));
+      const sent: string[] = [];
+      const wall = { isParent: false };
+      const who = () =>
+        session(
+          wall.isParent
+            ? { isLocked: true, kind: 'pin', personId: 1, role: 'parent', canAdmin: true }
+            : { isLocked: true },
+        );
+      renderModule(mealsModule, {
+        at: '/meals',
+        who: 'wall',
+        api: {
+          ...open.api,
+          'GET /session': who,
+          'POST /session/face': () => {
+            sent.push('face');
+            return refuse(500, 'Not asked.');
+          },
+          'POST /session/pin': ({ body }) => {
+            sent.push(`pin ${body.pin}`);
+            if (body.pin !== '1111') return refuse(403, "That is not a parent's PIN.");
+            wall.isParent = true;
+            return who();
+          },
+          'DELETE /session/pin': () => {
+            wall.isParent = false;
+            return new Response(null, { status: 204 });
+          },
+          'PUT /todos/{source}/{id}/done': ({ path, body }) => {
+            const id = path['id'] ?? '';
+            sent.push(
+              `PUT ${id} for ${String(body.personId)}${wall.isParent ? ' as a parent' : ''}`,
+            );
+            return wall.isParent
+              ? todoResult({ todo: todo({ source: 'mealPrep', id }) })
+              : refuse(423, "This screen is locked. It needs a parent's PIN.");
+          },
         },
-      },
-    });
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Start' }));
-    const who = await screen.findByRole('dialog', { name: /^Who is it\? A parent/ });
-    expect(within(who).queryByRole('button', { name: /Fi/ })).toBeNull();
-    expect(within(who).getByRole('button', { name: /Alex/ })).toBeVisible();
-    expect(sent).toEqual([]);
-  });
+      });
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Start' }));
+      const asked = await screen.findByRole('dialog', { name: 'Who is it?' });
+      expect(sent).toEqual([]);
+      await userEvent.click(within(asked).getByRole('button', { name: /Fi/ }));
+      const pad = await screen.findByRole('dialog', { name: "A parent's PIN" });
+      for (const digit of pin) {
+        await userEvent.click(within(pad).getByRole('button', { name: digit }));
+      }
+      await userEvent.click(within(pad).getByRole('button', { name: 'OK' }));
+      if (says === undefined) {
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
+        });
+      } else {
+        expect(await within(pad).findByText(says)).toBeVisible();
+      }
+      expect(sent).toEqual(expected);
+    },
+  );
 
   it('is words on the Tonight tile too, and a click sends nothing', async () => {
     const locked = server(step(false), {}, 0);

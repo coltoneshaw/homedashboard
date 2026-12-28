@@ -96,7 +96,7 @@ describe('Copy to next week', () => {
       who: 'wall' as const,
       answer: () => refuse(403, 'This needs a parent.', { type: 'parent_needed' }),
       extra: {},
-      pad: "Parent's PIN",
+      pad: "A parent's PIN",
     },
     {
       name: 'a locked screen asks for a parent’s PIN (423)',

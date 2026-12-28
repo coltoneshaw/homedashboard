@@ -96,7 +96,7 @@ async function saveKey() {
 }
 
 async function tap(pin: string) {
-  const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+  const pad = within(await screen.findByRole('dialog', { name: "A parent's PIN" }));
   for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
   await userEvent.click(pad.getByRole('button', { name: 'OK' }));
 }
@@ -113,7 +113,7 @@ describe("a parent in Admin saves what needs a parent's PIN", () => {
       ]);
     });
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).not.toBeInTheDocument();
     });
     expect(screen.queryByText('This needs a parent.')).not.toBeInTheDocument();
   });
@@ -122,7 +122,7 @@ describe("a parent in Admin saves what needs a parent's PIN", () => {
     const { sent } = serve();
     await saveKey();
     await tap('9999');
-    const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+    const pad = within(await screen.findByRole('dialog', { name: "A parent's PIN" }));
     expect(await pad.findByText('That PIN is not right.')).toBeVisible();
     await tap(PIN);
     await waitFor(() => {
@@ -133,10 +133,10 @@ describe("a parent in Admin saves what needs a parent's PIN", () => {
   it('opens the pad above the dialog, and Escape closes only the pad', async () => {
     const { sent } = serve();
     await saveKey();
-    expect(await screen.findByRole('dialog', { name: "Parent's PIN" })).toBeVisible();
+    expect(await screen.findByRole('dialog', { name: "A parent's PIN" })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).not.toBeInTheDocument();
     });
     // The dialog stays, the key is still in its box, and the write was sent once.
     const dialog = within(screen.getByRole('dialog', { name: 'Edit Home Assistant' }));
@@ -152,7 +152,7 @@ describe("a parent in Admin saves what needs a parent's PIN", () => {
     // The kid lock's pad: a parent is signed in for the change, then out again.
     const gate = within(
       await screen.findByRole('dialog', {
-        name: "Parent's PIN",
+        name: "A parent's PIN",
       }),
     );
     for (const digit of PIN)

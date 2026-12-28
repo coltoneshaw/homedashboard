@@ -118,7 +118,7 @@ describe("at a bare wall, the save asks for a parent's PIN", () => {
   ])('Edit: sends the change once more with it and closes: $typed', async ({ typed, pins }) => {
     const sent = showSheet('wall');
     await editAndSave();
-    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    const pad = await screen.findByRole('dialog', { name: "A parent's PIN" });
     for (const pin of typed) {
       await tap(pad, pin);
       if (pin !== '4821') {
@@ -135,14 +135,14 @@ describe("at a bare wall, the save asks for a parent's PIN", () => {
   it('Edit: a wrong PIN, then Cancel, saves nothing and keeps the title', async () => {
     const sent = showSheet('wall');
     const form = await editAndSave();
-    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    const pad = await screen.findByRole('dialog', { name: "A parent's PIN" });
     await tap(pad, '1111');
     expect(await within(pad).findByText('Wrong PIN. 3 tries left.')).toBeVisible();
     const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
     if (!cross) throw new Error('the pad has no cross');
     await user.click(cross);
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
     });
     expect(within(form).getByRole('textbox', { name: /Goal/ })).toHaveValue('Read thirteen books');
     expect(sent.map((each) => each.pin)).toEqual([null, '1111']);
@@ -154,7 +154,7 @@ describe("at a bare wall, the save asks for a parent's PIN", () => {
     const dialog = await screen.findByRole('dialog', { name: /End/ });
     await user.selectOptions(within(dialog).getByLabelText('How did it end?'), 'dropped');
     await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
-    await tap(await screen.findByRole('dialog', { name: "Parent's PIN" }), '4821');
+    await tap(await screen.findByRole('dialog', { name: "A parent's PIN" }), '4821');
     await waitFor(() => {
       expect(sent.map((each) => each.pin)).toEqual([null, '4821']);
     });
@@ -167,14 +167,14 @@ describe("at a bare wall, the save asks for a parent's PIN", () => {
     const dialog = await screen.findByRole('dialog', { name: /End/ });
     await user.selectOptions(within(dialog).getByLabelText('How did it end?'), 'dropped');
     await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
-    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    const pad = await screen.findByRole('dialog', { name: "A parent's PIN" });
     await tap(pad, '1111');
     expect(await within(pad).findByText('Wrong PIN. 3 tries left.')).toBeVisible();
     const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
     if (!cross) throw new Error('the pad has no cross');
     await user.click(cross);
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
     });
     expect(sent.map((each) => each.pin)).toEqual([null, '1111']);
   });
@@ -188,7 +188,7 @@ describe("at a bare wall, the save asks for a parent's PIN", () => {
       const at = server('wall', 'active', pausedOn);
       renderModule(host, { at: '/host', beside: [goalsModule], who: 'wall', api: at.api });
       await user.click(await screen.findByRole('button', { name: press }));
-      await tap(await screen.findByRole('dialog', { name: "Parent's PIN" }), '4821');
+      await tap(await screen.findByRole('dialog', { name: "A parent's PIN" }), '4821');
       await waitFor(() => {
         expect(at.sent.map((each) => each.pin)).toEqual([null, '4821']);
       });
@@ -200,7 +200,7 @@ describe("at a bare wall, the save asks for a parent's PIN", () => {
     const at = server('wall', 'closed');
     renderModule(host, { at: '/host', beside: [goalsModule], who: 'wall', api: at.api });
     await user.click(await screen.findByRole('button', { name: 'Open again' }));
-    await tap(await screen.findByRole('dialog', { name: "Parent's PIN" }), '4821');
+    await tap(await screen.findByRole('dialog', { name: "A parent's PIN" }), '4821');
     await waitFor(() => {
       expect(at.sent.map((each) => each.pin)).toEqual([null, '4821']);
     });
@@ -215,7 +215,7 @@ describe("at a bare wall, the save asks for a parent's PIN", () => {
     await user.type(within(form).getByRole('textbox', { name: /Goal/ }), 'Swim');
     await user.type(within(form).getByRole('textbox', { name: /Target/ }), '5');
     await user.click(within(form).getByRole('button', { name: 'Add goal' }));
-    await tap(await screen.findByRole('dialog', { name: "Parent's PIN" }), '4821');
+    await tap(await screen.findByRole('dialog', { name: "A parent's PIN" }), '4821');
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Add goal' })).toBeNull();
     });
@@ -281,7 +281,7 @@ describe('Add goal, by reader', () => {
     await user.click(await screen.findByRole('button', { name: 'Add goal' }));
     await fillAndAdd();
     if (pad) {
-      const keys = await screen.findByRole('dialog', { name: "Parent's PIN" });
+      const keys = await screen.findByRole('dialog', { name: "A parent's PIN" });
       if (typed) {
         await tap(keys, typed);
         if (typed !== '4821') await within(keys).findByText('Wrong PIN. 3 tries left.');

@@ -11,6 +11,11 @@ and whether a parent is here.
 export interface Arrived {
   forId: number;
   isParent: boolean;
+  /**
+  Picked on a locked screen, not signed in: the change must name them, and
+  the screen asks for a parent's PIN when the server says it is locked.
+  */
+  isPicked?: true;
 }
 
 /**
