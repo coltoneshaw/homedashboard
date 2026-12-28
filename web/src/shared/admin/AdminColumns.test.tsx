@@ -6,7 +6,8 @@ import { AdminColumns } from './AdminColumns';
 import { NewestRows } from './NewestRows';
 
 function columnOf(text: string) {
-  return screen.getByText(text).closest('[data-column]')?.getAttribute('data-column');
+  const column = screen.getByText(text).closest<HTMLElement>('[data-column]');
+  return column?.dataset.column;
 }
 
 describe('AdminColumns', () => {

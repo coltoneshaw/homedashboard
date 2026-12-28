@@ -2,7 +2,7 @@ import { Stack } from '@mantine/core';
 import { IconMinus, IconPencil, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { countOf } from '@/lib/words';
-import { FailCallout, DataTable, IconButton, Text, TextLink, Title } from '@/shared/ds';
+import { FailCallout, DataTable, IconButton, TextLink, Title } from '@/shared/ds';
 import { AdminColumns, PersonCell, useAdminPeople, SectionHeader } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
 import { minutesWords } from './planDays';
