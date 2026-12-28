@@ -19,7 +19,11 @@ describe('defaultLayout', () => {
       me: undefined,
       order: ['3:2x1', '4:2x1', '1:2x1', '2:2x1'],
     },
-    { name: 'a kid signed in: their own first', me: 3, order: ['3:2x1', '1:2x1', '2:2x1', '4:2x1'] },
+    {
+      name: 'a kid signed in: their own first',
+      me: 3,
+      order: ['3:2x1', '1:2x1', '2:2x1', '4:2x1'],
+    },
     {
       name: 'a parent signed in: their own first',
       me: 1,

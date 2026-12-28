@@ -2,7 +2,14 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { chorePerson, choreWeek, choresBoard, person, personList, without } from '@/test/wireFixtures';
+import {
+  chorePerson,
+  choreWeek,
+  choresBoard,
+  person,
+  personList,
+  without,
+} from '@/test/wireFixtures';
 import { FourWeeksTile } from './FourWeeksTile';
 
 const family = () =>
@@ -12,6 +19,11 @@ const family = () =>
       person({ id: 4, name: 'Fi', color: '#9be7b8', role: 'kid', sortOrder: 3 }),
     ],
   });
+
+/**
+A week the server sends without a place, as a kid reading a hidden race gets it.
+*/
+const unplaced = without(choreWeek({ weekStart: '2026-12-07', stars: 4 }), 'place');
 
 describe('FourWeeksTile', () => {
   // One row a person; a week with a place says it, one without (a kid's reader) says the stars only.
@@ -28,7 +40,7 @@ describe('FourWeeksTile', () => {
             }),
             chorePerson({
               personId: 4,
-              weeks: [without(choreWeek({ weekStart: '2026-12-07', stars: 4 }), 'place')],
+              weeks: [unplaced],
             }),
           ],
         }),

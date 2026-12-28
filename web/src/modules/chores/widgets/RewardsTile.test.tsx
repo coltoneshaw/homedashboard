@@ -126,7 +126,8 @@ describe('RewardsTile', () => {
     },
   ])('draws the shop at $size', async ({ size, seen, unseen }) => {
     show(size);
-    expect((await screen.findAllByText(seen[0]))[0]).toBeVisible();
+    const [first] = await screen.findAllByText(String(seen[0]));
+    expect(first).toBeVisible();
     for (const text of seen) expect(screen.getAllByText(text)[0]).toBeVisible();
     // The bank tile says the balance; the shop does not say it again.
     expect(screen.queryByText(/to spend$/)).toBeNull();

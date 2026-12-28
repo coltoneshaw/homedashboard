@@ -4,21 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { qk } from '@/lib/queryKeys';
 import { renderUi, stubApi } from '@/test/renderUi';
-import {
-  chorePerson,
-  choreWeek,
-  choresBoard,
-  person,
-  personList,
-  without,
-} from '@/test/wireFixtures';
+import { person, personList } from '@/test/wireFixtures';
 import type { TileSize } from '@/shared/ds';
 import { PersonJobsPreview, PersonJobsTile } from './PersonJobsTile';
-
-/**
-A week the server sends without a place.
-*/
-const unplacedWeek = without(choreWeek({ weekStart: '2026-11-30', stars: 4 }), 'place');
 
 /**
 The people the household's chores belong to: Alex 2, Jo 3 and Fi 4.

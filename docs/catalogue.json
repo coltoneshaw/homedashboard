@@ -209,6 +209,19 @@
           "notices": []
         },
         {
+          "id": "chores.fourWeeks",
+          "name": "Last four weeks",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "hasChoices": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
           "id": "chores.person",
           "name": "A person's jobs",
           "sizes": [
