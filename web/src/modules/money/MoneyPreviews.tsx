@@ -361,7 +361,7 @@ export function AccountsPreview() {
   const size = useSize();
   return (
     <Sampled>
-      <AccountsTile settings={undefined} size={size} />
+      <AccountsTile settings={{ shown: [] }} size={size} />
     </Sampled>
   );
 }

@@ -77,7 +77,7 @@ const tiles: { name: string; Tile: Tile; sizes: TileSize[]; numbers: string[]; w
   },
   {
     name: 'Accounts',
-    Tile: AccountsTile as Tile,
+    Tile: ({ size = '2x1' }) => <AccountsTile settings={{ shown: [] }} size={size} />,
     sizes: ['2x1', '2x2'],
     numbers: [],
     wait: 'Accounts',
