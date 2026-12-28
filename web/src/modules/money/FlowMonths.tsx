@@ -5,18 +5,9 @@ import type { CSSProperties } from 'react';
 import { Figure, flowColour, pick, Text } from '@/shared/ds';
 import type { MoneyFlowMonth } from '@/lib/wire';
 import { formatCents, formatCentsShort } from './amounts';
+import { isNothingIn } from './budgetFacts';
 import { monthShort } from './budgetWords';
 import classes from './Money.module.css';
-
-/**
-Whether nothing came in that month: a parent's own amount says so; for anyone
-else it is the cap the server gives money out with nothing in.
-*/
-function hasNothingIn(month: MoneyFlowMonth): boolean {
-  return month.inCents === undefined
-    ? month.inOutPercent >= 999
-    : month.inCents === 0 && (month.outCents ?? 0) > 0;
-}
 
 /**
 What a month drew: money in and money out in cents for a parent. A reader the
@@ -26,7 +17,7 @@ as money out.
 function amounts(month: MoneyFlowMonth) {
   if (month.inCents === undefined || month.outCents === undefined) {
     // The cap of a month with nothing in is no amount: nothing is drawn for it.
-    return hasNothingIn(month)
+    return isNothingIn(month)
       ? { into: 0, out: 0, isMoney: false }
       : { into: 100, out: month.inOutPercent, isMoney: false };
   }
@@ -65,7 +56,7 @@ function LeftOver({ left }: { left: number }) {
 
 function saidOf(month: MoneyFlowMonth): string {
   const name = monthShort(month.month);
-  if (hasNothingIn(month)) return `${name}: nothing came in`;
+  if (isNothingIn(month)) return `${name}: nothing came in`;
   const { into, out, isMoney } = amounts(month);
   return isMoney
     ? `${name}: ${formatCents(out)} out of ${formatCents(into)} in`
@@ -116,7 +107,7 @@ export function FlowMonths({ months }: { months: readonly MoneyFlowMonth[] }) {
       >
         {months.map((month, index) => {
           const { into, out, isMoney } = amounts(month);
-          const isNothing = hasNothingIn(month);
+          const isNothing = isNothingIn(month);
           const left = into - out;
           return (
             <Box key={month.month} className={pick(classes, 'flowMonth')} aria-hidden>

@@ -7,7 +7,7 @@ import { moneyDefaults } from './moneyDefaults';
 
 /**
 The Money screen: the month's budget as bars against how much of the month
-has gone, the money goals and the days left.
+has gone, and the days left.
 Amounts show only when the server sends them, which it does to a parent
 signed in by PIN (COL-270). Otherwise it is percentages, bars, counts and
 words only, and a tile never keeps an amount from an earlier read.

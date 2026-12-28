@@ -188,7 +188,6 @@ import type {
   MoneyReview,
   MoneySavings,
   MoneySpend,
-  MoneyWentShare,
   NewsHeadlines,
   Notice,
   Output,
@@ -2258,10 +2257,6 @@ export function moneySpend(overrides: Partial<MoneySpend> = {}): MoneySpend {
 
 export function moneySavings(overrides: Partial<MoneySavings> = {}): MoneySavings {
   return { month: '2026-12-01', ofHighest: 100, ...overrides };
-}
-
-export function moneyWentShare(overrides: Partial<MoneyWentShare> = {}): MoneyWentShare {
-  return { id: 'a', name: 'Groceries', percent: 45, ...overrides };
 }
 
 /**

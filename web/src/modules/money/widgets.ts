@@ -52,9 +52,9 @@ const BUDGET = ['ynab', 'actual'] as const;
 
 // The family's budget tiles are for the parents: they are offered only on a
 // parents' board, so a child's gallery lists the child's own tiles below. The
-// server still sends each reader only what a parent has let them see. The goals on the Money board are the
-// goals module's own `goals.goal` tile, placed there by id: Money declares
-// none of them.
+// server still sends each reader only what a parent has let them see. Money
+// declares no goal tile: a board that wants one names the goals module's
+// `goals.goal` by id.
 
 const nothingSpent = {
   'GET /money/budget': () => ({

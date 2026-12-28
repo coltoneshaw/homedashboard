@@ -2,9 +2,10 @@ import { Box, Flex, SimpleGrid, Stack } from '@mantine/core';
 import { useFamily, useFrame, useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { Badge, BigNumber, MarkRow, PaceBar, Ring, Text, Trend } from '@/shared/ds';
-import type { MoneyKid, MoneyKidGoal, MoneyKidSpending, MoneyMonth } from '@/lib/wire';
+import type { MoneyMonth } from '@/lib/wire';
 import { monthDay } from '@/lib/dates';
-import { monthName } from './budgetWords';
+import { countOf } from '@/lib/words';
+import { monthShort } from './budgetWords';
 import { useKidMoney } from './useKidMoney';
 
 /**
@@ -47,21 +48,6 @@ function useKidColor(): string | undefined {
   return people.find((person) => person.id === personId)?.color;
 }
 
-function goalOf(data: MoneyKid): MoneyKidGoal | undefined {
-  return data.goal;
-}
-
-function spendingOf(data: MoneyKid): MoneyKidSpending | undefined {
-  return data.spending;
-}
-
-/**
-A short month name from the first day of a month the server wrote: "Feb".
-*/
-function shortMonth(month: string): string {
-  return monthName(month).slice(0, 3);
-}
-
 /**
 The highest value in a chart, at least 1, so a chart scales to its own data
 and a kid with small numbers does not get a half-empty tile.
@@ -78,11 +64,11 @@ export function KidGoalTile({ size }: WidgetProperties<unknown>) {
       label={money.data?.goal?.name ?? 'My saving goal'}
       {...(color ? { owner: { color } } : {})}
       query={money}
-      isEmpty={(data) => goalOf(data) === undefined}
+      isEmpty={(data) => data.goal === undefined}
       {...NO_GOAL}
     >
       {(data) => {
-        const goal = goalOf(data);
+        const goal = data.goal;
         if (!goal) return null;
         const isBehind = goal.percent < goal.pace;
         return (
@@ -109,7 +95,7 @@ export function KidGoalTile({ size }: WidgetProperties<unknown>) {
                 {goal.words}
               </Badge>
               {goal.doneBy ? (
-                <Text size="md" kind="strong">{`Done around ${shortMonth(goal.doneBy)}`}</Text>
+                <Text size="md" kind="strong">{`Done around ${monthShort(goal.doneBy)}`}</Text>
               ) : null}
             </Flex>
           </Stack>
@@ -125,11 +111,11 @@ export function KidSpendingTile() {
     <WidgetTile
       label="My spending money"
       query={money}
-      isEmpty={(data) => spendingOf(data) === undefined}
+      isEmpty={(data) => data.spending === undefined}
       {...NO_SPENDING}
     >
       {(data) => {
-        const spending = spendingOf(data);
+        const spending = data.spending;
         if (!spending) return null;
         const used = 100 - spending.left;
         return (
@@ -175,11 +161,11 @@ export function KidStreakTile() {
     <WidgetTile
       label="Saving streak"
       query={money}
-      isEmpty={(data) => goalOf(data) === undefined}
+      isEmpty={(data) => data.goal === undefined}
       {...NO_GOAL}
     >
       {(data) => {
-        const goal = goalOf(data);
+        const goal = data.goal;
         if (!goal) return null;
         const marks = goal.lastSix.map((isDone) => ({
           label: '',
@@ -213,16 +199,16 @@ export function KidClimbTile() {
     <WidgetTile
       label={money.data?.goal ? `${money.data.goal.name}, month by month` : 'Month by month'}
       query={money}
-      isEmpty={(data) => (goalOf(data)?.climb.length ?? 0) === 0}
+      isEmpty={(data) => (data.goal?.climb.length ?? 0) === 0}
       {...NO_GOAL}
     >
       {(data) => {
-        const climb = goalOf(data)?.climb ?? [];
+        const climb = data.goal?.climb ?? [];
         return (
           <Box flex={1} mih={{ base: 160, sm: 0 }}>
             <Trend
               points={climb.map((month) => ({
-                label: shortMonth(month.month),
+                label: monthShort(month.month),
                 value: month.percent,
                 isMarked: true,
               }))}
@@ -246,12 +232,12 @@ export function KidKeptTile() {
     <WidgetTile
       label="Spending money left over"
       query={money}
-      isEmpty={(data) => (spendingOf(data)?.keptByMonth.length ?? 0) === 0}
+      isEmpty={(data) => (data.spending?.keptByMonth.length ?? 0) === 0}
       emptyTitle="Nothing to show yet"
       emptyDetail="Once a month has finished, what you kept shows here."
     >
       {(data) => {
-        const kept = spendingOf(data)?.keptByMonth ?? [];
+        const kept = data.spending?.keptByMonth ?? [];
         const top = highest(kept);
         return (
           <Flex flex={1} gap="sm" align="flex-end" mih={{ base: 140, sm: 0 }}>
@@ -260,7 +246,7 @@ export function KidKeptTile() {
                 <Text size="sm" kind="strong">{`${month.percent}%`}</Text>
                 <Box
                   role="img"
-                  aria-label={`${shortMonth(month.month)}: ${month.percent} percent kept`}
+                  aria-label={`${monthShort(month.month)}: ${month.percent} percent kept`}
                   style={{
                     width: '100%',
                     // Tall in proportion to the highest month, so small numbers still fill the tile.
@@ -271,7 +257,7 @@ export function KidKeptTile() {
                   }}
                 />
                 <Text size="sm" tone="quiet">
-                  {shortMonth(month.month)}
+                  {monthShort(month.month)}
                 </Text>
               </Stack>
             ))}
@@ -290,7 +276,7 @@ export function KidDaysLeftTile() {
     <WidgetTile
       label="Days left"
       query={money}
-      isEmpty={(data) => spendingOf(data) === undefined}
+      isEmpty={(data) => data.spending === undefined}
       {...NO_SPENDING}
     >
       {(data) => {
@@ -305,7 +291,7 @@ export function KidDaysLeftTile() {
                   small={data.daysLeft === 1 ? 'day left' : 'days left'}
                 />
                 <MarkRow
-                  label={`${data.daysLeft} ${data.daysLeft === 1 ? 'day' : 'days'} left this month`}
+                  label={`${countOf(data.daysLeft, 'day')} left this month`}
                   marks={Array.from({ length: data.daysLeft }, () => ({
                     label: '',
                     state: 'done' as const,
@@ -329,11 +315,11 @@ export function KidBuysTile() {
     <WidgetTile
       label="Buys this week"
       query={money}
-      isEmpty={(data) => spendingOf(data) === undefined}
+      isEmpty={(data) => data.spending === undefined}
       {...NO_SPENDING}
     >
       {(data) => {
-        const spending = spendingOf(data);
+        const spending = data.spending;
         if (!spending) return null;
         return (
           <Stack gap="sm" flex={1} justify="space-between">
@@ -365,11 +351,11 @@ export function KidLastTile() {
     <WidgetTile
       label="Make it last"
       query={money}
-      isEmpty={(data) => spendingOf(data) === undefined}
+      isEmpty={(data) => data.spending === undefined}
       {...NO_SPENDING}
     >
       {(data) => {
-        const spending = spendingOf(data);
+        const spending = data.spending;
         if (!spending) return null;
         if (spending.left <= 0) {
           return (
