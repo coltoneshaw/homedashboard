@@ -123,6 +123,12 @@ function ModuleRoutes() {
   // The page on the screen went away under it (a kid signed in on Admin, a
   // module switched off): the screen goes to Today, not to Page not found.
   if (isTakenAway) return <Navigate to="/today" replace />;
+  // A new reader whose pages are not known yet: the page the last one had open
+  // is not mounted again until the server says this one may open it, so it
+  // asks nothing as someone who may not, and draws no refusal in between.
+  if (drawing > 0 && !registry.isPagesKnown) {
+    return <main aria-busy="true" aria-label="Loading" style={{ minHeight: '100vh' }} />;
+  }
   // A page the server keeps from this reader is no page, even where an open
   // route with a parameter would take its address (/goals/:personId? and a
   // closed /goals/year): no module route is mounted for it.

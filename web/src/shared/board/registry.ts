@@ -65,6 +65,12 @@ export interface Registry {
   shell says so with Try again.
   */
   isFailed: boolean;
+  /**
+  False while the server has not said which pages this reader may open and
+  nothing was kept from the last time it said so: every page is listed
+  meanwhile, so the shell mounts none after a change of reader.
+  */
+  isPagesKnown: boolean;
 }
 
 /**
@@ -96,11 +102,13 @@ export function createRegistry(
     isWidgetsKnown = true,
     closed = [],
     isFailed = false,
+    isPagesKnown = true,
   }: {
     waiting?: ReadonlyMap<string, readonly string[]> | undefined;
     isWidgetsKnown?: boolean;
     closed?: readonly string[];
     isFailed?: boolean;
+    isPagesKnown?: boolean;
   } = {},
 ): Registry {
   const ids = new Set<string>();
@@ -206,6 +214,7 @@ export function createRegistry(
     isWidgetsKnown,
     closed,
     isFailed,
+    isPagesKnown,
     isClosed: (pathname) => isClosedAt(modules, closed, pathname),
   };
 }
