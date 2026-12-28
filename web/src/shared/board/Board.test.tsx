@@ -1290,6 +1290,21 @@ describe('A tile a parent fills in, put on from the gallery', () => {
     expect(screen.getByRole('button', { name: 'Arrange' })).toBeVisible();
   });
 
+  it('asks for its settings when put on from the Arrange bar too, and says so', async () => {
+    const puts = serve();
+    renderUi(<SignPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    await userEvent.click(within(gallery).getByRole('button', { name: 'Put A sign on this page' }));
+    const editor = await screen.findByRole('dialog', { name: 'Set up a tile: A sign' });
+    expect(puts).toHaveLength(0);
+    await userEvent.type(within(editor).getByRole('textbox', { name: 'Words' }), 'Shoes off');
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Sign: Shoes off')).toBeVisible();
+    expect(screen.getByText('Added to this page')).toBeInTheDocument();
+  });
+
   it('shows a tile with nothing to fill in where it went, and says so', async () => {
     serve();
     const scrolled: Element[] = [];

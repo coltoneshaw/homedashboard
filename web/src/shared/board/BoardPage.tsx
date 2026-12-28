@@ -156,9 +156,6 @@ export function BoardPage({
         isArranging={isArrangingNow}
         onChange={setIsArranging}
         layout={layout}
-        isParentsBoard={isParentsBoard}
-        {...(about && { subject: about })}
-        {...(suggests && { suggests })}
         {...(startsFrom !== undefined &&
           template && { template: { key: startsFrom, ...template } })}
       />

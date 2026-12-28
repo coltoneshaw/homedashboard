@@ -14,47 +14,21 @@ import { Button, ConfirmDialog, Icon, Text, holdArranging, pick } from '@/shared
 import classes from './ArrangePill.module.css';
 import { isInOtherLayer } from './arrangeKeys';
 import type { BoardLayout } from './boardStore';
-import { subjectOf } from './frame';
-import type { BoardSubject } from './frame';
 import { GridPicker } from './GridPicker';
-import { offeredOn } from './offers';
 import { useRegistry } from './registry';
 import { ScheduleDialog } from './ScheduleDialog';
 import { TileNames } from './TileNames';
-import { TilePicker } from './TilePicker';
 import type { Placement } from './widget';
 
 /**
-What arranging a board offers beyond its tiles: what can be added and how
-the board relates to the one it starts from.
+What arranging a board offers beyond its tiles: how the board relates to the
+one it starts from. What can be added is the board's own gallery.
 */
 export interface ArrangeOptions {
   /**
-  The board being arranged, so tiles can be added to it from here.
+  The board being arranged. Add a tile opens its gallery.
   */
   layout: BoardLayout;
-  /**
-  The one thing the board is for. A widget for one kind of thing is
-  offered only when the subject is of that kind.
-  */
-  subject?: BoardSubject;
-  /**
-  The person the board is for: short for a subject of kind 'person'.
-  */
-  personId?: number;
-  /**
-  The widgets a parent may add here, by id. Left out, every widget there is.
-  */
-  palette?: readonly string[];
-  /**
-  True for a board that is the parents' own. Only such a board is offered
-  the widgets that are for the parents alone.
-  */
-  isParentsBoard?: boolean;
-  /**
-  Tiles the page thinks belong on this board: the gallery's first group.
-  */
-  suggests?: readonly Placement[];
   /**
   The board this one starts from. While arranging, it adds "Use this
   layout for every {label}", which saves this board's tiles, less what
@@ -123,28 +97,12 @@ the grid, the schedule (a dialog, opened only from here), and for a board that s
 from another the way to share its layout or go back to the start. Escape
 with no tile picked is Done.
 */
-export function ArrangePill({
-  layout,
-  onDone,
-  subject,
-  personId,
-  palette,
-  isParentsBoard = false,
-  suggests,
-  template,
-}: ArrangeOptions & { onDone: () => void }) {
+export function ArrangePill({ layout, onDone, template }: ArrangeOptions & { onDone: () => void }) {
   const registry = useRegistry();
   const { anchor, target, bottom } = usePlace();
-  const [isPicking, setIsPicking] = useState(false);
   const [isSizing, setIsSizing] = useState(false);
   const [isTiming, setIsTiming] = useState(false);
   const [asking, setAsking] = useState<'share' | 'reset'>();
-  const about = subjectOf(subject, personId);
-  const isOffered = offeredOn({
-    ...(palette && { palette }),
-    subject: about,
-    isParentsBoard,
-  });
   const isUnsaved = layout.saveError !== undefined;
 
   // Escape with nothing picked and nothing open over the board ends arranging.
@@ -196,7 +154,7 @@ export function ArrangePill({
               aria-label="Add a tile"
               leftSection={<Icon of={IconPlus} size="sm" />}
               onClick={() => {
-                setIsPicking(true);
+                layout.setPicking(true);
               }}
             >
               <Box component="span" visibleFrom="sm">
@@ -350,17 +308,6 @@ export function ArrangePill({
         }}
         {...(layout.grid && { grid: layout.grid })}
         onChange={layout.setGrid}
-      />
-      <TilePicker
-        isOpen={isPicking}
-        onClose={() => {
-          setIsPicking(false);
-        }}
-        layout={layout}
-        modules={registry.modules}
-        isOffered={isOffered}
-        {...(about && { subject: about })}
-        {...(suggests && { suggests })}
       />
     </>
   );

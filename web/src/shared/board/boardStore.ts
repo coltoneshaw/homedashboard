@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { ApiError } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { BoardItem, Schedule } from '@/lib/wire';
@@ -205,6 +205,12 @@ export interface BoardLayout {
   */
   isArranged: boolean;
   has: (id: string) => boolean;
+  /**
+  The gallery of widgets is open over this board. Its Add a widget square and the arrange
+  pill's Add a tile open the same one, so a tile is set up and announced the same way.
+  */
+  isPicking: boolean;
+  setPicking: (isOpen: boolean) => void;
   add: (placement: Placement) => void;
   remove: (id: string) => void;
   /**
@@ -309,6 +315,8 @@ export function useBoardLayout(
   const registry = useRegistry();
   const askAgain = useAskAgain();
   const here = useSyncExternalStore(subscribe, () => state.stored[key]);
+  // Whose gallery is open is this layout's own: a sheet over a page of the same board opens only its own.
+  const [isPicking, setPicking] = useState(false);
   const saved = useSavedBoard(key);
   const template = useSavedBoard(startsFrom ?? key, { isWanted: startsFrom !== undefined });
   const save = useSaveBoard(key);
@@ -381,6 +389,8 @@ export function useBoardLayout(
     canArrangeTemplate: shared?.canArrange ?? false,
     ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),
+    isPicking,
+    setPicking,
     add: (placement) => {
       if (items.some((each) => each.id === placement.id)) return;
       write([...items, placement]);
