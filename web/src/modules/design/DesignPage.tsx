@@ -9,6 +9,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useState } from 'react';
+import type { Repeat } from '@/lib/wire';
 import { Link, useSearchParams } from 'react-router';
 import {
   Badge,
@@ -202,6 +203,7 @@ interface PlantDraft {
   isIndoors: boolean;
   waterers: readonly number[];
   day: string;
+  repeat: Repeat | null;
   at: string;
   care: readonly string[];
   jobs: { what: string; days: string }[];
@@ -247,6 +249,13 @@ const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'switch', key: 'isIndoors', label: 'Lives indoors' },
   { kind: 'people', key: 'waterers', label: 'Who waters it', people: samplePeople },
   { kind: 'date', key: 'day', label: 'Last watered', isRequired: true },
+  {
+    kind: 'repeat',
+    key: 'repeat',
+    label: 'How often',
+    start: (draft) => draft.day,
+    isAnyDay: true,
+  },
   { kind: 'time', key: 'at', label: 'Usually at' },
   {
     kind: 'choices',
@@ -494,6 +503,7 @@ export function DesignPage() {
     isIndoors: true,
     waterers: [],
     day: '2026-12-20',
+    repeat: null,
     at: '',
     care: [],
     jobs: [{ what: 'Fill the can', days: '1' }],

@@ -8,56 +8,28 @@ import {
   weekdayShort,
 } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
+import type { Repeat as WireRepeat } from '@/lib/wire';
 
 /**
-How often something comes back, in the shape the server keeps it (wire.Repeat). A chore, a to-do
-and an event share it; null is once.
+How often something comes back, in the shape the server keeps it: a chore, a to-do and an event
+share it, and null is once.
 */
-export interface Repeat {
-  every: RepeatEvery;
-  /**
-  1 to 99: every 2 weeks is week with 2.
-  */
-  interval: number;
-  /**
-  A week's days as bits, Monday 1, Tuesday 2, Wednesday 4 ... Sunday 64. None on a chore or a
-  to-do: any day that week.
-  */
-  weekdays?: number;
-  /**
-  A month's date, 1 to 31.
-  */
-  monthDay?: number;
-  /**
-  A month's first to fourth (1 to 4) or last (-1) `weekday`, Monday 1 to Sunday 7. Neither this
-  nor `monthDay` on a chore or a to-do: any day that month.
-  */
-  nth?: Nth;
-  weekday?: number;
-  /**
-  The last day it may come, YYYY-MM-DD.
-  */
-  endsOn?: Day;
-  /**
-  How many times it comes, 2 to 730.
-  */
-  count?: number;
-}
+export type Repeat = WireRepeat;
 
 /**
 The unit a rule counts in.
 */
-export type RepeatEvery = 'day' | 'week' | 'month' | 'year';
+export type RepeatEvery = Repeat['every'];
 
 /**
 Which of its weekday in a month: first to fourth, or the last.
 */
-export type Nth = 1 | 2 | 3 | 4 | -1;
+export type Nth = NonNullable<Repeat['nth']>;
 
 /**
 The Monday to Friday bits.
 */
-export const WORKWEEK = 31;
+const WORKWEEK = 31;
 
 const NTH_WORDS: Record<Nth, string> = {
   1: 'first',
@@ -77,7 +49,7 @@ export function bitOf(weekday: number): number {
 /**
 The weekdays a mask holds, Monday 1 to Sunday 7, in order.
 */
-export function weekdaysIn(mask: number): readonly number[] {
+function weekdaysIn(mask: number): readonly number[] {
   return [1, 2, 3, 4, 5, 6, 7].filter((weekday) => (mask & bitOf(weekday)) !== 0);
 }
 
@@ -92,14 +64,14 @@ export function nameOf(weekday: number, isShort = false): string {
 /**
 Which of its weekday a day is in its month: 1 to 4, or 5 for a fifth.
 */
-export function nthOf(start: Day): number {
+function nthOf(start: Day): number {
   return Math.ceil(Number(start.slice(8, 10)) / 7);
 }
 
 /**
 True when no later day in the month has the same weekday: the last Monday.
 */
-export function isLastOf(start: Day): boolean {
+function isLastOf(start: Day): boolean {
   return addDays(start, 7).slice(5, 7) !== start.slice(5, 7);
 }
 
@@ -151,7 +123,7 @@ export function monthByOf(rule: Repeat): MonthBy {
 /**
 The month part of a rule for a way of falling, read from the start day.
 */
-export function monthPart(by: MonthBy, start: Day): Pick<Repeat, 'monthDay' | 'nth' | 'weekday'> {
+function monthPart(by: MonthBy, start: Day): Pick<Repeat, 'monthDay' | 'nth' | 'weekday'> {
   const weekday = weekdayOf(start);
   switch (by) {
     case 'date': {
