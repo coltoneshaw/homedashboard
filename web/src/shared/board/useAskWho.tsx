@@ -4,6 +4,7 @@ import { WhoDialog } from '@/shared/ds';
 import { useFamily } from './useFamily';
 import { useHere, useSay } from './useHere';
 import type { Arrived } from './useHere';
+import { useScreenLock } from './useScreenLock';
 
 /**
 Runs something that is somebody's act, for whoever is here. When the person
@@ -14,6 +15,9 @@ tapped there is the same act as in the dock, PIN pad and all, and `run` is
 called once that person is here. Dismissing the question or the pad runs
 nothing.
 
+On a locked screen only a parent can make a change, so only the parents
+are asked.
+
 `purpose` is what it is for, said when only a parent will do: "Who is it?
 A parent, to skip this week". `dialog` is the question; a tile that asks
 draws it in `OffBoard`.
@@ -22,7 +26,9 @@ export function useAskWho(
   purpose: string,
   options: { personIds?: readonly number[]; isParentNeeded?: boolean } = {},
 ): { ask: (run: (personId: number, arrived: Arrived) => void) => void; dialog: ReactNode } {
-  const { personIds, isParentNeeded = false } = options;
+  const { personIds } = options;
+  const { isHeld } = useScreenLock();
+  const isParentNeeded = options.isParentNeeded === true || isHeld;
   const here = useHere();
   const say = useSay();
   const family = useFamily();

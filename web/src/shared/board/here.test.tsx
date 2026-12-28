@@ -567,6 +567,27 @@ describe('useAskWho', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it.each([
+    { screenIs: 'open', title: 'Who is it?', faces: ['Fi', 'Wren', 'Alex', 'Jo'] },
+    {
+      screenIs: 'locked',
+      title: 'Who is it? A parent, to water the plants',
+      faces: ['Alex', 'Jo'],
+    },
+  ])('on an $screenIs screen asks $faces', async ({ screenIs, title, faces }) => {
+    wallServer({ isLocked: screenIs === 'locked' });
+    renderScreen({ personIds: [FI, WREN] });
+    await dock().findByRole('button', { name: 'Wren' });
+    await userEvent.click(screen.getByRole('button', { name: 'Water the plants' }));
+    const question = await screen.findByRole('dialog', { name: title });
+    expect(
+      within(question)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent)
+        .slice(1),
+    ).toEqual(faces);
+  });
+
   it('runs nothing when the question is dismissed', async () => {
     const server = wallServer();
     renderScreen({ personIds: [FI, WREN] });
