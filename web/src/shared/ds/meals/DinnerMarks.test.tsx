@@ -132,4 +132,26 @@ describe('DinnerMarks', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Thaw' }));
     expect(onPrepToggle).toHaveBeenCalledWith(0, true);
   });
+  it.each([
+    { name: 'fits', room: 300, shows: 'Jo cooks' },
+    { name: 'is too wide', room: 100, shows: 'Jo' },
+  ])(
+    'on one line, says who cooks in full when it $name, and "cooks" is always read',
+    ({ room, shows }) => {
+      // jsdom draws nothing, so the box and the words are given their widths.
+      const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(room);
+      const whole = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(200);
+      renderUi(<DinnerMarks isOneLine cook={jo} serveTime="18:30" />);
+      const name = screen.getByText(/^Jo/);
+      expect(name).toHaveTextContent('Jo cooks');
+      expect(
+        [...name.childNodes]
+          .filter((each) => each.nodeType === Node.TEXT_NODE)
+          .map((each) => each.textContent)
+          .join(''),
+      ).toBe(shows);
+      width.mockRestore();
+      whole.mockRestore();
+    },
+  );
 });

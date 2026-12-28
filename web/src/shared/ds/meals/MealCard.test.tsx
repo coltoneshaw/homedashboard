@@ -78,6 +78,18 @@ describe('MealCard', () => {
     expect(words.at(-2)).toBe(cook);
   });
 
+  it('stacks what is to be done right over Change, never beside it', () => {
+    renderUi(<MealCard day="Wed 23" meal={meal} onChange={vi.fn()} onPrepToggle={vi.fn()} />);
+    const change = screen.getByRole('button', { name: 'Change' });
+    const buy = screen.getByText('Buy buns');
+    const step = screen.getByRole('checkbox', { name: /Start/ });
+    // One mark to a row, the last just before the line Change is on.
+    expect(buy.parentElement).toHaveAttribute('data-stacked');
+    expect(step.parentElement).toBe(buy.parentElement);
+    expect(buy.parentElement?.nextElementSibling).toContainElement(change);
+    expect(change.parentElement?.textContent).toBe('Change');
+  });
+
   it('clamps a long name to three lines and keeps the full name for assistive tech', () => {
     const title =
       'Slow-roasted pulled pork shoulder with coleslaw, pickles and soft rolls for everyone';

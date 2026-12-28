@@ -4,8 +4,29 @@
   row-gap: 0;
 }
 
+.marks[data-stacked] {
+  flex-direction: column;
+}
+
+/* One line, as wide as its words, never wider than its box. */
+.marks[data-one-line] {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.marks[data-one-line] > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .step {
   composes: press from '../internal/press.module.css';
+  cursor: pointer;
+}
+
+/* Stacked tight: the words keep their own height and only the press area grows. */
+.stackedStep {
+  composes: hit from '../internal/press.module.css';
   cursor: pointer;
 }
 
