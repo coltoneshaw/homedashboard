@@ -1,6 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { IconPlus } from '@tabler/icons-react';
+import { IconPencil, IconPlus } from '@tabler/icons-react';
 import {
   Badge,
   Button,
@@ -10,6 +10,7 @@ import {
   FailCallout,
   Form,
   Icon,
+  IconButton,
   Text,
   Title,
 } from '@/shared/ds';
@@ -18,6 +19,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
 import type { GoalContainer, GoalContainerList } from '@/lib/wire';
 import { useBringBackContainer } from './api/useBringBackContainer';
+import { useChangeGoalContainer, wholeContainer } from './api/useChangeGoalContainer';
 import { useGoalContainers } from './api/useGoalContainers';
 import { useMakeGoalContainer } from './api/useMakeGoalContainer';
 import { usePutAwayContainer } from './api/usePutAwayContainer';
@@ -109,7 +111,8 @@ export function AddPart({ list }: { list: GoalContainerList }) {
                 })
                 .then(() => {
                   setDraft(undefined);
-                });
+                })
+                .catch(() => undefined);
             }}
           />
         )}
@@ -118,9 +121,43 @@ export function AddPart({ list }: { list: GoalContainerList }) {
   );
 }
 
+interface Renamed {
+  name: string;
+}
+
+const renameFields: readonly FormField<Renamed>[] = [
+  { kind: 'text', key: 'name', label: 'Name', isRequired: true },
+];
+
+function RenamePart({ part, onClose }: { part: GoalContainer | undefined; onClose: () => void }) {
+  const change = useChangeGoalContainer();
+  const [draft, setDraft] = useState<Renamed>({ name: part?.name ?? '' });
+  return (
+    <Dialog opened={part !== undefined} title={`Rename ${part?.name ?? ''}`} onClose={onClose}>
+      {part === undefined ? null : (
+        <Form
+          fields={renameFields}
+          value={draft}
+          onChange={setDraft}
+          submitLabel="Save"
+          isBusy={change.isPending}
+          error={change.error?.message}
+          onSubmit={(done) => {
+            void change
+              .mutateAsync({ id: part.id, change: wholeContainer(part, { name: done.name }) })
+              .then(onClose)
+              .catch(() => undefined);
+          }}
+        />
+      )}
+    </Dialog>
+  );
+}
+
 function Live({ list }: { list: GoalContainerList }) {
   const putAway = usePutAwayContainer();
   const [asking, setAsking] = useState<GoalContainer>();
+  const [renaming, setRenaming] = useState<GoalContainer>();
   const yearId = list.containers.find((container) => container.parentId === undefined)?.id;
   return (
     <Stack gap="xs">
@@ -139,16 +176,33 @@ function Live({ list }: { list: GoalContainerList }) {
         ]}
         actions={(part) =>
           part.id === yearId ? null : (
-            <Button
-              kind="quiet"
-              onClick={() => {
-                setAsking(part);
-              }}
-            >
-              Take off
-            </Button>
+            <>
+              <IconButton
+                kind="soft"
+                label={`Rename ${part.name}`}
+                icon={IconPencil}
+                onClick={() => {
+                  setRenaming(part);
+                }}
+              />
+              <Button
+                kind="quiet"
+                onClick={() => {
+                  setAsking(part);
+                }}
+              >
+                Take off
+              </Button>
+            </>
           )
         }
+      />
+      <RenamePart
+        key={renaming?.id ?? 'none'}
+        part={renaming}
+        onClose={() => {
+          setRenaming(undefined);
+        }}
       />
       <ConfirmDialog
         opened={asking !== undefined}

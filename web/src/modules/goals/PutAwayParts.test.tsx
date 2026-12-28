@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { refuse, renderAdmin } from '@/test/renderUi';
+import type { GoalContainerChange } from '@/lib/wire';
 import { goalContainer, goalContainerList } from '@/test/wireFixtures';
 import { goalsModule } from './module';
 
@@ -19,9 +20,22 @@ const inBody = goalContainer({ id: 4, parentId: 3, name: 'Run', depth: 3, isPutA
 
 function server(refusal?: string, held?: Promise<void>) {
   const calls: string[] = [];
+  const renames: { id: string | undefined; body: GoalContainerChange }[] = [];
   return {
     calls,
+    renames,
     api: {
+      'PUT /goal-containers/{id}': ({
+        path,
+        body: change,
+      }: {
+        path: Record<string, string>;
+        body: GoalContainerChange;
+      }) => {
+        if (refusal !== undefined) return refuse(422, refusal);
+        renames.push({ id: path['id'], body: change });
+        return { ...home, name: change.name };
+      },
       'GET /goal-containers': ({ query }: { query: URLSearchParams }) => {
         const { parentId: _above, ...top } = year;
         return goalContainerList({
@@ -94,5 +108,39 @@ describe('PutAwayParts', () => {
     await waitFor(() => {
       expect(stub.calls).toEqual(['back 3']);
     });
+  });
+
+  it('renames a part and sends the rest of it unchanged', async () => {
+    const stub = server();
+    renderAdmin(goalsModule, 'year', { api: stub.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename Home' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename Home' });
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    expect(name).toHaveValue('Home');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'House');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(
+        stub.renames.map(({ id, body }) => ({ id, name: body.name, sortOrder: body.sortOrder })),
+      ).toEqual([{ id: '2', name: 'House', sortOrder: 1 }]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Rename Home' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps the rename open and says why it was refused', async () => {
+    renderAdmin(goalsModule, 'year', { api: server('That name is taken.').api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename Home' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename Home' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('That name is taken.')).toBeInTheDocument();
+  });
+
+  it('offers no rename on the year itself', async () => {
+    renderAdmin(goalsModule, 'year', { api: server().api });
+    await screen.findByRole('button', { name: 'Rename Home' });
+    expect(screen.queryByRole('button', { name: 'Rename Steady' })).not.toBeInTheDocument();
   });
 });
