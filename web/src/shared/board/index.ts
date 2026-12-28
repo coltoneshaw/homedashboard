@@ -10,6 +10,7 @@ export { PlacedTile } from './PlacedTile';
 export { resetBoards, useBoardLayout } from './boardStore';
 export { catalogueOf } from './catalogue';
 export { fieldSettings } from './fieldSettings';
+export { parsePersonSettings } from './personSettings';
 export { moduleSettings } from './moduleSettings';
 export type { ModuleSettingField } from './moduleSettings';
 export { useFrame } from './frame';
