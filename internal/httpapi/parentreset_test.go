@@ -22,7 +22,7 @@ var signInKinds = []string{"pin_set", "pin_cleared", "role_changed", "sign_in_na
 // signInLog is every line written for a change to someone else's sign-in.
 func signInLog(t *testing.T, ts *testServer) []store.LogEntry {
 	t.Helper()
-	var all []store.LogEntry
+	all := make([]store.LogEntry, 0, len(signInKinds))
 	for _, kind := range signInKinds {
 		all = append(all, logOf(t, ts, kind)...)
 	}
