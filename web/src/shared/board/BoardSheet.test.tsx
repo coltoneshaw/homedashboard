@@ -188,6 +188,20 @@ describe('BoardSheet', () => {
     stillOpen();
   });
 
+  it("keeps a picked tile's controls on the tile, not in the corner bar", async () => {
+    serve();
+    renderUi(<Host />);
+    await arrange();
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Rex' }));
+    const takeOff = await within(sheet()).findByRole('button', { name: 'Take Rex off this page' });
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Arranging' })).queryByRole('button', {
+        name: 'Take Rex off this page',
+      }),
+    ).not.toBeInTheDocument();
+    expect(takeOff.closest('[data-placement]')).not.toBeNull();
+  });
+
   it('sets a tile inside the sheet', async () => {
     const asked = serve();
     renderUi(<Host />);

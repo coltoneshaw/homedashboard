@@ -164,7 +164,8 @@ export function ArrangePill({ layout, onDone, template }: ArrangeOptions & { onD
                 : { bottom: 'var(--mantine-spacing-sm)' }
             }
           >
-            <Box ref={setArrangeSlot} className={pick(classes, 'tile')} />
+            {/* Docked only: in a sheet the picked tile keeps its controls on itself. */}
+            {dock ? <Box ref={setArrangeSlot} className={pick(classes, 'tile')} /> : null}
             <Button
               kind="bare"
               aria-label="Add a tile"

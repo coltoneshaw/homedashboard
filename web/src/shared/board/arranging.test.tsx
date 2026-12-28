@@ -56,6 +56,8 @@ function Wall() {
     <RegistryProvider modules={[sample]}>
       <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
       <Board layout={layout} isArranging={isArranging} />
+      {/* The screen's dock, whose place the arrange bar takes. */}
+      <div data-dock />
     </RegistryProvider>
   );
 }

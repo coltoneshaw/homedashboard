@@ -64,10 +64,6 @@ the picked tile's controls, so it grows with the wall.
     background: var(--mantine-color-body);
     box-shadow: inherit;
   }
-
-  .pill:not([data-docked]) .tile {
-    left: auto;
-  }
 }
 
 .pill > :global(.mantine-Button-root) {
