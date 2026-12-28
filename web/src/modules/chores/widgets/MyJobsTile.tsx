@@ -416,7 +416,6 @@ const made: ChorePerson = {
     previewJobOf({
       id: 4,
       title: 'Tidy the bookshelf',
-      cadence: 'monthly',
       repeatLabel: 'Every month',
       stretchLabel: 'This month, any day',
       stretchName: 'This month',
@@ -431,7 +430,6 @@ const madeGrabs: ChoreItem[] = [
   previewJobOf({
     id: 5,
     title: 'Take out the recycling',
-    cadence: 'once',
     repeatLabel: '',
     isEveryDay: false,
     stars: 2,

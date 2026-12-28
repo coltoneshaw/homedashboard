@@ -12,7 +12,6 @@ const PIN = 'X-Parent-Pin';
 const NEEDED = { type: 'parent_needed' };
 const job: ChoreJobInput = {
   title: 'Wash the car',
-  cadence: 'weekly',
   stars: 1,
   dayPart: 'anytime',
 };

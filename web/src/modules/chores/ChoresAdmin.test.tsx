@@ -30,16 +30,14 @@ function serverWith(extra: Stubs = {}) {
     'GET /chores/jobs': () =>
       choreJobs({
         jobs: [
-          choreJob({ id: 10, title: 'Feed the cat', cadence: 'daily', personId: 2, sortOrder: 1 }),
+          choreJob({ id: 10, title: 'Feed the cat', personId: 2, sortOrder: 1 }),
           choreJob({
             id: 11,
             title: 'Take out the bins',
-            cadence: 'weekly',
             repeat: repeat({ interval: 2, weekdays: 2 }),
             startsOn: '2026-12-15',
             repeatLabel: 'Every 2 weeks on Tuesday',
             stars: 2,
-            dueWeekday: 2,
             dayPart: 'evening',
             sortOrder: 2,
           }),

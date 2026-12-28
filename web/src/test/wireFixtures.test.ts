@@ -383,8 +383,7 @@ describe('wire fixtures', () => {
     for (const item of list.items) {
       expect(ids.has(item.personId)).toBe(true);
       for (const helper of item.helperIds) expect(ids.has(helper)).toBe(true);
-      // Only chores have a cadence and earn stars.
-      expect(item.cadence === undefined).toBe(item.source !== 'chore');
+      // Only chores earn stars.
       expect(item.stars > 0).toBe(item.source === 'chore');
     }
 

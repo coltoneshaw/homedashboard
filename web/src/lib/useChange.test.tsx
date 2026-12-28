@@ -86,7 +86,6 @@ describe('a change that comes back', () => {
 describe('a PIN pad closed without a PIN', () => {
   const given: ChoreJobInput = {
     title: 'Wash the car',
-    cadence: 'weekly',
     stars: 1,
     dayPart: 'anytime',
   };

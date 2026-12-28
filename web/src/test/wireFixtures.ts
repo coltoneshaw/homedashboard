@@ -1146,7 +1146,6 @@ export function todo(overrides: Partial<Todo> = {}): Todo {
     helperIds: [],
     done: false,
     due: 'today',
-    cadence: 'weekly',
     stars: 1,
     note: '',
     ...overrides,
@@ -1161,7 +1160,7 @@ export function todoList(overrides: Partial<TodoList> = {}): TodoList {
       todo({ id: '12', title: 'Make my bed', done: true }),
       // A team chore: the kid does it, the team's lead helps.
       todo({ id: '21', title: 'Help fold the laundry', due: 'later', helperIds: [2] }),
-      // A task is not a chore, so it has no cadence and earns nothing.
+      // A task is not a chore, so it earns nothing.
       {
         source: 'task',
         id: '5',
@@ -1285,7 +1284,6 @@ export function choreJob(overrides: Partial<ChoreJob> = {}): ChoreJob {
   return {
     id: 10,
     title: 'Feed the cat',
-    cadence: 'daily',
     repeat: { every: 'day', interval: 1 },
     startsOn: TODAY,
     repeatLabel: 'Every day',
