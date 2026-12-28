@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -15,16 +16,16 @@ import (
 func seedJobs(env *seed.Env) []job {
 	own := func(who, title, cadence string, stars, part int) job {
 		id := env.P(who)
-		return job{Title: title, Cadence: cadence, PersonID: &id, Stars: stars, DayPart: part}
+		return job{Title: title, Rule: ruleOf(cadence, nil), StartsOn: seedStart(env), PersonID: &id, Stars: stars, DayPart: part}
 	}
 	grab := func(title, note, cadence string, stars int) job {
-		return job{Title: title, Note: note, Cadence: cadence, Stars: stars, DayPart: home.DayPartAnytime}
+		return job{Title: title, Note: note, Rule: ruleOf(cadence, nil), StartsOn: seedStart(env), Stars: stars, DayPart: home.DayPartAnytime}
 	}
 	thursday, sheetDay := 4, 5
 	vacuum := own("Fi", "Vacuum the stairs", "weekly", 2, home.DayPartAnytime)
-	vacuum.DueWeekday = &thursday
+	vacuum.Rule = ruleOf(cadenceWeekly, &thursday)
 	sheets := own("Jo", "Change the sheets", "weekly", 3, home.DayPartAnytime)
-	sheets.DueWeekday = &sheetDay
+	sheets.Rule = ruleOf(cadenceWeekly, &sheetDay)
 	friday := env.Day(4)
 	once := grab("Take the old desk to the dump", "", "once", 4)
 	once.DueOn = &friday
@@ -125,7 +126,10 @@ func seedDone(ctx context.Context, env *seed.Env, made map[string]int64) error {
 			return fmt.Errorf("chores: seed: done: %w", err)
 		}
 		day := env.Day(d.day)
-		period := periodStart(&j, day)
+		period, occurs, err := timeOf(&j, day)
+		if err != nil {
+			return fmt.Errorf("chores: seed: done %s: %w", j.Title, err)
+		}
 		stamp := env.At(day, 18, 0)
 		if stamp.After(at) {
 			stamp = at
@@ -133,13 +137,13 @@ func seedDone(ctx context.Context, env *seed.Env, made map[string]int64) error {
 		err = env.DB.InTx(ctx, func(tx store.Tx) error {
 			entry, err := env.DB.StarsApplyTx(ctx, tx, store.StarEntry{
 				Kind: "earn", Amount: j.Stars, PersonID: j.PersonID, Source: starSource,
-				SourceRef: fmt.Sprintf("%d-%s", j.ID, period), CreatedAt: stamp,
+				SourceRef: sourceRef(&j, period, occurs), CreatedAt: stamp,
 			})
 			if err != nil {
 				return err
 			}
 			_, err = insertTick(ctx, tx, tick{
-				JobID: j.ID, PeriodStart: period, PersonID: *j.PersonID, TickedOn: day, StarEntryID: entry.ID, Stars: j.Stars,
+				JobID: j.ID, PeriodStart: period, OccursOn: occurs, PersonID: *j.PersonID, TickedOn: day, StarEntryID: entry.ID, Stars: j.Stars,
 			}, at)
 			return err
 		})
@@ -200,6 +204,13 @@ func seedThisWeek(env *seed.Env) []done {
 // with a miss now and then, so a streak has a start and a break; each weekly
 // job once a week; each monthly job once. Jo's counters stop while she is
 // away (days -21 to -19).
+// seedStart is the day the seeded jobs start from: the first of the month
+// before the earliest seeded tick, so every seeded tick has a time to be for.
+func seedStart(env *seed.Env) dates.Date {
+	first := env.Day(-35)
+	return dates.New(first.Year, first.Month-1, 1)
+}
+
 func seedEarlier() []done {
 	weekly := []struct {
 		who, title string

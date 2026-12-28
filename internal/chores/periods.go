@@ -2,6 +2,7 @@ package chores
 
 import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/dates/repeat"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -11,46 +12,118 @@ import (
 // "this month" to "today".
 const lastDays = 7
 
-// periodStart is the first day of the period a tick on date counts for: the
+// Cadence names, as the wire still says them: the nearest of the four.
+const (
+	cadenceDaily   = "daily"
+	cadenceWeekly  = "weekly"
+	cadenceMonthly = "monthly"
+	cadenceOnce    = "once"
+)
+
+// cadenceOf is the nearest of the four old cadences to a job's rule: day is
+// daily, week weekly, month and year monthly, no rule once.
+func cadenceOf(r *repeat.Rule) string {
+	if r == nil {
+		return cadenceOnce
+	}
+	return cadenceOfEvery(&r.Every)
+}
+
+// cadenceOfEvery is cadenceOf for a rule's unit alone, nil for no rule.
+func cadenceOfEvery(every *repeat.Every) string {
+	if every == nil {
+		return cadenceOnce
+	}
+	switch *every {
+	case repeat.Day:
+		return cadenceDaily
+	case repeat.Week:
+		return cadenceWeekly
+	default:
+		return cadenceMonthly
+	}
+}
+
+// dueWeekdayOf is the weekday a weekly rule names first, nil for any other.
+func dueWeekdayOf(r *repeat.Rule) *int {
+	if r == nil || r.Every != repeat.Week {
+		return nil
+	}
+	if days := r.Weekdays.Days(); len(days) > 0 {
+		return &days[0]
+	}
+	return nil
+}
+
+// isEveryDay says whether a job falls on every day, with no day to name.
+func isEveryDay(j *job) bool {
+	return j.Rule != nil && j.Rule.Every == repeat.Day && j.Rule.Interval <= 1
+}
+
+// periodStart is the first day of the block a tick on date counts for: the
 // day for a daily job, the Monday for a weekly one, the 1st for a monthly
 // one. A one-off has no period of its own, so it is the day it is done.
 func periodStart(j *job, date dates.Date) dates.Date {
-	switch j.Cadence {
-	case "weekly":
-		return date.Monday()
-	case "monthly":
-		return date.MonthStart()
-	default:
+	if j.Rule == nil {
 		return date
 	}
+	from, _ := j.Rule.Block(j.StartsOn, date)
+	return from
+}
+
+// occurrence is the time a job is up for on date: the latest of its block's
+// days on or before date, else the block's first one still to come. A job
+// due any day of its block is up for the block's last day. ok is false for a
+// one-off, and for a block the rule has no day in (before it starts, after it
+// ends).
+func occurrence(j *job, date dates.Date) (dates.Date, bool) {
+	if j.Rule == nil {
+		return dates.Date{}, false
+	}
+	from, to := j.Rule.Block(j.StartsOn, date)
+	days := j.Rule.DaysIn(j.StartsOn, from, to)
+	var got dates.Date
+	for _, d := range days {
+		if d.After(date) {
+			if got.IsZero() {
+				got = d
+			}
+			break
+		}
+		got = d
+	}
+	return got, !got.IsZero()
 }
 
 // due says how pressing a job is on date, and the day it is due when it has
 // one.
 func due(j *job, date dates.Date) (string, *dates.Date) {
-	switch j.Cadence {
-	case "weekly":
-		if j.DueWeekday == nil {
-			if date.Weekday() == 7 {
-				return home.DueToday, nil
-			}
-			return home.DueLater, nil
-		}
-		day := date.Monday().AddDays(*j.DueWeekday - 1)
-		return byDay(day, date), &day
-	case "once":
+	switch {
+	case j.Rule == nil:
 		if j.DueOn == nil {
 			return home.DueLater, nil
 		}
 		return byDay(*j.DueOn, date), j.DueOn
-	case "monthly":
-		if date.Day > date.DaysInMonth()-lastDays {
+	case isEveryDay(j):
+		return home.DueToday, nil
+	case j.Rule.AnyDay():
+		_, to := j.Rule.Block(j.StartsOn, date)
+		if j.Rule.Every == repeat.Week {
+			if date == to {
+				return home.DueToday, nil
+			}
+			return home.DueLater, nil
+		}
+		if date.After(to.AddDays(-lastDays)) {
 			return home.DueToday, nil
 		}
 		return home.DueMonth, nil
-	default:
-		return home.DueToday, nil
 	}
+	day, ok := occurrence(j, date)
+	if !ok {
+		return home.DueLater, nil
+	}
+	return byDay(day, date), &day
 }
 
 func byDay(day, date dates.Date) string {
@@ -75,25 +148,48 @@ func ticksOf(all []tick, jobID int64) []tick {
 	return out
 }
 
-// currentTick is the tick that makes a job done on date: the one for its
-// period, or for a one-off the one it has.
+// currentTick is the tick that makes a job done on date: the one for the
+// time it is up for, or for a one-off the one it has.
 func currentTick(j *job, date dates.Date, ticks []tick) *tick {
-	period := periodStart(j, date)
-	for i := range ticks {
-		if ticks[i].JobID != j.ID {
-			continue
+	if j.Rule == nil {
+		for i := range ticks {
+			if ticks[i].JobID == j.ID {
+				return &ticks[i]
+			}
 		}
-		if j.Cadence == "once" || ticks[i].PeriodStart == period {
-			return &ticks[i]
+		return nil
+	}
+	day, ok := occurrence(j, date)
+	if !ok {
+		return nil
+	}
+	return tickFor(j, periodStart(j, date), day, ticks)
+}
+
+// tickFor is the job's tick for the time on day, in the block from period. A
+// job that comes round once a block is matched by the block alone, so a tick
+// stays when a parent moves its weekday.
+func tickFor(j *job, period, day dates.Date, ticks []tick) *tick {
+	once := !manyABlock(j.Rule)
+	for i := range ticks {
+		t := &ticks[i]
+		if t.JobID == j.ID && t.PeriodStart == period && (once || t.OccursOn == day) {
+			return t
 		}
 	}
 	return nil
 }
 
+// manyABlock says whether a rule comes round more than once in a block: a
+// week on two weekdays or more.
+func manyABlock(r *repeat.Rule) bool {
+	return r != nil && r.Every == repeat.Week && r.Weekdays.Count() > 1
+}
+
 // shows says whether a job belongs on a screen that covers from to to. A
 // one-off that is done is gone from every day but the one it was done on.
 func shows(j *job, t *tick, from, to dates.Date) bool {
-	return j.Cadence != "once" || t == nil || t.TickedOn.Between(from, to)
+	return j.Rule != nil || t == nil || t.TickedOn.Between(from, to)
 }
 
 // itemFor draws a job for date. ticks holds the job's ticks.
@@ -105,7 +201,7 @@ func itemFor(j *job, date dates.Date, ticks []tick) wire.ChoreItem {
 		part = dayParts[j.DayPart]
 	}
 	item := wire.ChoreItem{
-		ID: j.ID, Title: j.Title, Note: j.Note, Cadence: j.Cadence, Stars: j.Stars, DayPart: part,
+		ID: j.ID, Title: j.Title, Note: j.Note, Cadence: cadenceOf(j.Rule), RepeatLabel: labelOf(j), Stars: j.Stars, DayPart: part,
 		SortOrder: j.SortOrder, Due: state, DueOn: kit.DatePtr(on), IsDone: t != nil,
 	}
 	if t != nil {
@@ -113,7 +209,7 @@ func itemFor(j *job, date dates.Date, ticks []tick) wire.ChoreItem {
 		item.TickID = &t.ID
 		item.CreditID = &t.PersonID
 	}
-	if j.Cadence == "daily" {
+	if isEveryDay(j) {
 		monday := date.Monday()
 		item.WeekDone = make([]bool, 7)
 		for i := range item.WeekDone {
@@ -136,73 +232,70 @@ func window(date dates.Date) (from, to dates.Date) {
 // count is a person's jobs in a week.
 type count struct{ done, due int }
 
-// weekCounts counts each person's daily and weekly jobs for the week of
-// monday, up to and including through: a daily job counts once a day, a
-// weekly job once. A day a job is excused does not count, and one handed over
-// counts for the stand-in; a weekly job is judged on through, or counts for whoever ticked it. A monthly job
-// is not part of the week's number.
+// weekCounts counts each person's day and week jobs for the week of monday,
+// up to and including through: a day job counts once for each time it falls
+// by then, a week job once for each time it falls in the week. A day a job is
+// excused does not count, and one handed over counts for the stand-in; a week
+// job is judged on through, or counts for whoever ticked it. Month and year
+// jobs are not part of the week's number.
 func weekCounts(jobs []job, ticks []tick, trips away, monday, through dates.Date) map[int64]*count {
 	out := map[int64]*count{}
+	add := func(who int64, done bool) {
+		c := out[who]
+		if c == nil {
+			c = &count{}
+			out[who] = c
+		}
+		c.due++
+		if done {
+			c.done++
+		}
+	}
 	for i := range jobs {
 		j := &jobs[i]
-		if j.PersonID == nil || j.Cadence != "daily" && j.Cadence != "weekly" {
+		if j.PersonID == nil || j.Rule == nil || j.Rule.Every != repeat.Day && j.Rule.Every != repeat.Week {
 			continue
 		}
-		tally := func(day dates.Date) {
+		if j.Rule.Every == repeat.Week {
+			for _, day := range j.Rule.DaysIn(j.StartsOn, monday, monday.AddDays(6)) {
+				// A week job done counts for whoever got its stars, the
+				// stand-in when a trip that has ended since handed it over.
+				if t := tickFor(j, periodStart(j, day), day, ticks); t != nil {
+					add(t.PersonID, true)
+					continue
+				}
+				if d := trips.dutyOf(j, through); !d.excused {
+					add(d.who, false)
+				}
+			}
+			continue
+		}
+		for _, day := range j.Rule.DaysIn(j.StartsOn, monday, through) {
 			d := trips.dutyOf(j, day)
 			if d.excused {
-				return
-			}
-			c := out[d.who]
-			if c == nil {
-				c = &count{}
-				out[d.who] = c
-			}
-			c.due++
-			if currentTick(j, day, ticks) != nil {
-				c.done++
-			}
-		}
-		if j.Cadence == "weekly" {
-			// A weekly job done this week counts for whoever got its stars,
-			// the stand-in when a trip that has ended since handed it over.
-			if t := currentTick(j, through, ticks); t != nil {
-				c := out[t.PersonID]
-				if c == nil {
-					c = &count{}
-					out[t.PersonID] = c
-				}
-				c.due++
-				c.done++
 				continue
 			}
-			tally(through)
-			continue
-		}
-		for day := monday; !day.After(through); day = day.AddDays(1) {
-			tally(day)
+			add(d.who, currentTick(j, day, ticks) != nil)
 		}
 	}
 	return out
 }
 
-// fallsOn says whether job j is due on day, for the Travel week: a daily job
-// every day, a weekly one on its due weekday (Sunday when it has none), a
-// monthly one on the last day of the month and a one-off on the day it is
-// due. A one-off with no day is on no day.
+// fallsOn says whether job j is due on day, for the Travel week: on each day
+// its rule falls on, a job due any day of its week or month on the last day
+// of it, and a one-off on the day it is due. A one-off with no day is on no
+// day.
 func fallsOn(j *job, day dates.Date) bool {
-	switch j.Cadence {
-	case "weekly":
-		want := 7
-		if j.DueWeekday != nil {
-			want = *j.DueWeekday
-		}
-		return day.Weekday() == want
-	case "monthly":
-		return day == day.MonthEnd()
-	case "once":
+	if j.Rule == nil {
 		return j.DueOn != nil && *j.DueOn == day
-	default:
-		return true
 	}
+	return len(j.Rule.DaysIn(j.StartsOn, day, day)) > 0
+}
+
+// labelOf is the job's rule in words, empty for a one-off.
+func labelOf(j *job) string {
+	if j.Rule == nil {
+		return ""
+	}
+	return j.Rule.Label(j.StartsOn)
 }

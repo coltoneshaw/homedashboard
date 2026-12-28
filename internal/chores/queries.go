@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/dates/repeat"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -14,11 +15,13 @@ type job struct {
 	ID         int64
 	Title      string
 	Note       string
-	Cadence    string
+	// Rule is how the job comes round; nil for a one-off.
+	Rule *repeat.Rule
+	// StartsOn is the day the rule counts from; zero for a one-off.
+	StartsOn   dates.Date
 	PersonID   *int64
 	Stars      int
 	DayPart    int
-	DueWeekday *int
 	DueOn      *dates.Date
 	SortOrder  int
 	ArchivedAt *time.Time
@@ -26,13 +29,78 @@ type job struct {
 	UpdatedAt  time.Time
 }
 
-const jobColumns = `id, title, note, cadence, person_id, stars, day_part, due_weekday, due_on, sort_order, archived_at, created_at, updated_at`
+const jobColumns = `id, title, note, person_id, stars, day_part, due_on, sort_order, archived_at, created_at, updated_at,
+	starts_on, repeat_every, repeat_interval, repeat_weekdays, repeat_month_day, repeat_nth, repeat_weekday,
+	repeat_ends_on, repeat_count`
+
+// ruleColumns is a rule as its columns hold it: all null for none.
+type ruleColumns struct {
+	StartsOn *dates.Date
+	Every    *string
+	Interval *int
+	Weekdays *int
+	MonthDay *int
+	Nth      *int
+	Weekday  *int
+	EndsOn   *dates.Date
+	Count    *int
+}
 
 func scanJob(row store.Row) (job, error) {
 	var j job
-	err := row.Scan(&j.ID, &j.Title, &j.Note, &j.Cadence, &j.PersonID, &j.Stars, &j.DayPart,
-		&j.DueWeekday, &j.DueOn, &j.SortOrder, &j.ArchivedAt, &j.CreatedAt, &j.UpdatedAt)
-	return j, err
+	var c ruleColumns
+	err := row.Scan(&j.ID, &j.Title, &j.Note, &j.PersonID, &j.Stars, &j.DayPart,
+		&j.DueOn, &j.SortOrder, &j.ArchivedAt, &j.CreatedAt, &j.UpdatedAt,
+		&c.StartsOn, &c.Every, &c.Interval, &c.Weekdays, &c.MonthDay, &c.Nth, &c.Weekday, &c.EndsOn, &c.Count)
+	if err != nil || c.Every == nil {
+		return j, err
+	}
+	r := repeat.Rule{Every: repeat.Every(*c.Every)}
+	if c.EndsOn != nil {
+		r.EndsOn = *c.EndsOn
+	}
+	r.Interval = deref(c.Interval)
+	r.Weekdays = dates.Weekdays(deref(c.Weekdays)) //nolint:gosec // G115: the column's CHECK holds it to 1..127
+	r.MonthDay = deref(c.MonthDay)
+	r.Nth = deref(c.Nth)
+	r.Weekday = deref(c.Weekday)
+	r.Count = deref(c.Count)
+	j.Rule = &r
+	if c.StartsOn != nil {
+		j.StartsOn = *c.StartsOn
+	}
+	return j, nil
+}
+
+func deref(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// columnsOf is the rule's columns for a write: null for nothing set.
+func columnsOf(j *job) ruleColumns {
+	if j.Rule == nil {
+		return ruleColumns{}
+	}
+	r := j.Rule
+	set := func(n int) *int {
+		if n == 0 {
+			return nil
+		}
+		return &n
+	}
+	every := string(r.Every)
+	starts := j.StartsOn
+	var ends *dates.Date
+	if !r.EndsOn.IsZero() {
+		ends = &r.EndsOn
+	}
+	return ruleColumns{
+		StartsOn: &starts, Every: &every, Interval: set(max(r.Interval, 1)), Weekdays: set(int(r.Weekdays)),
+		MonthDay: set(r.MonthDay), Nth: set(r.Nth), Weekday: set(r.Weekday), EndsOn: ends, Count: set(r.Count),
+	}
 }
 
 // listJobs returns the active jobs in order.
@@ -46,23 +114,31 @@ func listJobs(ctx context.Context, q store.Querier) ([]job, error) {
 // createJob adds a job at the end of the order. ErrReferenced when the
 // person does not exist.
 func createJob(ctx context.Context, q store.Querier, j job, at time.Time) (job, error) {
+	c := columnsOf(&j)
 	return store.QueryOne(ctx, q, "create chore job", scanJob, `
-		INSERT INTO chore_jobs (title, note, cadence, person_id, stars, day_part, due_weekday, due_on, sort_order, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-		        (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM chore_jobs WHERE archived_at IS NULL), $9, $9)
+		INSERT INTO chore_jobs (title, note, person_id, stars, day_part, due_on, sort_order, created_at, updated_at,
+		    starts_on, repeat_every, repeat_interval, repeat_weekdays, repeat_month_day, repeat_nth, repeat_weekday,
+		    repeat_ends_on, repeat_count)
+		VALUES ($1, $2, $3, $4, $5, $6,
+		        (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM chore_jobs WHERE archived_at IS NULL), $7, $7,
+		        $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		RETURNING `+jobColumns,
-		j.Title, j.Note, j.Cadence, j.PersonID, j.Stars, j.DayPart, j.DueWeekday, j.DueOn, at)
+		j.Title, j.Note, j.PersonID, j.Stars, j.DayPart, j.DueOn, at,
+		c.StartsOn, c.Every, c.Interval, c.Weekdays, c.MonthDay, c.Nth, c.Weekday, c.EndsOn, c.Count)
 }
 
 // updateJob changes an active job. ErrNotFound when there is none.
 func updateJob(ctx context.Context, q store.Querier, id int64, j job, at time.Time) (job, error) {
+	c := columnsOf(&j)
 	return store.QueryOne(ctx, q, fmt.Sprintf("update chore job %d", id), scanJob, `
 		UPDATE chore_jobs
-		SET title = $2, note = $3, cadence = $4, person_id = $5, stars = $6, day_part = $7,
-		    due_weekday = $8, due_on = $9, updated_at = $10
+		SET title = $2, note = $3, person_id = $4, stars = $5, day_part = $6, due_on = $7, updated_at = $8,
+		    starts_on = $9, repeat_every = $10, repeat_interval = $11, repeat_weekdays = $12, repeat_month_day = $13,
+		    repeat_nth = $14, repeat_weekday = $15, repeat_ends_on = $16, repeat_count = $17
 		WHERE id = $1 AND archived_at IS NULL
 		RETURNING `+jobColumns,
-		id, j.Title, j.Note, j.Cadence, j.PersonID, j.Stars, j.DayPart, j.DueWeekday, j.DueOn, at)
+		id, j.Title, j.Note, j.PersonID, j.Stars, j.DayPart, j.DueOn, at,
+		c.StartsOn, c.Every, c.Interval, c.Weekdays, c.MonthDay, c.Nth, c.Weekday, c.EndsOn, c.Count)
 }
 
 // archiveJob retires an active job; its ticks stay. ErrNotFound when there
@@ -91,6 +167,9 @@ type tick struct {
 	ID          int64
 	JobID       int64
 	PeriodStart dates.Date
+	// OccursOn is which time the tick was for: the day it was due, or the
+	// last day of an any-day job's week or month.
+	OccursOn    dates.Date
 	PersonID    int64
 	TickedByID  *int64
 	TickedOn    dates.Date
@@ -100,7 +179,7 @@ type tick struct {
 
 func scanTick(row store.Row) (tick, error) {
 	var t tick
-	err := row.Scan(&t.ID, &t.JobID, &t.PeriodStart, &t.PersonID, &t.TickedByID, &t.TickedOn, &t.StarEntryID, &t.Stars)
+	err := row.Scan(&t.ID, &t.JobID, &t.PeriodStart, &t.OccursOn, &t.PersonID, &t.TickedByID, &t.TickedOn, &t.StarEntryID, &t.Stars)
 	return t, err
 }
 
@@ -109,21 +188,22 @@ func scanTick(row store.Row) (tick, error) {
 // once, whenever that was). jobID narrows to one job; zero is every job.
 func listTicks(ctx context.Context, q store.Querier, jobID int64, from, to dates.Date) ([]tick, error) {
 	return store.QueryAll(ctx, q, "list chore ticks", scanTick, `
-		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, t.stars
+		SELECT t.id, t.job_id, t.period_start, t.occurs_on, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, t.stars
 		FROM chore_ticks t
 		JOIN chore_jobs j ON j.id = t.job_id
 		WHERE ($1::bigint = 0 OR t.job_id = $1)
-		  AND (t.period_start BETWEEN $2 AND $3 OR t.ticked_on BETWEEN $2 AND $3 OR j.cadence = 'once')
+		  AND (t.period_start BETWEEN $2 AND $3 OR t.ticked_on BETWEEN $2 AND $3 OR j.repeat_every IS NULL
+		       OR (t.period_start <= $3 AND t.occurs_on >= $2))
 		ORDER BY t.id`, jobID, from, to)
 }
 
 // insertTick records a job done for a period. ErrConflict when it already is.
 func insertTick(ctx context.Context, q store.Querier, t tick, at time.Time) (int64, error) {
 	return store.QueryOne(ctx, q, "insert chore tick", store.Value[int64], `
-		INSERT INTO chore_ticks (job_id, period_start, person_id, ticked_by_id, ticked_on, star_entry_id, stars, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO chore_ticks (job_id, period_start, occurs_on, person_id, ticked_by_id, ticked_on, star_entry_id, stars, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		RETURNING id`,
-		t.JobID, t.PeriodStart, t.PersonID, t.TickedByID, t.TickedOn, t.StarEntryID, t.Stars, at)
+		t.JobID, t.PeriodStart, t.OccursOn, t.PersonID, t.TickedByID, t.TickedOn, t.StarEntryID, t.Stars, at)
 }
 
 // deleteTick takes a tick away. ErrNotFound when it is gone already.
@@ -142,23 +222,24 @@ func getJobAny(ctx context.Context, q store.Querier, id int64) (job, error) {
 // getTick returns one tick with its stars. ErrNotFound when there is none.
 func getTick(ctx context.Context, q store.Querier, id int64) (tick, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("get chore tick %d", id), scanTick, `
-		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, t.stars
+		SELECT t.id, t.job_id, t.period_start, t.occurs_on, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, t.stars
 		FROM chore_ticks t
 		WHERE t.id = $1`, id)
 }
 
 // doneJob is a tick with what a parent needs to read it: the job's title and
-// cadence, kept after the job is removed.
+// rule, kept after the job is removed.
 type doneJob struct {
 	tick
-	Title   string
-	Cadence string
+	Title string
+	// Every is the rule's unit; nil for a one-off.
+	Every *repeat.Every
 }
 
 func scanDoneJob(row store.Row) (doneJob, error) {
 	var d doneJob
-	err := row.Scan(&d.ID, &d.JobID, &d.PeriodStart, &d.PersonID, &d.TickedByID, &d.TickedOn, &d.StarEntryID, &d.Stars,
-		&d.Title, &d.Cadence)
+	err := row.Scan(&d.ID, &d.JobID, &d.PeriodStart, &d.OccursOn, &d.PersonID, &d.TickedByID, &d.TickedOn, &d.StarEntryID, &d.Stars,
+		&d.Title, &d.Every)
 	return d, err
 }
 
@@ -166,8 +247,8 @@ func scanDoneJob(row store.Row) (doneJob, error) {
 // first, whether or not their jobs are still active.
 func listDone(ctx context.Context, q store.Querier, from, to dates.Date) ([]doneJob, error) {
 	return store.QueryAll(ctx, q, "list done chore jobs", scanDoneJob, `
-		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, t.stars,
-		       j.title, j.cadence
+		SELECT t.id, t.job_id, t.period_start, t.occurs_on, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, t.stars,
+		       j.title, j.repeat_every
 		FROM chore_ticks t
 		JOIN chore_jobs j ON j.id = t.job_id
 		WHERE t.ticked_on BETWEEN $1 AND $2

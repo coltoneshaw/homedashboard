@@ -9,19 +9,29 @@ import (
 )
 
 func init() {
-	// 00041_chores.sql: a job and a tick of it, which needs the earn entry
+	// 00041_chores.sql: a job of each of the old cadences (00123 made them
+	// rules) and a tick of each, which needs the earn entry
 	// foundationSeedShared wrote (so this runs after it, as "41" sorts after
 	// the foundation's names).
 	registerRoundTrip("41_chores", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		at := foundationAt
 		foundationExec(ctx, t, db, `
-			INSERT INTO chore_jobs (title, cadence, person_id, stars, created_at, updated_at)
-			SELECT 'Round trip job', 'daily', p.id, 1, $1, $1 FROM people p WHERE p.name = 'Round Trip Kid'`, at)
+			INSERT INTO chore_jobs (title, person_id, stars, created_at, updated_at, starts_on, repeat_every, repeat_interval, repeat_weekdays)
+			SELECT r.title, CASE WHEN r.every IS NULL THEN NULL ELSE p.id END, 1, $1, $1,
+			       CASE WHEN r.every IS NULL THEN NULL ELSE DATE '2026-12-01' END, r.every,
+			       CASE WHEN r.every IS NULL THEN NULL ELSE 1 END, r.weekdays
+			FROM people p, (VALUES ('Round trip daily', 'day', NULL::smallint), ('Round trip weekly', 'week', NULL),
+			    ('Round trip on Thursday', 'week', 8), ('Round trip monthly', 'month', NULL),
+			    ('Round trip once', NULL, NULL)) AS r(title, every, weekdays)
+			WHERE p.name = 'Round Trip Kid'`, at)
 		foundationExec(ctx, t, db, `
-			INSERT INTO chore_ticks (job_id, period_start, person_id, ticked_by_id, ticked_on, star_entry_id, stars, created_at)
-			SELECT j.id, '2026-12-14', j.person_id, j.person_id, '2026-12-14', e.id, e.amount, $1
-			FROM chore_jobs j, star_ledger e WHERE e.kind = 'earn'`, at)
+			INSERT INTO chore_ticks (job_id, period_start, occurs_on, person_id, ticked_by_id, ticked_on, star_entry_id, stars, created_at)
+			SELECT j.id, CASE WHEN j.repeat_every = 'month' THEN DATE '2026-12-01' ELSE DATE '2026-12-14' END,
+			       CASE WHEN j.repeat_weekdays = 8 THEN DATE '2026-12-17' WHEN j.repeat_every = 'week' THEN DATE '2026-12-20'
+			            WHEN j.repeat_every = 'month' THEN DATE '2026-12-31' ELSE DATE '2026-12-14' END,
+			       p.id, p.id, '2026-12-14', e.id, e.amount, $1
+			FROM chore_jobs j, star_ledger e, people p WHERE e.kind = 'earn' AND p.name = 'Round Trip Kid'`, at)
 	})
 	// 00045_chore_trips.sql: a trip of the kid's with the job handed over.
 	registerRoundTrip("45_chore_trips", func(ctx context.Context, t *testing.T, db *store.DB) {
@@ -32,7 +42,7 @@ func init() {
 			SELECT p.id, 'Round trip', '2026-12-14', '2026-12-16', $1, $1 FROM people p WHERE p.name = 'Round Trip Kid'`, at)
 		foundationExec(ctx, t, db, `
 			INSERT INTO chore_trip_jobs (trip_id, job_id, stand_in_id)
-			SELECT t.id, j.id, j.person_id FROM chore_trips t, chore_jobs j`)
+			SELECT t.id, j.id, j.person_id FROM chore_trips t, chore_jobs j WHERE j.person_id IS NOT NULL`)
 	})
 }
 

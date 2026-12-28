@@ -77,7 +77,7 @@ func (s *Service) listDone(ctx context.Context, in *doneInput) (*doneOutput, err
 	for i := range rows {
 		d := &rows[i]
 		out.Ticks = append(out.Ticks, wire.ChoreTick{
-			ID: d.ID, JobID: d.JobID, Title: d.Title, Cadence: d.Cadence, PersonID: d.PersonID, TickedBy: d.TickedByID,
+			ID: d.ID, JobID: d.JobID, Title: d.Title, Cadence: cadenceOfEvery(d.Every), PersonID: d.PersonID, TickedBy: d.TickedByID,
 			TickedOn: d.TickedOn.String(), PeriodStart: d.PeriodStart.String(), Stars: d.Stars,
 		})
 	}
