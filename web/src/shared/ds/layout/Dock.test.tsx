@@ -681,6 +681,36 @@ describe('Dock and boards a parent made', () => {
     await user.click(within(dock).getByRole('button', { name: /More/ }));
     expect(await screen.findByRole('link', { name: /Far board/ })).toBeInTheDocument();
   });
+
+  it('closes More when arranging starts from outside it', async () => {
+    const user = userEvent.setup();
+    renderUi(
+      <Dock
+        active="/today"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/boards/far', label: 'Far board', icon: IconTarget, isMore: true },
+        ]}
+        people={family}
+        isReading={false}
+        onToggleReading={vi.fn()}
+        onTalk={vi.fn()}
+      />,
+    );
+    const dock = screen.getByRole('navigation', { name: 'Screens' });
+    await user.click(within(dock).getByRole('button', { name: /More/ }));
+    expect(await screen.findByRole('link', { name: /Far board/ })).toBeInTheDocument();
+    let release: (() => void) | undefined;
+    act(() => {
+      release = holdArranging();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: /Far board/ })).not.toBeInTheDocument();
+    });
+    act(() => {
+      release?.();
+    });
+  });
 });
 
 const isAfter = (first: Element, second: Element) =>
