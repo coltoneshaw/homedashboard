@@ -1,7 +1,8 @@
-import { Group, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Box, Group, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { IconCheck, IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
+import { useBoxWidth } from '../base/useBoxWidth';
 import { Text } from '../base/Text';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { pick } from '../internal/pick';
@@ -54,32 +55,20 @@ interface DinnerMarksProperties {
 }
 
 /**
-Whether the row is too wide for its box on one line. Its natural width is read
-while it is whole (again when its words change), so it comes back whole once
-there is room again.
+Whether the row is too wide for its box on one line. The room is the width of
+the box around the row (`useBoxWidth`); the row's natural width is read while
+it is whole (again when its words change), so it comes back whole once there
+is room again.
 */
 function useTooWide(isOn: boolean, words: string) {
   const row = useRef<HTMLDivElement | null>(null);
-  const [room, setRoom] = useState(0);
+  const { ref: box, width: room } = useBoxWidth();
   const [whole, setWhole] = useState(0);
   const isTooWide = isOn && room > 0 && whole > room;
   useLayoutEffect(() => {
-    const box = row.current?.parentElement;
-    if (!isOn || !box) return undefined;
-    setRoom(box.clientWidth);
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(() => {
-      setRoom(box.clientWidth);
-    });
-    observer.observe(box);
-    return () => {
-      observer.disconnect();
-    };
-  }, [isOn]);
-  useLayoutEffect(() => {
     if (isOn && !isTooWide && row.current) setWhole(row.current.scrollWidth);
   }, [isOn, isTooWide, room, words]);
-  return { row, isTooWide };
+  return { box, row, isTooWide };
 }
 
 function buyWords({ count, firstName }: { count: number; firstName?: string }): string {
@@ -100,8 +89,8 @@ export function DinnerMarks({
   isStacked = false,
   isOneLine = false,
 }: DinnerMarksProperties) {
-  const { row, isTooWide } = useTooWide(isOneLine, `${cook?.name ?? ''} ${serveTime ?? ''}`);
-  return (
+  const { box, row, isTooWide } = useTooWide(isOneLine, `${cook?.name ?? ''} ${serveTime ?? ''}`);
+  const marks = (
     <Group
       ref={row}
       gap="xs"
@@ -173,4 +162,6 @@ export function DinnerMarks({
       ) : null}
     </Group>
   );
+  // One line measures the box it is in, so it is drawn in a box of its own.
+  return isOneLine ? <Box ref={box}>{marks}</Box> : marks;
 }

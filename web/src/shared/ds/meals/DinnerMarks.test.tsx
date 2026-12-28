@@ -139,7 +139,9 @@ describe('DinnerMarks', () => {
     'on one line, says who cooks in full when it $name, and "cooks" is always read',
     ({ room, shows }) => {
       // jsdom draws nothing, so the box and the words are given their widths.
-      const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(room);
+      const width = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue(DOMRect.fromRect({ width: room, height: 20 }));
       const whole = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(200);
       renderUi(<DinnerMarks isOneLine cook={jo} serveTime="18:30" />);
       const name = screen.getByText(/^Jo/);
