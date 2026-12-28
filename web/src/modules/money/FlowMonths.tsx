@@ -10,10 +10,6 @@ import { monthShort } from './budgetWords';
 import classes from './Money.module.css';
 
 /**
-Whether nothing came in that month: a parent's own amount says so; for anyone
-else it is the cap the server gives money out with nothing in.
-*/
-/**
 What a month drew: money in and money out in cents for a parent. A reader the
 server gave no amounts sees every month with the same money in and the share
 as money out.
