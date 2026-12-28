@@ -4,6 +4,7 @@ import { CrudAdmin, PersonCell } from '@/shared/admin';
 import { Button, FailCallout, DataTable, IconButton, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
+import { useNow } from '@/shared/board';
 import type { ChoreJob, ChoreTick } from '@/lib/wire';
 import {
   useAddChoreJob,
@@ -17,7 +18,7 @@ import { useChoreTicks } from './api/useChoreTicks';
 import { useStarRules } from './api/useStarRules';
 import { useFamilyRows } from './parts/useFamilyRows';
 import { useOnce } from './parts/useOnce';
-import { blankJob, cadences, dayParts, inputOf, jobFields, labelOf, rowOf } from './parts/jobForm';
+import { blankJob, dayParts, inputOf, jobFields, labelOf, rowOf } from './parts/jobForm';
 
 /**
 Admin, Chores: the job list as the server keeps it (add, change, order, remove), and the jobs that were done, each of which a parent can undo.
@@ -33,6 +34,7 @@ export function ChoresAdmin() {
   const undo = useUndoChoreTick();
   const once = useOnce();
   const people = useFamilyRows();
+  const { today } = useNow();
   const refusal = order.error ?? undo.error;
   const isBusy = add.isPending || change.isPending || remove.isPending || order.isPending;
 
@@ -53,8 +55,8 @@ export function ChoresAdmin() {
           title="Chores"
           about="Each job is done by one person, or is up for grabs, and earns stars each time."
           addLabel="Add job"
-          rows={list.jobs.map((job) => rowOf(job))}
-          blank={blankJob(rules.data?.starsPerWeeklyJob ?? 1)}
+          rows={list.jobs.map((job) => rowOf(job, today))}
+          blank={blankJob(rules.data?.starsPerWeeklyJob ?? 1, today)}
           nameOf={(row) => row.title}
           columns={[
             { header: 'Job', cell: (row) => row.title },
@@ -67,7 +69,7 @@ export function ChoresAdmin() {
                 />
               ),
             },
-            { header: 'How often', cell: (row) => labelOf(cadences, row.cadence) },
+            { header: 'How often', cell: (row) => row.repeatLabel },
             { header: 'When', cell: (row) => labelOf(dayParts, row.dayPart) },
             { header: 'Stars', cell: (row) => row.stars },
           ]}
