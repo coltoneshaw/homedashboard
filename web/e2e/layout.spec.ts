@@ -25,9 +25,7 @@ test('no page scrolls sideways or overflows a tile at the twelve sizes', async (
 const ARRANGED = ['/today', '/boards/kitchen'];
 
 // Held while arranging only: the page is fine plain. Like HELD, the test fails when one passes.
-const HELD_ARRANGED: readonly { path: string; size: string; issue: number }[] = [
-  { path: '/today', size: '1024x768', issue: 1617 },
-];
+const HELD_ARRANGED: readonly { path: string; size: string; issue: number }[] = [];
 
 test('arranging a board with a tile picked fits at the twelve sizes', async ({
   page,
