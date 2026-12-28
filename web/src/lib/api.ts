@@ -385,6 +385,38 @@ export function api<R extends Route>(
 }
 
 /**
+How long a read waits for the server to start answering. On weak Wi-Fi a
+request can hang and never end, and a query waiting on it is never asked
+again; one that runs out fails as unreachable, and the page asks again.
+Only the start: an answer still arriving is never cut off.
+*/
+export const ANSWER_WITHIN = 30_000;
+
+/**
+A signal that aborts when `ANSWER_WITHIN` runs out before `stop`, or when the caller's own does.
+*/
+function answeredWithin(callers?: AbortSignal) {
+  const controller = new AbortController();
+  let hasRunOut = false;
+  const timer = setTimeout(() => {
+    hasRunOut = true;
+    controller.abort();
+  }, ANSWER_WITHIN);
+  const callerAborted = () => {
+    controller.abort();
+  };
+  if (callers?.aborted === true) controller.abort();
+  callers?.addEventListener('abort', callerAborted, { once: true });
+  return {
+    signal: controller.signal,
+    hasRunOut: () => hasRunOut,
+    stop: () => {
+      clearTimeout(timer);
+    },
+  };
+}
+
+/**
 `api` for a caller that has already checked what the route takes, and holds
 it as one value (`useChange`), or that needs `options` (the session read,
 with a `signal`). Anything else calls `api`.
@@ -410,14 +442,23 @@ export async function call<R extends Route>(
     if (options.signal?.aborted === true) throw new ApiError(0, 'The server cannot be reached.');
   }
   const sent: Sent = input ?? {};
-  const response = await send(
-    method,
-    urlOf(template, sent),
-    sent.body,
-    isActive(route),
-    options.willAsk ?? true,
-    options.signal,
-  );
+  const limit = method === 'GET' ? answeredWithin(options.signal) : undefined;
+  let response: Response;
+  try {
+    response = await send(
+      method,
+      urlOf(template, sent),
+      sent.body,
+      isActive(route),
+      options.willAsk ?? true,
+      limit?.signal ?? options.signal,
+    );
+  } catch (error) {
+    if (limit?.hasRunOut() === true) throw new ApiError(0, 'The server cannot be reached.');
+    throw error;
+  } finally {
+    limit?.stop();
+  }
   const answer: unknown = response.status === NO_CONTENT ? undefined : await response.json();
   noteAnswer(route, answer);
   return answer as Routes[R]['response'];

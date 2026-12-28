@@ -5,6 +5,7 @@ import { HereHost } from './HereHost';
 import { IdleSeat } from './idle/IdleSeat';
 import { LockHost } from './LockHost';
 import { ParentOnly } from './ParentOnly';
+import { ServerAway } from './ServerAway';
 import { StayContext } from './useIdle';
 import { useSession } from './useSession';
 
@@ -38,7 +39,10 @@ export function ParentPlace({ name, children }: ParentPlaceProperties) {
   }, [isLeft, navigate]);
   return (
     <StayContext value="parent">
-      <ParentOnly name={name}>{children}</ParentOnly>
+      <ParentOnly name={name}>
+        <ServerAway />
+        {children}
+      </ParentOnly>
       <ShellRules />
     </StayContext>
   );

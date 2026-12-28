@@ -3,6 +3,7 @@ import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
+import { canPass } from '@/lib/serverAway';
 import { Button, Icon, IconButton, Notice, pick, Text, Tile } from '@/shared/ds';
 import type { IconPicture } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
@@ -329,6 +330,11 @@ function body<Data>(
   }
   if (content.query === undefined) return content.children;
   const { query, isEmpty, emptyTitle = 'Nothing here yet', emptyDetail, children } = content;
+  // The server cannot be reached: the tile keeps what it last showed, or waits
+  // quietly, while the shell's band says it once and asks again.
+  const isPassing = query.isError && canPass(query.error);
+  if (isPassing && query.isRefetchError) return children(query.data);
+  if (isPassing) return <Notice kind="waiting" title="Loading" />;
   if (query.isPending) {
     return (
       <Notice
