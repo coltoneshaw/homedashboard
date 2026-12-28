@@ -3,11 +3,11 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useRef, useState } from 'react';
 import type { ModalProps as ModalProperties } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { CLOSE_LABEL } from '../theme/touchClasses';
 import { Button } from './Button';
 import { FailCallout } from './FailCallout';
 import { useIsAboveDialogOpen, useAnnounceAbove } from './aboveDialogs';
 import { InDialogProvider } from './inDialog';
-import { CLOSE_LABEL } from '../theme/touchClasses';
 import { Text } from './Text';
 
 /**
@@ -41,6 +41,14 @@ type DialogProperties = Pick<
 
 const PHONE = '(max-width: 48em)';
 
+// A pop-out slides up from the bottom of a phone and sits in the middle of a
+// wall, at a third of its width.
+function popOutSize(isPhone: boolean) {
+  return isPhone
+    ? { size: '100%', centered: false, transitionProps: { transition: 'slide-up' as const } }
+    : { size: 'max(30rem, 34vw)', centered: true };
+}
+
 /**
 A question or a small form over the page. It has a title that says what it
 is asking, and closes on Escape, on the cross and on a press outside. For a
@@ -56,15 +64,7 @@ export function Dialog({
   useAnnounceAbove(isAbove && properties.opened);
   const isCovered = useIsAboveDialogOpen() && !isAbove;
   const isPhone = useMediaQuery(PHONE, false, { getInitialValueInEffect: false });
-  const popOut = isPopOut
-    ? isPhone
-      ? {
-          size: '100%',
-          centered: false,
-          transitionProps: { transition: 'slide-up' as const },
-        }
-      : { size: 'max(30rem, 34vw)', centered: true }
-    : {};
+  const popOut = isPopOut ? popOutSize(isPhone) : {};
   return (
     <Modal
       {...properties}

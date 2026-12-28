@@ -19,6 +19,12 @@ interface PersonHeadProperties {
   stars?: number | undefined;
 }
 
+function leftLine(left: number, total: number): string {
+  if (total === 0) return 'Nothing today';
+  if (left === 0) return 'All done today';
+  return `${left} of ${total} left today`;
+}
+
 /**
 The head of a person's own list: their big face, the list's name, what is left
 today and a bar of how far the day has come.
@@ -32,11 +38,7 @@ export function PersonHead({ name, color, title, left, total, stars }: PersonHea
         <span>{title}</span>
         <Group gap="md" wrap="nowrap" justify="space-between">
           <Box component="span" fz="md" fw={700}>
-            {total === 0
-              ? 'Nothing today'
-              : left === 0
-                ? 'All done today'
-                : `${left} of ${total} left today`}
+            {leftLine(left, total)}
           </Box>
           {stars === undefined ? null : (
             <Box component="span" fz="md" fw={700}>{`${stars} ★ this week`}</Box>

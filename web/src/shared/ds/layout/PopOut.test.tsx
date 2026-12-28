@@ -32,7 +32,7 @@ describe('PopOut', () => {
     renderUi(
       <PopOut
         isOpen
-        onClose={() => {}}
+        onClose={vi.fn()}
         title="Fi's day"
         person={{ name: 'Fi', color: 'grape', left, total, stars }}
       >
