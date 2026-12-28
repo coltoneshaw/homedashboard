@@ -188,11 +188,19 @@ function useOverflow(isPlaced: boolean) {
       attributes: true,
       attributeFilter: ['style', 'data-grows'],
     });
+    // A picture or a font that arrives late changes what is inside without
+    // changing the size of anything watched: read again when one loads.
+    // Old tablets may have no font loading interface.
+    const fonts = 'fonts' in document ? document.fonts : undefined;
+    box.addEventListener('load', read, { capture: true });
+    fonts?.addEventListener('loadingdone', read);
     return () => {
       isStopped = true;
       sizes.disconnect();
       parts.disconnect();
       marks.disconnect();
+      box.removeEventListener('load', read, { capture: true });
+      fonts?.removeEventListener('loadingdone', read);
     };
   }, [isPlaced]);
   return { body, isOver: isPlaced && isOver };
