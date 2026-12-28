@@ -67,7 +67,6 @@ export function JobRow({
   lockedNote,
 }: JobRowProperties) {
   const isLate = job.due === 'late' && !job.isDone;
-  // A done row answers to its own canUntick alone; an open one to the person's canTick.
   // An open row is locked by the person's canTick; a done row only by its own canUntick. The screen
   // says nothing of why a tick cannot be taken back: the server has several reasons and says its own.
   const isLocked = job.isDone ? !job.canUntick : lockedNote !== undefined;

@@ -27,6 +27,7 @@ import { AddJobButton } from '../parts/AddJobButton';
 import { JobRow } from '../parts/JobRow';
 import { PlaceBadge } from '../parts/PlaceBadge';
 import { ordinal } from '../parts/ordinal';
+import { previewJobOf } from '../parts/previewJob';
 import { changeWords } from './change';
 import { useLeanSummary } from './useLeanSummary';
 
@@ -307,30 +308,8 @@ const made: ChorePerson = {
   leftToday: 0,
   canTick: true,
   jobs: [
-    {
-      id: 1,
-      title: 'Feed the dogs',
-      note: '',
-      cadence: 'daily',
-      stars: 1,
-      dayPart: 'anytime',
-      sortOrder: 1,
-      due: 'today',
-      isDone: true,
-      canUntick: false,
-    },
-    {
-      id: 2,
-      title: 'Tidy my room',
-      note: '',
-      cadence: 'daily',
-      stars: 1,
-      dayPart: 'anytime',
-      sortOrder: 2,
-      due: 'today',
-      isDone: false,
-      canUntick: false,
-    },
+    previewJobOf({ id: 1, title: 'Feed the dogs', isDone: true }),
+    previewJobOf({ id: 2, title: 'Tidy my room' }),
   ],
 };
 
