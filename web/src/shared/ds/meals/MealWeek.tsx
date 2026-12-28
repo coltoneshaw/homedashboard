@@ -50,9 +50,9 @@ not here. A day with nothing planned is a dashed row, and tapping it plans one.
 export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties) {
   const reading = useReading();
   return (
-    <Tile label="Dinners this week" {...(onOpen ? { onOpen } : {})}>
+    <Tile label="Next dinners" {...(onOpen ? { onOpen } : {})}>
       <FitList
-        label="Dinners this week"
+        label="Next dinners"
         noun="dinners"
         singular="dinner"
         items={days}

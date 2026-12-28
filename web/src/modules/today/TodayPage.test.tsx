@@ -88,7 +88,7 @@ describe('TodayPage', () => {
     expect(await screen.findByText('Alex away')).toBeVisible();
     expect(screen.getByRole('heading', { name: '10:05 am' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Chicken fajitas' })).toBeVisible();
-    expect(screen.getByText('Dinners this week')).toBeVisible();
+    expect(screen.getByText('Next dinners')).toBeVisible();
     expect(screen.queryByText('Start by 9 am')).not.toBeInTheDocument();
     expect(screen.getByText("Everyone's day")).toBeVisible();
     expect(await screen.findAllByText(/^2 of \d+ left$/)).not.toHaveLength(0);

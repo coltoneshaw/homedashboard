@@ -107,7 +107,7 @@ describe('MealWeek on a Sunday, one dinner left', () => {
     if (line) {
       expect(screen.getByText(line)).toBeVisible();
       expect(screen.getByRole('button', { name: 'Show all 1 dinner' })).toBeVisible();
-    } else expect(screen.queryByText(/dinners?$/)).toBeNull();
+    } else expect(screen.queryByText(/^\d+ dinners?$/)).toBeNull();
   });
 });
 
@@ -125,10 +125,10 @@ describe('MealWeek in a tile with little room', () => {
   ])('with $name shows $rows rows', ({ room, rows, line }) => {
     fitLayout(room);
     renderUi(<MealWeek days={week} onOpen={vi.fn()} />);
-    const list = screen.getByRole('list', { name: 'Dinners this week' });
+    const list = screen.getByRole('list', { name: 'Next dinners' });
     expect(within(list).queryAllByRole('listitem')).toHaveLength(rows);
     if (line) expect(screen.getByText(line)).toBeVisible();
-    else expect(screen.queryByText(/more$|dinners$/)).toBeNull();
+    else expect(screen.queryByText(/more$|^\d+ dinners$/)).toBeNull();
   });
 });
 
