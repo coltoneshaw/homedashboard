@@ -18,14 +18,15 @@ export function SeerrUsersAdmin() {
   const map = useMapSeerrUser();
 
   // Not connected is a state, not a failure: said plainly, with the way to connect.
+  // Admin's own short words: the server's longer sentence is for other screens.
   if (query.error instanceof ApiError && query.error.status === 409) {
     return (
       <Stack gap="xs">
         <Title order={3}>Seerr users</Title>
         <Text>
-          {query.error.message}{' '}
+          Seerr is not connected.{' '}
           <TextLink component={Link} to="/admin/integrations">
-            Admin, Integrations
+            Integrations
           </TextLink>
         </Text>
       </Stack>
