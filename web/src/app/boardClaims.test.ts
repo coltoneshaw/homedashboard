@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimRows, packPlaces, pagesOf, rowsFor, rowsShown, tileSpan } from '@/shared/ds';
+import { claimRows, pagedRows, pagesOf, rowsShown, tileSpan } from '@/shared/ds';
 import type { Room, Shape, TileSize } from '@/shared/ds';
 import { houseBoard } from '@/modules/house/houseBoard';
 import { startingBoard } from '@/modules/today/todayBoard';
@@ -29,8 +29,7 @@ const rooms: readonly [string, Room][] = [
 The page each tile is first whole on, and where each page starts.
 */
 function pageMap(room: Room, shapes: readonly Shape[]) {
-  const places = packPlaces(shapes, room.columns);
-  const fitted = rowsFor(room, shapes, 'fit');
+  const { fitted, places } = pagedRows(room, shapes, 'fit');
   const shown = rowsShown(fitted.height, room);
   const starts = fitted.scrolls ? pagesOf(fitted.rests, fitted.height, room, places) : [0];
   const pageOf = places.map((place) =>
