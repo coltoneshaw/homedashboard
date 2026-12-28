@@ -1,6 +1,8 @@
 package chores
 
 import (
+	"time"
+
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/dates/repeat"
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -67,7 +69,7 @@ func periodStart(j *job, date dates.Date) dates.Date {
 	if j.Rule == nil {
 		return date
 	}
-	from, _ := j.Rule.Block(j.StartsOn, date)
+	from, _ := j.Rule.Block(anchorFor(j, date), date)
 	return from
 }
 
@@ -80,8 +82,8 @@ func occurrence(j *job, date dates.Date) (dates.Date, bool) {
 	if j.Rule == nil {
 		return dates.Date{}, false
 	}
-	from, to := j.Rule.Block(j.StartsOn, date)
-	days := j.Rule.DaysIn(j.StartsOn, from, to)
+	from, to := j.Rule.Block(anchorFor(j, date), date)
+	days := j.Rule.DaysIn(anchorFor(j, date), from, to)
 	var got dates.Date
 	for _, d := range days {
 		if d.After(date) {
@@ -107,7 +109,7 @@ func due(j *job, date dates.Date) (string, *dates.Date) {
 	case isEveryDay(j):
 		return home.DueToday, nil
 	case j.Rule.AnyDay():
-		_, to := j.Rule.Block(j.StartsOn, date)
+		_, to := j.Rule.Block(anchorFor(j, date), date)
 		if j.Rule.Every == repeat.Week {
 			if date == to {
 				return home.DueToday, nil
@@ -257,7 +259,7 @@ func weekCounts(jobs []job, ticks []tick, trips away, monday, through dates.Date
 			continue
 		}
 		if j.Rule.Every == repeat.Week {
-			for _, day := range j.Rule.DaysIn(j.StartsOn, monday, monday.AddDays(6)) {
+			for _, day := range j.Rule.DaysIn(anchorFor(j, monday), monday, monday.AddDays(6)) {
 				// A week job done counts for whoever got its stars, the
 				// stand-in when a trip that has ended since handed it over.
 				if t := tickFor(j, periodStart(j, day), day, ticks); t != nil {
@@ -270,7 +272,7 @@ func weekCounts(jobs []job, ticks []tick, trips away, monday, through dates.Date
 			}
 			continue
 		}
-		for _, day := range j.Rule.DaysIn(j.StartsOn, monday, through) {
+		for _, day := range j.Rule.DaysIn(anchorFor(j, monday), monday, through) {
 			d := trips.dutyOf(j, day)
 			if d.excused {
 				continue
@@ -289,7 +291,7 @@ func fallsOn(j *job, day dates.Date) bool {
 	if j.Rule == nil {
 		return j.DueOn != nil && *j.DueOn == day
 	}
-	return len(j.Rule.DaysIn(j.StartsOn, day, day)) > 0
+	return len(j.Rule.DaysIn(anchorFor(j, day), day, day)) > 0
 }
 
 // labelOf is the job's rule in words, empty for a one-off.
@@ -298,4 +300,36 @@ func labelOf(j *job) string {
 		return ""
 	}
 	return j.Rule.Label(j.StartsOn)
+}
+
+// anchorFor is the start a job's rule is read from for date: its own, or,
+// for a date before a start that has come (job.Back), the same start moved
+// back by whole repeats. So past weeks are drawn by the rule, and a parent
+// may still mark a time from before the job was made, as with a cadence. A
+// rule that ends after a count, or a month or year rule that starts after
+// the 28th, is not moved: the count, or the day, would change.
+func anchorFor(j *job, date dates.Date) dates.Date {
+	s, r := j.StartsOn, j.Rule
+	if !j.Back || !date.Before(s) || r.Count > 0 {
+		return s
+	}
+	switch r.Every {
+	case repeat.Day, repeat.Week:
+		step := r.Interval
+		if r.Every == repeat.Week {
+			step *= 7
+		}
+		return s.AddDays(-step * ((s.Sub(date) + step - 1) / step))
+	case repeat.Month, repeat.Year:
+		if s.Day > 28 {
+			return s
+		}
+		step := r.Interval
+		if r.Every == repeat.Year {
+			step *= 12
+		}
+		months := dates.MonthsBetween(date, s) + 1
+		return dates.New(s.Year, s.Month-time.Month(step*((months+step-1)/step)), s.Day)
+	}
+	return s
 }

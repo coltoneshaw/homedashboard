@@ -53,7 +53,7 @@ func (s *Service) getWeek(ctx context.Context, in *weekInput) (*weekOutput, erro
 // the same answer the day's own chores give. A job whose owner has left the
 // family is left out.
 func (s *Service) tripWeek(ctx context.Context, monday dates.Date) (wire.ChoreTripWeek, error) {
-	jobs, err := listJobs(ctx, s.deps.DB)
+	jobs, err := s.jobs(ctx)
 	if err != nil {
 		return wire.ChoreTripWeek{}, fmt.Errorf("chores: %w", err)
 	}

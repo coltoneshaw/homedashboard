@@ -95,7 +95,7 @@ func (s *Service) asIs(ctx context.Context, j *job, date dates.Date) (change, er
 // tickJob marks a job done for date's period and earns its stars for whoever
 // gets them. A job that is done already is answered as it is.
 func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named int64) (change, error) {
-	j, err := getJob(ctx, s.deps.DB, id)
+	j, err := s.job(ctx, id)
 	if err != nil {
 		return change{}, fmt.Errorf("chores: %w", err)
 	}
@@ -167,7 +167,7 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 // untickJob takes a tick back and the stars it earned. A job that is not done
 // is answered as it is.
 func (s *Service) untickJob(ctx context.Context, id int64, date dates.Date) (change, error) {
-	j, err := getJob(ctx, s.deps.DB, id)
+	j, err := s.job(ctx, id)
 	if err != nil {
 		return change{}, fmt.Errorf("chores: %w", err)
 	}
@@ -326,7 +326,7 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if err != nil {
 		return home.TodoChange{}, err
 	}
-	j, err := getJob(ctx, s.deps.DB, jobID)
+	j, err := s.job(ctx, jobID)
 	if err != nil {
 		return home.TodoChange{}, fmt.Errorf("chores: %w", err)
 	}
@@ -351,7 +351,7 @@ func (s *Service) refuseOtherThanOwner(ctx context.Context, jobID int64, on date
 	if forID == 0 {
 		return nil
 	}
-	j, err := getJob(ctx, s.deps.DB, jobID)
+	j, err := s.job(ctx, jobID)
 	if err != nil {
 		return fmt.Errorf("chores: %w", err)
 	}

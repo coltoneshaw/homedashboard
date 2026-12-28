@@ -25,13 +25,20 @@ func init() {
 			    ('Round trip on Thursday', 'week', 8), ('Round trip monthly', 'month', NULL),
 			    ('Round trip once', NULL, NULL)) AS r(title, every, weekdays)
 			WHERE p.name = 'Round Trip Kid'`, at)
+		// Each tick has its own star entry; the earn row foundation made is the daily one's.
+		foundationExec(ctx, t, db, `
+			INSERT INTO star_ledger (kind, amount, person_id, source, source_ref, created_at)
+			SELECT 'earn', 1, p.id, 'test', 'round-trip:' || j.id, $1
+			FROM chore_jobs j, people p WHERE p.name = 'Round Trip Kid' AND j.repeat_every IS DISTINCT FROM 'day'`, at)
 		foundationExec(ctx, t, db, `
 			INSERT INTO chore_ticks (job_id, period_start, occurs_on, person_id, ticked_by_id, ticked_on, star_entry_id, stars, created_at)
 			SELECT j.id, CASE WHEN j.repeat_every = 'month' THEN DATE '2026-12-01' ELSE DATE '2026-12-14' END,
 			       CASE WHEN j.repeat_weekdays = 8 THEN DATE '2026-12-17' WHEN j.repeat_every = 'week' THEN DATE '2026-12-20'
 			            WHEN j.repeat_every = 'month' THEN DATE '2026-12-31' ELSE DATE '2026-12-14' END,
 			       p.id, p.id, '2026-12-14', e.id, e.amount, $1
-			FROM chore_jobs j, star_ledger e, people p WHERE e.kind = 'earn' AND p.name = 'Round Trip Kid'`, at)
+			FROM chore_jobs j, star_ledger e, people p
+			WHERE p.name = 'Round Trip Kid' AND e.kind = 'earn'
+			  AND CASE WHEN j.repeat_every = 'day' THEN e.source <> 'test' ELSE e.source_ref = 'round-trip:' || j.id END`, at)
 	})
 	// 00045_chore_trips.sql: a trip of the kid's with the job handed over.
 	registerRoundTrip("45_chore_trips", func(ctx context.Context, t *testing.T, db *store.DB) {

@@ -585,10 +585,22 @@ export interface ChoreJobInput {
   title: string;
   note?: string;
   /**
-   * Cadence is how often the job comes round: each day ticked earns its
-   * stars. A one-off is done once and then gone; only a grab can be one.
+   * Repeat is how often the job comes round; left out with cadence, or for
+   * a one-off, which is done once and then gone and only a grab can be.
    */
-  cadence: 'daily' | 'weekly' | 'monthly' | 'once';
+  repeat?: Repeat;
+  /**
+   * StartsOn is the first day a repeating job is up, which every "every N"
+   * counts from. Left out, it stays, or is today when the rule changes.
+   */
+  startsOn?: string;
+  /**
+   * Cadence is the nearest of four to the rule, answered on a read. On a
+   * write it is shorthand for a rule, and refused beside repeat: each day
+   * ticked earns its stars. A one-off is done once and then gone; only a
+   * grab can be one.
+   */
+  cadence?: 'daily' | 'weekly' | 'monthly' | 'once';
   /**
    * PersonID is who does it. Left out, the job is up for grabs.
    */
@@ -599,8 +611,9 @@ export interface ChoreJobInput {
   stars: number /* int */;
   dayPart: 'morning' | 'anytime' | 'evening';
   /**
-   * DueWeekday is the day a weekly job is due, Monday 1 to Sunday 7. A job
-   * of any other cadence cannot have one.
+   * DueWeekday is the day a weekly job is due, Monday 1 to Sunday 7: on a
+   * read a week rule's first weekday, on a write shorthand beside a weekly
+   * cadence. A job of any other cadence cannot have one.
    */
   dueWeekday?: number /* int */;
   /**
@@ -614,6 +627,10 @@ export interface ChoreJobInput {
 export interface ChoreJob extends ChoreJobInput {
   id: number /* int64 */;
   sortOrder: number /* int */;
+  /**
+   * RepeatLabel is the rule in words, empty for a one-off.
+   */
+  repeatLabel: string;
 }
 /**
  * ChoreJobs is the answer to listing jobs: the active ones, in order.
@@ -643,6 +660,10 @@ export interface ChoreItem {
    * Cadence is how often the job comes round.
    */
   cadence: 'daily' | 'weekly' | 'monthly' | 'once';
+  /**
+   * RepeatLabel is the rule in words, empty for a one-off.
+   */
+  repeatLabel: string;
   stars: number /* int */;
   dayPart: 'morning' | 'anytime' | 'evening';
   sortOrder: number /* int */;

@@ -93,7 +93,7 @@ func (s *Service) undoTick(ctx context.Context, in *undoInput) (*tickOutput, err
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("chores: %w", err))
 	}
-	j, err := getJobAny(ctx, s.deps.DB, t.JobID)
+	j, err := s.jobAny(ctx, t.JobID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("chores: %w", err))
 	}

@@ -76,7 +76,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	}
 	made := map[string]int64{}
 	for i := range jobs {
-		j, err := createJob(ctx, env.DB, jobs[i], at)
+		j, err := createJob(ctx, env.DB, jobs[i], at, env.Day(0))
 		if err != nil {
 			return fmt.Errorf("chores: seed: %w", err)
 		}
@@ -121,7 +121,7 @@ func seedDone(ctx context.Context, env *seed.Env, made map[string]int64) error {
 		if !ok {
 			continue
 		}
-		j, err := getJob(ctx, env.DB, id)
+		j, err := getJob(ctx, env.DB, id, env.Day(0))
 		if err != nil {
 			return fmt.Errorf("chores: seed: done: %w", err)
 		}

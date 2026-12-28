@@ -6,19 +6,24 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/dates/repeat"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // job is one row of chore_jobs.
 type job struct {
-	ID         int64
-	Title      string
-	Note       string
+	ID    int64
+	Title string
+	Note  string
 	// Rule is how the job comes round; nil for a one-off.
 	Rule *repeat.Rule
 	// StartsOn is the day the rule counts from; zero for a one-off.
-	StartsOn   dates.Date
+	StartsOn dates.Date
+	// Back says the rule also reads before StartsOn, counted back from it:
+	// the start has come by the day the job was read on. A start still ahead
+	// holds the job back until it comes.
+	Back       bool
 	PersonID   *int64
 	Stars      int
 	DayPart    int
@@ -46,7 +51,16 @@ type ruleColumns struct {
 	Count    *int
 }
 
-func scanJob(row store.Row) (job, error) {
+// scanJob reads a job as it stands on today.
+func scanJob(today dates.Date) func(store.Row) (job, error) {
+	return func(row store.Row) (job, error) {
+		j, err := scanJobRow(row)
+		j.Back = j.Rule != nil && !j.StartsOn.After(today)
+		return j, err
+	}
+}
+
+func scanJobRow(row store.Row) (job, error) {
 	var j job
 	var c ruleColumns
 	err := row.Scan(&j.ID, &j.Title, &j.Note, &j.PersonID, &j.Stars, &j.DayPart,
@@ -104,8 +118,8 @@ func columnsOf(j *job) ruleColumns {
 }
 
 // listJobs returns the active jobs in order.
-func listJobs(ctx context.Context, q store.Querier) ([]job, error) {
-	return store.QueryAll(ctx, q, "list chore jobs", scanJob, `
+func listJobs(ctx context.Context, q store.Querier, today dates.Date) ([]job, error) {
+	return store.QueryAll(ctx, q, "list chore jobs", scanJob(today), `
 		SELECT `+jobColumns+` FROM chore_jobs
 		WHERE archived_at IS NULL
 		ORDER BY sort_order, id`)
@@ -113,9 +127,9 @@ func listJobs(ctx context.Context, q store.Querier) ([]job, error) {
 
 // createJob adds a job at the end of the order. ErrReferenced when the
 // person does not exist.
-func createJob(ctx context.Context, q store.Querier, j job, at time.Time) (job, error) {
+func createJob(ctx context.Context, q store.Querier, j job, at time.Time, today dates.Date) (job, error) {
 	c := columnsOf(&j)
-	return store.QueryOne(ctx, q, "create chore job", scanJob, `
+	return store.QueryOne(ctx, q, "create chore job", scanJob(today), `
 		INSERT INTO chore_jobs (title, note, person_id, stars, day_part, due_on, sort_order, created_at, updated_at,
 		    starts_on, repeat_every, repeat_interval, repeat_weekdays, repeat_month_day, repeat_nth, repeat_weekday,
 		    repeat_ends_on, repeat_count)
@@ -128,9 +142,9 @@ func createJob(ctx context.Context, q store.Querier, j job, at time.Time) (job, 
 }
 
 // updateJob changes an active job. ErrNotFound when there is none.
-func updateJob(ctx context.Context, q store.Querier, id int64, j job, at time.Time) (job, error) {
+func updateJob(ctx context.Context, q store.Querier, id int64, j job, at time.Time, today dates.Date) (job, error) {
 	c := columnsOf(&j)
-	return store.QueryOne(ctx, q, fmt.Sprintf("update chore job %d", id), scanJob, `
+	return store.QueryOne(ctx, q, fmt.Sprintf("update chore job %d", id), scanJob(today), `
 		UPDATE chore_jobs
 		SET title = $2, note = $3, person_id = $4, stars = $5, day_part = $6, due_on = $7, updated_at = $8,
 		    starts_on = $9, repeat_every = $10, repeat_interval = $11, repeat_weekdays = $12, repeat_month_day = $13,
@@ -157,8 +171,8 @@ func setJobOrder(ctx context.Context, q store.Querier, id int64, order int, at t
 }
 
 // getJob returns an active job. ErrNotFound when there is none.
-func getJob(ctx context.Context, q store.Querier, id int64) (job, error) {
-	return store.QueryOne(ctx, q, fmt.Sprintf("get chore job %d", id), scanJob, `
+func getJob(ctx context.Context, q store.Querier, id int64, today dates.Date) (job, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get chore job %d", id), scanJob(today), `
 		SELECT `+jobColumns+` FROM chore_jobs WHERE id = $1 AND archived_at IS NULL`, id)
 }
 
@@ -214,8 +228,8 @@ func deleteTick(ctx context.Context, q store.Querier, id int64) error {
 
 // getJobAny returns a job whether it is archived or not: a tick keeps its
 // job after the job is removed. ErrNotFound when there is none.
-func getJobAny(ctx context.Context, q store.Querier, id int64) (job, error) {
-	return store.QueryOne(ctx, q, fmt.Sprintf("get chore job %d", id), scanJob, `
+func getJobAny(ctx context.Context, q store.Querier, id int64, today dates.Date) (job, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get chore job %d", id), scanJob(today), `
 		SELECT `+jobColumns+` FROM chore_jobs WHERE id = $1`, id)
 }
 
@@ -414,4 +428,31 @@ func listDoneByDay(ctx context.Context, q store.Querier, people []int64, from, t
 		WHERE t.person_id = ANY($1) AND t.ticked_on BETWEEN $2 AND $3
 		GROUP BY t.person_id, t.ticked_on
 		ORDER BY t.ticked_on, t.person_id`, people, from, to)
+}
+
+// jobs lists the active jobs as they stand on the household's today.
+func (s *Service) jobs(ctx context.Context) ([]job, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, fmt.Errorf("chores: %w", err)
+	}
+	return listJobs(ctx, s.deps.DB, local.Today)
+}
+
+// job reads an active job as it stands on the household's today.
+func (s *Service) job(ctx context.Context, id int64) (job, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return job{}, fmt.Errorf("chores: %w", err)
+	}
+	return getJob(ctx, s.deps.DB, id, local.Today)
+}
+
+// jobAny reads a job, archived or not, as it stands on the household's today.
+func (s *Service) jobAny(ctx context.Context, id int64) (job, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return job{}, fmt.Errorf("chores: %w", err)
+	}
+	return getJobAny(ctx, s.deps.DB, id, local.Today)
 }

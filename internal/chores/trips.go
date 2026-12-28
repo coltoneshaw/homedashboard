@@ -254,7 +254,7 @@ func (s *Service) tripFrom(ctx context.Context, in wire.ChoreTripInput) (trip, e
 		}
 		return t, nil
 	}
-	own, err := listJobs(ctx, s.deps.DB)
+	own, err := s.jobs(ctx)
 	if err != nil {
 		return trip{}, fmt.Errorf("chores: %w", err)
 	}

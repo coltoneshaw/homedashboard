@@ -42,11 +42,11 @@ ALTER TABLE chore_jobs
     AND (repeat_every IS NULL) = (starts_on IS NULL)
     AND (repeat_every IS NOT NULL OR (repeat_weekdays IS NULL AND repeat_month_day IS NULL AND repeat_nth IS NULL
          AND repeat_weekday IS NULL AND repeat_ends_on IS NULL AND repeat_count IS NULL))),
-  ADD CONSTRAINT chore_jobs_repeat_weekdays_check CHECK (repeat_weekdays IS NULL OR repeat_every = 'week'),
+  ADD CONSTRAINT chore_jobs_repeat_weekdays_week_check CHECK (repeat_weekdays IS NULL OR repeat_every = 'week'),
   ADD CONSTRAINT chore_jobs_repeat_month_check CHECK (
     (repeat_month_day IS NULL AND repeat_nth IS NULL) OR repeat_every = 'month'),
   ADD CONSTRAINT chore_jobs_repeat_day_or_nth_check CHECK (repeat_month_day IS NULL OR repeat_nth IS NULL),
-  ADD CONSTRAINT chore_jobs_repeat_nth_check CHECK ((repeat_nth IS NULL) = (repeat_weekday IS NULL)),
+  ADD CONSTRAINT chore_jobs_repeat_nth_weekday_check CHECK ((repeat_nth IS NULL) = (repeat_weekday IS NULL)),
   ADD CONSTRAINT chore_jobs_repeat_ends_check CHECK (repeat_ends_on IS NULL OR repeat_count IS NULL),
   ADD CONSTRAINT chore_jobs_repeat_ends_after_check CHECK (repeat_ends_on IS NULL OR repeat_ends_on >= starts_on),
   -- A one-off is a grab, and only a one-off has a day it is due.
@@ -101,10 +101,10 @@ ALTER TABLE chore_jobs
   DROP CONSTRAINT chore_jobs_once_owner_check,
   DROP CONSTRAINT chore_jobs_repeat_ends_after_check,
   DROP CONSTRAINT chore_jobs_repeat_ends_check,
-  DROP CONSTRAINT chore_jobs_repeat_nth_check,
+  DROP CONSTRAINT chore_jobs_repeat_nth_weekday_check,
   DROP CONSTRAINT chore_jobs_repeat_day_or_nth_check,
   DROP CONSTRAINT chore_jobs_repeat_month_check,
-  DROP CONSTRAINT chore_jobs_repeat_weekdays_check,
+  DROP CONSTRAINT chore_jobs_repeat_weekdays_week_check,
   DROP CONSTRAINT chore_jobs_repeat_check,
   ALTER COLUMN cadence SET NOT NULL,
   ADD CONSTRAINT chore_jobs_cadence_check CHECK (cadence IN ('daily', 'weekly', 'monthly', 'once')),
