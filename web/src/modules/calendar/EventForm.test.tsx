@@ -545,7 +545,7 @@ describe('an event a parent can change', () => {
 
   it.each([
     { pick: 'Every day', body: { repeat: { every: 'day', interval: 1 } } },
-    { pick: 'Does not repeat', body: { repeats: 'never' } },
+    { pick: 'Does not repeat', body: { clearRepeat: true } },
   ])('changes the rule of every one without asking: $pick', async ({ pick, body }) => {
     const { sent, sheet } = await openDetails({ events: [repeating], detail: ruled });
     expect(await sheet.findByText('Every week on Monday')).toBeVisible();
