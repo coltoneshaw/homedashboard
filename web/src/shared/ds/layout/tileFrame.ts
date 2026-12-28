@@ -10,6 +10,11 @@ first Tile drawn in the place takes it; anything inside that tile does not.
 export interface TileFrame {
   size: TileSize;
   /**
+  The place's id on its board, on the tile's root as `data-tile-id`, so the
+  board can find the tile it just put on.
+  */
+  id?: string;
+  /**
   The tile is drawn inside another tile: only what is in it shows, with no
   surface, label or controls of its own.
   */

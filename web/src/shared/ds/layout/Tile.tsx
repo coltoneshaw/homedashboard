@@ -640,6 +640,7 @@ export function Tile({
             },
           }
         : {})}
+      {...(frame?.id !== undefined && { 'data-tile-id': frame.id })}
       {...arranging?.drag}
     >
       {panel}

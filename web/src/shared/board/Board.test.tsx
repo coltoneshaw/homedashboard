@@ -1256,9 +1256,9 @@ function SignPage() {
 
 describe('A tile a parent fills in, put on from the gallery', () => {
   it.each([
-    { name: 'kept once saved', isSaved: true, ids: ['signs.sign'], shown: true },
-    { name: 'taken off again when closed unsaved', isSaved: false, ids: [], shown: false },
-  ])('asks for its settings at once and is $name', async ({ isSaved, ids, shown }) => {
+    { name: 'put on with its settings once saved', isSaved: true, writes: 1 },
+    { name: 'never put on when closed unsaved', isSaved: false, writes: 0 },
+  ])('asks for its settings at once and is $name', async ({ isSaved, writes }) => {
     const puts = serve();
     renderUi(<SignPage />);
     const gallery = await openGallery();
@@ -1267,6 +1267,7 @@ describe('A tile a parent fills in, put on from the gallery', () => {
     if (isSaved) {
       await userEvent.type(within(editor).getByRole('textbox', { name: 'Words' }), 'Shoes off');
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Sign: Shoes off')).toBeVisible();
     } else {
       await userEvent.click(within(editor).getByRole('button', { name: 'Close' }));
     }
@@ -1275,18 +1276,36 @@ describe('A tile a parent fills in, put on from the gallery', () => {
         screen.queryByRole('dialog', { name: 'Set up a tile: A sign' }),
       ).not.toBeInTheDocument();
     });
-    await waitFor(() => {
-      expect(
-        puts
-          .at(-1)
-          ?.map(({ id }) => id)
-          .filter((id) => id.startsWith('signs.')),
-      ).toEqual(ids.length > 0 ? [expect.stringMatching(/^signs\.sign/)] : []);
-    });
-    if (shown) expect(await screen.findByText('Sign: Shoes off')).toBeVisible();
-    else expect(screen.queryByText(/^Sign:/)).not.toBeInTheDocument();
+    // One write, with the settings in it, or none at all.
+    expect(puts).toHaveLength(writes);
+    if (isSaved) {
+      expect(puts[0]?.at(-1)).toMatchObject({
+        widget: 'signs.sign',
+        settings: { words: 'Shoes off' },
+      });
+    } else {
+      expect(screen.queryByText(/^Sign:/)).not.toBeInTheDocument();
+    }
     // Arranging was never turned on.
     expect(screen.getByRole('button', { name: 'Arrange' })).toBeVisible();
+  });
+
+  it('shows a tile with nothing to fill in where it went, and says so', async () => {
+    serve();
+    const scrolled: Element[] = [];
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockImplementation(function (this: Element) {
+        scrolled.push(this);
+      });
+    renderUi(<SamplePage />);
+    const gallery = await openGallery();
+    await userEvent.click(within(gallery).getByRole('button', { name: 'Put Tom on this page' }));
+    expect(await screen.findByText('Added to this page')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(scrolled.some((each) => each.textContent.includes('Feed Tom'))).toBe(true);
+    });
+    scrollIntoView.mockRestore();
   });
 });
 

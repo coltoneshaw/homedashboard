@@ -350,6 +350,11 @@ interface TilePickerProperties {
   Told of each tile the gallery put on the board, after it is there.
   */
   onAdded?: (placement: Placement) => void;
+  /**
+  Asked first of each tile picked: true when the board opens it to be
+  filled in instead, and puts it on only when saved.
+  */
+  fillIn?: (placement: Placement) => boolean;
 }
 
 /**
@@ -368,6 +373,7 @@ export function TilePicker({
   subject,
   suggests = [],
   onAdded,
+  fillIn,
 }: TilePickerProperties) {
   const [only, setOnly] = useState<string>();
   const [asking, setAsking] = useState<
@@ -378,8 +384,9 @@ export function TilePicker({
   // Making a thing is offered where the module's own Add would be.
   const canMake = useShouldShowParentButtons();
   const add = (placement: Placement) => {
-    layout.add(placement);
     onClose();
+    if (fillIn?.(placement) === true) return;
+    layout.add(placement);
     onAdded?.(placement);
   };
   const widgets = new Map(

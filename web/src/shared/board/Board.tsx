@@ -170,6 +170,7 @@ function Slot({
   const shownSaid = shownWords(shown);
   const place: TileFrame = {
     size,
+    id: placement.id,
     // While arranging, a tile with times says them; one that is off stays on the page, faded.
     ...(frame.isArranging &&
       schedule && {
@@ -317,9 +318,9 @@ export function Board({
     id: string;
     box?: TileBox;
     isOnlyTimes?: boolean;
-    // Just put on from the gallery: closing without saving takes it off again.
-    isNew?: boolean;
   }>();
+  // A tile a parent fills in, picked from the gallery: it goes on the page only when saved.
+  const [draft, setDraft] = useState<Placement>();
   const [removing, setRemoving] = useState<{ id: string; name: string }>();
   const [isPicking, setIsPicking] = useState(false);
   const about = subjectOf(subject, personId);
@@ -377,7 +378,7 @@ export function Board({
   useEffect(() => {
     const id = showAdded.current;
     if (id === undefined) return;
-    const tile = document.querySelector<HTMLElement>(`[data-placement="${CSS.escape(id)}"]`);
+    const tile = document.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(id)}"]`);
     if (!tile) return;
     showAdded.current = undefined;
     tile.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -481,6 +482,7 @@ export function Board({
   const editedAt = items.findIndex((placement) => placement.id === editing?.id);
   const edited = items[editedAt];
   const editedWidget = edited && registry.widget(edited.widget);
+  const draftWidget = draft && registry.widget(draft.widget);
 
   const hidden = items.flatMap((placement) => registry.waiting.get(placement.widget) ?? []);
   const isAllWaiting = items.length > 0 && items.every((each) => registry.waiting.has(each.widget));
@@ -491,14 +493,15 @@ export function Board({
     <>
       {isAllWaiting ? <NothingConnected names={hidden} /> : null}
       {isArranging ? (
-        <>
-          <VisuallyHidden id={hintId}>
-            Arrow keys move it, plus and minus change its size, Escape puts it down.
-          </VisuallyHidden>
-          <VisuallyHidden role="status" aria-live="polite">
-            {said}
-          </VisuallyHidden>
-        </>
+        <VisuallyHidden id={hintId}>
+          Arrow keys move it, plus and minus change its size, Escape puts it down.
+        </VisuallyHidden>
+      ) : null}
+      {/* Also outside arranging: what the gallery put on is said too. */}
+      {isArranging || said !== '' ? (
+        <VisuallyHidden role="status" aria-live="polite">
+          {said}
+        </VisuallyHidden>
       ) : null}
       <TileGrid
         fits={fits}
@@ -606,15 +609,16 @@ export function Board({
           isOffered={offeredOn({ ...(palette && { palette }), subject: about, isParentsBoard })}
           {...(about && { subject: about })}
           {...(suggests && { suggests })}
-          onAdded={(placement) => {
-            // A tile a parent fills in is asked for at once, and is not kept unless saved.
+          fillIn={(placement) => {
             const widget = registry.widget(placement.widget);
-            if (widget?.isRepeatable === true && widget.renderSettings) {
-              setEditing({ id: placement.id, isNew: true });
-            } else {
-              showAdded.current = placement.id;
-              setSaid('Added to this page');
-            }
+            const isFilledIn = Boolean(widget?.renderSettings) && widget?.isRepeatable === true;
+            if (!isFilledIn || placement.settings !== undefined) return false;
+            setDraft(placement);
+            return true;
+          }}
+          onAdded={(placement) => {
+            showAdded.current = placement.id;
+            setSaid('Added to this page');
           }}
         />
       ) : null}
@@ -635,7 +639,30 @@ export function Board({
       >
         Its settings go with it.
       </ConfirmDialog>
-      {edited && editedWidget && (isArranging || editing?.isNew === true) ? (
+      {draft && draftWidget ? (
+        <TileNames items={items} widgets={registry.widget}>
+          {(tiles) => (
+            <TileEditor
+              widget={draftWidget}
+              frame={frameOf(draft, items.length, draftWidget)}
+              tiles={tiles}
+              onSave={(settings) => {
+                layout.add({ ...draft, settings });
+                showAdded.current = draft.id;
+                setSaid('Added to this page');
+              }}
+              onSchedule={({ schedule, showWhen }) => {
+                const { schedule: _gone, showWhen: _off, ...rest } = draft;
+                setDraft({ ...rest, ...(schedule && { schedule }), ...(showWhen && { showWhen }) });
+              }}
+              onClose={() => {
+                setDraft(undefined);
+              }}
+            />
+          )}
+        </TileNames>
+      ) : null}
+      {edited && editedWidget && isArranging ? (
         <TileNames items={items} widgets={registry.widget}>
           {(tiles) =>
             editing?.isOnlyTimes ? (
@@ -670,18 +697,11 @@ export function Board({
                 tiles={tiles}
                 onSave={(settings) => {
                   layout.configure(edited.id, settings);
-                  if (editing?.isNew !== true) return;
-                  showAdded.current = edited.id;
-                  setSaid('Added to this page');
                 }}
                 onSchedule={(when) => {
                   layout.setTileSchedule(edited.id, when);
                 }}
                 onClose={() => {
-                  // A new tile left without saving was never asked for.
-                  if (editing?.isNew === true && showAdded.current !== edited.id) {
-                    layout.remove(edited.id);
-                  }
                   setEditing(undefined);
                 }}
               />
