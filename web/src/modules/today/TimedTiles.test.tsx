@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { leaveTime, personList, planItem, tomorrowPlan } from '@/test/wireFixtures';
 import { LeaveTimes, TomorrowsPlan } from './TimedTiles';
@@ -8,6 +9,10 @@ import { LeaveTimes, TomorrowsPlan } from './TimedTiles';
 const at = (hhmm: string) => `2026-12-14T${hhmm}:00-06:00`;
 
 describe('LeaveTimes', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('shows each person with their time and how long is left on the household clock', async () => {
     stubApi({
       'GET /people': () => personList(),
@@ -28,7 +33,8 @@ describe('LeaveTimes', () => {
     expect(screen.queryByText('in -65 min')).toBeNull();
   });
 
-  it('lists the people leaving as a list named for the tile', async () => {
+  it('shows only the whole rows its tile holds and counts the rest', async () => {
+    fitLayout(2 * fitRow + fitGap + fitLine);
     stubApi({
       'GET /people': () => personList(),
       'GET /today/leave-times': () => ({
@@ -41,9 +47,10 @@ describe('LeaveTimes', () => {
     });
     renderUi(<LeaveTimes />);
     expect(await screen.findByText('9:00 AM')).toBeVisible();
-    // jsdom has no layout, so FitList fits every row; which rows fit is FitList's own test.
     expect(screen.getByRole('list', { name: 'Leave times' })).toBeVisible();
-    expect(screen.getByText('9:20 AM')).toBeVisible();
+    expect(screen.getByText('9:10 AM')).toBeVisible();
+    expect(screen.queryByText('9:20 AM')).toBeNull();
+    expect(screen.getByText('+1 more')).toBeVisible();
   });
 
   it('says nobody leaves early when the server has no leave times', async () => {
