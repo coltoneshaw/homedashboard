@@ -138,3 +138,40 @@ func TestAnEntryOfAMoneyGoalSaysItsAmountToAParentOnly(t *testing.T) {
 		})
 	}
 }
+
+// A whole value shows no decimals and any other shows the unit's, for every
+// unit; each side of "X of Y" is written on its own.
+func TestAnAmountShowsDecimalsOnlyWhenTheValueHasThem(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name        string
+		w           wording
+		done, of    quantity.Quantity
+		want, words string
+	}{
+		{"whole", wording{unit: "miles", decimals: 2}, *whole(20), *whole(40), "20", "20 of 40 miles"},
+		{"fractional", wording{unit: "miles", decimals: 2}, 20_500, *whole(40), "20.50", "20.50 of 40 miles"},
+		{"both fractional", wording{unit: "miles", decimals: 1}, 20_500, 40_500, "20.5", "20.5 of 40.5 miles"},
+		{"zero", wording{unit: "miles", decimals: 2}, 0, *whole(40), "0", "0 of 40 miles"},
+		{"one", wording{unit: "miles", decimals: 2}, *whole(1), *whole(40), "1", "1 of 40 miles"},
+		{"the unit agrees with one", wording{unit: "miles", decimals: 2}, *whole(40), *whole(1), "40", "40 of 1 mile"},
+		{"the unit agrees with one and a half", wording{unit: "miles", decimals: 2}, *whole(40), 1_500, "40", "40 of 1.50 miles"},
+		{"one and a half", wording{unit: "miles", decimals: 1}, 1_500, *whole(40), "1.5", "1.5 of 40 miles"},
+		{"a large number", wording{unit: "steps", decimals: 0}, *whole(1_234_567), *whole(2_000_000), "1234567", "1234567 of 2000000 steps"},
+		{"money whole", wording{unit: "$", decimals: 2, isMoney: true}, *whole(186), *whole(300), "186", "$186 of $300"},
+		{"money with cents", wording{unit: "$", decimals: 2, isMoney: true}, 186_500, *whole(300), "186.50", "$186.50 of $300"},
+		{"a unit with no decimals", wording{unit: "reps", decimals: 0}, 20_500, *whole(40), "21", "21 of 40 reps"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tc.w.amount(tc.done); got != tc.want {
+				t.Errorf("amount: got %q, want %q", got, tc.want)
+			}
+			values := map[string]string{"{done}": tc.w.amount(tc.done), "{of}": tc.w.amount(tc.of)}
+			nums := map[string]quantity.Quantity{"{done}": tc.done, "{of}": tc.of}
+			if got := tc.w.say("{done} of {of} {unit}", values, nums); got != tc.words {
+				t.Errorf("words: got %q, want %q", got, tc.words)
+			}
+		})
+	}
+}
