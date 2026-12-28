@@ -6964,6 +6964,12 @@ export interface TaskInput {
    */
   due?: string;
   note?: string;
+  /**
+   * Repeat makes it come back: when it is ticked, the next one is made,
+   * due on the rule's next day. It counts from Due, which is today when
+   * left out.
+   */
+  repeat?: Repeat;
 }
 /**
  * TaskChange is the request body for changing a task: only what is sent
@@ -6981,6 +6987,12 @@ export interface TaskChange {
   due?: string;
   clearDue?: boolean;
   note?: string;
+  /**
+   * Repeat sets how it comes back, counted from its day (today when it
+   * has none); ClearRepeat makes it happen once.
+   */
+  repeat?: Repeat;
+  clearRepeat?: boolean;
 }
 /**
  * Task is one task as the edit form reads it.
@@ -6997,6 +7009,13 @@ export interface Task {
    */
   doneOn?: string;
   doneById?: number /* int64 */;
+  /**
+   * Repeat is how it comes back, counted from StartsOn, and RepeatLabel
+   * that in words; all three are left out for a to-do that happens once.
+   */
+  repeat?: Repeat;
+  startsOn?: string;
+  repeatLabel?: string;
 }
 /**
  * TaskList is the answer from GET /api/v1/tasks: the open tasks and the ones

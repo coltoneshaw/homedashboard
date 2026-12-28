@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/dates/repeat"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -21,14 +22,82 @@ type task struct {
 	DoneBy    *int64
 	CreatedAt time.Time
 	DoneAt    *time.Time
+	// Rule is how it repeats, counted from StartsOn; nil for once.
+	Rule     *repeat.Rule
+	StartsOn dates.Date
+	// Follows is the done to-do this one was made from.
+	Follows *int64
 }
 
-const taskColumns = `id, title, note, person_id, due_on, created_by_id, done_on, done_by_id, done_at, created_at`
+const taskColumns = `id, title, note, person_id, due_on, created_by_id, done_on, done_by_id, done_at, created_at,
+	follows_id, starts_on, repeat_every, repeat_interval, repeat_weekdays, repeat_month_day, repeat_nth,
+	repeat_weekday, repeat_ends_on, repeat_count`
+
+// ruleColumns is a rule as its columns hold it: all null for none.
+type ruleColumns struct {
+	StartsOn *dates.Date
+	Every    *string
+	Interval *int
+	Weekdays *int
+	MonthDay *int
+	Nth      *int
+	Weekday  *int
+	EndsOn   *dates.Date
+	Count    *int
+}
 
 func scanTask(row store.Row) (task, error) {
 	var t task
-	err := row.Scan(&t.ID, &t.Title, &t.Note, &t.PersonID, &t.DueOn, &t.CreatedBy, &t.DoneOn, &t.DoneBy, &t.DoneAt, &t.CreatedAt)
-	return t, err
+	var c ruleColumns
+	err := row.Scan(&t.ID, &t.Title, &t.Note, &t.PersonID, &t.DueOn, &t.CreatedBy, &t.DoneOn, &t.DoneBy, &t.DoneAt, &t.CreatedAt,
+		&t.Follows, &c.StartsOn, &c.Every, &c.Interval, &c.Weekdays, &c.MonthDay, &c.Nth, &c.Weekday, &c.EndsOn, &c.Count)
+	if err != nil || c.Every == nil {
+		return t, err
+	}
+	r := repeat.Rule{
+		Every: repeat.Every(*c.Every), Interval: deref(c.Interval),
+		Weekdays: dates.Weekdays(deref(c.Weekdays)), //nolint:gosec // G115: the column's CHECK holds it to 1..127
+		MonthDay: deref(c.MonthDay), Nth: deref(c.Nth), Weekday: deref(c.Weekday), Count: deref(c.Count),
+	}
+	if c.EndsOn != nil {
+		r.EndsOn = *c.EndsOn
+	}
+	t.Rule = &r
+	if c.StartsOn != nil {
+		t.StartsOn = *c.StartsOn
+	}
+	return t, nil
+}
+
+func deref(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// columnsOf is a task's rule as its columns hold it: null for nothing set.
+func columnsOf(t *task) ruleColumns {
+	if t.Rule == nil {
+		return ruleColumns{}
+	}
+	r := t.Rule
+	set := func(n int) *int {
+		if n == 0 {
+			return nil
+		}
+		return &n
+	}
+	every := string(r.Every)
+	starts := t.StartsOn
+	var ends *dates.Date
+	if !r.EndsOn.IsZero() {
+		ends = &r.EndsOn
+	}
+	return ruleColumns{
+		StartsOn: &starts, Every: &every, Interval: set(max(r.Interval, 1)), Weekdays: set(int(r.Weekdays)),
+		MonthDay: set(r.MonthDay), Nth: set(r.Nth), Weekday: set(r.Weekday), EndsOn: ends, Count: set(r.Count),
+	}
 }
 
 // listTasks returns the open tasks and those done on or after since, for one
@@ -72,21 +141,29 @@ func countOpen(ctx context.Context, q store.Querier, personID int64) (int, error
 
 // createTask adds a task.
 func createTask(ctx context.Context, q store.Querier, t task, at time.Time) (task, error) {
+	c := columnsOf(&t)
 	return store.QueryOne(ctx, q, "create task", scanTask, `
-		INSERT INTO tasks (title, note, person_id, due_on, created_by_id, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $6)
+		INSERT INTO tasks (title, note, person_id, due_on, created_by_id, created_at, updated_at, follows_id,
+		    starts_on, repeat_every, repeat_interval, repeat_weekdays, repeat_month_day, repeat_nth, repeat_weekday,
+		    repeat_ends_on, repeat_count)
+		VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		RETURNING `+taskColumns,
-		t.Title, t.Note, t.PersonID, t.DueOn, t.CreatedBy, at)
+		t.Title, t.Note, t.PersonID, t.DueOn, t.CreatedBy, at, t.Follows,
+		c.StartsOn, c.Every, c.Interval, c.Weekdays, c.MonthDay, c.Nth, c.Weekday, c.EndsOn, c.Count)
 }
 
 // updateTask changes what a person can change on a task that is not done.
 // ErrNotFound when there is none, or when it was ticked in the meantime.
 func updateTask(ctx context.Context, q store.Querier, t task, at time.Time) (task, error) {
+	c := columnsOf(&t)
 	return store.QueryOne(ctx, q, fmt.Sprintf("update task %d", t.ID), scanTask, `
-		UPDATE tasks SET title = $2, note = $3, person_id = $4, due_on = $5, updated_at = $6
+		UPDATE tasks SET title = $2, note = $3, person_id = $4, due_on = $5, updated_at = $6,
+		    starts_on = $7, repeat_every = $8, repeat_interval = $9, repeat_weekdays = $10, repeat_month_day = $11,
+		    repeat_nth = $12, repeat_weekday = $13, repeat_ends_on = $14, repeat_count = $15
 		WHERE id = $1 AND done_on IS NULL
 		RETURNING `+taskColumns,
-		t.ID, t.Title, t.Note, t.PersonID, t.DueOn, at)
+		t.ID, t.Title, t.Note, t.PersonID, t.DueOn, at,
+		c.StartsOn, c.Every, c.Interval, c.Weekdays, c.MonthDay, c.Nth, c.Weekday, c.EndsOn, c.Count)
 }
 
 // tickTask ticks a task on a day. ErrNotFound when it is already ticked, so of
@@ -104,6 +181,23 @@ func untickTask(ctx context.Context, q store.Querier, id int64, at time.Time) (t
 		UPDATE tasks SET done_on = NULL, done_by_id = NULL, done_at = NULL, updated_at = $2
 		WHERE id = $1 AND done_on IS NOT NULL
 		RETURNING `+taskColumns, id, at)
+}
+
+// followerDone says whether the to-do made when this one was ticked is done.
+// ErrNotFound when there is none.
+func followerDone(ctx context.Context, q store.Querier, id int64) (bool, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("the to-do after %d", id), func(r store.Row) (bool, error) {
+		var done bool
+		err := r.Scan(&done)
+		return done, err
+	}, `SELECT done_on IS NOT NULL AS done FROM tasks WHERE follows_id = $1`, id)
+}
+
+// dropFollower removes the open to-do made when this one was ticked, if there
+// is one still open.
+func dropFollower(ctx context.Context, q store.Querier, id int64) error {
+	return store.Exec(ctx, q, fmt.Sprintf("drop the to-do after %d", id),
+		`DELETE FROM tasks WHERE follows_id = $1 AND done_on IS NULL`, id)
 }
 
 // deleteTask removes a task. ErrNotFound when there is none.
