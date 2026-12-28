@@ -30,7 +30,7 @@ func (w *world) series(t *testing.T, title string) (open, done []wire.Task) {
 // What a take back is refused with.
 const (
 	nextTicked  = "Take back the tick on the next one first."
-	nextChanged = "The next one has been changed. Remove it first."
+	nextChanged = "The next one was changed. Delete it first."
 )
 
 // has says whether the to-do is still there, whoever it is for.

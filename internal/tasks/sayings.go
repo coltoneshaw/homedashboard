@@ -31,7 +31,7 @@ var (
 // is done, or has changed since it was made, and is kept.
 const (
 	sayNextTicked  = "Take back the tick on the next one first."
-	sayNextChanged = "The next one has been changed. Remove it first."
+	sayNextChanged = "The next one was changed. Delete it first."
 )
 
 // Sayings is the to-do Talk may add from a typed sentence. It tells what the
