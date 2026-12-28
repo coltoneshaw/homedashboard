@@ -6,7 +6,7 @@
   padding-inline: var(--mantine-spacing-md);
   overflow: hidden;
   border: var(--wall-hairline) dashed currentColor;
-  border-radius: 999px;
+  border-radius: var(--wall-round);
   font-size: var(--mantine-font-size-sm);
   white-space: nowrap;
   text-overflow: ellipsis;
