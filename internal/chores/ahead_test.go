@@ -31,8 +31,6 @@ func (w *world) hideRace(t *testing.T, id int64) {
 	apitest.WantStatus(t, rule, http.StatusOK)
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // deactivate retires a person: they stay in the database and leave the family.
 func (w *world) deactivate(t *testing.T, id int64) {
 	t.Helper()
