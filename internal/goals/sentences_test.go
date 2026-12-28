@@ -150,12 +150,15 @@ func TestAnAmountShowsDecimalsOnlyWhenTheValueHasThem(t *testing.T) {
 		want, words string
 	}{
 		{"whole", wording{unit: "miles", decimals: 2}, *whole(20), *whole(40), "20", "20 of 40 miles"},
-		{"fractional", wording{unit: "miles", decimals: 2}, 20_500, *whole(40), "20.50", "20.50 of 40 miles"},
+		{"fractional", wording{unit: "miles", decimals: 2}, 20_500, *whole(40), "20.5", "20.5 of 40 miles"},
+		{"a quarter", wording{unit: "miles", decimals: 2}, 20_250, *whole(40), "20.25", "20.25 of 40 miles"},
+		{"a tenth", wording{unit: "miles", decimals: 2}, 20_100, *whole(40), "20.1", "20.1 of 40 miles"},
+		{"a hundredth that rounds away", wording{unit: "miles", decimals: 2}, 20_004, *whole(40), "20", "20 of 40 miles"},
 		{"both fractional", wording{unit: "miles", decimals: 1}, 20_500, 40_500, "20.5", "20.5 of 40.5 miles"},
 		{"zero", wording{unit: "miles", decimals: 2}, 0, *whole(40), "0", "0 of 40 miles"},
 		{"one", wording{unit: "miles", decimals: 2}, *whole(1), *whole(40), "1", "1 of 40 miles"},
 		{"the unit agrees with one", wording{unit: "miles", decimals: 2}, *whole(40), *whole(1), "40", "40 of 1 mile"},
-		{"the unit agrees with one and a half", wording{unit: "miles", decimals: 2}, *whole(40), 1_500, "40", "40 of 1.50 miles"},
+		{"the unit agrees with one and a half", wording{unit: "miles", decimals: 2}, *whole(40), 1_500, "40", "40 of 1.5 miles"},
 		{"one and a half", wording{unit: "miles", decimals: 1}, 1_500, *whole(40), "1.5", "1.5 of 40 miles"},
 		{"a large number", wording{unit: "steps", decimals: 0}, *whole(1_234_567), *whole(2_000_000), "1234567", "1234567 of 2000000 steps"},
 		{"money whole", wording{unit: "$", decimals: 2, isMoney: true}, *whole(186), *whole(300), "186", "$186 of $300"},
