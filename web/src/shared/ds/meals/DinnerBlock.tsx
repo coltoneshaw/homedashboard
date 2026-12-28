@@ -83,7 +83,8 @@ export function DinnerBlock({
   onPlan,
 }: DinnerBlockProperties) {
   // When the tile is too short, it gives up whole things, not lines: first the
-  // button (the tile opens the recipe too), then the name steps down a size, then the gaps close.
+  // button (the tile opens the recipe too), then the name steps down a size, then
+  // the gaps close, and last the buy mark goes (the corner still counts it).
   const isPhone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   const { ref: columnReference, level } = useDropsWhenCut<HTMLDivElement>(
     [
@@ -98,12 +99,13 @@ export function DinnerBlock({
           `${step.note}|${step.atTime ?? ''}|${String(step.isDone)}|${String(step.isLocked)}`,
       ),
     ].join('/'),
-    3,
+    4,
   );
   const isButtonShown = level < 1;
   const isNameSmall = level >= 2;
   // Last, the gaps between the parts close up: a few pixels, for a marks row that wraps.
   const gap = level >= 3 ? 'xs' : 'sm';
+  const isBuyShown = level < 4;
   // What there is room for beside the name: the sides, then the facts.
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
@@ -162,7 +164,7 @@ export function DinnerBlock({
               {...(cook ? { cook } : {})}
               {...(serveTime ? { serveTime } : {})}
               {...(prep ? { prep } : {})}
-              {...(toBuy ? { toBuy } : {})}
+              {...(toBuy && isBuyShown ? { toBuy } : {})}
               {...(onPrepToggle ? { onPrepToggle } : {})}
             />
           ) : null}
