@@ -15,7 +15,7 @@ export function UpdateBanner() {
   if (page === undefined || server === undefined || page === server) return null;
   if (status === 'failed') {
     return (
-      <Box mb="md">
+      <Box mb="xl">
         <Callout kind="error" title="Update failed">
           <Group justify="space-between" align="center" gap="sm">
             <Stack gap={0}>
@@ -34,7 +34,7 @@ export function UpdateBanner() {
   }
   const isGetting = status === 'getting';
   return (
-    <Box mb="md">
+    <Box mb="xl">
       <Callout kind="info" title={isGetting ? 'Updating' : 'Update ready'}>
         <Group justify="space-between" align="center" gap="sm">
           <Text size="sm">
