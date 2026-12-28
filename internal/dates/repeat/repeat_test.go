@@ -10,7 +10,7 @@ import (
 func day(s string) dates.Date { return dates.MustParse(s) }
 
 func days(ss ...string) []dates.Date {
-	var out []dates.Date
+	out := make([]dates.Date, 0, len(ss))
 	for _, s := range ss {
 		out = append(out, day(s))
 	}

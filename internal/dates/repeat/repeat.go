@@ -232,25 +232,7 @@ func (r *Rule) blockAt(startsOn dates.Date, k int) (from, to dates.Date) {
 // startsOn and with no end applied. A fixed day falls in the block's first
 // unit; an any-day rule's day is the block's last.
 func (r *Rule) daysOf(startsOn dates.Date, k int) []dates.Date {
-	from, to := r.blockAt(startsOn, k)
-	var days []dates.Date
-	switch {
-	case r.AnyDay():
-		days = []dates.Date{to}
-	case r.Every == Week:
-		for _, iso := range r.Weekdays.Days() {
-			days = append(days, from.AddDays(iso-1))
-		}
-	case r.Every == Month && r.Nth != 0:
-		days = []dates.Date{nthWeekday(from, r.Nth, r.Weekday)}
-	case r.Every == Month:
-		days = []dates.Date{dates.New(from.Year, from.Month, min(r.MonthDay, from.DaysInMonth()))}
-	case r.Every == Year:
-		first := dates.New(from.Year, startsOn.Month, 1)
-		days = []dates.Date{dates.New(first.Year, first.Month, min(startsOn.Day, first.DaysInMonth()))}
-	default:
-		days = []dates.Date{from}
-	}
+	days := r.daysOfBlock(startsOn, k)
 	out := days[:0]
 	for _, d := range days {
 		if !d.Before(startsOn) {
@@ -258,6 +240,31 @@ func (r *Rule) daysOf(startsOn dates.Date, k int) []dates.Date {
 		}
 	}
 	return out
+}
+
+// daysOfBlock is daysOf before it drops the days before startsOn.
+func (r *Rule) daysOfBlock(startsOn dates.Date, k int) []dates.Date {
+	from, to := r.blockAt(startsOn, k)
+	switch {
+	case r.AnyDay():
+		return []dates.Date{to}
+	case r.Every == Week:
+		isos := r.Weekdays.Days()
+		days := make([]dates.Date, 0, len(isos))
+		for _, iso := range isos {
+			days = append(days, from.AddDays(iso-1))
+		}
+		return days
+	case r.Every == Month && r.Nth != 0:
+		return []dates.Date{nthWeekday(from, r.Nth, r.Weekday)}
+	case r.Every == Month:
+		return []dates.Date{dates.New(from.Year, from.Month, min(r.MonthDay, from.DaysInMonth()))}
+	case r.Every == Year:
+		first := dates.New(from.Year, startsOn.Month, 1)
+		return []dates.Date{dates.New(first.Year, first.Month, min(startsOn.Day, first.DaysInMonth()))}
+	default:
+		return []dates.Date{from}
+	}
 }
 
 // nthWeekday is the nth ISO weekday of month's month (nth 1 to 4), or its
