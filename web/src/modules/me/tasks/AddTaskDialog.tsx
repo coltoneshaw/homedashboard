@@ -60,7 +60,7 @@ function AddTaskForm({ personId, onClose }: { personId: number | undefined; onCl
     { kind: 'text', key: 'title', label: 'To-do', isRequired: true },
     { kind: 'people', key: 'who', label: 'For', people: offered, isRequired: true },
     // With no due day, a rule counts from today, as the server counts it.
-    { kind: 'repeat', key: 'repeat', label: 'How often', start: () => today },
+    { kind: 'repeat', key: 'repeat', label: 'How often', start: () => today, isAnyDay: true },
   ];
   const send = async (done: Draft) => {
     if (sending.current) return;
