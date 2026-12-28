@@ -10,7 +10,7 @@ export function FitnessAdmin() {
     <Stack gap="xs">
       <SectionHeader
         title="Fitness"
-        about="Every weight is kept in this unit. Changing it converts nothing. An empty bar is 45 lb or 20 kg."
+        about="Every weight is kept in this unit. Changing it converts nothing."
       />
       <fitnessSettings.SettingsForm />
     </Stack>

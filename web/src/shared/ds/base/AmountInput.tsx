@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from './Button';
 import { NumberField } from './NumberField';
 import { Text } from './Text';
 import type { AmountField } from './formFields';
@@ -47,6 +48,8 @@ export function AmountInput({ field, words, error, write, ariaLabel }: AmountInp
     field.zeroLabel !== undefined && isZeroLike(words) ? '' : amountShownOf(words, scale),
   );
   const [refusal, setRefusal] = useState('');
+  // Typed in since the box was last left: the normal number stops standing in for nothing.
+  const [isTouched, setIsTouched] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   // A native listener: the paste has to be stopped before the number box reads it.
   useEffect(() => {
@@ -67,7 +70,12 @@ export function AmountInput({ field, words, error, write, ariaLabel }: AmountInp
   const shownTyped = heldOf(typed, scale) === words ? typed : amountShownOf(words, scale);
   // A word for zero stands in for nothing and for 0 until a number is typed over it.
   const isWord = field.zeroLabel !== undefined && isZeroLike(words) && typed === '';
-  const shown = isWord ? '' : shownTyped;
+  // Nothing held is the normal number, shown as itself so the arrows step from it.
+  const isNormal = field.normal !== undefined && isZeroLike(words);
+  const normalShown = isTouched ? typed : (field.normal ?? '');
+  const valueShown = isNormal ? normalShown : shownTyped;
+  const shown = isWord ? '' : valueShown;
+  const normalWords = `${String(field.normal)}${field.unit === undefined ? '' : ` ${field.unit}`}`;
   return (
     <div ref={box}>
       <NumberField
@@ -89,6 +97,7 @@ export function AmountInput({ field, words, error, write, ariaLabel }: AmountInp
         onBlur={() => {
           // Left at nothing or 0, the word comes back.
           if (field.zeroLabel !== undefined && isZeroLike(words)) setTyped('');
+          if (isZeroLike(words)) setIsTouched(false);
         }}
         {...(field.unit !== undefined &&
           ariaLabel === undefined && {
@@ -104,9 +113,27 @@ export function AmountInput({ field, words, error, write, ariaLabel }: AmountInp
         onChange={(next) => {
           setRefusal('');
           setTyped(next);
-          write(heldOf(next, scale));
+          setIsTouched(true);
+          // The normal number typed is held as nothing, as if it had never changed.
+          const isNormalTyped = next !== '' && Number(next) === field.normal;
+          write(isNormalTyped ? '' : heldOf(next, scale));
         }}
       />
+      {!isNormal && ariaLabel === undefined && field.normal !== undefined ? (
+        <Button
+          kind="bare"
+          size="xs"
+          mt="xs"
+          onClick={() => {
+            setTyped('');
+            setIsTouched(false);
+            setRefusal('');
+            write('');
+          }}
+        >
+          Reset to {normalWords}
+        </Button>
+      ) : null}
     </div>
   );
 }

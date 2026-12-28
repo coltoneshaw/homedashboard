@@ -175,6 +175,11 @@ export interface AmountField<Values> extends Shown<Values> {
   */
   zeroLabel?: string;
   /**
+  The number nothing stands for: 45 for a barbell in pounds. Nothing held shows it, so the
+  arrows step from it; typing it holds nothing again, and once it differs a button puts it back.
+  */
+  normal?: number;
+  /**
   Shown number times `scale` is what the draft holds: 10 for a weight kept in tenths of a pound
   (250 lb is held as "2500"), 100 for miles in hundredths. A power of ten; default 1. The person
   never sees the scaled number, and decimals are typed up to what the scale holds.
