@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { task } from '@/test/wireFixtures';
+import { repeat, task } from '@/test/wireFixtures';
 import { changeOf, draftOf } from './taskDraft';
 
 const given = task({ title: 'Pack the books', due: '2026-12-28', note: 'Blue bag' });
@@ -17,8 +17,8 @@ describe('what a saved form sends', () => {
     { name: 'a new note', draft: { note: '' }, sends: { note: '' } },
     {
       name: 'a rule given',
-      draft: { repeat: { every: 'day', interval: 1 } as const },
-      sends: { repeat: { every: 'day', interval: 1 } },
+      draft: { repeat: repeat({ every: 'day', weekdays: 0 }) },
+      sends: { repeat: repeat({ every: 'day', weekdays: 0 }) },
     },
   ])('$name', ({ draft, sends }) => {
     expect(changeOf({ ...draftOf(given), ...draft }, given)).toEqual(sends);
@@ -33,20 +33,20 @@ describe('what a saved form sends', () => {
     });
   });
 
-  const weekly = task({ repeat: { every: 'week', interval: 1 }, repeatLabel: 'Every week' });
+  const weekly = task({ repeat: repeat(), repeatLabel: 'Every week on Wednesday' });
   it.each([
     {
       name: 'nothing for the same rule',
-      repeat: { every: 'week', interval: 1 } as const,
+      repeat: repeat(),
       sends: {},
     },
     {
       name: 'a new rule',
-      repeat: { every: 'month', interval: 1 } as const,
-      sends: { repeat: { every: 'month', interval: 1 } },
+      repeat: repeat({ every: 'month', weekdays: 0 }),
+      sends: { repeat: repeat({ every: 'month', weekdays: 0 }) },
     },
     { name: 'clearRepeat when it happens once', repeat: null, sends: { clearRepeat: true } },
-  ])('a repeating to-do sends $name', ({ repeat, sends }) => {
-    expect(changeOf({ ...draftOf(weekly), repeat }, weekly)).toEqual(sends);
+  ])('a repeating to-do sends $name', ({ repeat: rule, sends }) => {
+    expect(changeOf({ ...draftOf(weekly), repeat: rule }, weekly)).toEqual(sends);
   });
 });
