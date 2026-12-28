@@ -5675,6 +5675,54 @@ export interface PushLine {
 }
 
 //////////
+// source: repeat.go
+
+/**
+ * Repeat is how often something happens again, as an RRULE subset one to
+ * one. The thing that repeats sends it beside its startsOn, the first time,
+ * which every "every N" is counted from, and its repeatLabel, the rule in the
+ * server's words. No repeat means it happens once.
+ */
+export interface Repeat {
+  /**
+   * Every is the unit it repeats by.
+   */
+  every: 'day' | 'week' | 'month' | 'year';
+  /**
+   * Interval is every this many units.
+   */
+  interval: number /* int */;
+  /**
+   * Weekdays is a week rule's days as a bit mask, Monday 1, Tuesday 2,
+   * Wednesday 4 ... Sunday 64; left out for any day of the week.
+   */
+  weekdays?: number /* int */;
+  /**
+   * MonthDay is a month rule's date; in a shorter month it falls on the
+   * last day. Left out with nth, or for any day of the month.
+   */
+  monthDay?: number /* int */;
+  /**
+   * Nth is a month rule's first to fourth, or -1 for the last, of weekday.
+   */
+  nth?: 1 | 2 | 3 | 4 | -1;
+  /**
+   * Weekday goes with nth: 1 Monday to 7 Sunday.
+   */
+  weekday?: number /* int */;
+  /**
+   * EndsOn is the last day it can fall on; left out with count, or for
+   * ever.
+   */
+  endsOn?: string;
+  /**
+   * Count is how many times it happens, counted from startsOn; left out
+   * with endsOn, or for ever.
+   */
+  count?: number /* int */;
+}
+
+//////////
 // source: rewards.go
 
 /**

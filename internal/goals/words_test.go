@@ -28,7 +28,7 @@ func TestSentencesAtZeroOneAndTwo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	repeating := func(r score.Rhythm, p score.Period, days score.Weekdays) score.Definition {
+	repeating := func(r score.Rhythm, p score.Period, days dates.Weekdays) score.Definition {
 		return score.Definition{Shape: score.ShapeTotal, Frame: score.FrameRepeating, Period: p, Rhythm: r, Weekdays: days}
 	}
 	goals := []struct {

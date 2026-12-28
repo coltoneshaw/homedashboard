@@ -607,7 +607,7 @@ func definitionOf(g goalRow, steps []stepRow, t types.Type, v *view) (score.Defi
 		Counting:   score.Counting(g.Counting),
 		Frame:      score.Frame(g.Frame),
 		Period:     score.Period(g.Period),
-		Weekdays:   score.Weekdays(g.Weekdays), //nolint:gosec // G115: the schema holds weekdays between 1 and 127
+		Weekdays:   dates.Weekdays(g.Weekdays), //nolint:gosec // G115: the schema holds weekdays between 1 and 127
 		Rhythm:     score.Rhythm(g.Rhythm),
 		StartOn:    g.StartOn,
 		DueOn:      g.DueOn,

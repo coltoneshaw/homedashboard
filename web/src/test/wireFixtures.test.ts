@@ -104,6 +104,7 @@ import {
   todoList,
   todoNotice,
   todoResult,
+  repeat,
 } from './wireFixtures';
 
 /**
@@ -212,6 +213,7 @@ const builders = {
   TodoList: todoList,
   TodoNotice: todoNotice,
   TodoResult: todoResult,
+  Repeat: repeat,
 } satisfies Record<string, () => object>;
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -273,6 +275,7 @@ describe('wire fixtures', () => {
       'people.go',
       'devices.go',
       'shared.go',
+      'repeat.go',
       'log.go',
       'goals.go',
       'goals_containers.go',

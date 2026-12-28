@@ -10,7 +10,7 @@ import (
 type Stated struct {
 	Frame    score.Frame
 	Period   score.Period
-	Weekdays score.Weekdays
+	Weekdays dates.Weekdays
 	StartOn  dates.Date
 	DueOn    dates.Date
 	Target   quantity.Quantity

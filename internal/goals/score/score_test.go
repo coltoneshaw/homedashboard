@@ -501,7 +501,7 @@ func TestEveryGoalFollowsOneRule(t *testing.T) {
 		for _, frame := range frames {
 			for _, period := range periods {
 				for _, rhythm := range rhythms {
-					for _, weekdays := range []Weekdays{0, 1 | 4} {
+					for _, weekdays := range []dates.Weekdays{0, 1 | 4} {
 						for variant := range 8 {
 							hasTarget, hasEnd, isBound := variant&1 != 0, variant&2 != 0, variant&4 != 0
 							d := Definition{
@@ -793,17 +793,6 @@ func TestValidate(t *testing.T) {
 		if string(PeriodYear) != "year" || string(RhythmYear) != "year" || string(RhythmDay) != "day" ||
 			string(RhythmWeek) != "week" || string(RhythmMonth) != "month" || string(FamilyNone) != "none" || ReasonNone != "" {
 			t.Error("a word that two types share is spelled differently")
-		}
-	})
-
-	t.Run("weekdays", func(t *testing.T) {
-		t.Parallel()
-		class := Weekdays(1 | 4)
-		if !class.Has(1) || class.Has(2) || !class.Has(3) || class.Has(7) || class.Has(0) || class.Has(8) {
-			t.Error("Monday and Wednesday holds the wrong days")
-		}
-		if class.Count() != 2 || Weekdays(0).Count() != 0 || Weekdays(127).Count() != 7 || !Weekdays(64).Has(7) {
-			t.Error("the weekdays are counted wrong")
 		}
 	})
 }
