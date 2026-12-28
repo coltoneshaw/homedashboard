@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import type { PersonDetailList, PersonInput } from '@/lib/wire';
 import { CrudAdmin, PersonCell } from '@/shared/admin';
 import { useSession } from '@/shared/board';
-import { Badge, Button, Callout, FailCallout, personColours } from '@/shared/ds';
+import { Badge, Button, Callout, ConfirmDialog, personColours } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { roles } from './adminFixtures';
 import { usePeopleAdmin } from './usePeopleAdmin';
@@ -89,6 +90,30 @@ function inputOf(profile: Profile): PersonInput {
   };
 }
 
+/**
+What a save changes that signs a person out everywhere: their PIN or their
+role. Empty when it changes neither.
+*/
+function signOutChanges(profile: Profile, before: Profile | undefined): string[] {
+  return [
+    ...(profile.pin === '' ? [] : ['PIN']),
+    ...(before && before.role !== profile.role ? ['role'] : []),
+  ];
+}
+
+/**
+A question asked before a change that signs someone out: who, what, and how
+to go on or stop.
+*/
+interface Asking {
+  title: string;
+  confirmLabel: string;
+  name: string;
+  send: () => Promise<unknown>;
+  onDone?: () => void;
+  onStop?: () => void;
+}
+
 // The colors a person can still be: the list, less what the others have.
 function freeColors(people: readonly Profile[], id?: string): string[] {
   const taken = new Set(people.filter((person) => person.id !== id).map((person) => person.color));
@@ -100,12 +125,38 @@ Admin, People: the family as the server keeps it. Profiles, colors, roles
 and PINs; what is changed here is what every screen shows.
 */
 export function PeopleAdmin() {
-  const me = useSession().data?.personId;
-  // The server's rule, so a button it would refuse is not offered: once a
-  // parent has a PIN, only they can change it.
-  const canRemovePin = (person: Profile) =>
-    person.hasPin && (person.role === 'Kid' || person.id === String(me));
+  const me = String(useSession().data?.personId ?? '');
   const people = usePeopleAdmin(profilesOf);
+  const [asking, setAsking] = useState<Asking>();
+  // A parent signed in may change anyone's PIN and role; the server refuses
+  // what it does not allow, and the question shows its sentence.
+  const askRemovePin = (person: Profile) => {
+    setAsking({
+      title: `Remove ${person.name}'s PIN?`,
+      confirmLabel: 'Remove PIN',
+      name: person.name,
+      send: () => people.onClearPin(person.id),
+    });
+  };
+  // Changing someone else's PIN or role asks first. The form waits on the
+  // answer: yes saves, and stopping keeps the form open as it was.
+  const save = (profile: Profile, before: Profile | undefined) => {
+    const send = () => people.onSave({ id: profile.id, input: inputOf(profile) }, profile.pin);
+    const changes = signOutChanges(profile, before);
+    if (profile.id === me || changes.length === 0) return send();
+    return new Promise<void>((resolve, reject) => {
+      setAsking({
+        title: `Change ${profile.name}'s ${changes.join(' and ')}?`,
+        confirmLabel: 'Save',
+        name: profile.name,
+        send,
+        onDone: resolve,
+        onStop: () => {
+          reject(new Error('Nothing was changed.'));
+        },
+      });
+    });
+  };
   return (
     <QueryState query={people.rows} errorTitle="Could not load the family">
       {(rows) => (
@@ -163,21 +214,20 @@ export function PeopleAdmin() {
               kind: 'secret',
               key: 'pin',
               label: 'New PIN',
-              description:
-                'Four to eight digits. Leave it empty to keep things as they are. Only a parent can change their own.',
+              description: 'Four to eight digits. Leave it empty to keep things as they are.',
               pattern: /^\d{4,8}$/,
               patternError: 'A PIN is four to eight digits',
             },
           ]}
           rowActions={(person) =>
-            canRemovePin(person) ? (
+            person.hasPin ? (
               <Button
                 size="compact-sm"
                 kind="quiet"
                 aria-label={`Remove the PIN of ${person.name}`}
                 disabled={people.isSaving}
                 onClick={() => {
-                  people.onClearPin(person.id);
+                  askRemovePin(person);
                 }}
               >
                 Remove PIN
@@ -188,7 +238,10 @@ export function PeopleAdmin() {
             people.onAdd({ id: profile.id, input: inputOf(profile) }, profile.pin)
           }
           onSave={(profile) =>
-            people.onSave({ id: profile.id, input: inputOf(profile) }, profile.pin)
+            save(
+              profile,
+              rows.find((row) => row.id === profile.id),
+            )
           }
           onRemove={people.onRemove}
         >
@@ -197,7 +250,25 @@ export function PeopleAdmin() {
               {people.pinLeft}
             </Callout>
           ) : null}
-          <FailCallout error={people.error} />
+          <ConfirmDialog
+            opened={asking !== undefined}
+            title={asking?.title ?? ''}
+            confirmLabel={asking?.confirmLabel ?? ''}
+            kind={asking?.confirmLabel === 'Save' ? 'primary' : 'danger'}
+            onConfirm={async () => {
+              if (!asking) return;
+              await asking.send();
+              const done = asking.onDone;
+              setAsking(undefined);
+              done?.();
+            }}
+            onClose={() => {
+              asking?.onStop?.();
+              setAsking(undefined);
+            }}
+          >
+            {asking?.name} is signed out everywhere.
+          </ConfirmDialog>
         </CrudAdmin>
       )}
     </QueryState>
