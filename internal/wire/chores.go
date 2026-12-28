@@ -63,6 +63,9 @@ type ChoreItem struct {
 	// StretchLabel is the stretch it is due in, in words: "This week",
 	// "These 3 months, any day". Empty for a rule of days and a one-off.
 	StretchLabel string `json:"stretchLabel"`
+	// StretchName is the stretch alone, never with ", any day": "This
+	// week", "These 3 months". Empty exactly when StretchLabel is.
+	StretchName string `json:"stretchName"`
 	// IsEveryDay is true when the rule falls on every day.
 	IsEveryDay bool   `json:"isEveryDay"`
 	Stars      int    `json:"stars"`

@@ -211,7 +211,7 @@ func itemFor(j *job, date dates.Date, ticks []tick) wire.ChoreItem {
 		SortOrder: j.SortOrder, Due: state, DueOn: kit.DatePtr(on), IsDone: t != nil,
 	}
 	if j.Rule != nil {
-		item.StretchLabel = j.Rule.Stretch()
+		item.StretchLabel, item.StretchName = j.Rule.Stretch(), j.Rule.StretchName()
 	}
 	item.IsEveryDay = isEveryDay(j)
 	if t != nil {

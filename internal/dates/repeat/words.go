@@ -64,22 +64,29 @@ var (
 	stretchAnyDay = map[Every]string{Week: "%s", Month: sayAnyDay}
 )
 
-// Stretch is the stretch of time a time of the rule is due in, said from
-// inside it: "This week", "These 3 months", "This month, any day". It is
-// empty for a rule of days, which is due on its day and not in a stretch.
-func (r *Rule) Stretch() string {
+// StretchName is the stretch of time a time of the rule is due in, said
+// from inside it and alone: "This week", "These 3 months", "This year". It
+// is empty for a rule of days, which is due on its day and not in a stretch.
+func (r *Rule) StretchName() string {
 	if r.Every == Day {
 		return ""
 	}
 	units := unitWords[r.Every]
-	out := fmt.Sprintf(sayThisOne, units[0])
 	if r.Interval > 1 {
-		out = fmt.Sprintf(sayTheseN, r.Interval, units[1])
+		return fmt.Sprintf(sayTheseN, r.Interval, units[1])
 	}
-	if r.AnyDay() {
-		out = fmt.Sprintf(stretchAnyDay[r.Every], out)
+	return fmt.Sprintf(sayThisOne, units[0])
+}
+
+// Stretch is StretchName, followed for a rule with no day by what its unit
+// says of that: "This month, any day", but "This week" as the tile always
+// has. It is empty exactly when StretchName is.
+func (r *Rule) Stretch() string {
+	name := r.StretchName()
+	if name == "" || !r.AnyDay() {
+		return name
 	}
-	return out
+	return fmt.Sprintf(stretchAnyDay[r.Every], name)
 }
 
 // Label is the rule in words: "Every 2 weeks on Mon, Wed", "Monthly on the

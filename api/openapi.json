@@ -1003,6 +1003,9 @@
           "stretchLabel": {
             "type": "string"
           },
+          "stretchName": {
+            "type": "string"
+          },
           "tickId": {
             "format": "int64",
             "type": "integer"
@@ -1029,6 +1032,7 @@
           "cadence",
           "repeatLabel",
           "stretchLabel",
+          "stretchName",
           "isEveryDay",
           "stars",
           "dayPart",

@@ -687,6 +687,11 @@ export interface ChoreItem {
    */
   stretchLabel: string;
   /**
+   * StretchName is the stretch alone, never with ", any day": "This
+   * week", "These 3 months". Empty exactly when StretchLabel is.
+   */
+  stretchName: string;
+  /**
    * IsEveryDay is true when the rule falls on every day.
    */
   isEveryDay: boolean;

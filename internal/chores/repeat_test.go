@@ -257,19 +257,20 @@ func TestAJobSaysItsStretch(t *testing.T) {
 		dueWeekday *int
 		rule       *wire.Repeat
 		stretch    string
+		alone      string // StretchName
 		isEveryDay bool
 	}{
-		{"daily", "daily", nil, nil, "", true},
-		{"weekly on a day", "weekly", &thursday, nil, "This week", false},
-		{"weekly any day", "weekly", nil, nil, "This week", false},
-		{"monthly", "monthly", nil, nil, "This month, any day", false},
-		{"every 2 weeks", "", nil, &wire.Repeat{Every: "week", Interval: 2}, "These 2 weeks", false},
-		{"every 3 months", "", nil, &wire.Repeat{Every: "month", Interval: 3}, "These 3 months, any day", false},
-		{"monthly on the 15th", "", nil, &wire.Repeat{Every: "month", Interval: 1, MonthDay: 15}, "This month", false},
-		{"yearly", "", nil, &wire.Repeat{Every: "year", Interval: 1}, "This year", false},
-		{"Mon, Wed, Fri", "", nil, &wire.Repeat{Every: "week", Interval: 1, Weekdays: 1 | 4 | 16}, "This week", false},
-		{"every 3 days", "", nil, &wire.Repeat{Every: "day", Interval: 3}, "", false},
-		{"a one-off", "", nil, nil, "", false},
+		{"daily", "daily", nil, nil, "", "", true},
+		{"weekly on a day", "weekly", &thursday, nil, "This week", "This week", false},
+		{"weekly any day", "weekly", nil, nil, "This week", "This week", false},
+		{"monthly", "monthly", nil, nil, "This month, any day", "This month", false},
+		{"every 2 weeks", "", nil, &wire.Repeat{Every: "week", Interval: 2}, "These 2 weeks", "These 2 weeks", false},
+		{"every 3 months", "", nil, &wire.Repeat{Every: "month", Interval: 3}, "These 3 months, any day", "These 3 months", false},
+		{"monthly on the 15th", "", nil, &wire.Repeat{Every: "month", Interval: 1, MonthDay: 15}, "This month", "This month", false},
+		{"yearly", "", nil, &wire.Repeat{Every: "year", Interval: 1}, "This year", "This year", false},
+		{"Mon, Wed, Fri", "", nil, &wire.Repeat{Every: "week", Interval: 1, Weekdays: 1 | 4 | 16}, "This week", "This week", false},
+		{"every 3 days", "", nil, &wire.Repeat{Every: "day", Interval: 3}, "", "", false},
+		{"a one-off", "", nil, nil, "", "", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -284,8 +285,8 @@ func TestAJobSaysItsStretch(t *testing.T) {
 			items := append(personJobs(b, w.fiID), b.Grabs...)
 			for _, it := range items {
 				if it.ID == id {
-					if it.StretchLabel != tt.stretch || it.IsEveryDay != tt.isEveryDay {
-						t.Fatalf("stretch %q, every day %v; want %q, %v", it.StretchLabel, it.IsEveryDay, tt.stretch, tt.isEveryDay)
+					if it.StretchLabel != tt.stretch || it.StretchName != tt.alone || it.IsEveryDay != tt.isEveryDay {
+						t.Fatalf("stretch %q, name %q, every day %v; want %q, %q, %v", it.StretchLabel, it.StretchName, it.IsEveryDay, tt.stretch, tt.alone, tt.isEveryDay)
 					}
 					return
 				}
