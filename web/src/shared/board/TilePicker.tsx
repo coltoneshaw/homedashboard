@@ -448,6 +448,9 @@ export function TilePicker({
 }: TilePickerProperties) {
   const [only, setOnly] = useState<string>();
   const searchName = useId();
+  // Each count is the button's description, read after its name.
+  const countBase = useId();
+  const countId = (key: string) => `${countBase}-${key}`;
   // On a phone the search leaves the title line and sits over the kinds.
   const isPhone = useMediaQuery('(max-width: 37.49em)', false, { getInitialValueInEffect: false });
   const [find, setFind] = useState('');
@@ -587,9 +590,9 @@ export function TilePicker({
             kind="bare"
             aria-expanded={isOpenHere}
             leftSection={<Icon of={isOpenHere ? IconChevronDown : IconChevronRight} size="sm" />}
-            aria-description={String(count)}
+            aria-describedby={countId(`kind-${key}`)}
             rightSection={
-              <Text component="span" tone="quiet" aria-hidden>
+              <Text component="span" tone="quiet" id={countId(`kind-${key}`)} aria-hidden>
                 {count}
               </Text>
             }
@@ -654,9 +657,9 @@ export function TilePicker({
               <Button
                 kind={only === undefined ? 'primary' : 'quiet'}
                 aria-pressed={only === undefined}
-                aria-description={String(total)}
+                aria-describedby={countId('all')}
                 rightSection={
-                  <Text component="span" aria-hidden>
+                  <Text component="span" id={countId('all')} aria-hidden>
                     {total}
                   </Text>
                 }
@@ -674,9 +677,9 @@ export function TilePicker({
                     key={module.id}
                     kind={only === module.id ? 'primary' : 'quiet'}
                     aria-pressed={only === module.id}
-                    aria-description={String(counts.get(module.id) ?? 0)}
+                    aria-describedby={countId(`only-${module.id}`)}
                     rightSection={
-                      <Text component="span" aria-hidden>
+                      <Text component="span" id={countId(`only-${module.id}`)} aria-hidden>
                         {counts.get(module.id) ?? 0}
                       </Text>
                     }

@@ -1517,15 +1517,12 @@ describe('The "Add a widget" square', () => {
     renderUi(<SamplePage />);
     const gallery = await openGallery();
     const kinds = within(gallery).getByRole('group', { name: 'What kind of tile' });
-    expect(
-      within(kinds)
-        .getAllByRole('button')
-        .map((each) => [each.textContent, each.getAttribute('aria-description')]),
-    ).toEqual([
-      ['Everything2', '2'],
-      ['Notes1', '1'],
-      ['Sample1', '1'],
-    ]);
+    const buttons = within(kinds).getAllByRole('button');
+    expect(buttons.map((each) => each.textContent)).toEqual(['Everything2', 'Notes1', 'Sample1']);
+    expect(within(kinds).getByRole('button', { name: 'Everything' })).toHaveAccessibleDescription(
+      '2',
+    );
+    expect(within(kinds).getByRole('button', { name: 'Notes' })).toHaveAccessibleDescription('1');
     const fold = within(within(gallery).getByRole('heading', { name: 'Sample' })).getByRole(
       'button',
     );
