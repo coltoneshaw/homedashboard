@@ -314,25 +314,40 @@ describe('at the floor the hours scroll', () => {
 
 describe('a word too wide for its column', () => {
   it.each([
-    { wide: 0, words: 'Team stand-up', isBare: false },
-    { wide: 40, words: null, isBare: true },
-  ])('$wide px over: words $words, a plain block $isBare', ({ wide, words, isBare }) => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
-    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function scrolled(
-      this: HTMLElement,
-    ) {
-      return this.dataset['words'] === undefined ? 100 : 100 + wide;
-    });
-    day([standup]);
-    // The block stays at its time, named whole, and nothing is counted.
-    const block = screen.getByRole('button', { name: 'Team stand-up, Alex, 9:00 AM to 10:00 AM' });
-    expect(block).toBeVisible();
-    expect(screen.queryByRole('button', { name: /more for/ })).toBeNull();
-    if (words) expect(within(block).getByText(words)).toBeVisible();
-    if (isBare) expect(block).toHaveAttribute('data-bare');
-    else expect(block).not.toHaveAttribute('data-bare');
-    vi.restoreAllMocks();
-  });
+    { wide: 0, tall: 0, isDots: false, isBare: false },
+    { wide: 40, tall: 0, isDots: true, isBare: false },
+    { wide: 40, tall: 30, isDots: false, isBare: true },
+  ])(
+    '$wide px over, $tall px too tall: dots $isDots, a plain block $isBare',
+    ({ wide, tall, isDots, isBare }) => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function scrolled(
+        this: HTMLElement,
+      ) {
+        return this.dataset['eventId'] === undefined ? 100 : 100 + tall;
+      });
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function scrolled(
+        this: HTMLElement,
+      ) {
+        return this.dataset['words'] === undefined ? 100 : 100 + wide;
+      });
+      day([standup]);
+      // The block stays at its time, named whole, and nothing is counted.
+      const block = screen.getByRole('button', {
+        name: 'Team stand-up, Alex, 9:00 AM to 10:00 AM',
+      });
+      expect(block).toBeVisible();
+      expect(screen.queryByRole('button', { name: /more for/ })).toBeNull();
+      const words = within(block).queryByText('Team stand-up');
+      if (isBare) expect(words).toBeNull();
+      else expect(words).toBeVisible();
+      expect(words?.hasAttribute('data-dots') ?? false).toBe(isDots);
+      if (isBare) expect(block).toHaveAttribute('data-bare');
+      else expect(block).not.toHaveAttribute('data-bare');
+      vi.restoreAllMocks();
+    },
+  );
 });
 
 describe('a title and its time in a narrow column', () => {

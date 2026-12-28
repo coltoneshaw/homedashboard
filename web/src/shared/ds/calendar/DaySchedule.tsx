@@ -188,12 +188,12 @@ const NONE: Record<string, number> = {};
 /**
 A way to write an event in its block: a number is the title's first words, that many.
 */
-type Form = 'full' | 'two' | 'wrapped' | 'line' | 'title' | number | 'bare';
+type Form = 'full' | 'two' | 'wrapped' | 'line' | 'title' | number | 'dots' | 'bare';
 
 /**
 The ways to write an event, roomiest first: the title and its time, the title
-alone, then fewer and fewer of its first words, and last a plain block in the
-person's color. An event whose words do not read whole in its block is
+alone, then fewer and fewer of its first words, then the title on one line
+cut with dots, and last a plain block in the person's color. An event whose words do not read whole in its block is
 written the next way down. Its block is always drawn, at its time.
 */
 function formsOf(event: PersonEvent): readonly Form[] {
@@ -203,7 +203,7 @@ function formsOf(event: PersonEvent): readonly Form[] {
     event.joined?.place === 'start' ? ['full', 'two', 'wrapped', 'line', 'title'] : roomy;
   const count = event.title.split(' ').length;
   const fewer = Array.from({ length: count - 1 }, (_, index) => count - 1 - index);
-  return [...first, ...fewer, 'bare'];
+  return [...first, ...fewer, 'dots', 'bare'];
 }
 
 /**
@@ -215,10 +215,19 @@ function formOf(event: PersonEvent, way: number): Form {
 }
 
 /**
-What an event says in its block, in whole words: nothing is cut with dots or split inside a word.
+What an event says in its block, in whole words, never split inside a word.
+Only when its first word is wider than the block is the title cut, with dots.
 */
 function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
   if (form === 'bare') return null;
+  if (form === 'dots') {
+    // Not data-words: the dots are the way it fits, not a word too wide.
+    return (
+      <Text size="xs" kind="strong" lh="xs" truncate="end" data-dots>
+        {event.title}
+      </Text>
+    );
+  }
   if (typeof form === 'number') {
     return (
       <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')} data-words>
