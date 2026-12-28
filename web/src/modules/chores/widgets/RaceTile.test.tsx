@@ -242,7 +242,7 @@ describe('RaceTile', () => {
           ],
         }),
     });
-    expect(await screen.findAllByRole('progressbar')).toHaveLength(3);
+    expect(await screen.findAllByRole('img', { name: /stars$/ })).toHaveLength(3);
     expect(screen.queryByText('Wren')).toBeNull();
     expect(screen.queryByText(/more for/i)).toBeNull();
     expect(screen.queryByText(/leads by/)).toBeNull();

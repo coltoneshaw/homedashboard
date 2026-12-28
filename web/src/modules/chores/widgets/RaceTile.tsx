@@ -1,8 +1,8 @@
-import { Box, Group, Progress, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { weekdayName } from '@/lib/dates';
 import type { ChoresBoard } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { FitList, PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
+import { FitList, PaceBar, PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
 import { MoreForParentsLine, useFamily, useSession } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
@@ -154,19 +154,29 @@ function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean })
             <Text kind="strong" w="4.5em" miw={0} truncate>
               {row.name}
             </Text>
-            <Progress
-              flex={1}
-              size="sm"
-              value={width(row, rows)}
-              color={row.color}
-              aria-label={`${row.name}: ${row.stars} stars`}
-            />
-            {isWider && change ? <Text size="sm">{change}</Text> : null}
-            {isWider && behindWords(row) ? <Text size="sm">{behindWords(row)}</Text> : null}
-            {isWider && row.left > 0 ? (
-              <Text size="sm">{`${row.left} left, up to ${row.leftStars} ★`}</Text>
+            <Box flex={1} miw={0}>
+              <PaceBar
+                weight="band"
+                value={width(row, rows)}
+                color={row.color}
+                label={`${row.name}: ${row.stars} stars`}
+              />
+            </Box>
+            {/* The words after the bar keep fixed widths, so every bar ends on one column. */}
+            {isWider ? (
+              <>
+                <Text size="sm" w="9em" truncate>
+                  {change ?? ''}
+                </Text>
+                <Text size="sm" w="9em" truncate>
+                  {behindWords(row) ?? ''}
+                </Text>
+                <Text size="sm" w="10em" truncate>
+                  {row.left > 0 ? `${row.left} left, up to ${row.leftStars} ★` : ''}
+                </Text>
+              </>
             ) : null}
-            <Text kind="strong" miw="3em" ta="right">{`${row.stars} ★`}</Text>
+            <Text kind="strong" w="3.5em" ta="right">{`${row.stars} ★`}</Text>
           </Group>
         );
       }}

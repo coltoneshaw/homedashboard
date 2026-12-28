@@ -1,7 +1,18 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
 import type { TileSize } from '@/shared/ds';
-import { Badge, FitList, Notice, Panel, PersonAvatar, pick, Text, Tile, Title } from '@/shared/ds';
+import {
+  Badge,
+  FitList,
+  Notice,
+  PaceBar,
+  Panel,
+  PersonAvatar,
+  pick,
+  Text,
+  Tile,
+  Title,
+} from '@/shared/ds';
 import { daySpan, weekdayName, weekdayShort } from '@/lib/dates';
 import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
 import { useCanOpen, useFamily, useNow } from '@/shared/board';
@@ -140,15 +151,21 @@ function Rows({ rows }: { rows: readonly Row[] }) {
           <Text kind="strong" w="5em" miw={0} style={{ overflowWrap: 'anywhere' }}>
             {row.name}
           </Text>
-          <Progress
-            flex={1}
-            size="md"
-            value={percent(row.chores)}
-            color={row.color}
-            aria-label={`${row.name}: ${doneOf(row.chores)} jobs done`}
-          />
-          <Text kind="strong">{doneOf(row.chores)}</Text>
-          <StarsBadge stars={row.chores.starsThisWeek} />
+          <Box flex={1} miw={0}>
+            <PaceBar
+              weight="band"
+              value={percent(row.chores)}
+              color={row.color}
+              label={`${row.name}: ${doneOf(row.chores)} jobs done`}
+            />
+          </Box>
+          {/* The count and the stars keep fixed widths, so every bar ends on one column. */}
+          <Text kind="strong" w="4.5em" ta="right">
+            {doneOf(row.chores)}
+          </Text>
+          <Box w="4.5em">
+            <StarsBadge stars={row.chores.starsThisWeek} />
+          </Box>
         </Group>
       )}
     </FitList>
