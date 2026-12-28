@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { Text } from '@/shared/ds';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FIT_QUERY, Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { board } from '@/test/wireFixtures';
 import { ArrangeButton } from './ArrangeButton';
@@ -314,11 +314,29 @@ describe('What a hand can hit while arranging', () => {
   });
 });
 
+// A window the board is fitted to, unless a test says otherwise.
+const fitted = (isFitted: boolean) => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: isFitted && query === FIT_QUERY,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+};
+
 describe('New row', () => {
   // What the board saved last, as each tile's id and whether it begins a row.
   let saved: { id: string; isRowStart?: boolean }[] = [];
   beforeEach(() => {
     saved = [];
+    fitted(true);
     let kept = board({ key: 'test', canArrange: true });
     stubApi({
       'GET /boards/{key}': () => kept,
@@ -349,9 +367,13 @@ describe('New row', () => {
     });
   });
 
-  it('is not offered on the first tile', async () => {
+  it.each([
+    { where: 'on the first tile', tile: 'Clock', isFitted: true },
+    { where: 'on a board in one column', tile: 'Rex', isFitted: false },
+  ])('is not offered $where', async ({ tile, isFitted }) => {
+    fitted(isFitted);
     await arrange();
-    await userEvent.click(press('Clock'));
+    await userEvent.click(press(tile));
     expect(screen.queryByRole('button', { name: 'New row' })).toBeNull();
   });
 

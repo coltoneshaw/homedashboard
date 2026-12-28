@@ -1,4 +1,5 @@
 import { Box, UnstyledButton } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import {
   IconAdjustmentsHorizontal,
   IconCornerDownLeft,
@@ -9,7 +10,7 @@ import {
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { KeyboardEvent, PointerEvent } from 'react';
-import { Button, Icon, IconButton, Text, pick, tileSpan } from '@/shared/ds';
+import { Button, FIT_QUERY, Icon, IconButton, Text, pick, tileSpan } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useArrangeSlot } from './arrangeSlot';
 import type { Frame } from './frame';
@@ -69,6 +70,9 @@ export function TileControls({
   // The tile's own press: what the editor's box is read from, wherever the controls are drawn.
   const tile = useRef<HTMLButtonElement>(null);
   const isRowStart = frame.placement.isRowStart === true;
+  // A row start counts only where the board is fitted; one column has no rows to start.
+  const isFitted = useMediaQuery(FIT_QUERY, false, { getInitialValueInEffect: false });
+  const canStartRow = frame.onRowStart !== undefined && isFitted;
   const toggleRow = () => {
     frame.onRowStart?.(!isRowStart);
   };
@@ -160,7 +164,7 @@ export function TileControls({
                 </Text>
                 {steps}
                 {opens}
-                {frame.onRowStart ? (
+                {canStartRow ? (
                   <Button
                     kind={isRowStart ? 'family' : 'bare'}
                     aria-pressed={isRowStart}
@@ -177,7 +181,7 @@ export function TileControls({
           ) : (
             <>
               <Box className={pick(classes, 'topRight')}>
-                {frame.onRowStart ? (
+                {canStartRow ? (
                   <IconButton
                     kind="float"
                     label="New row"
