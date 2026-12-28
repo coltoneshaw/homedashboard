@@ -78,9 +78,27 @@ export function dropWhatTheyWereSent(
   }
   for (const query of theirs) query.reset();
   if (!refetch) return;
-  void client.refetchQueries({
-    type: 'active',
-    predicate: (query) => query.queryKey[0] !== sessionRoot && query.state.data === undefined,
+  // The pages the new reader may open come first: until they answer, a page
+  // the last reader had open is still mounted, and what it asks for now would
+  // be asked as someone who may not open it (a 403 drawn for a moment). The
+  // shell mounts no page while it does not know (`isPagesKnown`), and the rest
+  // is asked once they have answered, for whatever is on the screen then.
+  const rest = () => {
+    void client.refetchQueries({
+      type: 'active',
+      predicate: (query) => query.queryKey[0] !== sessionRoot && query.state.data === undefined,
+    });
+    startSettling(client);
+  };
+  const pages = client.getQueryCache().find({ queryKey: qk.modules.all(), exact: true });
+  if (pages === undefined || pages.getObserversCount() === 0) {
+    rest();
+    return;
+  }
+  // A task later: the screen has drawn the new reader by then, so a page it
+  // left is unmounted and asks nothing.
+  void client.refetchQueries({ queryKey: qk.modules.all(), exact: true }).finally(() => {
+    setTimeout(rest, 0);
   });
   startSettling(client);
 }
