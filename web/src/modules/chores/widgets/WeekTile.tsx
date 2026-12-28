@@ -1,7 +1,18 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
 import type { TileSize } from '@/shared/ds';
-import { Badge, FitList, Notice, Panel, PersonAvatar, pick, Text, Tile, Title } from '@/shared/ds';
+import {
+  Badge,
+  FitList,
+  Notice,
+  PaceBar,
+  Panel,
+  PersonAvatar,
+  pick,
+  Text,
+  Tile,
+  Title,
+} from '@/shared/ds';
 import { daySpan, weekdayName, weekdayShort } from '@/lib/dates';
 import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
 import { useCanOpen, useFamily, useNow } from '@/shared/board';
@@ -135,21 +146,26 @@ function Rows({ rows }: { rows: readonly Row[] }) {
       isSpread
     >
       {(row) => (
-        <Group wrap="nowrap" gap="md">
+        <Box className={pick(classes, 'row')}>
           <PersonAvatar name={row.name} color={row.color} size="md" />
-          <Text kind="strong" w="5em" miw={0} style={{ overflowWrap: 'anywhere' }}>
+          <Text kind="strong" miw={0} style={{ overflowWrap: 'anywhere' }}>
             {row.name}
           </Text>
-          <Progress
-            flex={1}
-            size="md"
-            value={percent(row.chores)}
-            color={row.color}
-            aria-label={`${row.name}: ${doneOf(row.chores)} jobs done`}
-          />
-          <Text kind="strong">{doneOf(row.chores)}</Text>
-          <StarsBadge stars={row.chores.starsThisWeek} />
-        </Group>
+          <Box miw={0}>
+            <PaceBar
+              weight="band"
+              value={percent(row.chores)}
+              color={row.color}
+              label={`${row.name}: ${doneOf(row.chores)} jobs done`}
+            />
+          </Box>
+          <Text kind="strong" ta="right">
+            {doneOf(row.chores)}
+          </Text>
+          <Box>
+            <StarsBadge stars={row.chores.starsThisWeek} />
+          </Box>
+        </Box>
       )}
     </FitList>
   );
