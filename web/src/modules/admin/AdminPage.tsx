@@ -17,6 +17,7 @@ import { PlusAdmin } from './PlusAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
 import { ScreensAdmin } from './ScreensAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
+import { UpdateBanner } from './UpdateBanner';
 import { VersionLine } from './VersionLine';
 import { VisibilityAdmin } from './VisibilityAdmin';
 import classes from './AdminPage.module.css';
@@ -172,6 +173,7 @@ export function AdminPage() {
         </AppShell.Navbar>
         <AppShell.Main aria-busy={isBusy || undefined}>
           <ParentPlace name="Admin">
+            <UpdateBanner />
             <Routes>
               <Route index element={<AdminHome />} />
               {adminSections.map((section) => (
