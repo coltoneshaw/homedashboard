@@ -2,7 +2,7 @@ import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, dayOf, daySpan, longDay } from '@/lib/dates';
-import type { CalendarEvent, CalendarGuest, CalendarSeenBy } from '@/lib/wire';
+import type { CalendarEvent, CalendarGuest, CalendarSeenBy, Repeat } from '@/lib/wire';
 import { useAskParent, useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import {
   Button,
@@ -157,9 +157,11 @@ A repeating event asks whether for this one or every one.
 function Changes({
   event,
   entryId,
+  repeat,
   onGone,
 }: {
   event: CalendarEvent;
+  repeat: Repeat | undefined;
   entryId: number;
   onGone: () => void;
 }) {
@@ -188,7 +190,7 @@ function Changes({
           kind="soft"
           onClick={() => {
             parent.ask(() => {
-              setEditing({ kind: 'edit', event, entryId });
+              setEditing({ kind: 'edit', event, entryId, repeat });
             });
           }}
         >
@@ -271,6 +273,12 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
             <Row label="When">
               <Text>{when(detail.event, now.timezone)}</Text>
             </Row>
+            {detail.event.isRepeating ? (
+              <Row label="Repeats">
+                {/* A rule the wall cannot read stays as Google has it. */}
+                <Text>{detail.repeatLabel === '' ? 'Set in Google' : detail.repeatLabel}</Text>
+              </Row>
+            ) : null}
             {detail.location === '' ? null : (
               <Row label="Where">
                 <Text>{detail.location}</Text>
@@ -305,7 +313,12 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
               </TextLink>
             )}
             {isParent && detail.event.isEditable && detail.event.entryId !== undefined ? (
-              <Changes event={detail.event} entryId={detail.event.entryId} onGone={onClose} />
+              <Changes
+                event={detail.event}
+                entryId={detail.event.entryId}
+                repeat={detail.repeat}
+                onGone={onClose}
+              />
             ) : null}
           </Stack>
         )}
