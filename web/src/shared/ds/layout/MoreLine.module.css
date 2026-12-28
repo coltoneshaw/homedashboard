@@ -1,7 +1,9 @@
 /*
 A line that opens the rest is touch size on the wall and on a touch screen,
 and only its lane's height on a laptop (q256). On a short tile the taller line
-can take a row's room; the tile's own count then says one more.
+can take a row's room; the tile's own count then says one more. Its height
+gives way down to its words where a list has room for no more (a flex item
+shrinks to its content), so the line is never cut.
 */
 .button {
   position: relative;
@@ -21,10 +23,12 @@ can take a row's room; the tile's own count then says one more.
 
 @media (pointer: coarse) {
   .button {
-    min-height: var(--wall-touch);
+    height: var(--wall-touch);
+    min-height: min-content;
   }
 }
 
 :global(:root[data-wall]) .button {
-  min-height: var(--wall-touch);
+  height: var(--wall-touch);
+  min-height: min-content;
 }

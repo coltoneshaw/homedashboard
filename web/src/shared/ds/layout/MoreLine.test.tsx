@@ -24,11 +24,11 @@ describe('MoreLine', () => {
   it.each([
     {
       where: 'on a touch screen',
-      rule: /@media \(pointer: coarse\)\s*\{\s*\.button\s*\{\s*min-height:\s*var\(--wall-touch\);/,
+      rule: /@media \(pointer: coarse\)\s*\{\s*\.button\s*\{\s*height:\s*var\(--wall-touch\);\s*min-height:\s*min-content;/,
     },
     {
       where: 'on the wall',
-      rule: /:global\(:root\[data-wall\]\) \.button\s*\{\s*min-height:\s*var\(--wall-touch\);/,
+      rule: /:global\(:root\[data-wall\]\) \.button\s*\{\s*height:\s*var\(--wall-touch\);\s*min-height:\s*min-content;/,
     },
   ])('is touch size $where', ({ rule }) => {
     expect(sheet).toMatch(rule);
@@ -36,7 +36,7 @@ describe('MoreLine', () => {
 
   it('is compact on a laptop and draws nothing behind the tile', () => {
     const base = sheet.slice(0, sheet.indexOf('@media'));
-    expect(base).not.toMatch(/min-height|::after|z-index/);
+    expect(base).not.toMatch(/height:|::after|z-index/);
     expect(base).toMatch(/&::before\s*\{[^}]*bottom:\s*0;/);
   });
 
