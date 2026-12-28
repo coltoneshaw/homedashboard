@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { refuse, stubApi } from '@/test/renderUi';
 import { board, health, session, todoList } from '@/test/wireFixtures';
-import { api, apiBlob, ApiError } from './api';
+import { ANSWER_WITHIN, api, apiBlob, ApiError } from './api';
 import { setLeaving } from './leaving';
 
 describe('api', () => {
@@ -385,5 +385,51 @@ describe('apiBlob, for a route that answers a sound', () => {
     await expect(apiBlob('POST /speech/say', { body: { text: 'Hello.' } })).rejects.toThrow(
       'The server did not send a sound.',
     );
+  });
+});
+
+function fetchHanging(init?: RequestInit): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => {
+      reject(new DOMException('aborted', 'AbortError'));
+    });
+  });
+}
+
+describe('api, on a link that never answers', () => {
+  it('gives up on a read with no answer and says the server cannot be reached', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => fetchHanging(init));
+    const gaveUp = expect(api('GET /health')).rejects.toMatchObject({
+      status: 0,
+      message: 'The server cannot be reached.',
+    });
+    await vi.advanceTimersByTimeAsync(ANSWER_WITHIN);
+    await gaveUp;
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('never cuts off a read that has started answering', async () => {
+    vi.useFakeTimers();
+    const bytes = new TextEncoder().encode(JSON.stringify(health()));
+    vi.stubGlobal('fetch', () => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          setTimeout(() => {
+            controller.enqueue(bytes);
+            controller.close();
+          }, ANSWER_WITHIN * 2);
+        },
+      });
+      return Promise.resolve(
+        new Response(body, { headers: { 'Content-Type': 'application/json' } }),
+      );
+    });
+    const asked = api('GET /health');
+    await vi.advanceTimersByTimeAsync(ANSWER_WITHIN * 2);
+    await expect(asked).resolves.toMatchObject({ status: health().status });
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 });
