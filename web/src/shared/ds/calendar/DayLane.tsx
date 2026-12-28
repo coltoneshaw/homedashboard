@@ -236,8 +236,8 @@ export function DayLane({
                 <CurrentTimeIndicator
                   __staticSelector="DayView"
                   startOffset="calc(var(--day-view-slot-labels-width) * -1)"
-                  endOffset="0"
-                  topOffset="0"
+                  endOffset="0%"
+                  topOffset="0%"
                   timeBubbleStartOffset={`calc(var(--day-view-slot-labels-width) * -1 + ${String(schedulePx.bubbleInset)}px)`}
                   currentTimeFormat={label}
                   withTimeBubble={isFirst}
