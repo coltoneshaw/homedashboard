@@ -11,6 +11,7 @@ import {
   hasHoles,
   mostRows,
   pagedRows,
+  rowEnds,
   pagesOf,
   planBoard,
   px,
@@ -91,6 +92,16 @@ interface TileGridProperties {
   cannot tell, so it draws none.
   */
   spare?: ReactNode;
+  /**
+  With `sizes`: which tiles begin a row, by the same places. A fitted board
+  packs each stretch on its own (packPlaces).
+  */
+  starts?: readonly boolean[];
+  /**
+  Drawn in the room left at the end of each stretch (rowEnds), on a fitted
+  board: what arranging shows where a row ends early.
+  */
+  rowEnd?: ReactNode;
   /**
   With `fits`: what sits at the right edge of a board that does not fit, given
   its room (the part that moves) and how many pages it has: the board's page
@@ -390,9 +401,13 @@ function FittedGrid({
   sizes: own = [],
   offers,
   spare,
+  starts: ownStarts,
+  rowEnd,
   pager,
   children,
 }: {
+  starts?: readonly boolean[] | undefined;
+  rowEnd?: ReactNode;
   offers?: readonly Offer[] | undefined;
   pager?: TileGridProperties['pager'];
   isArranging: boolean;
@@ -404,9 +419,13 @@ function FittedGrid({
 }) {
   const { room, grid, probe, floor, counter, measured } = useRoom();
   // The tiles in the order and at the sizes they are drawn (planBoard): as
-  // they are while the board is arranged, or with no sizes offered.
+  // they are while the board is arranged, with no sizes offered, or where a
+  // tile begins a row (planBoard knows no breaks, and would move a tile
+  // across one).
   const roomKey = measured ? `${measured.space} ${measured.columns} ${measured.cell}` : '';
-  const isPlanned = !isArranging && measured !== undefined && offers?.length === own.length;
+  const isBroken = ownStarts?.some((each, at) => each && at > 0) === true;
+  const isPlanned =
+    !isArranging && !isBroken && measured !== undefined && offers?.length === own.length;
   const floorsKey = `${own.join(' ')}|${roomKey}|${rows}`;
   const [floorState, setFloors] = useState<Floors>({ key: floorsKey, rows: {} });
   const floors = floorState.key === floorsKey ? floorState.rows : {};
@@ -414,6 +433,8 @@ function FittedGrid({
     ? planBoard({ room: measured, sizes: own, offers, rows, floors })
     : { order: own.map((_, at) => at), sizes: [...own] };
   const sizes = plan.order.map((at) => plan.sizes[at] ?? own[at] ?? '1x1');
+  const startsAt = plan.order.map((at) => ownStarts?.[at] === true);
+  const hasStarts = startsAt.some((each, at) => each && at > 0);
   const tiles = Children.toArray(children);
   // Whatever follows the tiles (the free place a picked tile is moved to, the
   // add square) is drawn as it is. It is there or not as arranging goes, and
@@ -460,7 +481,11 @@ function FittedGrid({
   const asked: Shape[] = sizes.map((size, at) => {
     const span = tileSpan(size);
     const tall = grown[at] ?? span.rows;
-    return { cols: span.cols, rows: Math.min(tall, pageRows) };
+    return {
+      cols: span.cols,
+      rows: Math.min(tall, pageRows),
+      ...(startsAt[at] && { isRowStart: true }),
+    };
   });
   // A tile whose list left rows out takes a free cell under it, where the
   // board has one (claimRows); asked again whenever the room or the tiles change.
@@ -471,12 +496,12 @@ function FittedGrid({
   const wants = useWants(grid, wantsKey, given, pitch, sizes.length);
   useFloors({ grid, key: floorsKey, isOn: isPlanned, plan, row: pitch, setFloors });
   const claims =
-    measured && Object.keys(wants).length > 0
+    measured && !hasStarts && Object.keys(wants).length > 0
       ? claimRows({ room: measured, shapes: asked, wants, rows, most: pageRows })
       : {};
   if (JSON.stringify(claims) !== JSON.stringify(given)) setGiven(claims);
   const shapes: Shape[] = asked.map((shape, at) =>
-    typeof shape === 'string' ? shape : { cols: shape.cols, rows: shape.rows + (claims[at] ?? 0) },
+    typeof shape === 'string' ? shape : { ...shape, rows: shape.rows + (claims[at] ?? 0) },
   );
   // Rows a growing tile takes past its size never squeeze the rows under
   // the shortest (grownRows).
@@ -484,7 +509,7 @@ function FittedGrid({
   const ungrown: Shape[] = asked.map((shape, at) =>
     typeof shape === 'string' || grown[at] === undefined
       ? shape
-      : { cols: shape.cols, rows: Math.min(tileSpan(sizes[at] ?? '1x1').rows, pageRows) },
+      : { ...shape, rows: Math.min(tileSpan(sizes[at] ?? '1x1').rows, pageRows) },
   );
   // Rows shared at a height that leaves a grown tile short would grow it again.
   const canHold = (height: number) =>
@@ -502,7 +527,10 @@ function FittedGrid({
   // A board whose rows do not all fit is pages of whole rows, with its pager
   // (`pager`) in a strip at its right edge.
   const isScrolling = fitted?.scrolls === true;
-  const isSpareShown = measured !== undefined && hasFreeCell(shapes, measured.columns);
+  // Not on a board with row starts: its free cell may sit in a stretch before
+  // the end, where a tile moved to the end never goes.
+  const isSpareShown =
+    measured !== undefined && !hasStarts && hasFreeCell(shapes, measured.columns);
   // Where a scrolling board comes to rest: rows where no tile is cut at the
   // top or the bottom of the room, not the top of each tile.
   const pages =
@@ -510,8 +538,12 @@ function FittedGrid({
       ? pagesOf(paged.fitted.rests, paged.fitted.height, measured, paged.places)
       : [0];
   // Where each tile starts, by its place, drawn so: the grid's own flow would
-  // let a tile cross a page's end.
-  const starts = isScrolling ? paged?.places.map((place) => place.row) : undefined;
+  // let a tile cross a page's end, or move one up past a row start.
+  const starts = isScrolling || hasStarts ? paged?.places.map((place) => place.row) : undefined;
+  const ends =
+    rowEnd !== undefined && hasStarts && paged && measured
+      ? rowEnds(shapes, paged.places, measured.columns)
+      : [];
   useClaims(grid, sizes, claims, starts);
   const rests = isScrolling ? pages : (fitted?.rests ?? []);
   // Room to scroll the last page to the top: its tiles keep their size there.
@@ -559,6 +591,18 @@ function FittedGrid({
             />
           ))}
           {drawn}
+          {ends.map((end) => (
+            <Box
+              key={`${String(end.row)} ${String(end.col)}`}
+              className={pick(classes, 'rowEnd')}
+              __vars={{
+                '--end-row': `${String(end.row + 1)} / span ${String(end.rows)}`,
+                '--end-col': `${String(end.col + 1)} / span ${String(end.cols)}`,
+              }}
+            >
+              {rowEnd}
+            </Box>
+          ))}
           {isSpareShown ? spare : null}
         </Box>
       </Box>
@@ -583,6 +627,8 @@ export function TileGrid({
   sizes,
   offers,
   spare,
+  starts,
+  rowEnd,
   pager,
   children,
 }: TileGridProperties) {
@@ -598,6 +644,8 @@ export function TileGrid({
         sizes={sizes}
         offers={offers}
         spare={spare}
+        starts={starts}
+        rowEnd={rowEnd}
         pager={pager}
       >
         {children}

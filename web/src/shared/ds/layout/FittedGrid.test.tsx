@@ -383,6 +383,34 @@ describe('a tile on a fitted board writes its place', () => {
   });
 });
 
+describe('a board with a row start keeps the order it was arranged in', () => {
+  it('a later tile never goes ahead across the start', () => {
+    // Four columns, three rows a page: without the start the 1x1s would go
+    // before the 2x3 that crosses the page end (planBoard).
+    const sizes: TileSize[] = ['2x2', '2x2', '2x3', '1x1', '1x1'];
+    const offers = sizes.map((size) => ({ sizes: [size] }));
+    const { getByText } = renderUi(
+      <TileGrid
+        fits
+        rows="fit"
+        most={6}
+        sizes={sizes}
+        offers={offers}
+        starts={[false, false, false, true, false]}
+      >
+        {sizes.map((size, at) => (
+          <Tile key={at} size={size} name={`Tile ${String(at + 1)}`}>
+            <div>{`tile ${String(at + 1)}`}</div>
+          </Tile>
+        ))}
+      </TileGrid>,
+    );
+    const placeOf = (text: string) =>
+      getByText(text).closest<HTMLElement>('[data-sized]')?.dataset['place'];
+    expect(['tile 3', 'tile 4', 'tile 5'].map((text) => placeOf(text))).toEqual(['2', '3', '4']);
+  });
+});
+
 describe('the same room settles on one layout', () => {
   it('columns and the plan never flip each other on every read', () => {
     // 1440x900: five columns by width. Four tiles that have a hole at five,

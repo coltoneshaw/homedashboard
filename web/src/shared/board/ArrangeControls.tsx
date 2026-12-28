@@ -1,9 +1,16 @@
 import { Box, UnstyledButton } from '@mantine/core';
-import { IconAdjustmentsHorizontal, IconMinus, IconPlus, IconTrash } from '@tabler/icons-react';
+import { useMediaQuery } from '@mantine/hooks';
+import {
+  IconAdjustmentsHorizontal,
+  IconCornerDownLeft,
+  IconMinus,
+  IconPlus,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { KeyboardEvent, PointerEvent } from 'react';
-import { IconButton, Text, pick, tileSpan } from '@/shared/ds';
+import { Button, FIT_QUERY, Icon, IconButton, Text, pick, tileSpan } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useArrangeSlot } from './arrangeSlot';
 import type { Frame } from './frame';
@@ -41,7 +48,7 @@ function boxOf(element: Element) {
 /**
 What arranging lays over a tile. Every tile is one press that picks it. The
 picked tile shows only its ring and a grip at the bottom right to drag its
-size; its name, size steps, settings and remove are in the arrange bar, so
+size; its name, size steps, settings, New row and remove are in the arrange bar, so
 nothing covers the tile's own buttons. Where there is no bar they sit inside
 its corners instead: settings and remove at the top right, the size steps at
 the bottom left. Each is drawn small and pressed across a larger area that
@@ -62,7 +69,23 @@ export function TileControls({
   const slot = useArrangeSlot();
   // The tile's own press: what the editor's box is read from, wherever the controls are drawn.
   const tile = useRef<HTMLButtonElement>(null);
-  const actions = (
+  const isRowStart = frame.placement.isRowStart === true;
+  // A row start counts only where the board is fitted; one column has no rows to start.
+  const isFitted = useMediaQuery(FIT_QUERY, false, { getInitialValueInEffect: false });
+  const canStartRow = frame.onRowStart !== undefined && isFitted;
+  // The tile moves to or from a row of its own: it is brought into view there.
+  const toggleRow = () => {
+    frame.onRowStart?.(!isRowStart);
+    const { id } = frame.placement;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document
+          .querySelector(`[data-tile-id="${CSS.escape(id)}"]`)
+          ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    });
+  };
+  const opens = (
     <>
       {frame.onEdit ? (
         <IconButton
@@ -84,18 +107,19 @@ export function TileControls({
           icon={IconAdjustmentsHorizontal}
         />
       ) : null}
-      {frame.onRemove ? (
-        <IconButton
-          kind="float-danger"
-          label={`Take ${name} off this page`}
-          onClick={() => {
-            frame.onRemove?.(name);
-          }}
-          icon={IconTrash}
-        />
-      ) : null}
     </>
   );
+  const remove = frame.onRemove ? (
+    <IconButton
+      kind="float-danger"
+      label={`Take ${name} off this page`}
+      onClick={() => {
+        frame.onRemove?.(name);
+      }}
+      icon={IconTrash}
+    />
+  ) : null;
+
   const steps =
     frame.sizes.length > 1 ? (
       <>
@@ -148,13 +172,36 @@ export function TileControls({
                   {name}
                 </Text>
                 {steps}
-                {actions}
+                {opens}
+                {canStartRow ? (
+                  <Button
+                    kind={isRowStart ? 'family' : 'bare'}
+                    aria-pressed={isRowStart}
+                    leftSection={<Icon of={IconCornerDownLeft} size="sm" />}
+                    onClick={toggleRow}
+                  >
+                    New row
+                  </Button>
+                ) : null}
+                {remove}
               </>,
               slot,
             )
           ) : (
             <>
-              <Box className={pick(classes, 'topRight')}>{actions}</Box>
+              <Box className={pick(classes, 'topRight')}>
+                {canStartRow ? (
+                  <IconButton
+                    kind="float"
+                    label="New row"
+                    isActive={isRowStart}
+                    onClick={toggleRow}
+                    icon={IconCornerDownLeft}
+                  />
+                ) : null}
+                {opens}
+                {remove}
+              </Box>
               {steps ? <Box className={pick(classes, 'steps')}>{steps}</Box> : null}
             </>
           )}

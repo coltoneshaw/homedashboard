@@ -64,6 +64,11 @@ export interface Placement {
   The server's answer to `showWhen` for now. Only `hidden` hides the tile.
   */
   shown?: ShownState;
+  /**
+  The tile begins a row: nothing after it moves up into room left before it.
+  It travels with the tile, and means nothing on the first one.
+  */
+  isRowStart?: boolean;
 }
 
 /**

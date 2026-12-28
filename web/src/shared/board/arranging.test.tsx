@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { Text } from '@/shared/ds';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FIT_QUERY, Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { board } from '@/test/wireFixtures';
 import { ArrangeButton } from './ArrangeButton';
@@ -311,5 +311,80 @@ describe('What a hand can hit while arranging', () => {
   it('spaces neighbors so their hit areas meet and never overlap', () => {
     // The theme gives the gap (--wall-float-apart); the tile's controls use it.
     expect(sheets[1]).toContain('--apart: var(--wall-float-apart)');
+  });
+});
+
+// A window the board is fitted to, unless a test says otherwise.
+const fitted = (isFitted: boolean) => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: isFitted && query === FIT_QUERY,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+};
+
+describe('New row', () => {
+  // What the board saved last, as each tile's id and whether it begins a row.
+  let saved: { id: string; isRowStart?: boolean }[] = [];
+  beforeEach(() => {
+    saved = [];
+    fitted(true);
+    let kept = board({ key: 'test', canArrange: true });
+    stubApi({
+      'GET /boards/{key}': () => kept,
+      'PUT /boards/{key}': ({ body }) => {
+        saved = body.items.map(({ id, isRowStart }) => ({ id, ...(isRowStart && { isRowStart }) }));
+        kept = { ...kept, ...body, isArranged: true };
+        return kept;
+      },
+    });
+  });
+
+  it.each([
+    { presses: 1, isRowStart: true },
+    { presses: 2, isRowStart: false },
+  ])('pressed $presses times, saves isRowStart $isRowStart', async ({ presses, isRowStart }) => {
+    await arrange();
+    await userEvent.click(press('Rex'));
+    const toggle = within(screen.getByRole('toolbar', { name: 'Arranging' })).getByRole('button', {
+      name: 'New row',
+    });
+    for (let time = 0; time < presses; time++) await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', String(isRowStart));
+    await waitFor(() => {
+      expect(saved.find((each) => each.id === 'rex')).toEqual({
+        id: 'rex',
+        ...(isRowStart && { isRowStart }),
+      });
+    });
+  });
+
+  it.each([
+    { where: 'on the first tile', tile: 'Clock', isFitted: true },
+    { where: 'on a board in one column', tile: 'Rex', isFitted: false },
+  ])('is not offered $where', async ({ tile, isFitted }) => {
+    fitted(isFitted);
+    await arrange();
+    await userEvent.click(press(tile));
+    expect(screen.queryByRole('button', { name: 'New row' })).toBeNull();
+  });
+
+  it('travels with its tile when the tile moves', async () => {
+    await arrange();
+    await userEvent.click(press('Rex'));
+    await userEvent.click(screen.getByRole('button', { name: 'New row' }));
+    press('Rex').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => {
+      expect(saved).toEqual([{ id: 'test.clock' }, { id: 'tom' }, { id: 'rex', isRowStart: true }]);
+    });
   });
 });

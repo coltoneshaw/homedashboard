@@ -13,7 +13,16 @@ export const FIT_QUERY = '(orientation: landscape) and (min-width: 56.25em) and 
 A tile's shape on the grid: its size, or cells across and down where a
 fitted board gave a growing tile more rows than its size.
 */
-export type Shape = TileSize | { cols: number; rows: number };
+/**
+A tile's shape: its size, or the cells it takes. One that begins a row
+(`isRowStart`) starts under every tile before it (packPlaces).
+*/
+export type Shape = TileSize | { cols: number; rows: number; isRowStart?: boolean };
+
+const isRowStart = (shape: Shape) => typeof shape !== 'string' && shape.isRowStart === true;
+
+const isOn = (place: { row: number; rows: number }, row: number) =>
+  place.row <= row && row < place.row + place.rows;
 
 const spanOf = (shape: Shape) => (typeof shape === 'string' ? tileSpan(shape) : shape);
 
@@ -41,7 +50,9 @@ takes the whole row. It ends on any input: every count is made whole and
 finite first, and the row below every taken row is always free.
 
 With pages of `stride` rows (a board that scrolls), a tile no taller than a
-page never crosses a page's end: it starts the next page instead.
+page never crosses a page's end: it starts the next page instead. A tile that
+begins a row starts under every tile before it, and no tile after it goes
+higher: the board is stretches, each packed on its own.
 */
 export function packPlaces(
   sizes: readonly Shape[],
@@ -58,7 +69,10 @@ export function packPlaces(
     return true;
   };
   const places: { row: number; rows: number; col: number }[] = [];
+  // The first row the tiles from here on may take.
+  let floor = 0;
   for (const size of sizes) {
+    if (isRowStart(size)) floor = taken.length;
     const span = spanOf(size);
     const wide = Math.min(cellCount(span.cols), across);
     const tall = cellCount(span.rows);
@@ -66,7 +80,7 @@ export function packPlaces(
     let place: { row: number; rows: number; col: number } | undefined;
     // A paged tile may skip to the next page, past every taken row.
     const last = isPaged ? taken.length + page : taken.length;
-    for (let row = 0; !place && row <= last; row++) {
+    for (let row = floor; !place && row <= last; row++) {
       if (isPaged && Math.floor(row / page) !== Math.floor((row + tall - 1) / page)) continue;
       for (let col = 0; !place && col + wide <= across; col++) {
         if (!isFree(row, col, wide, tall)) continue;
@@ -80,6 +94,38 @@ export function packPlaces(
     places.push(place ?? { row: taken.length, rows: tall, col: 0 });
   }
   return places;
+}
+
+/**
+The room left at the end of each stretch, where the tile after it begins a
+row: the cells right of the last tile on the stretch's last row, one row high.
+Arranging draws it so the break can be seen. Nothing for a stretch whose last
+row is full.
+*/
+export function rowEnds(
+  shapes: readonly Shape[],
+  places: readonly { row: number; rows: number; col: number }[],
+  columns: number,
+): { row: number; rows: number; col: number; cols: number }[] {
+  const across = cellCount(columns);
+  const ends: { row: number; rows: number; col: number; cols: number }[] = [];
+  for (const [at, shape] of shapes.entries()) {
+    if (at === 0 || !isRowStart(shape)) continue;
+    const before = places.slice(0, at).map((place, each) => ({
+      ...place,
+      cols: Math.min(cellCount(spanOf(shapes[each] ?? '1x1').cols), across),
+    }));
+    const bottom = Math.max(0, ...before.map((place) => place.row + place.rows));
+    const last = bottom - 1;
+    // Only the rest of the stretch's last row: the tiles above keep their size.
+    const col = Math.max(
+      0,
+      ...before.filter((place) => isOn(place, last)).map((place) => place.col + place.cols),
+    );
+    if (bottom === 0 || col >= across) continue;
+    ends.push({ row: last, rows: 1, col, cols: across - col });
+  }
+  return ends;
 }
 
 /**
@@ -505,7 +551,7 @@ export function claimRows({
     const at = Number(place);
     claimant = at;
     const taller = (from: typeof current) =>
-      from.map((each, place) => (place === at ? { cols: each.cols, rows: each.rows + 1 } : each));
+      from.map((each, place) => (place === at ? { ...each, rows: each.rows + 1 } : each));
     let next = taller(current);
     while ((claims[at] ?? 0) < asked && (current[at]?.rows ?? most) < most && hasRoom(next)) {
       current = next;

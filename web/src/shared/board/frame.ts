@@ -70,6 +70,11 @@ export interface Frame {
   onForward?: () => void;
   onResize: (size: TileSize) => void;
   /**
+  Makes the tile begin a row, or not. Left out on the first tile and on a
+  board of squares.
+  */
+  onRowStart?: (isRowStart: boolean) => void;
+  /**
   Opens the tile to be set, beside what can be changed about it. Given how
   big the tile is on the board, it is drawn there the same size.
   Absent for a widget with nothing to set.

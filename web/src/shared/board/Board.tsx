@@ -1,6 +1,7 @@
 import { UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { use, useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, KeyboardEvent } from 'react';
+import { IconCornerDownLeft } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import type { Day } from '@/lib/dates';
 import { qk } from '@/lib/queryKeys';
@@ -8,9 +9,11 @@ import {
   Button,
   ConfirmDialog,
   FittedSizeContext,
+  Icon,
   Notice,
   Tile,
   TileGrid,
+  Text,
   pick,
   tileSpan,
 } from '@/shared/ds';
@@ -458,6 +461,12 @@ export function Board({
       onResize: (size) => {
         layout.resize(placement.id, size);
       },
+      ...(before &&
+        !layout.grid && {
+          onRowStart: (isRowStart: boolean) => {
+            layout.setRowStart(placement.id, isRowStart);
+          },
+        }),
       onTimes: openTimes,
       ...(widget.renderSettings
         ? {
@@ -510,6 +519,8 @@ export function Board({
       />
     ) : undefined;
 
+  // The tiles the grid sizes, by their places: those a widget draws.
+  const sized = shown.filter((placement) => isHeld || registry.widget(placement.widget));
   return (
     <>
       {isAllWaiting ? <NothingConnected names={hidden} /> : null}
@@ -534,9 +545,16 @@ export function Board({
               most,
               rows: rows === 'fit' ? 'fit' : 'fixed',
               ...(endSlot && { spare: endSlot }),
-              sizes: shown
-                .filter((placement) => isHeld || registry.widget(placement.widget))
-                .map((placement) => placement.size),
+              sizes: sized.map((placement) => placement.size),
+              starts: sized.map((placement) => placement.isRowStart === true),
+              ...(isArranging && {
+                rowEnd: (
+                  <>
+                    <Icon of={IconCornerDownLeft} size="md" />
+                    <Text kind="label">Row ends</Text>
+                  </>
+                ),
+              }),
               // Only the board's own defaults are fitted to the page (fitOffers).
               ...withOffers(
                 fitOffers({

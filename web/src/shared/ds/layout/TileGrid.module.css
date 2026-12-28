@@ -347,3 +347,22 @@ as what is in its tile: a tile never cuts its drawing off to keep to a unit.
     grid-auto-rows: minmax(var(--tile-unit, calc(var(--mantine-spacing-xl) * 9.4)), min-content);
   }
 }
+
+/*
+The room left where a row ends early, while arranging (rowEnds): dashed, on
+the board's own colors, never a tile.
+*/
+.rowEnd {
+  display: flex;
+  grid-row: var(--end-row);
+  grid-column: var(--end-col);
+  gap: var(--mantine-spacing-xs);
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--wall-border-width) dashed var(--wall-dimmed);
+  border-radius: var(--mantine-radius-xl);
+  color: var(--wall-dimmed);
+  pointer-events: none;
+}
