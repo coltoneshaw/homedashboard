@@ -205,6 +205,9 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 		"web/src/lib/willAsk.test.ts": {"web/src/app/x.ts", "web/src/modules/x/x.tsx", "web/src/shared/x.ts"},
 		// Every store file under web/src/shared, and the setup file.
 		"web/src/test/setupResets.test.ts": {"web/src/shared/x.ts", "web/src/test/setup.ts"},
+		// Every source file under web/src, for parts imported from
+		// @mantine/core, and Mantine's style files, which come with yarn.lock.
+		"web/src/app/mantineStyles.test.ts": {"web/src/app/x.ts", "web/src/modules/x/x.tsx", "web/src/shared/x.ts", "web/yarn.lock"},
 		// Files under web/src, by path from it.
 		"web/src/app/tileChecklist.test.tsx": {"web/src/app/x.tsx", "web/src/modules/x/x.tsx"},
 	}
