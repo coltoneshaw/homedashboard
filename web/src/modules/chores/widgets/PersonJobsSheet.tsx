@@ -10,9 +10,7 @@ function Loaded({ personId, color, name }: { personId: number; color?: string; n
   const query = useChoresBoard();
   return (
     <QueryState query={query} errorTitle="Could not load jobs">
-      {(board) => (
-        <Body board={board} personId={personId} color={color} name={name} size="all" />
-      )}
+      {(board) => <Body board={board} personId={personId} color={color} name={name} size="all" />}
     </QueryState>
   );
 }
@@ -49,10 +47,7 @@ export function PersonJobsSheet({ subject, onClose }: SheetProperties) {
       })}
     >
       {personId === undefined ? null : (
-        <Loaded
-          personId={personId}
-          {...(person && { color: person.color, name: person.name })}
-        />
+        <Loaded personId={personId} {...(person && { color: person.color, name: person.name })} />
       )}
     </Sheet>
   );

@@ -56,7 +56,7 @@ function Fitted({ entries }: { entries: readonly Entry[] }) {
       }}
     >
       {(entry, level) => (
-        <Stack gap="xs" {...(entry.heading && entry !== entries[0] && { pt: 'sm' })}>
+        <Stack gap="xs">
           {entry.heading ? <Text kind="label">{entry.heading}</Text> : null}
           {level === 1 && entry.dense ? entry.dense : entry.node}
         </Stack>
@@ -72,7 +72,7 @@ function jobEntry(
     taps,
     heading,
     withWhen,
-    size = 'md',
+    size = 'lg',
   }: {
     color?: string | undefined;
     taps: Taps;
@@ -154,17 +154,25 @@ function Wide({ person, color, taps }: ViewProperties) {
 Today, then the week and month so far, then what is up for grabs: every row,
 each group under its word.
 */
-function wholeEntries({ person, color, taps, grabs }: ViewProperties): Entry[] {
+function wholeEntries({ person, color, taps, grabs }: ViewProperties, isPopOut = false): Entry[] {
+  const size = isPopOut ? 'md' : 'lg';
   const { today, later } = splitJobs(person);
   return [
     ...today.map((job, index) =>
-      jobEntry(job, { color, taps, withWhen: true, ...(index === 0 && { heading: 'Today' }) }),
+      jobEntry(job, {
+        color,
+        taps,
+        withWhen: true,
+        size,
+        ...(index === 0 && { heading: 'Today' }),
+      }),
     ),
     ...later.map((job, index) =>
       jobEntry(job, {
         color,
         taps,
         withWhen: true,
+        size,
         ...(index === 0 && { heading: 'This week and this month' }),
       }),
     ),
@@ -176,6 +184,7 @@ function wholeEntries({ person, color, taps, grabs }: ViewProperties): Entry[] {
         node: (
           <GrabRow
             job={job}
+            isBoxed={isPopOut}
             isPending={taps.isPending}
             onTake={() => {
               taps.take(job);
@@ -222,7 +231,7 @@ function All(properties: ViewProperties) {
     jobs: properties.person.jobs.filter((job) => !doneIds.has(job.id)),
   };
   const sections: Entry[][] = [];
-  const entries = wholeEntries({ ...properties, person });
+  const entries = wholeEntries({ ...properties, person }, true);
   for (const entry of entries) {
     if (entry.heading !== undefined || sections.length === 0) sections.push([]);
     sections.at(-1)?.push(entry);
@@ -250,7 +259,14 @@ function All(properties: ViewProperties) {
           {isDoneOpen
             ? doneToday.map((job) => (
                 <div key={job.id}>
-                  {jobEntry(job, { color: properties.color, taps: properties.taps, withWhen: true }).node}
+                  {
+                    jobEntry(job, {
+                      color: properties.color,
+                      taps: properties.taps,
+                      withWhen: true,
+                      size: 'md',
+                    }).node
+                  }
                 </div>
               ))
             : null}

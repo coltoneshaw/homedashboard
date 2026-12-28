@@ -32,7 +32,11 @@ export function PersonHead({ name, color, title, left, total, stars }: PersonHea
         <span>{title}</span>
         <Group gap="md" wrap="nowrap" justify="space-between">
           <Box component="span" fz="md" fw={700}>
-            {total === 0 ? 'Nothing today' : (left === 0 ? 'All done today' : `${left} of ${total} left today`)}
+            {total === 0
+              ? 'Nothing today'
+              : left === 0
+                ? 'All done today'
+                : `${left} of ${total} left today`}
           </Box>
           {stars === undefined ? null : (
             <Box component="span" fz="md" fw={700}>{`${stars} ★ this week`}</Box>

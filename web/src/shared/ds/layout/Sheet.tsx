@@ -87,11 +87,13 @@ export function Sheet({
         isPopOut
         headColor={headColor}
         title={
-          head ?? <Group gap="sm" align="center" wrap="nowrap">
-            {lead}
-            <span>{title}</span>
-            {actions}
-          </Group>
+          head ?? (
+            <Group gap="sm" align="center" wrap="nowrap">
+              {lead}
+              <span>{title}</span>
+              {actions}
+            </Group>
+          )
         }
       >
         <TileFrameContext value={undefined}>{children}</TileFrameContext>

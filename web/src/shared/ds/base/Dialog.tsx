@@ -55,13 +55,13 @@ export function Dialog({
   const isCovered = useIsAboveDialogOpen() && !isAbove;
   const isPhone = useMediaQuery(PHONE, false, { getInitialValueInEffect: false });
   const popOut = isPopOut
-    ? (isPhone
+    ? isPhone
       ? {
           size: '100%',
           centered: false,
           transitionProps: { transition: 'slide-up' as const },
         }
-      : { size: 'max(30rem, 34vw)', centered: true })
+      : { size: 'max(30rem, 34vw)', centered: true }
     : {};
   return (
     <Modal
@@ -97,8 +97,7 @@ export function Dialog({
           display: 'flex',
           flexDirection: 'column',
           maxHeight: isPopOut && isPhone ? '85dvh' : 'calc(100dvh - var(--mantine-spacing-xl))',
-          ...(isPopOut &&
-            isPhone && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }),
+          ...(isPopOut && isPhone && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }),
         },
         // The body holds still; what is in it scrolls, so a pinned foot has a place of its own.
         body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
