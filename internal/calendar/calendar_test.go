@@ -1077,6 +1077,14 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	if two := lessons(); len(two) != 2 || !two[0].IsRepeating || about(two[0].EntryID).Repeats != "weekly" {
 		t.Fatalf("after it started repeating: %+v", two)
 	}
+	// Its rule names no day, so it reads back on its first day's weekday.
+	chicago, err := time.LoadLocation("America/Chicago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := about(lessons()[0].EntryID).RepeatLabel, "Every week on "+lessons()[0].Start.In(chicago).Weekday().String()[:3]+", 2 times"; got != want {
+		t.Fatalf("the words of a plain weekly rule, read after its write = %q, want %q", got, want)
+	}
 	// A full rule goes to Google whole, its last day the end of that day
 	// where the household lives, and reads back as itself and its words.
 	// The old words are left out of a rule they cannot say; a read sent

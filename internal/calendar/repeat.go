@@ -90,3 +90,20 @@ func ruleRead(recurrence []string, loc *time.Location) *repeat.Rule {
 	}
 	return &r
 }
+
+// labelOf is how a calendar event repeats, in words. A week or month rule
+// that names no day falls on its first day's weekday or date (RFC 5545),
+// not on any day as a chore's does, so the label reads it that way: "Every
+// week on Thu", "Monthly on the 14th". A rule on the 29th to the 31st says
+// only that date, as Google skips a month without it. The rule itself, and
+// so Repeat and the old words, stay as Google has them.
+func labelOf(r *repeat.Rule, first dates.Date) string {
+	onFirst := *r
+	switch {
+	case onFirst.Every == repeat.Week && onFirst.Weekdays == 0:
+		onFirst.Weekdays = dates.Weekdays(1) << (first.Weekday() - 1)
+	case onFirst.Every == repeat.Month && onFirst.MonthDay == 0 && onFirst.Nth == 0:
+		onFirst.MonthDay = first.Day
+	}
+	return onFirst.Label(first)
+}

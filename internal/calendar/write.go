@@ -279,7 +279,7 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	// How it repeats is held back with the rest of a masked or health event.
 	if !shownAs.Masked && !shownAs.Health && chosen.SeriesRef != "" {
 		if rule, first := s.seriesRepeat(ctx, chosen, local.Loc); rule != nil {
-			out.Repeat, out.RepeatLabel = kit.WireRepeat(rule), rule.Label(first)
+			out.Repeat, out.RepeatLabel = kit.WireRepeat(rule), labelOf(rule, first)
 			out.Repeats, out.RepeatCount = plainOf(rule)
 		}
 	}
