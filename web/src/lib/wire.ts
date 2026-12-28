@@ -681,6 +681,20 @@ export interface ChoreItem {
    * RepeatLabel is the rule in words, empty for a one-off.
    */
   repeatLabel: string;
+  /**
+   * StretchLabel is the stretch it is due in, in words: "This week",
+   * "These 3 months, any day". Empty for a rule of days and a one-off.
+   */
+  stretchLabel: string;
+  /**
+   * StretchName is the stretch alone, never with ", any day": "This
+   * week", "These 3 months". Empty exactly when StretchLabel is.
+   */
+  stretchName: string;
+  /**
+   * IsEveryDay is true when the rule falls on every day.
+   */
+  isEveryDay: boolean;
   stars: number /* int */;
   dayPart: 'morning' | 'anytime' | 'evening';
   sortOrder: number /* int */;

@@ -328,6 +328,41 @@ func TestEnded(t *testing.T) {
 	}
 }
 
+func TestStretch(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		rule  Rule
+		want  string
+		alone string // StretchName
+	}{
+		{"daily", Rule{Every: Day, Interval: 1}, "", ""},
+		{"every 3 days", Rule{Every: Day, Interval: 3}, "", ""},
+		{"weekly on a day", Rule{Every: Week, Interval: 1, Weekdays: dates.WeekdaysOf(4)}, "This week", "This week"},
+		{"weekly any day", Rule{Every: Week, Interval: 1}, "This week", "This week"},
+		{"Mon, Wed, Fri", Rule{Every: Week, Interval: 1, Weekdays: dates.WeekdaysOf(1, 3, 5)}, "This week", "This week"},
+		{"every 2 weeks", Rule{Every: Week, Interval: 2}, "These 2 weeks", "These 2 weeks"},
+		{"monthly", Rule{Every: Month, Interval: 1}, "This month, any day", "This month"},
+		{"monthly on the 15th", Rule{Every: Month, Interval: 1, MonthDay: 15}, "This month", "This month"},
+		{"every 3 months", Rule{Every: Month, Interval: 3}, "These 3 months, any day", "These 3 months"},
+		{"yearly", Rule{Every: Year, Interval: 1}, "This year", "This year"},
+		{"every 2 years", Rule{Every: Year, Interval: 2}, "These 2 years", "These 2 years"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			got, name := c.rule.Stretch(), c.rule.StretchName()
+			if got != c.want || name != c.alone {
+				t.Errorf("Stretch = %q, StretchName = %q; want %q, %q", got, name, c.want, c.alone)
+			}
+			// The label is the name, or the name and ", any day".
+			if got != name && got != name+", any day" {
+				t.Errorf("Stretch %q is not built from StretchName %q", got, name)
+			}
+		})
+	}
+}
+
 func TestLabel(t *testing.T) {
 	t.Parallel()
 	start := day("2027-03-10")

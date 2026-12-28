@@ -27,6 +27,8 @@ const (
 	sayWeek, sayWeeks   = "week", "weeks"
 	sayMonth, sayMonths = "month", "months"
 	sayYear, sayYears   = "year", "years"
+	sayThisOne          = "This %s"     // "This week"
+	sayTheseN           = "These %d %s" // "These 2 weeks"
 )
 
 // The sentences Valid answers with, one for each refusal.
@@ -55,7 +57,37 @@ var (
 	unitWords    = map[Every][2]string{
 		Day: {sayDay, sayDays}, Week: {sayWeek, sayWeeks}, Month: {sayMonth, sayMonths}, Year: {sayYear, sayYears},
 	}
+	// stretchAnyDay is how Stretch says an any-day rule, per unit. A week
+	// says nothing more, as the tile has always said it ("This week");
+	// sayAnyDay there would say "This week, any day".
+	// A year rule always falls on a date, so it is never any day.
+	stretchAnyDay = map[Every]string{Week: "%s", Month: sayAnyDay}
 )
+
+// StretchName is the stretch of time a time of the rule is due in, said
+// from inside it and alone: "This week", "These 3 months", "This year". It
+// is empty for a rule of days, which is due on its day and not in a stretch.
+func (r *Rule) StretchName() string {
+	if r.Every == Day {
+		return ""
+	}
+	units := unitWords[r.Every]
+	if r.Interval > 1 {
+		return fmt.Sprintf(sayTheseN, r.Interval, units[1])
+	}
+	return fmt.Sprintf(sayThisOne, units[0])
+}
+
+// Stretch is StretchName, followed for a rule with no day by what its unit
+// says of that: "This month, any day", but "This week" as the tile always
+// has. It is empty exactly when StretchName is.
+func (r *Rule) Stretch() string {
+	name := r.StretchName()
+	if name == "" || !r.AnyDay() {
+		return name
+	}
+	return fmt.Sprintf(stretchAnyDay[r.Every], name)
+}
 
 // Label is the rule in words: "Every 2 weeks on Mon, Wed", "Monthly on the
 // third Monday", "Every week, any day, until Jun 30". startsOn names a
