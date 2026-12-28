@@ -31,7 +31,7 @@ ALTER TABLE tasks
   ADD CONSTRAINT tasks_repeat_ends_check CHECK (repeat_ends_on IS NULL OR repeat_count IS NULL),
   ADD CONSTRAINT tasks_repeat_ends_after_check CHECK (repeat_ends_on IS NULL OR repeat_ends_on >= starts_on),
   -- A to-do that repeats is always due on a day.
-  ADD CONSTRAINT tasks_repeat_due_check CHECK (repeat_every IS NULL OR due_on IS NOT NULL),
+  ADD CONSTRAINT tasks_due_when_repeating_check CHECK (repeat_every IS NULL OR due_on IS NOT NULL),
   ADD CONSTRAINT tasks_follows_self_check CHECK (follows_id <> id);
 
 -- +goose Down
