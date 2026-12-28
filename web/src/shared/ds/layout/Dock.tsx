@@ -447,7 +447,9 @@ export function Dock({
       }}
     >
       <Group gap="xs" wrap="nowrap">
-        <PersonAvatar name={me.name} color={me.color} size={faceSize} left={me.left} />
+        <Box data-current={isShowing(me.id) || undefined} className={pick(classes, 'pillFace')}>
+          <PersonAvatar name={me.name} color={me.color} size={faceSize} left={me.left} />
+        </Box>
         {isPillQuiet ? null : (
           <Text size="sm" kind="strong" className={pick(classes, 'words')}>
             {words}

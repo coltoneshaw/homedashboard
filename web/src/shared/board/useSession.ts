@@ -2,6 +2,7 @@ import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-
 import { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { api, ApiError, call } from '@/lib/api';
+import { askWithin } from '@/lib/askWithin';
 import { qk } from '@/lib/queryKeys';
 import type { Session, StartFaceSession, StartPinSession } from '@/lib/wire';
 import { isLeaving } from '@/lib/leaving';
@@ -16,34 +17,6 @@ than staying blank.
 const SESSION_WAIT_MS = 15_000;
 
 /**
-GET /session, called off and failed once it has waited `ms` (or when the
-query itself is called off). The next ask is a request of its own.
-*/
-async function askWithin(ms: number, outer: AbortSignal) {
-  const controller = new AbortController();
-  const stop = () => {
-    controller.abort();
-  };
-  outer.addEventListener('abort', stop);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new ApiError(0, 'The server did not answer.'));
-    }, ms);
-  });
-  try {
-    return await Promise.race([
-      call('GET /session', undefined, { signal: controller.signal }),
-      late,
-    ]);
-  } finally {
-    clearTimeout(timer);
-    outer.removeEventListener('abort', stop);
-  }
-}
-
-/**
 Who this screen is, as the server sees it: an enrolled wall, a parent who
 has tapped their PIN (or a kid has tapped theirs), or nobody.
 */
@@ -51,7 +24,10 @@ export function useSession() {
   const isLeaving = useIsLeaving();
   return useQuery({
     queryKey: qk.session.all(),
-    queryFn: ({ signal }) => askWithin(SESSION_WAIT_MS, signal),
+    queryFn: ({ signal }) =>
+      askWithin(SESSION_WAIT_MS, signal, (asked) =>
+        call('GET /session', undefined, { signal: asked }),
+      ),
     // A screen with no server behind it is nobody, at once.
     retry: false,
     // Who is here, a PIN, kid lock and the server's clock change with no event,

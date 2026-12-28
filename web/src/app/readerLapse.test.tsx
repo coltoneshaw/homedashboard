@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useQueryClient } from '@tanstack/react-query';
 import { renderUi, refuse, stubApi } from '@/test/renderUi';
 import {
@@ -38,7 +38,9 @@ open it, and its two reads answer 403 to anyone else. `refused` lists every
 read that went out as someone who may not.
 */
 function parentOnTravel() {
-  const wall = { who: 'parent' as Who, refused: [] as string[] };
+  // How GET /modules answers: as it should, with a 500, or never.
+  type Pages = 'answer' | 'refuse' | 'hang';
+  const wall = { who: 'parent' as Who, refused: [] as string[], pages: 'answer' as Pages };
   const parentsOnly =
     <T,>(read: string, answer: () => T) =>
     () => {
@@ -48,15 +50,18 @@ function parentOnTravel() {
     };
   stubApi({
     'GET /session': () => sessionOf[wall.who](),
-    'GET /modules': () =>
-      moduleList({
+    'GET /modules': () => {
+      if (wall.pages === 'refuse') return refuse(500, 'The server is down.');
+      if (wall.pages === 'hang') return new Promise<never>(() => undefined);
+      return moduleList({
         modules: [
           moduleEntry({ id: 'today', name: 'Today', isCore: true, pages: ['/today'] }),
           moduleEntry({
             pages: wall.who === 'parent' ? ['/chores', '/chores/travel'] : ['/chores'],
           }),
         ],
-      }),
+      });
+    },
     'GET /people': () => ({ people: family }),
     'GET /themes': () => themes({ themes: [] }),
     'GET /notices': () => ({ notices: [] }),
@@ -164,6 +169,62 @@ describe('a page the next reader may not open', () => {
     expect(await screen.findByText('At /today')).toBeVisible();
     await waitFor(() => {
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+    expect(wall.refused).toEqual([]);
+  });
+});
+
+describe('the pages of the next reader', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    { pages: 'refuse' as const, way: 'refused' },
+    { pages: 'hang' as const, way: 'never answered' },
+  ])('say so with Try again while they are $way, never a blank screen', async ({ pages }) => {
+    const wall = parentOnTravel();
+    renderUi(
+      <>
+        <Lapses
+          runOut={() => {
+            wall.who = 'wall';
+            wall.pages = pages;
+          }}
+        />
+        <App />
+      </>,
+      { route: '/chores/travel', isServerless: false },
+    );
+    expect(await screen.findByRole('heading', { name: 'Travel' })).toBeVisible();
+    // Only the clock the waits run on: React's own scheduling stays real.
+    const fakeClock = () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'setInterval'] });
+    };
+    // A refusal is at once, and the clock is real until then: a fake one fires
+    // every timer due at once, an order no browser keeps.
+    if (pages === 'hang') fakeClock();
+    await userEvent.click(screen.getByRole('button', { name: 'Time runs out' }));
+    if (pages === 'hang') await vi.advanceTimersByTimeAsync(15_000);
+    expect(await screen.findByText('Could not load the screens')).toBeVisible();
+    if (pages === 'refuse') fakeClock();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+    // It asks again by itself, and says so all the while.
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(screen.getByText('Could not load the screens')).toBeVisible();
+    expect(screen.queryByRole('main', { name: 'Loading' })).toBeNull();
+    // The server is back: the screen is too, with nothing asked as the wall
+    // that only a parent may read.
+    wall.pages = 'answer';
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    // An ask that never answered is still on its way, and Try again waits on
+    // it: the next ask by itself is answered.
+    await vi.advanceTimersByTimeAsync(31_000);
+    await waitFor(() => {
+      expect(screen.queryByText('Could not load the screens')).toBeNull();
     });
     expect(wall.refused).toEqual([]);
   });
