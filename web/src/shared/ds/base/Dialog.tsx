@@ -81,7 +81,7 @@ export function Dialog({
         header: {
           ...(isPopOut && { alignItems: 'center', paddingBlock: 'var(--mantine-spacing-md)' }),
           ...(headColor && {
-            background: `var(--mantine-color-${headColor}-filled)`,
+            background: headColor,
             color: 'var(--wall-on-fill)',
             marginBottom: 'var(--mantine-spacing-md)',
           }),

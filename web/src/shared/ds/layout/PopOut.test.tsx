@@ -34,12 +34,14 @@ describe('PopOut', () => {
         isOpen
         onClose={vi.fn()}
         title="Fi's day"
-        person={{ name: 'Fi', color: 'grape', left, total, stars }}
+        person={{ name: 'Fi', color: '#7b5cd6', left, total, stars }}
       >
         <p>row</p>
       </PopOut>,
     );
-    expect(await screen.findByRole('dialog', { name: /Fi's day/ })).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: /Fi's day/ });
+    // The head is filled with the person's own color, a hex as the server sends it.
+    expect(dialog.querySelector('header')).toHaveStyle({ background: '#7b5cd6' });
     for (const text of says) expect(screen.getByText(text)).toBeInTheDocument();
     if (bar === undefined) expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     else expect(screen.getByRole('progressbar', { name: bar })).toBeInTheDocument();

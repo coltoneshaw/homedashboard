@@ -155,7 +155,7 @@ describe('TodayPage', () => {
     await userEvent.click(
       await within(tile).findByRole('button', { name: /^Show all \d+ to-dos/ }),
     );
-    const dialog = await screen.findByRole('dialog', { name: 'Everything for Wren today' });
+    const dialog = await screen.findByRole('dialog', { name: /Wren's day/ });
     expect(within(dialog).getByRole('checkbox', { name: 'Pack my school bag' })).toBeVisible();
   });
 
