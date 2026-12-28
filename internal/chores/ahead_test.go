@@ -67,7 +67,7 @@ func TestLeftTodayCountsTheOpenJobsDueNow(t *testing.T) {
 		}, 0},
 		{"a weekly job with no day is later in the week", func(t *testing.T, w *world) { w.owned(t, w.fiID, "weekly", 1) }, 0},
 		{"a weekly job due today", func(t *testing.T, w *world) {
-			w.job(t, wire.ChoreJobInput{Title: "Bins", Cadence: "weekly", PersonID: &w.fiID, Stars: 2, DayPart: "anytime", DueWeekday: ptr(1)})
+			w.job(t, wire.ChoreJobInput{Title: "Bins", Repeat: every("weekly", 1), PersonID: &w.fiID, Stars: 2, DayPart: "anytime"})
 		}, 1},
 		{"a monthly job is not due today", func(t *testing.T, w *world) { w.owned(t, w.fiID, "monthly", 3) }, 0},
 		{"two daily jobs and one weekly", func(t *testing.T, w *world) {

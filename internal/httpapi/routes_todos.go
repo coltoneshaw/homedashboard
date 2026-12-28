@@ -58,9 +58,6 @@ func toWireTodo(t *home.Todo) wire.Todo {
 	if out.HelperIDs == nil {
 		out.HelperIDs = []int64{}
 	}
-	if t.Cadence != "" {
-		out.Cadence = kit.Ptr(t.Cadence)
-	}
 	if t.DueOn != nil {
 		out.DueOn = kit.Ptr(t.DueOn.String())
 	}

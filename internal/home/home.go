@@ -218,9 +218,6 @@ type Todo struct {
 	Done      bool
 	// Due is DueLate, DueToday, DueLater or DueMonth.
 	Due string
-	// Cadence is "daily", "weekly", "monthly" or "once" for a chore, empty
-	// otherwise.
-	Cadence string
 	// Stars is what ticking it earns.
 	Stars int
 	Note  string

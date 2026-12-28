@@ -409,7 +409,7 @@ func TestStarsLogForThePerson(t *testing.T) {
 	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
 	parent, fiC := ts.AsParent(t), ts.AsPerson(t, fi)
 	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/chores/jobs",
-		wire.ChoreJobInput{Title: "Feed the cat", Cadence: "daily", PersonID: &fi, Stars: 3, DayPart: "anytime"})
+		wire.ChoreJobInput{Title: "Feed the cat", Repeat: &wire.Repeat{Every: "day", Interval: 1}, PersonID: &fi, Stars: 3, DayPart: "anytime"})
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	job := apitest.Decode[wire.ChoreJob](t, resp)
 	cheap := apitest.Decode[wire.Reward](t, apitest.Do(t, parent, http.MethodPost, "/api/v1/rewards", wire.RewardInput{Title: "Ice cream", Cost: 2}))
@@ -485,7 +485,7 @@ func TestChoreTicksFollowTheRace(t *testing.T) {
 	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
 	parent := ts.AsParent(t)
 	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/chores/jobs",
-		wire.ChoreJobInput{Title: "Feed the cat", Cadence: "daily", PersonID: &fi, Stars: 3, DayPart: "anytime"})
+		wire.ChoreJobInput{Title: "Feed the cat", Repeat: &wire.Repeat{Every: "day", Interval: 1}, PersonID: &fi, Stars: 3, DayPart: "anytime"})
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	job := apitest.Decode[wire.ChoreJob](t, resp)
 	apitest.WantStatus(t, apitest.Do(t, ts.AsPerson(t, fi), http.MethodPut, fmt.Sprintf("/api/v1/chores/jobs/%d/done", job.ID), nil), http.StatusOK)

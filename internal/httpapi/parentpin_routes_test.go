@@ -69,7 +69,7 @@ func theParentPINRoutes() []pinRoute {
 		{
 			name: "add a chore job", method: http.MethodPost, status: http.StatusCreated,
 			path: func(int64) string { return "/api/v1/chores/jobs" },
-			body: wire.ChoreJobInput{Title: pinJobTitle, Cadence: "daily", Stars: 1, DayPart: "anytime"},
+			body: wire.ChoreJobInput{Title: pinJobTitle, Repeat: &wire.Repeat{Every: "day", Interval: 1}, Stars: 1, DayPart: "anytime"},
 			written: func(t *testing.T, ts *testServer, _ int64) bool {
 				return countWhere(t, ts, `SELECT count(*)::int FROM chore_jobs WHERE title = $1`, pinJobTitle) > 0
 			},

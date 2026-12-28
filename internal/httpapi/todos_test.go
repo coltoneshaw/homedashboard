@@ -73,9 +73,9 @@ func TestTodosAggregateEverySourceInOrder(t *testing.T) {
 	chores := &fakeTodos{key: "chore", todos: []home.Todo{
 		{
 			Source: "chore", ID: "7-2", Title: "Fi: bins", PersonID: fi.ID, HelperIDs: []int64{alex.ID},
-			Due: home.DueToday, Cadence: "weekly", Stars: 1, Note: "Before 7", DayPart: home.DayPartAnytime, Order: 2,
+			Due: home.DueToday, Stars: 1, Note: "Before 7", DayPart: home.DayPartAnytime, Order: 2,
 		},
-		{Source: "chore", ID: "7-1", Title: "Fi: room", PersonID: fi.ID, Due: home.DueMonth, Cadence: "monthly", Stars: 3, DayPart: home.DayPartAnytime, Order: 1, Done: true},
+		{Source: "chore", ID: "7-1", Title: "Fi: room", PersonID: fi.ID, Due: home.DueMonth, Stars: 3, DayPart: home.DayPartAnytime, Order: 1, Done: true},
 		{Source: "chore", ID: "8", Title: "Alex: mow", PersonID: alex.ID, Due: home.DueLater, DayPart: home.DayPartAnytime},
 	}}
 	tasks := &fakeTodos{key: "task", todos: []home.Todo{
@@ -109,12 +109,11 @@ func TestTodosAggregateEverySourceInOrder(t *testing.T) {
 	// Every field crosses the wire.
 	bins := list.Items[5]
 	if bins.Source != "chore" || bins.ID != "7-2" || bins.PersonID != fi.ID || !slices.Equal(bins.HelperIDs, []int64{alex.ID}) ||
-		bins.Done || bins.Due != "today" || bins.Cadence == nil || *bins.Cadence != "weekly" || bins.Stars != 1 || bins.Note != "Before 7" {
+		bins.Done || bins.Due != "today" || bins.Stars != 1 || bins.Note != "Before 7" {
 		t.Fatalf("a chore on the wire: %+v", bins)
 	}
-	// A todo with no helpers and no cadence: an empty list, and no cadence
-	// at all.
-	if school := list.Items[1]; school.HelperIDs == nil || len(school.HelperIDs) != 0 || school.Cadence != nil {
+	// A todo with no helpers: an empty list.
+	if school := list.Items[1]; school.HelperIDs == nil || len(school.HelperIDs) != 0 {
 		t.Fatalf("a task on the wire: %+v", school)
 	}
 

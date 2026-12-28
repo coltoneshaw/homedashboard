@@ -53,9 +53,9 @@ func newTheWeek(t *testing.T) theWeek {
 	dueOn := "2026-12-17"
 	k := theWeek{world: w}
 	k.dogs = w.owned(t, w.fiID, "daily", 1)
-	k.vacuum = w.job(t, wire.ChoreJobInput{Title: "Vacuum", Cadence: "weekly", PersonID: &w.fiID, Stars: 3, DayPart: "anytime", DueWeekday: &wednesday})
-	k.bins = w.job(t, wire.ChoreJobInput{Title: "Bins", Cadence: "weekly", PersonID: &w.wrenID, Stars: 2, DayPart: "anytime", DueWeekday: &thursday})
-	k.grab = w.job(t, wire.ChoreJobInput{Title: "Garage", Cadence: "once", Stars: 4, DayPart: "anytime", DueOn: &dueOn})
+	k.vacuum = w.job(t, wire.ChoreJobInput{Title: "Vacuum", Repeat: every("weekly", wednesday), PersonID: &w.fiID, Stars: 3, DayPart: "anytime"})
+	k.bins = w.job(t, wire.ChoreJobInput{Title: "Bins", Repeat: every("weekly", thursday), PersonID: &w.wrenID, Stars: 2, DayPart: "anytime"})
+	k.grab = w.job(t, wire.ChoreJobInput{Title: "Garage", Repeat: every("once"), Stars: 4, DayPart: "anytime", DueOn: &dueOn})
 	w.trip(t, away(w.fiID, "2026-12-15", "2026-12-16", handTo(k.dogs, w.wrenID), excuse(k.vacuum)), http.StatusCreated)
 	return k
 }

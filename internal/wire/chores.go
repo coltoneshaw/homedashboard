@@ -5,26 +5,17 @@ package wire
 type ChoreJobInput struct {
 	Title string `json:"title" minLength:"1" maxLength:"60"`
 	Note  string `json:"note,omitempty" maxLength:"120"`
-	// Repeat is how often the job comes round. Left out with no cadence (or
-	// "once"), the job is a one-off: done once and then gone, and only a grab
-	// can be one.
+	// Repeat is how often the job comes round. Left out, the job is a
+	// one-off: done once and then gone, and only a grab can be one.
 	Repeat *Repeat `json:"repeat,omitempty"`
 	// StartsOn is the first day a repeating job is up, which every "every N"
 	// counts from. Left out, it stays, or is today when the rule changes.
 	StartsOn *string `json:"startsOn,omitempty" format:"date"`
-	// Cadence is the nearest of four to the rule, answered on a read. On a
-	// write it is shorthand for a rule, taken beside repeat only when it is
-	// what a read of that rule answers. Each day ticked earns its stars.
-	Cadence string `json:"cadence,omitempty" enum:"daily,weekly,monthly,once" tstype:"'daily' | 'weekly' | 'monthly' | 'once'"`
 	// PersonID is who does it. Left out, the job is up for grabs.
 	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
 	// Stars is what one tick earns.
 	Stars   int    `json:"stars" minimum:"1" maximum:"10"`
 	DayPart string `json:"dayPart" enum:"morning,anytime,evening" tstype:"'morning' | 'anytime' | 'evening'"`
-	// DueWeekday is the day a weekly job is due, Monday 1 to Sunday 7: on a
-	// read a week rule's first weekday, on a write shorthand beside a weekly
-	// cadence. A job of any other cadence cannot have one.
-	DueWeekday *int `json:"dueWeekday,omitempty" minimum:"1" maximum:"7"`
 	// DueOn is the day a one-off is due. Optional, and only a one-off has one.
 	DueOn *string `json:"dueOn,omitempty" format:"date"`
 }
@@ -56,8 +47,6 @@ type ChoreItem struct {
 	ID    int64  `json:"id"`
 	Title string `json:"title"`
 	Note  string `json:"note"`
-	// Cadence is how often the job comes round.
-	Cadence string `json:"cadence" enum:"daily,weekly,monthly,once" tstype:"'daily' | 'weekly' | 'monthly' | 'once'"`
 	// RepeatLabel is the rule in words, empty for a one-off.
 	RepeatLabel string `json:"repeatLabel"`
 	// StretchLabel is the stretch it is due in, in words: "This week",
@@ -242,8 +231,6 @@ type ChoreTick struct {
 	ID    int64  `json:"id"`
 	JobID int64  `json:"jobId"`
 	Title string `json:"title"`
-	// Cadence is how often the job comes round.
-	Cadence string `json:"cadence" enum:"daily,weekly,monthly,once" tstype:"'daily' | 'weekly' | 'monthly' | 'once'"`
 	// PersonID is who got the stars.
 	PersonID int64 `json:"personId"`
 	// TickedBy is who tapped, when it is known.

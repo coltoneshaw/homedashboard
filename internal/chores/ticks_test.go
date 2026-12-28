@@ -62,12 +62,12 @@ func (w *world) job(t *testing.T, in wire.ChoreJobInput) int64 {
 
 func (w *world) owned(t *testing.T, who int64, cadence string, stars int) int64 {
 	t.Helper()
-	return w.job(t, wire.ChoreJobInput{Title: cadence + " job", Cadence: cadence, PersonID: &who, Stars: stars})
+	return w.job(t, wire.ChoreJobInput{Title: cadence + " job", Repeat: every(cadence), PersonID: &who, Stars: stars})
 }
 
 func (w *world) grab(t *testing.T, cadence string, stars int) int64 {
 	t.Helper()
-	return w.job(t, wire.ChoreJobInput{Title: cadence + " grab", Cadence: cadence, Stars: stars})
+	return w.job(t, wire.ChoreJobInput{Title: cadence + " grab", Repeat: every(cadence), Stars: stars})
 }
 
 func donePath(id int64, date string) string {
@@ -548,4 +548,20 @@ func TestWeekStats(t *testing.T) {
 			t.Fatalf("person %d = %+v, want %v", p.PersonID, p, want)
 		}
 	}
+}
+
+// every is the rule one of the four old cadences stood for, the way tests
+// write a job: every day, week (on a day when one is given) or month; once
+// is no rule.
+func every(cadence string, weekday ...int) *wire.Repeat {
+	units := map[string]string{"daily": "day", "weekly": "week", "monthly": "month"}
+	unit, ok := units[cadence]
+	if !ok {
+		return nil
+	}
+	r := &wire.Repeat{Every: unit, Interval: 1}
+	for _, d := range weekday {
+		r.Weekdays |= 1 << (d - 1)
+	}
+	return r
 }
