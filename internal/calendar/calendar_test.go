@@ -1024,6 +1024,18 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		"How an event repeats is changed for every occurrence, not one. Change the whole series." {
 		t.Fatalf("a repeat for one occurrence: %q", got)
 	}
+	again.Repeats = ""
+	again.ClearRepeat = true
+	if got := apitest.WantProblem(t, set(both[1].EntryID, "", again), http.StatusUnprocessableEntity); got !=
+		"How an event repeats is changed for every occurrence, not one. Change the whole series." {
+		t.Fatalf("a clear for one occurrence: %q", got)
+	}
+	again.Repeats = "daily"
+	if got := apitest.WantProblem(t, set(both[1].EntryID, "?series=true", again), http.StatusUnprocessableEntity); got !=
+		"Clear the repeat or set one, not both." {
+		t.Fatalf("a clear beside a rule: %q", got)
+	}
+	again.ClearRepeat = false
 	again.Repeats, again.RepeatCount = "monthly", 12
 	apitest.WantStatus(t, set(both[1].EntryID, "?series=true", again), http.StatusOK)
 	if said := last(); !strings.Contains(said, `"recurrence":["RRULE:FREQ=MONTHLY;COUNT=12"]`) {
@@ -1077,6 +1089,18 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	if two := lessons(); len(two) != 2 || !two[0].IsRepeating || about(two[0].EntryID).Repeats != "weekly" {
 		t.Fatalf("after it started repeating: %+v", two)
 	}
+	// Cleared by name, it is the same as "never".
+	again.Repeats, again.RepeatCount, again.ClearRepeat = "", 0, true
+	apitest.WantStatus(t, set(lessons()[0].EntryID, "?series=true", again), http.StatusOK)
+	if said := last(); !strings.Contains(said, `"recurrence":null`) {
+		t.Fatalf("what Google was given to clear it: %s", said)
+	}
+	if one := lessons(); len(one) != 1 || one[0].IsRepeating {
+		t.Fatalf("after it was cleared: %+v", one)
+	}
+	again.ClearRepeat = false
+	again.Repeats, again.RepeatCount = "weekly", 2
+	apitest.WantStatus(t, set(lessons()[0].EntryID, "", again), http.StatusOK)
 	// Its rule names no day, so it reads back on its first day's weekday.
 	chicago, err := time.LoadLocation("America/Chicago")
 	if err != nil {

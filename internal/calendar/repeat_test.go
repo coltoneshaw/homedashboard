@@ -28,24 +28,29 @@ func TestRuleAsked(t *testing.T) {
 		count   int
 		rrule   string
 		refused bool
+		clear   bool
 	}{
-		{"nothing", nil, "", 0, "", false},
-		{"never", nil, "never", 0, "", false},
-		{"the old words", nil, "weekly", 2, "RRULE:FREQ=WEEKLY;COUNT=2", false},
-		{"a count with no words is ignored", nil, "", 5, "", false},
-		{"a rule alone", fortnight, "", 0, "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", false},
-		{"a plain rule and its word", week, "weekly", 0, "RRULE:FREQ=WEEKLY", false},
-		{"a counted rule, its word and count", counted, "monthly", 12, "RRULE:FREQ=MONTHLY;COUNT=12", false},
-		{"another word", week, "daily", 0, "", true},
-		{"never beside a rule", week, "never", 0, "", true},
-		{"another count", counted, "monthly", 6, "", true},
-		{"a word beside a rule it cannot say", fortnight, "weekly", 0, "", true},
-		{"a rule Valid refuses", &wire.Repeat{Every: "day", Interval: 1, Weekdays: 1}, "", 0, "", true},
+		{"nothing", nil, "", 0, "", false, false},
+		{"never", nil, "never", 0, "", false, false},
+		{"the old words", nil, "weekly", 2, "RRULE:FREQ=WEEKLY;COUNT=2", false, false},
+		{"a count with no words is ignored", nil, "", 5, "", false, false},
+		{"a rule alone", fortnight, "", 0, "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", false, false},
+		{"a plain rule and its word", week, "weekly", 0, "RRULE:FREQ=WEEKLY", false, false},
+		{"a counted rule, its word and count", counted, "monthly", 12, "RRULE:FREQ=MONTHLY;COUNT=12", false, false},
+		{"another word", week, "daily", 0, "", true, false},
+		{"never beside a rule", week, "never", 0, "", true, false},
+		{"another count", counted, "monthly", 6, "", true, false},
+		{"a word beside a rule it cannot say", fortnight, "weekly", 0, "", true, false},
+		{"a rule Valid refuses", &wire.Repeat{Every: "day", Interval: 1, Weekdays: 1}, "", 0, "", true, false},
+		{"clear alone", nil, "", 0, "", false, true},
+		{"clear beside never", nil, "never", 0, "", false, true},
+		{"clear beside a rule", week, "", 0, "", true, true},
+		{"clear beside a word", nil, "weekly", 0, "", true, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			in := wire.CalendarEventInput{Start: start, End: start.Add(time.Hour), Repeat: tt.repeat, Repeats: tt.repeats, RepeatCount: tt.count}
+			in := wire.CalendarEventInput{Start: start, End: start.Add(time.Hour), Repeat: tt.repeat, Repeats: tt.repeats, RepeatCount: tt.count, ClearRepeat: tt.clear}
 			r, err := ruleAsked(&in, chicago)
 			if (err != nil) != tt.refused {
 				t.Fatalf("err = %v, refused %v", err, tt.refused)
