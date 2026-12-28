@@ -29,7 +29,7 @@ func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 		t.Fatalf("made boards: %+v", list.Boards)
 	}
 
-	all := []string{"today.plan", "calendar.week", "meals.tonight", "chores.grabs", "money.budget"}
+	all := []string{"calendar.week", "today.plan", "meals.tonight", "money.budget", "chores.grabs"}
 	got := readBoard(t, parent, key)
 	if !got.IsArranged || !slices.Equal(boardIDs(got), all) {
 		t.Fatalf("a parent is sent %v (arranged %v), want %v", boardIDs(got), got.IsArranged, all)
@@ -49,7 +49,7 @@ func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 	}
 
 	for name, c := range map[string]*apitest.Client{"a kid": ts.AsPerson(t, ts.Person(t, "Fi").ID), "the wall": ts.AsDevice(t)} {
-		want := []string{"today.plan", "calendar.week", "meals.tonight", "chores.grabs"}
+		want := []string{"calendar.week", "today.plan", "meals.tonight", "chores.grabs"}
 		if g := readBoard(t, c, key); !g.IsArranged || !slices.Equal(boardIDs(g), want) {
 			t.Errorf("%s is sent %v, want %v", name, boardIDs(g), want)
 		}
