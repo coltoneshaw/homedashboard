@@ -61,7 +61,10 @@ describe('the dock and the boards a parent made', () => {
   it('names three boards and keeps the rest under More', async () => {
     draw(session({ kind: 'none', authenticated: false }), made(5));
     const dock = await screen.findByRole('navigation', { name: 'Screens' });
-    expect(await within(dock).findByRole('link', { name: /Board 2/ })).toBeInTheDocument();
+    // The dock is drawn again once the server's list of pages is in.
+    await waitFor(() => {
+      expect(within(dock).getByRole('link', { name: /Board 2/ })).toBeInTheDocument();
+    });
     expect(within(dock).queryByRole('link', { name: /Board 3/ })).not.toBeInTheDocument();
     await userEvent.click(within(dock).getByRole('button', { name: /More/ }));
     expect(await screen.findByRole('link', { name: /Board 4/ })).toBeInTheDocument();
