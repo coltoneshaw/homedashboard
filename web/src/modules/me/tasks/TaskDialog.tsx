@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useNow } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { Button, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { Task } from '@/lib/wire';
@@ -46,6 +47,7 @@ function TaskBody({ personId, taskId, onClose }: TaskDialogProperties & { taskId
 }
 
 function TaskForm({ task, onClose }: { task: Task; onClose: () => void }) {
+  const { today } = useNow();
   const change = useChangeTask();
   const remove = useRemoveTask();
   const [draft, setDraft] = useState(() => draftOf(task));
@@ -54,7 +56,7 @@ function TaskForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const sending = useRef(false);
   return (
     <Form
-      fields={taskFields}
+      fields={taskFields(today)}
       value={draft}
       onChange={setDraft}
       isBusy={change.isPending}

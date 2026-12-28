@@ -175,3 +175,4 @@ export { StarBank } from './rewards/StarBank';
 export { samplePeople } from './fixtures/peopleFixtures';
 export { Trend } from './progress/Trend';
 export type { TrendPoint } from './progress/Trend';
+export { isSameRepeat } from './base/repeat';

@@ -86,6 +86,26 @@ describe('Add a to-do', () => {
     });
   });
 
+  it('sends the rule picked, counted from today', async () => {
+    const added = serve('parent', 1);
+    const dialog = await open();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /To-do/ }), 'Trash out');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Repeat' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Every week on Monday', hidden: true }),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await waitFor(() => {
+      expect(added).toEqual([
+        {
+          title: 'Trash out',
+          personId: 1,
+          repeat: { every: 'week', interval: 1, weekdays: 1 },
+        },
+      ]);
+    });
+  });
+
   it('a kid is offered only their own face', async () => {
     const added = serve('kid', 3);
     const dialog = await open();

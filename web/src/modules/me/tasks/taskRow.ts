@@ -43,12 +43,12 @@ export function inputOf(row: TaskRow): TaskInput {
 
 /**
 What PATCH /tasks/{id} is sent for a changed row: only what changed, a move
-to someone else included.
+to someone else included. Admin's row does not hold the rule, so it keeps it.
 */
 export function rowChangeOf(row: TaskRow, task: Task): TaskChange {
   const personId = Number(row.personId);
   return {
-    ...changeOf(row, task),
+    ...changeOf({ ...row, repeat: task.repeat ?? null }, task),
     ...(personId !== task.personId && { personId }),
   };
 }
