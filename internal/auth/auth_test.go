@@ -66,6 +66,15 @@ func newFixture(t *testing.T, at time.Time, opts ...func(*auth.Config)) *fixture
 	if err := f.svc.SetPIN(t.Context(), f.alex.ID, "1234"); err != nil {
 		t.Fatal(err)
 	}
+	// Rowan, a second parent who signs in through the proxy only, so a test may take
+	// Alex's PIN away or delete Alex without leaving no parent who can sign in
+	// (store.ErrLastParent).
+	if _, err := db.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Rowan", Initial: "R", Color: "#c9b6ff", Role: auth.RoleParent, SortOrder: 3, Active: true,
+		SSOSubject: new("rowan"),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	var code string
 	_, code, err = f.svc.DeviceAdd(t.Context(), store.DeviceParams{Name: "Living room wall", Kind: "wall"})
 	if err != nil {
