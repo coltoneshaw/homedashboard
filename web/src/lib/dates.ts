@@ -10,6 +10,21 @@ export type Day = string;
 
 const LOCALE = 'en-US';
 
+// Building a formatter is slow, slower than using one many times over, and a
+// week of events asks for the same few hundreds of times: each is made once.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale} ${JSON.stringify(options)}`;
+  const known = formatters.get(key);
+  if (known !== undefined) return known;
+  const made = new Intl.DateTimeFormat(locale, options);
+  formatters.set(key, made);
+  return made;
+}
+
+const zones = new Map<string, boolean>();
+
 function utc(day: Day): Date {
   return new Date(`${day}T00:00:00Z`);
 }
@@ -21,12 +36,16 @@ throws: nothing here may.
 */
 export function isZone(name: string): boolean {
   if (name === '') return false;
+  const known = zones.get(name);
+  if (known !== undefined) return known;
+  let isKnown = true;
   try {
-    new Intl.DateTimeFormat('en', { timeZone: name });
-    return true;
+    formatter('en', { timeZone: name });
   } catch {
-    return false;
+    isKnown = false;
   }
+  zones.set(name, isKnown);
+  return isKnown;
 }
 
 /**
@@ -54,7 +73,7 @@ function zoneOr(name: string): string {
 }
 
 function write(day: Day, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' }).format(utc(day));
+  return formatter(LOCALE, { ...options, timeZone: 'UTC' }).format(utc(day));
 }
 
 /**
@@ -81,7 +100,7 @@ The day it is at a moment, in a zone.
 */
 export function dayIn(moment: Date, timeZone: string): Day {
   // en-CA writes a date as 2026-12-14.
-  return new Intl.DateTimeFormat('en-CA', {
+  return formatter('en-CA', {
     timeZone: zoneOr(timeZone),
     year: 'numeric',
     month: '2-digit',
@@ -135,7 +154,7 @@ The time on the clock at a moment, in a zone: "10:05" and "am". The marker
 comes apart from the time so a screen can set it smaller.
 */
 export function clockIn(moment: Date, timeZone: string): Clock {
-  const parts = new Intl.DateTimeFormat(LOCALE, {
+  const parts = formatter(LOCALE, {
     timeZone: zoneOr(timeZone),
     hour: 'numeric',
     minute: '2-digit',
@@ -175,7 +194,7 @@ Minutes since midnight at a moment, in a zone: what a day's timeline is
 measured in.
 */
 export function minutesIn(moment: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-GB', {
+  const parts = formatter('en-GB', {
     timeZone: zoneOr(timeZone),
     hour: '2-digit',
     minute: '2-digit',
@@ -336,7 +355,7 @@ export function minutesOf(instant: string, timeZone: string): number {
 An instant the API sent, in words, in a zone: "Dec 14, 10:05 AM".
 */
 export function whenWords(instant: string, timeZone: string): string {
-  return new Intl.DateTimeFormat(LOCALE, {
+  return formatter(LOCALE, {
     timeZone: zoneOr(timeZone),
     month: 'short',
     day: 'numeric',
@@ -350,7 +369,7 @@ An instant the API sent, to the millisecond, in a zone, as a log shows it:
 "Dec 14 10:05:12.473".
 */
 export function stampWords(instant: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat(LOCALE, {
+  const parts = formatter(LOCALE, {
     timeZone: zoneOr(timeZone),
     month: 'short',
     day: '2-digit',
