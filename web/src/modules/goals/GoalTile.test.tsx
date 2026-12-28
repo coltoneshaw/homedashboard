@@ -10,6 +10,7 @@ import {
   goal,
   goalAmounts,
   goalAmountsOpen,
+  goalUnit,
   goalCell,
   goalDetail,
   goalStreak,
@@ -286,6 +287,23 @@ describe('GoalTile', () => {
     expect(screen.queryAllByLabelText('Only a parent ticks this')).toHaveLength(hasLock ? 1 : 0);
   });
 
+  it('counts the steps on a small tile', async () => {
+    fitLayout(400);
+    stubApi({
+      ...goalsStubs(),
+      ...eachSeries(() =>
+        goalDetail({
+          ...goal({ id: 7, seriesId: 7, title: 'Get ready to camp', shape: 'steps' }),
+          tracks: [goalTrack({ standing: '1 of 2 steps' })],
+          steps: [step(1, 'Pack the tent', true), step(2, 'Buy the food', false)],
+        }),
+      ),
+    });
+    renderUi(<GoalTile settings={{ seriesId: 7 }} size="1x1" />);
+    expect(await screen.findByText('1 of 2 steps')).toBeVisible();
+    expect(screen.getByText('Buy the food')).toBeVisible();
+  });
+
   it('draws the words beside the big number as the server sent them', async () => {
     const detail = goalDetail({
       ...goal({ drawings: ['number'] }),
@@ -298,6 +316,29 @@ describe('GoalTile', () => {
     stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x2" />);
     expect(await screen.findByText('of 5 pull-ups')).toBeVisible();
+  });
+
+  it.each([
+    { name: 'shows the figure for money drawn as a bar', drawing: 'bar', isFigure: true },
+    { name: 'leaves money drawn as its number to its drawing', drawing: 'number', isFigure: false },
+  ] as const)('$name', async ({ drawing, isFigure }) => {
+    fitLayout(400);
+    const detail = goalDetail({
+      ...goal({ drawings: [drawing], unit: goalUnit({ kind: 'money', label: 'dollars' }) }),
+      tracks: [
+        goalTrack({
+          amounts: goalAmountsOpen({
+            currentMilli: 123_000,
+            targetMilli: 500_000,
+            beside: 'of $500',
+          }),
+        }),
+      ],
+    });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x2" />);
+    await screen.findAllByText(detail.title);
+    expect(screen.queryAllByText('123')).toHaveLength(isFigure ? 1 : 0);
   });
 
   it('says so when the goal cannot be read', async () => {
@@ -359,10 +400,10 @@ describe('the figure a goal tile leads with', () => {
   it.each([
     { name: 'a total goal', over: {}, figure: '4', beside: 'of 12 books' },
     {
-      name: 'a goal drawn as its number',
+      name: 'a goal drawn as its number, on the common line',
       over: { drawings: ['number' as const] },
-      figure: undefined,
-      beside: undefined,
+      figure: '4',
+      beside: 'of 12 books',
     },
     {
       name: 'a checklist',

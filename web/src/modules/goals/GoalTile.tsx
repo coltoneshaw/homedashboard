@@ -13,7 +13,7 @@ import { GOAL_SHEET } from './goalsBoard';
 import { Fit } from './Fit';
 import { GoalCardContent } from './parts/GoalCard';
 import { GoalDrawing } from './parts/GoalDrawing';
-import { isBlank } from './parts/drawingOf';
+import { chosenDrawing, isBlank } from './parts/drawingOf';
 import { GoalStatus } from './parts/GoalStatus';
 import { StepLines } from './parts/StepLines';
 import { trackOrBare } from './parts/trackOf';
@@ -29,14 +29,17 @@ function displayFor(goal: Goal, size: TileSize): string | undefined {
 
 /**
 The one figure a child can read from across the room, in the server's numbers:
-"11" beside "of 12 books". None for a checklist, a countdown, a goal whose
-drawing is already its number, or a goal the server sends no amounts for.
+"11" beside "of 12 books". None for a checklist, a countdown, a money or
+percent goal drawn as its number (that drawing writes the $ or %), or a goal
+the server sends no amounts for. Any other goal drawn as its number shows this
+figure in place of its drawing, on the same line as every other tile's.
 */
 function figureOf(goal: Goal, track: GoalTrack) {
   if (
     goal.shape === 'steps' ||
     goal.shape === 'date' ||
-    goal.drawings[0] === 'number' ||
+    (goal.drawings[0] === 'number' &&
+      (goal.unit.kind === 'money' || goal.unit.kind === 'percent')) ||
     track.amounts?.currentMilli === undefined
   ) {
     return undefined;
@@ -125,6 +128,7 @@ function GoalTileView({
   const picture = (isFilling: boolean) => {
     if (steps) return <StepLines steps={steps} {...(onOpen ? { onMore: onOpen } : {})} />;
     if (isBlank(goal, track, display)) return null;
+    if (figure && chosenDrawing(goal, display) === 'number') return null;
     return (
       <GoalDrawing
         goal={goal}
@@ -167,6 +171,11 @@ function GoalTileView({
                   </Group>
                 ) : null}
                 {!isStreakBeside && level >= 3 ? figure : null}
+                {steps && level >= 3 ? (
+                  <Text size="sm" tone="quiet">
+                    {track.standing}
+                  </Text>
+                ) : null}
                 {level >= 3 ? picture(true) : null}
                 {level === 2 ? (
                   <Text kind="strong" size="sm">

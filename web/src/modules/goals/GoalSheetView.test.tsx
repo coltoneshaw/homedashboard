@@ -219,16 +219,18 @@ describe('GoalSheetView', () => {
   });
 
   it.each([
-    { name: 'a sentence for one', value: 1000, said: 'Logged 1 mile' },
-    { name: 'a sentence for several', value: 4000, said: 'Logged 4 miles' },
-  ])('writes what was logged as $name', async ({ value, said }) => {
+    { name: 'a sentence for one', value: 1000, decimals: 0, said: 'Logged 1 mile' },
+    { name: 'a sentence for several', value: 4000, decimals: 0, said: 'Logged 4 miles' },
+    { name: 'a whole amount, no decimals', value: 20_000, decimals: 2, said: 'Logged 20 miles' },
+    { name: 'only the decimals it has', value: 2500, decimals: 2, said: 'Logged 2.5 miles' },
+  ])('writes what was logged as $name', async ({ value, decimals, said }) => {
     const books = goalsHousehold().goals[0] ?? goal();
     stubApi({
       ...goalsStubs(),
       ...eachSeries(() =>
         goalDetail({
           ...books,
-          unit: goalUnit({ kind: 'distance', label: 'miles', decimals: 0 }),
+          unit: goalUnit({ kind: 'distance', label: 'miles', decimals }),
         }),
       ),
       'GET /goals/{id}/entries': () =>
