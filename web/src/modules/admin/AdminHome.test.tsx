@@ -1,5 +1,20 @@
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { device, health, integration, notice, personDetail } from '@/test/wireFixtures';
+import { renderUi } from '@/test/renderUi';
+import { refuse, stubApi } from '@/test/stubApi';
+import type { Stubs } from '@/test/stubApi';
+import {
+  device,
+  deviceList,
+  health,
+  integration,
+  integrationList,
+  logList,
+  notice,
+  personDetail,
+  personDetailList,
+} from '@/test/wireFixtures';
+import { AdminHome } from './AdminHome';
 import { healthOf, needsOf } from './useAdminHome';
 
 const none = { notices: [], services: [], people: [], failures: 0 };
@@ -81,5 +96,39 @@ describe('health', () => {
         (line) => `${line.name} ${line.state} ${line.detail} ${String(line.isFine)}`,
       ),
     ).toEqual(lines);
+  });
+});
+
+describe('the first page when the server is in trouble', () => {
+  const answers = {
+    'GET /notices': () => ({ notices: [] }),
+    'GET /integrations': () => integrationList(),
+    'GET /people/details': () => personDetailList(),
+    'GET /logs': () => logList(),
+    'GET /devices': () => deviceList(),
+    'GET /health': () => health(),
+  } satisfies Stubs;
+
+  it.each([
+    {
+      name: 'a read that is refused is a need, never the all clear',
+      stubs: { ...answers, 'GET /notices': () => refuse(500, 'Down') },
+      shows: 'Could not read notices',
+    },
+    {
+      name: 'a 503 from health still draws its lines',
+      stubs: {
+        ...answers,
+        'GET /health': () =>
+          Response.json(health({ status: 'degraded', database: 'unreachable' }), { status: 503 }),
+      },
+      shows: 'Down',
+    },
+  ])('$name', async ({ stubs, shows }) => {
+    stubApi(stubs);
+    renderUi(<AdminHome />);
+    expect(await screen.findByText(shows)).toBeVisible();
+    expect(screen.queryByText('Nothing needs you.')).toBeNull();
+    expect(screen.queryByText('Could not reach the server')).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { Group, SimpleGrid, Stack } from '@mantine/core';
+import { Group, SimpleGrid, Stack, VisuallyHidden } from '@mantine/core';
 import { IconAlertTriangle, IconCircleCheck } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { Badge, Button, Icon, Panel, Text, Title } from '@/shared/ds';
@@ -31,28 +31,41 @@ function NeedRow({ need }: { need: Need }) {
 }
 
 /**
+What needs a parent, once the reads have answered; the all clear when nothing does.
+*/
+function Needs({ isReading, needs }: { isReading: boolean; needs: readonly Need[] }) {
+  if (isReading)
+    return (
+      <Group className={classes['row']} role="status">
+        <VisuallyHidden>Loading</VisuallyHidden>
+      </Group>
+    );
+  if (needs.length === 0)
+    return (
+      <Group className={classes['row']} gap="sm">
+        <Icon of={IconCircleCheck} size="md" tone="active" />
+        <Text>Nothing needs you.</Text>
+      </Group>
+    );
+  return needs.map((need) => <NeedRow key={need.key} need={need} />);
+}
+
+/**
 The first page of Admin: what needs a parent now, then how the system is.
 The sections are in the menu beside it.
 */
 export function AdminHome() {
-  const { needs, health, healthLines } = useAdminHome();
+  const { needs, isReading, health, healthLines } = useAdminHome();
   return (
     <Stack gap="xl" maw={1100}>
       <Title order={2}>Admin</Title>
       <Stack gap="xs">
         <Group gap="sm">
           <Title order={3}>Needs you</Title>
-          {needs.length > 0 ? <Badge tone="attention">{needs.length}</Badge> : null}
+          {!isReading && needs.length > 0 ? <Badge tone="attention">{needs.length}</Badge> : null}
         </Group>
         <Panel kind="outlined" p={0}>
-          {needs.length === 0 ? (
-            <Group className={classes['row']} gap="sm">
-              <Icon of={IconCircleCheck} size="md" tone="active" />
-              <Text>Nothing needs you.</Text>
-            </Group>
-          ) : (
-            needs.map((need) => <NeedRow key={need.key} need={need} />)
-          )}
+          <Needs isReading={isReading} needs={needs} />
         </Panel>
       </Stack>
       <Stack gap="xs">

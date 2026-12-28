@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { countOf } from '@/lib/words';
 import type { Device, Health, Integration, LogEntry, Notice, PersonDetail } from '@/lib/wire';
@@ -40,16 +40,52 @@ const DAY = 24 * 60 * 60 * 1000;
 
 const order: Record<NeedWeight, number> = { urgent: 0, normal: 1, quiet: 2 };
 
+const UNAVAILABLE = 503;
+
+function isHealth(body: unknown): body is Health {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'status' in body &&
+    'version' in body &&
+    'database' in body
+  );
+}
+
 /**
-What the server says of itself, asked again every half minute.
+What the server says of itself, asked again every half minute. A server
+whose database is down, or that is stopping, answers 503 with the same
+body: that is still its answer, and Health draws it.
 */
 function useServerHealth() {
   return useQuery({
-    queryKey: qk.health.all(),
-    queryFn: () => api('GET /health'),
+    queryKey: [...qk.health.all(), 'even-unavailable'],
+    queryFn: async () => {
+      try {
+        return await api('GET /health');
+      } catch (error: unknown) {
+        if (error instanceof ApiError && error.status === UNAVAILABLE && isHealth(error.body))
+          return error.body;
+        throw error;
+      }
+    },
     refetchInterval: 30_000,
   });
 }
+
+/**
+A read the first page could not make, with the section where it lives.
+*/
+export type Unread = 'notices' | 'services' | 'people' | 'logs';
+
+const unreadOrder: readonly Unread[] = ['notices', 'services', 'people', 'logs'];
+
+const unreadPlace: Record<Unread, string> = {
+  notices: '/admin/notices',
+  services: '/admin/integrations',
+  people: '/admin/people',
+  logs: '/admin/logs',
+};
 
 function usePeopleDetails() {
   return useQuery({
@@ -78,14 +114,23 @@ export function needsOf(given: {
   services: readonly Integration[];
   people: readonly PersonDetail[];
   failures: number;
+  unread?: readonly Unread[];
 }): readonly Need[] {
-  const needs: Need[] = given.notices.map((notice) => ({
-    key: `notice-${String(notice.id)}`,
-    words: notice.title,
+  const needs: Need[] = (given.unread ?? []).map((what) => ({
+    key: `unread-${what}`,
+    words: `Could not read ${what}`,
     action: 'Open',
-    to: '/admin/notices',
-    weight: notice.level === 'urgent' ? 'urgent' : 'normal',
+    to: unreadPlace[what],
+    weight: 'urgent',
   }));
+  for (const notice of given.notices)
+    needs.push({
+      key: `notice-${String(notice.id)}`,
+      words: notice.title,
+      action: 'Open',
+      to: '/admin/notices',
+      weight: notice.level === 'urgent' ? 'urgent' : 'normal',
+    });
   const to = '/admin/integrations';
   for (const service of given.services) {
     const asks = servicesAsk[service.state];
@@ -178,8 +223,9 @@ export function healthOf(given: {
 
 /**
 Everything the first page of Admin shows, from what the server already offers.
-Needs are built from what has come back so far; Health waits for the server's
-own answer.
+Needs wait until its four reads have answered, and a read that failed is a
+need of its own, so a failure never reads as the all clear. Health waits for
+the server's own answer.
 */
 export function useAdminHome() {
   const now = useNow();
@@ -188,7 +234,16 @@ export function useAdminHome() {
   const errors = useLogs({ level: 'error' }, 50);
   const devices = useDevices();
   const notices = useNoticeList();
-  const services = useIntegrations().data?.integrations ?? [];
+  const integrations = useIntegrations();
+  const services = integrations.data?.integrations ?? [];
+  const reads: Record<Unread, { isPending: boolean; isError: boolean }> = {
+    notices,
+    services: integrations,
+    people,
+    logs: errors,
+  };
+  const unread = unreadOrder.filter((what) => reads[what].isError);
+  const isReading = Object.values(reads).some((read) => read.isPending);
   const failures = (errors.data?.entries ?? []).filter(
     (entry: LogEntry) => now.at - Date.parse(entry.time) < DAY,
   ).length;
@@ -198,7 +253,9 @@ export function useAdminHome() {
       services,
       people: people.data?.people ?? [],
       failures,
+      unread,
     }),
+    isReading,
     health,
     healthLines: (said: Health) =>
       healthOf({ health: said, services, screens: devices.data?.devices ?? [], at: now.at }),
