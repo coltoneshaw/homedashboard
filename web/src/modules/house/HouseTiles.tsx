@@ -68,8 +68,8 @@ const isPart = (subject: string | undefined): subject is Part =>
   subject === 'speakers' || subject === 'scenes' || subject === 'cameras' || subject === 'around';
 
 const NOT_CONNECTED = {
-  title: 'Home Assistant is not connected',
-  detail: 'A parent connects it in Admin.',
+  title: 'Not connected',
+  detail: 'Connect it in Admin.',
 } as const;
 
 interface HouseTileProperties {

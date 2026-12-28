@@ -83,10 +83,11 @@ describe('HousePage', () => {
     expect(screen.getByText('67° inside')).toBeVisible();
   });
 
-  it('says Home Assistant is not connected, in every tile, and draws nothing of a house', async () => {
+  it('says it is not connected and how to connect it, in every tile, and draws nothing of a house', async () => {
     draw(() => house({ isConnected: false, lights: [], scenes: [], speakers: [], cameras: [] }));
-    const notices = await screen.findAllByText('Home Assistant is not connected');
+    const notices = await screen.findAllByText('Not connected');
     expect(notices.length).toBeGreaterThan(1);
+    expect(screen.getAllByText('Connect it in Admin.')).toHaveLength(notices.length);
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByText('Front door')).toBeNull();
   });
@@ -472,7 +473,7 @@ describe('a read that fails', () => {
 describe('the lights sheet', () => {
   it('says it is not connected, and never "0 of 0 on"', async () => {
     openLights(() => house({ isConnected: false, lights: [] }));
-    expect(await screen.findByText('Home Assistant is not connected')).toBeVisible();
+    expect(await screen.findByText('Not connected')).toBeVisible();
     expect(screen.queryByText(/of \d+ on/)).toBeNull();
   });
 
