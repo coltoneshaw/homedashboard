@@ -28,7 +28,7 @@ describe('LeaveTimes', () => {
     expect(screen.queryByText('in -65 min')).toBeNull();
   });
 
-  it('shows only whole rows at 2x1 and counts the rest', async () => {
+  it('lists the people leaving as a list named for the tile', async () => {
     stubApi({
       'GET /people': () => personList(),
       'GET /today/leave-times': () => ({
@@ -39,11 +39,11 @@ describe('LeaveTimes', () => {
         ],
       }),
     });
-    renderUi(<LeaveTimes size="2x1" />);
+    renderUi(<LeaveTimes />);
     expect(await screen.findByText('9:00 AM')).toBeVisible();
-    expect(screen.getByText('9:10 AM')).toBeVisible();
-    expect(screen.queryByText('9:20 AM')).toBeNull();
-    expect(screen.getByText('+1 more')).toBeVisible();
+    // jsdom has no layout, so FitList fits every row; which rows fit is FitList's own test.
+    expect(screen.getByRole('list', { name: 'Leave times' })).toBeVisible();
+    expect(screen.getByText('9:20 AM')).toBeVisible();
   });
 
   it('says nobody leaves early when the server has no leave times', async () => {
