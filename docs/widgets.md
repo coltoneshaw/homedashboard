@@ -77,6 +77,7 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
    - A widget a parent fills in starts empty, so give it `preview`: the settings to draw it with there.
    - A widget whose content is fetched gives `Preview`: a component that draws the tile with made-up content, so the gallery never waits and never shows the family's own things. The calendar's three tiles do this.
    - Anything else is drawn as it would be added.
+   - The gallery draws fixed pictures only: it never asks the server. A widget that fetches (it declares `emptyState`) and gives no `Preview` is drawn as a plain stand-in with its name. A `Preview` must not fetch either: it draws from its settings and size alone.
 
 6. **Register and record it.** Add it to the module's `widgets`, run `make catalogue`, commit the result. A test fails while `docs/catalogue.json` is stale.
 
