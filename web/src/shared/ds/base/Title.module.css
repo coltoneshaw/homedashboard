@@ -1,0 +1,9 @@
+/*
+A clamped heading hides what passes its last line, and a big heading's line
+is as tall as its letters (h1 is 1), so the tails of g, p and y were cut
+flat. Clamped, a heading's line is at least 1.25 tall, so every letter is
+whole. Doubled to win over the heading's own line height, whatever order the sheets load in.
+*/
+.clamped.clamped {
+  line-height: max(var(--title-lh, 1.25), 1.25);
+}

@@ -82,6 +82,11 @@ the words keep the width of the row and wrap whole.
   .inner > :not(.words):not(:first-child) {
     margin-left: auto;
   }
+
+  /* Stacked under the words, the chip takes its own height again. */
+  .aside.aside {
+    height: auto;
+  }
 }
 
 @container (max-width: 15em) {
@@ -113,4 +118,36 @@ card's padding, whatever order the sheets load in.
   .row.row {
     padding: var(--mantine-spacing-xs);
   }
+}
+
+/*
+What is beside the words (a stars chip) is centered on the row and adds no
+height: a row with a chip and a row without are the same height. The chip is
+no taller than the row's padding allows.
+*/
+.aside {
+  display: flex;
+  align-items: center;
+  height: 0;
+  flex-shrink: 0;
+}
+
+/*
+A row with a control of its own (a pencil): the control sits inside the row's
+box at its far end, and the row's words make room, so the row is as wide as
+every other row in the list.
+*/
+.withAction {
+  position: relative;
+}
+
+.withAction > .row.row {
+  padding-inline-end: calc(var(--wall-touch) + var(--mantine-spacing-sm));
+}
+
+.action {
+  position: absolute;
+  inset-inline-end: var(--mantine-spacing-xs);
+  top: 50%;
+  transform: translateY(-50%);
 }

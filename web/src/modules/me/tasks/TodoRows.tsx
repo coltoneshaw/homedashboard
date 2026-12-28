@@ -1,4 +1,4 @@
-import { Box, Group, Stack } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { IconButton, TickRow } from '@/shared/ds';
 import type { TodoRow } from '../api/todoRows';
@@ -16,7 +16,9 @@ interface TodoLineProperties {
 One row: its tick, and the pencil that opens its task when it is one.
 */
 export function TodoLine({ todo, onToggle, onEdit }: TodoLineProperties) {
-  const row = (
+  const { taskId } = todo;
+  // The pencil sits inside the row, so a row with one is as wide as a row without.
+  return (
     <TickRow
       label={todo.title}
       isDone={todo.isDone}
@@ -26,25 +28,21 @@ export function TodoLine({ todo, onToggle, onEdit }: TodoLineProperties) {
       onChange={(isDone) => {
         onToggle(todo.id, isDone);
       }}
+      {...(onEdit &&
+        taskId !== undefined && {
+          action: (
+            <IconButton
+              label={`Edit ${todo.title}`}
+              icon={IconPencil}
+              kind="soft"
+              isTouchSized
+              onClick={() => {
+                onEdit(taskId);
+              }}
+            />
+          ),
+        })}
     />
-  );
-  const { taskId } = todo;
-  if (!onEdit || taskId === undefined) return row;
-  return (
-    <Group gap="xs" wrap="nowrap">
-      <Box flex={1} miw={0}>
-        {row}
-      </Box>
-      <IconButton
-        label={`Edit ${todo.title}`}
-        icon={IconPencil}
-        kind="soft"
-        isTouchSized
-        onClick={() => {
-          onEdit(taskId);
-        }}
-      />
-    </Group>
   );
 }
 

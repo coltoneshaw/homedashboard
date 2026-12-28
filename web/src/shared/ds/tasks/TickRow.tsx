@@ -41,6 +41,10 @@ interface TickRowProperties {
   */
   aside?: ReactNode;
   /**
+  A control of its own at the far end, inside the row's box and outside its press, such as a pencil that opens the thing. The row keeps its width; its words make room.
+  */
+  action?: ReactNode;
+  /**
   The tick means "include this", not "done": a ticked row is drawn as it is, not struck through, and the row is as tall as a wall touch.
   */
   isChoice?: boolean;
@@ -56,9 +60,23 @@ interface TickRowProperties {
 }
 
 /**
-One thing to do. The whole row is the touch target; done is struck through.
+One thing to do. The whole row is the touch target; done is struck through. An `action` sits inside the row at its far end.
 */
-export function TickRow({
+export function TickRow(properties: TickRowProperties) {
+  const { action } = properties;
+  if (action === undefined) return <TickRowBody {...properties} />;
+  return (
+    <Box className={pick(classes, 'withAction')}>
+      <TickRowBody {...properties} />
+      <Box className={pick(classes, 'action')}>{action}</Box>
+    </Box>
+  );
+}
+
+/**
+The row itself: the tick, the words and what is beside them.
+*/
+function TickRowBody({
   label,
   detail,
   isDetailUrgent = false,
@@ -74,6 +92,8 @@ export function TickRow({
   says,
 }: TickRowProperties) {
   const isShort = use(IsRowShort);
+  // What is beside the words (a stars chip) takes no height of its own, so a row with one is as tall as a row without.
+  const asideBox = aside ? <span className={pick(classes, 'aside')}>{aside}</span> : null;
   const reading = useReading();
   const named = (words: ReactNode) => (
     <Text
@@ -114,7 +134,7 @@ export function TickRow({
       >
         <Group
           wrap="nowrap"
-          align="flex-start"
+          align="center"
           gap={size === 'lg' ? 'lg' : 'sm'}
           className={pick(classes, 'inner')}
         >
@@ -138,7 +158,7 @@ export function TickRow({
             {detailLine}
           </Stack>
           {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
-          {aside}
+          {asideBox}
         </Group>
       </Box>
     );
@@ -153,10 +173,10 @@ export function TickRow({
       {...(isLocked && lockedNote && { 'aria-label': `${label}, ${lockedNote}` })}
       {...(isChoice ? { 'data-choice': true } : {})}
     >
-      {/* The tick sits on the label's first line, however many lines it wraps to. */}
+      {/* The tick and the words are centered up and down in the row, however many lines they take. */}
       <Group
         wrap="nowrap"
-        align="flex-start"
+        align="center"
         gap={size === 'lg' ? 'lg' : 'sm'}
         className={pick(classes, 'inner')}
       >
@@ -166,7 +186,7 @@ export function TickRow({
           {detailLine}
         </Stack>
         {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
-        {aside}
+        {asideBox}
       </Group>
     </Checkbox.Card>
   );

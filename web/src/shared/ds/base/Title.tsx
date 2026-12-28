@@ -2,6 +2,8 @@ import { Title as MantineTitle } from '@mantine/core';
 import type { TitleProps as MantineTitleProperties } from '@mantine/core';
 import { phoneRoleClass } from '../theme/phoneRole';
 import type { PhoneRole } from '../theme/phoneRole';
+import { pick } from '../internal/pick';
+import classes from './Title.module.css';
 
 interface TitleProperties extends Omit<
   MantineTitleProperties,
@@ -47,7 +49,11 @@ export function Title({
       {...rest}
       {...(isHeading ? {} : { component: 'span' })}
       {...(isWholeOnTap && rest.lineClamp !== undefined ? { 'data-whole-on-tap': true } : {})}
-      className={[own, className].filter(Boolean).join(' ') || undefined}
+      className={
+        [own, rest.lineClamp === undefined ? undefined : pick(classes, 'clamped'), className]
+          .filter(Boolean)
+          .join(' ') || undefined
+      }
     />
   );
 }
