@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { RewardInput } from '@/lib/wire';
 import { refuse, renderAdmin } from '@/test/renderUi';
-import { reward, rewardShop, shopReward } from '@/test/wireFixtures';
+import { reward, rewardShop, shopReward, starEntry, starLedger } from '@/test/wireFixtures';
 import { choresModule } from './module';
 
 interface Options {
@@ -229,5 +229,20 @@ describe('RewardsAdmin', () => {
       expect(sent(server)).toBeGreaterThan(0);
     });
     expect(sent(server)).toBe(1);
+  });
+});
+
+describe('Rewards Admin history', () => {
+  it('lists the ten newest ledger lines and Show all for the rest', async () => {
+    const entries = Array.from({ length: 12 }, (_, index) =>
+      starEntry({ id: index + 1, note: `Line ${String(index + 1)}` }),
+    );
+    renderAdmin(choresModule, 'rewards', {
+      api: { ...serverWith().api, 'GET /stars/ledger': () => starLedger({ entries }) },
+    });
+    expect(await screen.findByText('Line 10')).toBeInTheDocument();
+    expect(screen.queryByText('Line 11')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(screen.getByText('Line 12')).toBeInTheDocument();
   });
 });

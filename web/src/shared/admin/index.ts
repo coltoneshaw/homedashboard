@@ -5,5 +5,7 @@ rows, the family, the header each section starts with, and the helpers a
 Admin shell lists them.
 */
 export { personChoices, useAdminPeople } from './adminRows';
+export { AdminColumns } from './AdminColumns';
 export { CrudAdmin, PersonCell } from './CrudAdmin';
+export { NewestRows } from './NewestRows';
 export { SectionHeader } from './SectionHeader';

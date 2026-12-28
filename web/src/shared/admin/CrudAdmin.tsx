@@ -14,6 +14,7 @@ import {
   Text,
 } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
+import { AdminColumns } from './AdminColumns';
 import { SectionHeader } from './SectionHeader';
 
 interface CrudAdminProperties<Row extends { id: string }> {
@@ -70,6 +71,10 @@ interface CrudAdminProperties<Row extends { id: string }> {
   */
   settle?: (row: Row) => Row;
   children?: ReactNode;
+  /**
+  Settings and small forms beside the list, in the narrow column (`AdminColumns`).
+  */
+  aside?: ReactNode;
 }
 
 /**
@@ -93,6 +98,7 @@ export function CrudAdmin<Row extends { id: string }>({
   removeWord = 'Remove',
   settle,
   children,
+  aside,
 }: CrudAdminProperties<Row>) {
   const [draft, setDraft] = useState<Row>();
   const [removing, setRemoving] = useState<Row>();
@@ -146,39 +152,41 @@ export function CrudAdmin<Row extends { id: string }>({
         }
       />
 
-      <DataTable
-        columns={columns}
-        rows={rows}
-        rowKey={(row) => row.id}
-        minWidth={520}
-        empty="Nothing here yet."
-        isHoverable
-        actions={(row) => (
-          <>
-            {rowActions?.(row)}
-            <IconButton
-              kind="soft"
-              label={`Edit ${nameOf(row)}`}
-              onClick={() => {
-                open(row);
-              }}
-              icon={IconPencil}
-            />
-            {onRemove && (
+      <AdminColumns aside={aside}>
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          minWidth={520}
+          empty="Nothing here yet."
+          isHoverable
+          actions={(row) => (
+            <>
+              {rowActions?.(row)}
               <IconButton
-                kind="soft-danger"
-                label={`${removeWord} ${nameOf(row)}`}
+                kind="soft"
+                label={`Edit ${nameOf(row)}`}
                 onClick={() => {
-                  setRemoving(row);
+                  open(row);
                 }}
-                icon={IconTrash}
+                icon={IconPencil}
               />
-            )}
-          </>
-        )}
-      />
+              {onRemove && (
+                <IconButton
+                  kind="soft-danger"
+                  label={`${removeWord} ${nameOf(row)}`}
+                  onClick={() => {
+                    setRemoving(row);
+                  }}
+                  icon={IconTrash}
+                />
+              )}
+            </>
+          )}
+        />
 
-      {children}
+        {children}
+      </AdminColumns>
 
       <Dialog
         opened={draft !== undefined}

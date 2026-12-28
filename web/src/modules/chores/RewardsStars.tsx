@@ -1,6 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { PersonCell } from '@/shared/admin';
+import { NewestRows, PersonCell } from '@/shared/admin';
 import { useSession } from '@/shared/board';
 import {
   Badge,
@@ -190,34 +190,38 @@ export function Ledger() {
       <Title order={3}>Ledger</Title>
       <QueryState query={ledger} errorTitle="Could not load the ledger">
         {({ entries }) => (
-          <DataTable
-            columns={[
-              {
-                header: 'When',
-                cell: (entry: StarEntry) => whenWords(entry.at, timezone),
-              },
-              { header: 'What', cell: (entry) => kindWords[entry.kind] },
-              {
-                header: 'Who',
-                cell: (entry) => (
-                  <PersonCell
-                    person={people.find((person) => person.id === String(entry.personId))}
-                    nobody="Family"
-                  />
-                ),
-              },
-              {
-                header: 'For',
-                cell: (entry) => entry.note,
-              },
-              { header: 'Stars', cell: (entry) => signed(entry.amount) },
-            ]}
-            rows={entries}
-            rowKey={(entry) => entry.id}
-            minWidth={560}
-            isDense
-            empty="No stars have moved yet."
-          />
+          <NewestRows rows={entries}>
+            {(shown) => (
+              <DataTable
+                columns={[
+                  {
+                    header: 'When',
+                    cell: (entry: StarEntry) => whenWords(entry.at, timezone),
+                  },
+                  { header: 'What', cell: (entry) => kindWords[entry.kind] },
+                  {
+                    header: 'Who',
+                    cell: (entry) => (
+                      <PersonCell
+                        person={people.find((person) => person.id === String(entry.personId))}
+                        nobody="Family"
+                      />
+                    ),
+                  },
+                  {
+                    header: 'For',
+                    cell: (entry) => entry.note,
+                  },
+                  { header: 'Stars', cell: (entry) => signed(entry.amount) },
+                ]}
+                rows={shown}
+                rowKey={(entry) => entry.id}
+                minWidth={560}
+                isDense
+                empty="No stars have moved yet."
+              />
+            )}
+          </NewestRows>
         )}
       </QueryState>
     </Stack>
@@ -249,59 +253,64 @@ export function Choices() {
       <FailCallout error={refund.error} />
       <QueryState query={redemptions} errorTitle="Could not load the choices">
         {({ redemptions: chosen }) => (
-          <DataTable
-            columns={[
-              { header: 'Reward', cell: (each: Redemption) => each.title },
-              {
-                header: 'How',
-                cell: (each) => (each.kind === 'spin' ? 'Spin' : 'Bought'),
-              },
-              {
-                header: 'Who',
-                cell: (each) => {
-                  // A parent who chose it for a kid: "Fi, by Alex". A kid's own names her twice.
-                  const doer =
-                    each.doneById === each.personId
-                      ? undefined
-                      : people.find((person) => person.id === String(each.doneById));
-                  return (
-                    <Group gap="xs" wrap="nowrap">
-                      <PersonCell
-                        person={people.find((person) => person.id === String(each.personId))}
-                        nobody="Nobody"
-                      />
-                      {doer === undefined ? null : <Text size="sm">{`by ${doer.name}`}</Text>}
-                    </Group>
-                  );
-                },
-              },
-              { header: 'When', cell: (each) => whenWords(each.at, timezone) },
-              { header: 'Stars', cell: (each) => each.cost },
-              {
-                header: 'Given back',
-                cell: (each) => (each.isRefunded ? <Badge tone="plain">Given back</Badge> : null),
-              },
-            ]}
-            rows={chosen}
-            rowKey={(each) => each.id}
-            minWidth={640}
-            isDense
-            empty="Nothing chosen yet."
-            actions={(each) =>
-              each.isRefunded ? null : (
-                <Button
-                  kind="soft"
-                  aria-label={`Give back ${each.title}`}
-                  disabled={refund.isPending}
-                  onClick={() => {
-                    setGiving(each);
-                  }}
-                >
-                  Give back
-                </Button>
-              )
-            }
-          />
+          <NewestRows rows={chosen}>
+            {(shown) => (
+              <DataTable
+                columns={[
+                  { header: 'Reward', cell: (each: Redemption) => each.title },
+                  {
+                    header: 'How',
+                    cell: (each) => (each.kind === 'spin' ? 'Spin' : 'Bought'),
+                  },
+                  {
+                    header: 'Who',
+                    cell: (each) => {
+                      // A parent who chose it for a kid: "Fi, by Alex". A kid's own names her twice.
+                      const doer =
+                        each.doneById === each.personId
+                          ? undefined
+                          : people.find((person) => person.id === String(each.doneById));
+                      return (
+                        <Group gap="xs" wrap="nowrap">
+                          <PersonCell
+                            person={people.find((person) => person.id === String(each.personId))}
+                            nobody="Nobody"
+                          />
+                          {doer === undefined ? null : <Text size="sm">{`by ${doer.name}`}</Text>}
+                        </Group>
+                      );
+                    },
+                  },
+                  { header: 'When', cell: (each) => whenWords(each.at, timezone) },
+                  { header: 'Stars', cell: (each) => each.cost },
+                  {
+                    header: 'Given back',
+                    cell: (each) =>
+                      each.isRefunded ? <Badge tone="plain">Given back</Badge> : null,
+                  },
+                ]}
+                rows={shown}
+                rowKey={(each) => each.id}
+                minWidth={640}
+                isDense
+                empty="Nothing chosen yet."
+                actions={(each) =>
+                  each.isRefunded ? null : (
+                    <Button
+                      kind="soft"
+                      aria-label={`Give back ${each.title}`}
+                      disabled={refund.isPending}
+                      onClick={() => {
+                        setGiving(each);
+                      }}
+                    >
+                      Give back
+                    </Button>
+                  )
+                }
+              />
+            )}
+          </NewestRows>
         )}
       </QueryState>
       <ConfirmDialog
