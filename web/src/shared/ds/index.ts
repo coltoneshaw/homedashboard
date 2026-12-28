@@ -10,6 +10,7 @@ export { ThemedMantine } from './theme/ThemedMantine';
 export { everyday, presetOf, presets } from './theme/presets';
 export type { WallPreset } from './theme/presets';
 export {
+  adminAsideWide,
   fitToScreen,
   personColours,
   searchListTall,

@@ -8,10 +8,10 @@
 /* From 1200 px up, lists take the wide column and settings the narrow one. */
 @media (min-width: 75em) {
   .columns {
-    grid-template-columns: minmax(0, 1fr) 420px;
+    grid-template-columns: minmax(0, 1fr) var(--admin-aside);
   }
 }
 
 .narrow {
-  max-width: 420px;
+  max-width: var(--admin-aside);
 }
