@@ -247,14 +247,13 @@ describe('the Meals page dinner cards', () => {
     const cards = await screen.findByRole('heading', { name: 'Crock pot pulled pork' });
     expect(cards).toBeVisible();
     expect(screen.getByText('Alex cooks')).toBeVisible();
-    expect(screen.getByText('6:00 PM')).toBeVisible();
     expect(screen.getByText('Start by 9:00 AM')).toBeVisible();
     expect(screen.getByText('Buy 3')).toBeVisible();
     expect(screen.getByText('Buy buns')).toBeVisible();
     expect(screen.getByText('25 minutes')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Leftovers' })).toBeVisible();
     expect(screen.getAllByText('Not planned yet')).toHaveLength(3);
-    expect(screen.getByRole('heading', { name: 'Mon, Dec 14 · Tonight' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Tonight · 5:30 PM' })).toBeVisible();
     expect(screen.queryByText('Start the rice.')).toBeNull();
   });
 

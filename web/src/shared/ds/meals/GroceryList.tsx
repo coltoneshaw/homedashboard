@@ -1,6 +1,6 @@
 import { Group, SimpleGrid } from '@mantine/core';
 import { Fragment } from 'react';
-import { IconPlus, IconX } from '@tabler/icons-react';
+import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { Badge } from '../base/Badge';
 import { IconButton } from '../base/IconButton';
 import { Button } from '../base/Button';
@@ -80,41 +80,39 @@ export function GroceryList({
   isGrowing = false,
 }: GroceryListProperties) {
   const left = items.filter((item) => !item.isGot).length;
-  const row = (item: GroceryItem) => {
-    const tick = (
-      <TickRow
-        label={item.name}
-        {...(item.detail ? { detail: item.detail } : {})}
-        isDone={item.isGot}
-        onChange={(isGot) => {
-          onToggle(item.id, isGot);
-        }}
-        {...(item.store
-          ? {
-              aside: (
-                <Badge size="sm" tone="plain">
-                  {item.store}
-                </Badge>
-              ),
-            }
-          : {})}
-      />
-    );
-    if (!onRemove || !item.canRemove) return tick;
-    return (
-      <Group gap="xs" wrap="nowrap" align="center">
-        <div style={{ flex: 1, minWidth: 0 }}>{tick}</div>
-        <IconButton
-          kind="quiet"
-          label={`Remove ${item.name}`}
-          icon={IconX}
-          onClick={() => {
-            onRemove(item.id);
-          }}
-        />
-      </Group>
-    );
-  };
+  const row = (item: GroceryItem) => (
+    <TickRow
+      label={item.name}
+      {...(item.detail ? { detail: item.detail } : {})}
+      isDone={item.isGot}
+      size="lg"
+      onChange={(isGot) => {
+        onToggle(item.id, isGot);
+      }}
+      {...(item.store
+        ? {
+            aside: (
+              <Badge size="sm" tone="plain">
+                {item.store}
+              </Badge>
+            ),
+          }
+        : {})}
+      {...(onRemove &&
+        item.canRemove && {
+          action: (
+            <IconButton
+              kind="quiet"
+              label={`Remove ${item.name}`}
+              icon={IconTrash}
+              onClick={() => {
+                onRemove(item.id);
+              }}
+            />
+          ),
+        })}
+    />
+  );
   // Always in the header, so they are in view whatever the tile's height.
   const actions = (
     <Group gap="xs" wrap="nowrap">
@@ -171,6 +169,7 @@ export function GroceryList({
         items={items}
         keyOf={(item) => item.id}
         isCards
+        cardWidth="pair"
         signature={items.map((item) => (item.isGot ? '1' : '0')).join('')}
         {...(onOpen ? { onMore: onOpen } : {})}
       >

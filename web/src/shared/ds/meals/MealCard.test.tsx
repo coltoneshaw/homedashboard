@@ -23,28 +23,30 @@ all of them, and a card with no dinner none of the picture.
 */
 describe('MealCard', () => {
   it.each([
-    { name: 'a planned day', isToday: false, day: 'Wed 23', title: 'Pasta bake' },
-    { name: 'tonight', isToday: true, day: 'Wed 23 · Tonight', title: 'Pasta bake' },
-  ])('$name keeps its picture, name, sides, note, face and tag', ({ isToday, day, title }) => {
-    renderUi(
-      <MealCard
-        day="Wed 23"
-        isToday={isToday}
-        meal={meal}
-        onOpen={() => undefined}
-        onPrepToggle={() => undefined}
-      />,
-    );
-    expect(screen.getByRole('img', { name: title })).toBeVisible();
-    expect(screen.getByText(day)).toBeVisible();
-    expect(screen.getByRole('heading', { name: title })).toBeVisible();
-    expect(screen.getByText('with salad')).toBeVisible();
-    expect(screen.getByText('45 minutes')).toBeVisible();
-    expect(screen.getByText('Jo cooks')).toBeVisible();
-    expect(screen.getByText('6:30 PM')).toBeVisible();
-    expect(screen.getByText('Start by 9:00 AM')).toBeVisible();
-    expect(screen.getByText('Buy buns')).toBeVisible();
-  });
+    { name: 'a planned day', isToday: false, day: 'Wed 23 · 6:30 PM', title: 'Pasta bake' },
+    { name: 'tonight', isToday: true, day: 'Tonight · 6:30 PM', title: 'Pasta bake' },
+  ])(
+    '$name keeps its picture, day and time, name, sides, note, face and tag',
+    ({ isToday, day, title }) => {
+      renderUi(
+        <MealCard
+          day="Wed 23"
+          isToday={isToday}
+          meal={meal}
+          onOpen={() => undefined}
+          onPrepToggle={() => undefined}
+        />,
+      );
+      expect(screen.getByRole('img', { name: title })).toBeVisible();
+      expect(screen.getByText(day)).toBeVisible();
+      expect(screen.getByRole('heading', { name: title })).toBeVisible();
+      expect(screen.getByText('with salad')).toBeVisible();
+      expect(screen.getByText('45 minutes')).toBeVisible();
+      expect(screen.getByText('Jo cooks')).toBeVisible();
+      expect(screen.getByText('Start by 9:00 AM')).toBeVisible();
+      expect(screen.getByText('Buy buns')).toBeVisible();
+    },
+  );
 
   it.each([
     { name: 'with a photo', photo: '/pasta.png', picture: 'Pasta bake' },
@@ -61,7 +63,7 @@ describe('MealCard', () => {
       canChange: true,
     },
     { name: 'with nothing to do', extra: {}, canChange: false },
-  ])('$name, who cooks and when is the last line', ({ extra, canChange }) => {
+  ])('$name, who cooks is the last line with Change at its end', ({ extra, canChange }) => {
     renderUi(
       <MealCard
         day="Wed 23"
@@ -74,8 +76,8 @@ describe('MealCard', () => {
     const words = [...card.querySelectorAll('p, span, button')].filter(
       (part) => part.children.length === 0,
     );
-    expect(words.at(-1)).toHaveTextContent('6:30 PM');
-    expect(words.at(-2)).toBe(cook);
+    expect(words.at(-1)).toHaveTextContent(canChange ? 'Change' : 'Jo cooks');
+    expect(words.at(canChange ? -2 : -1)).toBe(cook);
   });
 
   it('stacks what is to be done right over Change, never beside it', () => {
@@ -87,7 +89,7 @@ describe('MealCard', () => {
     expect(buy.parentElement).toHaveAttribute('data-stacked');
     expect(step.parentElement).toBe(buy.parentElement);
     expect(buy.parentElement?.nextElementSibling).toContainElement(change);
-    expect(change.parentElement?.textContent).toBe('Change');
+    expect(change.parentElement).toHaveTextContent(/Jo cooksChange$/);
   });
 
   it('clamps a long name to three lines and keeps the full name for assistive tech', () => {

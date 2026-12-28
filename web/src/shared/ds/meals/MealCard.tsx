@@ -8,6 +8,7 @@ import { Tile } from '../layout/Tile';
 import { controlPx } from '../theme/tokens';
 import { pick } from '../internal/pick';
 import { DinnerMarks } from './DinnerMarks';
+import { clockWords } from './clockWords';
 import classes from './MealCard.module.css';
 import { MealPicture } from './MealPicture';
 
@@ -111,15 +112,12 @@ export function MealCard({
             </ReadWords>
           </Text>
           {onPick ? (
-            // An empty foot the height of a cook row, so Pick a dinner sits on Change's line.
-            <Stack gap="xs" className={pick(classes, 'meta')}>
-              <Group>
-                <Button kind="family" size="sm" onClick={onPick}>
-                  Pick a dinner
-                </Button>
-              </Group>
-              <Box mih={footHeight} />
-            </Stack>
+            // On the cook line, where Change is on a planned day.
+            <Group justify="flex-end" mih={footHeight} className={pick(classes, 'meta')}>
+              <Button kind="family" size="xs" onClick={onPick}>
+                Pick a dinner
+              </Button>
+            </Group>
           ) : null}
         </Box>
       </Tile>
@@ -151,8 +149,11 @@ export function MealCard({
       countLabel={`to buy for ${meal.title}`}
     >
       <Box className={pick(classes, 'card')}>
+        {/* The day and the time dinner is on the table, so the last line has room for Change. */}
         <Title order={5} className={pick(classes, 'day')}>
-          {isToday ? `${day} · Tonight` : day}
+          {[isToday ? 'Tonight' : day, meal.serveTime ? clockWords(meal.serveTime) : undefined]
+            .filter(Boolean)
+            .join(' · ')}
         </Title>
         <Box className={pick(classes, 'picture')}>
           <MealPicture title={meal.title} {...(meal.photo ? { src: meal.photo } : {})} />
@@ -184,22 +185,15 @@ export function MealCard({
               {...(onPrepToggle ? { onPrepToggle } : {})}
             />
           ) : null}
-          {onChange ? (
-            <Group justify="flex-end">
+          {/* Who cooks, with Change at the end of the same line. */}
+          <Group justify="space-between" wrap="nowrap" gap="xs" mih={footHeight}>
+            {meal.cook ? <DinnerMarks isOneLine cook={meal.cook} /> : <span />}
+            {onChange ? (
               <Button kind="quiet" size="xs" onClick={onChange}>
                 Change
               </Button>
-            </Group>
-          ) : null}
-          <Box mih={footHeight}>
-            {meal.cook || meal.serveTime ? (
-              <DinnerMarks
-                isOneLine
-                {...(meal.cook ? { cook: meal.cook } : {})}
-                {...(meal.serveTime ? { serveTime: meal.serveTime } : {})}
-              />
             ) : null}
-          </Box>
+          </Group>
         </Stack>
       </Box>
     </Tile>
