@@ -1,6 +1,7 @@
-import { Box, Group, Stack } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
-import { Fragment, useState } from 'react';
+import { Box, Group, Stack, TextInput } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { IconChevronDown, IconChevronRight, IconPlus, IconSearch } from '@tabler/icons-react';
+import { Fragment, useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { GoalChoice, Output, OutputAnswer } from '@/lib/wire';
 import { Button, Dialog, Icon, Panel, pick, Text, Title, WhoDialog } from '@/shared/ds';
@@ -15,6 +16,7 @@ import { SampleAnswer } from './sampleAnswer';
 import { TilePreview } from './TilePreview';
 import { useFamily } from './useFamily';
 import { useOutputList } from './useOutputs';
+import { useSeen } from './useSeen';
 import { useShouldShowParentButtons } from './useShouldShowParentButtons';
 import type { Placement, Widget, WidgetMake } from './widget';
 
@@ -44,9 +46,33 @@ interface Offer {
 }
 
 /**
+Whether a card's name is among what was searched for. Nothing searched
+for, every card is.
+*/
+function isFound(label: string, find: string) {
+  const words = find.trim().toLocaleLowerCase();
+  return words === '' || label.toLocaleLowerCase().includes(words);
+}
+
+/**
+The picture of a tile that fetches and has no made-up picture of its own:
+the gallery never draws the tile itself, which would ask the server.
+*/
+function StandIn({ name }: { name: string }) {
+  return (
+    <Panel kind="outlined">
+      <Stack align="center" justify="center" h="100%">
+        <Text tone="quiet">{name}</Text>
+      </Stack>
+    </Panel>
+  );
+}
+
+/**
 One thing a parent could add, drawn as it would look on the board, with
 the whole card as the button that adds it. The picture is only a picture:
-nothing in it can be pressed.
+nothing in it can be pressed. It is drawn only once it comes near the
+screen; until then it is an empty tile of the same size.
 */
 function Card({
   offer,
@@ -64,9 +90,15 @@ function Card({
   isSuggested?: boolean;
 }) {
   const { widget, placement, label, shown, sample, face } = offer;
+  const { watch, isSeen } = useSeen();
   const drawn: Placement = shown === undefined ? placement : { ...placement, settings: shown };
+  const fixed =
+    face ??
+    (widget.renderPreview === undefined && widget.emptyState !== undefined ? (
+      <StandIn name={widget.name} />
+    ) : undefined);
   return (
-    <Box className={pick(classes, 'card')}>
+    <Box ref={watch} className={pick(classes, 'card')}>
       <SampleAnswer value={sample}>
         <TilePreview
           widget={widget}
@@ -74,7 +106,7 @@ function Card({
           subject={subject}
           isSmall
           isSample
-          face={face}
+          face={isSeen ? fixed : <span />}
         />
       </SampleAnswer>
       <Text kind="strong">{label}</Text>
@@ -99,31 +131,63 @@ interface OffersProperties {
 }
 
 /**
+How a card that asks its widget what it offers says how many it found:
+counted even while its group is folded, so the counts are always right.
+*/
+interface CountedProperties {
+  find: string;
+  /**
+  Its group is open: draw the cards. Folded, it only counts.
+  */
+  isOpen: boolean;
+  onCount: (count: number) => void;
+}
+
+/**
+Tells the gallery how many cards a part found, each time that changes.
+*/
+function useCount(count: number, onCount: (count: number) => void) {
+  useEffect(() => {
+    onCount(count);
+  }, [count, onCount]);
+}
+
+/**
 What a widget that is placed once, or once for each thing it shows, could
 still put on the board.
 */
-function Offers({ widget, layout, subject, onPick }: OffersProperties) {
+function Offers({
+  widget,
+  layout,
+  subject,
+  onPick,
+  find,
+  isOpen,
+  onCount,
+}: OffersProperties & CountedProperties) {
   const [first] = widget.sizes;
-  return widget
+  const found = widget
     .useChoices()
-    .filter((choice) => !layout.has(choice.id))
-    .map((choice) => (
-      <Card
-        key={choice.id}
-        subject={subject}
-        onPick={onPick}
-        offer={{
-          widget,
-          label: choice.label,
-          placement: {
-            id: choice.id,
-            widget: widget.id,
-            size: choice.size ?? first,
-            ...(choice.settings !== undefined && { settings: choice.settings }),
-          },
-        }}
-      />
-    ));
+    .filter((choice) => !layout.has(choice.id) && isFound(choice.label, find));
+  useCount(found.length, onCount);
+  if (!isOpen) return null;
+  return found.map((choice) => (
+    <Card
+      key={choice.id}
+      subject={subject}
+      onPick={onPick}
+      offer={{
+        widget,
+        label: choice.label,
+        placement: {
+          id: choice.id,
+          widget: widget.id,
+          size: choice.size ?? first,
+          ...(choice.settings !== undefined && { settings: choice.settings }),
+        },
+      }}
+    />
+  ));
 }
 
 /**
@@ -225,22 +289,22 @@ function Suggestion({
   placement,
   subject,
   onPick,
+  find,
+  isOpen,
+  onCount,
 }: {
   widget: Widget;
   placement: Placement;
   subject: BoardSubject | undefined;
   onPick: (placement: Placement) => void;
-}) {
+} & CountedProperties) {
   const choice = widget.useChoices().find((each) => each.id === placement.id);
-  if (!choice && !widget.isRepeatable) return null;
-  return (
-    <Card
-      subject={subject}
-      onPick={onPick}
-      offer={{ widget, placement, label: choice?.label ?? widget.name }}
-      isSuggested
-    />
-  );
+  const label = choice?.label ?? widget.name;
+  const isThere = (choice !== undefined || widget.isRepeatable) && isFound(label, find);
+  useCount(isThere ? 1 : 0, onCount);
+  return isThere && isOpen ? (
+    <Card subject={subject} onPick={onPick} offer={{ widget, placement, label }} isSuggested />
+  ) : null;
 }
 
 /**
@@ -325,6 +389,11 @@ interface Made {
   choice?: string;
 }
 
+/**
+The key of the group of what the page suggests, beside the modules' ids.
+*/
+const SUGGESTED = 'suggested';
+
 interface TilePickerProperties {
   isOpen: boolean;
   onClose: () => void;
@@ -360,9 +429,11 @@ interface TilePickerProperties {
 /**
 Everything that could be added to a board, as a gallery: each tile drawn
 as it would be on the board, in the shape it starts with and at half the
-size, under the module it comes from. What the page suggests comes first,
-under "Everything". The kinds of tile are along the top, to look at one kind
-at a time. Tapping one adds it and closes the gallery.
+size, under the module it comes from. What the page suggests comes first.
+The search and the kinds of tile, each with how many it holds, stay along
+the top. Each kind folds; the first two start open, and a card is drawn
+only when its kind is open and it comes near the screen, so the gallery
+opens at once. Tapping one adds it and closes the gallery.
 */
 export function TilePicker({
   isOpen,
@@ -376,6 +447,14 @@ export function TilePicker({
   fillIn,
 }: TilePickerProperties) {
   const [only, setOnly] = useState<string>();
+  const searchName = useId();
+  // On a phone the search leaves the title line and sits over the kinds.
+  const isPhone = useMediaQuery('(max-width: 37.49em)', false, { getInitialValueInEffect: false });
+  const [find, setFind] = useState('');
+  // The headings folded or opened by hand, against how each would be.
+  const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
+  // How many cards each widget that asks for its own found, by group and widget.
+  const [found, setFound] = useState<Readonly<Record<string, number>>>({});
   const [asking, setAsking] = useState<
     | { add: (made: Made) => void; personIds: readonly number[] }
     | { add: (made: Made) => void; question: string; choices: readonly GoalChoice[] }
@@ -447,7 +526,6 @@ export function TilePicker({
         Number(other.widgets.some((widget) => widget.isRepeatable)) -
         Number(one.widgets.some((widget) => widget.isRepeatable)),
     );
-  const shown = groups.filter(({ module }) => only === undefined || only === module.id);
   // A suggestion already on the board, from a module that is off, or not for this board is left out.
   const suggested: { widget: Widget; placement: Placement }[] = [];
   for (const placement of suggests) {
@@ -455,69 +533,218 @@ export function TilePicker({
     if (widget && !layout.has(placement.id) && isOffered(widget))
       suggested.push({ widget, placement });
   }
+  const counter = (key: string) => (count: number) => {
+    setFound((now) => (now[key] === count ? now : { ...now, [key]: count }));
+  };
+  // How many cards each group holds for what was searched for. A card that
+  // asks its widget counts itself; the rest are counted here.
+  const countOf = ({ module, widgets: offered, ready }: (typeof groups)[number]) => {
+    let count = 0;
+    for (const widget of offered) {
+      if (widget.isRepeatable) {
+        if (isFound(widget.name, find)) count += 1;
+        continue;
+      }
+      count += found[`${module.id}/${widget.id}`] ?? 0;
+      if (canMake && widget.make && isFound(widget.make.label, find)) count += 1;
+    }
+    for (const { tile } of ready) if (isFound(tile.name, find)) count += 1;
+    return count;
+  };
+  const counts = new Map(groups.map((group) => [group.module.id, countOf(group)]));
+  let suggestedCount = 0;
+  if (only === undefined)
+    for (const { placement } of suggested)
+      suggestedCount += found[`suggested/${placement.id}`] ?? 0;
+  let total = 0;
+  for (const count of counts.values()) total += count;
+  // The first two kinds with something in them start open; a kind picked
+  // above, or a search, opens what it shows. A heading folds or opens it.
+  const openAtFirst = new Set(
+    groups
+      .filter(({ module }) => (counts.get(module.id) ?? 0) > 0)
+      .slice(0, 2)
+      .map(({ module }) => module.id),
+  );
+  const isOpenNow = (key: string) =>
+    (find.trim() !== '' || only === key || key === SUGGESTED || openAtFirst.has(key)) !==
+    flipped.has(key);
+  const isShown = (key: string, count: number) => count > 0 && (only === undefined || only === key);
+  const shownCount = only === undefined ? total : (counts.get(only) ?? 0);
+  const close = () => {
+    setFind('');
+    setOnly(undefined);
+    setFlipped(new Set());
+    onClose();
+  };
+  const section = (key: string, name: string, count: number, cards: ReactNode) => {
+    const isVisible = isShown(key, count);
+    const isOpenHere = isVisible && isOpenNow(key);
+    return (
+      <Stack key={key} gap="sm" display={isVisible ? undefined : 'none'}>
+        <Title order={4}>
+          <Button
+            kind="bare"
+            aria-expanded={isOpenHere}
+            leftSection={<Icon of={isOpenHere ? IconChevronDown : IconChevronRight} size="sm" />}
+            aria-description={String(count)}
+            rightSection={
+              <Text component="span" tone="quiet" aria-hidden>
+                {count}
+              </Text>
+            }
+            onClick={() => {
+              const next = new Set(flipped);
+              if (next.has(key)) next.delete(key);
+              else next.add(key);
+              setFlipped(next);
+            }}
+          >
+            {name}
+          </Button>
+        </Title>
+        <Group gap="lg" align="flex-start" display={isOpenHere ? undefined : 'none'}>
+          {cards}
+        </Group>
+      </Stack>
+    );
+  };
+  const search = layout.isFollowing ? null : (
+    <TextInput
+      type="search"
+      aria-labelledby={searchName}
+      placeholder="Search"
+      leftSection={<Icon of={IconSearch} size="sm" tone="quiet" />}
+      value={find}
+      onChange={(event) => {
+        setFind(event.currentTarget.value);
+        setFlipped(new Set());
+      }}
+    />
+  );
   return (
-    <Dialog opened={isOpen} onClose={onClose} title="Add a widget" size="90%">
+    <Dialog
+      opened={isOpen}
+      onClose={close}
+      title={
+        <Group gap="lg" wrap="nowrap">
+          <span>Add a tile</span>
+          {/* Named from outside, so the dialog's own name stays its title. */}
+          <span id={searchName} hidden>
+            Search tiles
+          </span>
+          {isPhone ? null : search}
+        </Group>
+      }
+      size="90%"
+    >
       {layout.isFollowing ? (
         <Text>This page shows what it has; nothing can be added by hand.</Text>
       ) : (
         <Stack gap="xl">
-          <Group gap="xs" role="group" aria-label="What kind of tile">
-            <Button
-              kind={only === undefined ? 'primary' : 'quiet'}
-              aria-pressed={only === undefined}
-              onClick={() => {
-                setOnly(undefined);
-              }}
+          <Stack gap="xs" className={pick(classes, 'top')}>
+            {isPhone ? search : null}
+            <Group
+              gap="xs"
+              wrap="nowrap"
+              role="group"
+              aria-label="What kind of tile"
+              className={pick(classes, 'kinds')}
             >
-              Everything
-            </Button>
-            {groups.map(({ module }) => (
               <Button
-                key={module.id}
-                kind={only === module.id ? 'primary' : 'quiet'}
-                aria-pressed={only === module.id}
+                kind={only === undefined ? 'primary' : 'quiet'}
+                aria-pressed={only === undefined}
+                aria-description={String(total)}
+                rightSection={
+                  <Text component="span" aria-hidden>
+                    {total}
+                  </Text>
+                }
                 onClick={() => {
-                  setOnly(module.id);
+                  setOnly(undefined);
+                  setFlipped(new Set());
                 }}
               >
-                {module.name}
+                Everything
               </Button>
-            ))}
-          </Group>
-          <Stack gap="xl" className={pick(classes, 'gallery')}>
-            {only === undefined && suggested.length > 0 ? (
-              <Stack gap="sm" className={pick(classes, 'group')}>
-                <Title order={4}>Suggested for this page</Title>
-                <Group gap="lg" align="flex-start">
-                  {suggested.map(({ widget, placement }) => (
+              {groups
+                .filter(({ module }) => only === module.id || (counts.get(module.id) ?? 0) > 0)
+                .map(({ module }) => (
+                  <Button
+                    key={module.id}
+                    kind={only === module.id ? 'primary' : 'quiet'}
+                    aria-pressed={only === module.id}
+                    aria-description={String(counts.get(module.id) ?? 0)}
+                    rightSection={
+                      <Text component="span" aria-hidden>
+                        {counts.get(module.id) ?? 0}
+                      </Text>
+                    }
+                    onClick={() => {
+                      setOnly(module.id);
+                      setFlipped(new Set());
+                    }}
+                  >
+                    {module.name}
+                  </Button>
+                ))}
+            </Group>
+          </Stack>
+          <Stack gap="xl">
+            {suggested.length > 0
+              ? section(
+                  SUGGESTED,
+                  'Suggested for this page',
+                  suggestedCount,
+                  suggested.map(({ widget, placement }) => (
                     <Suggestion
                       key={placement.id}
                       widget={widget}
                       placement={placement}
                       subject={subject}
                       onPick={add}
+                      find={find}
+                      isOpen={isShown(SUGGESTED, suggestedCount) && isOpenNow(SUGGESTED)}
+                      onCount={counter(`suggested/${placement.id}`)}
                     />
-                  ))}
-                </Group>
-              </Stack>
-            ) : null}
-            {shown.map(({ module, widgets, ready }) => (
-              <Stack key={module.id} gap="sm" className={pick(classes, 'group')}>
-                <Title order={4}>{module.name}</Title>
-                <Group gap="lg" align="flex-start">
-                  {widgets.map((widget) =>
+                  )),
+                )
+              : null}
+            {groups.map((group) => {
+              const { module, widgets: offered, ready } = group;
+              const count = counts.get(module.id) ?? 0;
+              const isOpenHere = isShown(module.id, count) && isOpenNow(module.id);
+              return section(
+                module.id,
+                module.name,
+                count,
+                <>
+                  {offered.map((widget) =>
                     widget.isRepeatable ? (
-                      <OfferAnother
-                        key={widget.id}
-                        widget={widget}
-                        layout={layout}
-                        subject={subject}
-                        onPick={add}
-                      />
+                      isOpenHere && isFound(widget.name, find) ? (
+                        <OfferAnother
+                          key={widget.id}
+                          widget={widget}
+                          layout={layout}
+                          subject={subject}
+                          onPick={add}
+                        />
+                      ) : null
                     ) : (
                       <Fragment key={widget.id}>
-                        <Offers widget={widget} layout={layout} subject={subject} onPick={add} />
-                        {canMake && widget.make ? (
+                        <Offers
+                          widget={widget}
+                          layout={layout}
+                          subject={subject}
+                          onPick={add}
+                          find={find}
+                          isOpen={isOpenHere}
+                          onCount={counter(`${module.id}/${widget.id}`)}
+                        />
+                        {isOpenHere &&
+                        canMake &&
+                        widget.make &&
+                        isFound(widget.make.label, find) ? (
                           <OfferMade
                             widget={widget}
                             make={widget.make}
@@ -528,32 +755,40 @@ export function TilePicker({
                       </Fragment>
                     ),
                   )}
-                  {ready.map(({ tile, widget, output }) => (
-                    <OfferReady
-                      key={tile.id}
-                      tile={tile}
-                      output={output}
-                      widget={widget}
-                      layout={layout}
-                      subject={subject}
-                      onPick={add}
-                      onAsk={(then) => {
-                        setAsking(
-                          tile.asks === undefined
-                            ? { add: then, personIds: readableFor(tile) ?? [] }
-                            : {
-                                add: then,
-                                question: tile.asks.question,
-                                choices: choicesFor(tile),
-                              },
-                        );
-                      }}
-                    />
-                  ))}
-                </Group>
-              </Stack>
-            ))}
-            <Text className={pick(classes, 'none')}>Everything is already on this page.</Text>
+                  {ready
+                    .filter(({ tile }) => isOpenHere && isFound(tile.name, find))
+                    .map(({ tile, widget, output }) => (
+                      <OfferReady
+                        key={tile.id}
+                        tile={tile}
+                        output={output}
+                        widget={widget}
+                        layout={layout}
+                        subject={subject}
+                        onPick={add}
+                        onAsk={(then) => {
+                          setAsking(
+                            tile.asks === undefined
+                              ? { add: then, personIds: readableFor(tile) ?? [] }
+                              : {
+                                  add: then,
+                                  question: tile.asks.question,
+                                  choices: choicesFor(tile),
+                                },
+                          );
+                        }}
+                      />
+                    ))}
+                </>,
+              );
+            })}
+            {shownCount === 0 ? (
+              <Text>
+                {find.trim() === ''
+                  ? 'Everything is already on this page.'
+                  : 'No tile is called that.'}
+              </Text>
+            ) : null}
           </Stack>
         </Stack>
       )}

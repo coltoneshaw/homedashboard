@@ -90,7 +90,7 @@ describe('PlaygroundPage', () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
     await user.click(screen.getByRole('button', { name: 'Add a tile' }));
-    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     // Each is drawn as it would look, with words a family might write.
     expect(within(gallery).getByText('Gran comes on Sunday.')).toBeVisible();
     await user.click(within(gallery).getByRole('button', { name: 'Put A note on this page' }));
@@ -348,7 +348,7 @@ describe('PlaygroundPage, every part together', () => {
     playground();
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
-    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     const group = within(gallery).getByRole('heading', {
       name: 'Suggested for this page',
     }).parentElement;
@@ -391,7 +391,7 @@ describe('PlaygroundPage, every part together', () => {
     expect(within(sheet).getByText('June')).toBeVisible();
     await user.click(within(sheet).getByRole('button', { name: 'Arrange' }));
     await user.click(within(sheet).getByRole('button', { name: 'Add a tile' }));
-    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     await user.click(within(gallery).getByRole('button', { name: 'Add the suggested A number' }));
     await waitFor(() => {
       expect(sent.puts.map((each) => each.key)).toEqual([THING]);

@@ -173,11 +173,17 @@ describe('TodayPage', () => {
     renderUi(<TodayPage />, { route: '/today' });
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    const house = await screen.findByRole('heading', { name: 'House' });
+    await userEvent.click(within(house).getByRole('button'));
     expect(
       await screen.findByRole('button', { name: 'Put Lights on this page' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Monthly check-in/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Waiting for a yes/ })).not.toBeInTheDocument();
+    const search = screen.getByRole('searchbox', { name: 'Search tiles' });
+    for (const name of ['Monthly check-in', 'Waiting for a yes']) {
+      await userEvent.clear(search);
+      await userEvent.type(search, name);
+      expect(screen.queryByRole('button', { name: new RegExp(name) })).not.toBeInTheDocument();
+    }
   });
 
   it('makes a person card for each person the household has, and no others', async () => {
