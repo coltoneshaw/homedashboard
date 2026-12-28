@@ -2043,9 +2043,24 @@ export function moneyAccounts(overrides: Partial<MoneyAccounts> = {}): MoneyAcco
   return {
     isMoreForParents: false,
     accounts: [
-      { name: 'Checking', kind: 'checking', isOwed: false, onBudget: true, balanceCents: 500_000 },
-      { name: 'Savings', kind: 'savings', isOwed: false, onBudget: true, balanceCents: 900_000 },
       {
+        ref: 'a-checking',
+        name: 'Checking',
+        kind: 'checking',
+        isOwed: false,
+        onBudget: true,
+        balanceCents: 500_000,
+      },
+      {
+        ref: 'a-savings',
+        name: 'Savings',
+        kind: 'savings',
+        isOwed: false,
+        onBudget: true,
+        balanceCents: 900_000,
+      },
+      {
+        ref: 'a-card',
         name: 'Credit card',
         kind: 'credit_card',
         isOwed: true,
@@ -2065,6 +2080,7 @@ export function moneyAccountsHidden(): MoneyAccounts {
   return {
     isMoreForParents: true,
     accounts: full.accounts.map((account) => ({
+      ref: account.ref,
       name: account.name,
       kind: account.kind,
       isOwed: account.isOwed,

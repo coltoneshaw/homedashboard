@@ -390,6 +390,18 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	if got := waiting(env.AsDevice(t)); len(got) != 0 {
 		t.Fatalf("the bare wall was told: %+v", got)
 	}
+	// The checking account is renamed in YNAB: the next read keeps its ref.
+	fake.set(func(f *fakeYNAB) {
+		f.later = map[string]string{"accounts": `
+			{"id":"a-check","name":"Bills","type":"checking","on_budget":true,"closed":false,"balance":2500000,
+			 "cleared_balance":2400000,"uncleared_balance":100000,"deleted":false}`}
+	})
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),
+		http.StatusOK)
+	if got := apitest.Decode[wire.MoneyAccounts](t, apitest.Do(t, env.AsParent(t), http.MethodGet,
+		"/api/v1/money/accounts", nil)).Accounts; len(got) != 1 || got[0].Ref != "a-check" || got[0].Name != "Bills" {
+		t.Fatalf("the accounts after a rename: %+v", got)
+	}
 	// Since then the cafe was given another category, the shop is no longer
 	// split, and a transaction was deleted in YNAB.
 	fake.set(func(f *fakeYNAB) {
