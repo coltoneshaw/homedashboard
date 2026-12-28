@@ -1,0 +1,26 @@
+/* Each person is a card in their own color: the face, then the name, one press. */
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mantine-spacing-sm);
+  min-height: calc(var(--wall-touch) * 3);
+  padding: var(--mantine-spacing-lg) var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-lg);
+  transition: transform 120ms ease;
+}
+
+.card:active {
+  transform: scale(0.97);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--mantine-color-text);
+  outline-offset: 2px;
+}
+
+/* The face keeps a ring of the page around it, so it stands off a card of the same color. */
+.card :global(.mantine-Avatar-root) {
+  box-shadow: 0 0 0 4px var(--mantine-color-body);
+}
