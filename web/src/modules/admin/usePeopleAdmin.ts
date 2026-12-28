@@ -55,10 +55,6 @@ export function usePeopleAdmin<Row>(rowsOf: (list: PersonDetailList) => readonly
   };
   return {
     rows,
-    /**
-    Why the button beside a row did not work, in the server's words.
-    */
-    error: clearPin.error,
     isSaving:
       create.isPending ||
       update.isPending ||
@@ -87,8 +83,10 @@ export function usePeopleAdmin<Row>(rowsOf: (list: PersonDetailList) => readonly
       await sendPin(given.id, pin);
     },
     onRemove: (id: string) => remove.mutateAsync(id),
-    onClearPin: (id: string) => {
-      clearPin.mutate(id);
-    },
+    /**
+    Takes a person's PIN away. Returns the request, so the question that asked
+    stays open with the server's sentence when it is refused.
+    */
+    onClearPin: (id: string) => clearPin.mutateAsync(id),
   };
 }

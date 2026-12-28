@@ -13,7 +13,9 @@ A server that keeps the family the way the real one does.
 /**
 How many deletes the family server refuses before it lets one through.
 */
-const refusals = { delete: 0, pin: 0, save: 0, clear: 0, onlyThem: false };
+const refusals = { delete: 0, pin: 0, save: 0, clear: 0, onlyThem: false, lastParent: false };
+
+const lastParent = 'At least one parent has to be able to sign in.';
 
 /**
 The last body a save sent.
@@ -87,11 +89,13 @@ function familyServer(sam: Partial<PersonDetail> = {}) {
   refusals.save = 0;
   refusals.clear = 0;
   refusals.onlyThem = false;
+  refusals.lastParent = false;
   delete last.saved;
   const put = (asked: { path: Readonly<Record<string, string>>; body: PersonInput }) => {
     if (refusals.save > 0) return refuse(409, 'Someone else has that color.');
     const input = asked.body;
     if (refusals.onlyThem) return refuse(403, `Only ${input.name} can change this.`);
+    if (refusals.lastParent) return refuse(409, lastParent);
     last.saved = input;
     const id = Number(asked.path['id']);
     people = people.map((person) =>
@@ -124,16 +128,19 @@ function familyServer(sam: Partial<PersonDetail> = {}) {
 
       return new Response(null, { status: 204 });
     },
-    'DELETE /people/{id}/pin': ({ headers }) => {
+    'DELETE /people/{id}/pin': ({ path, headers }) => {
+      if (refusals.lastParent) return refuse(409, lastParent);
       if (refusals.clear === 1) return refuse(409, 'Alex is the last parent with a PIN.');
       if (refusals.clear === 2 && !headers.has('X-Parent-Pin')) {
         return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
       }
-      people = people.map((person) => (person.id === 1 ? { ...person, hasPin: false } : person));
-      sent.push('no pin for 1');
+      const id = Number(path['id']);
+      people = people.map((person) => (person.id === id ? { ...person, hasPin: false } : person));
+      sent.push(`no pin for ${String(id)}`);
       return new Response(null, { status: 204 });
     },
     'DELETE /people/{id}': () => {
+      if (refusals.lastParent) return refuse(409, lastParent);
       if (refusals.delete > 0) {
         refusals.delete -= 1;
         return refuse(409, 'Fi still has chores. Move them first.');
@@ -147,6 +154,37 @@ function familyServer(sam: Partial<PersonDetail> = {}) {
 }
 
 const row = (name: string) => within(screen.getByRole('row', { name: new RegExp(name) }));
+
+/**
+Says yes to the question that asks before someone is signed out, and gives it
+back to look in.
+*/
+async function answer(title: string, yes: string) {
+  const question = within(await screen.findByRole('dialog', { name: title }));
+  await userEvent.click(question.getByRole('button', { name: yes }));
+  return question;
+}
+
+/**
+What a parent does on Jo's row, signed in as Alex, up to the question.
+*/
+const onJo = {
+  'Remove PIN': async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Jo' }));
+  },
+  'Set PIN': async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Jo' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.type(form.getByLabelText(/New PIN/), '5678');
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+  },
+  'change the role': async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Jo' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.selectOptions(form.getByLabelText('Adult or kid'), 'Kid');
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+  },
+};
 
 describe('PeopleAdmin', () => {
   it('offers a new person only the colors nobody has', async () => {
@@ -273,11 +311,11 @@ describe('PeopleAdmin', () => {
     const form = within(await screen.findByRole('dialog'));
     await userEvent.selectOptions(form.getByLabelText('Adult or kid'), 'Adult');
     await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    await answer("Change Fi's role?", 'Save');
     expect(await row('Fi').findByText('Adult')).toBeVisible();
 
-    // Another parent's PIN is theirs alone to change, so it is not offered.
-    expect(screen.queryByRole('button', { name: 'Remove the PIN of Jo' })).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Alex' }));
+    await answer("Remove Alex's PIN?", 'Remove PIN');
     expect(await row('Alex').findByText('No PIN')).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove Fi' }));
@@ -285,6 +323,62 @@ describe('PeopleAdmin', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: /Remove/ }),
     );
     expect(sent).toEqual(['change Fi', 'no pin for 1', 'remove 3']);
+  });
+
+  it.each([
+    { action: 'Remove PIN', title: "Remove Jo's PIN?", yes: 'Remove PIN', sends: 'no pin for 2' },
+    { action: 'Set PIN', title: "Change Jo's PIN?", yes: 'Save', sends: 'pin 5678' },
+    { action: 'change the role', title: "Change Jo's role?", yes: 'Save', sends: 'change Jo' },
+  ] as const)(
+    "lets a parent $action on the other parent's row, after saying Jo is signed out",
+    async ({ action, title, yes, sends }) => {
+      const sent = familyServer();
+      renderUi(<PeopleAdmin />, { surface: 'admin' });
+      await onJo[action]();
+      const question = within(await screen.findByRole('dialog', { name: title }));
+      expect(question.getByText('Jo is signed out everywhere.')).toBeVisible();
+      expect(sent).toEqual([]);
+      await userEvent.click(question.getByRole('button', { name: yes }));
+      await waitFor(() => {
+        expect(sent).toContain(sends);
+      });
+    },
+  );
+
+  it.each([
+    { action: 'Remove PIN', title: "Remove Jo's PIN?", yes: 'Remove PIN' },
+    { action: 'change the role', title: "Change Jo's role?", yes: 'Save' },
+  ] as const)(
+    'shows why no parent could sign in after $action, in the question',
+    async ({ action, title, yes }) => {
+      const sent = familyServer();
+      refusals.lastParent = true;
+      renderUi(<PeopleAdmin />, { surface: 'admin' });
+      await onJo[action]();
+      const question = await answer(title, yes);
+      expect(await question.findByText(lastParent)).toBeVisible();
+      expect(sent).toEqual([]);
+    },
+  );
+
+  it('shows why no parent could sign in after a delete, in the question', async () => {
+    const sent = familyServer();
+    refusals.lastParent = true;
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Jo' }));
+    const question = await answer('Remove Jo?', 'Remove');
+    expect(await question.findByText(lastParent)).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps the form open as it was when the question is put away', async () => {
+    const sent = familyServer();
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await onJo['change the role']();
+    await answer("Change Jo's role?", 'Keep it');
+    const form = within(await screen.findByRole('dialog', { name: /Edit Jo/ }));
+    expect(await form.findByText('Nothing was changed.')).toBeVisible();
+    expect(sent).toEqual([]);
   });
 
   it('says why a person was not removed, in the question, and removes on a second try', async () => {
@@ -304,12 +398,13 @@ describe('PeopleAdmin', () => {
     });
   });
 
-  it('shows the server sentence beside the button when a PIN cannot be removed', async () => {
+  it('shows the server sentence in the question when a PIN cannot be removed', async () => {
     const sent = familyServer();
     refusals.clear = 1;
     renderUi(<PeopleAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Alex' }));
-    expect(await screen.findByText('Alex is the last parent with a PIN.')).toBeVisible();
+    const question = await answer("Remove Alex's PIN?", 'Remove PIN');
+    expect(await question.findByText('Alex is the last parent with a PIN.')).toBeVisible();
     expect(sent).not.toContain('no pin for 1');
   });
 
@@ -318,6 +413,7 @@ describe('PeopleAdmin', () => {
     refusals.clear = 2;
     renderUi(<AdminPage />, { route: '/people', surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Alex' }));
+    await answer("Remove Alex's PIN?", 'Remove PIN');
     const pad = within(await screen.findByRole('dialog', { name: "A parent's PIN" }));
     for (const digit of '4321') await userEvent.click(pad.getByRole('button', { name: digit }));
     await userEvent.click(pad.getByRole('button', { name: 'OK' }));
@@ -332,7 +428,7 @@ describe('PeopleAdmin', () => {
     renderUi(<PeopleAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Fi' }));
     const form = within(await screen.findByRole('dialog'));
-    await userEvent.selectOptions(form.getByLabelText('Adult or kid'), 'Adult');
+    await userEvent.click(form.getByRole('radio', { name: 'Lilac' }));
     await userEvent.click(form.getByRole('button', { name: /Save/ }));
     expect(await form.findByText('Someone else has that color.')).toBeVisible();
     expect(screen.getByRole('dialog')).toBeVisible();
@@ -346,6 +442,7 @@ describe('PeopleAdmin', () => {
     const form = within(await screen.findByRole('dialog'));
     await userEvent.type(form.getByLabelText(/New PIN/), '5678');
     await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    await answer("Change Fi's PIN?", 'Save');
     await waitFor(() => {
       expect(sent).toEqual(['change Fi', 'pin 5678']);
     });
