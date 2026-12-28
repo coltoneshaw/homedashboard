@@ -186,7 +186,7 @@ describe('GoalTile', () => {
         this: HTMLElement,
       ) {
         const reach = order.indexOf(over);
-        const hasLong = this.querySelector('[data-whole-on-tap]') === null;
+        const hasLong = this.querySelector('[style*="--title-line-clamp: 1"]') === null;
         const isOver =
           (reach >= 1 && this.textContent.includes('week streak')) ||
           (reach >= 2 && this.querySelector('[role="progressbar"]') !== null) ||
@@ -210,7 +210,8 @@ describe('GoalTile', () => {
       });
       // Last, the title holds to one line, whole a press away.
       const heading = screen.getByRole('heading', { name: detail.title });
-      expect(heading.dataset['wholeOnTap'] !== undefined).toBe(isShort);
+      expect(heading.style.getPropertyValue('--title-line-clamp')).toBe(isShort ? '1' : '2');
+      expect(heading.dataset['wholeOnTap']).toBeDefined();
     },
   );
 

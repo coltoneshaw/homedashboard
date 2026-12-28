@@ -45,8 +45,9 @@ export function GoalCardContent({
   isTitleShort = false,
 }: GoalCardContentProperties) {
   const isShort = isTitleShort && onOpen !== undefined;
+  // A tile that opens the goal shows the title whole there, at one line or two.
   const heading = (
-    <Title order={4} lineClamp={isShort ? 1 : 2} isWholeOnTap={isShort}>
+    <Title order={4} lineClamp={isShort ? 1 : 2} isWholeOnTap={onOpen !== undefined}>
       <ReadWords says={title} name={title}>
         {title}
       </ReadWords>
