@@ -16,7 +16,26 @@ import {
   goalUnit,
   session,
 } from '@/test/wireFixtures';
+import { defineModule, defineWidget } from '@/shared/board';
 import { goalsModule } from './module';
+
+// Stands in for the chores week, to show which week the page asks it for.
+const week = defineModule({
+  id: 'chores',
+  name: 'Chores',
+  widgets: [
+    defineWidget({
+      id: 'chores.week',
+      name: 'Week',
+      sizes: ['2x1'],
+      parse: (raw): { date?: string } =>
+        typeof raw === 'object' && raw !== null && 'date' in raw && typeof raw.date === 'string'
+          ? { date: raw.date }
+          : {},
+      Component: ({ settings }) => <p>week of {settings.date ?? 'today'}</p>,
+    }),
+  ],
+});
 
 const user = userEvent.setup({ delay: null });
 
@@ -144,6 +163,36 @@ describe('ResetPage', () => {
     await screen.findByRole('heading', { name: 'Sunday reset' });
     for (const word of words) expect(await screen.findByText(word)).toBeVisible();
     for (const word of absent) expect(screen.queryByText(word)).toBeNull();
+  });
+
+  // How did last week go: the week closing on Sunday, else the one that ended last Sunday.
+  it.each([
+    {
+      name: 'on Sunday evening the week closing today',
+      at: '2026-12-21T01:00:00Z',
+      says: 'week of today',
+    },
+    {
+      name: 'on Monday the week that ended yesterday',
+      at: '2026-12-21T14:00:00Z',
+      says: 'week of 2026-12-20',
+    },
+    {
+      name: 'on Wednesday the week that ended on Sunday',
+      at: '2026-12-23T14:00:00Z',
+      says: 'week of 2026-12-20',
+    },
+  ])('looks back at $name', async ({ at, says }) => {
+    renderModule(goalsModule, {
+      at: '/goals/reset',
+      beside: [week],
+      api: {
+        ...goalsStubs(),
+        'GET /session': () =>
+          session({ kind: 'pin', canAdmin: true, role: 'parent', serverTime: at }),
+      },
+    });
+    expect(await screen.findByText(says)).toBeVisible();
   });
 
   it('logs a goal for real, once for a double tap', async () => {

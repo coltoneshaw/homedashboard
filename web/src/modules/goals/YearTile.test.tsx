@@ -49,14 +49,11 @@ describe('YearTile', () => {
       ],
     },
     {
-      name: 'a goal with no standing as no pace',
+      name: 'no count for goals with no pace',
       rollup: goalRollup({
         byGoal: goalByGoal({ done: 0, behind: 0, push: 0, onTrack: 3, none: 2 }),
       }),
-      seen: [
-        ['3', 'on track'],
-        ['2', 'no pace'],
-      ],
+      seen: [['3', 'on track']],
     },
     {
       name: 'no counts with no goals',
@@ -72,6 +69,7 @@ describe('YearTile', () => {
       expect(screen.getAllByText(count).length).toBeGreaterThan(0);
     }
     if (seen.length === 0) expect(screen.queryByText('on track')).toBeNull();
+    expect(screen.queryByText('no pace')).toBeNull();
   });
 
   it('hides every count when the numbers are hidden', async () => {

@@ -1,6 +1,6 @@
 import { Group, SimpleGrid, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { Badge, Button, Notice, PersonAvatar, ScrollPanel, Text, Tile } from '@/shared/ds';
+import { Button, Notice, PersonAvatar, ScrollPanel, Text, Tile } from '@/shared/ds';
 import { Page, useFamily, useNow, WidgetSlot } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { addDays, weekdayOf, weekdayShortDay } from '@/lib/dates';
@@ -108,18 +108,12 @@ export function ResetPage() {
   const navigate = useNavigate();
   const query = useGoalList({ state: 'active' });
   const { today } = useNow();
-  // On Monday the week that just closed is yesterday's; any other day it is this one.
-  const lastWeek = weekdayOf(today) === 1 ? addDays(today, -1) : undefined;
+  // On Sunday the week closing is this one; any other day it is the one that ended last Sunday.
+  const weekday = weekdayOf(today);
+  const lastWeek = weekday === 7 ? undefined : addDays(today, -weekday);
 
   return (
-    <Page
-      isFitted
-      status={
-        <Badge tone="plain" size="lg">
-          15 to 20 minutes, all together
-        </Badge>
-      }
-    >
+    <Page isFitted status={<Text tone="quiet">15 to 20 minutes, all together</Text>}>
       {/* Three across share the height between the header and the dock; stacked, each takes all it needs and the page scrolls. */}
       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={{ base: '0 0 auto', md: 1 }} miw={0}>
         {/* Stacked, the week has most of a screen to fit its list into: a list needs a height to fit. */}

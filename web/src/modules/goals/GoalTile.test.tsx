@@ -286,6 +286,23 @@ describe('GoalTile', () => {
     expect(screen.queryAllByLabelText('Only a parent ticks this')).toHaveLength(hasLock ? 1 : 0);
   });
 
+  it('counts the steps on a small tile', async () => {
+    fitLayout(400);
+    stubApi({
+      ...goalsStubs(),
+      ...eachSeries(() =>
+        goalDetail({
+          ...goal({ id: 7, seriesId: 7, title: 'Get ready to camp', shape: 'steps' }),
+          tracks: [goalTrack({ standing: '1 of 2 steps' })],
+          steps: [step(1, 'Pack the tent', true), step(2, 'Buy the food', false)],
+        }),
+      ),
+    });
+    renderUi(<GoalTile settings={{ seriesId: 7 }} size="1x1" />);
+    expect(await screen.findByText('1 of 2 steps')).toBeVisible();
+    expect(screen.getByText('Buy the food')).toBeVisible();
+  });
+
   it('draws the words beside the big number as the server sent them', async () => {
     const detail = goalDetail({
       ...goal({ drawings: ['number'] }),
@@ -359,10 +376,10 @@ describe('the figure a goal tile leads with', () => {
   it.each([
     { name: 'a total goal', over: {}, figure: '4', beside: 'of 12 books' },
     {
-      name: 'a goal drawn as its number',
+      name: 'a goal drawn as its number, on the common line',
       over: { drawings: ['number' as const] },
-      figure: undefined,
-      beside: undefined,
+      figure: '4',
+      beside: 'of 12 books',
     },
     {
       name: 'a checklist',

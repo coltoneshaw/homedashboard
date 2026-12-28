@@ -13,14 +13,14 @@ import { yearOf } from './yearContainers';
 /**
 How the year's goals stand, each count large over its words, read from across
 the room: 19 on track, 3 to pick up, 1 behind, 2 done. Each goal is counted
-once, as the server groups them; a group with none is left out.
+once, as the server groups them; a group with none is left out, and so are
+the goals with no pace, which ask nothing of anyone.
 */
 const groups: { key: keyof GoalByGoal; words: string }[] = [
   { key: 'onTrack', words: 'on track' },
   { key: 'push', words: 'to pick up' },
   { key: 'behind', words: 'behind' },
   { key: 'over', words: 'over' },
-  { key: 'none', words: 'no pace' },
   { key: 'done', words: 'done' },
   { key: 'paused', words: 'paused' },
   { key: 'gone', words: 'no longer there' },
