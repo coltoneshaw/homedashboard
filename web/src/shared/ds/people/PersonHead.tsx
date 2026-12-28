@@ -34,7 +34,7 @@ export function PersonHead({ name, color, title, left, total, stars }: PersonHea
   return (
     <Group gap="md" wrap="nowrap" align="center">
       <PersonAvatar name={name} color={color} size="xl" />
-      <Stack gap={6} flex={1} miw={0}>
+      <Stack gap="xs" flex={1} miw={0}>
         <span>{title}</span>
         <Group gap="md" wrap="nowrap" justify="space-between">
           <Box component="span" fz="md" fw={700}>
@@ -49,8 +49,8 @@ export function PersonHead({ name, color, title, left, total, stars }: PersonHea
             size="lg"
             radius="xl"
             value={(done / total) * 100}
-            color="dark"
-            bg="rgba(255,255,255,0.6)"
+            color="var(--wall-on-fill)"
+            bg="color-mix(in srgb, var(--wall-on-fill) 20%, transparent)"
             aria-label={`${done} of ${total} done today`}
           />
         ) : null}

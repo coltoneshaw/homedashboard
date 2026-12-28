@@ -3,6 +3,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useRef, useState } from 'react';
 import type { ModalProps as ModalProperties } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { popOutWide } from '../theme/tokens';
 import { CLOSE_LABEL } from '../theme/touchClasses';
 import { Button } from './Button';
 import { FailCallout } from './FailCallout';
@@ -46,7 +47,7 @@ const PHONE = '(max-width: 48em)';
 function popOutSize(isPhone: boolean) {
   return isPhone
     ? { size: '100%', centered: false, transitionProps: { transition: 'slide-up' as const } }
-    : { size: 'max(30rem, 34vw)', centered: true };
+    : { size: popOutWide, centered: true };
 }
 
 /**
