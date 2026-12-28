@@ -61,8 +61,8 @@ type ChoreItem struct {
 	// RepeatLabel is the rule in words, empty for a one-off.
 	RepeatLabel string `json:"repeatLabel"`
 	Stars       int    `json:"stars"`
-	DayPart   string `json:"dayPart" enum:"morning,anytime,evening" tstype:"'morning' | 'anytime' | 'evening'"`
-	SortOrder int    `json:"sortOrder"`
+	DayPart     string `json:"dayPart" enum:"morning,anytime,evening" tstype:"'morning' | 'anytime' | 'evening'"`
+	SortOrder   int    `json:"sortOrder"`
 	// Due says how pressing it is: late, today, later this week, or this month.
 	Due string `json:"due" enum:"late,today,later,month" tstype:"'late' | 'today' | 'later' | 'month'"`
 	// DueOn is the day it is due, when it has one.

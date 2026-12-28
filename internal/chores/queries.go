@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
-	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/dates/repeat"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
