@@ -9,7 +9,13 @@
   border-radius: var(--wall-round);
   font-size: var(--mantine-font-size-sm);
   white-space: nowrap;
-  text-overflow: ellipsis;
+}
+
+/* The chip and the picked line lay out their name and times side by side. */
+.chip,
+.line {
+  display: flex;
+  align-items: center;
 }
 
 /* A row of the list: a finger tall, the name over its times. */
@@ -17,10 +23,21 @@
   min-height: var(--wall-float-hit);
 }
 
-/* The picked tile's name and times, cut at the end only when the bar is narrow. */
+/* The picked tile's name and times on one line. */
 .line {
   min-width: 0;
-  overflow: hidden;
   white-space: nowrap;
+}
+
+/* A long name gives way and ends in an ellipsis before the times. */
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The times are never cut: they say when the tile comes. */
+.times {
+  flex: none;
 }

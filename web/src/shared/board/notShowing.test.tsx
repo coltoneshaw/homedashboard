@@ -119,7 +119,13 @@ describe('Arranging with a tile not showing', () => {
       expect(within(bar()).getByRole('button', { name: chip })).toBeVisible();
 
       await pickIt(chip);
-      expect(within(bar()).getByText('Plan · Every day, 7 PM to 10 PM · on at 7 PM')).toBeVisible();
+      // The line is the name and its times, which a long name never pushes out.
+      const line = 'Plan · Every day, 7 PM to 10 PM · on at 7 PM';
+      expect(
+        within(bar()).getByText(
+          (_, element) => element?.tagName === 'P' && element.textContent === line,
+        ),
+      ).toBeVisible();
       expect(within(bar()).getByRole('button', { name: 'Take Plan off this page' })).toBeVisible();
       expect(within(bar()).queryByRole('button', { name: chip })).not.toBeInTheDocument();
 

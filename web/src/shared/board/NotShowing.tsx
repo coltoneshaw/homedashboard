@@ -1,4 +1,4 @@
-import { Menu, UnstyledButton } from '@mantine/core';
+import { Box, Menu, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconClock, IconTrash } from '@tabler/icons-react';
 import { createPortal } from 'react-dom';
@@ -33,6 +33,26 @@ function lineOf(tile: AwayTile, isNextSaid: boolean): string {
 }
 
 /**
+The line in two parts: a long name gives way first, with its ellipsis before
+the times, so when it comes is always read.
+*/
+function LineParts({ tile, isNextSaid }: { tile: AwayTile; isNextSaid: boolean }) {
+  const times = [tile.words, isNextSaid ? tile.next : undefined].filter(Boolean).join(' · ');
+  return (
+    <>
+      <Box component="span" className={pick(classes, 'name')}>
+        {tile.name}
+      </Box>
+      {times === '' ? null : (
+        <Box component="span" className={pick(classes, 'times')}>
+          {` · ${times}`}
+        </Box>
+      )}
+    </>
+  );
+}
+
+/**
 The tiles not showing now, in the arrange bar, so the board itself is laid
 out as it is outside arranging and nothing moves when Arrange opens. On a
 wide bar each is a chip; on a phone, or with many, one chip ("2 not
@@ -60,11 +80,12 @@ export function NotShowing({
           key={tile.id}
           className={pick(classes, 'chip')}
           data-arrange-keep
+          aria-label={lineOf(tile, isNextSaid)}
           onClick={() => {
             onPick(tile.id);
           }}
         >
-          {lineOf(tile, isNextSaid)}
+          <LineParts tile={tile} isNextSaid={isNextSaid} />
         </UnstyledButton>
       ))
     ) : (
@@ -116,7 +137,7 @@ export function AwayPicked({
   return createPortal(
     <>
       <Text size="sm" className={pick(classes, 'line')}>
-        {lineOf(tile, true)}
+        <LineParts tile={tile} isNextSaid />
       </Text>
       <Button
         kind="bare"
