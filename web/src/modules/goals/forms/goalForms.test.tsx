@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { GoalChange, GoalNew } from '@/lib/wire';
@@ -336,7 +336,7 @@ function sheetServer(
     state = 'active',
     continues,
   }: {
-    state?: 'active' | 'closed';
+    state?: 'active' | 'done' | 'closed';
     continues?:
       | { continuesGoalId: number; continuesKind: 'repeat' | 'replacement' }
       | { continuedByGoalId: number }
@@ -351,6 +351,7 @@ function sheetServer(
   return {
     made,
     changed,
+    detail,
     api: {
       ...goalsStubs(),
       'GET /people': () => personList(),
@@ -432,6 +433,43 @@ describe('the goal sheet', () => {
     });
   });
 
+  it.each([
+    { state: 'active' as const, outcome: 'missed' },
+    { state: 'done' as const, outcome: 'reached' },
+  ])('ends a goal that is $state as $outcome when left as offered', async ({ state, outcome }) => {
+    const { changed, api } = sheetServer({ canManage: true }, { state });
+    stubApi(api);
+    renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'End goal' }));
+    const dialog = await screen.findByRole('dialog', { name: /End/ });
+    await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
+    await waitFor(() => {
+      expect(changed).toEqual([{ id: '1', change: { state: 'closed', outcome } }]);
+    });
+  });
+
+  it('offers how it ends from the state when End goal is pressed, not when the sheet loaded', async () => {
+    const { changed, detail, api } = sheetServer({ canManage: true }, { state: 'done' });
+    stubApi(api);
+    const { client } = renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+    await screen.findByRole('button', { name: 'End goal' });
+    detail.state = 'active';
+    await act(() => client.refetchQueries());
+    await user.click(screen.getByRole('button', { name: 'End goal' }));
+    const dialog = await screen.findByRole('dialog', { name: /End/ });
+    await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
+    await waitFor(() => {
+      expect(changed).toEqual([{ id: '1', change: { state: 'closed', outcome: 'missed' } }]);
+    });
+  });
+
+  it('says an ended goal has ended where its pace was', async () => {
+    stubApi(sheetServer({ canManage: true }, { state: 'closed' }).api);
+    renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+    expect(await screen.findByText('Ended')).toBeVisible();
+    expect(screen.queryByText('No pace set')).not.toBeInTheDocument();
+  });
+
   it('opens a closed goal again', async () => {
     const { changed, api } = sheetServer({ canManage: true }, { state: 'closed' });
     stubApi(api);
@@ -459,10 +497,13 @@ describe('the goal sheet', () => {
   });
 });
 
-function pacedServer(rhythms: string[] = ['week', 'month', 'quarter', 'year', 'whole']) {
+function pacedServer(
+  rhythms: string[] = ['week', 'month', 'quarter', 'year', 'whole'],
+  weekdays = 0,
+) {
   const { changed, api } = writes();
   const detail = goalDetail({
-    ...goal({ id: 1, seriesId: 1, state: 'active', rhythm: 'month' }),
+    ...goal({ id: 1, seriesId: 1, state: 'active', rhythm: 'month', weekdays }),
     can: { ...goal().can, canManage: true },
   });
   return {
@@ -479,10 +520,11 @@ function pacedServer(rhythms: string[] = ['week', 'month', 'quarter', 'year', 'w
 
 describe('how often, in Edit goal', () => {
   it.each([
-    { name: 'a kind with several paces', rhythms: ['week', 'month'], isShown: true },
-    { name: 'a kind with only the pace it has', rhythms: ['month'], isShown: false },
-  ])('shows How often for $name: $isShown', async ({ rhythms, isShown }) => {
-    const dialog = await openEdit(pacedServer(rhythms));
+    { name: 'a kind with several paces', rhythms: ['week', 'month'], weekdays: 0, isShown: true },
+    { name: 'a kind with only the pace it has', rhythms: ['month'], weekdays: 0, isShown: false },
+    { name: 'a goal on set days', rhythms: ['week', 'month'], weekdays: 21, isShown: false },
+  ])('shows How often for $name: $isShown', async ({ rhythms, weekdays, isShown }) => {
+    const dialog = await openEdit(pacedServer(rhythms, weekdays));
     expect(within(dialog).queryByLabelText('How often') !== null).toBe(isShown);
     expect(within(dialog).queryByLabelText('The streak')).not.toBeInTheDocument();
   });

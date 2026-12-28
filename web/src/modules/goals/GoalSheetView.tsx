@@ -226,7 +226,8 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
             onClose={stop}
             onDeleted={onClose}
           />
-          <EndGoalDialog goal={shown} isOpen={open === 'end'} onClose={stop} />
+          {/* Drawn only while open, so how it ends is offered from the goal's state when End goal is pressed. */}
+          {open === 'end' ? <EndGoalDialog goal={shown} isOpen onClose={stop} /> : null}
         </>
       ) : null}
     </GoalSheet>
