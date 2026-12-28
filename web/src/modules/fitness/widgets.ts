@@ -1,5 +1,12 @@
 import type { FitnessStrengthList, FitnessWeek } from '@/lib/wire';
-import { defineSheet, defineWidget, noSettings, tileRead, useFamily } from '@/shared/board';
+import {
+  defineSheet,
+  defineWidget,
+  noSettings,
+  parsePersonSettings,
+  tileRead,
+  useFamily,
+} from '@/shared/board';
 import {
   DonePreview,
   DoneTile,
@@ -10,7 +17,6 @@ import {
   WeekPreview,
   WeekTile,
 } from './FitnessTiles';
-import type { PersonSettings } from './FitnessTiles';
 import { LiftPreview, LiftTile } from './LiftTile';
 import type { LiftSettings } from './LiftTile';
 import { LiftsPreview, LiftsTile } from './LiftsTile';
@@ -38,18 +44,6 @@ const emptyState = {
 
 const reads = () => [tileRead(weekQuery())];
 
-function parsePerson(raw: unknown): PersonSettings {
-  return {
-    personId:
-      typeof raw === 'object' &&
-      raw !== null &&
-      'personId' in raw &&
-      typeof raw.personId === 'number'
-        ? raw.personId
-        : -1,
-  };
-}
-
 /**
 A tile for each parent the server sent this reader, named after them. A
 parent the reader is not sent is no choice, so their tiles are left off.
@@ -72,7 +66,7 @@ export const doneWidget = defineWidget({
   id: DONE_TILE,
   name: 'Done this week',
   sizes: ['1x1', '2x1'],
-  parse: parsePerson,
+  parse: parsePersonSettings,
   useChoices: choicesFor(DONE_TILE, 'score'),
   reads,
   Component: DoneTile,
@@ -84,7 +78,7 @@ export const weekWidget = defineWidget({
   id: WEEK_TILE,
   name: 'Training week',
   sizes: ['3x1', '4x1', '2x1', '4x2'],
-  parse: parsePerson,
+  parse: parsePersonSettings,
   useChoices: choicesFor(WEEK_TILE, 'week'),
   reads,
   Component: WeekTile,
@@ -96,7 +90,7 @@ export const logWidget = defineWidget({
   id: LOG_TILE,
   name: 'Workouts this week',
   sizes: ['2x1', '2x2'],
-  parse: parsePerson,
+  parse: parsePersonSettings,
   useChoices: choicesFor(LOG_TILE, 'workouts'),
   reads,
   Component: LogTile,
@@ -119,7 +113,7 @@ export const liftsWidget = defineWidget({
   id: LIFTS_TILE,
   name: 'Lifts',
   sizes: ['2x1', '2x2'],
-  parse: parsePerson,
+  parse: parsePersonSettings,
   useChoices: choicesFor(LIFTS_TILE, 'lifts'),
   reads: () => [tileRead(weekQuery()), tileRead(strengthQuery())],
   Component: LiftsTile,
@@ -134,7 +128,7 @@ export const nextWidget = defineWidget({
   id: NEXT_TILE,
   name: 'Next session',
   sizes: ['2x2', '2x1'],
-  parse: parsePerson,
+  parse: parsePersonSettings,
   useChoices: choicesFor(NEXT_TILE, 'next session'),
   reads,
   Component: NextTile,
@@ -147,7 +141,7 @@ function parseLift(raw: unknown): LiftSettings {
     typeof raw === 'object' && raw !== null && 'lift' in raw && typeof raw.lift === 'string'
       ? raw.lift
       : '';
-  return { ...parsePerson(raw), lift };
+  return { ...parsePersonSettings(raw), lift };
 }
 
 /**

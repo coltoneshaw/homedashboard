@@ -1,4 +1,4 @@
-import { defineWidget, noSettings, tileRead, useFamily } from '@/shared/board';
+import { defineWidget, noSettings, parsePersonSettings, tileRead, useFamily } from '@/shared/board';
 import { MyDayTile, WhatsNextTile } from './MineTiles';
 import { TodoPreview, TodoTile } from './todo/TodoTile';
 import { todoListQuery } from './api/useTodoList';
@@ -29,23 +29,11 @@ function usePersonChoices() {
   }));
 }
 
-function parsePerson(raw: unknown): { personId: number } {
-  return {
-    personId:
-      typeof raw === 'object' &&
-      raw !== null &&
-      'personId' in raw &&
-      typeof raw.personId === 'number'
-        ? raw.personId
-        : -1,
-  };
-}
-
 export const personWidget = defineWidget({
   id: PERSON_TILE,
   name: "A person's day",
   sizes: ['1x1', '1x2', '2x1'],
-  parse: parsePerson,
+  parse: parsePersonSettings,
   useChoices: usePersonChoices,
   isDrawnWhileChoosing: true,
   reads: (settings) => [tileRead(todoListQuery(settings.personId))],
