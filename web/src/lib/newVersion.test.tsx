@@ -10,16 +10,18 @@ import {
   resetNewVersion,
   useIsUpdateOverdue,
   useReloadOnNewVersion,
+  ASKED_RETRY_WAITS,
   updateNow,
+  useUpdateFailure,
   useUpdateStatus,
   useVersions,
 } from './newVersion';
-import { isWholeAppReady } from './wholeApp';
+import { checkWholeApp, type Readiness } from './wholeApp';
 
 // Whether the new version's files have come down whole is its own module's
 // test (wholeApp.test.ts); here it answers as each test says.
-vi.mock('./wholeApp', () => ({ isWholeAppReady: vi.fn() }));
-const isReady = vi.mocked(isWholeAppReady);
+vi.mock('./wholeApp', () => ({ checkWholeApp: vi.fn() }));
+const checked = vi.mocked(checkWholeApp);
 
 const reload = vi.fn();
 const queries = { client: new QueryClient() };
@@ -34,8 +36,8 @@ beforeEach(() => {
   sessionStorage.clear();
   resetNewVersion();
   reload.mockClear();
-  isReady.mockReset();
-  isReady.mockResolvedValue(true);
+  checked.mockReset();
+  checked.mockResolvedValue('ready');
 });
 
 afterEach(() => {
@@ -281,9 +283,9 @@ describe('reload on a new version, wherever the reader is', () => {
 describe('reload only onto a version whose files came whole', () => {
   it('stays on this page while the new version is never ready, trying less and less often', async () => {
     const tries: number[] = [];
-    isReady.mockImplementation(() => {
+    checked.mockImplementation(() => {
       tries.push(elapsed);
-      return Promise.resolve(false);
+      return Promise.resolve('stalled' as const);
     });
     let elapsed = 0;
     await open(['2']);
@@ -296,7 +298,7 @@ describe('reload only onto a version whose files came whole', () => {
     expect(reload).not.toHaveBeenCalled();
     // 15 s, then a minute, then five minutes each time.
     expect(tries).toEqual([0, 15_000, 75_000, 375_000, 675_000, 975_000]);
-    isReady.mockResolvedValue(true);
+    checked.mockResolvedValue('ready');
     for (let step = 0; step < 60; step++) {
       wait(5000);
       await settle();
@@ -305,7 +307,7 @@ describe('reload only onto a version whose files came whole', () => {
   });
 
   it('does not reload on moving to another page before the version is ready', async () => {
-    isReady.mockResolvedValue(false);
+    checked.mockResolvedValue('stalled');
     const view = renderHook(
       ({ path }) => {
         useReloadOnNewVersion(path);
@@ -322,12 +324,12 @@ describe('reload only onto a version whose files came whole', () => {
   });
 
   it('Update tapped before the version is ready reloads the moment it is', async () => {
-    let answer: ((isReady: boolean) => void) | undefined;
+    let answer: ((found: Readiness) => void) | undefined;
     // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
-    const held = new Promise<boolean>((resolve) => {
+    const held = new Promise<Readiness>((resolve) => {
       answer = resolve;
     });
-    isReady.mockReturnValue(held);
+    checked.mockReturnValue(held);
     await open(['2'], () => {
       document.dispatchEvent(new Event('keydown'));
     });
@@ -338,28 +340,68 @@ describe('reload only onto a version whose files came whole', () => {
     });
     expect(status.result.current).toBe('getting');
     expect(reload).not.toHaveBeenCalled();
-    answer?.(true);
+    answer?.('ready');
     await settle();
     expect(reload).toHaveBeenCalledOnce();
   });
 
   it('Update tapped while tries are spaced out tries again at once', async () => {
-    isReady.mockResolvedValue(false);
+    checked.mockResolvedValue('stalled');
     await open(['2']);
     wait(5000);
     await settle();
-    expect(isReady).toHaveBeenCalledTimes(1);
-    isReady.mockResolvedValue(true);
+    expect(checked).toHaveBeenCalledTimes(1);
+    checked.mockResolvedValue('ready');
     act(() => {
       updateNow();
     });
     await settle();
-    expect(isReady).toHaveBeenCalledTimes(2);
+    expect(checked).toHaveBeenCalledTimes(2);
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it('Update says it failed when its try does not bring the version whole, and tries again on a tap', async () => {
-    isReady.mockResolvedValue(false);
+  it.each([
+    { what: 'stalled', words: 'The connection stopped sending.' },
+    { what: 'unreachable', words: 'The server could not be reached.' },
+  ] as const)(
+    'Update tries again on its own, then says it failed and why ($what), and tries again on a tap',
+    async ({ what, words }) => {
+      checked.mockResolvedValue(what);
+      await open(['2']);
+      wait(5000);
+      await settle();
+      const status = renderHook(() => ({ at: useUpdateStatus(), why: useUpdateFailure() }));
+      act(() => {
+        updateNow();
+      });
+      expect(status.result.current.at).toBe('getting');
+      const before = checked.mock.calls.length;
+      for (const gap of ASKED_RETRY_WAITS) {
+        await act(async () => {
+          await settle();
+        });
+        expect(status.result.current).toEqual({ at: 'getting', why: undefined });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(gap);
+        });
+      }
+      await act(async () => {
+        await settle();
+      });
+      expect(checked.mock.calls.length - before).toBeGreaterThanOrEqual(ASKED_RETRY_WAITS.length);
+      expect(status.result.current).toEqual({ at: 'failed', why: words });
+      checked.mockResolvedValue('ready');
+      act(() => {
+        updateNow();
+      });
+      expect(status.result.current).toEqual({ at: 'getting', why: undefined });
+      await settle();
+      expect(reload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('Update cut off once is tried again on its own and completes', async () => {
+    checked.mockResolvedValue('broken');
     await open(['2']);
     wait(5000);
     await settle();
@@ -367,17 +409,15 @@ describe('reload only onto a version whose files came whole', () => {
     act(() => {
       updateNow();
     });
-    expect(status.result.current).toBe('getting');
     await act(async () => {
       await settle();
     });
-    expect(status.result.current).toBe('failed');
-    isReady.mockResolvedValue(true);
-    act(() => {
-      updateNow();
+    checked.mockResolvedValue('ready');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ASKED_RETRY_WAITS[0] ?? 0);
     });
-    expect(status.result.current).toBe('getting');
     await settle();
+    expect(status.result.current).toBe('getting');
     expect(reload).toHaveBeenCalledOnce();
   });
 
@@ -403,19 +443,19 @@ describe('reload only onto a version whose files came whole', () => {
   ])(
     'Update tapped, then $name before it is ready: no reload until that is over',
     async ({ busy }) => {
-      let answer: ((isReady: boolean) => void) | undefined;
+      let answer: ((found: Readiness) => void) | undefined;
       // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
-      const held = new Promise<boolean>((resolve) => {
+      const held = new Promise<Readiness>((resolve) => {
         answer = resolve;
       });
-      isReady.mockReturnValue(held);
+      checked.mockReturnValue(held);
       await open(['2']);
       const status = renderHook(() => useUpdateStatus());
       act(() => {
         updateNow();
       });
       const done = busy();
-      answer?.(true);
+      answer?.('ready');
       await settle();
       wait(60_000);
       expect(reload).not.toHaveBeenCalled();
