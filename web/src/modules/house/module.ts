@@ -25,6 +25,7 @@ export const houseModule = defineModule({
   admin: [
     {
       path: 'things',
+      group: 'wall',
       label: 'Needs a PIN',
       about: 'Which things in the house ask for a parent’s PIN.',
       Component: HouseAdmin,

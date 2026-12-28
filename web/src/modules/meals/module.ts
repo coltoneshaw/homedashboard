@@ -32,6 +32,7 @@ export const mealsModule = defineModule({
   admin: [
     {
       path: 'meals',
+      group: 'everyday',
       label: 'Meals',
       about: 'Recipes, who cooks, and what is in the house.',
       Component: MealsAdmin,

@@ -17,6 +17,7 @@ export const voiceModule = defineModule({
   admin: [
     {
       path: 'talk',
+      group: 'wall',
       label: 'Talk',
       about: 'Hearing for Talk.',
       Component: TalkAdmin,
