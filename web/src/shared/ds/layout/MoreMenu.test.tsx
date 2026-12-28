@@ -33,10 +33,12 @@ function menu({
   forName,
   entries = pages,
   onClose = vi.fn(),
+  onArrange = vi.fn(),
 }: {
   forName?: string;
   entries?: readonly MoreEntry[];
   onClose?: () => void;
+  onArrange?: () => void;
 }) {
   renderUi(
     <MoreMenu
@@ -46,7 +48,12 @@ function menu({
       entries={entries}
       active="/meals"
       {...(forName !== undefined && { forName })}
-      more={[<Button key="notify">Notify this phone</Button>]}
+      more={[
+        <Button key="notify">Notify this phone</Button>,
+        <Button key="arrange" onClick={onArrange}>
+          Arrange
+        </Button>,
+      ]}
     />,
   );
 }
@@ -91,15 +98,19 @@ describe('MoreMenu', () => {
     expect(within(box).queryByText('For Fi')).not.toBeInTheDocument();
   });
 
-  it('draws a button entry below the line and closes once it is picked', async () => {
+  it.each([
+    { what: 'a button entry', name: 'New board' },
+    { what: 'Arrange, folded in from the header', name: 'Arrange' },
+  ])('closes once $what below the line is picked', async ({ name }) => {
     atPhone(true);
     const onPress = vi.fn();
     const onClose = vi.fn();
     menu({
       onClose,
+      onArrange: onPress,
       entries: [...pages, { to: '/new-board', label: 'New board', icon: IconPlus, onPress }],
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'New board' }));
+    await userEvent.click(await screen.findByRole('button', { name }));
     expect(onPress).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalled();
   });
