@@ -106,6 +106,10 @@ func due(j *job, date dates.Date) (string, *dates.Date) {
 			return home.DueLater, nil
 		}
 		return byDay(*j.DueOn, date), j.DueOn
+	case (isEveryDay(j) || j.Rule.AnyDay()) && j.Rule.Ended(anchorFor(j, date), date):
+		// Ended: a daily or any-day rule past its count or its end is up
+		// for nothing more.
+		return home.DueLater, nil
 	case isEveryDay(j):
 		return home.DueToday, nil
 	case j.Rule.AnyDay():

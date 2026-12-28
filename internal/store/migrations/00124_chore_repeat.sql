@@ -53,11 +53,23 @@ ALTER TABLE chore_jobs
   ADD CONSTRAINT chore_jobs_once_owner_check CHECK (repeat_every IS NOT NULL OR person_id IS NULL),
   ADD CONSTRAINT chore_jobs_due_on_once_check CHECK (due_on IS NULL OR repeat_every IS NULL);
 
+-- A tick keeps every row: ticks carry stars and history. A job's cadence
+-- could change while its ticks stayed, so a tick may come from an earlier
+-- cadence. A tick whose period_start is a block start of the job's cadence now
+-- (any day for daily, a Monday for weekly, the 1st for monthly) is that
+-- block's tick and is for its due day: the weekday, or the block's last day
+-- for any day. Every other tick is from an earlier cadence and is for its own
+-- period_start. The key is (job_id, period_start, occurs_on), which the old
+-- key (job_id, period_start) already makes unique whatever occurs_on is, so
+-- this fill cannot collide on any table the old schema allowed. A tick is
+-- found by its block and its day together, so a tick of an earlier rule never
+-- stands for a time of the rule now, and a new tick never meets an old one.
 ALTER TABLE chore_ticks ADD COLUMN occurs_on DATE NULL;
 UPDATE chore_ticks t SET occurs_on = CASE
-    WHEN j.cadence = 'weekly' AND j.due_weekday IS NULL THEN t.period_start + 6
-    WHEN j.cadence = 'weekly' THEN t.period_start + (j.due_weekday - 1)
-    WHEN j.cadence = 'monthly' THEN (date_trunc('month', t.period_start) + interval '1 month - 1 day')::date
+    WHEN j.cadence = 'weekly' AND t.period_start = date_trunc('week', t.period_start)::date
+      THEN t.period_start + COALESCE(j.due_weekday - 1, 6)
+    WHEN j.cadence = 'monthly' AND extract(day FROM t.period_start) = 1
+      THEN (t.period_start + interval '1 month - 1 day')::date
     ELSE t.period_start
   END
 FROM chore_jobs j WHERE j.id = t.job_id;
@@ -65,7 +77,7 @@ ALTER TABLE chore_ticks
   ALTER COLUMN occurs_on SET NOT NULL,
   DROP CONSTRAINT chore_ticks_job_period_key,
   ADD CONSTRAINT chore_ticks_occurs_check CHECK (occurs_on >= period_start),
-  ADD CONSTRAINT chore_ticks_job_occurs_key UNIQUE (job_id, occurs_on);
+  ADD CONSTRAINT chore_ticks_job_occurs_key UNIQUE (job_id, period_start, occurs_on);
 
 ALTER TABLE chore_jobs
   DROP CONSTRAINT chore_jobs_weekday_cadence_check,
@@ -85,14 +97,39 @@ UPDATE chore_jobs SET
   due_weekday = CASE WHEN repeat_weekdays IS NULL THEN NULL
     ELSE (SELECT min(d) FROM generate_series(1, 7) d WHERE repeat_weekdays & (1 << (d - 1)) <> 0) END;
 
--- A tick for a job that came round more than once in its week or month keeps
--- the first; the later ones would share its period.
-DELETE FROM chore_ticks t USING chore_ticks k
-WHERE k.job_id = t.job_id AND k.period_start = t.period_start AND k.occurs_on < t.occurs_on;
-
+-- The old key is (job_id, period_start), and a rule that comes round more
+-- than once a block (Mon, Wed, Fri) has several ticks with one period_start.
+-- No tick is dropped. Per job and period_start the tick with the earliest
+-- occurs_on (then the lowest id) keeps it; each other, in order of job,
+-- occurs_on and id, moves to its occurs_on or ticked_on, whichever is first,
+-- or the nearest day before that no tick of the job has as its period_start
+-- (never after, as ticked_on >= period_start). Its day and stars stay.
 ALTER TABLE chore_ticks
   DROP CONSTRAINT chore_ticks_job_occurs_key,
-  DROP CONSTRAINT chore_ticks_occurs_check,
+  DROP CONSTRAINT chore_ticks_occurs_check;
+-- +goose StatementBegin
+DO $$
+DECLARE
+  r record;
+  d date;
+BEGIN
+  FOR r IN
+    SELECT t.id, t.job_id, t.occurs_on, t.ticked_on FROM chore_ticks t
+    WHERE EXISTS (SELECT 1 FROM chore_ticks k WHERE k.job_id = t.job_id AND k.period_start = t.period_start
+                  AND (k.occurs_on, k.id) < (t.occurs_on, t.id))
+    ORDER BY t.job_id, t.occurs_on, t.id
+  LOOP
+    d := LEAST(r.occurs_on, r.ticked_on);
+    WHILE EXISTS (SELECT 1 FROM chore_ticks k WHERE k.job_id = r.job_id AND k.period_start = d AND k.id <> r.id) LOOP
+      d := d - 1;
+    END LOOP;
+    UPDATE chore_ticks SET period_start = d WHERE id = r.id;
+  END LOOP;
+END
+$$;
+-- +goose StatementEnd
+
+ALTER TABLE chore_ticks
   ADD CONSTRAINT chore_ticks_job_period_key UNIQUE (job_id, period_start),
   DROP COLUMN occurs_on;
 

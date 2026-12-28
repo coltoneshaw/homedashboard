@@ -153,3 +153,95 @@ func TestAJobIsUpFromItsStart(t *testing.T) {
 		})
 	}
 }
+
+// A parent who changes a job's rule after it was ticked can tick the new
+// rule's time on the same day as an old tick: a tick is found by its block and
+// its day together, so the old one neither stands for the new time nor blocks
+// it, and both keep their stars.
+func TestANewRuleTicksBesideAnOldTick(t *testing.T) {
+	t.Parallel()
+	day := wire.Repeat{Every: "day", Interval: 1}
+	week := wire.Repeat{Every: "week", Interval: 1}
+	tests := []struct {
+		name          string
+		first, second wire.Repeat
+	}{
+		{"daily, then weekly any day", day, week},
+		{"weekly any day, then daily", week, day},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t)
+			starts, sunday := "2026-11-30", "2026-12-13"
+			first := tt.first
+			in := wire.ChoreJobInput{Title: "Mop", Repeat: &first, StartsOn: &starts, PersonID: &w.fiID, Stars: 2, DayPart: "anytime"}
+			id := w.job(t, in)
+			if got := tick(t, w.parent, id, sunday, nil, http.StatusOK); got.StarsAdded != 2 || !got.Item.IsDone {
+				t.Fatalf("first tick = %+v", got)
+			}
+
+			second := tt.second
+			in.Repeat = &second
+			resp := apitest.Do(t, w.parent, http.MethodPut, jobsPath+"/"+strconv.FormatInt(id, 10), in)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			if got := tick(t, w.parent, id, sunday, nil, http.StatusOK); got.StarsAdded != 2 || !got.Item.IsDone {
+				t.Fatalf("tick under the new rule = %+v", got)
+			}
+		})
+	}
+}
+
+// A job is up for its rule's time on the board: Monday's missed time of a
+// Mon, Wed, Fri job is late on Tuesday and gone on Wednesday, the 31st falls
+// on a short month's last day, and nothing is up after a count or an end.
+func TestAJobIsUpForItsRulesTime(t *testing.T) {
+	t.Parallel()
+	monWedFri := wire.Repeat{Every: "week", Interval: 1, Weekdays: 1 | 4 | 16}
+	fourTimes, ending := monWedFri, monWedFri
+	fourTimes.Count = 4
+	ending.EndsOn = "2026-12-04"
+	thirtyFirst := wire.Repeat{Every: "month", Interval: 1, MonthDay: 31}
+	threeDays := wire.Repeat{Every: "day", Interval: 1, Count: 3}
+	tests := []struct {
+		name     string
+		rule     wire.Repeat
+		startsOn string
+		on       string
+		due      string
+		dueOn    string // empty: none
+	}{
+		{"Mon, Wed, Fri: Monday's is late on Tuesday", monWedFri, "2026-11-30", "2026-12-01", "late", "2026-11-30"},
+		{"Mon, Wed, Fri: Monday's has lapsed on Wednesday", monWedFri, "2026-11-30", "2026-12-02", "today", "2026-12-02"},
+		{"Mon, Wed, Fri: Wednesday's is late on Thursday", monWedFri, "2026-11-30", "2026-12-03", "late", "2026-12-02"},
+		{"Mon, Wed, Fri: Friday's is late on Sunday", monWedFri, "2026-11-30", "2026-12-06", "late", "2026-12-04"},
+		{"the 31st is ahead on Feb 27", thirtyFirst, "2026-12-31", "2027-02-27", "later", "2027-02-28"},
+		{"the 31st falls on Feb 28", thirtyFirst, "2026-12-31", "2027-02-28", "today", "2027-02-28"},
+		{"the 31st lapses with February", thirtyFirst, "2026-12-31", "2027-03-01", "later", "2027-03-31"},
+		{"4 times: the 4th is late after it", fourTimes, "2026-11-30", "2026-12-08", "late", "2026-12-07"},
+		{"4 times: the 4th is late to its week's end", fourTimes, "2026-11-30", "2026-12-13", "late", "2026-12-07"},
+		{"4 times: nothing after the 4th's week", fourTimes, "2026-11-30", "2026-12-14", "later", ""},
+		{"an end: nothing after it", ending, "2026-11-30", "2026-12-07", "later", ""},
+		{"weekly any day, twice: nothing in a 3rd week", wire.Repeat{Every: "week", Interval: 1, Count: 2}, "2026-11-30", "2026-12-19", "later", ""},
+		{"3 days: the 3rd is today", threeDays, "2026-12-01", "2026-12-03", "today", ""},
+		{"3 days: nothing after the 3rd", threeDays, "2026-12-01", "2026-12-04", "later", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t)
+			rule, starts := tt.rule, tt.startsOn
+			id := w.job(t, wire.ChoreJobInput{Title: "Mop", Repeat: &rule, StartsOn: &starts, PersonID: &w.fiID, Stars: 2, DayPart: "anytime"})
+			for _, it := range personJobs(w.board(t, w.parent, "?date="+tt.on), w.fiID) {
+				if it.ID != id {
+					continue
+				}
+				if it.Due != tt.due || (it.DueOn == nil) != (tt.dueOn == "") || it.DueOn != nil && *it.DueOn != tt.dueOn {
+					t.Fatalf("due %s on %v, want %s on %q", it.Due, it.DueOn, tt.due, tt.dueOn)
+				}
+				return
+			}
+			t.Fatal("the job is not on the board")
+		})
+	}
+}
