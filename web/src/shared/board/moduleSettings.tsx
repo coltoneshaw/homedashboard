@@ -29,6 +29,10 @@ interface AmountSetting<Settings> extends Asked<Settings> {
   scale?: number;
   unit?: string;
   zeroLabel?: string;
+  /**
+  What 0 stands for, shown as a number with a way back to it: 45 for a barbell in pounds.
+  */
+  normal?: number;
 }
 
 interface Asked<Settings> {

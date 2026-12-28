@@ -26,6 +26,24 @@ export interface FitnessSettings {
   barTenth: number;
 }
 
+/**
+The barbell in one unit: 0 kept is its normal weight, shown as the number.
+*/
+function barbell(unit: WeightUnit, normal: number) {
+  return {
+    kind: 'amount',
+    key: 'barTenth',
+    label: 'Barbell weight',
+    isShown: (settings: FitnessSettings) => settings.weightUnit === unit,
+    min: 5,
+    max: 60,
+    step: 0.5,
+    scale: 10,
+    unit,
+    normal,
+  } as const;
+}
+
 const units = [
   { value: 'lb', label: 'Pounds' },
   { value: 'kg', label: 'Kilograms' },
@@ -41,16 +59,8 @@ export const fitnessSettings = moduleSettings<FitnessSettings>('fitness', {
   defaults: { weightUnit: 'lb', barTenth: 0 },
   fields: [
     { kind: 'select', key: 'weightUnit', label: 'Weight unit', options: units },
-    {
-      kind: 'amount',
-      key: 'barTenth',
-      label: 'Bar',
-      min: 5,
-      max: 60,
-      step: 0.5,
-      scale: 10,
-      zeroLabel: 'Usual',
-    },
+    barbell('lb', 45),
+    barbell('kg', 20),
   ],
 });
 
