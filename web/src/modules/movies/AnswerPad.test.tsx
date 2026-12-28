@@ -68,7 +68,7 @@ async function tap(pad: HTMLElement, pin: string) {
 
 async function press() {
   await userEvent.click(await screen.findByRole('button', { name: yesName }));
-  return screen.findByRole('dialog', { name: "Parent's PIN" });
+  return screen.findByRole('dialog', { name: "A parent's PIN" });
 }
 
 function cross(pad: HTMLElement) {
@@ -114,7 +114,7 @@ describe("Yes, when the server wants a parent's PIN", () => {
       const pad = await press();
       await userEvent.click(cross(pad));
       await waitFor(() => {
-        expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+        expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
       });
       expect(sent).toEqual([null]);
       expect(screen.getByText('Waiting for a parent.')).toBeVisible();
@@ -159,11 +159,11 @@ describe("Yes, when the server wants a parent's PIN", () => {
       },
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Yes to Film 201' }));
-    await tap(await screen.findByRole('dialog', { name: "Parent's PIN" }), '4821');
+    await tap(await screen.findByRole('dialog', { name: "A parent's PIN" }), '4821');
     await userEvent.click(await screen.findByRole('button', { name: 'Yes to Film 202' }));
     expect(await screen.findByText('Nobody is waiting.')).toBeVisible();
     expect(sent).toEqual([null, '4821', null]);
-    expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
   });
 });
 
@@ -173,7 +173,7 @@ describe('Yes, refused on its own words', () => {
     await userEvent.click(await screen.findByRole('button', { name: yesName }));
     expect(await screen.findByText('That film is not here any more.')).toBeVisible();
     expect(screen.getByText('Waiting for a parent.')).toBeVisible();
-    expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
   });
 
   it("leaves a 423 to the platform's pad, and says nothing after Cancel", async () => {
@@ -187,7 +187,7 @@ describe('Yes, refused on its own words', () => {
     expect(screen.queryByText(locked)).toBeNull();
     await userEvent.click(cross(pad));
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
     });
     expect(screen.queryByText(locked)).toBeNull();
     expect(screen.getByText('Waiting for a parent.')).toBeVisible();

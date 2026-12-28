@@ -97,7 +97,7 @@ async function closePad(pad: HTMLElement) {
   if (!cross) throw new Error('the pad has no cross');
   await userEvent.click(cross);
   await waitFor(() => {
-    expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
   });
 }
 
@@ -138,7 +138,7 @@ describe('who can set a day, and what is sent', () => {
     const picker = await chooseFajitas();
     const isSet = steps === 'none' || steps === '4821';
     if (needsPin) {
-      const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+      const pad = await screen.findByRole('dialog', { name: "A parent's PIN" });
       if (steps !== 'close') await tap(pad, steps);
       if (steps === '1111') {
         expect(await within(pad).findByText('Wrong PIN. 3 tries left.')).toBeVisible();

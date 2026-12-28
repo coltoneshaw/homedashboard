@@ -18,7 +18,8 @@ interface Tick {
 Ticks and unticks to-dos on one person's list for whoever is here, and says the server's refusal in
 its words. A parent here who ticks someone's to-do names that person, so the
 stars or the goal entry are theirs and the parent is kept as who tapped; a kid
-names no one (the server makes them themselves), and an untick names no one.
+names no one (the server makes them themselves) unless picked on a locked
+wall, not signed in, and an untick names no one.
 At the bare wall nobody is here, so it asks "Who is it?" first, and the answer
 follows the same rule. `dialogs` go beside the tile, in `OffBoard`.
 */
@@ -66,7 +67,8 @@ export function useTodoToggle(
       const todo = todos.find((each) => todoKey(each) === key);
       if (!todo) return;
       who.ask((_here, arrived) => {
-        send(todo, isDone, isDone && arrived.isParent ? todo.personId : undefined);
+        const isNamed = arrived.isParent || arrived.isPicked === true;
+        send(todo, isDone, isDone && isNamed ? todo.personId : undefined);
       });
     },
     dialogs: (

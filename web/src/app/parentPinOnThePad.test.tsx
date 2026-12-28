@@ -207,7 +207,7 @@ const findDone = async () => {
   return screen.getByRole('button', { name: 'Done' });
 };
 
-const findPad = () => screen.findByRole('dialog', { name: "Parent's PIN" });
+const findPad = () => screen.findByRole('dialog', { name: "A parent's PIN" });
 
 async function tap(pin: string) {
   const pad = await findPad();
@@ -217,7 +217,7 @@ async function tap(pin: string) {
 }
 
 const padIsGone = async () => {
-  const pad = screen.queryByRole('dialog', { name: "Parent's PIN" });
+  const pad = screen.queryByRole('dialog', { name: "A parent's PIN" });
   if (pad) await waitForElementToBeRemoved(pad);
 };
 
@@ -241,7 +241,7 @@ describe("a parent's PIN on the pad", () => {
     await act(() => write());
     await sentCount(3);
     expect(sent.map((each) => each.pin)).toEqual([null, PIN, null]);
-    expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).not.toBeInTheDocument();
   });
 
   it('covers one write with a kid signed in, and the kid stays; the next write asks again', async () => {
@@ -283,7 +283,7 @@ describe("a parent's PIN on the pad", () => {
     await planDinner();
     expect(
       await screen.findByRole('dialog', {
-        name: "Parent's PIN",
+        name: "A parent's PIN",
       }),
     ).toBeVisible();
   });
@@ -292,7 +292,7 @@ describe("a parent's PIN on the pad", () => {
     const { sent } = serve({ who: 'bare' });
     await planDinner();
     await tap('9999');
-    const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+    const pad = within(await screen.findByRole('dialog', { name: "A parent's PIN" }));
     expect(await pad.findByText(SENTENCE)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     expect(sent.map((each) => each.pin)).toEqual([null, '9999']);

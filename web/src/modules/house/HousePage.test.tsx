@@ -493,7 +493,7 @@ const locked = () => house();
 const unlocked = () =>
   house({ signals: { ...house().signals, doors: [houseDoor({ isLocked: false })] } });
 async function tap(pin: string) {
-  const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+  const pad = within(await screen.findByRole('dialog', { name: "A parent's PIN" }));
   for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
   await userEvent.click(pad.getByRole('button', { name: 'OK' }));
 }
@@ -520,10 +520,10 @@ describe("a change that needs a parent's PIN", () => {
   it('leaves the door as the server said when nobody taps a PIN', async () => {
     const sent = serveDoor('wall');
     await userEvent.click(await screen.findByRole('button', { name: 'Unlock Front door' }));
-    await screen.findByRole('dialog', { name: "Parent's PIN" });
+    await screen.findByRole('dialog', { name: "A parent's PIN" });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
     });
     expect(screen.getByText('Locked')).toBeVisible();
     expect(sent).toEqual([null]);

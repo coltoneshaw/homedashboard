@@ -129,7 +129,7 @@ function needed() {
 }
 
 async function tap(pin: string) {
-  const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+  const pad = await screen.findByRole('dialog', { name: "A parent's PIN" });
   for (const digit of pin) {
     await userEvent.click(within(pad).getByRole('button', { name: digit }));
   }

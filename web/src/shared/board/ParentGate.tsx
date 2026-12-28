@@ -32,7 +32,7 @@ export function ParentGate({ isOpen, onClose, onUnlocked }: ParentGateProperties
         onClose();
       }}
       isAbove
-      title="Parent's PIN"
+      title="A parent's PIN"
       centered
       size="lg"
     >

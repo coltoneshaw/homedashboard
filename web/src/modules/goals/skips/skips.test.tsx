@@ -183,7 +183,7 @@ describe('Skips on the goal sheet', () => {
     await user.click(await screen.findByRole('button', { name: /^Skip (this|today)/ }));
     const form = await screen.findByRole('dialog', { name: /^Skip (this|today)/ });
     await user.click(within(form).getByRole('button', { name: 'Save' }));
-    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    const pad = await screen.findByRole('dialog', { name: "A parent's PIN" });
     for (const digit of '4821') await user.click(within(pad).getByRole('button', { name: digit }));
     await user.click(within(pad).getByRole('button', { name: 'OK' }));
     await waitFor(() => {

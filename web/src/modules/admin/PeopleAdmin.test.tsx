@@ -318,7 +318,7 @@ describe('PeopleAdmin', () => {
     refusals.clear = 2;
     renderUi(<AdminPage />, { route: '/people', surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Alex' }));
-    const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+    const pad = within(await screen.findByRole('dialog', { name: "A parent's PIN" }));
     for (const digit of '4321') await userEvent.click(pad.getByRole('button', { name: digit }));
     await userEvent.click(pad.getByRole('button', { name: 'OK' }));
     await waitFor(() => {

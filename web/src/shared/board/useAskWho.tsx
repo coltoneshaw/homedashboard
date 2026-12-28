@@ -4,6 +4,7 @@ import { WhoDialog } from '@/shared/ds';
 import { useFamily } from './useFamily';
 import { useHere, useSay } from './useHere';
 import type { Arrived } from './useHere';
+import { useScreenLock } from './useScreenLock';
 
 /**
 Runs something that is somebody's act, for whoever is here. When the person
@@ -26,6 +27,7 @@ export function useAskWho(
   const here = useHere();
   const say = useSay();
   const family = useFamily();
+  const { isHeld } = useScreenLock();
   const [waiting, setWaiting] = useState<{ run: (personId: number, arrived: Arrived) => void }>();
 
   const canRun = (arrived: Arrived | undefined): arrived is Arrived =>
@@ -59,6 +61,16 @@ export function useAskWho(
         people={listed}
         onPick={(personId) => {
           const run = waiting?.run;
+          // On a locked screen a kid is not signed in or asked for their own PIN,
+          // which could only be refused: the change runs for them, naming them,
+          // and the server's 423 brings a parent's PIN. The credit stays theirs.
+          const picked = family.people.find((person) => person.id === personId);
+          if (isHeld && picked?.isKid === true) {
+            const arrived: Arrived = { forId: personId, isParent: false, isPicked: true };
+            setWaiting(undefined);
+            if (run && canRun(arrived)) run(personId, arrived);
+            return;
+          }
           say(personId, (arrived) => {
             if (run && canRun(arrived)) run(arrived.forId, arrived);
           });

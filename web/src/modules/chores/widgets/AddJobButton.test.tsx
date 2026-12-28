@@ -180,7 +180,7 @@ async function save() {
   const form = await screen.findByRole('dialog', { name: 'Add job' });
   await userEvent.type(within(form).getByRole('textbox', { name: /Job/ }), 'Brush the dog');
   await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
-  return { form, pad: await screen.findByRole('dialog', { name: "Parent's PIN" }) };
+  return { form, pad: await screen.findByRole('dialog', { name: "A parent's PIN" }) };
 }
 
 async function tap(pad: HTMLElement, pin: string) {
@@ -214,7 +214,7 @@ describe("the + job button, when the server wants a parent's PIN", () => {
       await waitFor(() => {
         expect(screen.queryByRole('dialog', { name: 'Add job' })).toBeNull();
       });
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
       expect(requests).toEqual(sent);
       expect(await screen.findByText('Brush the dog')).toBeVisible();
     },
@@ -247,7 +247,7 @@ describe("the + job button, when the server wants a parent's PIN", () => {
         await userEvent.click(cross);
       } else await userEvent.click(within(pad).getByText('Close'));
       await waitFor(() => {
-        expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+        expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
       });
       expect(within(form).queryByText('This needs a parent.')).toBeNull();
       expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Brush the dog');
@@ -268,7 +268,7 @@ describe('a wrong PIN, then Cancel', () => {
       if (!cross) throw new Error('the pad has no cross');
       await userEvent.click(cross);
       await waitFor(() => {
-        expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+        expect(screen.queryByRole('dialog', { name: "A parent's PIN" })).toBeNull();
       });
       expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Brush the dog');
       // Two tries, neither saved: no right PIN was ever sent.

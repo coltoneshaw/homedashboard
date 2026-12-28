@@ -475,7 +475,7 @@ describe('who is here', () => {
     await tap('Fi');
     expect(await pill('Fi')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Say it was watered' }));
-    await typePin('1111', "Parent's PIN");
+    await typePin('1111', "A parent's PIN");
     await waitFor(() => {
       expect(server.log).toEqual([
         `face ${String(FI)}`,
@@ -566,6 +566,31 @@ describe('useAskWho', () => {
     expect(screen.getByText(`Ran for ${String(WREN)}, ${String(WREN)}`)).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it.each([
+    { screenIs: 'open', log: [`face ${String(FI)}`] },
+    { screenIs: 'locked', log: [] },
+  ])(
+    'on an $screenIs screen lists who it is for and runs for the kid picked',
+    async ({ screenIs, log }) => {
+      const server = wallServer({ isLocked: screenIs === 'locked' });
+      renderScreen({ personIds: [FI, WREN] });
+      await dock().findByRole('button', { name: 'Wren' });
+      await userEvent.click(screen.getByRole('button', { name: 'Water the plants' }));
+      const question = await screen.findByRole('dialog', { name: 'Who is it?' });
+      expect(
+        within(question)
+          .getAllByRole('heading')
+          .map((heading) => heading.textContent)
+          .slice(1),
+      ).toEqual(['Fi', 'Wren', 'Alex', 'Jo']);
+      await userEvent.click(within(question).getByText('Fi'));
+      expect(await screen.findByText(`Ran for ${String(FI)}`)).toBeVisible();
+      // Locked: Fi is neither signed in nor asked for a PIN; the change asks for a parent's.
+      expect(screen.queryByRole('dialog', { name: /PIN/ })).toBeNull();
+      expect(server.log).toEqual(log);
+    },
+  );
 
   it('runs nothing when the question is dismissed', async () => {
     const server = wallServer();

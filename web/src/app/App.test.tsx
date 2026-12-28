@@ -152,7 +152,7 @@ describe('the shell and who sees a page', () => {
     await userEvent.click(await screen.findByRole('button', { name: "A parent's PIN" }));
     expect(dock().queryByRole('link', { name: 'Money' })).toBeNull();
     const gate = await screen.findByRole('dialog', {
-      name: "Parent's PIN",
+      name: "A parent's PIN",
     });
     who = parent;
     for (const digit of ['1', '2', '3', '4']) {
