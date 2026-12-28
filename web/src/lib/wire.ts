@@ -7011,11 +7011,12 @@ export interface Task {
   doneById?: number /* int64 */;
   /**
    * Repeat is how it comes back, counted from StartsOn, and RepeatLabel
-   * that in words; all three are left out for a to-do that happens once.
+   * that in words. Repeat and StartsOn are left out for a to-do that
+   * happens once, and RepeatLabel is always sent, empty for one.
    */
   repeat?: Repeat;
   startsOn?: string;
-  repeatLabel?: string;
+  repeatLabel: string;
 }
 /**
  * TaskList is the answer from GET /api/v1/tasks: the open tasks and the ones

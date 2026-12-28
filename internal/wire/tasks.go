@@ -43,10 +43,11 @@ type Task struct {
 	DoneOn *string `json:"doneOn,omitempty" format:"date"`
 	DoneBy *int64  `json:"doneById,omitempty"`
 	// Repeat is how it comes back, counted from StartsOn, and RepeatLabel
-	// that in words; all three are left out for a to-do that happens once.
+	// that in words. Repeat and StartsOn are left out for a to-do that
+	// happens once, and RepeatLabel is always sent, empty for one.
 	Repeat      *Repeat `json:"repeat,omitempty"`
 	StartsOn    *string `json:"startsOn,omitempty" format:"date"`
-	RepeatLabel string  `json:"repeatLabel,omitempty"`
+	RepeatLabel string  `json:"repeatLabel"`
 }
 
 // TaskList is the answer from GET /api/v1/tasks: the open tasks and the ones

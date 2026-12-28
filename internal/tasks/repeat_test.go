@@ -1,6 +1,7 @@
 package tasks_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -142,5 +143,26 @@ func TestChangingARepeat(t *testing.T) {
 				t.Fatalf("after: %+v", open)
 			}
 		})
+	}
+}
+
+// A to-do that happens once leaves out repeat and startsOn and sends an
+// empty repeatLabel, as chores and the calendar do.
+func TestAOneOffSendsAnEmptyLabel(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	resp := apitest.Do(t, w.parent, http.MethodPost, "/api/v1/tasks", wire.TaskInput{Title: "Once", PersonID: w.fi})
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	var got map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if label, ok := got["repeatLabel"]; !ok || label != "" {
+		t.Errorf("repeatLabel = %v (sent %v), want empty", label, ok)
+	}
+	for _, key := range []string{"repeat", "startsOn"} {
+		if _, ok := got[key]; ok {
+			t.Errorf("%s is sent for a one-off", key)
+		}
 	}
 }

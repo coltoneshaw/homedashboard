@@ -1125,6 +1125,7 @@ export function task(overrides: Partial<Task> = {}): Task {
     personId: 3,
     note: '',
     createdById: 1,
+    repeatLabel: '',
     ...overrides,
   };
 }

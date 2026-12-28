@@ -13306,7 +13306,8 @@
           "id",
           "title",
           "personId",
-          "note"
+          "note",
+          "repeatLabel"
         ],
         "type": "object"
       },
