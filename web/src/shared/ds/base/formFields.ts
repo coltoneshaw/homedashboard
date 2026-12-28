@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { IconPicture } from './Icon';
+import type { Repeat } from './repeat';
 
 type KeysOf<Values, Value> = {
   [Key in keyof Values]-?: Values[Key] extends Value ? Key : never;
@@ -419,6 +420,25 @@ export interface GroupSpec extends GroupBase<GroupRow> {
   note?: (row: GroupRow) => string | undefined;
 }
 /**
+How often, like a calendar: a short list read from the start day, and Custom. Its value is the
+rule, or null for once.
+*/
+export interface RepeatField<Values> extends Shown<Values> {
+  kind: 'repeat';
+  key: KeysOf<Values, Repeat | null>;
+  label: string;
+  description?: string;
+  /**
+  The first day, YYYY-MM-DD, read from the draft.
+  */
+  start: (draft: Values) => string;
+  /**
+  A chore or a to-do: a week or a month may mean any day in it.
+  */
+  isAnyDay?: boolean;
+}
+
+/**
 One input of a form: what it asks, which value it fills in, and what makes
 an answer wrong.
 */
@@ -434,6 +454,7 @@ export type FormField<Values> =
   | SwitchField<Values>
   | PeopleField<Values>
   | ChoicesField<Values>
+  | RepeatField<Values>
   | GroupFieldFor<Values>;
 
 /**
