@@ -9,6 +9,7 @@ import { useTickChore } from '../api/useTickChore';
 import { useUntickChore } from '../api/useUntickChore';
 import { GrabRow } from '../parts/GrabRow';
 import { JobRow } from '../parts/JobRow';
+import { previewJobOf } from '../parts/previewJob';
 import { periodWords, splitJobs } from './mineJobs';
 import { useMine, useTileSize } from './useMine';
 
@@ -306,73 +307,35 @@ const made: ChorePerson = {
   leftToday: 0,
   canTick: true,
   jobs: [
-    {
+    previewJobOf({
       id: 1,
       title: 'Set the table',
-      note: '',
-      cadence: 'daily',
-      stars: 1,
       dayPart: 'evening',
-      sortOrder: 1,
-      due: 'today',
       isDone: true,
-      canUntick: false,
       weekDone: [true, true, false, false, false, false, false],
-    },
-    {
+    }),
+    previewJobOf({
       id: 2,
       title: 'Tidy my room',
-      note: '',
-      cadence: 'daily',
-      stars: 1,
-      dayPart: 'anytime',
-      sortOrder: 2,
-      due: 'today',
-      isDone: false,
-      canUntick: false,
       weekDone: [true, false, false, false, false, false, false],
-    },
-    {
+    }),
+    previewJobOf({
       id: 3,
       title: 'Shoes on the rack',
-      note: '',
-      cadence: 'daily',
-      stars: 1,
-      dayPart: 'anytime',
-      sortOrder: 3,
-      due: 'today',
-      isDone: false,
-      canUntick: false,
       weekDone: [true, false, false, false, false, false, false],
-    },
-    {
+    }),
+    previewJobOf({
       id: 4,
       title: 'Tidy the bookshelf',
-      note: '',
       cadence: 'monthly',
       stars: 3,
-      dayPart: 'anytime',
-      sortOrder: 4,
       due: 'month',
-      isDone: false,
-      canUntick: false,
-    },
+    }),
   ],
 };
 
 const madeGrabs: ChoreItem[] = [
-  {
-    id: 5,
-    title: 'Take out the recycling',
-    note: '',
-    cadence: 'once',
-    stars: 2,
-    dayPart: 'anytime',
-    sortOrder: 5,
-    due: 'today',
-    isDone: false,
-    canUntick: false,
-  },
+  previewJobOf({ id: 5, title: 'Take out the recycling', cadence: 'once', stars: 2 }),
 ];
 
 /**
