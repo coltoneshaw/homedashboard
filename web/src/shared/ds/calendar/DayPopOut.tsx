@@ -2,10 +2,10 @@ import { Stack, UnstyledButton } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { longDay } from '@/lib/dates';
 import { Button } from '../base/Button';
-import { Dialog } from '../base/Dialog';
 import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { PopOut } from '../layout/PopOut';
 import { PersonDots } from '../people/PersonDots';
 import { EventLine } from './EventLine';
 import type { DayLine } from './EventLine';
@@ -75,19 +75,16 @@ function Row({ line, onPick }: { line: DayPopOutLine; onPick?: (id: string) => v
 /**
 A day opened from a month, small and centered: its name on top, the dates
 that matter, every event with its time and dots in tight rows, and Add event
-for that day. It is as tall as its list. The frame is the design system's
-Dialog for now, so a pop-out of its own can replace it here alone.
+for that day. It is the design system's PopOut, only as tall as its list.
 */
 export function DayPopOut({ day, lines, onClose, onPick, onAdd }: DayPopOutProperties) {
   const dates = lines.filter((line) => line.kind !== undefined);
   const events = lines.filter((line) => line.kind === undefined);
   return (
-    <Dialog
-      opened={day !== undefined}
+    <PopOut
+      isOpen={day !== undefined}
       onClose={onClose}
       title={day === undefined ? '' : longDay(day)}
-      size="sm"
-      centered
     >
       {day === undefined ? null : (
         <Stack gap="sm">
@@ -115,6 +112,6 @@ export function DayPopOut({ day, lines, onClose, onPick, onAdd }: DayPopOutPrope
           ) : null}
         </Stack>
       )}
-    </Dialog>
+    </PopOut>
   );
 }
