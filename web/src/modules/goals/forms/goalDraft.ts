@@ -165,10 +165,11 @@ export function goalFields({
   const isNew = goal === undefined;
   const isForPeople = () => isNew || goal.audience === 'people';
   const rhythmNow = isNew ? undefined : goal.rhythm;
-  // A goal that is paced may be paced another way, when its kind offers one.
+  // A goal that is paced may be paced another way, when its kind offers one. A goal on set days is paced by each of them only.
   const hasHowOften =
     !isNew &&
     rhythmNow !== undefined &&
+    (goal.weekdays ?? 0) === 0 &&
     rhythmsOf(
       types.find((type) => type.key === goal.typeKey),
       goal.frame,

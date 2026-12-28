@@ -24,7 +24,10 @@ Ends a goal with how it ended.
 */
 export function EndGoalDialog({ goal, isOpen, onClose }: EndGoalDialogProperties) {
   const change = useChangeGoal();
-  const [draft, setDraft] = useState<EndDraft>({ outcome: 'reached' });
+  // Reached is offered first only when every number is reached; a goal short of it would end as reached at two taps.
+  const [draft, setDraft] = useState<EndDraft>({
+    outcome: goal.state === 'done' ? 'reached' : 'missed',
+  });
   return (
     <Dialog opened={isOpen} onClose={onClose} title={`End ${goal.title}`}>
       <Form

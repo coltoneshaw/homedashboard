@@ -213,7 +213,9 @@ export function GoalSheetBody({
               </Title>
             </Tile>
             <Tile label="Pace" tone="quiet">
-              <Title order={4}>{pace ?? 'No pace set'}</Title>
+              <Title order={4}>
+                {goal.goal.state === 'closed' ? 'Ended' : (pace ?? 'No pace set')}
+              </Title>
             </Tile>
             <Tile label="Due" tone="quiet">
               <Title order={4}>{goal.due ?? 'No date'}</Title>
