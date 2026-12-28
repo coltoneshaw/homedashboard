@@ -272,8 +272,10 @@ describe('at the floor the hours scroll', () => {
     { now: 10 * 60, top: 40, why: 'an hour before 10 AM' },
     { now: 7 * 60 + 30, top: 0, why: 'the top, the day has just begun' },
     { now: undefined, top: 0, why: 'the top, on another day' },
-  ])('starting at $top: $why', ({ now, top }) => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    { now: 15 * 60, top: 140, why: 'an hour before 3 PM' },
+    { now: 15 * 60, column: 70, top: 380.8, why: "an hour before 3 PM, in a phone's narrow lanes" },
+  ])('starting at $top: $why', ({ now, top, column = 300 }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(column);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600);
     renderUi(
