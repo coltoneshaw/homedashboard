@@ -1,5 +1,8 @@
 /// <reference types="vitest/config" />
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import babel from '@rolldown/plugin-babel';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
@@ -41,6 +44,45 @@ function markWhole(): Plugin {
   };
 }
 
+// The text files of a build, written again beside themselves as .br and .gz
+// (node's own zlib, so no new tool), which the Go server sends to a browser
+// that asks for them (internal/httpapi/webui.go). index.html is left out: the
+// server stamps it with the version on every answer. A variant that is not
+// smaller is not written.
+const compressible = /\.(js|css|svg|json|map|webmanifest|txt)$/;
+function precompress(): Plugin {
+  let outDirectory = '';
+  return {
+    name: 'precompress',
+    apply: 'build',
+    configResolved(config) {
+      outDirectory = path.join(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const walk = (directory: string): void => {
+        for (const entry of readdirSync(directory)) {
+          const file = path.join(directory, entry);
+          if (statSync(file).isDirectory()) walk(file);
+          else if (compressible.test(entry)) {
+            const data = readFileSync(file);
+            const variants: [string, Buffer][] = [
+              [
+                '.br',
+                brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }),
+              ],
+              ['.gz', gzipSync(data, { level: 9 })],
+            ];
+            for (const [extension, packed] of variants) {
+              if (packed.length < data.length) writeFileSync(file + extension, packed);
+            }
+          }
+        }
+      };
+      walk(outDirectory);
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -50,6 +92,7 @@ export default defineConfig({
     // ignored, which is how a project ends up with the compiler quietly off.
     babel({ presets: [reactCompilerPreset()] }),
     markWhole(),
+    precompress(),
   ],
   resolve: {
     // Mirrors "paths" in tsconfig.app.json; vitest reads this config too.
