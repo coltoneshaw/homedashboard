@@ -66,6 +66,15 @@ func newFixture(t *testing.T, at time.Time, opts ...func(*auth.Config)) *fixture
 	if err := f.svc.SetPIN(t.Context(), f.alex.ID, "1234"); err != nil {
 		t.Fatal(err)
 	}
+	// Rowan, a second parent who signs in through the proxy only, so a test may take
+	// Alex's PIN away or delete Alex without leaving no parent who can sign in
+	// (store.ErrLastParent).
+	if _, err := db.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Rowan", Initial: "R", Color: "#c9b6ff", Role: auth.RoleParent, SortOrder: 3, Active: true,
+		SSOSubject: new("rowan"),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	var code string
 	_, code, err = f.svc.DeviceAdd(t.Context(), store.DeviceParams{Name: "Living room wall", Kind: "wall"})
 	if err != nil {
@@ -733,7 +742,11 @@ func TestMayChangeCredentials(t *testing.T) {
 		target store.Person
 		want   bool
 	}{
-		{"another parent who has a PIN", alex, joWithPin, false},
+		{"another parent who has a PIN (q254)", alex, joWithPin, true},
+		{"another parent who has a PIN, through the proxy", auth.Principal{Kind: auth.KindSSO, PersonID: 1, Role: auth.RoleParent}, joWithPin, true},
+		{"a proxy parent linked to nobody", auth.Principal{Kind: auth.KindSSO, Role: auth.RoleParent}, joWithPin, false},
+		{"a kid is not a parent", auth.Principal{Kind: auth.KindPIN, PersonID: 3, Role: auth.RoleKid}, joWithPin, false},
+		{"a screen is nobody", auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, joWithPin, false},
 		{"another parent with no PIN yet", alex, joWithout, true},
 		{"a kid, PIN or not", alex, kidWithPin, true},
 		{"yourself", alex, store.Person{ID: 1, Role: auth.RoleParent, PinHash: &pin}, true},

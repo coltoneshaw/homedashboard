@@ -226,7 +226,8 @@ func TestWhosePINRules(t *testing.T) {
 		t.Fatal("the PIN was not stored")
 	}
 
-	// Now she has one, and it is hers alone.
+	// Now she has one, and an admin token is nobody: it may not change it,
+	// her role or her sign-in name. A parent may (TestAParentResetsTheOther).
 	const onlyJo = "Only Jo can change this."
 	refusals := []struct {
 		name   string
@@ -238,22 +239,9 @@ func TestWhosePINRules(t *testing.T) {
 		// is refused by the PIN rule before the handler is asked.
 		detail string
 	}{
-		{"another parent sets her PIN", alexTyping, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "0000"}, ""},
-		{"another parent clears her PIN", alexTyping, http.MethodDelete, pinPath(jo.ID), nil, ""},
-		{"another parent makes her a kid", asAlex, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
-			in := joInput()
-			in.SSOSubject = kit.Ptr("jo")
-			in.Role = "kid"
-			return in
-		}(), ""},
-		{"another parent takes her sign-in name", asAlex, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
-			in := joInput()
-			in.SSOSubject = kit.Ptr("alex")
-			return in
-		}(), ""},
-		{"another parent clears her sign-in name", asAlex, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), joInput(), ""},
 		{"an admin token sets her PIN", admin, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "0000"}, tokenNoPIN},
 		{"an admin token clears her PIN", admin, http.MethodDelete, pinPath(jo.ID), nil, tokenNoPIN},
+		{"an admin token takes her sign-in name", admin, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), joInput(), ""},
 		{"an admin token changes her role", admin, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
 			in := joInput()
 			in.SSOSubject = kit.Ptr("jo")

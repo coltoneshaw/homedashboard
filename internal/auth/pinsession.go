@@ -26,7 +26,8 @@ import (
 //	0.  the PIN advisory lock (PinSetLockTx), taken only by setting or
 //	    clearing a PIN or the setup that adds a parent. Nothing else takes
 //	    it, so nothing waits for it while holding 1 to 4.
-//	1.  the person row (PersonGetForUpdateTx, or an UPDATE of people), and
+//	1.  the person row (PersonGetForUpdateTx, or an UPDATE of people), or
+//	    the rows of every parent and one more, in id order (LockParentsTx), and
 //	    after it the household_settings row, for the few that take it (setup,
 //	    away mode, and removing the person who turned away on),
 //	2.  the device's throttle row (PinThrottleLockTx),

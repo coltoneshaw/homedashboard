@@ -26463,7 +26463,7 @@
     },
     "/people/{id}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAnswers 409 when something still belongs to them; set them inactive instead.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAnswers 409 when something still belongs to them (set them inactive instead), or when no active parent could sign in after it.",
         "operationId": "delete-person",
         "parameters": [
           {
@@ -26515,7 +26515,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanging the role or the sign-in name of a parent who has a PIN is theirs alone to do (403).",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAny parent signed in as a person may change anyone's role or sign-in name; an admin token may not for a parent who has a PIN (403). Answers 409 when no active parent could sign in after it.",
         "operationId": "update-person",
         "parameters": [
           {
@@ -26587,7 +26587,7 @@
     },
     "/people/{id}/pin": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA parent who has a PIN is the only one who may remove it (403).",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAny parent signed in as a person may remove anyone's PIN; an admin token may not for a parent (403). Answers 409 when no active parent could sign in after it.",
         "operationId": "clear-person-pin",
         "parameters": [
           {
@@ -26639,7 +26639,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA parent who already has a PIN is the only one who may change it (403).",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAny parent signed in as a person may set anyone's PIN; an admin token may not for a parent who has one (403).",
         "operationId": "set-person-pin",
         "parameters": [
           {

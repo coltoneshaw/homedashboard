@@ -90,6 +90,8 @@ The wall with nobody signed in is everyone, so what is for the parents is not on
 
 A parent's own face in the dock is a second way in: it opens a PIN pad titled with their name, and only their PIN opens it: anyone else's PIN, the other parent's included, is a wrong guess that counts toward tries left and the lock. The session it gives is the same one the key gives, and the key (which names no one) still takes any parent's PIN. Either way their face is ringed, and Done or the key again signs them out. A parent who is here and taps a kid's face acts for that kid without a PIN; they are never the other parent without that parent's PIN (`docs/modules.md`, "Who is here").
 
+A parent may reset the other parent's PIN from Admin (`auth.MayChangeCredentials`, the owner's ruling) and then sign in as them, so what is kept to one person is kept from the children and the wall, not from a parent who resets that PIN. The reset is written to Admin's log, naming who did it and for whom.
+
 ## Tiles
 
 A tile on a board is a kind of widget, and the server decides who is sent it, as it does for a page.

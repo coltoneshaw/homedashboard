@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -34,6 +36,56 @@ type Person struct {
 
 // HasPin reports whether the person can unlock a screen with a PIN.
 func (p Person) HasPin() bool { return p.PinHash != nil }
+
+// SignsInAsParent reports whether the person is an active parent who can
+// sign in: with a PIN or a sign-in name.
+func (p Person) SignsInAsParent() bool {
+	return p.Role == "parent" && p.Active && (p.PinHash != nil || p.SSOSubject != nil)
+}
+
+// ErrLastParent is returned when a change would leave the household with no
+// active parent who can sign in, while one could before.
+var ErrLastParent = errors.New("store: no parent could sign in after that")
+
+// LockParentsTx holds the rows of every parent and of the person also (0 for
+// nobody else), in id order, until the transaction ends, and returns them as
+// they were. Every change that could take away the last parent who can sign
+// in takes it first, so two of them cannot each leave the other's parent as
+// the last one. It is ErrNotFound when also is not there.
+func (db *DB) LockParentsTx(ctx context.Context, tx Tx, also int64) ([]Person, error) {
+	people, err := QueryAll(ctx, tx, "lock the parents", scanPerson, `
+		SELECT `+personColumns+` FROM people
+		WHERE role = 'parent' OR id = $1
+		ORDER BY id FOR UPDATE`, also)
+	if err != nil {
+		return nil, err
+	}
+	if also != 0 && !slices.ContainsFunc(people, func(p Person) bool { return p.ID == also }) {
+		return nil, fmt.Errorf("store: lock person %d: %w", also, ErrNotFound)
+	}
+	return people, nil
+}
+
+// KeepParentTx is ErrLastParent when before, the rows LockParentsTx
+// returned, had a parent who could sign in and the people now have none. A
+// household that had none yet (being set up) is not refused.
+func (db *DB) KeepParentTx(ctx context.Context, tx Tx, before []Person) error {
+	if !slices.ContainsFunc(before, Person.SignsInAsParent) {
+		return nil
+	}
+	left, err := QueryOne(ctx, tx, "look for a parent who can sign in", Value[bool], `
+		SELECT EXISTS (
+			SELECT 1 FROM people
+			WHERE role = 'parent' AND active AND (pin_hash IS NOT NULL OR sso_subject IS NOT NULL)
+		) AS left`)
+	if err != nil {
+		return err
+	}
+	if !left {
+		return ErrLastParent
+	}
+	return nil
+}
 
 // PersonParams is what creating or updating a person takes. The PIN is set
 // on its own, with PersonSetPinHashTx.
@@ -166,18 +218,26 @@ func (db *DB) personSetPinHash(ctx context.Context, q Querier, id int64, hash *s
 }
 
 // PersonDelete removes a person. ErrReferenced when something that must keep
-// its owner (a chore, a task, a goal) still points at them.
+// its owner (a chore, a task, a goal) still points at them, and
+// ErrLastParent when they were the last parent who could sign in.
 func (db *DB) PersonDelete(ctx context.Context, id int64) error {
 	return db.InTx(ctx, func(tx Tx) error {
+		before, err := db.LockParentsTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
 		if err := ExecOne(ctx, tx, fmt.Sprintf("delete person %d", id), `DELETE FROM people WHERE id = $1`, id); err != nil {
 			return err
 		}
 		// The rows that named the person went with them. A people notice left
 		// naming nobody is taken down in the same transaction, so none is ever
 		// up with nobody to read it.
-		return Exec(ctx, tx, "clear people notices left with nobody", `
+		if err := Exec(ctx, tx, "clear people notices left with nobody", `
 			UPDATE notices SET cleared_at = $1
 			WHERE audience = 'people' AND cleared_at IS NULL
-			  AND NOT EXISTS (SELECT 1 FROM notice_people np WHERE np.notice_id = notices.id)`, db.Now())
+			  AND NOT EXISTS (SELECT 1 FROM notice_people np WHERE np.notice_id = notices.id)`, db.Now()); err != nil {
+			return err
+		}
+		return db.KeepParentTx(ctx, tx, before)
 	})
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -26,18 +27,20 @@ func (s *Server) registerPeople(api huma.API) {
 	huma.Register(api, kit.Op("create-person", http.MethodPost, "/people", "Add a person", "People", auth.CapParent,
 		kit.Status(http.StatusCreated), kit.Tells("person.created", "people")), s.createPerson)
 	huma.Register(api, kit.Op("update-person", http.MethodPut, "/people/{id}", "Change a person", "People", auth.CapParent,
-		kit.Describe("Changing the role or the sign-in name of a parent who has a PIN is theirs alone to do (403)."),
+		kit.Describe("Any parent signed in as a person may change anyone's role or sign-in name; an admin token may not for a parent who has a PIN (403). "+
+			"Answers 409 when no active parent could sign in after it."),
 		// dashboard: a role or a locked page changes who may arrange a board (canArrange).
 		kit.Tells("person.updated", "people", "dashboard")),
 		s.updatePerson)
 	huma.Register(api, kit.Op("delete-person", http.MethodDelete, "/people/{id}", "Remove a person", "People",
-		auth.CapParent, kit.Describe("Answers 409 when something still belongs to them; set them inactive instead."), kit.Tells("person.deleted", "people")),
+		auth.CapParent, kit.Describe("Answers 409 when something still belongs to them (set them inactive instead), or when no active parent could sign in after it."), kit.Tells("person.deleted", "people")),
 		s.deletePerson)
 	huma.Register(api, kit.Op("set-person-pin", http.MethodPut, "/people/{id}/pin", "Set a person's PIN", "People",
-		auth.CapParent, kit.NeedsPIN(kit.EveryTime), kit.Describe("A parent who already has a PIN is the only one who may change it (403)."), kit.Tells("person.updated", "people")),
+		auth.CapParent, kit.NeedsPIN(kit.EveryTime), kit.Describe("Any parent signed in as a person may set anyone's PIN; an admin token may not for a parent who has one (403)."), kit.Tells("person.updated", "people")),
 		s.setPersonPin)
 	huma.Register(api, kit.Op("clear-person-pin", http.MethodDelete, "/people/{id}/pin", "Remove a person's PIN", "People",
-		auth.CapParent, kit.NeedsPIN(kit.EveryTime), kit.Describe("A parent who has a PIN is the only one who may remove it (403)."), kit.Tells("person.updated", "people")),
+		auth.CapParent, kit.NeedsPIN(kit.EveryTime), kit.Describe("Any parent signed in as a person may remove anyone's PIN; an admin token may not for a parent (403). "+
+			"Answers 409 when no active parent could sign in after it."), kit.Tells("person.updated", "people")),
 		s.clearPersonPin)
 
 	huma.Register(api, kit.Op("list-pillars", http.MethodGet, "/pillars", "The pillars goals hang from", "Goals",
@@ -180,9 +183,45 @@ type updatePersonInput struct {
 	Body wire.PersonInput
 }
 
-// onlyThem is the 403 for touching the credentials of a parent who has a PIN.
+// onlyThem is the 403 for a service token touching the credentials of a
+// parent who has a PIN.
 func onlyThem(target store.Person) error {
 	return kit.Forbidden("Only " + target.Name + " can change this.")
+}
+
+// lastParent gives store.ErrLastParent its sentence; any other error passes
+// through.
+func lastParent(err error) error {
+	if errors.Is(err, store.ErrLastParent) {
+		return kit.Refuse("At least one parent has to be able to sign in.")
+	}
+	return err
+}
+
+// recordSignIn writes into Admin's log that someone changed another
+// person's PIN, role or sign-in name: who did it, for whom and what kind of
+// change (what, "changed Jo's PIN"), never a PIN, a hash or a sign-in name.
+// A change to one's own is left to the request's own line, as before.
+func (s *Server) recordSignIn(ctx context.Context, target store.Person, kind, what string) {
+	ctx = context.WithoutCancel(ctx)
+	by := auth.From(ctx)
+	if by.Is(target.ID) {
+		return
+	}
+	who := "An admin token"
+	if by.PersonID != 0 {
+		who = "A parent"
+		if person, err := s.db.PersonGet(ctx, by.PersonID); err == nil {
+			who = person.Name
+		}
+	}
+	err := kit.Record(ctx, s.home, kit.Entry{
+		Source: kit.SourceAPI, Module: platformModule, Kind: kind, Subject: target.Name,
+		Title: who + " " + what,
+	})
+	if err != nil {
+		kit.Log(ctx, s.log).Error("could not write a sign-in change into the log", "error", err, "kind", kind)
+	}
 }
 
 func sameSubject(a, b *string) bool {
@@ -205,19 +244,27 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 	// leave it on stale data. Both writes commit together: if ending the
 	// sessions fails, the change is not saved, and the same request can be
 	// tried again.
-	var person store.Person
+	//
+	// Every parent's row is held with theirs, so a change that leaves no
+	// parent who can sign in (a role, a sign-in name, setting them inactive)
+	// is refused, and two at once cannot each leave the other's the last.
+	var person, before store.Person
 	err = s.db.InTx(ctx, func(tx store.Tx) error {
-		current, err := s.db.PersonGetForUpdateTx(ctx, tx, in.ID)
+		parents, err := s.db.LockParentsTx(ctx, tx, in.ID)
 		if err != nil {
 			return err
 		}
-		changesIdentity := params.Role != current.Role || !sameSubject(params.SSOSubject, current.SSOSubject)
-		if changesIdentity && !auth.MayChangeCredentials(auth.From(ctx), current) {
-			return onlyThem(current)
+		before = parents[slices.IndexFunc(parents, func(p store.Person) bool { return p.ID == in.ID })]
+		changesIdentity := params.Role != before.Role || !sameSubject(params.SSOSubject, before.SSOSubject)
+		if changesIdentity && !auth.MayChangeCredentials(auth.From(ctx), before) {
+			return onlyThem(before)
 		}
 		person, err = s.db.PersonUpdateTx(ctx, tx, in.ID, params)
 		if err != nil {
 			return colorTaken(err)
+		}
+		if err := s.db.KeepParentTx(ctx, tx, parents); err != nil {
+			return lastParent(err)
 		}
 		if changesIdentity {
 			return s.db.PinSessionEndForPersonTx(ctx, tx, person.ID)
@@ -227,12 +274,18 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	if person.Role != before.Role {
+		s.recordSignIn(ctx, person, "role_changed", "made "+person.Name+" a "+person.Role)
+	}
+	if !sameSubject(person.SSOSubject, before.SSOSubject) {
+		s.recordSignIn(ctx, person, "sign_in_name_changed", "changed "+person.Name+"'s sign-in name")
+	}
 	kit.Says(ctx, personPayload{PersonID: person.ID, Name: person.Name, Role: person.Role})
 	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil
 }
 
 func (s *Server) deletePerson(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
-	err := s.db.PersonDelete(ctx, in.ID)
+	err := lastParent(s.db.PersonDelete(ctx, in.ID))
 	if errors.Is(err, store.ErrReferenced) {
 		return nil, kit.Fail(ctx, s.log, kit.Refuse("Something still belongs to them. Set them inactive instead."))
 	}
@@ -277,6 +330,11 @@ func (s *Server) setPersonPin(ctx context.Context, in *setPersonPinInput) (*stru
 		}
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	what := "set " + target.Name + "'s PIN"
+	if target.HasPin() {
+		what = "changed " + target.Name + "'s PIN"
+	}
+	s.recordSignIn(ctx, target, "pin_set", what)
 	return nil, nil
 }
 
@@ -286,8 +344,9 @@ func (s *Server) clearPersonPin(ctx context.Context, in *kit.IDPath) (*struct{},
 		return nil, err
 	}
 	if err := s.auth.ClearPIN(ctx, target.ID); err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
+		return nil, kit.Fail(ctx, s.log, lastParent(err))
 	}
+	s.recordSignIn(ctx, target, "pin_cleared", "removed "+target.Name+"'s PIN")
 	return nil, nil
 }
 
