@@ -20325,7 +20325,7 @@
     },
     "/house": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe lights with their rooms, the scenes, speakers and cameras, the doors, the garage, the heating, the laundry and the bins, as Home Assistant last said them (read every 5 minutes, every minute while a House screen is open). Before it has been read `isConnected` is false and every list is empty: that is an answer, not a refusal. `needsPin` on a thing says changing it asks for a parent's PIN; a parent chooses. Nothing here is an address: no camera's, and not Home Assistant's.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe lights with their rooms, the scenes, speakers and cameras, the doors, the garage, the heating, the laundry and the bins, as Home Assistant last said them (read every 5 minutes, every minute while a House screen is open). `isConnected` says whether Home Assistant is connected now; when it is not, the lists are what an earlier read kept, and empty before the first: that is an answer, not a refusal. `needsPin` on a thing says changing it asks for a parent's PIN; a parent chooses. Nothing here is an address: no camera's, and not Home Assistant's.",
         "operationId": "get-house",
         "responses": {
           "200": {

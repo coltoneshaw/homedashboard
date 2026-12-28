@@ -246,7 +246,7 @@ func TestTheSyncFillsTheHouse(t *testing.T) {
 	wall := env.AsDevice(t)
 
 	before := readHouse(t, wall)
-	if before.IsConnected || len(before.Lights)+len(before.Scenes)+len(before.Speakers)+len(before.Cameras)+len(before.Signals.Doors) != 0 ||
+	if !before.IsConnected || len(before.Lights)+len(before.Scenes)+len(before.Speakers)+len(before.Cameras)+len(before.Signals.Doors) != 0 ||
 		before.Signals.Garage != nil || before.Signals.Thermostat != nil {
 		t.Fatalf("before the first sync: %+v", before)
 	}
@@ -801,7 +801,7 @@ func TestAnUnreachableHomeAssistantLeavesTheHouseAsItWas(t *testing.T) {
 		t.Fatal("a sync of a house that is down went through")
 	}
 	after := readHouse(t, wall)
-	if len(after.Lights) != len(before.Lights) || !after.IsConnected {
+	if len(after.Lights) != len(before.Lights) || after.IsConnected {
 		t.Errorf("the house after a failed read: %+v", after.Signals)
 	}
 }
@@ -1407,6 +1407,41 @@ func TestChangingHomeAssistantDropsTheKeptPictures(t *testing.T) {
 			apitest.WantStatus(t, snapshot(t, wall, "camera.front_door"), http.StatusOK)
 			if got := ha.pictures.Load(); got != 2 {
 				t.Errorf("%d pictures fetched, want 2: the kept one was served after the change", got)
+			}
+		})
+	}
+}
+
+func TestIsConnectedIsTheConnectionNotTheRows(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		build func(t *testing.T) *apitest.Env
+		want  bool
+		rows  bool
+	}{
+		{"seeded rows and no connection", func(t *testing.T) *apitest.Env {
+			env := houseEnv(t, "")
+			env.Seeded(t)
+			return env
+		}, false, true},
+		{"connected to the stand-in with its devices", func(t *testing.T) *apitest.Env {
+			env, _ := syncedWorld(t)
+			return env
+		}, true, true},
+		{"connected with no devices yet", func(t *testing.T) *apitest.Env {
+			env := houseEnv(t, newStand(t).URL)
+			apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/"+house.Key+"/check", nil), http.StatusOK)
+			return env
+		}, true, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := tc.build(t)
+			got := readHouse(t, env.AsDevice(t))
+			if got.IsConnected != tc.want || (len(got.Lights) > 0) != tc.rows {
+				t.Errorf("connected %v with %d lights, want connected %v, rows %v", got.IsConnected, len(got.Lights), tc.want, tc.rows)
 			}
 		})
 	}
