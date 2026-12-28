@@ -146,12 +146,12 @@ function Rows({ rows }: { rows: readonly Row[] }) {
       isSpread
     >
       {(row) => (
-        <Group wrap="nowrap" gap="md">
+        <Box className={pick(classes, 'row')}>
           <PersonAvatar name={row.name} color={row.color} size="md" />
-          <Text kind="strong" w="5em" miw={0} style={{ overflowWrap: 'anywhere' }}>
+          <Text kind="strong" miw={0} style={{ overflowWrap: 'anywhere' }}>
             {row.name}
           </Text>
-          <Box flex={1} miw={0}>
+          <Box className={pick(classes, 'bar')}>
             <PaceBar
               weight="band"
               value={percent(row.chores)}
@@ -159,14 +159,13 @@ function Rows({ rows }: { rows: readonly Row[] }) {
               label={`${row.name}: ${doneOf(row.chores)} jobs done`}
             />
           </Box>
-          {/* The count and the stars keep fixed widths, so every bar ends on one column. */}
-          <Text kind="strong" w="4.5em" ta="right">
+          <Text kind="strong" ta="right">
             {doneOf(row.chores)}
           </Text>
-          <Box w="4.5em">
+          <Box>
             <StarsBadge stars={row.chores.starsThisWeek} />
           </Box>
-        </Group>
+        </Box>
       )}
     </FitList>
   );

@@ -12,3 +12,24 @@
     display: inline;
   }
 }
+
+/* A person's row: the count and the stars keep fixed columns, so every bar starts and ends on one column. */
+.row {
+  display: grid;
+  grid-template-columns: auto 5em minmax(0, 1fr) 4.5em 4.5em;
+  gap: var(--mantine-spacing-md);
+  align-items: center;
+}
+
+/* A narrow tile gives the bar the row under the name, so it keeps its length. */
+@container tile (max-width: 25em) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    row-gap: var(--mantine-spacing-xs);
+  }
+
+  .bar {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+}
