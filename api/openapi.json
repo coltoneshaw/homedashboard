@@ -345,6 +345,9 @@
             "minLength": 1,
             "type": "string"
           },
+          "isRowStart": {
+            "type": "boolean"
+          },
           "schedule": {
             "$ref": "#/components/schemas/Schedule"
           },
