@@ -88,6 +88,7 @@ export {
   claimRows,
   FIT_QUERY,
   packPlaces,
+  pagedRows,
   pagesOf,
   planBoard,
   rowsFor,

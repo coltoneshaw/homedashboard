@@ -10,7 +10,7 @@ import {
   hasFreeCell,
   hasHoles,
   mostRows,
-  packPlaces,
+  pagedRows,
   pagesOf,
   planBoard,
   px,
@@ -332,14 +332,17 @@ function useWants(
 }
 
 /**
-Gives each tile the rows it claimed, as --claim-rows (TileGrid.module.css).
+Gives each tile the rows it claimed, as --claim-rows, and the row it starts
+on, as --at-row, where the board is paged (TileGrid.module.css).
 */
 function useClaims(
   grid: RefObject<HTMLDivElement | null>,
   sizes: readonly TileSize[],
   claims: Readonly<Record<number, number>>,
+  starts: readonly number[] | undefined,
 ) {
   const said = JSON.stringify(claims);
+  const rowsAt = starts?.join(' ') ?? '';
   const shape = sizes.join(' ');
   useLayoutEffect(() => {
     const inner = grid.current;
@@ -351,6 +354,9 @@ function useClaims(
       const placed = placedTiles(inner, kinds.length);
       for (const tile of sizedTiles(inner)) {
         const at = placed.indexOf(tile);
+        const start = at === -1 ? undefined : rowsAt.split(' ')[at];
+        if (start === undefined || start === '') tile.style.removeProperty('--at-row');
+        else tile.style.setProperty('--at-row', String(Number(start) + 1));
         const extra = at === -1 ? undefined : given[String(at)];
         const size = kinds[at];
         if (extra === undefined || size === undefined) {
@@ -369,7 +375,7 @@ function useClaims(
     return () => {
       drawn.disconnect();
     };
-  }, [grid, shape, said]);
+  }, [grid, shape, said, rowsAt]);
 }
 
 /**
@@ -472,7 +478,6 @@ function FittedGrid({
   const shapes: Shape[] = asked.map((shape, at) =>
     typeof shape === 'string' ? shape : { cols: shape.cols, rows: shape.rows + (claims[at] ?? 0) },
   );
-  useClaims(grid, sizes, claims);
   // Rows a growing tile takes past its size never squeeze the rows under
   // the shortest (grownRows).
   const isGrown = Object.keys(grown).length > 0;
@@ -489,7 +494,11 @@ function FittedGrid({
   const rowsOf = isGrown
     ? (room: Room) => grownRows(room, ungrown, shapes, rows, canHold)
     : undefined;
-  const fitted = measured ? (rowsOf?.(measured) ?? rowsFor(measured, shapes, rows)) : undefined;
+  // A board that scrolls is packed in pages: a tile never crosses a page's end (pagedRows).
+  const paged = measured
+    ? pagedRows(measured, shapes, rows, rowsOf?.(measured) ?? rowsFor(measured, shapes, rows))
+    : undefined;
+  const fitted = paged?.fitted;
   // A board whose rows do not all fit is pages of whole rows, with its pager
   // (`pager`) in a strip at its right edge.
   const isScrolling = fitted?.scrolls === true;
@@ -497,9 +506,13 @@ function FittedGrid({
   // Where a scrolling board comes to rest: rows where no tile is cut at the
   // top or the bottom of the room, not the top of each tile.
   const pages =
-    fitted && measured
-      ? pagesOf(fitted.rests, fitted.height, measured, packPlaces(shapes, measured.columns))
+    paged && measured
+      ? pagesOf(paged.fitted.rests, paged.fitted.height, measured, paged.places)
       : [0];
+  // Where each tile starts, by its place, drawn so: the grid's own flow would
+  // let a tile cross a page's end.
+  const starts = isScrolling ? paged?.places.map((place) => place.row) : undefined;
+  useClaims(grid, sizes, claims, starts);
   const rests = isScrolling ? pages : (fitted?.rests ?? []);
   // Room to scroll the last page to the top: its tiles keep their size there.
   let end = fitted?.end ?? 0;
