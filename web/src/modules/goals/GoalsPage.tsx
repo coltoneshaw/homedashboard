@@ -60,12 +60,7 @@ function GoalsBoard() {
   const isShowingParentButtons = useShouldShowParentButtons();
   const [isAdding, setIsAdding] = useState(false);
   const arrange = (
-    <ArrangeButton
-      isArranging={isArrangingNow}
-      onChange={setIsArranging}
-      layout={layout}
-      {...(person ? { personId: person.id } : {})}
-    />
+    <ArrangeButton isArranging={isArrangingNow} onChange={setIsArranging} layout={layout} />
   );
   return (
     <Page

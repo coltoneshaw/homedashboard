@@ -29,7 +29,7 @@ interface Held {
   schedule?: Schedule;
 }
 
-const state: { stored: Readonly<Record<string, Held>> } = { stored: {} };
+const state: { stored: Readonly<Record<string, Held>>; picking?: string } = { stored: {} };
 const listeners = new Set<() => void>();
 
 function hold(key: string, held: Held) {
@@ -91,6 +91,7 @@ Puts every board back to its starting layout. For tests.
 */
 export function resetBoards() {
   state.stored = {};
+  delete state.picking;
   for (const listener of listeners) listener();
 }
 
@@ -205,6 +206,12 @@ export interface BoardLayout {
   */
   isArranged: boolean;
   has: (id: string) => boolean;
+  /**
+  The gallery of widgets is open over this board. Its Add a widget square and the arrange
+  pill's Add a tile open the same one, so a tile is set up and announced the same way.
+  */
+  isPicking: boolean;
+  setPicking: (isOpen: boolean) => void;
   add: (placement: Placement) => void;
   remove: (id: string) => void;
   /**
@@ -309,6 +316,7 @@ export function useBoardLayout(
   const registry = useRegistry();
   const askAgain = useAskAgain();
   const here = useSyncExternalStore(subscribe, () => state.stored[key]);
+  const isPicking = useSyncExternalStore(subscribe, () => state.picking === key);
   const saved = useSavedBoard(key);
   const template = useSavedBoard(startsFrom ?? key, { isWanted: startsFrom !== undefined });
   const save = useSaveBoard(key);
@@ -381,6 +389,12 @@ export function useBoardLayout(
     canArrangeTemplate: shared?.canArrange ?? false,
     ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),
+    isPicking,
+    setPicking: (isOpen) => {
+      if (isOpen) state.picking = key;
+      else if (state.picking === key) delete state.picking;
+      for (const listener of listeners) listener();
+    },
     add: (placement) => {
       if (items.some((each) => each.id === placement.id)) return;
       write([...items, placement]);

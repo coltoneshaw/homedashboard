@@ -122,8 +122,6 @@ function OpenBoardSheet({
             isArranging={isArrangingNow}
             onChange={setIsArranging}
             layout={layout}
-            {...(subject && { subject })}
-            {...(suggests && { suggests })}
             {...(startsFrom !== undefined &&
               template && { template: { key: startsFrom, ...template } })}
           />

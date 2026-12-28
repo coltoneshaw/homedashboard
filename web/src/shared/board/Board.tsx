@@ -322,7 +322,6 @@ export function Board({
   // A tile a parent fills in, picked from the gallery: it goes on the page only when saved.
   const [draft, setDraft] = useState<Placement>();
   const [removing, setRemoving] = useState<{ id: string; name: string }>();
-  const [isPicking, setIsPicking] = useState(false);
   const about = subjectOf(subject, personId);
   const framed = framedSubject(about);
   // The cells the tiles the board draws take; a grid with none left has no square.
@@ -516,7 +515,7 @@ export function Board({
                 spare: (
                   <AddSquare
                     onOpen={() => {
-                      setIsPicking(true);
+                      layout.setPicking(true);
                     }}
                   />
                 ),
@@ -592,17 +591,17 @@ export function Board({
         {canAdd && layout.grid ? (
           <AddSquare
             onOpen={() => {
-              setIsPicking(true);
+              layout.setPicking(true);
             }}
           />
         ) : null}
       </TileGrid>
       {isArranging ? <div className={pick(classes, 'room')} aria-hidden /> : null}
-      {canAdd ? (
+      {canAdd || (!isHeld && layout.isPicking) ? (
         <TilePicker
-          isOpen={isPicking}
+          isOpen={layout.isPicking}
           onClose={() => {
-            setIsPicking(false);
+            layout.setPicking(false);
           }}
           layout={layout}
           modules={registry.modules}
