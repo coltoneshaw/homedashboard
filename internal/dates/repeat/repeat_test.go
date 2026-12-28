@@ -328,6 +328,35 @@ func TestEnded(t *testing.T) {
 	}
 }
 
+func TestStretch(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		rule Rule
+		want string
+	}{
+		{"daily", Rule{Every: Day, Interval: 1}, ""},
+		{"every 3 days", Rule{Every: Day, Interval: 3}, ""},
+		{"weekly on a day", Rule{Every: Week, Interval: 1, Weekdays: dates.WeekdaysOf(4)}, "This week"},
+		{"weekly any day", Rule{Every: Week, Interval: 1}, "This week"},
+		{"Mon, Wed, Fri", Rule{Every: Week, Interval: 1, Weekdays: dates.WeekdaysOf(1, 3, 5)}, "This week"},
+		{"every 2 weeks", Rule{Every: Week, Interval: 2}, "These 2 weeks"},
+		{"monthly", Rule{Every: Month, Interval: 1}, "This month, any day"},
+		{"monthly on the 15th", Rule{Every: Month, Interval: 1, MonthDay: 15}, "This month"},
+		{"every 3 months", Rule{Every: Month, Interval: 3}, "These 3 months, any day"},
+		{"yearly", Rule{Every: Year, Interval: 1}, "This year"},
+		{"every 2 years", Rule{Every: Year, Interval: 2}, "These 2 years"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			if got := c.rule.Stretch(); got != c.want {
+				t.Errorf("Stretch = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 func TestLabel(t *testing.T) {
 	t.Parallel()
 	start := day("2027-03-10")

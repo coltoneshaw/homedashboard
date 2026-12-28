@@ -1267,6 +1267,8 @@ export function choreItem(overrides: Partial<ChoreItem> = {}): ChoreItem {
     note: '',
     cadence: 'daily',
     repeatLabel: 'Every day',
+    stretchLabel: '',
+    isEveryDay: true,
     stars: 1,
     dayPart: 'morning',
     sortOrder: 1,

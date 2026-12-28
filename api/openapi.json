@@ -983,6 +983,9 @@
           "isDone": {
             "type": "boolean"
           },
+          "isEveryDay": {
+            "type": "boolean"
+          },
           "note": {
             "type": "string"
           },
@@ -996,6 +999,9 @@
           "stars": {
             "format": "int64",
             "type": "integer"
+          },
+          "stretchLabel": {
+            "type": "string"
           },
           "tickId": {
             "format": "int64",
@@ -1022,6 +1028,8 @@
           "note",
           "cadence",
           "repeatLabel",
+          "stretchLabel",
+          "isEveryDay",
           "stars",
           "dayPart",
           "sortOrder",

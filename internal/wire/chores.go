@@ -60,9 +60,14 @@ type ChoreItem struct {
 	Cadence string `json:"cadence" enum:"daily,weekly,monthly,once" tstype:"'daily' | 'weekly' | 'monthly' | 'once'"`
 	// RepeatLabel is the rule in words, empty for a one-off.
 	RepeatLabel string `json:"repeatLabel"`
-	Stars       int    `json:"stars"`
-	DayPart     string `json:"dayPart" enum:"morning,anytime,evening" tstype:"'morning' | 'anytime' | 'evening'"`
-	SortOrder   int    `json:"sortOrder"`
+	// StretchLabel is the stretch it is due in, in words: "This week",
+	// "These 3 months, any day". Empty for a rule of days and a one-off.
+	StretchLabel string `json:"stretchLabel"`
+	// IsEveryDay is true when the rule falls on every day.
+	IsEveryDay bool   `json:"isEveryDay"`
+	Stars      int    `json:"stars"`
+	DayPart    string `json:"dayPart" enum:"morning,anytime,evening" tstype:"'morning' | 'anytime' | 'evening'"`
+	SortOrder  int    `json:"sortOrder"`
 	// Due says how pressing it is: late, today, later this week, or this month.
 	Due string `json:"due" enum:"late,today,later,month" tstype:"'late' | 'today' | 'later' | 'month'"`
 	// DueOn is the day it is due, when it has one.

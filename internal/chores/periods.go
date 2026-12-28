@@ -210,6 +210,10 @@ func itemFor(j *job, date dates.Date, ticks []tick) wire.ChoreItem {
 		ID: j.ID, Title: j.Title, Note: j.Note, Cadence: cadenceOf(j.Rule), RepeatLabel: labelOf(j), Stars: j.Stars, DayPart: part,
 		SortOrder: j.SortOrder, Due: state, DueOn: kit.DatePtr(on), IsDone: t != nil,
 	}
+	if j.Rule != nil {
+		item.StretchLabel = j.Rule.Stretch()
+	}
+	item.IsEveryDay = isEveryDay(j)
 	if t != nil {
 		item.DoneOn = kit.DatePtr(&t.TickedOn)
 		item.TickID = &t.ID
