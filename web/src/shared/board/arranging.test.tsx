@@ -239,12 +239,10 @@ describe('Arranging a board', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Rex moved to place 3 of 3');
   });
 
-  it('moves the picked tile to the free place at the end with a tap', async () => {
+  // A grid that cannot tell which cells are free draws no Move here: picking adds no row.
+  it('adds no cell when a tile is picked on a board that is not fitted', async () => {
     await arrange();
     await userEvent.click(press('Clock'));
-    await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
-    expect(order()).toEqual(['Feed Rex', 'Feed Tom', 'Clock at 1x1']);
-    // Last already: there is nowhere further to go.
     expect(screen.queryByRole('button', { name: 'Move here' })).toBeNull();
   });
 

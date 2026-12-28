@@ -85,9 +85,10 @@ interface TileGridProperties {
   */
   offers?: readonly Offer[];
   /**
-  With `most`: one cell after the tiles (the "Add a widget" square). On a
-  window the board fits, it shows only where a cell is free in the rows the
-  tiles take, so it never adds a row of its own.
+  With `most`, on a window the board fits: one cell after the tiles (the
+  picked tile's "Move here"), shown only where a cell is free in the rows the
+  tiles take, so it never adds a row of its own. A grid that is not fitted
+  cannot tell, so it draws none.
   */
   spare?: ReactNode;
   /**
@@ -490,9 +491,10 @@ function FittedGrid({
     : undefined;
   const fitted = measured ? (rowsOf?.(measured) ?? rowsFor(measured, shapes, rows)) : undefined;
   // A board whose rows do not all fit is pages of whole rows, with its pager
-  // (`pager`) in a strip at its right edge.
+  // (`pager`) in a strip at its right edge. The strip is kept for a board that
+  // has a pager whether or not it pages, so a second page never narrows a tile.
   const isScrolling = fitted?.scrolls === true;
-  const isSpareShown = !measured || hasFreeCell(shapes, measured.columns);
+  const isSpareShown = measured !== undefined && hasFreeCell(shapes, measured.columns);
   // Where a scrolling board comes to rest: rows where no tile is cut at the
   // top or the bottom of the room, not the top of each tile.
   const pages =
@@ -507,7 +509,10 @@ function FittedGrid({
   const gap = measured?.gap ?? 0;
   useGrowing({ grid, sizes, room: roomKey, height, gap, setGrown });
   return (
-    <Box className={pick(classes, 'frame')} mod={{ paged: isScrolling && pager !== undefined }}>
+    <Box
+      className={pick(classes, 'frame')}
+      mod={{ paged: isScrolling && pager !== undefined, dots: pager !== undefined }}
+    >
       <Box
         ref={room}
         className={pick(classes, 'room')}
@@ -595,7 +600,6 @@ export function TileGrid({
       <Box className={pick(classes, 'room')} mod={{ rows }}>
         <Box className={pick(classes, 'grid')} mod={{ rows, most, fill: true }}>
           {children}
-          {spare}
         </Box>
       </Box>
     );

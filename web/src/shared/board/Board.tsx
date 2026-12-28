@@ -15,7 +15,6 @@ import {
   tileSpan,
 } from '@/shared/ds';
 import type { Offer, TileFrame } from '@/shared/ds';
-import { AddSquare } from './AddSquare';
 import { TileControls } from './ArrangeControls';
 import { BoardPages } from './BoardPages';
 import { sizeWords, stepSize } from './sizeSteps';
@@ -78,12 +77,12 @@ interface BoardProperties {
   most?: ComponentProps<typeof TileGrid>['most'];
   /**
   Tiles the page thinks belong on this board, with their settings: the
-  first group of the gallery the "Add a widget" square opens.
+  first group of the gallery Add a tile opens.
   */
   suggests?: readonly Placement[];
   /**
   The page's say that nobody arranges this board (a thing put away): no
-  "Add a widget" square, whatever the server answers.
+  gallery, whatever the server answers.
   */
   isFixed?: boolean;
   /**
@@ -267,10 +266,10 @@ the widget it names, in the shape the layout gives it. The board knows
 nothing about what is inside a tile, and a widget knows nothing about the
 board beyond the shape it was given.
 
-After the last tile, for someone the server says may arrange it, the board
-draws an "Add a widget" square that opens the gallery without pressing
-Arrange: not on a fixed board, one that follows its data, a kid-locked
-screen, or a grid with no free cell.
+Tiles are added from Add a tile in the arrange bar, which opens the
+gallery: not on a fixed board, one that follows its data, a kid-locked
+screen, or a grid with no free cell. Nothing is drawn after the last tile,
+so opening Arrange moves no tile.
 */
 export function Board({
   layout,
@@ -324,7 +323,7 @@ export function Board({
   const [removing, setRemoving] = useState<{ id: string; name: string }>();
   const about = subjectOf(subject, personId);
   const framed = framedSubject(about);
-  // The cells the tiles the board draws take; a grid with none left has no square.
+  // The cells the tiles the board draws take; a grid with none left takes no more.
   let taken = 0;
   for (const placement of items) {
     const { cols, rows: down } = tileSpan(placement.size);
@@ -487,6 +486,29 @@ export function Board({
   const isAllWaiting = items.length > 0 && items.every((each) => registry.waiting.has(each.widget));
   // With a tile picked, the free place at the end of the board is a slot a tap moves it to.
   const isLast = picked !== undefined && items.at(-1)?.id === picked.id;
+  // Only in a cell that is already free, so picking a tile never adds a row
+  // (the grid draws a spare only then). Dragging onto the last tile, or the
+  // arrow keys, move it to the end without one.
+  const endSlot =
+    picked && !isLast ? (
+      <UnstyledButton
+        className={pick(classes, 'slot')}
+        aria-label="Move here"
+        data-arrange-keep
+        // A spare is one free cell; on a fixed grid it takes the tile's shape.
+        {...(layout.grid && {
+          __vars: {
+            '--tile-cols': String(tileSpan(picked.size).cols),
+            '--tile-rows': String(tileSpan(picked.size).rows),
+          },
+        })}
+        onClick={() => {
+          layout.moveBefore(picked.id, undefined);
+          focusOn.current = picked.id;
+          setSaid(`Moved to place ${items.length} of ${items.length}`);
+        }}
+      />
+    ) : undefined;
 
   return (
     <>
@@ -511,15 +533,7 @@ export function Board({
           : {
               most,
               rows: rows === 'fit' ? 'fit' : 'fixed',
-              ...(canAdd && {
-                spare: (
-                  <AddSquare
-                    onOpen={() => {
-                      layout.setPicking(true);
-                    }}
-                  />
-                ),
-              }),
+              ...(endSlot && { spare: endSlot }),
               sizes: shown
                 .filter((placement) => isHeld || registry.widget(placement.widget))
                 .map((placement) => placement.size),
@@ -572,29 +586,7 @@ export function Board({
             />
           );
         })}
-        {picked && !isLast ? (
-          <UnstyledButton
-            className={pick(classes, 'slot')}
-            aria-label="Move here"
-            data-arrange-keep
-            __vars={{
-              '--tile-cols': String(tileSpan(picked.size).cols),
-              '--tile-rows': String(tileSpan(picked.size).rows),
-            }}
-            onClick={() => {
-              layout.moveBefore(picked.id, undefined);
-              focusOn.current = picked.id;
-              setSaid(`Moved to place ${items.length} of ${items.length}`);
-            }}
-          />
-        ) : null}
-        {canAdd && layout.grid ? (
-          <AddSquare
-            onOpen={() => {
-              layout.setPicking(true);
-            }}
-          />
-        ) : null}
+        {hasRoom && layout.grid ? endSlot : null}
       </TileGrid>
       {canAdd || (!isHeld && layout.isPicking) ? (
         <TilePicker
