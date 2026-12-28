@@ -241,7 +241,7 @@ screen follows.
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
 kinds are text, textarea, secret, color, date, time, select, number, switch,
-people, choices, amount, duration, sets and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
+people, choices, amount, duration, sets, repeat and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
 strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
@@ -284,6 +284,15 @@ below, and a "Remove step 2" button; "Add a step" sits after the last row, a
 new row starts blank with the cursor in its first field, and each row's fields
 are checked by their own rules after the first try to send. There is no
 minimum: a group may be empty. A group is not a board setting.
+
+**How often** (`kind: 'repeat'`) is a rule in the server's shape (`Repeat`: every day, week,
+month or year, an interval, weekdays as bits, a month's date or its nth weekday, an end day or a
+count), or null for once. Like a calendar's: a short list read from the field's `start` (a
+function of the draft that gives the first day), then Custom, a dialog with Every N units, the
+weekday chips, the month's date or nth weekday, Ends never, on a day or after N times, and the rule
+in one line as it changes. `isAnyDay` (a chore or a to-do) adds "Every week (any day)" and "Every
+month (any day)" and lets a week or a month have no day. Once saved, a screen shows the server's
+`repeatLabel`, never words of its own.
 
 Three kinds are for a group row, where every value is a string.
 

@@ -40,6 +40,8 @@ import { AmountInput } from './AmountInput';
 import { ChoicesInput } from './ChoicesInput';
 import { SetsInput } from './SetsInput';
 import { GroupInput } from './GroupInput';
+import { RepeatInput } from './RepeatInput';
+import type { Repeat } from './repeat';
 
 // What each arrow key does in a radio group: back or forward one.
 const ARROWS: Record<string, number | undefined> = {
@@ -463,6 +465,21 @@ function FieldInput<Values>({
           error={error}
           write={write}
           {...(ariaLabel !== undefined && { ariaLabel })}
+        />
+      );
+    }
+    case 'repeat': {
+      return (
+        <RepeatInput
+          label={field.label}
+          {...(field.description !== undefined && { description: field.description })}
+          value={(value as Repeat | null | undefined) ?? null}
+          start={field.start(draft)}
+          isAnyDay={field.isAnyDay === true}
+          error={error}
+          write={(next) => {
+            onChange({ ...draft, [field.key]: next });
+          }}
         />
       );
     }

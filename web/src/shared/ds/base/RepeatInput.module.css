@@ -1,0 +1,36 @@
+/* A choice in the short list: a finger's height. */
+.option {
+  min-height: var(--wall-touch);
+}
+
+/* Seven weekday chips always in one row: a finger's size, a little less on a phone. */
+.chips {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, var(--wall-touch)));
+  gap: var(--mantine-spacing-xs);
+  margin-top: var(--mantine-spacing-xs);
+}
+
+.chip {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* Units side by side, as wide as the dialog lets them; two rows on a phone. */
+.units {
+  display: grid;
+  flex: 1 1 20em;
+  grid-template-columns: repeat(auto-fit, minmax(6em, 1fr));
+  gap: var(--mantine-spacing-xs);
+}
+
+/* Month and end choices side by side, wrapping when narrow. */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9em, 1fr));
+  gap: var(--mantine-spacing-xs);
+}

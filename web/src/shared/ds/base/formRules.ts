@@ -115,6 +115,7 @@ export function problemWith<Values>(
       );
       return isWrong ? `Check each ${spec.rowName}` : undefined;
     }
+    case 'repeat':
     case 'select':
     case 'switch':
     case 'figure': {
