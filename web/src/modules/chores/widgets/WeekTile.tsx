@@ -151,7 +151,7 @@ function Rows({ rows }: { rows: readonly Row[] }) {
           <Text kind="strong" miw={0} style={{ overflowWrap: 'anywhere' }}>
             {row.name}
           </Text>
-          <Box className={pick(classes, 'bar')}>
+          <Box miw={0}>
             <PaceBar
               weight="band"
               value={percent(row.chores)}
