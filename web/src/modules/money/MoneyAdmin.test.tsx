@@ -28,13 +28,13 @@ describe('MoneyAdmin', () => {
       name: 'spending money, as its target says',
       category: moneyCategoryKind(),
       heading: 'Spending 1',
-      shows: ['Groceries', 'Everyday', 'Target'],
+      shows: ['Groceries', 'Everyday', 'Automatic'],
     },
     {
       name: 'a sinking fund, as its target says',
       category: escrow,
       heading: 'Pots 1',
-      shows: ['Home escrow', 'Target'],
+      shows: ['Home escrow', 'Automatic'],
     },
     {
       name: 'what a parent chose, whatever its target says',

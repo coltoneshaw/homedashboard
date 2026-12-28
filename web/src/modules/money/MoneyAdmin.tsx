@@ -16,7 +16,7 @@ function choiceFor(category: MoneyCategoryKind, kind: Kind) {
 }
 
 function setBy(category: MoneyCategoryKind) {
-  return category.chosen === 'target' ? 'Target' : 'A parent';
+  return category.chosen === 'target' ? 'Automatic' : 'A parent';
 }
 
 /**
