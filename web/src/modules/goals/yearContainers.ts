@@ -23,7 +23,3 @@ export function partsOf(list: GoalContainerList): GoalContainer[] {
   const { year } = yearOf(list);
   return list.containers.filter((container) => container.id !== year?.id);
 }
-
-/**
-The badge tone for a part of a roll-up's chip.
-*/
