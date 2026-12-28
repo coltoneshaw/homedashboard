@@ -41,7 +41,7 @@ import { TilePicker } from './TilePicker';
 import { TilePreview } from './TilePreview';
 import { useSession } from './useSession';
 import { useHeldWhileTouched } from './useHeld';
-import { didScrollToTile } from './tileInView';
+import { didScrollToTile, placementOf } from './tileInView';
 import { useNow } from './useNow';
 import { useTileDrag } from './useTileDrag';
 import type { Placement, Widget } from './widget';
@@ -388,9 +388,7 @@ export function Board({
     const id = focusOn.current;
     if (id === undefined) return;
     focusOn.current = undefined;
-    document
-      .querySelector<HTMLElement>(`[data-placement="${CSS.escape(id)}"] [data-pick]`)
-      ?.focus();
+    placementOf(id)?.querySelector<HTMLElement>('[data-pick]')?.focus();
   });
 
   const pickingOf = (placement: Placement, frame: Frame): Picking => ({
