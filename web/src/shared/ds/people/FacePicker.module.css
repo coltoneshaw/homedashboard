@@ -8,6 +8,8 @@
   min-height: calc(var(--wall-touch) * 3);
   padding: var(--mantine-spacing-lg) var(--mantine-spacing-md);
   border-radius: var(--mantine-radius-lg);
+  /* Every person color is a pastel: the words are the dark ink in both schemes. */
+  color: var(--wall-on-fill);
   transition: transform 120ms ease;
 }
 
@@ -18,6 +20,10 @@
 .card:focus-visible {
   outline: calc(var(--wall-mark-stroke) * 2) solid var(--mantine-color-text);
   outline-offset: calc(var(--wall-mark-stroke) * 2);
+}
+
+.card :global(.mantine-Title-root) {
+  color: inherit;
 }
 
 /* The face keeps a ring of the page around it, so it stands off a card of the same color. */

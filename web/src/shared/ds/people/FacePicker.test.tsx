@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { samplePeople } from '../fixtures/peopleFixtures';
+import { contrast, READABLE } from '../theme/legible';
+import { personColours, surfaces } from '../theme/tokens';
 import { FacePicker } from './FacePicker';
 import { WhoDialog } from './WhoDialog';
 
@@ -13,6 +15,14 @@ const more = [
 ];
 
 describe('FacePicker', () => {
+  // The card is the person's color and its words are the dark ink (--wall-on-fill), in both schemes.
+  it.each(personColours.map((color) => [color.name, color.value] as const))(
+    'reads on a %s card',
+    (_name, card) => {
+      expect(contrast(surfaces.onFill, card)).toBeGreaterThanOrEqual(READABLE);
+    },
+  );
+
   it.each([
     { case: 'one person', people: samplePeople.slice(0, 1) },
     { case: 'the family', people: samplePeople },
