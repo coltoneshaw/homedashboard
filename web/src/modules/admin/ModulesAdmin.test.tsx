@@ -47,7 +47,10 @@ describe('ModulesAdmin', () => {
     expect(await screen.findByRole('switch', { name: 'Chores' })).toBeChecked();
     // The wall itself cannot be switched off.
     expect(screen.getByRole('switch', { name: 'Today' })).toBeDisabled();
-    expect(screen.getAllByRole('link', { name: /Chores/ }).length).toBeGreaterThan(0);
+    // Chores' sections are in the Every day fold of the menu.
+    await userEvent.click(screen.getByRole('button', { name: 'Every day' }));
+    const choresLinks = await screen.findAllByRole('link', { name: /Chores/ });
+    expect(choresLinks.length).toBeGreaterThan(0);
 
     await userEvent.click(screen.getByRole('switch', { name: 'Chores' }));
     expect(await screen.findByRole('switch', { name: 'Chores' })).not.toBeChecked();
