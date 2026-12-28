@@ -191,7 +191,7 @@ describe('the boards behind the dock', () => {
       [
         'boards/calendar',
         'boards/meals',
-        'events 2026-12-01 2026-12-31',
+        'events 2026-11-30 2027-01-03',
         'events 2026-12-14 2027-01-17',
         'groceries',
         'settings/calendar',
