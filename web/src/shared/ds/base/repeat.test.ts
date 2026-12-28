@@ -36,7 +36,11 @@ describe('repeatWords', () => {
     [repeat({ every: 'week', interval: 1 }), true, 'Every week, any day'],
     [repeat({ every: 'week', interval: 1 }), false, 'Every week on Monday'],
     [repeat({ every: 'month', interval: 1, monthDay: 4 }), false, 'Every month on day 4'],
-    [repeat({ every: 'month', interval: 1, nth: 1, weekday: 1 }), false, 'Every month on the first Monday'],
+    [
+      repeat({ every: 'month', interval: 1, nth: 1, weekday: 1 }),
+      false,
+      'Every month on the first Monday',
+    ],
     [
       repeat({ every: 'month', interval: 2, nth: -1, weekday: 5 }),
       false,

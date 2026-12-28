@@ -55,7 +55,10 @@ describe('RepeatInput', () => {
     ['Every weekday', repeat({ every: 'week', interval: 1, weekdays: 31 })],
     ['Every week (any day)', repeat({ every: 'week', interval: 1 })],
     ['Every month (any day)', repeat({ every: 'month', interval: 1 })],
-    ['Every month on the first Monday', repeat({ every: 'month', interval: 1, nth: 1, weekday: 1 })],
+    [
+      'Every month on the first Monday',
+      repeat({ every: 'month', interval: 1, nth: 1, weekday: 1 }),
+    ],
     ['Every year on Jan 4', repeat({ every: 'year', interval: 1 })],
   ])('sets %s from the short list', async (name, rule) => {
     renderUi(<JobForm isAnyDay />);
