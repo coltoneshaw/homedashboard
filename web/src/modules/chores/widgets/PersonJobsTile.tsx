@@ -3,10 +3,8 @@ import { Link, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ChorePerson, PersonList } from '@/lib/wire';
 import { qk } from '@/lib/queryKeys';
-import { shortDay } from '@/lib/dates';
-import { countOf } from '@/lib/words';
 import type { WidgetProperties } from '@/shared/board';
-import { useFamily } from '@/shared/board';
+import { useFamily, useIsPhone } from '@/shared/board';
 import {
   FailCallout,
   Notice,
@@ -27,9 +25,7 @@ import { useUntickChore } from '../api/useUntickChore';
 import { AddJobButton } from '../parts/AddJobButton';
 import { JobRow } from '../parts/JobRow';
 import { PlaceBadge } from '../parts/PlaceBadge';
-import { ordinal } from '../parts/ordinal';
 import { previewJobOf } from '../parts/previewJob';
-import { changeWords } from './change';
 import { useLeanSummary } from './useLeanSummary';
 
 interface PersonJobsProperties {
@@ -61,12 +57,15 @@ function Head({
   person,
   href,
   isAddable = false,
-}: Pick<PersonJobsProperties, 'name' | 'color' | 'person' | 'href' | 'isAddable'>) {
+  isShort = false,
+}: Pick<PersonJobsProperties, 'name' | 'color' | 'person' | 'href' | 'isAddable'> & {
+  isShort?: boolean;
+}) {
   return (
     <Group justify="space-between" wrap="nowrap" gap="sm" miw={0}>
       <Group gap="sm" wrap="nowrap" miw={0}>
-        <PersonAvatar name={name} color={color} />
-        <Title order={2} size="h3" lineClamp={1} miw={0}>
+        <PersonAvatar name={name} color={color} {...(isShort ? { size: 'sm' as const } : {})} />
+        <Title order={2} size={isShort ? 'h4' : 'h3'} lineClamp={1} miw={0}>
           {href === undefined ? (
             name
           ) : (
@@ -113,57 +112,6 @@ function Glance({ person, onMore }: { person: ChorePerson; onMore?: () => void }
         {(job) => <Text kind="strong">{job.title}</Text>}
       </FitList>
     </>
-  );
-}
-
-/**
-The last four weeks and this one, for the 2x2 view.
-*/
-function Summary({ person, isLean }: { person: ChorePerson; isLean: boolean }) {
-  const weeks = person.weeks ?? [];
-  const stars = person.starsThisWeek;
-  return (
-    <Stack gap="xs">
-      {!isLean && weeks.length > 0 ? (
-        <>
-          <Text kind="label">Last four weeks</Text>
-          <Group gap="md" align="flex-start" wrap="wrap">
-            {weeks.map((week) => (
-              <Box key={week.weekStart}>
-                <Text size="sm" tone="quiet">{`Week of ${shortDay(week.weekStart)}`}</Text>
-                <Text kind="strong">
-                  {week.place !== undefined && week.place > 0
-                    ? `${week.stars} ★, ${ordinal(week.place)}`
-                    : `${week.stars} ★`}
-                </Text>
-              </Box>
-            ))}
-          </Group>
-        </>
-      ) : null}
-      <Group justify="space-between" wrap="nowrap" gap="sm">
-        <Text>Done so far this week</Text>
-        <Text kind="strong">{`${person.doneSoFar} of ${person.dueSoFar}`}</Text>
-      </Group>
-      {stars === undefined ? null : (
-        <Group justify="space-between" wrap="nowrap" gap="sm">
-          <Text>Stars this week</Text>
-          <Text kind="strong">
-            {person.starsChange === undefined
-              ? `${stars} ★`
-              : `${stars} ★, ${changeWords(person.starsChange)}`}
-          </Text>
-        </Group>
-      )}
-      <Group justify="space-between" wrap="nowrap" gap="sm">
-        <Text>Still to do</Text>
-        <Text kind="strong">
-          {person.leftThisWeek === 0
-            ? 'Nothing'
-            : `${countOf(person.leftThisWeek, 'job')}, up to ${person.leftStars} ★`}
-        </Text>
-      </Group>
-    </Stack>
   );
 }
 
@@ -214,9 +162,11 @@ function PersonJobs({
   isAddable,
 }: PersonJobsProperties) {
   const { cols, rows } = tileSpan(size);
-  const isGlance = cols === 1;
+  const isGlance = cols === 1 && rows === 1;
+  // A phone scrolls, so the tile lists every job and is as tall as its rows.
+  const isPhone = useIsPhone();
   const navigate = useNavigate();
-  const { reference, isLean } = useLeanSummary(person.jobs.length);
+  const { reference } = useLeanSummary(person.jobs.length);
   // "+N more" opens the person's own page, where every job is.
   const more = href
     ? {
@@ -225,23 +175,44 @@ function PersonJobs({
         },
       }
     : {};
+  const jobs =
+    isPhone && person.jobs.length > 0 ? (
+      <Stack gap="xs">
+        {person.jobs.map((job) => (
+          <JobRow
+            key={job.id}
+            job={job}
+            size="md"
+            lockedNote={person.canTick ? undefined : `${name}'s job`}
+            onTick={(isDone) => {
+              onTick(job.id, isDone);
+            }}
+          />
+        ))}
+      </Stack>
+    ) : (
+      <Box
+        ref={reference}
+        flex="1 1 0"
+        mih={0}
+        style={{ display: 'flex', flexDirection: 'column' }}
+      >
+        <JobList name={name} person={person} rows={cols > 1 ? rows : 1} onTick={onTick} {...more} />
+      </Box>
+    );
+  const body = isGlance ? <Glance person={person} {...more} /> : jobs;
   return (
     <Tile color={color} name={`${name}'s jobs`}>
-      <Head name={name} color={color} person={person} href={href} isAddable={isAddable} />
+      <Head
+        name={name}
+        color={color}
+        person={person}
+        href={href}
+        isAddable={isAddable}
+        isShort={rows === 1}
+      />
       <FailCallout error={error} />
-      {isGlance ? (
-        <Glance person={person} {...more} />
-      ) : (
-        <Box
-          ref={reference}
-          flex="1 1 0"
-          mih={0}
-          style={{ display: 'flex', flexDirection: 'column' }}
-        >
-          <JobList name={name} person={person} rows={rows} onTick={onTick} {...more} />
-        </Box>
-      )}
-      {rows > 1 && cols > 1 ? <Summary person={person} isLean={isLean} /> : null}
+      {body}
     </Tile>
   );
 }

@@ -16,7 +16,7 @@ function usePersonChoices() {
 export const personJobsWidget = defineWidget({
   id: PERSON_JOBS,
   name: "A person's jobs",
-  sizes: ['1x1', '2x1', '2x2'],
+  sizes: ['1x1', '1x2', '2x1', '2x2'],
   parse: parsePersonSettings,
   useChoices: usePersonChoices,
   Component: PersonJobsTile,

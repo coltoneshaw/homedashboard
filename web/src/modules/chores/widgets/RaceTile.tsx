@@ -133,6 +133,39 @@ function Smallest({ rows }: { rows: readonly RaceRow[] }) {
   );
 }
 
+/**
+The race at 2x1: every person on one line each, small enough that all of them fit. A family tile never hides a person.
+*/
+function Compact({ rows }: { rows: readonly RaceRow[] }) {
+  const isRanked = hasPlaces(rows);
+  return (
+    <Stack gap="xs" aria-label="Places">
+      {rows.map((row) => (
+        <Group key={row.id} wrap="nowrap" gap="sm">
+          {isRanked ? (
+            <Text kind="strong" w="1.5em" ta="center">
+              {row.place ?? ''}
+            </Text>
+          ) : null}
+          <PersonAvatar name={row.name} color={row.color} size="sm" />
+          <Text w="4.5em" miw={0} truncate>
+            {row.name}
+          </Text>
+          <Box flex={1} miw={0}>
+            <PaceBar
+              weight="band"
+              value={width(row, rows)}
+              color={row.color}
+              label={`${row.name}: ${row.stars} stars`}
+            />
+          </Box>
+          <Text kind="strong" w="3.5em" ta="right">{`${row.stars} ★`}</Text>
+        </Group>
+      ))}
+    </Stack>
+  );
+}
+
 function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean }) {
   const isRanked = hasPlaces(rows);
   return (
@@ -206,7 +239,8 @@ function View({ board, size }: { board: ChoresBoard; size: TileSize }) {
     >
       {rows.length === 0 ? <Text tone="quiet">No stars yet</Text> : null}
       {size === '1x1' && rows.length > 0 ? <Smallest rows={rows} /> : null}
-      {size !== '1x1' && rows.length > 0 ? <Wide rows={rows} isWider={size === '4x1'} /> : null}
+      {size === '2x1' && rows.length > 0 ? <Compact rows={rows} /> : null}
+      {size === '4x1' && rows.length > 0 ? <Wide rows={rows} isWider /> : null}
       {size === '4x1' && rows.length > 0 ? (
         <Closing board={board} isRanked={hasPlaces(rows)} />
       ) : null}
