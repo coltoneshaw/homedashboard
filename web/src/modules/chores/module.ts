@@ -6,7 +6,7 @@ import { jobsThisWeek, starsInTheBank } from './readyTiles';
 import { TravelPage } from './travel/TravelPage';
 import { grabsSheet, grabsWidget } from './widgets/grabs';
 import { myJobsWidget } from './widgets/mine';
-import { historyWidget } from './widgets/history';
+import { fourWeeksWidget } from './widgets/fourWeeks';
 import { raceWidget } from './widgets/race';
 import { personJobsWidget } from './widgets/person';
 import { rewardsWidget } from './widgets/rewards';
@@ -32,7 +32,7 @@ export const choresModule = defineModule({
   ],
   widgets: [
     raceWidget,
-    historyWidget,
+    fourWeeksWidget,
     personJobsWidget,
     starBankWidget,
     grabsWidget,

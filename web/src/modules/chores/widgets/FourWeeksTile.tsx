@@ -11,7 +11,7 @@ import { ordinal } from '../parts/ordinal';
 /**
 Each person's stars and place in the weeks before this one, one row a person; nothing when there are none.
 */
-export function HistoryGrid({ board }: { board: ChoresBoard }) {
+export function FourWeeksGrid({ board }: { board: ChoresBoard }) {
   const { people } = useFamily();
   const isPhone = useIsPhone();
   const rows = [];
@@ -61,7 +61,7 @@ function View({ board }: { board: ChoresBoard }) {
   const hasWeeks = board.people.some((one) => (one.weeks ?? []).length > 0);
   return (
     <Tile label="Last four weeks">
-      {hasWeeks ? <HistoryGrid board={board} /> : <Text tone="quiet">No weeks yet</Text>}
+      {hasWeeks ? <FourWeeksGrid board={board} /> : <Text tone="quiet">No weeks yet</Text>}
     </Tile>
   );
 }
@@ -69,7 +69,7 @@ function View({ board }: { board: ChoresBoard }) {
 /**
 Each person's stars and place in the four weeks before this one, one row a person.
 */
-export function HistoryTile() {
+export function FourWeeksTile() {
   const query = useChoresBoard();
   return <QueryState query={query}>{(board) => <View board={board} />}</QueryState>;
 }

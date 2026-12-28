@@ -139,14 +139,10 @@ The race at 2x1: every person on one line each, small enough that all of them fi
 function Compact({ rows }: { rows: readonly RaceRow[] }) {
   const isRanked = hasPlaces(rows);
   return (
-    <Stack gap="xs" aria-label="Places">
+    <Stack component="ul" gap="xs" aria-label="Places" m={0} p={0} style={{ listStyle: 'none' }}>
       {rows.map((row) => (
-        <Group key={row.id} wrap="nowrap" gap="sm">
-          {isRanked ? (
-            <Text kind="strong" w="1.5em" ta="center">
-              {row.place ?? ''}
-            </Text>
-          ) : null}
+        <Group component="li" key={row.id} wrap="nowrap" gap="sm">
+          {isRanked ? <Place row={row} /> : null}
           <PersonAvatar name={row.name} color={row.color} size="sm" />
           <Text w="4.5em" miw={0} truncate>
             {row.name}

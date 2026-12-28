@@ -2,15 +2,11 @@ import type { Placement } from '@/shared/board';
 
 interface LayoutPerson {
   personId: number;
-  /**
-  The jobs listed in the person's tile this week (`ChorePerson.jobs`), done or not; not the week's instances that Jobs this week counts (a daily job is seven there). The tile's size follows what the tile lists, so it does not shrink as jobs are ticked.
-  */
-  jobs: number;
   isKid: boolean;
 }
 
 /**
-How the Chores screen starts: the signed-in person's own tile first, then (with nobody signed in) the kids before the parents, each tile as tall as the jobs the person has; then the race, the week, the bank, the jobs nobody owns and what stars buy.
+How the Chores screen starts: the signed-in person's own tile first, then (with nobody signed in) the kids before the parents, every person a 2x1; then the race, the last four weeks, the week, what stars buy, the bank and the jobs nobody owns, packed with no hole.
 */
 export function defaultLayout(
   people: readonly LayoutPerson[],
@@ -29,7 +25,7 @@ export function defaultLayout(
       settings: { personId: person.personId },
     })),
     { id: 'chores.race', widget: 'chores.race', size: '2x1' },
-    { id: 'chores.history', widget: 'chores.history', size: '2x1' },
+    { id: 'chores.fourWeeks', widget: 'chores.fourWeeks', size: '2x1' },
     { id: 'chores.week', widget: 'chores.week', size: '2x2' },
     { id: 'chores.rewards', widget: 'chores.rewards', size: '2x2' },
     { id: 'chores.bank', widget: 'chores.bank', size: '2x1' },

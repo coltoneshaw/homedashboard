@@ -35,16 +35,15 @@ describe('StarBankTile', () => {
       unseen: ['Added this week'],
     },
     {
-      name: '2x1 adds who added stars, what was last spent and what was won',
+      name: '2x1 adds what was last spent and what was won, not who added stars',
       size: '2x1' as const,
       seen: [
-        'Added this week',
         'Spent Sunday',
         'Spin the wheel, 20 ★, by Fi',
         'Won: Pick the dinner',
         'Last week the family added 14 ★',
       ],
-      unseen: [],
+      unseen: ['Added this week'],
     },
   ])('$name', async ({ size, seen, unseen }) => {
     draw(size, {
