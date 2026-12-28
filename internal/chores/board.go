@@ -54,7 +54,7 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 	if err != nil {
 		return wire.ChoresBoard{}, fmt.Errorf("chores: %w", err)
 	}
-	jobs, err := listJobs(ctx, s.deps.DB)
+	jobs, err := s.jobs(ctx)
 	if err != nil {
 		return wire.ChoresBoard{}, fmt.Errorf("chores: %w", err)
 	}
@@ -174,7 +174,7 @@ func (s *Service) Key() string { return "chore" }
 // Todos lists the jobs for a date: each person's own, open and done, and the
 // grabs that somebody has done. A grab nobody has done is nobody's to do.
 func (s *Service) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, error) {
-	jobs, err := listJobs(ctx, s.deps.DB)
+	jobs, err := s.jobs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("chores: %w", err)
 	}
@@ -205,7 +205,7 @@ func (s *Service) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, err
 // WeekStats counts the daily and weekly jobs of the week starting monday:
 // each daily job once a day, each weekly job once.
 func (s *Service) WeekStats(ctx context.Context, monday dates.Date) (home.ChoreWeekStats, error) {
-	jobs, err := listJobs(ctx, s.deps.DB)
+	jobs, err := s.jobs(ctx)
 	if err != nil {
 		return home.ChoreWeekStats{}, fmt.Errorf("chores: %w", err)
 	}

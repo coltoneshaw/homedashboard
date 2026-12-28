@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { repeat } from '@/test/wireFixtures';
 import { Form } from './Form';
 import type { FormField } from './Form';
 import type { Repeat } from './repeat';
@@ -50,12 +51,15 @@ describe('RepeatInput', () => {
   });
 
   it.each<[string, Repeat | null]>([
-    ['Every day', { every: 'day', interval: 1 }],
-    ['Every weekday', { every: 'week', interval: 1, weekdays: 31 }],
-    ['Every week (any day)', { every: 'week', interval: 1 }],
-    ['Every month (any day)', { every: 'month', interval: 1 }],
-    ['Every month on the first Monday', { every: 'month', interval: 1, nth: 1, weekday: 1 }],
-    ['Every year on Jan 4', { every: 'year', interval: 1 }],
+    ['Every day', repeat({ every: 'day', interval: 1 })],
+    ['Every weekday', repeat({ every: 'week', interval: 1, weekdays: 31 })],
+    ['Every week (any day)', repeat({ every: 'week', interval: 1 })],
+    ['Every month (any day)', repeat({ every: 'month', interval: 1 })],
+    [
+      'Every month on the first Monday',
+      repeat({ every: 'month', interval: 1, nth: 1, weekday: 1 }),
+    ],
+    ['Every year on Jan 4', repeat({ every: 'year', interval: 1 })],
   ])('sets %s from the short list', async (name, rule) => {
     renderUi(<JobForm isAnyDay />);
     await choose(name);

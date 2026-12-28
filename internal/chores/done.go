@@ -77,7 +77,7 @@ func (s *Service) listDone(ctx context.Context, in *doneInput) (*doneOutput, err
 	for i := range rows {
 		d := &rows[i]
 		out.Ticks = append(out.Ticks, wire.ChoreTick{
-			ID: d.ID, JobID: d.JobID, Title: d.Title, Cadence: d.Cadence, PersonID: d.PersonID, TickedBy: d.TickedByID,
+			ID: d.ID, JobID: d.JobID, Title: d.Title, Cadence: cadenceOfEvery(d.Every), PersonID: d.PersonID, TickedBy: d.TickedByID,
 			TickedOn: d.TickedOn.String(), PeriodStart: d.PeriodStart.String(), Stars: d.Stars,
 		})
 	}
@@ -93,7 +93,7 @@ func (s *Service) undoTick(ctx context.Context, in *undoInput) (*tickOutput, err
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("chores: %w", err))
 	}
-	j, err := getJobAny(ctx, s.deps.DB, t.JobID)
+	j, err := s.jobAny(ctx, t.JobID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("chores: %w", err))
 	}

@@ -3,7 +3,7 @@ import { personChoices } from '@/shared/admin';
 import { WEEKDAYS } from '@/lib/dates';
 import type { ChoreJob, ChoreJobInput } from '@/lib/wire';
 
-type Cadence = ChoreJobInput['cadence'];
+type Cadence = NonNullable<ChoreJobInput['cadence']>;
 type DayPart = ChoreJobInput['dayPart'];
 
 /**
@@ -52,7 +52,7 @@ export function rowOf(job: ChoreJob): JobRow {
     id: String(job.id),
     title: job.title,
     note: job.note ?? '',
-    cadence: job.cadence,
+    cadence: job.cadence ?? 'once',
     personId: job.personId === undefined ? '' : String(job.personId),
     stars: job.stars,
     dayPart: job.dayPart,

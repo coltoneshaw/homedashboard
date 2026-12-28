@@ -95,7 +95,7 @@ func (s *Service) asIs(ctx context.Context, j *job, date dates.Date) (change, er
 // tickJob marks a job done for date's period and earns its stars for whoever
 // gets them. A job that is done already is answered as it is.
 func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named int64) (change, error) {
-	j, err := getJob(ctx, s.deps.DB, id)
+	j, err := s.job(ctx, id)
 	if err != nil {
 		return change{}, fmt.Errorf("chores: %w", err)
 	}
@@ -129,7 +129,10 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 			return change{}, kit.Refuse(personGoneSentence)
 		}
 	}
-	period := periodStart(&j, date)
+	period, occurs, err := timeOf(&j, date)
+	if err != nil {
+		return change{}, err
+	}
 	if t, err := s.findTick(ctx, s.deps.DB, &j, date); err != nil || t != nil {
 		if err != nil {
 			return change{}, err
@@ -139,13 +142,13 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		entry, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
 			Kind: "earn", Amount: j.Stars, PersonID: &credit, Source: starSource,
-			SourceRef: fmt.Sprintf("%d-%s", j.ID, period),
+			SourceRef: sourceRef(&j, period, occurs),
 		})
 		if err != nil {
 			return err
 		}
 		_, err = insertTick(ctx, tx, tick{
-			JobID: j.ID, PeriodStart: period, PersonID: credit, TickedByID: &enteredBy, TickedOn: date, StarEntryID: entry.ID, Stars: j.Stars,
+			JobID: j.ID, PeriodStart: period, OccursOn: occurs, PersonID: credit, TickedByID: &enteredBy, TickedOn: date, StarEntryID: entry.ID, Stars: j.Stars,
 		}, s.deps.Clock.Now())
 		return err
 	})
@@ -164,7 +167,7 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 // untickJob takes a tick back and the stars it earned. A job that is not done
 // is answered as it is.
 func (s *Service) untickJob(ctx context.Context, id int64, date dates.Date) (change, error) {
-	j, err := getJob(ctx, s.deps.DB, id)
+	j, err := s.job(ctx, id)
 	if err != nil {
 		return change{}, fmt.Errorf("chores: %w", err)
 	}
@@ -202,7 +205,7 @@ func (s *Service) giveBack(ctx context.Context, j *job, t *tick, date dates.Date
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		if _, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
 			Kind: "undo", Amount: -t.Stars, PersonID: &t.PersonID, Source: starSource,
-			SourceRef: fmt.Sprintf("%d-%s", j.ID, t.PeriodStart), ReversesID: &t.StarEntryID, Note: note,
+			SourceRef: sourceRef(j, t.PeriodStart, t.OccursOn), ReversesID: &t.StarEntryID, Note: note,
 		}); err != nil {
 			return err
 		}
@@ -323,7 +326,7 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if err != nil {
 		return home.TodoChange{}, err
 	}
-	j, err := getJob(ctx, s.deps.DB, jobID)
+	j, err := s.job(ctx, jobID)
 	if err != nil {
 		return home.TodoChange{}, fmt.Errorf("chores: %w", err)
 	}
@@ -348,7 +351,7 @@ func (s *Service) refuseOtherThanOwner(ctx context.Context, jobID int64, on date
 	if forID == 0 {
 		return nil
 	}
-	j, err := getJob(ctx, s.deps.DB, jobID)
+	j, err := s.job(ctx, jobID)
 	if err != nil {
 		return fmt.Errorf("chores: %w", err)
 	}
@@ -373,7 +376,7 @@ func toTodo(j *job, item *wire.ChoreItem, owner int64) home.Todo {
 	}
 	t := home.Todo{
 		Source: "chore", ID: strconv.FormatInt(j.ID, 10), Title: j.Title, PersonID: who, Done: item.IsDone,
-		Due: item.Due, Cadence: j.Cadence, Stars: j.Stars, Note: j.Note, DayPart: j.DayPart, Order: j.SortOrder,
+		Due: item.Due, Cadence: cadenceOf(j.Rule), Stars: j.Stars, Note: j.Note, DayPart: j.DayPart, Order: j.SortOrder,
 	}
 	// A job with no day (monthly, or weekly with no weekday) leaves DueOn out.
 	// A job records no one who gave it, so GivenBy stays empty.
@@ -435,4 +438,29 @@ func canUntick(ctx context.Context, t *tick, today dates.Date) bool {
 		return true
 	}
 	return mayUntick(ctx, t, today) == nil
+}
+
+// notUpSentence refuses a tick on a day the job's rule has no time for.
+const notUpSentence = "This job is not up then."
+
+// timeOf is the block and the time a tick on date is for: a one-off's is the
+// day it is done.
+func timeOf(j *job, date dates.Date) (period, occurs dates.Date, err error) {
+	if j.Rule == nil {
+		return date, date, nil
+	}
+	occurs, ok := occurrence(j, date)
+	if !ok {
+		return dates.Date{}, dates.Date{}, kit.Refuse(notUpSentence)
+	}
+	return periodStart(j, date), occurs, nil
+}
+
+// sourceRef names a tick's stars in the ledger: the job and its block, or
+// the time itself for a job that comes round more than once a block.
+func sourceRef(j *job, period, occurs dates.Date) string {
+	if manyABlock(j.Rule) {
+		return fmt.Sprintf("%d-%s", j.ID, occurs)
+	}
+	return fmt.Sprintf("%d-%s", j.ID, period)
 }

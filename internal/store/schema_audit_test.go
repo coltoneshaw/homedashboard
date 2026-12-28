@@ -17,8 +17,8 @@ func TestDeletingAStandInExcusesTheJob(t *testing.T) {
 	kid := foundationPerson(t, db, "Fi", "kid", 0)
 	standIn := foundationPerson(t, db, "Sam", "parent", 1)
 	foundationExec(ctx, t, db, `
-		INSERT INTO chore_jobs (person_id, title, cadence, stars, created_at, updated_at)
-		VALUES ($1, 'Dishes', 'daily', 1, $2, $2)`, kid.ID, foundationAt)
+		INSERT INTO chore_jobs (person_id, title, stars, created_at, updated_at, starts_on, repeat_every, repeat_interval)
+		VALUES ($1, 'Dishes', 1, $2, $2, '2026-12-14', 'day', 1)`, kid.ID, foundationAt)
 	foundationExec(ctx, t, db, `
 		INSERT INTO chore_trips (person_id, first_day, last_day, created_at, updated_at)
 		VALUES ($1, '2026-12-14', '2026-12-16', $2, $2)`, kid.ID, foundationAt)

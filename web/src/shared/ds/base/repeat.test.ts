@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { repeat } from '@/test/wireFixtures';
 import {
   monthChoices,
   repeatPresets,
@@ -16,36 +17,40 @@ const MONDAY = '2027-01-04';
 describe('repeatWords', () => {
   it.each<[Repeat | null, boolean, string]>([
     [null, false, 'Does not repeat'],
-    [{ every: 'day', interval: 1 }, false, 'Every day'],
-    [{ every: 'day', interval: 3 }, false, 'Every 3 days'],
-    [{ every: 'week', interval: 1, weekdays: 31 }, false, 'Every weekday'],
+    [repeat({ every: 'day', interval: 1 }), false, 'Every day'],
+    [repeat({ every: 'day', interval: 3 }), false, 'Every 3 days'],
+    [repeat({ every: 'week', interval: 1, weekdays: 31 }), false, 'Every weekday'],
     [
-      { every: 'week', interval: 2, weekdays: 31 },
+      repeat({ every: 'week', interval: 2, weekdays: 31 }),
       false,
       'Every 2 weeks on Mon, Tue, Wed, Thu, Fri',
     ],
-    [{ every: 'week', interval: 1, weekdays: 1 }, false, 'Every week on Monday'],
+    [repeat({ every: 'week', interval: 1, weekdays: 1 }), false, 'Every week on Monday'],
     [
-      { every: 'week', interval: 2, weekdays: 9, count: 10 },
+      repeat({ every: 'week', interval: 2, weekdays: 9, count: 10 }),
       false,
       'Every 2 weeks on Mon, Thu, 10 times',
     ],
-    [{ every: 'week', interval: 1, weekdays: 64 }, false, 'Every week on Sunday'],
-    [{ every: 'week', interval: 1, weekdays: 127 }, false, 'Every week on every day'],
-    [{ every: 'week', interval: 1 }, true, 'Every week, any day'],
-    [{ every: 'week', interval: 1 }, false, 'Every week on Monday'],
-    [{ every: 'month', interval: 1, monthDay: 4 }, false, 'Every month on day 4'],
-    [{ every: 'month', interval: 1, nth: 1, weekday: 1 }, false, 'Every month on the first Monday'],
+    [repeat({ every: 'week', interval: 1, weekdays: 64 }), false, 'Every week on Sunday'],
+    [repeat({ every: 'week', interval: 1, weekdays: 127 }), false, 'Every week on every day'],
+    [repeat({ every: 'week', interval: 1 }), true, 'Every week, any day'],
+    [repeat({ every: 'week', interval: 1 }), false, 'Every week on Monday'],
+    [repeat({ every: 'month', interval: 1, monthDay: 4 }), false, 'Every month on day 4'],
     [
-      { every: 'month', interval: 2, nth: -1, weekday: 5 },
+      repeat({ every: 'month', interval: 1, nth: 1, weekday: 1 }),
+      false,
+      'Every month on the first Monday',
+    ],
+    [
+      repeat({ every: 'month', interval: 2, nth: -1, weekday: 5 }),
       false,
       'Every 2 months on the last Friday',
     ],
-    [{ every: 'month', interval: 1 }, true, 'Every month, any day'],
-    [{ every: 'month', interval: 1 }, false, 'Every month on day 4'],
-    [{ every: 'year', interval: 1 }, false, 'Every year on Jan 4'],
+    [repeat({ every: 'month', interval: 1 }), true, 'Every month, any day'],
+    [repeat({ every: 'month', interval: 1 }), false, 'Every month on day 4'],
+    [repeat({ every: 'year', interval: 1 }), false, 'Every year on Jan 4'],
     [
-      { every: 'year', interval: 1, endsOn: '2030-01-04' },
+      repeat({ every: 'year', interval: 1, endsOn: '2030-01-04' }),
       false,
       'Every year on Jan 4, until Jan 4, 2030',
     ],
@@ -111,74 +116,74 @@ describe('monthChoices', () => {
 });
 
 describe('changing a rule', () => {
-  const week: Repeat = { every: 'week', interval: 2, weekdays: 9, count: 5 };
+  const week: Repeat = repeat({ every: 'week', interval: 2, weekdays: 9, count: 5 });
   it.each<[string, Repeat, Repeat]>([
     [
       'a week to days keeps the interval and the end',
       withUnit(week, 'day', MONDAY, false),
-      { every: 'day', interval: 2, count: 5 },
+      repeat({ every: 'day', interval: 2, count: 5 }),
     ],
     [
       'days to a week on an event takes the start day',
-      withUnit({ every: 'day', interval: 1 }, 'week', MONDAY, false),
-      { every: 'week', interval: 1, weekdays: 1 },
+      withUnit(repeat({ every: 'day', interval: 1 }), 'week', MONDAY, false),
+      repeat({ every: 'week', interval: 1, weekdays: 1 }),
     ],
     [
       'days to a week on a chore is any day',
-      withUnit({ every: 'day', interval: 1 }, 'week', MONDAY, true),
-      { every: 'week', interval: 1 },
+      withUnit(repeat({ every: 'day', interval: 1 }), 'week', MONDAY, true),
+      repeat({ every: 'week', interval: 1 }),
     ],
     [
       'a week to a month falls on the date',
       withUnit(week, 'month', MONDAY, false),
-      { every: 'month', interval: 2, count: 5, monthDay: 4 },
+      repeat({ every: 'month', interval: 2, count: 5, monthDay: 4 }),
     ],
     [
       'a month to the nth weekday',
-      withMonthBy({ every: 'month', interval: 1, monthDay: 28 }, 'nth', '2026-12-28'),
-      { every: 'month', interval: 1, nth: 4, weekday: 1 },
+      withMonthBy(repeat({ every: 'month', interval: 1, monthDay: 28 }), 'nth', '2026-12-28'),
+      repeat({ every: 'month', interval: 1, nth: 4, weekday: 1 }),
     ],
     [
       'a month to the last weekday',
-      withMonthBy({ every: 'month', interval: 1, monthDay: 28 }, 'last', '2026-12-28'),
-      { every: 'month', interval: 1, nth: -1, weekday: 1 },
+      withMonthBy(repeat({ every: 'month', interval: 1, monthDay: 28 }), 'last', '2026-12-28'),
+      repeat({ every: 'month', interval: 1, nth: -1, weekday: 1 }),
     ],
     [
       'a month to any day',
-      withMonthBy({ every: 'month', interval: 1, nth: 4, weekday: 1 }, 'any', '2026-12-28'),
-      { every: 'month', interval: 1 },
+      withMonthBy(repeat({ every: 'month', interval: 1, nth: 4, weekday: 1 }), 'any', '2026-12-28'),
+      repeat({ every: 'month', interval: 1 }),
     ],
     ['a weekday picked', toggleWeekday(week, 3, false), { ...week, weekdays: 13 }],
     ['a weekday let go', toggleWeekday(week, 4, false), { ...week, weekdays: 1 }],
     [
       'the last weekday kept on an event',
-      toggleWeekday({ every: 'week', interval: 1, weekdays: 1 }, 1, false),
-      { every: 'week', interval: 1, weekdays: 1 },
+      toggleWeekday(repeat({ every: 'week', interval: 1, weekdays: 1 }), 1, false),
+      repeat({ every: 'week', interval: 1, weekdays: 1 }),
     ],
     [
       'the last weekday let go on a chore',
-      toggleWeekday({ every: 'week', interval: 1, weekdays: 1 }, 1, true),
-      { every: 'week', interval: 1 },
+      toggleWeekday(repeat({ every: 'week', interval: 1, weekdays: 1 }), 1, true),
+      repeat({ every: 'week', interval: 1 }),
     ],
     [
       'ends never',
       withEnds(week, 'never', undefined, 10),
-      { every: 'week', interval: 2, weekdays: 9 },
+      repeat({ every: 'week', interval: 2, weekdays: 9 }),
     ],
     [
       'ends on a day',
       withEnds(week, 'on', '2027-03-01', 10),
-      { every: 'week', interval: 2, weekdays: 9, endsOn: '2027-03-01' },
+      repeat({ every: 'week', interval: 2, weekdays: 9, endsOn: '2027-03-01' }),
     ],
     [
       'ends on with no day yet',
       withEnds(week, 'on', undefined, 10),
-      { every: 'week', interval: 2, weekdays: 9 },
+      repeat({ every: 'week', interval: 2, weekdays: 9 }),
     ],
     [
       'ends after',
       withEnds(week, 'after', undefined, 12),
-      { every: 'week', interval: 2, weekdays: 9, count: 12 },
+      repeat({ every: 'week', interval: 2, weekdays: 9, count: 12 }),
     ],
   ])('%s', (_name, got, want) => {
     expect(got).toEqual(want);

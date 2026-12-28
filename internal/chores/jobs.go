@@ -10,6 +10,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/dates/repeat"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -48,39 +49,124 @@ func toWireJob(j *job) wire.ChoreJob {
 	if j.DayPart >= 0 && j.DayPart < len(dayParts) {
 		part = dayParts[j.DayPart]
 	}
+	var starts *string
+	if j.Rule != nil {
+		starts = kit.DatePtr(&j.StartsOn)
+	}
 	return wire.ChoreJob{
-		ID: j.ID, SortOrder: j.SortOrder,
+		ID: j.ID, SortOrder: j.SortOrder, RepeatLabel: labelOf(j),
 		ChoreJobInput: wire.ChoreJobInput{
-			Title: j.Title, Note: j.Note, Cadence: j.Cadence, PersonID: j.PersonID,
-			Stars: j.Stars, DayPart: part, DueWeekday: j.DueWeekday, DueOn: kit.DatePtr(j.DueOn),
+			Title: j.Title, Note: j.Note, Repeat: kit.WireRepeat(j.Rule), StartsOn: starts,
+			Cadence: cadenceOf(j.Rule), PersonID: j.PersonID, Stars: j.Stars, DayPart: part,
+			DueWeekday: dueWeekdayOf(j.Rule), DueOn: kit.DatePtr(j.DueOn),
 		},
 	}
 }
 
+// ruleOf is the rule a cadence stands for: every day, every week (on its
+// day, or any day), every month any day; once is no rule.
+func ruleOf(cadence string, dueWeekday *int) *repeat.Rule {
+	switch cadence {
+	case cadenceDaily:
+		return &repeat.Rule{Every: repeat.Day, Interval: 1}
+	case cadenceWeekly:
+		r := &repeat.Rule{Every: repeat.Week, Interval: 1}
+		if dueWeekday != nil {
+			r.Weekdays = dates.Weekdays(1) << (*dueWeekday - 1)
+		}
+		return r
+	case cadenceMonthly:
+		return &repeat.Rule{Every: repeat.Month, Interval: 1}
+	}
+	return nil
+}
+
+// startOf is the first day of the block a cadence's rule starts in on day: the
+// Monday, or the 1st for a month.
+func startOf(r *repeat.Rule, day dates.Date) dates.Date {
+	if r.Every == repeat.Month {
+		return dates.New(day.Year, day.Month, 1)
+	}
+	return day.Monday()
+}
+
 // jobFrom checks the rules the validation tags cannot say and makes the row.
-func jobFrom(in wire.ChoreJobInput) (job, error) {
-	if in.DueWeekday != nil && in.Cadence != "weekly" {
+// A job with neither a rule nor a cadence, or with "once", is a one-off.
+// A repeating job keeps prev's startsOn while its rule stays, else starts
+// today; a cadence starts at the top of today's week or month, so it falls
+// just as it did before there were rules.
+func jobFrom(in wire.ChoreJobInput, today dates.Date, prev *job) (job, error) {
+	if in.DueWeekday != nil && in.Repeat == nil && in.Cadence != cadenceWeekly {
 		return job{}, kit.Invalid("Only a weekly job has a day it is due.")
 	}
-	if in.DueOn != nil && in.Cadence != "once" {
+	once := in.Repeat == nil && (in.Cadence == "" || in.Cadence == cadenceOnce)
+	if in.DueOn != nil && !once {
 		return job{}, kit.Invalid("Only a one-off job has a day it is due.")
 	}
-	if in.Cadence == "once" && in.PersonID != nil {
+	if once && in.PersonID != nil {
 		return job{}, kit.Invalid("A one-off job is up for grabs, so it has no one.")
 	}
-	var dueOn *dates.Date
+	if once && in.StartsOn != nil {
+		return job{}, kit.Invalid("Only a job that repeats has a day it starts.")
+	}
+	j := job{
+		Title: in.Title, Note: in.Note, PersonID: in.PersonID, Stars: in.Stars,
+		DayPart: slices.Index(dayParts, in.DayPart),
+	}
 	if in.DueOn != nil {
 		d, err := kit.ParseDate("dueOn", *in.DueOn)
 		if err != nil {
 			return job{}, err
 		}
-		dueOn = &d
+		j.DueOn = &d
 	}
-	return job{
-		DueOn: dueOn,
-		Title: in.Title, Note: in.Note, Cadence: in.Cadence, PersonID: in.PersonID, Stars: in.Stars,
-		DayPart: slices.Index(dayParts, in.DayPart), DueWeekday: in.DueWeekday,
-	}, nil
+	if once {
+		return j, nil
+	}
+	starts := today
+	if in.Repeat == nil {
+		j.Rule = ruleOf(in.Cadence, in.DueWeekday)
+		starts = startOf(j.Rule, today)
+	}
+	if in.StartsOn != nil {
+		d, err := kit.ParseDate("startsOn", *in.StartsOn)
+		if err != nil {
+			return job{}, err
+		}
+		starts = d
+	}
+	if in.Repeat != nil {
+		r, err := kit.RepeatOf(in.Repeat, starts)
+		if err != nil {
+			return job{}, err
+		}
+		j.Rule = r
+		if !agrees(in, r) {
+			return job{}, kit.Invalid("The cadence says something different from how often it repeats.")
+		}
+	}
+	if prev != nil && prev.Rule != nil && *prev.Rule == *j.Rule && in.StartsOn == nil {
+		starts = prev.StartsOn
+	}
+	j.StartsOn = starts
+	if err := j.Rule.Valid(starts); err != nil {
+		return job{}, kit.Invalid(err.Error())
+	}
+	return j, nil
+}
+
+// agrees says whether the cadence and dueWeekday sent beside a rule, if any,
+// are what a read of that rule answers, so a read sent back as it came is
+// always a valid write.
+func agrees(in wire.ChoreJobInput, r *repeat.Rule) bool {
+	if in.Cadence != "" && in.Cadence != cadenceOf(r) {
+		return false
+	}
+	if in.DueWeekday == nil {
+		return true
+	}
+	due := dueWeekdayOf(r)
+	return due != nil && *due == *in.DueWeekday
 }
 
 type jobsOutput struct{ Body wire.ChoreJobs }
@@ -88,7 +174,7 @@ type jobsOutput struct{ Body wire.ChoreJobs }
 type jobOutput struct{ Body wire.ChoreJob }
 
 func (s *Service) wireJobs(ctx context.Context) (wire.ChoreJobs, error) {
-	rows, err := listJobs(ctx, s.deps.DB)
+	rows, err := s.jobs(ctx)
 	if err != nil {
 		return wire.ChoreJobs{}, fmt.Errorf("chores: %w", err)
 	}
@@ -110,11 +196,15 @@ func (s *Service) listJobs(ctx context.Context, _ *struct{}) (*jobsOutput, error
 type addJobInput struct{ Body wire.ChoreJobInput }
 
 func (s *Service) addJob(ctx context.Context, in *addJobInput) (*jobOutput, error) {
-	j, err := jobFrom(in.Body)
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("chores: %w", err))
+	}
+	j, err := jobFrom(in.Body, local.Today, nil)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	made, err := createJob(ctx, s.deps.DB, j, s.deps.Clock.Now())
+	made, err := createJob(ctx, s.deps.DB, j, s.deps.Clock.Now(), local.Today)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrReferenced, "That person is not in the family."))
 	}
@@ -127,11 +217,19 @@ type changeJobInput struct {
 }
 
 func (s *Service) changeJob(ctx context.Context, in *changeJobInput) (*jobOutput, error) {
-	j, err := jobFrom(in.Body)
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("chores: %w", err))
+	}
+	prev, err := getJob(ctx, s.deps.DB, in.ID, local.Today)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	made, err := updateJob(ctx, s.deps.DB, in.ID, j, s.deps.Clock.Now())
+	j, err := jobFrom(in.Body, local.Today, &prev)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	made, err := updateJob(ctx, s.deps.DB, in.ID, j, s.deps.Clock.Now(), local.Today)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrReferenced, "That person is not in the family."))
 	}
@@ -150,7 +248,8 @@ type orderJobsInput struct{ Body wire.ChoreJobOrder }
 func (s *Service) orderJobs(ctx context.Context, in *orderJobsInput) (*jobsOutput, error) {
 	at := s.deps.Clock.Now()
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		rows, err := listJobs(ctx, tx)
+		// Only the ids are read here, so the day does not matter.
+		rows, err := listJobs(ctx, tx, dates.Date{})
 		if err != nil {
 			return err
 		}

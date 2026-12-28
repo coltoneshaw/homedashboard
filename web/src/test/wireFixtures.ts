@@ -382,7 +382,7 @@ export function health(overrides: Partial<Health> = {}): Health {
 }
 
 export function repeat(overrides: Partial<Repeat> = {}): Repeat {
-  return { every: 'week', interval: 1, weekdays: 1 << 3, ...overrides };
+  return { every: 'day', interval: 1, ...overrides };
 }
 
 export function liveHello(overrides: Partial<LiveHello> = {}): LiveHello {
@@ -1264,6 +1264,7 @@ export function choreItem(overrides: Partial<ChoreItem> = {}): ChoreItem {
     title: 'Feed the cat',
     note: '',
     cadence: 'daily',
+    repeatLabel: 'Every day',
     stars: 1,
     dayPart: 'morning',
     sortOrder: 1,
@@ -1280,6 +1281,7 @@ export function choreJob(overrides: Partial<ChoreJob> = {}): ChoreJob {
     id: 10,
     title: 'Feed the cat',
     cadence: 'daily',
+    repeatLabel: 'Every day',
     stars: 1,
     dayPart: 'morning',
     sortOrder: 1,

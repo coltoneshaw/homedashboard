@@ -976,6 +976,9 @@
           "note": {
             "type": "string"
           },
+          "repeatLabel": {
+            "type": "string"
+          },
           "sortOrder": {
             "format": "int64",
             "type": "integer"
@@ -1008,6 +1011,7 @@
           "title",
           "note",
           "cadence",
+          "repeatLabel",
           "stars",
           "dayPart",
           "sortOrder",
@@ -1060,6 +1064,12 @@
             "minimum": 1,
             "type": "integer"
           },
+          "repeat": {
+            "$ref": "#/components/schemas/Repeat"
+          },
+          "repeatLabel": {
+            "type": "string"
+          },
           "sortOrder": {
             "format": "int64",
             "type": "integer"
@@ -1070,6 +1080,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "startsOn": {
+            "format": "date",
+            "type": "string"
+          },
           "title": {
             "maxLength": 60,
             "minLength": 1,
@@ -1079,8 +1093,8 @@
         "required": [
           "id",
           "sortOrder",
+          "repeatLabel",
           "title",
-          "cadence",
           "stars",
           "dayPart"
         ],
@@ -1125,11 +1139,18 @@
             "minimum": 1,
             "type": "integer"
           },
+          "repeat": {
+            "$ref": "#/components/schemas/Repeat"
+          },
           "stars": {
             "format": "int64",
             "maximum": 10,
             "minimum": 1,
             "type": "integer"
+          },
+          "startsOn": {
+            "format": "date",
+            "type": "string"
           },
           "title": {
             "maxLength": 60,
@@ -1139,7 +1160,6 @@
         },
         "required": [
           "title",
-          "cadence",
           "stars",
           "dayPart"
         ],
@@ -11892,6 +11912,70 @@
         },
         "required": [
           "redemptions"
+        ],
+        "type": "object"
+      },
+      "Repeat": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "maximum": 730,
+            "minimum": 2,
+            "type": "integer"
+          },
+          "endsOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "every": {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "type": "string"
+          },
+          "interval": {
+            "format": "int64",
+            "maximum": 99,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "monthDay": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "nth": {
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              -1
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "weekday": {
+            "format": "int64",
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "weekdays": {
+            "format": "int64",
+            "maximum": 127,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "every",
+          "interval"
         ],
         "type": "object"
       },
