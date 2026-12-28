@@ -142,9 +142,10 @@ func TestTheClientTellsThreeFailuresApartAndNamesNoSecret(t *testing.T) {
 		}
 	}
 
-	// Nobody there, and an address that is not one.
-	system.Close()
-	if err := client.JSON(ctx, outside.Call{URL: system.URL + "/ok?key=sesame"}, nil); !errors.Is(err, outside.ErrUnreachable) ||
+	// Nobody there, and an address that is not one. Port 1 on 127.0.0.1 is
+	// refused: a freed ephemeral port could be taken by a parallel test before
+	// this dial, and Linux never hands out listen(0) ports below 32768.
+	if err := client.JSON(ctx, outside.Call{URL: "http://127.0.0.1:1/ok?key=sesame"}, nil); !errors.Is(err, outside.ErrUnreachable) ||
 		strings.Contains(err.Error(), "sesame") {
 		t.Errorf("a dead system: %v", err)
 	}
@@ -175,9 +176,9 @@ func TestAFailedConnectAndATooLargeAnswerHaveTheirOwnValues(t *testing.T) {
 		_, _ = w.Write(make([]byte, 5<<20))
 	}))
 	t.Cleanup(big.Close)
-	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone := closed.URL
-	closed.Close()
+	// Port 1 on 127.0.0.1 is refused and below the ephemeral range, so no
+	// parallel test's listener can answer there (a freed port could be taken).
+	gone := "http://127.0.0.1:1"
 
 	tests := []struct {
 		name     string
