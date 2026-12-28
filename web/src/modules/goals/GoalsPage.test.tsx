@@ -217,14 +217,16 @@ const titlesOnBoard = () =>
 const arrangedAt = (items: BoardItem[], savedAt: string) => ({ isArranged: true, savedAt, items });
 
 describe('GoalsPage on an arranged board', () => {
-  it('adds a tile for a goal made since the board was last saved, after the saved ones', async () => {
-    arrangedGoals({ board: arrangedAt([tileOf(1)], SAVED) });
-    await screen.findByRole('heading', { name: 'Beta goal' });
-    expect(titlesOnBoard()).toEqual(['Alpha goal', 'Beta goal']);
-  });
-
-  it('shows a goal made after the save and not one made before it or at the very moment of it', async () => {
-    arrangedGoals({
+  it.each([
+    {
+      name: 'adds a tile for a goal made since the board was last saved, after the saved ones',
+      board: arrangedAt([tileOf(1)], SAVED),
+      goals: [gamma, beta, alpha],
+      last: 'Beta goal',
+      titles: ['Alpha goal', 'Beta goal'],
+    },
+    {
+      name: 'shows a goal made after the save and not one made before it or at the very moment of it',
       board: arrangedAt([tileOf(1)], SAVED),
       goals: [
         alpha,
@@ -232,15 +234,20 @@ describe('GoalsPage on an arranged board', () => {
         made(6, 'Moment goal', SAVED),
         made(7, 'Second after goal', '2026-06-01T00:00:01Z'),
       ],
-    });
-    expect(await screen.findByRole('heading', { name: 'Second after goal' })).toBeVisible();
-    expect(titlesOnBoard()).toEqual(['Alpha goal', 'Second after goal']);
-  });
-
-  it('keeps the order a parent arranged', async () => {
-    arrangedGoals({ board: arrangedAt([tileOf(2), tileOf(1)], '2026-08-01T00:00:00Z') });
-    await screen.findByRole('heading', { name: 'Beta goal' });
-    expect(titlesOnBoard()).toEqual(['Beta goal', 'Alpha goal']);
+      last: 'Second after goal',
+      titles: ['Alpha goal', 'Second after goal'],
+    },
+    {
+      name: 'keeps the order a parent arranged',
+      board: arrangedAt([tileOf(2), tileOf(1)], '2026-08-01T00:00:00Z'),
+      goals: [gamma, beta, alpha],
+      last: 'Beta goal',
+      titles: ['Beta goal', 'Alpha goal'],
+    },
+  ])('$name', async ({ board, goals, last, titles }) => {
+    arrangedGoals({ board, goals });
+    expect(await screen.findByRole('heading', { name: last })).toBeVisible();
+    expect(titlesOnBoard()).toEqual(titles);
   });
 
   it('shows every goal on a board nobody has arranged', async () => {

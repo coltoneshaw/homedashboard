@@ -1,54 +1,10 @@
-import type { Goal, GoalList, GoalTrack } from '@/lib/wire';
+import type { Goal, GoalList } from '@/lib/wire';
 import type { FamilyPerson } from '@/shared/board';
 import { personColours } from '@/shared/ds';
+import { previewGoalOf as goal, previewTrackOf as track } from './parts/previewGoal';
 
 /**
-Made-up goals for the gallery: never the family's own.
-*/
-function track(overrides: Partial<GoalTrack>): GoalTrack {
-  return {
-    trackId: 0,
-    health: 'on_track',
-    healthLabel: 'On track',
-    tone: 'good',
-    standing: '',
-    standingInWords: '',
-    hasReachedTarget: false,
-    cells: [],
-    series: [],
-    can: { canLog: false, logPersonIds: [] },
-    ...overrides,
-  };
-}
-
-function goal(overrides: Partial<Goal> & Pick<Goal, 'id' | 'title'>): Goal {
-  return {
-    seriesId: overrides.id,
-    containerId: 0,
-    createdAt: '2027-01-01T00:00:00Z',
-    containerPath: [],
-    shortTitle: overrides.title,
-    typeKey: 'count',
-    shape: 'total',
-    frame: 'year',
-    isStepsOrdered: false,
-    unit: { kind: 'count', label: '', decimals: 0, stepMilli: 1000 },
-    audience: 'household',
-    tracking: 'shared',
-    ownerIds: [],
-    supportIds: [],
-    state: 'active',
-    startOn: '2026-01-01',
-    isCatchUp: false,
-    tracks: [track({ trackId: overrides.id })],
-    drawings: [],
-    can: { canManage: false, canLogByHand: false, canSwitchToHand: false, canSkip: false },
-    ...overrides,
-  };
-}
-
-/**
-A few goals in every standing, with streaks and dates.
+Made-up goals for the gallery, never the family's own: a few in every standing, with streaks and dates.
 */
 const previewGoals: readonly Goal[] = [
   goal({
