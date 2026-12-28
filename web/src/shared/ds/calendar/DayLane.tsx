@@ -197,7 +197,7 @@ export function DayLane({
                     style={{
                       top: `${String(percent(event.start))}%`,
                       bottom: `${String(100 - percent(event.end))}%`,
-                      minHeight: '1px',
+                      minHeight: 'var(--wall-hairline)',
                       width: '100%',
                     }}
                   />
@@ -236,9 +236,9 @@ export function DayLane({
                 <CurrentTimeIndicator
                   __staticSelector="DayView"
                   startOffset="calc(var(--day-view-slot-labels-width) * -1)"
-                  endOffset="0rem"
-                  topOffset="0rem"
-                  timeBubbleStartOffset="calc(var(--day-view-slot-labels-width) * -1 + 30px)"
+                  endOffset="0"
+                  topOffset="0"
+                  timeBubbleStartOffset={`calc(var(--day-view-slot-labels-width) * -1 + ${String(schedulePx.bubbleInset)}px)`}
                   currentTimeFormat={label}
                   withTimeBubble={isFirst}
                   withThumb={!isFirst}

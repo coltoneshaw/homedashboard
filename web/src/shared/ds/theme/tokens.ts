@@ -468,8 +468,9 @@ export const ICON_STROKE = 1.5;
 /**
 The day schedule: how tall one hour is drawn.
 Fourteen hours at this height fill the Today screen's schedule block on the wall.
+The now bubble sits `bubbleInset` in from the lane's left edge, as Mantine's day view puts it.
 */
-export const schedulePx = { hour: 44 } as const;
+export const schedulePx = { hour: 44, bubbleInset: 30 } as const;
 
 /**
 The root font size on the wall surface: 16px on a phone, 23px at 2560 wide, capped for raw 4K.
