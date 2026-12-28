@@ -37,6 +37,7 @@ export function DaySquaresTile({ settings, size }: WidgetProperties<DaySquaresSe
   const ask = typeof settings.follow === 'string' ? undefined : settings.follow;
   const who = useFamily().people.find((person) => person.id === ask?.personId);
   const whose = who ? { hint: who.name, owner: { color: who.color } } : {};
+  const { today } = useNow();
   return (
     <WidgetTile
       label={name}
@@ -49,7 +50,13 @@ export function DaySquaresTile({ settings, size }: WidgetProperties<DaySquaresSe
       }
     >
       {({ reading }) => (
-        <DaySquaresFace name={name} reading={reading} size={size} window={ask?.window} />
+        <DaySquaresFace
+          name={name}
+          reading={reading}
+          size={size}
+          window={ask?.window}
+          day={today}
+        />
       )}
     </WidgetTile>
   );
@@ -64,19 +71,17 @@ function DaySquaresFace({
   reading,
   size,
   window,
-  day,
+  day: today,
 }: {
   name: string;
   reading: MetricReading;
   size: TileSize;
   window: OutputAsk['window'] | undefined;
   /**
-  The day drawn as today; the household's today when left out.
+  The day drawn as today.
   */
-  day?: Day;
+  day: Day;
 }) {
-  const now = useNow();
-  const today = day ?? now.today;
   const { cols, rows } = tileSpan(size);
   const isMonth = window === 'month' && rows > 1;
   const span = window === undefined ? '' : SPAN_WORDS[window];
@@ -125,8 +130,8 @@ function DaySquaresFace({
 What the gallery shows: a made-up week of workouts, all seven days drawn.
 */
 export function DaySquaresPreview({ size }: { size: TileSize }) {
-  const { today } = useNow();
-  const monday = addDays(today, 1 - weekdayOf(today));
+  // A fixed made-up week: the gallery never asks the server, not even for the clock.
+  const monday = '2027-01-04';
   const sunday = addDays(monday, 6);
   const counts = [1, 0, 2, 1, 0, 1, 0];
   const days = counts.map((value, index) => ({ on: addDays(monday, index), value }));
