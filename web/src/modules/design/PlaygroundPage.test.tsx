@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { BoardItem, OutputAnswer } from '@/lib/wire';
-import { Board, useBoardLayout, useFamily } from '@/shared/board';
+import { ArrangeButton, Board, useBoardLayout, useFamily } from '@/shared/board';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import {
@@ -37,8 +38,14 @@ function AddBoard() {
   const layout = useBoardLayout('test.add', {
     defaults: [{ id: 'basics.note:1', widget: 'basics.note', size: '1x1' }],
   });
+  const [isArranging, setArranging] = useState(true);
   // Only the note is offered, so the gallery draws one card, not every widget.
-  return <Board layout={layout} isArranging palette={['basics.note']} />;
+  return (
+    <>
+      <ArrangeButton layout={layout} isArranging={isArranging} onChange={setArranging} />
+      <Board layout={layout} isArranging={isArranging} palette={['basics.note']} />
+    </>
+  );
 }
 
 function LinkedBoard() {
@@ -103,7 +110,7 @@ describe('PlaygroundPage', () => {
 
   it('adds the same widget more than once, each a tile of its own', async () => {
     renderUi(<AddBoard />);
-    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    await user.click(await screen.findByRole('button', { name: 'Add a tile' }));
     await user.click(await screen.findByRole('button', { name: 'Put A note on this page' }));
     // A note is filled in first, and goes on when saved.
     const editor = await screen.findByRole('dialog', { name: 'Set up a tile: A note' });
@@ -316,13 +323,13 @@ function playground({
 }
 
 describe('PlaygroundPage, every part together', () => {
-  it('shows someone who may arrange a board for one thing, with its kept tile and the square', async () => {
+  it('shows someone who may arrange a board for one thing, with its kept tile and Add a tile', async () => {
     playground();
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
-    // The thing's own tile is on its board, and the square follows the last tile.
+    // The thing's own tile is on its board, and Add a tile is in the bar.
     expect(await screen.findByText(/Three nights by the lake/)).toBeVisible();
-    expect(await screen.findByRole('button', { name: 'Add a widget' })).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Arrange' }));
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    expect(screen.getByRole('button', { name: 'Add a tile' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Books' }));
     expect(screen.getByRole('button', { name: 'Settings for Books' })).toBeVisible();
     // Every tile can be taken off but the one the board keeps.
@@ -333,7 +340,7 @@ describe('PlaygroundPage, every part together', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows the tiles and no square to someone who may not arrange it', async () => {
+  it('shows the tiles and no Arrange to someone who may not arrange it', async () => {
     playground({ canArrange: false });
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     expect(await screen.findByText(/Three nights by the lake/)).toBeVisible();
@@ -341,13 +348,14 @@ describe('PlaygroundPage, every part together', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Arrange' })).not.toBeInTheDocument();
     });
-    expect(screen.queryByRole('button', { name: 'Add a widget' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a tile' })).not.toBeInTheDocument();
   });
 
   it('suggests what the page thinks belongs, less what is there', async () => {
     playground();
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
-    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Add a tile' }));
     const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     const group = within(gallery).getByRole('heading', {
       name: 'Suggested for this page',

@@ -39,7 +39,7 @@ the picked tile's controls, so it grows with the wall.
 }
 
 /* The picked tile's name and controls. Empty, it takes no room and draws nothing. */
-.tile {
+.chosen {
   display: flex;
   flex: 1 1 auto;
   gap: var(--mantine-spacing-xs);
@@ -47,13 +47,13 @@ the picked tile's controls, so it grows with the wall.
   min-width: 0;
 }
 
-.tile:empty {
+.chosen:empty {
   display: none;
 }
 
 /* On a phone the picked tile's line is its own surface, just above the bar. */
 @media (max-width: 47.99em) {
-  .tile {
+  .chosen {
     position: absolute;
     right: 0;
     bottom: calc(100% + var(--mantine-spacing-xs));

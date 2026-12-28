@@ -165,7 +165,7 @@ export function ArrangePill({ layout, onDone, template }: ArrangeOptions & { onD
             }
           >
             {/* Docked only: in a sheet the picked tile keeps its controls on itself. */}
-            {dock ? <Box ref={setArrangeSlot} className={pick(classes, 'tile')} /> : null}
+            {dock ? <Box ref={setArrangeSlot} className={pick(classes, 'chosen')} /> : null}
             <Button
               kind="bare"
               aria-label="Add a tile"
