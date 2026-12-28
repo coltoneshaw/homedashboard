@@ -492,7 +492,7 @@ function FittedGrid({
   const wants = useWants(grid, wantsKey, given, pitch, sizes.length);
   useFloors({ grid, key: floorsKey, isOn: isPlanned, plan, row: pitch, setFloors });
   const claims =
-    measured && Object.keys(wants).length > 0
+    measured && !hasStarts && Object.keys(wants).length > 0
       ? claimRows({ room: measured, shapes: asked, wants, rows, most: pageRows })
       : {};
   if (JSON.stringify(claims) !== JSON.stringify(given)) setGiven(claims);
@@ -523,7 +523,10 @@ function FittedGrid({
   // A board whose rows do not all fit is pages of whole rows, with its pager
   // (`pager`) in a strip at its right edge.
   const isScrolling = fitted?.scrolls === true;
-  const isSpareShown = measured !== undefined && hasFreeCell(shapes, measured.columns);
+  // Not on a board with row starts: its free cell may sit in a stretch before
+  // the end, where a tile moved to the end never goes.
+  const isSpareShown =
+    measured !== undefined && !hasStarts && hasFreeCell(shapes, measured.columns);
   // Where a scrolling board comes to rest: rows where no tile is cut at the
   // top or the bottom of the room, not the top of each tile.
   const pages =

@@ -908,14 +908,14 @@ describe('rowEnds', () => {
       ends: [{ row: 0, rows: 1, col: 2, cols: 4 }],
     },
     {
-      name: 'as high as it is free',
+      name: 'on the last row only',
       shapes: [tile(2, 2), tile(2, 1), start(1, 1)],
       ends: [{ row: 1, rows: 1, col: 2, cols: 4 }],
     },
     {
-      name: 'up past a short tile beside a tall one',
+      name: 'one row high beside a tall tile',
       shapes: [tile(4, 2), start(1, 1)],
-      ends: [{ row: 0, rows: 2, col: 4, cols: 2 }],
+      ends: [{ row: 1, rows: 1, col: 4, cols: 2 }],
     },
     { name: 'nothing for a full row', shapes: [tile(6, 1), start(1, 1)], ends: [] },
     { name: 'nothing without a start', shapes: [tile(2, 1), tile(1, 1)], ends: [] },

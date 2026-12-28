@@ -73,8 +73,17 @@ export function TileControls({
   // A row start counts only where the board is fitted; one column has no rows to start.
   const isFitted = useMediaQuery(FIT_QUERY, false, { getInitialValueInEffect: false });
   const canStartRow = frame.onRowStart !== undefined && isFitted;
+  // The tile moves to or from a row of its own: it is brought into view there.
   const toggleRow = () => {
     frame.onRowStart?.(!isRowStart);
+    const { id } = frame.placement;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document
+          .querySelector(`[data-tile-id="${CSS.escape(id)}"]`)
+          ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    });
   };
   const opens = (
     <>

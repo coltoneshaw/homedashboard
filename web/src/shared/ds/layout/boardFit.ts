@@ -98,9 +98,9 @@ export function packPlaces(
 
 /**
 The room left at the end of each stretch, where the tile after it begins a
-row: the cells right of the last tile on the stretch's last row, as high as
-they are free, never above where the stretch begins. Arranging draws it so the break can be seen. Nothing for a
-stretch whose last row is full.
+row: the cells right of the last tile on the stretch's last row, one row high.
+Arranging draws it so the break can be seen. Nothing for a stretch whose last
+row is full.
 */
 export function rowEnds(
   shapes: readonly Shape[],
@@ -109,8 +109,6 @@ export function rowEnds(
 ): { row: number; rows: number; col: number; cols: number }[] {
   const across = cellCount(columns);
   const ends: { row: number; rows: number; col: number; cols: number }[] = [];
-  // Where the stretch being ended begins: never above it, into the one before.
-  let top = 0;
   for (const [at, shape] of shapes.entries()) {
     if (at === 0 || !isRowStart(shape)) continue;
     const before = places.slice(0, at).map((place, each) => ({
@@ -119,20 +117,13 @@ export function rowEnds(
     }));
     const bottom = Math.max(0, ...before.map((place) => place.row + place.rows));
     const last = bottom - 1;
+    // Only the rest of the stretch's last row: the tiles above keep their size.
     const col = Math.max(
       0,
       ...before.filter((place) => isOn(place, last)).map((place) => place.col + place.cols),
     );
-    const from = top;
-    top = bottom;
     if (bottom === 0 || col >= across) continue;
-    let row = last;
-    while (
-      row > from &&
-      before.every((place) => !isOn(place, row - 1) || place.col + place.cols <= col)
-    )
-      row--;
-    ends.push({ row, rows: bottom - row, col, cols: across - col });
+    ends.push({ row: last, rows: 1, col, cols: across - col });
   }
   return ends;
 }
