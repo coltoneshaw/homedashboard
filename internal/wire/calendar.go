@@ -72,13 +72,18 @@ type CalendarEventDetail struct {
 	Link     string `json:"link"`
 	// Guests are who is invited.
 	Guests []CalendarGuest `json:"guests"`
-	// Repeats is how the event repeats, for an occurrence of one that does:
-	// daily, weekly, monthly or yearly, read from the repeating event in
-	// Google. Left out for an event that does not repeat, and for one whose
-	// rule the form cannot show (on certain days, every other week, until a
-	// date, or one Google could not be asked for just now). The web shows
-	// such an event as repeating, read only, and sends no repeats when it
-	// is changed.
+	// Repeat is how the event repeats, for an occurrence of one that does,
+	// read from the repeating event in Google. Left out for an event that
+	// does not repeat, for one whose rule is outside what a Repeat holds
+	// (several rules, certain months, hourly), and for one Google could not
+	// be asked about just now. The web shows such an event as repeating,
+	// read only, and sends no rule when it is changed.
+	Repeat *Repeat `json:"repeat,omitempty"`
+	// RepeatLabel is Repeat in words, empty when Repeat is left out.
+	RepeatLabel string `json:"repeatLabel"`
+	// Repeats is Repeat as one of the old four, daily, weekly, monthly or
+	// yearly, when it is no more than that and a count: left out for a
+	// rule on certain days, every other week or until a date.
 	Repeats string `json:"repeats,omitempty" enum:"daily,weekly,monthly,yearly" tstype:"'daily' | 'weekly' | 'monthly' | 'yearly'"`
 	// RepeatCount is how many times it happens in all, when Repeats is set
 	// and it stops after that many. Left out when it goes on or Repeats is left out.
@@ -117,6 +122,12 @@ type CalendarEventInput struct {
 	Start    time.Time `json:"start"`
 	End      time.Time `json:"end"`
 	IsAllDay bool      `json:"isAllDay"`
+	// Repeat says how it repeats, from the event's start. Repeats and
+	// RepeatCount are shorthand for a plain rule: beside a Repeat they are
+	// taken when they say what a read of it answers, and refused when they
+	// say something else. Changing a repeating event's rule needs
+	// series=true, as Repeats does.
+	Repeat *Repeat `json:"repeat,omitempty"`
 	// Repeats says how it repeats. Adding: left out (or "never"), it
 	// happens once. Changing: left out, how it repeats stays as it is;
 	// "never" stops a repeating event repeating (it becomes one event, the

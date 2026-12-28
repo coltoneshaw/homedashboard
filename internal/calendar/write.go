@@ -7,11 +7,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/dates/repeat"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
@@ -68,13 +67,13 @@ func refusedWords(err error) error {
 
 // asGoogle is an event as Google is given it. An all-day event is days,
 // the last one not included.
-func asGoogle(in *wire.CalendarEventInput, loc *time.Location) (googleWrite, error) {
+func asGoogle(in *wire.CalendarEventInput, rule *repeat.Rule, loc *time.Location) (googleWrite, error) {
 	out := googleWrite{Summary: in.Title}
 	if in.End.Before(in.Start) {
 		return out, kit.Invalid("It cannot end before it starts.")
 	}
-	if repeats(in) {
-		out.Recurrence = []string{ruleOf(in)}
+	if rule != nil {
+		out.Recurrence = []string{rruleOf(rule, in.IsAllDay, loc)}
 		out.Start.TimeZone, out.End.TimeZone = loc.String(), loc.String()
 	}
 	if in.IsAllDay {
@@ -88,80 +87,31 @@ func asGoogle(in *wire.CalendarEventInput, loc *time.Location) (googleWrite, err
 	return out, nil
 }
 
-// repeats is true when an event is asked to repeat. "never" is asked to
-// stop, which an event that does not repeat already has.
-func repeats(in *wire.CalendarEventInput) bool {
-	return in.Repeats != "" && in.Repeats != repeatsNever
-}
-
-const repeatsNever = "never"
-
-// ruleOf is the RRULE for a repeat and a count.
-func ruleOf(in *wire.CalendarEventInput) string {
-	rule := "RRULE:FREQ=" + strings.ToUpper(in.Repeats)
-	if in.RepeatCount > 0 {
-		rule += ";COUNT=" + strconv.Itoa(in.RepeatCount)
-	}
-	return rule
-}
-
-// repeatOf reads how an event repeats from the rules Google has for it:
-// only a plain daily, weekly, monthly or yearly rule, with or without a
-// count, is something the form can show. Anything else says nothing.
-func repeatOf(recurrence []string) (every string, count int) {
-	if len(recurrence) != 1 {
-		return "", 0
-	}
-	rule, ok := strings.CutPrefix(recurrence[0], "RRULE:")
-	if !ok {
-		return "", 0
-	}
-	for part := range strings.SplitSeq(rule, ";") {
-		key, value, _ := strings.Cut(part, "=")
-		switch key {
-		case "FREQ":
-			every = map[string]string{"DAILY": "daily", "WEEKLY": "weekly", "MONTHLY": "monthly", "YEARLY": "yearly"}[value]
-		case "COUNT":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 2 || n > 730 {
-				return "", 0
-			}
-			count = n
-		case "INTERVAL":
-			if value != "1" {
-				return "", 0
-			}
-		default:
-			return "", 0
-		}
-	}
-	if every == "" {
-		return "", 0
-	}
-	return every, count
-}
-
 // seriesRepeat is how the repeating event an occurrence belongs to
-// repeats, as Google has it now. Nothing when Google cannot be asked: the
-// details are worth showing without it.
-func (s *Service) seriesRepeat(ctx context.Context, e *event) (every string, count int) {
+// repeats, as Google has it now, and the day it starts. Nothing when Google
+// cannot be asked: the details are worth showing without it.
+func (s *Service) seriesRepeat(ctx context.Context, e *event, loc *time.Location) (*repeat.Rule, dates.Date) {
 	f, err := getFeed(ctx, s.deps.DB, e.FeedID)
 	if err != nil || f.AccountID == nil {
-		return "", 0
+		return nil, dates.Date{}
 	}
 	grants, err := s.grants(ctx)
 	if err != nil {
-		return "", 0
+		return nil, dates.Date{}
 	}
 	conn, err := kit.ConnectAs(ctx, s.deps, Google, grants[*f.AccountID].PersonID)
 	if err != nil {
-		return "", 0
+		return nil, dates.Date{}
 	}
 	var series googleEvent
 	if err := conn.JSON(ctx, outside.Call{URL: eventsAddress(&f) + "/" + url.PathEscape(e.SeriesRef)}, &series); err != nil {
-		return "", 0
+		return nil, dates.Date{}
 	}
-	return repeatOf(series.Recurrence)
+	first, _, _, ok := span(series.Start, series.End, loc)
+	if !ok {
+		return nil, dates.Date{}
+	}
+	return ruleRead(series.Recurrence, loc), dates.In(first, loc)
 }
 
 // keep saves what Google answered with and returns it as the wall shows it.
@@ -206,11 +156,15 @@ func (s *Service) addEvent(ctx context.Context, in *addEventInput) (*eventOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	rule, err := ruleAsked(&in.Body, local.Loc)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	f, conn, err := s.writer(ctx, in.Body.FeedID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	body, err := asGoogle(&in.Body, local.Loc)
+	body, err := asGoogle(&in.Body, rule, local.Loc)
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +173,7 @@ func (s *Service) addEvent(ctx context.Context, in *addEventInput) (*eventOutput
 	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPost, URL: eventsAddress(&f), Body: body}, &got); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: add event: %w", err)))
 	}
-	if repeats(&in.Body) {
+	if rule != nil {
 		return s.keepSeries(ctx, &f, &got)
 	}
 	out, err := s.keep(ctx, &f, &got, local)
@@ -324,7 +278,10 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}, SeenBy: who}
 	// How it repeats is held back with the rest of a masked or health event.
 	if !shownAs.Masked && !shownAs.Health && chosen.SeriesRef != "" {
-		out.Repeats, out.RepeatCount = s.seriesRepeat(ctx, chosen)
+		if rule, first := s.seriesRepeat(ctx, chosen, local.Loc); rule != nil {
+			out.Repeat, out.RepeatLabel = kit.WireRepeat(rule), rule.Label(first)
+			out.Repeats, out.RepeatCount = plainOf(rule)
+		}
 	}
 	if !shownAs.Masked && !shownAs.Health {
 		out.Location, out.Notes, out.Link = chosen.Location, chosen.Notes, chosen.Link
@@ -359,6 +316,10 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	rule, err := ruleAsked(&in.Body, local.Loc)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	e, f, conn, err := s.editable(ctx, in.ID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -374,9 +335,9 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 		if e.SeriesRef == "" {
 			return nil, kit.Invalid("That event does not repeat.")
 		}
-		return s.setSeries(ctx, &e, &f, conn, &in.Body, local)
+		return s.setSeries(ctx, &e, &f, conn, &in.Body, rule, local)
 	}
-	body, err := asGoogle(&in.Body, local.Loc)
+	body, err := asGoogle(&in.Body, rule, local.Loc)
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +352,7 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 	if err := conn.JSON(ctx, call, &got); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: change event: %w", err)))
 	}
-	if repeats(&in.Body) {
+	if rule != nil {
 		// It now repeats from here. Google writes it out as occurrences
 		// named by when each starts, so the single event kept is let go.
 		if _, err := deleteEvent(ctx, s.deps.DB, f.ID, e.Ref); err != nil {
@@ -464,7 +425,8 @@ func (s *Service) move(
 // clocks keeps its time of day. The start and end are sent only when they
 // move, and the series keeps the zone it repeats in.
 func (s *Service) setSeries(
-	ctx context.Context, e *event, f *feed, conn *outside.Conn, in *wire.CalendarEventInput, local home.Local,
+	ctx context.Context, e *event, f *feed, conn *outside.Conn, in *wire.CalendarEventInput, rule *repeat.Rule,
+	local home.Local,
 ) (*eventOutput, error) {
 	if in.End.Before(in.Start) {
 		return nil, kit.Invalid("It cannot end before it starts.")
@@ -485,8 +447,8 @@ func (s *Service) setSeries(
 	}
 	body := googleSeriesWrite{Summary: in.Title}
 	body.Location, body.Description = details(in, e)
-	if repeats(in) {
-		body.Recurrence = &[]string{ruleOf(in)}
+	if rule != nil {
+		body.Recurrence = &[]string{rruleOf(rule, in.IsAllDay, local.Loc)}
 	} else if in.Repeats == repeatsNever {
 		var none []string
 		body.Recurrence = &none
@@ -508,7 +470,7 @@ func (s *Service) setSeries(
 		if in.IsAllDay {
 			whole.End = whole.Start.AddDate(0, 0, day(in.End).Sub(day(in.Start)))
 		}
-		when, err := asGoogle(&whole, local.Loc)
+		when, err := asGoogle(&whole, rule, local.Loc)
 		if err != nil {
 			return nil, err
 		}

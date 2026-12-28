@@ -391,13 +391,22 @@ export interface CalendarEventDetail {
    */
   guests: CalendarGuest[];
   /**
-   * Repeats is how the event repeats, for an occurrence of one that does:
-   * daily, weekly, monthly or yearly, read from the repeating event in
-   * Google. Left out for an event that does not repeat, and for one whose
-   * rule the form cannot show (on certain days, every other week, until a
-   * date, or one Google could not be asked for just now). The web shows
-   * such an event as repeating, read only, and sends no repeats when it
-   * is changed.
+   * Repeat is how the event repeats, for an occurrence of one that does,
+   * read from the repeating event in Google. Left out for an event that
+   * does not repeat, for one whose rule is outside what a Repeat holds
+   * (several rules, certain months, hourly), and for one Google could not
+   * be asked about just now. The web shows such an event as repeating,
+   * read only, and sends no rule when it is changed.
+   */
+  repeat?: Repeat;
+  /**
+   * RepeatLabel is Repeat in words, empty when Repeat is left out.
+   */
+  repeatLabel: string;
+  /**
+   * Repeats is Repeat as one of the old four, daily, weekly, monthly or
+   * yearly, when it is no more than that and a count: left out for a
+   * rule on certain days, every other week or until a date.
    */
   repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly';
   /**
@@ -452,6 +461,14 @@ export interface CalendarEventInput {
   start: string /* RFC3339 */;
   end: string /* RFC3339 */;
   isAllDay: boolean;
+  /**
+   * Repeat says how it repeats, from the event's start. Repeats and
+   * RepeatCount are shorthand for a plain rule: beside a Repeat they are
+   * taken when they say what a read of it answers, and refused when they
+   * say something else. Changing a repeating event's rule needs
+   * series=true, as Repeats does.
+   */
+  repeat?: Repeat;
   /**
    * Repeats says how it repeats. Adding: left out (or "never"), it
    * happens once. Changing: left out, how it repeats stays as it is;
