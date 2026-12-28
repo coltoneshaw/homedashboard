@@ -2,7 +2,7 @@ import { Group, NativeSelect, Stack } from '@mantine/core';
 import { Link } from 'react-router';
 import { ApiError } from '@/lib/api';
 import { useFamily } from '@/shared/board';
-import { Callout, DataTable, PersonAvatar, Text, TextLink, Title } from '@/shared/ds';
+import { DataTable, PersonAvatar, Text, TextLink, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useMapSeerrUser, useSeerrUsers } from './useSeerrUsers';
 
@@ -17,14 +17,19 @@ export function SeerrUsersAdmin() {
   const family = useFamily();
   const map = useMapSeerrUser();
 
+  // Not connected is a state, not a failure: said plainly, with the way to connect.
+  // Admin's own short words: the server's longer sentence is for other screens.
   if (query.error instanceof ApiError && query.error.status === 409) {
     return (
-      <Callout kind="attention" title="Could not load Seerr users">
-        {query.error.message}{' '}
-        <TextLink component={Link} to="/admin/integrations" size="sm">
-          Admin, Integrations
-        </TextLink>
-      </Callout>
+      <Stack gap="xs">
+        <Title order={3}>Seerr users</Title>
+        <Text>
+          Seerr is not connected.{' '}
+          <TextLink component={Link} to="/admin/integrations">
+            Integrations
+          </TextLink>
+        </Text>
+      </Stack>
     );
   }
 

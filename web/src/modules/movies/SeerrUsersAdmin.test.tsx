@@ -87,14 +87,17 @@ describe('Seerr users admin', () => {
     renderAdmin(moviesModule, 'seerr-users', {
       api: {
         'GET /people': () => personList(),
-        'GET /movies/seerr-users': () => refuse(409, 'Seerr is not connected.'),
+        'GET /movies/seerr-users': () =>
+          refuse(409, 'Seerr is not connected. A parent connects it in Admin.'),
       },
     });
     expect(await screen.findByText(/Seerr is not connected\./)).toBeVisible();
-    // The sentence is said once: the title says what could not be done.
+    // A plain state: said once, and nothing says it failed.
     expect(screen.getAllByText(/Seerr is not connected/)).toHaveLength(1);
-    expect(screen.getByText('Could not load Seerr users')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Admin, Integrations' })).toHaveAttribute(
+    expect(screen.queryByText(/A parent connects it/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Could not load/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Integrations' })).toHaveAttribute(
       'href',
       '/admin/integrations',
     );
