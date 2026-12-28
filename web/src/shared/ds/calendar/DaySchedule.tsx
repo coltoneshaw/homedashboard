@@ -489,7 +489,8 @@ export function DaySchedule({
   // The hours fit the room: what is drawn besides them is measured, and the rest is shared out.
   useLayoutEffect(() => {
     const box = root.current;
-    const day = box?.querySelector<HTMLElement>(':scope [data-person] > :last-child');
+    // The last column has no hour labels beside it: its width is a lane's.
+    const day = box?.querySelector<HTMLElement>(':scope [data-person]:last-child > :last-child');
     const slot = day?.querySelector('.mantine-DayView-dayViewSlot');
     if (!box || !day || !slot || box.clientHeight === 0) return;
     const above = day.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
