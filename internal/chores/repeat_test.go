@@ -84,6 +84,48 @@ func TestACadenceBesideARuleMustAgree(t *testing.T) {
 	}
 }
 
+// A job sent with neither a rule nor a cadence is a one-off, held to the
+// one-off rules as if it said "once".
+func TestABareJobIsAOneOff(t *testing.T) {
+	t.Parallel()
+	due, starts := "2026-12-18", apitest.Today
+	tests := []struct {
+		name     string
+		dueOn    *string
+		startsOn *string
+		person   bool
+		status   int
+		sentence string
+	}{
+		{"nothing said", nil, nil, false, http.StatusCreated, ""},
+		{"a day it is due", &due, nil, false, http.StatusCreated, ""},
+		{"someone to do it", nil, nil, true, http.StatusUnprocessableEntity, "A one-off job is up for grabs, so it has no one."},
+		{"a day it starts", nil, &starts, false, http.StatusUnprocessableEntity, "Only a job that repeats has a day it starts."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t)
+			in := wire.ChoreJobInput{Title: "Shed", DueOn: tt.dueOn, StartsOn: tt.startsOn, Stars: 1, DayPart: "anytime"}
+			if tt.person {
+				in.PersonID = &w.fiID
+			}
+			resp := apitest.Do(t, w.parent, http.MethodPost, jobsPath, in)
+			if tt.status != http.StatusCreated {
+				if got := apitest.WantProblem(t, resp, tt.status); got != tt.sentence {
+					t.Fatalf("sentence %q, want %q", got, tt.sentence)
+				}
+				return
+			}
+			apitest.WantStatus(t, resp, tt.status)
+			got := apitest.Decode[wire.ChoreJob](t, resp)
+			if got.Cadence != "once" || got.Repeat != nil || got.StartsOn != nil || (got.DueOn == nil) != (tt.dueOn == nil) {
+				t.Fatalf("read = %+v", got)
+			}
+		})
+	}
+}
+
 // A job whose start is still ahead is not up yet; one that started today
 // reads its rule back over the days before, so this week is as it was.
 func TestAJobIsUpFromItsStart(t *testing.T) {

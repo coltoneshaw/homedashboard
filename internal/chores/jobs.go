@@ -91,17 +91,15 @@ func startOf(r *repeat.Rule, day dates.Date) dates.Date {
 }
 
 // jobFrom checks the rules the validation tags cannot say and makes the row.
+// A job with neither a rule nor a cadence, or with "once", is a one-off.
 // A repeating job keeps prev's startsOn while its rule stays, else starts
 // today; a cadence starts at the top of today's week or month, so it falls
 // just as it did before there were rules.
 func jobFrom(in wire.ChoreJobInput, today dates.Date, prev *job) (job, error) {
-	if in.Repeat == nil && in.Cadence == "" {
-		return job{}, kit.Invalid("Say how often it comes round.")
-	}
 	if in.DueWeekday != nil && in.Repeat == nil && in.Cadence != cadenceWeekly {
 		return job{}, kit.Invalid("Only a weekly job has a day it is due.")
 	}
-	once := in.Repeat == nil && in.Cadence == cadenceOnce
+	once := in.Repeat == nil && (in.Cadence == "" || in.Cadence == cadenceOnce)
 	if in.DueOn != nil && !once {
 		return job{}, kit.Invalid("Only a one-off job has a day it is due.")
 	}

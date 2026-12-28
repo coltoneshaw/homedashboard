@@ -585,8 +585,9 @@ export interface ChoreJobInput {
   title: string;
   note?: string;
   /**
-   * Repeat is how often the job comes round; left out with cadence, or for
-   * a one-off, which is done once and then gone and only a grab can be.
+   * Repeat is how often the job comes round. Left out with no cadence (or
+   * "once"), the job is a one-off: done once and then gone, and only a grab
+   * can be one.
    */
   repeat?: Repeat;
   /**
@@ -596,9 +597,8 @@ export interface ChoreJobInput {
   startsOn?: string;
   /**
    * Cadence is the nearest of four to the rule, answered on a read. On a
-   * write it is shorthand for a rule, and refused beside repeat: each day
-   * ticked earns its stars. A one-off is done once and then gone; only a
-   * grab can be one.
+   * write it is shorthand for a rule, taken beside repeat only when it is
+   * what a read of that rule answers. Each day ticked earns its stars.
    */
   cadence?: 'daily' | 'weekly' | 'monthly' | 'once';
   /**

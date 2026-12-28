@@ -5,16 +5,16 @@ package wire
 type ChoreJobInput struct {
 	Title string `json:"title" minLength:"1" maxLength:"60"`
 	Note  string `json:"note,omitempty" maxLength:"120"`
-	// Repeat is how often the job comes round; left out with cadence, or for
-	// a one-off, which is done once and then gone and only a grab can be.
+	// Repeat is how often the job comes round. Left out with no cadence (or
+	// "once"), the job is a one-off: done once and then gone, and only a grab
+	// can be one.
 	Repeat *Repeat `json:"repeat,omitempty"`
 	// StartsOn is the first day a repeating job is up, which every "every N"
 	// counts from. Left out, it stays, or is today when the rule changes.
 	StartsOn *string `json:"startsOn,omitempty" format:"date"`
 	// Cadence is the nearest of four to the rule, answered on a read. On a
-	// write it is shorthand for a rule, and refused beside repeat: each day
-	// ticked earns its stars. A one-off is done once and then gone; only a
-	// grab can be one.
+	// write it is shorthand for a rule, taken beside repeat only when it is
+	// what a read of that rule answers. Each day ticked earns its stars.
 	Cadence string `json:"cadence,omitempty" enum:"daily,weekly,monthly,once" tstype:"'daily' | 'weekly' | 'monthly' | 'once'"`
 	// PersonID is who does it. Left out, the job is up for grabs.
 	PersonID *int64 `json:"personId,omitempty" minimum:"1"`

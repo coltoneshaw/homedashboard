@@ -382,7 +382,7 @@ export function health(overrides: Partial<Health> = {}): Health {
 }
 
 export function repeat(overrides: Partial<Repeat> = {}): Repeat {
-  return { every: 'week', interval: 1, weekdays: 1 << 3, ...overrides };
+  return { every: 'day', interval: 1, ...overrides };
 }
 
 export function liveHello(overrides: Partial<LiveHello> = {}): LiveHello {
