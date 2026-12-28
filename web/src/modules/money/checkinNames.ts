@@ -13,15 +13,40 @@ export function checkinMonthName(month: string): string {
 }
 
 /**
-The steps of the walk, in the words the server uses.
+The title of the check-in for a month the server wrote, "Check-in, November", or just "Check-in" before it is known.
 */
-export type CheckinStep = 'goals' | 'budget' | 'savings' | 'waiting';
+export function checkinTitle(month: string | undefined): string {
+  const name = month === undefined ? '' : checkinMonthName(month);
+  return name === '' ? 'Check-in' : `Check-in, ${name}`;
+}
+
+/**
+The steps of the walk in the words the server uses, each with its title.
+*/
+const STEP_TITLES = {
+  goals: 'Goals',
+  budget: 'Budget',
+  savings: 'Savings',
+  waiting: 'Waiting',
+} as const;
+
+/**
+A step of the walk, in the words the server uses.
+*/
+export type CheckinStep = keyof typeof STEP_TITLES;
 
 /**
 Whether a name from the server is a step this screen knows.
 */
 export function isCheckinStep(name: string): name is CheckinStep {
-  return ['goals', 'budget', 'savings', 'waiting'].includes(name);
+  return Object.hasOwn(STEP_TITLES, name);
+}
+
+/**
+A step's title, or the server's own word for a step this screen does not know.
+*/
+export function checkinStepTitle(name: string): string {
+  return isCheckinStep(name) ? STEP_TITLES[name] : name;
 }
 
 /**

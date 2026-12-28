@@ -2,15 +2,14 @@ import { Stack } from '@mantine/core';
 import type { MoneyCheckin } from '@/lib/wire';
 import { useOpenSheet, WidgetTile } from '@/shared/board';
 import { Button, Figure, Text } from '@/shared/ds';
-import { CHECKIN_SHEET, checkinMonthName, checkinOpensAt } from './checkinNames';
+import {
+  CHECKIN_SHEET,
+  checkinMonthName,
+  checkinOpensAt,
+  checkinStepTitle,
+  checkinTitle,
+} from './checkinNames';
 import { useCheckin } from './useCheckin';
-
-const STEP_WORDS: Record<string, string> = {
-  goals: 'Goals',
-  budget: 'Budget',
-  savings: 'Savings',
-  waiting: 'Waiting',
-};
 
 function startWord(data: MoneyCheckin | undefined): string {
   if (data?.finished === true) return 'Read it';
@@ -33,14 +32,8 @@ export function CheckinTile() {
   const checkin = useCheckin();
   const { open } = useOpenSheet();
   const buttonWord = startWord(checkin.data);
-  const month = checkin.data === undefined ? '' : checkinMonthName(checkin.data.month);
   return (
-    <WidgetTile
-      label={month === '' ? 'Check-in' : `Check-in, ${month}`}
-      owner="family"
-      isLight
-      query={checkin}
-    >
+    <WidgetTile label={checkinTitle(checkin.data?.month)} owner="family" isLight query={checkin}>
       {(data) => (
         <Stack gap="sm" justify="center" flex={1}>
           <Text kind="strong" size="xl">
@@ -49,7 +42,7 @@ export function CheckinTile() {
           <Text size="sm" tone="quiet">
             {data.finished
               ? checkinMonthName(data.month)
-              : data.steps.map((name) => STEP_WORDS[name] ?? name).join(', ')}
+              : data.steps.map((name) => checkinStepTitle(name)).join(', ')}
           </Text>
           <Button
             kind={data.finished ? 'soft' : 'primary'}
