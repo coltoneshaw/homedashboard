@@ -5,6 +5,7 @@ import { touchPx } from '../theme/tokens';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { Text } from './Text';
+import { rowTitle, useRowFocus } from './useRowFocus';
 import type { setsOf } from './formRules';
 import { inSetOf, problemWith, setRowsOf } from './formRules';
 import type { FieldDrawer, GroupRow, SetRow } from './formFields';
@@ -30,16 +31,8 @@ export function SetsInput({ field, row, value, hasProblem, write, Field }: SetsI
   const sets = setRowsOf(value);
   const [isOpen, setOpen] = useState(sets.length > 0);
   const noteId = useId();
-  const box = useRef<HTMLDivElement>(null);
-  const [goTo, setGoTo] = useState<{ target: number | 'add' }>();
-  useEffect(() => {
-    if (!goTo) return;
-    const where =
-      goTo.target === 'add'
-        ? '[data-sets-add]'
-        : `[data-set-at="${String(goTo.target)}"] :is(input, select, textarea)`;
-    box.current?.querySelector<HTMLElement>(where)?.focus();
-  }, [goTo]);
+  // Where the cursor goes after the next draw: a row, or the add button.
+  const { box, focus } = useRowFocus('data-set-at', 'data-sets-add');
   // What starts() last gave: sets still equal to it are untouched, and follow the row when it
   // changes (Sets, Reps or Weight); a set the person has edited is left alone.
   const given = useRef<string | undefined>(undefined);
@@ -57,7 +50,7 @@ export function SetsInput({ field, row, value, hasProblem, write, Field }: SetsI
       given.current = held;
     }
   }, [isOpen, field, wanted, held, write]);
-  const name = field.rowName.charAt(0).toUpperCase() + field.rowName.slice(1);
+  const name = rowTitle(field.rowName);
   if (!isOpen) {
     return (
       <Button
@@ -128,7 +121,7 @@ export function SetsInput({ field, row, value, hasProblem, write, Field }: SetsI
             label={`Remove ${field.rowName} ${String(index + 1)}`}
             icon={IconTrash}
             onClick={() => {
-              setGoTo({ target: sets.length > index + 1 ? index : 'add' });
+              focus(sets.length > index + 1 ? index : 'add');
               write(sets.filter((_set, at) => at !== index));
             }}
           />
@@ -142,7 +135,7 @@ export function SetsInput({ field, row, value, hasProblem, write, Field }: SetsI
           disabled={isAtMost}
           {...(isAtMost && { 'aria-describedby': noteId })}
           onClick={() => {
-            setGoTo({ target: sets.length });
+            focus(sets.length);
             write([...sets, { ...field.blank }]);
           }}
         >
