@@ -1,9 +1,10 @@
 import type { SheetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
-import { PersonAvatar, Sheet } from '@/shared/ds';
+import { PersonHead, Sheet } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
 import { Body } from './MyJobsTile';
+import { splitJobs } from './mineJobs';
 
 function Loaded({ personId, color, name }: { personId: number; color?: string; name?: string }) {
   const query = useChoresBoard();
@@ -23,13 +24,29 @@ on the tile opens, over the page. The subject is the person's id.
 export function PersonJobsSheet({ subject, onClose }: SheetProperties) {
   const personId = subject === undefined ? undefined : Number(subject);
   const person = useFamily().people.find((each) => each.id === personId);
+  const board = useChoresBoard().data;
+  const jobs = board?.people.find((each) => each.personId === personId);
+  const today = jobs ? splitJobs(jobs).today : [];
+  const title = person ? `${person.name}'s jobs` : 'Jobs';
   return (
     <Sheet
       isPopOut
       isOpen={subject !== undefined}
       onClose={onClose}
-      title={person ? `${person.name}'s jobs` : 'Jobs'}
-      {...(person && { lead: <PersonAvatar name={person.name} color={person.color} size="md" /> })}
+      title={title}
+      {...(person && {
+        headColor: person.color,
+        head: (
+          <PersonHead
+            name={person.name}
+            color={person.color}
+            title={title}
+            left={today.filter((job) => !job.isDone).length}
+            total={today.length}
+            stars={jobs?.starsThisWeek}
+          />
+        ),
+      })}
     >
       {personId === undefined ? null : (
         <Loaded

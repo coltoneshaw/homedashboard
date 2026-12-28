@@ -1,4 +1,5 @@
 import { Group, Modal, Stack } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useRef, useState } from 'react';
 import type { ModalProps as ModalProperties } from '@mantine/core';
 import type { ReactNode } from 'react';
@@ -24,7 +25,19 @@ type DialogProperties = Pick<
   beneath keeps its place and comes back when this closes.
   */
   isAbove?: boolean;
+  /**
+  A list over the page that is only as big as the list: on the wall about a
+  third of the width, on a phone it rises from the bottom only as high as it
+  needs. The title is at heading size and the cross at touch size.
+  */
+  isPopOut?: boolean;
+  /**
+  A person's color as the head of a pop-out: their own list.
+  */
+  headColor?: string | undefined;
 };
+
+const PHONE = '(max-width: 48em)';
 
 /**
 A question or a small form over the page. It has a title that says what it
@@ -32,19 +45,60 @@ is asking, and closes on Escape, on the cross and on a press outside. For a
 whole screen over the wall use a sheet (`defineSheet`); for a yes or no use
 `ConfirmDialog`.
 */
-export function Dialog({ isAbove = false, ...properties }: DialogProperties) {
+export function Dialog({
+  isAbove = false,
+  isPopOut = false,
+  headColor,
+  ...properties
+}: DialogProperties) {
   useAnnounceAbove(isAbove && properties.opened);
   const isCovered = useIsAboveDialogOpen() && !isAbove;
+  const isPhone = useMediaQuery(PHONE, false, { getInitialValueInEffect: false });
+  const popOut = isPopOut
+    ? (isPhone
+      ? {
+          size: '100%',
+          centered: false,
+          transitionProps: { transition: 'slide-up' as const },
+        }
+      : { size: 'max(30rem, 34vw)', centered: true })
+    : {};
   return (
     <Modal
       {...properties}
+      {...popOut}
       {...(isAbove && { zIndex: ABOVE_DIALOGS })}
+      {...(isPopOut && { closeButtonProps: { size: 'xl' } })}
       closeOnEscape={!isCovered}
       styles={{
+        ...(isPopOut &&
+          isPhone && {
+            inner: { alignItems: 'flex-end', padding: 0 },
+          }),
+        header: {
+          ...(isPopOut && { alignItems: 'center', paddingBlock: 'var(--mantine-spacing-md)' }),
+          ...(headColor && {
+            background: `var(--mantine-color-${headColor}-filled)`,
+            color: 'var(--wall-on-fill)',
+            marginBottom: 'var(--mantine-spacing-md)',
+          }),
+        },
+        ...(isPopOut && {
+          title: {
+            flex: 1,
+            fontFamily: 'var(--mantine-font-family-headings)',
+            fontSize: 'var(--mantine-h3-font-size)',
+            fontWeight: 'var(--mantine-heading-font-weight)',
+            lineHeight: 1.15,
+          },
+        }),
+        ...(headColor && { close: { color: 'var(--wall-on-fill)' } }),
         content: {
           display: 'flex',
           flexDirection: 'column',
-          maxHeight: 'calc(100dvh - var(--mantine-spacing-xl))',
+          maxHeight: isPopOut && isPhone ? '85dvh' : 'calc(100dvh - var(--mantine-spacing-xl))',
+          ...(isPopOut &&
+            isPhone && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }),
         },
         // The body holds still; what is in it scrolls, so a pinned foot has a place of its own.
         body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },

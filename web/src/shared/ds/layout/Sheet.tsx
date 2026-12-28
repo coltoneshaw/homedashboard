@@ -21,7 +21,7 @@ interface SheetProperties {
   /**
   A quiet word after the title: "Tonight", "December".
   */
-  aside?: string;
+  aside?: string | undefined;
   /**
   Buttons in the header, after the title and before the close button:
   Arrange, for a sheet that holds a board.
@@ -32,6 +32,14 @@ interface SheetProperties {
   taking the whole screen: for a list the family ticks and closes.
   */
   isPopOut?: boolean;
+  /**
+  A pop-out's head in place of the title: a person's face, name and day.
+  */
+  head?: ReactNode;
+  /**
+  The person's color behind a pop-out's head.
+  */
+  headColor?: string | undefined;
   children: ReactNode;
 }
 
@@ -67,6 +75,8 @@ export function Sheet({
   aside,
   actions,
   isPopOut = false,
+  head,
+  headColor,
   children,
 }: SheetProperties) {
   if (isPopOut)
@@ -74,10 +84,10 @@ export function Sheet({
       <Dialog
         opened={isOpen}
         onClose={onClose}
-        size="lg"
-        centered
+        isPopOut
+        headColor={headColor}
         title={
-          <Group gap="sm" align="center" wrap="nowrap">
+          head ?? <Group gap="sm" align="center" wrap="nowrap">
             {lead}
             <span>{title}</span>
             {actions}

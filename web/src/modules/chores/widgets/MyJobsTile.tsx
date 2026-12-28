@@ -1,8 +1,9 @@
 import { Group, Progress, Stack } from '@mantine/core';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ChoreItem, ChorePerson, ChoresBoard } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { FailCallout, FitList, Notice, Text, Tile, Title } from '@/shared/ds';
+import { Button, FailCallout, FitList, Notice, Text, Tile, Title } from '@/shared/ds';
 import { useFrame, useOpenSheet } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useTickChore } from '../api/useTickChore';
@@ -55,7 +56,7 @@ function Fitted({ entries }: { entries: readonly Entry[] }) {
       }}
     >
       {(entry, level) => (
-        <Stack gap="xs">
+        <Stack gap="xs" {...(entry.heading && entry !== entries[0] && { pt: 'sm' })}>
           {entry.heading ? <Text kind="label">{entry.heading}</Text> : null}
           {level === 1 && entry.dense ? entry.dense : entry.node}
         </Stack>
@@ -71,7 +72,7 @@ function jobEntry(
     taps,
     heading,
     withWhen,
-    size = 'lg',
+    size = 'md',
   }: {
     color?: string | undefined;
     taps: Taps;
@@ -209,22 +210,49 @@ function Whole(properties: ViewProperties) {
 Every row of the whole view, for the pop-out "+N more" opens: no row is left out.
 */
 function All(properties: ViewProperties) {
+  const [isDoneOpen, setDoneOpen] = useState(false);
+  const { today } = splitJobs(properties.person);
+  const doneToday = today.filter((job) => job.isDone);
+  const doneIds = new Set(doneToday.map((job) => job.id));
+  const person = {
+    ...properties.person,
+    jobs: properties.person.jobs.filter((job) => !doneIds.has(job.id)),
+  };
   const sections: Entry[][] = [];
-  for (const entry of wholeEntries(properties)) {
+  const entries = wholeEntries({ ...properties, person });
+  for (const entry of entries) {
     if (entry.heading !== undefined || sections.length === 0) sections.push([]);
     sections.at(-1)?.push(entry);
   }
   return (
-    <Stack gap="md">
+    <Stack gap="lg">
       {sections.map((section) => (
         <Stack key={section[0]?.key} gap="xs" component="section" aria-label={section[0]?.heading}>
-          {section[0]?.heading ? <Title order={2}>{section[0].heading}</Title> : null}
+          {section[0]?.heading ? <Text kind="label">{section[0].heading}</Text> : null}
           {section.map((entry) => (
             <div key={entry.key}>{entry.node}</div>
           ))}
         </Stack>
       ))}
-      <StarsLeft person={properties.person} />
+      {doneToday.length > 0 ? (
+        <Stack gap="xs" component="section" aria-label="Done today">
+          <Button
+            kind="quiet"
+            onClick={() => {
+              setDoneOpen(!isDoneOpen);
+            }}
+          >
+            {`Done today (${doneToday.length})`}
+          </Button>
+          {isDoneOpen
+            ? doneToday.map((job) => (
+                <div key={job.id}>
+                  {jobEntry(job, { color: properties.color, taps: properties.taps, withWhen: true }).node}
+                </div>
+              ))
+            : null}
+        </Stack>
+      ) : null}
     </Stack>
   );
 }

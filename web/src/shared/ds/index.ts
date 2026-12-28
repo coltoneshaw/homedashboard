@@ -107,6 +107,7 @@ export { WhoDialog } from './people/WhoDialog';
 export { PersonAvatar } from './people/PersonAvatar';
 export { FaceRow } from './people/FaceRow';
 export { PersonCard } from './people/PersonCard';
+export { PersonHead } from './people/PersonHead';
 export { MoreForParents } from './people/MoreForParents';
 export { PinPad } from './people/PinPad';
 
@@ -114,6 +115,7 @@ export { PinPad } from './people/PinPad';
 export { TaskListBlock } from './tasks/TaskListBlock';
 export { taskSays } from './tasks/taskSays';
 export { TickRow } from './tasks/TickRow';
+export { ActionRow } from './tasks/ActionRow';
 
 // Calendar.
 export { ComingUp } from './calendar/ComingUp';
