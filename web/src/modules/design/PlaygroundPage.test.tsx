@@ -94,7 +94,11 @@ describe('PlaygroundPage', () => {
     // Each is drawn as it would look, with words a family might write.
     expect(within(gallery).getByText('Gran comes on Sunday.')).toBeVisible();
     await user.click(within(gallery).getByRole('button', { name: 'Put A note on this page' }));
-    expect(screen.getAllByRole('button', { name: 'Note' })).toHaveLength(1);
+    // A note is filled in first, then put on.
+    const editor = await screen.findByRole('dialog', { name: 'Set up a tile: A note' });
+    await user.type(within(editor).getByRole('textbox', { name: 'Words' }), 'Pack the tent');
+    await user.click(within(editor).getByRole('button', { name: 'Save' }));
+    expect(await screen.findAllByRole('button', { name: 'Note' })).toHaveLength(1);
   });
 
   it('adds the same widget more than once, each a tile of its own', async () => {

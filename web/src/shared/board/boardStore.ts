@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { ApiError } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { BoardItem, Schedule } from '@/lib/wire';
@@ -29,7 +29,7 @@ interface Held {
   schedule?: Schedule;
 }
 
-const state: { stored: Readonly<Record<string, Held>>; picking?: string } = { stored: {} };
+const state: { stored: Readonly<Record<string, Held>> } = { stored: {} };
 const listeners = new Set<() => void>();
 
 function hold(key: string, held: Held) {
@@ -91,7 +91,6 @@ Puts every board back to its starting layout. For tests.
 */
 export function resetBoards() {
   state.stored = {};
-  delete state.picking;
   for (const listener of listeners) listener();
 }
 
@@ -316,7 +315,8 @@ export function useBoardLayout(
   const registry = useRegistry();
   const askAgain = useAskAgain();
   const here = useSyncExternalStore(subscribe, () => state.stored[key]);
-  const isPicking = useSyncExternalStore(subscribe, () => state.picking === key);
+  // Whose gallery is open is this layout's own: a sheet over a page of the same board opens only its own.
+  const [isPicking, setPicking] = useState(false);
   const saved = useSavedBoard(key);
   const template = useSavedBoard(startsFrom ?? key, { isWanted: startsFrom !== undefined });
   const save = useSaveBoard(key);
@@ -390,11 +390,7 @@ export function useBoardLayout(
     ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),
     isPicking,
-    setPicking: (isOpen) => {
-      if (isOpen) state.picking = key;
-      else if (state.picking === key) delete state.picking;
-      for (const listener of listeners) listener();
-    },
+    setPicking,
     add: (placement) => {
       if (items.some((each) => each.id === placement.id)) return;
       write([...items, placement]);
