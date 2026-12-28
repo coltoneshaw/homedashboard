@@ -42,6 +42,10 @@ interface DinnerMarksProperties {
   Ticks a prep step off. Without it the steps are only words.
   */
   onPrepToggle?: (index: number, isDone: boolean) => void;
+  /**
+  One mark to a row, the last at the bottom: a day card stacks its notes over its Change line.
+  */
+  isStacked?: boolean;
 }
 
 function buyWords({ count, firstName }: { count: number; firstName?: string }): string {
@@ -59,9 +63,17 @@ export function DinnerMarks({
   prep = [],
   toBuy,
   onPrepToggle,
+  isStacked = false,
 }: DinnerMarksProperties) {
+  // Stacked, every row is a pressable row's height, so a plain line and a tick sit alike.
+  const row = isStacked ? pick(classes, 'row') : undefined;
   return (
-    <Group gap="xs" align="baseline" className={pick(classes, 'marks')}>
+    <Group
+      gap="xs"
+      align={isStacked ? 'flex-start' : 'baseline'}
+      className={pick(classes, 'marks')}
+      {...(isStacked && { 'data-stacked': true })}
+    >
       {cook ? (
         <Group gap="xs" wrap="nowrap" align="center">
           <PersonAvatar name={cook.name} color={cook.color} size="sm" />
@@ -79,7 +91,7 @@ export function DinnerMarks({
         const words = prepWords(step);
         if (step.isLocked) {
           return (
-            <Group key={index} gap="xs" wrap="nowrap" align="center">
+            <Group key={index} gap="xs" wrap="nowrap" align="center" className={row}>
               {step.isDone ? <Icon of={IconCheck} size="sm" tone="quiet" label="Done" /> : null}
               <Icon of={IconLock} size="sm" tone="quiet" label="Locked" />
               <Text size="sm" tone="quiet" className={step.isDone ? pick(classes, 'done') : ''}>
@@ -91,7 +103,7 @@ export function DinnerMarks({
         const tone = step.isDone ? 'quiet' : 'attention';
         if (!onPrepToggle) {
           return (
-            <Text key={index} size="sm" tone={tone}>
+            <Text key={index} size="sm" tone={tone} className={row}>
               {words}
             </Text>
           );
@@ -118,7 +130,7 @@ export function DinnerMarks({
         );
       })}
       {toBuy && toBuy.count > 0 ? (
-        <Text size="sm" tone="attention">
+        <Text size="sm" tone="attention" className={row}>
           {buyWords(toBuy)}
         </Text>
       ) : null}

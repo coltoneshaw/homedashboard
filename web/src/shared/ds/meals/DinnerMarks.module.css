@@ -4,6 +4,19 @@
   row-gap: 0;
 }
 
+.marks[data-stacked] {
+  flex-direction: column;
+}
+
+/* A row's words at its foot, so the last line sits on one place, wrapped or not. */
+.marks[data-stacked] > * {
+  align-items: flex-end;
+}
+
+.row {
+  composes: press from '../internal/press.module.css';
+}
+
 .step {
   composes: press from '../internal/press.module.css';
   cursor: pointer;

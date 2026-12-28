@@ -175,20 +175,20 @@ export function MealCard({
         </Box>
         {/* Who cooks and when is the last row, kept even when empty, so it and Change sit on one line across the week. */}
         <Stack gap="xs" className={pick(classes, 'meta')} data-rows>
-          {hasToDo || onChange ? (
-            <Group gap="xs" align="center">
-              {hasToDo ? (
-                <DinnerMarks
-                  {...(meal.prep ? { prep: meal.prep } : {})}
-                  {...(meal.toBuy ? { toBuy: meal.toBuy } : {})}
-                  {...(onPrepToggle ? { onPrepToggle } : {})}
-                />
-              ) : null}
-              {onChange ? (
-                <Button kind="quiet" size="xs" ml="auto" onClick={onChange}>
-                  Change
-                </Button>
-              ) : null}
+          {/* What is to be done stacks right over Change, so the last note sits on one line across the week. */}
+          {hasToDo ? (
+            <DinnerMarks
+              isStacked
+              {...(meal.prep ? { prep: meal.prep } : {})}
+              {...(meal.toBuy ? { toBuy: meal.toBuy } : {})}
+              {...(onPrepToggle ? { onPrepToggle } : {})}
+            />
+          ) : null}
+          {onChange ? (
+            <Group justify="flex-end">
+              <Button kind="quiet" size="xs" onClick={onChange}>
+                Change
+              </Button>
             </Group>
           ) : null}
           <Box mih={footHeight}>
