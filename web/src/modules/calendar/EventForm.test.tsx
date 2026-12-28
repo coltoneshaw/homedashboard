@@ -14,7 +14,6 @@ import {
   personList,
   session,
 } from '@/test/wireFixtures';
-import { repeatOptions } from './eventDraft';
 import type { WriteBlock } from './eventDraft';
 import { EventDetails } from './EventDetails';
 import { EventForm } from './EventForm';
@@ -168,26 +167,35 @@ describe('Add event', () => {
     });
   });
 
-  it.each(repeatOptions.filter((option) => option.value !== 'never'))(
-    'sends Repeat $label as $value',
-    async ({ label, value }) => {
-      const { sent, add } = await openAdd();
-      await user.type(add.getByRole('textbox', { name: 'Title' }), 'Piano');
-      await user.selectOptions(add.getByRole('combobox', { name: 'Repeat' }), label);
-      await user.click(add.getByRole('button', { name: 'Save' }));
-      await waitFor(() => {
-        expect(sent[0]?.body?.repeats).toBe(value);
-      });
+  it.each([
+    { label: 'Every day', repeat: { every: 'day', interval: 1 } },
+    { label: 'Every weekday', repeat: { every: 'week', interval: 1, weekdays: 31 } },
+    { label: 'Every week on Monday', repeat: { every: 'week', interval: 1, weekdays: 1 } },
+    {
+      label: 'Every month on the second Monday',
+      repeat: { every: 'month', interval: 1, nth: 2, weekday: 1 },
     },
-  );
+  ])('sends Repeat $label', async ({ label, repeat }) => {
+    const { sent, add } = await openAdd();
+    await user.type(add.getByRole('textbox', { name: 'Title' }), 'Piano');
+    await user.click(add.getByRole('combobox', { name: 'Repeat' }));
+    await user.click(await screen.findByRole('option', { name: label, hidden: true }));
+    await user.click(add.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.body?.repeat).toMatchObject(repeat);
+    expect(sent[0]?.body).not.toHaveProperty('repeats');
+  });
 
-  it('sends no repeat for Never', async () => {
+  it('sends no repeat when it does not repeat', async () => {
     const { sent, add } = await openAdd();
     await user.type(add.getByRole('textbox', { name: 'Title' }), 'Piano');
     await user.click(add.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
+    expect(sent[0]?.body).not.toHaveProperty('repeat');
     expect(sent[0]?.body).not.toHaveProperty('repeats');
   });
 
@@ -529,6 +537,49 @@ describe('an event a parent can change', () => {
     await waitFor(() => {
       expect(sent).toEqual([{ route: 'DELETE 7', series }]);
     });
+  });
+
+  const weekly = { every: 'week' as const, interval: 1, weekdays: 1 };
+  const ruled = () =>
+    calendarEventDetail({ event: repeating, repeat: weekly, repeatLabel: 'Every week on Monday' });
+
+  it.each([
+    { pick: 'Every day', body: { repeat: { every: 'day', interval: 1 } } },
+    { pick: 'Does not repeat', body: { repeats: 'never' } },
+  ])('changes the rule of every one without asking: $pick', async ({ pick, body }) => {
+    const { sent, sheet } = await openDetails({ events: [repeating], detail: ruled });
+    expect(await sheet.findByText('Every week on Monday')).toBeVisible();
+    await user.click(await sheet.findByRole('button', { name: 'Edit' }));
+    const edit = within(await screen.findByRole('dialog', { name: 'Edit event' }));
+    await user.click(edit.getByRole('combobox', { name: 'Repeat' }));
+    await user.click(await screen.findByRole('option', { name: pick, hidden: true }));
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]).toMatchObject({ route: 'PUT 7', series: 'true', body });
+    expect(screen.queryByRole('button', { name: 'This one' })).toBeNull();
+  });
+
+  it('sends the same rule as no rule, and asks which', async () => {
+    const { sent, sheet } = await openDetails({ events: [repeating], detail: ruled });
+    await user.click(await sheet.findByRole('button', { name: 'Edit' }));
+    const edit = within(await screen.findByRole('dialog', { name: 'Edit event' }));
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+    await user.click(await screen.findByRole('button', { name: 'This one' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.body).not.toHaveProperty('repeat');
+    expect(sent[0]?.body).not.toHaveProperty('repeats');
+  });
+
+  it('hides Repeat for a rule this screen cannot read', async () => {
+    const { sheet } = await openDetails({ events: [repeating] });
+    expect(await sheet.findByText('Set in Google')).toBeVisible();
+    await user.click(await sheet.findByRole('button', { name: 'Edit' }));
+    const edit = within(await screen.findByRole('dialog', { name: 'Edit event' }));
+    expect(edit.queryByRole('combobox', { name: 'Repeat' })).toBeNull();
   });
 
   it('sends one delete for a double tap on Every one', async () => {

@@ -1,12 +1,8 @@
 import { remember, remembered } from '@/lib/remembered';
 import { addDays, dayOf, daysBetween, instantOf, minutesOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
-import type { CalendarEvent, CalendarEventInput, CalendarFeed } from '@/lib/wire';
-
-/**
-How an event repeats, as the server takes it.
-*/
-export type Repeats = NonNullable<CalendarEventInput['repeats']>;
+import type { CalendarEvent, CalendarEventInput, CalendarFeed, Repeat } from '@/lib/wire';
+import { isSameRepeat } from '@/shared/ds';
 
 /**
 An event as the form holds it: a day and times on the household's clock.
@@ -29,19 +25,11 @@ export interface EventDraft {
   The calendar it is written to, which also says whose it is.
   */
   feedId: string;
-  repeats: Repeats;
+  /**
+  How it repeats, counted from its day; null when it happens once.
+  */
+  repeat: Repeat | null;
 }
-
-/**
-The ways an event can repeat, in the order the form offers them.
-*/
-export const repeatOptions: readonly { value: Repeats; label: string }[] = [
-  { value: 'never', label: 'Never' },
-  { value: 'daily', label: 'Every day' },
-  { value: 'weekly', label: 'Every week' },
-  { value: 'monthly', label: 'Every month' },
-  { value: 'yearly', label: 'Every year' },
-];
 
 /**
 The calendars an event can be added to: those the server says Add will work
@@ -88,7 +76,7 @@ export function newDraft(day: Day, minutes: number, feedId: string): EventDraft 
     end: clockOf(start + 60),
     isAllDay: false,
     feedId,
-    repeats: 'never',
+    repeat: null,
   };
 }
 
@@ -103,7 +91,11 @@ export function nextHour(minutes: number): number {
 An event the calendar sent, as the form edits it. An all-day event ends at
 the midnight after its last day; the form keeps its first day.
 */
-export function draftOf(event: CalendarEvent, timeZone: string): EventDraft {
+export function draftOf(
+  event: CalendarEvent,
+  timeZone: string,
+  repeat: Repeat | undefined,
+): EventDraft {
   return {
     title: event.title,
     day: dayOf(event.start, timeZone),
@@ -113,7 +105,7 @@ export function draftOf(event: CalendarEvent, timeZone: string): EventDraft {
     isAllDay: event.isAllDay,
     // An edit keeps the calendar it is on: no calendar is sent for it.
     feedId: '',
-    repeats: 'never',
+    repeat: repeat ?? null,
   };
 }
 
@@ -121,17 +113,35 @@ export function draftOf(event: CalendarEvent, timeZone: string): EventDraft {
 What the server is sent for a draft. An all-day event is its days, from
 midnight on the first to midnight on the last; the server writes it to
 Google as days. An edit sends no calendar, so the event stays on its own,
-and no repeat: the form only sets those on a new event.
+and its rule only when the rule changed (`was` is the rule it opened with):
+a rule taken away is "never".
 */
-export function inputOf(draft: EventDraft, timeZone: string, isNew: boolean): CalendarEventInput {
+export function inputOf(
+  draft: EventDraft,
+  timeZone: string,
+  was: Repeat | null | undefined,
+): CalendarEventInput {
+  const isNew = was === undefined;
   return {
     ...(isNew && { feedId: Number(draft.feedId) }),
     title: draft.title.trim(),
     start: instantOf(draft.day, draft.isAllDay ? '00:00' : draft.start, timeZone),
     end: instantOf(draft.endDay, draft.isAllDay ? '00:00' : draft.end, timeZone),
     isAllDay: draft.isAllDay,
-    ...(isNew && draft.repeats !== 'never' && { repeats: draft.repeats }),
+    ...(draft.repeat !== null &&
+      (isNew || !isSameRepeat(draft.repeat, was)) && {
+        repeat: draft.repeat,
+      }),
+    ...(draft.repeat === null && !isNew && was !== null && { repeats: 'never' as const }),
   };
+}
+
+/**
+Whether an edit changes how the event repeats, which Google takes only for
+every occurrence.
+*/
+export function isRuleChanged(draft: EventDraft, was: Repeat | null): boolean {
+  return !isSameRepeat(draft.repeat, was);
 }
 
 /**

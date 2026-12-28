@@ -38,6 +38,7 @@ export type { FilterField } from './base/Filters';
 export { SidePanel } from './base/SidePanel';
 export { Form } from './base/Form';
 export type { FormField } from './base/Form';
+export { isSameRepeat } from './base/repeat';
 export { Icon } from './base/Icon';
 export type { IconPicture } from './base/Icon';
 export { IconButton } from './base/IconButton';
