@@ -334,6 +334,54 @@ func TestOfferChoicesAreOnlyWhatTheReaderSees(t *testing.T) {
 	}
 }
 
+// Every account a parent reads carries its ref: the value the balance offer's
+// account choice carries for it, never shared by two, and kept when the
+// budget renames the account.
+func TestAnAccountCarriesTheRefItsChoiceCarries(t *testing.T) {
+	t.Parallel()
+	o := newOffers(t)
+	base := context.WithoutCancel(t.Context())
+	save := func(a money.Account) {
+		t.Helper()
+		if err := money.SaveAccount(base, o.env.DB, &a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(money.Account{Ref: "a-one", Name: "One", Kind: source.AccountSavings})
+	save(money.Account{Ref: "a-two", Name: "Two", Kind: source.AccountChecking})
+	save(money.Account{Ref: "a-three", Name: "One", Kind: source.AccountCash})
+	read := func() map[string]string {
+		t.Helper()
+		got := apitest.Decode[wire.MoneyAccounts](t, apitest.Do(t, o.env.AsParent(t), http.MethodGet, "/api/v1/money/accounts", nil))
+		names := map[string]string{}
+		for _, a := range got.Accounts {
+			if _, twice := names[a.Ref]; twice || a.Ref == "" {
+				t.Fatalf("an account's ref is empty or shared: %+v", got.Accounts)
+			}
+			names[a.Ref] = a.Name
+		}
+		return names
+	}
+	names := read()
+	parent := auth.Identity{Principal: auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent}}
+	choices, err := o.balance.Fields[0].Choices(auth.With(base, parent))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(choices) != len(names) || len(names) != 3 {
+		t.Fatalf("accounts %v, choices %+v", names, choices)
+	}
+	for _, c := range choices {
+		if names[c.Value] != c.Label {
+			t.Errorf("choice %+v is not the account read as %v", c, names)
+		}
+	}
+	save(money.Account{Ref: "a-two", Name: "Bills", Kind: source.AccountChecking})
+	if got := read(); got["a-two"] != "Bills" || len(got) != 3 {
+		t.Fatalf("after a rename: %v", got)
+	}
+}
+
 // A balance is today's less what came after each day, over a table of worlds.
 func TestABalanceIsWorkedBackFromTransactions(t *testing.T) {
 	t.Parallel()

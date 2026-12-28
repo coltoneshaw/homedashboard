@@ -203,10 +203,32 @@ const sampleComing: MoneyComing = {
 const sampleAccounts: MoneyAccounts = {
   isMoreForParents: false,
   accounts: [
-    { name: 'Checking', kind: 'checking', isOwed: false, onBudget: true, balanceCents: 482_000 },
-    { name: 'Savings', kind: 'savings', isOwed: false, onBudget: true, balanceCents: 910_000 },
-    { name: 'Travel fund', kind: 'savings', isOwed: false, onBudget: false, balanceCents: 160_000 },
     {
+      ref: 'a-checking',
+      name: 'Checking',
+      kind: 'checking',
+      isOwed: false,
+      onBudget: true,
+      balanceCents: 482_000,
+    },
+    {
+      ref: 'a-savings',
+      name: 'Savings',
+      kind: 'savings',
+      isOwed: false,
+      onBudget: true,
+      balanceCents: 910_000,
+    },
+    {
+      ref: 'a-travel',
+      name: 'Travel fund',
+      kind: 'savings',
+      isOwed: false,
+      onBudget: false,
+      balanceCents: 160_000,
+    },
+    {
+      ref: 'a-card',
       name: 'Credit card',
       kind: 'credit_card',
       isOwed: true,

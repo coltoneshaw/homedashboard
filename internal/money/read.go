@@ -88,7 +88,7 @@ func (s *Service) getAccounts(ctx context.Context, _ *struct{}) (*accountsOutput
 			out.IsMoreForParents = true
 			continue
 		}
-		item := wire.MoneyAccount{Name: a.Name, Kind: string(a.Kind), IsOwed: a.Kind.IsOwed(), OnBudget: a.OnBudget}
+		item := wire.MoneyAccount{Ref: a.Ref, Name: a.Name, Kind: string(a.Kind), IsOwed: a.Kind.IsOwed(), OnBudget: a.OnBudget}
 		if amounts {
 			item.BalanceCents = kit.Ptr(cents(a.BalanceMilli))
 		}

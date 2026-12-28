@@ -9259,9 +9259,15 @@
           },
           "onBudget": {
             "type": "boolean"
+          },
+          "ref": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
+          "ref",
           "name",
           "kind",
           "isOwed",

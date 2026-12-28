@@ -4752,6 +4752,13 @@ export interface MoneyAccounts {
  */
 export interface MoneyAccount {
   /**
+   * Ref is the budget app's own id for the account, as Money keeps it and
+   * as the money.balance account choice carries it: it stays across a
+   * rename and no two of the household's accounts share it. A tile that
+   * picks accounts keeps these.
+   */
+  ref: string;
+  /**
    * Name is the account's name in the budget app.
    */
   name: string;
