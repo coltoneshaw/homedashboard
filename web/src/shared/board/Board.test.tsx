@@ -13,7 +13,6 @@ import { Board } from './Board';
 import { BoardPage } from './BoardPage';
 import { resetBoards, useBoardLayout } from './boardStore';
 import { useFrame } from './frame';
-import { useSession } from './useSession';
 import { fieldSettings } from './fieldSettings';
 import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
@@ -1125,16 +1124,14 @@ const notes = defineModule({ id: 'notes', name: 'Notes', widgets: [note] });
 
 interface Served {
   canArrange?: boolean;
-  isLocked?: boolean;
   items?: BoardItem[];
-  grid?: { across: number; down: number };
 }
 
 /**
 The server for one board, "sample", and the screen's session; every
 `PUT /boards/{key}` it is sent is kept, and the board answers with it after.
 */
-function serve({ canArrange = true, isLocked = false, items, grid }: Served = {}) {
+function serve({ canArrange = true, items }: Served = {}) {
   const puts: BoardItem[][] = [];
   let board = {
     key: 'sample',
@@ -1142,10 +1139,9 @@ function serve({ canArrange = true, isLocked = false, items, grid }: Served = {}
     canArrange,
     isLocked: false,
     items: items ?? [],
-    ...(grid && { grid }),
   };
   stubApi({
-    'GET /session': () => session({ isLocked }),
+    'GET /session': () => session(),
     'GET /boards/{key}': () => board,
     'PUT /boards/{key}': ({ body }) => {
       puts.push(body.items);
@@ -1157,18 +1153,11 @@ function serve({ canArrange = true, isLocked = false, items, grid }: Served = {}
 }
 
 /**
-Says, beside the board, whether the server has answered for it yet, and
-whether it has said the screen is locked.
+Says, beside the board, whether the server has answered for it yet.
 */
 function Answered() {
   const layout = useBoardLayout('sample', { defaults });
-  const here = useSession();
-  return (
-    <>
-      <Text>{layout.canArrange ? 'The server says yes' : 'Not yet'}</Text>
-      {here.data?.isLocked ? <Text>This screen is locked</Text> : null}
-    </>
-  );
+  return <Text>{layout.canArrange ? 'The server says yes' : 'Not yet'}</Text>;
 }
 
 function SamplePage({
