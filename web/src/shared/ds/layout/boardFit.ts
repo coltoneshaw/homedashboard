@@ -39,11 +39,16 @@ packed the way the grid packs them (row by row, each tile in the first place
 it fits, a gap filled by a later small tile). A tile wider than the grid
 takes the whole row. It ends on any input: every count is made whole and
 finite first, and the row below every taken row is always free.
+
+With pages of `stride` rows (a board that scrolls), a tile no taller than a
+page never crosses a page's end: it starts the next page instead.
 */
 export function packPlaces(
   sizes: readonly Shape[],
   columns: number,
+  stride = 0,
 ): { row: number; rows: number; col: number }[] {
+  const page = cellCount(stride);
   const across = cellCount(columns);
   const taken: boolean[][] = [];
   const isFree = (row: number, col: number, wide: number, tall: number) => {
@@ -57,8 +62,12 @@ export function packPlaces(
     const span = spanOf(size);
     const wide = Math.min(cellCount(span.cols), across);
     const tall = cellCount(span.rows);
+    const isPaged = stride > 0 && tall <= page;
     let place: { row: number; rows: number; col: number } | undefined;
-    for (let row = 0; !place && row <= taken.length; row++) {
+    // A paged tile may skip to the next page, past every taken row.
+    const last = isPaged ? taken.length + page : taken.length;
+    for (let row = 0; !place && row <= last; row++) {
+      if (isPaged && Math.floor(row / page) !== Math.floor((row + tall - 1) / page)) continue;
       for (let col = 0; !place && col + wide <= across; col++) {
         if (!isFree(row, col, wide, tall)) continue;
         for (let r = row; r < row + tall; r++) {
@@ -228,15 +237,18 @@ the rows keep it, and what does not fit in the room scrolls. Rows a growing
 tile takes past its size are added this way, so growing never changes the
 rows' height: otherwise a tile two rows tall can make every row shorter, need
 three, and the rows go back.
+
+`stride` packs the tiles in pages of that many rows (packPlaces).
 */
 export function rowsFor(
   room: Room,
   sizes: readonly Shape[],
   rows: 'content' | 'fixed' | 'fit',
   keep = 0,
+  stride = 0,
 ): { height: number; scrolls: boolean; rests: readonly number[]; end: number } {
   const isUnit = rows === 'fixed';
-  const places = packPlaces(sizes, room.columns);
+  const places = packPlaces(sizes, room.columns, stride);
   const count = Math.max(0, ...places.map((place) => place.row + place.rows));
   if (keep > 0) return keptRows(room, places, count, keep);
   const least = isUnit ? Math.max(room.unit, room.least) : room.least;
@@ -405,6 +417,26 @@ export function pagesOf(
 }
 
 /**
+A board's rows (rowsFor, or `fitted` where they are already found) and where
+each tile lands. A board that scrolls is packed in pages of the rows it
+shows, so no tile that fits on a page crosses a page's end: its rows keep
+their height, and the tiles after it move down.
+*/
+export function pagedRows(
+  room: Room,
+  shapes: readonly Shape[],
+  rows: 'content' | 'fixed' | 'fit',
+  fitted = rowsFor(room, shapes, rows),
+) {
+  if (!fitted.scrolls) return { fitted, places: packPlaces(shapes, room.columns) };
+  const shown = rowsShown(fitted.height, room);
+  return {
+    fitted: rowsFor(room, shapes, rows, fitted.height, shown),
+    places: packPlaces(shapes, room.columns, shown),
+  };
+}
+
+/**
 The most rows a room shows at once: as many as fit with rows down to the
 give a scrolling board allows under the shortest. A tile is never taller.
 */
@@ -417,9 +449,8 @@ How a board of these shapes lays out in a room: how many rows it packs to,
 whether it scrolls, and how many pages it is.
 */
 function layoutOf(room: Room, shapes: readonly Shape[], rows: 'content' | 'fixed' | 'fit') {
-  const places = packPlaces(shapes, room.columns);
+  const { fitted, places } = pagedRows(room, shapes, rows);
   const bottom = Math.max(0, ...places.map((place) => place.row + place.rows));
-  const fitted = rowsFor(room, shapes, rows);
   const starts = fitted.scrolls ? pagesOf(fitted.rests, fitted.height, room, places) : [0];
   const shown = rowsShown(fitted.height, room);
   // The page each tile is first whole on (-1 for one no page shows whole).
@@ -509,8 +540,10 @@ const areaOf = (size: TileSize) => tileSpan(size).cols * tileSpan(size).rows;
 Packs tiles in pages of `shown` rows, the way the grid packs them: each in the
 first place it fits. A tile that would cross a page's end first takes the
 largest size it offers that is whole on that page; else the first later tile
-that fits whole there goes before it; else it goes where it is, and the page
-under it keeps its cells empty. `forced` holds a tile's size, by its place.
+that fits whole there goes before it; else it starts the next page, as
+packPlaces puts it. A tile taller than a page takes the largest size it
+offers that is whole on its page, or else goes where it is. `forced` holds a
+tile's size, by its place.
 */
 function packOnPages(
   sizes: readonly TileSize[],
@@ -527,13 +560,16 @@ function packOnPages(
     }
     return true;
   };
+  const pageOf = (row: number) => Math.floor(row / cellCount(shown));
   // As packPlaces finds a place, so the two agree: the first free one, or
   // the first column of the row under every tile.
-  const firstFit = (size: TileSize) => {
+  const firstFit = (size: TileSize, isPaged = false) => {
     const span = tileSpan(size);
     const wide = Math.min(cellCount(span.cols), across);
     const tall = cellCount(span.rows);
-    for (let row = 0; row <= taken.length; row++) {
+    const last = isPaged ? taken.length + cellCount(shown) : taken.length;
+    for (let row = 0; row <= last; row++) {
+      if (isPaged && tall <= cellCount(shown) && pageOf(row) !== pageOf(row + tall - 1)) continue;
       for (let col = 0; col + wide <= across; col++) {
         if (isFree(row, col, wide, tall)) return { row, col, wide, tall };
       }
@@ -546,7 +582,6 @@ function packOnPages(
       for (let c = col; c < col + wide; c++) line[c] = true;
     }
   };
-  const pageOf = (row: number) => Math.floor(row / cellCount(shown));
   const isWholeOn = (place: ReturnType<typeof firstFit>, page: number) =>
     pageOf(place.row) === page && pageOf(place.row + place.tall - 1) === page;
   const plan: Plan = { order: [], sizes: [...sizes] };
@@ -557,7 +592,7 @@ function packOnPages(
     const place = firstFit(size);
     const page = pageOf(place.row);
     const tall = tileSpan(size).rows;
-    if (isWholeOn(place, page) || tall > cellCount(shown)) {
+    if (isWholeOn(place, page)) {
       take(place);
       plan.order.push(waiting.shift() ?? at);
       plan.sizes[at] = size;
@@ -583,6 +618,13 @@ function packOnPages(
       plan.sizes[at] = smaller;
       continue;
     }
+    // A tile taller than a page with no size that is whole on one goes where it is.
+    if (tall > cellCount(shown)) {
+      take(place);
+      plan.order.push(waiting.shift() ?? at);
+      plan.sizes[at] = size;
+      continue;
+    }
     // A later tile that fits whole on this page goes first.
     const later = waiting
       .slice(1)
@@ -595,7 +637,7 @@ function packOnPages(
       waiting.splice(waiting.indexOf(later), 1);
       continue;
     }
-    take(place);
+    take(firstFit(size, true));
     plan.order.push(waiting.shift() ?? at);
     plan.sizes[at] = size;
   }
@@ -608,8 +650,7 @@ board's tiles, and how many pages there are.
 */
 function pagesOfPlan(room: Room, plan: Plan, rows: 'content' | 'fixed' | 'fit') {
   const shapes = plan.order.map((at) => plan.sizes[at] ?? '1x1');
-  const places = packPlaces(shapes, room.columns);
-  const fitted = rowsFor(room, shapes, rows);
+  const { fitted, places } = pagedRows(room, shapes, rows);
   const starts = fitted.scrolls ? pagesOf(fitted.rests, fitted.height, room, places) : [0];
   const shown = rowsShown(fitted.height, room);
   const page: number[] = [];

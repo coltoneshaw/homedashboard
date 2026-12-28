@@ -6,6 +6,7 @@ import {
   claimRows,
   mostRows,
   packPlaces,
+  pagedRows,
   rowsShown,
   pagesOf,
   planBoard,
@@ -621,6 +622,33 @@ describe('planBoard', () => {
   const drawn = (plan: { order: number[]; sizes: TileSize[] }) =>
     plan.order.map((at) => plan.sizes[at]).join(' ');
 
+  // Calendar at 1067x600: the day, the week and the month, two rows a page.
+  const calendarRoom = { space: 439, columns: 6, gap: 12, unit: 188, cell: 154, least: 200 };
+  const calendar: TileSize[] = ['2x3', '4x1', '4x2'];
+  const calendarOffers = [
+    { sizes: ['2x3', '2x2', '1x3', '3x3'] as TileSize[] },
+    { sizes: ['4x1', '3x1', '6x1', '2x1'] as TileSize[] },
+    { sizes: ['4x2', '3x2', '6x2', '4x3'] as TileSize[] },
+  ];
+
+  it('never draws a tile across a page end', () => {
+    const plan = planBoard({
+      room: calendarRoom,
+      sizes: calendar,
+      offers: calendarOffers,
+      rows: 'fit',
+    });
+    const shapes = plan.order.map((at) => plan.sizes[at] ?? '1x1');
+    const { fitted, places } = pagedRows(calendarRoom, shapes, 'fit');
+    const shown = rowsShown(fitted.height, calendarRoom);
+    expect(shown).toBe(2);
+    // The day steps down to a page's two rows; the month starts page 2.
+    expect(drawn(plan)).toBe('2x2 4x1 6x2');
+    for (const place of places) {
+      expect(Math.floor(place.row / shown)).toBe(Math.floor((place.row + place.rows - 1) / shown));
+    }
+  });
+
   it.each([
     // Around would cross the page's end: it steps down to the one row left
     // under Lights, beside Scenes. Scenes keeps its 1x1 for when nothing else
@@ -818,4 +846,23 @@ describe('planBoard', () => {
       drawn(planBoard({ room: rooms.small, sizes: house, offers: houseOffers, rows: 'fixed' })),
     ).toBe(house.join(' '));
   });
+});
+
+describe('packPlaces in pages', () => {
+  it.each([
+    // The month would take the row under the week, across the page's end.
+    { sizes: ['2x2', '4x1', '4x2'], stride: 2, rows: [0, 0, 2] },
+    { sizes: ['2x2', '4x1', '4x2'], stride: 0, rows: [0, 0, 1] },
+    // A one-row tile still fills the row left on the page.
+    { sizes: ['2x2', '4x1', '4x1'], stride: 2, rows: [0, 0, 1] },
+    // A tile below every taken row still starts a page, never on another tile.
+    { sizes: ['6x2', '6x2', '2x2'], stride: 3, rows: [0, 3, 6] },
+    // A tile taller than a page goes where it fits.
+    { sizes: ['6x1', '2x3'], stride: 2, rows: [0, 1] },
+  ] as { sizes: TileSize[]; stride: number; rows: number[] }[])(
+    '$sizes at $stride rows a page',
+    ({ sizes, stride, rows }) => {
+      expect(packPlaces(sizes, 6, stride).map((place) => place.row)).toEqual(rows);
+    },
+  );
 });
