@@ -17,11 +17,13 @@ interface Row {
   chores: ChorePerson;
 }
 
-function countOf(chores: ChorePerson): string {
+type Tally = Pick<ChorePerson, 'doneSoFar' | 'dueSoFar'>;
+
+function doneOf(chores: Tally): string {
   return `${chores.doneSoFar} of ${chores.dueSoFar}`;
 }
 
-function percent(chores: ChorePerson): number {
+function percent(chores: Tally): number {
   return chores.dueSoFar === 0 ? 0 : (chores.doneSoFar / chores.dueSoFar) * 100;
 }
 
@@ -122,7 +124,7 @@ function Rows({ rows }: { rows: readonly Row[] }) {
       items={rows}
       keyOf={(row) => String(row.id)}
       signature={rows
-        .map((row) => `${countOf(row.chores)}:${row.chores.starsThisWeek ?? ''}`)
+        .map((row) => `${doneOf(row.chores)}:${row.chores.starsThisWeek ?? ''}`)
         .join(',')}
       {...(canOpen && {
         onMore: () => {
@@ -143,9 +145,9 @@ function Rows({ rows }: { rows: readonly Row[] }) {
             size="md"
             value={percent(row.chores)}
             color={row.color}
-            aria-label={`${row.name}: ${countOf(row.chores)} jobs done`}
+            aria-label={`${row.name}: ${doneOf(row.chores)} jobs done`}
           />
-          <Text kind="strong">{countOf(row.chores)}</Text>
+          <Text kind="strong">{doneOf(row.chores)}</Text>
           <StarsBadge stars={row.chores.starsThisWeek} />
         </Group>
       )}
@@ -159,7 +161,7 @@ function Faces({ rows }: { rows: readonly Row[] }) {
       {rows.map((row) => (
         <Stack key={row.id} gap={0} align="center">
           <PersonAvatar name={row.name} color={row.color} size="sm" />
-          <Text size="sm">{countOf(row.chores)}</Text>
+          <Text size="sm">{doneOf(row.chores)}</Text>
         </Stack>
       ))}
     </Group>
@@ -189,7 +191,8 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const left = mostLeft(rows);
   const open = openJobs(rows);
   const span = daySpan(board.weekStart, board.weekEnd);
-  const done = `${family.doneSoFar} of ${family.dueSoFar}`;
+  const done = doneOf(family);
+  const stars = `${family.starsThisWeek} ★ ${isPast ? 'banked' : 'to the bank'}`;
   return (
     <Tile label="Jobs this week" {...(size === '1x1' ? {} : { hint: span })}>
       {size === '1x1' ? (
@@ -198,13 +201,9 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
             {done}
           </Title>
           <Text kind="strong">{isPast ? 'done' : 'done so far'}</Text>
-          <Progress
-            size="sm"
-            value={family.dueSoFar === 0 ? 0 : (family.doneSoFar / family.dueSoFar) * 100}
-            aria-label={`${done} jobs done`}
-          />
+          <Progress size="sm" value={percent(family)} aria-label={`${done} jobs done`} />
           <Faces rows={rows} />
-          <Text kind="strong">{`${family.starsThisWeek} ★ ${isPast ? 'banked' : 'to the bank'}`}</Text>
+          <Text kind="strong">{stars}</Text>
           {left ? (
             <Text size="sm">{`Most left: ${left.name}, ${left.chores.leftThisWeek}`}</Text>
           ) : null}
@@ -221,10 +220,9 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
                 </Title>
                 <Text kind="strong">{isPast ? 'done' : 'done so far'}</Text>
               </Group>
-              <Badge
-                tone="family"
-                size="lg"
-              >{`${family.starsThisWeek} ★ ${isPast ? 'banked' : 'to the bank'}`}</Badge>
+              <Badge tone="family" size="lg">
+                {stars}
+              </Badge>
             </Group>
             <Grid board={board} rows={rows} />
             {/* The closing lines sit above the open jobs, which show as many as fit under them. */}

@@ -4,6 +4,7 @@ import { Dialog, Form } from '@/shared/ds';
 import type { ChoreTrip } from '@/lib/wire';
 import { useChoreJobs } from '../api/useChoreJobs';
 import { useAddChoreTrip, useChangeChoreTrip } from '../api/useChoreTripEdits';
+import { useSubmit } from '../parts/useSubmit';
 import { CHOOSE_WHO, blankTrip, draftOf, inputOf, tripFields, withJobs } from './tripForm';
 import type { TripDraft } from './tripForm';
 
@@ -25,26 +26,18 @@ function TripForm({ onClose, trip }: Omit<TripDialogProperties, 'opened'>) {
   const [draft, setDraft] = useState<TripDraft>(() =>
     trip === undefined ? blankTrip(today) : draftOf(trip),
   );
-  const [refusal, setRefusal] = useState<string>();
-  const [isSending, setSending] = useState(false);
+  const { send, isSending, refusal, setRefusal } = useSubmit(onClose);
   const submit = async (given: TripDraft) => {
     if (isSending) return;
     if (given.who === '') {
       setRefusal(CHOOSE_WHO);
       return;
     }
-    setRefusal(undefined);
-    setSending(true);
-    try {
+    await send(async () => {
       const body = inputOf(given, jobs);
       if (trip === undefined) await add.mutateAsync(body);
       else await change.mutateAsync({ id: trip.id, trip: body });
-      onClose();
-    } catch (error: unknown) {
-      setRefusal(error instanceof Error ? error.message : 'That did not save.');
-    } finally {
-      setSending(false);
-    }
+    });
   };
   const shown = withJobs(draft, jobs);
   return (

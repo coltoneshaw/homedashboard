@@ -3,6 +3,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { Link, useNavigate } from 'react-router';
 import type { ChorePerson } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
+import { countOf } from '@/lib/words';
 import type { WidgetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
 import {
@@ -43,7 +44,7 @@ interface PersonJobsProperties {
   */
   error?: string | undefined;
   /**
-  The person's page when this reader may open it, so the name is a link.
+  The person's page, so the name is a link. Left out, the name is plain text.
   */
   href?: string | undefined;
   /**
@@ -157,7 +158,7 @@ function Summary({ person, isLean }: { person: ChorePerson; isLean: boolean }) {
         <Text kind="strong">
           {person.leftThisWeek === 0
             ? 'Nothing'
-            : `${person.leftThisWeek} ${person.leftThisWeek === 1 ? 'job' : 'jobs'}, up to ${person.leftStars} ★`}
+            : `${countOf(person.leftThisWeek, 'job')}, up to ${person.leftStars} ★`}
         </Text>
       </Group>
     </Stack>
@@ -217,7 +218,7 @@ function PersonJobs({
   const isGlance = cols === 1;
   const navigate = useNavigate();
   const { reference, isLean } = useLeanSummary(person.jobs.length);
-  // "+N more" opens the person's own page, where every job is, when the reader may.
+  // "+N more" opens the person's own page, where every job is.
   const more = href
     ? {
         onMore: () => {

@@ -1,9 +1,10 @@
 import { Group, Stack } from '@mantine/core';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Redemption } from '@/lib/wire';
 import { useFamily, useNow } from '@/shared/board';
 import { Button, FailCallout, Text } from '@/shared/ds';
 import { useUndoRedemption } from '../api/useUndoRedemption';
+import { useOnce } from '../parts/useOnce';
 import { agoWords, byWords, isUndoable } from './shop';
 
 /**
@@ -17,8 +18,7 @@ export function BoughtLine({ last }: { last: Redemption }) {
   const { today, timezone, at } = useNow();
   const undo = useUndoRedemption();
   const [refusal, setRefusal] = useState<string>();
-  // Set at once, so a second tap before the answer sends nothing.
-  const sending = useRef(false);
+  const once = useOnce();
   // The choice Undo was sent for: it is offered once, and the server's answer stands.
   const [tried, setTried] = useState<number>();
   const what = last.kind === 'spin' ? 'Spin the wheel' : last.title;
@@ -37,17 +37,17 @@ export function BoughtLine({ last }: { last: Redemption }) {
             size="compact-sm"
             loading={undo.isPending}
             onClick={() => {
-              if (sending.current) return;
-              sending.current = true;
-              setRefusal(undefined);
-              undo.mutate(last.id, {
-                onError: (failed) => {
-                  setRefusal(failed.message);
-                },
-                onSettled: () => {
-                  sending.current = false;
-                  setTried(last.id);
-                },
+              once((settled) => {
+                setRefusal(undefined);
+                undo.mutate(last.id, {
+                  onError: (failed) => {
+                    setRefusal(failed.message);
+                  },
+                  onSettled: () => {
+                    settled.onSettled();
+                    setTried(last.id);
+                  },
+                });
               });
             }}
           >

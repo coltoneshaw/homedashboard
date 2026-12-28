@@ -1,5 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import type { ChoresBoard, ChorePerson } from '@/lib/wire';
+import { countOf } from '@/lib/words';
 import type { TileSize } from '@/shared/ds';
 import { Notice, PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
 import { useFamily } from '@/shared/board';
@@ -44,7 +45,7 @@ function Smallest(properties: ViewProperties) {
         {last === undefined ? null : <Text>{`${last} ★ last week`}</Text>}
         {person.leftThisWeek > 0 ? (
           <Group justify="space-between" wrap="nowrap">
-            <Text>{`${person.leftThisWeek} ${person.leftThisWeek === 1 ? 'job' : 'jobs'} left`}</Text>
+            <Text>{`${countOf(person.leftThisWeek, 'job')} left`}</Text>
             <Text kind="strong">{`up to ${person.leftStars} ★`}</Text>
           </Group>
         ) : null}
@@ -85,7 +86,7 @@ function Wide(properties: ViewProperties) {
         </Text>
         {person.leftThisWeek > 0 ? (
           <Stack gap={0}>
-            <Text kind="strong">{`${person.leftThisWeek} ${person.leftThisWeek === 1 ? 'job' : 'jobs'} left this week`}</Text>
+            <Text kind="strong">{`${countOf(person.leftThisWeek, 'job')} left this week`}</Text>
             <Text size="sm" tone="quiet">{`Up to ${person.leftStars} ★ more`}</Text>
           </Stack>
         ) : null}

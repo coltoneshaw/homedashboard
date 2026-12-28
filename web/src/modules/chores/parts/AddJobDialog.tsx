@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useFamily } from '@/shared/board';
 import { Dialog, Form } from '@/shared/ds';
 import { useAddChoreJob } from '../api/useChoreJobEdits';
 import { useChoresBoard } from '../api/useChoresBoard';
 import type { JobRow } from './jobForm';
 import { blankJob, inputOf, jobFields } from './jobForm';
+import { useFamilyRows } from './useFamilyRows';
+import { useSubmit } from './useSubmit';
 
 interface AddJobDialogProperties {
   opened: boolean;
@@ -16,33 +17,17 @@ interface AddJobDialogProperties {
 }
 
 function AddJobForm({ onClose, personId }: Omit<AddJobDialogProperties, 'opened'>) {
-  const { people } = useFamily();
+  const people = useFamilyRows();
   const board = useChoresBoard();
   const add = useAddChoreJob();
   const [edited, setEdited] = useState<JobRow>();
   // Until the board answers the stars start at 1; a field the person has touched is theirs.
   const draft = edited ?? blankJob(board.data?.defaultStars ?? 1, personId);
-  const [refusal, setRefusal] = useState<string>();
-  const [isSending, setSending] = useState(false);
-  const submit = async (row: JobRow) => {
-    if (isSending) return;
-    setRefusal(undefined);
-    setSending(true);
-    try {
-      await add.mutateAsync(inputOf(row));
-      onClose();
-    } catch (error: unknown) {
-      setRefusal(error instanceof Error ? error.message : 'That did not save.');
-    } finally {
-      setSending(false);
-    }
-  };
+  const { send, isSending, refusal } = useSubmit(onClose);
+  const submit = (row: JobRow) => send(() => add.mutateAsync(inputOf(row)));
   return (
     <Form
-      fields={jobFields(
-        people.map((person) => ({ id: String(person.id), name: person.name, color: person.color })),
-        'Anyone',
-      )}
+      fields={jobFields(people, 'Anyone')}
       value={draft}
       onChange={setEdited}
       isBusy={isSending}

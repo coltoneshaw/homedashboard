@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { choresKeys } from './choresKeys';
 
-export interface ChoreTickRange {
+interface ChoreTickRange {
   from?: string;
   to?: string;
 }

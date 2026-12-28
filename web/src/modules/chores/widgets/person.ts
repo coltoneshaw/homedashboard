@@ -1,4 +1,5 @@
 import { defineWidget, useFamily } from '@/shared/board';
+import { noChores } from './noChores';
 import { PersonJobsPreview, PersonJobsTile } from './PersonJobsTile';
 
 const PERSON_JOBS = 'chores.person';
@@ -32,18 +33,5 @@ export const personJobsWidget = defineWidget({
   useChoices: usePersonChoices,
   Component: PersonJobsTile,
   Preview: PersonJobsPreview,
-  emptyState: {
-    'GET /chores': () => ({
-      date: '2026-12-14',
-      weekStart: '2026-12-14',
-      weekEnd: '2026-12-20',
-      monthStart: '2026-12-01',
-      family: { doneSoFar: 0, dueSoFar: 0, starsThisWeek: 0, starsLastWeek: 0 },
-      people: [],
-      grabs: [],
-      days: [],
-      isMoreForParents: false,
-      defaultStars: 1,
-    }),
-  },
+  emptyState: noChores,
 });

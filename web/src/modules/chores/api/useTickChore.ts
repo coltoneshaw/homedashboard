@@ -1,7 +1,7 @@
-import { useRef } from 'react';
 import type { ChoreTickResult } from '@/lib/wire';
 import { useChange } from '@/lib/useChange';
 import { useAskWho } from '@/shared/board';
+import { useOnce } from '../parts/useOnce';
 
 /**
 What a tick or an untick is given: the job, the day when it is not today, and, for a parent ticking a grab for somebody, who gets the stars.
@@ -35,19 +35,16 @@ On a person's page, pass `pageId`: a parent here who takes a grab names that per
 export function useTickChore(onDone?: (result: ChoreTickResult) => void, pageId?: number) {
   const tick = useChoreTick();
   const who = useAskWho('tick a job');
-  // A second tap before the first is answered is not sent: pending state reaches the screen a beat late.
-  const sending = useRef(false);
+  const once = useOnce();
   return {
     tick: (tap: ChoreTap) => {
       who.ask((_here, arrived) => {
-        if (sending.current) return;
-        sending.current = true;
-        const named = tap.personId ?? (arrived.isParent ? pageId : undefined);
-        tick.mutate(named === undefined ? tap : { ...tap, personId: named }, {
-          onSuccess: (result) => onDone?.(result),
-          onSettled: () => {
-            sending.current = false;
-          },
+        once((settled) => {
+          const named = tap.personId ?? (arrived.isParent ? pageId : undefined);
+          tick.mutate(named === undefined ? tap : { ...tap, personId: named }, {
+            onSuccess: (result) => onDone?.(result),
+            ...settled,
+          });
         });
       });
     },
