@@ -21,64 +21,84 @@ function parent() {
 }
 
 describe('AdminPage', () => {
-  it('opens on what needs a parent and a menu entry for each of the twenty-five sections', () => {
+  it('opens on what needs a parent, with Admin home and five folds in the menu', async () => {
     renderAdmin('/admin');
     expect(screen.getByRole('heading', { name: 'Home dashboard admin' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to the wall' })).toHaveAttribute(
       'href',
       '/today',
     );
+    expect(screen.getByRole('heading', { name: 'Needs you' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Health' })).toBeVisible();
     const menu = screen.getByRole('navigation', { name: 'Admin sections' });
-    expect(within(menu).getAllByRole('link')).toHaveLength(25);
-    // The family first, then what the modules bring, then the dashboard's own.
+    expect(within(menu).getByRole('link', { name: 'Admin home' })).toHaveAttribute(
+      'data-active',
+      'true',
+    );
+    const folds = ['Family', 'Every day', 'Goals', 'Wall', 'System'];
+    expect(
+      within(menu)
+        .getAllByRole('button')
+        .map((fold) => fold.textContent),
+    ).toEqual(folds);
+    for (const fold of folds)
+      await userEvent.click(within(menu).getByRole('button', { name: fold }));
+    // The platform names the folds and their order; within one, the order the sections came in.
     expect(
       within(menu)
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([
+      'Admin home',
       'Household',
       'People',
+      'Needs a PIN',
+      'Phones',
+      'Visibility',
       'Calendar',
       'Sounds',
       'Chores',
       'Rewards',
       'Meals',
-      'Goals',
-      'Our year',
       'Fitness',
-      'Needs a PIN',
       'Seerr users',
       'Money',
       'Tasks',
       'Talk',
       'Plus button',
+      'Goals',
+      'Our year',
       'Modules',
       'Notices',
-      'Phones',
-      'Visibility',
       'Themes',
       'Screens',
       'Devices',
       'Integrations',
       'Logs',
     ]);
-    expect(screen.getByRole('heading', { name: 'Needs you' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Health' })).toBeVisible();
   });
 
-  it('goes to a section from the menu and marks it as the current one', async () => {
+  it('opens the fold of the page that is open, and goes to a section from the menu', async () => {
     stubApi({
       'GET /session': parent,
       'GET /settings': () => settings(),
       'GET /devices': () => deviceList(),
     });
-    renderAdmin('/admin');
+    renderAdmin('/admin/devices');
     const menu = screen.getByRole('navigation', { name: 'Admin sections' });
-    await userEvent.click(within(menu).getByRole('link', { name: 'Devices' }));
-    expect(screen.getByRole('heading', { name: 'Devices' })).toBeVisible();
+    expect(within(menu).getByRole('link', { name: 'Devices' })).toHaveAttribute(
+      'data-active',
+      'true',
+    );
+    expect(within(menu).queryByRole('link', { name: 'Integrations' })).not.toBeInTheDocument();
     expect(await screen.findByRole('row', { name: /Living room wall/ })).toBeVisible();
-    await userEvent.click(within(menu).getByRole('link', { name: 'Integrations' }));
+    await userEvent.click(within(menu).getByRole('button', { name: 'System' }));
+    await userEvent.click(await within(menu).findByRole('link', { name: 'Integrations' }));
     expect(screen.getByRole('heading', { name: 'Integrations' })).toBeVisible();
+    expect(within(menu).getByRole('link', { name: 'Integrations' })).toHaveAttribute(
+      'data-active',
+      'true',
+    );
   });
 
   it('offers no Webhooks section, since nothing sends one', () => {

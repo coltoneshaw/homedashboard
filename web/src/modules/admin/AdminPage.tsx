@@ -1,11 +1,12 @@
-import { AppShell, Burger, Group, NavLink, ScrollArea } from '@mantine/core';
+import { AppShell, Burger, Group, ScrollArea } from '@mantine/core';
 import { useDisclosure, useElementSize } from '@mantine/hooks';
-import { Link, Route, Routes, useLocation } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { useIsFirstLoad } from '@/lib/useIsFirstLoad';
 import { ParentPlace, SheetHost, useRegistry } from '@/shared/board';
 import type { AdminSection } from '@/shared/board';
 import { Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
 import { AdminHome } from './AdminHome';
+import { AdminMenu } from './AdminMenu';
 import { DevicesAdmin } from './DevicesAdmin';
 import { HouseholdAdmin } from './HouseholdAdmin';
 import { IntegrationsAdmin } from './IntegrationsAdmin';
@@ -28,12 +29,14 @@ The household and the family come first: every other section asks "who".
 const first: readonly AdminSection[] = [
   {
     path: 'household',
+    group: 'family',
     label: 'Household',
     about: 'Its name, time zone, the weekly reset, dinner time and where the house is.',
     Component: HouseholdAdmin,
   },
   {
     path: 'people',
+    group: 'family',
     label: 'People',
     about: 'Names, colors, who is a grown-up, and PINs.',
     Component: PeopleAdmin,
@@ -46,60 +49,70 @@ What belongs to the dashboard itself and to no module, after the modules' own.
 const last: readonly AdminSection[] = [
   {
     path: 'plus',
+    group: 'everyday',
     label: 'Plus button',
     about: 'What Add in the dock offers, and in what order.',
     Component: PlusAdmin,
   },
   {
     path: 'modules',
+    group: 'wall',
     label: 'Modules',
     about: 'Which parts of the dashboard this family has on.',
     Component: ModulesAdmin,
   },
   {
     path: 'notices',
+    group: 'wall',
     label: 'Notices',
     about: 'What the dashboard is telling the family, and a test of each kind.',
     Component: NoticesAdmin,
   },
   {
     path: 'phones',
+    group: 'family',
     label: 'Phones',
     about: 'Phones that get notices, quiet hours, and what is sent.',
     Component: PhonesAdmin,
   },
   {
     path: 'visibility',
+    group: 'family',
     label: 'Visibility',
     about: 'Who sees what: which numbers the children may have on their pages.',
     Component: VisibilityAdmin,
   },
   {
     path: 'themes',
+    group: 'wall',
     label: 'Themes',
     about: 'The look of the wall, and which one is showing.',
     Component: ThemesAdmin,
   },
   {
     path: 'screens',
+    group: 'wall',
     label: 'Screens',
     about: 'How long a screen waits before it forgets who is here.',
     Component: ScreensAdmin,
   },
   {
     path: 'devices',
+    group: 'wall',
     label: 'Devices',
     about: 'Screens that are let in, and revoking one.',
     Component: DevicesAdmin,
   },
   {
     path: 'integrations',
+    group: 'system',
     label: 'Integrations',
     about: 'Outside services and what each will feed.',
     Component: IntegrationsAdmin,
   },
   {
     path: 'logs',
+    group: 'system',
     label: 'Logs',
     about: 'Every fetch from an outside service, and what failed.',
     Component: LogsAdmin,
@@ -123,7 +136,6 @@ export function AdminPage() {
   const [isMenuOpen, menu] = useDisclosure(false);
   const { ref: banner, height: bannerHeight } = useElementSize();
   const isBusy = useIsFirstLoad();
-  const { pathname } = useLocation();
   const adminSections = useAdminSections();
   return (
     <ThemedMantine surface="admin">
@@ -159,17 +171,7 @@ export function AdminPage() {
         </AppShell.Header>
         <AppShell.Navbar p="xs" aria-label="Admin sections">
           <AppShell.Section grow component={ScrollArea} mih={0}>
-            {adminSections.map((section) => (
-              <NavLink
-                key={section.path}
-                component={Link}
-                to={`/admin/${section.path}`}
-                label={section.label}
-                active={pathname === `/admin/${section.path}`}
-                className={classes['navLink']}
-                onClick={menu.close}
-              />
-            ))}
+            <AdminMenu sections={adminSections} onGo={menu.close} />
           </AppShell.Section>
           <AppShell.Section>
             <VersionLine />

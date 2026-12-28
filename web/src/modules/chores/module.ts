@@ -45,12 +45,14 @@ export const choresModule = defineModule({
   admin: [
     {
       path: 'chores',
+      group: 'everyday',
       label: 'Chores',
       about: 'Jobs, who does them, how often, and their stars.',
       Component: ChoresAdmin,
     },
     {
       path: 'rewards',
+      group: 'everyday',
       label: 'Rewards',
       about: 'What stars buy and what is on the spin wheel.',
       Component: RewardsAdmin,

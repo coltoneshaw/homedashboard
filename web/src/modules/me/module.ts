@@ -30,6 +30,7 @@ export const meModule = defineModule({
   admin: [
     {
       path: 'tasks',
+      group: 'everyday',
       label: 'Tasks',
       about: 'One-off to-dos and who they belong to.',
       Component: TasksAdmin,

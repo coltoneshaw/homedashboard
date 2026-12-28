@@ -42,6 +42,11 @@ export interface AdminSection {
   path: string;
   label: string;
   /**
+  Which fold of the Admin menu it sits in. The names and their order are the
+  platform's; a section only picks one.
+  */
+  group: 'family' | 'everyday' | 'goals' | 'wall' | 'system';
+  /**
   One line on the Admin overview saying what is set up there.
   */
   about: string;

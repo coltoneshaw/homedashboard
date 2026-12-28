@@ -29,12 +29,14 @@ export const calendarModule = defineModule({
   admin: [
     {
       path: 'calendar',
+      group: 'everyday',
       label: 'Calendar',
       about: 'Which calendars feed the wall and what they show.',
       Component: CalendarAdmin,
     },
     {
       path: 'sounds',
+      group: 'everyday',
       label: 'Sounds',
       about: 'Chimes before events, mute and quiet hours.',
       Component: SoundsAdmin,

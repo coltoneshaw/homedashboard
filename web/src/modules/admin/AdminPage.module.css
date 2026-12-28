@@ -1,9 +1,10 @@
-/* A section link and the menu button are a finger's height on a touch screen and the wall, compact under a mouse. */
-@media (pointer: coarse) {
-  .navLink {
-    min-height: var(--wall-touch);
-  }
+/* A menu row is a finger's height everywhere (the owner's pick, q1066). */
+.navLink {
+  min-height: var(--wall-touch);
+}
 
+/* The menu button is a finger's size on a touch screen and the wall, compact under a mouse. */
+@media (pointer: coarse) {
   .burger {
     min-width: var(--wall-touch);
     min-height: var(--wall-touch);
@@ -11,10 +12,6 @@
 }
 
 /* The wall is touch whatever pointer it reports, as the design system's press classes say. */
-:global(:root[data-wall]) .navLink {
-  min-height: var(--wall-touch);
-}
-
 :global(:root[data-wall]) .burger {
   min-width: var(--wall-touch);
   min-height: var(--wall-touch);

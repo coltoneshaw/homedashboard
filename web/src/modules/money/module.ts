@@ -74,6 +74,7 @@ export const moneyModule = defineModule({
   admin: [
     {
       path: 'money',
+      group: 'everyday',
       label: 'Money',
       about: 'Which categories are spending money and which build up, like a sinking fund.',
       Component: MoneyAdmin,

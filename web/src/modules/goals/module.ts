@@ -66,12 +66,14 @@ export const goalsModule = defineModule({
   admin: [
     {
       path: 'goals',
+      group: 'goals',
       label: 'Goals',
       about: 'Every goal on the wall, its pillar and its owner.',
       Component: GoalsAdmin,
     },
     {
       path: 'year',
+      group: 'goals',
       label: 'Our year',
       about: 'The year’s word, statement, question and pillars.',
       Component: YearAdmin,

@@ -38,6 +38,7 @@ export const moviesModule = defineModule({
   admin: [
     {
       path: 'seerr-users',
+      group: 'everyday',
       label: 'Seerr users',
       about: 'Which person each Seerr user is.',
       Component: SeerrUsersAdmin,

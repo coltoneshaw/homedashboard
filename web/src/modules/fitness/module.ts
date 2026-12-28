@@ -34,6 +34,7 @@ export const fitnessModule = defineModule({
   admin: [
     {
       path: 'fitness',
+      group: 'everyday',
       label: 'Fitness',
       about: 'The weight unit and the bar.',
       Component: FitnessAdmin,
