@@ -2,26 +2,25 @@ import { Box, Group } from '@mantine/core';
 import { Fragment } from 'react';
 import { shortDay } from '@/lib/dates';
 import type { ChoresBoard } from '@/lib/wire';
-import { PersonAvatar, Text, Tile } from '@/shared/ds';
+import { PersonAvatar, personColours, Text, Tile } from '@/shared/ds';
 import { useFamily, useIsPhone } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
 import { ordinal } from '../parts/ordinal';
 
+type Week = NonNullable<ChoresBoard['people'][number]['weeks']>[number];
+
+interface Row {
+  person: { id: number; name: string; color: string };
+  weeks: Week[];
+}
+
 /**
 Each person's stars and place in the weeks before this one, one row a person; nothing when there are none.
 */
-function FourWeeksGrid({ board }: { board: ChoresBoard }) {
-  const { people } = useFamily();
+function FourWeeksGrid({ rows }: { rows: Row[] }) {
   const isPhone = useIsPhone();
-  const rows = [];
-  for (const chores of board.people) {
-    const person = people.find((one) => one.id === chores.personId);
-    const weeks = chores.weeks ?? [];
-    if (person && weeks.length > 0) rows.push({ person, weeks });
-  }
   const starts = rows[0]?.weeks.map((week) => week.weekStart) ?? [];
-  if (rows.length === 0) return null;
   return (
     <Box
       style={{
@@ -58,10 +57,39 @@ function FourWeeksGrid({ board }: { board: ChoresBoard }) {
 }
 
 function View({ board }: { board: ChoresBoard }) {
-  const hasWeeks = board.people.some((one) => (one.weeks ?? []).length > 0);
+  const { people } = useFamily();
+  const rows: Row[] = [];
+  for (const chores of board.people) {
+    const person = people.find((one) => one.id === chores.personId);
+    const weeks = chores.weeks ?? [];
+    if (person && weeks.length > 0) rows.push({ person, weeks });
+  }
   return (
     <Tile label="Last four weeks">
-      {hasWeeks ? <FourWeeksGrid board={board} /> : <Text tone="quiet">No weeks yet</Text>}
+      {rows.length > 0 ? <FourWeeksGrid rows={rows} /> : <Text tone="quiet">No weeks yet</Text>}
+    </Tile>
+  );
+}
+
+const previewStarts = ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23'];
+
+function previewWeeks(stars: number[]): Week[] {
+  return previewStarts.map((weekStart, at) => ({ weekStart, stars: stars[at] ?? 0 }));
+}
+
+/**
+The gallery's look: made-up people and weeks, never the family's own.
+*/
+export function FourWeeksPreview() {
+  const [a, b, c] = personColours;
+  const rows: Row[] = [
+    { person: { id: 1, name: 'Alex', color: a.value }, weeks: previewWeeks([8, 9, 7, 8]) },
+    { person: { id: 2, name: 'Jo', color: b.value }, weeks: previewWeeks([6, 8, 9, 7]) },
+    { person: { id: 3, name: 'Fi', color: c.value }, weeks: previewWeeks([9, 5, 8, 9]) },
+  ];
+  return (
+    <Tile label="Last four weeks">
+      <FourWeeksGrid rows={rows} />
     </Tile>
   );
 }

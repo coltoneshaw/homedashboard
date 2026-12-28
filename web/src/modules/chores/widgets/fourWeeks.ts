@@ -1,5 +1,5 @@
 import { defineWidget, noSettings } from '@/shared/board';
-import { FourWeeksTile } from './FourWeeksTile';
+import { FourWeeksPreview, FourWeeksTile } from './FourWeeksTile';
 import { noChores } from './noChores';
 
 export const fourWeeksWidget = defineWidget({
@@ -9,4 +9,5 @@ export const fourWeeksWidget = defineWidget({
   parse: noSettings,
   emptyState: noChores,
   Component: FourWeeksTile,
+  Preview: FourWeeksPreview,
 });
