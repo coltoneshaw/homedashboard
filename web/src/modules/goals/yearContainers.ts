@@ -23,3 +23,20 @@ export function partsOf(list: GoalContainerList): GoalContainer[] {
   const { year } = yearOf(list);
   return list.containers.filter((container) => container.id !== year?.id);
 }
+
+/**
+The containers as a tree reads, top to bottom: each one followed by the ones inside it, siblings
+in the order the server sent them. One whose parent is not in the list starts its own branch.
+*/
+export function treeOrder(containers: readonly GoalContainer[]): GoalContainer[] {
+  const ids = new Set(containers.map((container) => container.id));
+  const out: GoalContainer[] = [];
+  const visit = (container: GoalContainer) => {
+    out.push(container);
+    for (const child of containers) if (child.parentId === container.id) visit(child);
+  };
+  for (const container of containers) {
+    if (container.parentId === undefined || !ids.has(container.parentId)) visit(container);
+  }
+  return out;
+}
