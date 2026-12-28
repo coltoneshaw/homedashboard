@@ -17,8 +17,8 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// quotedWord matches a member of a string union ('a') or of a number union (5).
-var quotedWord = regexp.MustCompile(`'([^']*)'|\b(\d+)\b`)
+// quotedWord matches a member of a string union ('a') or of a number union (5, -1).
+var quotedWord = regexp.MustCompile(`'([^']*)'|(-?\b\d+\b)`)
 
 // TestEnumTagsAgree reads every struct field in this package and checks that
 // an `enum` tag (what huma validates and documents) and its `tstype` tag (the
