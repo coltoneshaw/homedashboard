@@ -213,10 +213,11 @@ describe('the blue dots and marking seen', () => {
     const { seen } = show({ who: 'kid', log: fresh });
     await screen.findByText(today.title);
     const rows = screen.getAllByRole('listitem');
+    // Newest first: late, own, today, atWall, earlier.
     // Fi's own act has no dot; the one done at the wall (no one named) has.
     expect(rows.map((row) => within(row).queryByRole('img', { name: 'New' }) !== null)).toEqual([
-      false,
       true,
+      false,
       true,
       true,
       false,
