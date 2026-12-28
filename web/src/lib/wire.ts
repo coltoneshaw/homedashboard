@@ -3183,8 +3183,9 @@ export interface HouseSignals {
 /**
  * House is the house as the screens draw it, from what Home Assistant last
  * said, less any part a parent has not shown to the reader (lights, scenes,
- * speakers, cameras or signals, or the whole). A house that has not been read yet has isConnected false and every
- * list empty; that is an answer, not a refusal.
+ * speakers, cameras or signals, or the whole). IsConnected is whether Home Assistant
+ * is connected now, not whether devices are kept: when it is false the lists are
+ * what an earlier read kept, and empty before the first. That is an answer, not a refusal.
  */
 export interface House {
   isConnected: boolean;
