@@ -22,14 +22,11 @@ export interface LiftSettings {
 
 /**
 What the load is lifted with: the bar with its plates the server loaded, or
-the bar alone; for a dumbbell lift, the weight in each hand; for a barbell
-lift under the bar, that it is lighter than the bar. Nothing when the plates
-cannot make the weight.
+the bar alone; for a barbell lift under the bar, that it is lighter than the
+bar. Nothing when the plates cannot make the weight. A dumbbell lift says
+"each" beside its number instead.
 */
 function loadOf(lift: FitnessStrength): { bar?: ReactNode; words?: string } {
-  if (lift.equipment === 'dumbbell') {
-    return { words: `Each dumbbell ${tenthsText(lift.nextTenths)} ${lift.unit}` };
-  }
   if (lift.equipment !== 'barbell' || lift.barTenth === undefined) return {};
   if (lift.nextTenths < lift.barTenth) return { words: 'Lighter than the bar' };
   const isBarAlone = lift.nextTenths === lift.barTenth;
@@ -58,7 +55,8 @@ function Next({ lift }: { lift: FitnessStrength }) {
       <Title order={1} isHeading={false} lh={1}>
         <Figure value={tenthsText(lift.nextTenths)} />
       </Title>
-      <Text kind="strong">{lift.unit}</Text>
+      {/* A dumbbell lift stores the weight in each hand, so the number is said once, as stored. */}
+      <Text kind="strong">{lift.equipment === 'dumbbell' ? `${lift.unit} each` : lift.unit}</Text>
       {isUp ? (
         <Text size="sm" kind="strong">
           <Figure value={`+${tenthsText(lift.stepTenths)}`} />

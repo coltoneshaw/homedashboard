@@ -74,7 +74,7 @@ describe('LiftTile', () => {
       name: 'a dumbbell',
       lift: { equipment: 'dumbbell' as const, barTenth: undefined, platesPerSideHundredths: [] },
       bar: null,
-      words: 'Each dumbbell 250 lb',
+      words: 'lb each',
     },
     {
       name: 'a weight the plates cannot make',
@@ -99,6 +99,7 @@ describe('LiftTile', () => {
     if (bar) expect(screen.getByRole('img', { name: bar })).toBeVisible();
     else expect(screen.queryByRole('img', { name: /bar/ })).toBeNull();
     if (words) expect(screen.getByText(words)).toBeVisible();
+    expect(screen.queryByText(/Each dumbbell/)).toBeNull();
   });
 
   it('writes the unit the server says', async () => {
