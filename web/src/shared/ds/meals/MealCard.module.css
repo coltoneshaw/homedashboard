@@ -47,11 +47,6 @@ It is one set of parts moved about, so the same things show at every size.
   inset: 0;
 }
 
-/* The last row of a card's foot, as tall as a cook row (a small avatar) when empty. */
-.foot {
-  min-height: calc(1.625rem * var(--mantine-scale));
-}
-
 .meta {
   grid-area: meta;
   position: relative;

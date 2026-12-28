@@ -1,14 +1,18 @@
-import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Group, rem, Stack, UnstyledButton } from '@mantine/core';
 import { Button } from '../base/Button';
 import { ReadWords } from '../base/Reading';
 import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { Tile } from '../layout/Tile';
+import { controlPx } from '../theme/tokens';
 import { pick } from '../internal/pick';
 import { DinnerMarks } from './DinnerMarks';
 import classes from './MealCard.module.css';
 import { MealPicture } from './MealPicture';
+
+// The last row of a card's foot is as tall as a cook row (a small face) when empty.
+const footHeight = rem(controlPx.avatar.sm);
 
 interface PlannedMeal {
   title: string;
@@ -114,7 +118,7 @@ export function MealCard({
                   Pick a dinner
                 </Button>
               </Group>
-              <Box className={pick(classes, 'foot')} />
+              <Box mih={footHeight} />
             </Stack>
           ) : null}
         </Box>
@@ -187,7 +191,7 @@ export function MealCard({
               ) : null}
             </Group>
           ) : null}
-          <Box className={pick(classes, 'foot')}>
+          <Box mih={footHeight}>
             {meal.cook || meal.serveTime ? (
               <DinnerMarks
                 {...(meal.cook ? { cook: meal.cook } : {})}
