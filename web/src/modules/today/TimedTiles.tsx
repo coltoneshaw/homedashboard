@@ -1,9 +1,8 @@
-import { Box, Group, Stack } from '@mantine/core';
+import { Box, Group } from '@mantine/core';
 import { IconCalendarEvent } from '@tabler/icons-react';
 import { clockText, minutesOf } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
-import { Badge, FitList, Icon, MoreLine, PersonAvatar, ReadWords, Text, Title } from '@/shared/ds';
-import type { TileSize } from '@/shared/ds';
+import { Badge, FitList, Icon, PersonAvatar, ReadWords, Text, Title } from '@/shared/ds';
 import { useLeaveTimes, useTomorrowPlan } from './useTimed';
 
 function soonWords(minutesAway: number) {
@@ -15,25 +14,12 @@ function soonWords(minutesAway: number) {
   return rest === 0 ? `in ${hours} h` : `in ${hours} h ${rest} min`;
 }
 
-function hidden(count: number, rows: number | undefined) {
-  return rows === undefined ? 0 : Math.max(0, count - rows);
-}
-
-/**
-How many whole rows fit in each shape. A row never shows cut off: what does
-not fit is counted in "+ N more".
-*/
-const LEAVE_ROWS: Partial<Record<TileSize, number>> = {
-  '2x1': 2,
-  '2x2': 4,
-  '2x3': 6,
-};
-
 /**
 When each person has to be out of the door today, from the first event of the
 morning that involves them. "In 35 min" counts from the household clock.
+Only whole rows show, as many as the tile holds; the rest are counted.
 */
-export function LeaveTimes({ size }: { size?: TileSize } = {}) {
+export function LeaveTimes() {
   const query = useLeaveTimes();
   const now = useNow();
   return (
@@ -44,40 +30,44 @@ export function LeaveTimes({ size }: { size?: TileSize } = {}) {
       isEmpty={(data) => data.leaveTimes.length === 0}
       emptyTitle="Nobody leaves early today"
     >
-      {({ leaveTimes, people }) => {
-        const rows = size && LEAVE_ROWS[size];
-        const more = hidden(leaveTimes.length, rows);
-        return (
-          <Stack gap="sm">
-            {leaveTimes.slice(0, rows ?? leaveTimes.length).map((leave) => {
-              const who = people.find((person) => person.id === leave.personId);
-              if (!who) return null;
-              const at = minutesOf(leave.start, now.timezone);
-              const soon = soonWords(at - now.minutes);
-              return (
-                <Group key={leave.personId} gap="sm" wrap="nowrap" justify="space-between">
-                  <Group gap="sm" wrap="nowrap">
-                    <PersonAvatar name={who.name} color={who.color} size="md" />
-                    <ReadWords
-                      says={`${who.name} leaves at ${clockText(at)}.`}
-                      name={`${who.name} leaves`}
-                    >
-                      <Text kind="strong" size="lg">
-                        {who.name}
-                      </Text>
-                    </ReadWords>
-                  </Group>
-                  <Group gap="xs" wrap="nowrap">
-                    {soon ? <Badge tone="plain">{soon}</Badge> : null}
-                    <Title order={2}>{clockText(at)}</Title>
-                  </Group>
+      {({ leaveTimes, people }) => (
+        <FitList
+          label="Leave times"
+          noun="people"
+          singular="person"
+          items={leaveTimes.filter((leave) =>
+            people.some((person) => person.id === leave.personId),
+          )}
+          keyOf={(leave) => String(leave.personId)}
+        >
+          {(leave) => {
+            const who = people.find((person) => person.id === leave.personId);
+            if (!who) return null;
+            const at = minutesOf(leave.start, now.timezone);
+            const soon = soonWords(at - now.minutes);
+            return (
+              // A narrow tile puts the clock under the name, never past the edge.
+              <Group gap="sm" justify="space-between">
+                <Group gap="sm" wrap="nowrap">
+                  <PersonAvatar name={who.name} color={who.color} size="md" />
+                  <ReadWords
+                    says={`${who.name} leaves at ${clockText(at)}.`}
+                    name={`${who.name} leaves`}
+                  >
+                    <Text kind="strong" size="lg">
+                      {who.name}
+                    </Text>
+                  </ReadWords>
                 </Group>
-              );
-            })}
-            {more > 0 ? <MoreLine count={more} /> : null}
-          </Stack>
-        );
-      }}
+                <Group gap="xs" wrap="nowrap">
+                  {soon ? <Badge tone="plain">{soon}</Badge> : null}
+                  <Title order={2}>{clockText(at)}</Title>
+                </Group>
+              </Group>
+            );
+          }}
+        </FitList>
+      )}
     </WidgetTile>
   );
 }
