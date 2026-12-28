@@ -44,11 +44,16 @@ describe('AdminPage', () => {
     for (const fold of folds)
       await userEvent.click(within(menu).getByRole('button', { name: fold }));
     // Every section sits in exactly one fold, in the order the owner set (q1066).
-    const pagesOf = (fold: string) =>
-      within(within(menu).getByRole('button', { name: fold }).nextElementSibling as HTMLElement)
-        .getAllByRole('link')
-        .map((link) => link.textContent);
-    expect(Object.fromEntries(folds.map((fold) => [fold, pagesOf(fold)]))).toEqual({
+    const pagesOf = async (fold: string) => {
+      const links = await within(
+        within(menu).getByRole('button', { name: fold }).nextElementSibling as HTMLElement,
+      ).findAllByRole('link');
+      return links.map((link) => link.textContent);
+    };
+    const pages = Object.fromEntries(
+      await Promise.all(folds.map(async (fold) => [fold, await pagesOf(fold)] as const)),
+    );
+    expect(pages).toEqual({
       Family: ['Household', 'People', 'Visibility'],
       'Every day': ['Calendar', 'Sounds', 'Chores', 'Rewards', 'Meals', 'Tasks'],
       Goals: ['Goals', 'Our year', 'Fitness', 'Money'],
