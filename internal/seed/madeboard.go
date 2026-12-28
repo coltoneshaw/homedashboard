@@ -18,8 +18,8 @@ const HallBoardKey = "hall"
 // seedKitchenBoard makes one board a parent made, shown to the whole family,
 // with an arrangement saved through the board store as PUT /boards/{key}
 // saves one: a grid of 6 across by 3 down holding five tiles of mixed sizes
-// that add up to more than the 18 squares of one page, so the last tile
-// lands on a second. Every widget is one the server lists, at a size its
+// that fill the 18 squares of one page exactly, as the owner approved the
+// look (q1055). Every widget is one the server lists, at a size its
 // manifest allows (docs/catalogue.json). Each tile is named by its widget's
 // id, as a widget placed once is: the screen leaves off any other.
 func seedKitchenBoard(ctx context.Context, env *Env) error {
@@ -31,11 +31,11 @@ func seedKitchenBoard(ctx context.Context, env *Env) error {
 		return store.BoardItem{ID: id, Widget: widget, Cols: cols, Rows: rows}
 	}
 	items := []store.BoardItem{
-		tile("today.plan", "today.plan", 2, 3),
-		tile("calendar.week", "calendar.week", 4, 1),
+		tile("calendar.week", "calendar.week", 6, 1),
+		tile("today.plan", "today.plan", 2, 1),
 		tile("meals.tonight", "meals.tonight", 2, 2),
-		tile("chores.grabs", "chores.grabs", 1, 2),
 		tile("money.budget", "money.budget", 2, 2),
+		tile("chores.grabs", "chores.grabs", 2, 1),
 	}
 	if _, err := env.DB.BoardPut(ctx, KitchenBoardKey, items, &store.BoardGrid{Across: 6, Down: 3}, nil); err != nil {
 		return fmt.Errorf("seed: made board arrangement: %w", err)

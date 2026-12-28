@@ -11,7 +11,7 @@ import (
 )
 
 // The seed leaves two made boards. The first, Kitchen, with a saved arrangement: five
-// tiles on a grid of 6 by 3 that need more than one page. A parent is sent
+// tiles on a grid of 6 by 3 that fill its one page. A parent is sent
 // all five; a kid only the tiles they may see (the budget is the parents').
 func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 	t.Parallel()
@@ -29,7 +29,7 @@ func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 		t.Fatalf("made boards: %+v", list.Boards)
 	}
 
-	all := []string{"today.plan", "calendar.week", "meals.tonight", "chores.grabs", "money.budget"}
+	all := []string{"calendar.week", "today.plan", "meals.tonight", "money.budget", "chores.grabs"}
 	got := readBoard(t, parent, key)
 	if !got.IsArranged || !slices.Equal(boardIDs(got), all) {
 		t.Fatalf("a parent is sent %v (arranged %v), want %v", boardIDs(got), got.IsArranged, all)
@@ -44,12 +44,12 @@ func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 		}
 		area += int(it.Size[0]-'0') * int(it.Size[2]-'0')
 	}
-	if area <= 18 {
-		t.Errorf("the tiles fill %d squares: none lands on a second page", area)
+	if area != 18 {
+		t.Errorf("the tiles fill %d squares, want the 18 of one page", area)
 	}
 
 	for name, c := range map[string]*apitest.Client{"a kid": ts.AsPerson(t, ts.Person(t, "Fi").ID), "the wall": ts.AsDevice(t)} {
-		want := []string{"today.plan", "calendar.week", "meals.tonight", "chores.grabs"}
+		want := []string{"calendar.week", "today.plan", "meals.tonight", "chores.grabs"}
 		if g := readBoard(t, c, key); !g.IsArranged || !slices.Equal(boardIDs(g), want) {
 			t.Errorf("%s is sent %v, want %v", name, boardIDs(g), want)
 		}
