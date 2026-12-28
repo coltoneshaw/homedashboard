@@ -36,7 +36,9 @@ against. Stacked on a narrow screen, a row is as tall as a column is wide.
 Where the whole grid shows, the box takes the room the screen has left and
 a cell is the biggest square that lets so many across and so many down fit
 in it. Rows past that many scroll. Each tile is drawn bigger or smaller to
-suit the cell, so it looks the same on any grid, only scaled.
+suit the cell, so it looks the same on any grid, only scaled. The columns
+then stretch to the room's edges, so the grid lines up with the header;
+the rows keep the cell's height.
 */
 @media (min-width: 75em) {
   .measured {
@@ -52,8 +54,7 @@ suit the cell, so it looks the same on any grid, only scaled.
   }
 
   .grid[data-squares] {
-    grid-template-columns: repeat(var(--tile-across), var(--tile-cell));
-    justify-content: center;
+    grid-template-columns: repeat(var(--tile-across), minmax(var(--tile-cell), 1fr));
     /* The grid is this many across here, so a tile may span as many. */
     --sg-cols: var(--tile-across);
   }

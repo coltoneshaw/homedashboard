@@ -58,3 +58,23 @@ describe('a board that counts its own columns', () => {
     expect(block).toMatch(/grid-auto-rows:\s*minmax\(\s*var\(--tile-unit\),/);
   });
 });
+
+describe('a grid of squares where the whole grid shows', () => {
+  const block =
+    /@media \(min-width: 75em\)\s*\{[^@]*?\.grid\[data-squares\]\s*\{([^}]*)\}/.exec(css)?.[1] ??
+    '';
+
+  it.each([
+    [
+      'stretches its columns to the edges',
+      /grid-template-columns:\s*repeat\(var\(--tile-across\),\s*minmax\(var\(--tile-cell\),\s*1fr\)\)/,
+    ],
+    ['is as many across as the board says', /--sg-cols:\s*var\(--tile-across\)/],
+  ])('%s', (_, rule) => {
+    expect(block).toMatch(rule);
+  });
+
+  it('keeps its rows one cell tall', () => {
+    expect(css).toMatch(/\.grid\[data-squares\]\s*\{\s*grid-auto-rows:\s*var\(--tile-cell\);/);
+  });
+});
