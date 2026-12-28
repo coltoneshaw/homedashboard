@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './Button';
 import { NumberField } from './NumberField';
-import { Text } from './Text';
 import type { AmountField } from './formFields';
 
 /**
@@ -99,17 +98,7 @@ export function AmountInput({ field, words, error, write, ariaLabel }: AmountInp
           if (field.zeroLabel !== undefined && isZeroLike(words)) setTyped('');
           if (isZeroLike(words)) setIsTouched(false);
         }}
-        {...(field.unit !== undefined &&
-          ariaLabel === undefined && {
-            rightSection: (
-              <Text size="sm" tone="quiet">
-                {field.unit}
-              </Text>
-            ),
-            // As wide as its letters ('lb', 'min', 'km/h'), never touching the edge.
-            rightSectionWidth: `calc(${String(field.unit.length)}ch + var(--mantine-spacing-md))`,
-            rightSectionPointerEvents: 'none' as const,
-          })}
+        {...(field.unit !== undefined && ariaLabel === undefined && { unit: field.unit })}
         onChange={(next) => {
           setRefusal('');
           setTyped(next);

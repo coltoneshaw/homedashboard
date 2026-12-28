@@ -66,6 +66,17 @@ describe('NumberField', () => {
     expect(field).toHaveValue('2');
   });
 
+  it('keeps both buttons at the wall when the number has a unit, the unit before More', async () => {
+    document.documentElement.dataset['wall'] = '';
+    renderUi(<NumberField label="Barbell weight" unit="lb" defaultValue={45} step={0.5} />);
+    const field = screen.getByRole('textbox', { name: 'Barbell weight' });
+    expect(screen.getByText('lb')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(field).toHaveValue('45.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Fewer' }));
+    expect(field).toHaveValue('45');
+  });
+
   it.each([
     { name: 'More at the max stays at the max', start: 10, max: 10, press: 'More', shown: '10' },
     { name: 'Fewer at the min stays at the min', start: 1, min: 1, press: 'Fewer', shown: '1' },
