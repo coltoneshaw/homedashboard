@@ -19,30 +19,25 @@ describe('MoreLine', () => {
     expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
   });
 
-  // Today's person tiles at 1024x768 had 93 px for a list: a row and a line a
-  // finger tall did not fit, so each showed only "6 to-dos" over empty space.
-  it('takes only its lane in the layout and keeps a finger-tall touch area', () => {
-    expect(sheet).not.toMatch(/min-height/);
-    expect(sheet).toMatch(/&::after\s*\{[^}]*height:\s*var\(--wall-touch\);/);
+  // q256 and q1051: the line is a real touch target on the wall and a touch
+  // screen, and only its lane on a laptop. Nothing hangs behind the tile.
+  it.each([
+    {
+      where: 'on a touch screen',
+      rule: /@media \(pointer: coarse\)\s*\{\s*\.button\s*\{\s*min-height:\s*var\(--wall-touch\);/,
+    },
+    {
+      where: 'on the wall',
+      rule: /:global\(:root\[data-wall\]\) \.button\s*\{\s*min-height:\s*var\(--wall-touch\);/,
+    },
+  ])('is touch size $where', ({ rule }) => {
+    expect(sheet).toMatch(rule);
   });
 
-  // review-823 on #1032: the part that hangs below the line was positioned, so it
-  // painted over a control drawn just under a list. It is now under the tile's
-  // body: only the tile's padding is left for it, and a control below keeps its presses.
-  it.each([
-    { part: 'above the line ends at its foot', rule: /&::before\s*\{[^}]*bottom:\s*0;/ },
-    { part: 'below the line is under the body', rule: /&::after\s*\{[^}]*z-index:\s*-1;/ },
-    {
-      part: 'ends at the line foot and grows up, so the tile never scrolls',
-      rule: /&::after\s*\{[^}]*bottom:\s*0;/,
-    },
-    {
-      part: 'below the line stays in the tile, a stacking context',
-      rule: /\.surface\s*\{[^}]*container:\s*tile \/ inline-size/,
-      css: readFileSync(`${import.meta.dirname}/Tile.module.css`, 'utf8'),
-    },
-  ])('the touch area $part', ({ rule, css = sheet }) => {
-    expect(css).toMatch(rule);
+  it('is compact on a laptop and draws nothing behind the tile', () => {
+    const base = sheet.slice(0, sheet.indexOf('@media'));
+    expect(base).not.toMatch(/min-height|::after|z-index/);
+    expect(base).toMatch(/&::before\s*\{[^}]*bottom:\s*0;/);
   });
 
   // The list's gap above the line is spacing-xs (FitList.module.css): the

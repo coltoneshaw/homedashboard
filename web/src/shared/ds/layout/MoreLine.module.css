@@ -1,8 +1,7 @@
 /*
-A line that opens the rest takes only its lane's height in the layout, so a
-short tile keeps room for a row. Its touch area is touch size, ends at the
-line's foot and grows up behind the rows: a touch area past the body's foot
-reads as the body running over.
+A line that opens the rest is touch size on the wall and on a touch screen,
+and only its lane's height on a laptop (q256). On a short tile the taller line
+can take a row's room; the tile's own count then says one more.
 */
 .button {
   position: relative;
@@ -18,18 +17,14 @@ reads as the body running over.
     top: calc(0.1em - var(--mantine-spacing-xs));
     bottom: 0;
   }
+}
 
-  &::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    /*
-    Touch size, growing up from the line's foot and never below it: a touch
-    area past the body's foot counted as the body running over (14 to 16 px on
-    Today's person tiles). Behind the rows, so a row above still gets its tap.
-    */
-    height: var(--wall-touch);
-    z-index: -1;
+@media (pointer: coarse) {
+  .button {
+    min-height: var(--wall-touch);
   }
+}
+
+:global(:root[data-wall]) .button {
+  min-height: var(--wall-touch);
 }
