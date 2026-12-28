@@ -53,7 +53,9 @@ export function choresHousehold() {
   const bins = choreItem({
     id: 11,
     title: 'Take out the bins',
-    cadence: 'weekly',
+    stretchLabel: 'This week',
+    stretchName: 'This week',
+    isEveryDay: false,
     stars: 2,
     dayPart: 'evening',
     due: 'today',
@@ -61,21 +63,25 @@ export function choresHousehold() {
   const shed = choreItem({
     id: 12,
     title: 'Tidy the shed',
-    cadence: 'weekly',
+    stretchLabel: 'This week',
+    stretchName: 'This week',
+    isEveryDay: false,
     stars: 2,
     due: 'later',
   });
   const car = choreItem({
     id: 13,
     title: 'Clean the car',
-    cadence: 'monthly',
+    stretchLabel: 'This month, any day',
+    stretchName: 'This month',
+    isEveryDay: false,
     stars: 4,
     due: 'month',
   });
   const grab = choreItem({
     id: 14,
     title: 'Return the library books',
-    cadence: 'once',
+    isEveryDay: false,
     stars: 3,
     due: 'late',
     dueOn: '2026-12-12',
@@ -166,7 +172,6 @@ export function choresHousehold() {
       choreJob({
         id: item.id,
         title: item.title,
-        cadence: item.cadence,
         stars: item.stars,
         sortOrder: index + 1,
       }),
