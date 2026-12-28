@@ -1,5 +1,6 @@
 import { Group, Portal, Stack } from '@mantine/core';
 import { IconAlertTriangle, IconBell } from '@tabler/icons-react';
+import { useIsServerAway } from '@/lib/serverAway';
 import { Button, Panel, pick, ReadWords, Text, Title, Icon } from '@/shared/ds';
 import classes from './AlertHost.module.css';
 import { useFamily } from './useFamily';
@@ -7,6 +8,7 @@ import { useClearNotice, useNotices } from './useNotices';
 import { NoticeFaces } from './NoticeFaces';
 import { useIsIdle } from './idle/idleState';
 import { useOpenSheet } from './useOpenSheet';
+import { AwayLine } from './ServerAway';
 
 /**
 Draws the moments in a band under the top bar: the doorbell, a timer,
@@ -17,7 +19,9 @@ doorbell must never be hidden. Alerts stand side by side where there is room and
 one over the next where there is not. An event at the attention level is a card. An urgent notice of either kind is the same card filled in
 coral, and it is the only thing on the wall that is. Each stays until
 someone says they have seen it, or until it runs out by itself. When the
-family cannot be read, a card says so: the screen has nobody to draw.
+family cannot be read, a card says so: the screen has nobody to draw. While
+the server cannot be reached the band says it once for the page, and the
+tiles stay quiet.
 */
 export function AlertHost() {
   const notices = useNotices();
@@ -28,9 +32,12 @@ export function AlertHost() {
   const { openId } = useOpenSheet();
   const isCovered = isIdle || openId !== undefined;
   const isFamilyLost = family.status === 'failed';
-  if (!isFamilyLost && shown.length === 0) return null;
+  // Said once for the page, never over the photos or a sheet.
+  const isAway = useIsServerAway() && !isCovered;
+  if (!isAway && !isFamilyLost && shown.length === 0) return null;
   const band = (
     <div className={pick(classes, isCovered ? 'over' : 'host')} role="region" aria-label="Alerts">
+      {isAway ? <AwayLine /> : null}
       {isFamilyLost ? (
         <Panel className={pick(classes, 'alert')} shadow="md" p="md" role="alert" kind="plain">
           <Group gap="md" wrap="nowrap" justify="space-between">

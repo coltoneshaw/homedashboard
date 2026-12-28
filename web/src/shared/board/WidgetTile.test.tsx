@@ -71,7 +71,7 @@ describe('WidgetTile with a query', () => {
       'GET /modules/{id}/settings': () =>
         isOpen
           ? moduleSettings({ settings: { dishes: ['Fajitas', 'rice'] } })
-          : refuse(502, 'The kitchen is closed.'),
+          : refuse(500, 'The kitchen is closed.'),
     });
     renderUi(<DinnerTile />);
     expect(screen.getByText('Loading')).toBeVisible();
@@ -80,6 +80,31 @@ describe('WidgetTile with a query', () => {
     isOpen = true;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Fajitas and rice')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { name: 'nothing to show yet waits quietly', hasShown: false },
+    { name: 'what it showed stays', hasShown: true },
+  ])('when the server cannot be reached, $name', async ({ hasShown }) => {
+    let isUp = hasShown;
+    stubApi({
+      'GET /modules/{id}/settings': () =>
+        isUp
+          ? moduleSettings({ settings: { dishes: ['Fajitas', 'rice'] } })
+          : refuse(503, 'Service unavailable'),
+    });
+    const { client } = renderUi(<DinnerTile />);
+    if (hasShown) {
+      expect(await screen.findByText('Fajitas and rice')).toBeVisible();
+      isUp = false;
+      await act(() => client.refetchQueries());
+    }
+    await waitFor(() => {
+      expect(client.getQueryCache().getAll()[0]?.state.status).toBe('error');
+    });
+    expect(screen.queryByText('Fajitas and rice') !== null).toBe(hasShown);
+    expect(screen.queryByText('Loading') !== null).toBe(!hasShown);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
