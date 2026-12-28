@@ -16,7 +16,7 @@ export function TonightPreview() {
 }
 
 /**
-What the gallery draws for Dinners this week.
+What the gallery draws for Next dinners.
 */
 export function WeekPreview() {
   return (

@@ -153,54 +153,61 @@ describe('Dinner tonight', () => {
   });
 });
 
-describe('Dinners this week', () => {
-  const rows = [
-    ['Tonight', 'Chicken fajitas'],
-    ['Tue', 'Crock pot pulled pork'],
-    ['Wed', 'Leftovers'],
-    ['Thu', 'Tacos'],
-    ['Fri', 'Not planned'],
-    ['Sat', 'Not planned'],
-    ['Sun', 'Not planned'],
-  ];
+const wednesday = () => session({ serverTime: '2026-12-16T19:00:00Z' });
+const drawnRows = () =>
+  screen
+    .getAllByText(/^(Tonight|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
+    .map((day) => [day.textContent, day.nextElementSibling?.textContent]);
 
-  it('lists tonight to Sunday', async () => {
+describe('Next dinners', () => {
+  it.each([
+    {
+      name: 'on a Monday it lists tonight to Sunday',
+      answers: {},
+      first: 'Crock pot pulled pork',
+      rows: [
+        ['Tonight', 'Chicken fajitas'],
+        ['Tue', 'Crock pot pulled pork'],
+        ['Wed', 'Leftovers'],
+        ['Thu', 'Tacos'],
+        ['Fri', 'Not planned'],
+        ['Sat', 'Not planned'],
+        ['Sun', 'Not planned'],
+      ],
+    },
+    {
+      // The days already gone are not rows: seven from tonight, into next week.
+      name: 'on a Wednesday it runs from tonight into next week',
+      answers: { 'GET /session': wednesday },
+      first: 'Tacos',
+      rows: [
+        ['Tonight', 'Chicken fajitas'],
+        ['Thu', 'Crock pot pulled pork'],
+        ['Fri', 'Leftovers'],
+        ['Sat', 'Tacos'],
+        ['Sun', 'Not planned'],
+        ['Mon', 'Not planned'],
+        ['Tue', 'Not planned'],
+      ],
+    },
+  ])('$name', async ({ answers, first, rows }) => {
     renderModule(weekHost, {
       at: '/week',
       beside: [mealsModule],
-      api: { 'GET /meals/plan': planStub(week) },
+      api: { ...answers, 'GET /meals/plan': planStub(week) },
     });
-    await screen.findByText('Crock pot pulled pork');
-    const drawn = screen
-      .getAllByText(/^(Tonight|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
-      .map((day) => [day.textContent, day.nextElementSibling?.textContent]);
-    expect(drawn).toEqual(rows);
+    await screen.findByText(first);
+    expect(drawnRows()).toEqual(rows);
   });
 
-  it('starts at tonight and runs to Sunday', async () => {
-    renderModule(weekHost, {
-      at: '/week',
-      beside: [mealsModule],
-      api: {
-        'GET /session': () => session({ serverTime: '2026-12-16T19:00:00Z' }),
-        'GET /meals/plan': planStub(week),
-      },
-    });
-    await screen.findByText('Tacos');
-    const drawn = screen
-      .getAllByText(/^(Tonight|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
-      .map((day) => day.textContent);
-    // Days already gone are not rows in the tile: the first is tonight.
-    expect(drawn).toEqual(['Tonight', 'Thu', 'Fri', 'Sat', 'Sun']);
-  });
-
-  it('asks the server for the household week, Monday to Sunday', async () => {
+  it('asks the server for the seven days from tonight', async () => {
     const asked: string[] = [];
     const stub = planStub(week);
     renderModule(weekHost, {
       at: '/week',
       beside: [mealsModule],
       api: {
+        'GET /session': wednesday,
         'GET /meals/plan': (request) => {
           asked.push(`${request.query.get('from')} ${request.query.get('to')}`);
           return stub(request);
@@ -208,7 +215,8 @@ describe('Dinners this week', () => {
       },
     });
     await screen.findByText('Crock pot pulled pork');
-    expect(asked).toEqual(['2026-12-14 2026-12-20']);
+    // Once the server's clock is in, the read is from that night.
+    expect(asked.at(-1)).toBe('2026-12-16 2026-12-22');
   });
 
   it('opens a recipe day from the sheet, and a free title day is not a button', async () => {
@@ -218,7 +226,7 @@ describe('Dinners this week', () => {
       api: { 'GET /meals/plan': planStub(week) },
     });
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Open Dinners this week full screen' }),
+      await screen.findByRole('button', { name: 'Open Next dinners full screen' }),
     );
     const sheet = await screen.findByRole('dialog', { name: /Dinners this week/ });
     expect(within(sheet).getByText('Leftovers').closest('button')).toBeNull();

@@ -6,31 +6,29 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { WEEK_SHEET } from './mealsBoard';
 import { dayWords } from './planDays';
 import { PlanPicker } from './PlanPicker';
-import { usePlan } from './usePlan';
+import { useComingPlan } from './usePlan';
 
 /**
-The rest of the week's dinners on a board, from tonight to Sunday. The tile and its
-"+N more" open the whole week in a sheet.
+The next seven dinners on a board, from tonight into next week; a day with
+none says Not planned. The tile and its "+N more" open the whole week in a sheet.
 */
 export function WeekTile() {
   const { open } = useOpenSheet();
   const { today } = useNow();
-  const plan = usePlan(today);
+  const plan = useComingPlan(today);
   const canPlan = useShouldShowParentButtons();
   const [planning, setPlanning] = useState<Day>();
   return (
     <>
-      <QueryState query={plan} errorTitle="Could not load the week's dinners">
+      <QueryState query={plan} errorTitle="Could not load the next dinners">
         {(days) => (
           <MealWeek
-            days={days
-              .filter((day) => day.date >= today)
-              .map((day) => ({
-                date: day.date,
-                weekday: dayWords(day.date, today),
-                isToday: day.date === today,
-                ...(day.planned && { dinner: { title: day.title ?? '' }, canChange: true }),
-              }))}
+            days={days.map((day) => ({
+              date: day.date,
+              weekday: dayWords(day.date, today),
+              isToday: day.date === today,
+              ...(day.planned && { dinner: { title: day.title ?? '' }, canChange: true }),
+            }))}
             {...(canPlan && {
               onPlanDay: (date: Day) => {
                 setPlanning(date);

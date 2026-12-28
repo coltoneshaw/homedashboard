@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { weekOf } from '@/lib/dates';
+import { addDays, weekOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
@@ -22,6 +22,26 @@ fetches before it is opened.
 export function planQuery(today: Day) {
   const days = weekOf(today);
   const query = { from: days[0] ?? today, to: days[6] ?? today };
+  return queryOptions({
+    queryKey: keys.sub('plan', query),
+    queryFn: () => api('GET /meals/plan', { query }),
+  });
+}
+
+/**
+The next seven dinners from `today`, tonight first, running into next week:
+one entry for every day, planned or not.
+*/
+export function useComingPlan(today: Day) {
+  return useQuery({ ...comingQuery(today), select: (plan) => plan.days });
+}
+
+/**
+The read of the seven days from `today`: what `useComingPlan` runs and what a
+board fetches before it is opened.
+*/
+export function comingQuery(today: Day) {
+  const query = { from: today, to: addDays(today, 6) };
   return queryOptions({
     queryKey: keys.sub('plan', query),
     queryFn: () => api('GET /meals/plan', { query }),

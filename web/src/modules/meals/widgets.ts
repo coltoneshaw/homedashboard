@@ -1,6 +1,6 @@
 import { defineSheet, defineWidget, noSettings, tileRead } from '@/shared/board';
 import { groceriesQuery } from './useGroceries';
-import { planQuery } from './usePlan';
+import { comingQuery, planQuery } from './usePlan';
 import { stockQuery } from './useStock';
 import { DinnerSheet } from './DinnerSheet';
 import { DINNER_SHEET, TONIGHT_TILE, WEEK_SHEET, WEEK_TILE } from './mealsBoard';
@@ -34,10 +34,10 @@ export const tonightWidget = defineWidget({
 
 export const weekWidget = defineWidget({
   id: WEEK_TILE,
-  name: 'Dinners this week',
+  name: 'Next dinners',
   sizes: ['1x1', '1x2', '2x1'],
   parse: noSettings,
-  reads: (_settings, now) => [tileRead(planQuery(now.today))],
+  reads: (_settings, now) => [tileRead(comingQuery(now.today))],
   Component: WeekTile,
   Preview: WeekPreview,
   emptyState: nothingPlanned,

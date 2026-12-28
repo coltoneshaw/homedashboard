@@ -397,7 +397,7 @@
         },
         {
           "id": "meals.week",
-          "name": "Dinners this week",
+          "name": "Next dinners",
           "sizes": [
             "1x1",
             "1x2",
