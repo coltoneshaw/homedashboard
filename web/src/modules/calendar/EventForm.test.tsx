@@ -581,6 +581,23 @@ describe('an event a parent can change', () => {
     expect(sent[0]?.body).not.toHaveProperty('repeats');
   });
 
+  it('gives a one-time event a rule without asking, and not for the series', async () => {
+    const { sent, sheet } = await openDetails({ events: [editable] });
+    await user.click(await sheet.findByRole('button', { name: 'Edit' }));
+    const edit = within(await screen.findByRole('dialog', { name: 'Edit event' }));
+    await user.click(edit.getByRole('combobox', { name: 'Repeat' }));
+    await user.click(
+      await screen.findByRole('option', { name: 'Every week on Monday', hidden: true }),
+    );
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]).toMatchObject({ route: 'PUT 7', series: null, body: { repeat: weekly } });
+    expect(sent[0]?.body).not.toHaveProperty('repeats');
+    expect(screen.queryByRole('button', { name: 'This one' })).toBeNull();
+  });
+
   it('hides Repeat for a rule this screen cannot read', async () => {
     const { sheet } = await openDetails({ events: [repeating] });
     expect(await sheet.findByText('Set in Google')).toBeVisible();
