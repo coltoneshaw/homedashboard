@@ -43,39 +43,19 @@ describe('AdminPage', () => {
     ).toEqual(folds);
     for (const fold of folds)
       await userEvent.click(within(menu).getByRole('button', { name: fold }));
-    // The platform names the folds and their order; within one, the order the sections came in.
-    expect(
-      within(menu)
+    // Every section sits in exactly one fold, in the order the owner set (q1066).
+    const pagesOf = (fold: string) =>
+      within(within(menu).getByRole('button', { name: fold }).nextElementSibling as HTMLElement)
         .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual([
-      'Admin home',
-      'Household',
-      'People',
-      'Needs a PIN',
-      'Phones',
-      'Visibility',
-      'Calendar',
-      'Sounds',
-      'Chores',
-      'Rewards',
-      'Meals',
-      'Fitness',
-      'Seerr users',
-      'Money',
-      'Tasks',
-      'Talk',
-      'Plus button',
-      'Goals',
-      'Our year',
-      'Modules',
-      'Notices',
-      'Themes',
-      'Screens',
-      'Devices',
-      'Integrations',
-      'Logs',
-    ]);
+        .map((link) => link.textContent);
+    expect(Object.fromEntries(folds.map((fold) => [fold, pagesOf(fold)]))).toEqual({
+      Family: ['Household', 'People', 'Visibility'],
+      'Every day': ['Calendar', 'Sounds', 'Chores', 'Rewards', 'Meals', 'Tasks'],
+      Goals: ['Goals', 'Our year', 'Fitness', 'Money'],
+      Wall: ['Themes', 'Screens', 'Devices', 'Plus button', 'Modules', 'Needs a PIN', 'Talk'],
+      System: ['Integrations', 'Seerr users', 'Notices', 'Phones', 'Logs'],
+    });
+    expect(within(menu).getAllByRole('link')).toHaveLength(26);
   });
 
   it('opens the fold of the page that is open, and goes to a section from the menu', async () => {

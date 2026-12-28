@@ -49,7 +49,7 @@ What belongs to the dashboard itself and to no module, after the modules' own.
 const last: readonly AdminSection[] = [
   {
     path: 'plus',
-    group: 'everyday',
+    group: 'wall',
     label: 'Plus button',
     about: 'What Add in the dock offers, and in what order.',
     Component: PlusAdmin,
@@ -63,14 +63,14 @@ const last: readonly AdminSection[] = [
   },
   {
     path: 'notices',
-    group: 'wall',
+    group: 'system',
     label: 'Notices',
     about: 'What the dashboard is telling the family, and a test of each kind.',
     Component: NoticesAdmin,
   },
   {
     path: 'phones',
-    group: 'family',
+    group: 'system',
     label: 'Phones',
     about: 'Phones that get notices, quiet hours, and what is sent.',
     Component: PhonesAdmin,

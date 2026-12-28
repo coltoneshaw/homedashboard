@@ -1,6 +1,7 @@
 import { NavLink } from '@mantine/core';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import { Text } from '@/shared/ds';
 import type { AdminSection } from '@/shared/board';
 import classes from './AdminPage.module.css';
 
@@ -17,6 +18,48 @@ const groups: readonly { key: Group; label: string }[] = [
   { key: 'wall', label: 'Wall' },
   { key: 'system', label: 'System' },
 ];
+
+/**
+The order of the pages inside each fold, as the owner set it. A section not
+named here comes last in its fold, in the order it came in.
+*/
+const order: readonly string[] = [
+  // Family
+  'household',
+  'people',
+  'visibility',
+  // Every day
+  'calendar',
+  'sounds',
+  'chores',
+  'rewards',
+  'meals',
+  'tasks',
+  // Goals
+  'goals',
+  'year',
+  'fitness',
+  'money',
+  // Wall
+  'themes',
+  'screens',
+  'devices',
+  'plus',
+  'modules',
+  'things',
+  'talk',
+  // System
+  'integrations',
+  'seerr-users',
+  'notices',
+  'phones',
+  'logs',
+];
+
+function placeOf(section: AdminSection): number {
+  const at = order.indexOf(section.path);
+  return at === -1 ? order.length : at;
+}
 
 /**
 Admin home on top, then the five folds. The fold holding the open page opens
@@ -46,14 +89,20 @@ export function AdminMenu({
         onClick={onGo}
       />
       {groups.map((group) => {
-        const inGroup = sections.filter((section) => section.group === group.key);
+        const inGroup = sections
+          .filter((section) => section.group === group.key)
+          .toSorted((a, b) => placeOf(a) - placeOf(b));
         if (inGroup.length === 0) return null;
         const hasOpenPage = inGroup.some((section) => pathname === `/admin/${section.path}`);
         return (
           <NavLink
             key={group.key}
             component="button"
-            label={group.label}
+            label={
+              <Text kind="strong" span>
+                {group.label}
+              </Text>
+            }
             opened={open[group.key] ?? hasOpenPage}
             onChange={(isOpen) => {
               setChosen({ at: pathname, open: { ...open, [group.key]: isOpen } });
