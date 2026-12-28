@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.20.0](https://github.com/coltoneshaw/homedashboard/compare/v0.19.0...v0.20.0) (2026-12-28)
+
+
+### Features
+
+* a parent may reset the other parent's PIN ([#1563](https://github.com/coltoneshaw/homedashboard/issues/1563)) ([e68e3fe](https://github.com/coltoneshaw/homedashboard/commit/e68e3fe82e84d4ad0a6956e6fe6d52c3d1e06113))
+* Admin People offers the other parent's PIN and role, after a question ([#1565](https://github.com/coltoneshaw/homedashboard/issues/1565)) ([8886b48](https://github.com/coltoneshaw/homedashboard/commit/8886b48025bc1c1a8649dcccf8d92f07e6432039))
+
+
+### Fixes
+
+* a dumbbell lift says its weight once ([#1555](https://github.com/coltoneshaw/homedashboard/issues/1555)) ([56591d6](https://github.com/coltoneshaw/homedashboard/commit/56591d6d7321d0f72298a80ad385303cc59e3506))
+* a failing list of pages after a reader change says so and keeps asking; the signed-in pill shows its dot ([#1554](https://github.com/coltoneshaw/homedashboard/issues/1554)) ([b35754b](https://github.com/coltoneshaw/homedashboard/commit/b35754b517fbda18febd6906b1aca5b2ea0596aa))
+* a goal's fractional amounts drop trailing zeros ([#1550](https://github.com/coltoneshaw/homedashboard/issues/1550)) ([5d0646b](https://github.com/coltoneshaw/homedashboard/commit/5d0646b4c657d4ed89717c48d757e5c3b02fbfa6))
+* a goal's whole amounts show no decimals ([#1545](https://github.com/coltoneshaw/homedashboard/issues/1545)) ([130674a](https://github.com/coltoneshaw/homedashboard/commit/130674a3f0cdbb628cddb22173dc2c149f4144ef))
+* a locked wall asks who it is for and a parent's PIN, never the kid's ([#1540](https://github.com/coltoneshaw/homedashboard/issues/1540)) ([4500716](https://github.com/coltoneshaw/homedashboard/commit/4500716a56fe90495469d176b74c5e6aa26c4feb))
+* a tile's count dot slides under the dock ([#1556](https://github.com/coltoneshaw/homedashboard/issues/1556)) ([49479d7](https://github.com/coltoneshaw/homedashboard/commit/49479d72bdd95c9a95ca3012cacef6f8263d3a6b))
+* a word too wide for its lane ends in dots, not a blank block ([#1557](https://github.com/coltoneshaw/homedashboard/issues/1557)) ([7c48471](https://github.com/coltoneshaw/homedashboard/commit/7c4847159790b10670adb4debcf04359d030d891))
+* Add a tile in the Arrange bar sets up the tile first ([#1561](https://github.com/coltoneshaw/homedashboard/issues/1561)) ([374b74c](https://github.com/coltoneshaw/homedashboard/commit/374b74c11816f52acd10cf6c6766f26136be9668))
+* Admin section rows are a finger's height on the wall ([#1549](https://github.com/coltoneshaw/homedashboard/issues/1549)) ([edd3487](https://github.com/coltoneshaw/homedashboard/commit/edd3487c035a6cc6d1639676767fe197f85f6541))
+* Admin Seerr users says Seerr is not connected plainly ([#1566](https://github.com/coltoneshaw/homedashboard/issues/1566)) ([d0bef5e](https://github.com/coltoneshaw/homedashboard/commit/d0bef5e8fdfbd1aa9ca3002cd2c2f2f328f2e6d3))
+* board walk 019: add from the gallery, When grid, settings words ([#1544](https://github.com/coltoneshaw/homedashboard/issues/1544)) ([d5372a7](https://github.com/coltoneshaw/homedashboard/commit/d5372a76f7d8cee7744a0337976eae6e784de01f))
+* checkboxes, the page trail, Chores names and Movies rows are a finger's size on the wall and phone ([#1568](https://github.com/coltoneshaw/homedashboard/issues/1568)) ([1397cab](https://github.com/coltoneshaw/homedashboard/commit/1397cab8976e106418c069dd5ac0c44dd29587fb))
+* chores rows keep one gap, bars share one column on the strong track ([#1553](https://github.com/coltoneshaw/homedashboard/issues/1553)) ([d757570](https://github.com/coltoneshaw/homedashboard/commit/d757570125b15bb3f18562ad6d575a551d9629a3))
+* dock faces count the same on every page, More closes on Escape and for Arrange ([#1542](https://github.com/coltoneshaw/homedashboard/issues/1542)) ([9622721](https://github.com/coltoneshaw/homedashboard/commit/962272151061c292a461cf2f0f9fa0840e90852a))
+* every goal reader takes the one standing order ([#1531](https://github.com/coltoneshaw/homedashboard/issues/1531)) ([8b84753](https://github.com/coltoneshaw/homedashboard/commit/8b847535c8b9d5cc3ef6078aad167763c3e0f33c))
+* goal tiles share one number line, the reset page looks back at last week ([#1546](https://github.com/coltoneshaw/homedashboard/issues/1546)) ([f4df9ac](https://github.com/coltoneshaw/homedashboard/commit/f4df9acfa8d7a61eefd1b3763359367ff40cbac1))
+* goals end as Missed by default short of the target, set-day goals hide How often ([#1541](https://github.com/coltoneshaw/homedashboard/issues/1541)) ([dfec445](https://github.com/coltoneshaw/homedashboard/commit/dfec445aa988c60158ad3db33ef8a64795e83482))
+* House not-connected notice fits a small tile ([#1548](https://github.com/coltoneshaw/homedashboard/issues/1548)) ([55b320e](https://github.com/coltoneshaw/homedashboard/commit/55b320e46eb48fa6a61b06612cbad70fef60ede3))
+* House says connected only when Home Assistant is connected ([#1543](https://github.com/coltoneshaw/homedashboard/issues/1543)) ([3833bcd](https://github.com/coltoneshaw/homedashboard/commit/3833bcd3638b7872ea600c0e6187e0cb81fc6fb9))
+* Meals day cards keep their notes over Change and who cooks on one line ([#1562](https://github.com/coltoneshaw/homedashboard/issues/1562)) ([4955d76](https://github.com/coltoneshaw/homedashboard/commit/4955d76d115bc09daca7ac91427f786fc387db61))
+* Meals day cards put who cooks on one line across the week ([#1558](https://github.com/coltoneshaw/homedashboard/issues/1558)) ([90c1eb6](https://github.com/coltoneshaw/homedashboard/commit/90c1eb67714376a397c8b26b05b65566a22baaf6))
+* money limit states fit on one line, a kid's page reads before the board ([#1551](https://github.com/coltoneshaw/homedashboard/issues/1551)) ([cf3f1dc](https://github.com/coltoneshaw/homedashboard/commit/cf3f1dc31fe1aee130675fd2658215205461ccaa))
+* phone day columns get the taller hour, so titles read whole ([#1552](https://github.com/coltoneshaw/homedashboard/issues/1552)) ([1b76964](https://github.com/coltoneshaw/homedashboard/commit/1b76964d86c8db11c0abda29626c57d4dd35605a))
+* the Chores gallery draws each person's jobs card in their own name and color ([#1567](https://github.com/coltoneshaw/homedashboard/issues/1567)) ([ee64000](https://github.com/coltoneshaw/homedashboard/commit/ee64000079479ecdaf1fada2f7350cae97aada2d))
+* the gallery draws Day squares and Timer as they look ([#1560](https://github.com/coltoneshaw/homedashboard/issues/1560)) ([4d110a7](https://github.com/coltoneshaw/homedashboard/commit/4d110a7ce8e550a0debf9efd7dfbaca9142a5659))
+* the last-parent guard counts a sign-in name only while proxy sign-in is on ([#1564](https://github.com/coltoneshaw/homedashboard/issues/1564)) ([ca45d42](https://github.com/coltoneshaw/homedashboard/commit/ca45d428945a4330848676f6bb07c3f0d6f248e2))
+* Tomorrow's plan keeps its events together at the top ([#1559](https://github.com/coltoneshaw/homedashboard/issues/1559)) ([f680f2f](https://github.com/coltoneshaw/homedashboard/commit/f680f2f0b7326bf7999102b8f5f17f8f132c57c1))
+* when the reader changes the shell reads the pages again and leaves one they may not open ([#1547](https://github.com/coltoneshaw/homedashboard/issues/1547)) ([8e6ed45](https://github.com/coltoneshaw/homedashboard/commit/8e6ed45683a893c80b7430a9ecbb5ed1af76fe60))
+
 ## [0.19.0](https://github.com/coltoneshaw/homedashboard/compare/v0.18.0...v0.19.0) (2026-12-27)
 
 
