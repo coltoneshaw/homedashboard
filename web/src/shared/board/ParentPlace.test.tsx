@@ -190,8 +190,12 @@ describe('a sign-out the server did not get', () => {
     await wait(first / SECOND);
     expect(server.log).toEqual(['failed', 'left']);
     touch();
-    await wait(1);
-    expect(idle()).toBeNull();
+    // The photos lift once the page under them has its first answers. Those
+    // are read off the real event loop, not the fake clock: wait for the wake,
+    // not for a time.
+    await vi.waitFor(() => {
+      expect(idle()).toBeNull();
+    });
     expect(screen.getByText('Today')).toBeVisible();
   });
 
@@ -201,8 +205,10 @@ describe('a sign-out the server did not get', () => {
     server.personId = undefined;
     await wait(16);
     touch();
-    await wait(1);
-    expect(idle()).toBeNull();
+    // As above: wait for the wake, not for a time.
+    await vi.waitFor(() => {
+      expect(idle()).toBeNull();
+    });
     expect(screen.getByText('Today')).toBeVisible();
   });
 
