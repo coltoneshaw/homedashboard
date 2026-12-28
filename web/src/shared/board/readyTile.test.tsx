@@ -154,7 +154,8 @@ async function openGallery(personId?: number) {
       />
     </RegistryProvider>,
   );
-  await userEvent.click(await screen.findByRole('button', { name: 'Add a widget' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Add a tile' }));
   return screen.findByRole('dialog', { name: 'Add a tile' });
 }
 
@@ -225,7 +226,8 @@ describe('ready tiles in the gallery', () => {
       );
       serve([offered]);
       const card = renderUi(page());
-      await userEvent.click(await screen.findByRole('button', { name: 'Add a widget' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a tile' }));
       const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
       expect(await within(gallery).findByText(shows)).toBeVisible();
       card.unmount();

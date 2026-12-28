@@ -73,7 +73,7 @@ interface BoardPageProperties extends PageFrame {
   suggests?: readonly Placement[];
   /**
   The page's say that nobody arranges this board, whatever the server
-  answers: a thing that has been put away. No Arrange and no "Add a widget".
+  answers: a thing that has been put away. No Arrange and no gallery.
   */
   isFixed?: boolean;
   /**
@@ -101,8 +101,7 @@ interface BoardPageProperties extends PageFrame {
 /**
 A page that is a board, which is what a module's first page nearly always
 is: the page's frame, the tiles the family arranged (or the ones it starts
-with), the Arrange button and the "Add a widget" square for whoever may
-arrange it. A page gives its key
+with), and the Arrange button for whoever may arrange it. A page gives its key
 and its starting tiles and nothing else. Who may open the page is not its
 business: a page a reader may not see is not in the router they are given.
 A page that needs more than a board (a layout that follows something)

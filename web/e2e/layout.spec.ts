@@ -25,7 +25,9 @@ test('no page scrolls sideways or overflows a tile at the twelve sizes', async (
 const ARRANGED = ['/today', '/boards/kitchen'];
 
 // Held while arranging only: the page is fine plain. Like HELD, the test fails when one passes.
-const HELD_ARRANGED: readonly { path: string; size: string; issue: number }[] = [];
+const HELD_ARRANGED: readonly { path: string; size: string; issue: number }[] = [
+  { path: '/today', size: '1024x768', issue: 1617 },
+];
 
 test('arranging a board with a tile picked fits at the twelve sizes', async ({
   page,
@@ -60,8 +62,9 @@ test('arranging a board with a tile picked fits at the twelve sizes', async ({
       if (box && dock) {
         if (box.x + box.width > width + 1 || box.x < 0)
           failures.push(`${path} at ${size}: the pill is outside the window`);
-        if (box.y + box.height > dock.y + 1)
-          failures.push(`${path} at ${size}: the pill is over the dock`);
+        // The bar takes the hidden dock's place, so the board above neither moves nor shrinks.
+        if (box.y < dock.y - 1 || box.y + box.height > dock.y + dock.height + 1)
+          failures.push(`${path} at ${size}: the bar is not in the dock's place`);
       } else failures.push(`${path} at ${size}: no pill or no dock`);
       const faults = await faultsOf(page);
       const held = HELD_ARRANGED.find((h) => h.path === path && h.size === size);

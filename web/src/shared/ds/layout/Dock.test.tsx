@@ -196,7 +196,7 @@ describe('Dock', () => {
     expect(onDone).toHaveBeenCalledOnce();
   });
 
-  it('goes quiet while a board is arranged: no Done, page links stay', () => {
+  it('hides under the arrange bar while a board is arranged, keeping its place', () => {
     renderDock({ here: { personId: 11 } });
     expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
     let release: (() => void) | undefined;
@@ -204,7 +204,10 @@ describe('Dock', () => {
       release = holdArranging();
     });
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Screens' })).toBeVisible();
+    // Hidden, it has no name a screen reader reads: found by the mark the arrange bar finds it by.
+    const dock = document.querySelector('[data-dock]');
+    expect(dock).toHaveAttribute('data-arranging');
+    expect(dock).not.toBeVisible();
     act(() => {
       release?.();
     });

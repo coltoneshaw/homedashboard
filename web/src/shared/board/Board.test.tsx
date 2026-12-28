@@ -13,7 +13,6 @@ import { Board } from './Board';
 import { BoardPage } from './BoardPage';
 import { resetBoards, useBoardLayout } from './boardStore';
 import { useFrame } from './frame';
-import { useSession } from './useSession';
 import { fieldSettings } from './fieldSettings';
 import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
@@ -179,16 +178,14 @@ describe('Board', () => {
     expect(room?.hasAttribute('data-arranging')).toBe(!snaps);
   });
 
-  // Every page but a fitted one keeps the Add square after its tiles while arranging.
+  // Opening Arrange adds no cell after the tiles: Add a tile is in the bar.
   it.each([{ fits: false }, { fits: true }])(
-    'fits $fits: arranging shows the Add square after the tiles',
+    'fits $fits: arranging draws nothing after the tiles',
     async ({ fits }) => {
       const { container } = renderUi(<SampleBoard fits={fits} />);
       await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
       expect(container.querySelector('[data-board]') !== null).toBe(fits);
-      const add = screen.getByRole('button', { name: 'Add a widget' });
-      const grid = add.closest('[data-fill]');
-      expect(grid?.lastElementChild?.contains(add)).toBe(true);
+      expect(screen.queryByRole('button', { name: 'Add a widget' })).not.toBeInTheDocument();
     },
   );
 
@@ -1127,16 +1124,14 @@ const notes = defineModule({ id: 'notes', name: 'Notes', widgets: [note] });
 
 interface Served {
   canArrange?: boolean;
-  isLocked?: boolean;
   items?: BoardItem[];
-  grid?: { across: number; down: number };
 }
 
 /**
 The server for one board, "sample", and the screen's session; every
 `PUT /boards/{key}` it is sent is kept, and the board answers with it after.
 */
-function serve({ canArrange = true, isLocked = false, items, grid }: Served = {}) {
+function serve({ canArrange = true, items }: Served = {}) {
   const puts: BoardItem[][] = [];
   let board = {
     key: 'sample',
@@ -1144,10 +1139,9 @@ function serve({ canArrange = true, isLocked = false, items, grid }: Served = {}
     canArrange,
     isLocked: false,
     items: items ?? [],
-    ...(grid && { grid }),
   };
   stubApi({
-    'GET /session': () => session({ isLocked }),
+    'GET /session': () => session(),
     'GET /boards/{key}': () => board,
     'PUT /boards/{key}': ({ body }) => {
       puts.push(body.items);
@@ -1159,18 +1153,11 @@ function serve({ canArrange = true, isLocked = false, items, grid }: Served = {}
 }
 
 /**
-Says, beside the board, whether the server has answered for it yet, and
-whether it has said the screen is locked.
+Says, beside the board, whether the server has answered for it yet.
 */
 function Answered() {
   const layout = useBoardLayout('sample', { defaults });
-  const here = useSession();
-  return (
-    <>
-      <Text>{layout.canArrange ? 'The server says yes' : 'Not yet'}</Text>
-      {here.data?.isLocked ? <Text>This screen is locked</Text> : null}
-    </>
-  );
+  return <Text>{layout.canArrange ? 'The server says yes' : 'Not yet'}</Text>;
 }
 
 function SamplePage({
@@ -1197,10 +1184,12 @@ function SamplePage({
   );
 }
 
-const square = () => screen.queryByRole('button', { name: 'Add a widget' });
-
 const openGallery = async () => {
-  await userEvent.click(await screen.findByRole('button', { name: 'Add a widget' }));
+  // Arrange once: the gallery may be opened again while arranging.
+  await screen.findByRole('button', { name: /^(Arrange|Done)$/ });
+  const arrange = screen.queryByRole('button', { name: 'Arrange' });
+  if (arrange) await userEvent.click(arrange);
+  await userEvent.click(await screen.findByRole('button', { name: 'Add a tile' }));
   return screen.findByRole('dialog', { name: 'Add a tile' });
 };
 
@@ -1286,8 +1275,8 @@ describe('A tile a parent fills in, put on from the gallery', () => {
     } else {
       expect(screen.queryByText(/^Sign:/)).not.toBeInTheDocument();
     }
-    // Arranging was never turned on.
-    expect(screen.getByRole('button', { name: 'Arrange' })).toBeVisible();
+    // Still arranging: the gallery closed, the bar did not.
+    expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
   });
 
   it('asks for its settings when put on from the Arrange bar too, and says so', async () => {
@@ -1324,21 +1313,8 @@ describe('A tile a parent fills in, put on from the gallery', () => {
   });
 });
 
-describe('The "Add a widget" square', () => {
-  it('shows whoever may arrange the square after the last tile, without arranging', async () => {
-    serve();
-    renderUi(<SamplePage />);
-    const add = await screen.findByRole('button', { name: 'Add a widget' });
-    expect(add).toBeVisible();
-    expect(add).toHaveTextContent('Add a widget');
-    // After the last tile the board draws, in the same grid.
-    const last = screen.getByText('Feed Rex');
-    expect(last.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Arrange' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
-  });
-
-  it('opens the gallery from the square and adds what is picked', async () => {
+describe('The gallery from Add a tile', () => {
+  it('opens the gallery from Add a tile and adds what is picked', async () => {
     const puts = serve();
     renderUi(<SamplePage />);
     const gallery = await openGallery();
@@ -1354,9 +1330,6 @@ describe('The "Add a widget" square', () => {
       'other.thing',
       'sample.pet:Tom',
     ]);
-    // Arranging was never turned on.
-    expect(screen.getByRole('button', { name: 'Arrange' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
   });
 
   it('puts suggestions first, with their settings', async () => {
@@ -1413,19 +1386,17 @@ describe('The "Add a widget" square', () => {
     expect(suggested(again)).not.toBeInTheDocument();
   });
 
-  it('shows no square to someone who may not arrange the board', async () => {
+  it('shows no Arrange to someone who may not arrange the board', async () => {
     // Whatever the session, the board's answer is what counts.
     serve({ canArrange: false, items: [{ ...tom }] });
     renderUi(<SampleBoard />);
     // Tom is the stored arrangement: once he is drawn, the board's answer is in.
     expect(await screen.findByText('Feed Tom')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Arrange' })).not.toBeInTheDocument();
-    expect(square()).not.toBeInTheDocument();
-    expect(screen.queryByText('Add a widget')).not.toBeInTheDocument();
     expect(labels()).toEqual(['Feed Tom']);
   });
 
-  it('shows no tile and no square until the server has said', async () => {
+  it('shows no tile and no Arrange until the server has said', async () => {
     serve();
     const answer = fetch;
     const gate: { open?: () => void } = {};
@@ -1438,68 +1409,29 @@ describe('The "Add a widget" square', () => {
       return answer(input, init);
     });
     renderUi(<SamplePage />);
-    // The board is on its way: its tiles are held, and so is the square.
+    // The board is on its way: its tiles are held.
     expect(await screen.findByText('Not yet')).toBeVisible();
     expect(screen.queryByText('Feed Rex')).toBeNull();
-    expect(square()).not.toBeInTheDocument();
     gate.open?.();
     expect(await screen.findByText('Feed Rex')).toBeVisible();
-    expect(await screen.findByRole('button', { name: 'Add a widget' })).toBeVisible();
   });
 
-  it('shows no square on a full grid', async () => {
-    const full: BoardItem[] = [
-      boardItem({ id: 'notes.note:1', widget: 'notes.note', size: '4x2', settings: 'Full' }),
-    ];
-    serve({ items: full, grid: { across: 4, down: 2 } });
-    const first = renderUi(<SamplePage />);
-    expect(await screen.findByText('Note: Full at 4x2')).toBeVisible();
-    await screen.findByText('The server says yes');
-    expect(screen.getByRole('button', { name: 'Arrange' })).toBeVisible();
-    expect(square()).not.toBeInTheDocument();
-    first.unmount();
-
-    // One row less, and there is room for it.
-    resetBoards();
-    serve({
-      items: [
-        boardItem({ id: 'notes.note:1', widget: 'notes.note', size: '3x2', settings: 'Full' }),
-      ],
-      grid: { across: 4, down: 2 },
-    });
-    renderUi(<SamplePage />);
-    expect(await screen.findByText('Note: Full at 3x2')).toBeVisible();
-    expect(await screen.findByRole('button', { name: 'Add a widget' })).toBeVisible();
-  });
-
-  it('shows no square on a locked screen', async () => {
-    serve({ isLocked: true });
-    renderUi(<SamplePage />);
-    await screen.findByText('The server says yes');
-    await screen.findByText('This screen is locked');
-    // Arrange is there for a parent who taps in; the square that invites a change is not.
-    expect(await screen.findByRole('button', { name: 'Arrange' })).toBeVisible();
-    expect(square()).not.toBeInTheDocument();
-  });
-
-  it('shows no square and no Arrange on a fixed board, and no square on one that follows its data', async () => {
+  it('shows no Arrange on a fixed board, and Arrange on one that follows its data', async () => {
     serve();
     const first = renderUi(<SamplePage isFixed />);
     await screen.findByText('The server says yes');
     expect(screen.getByText('Feed Rex')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Arrange' })).not.toBeInTheDocument();
-    expect(square()).not.toBeInTheDocument();
     first.unmount();
 
     resetBoards();
     serve();
     renderUi(<SampleBoard follows={[tom]} />);
-    // Arrange is there: the server has said yes. The square is not.
+    // Arrange is there: the server has said yes.
     expect(await screen.findByRole('button', { name: 'Arrange' })).toBeVisible();
-    expect(square()).not.toBeInTheDocument();
   });
 
-  it('shows the square and the plain gallery with no suggestions', async () => {
+  it('shows the plain gallery with no suggestions', async () => {
     serve();
     renderUi(<SamplePage />);
     const gallery = await openGallery();

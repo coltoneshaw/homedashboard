@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, ConfirmDialog, Icon, Text, holdArranging, pick } from '@/shared/ds';
 import classes from './ArrangePill.module.css';
 import { isInOtherLayer } from './arrangeKeys';
+import { setArrangeSlot } from './arrangeSlot';
 import type { BoardLayout } from './boardStore';
 import { GridPicker } from './GridPicker';
 import { useRegistry } from './registry';
@@ -59,38 +60,42 @@ export interface BoardTemplate {
 }
 
 /**
-Where the pill is drawn and how far above the bottom it sits: in the sheet
-the board is in, or on the screen just above the dock. Read once it is on
-the page, and again whenever the window or the dock changes size.
+Where the bar is drawn: on the screen in the dock's own place, the dock
+hidden under it so nothing on the board moves or shrinks, or in the corner
+of the sheet the board is in. Read once it is on the page, and again
+whenever the window or the dock changes size.
 */
 function usePlace() {
   const anchor = useRef<HTMLSpanElement>(null);
   const [target, setTarget] = useState<HTMLElement>();
-  const [bottom, setBottom] = useState(0);
+  const [dock, setDock] = useState<DOMRect>();
   useEffect(() => {
     const sheet = anchor.current?.closest<HTMLElement>('[aria-modal="true"]');
     setTarget(sheet ?? document.body);
-    const dock = sheet ? null : document.querySelector('[data-dock]');
-    if (!dock) return;
+    const found = sheet ? null : document.querySelector('[data-dock]');
+    if (!found) return;
     const measure = () => {
-      setBottom(Math.max(0, window.innerHeight - dock.getBoundingClientRect().top));
+      setDock(found.getBoundingClientRect());
     };
     measure();
     // The dock moves when it or the window changes size.
     const watch = new ResizeObserver(measure);
-    watch.observe(dock);
+    watch.observe(found);
     watch.observe(document.documentElement);
     return () => {
       watch.disconnect();
     };
   }, []);
-  return { anchor, target, bottom };
+  return { anchor, target, dock };
 }
 
 /**
-Everything arranging needs beyond the tiles, in one small pill in the
-bottom right corner, above the dock where a hand reaches it: Add a tile,
-More and Done, the one filled button. On a phone Add and More are icons,
+Everything arranging needs beyond the tiles, in one bar that takes the
+dock's place while arranging: on its left the picked tile's name and
+controls (the tile itself keeps only its ring and resize corner), on its
+right Add a tile, More and Done, the one filled button. On a phone the
+picked tile's line sits just above the bar. In a sheet the bar is a pill in
+its corner. On a phone Add and More are icons,
 named for a screen reader. More holds the rare things: whether the
 arrangement was saved for every screen or is only on this one, the size of
 the grid, the schedule (a dialog, opened only from here), and for a board that starts
@@ -99,7 +104,7 @@ with no tile picked is Done.
 */
 export function ArrangePill({ layout, onDone, template }: ArrangeOptions & { onDone: () => void }) {
   const registry = useRegistry();
-  const { anchor, target, bottom } = usePlace();
+  const { anchor, target, dock } = usePlace();
   const [isSizing, setIsSizing] = useState(false);
   const [isTiming, setIsTiming] = useState(false);
   const [asking, setAsking] = useState<'share' | 'reset'>();
@@ -147,8 +152,20 @@ export function ArrangePill({ layout, onDone, template }: ArrangeOptions & { onD
             role="toolbar"
             aria-label="Arranging"
             data-arrange-keep
-            style={{ bottom: `calc(${bottom}px + var(--mantine-spacing-sm))` }}
+            data-docked={dock ? true : undefined}
+            style={
+              dock
+                ? {
+                    left: dock.left,
+                    top: dock.top,
+                    width: dock.width,
+                    height: dock.height,
+                  }
+                : { bottom: 'var(--mantine-spacing-sm)' }
+            }
           >
+            {/* Docked only: in a sheet the picked tile keeps its controls on itself. */}
+            {dock ? <Box ref={setArrangeSlot} className={pick(classes, 'chosen')} /> : null}
             <Button
               kind="bare"
               aria-label="Add a tile"

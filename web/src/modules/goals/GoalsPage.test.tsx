@@ -331,7 +331,8 @@ describe('GoalsPage on an arranged board', () => {
       },
     });
     await screen.findByRole('heading', { name: 'Beta goal' });
-    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Add a tile' }));
     const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     const [offer] = within(gallery).getAllByRole('button', { name: /^Put .* on this page$/ });
     if (!offer) throw new Error('the gallery offers nothing');
@@ -347,7 +348,8 @@ describe('GoalsPage on an arranged board', () => {
   it("draws each goal's card in the gallery from that goal, not a made-up one", async () => {
     arrangedGoals({ board: arrangedAt([tileOf(1)], SAVED) });
     await screen.findByRole('heading', { name: 'Beta goal' });
-    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Add a tile' }));
     const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     const named = await within(gallery).findAllByText('Gamma goal');
     expect(named.length).toBeGreaterThan(0);
@@ -366,7 +368,8 @@ describe('GoalsPage on an arranged board', () => {
       onMake: () => goalDetail({ ...made(9, 'Camp out', '2026-09-02T14:00:00Z') }),
     });
     await screen.findByRole('heading', { name: 'Beta goal' });
-    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Add a tile' }));
     const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     await user.click(within(gallery).getByRole('button', { name: 'Put New goal on this page' }));
     const form = await screen.findByRole('dialog', { name: 'Add goal' });
@@ -390,7 +393,8 @@ describe('GoalsPage on an arranged board', () => {
       onMake: () => goalDetail(),
     });
     await screen.findByRole('heading', { name: 'Beta goal' });
-    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Add a tile' }));
     const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     await user.click(within(gallery).getByRole('button', { name: 'Put New goal on this page' }));
     const form = await screen.findByRole('dialog', { name: 'Add goal' });
@@ -411,7 +415,8 @@ describe('GoalsPage on an arranged board', () => {
       who: 'kid',
     });
     await screen.findByRole('heading', { name: 'Alpha goal' });
-    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Add a tile' }));
     const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     expect(
       within(gallery).getAllByRole('button', { name: 'Put Beta goal on this page' }).length,

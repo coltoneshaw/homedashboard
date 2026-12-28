@@ -127,7 +127,11 @@ describe('CalendarPage', () => {
     const name = first.getAttribute('aria-label') ?? '';
     await userEvent.click(first);
     await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(`${name}: today`)).toBeVisible();
+    // On the tile, and in the arrange bar while it stays picked.
+    expect(await screen.findAllByText(`${name}: today`)).toHaveLength(2);
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Arranging' })).getByText(`${name}: today`),
+    ).toBeVisible();
   });
 });
 

@@ -56,6 +56,8 @@ function Wall() {
     <RegistryProvider modules={[sample]}>
       <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
       <Board layout={layout} isArranging={isArranging} />
+      {/* The screen's dock, whose place the arrange bar takes. */}
+      <div data-dock />
     </RegistryProvider>
   );
 }
@@ -107,17 +109,26 @@ describe('Arranging a board', () => {
     { picks: ['Rex'], picked: 'Rex' },
     { picks: ['Rex', 'Tom'], picked: 'Tom' },
     { picks: ['Clock', 'Rex', 'Clock'], picked: 'Clock' },
-  ])('shows controls on the picked tile only, after picking $picks', async ({ picks, picked }) => {
-    await arrange();
-    for (const name of picks) await userEvent.click(press(name));
-    for (const name of ['Clock', 'Rex', 'Tom']) {
-      const isPicked = name === picked;
-      expect(press(name)).toHaveAttribute('aria-pressed', String(isPicked));
-      const remove = screen.queryByRole('button', { name: `Take ${name} off this page` });
-      if (isPicked) expect(remove).toBeVisible();
-      else expect(remove).toBeNull();
-    }
-  });
+  ])(
+    'shows the picked tile controls in the bar, after picking $picks',
+    async ({ picks, picked }) => {
+      await arrange();
+      for (const name of picks) await userEvent.click(press(name));
+      for (const name of ['Clock', 'Rex', 'Tom']) {
+        const isPicked = name === picked;
+        expect(press(name)).toHaveAttribute('aria-pressed', String(isPicked));
+        const remove = screen.queryByRole('button', { name: `Take ${name} off this page` });
+        if (isPicked) expect(remove).toBeVisible();
+        else expect(remove).toBeNull();
+      }
+      // In the bar, so nothing lies over the tile's own buttons; the tile keeps its resize corner.
+      const bar = screen.getByRole('toolbar', { name: 'Arranging' });
+      expect(within(bar).getByText(picked)).toBeVisible();
+      expect(
+        within(bar).getByRole('button', { name: `Take ${picked} off this page` }),
+      ).toBeVisible();
+    },
+  );
 
   it.each([
     { how: 'a second tap on it', put: async () => userEvent.click(press('Rex')) },
@@ -228,12 +239,10 @@ describe('Arranging a board', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Rex moved to place 3 of 3');
   });
 
-  it('moves the picked tile to the free place at the end with a tap', async () => {
+  // A grid that cannot tell which cells are free draws no Move here: picking adds no row.
+  it('adds no cell when a tile is picked on a board that is not fitted', async () => {
     await arrange();
     await userEvent.click(press('Clock'));
-    await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
-    expect(order()).toEqual(['Feed Rex', 'Feed Tom', 'Clock at 1x1']);
-    // Last already: there is nowhere further to go.
     expect(screen.queryByRole('button', { name: 'Move here' })).toBeNull();
   });
 

@@ -101,10 +101,30 @@ the tile.
   }
 }
 
+/* The picked tile's name in the arrange bar, after a small ring in the pick's color. */
+.name {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ring {
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  border: var(--wall-pick-ring) solid var(--wall-active);
+  border-radius: 50%;
+}
+
 /* A free place the picked tile can be moved to with a tap: a light tinted slot. */
 .slot {
-  grid-column: span min(var(--tile-cols), var(--sg-cols, 1));
-  grid-row: span var(--tile-rows);
+  grid-column: span min(var(--tile-cols, 1), var(--sg-cols, 1));
+  grid-row: span var(--tile-rows, 1);
   min-height: calc(var(--wall-float-hit) * 2);
   border-radius: var(--mantine-radius-xl);
   background: color-mix(in srgb, var(--wall-active) 12%, transparent);
@@ -130,10 +150,4 @@ the tile.
   opacity: 0.96;
   pointer-events: none;
   transform-origin: center;
-}
-
-/* Room under the board's last row, so the corner pill never covers a tile for good. */
-.room {
-  flex: none;
-  height: calc(var(--wall-float-hit) + 2 * var(--mantine-spacing-md));
 }

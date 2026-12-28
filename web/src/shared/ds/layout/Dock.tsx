@@ -502,6 +502,8 @@ export function Dock({
       aria-label="Screens"
       // What sits just above the dock (arranging's corner pill) finds its top by this.
       data-dock
+      // While arranging the bar lies over the dock in its place: the dock keeps its room, hidden.
+      data-arranging={isArranging || undefined}
       p="sm"
       radius="xl"
       className={pick(classes, 'dock')}

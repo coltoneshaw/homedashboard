@@ -55,8 +55,9 @@ export interface TileFrame {
     };
     /**
     What arranging lays over the tile, named after it: the press that picks
-    it and, on the picked tile, its controls in its corners. They place
-    themselves over the tile, so it keeps its layout while being arranged.
+    it and, on the picked tile, its resize corner (the rest of its controls are
+    in the arrange bar). They place themselves over the tile, so it keeps its
+    layout while being arranged.
     */
     controls: (name: string) => ReactNode;
   };

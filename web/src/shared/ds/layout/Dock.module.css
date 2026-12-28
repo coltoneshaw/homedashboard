@@ -18,6 +18,11 @@ tile's, small enough to sit well inside the band's room below it.
   max-width: 100%;
 }
 
+/* Arranging: the arrange bar is drawn in the dock's place; the dock keeps its room unseen. */
+.dock[data-arranging] {
+  visibility: hidden;
+}
+
 .bar {
   min-width: 0;
 }
