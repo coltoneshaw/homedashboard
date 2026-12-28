@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { GoalContainerInput, GoalContainerChange } from '@/lib/wire';
 import { refuse, renderAdmin } from '@/test/renderUi';
-import { goalContainer, goalContainerList } from '@/test/wireFixtures';
+import { goalContainer, goalContainerList, goalContainerReference } from '@/test/wireFixtures';
 import { goalsModule } from './module';
 
 const year = () =>
@@ -57,38 +57,34 @@ function serverWith(containers: ReturnType<typeof goalContainer>[], refusal?: st
 
 describe('YearAdmin', () => {
   it('shows the year as the server keeps it', async () => {
-    const server = serverWith([year(), pillar(2, 'Home'), pillar(3, 'Body'), pillar(4, 'Mind')]);
+    const server = serverWith([year(), pillar(2, 'Home')]);
     renderAdmin(goalsModule, 'year', { api: server.api });
-    expect(await screen.findByRole('textbox', { name: /The year’s word/ })).toHaveValue('Steady');
-    expect(screen.getByRole('textbox', { name: /Guiding question/ })).toHaveValue(
+    expect(await screen.findByRole('textbox', { name: /Word/ })).toHaveValue('Steady');
+    expect(screen.getByRole('textbox', { name: /What the year is for/ })).toHaveValue(
+      'A calm year.',
+    );
+    expect(screen.getByRole('textbox', { name: /Question we ask/ })).toHaveValue(
       'Does it help us?',
     );
-    expect(screen.getByRole('textbox', { name: /Second pillar/ })).toHaveValue('Body');
   });
 
-  it('saves only what changed', async () => {
-    const server = serverWith([year(), pillar(2, 'Home'), pillar(3, 'Body'), pillar(4, 'Mind')]);
-    renderAdmin(goalsModule, 'year', { api: server.api });
-    const word = await screen.findByRole('textbox', { name: /The year’s word/ });
-    await userEvent.clear(word);
-    await userEvent.type(word, 'Brave');
-    await userEvent.clear(screen.getByRole('textbox', { name: /Third pillar/ }));
-    await userEvent.type(screen.getByRole('textbox', { name: /Third pillar/ }), 'Family');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved')).toBeVisible();
-    expect(server.patched).toEqual([
-      {
-        id: '1',
-        body: { name: 'Brave', note: 'A calm year.', question: 'Does it help us?', sortOrder: 0 },
-      },
-      {
-        id: '4',
-        body: { name: 'Family', note: '', question: '', sortOrder: 4 },
-      },
+  it('lists each part under the one it sits in', async () => {
+    const server = serverWith([
+      year(),
+      pillar(2, 'Home'),
+      pillar(3, 'Body'),
+      goalContainer({ id: 5, parentId: 2, name: 'Garden', depth: 3, sortOrder: 0 }),
     ]);
+    renderAdmin(goalsModule, 'year', { api: server.api });
+    const table = await screen.findByRole('table');
+    const names = within(table)
+      .getAllByRole('rowheader')
+      .map((cell) => cell.textContent);
+    expect(names).toEqual(['SteadyThe year', 'Home', 'Garden', 'Body']);
+    expect(within(table).getAllByRole('button', { name: 'Take off' })).toHaveLength(3);
   });
 
-  it('sends the dates it did not touch', async () => {
+  it('saves the year whole, with the dates it did not touch', async () => {
     const dated = goalContainer({
       id: 1,
       name: 'Steady',
@@ -99,9 +95,9 @@ describe('YearAdmin', () => {
       startOn: '2027-01-01',
       endOn: '2027-12-31',
     });
-    const server = serverWith([dated, pillar(2, 'Home'), pillar(3, 'Body'), pillar(4, 'Mind')]);
+    const server = serverWith([dated, pillar(2, 'Home')]);
     renderAdmin(goalsModule, 'year', { api: server.api });
-    const word = await screen.findByRole('textbox', { name: /The year’s word/ });
+    const word = await screen.findByRole('textbox', { name: /Word/ });
     await userEvent.clear(word);
     await userEvent.type(word, 'Brave');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -121,40 +117,45 @@ describe('YearAdmin', () => {
     ]);
   });
 
-  it('makes the pillars that are missing under the year', async () => {
-    const server = serverWith([year(), pillar(2, 'Home')]);
-    renderAdmin(goalsModule, 'year', { api: server.api });
-    await userEvent.type(await screen.findByRole('textbox', { name: /Second pillar/ }), 'Body');
-    await userEvent.type(screen.getByRole('textbox', { name: /Third pillar/ }), 'Mind');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved')).toBeVisible();
-    expect(server.made).toEqual([
-      { parentId: 1, name: 'Body', sortOrder: 1 },
-      { parentId: 1, name: 'Mind', sortOrder: 2 },
+  it.each([
+    { inside: 'Nothing, on its own', sent: { name: 'Trips' } },
+    { inside: 'Home', sent: { name: 'Trips', parentId: 2 } },
+  ])('adds a part inside $inside', async ({ inside, sent }) => {
+    const server = serverWith([
+      year(),
+      goalContainer({
+        id: 2,
+        parentId: 1,
+        name: 'Home',
+        sortOrder: 1,
+        path: [goalContainerReference({ id: 2, name: 'Home' })],
+      }),
     ]);
+    renderAdmin(goalsModule, 'year', { api: server.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a part' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a part' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Name/ }), 'Trips');
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: /Inside/ }), inside);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await waitFor(() => {
+      expect(server.made).toEqual([sent]);
+    });
   });
 
-  it.each([
-    { name: 'a word left empty', clear: /The year’s word/, shown: 'The year’s word is needed' },
-    { name: 'a pillar left empty', clear: /First pillar/, shown: 'First pillar is needed' },
-  ])('does not send $name', async ({ clear, shown }) => {
-    const server = serverWith([year(), pillar(2, 'Home'), pillar(3, 'Body'), pillar(4, 'Mind')]);
+  it('does not send an empty word', async () => {
+    const server = serverWith([year(), pillar(2, 'Home')]);
     renderAdmin(goalsModule, 'year', { api: server.api });
-    await userEvent.clear(await screen.findByRole('textbox', { name: clear }));
+    await userEvent.clear(await screen.findByRole('textbox', { name: /Word/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(shown)).toBeVisible();
+    expect(await screen.findByText('Word is needed')).toBeVisible();
     expect(server.patched).toHaveLength(0);
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   });
 
   it('says why a save was refused', async () => {
-    const server = serverWith(
-      [year(), pillar(2, 'Home'), pillar(3, 'Body'), pillar(4, 'Mind')],
-      'The question is too long.',
-    );
+    const server = serverWith([year(), pillar(2, 'Home')], 'The question is too long.');
     renderAdmin(goalsModule, 'year', { api: server.api });
-    const word = await screen.findByRole('textbox', { name: /The year’s word/ });
-    await userEvent.type(word, 's');
+    await userEvent.type(await screen.findByRole('textbox', { name: /Word/ }), 's');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('The question is too long.')).toBeVisible();
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();

@@ -1,13 +1,13 @@
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
-import { Callout, Form } from '@/shared/ds';
-import { SectionHeader } from '@/shared/admin';
+import { Callout, Form, Title } from '@/shared/ds';
+import { AdminColumns, SectionHeader } from '@/shared/admin';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import type { GoalContainerList } from '@/lib/wire';
+import type { GoalContainer } from '@/lib/wire';
+import { useChangeGoalContainer, wholeContainer } from './api/useChangeGoalContainer';
 import { useGoalContainers } from './api/useGoalContainers';
-import { useSaveYear } from './api/useSaveYear';
-import { PutAwayParts } from './PutAwayParts';
+import { AddPart, PutAwayParts } from './PutAwayParts';
 import { yearOf } from './yearContainers';
 
 interface Draft {
@@ -15,93 +15,90 @@ interface Draft {
   word: string;
   statement: string;
   question: string;
-  first: string;
-  second: string;
-  third: string;
 }
 
 const fields: readonly FormField<Draft>[] = [
-  { kind: 'text', key: 'word', label: 'The year’s word', isRequired: true },
-  {
-    kind: 'textarea',
-    key: 'statement',
-    label: 'Statement',
-    description: 'One or two sentences on what the year is for.',
-    isRequired: true,
-  },
+  { kind: 'text', key: 'word', label: 'Word', isRequired: true },
+  { kind: 'textarea', key: 'statement', label: 'What the year is for', isRequired: true },
   {
     kind: 'text',
     key: 'question',
-    label: 'Guiding question',
-    description: 'What the family asks before saying yes to something.',
+    label: 'Question we ask',
     isRequired: true,
     pattern: /^[\s\S]{1,200}$/,
     patternError: 'Keep it to 200 letters',
   },
-  { kind: 'text', key: 'first', label: 'First pillar', isRequired: true },
-  { kind: 'text', key: 'second', label: 'Second pillar', isRequired: true },
-  { kind: 'text', key: 'third', label: 'Third pillar', isRequired: true },
 ];
 
-function draftOf(list: GoalContainerList): Draft {
-  const { year, pillars } = yearOf(list);
-  return {
-    id: '',
-    word: year?.name ?? '',
-    statement: year?.note ?? '',
-    question: year?.question ?? '',
-    first: pillars[0]?.name ?? '',
-    second: pillars[1]?.name ?? '',
-    third: pillars[2]?.name ?? '',
-  };
-}
-
-function YearForm({ list }: { list: GoalContainerList }) {
-  const { year, pillars } = yearOf(list);
-  const [draft, setDraft] = useState(() => draftOf(list));
-  const saving = useSaveYear(year, pillars);
+function YearForm({ year }: { year: GoalContainer }) {
+  const [draft, setDraft] = useState<Draft>(() => ({
+    id: String(year.id),
+    word: year.name,
+    statement: year.note,
+    question: year.question,
+  }));
+  const saving = useChangeGoalContainer();
 
   return (
     <Form
       fields={fields}
       value={draft}
       onChange={(next) => {
-        saving.forget();
+        saving.reset();
         setDraft(next);
       }}
       submitLabel="Save"
-      isBusy={saving.isSaving}
+      isBusy={saving.isPending}
       error={saving.error?.message}
       onSubmit={(done) => {
-        void saving.send({
-          word: done.word,
-          statement: done.statement,
-          question: done.question,
-          pillars: [done.first, done.second, done.third],
+        saving.mutate({
+          id: year.id,
+          change: wholeContainer(year, {
+            name: done.word,
+            note: done.statement,
+            question: done.question,
+          }),
         });
       }}
     >
-      {saving.isSaved && <Callout kind="success" title="Saved" />}
+      {saving.isSuccess && <Callout kind="success" title="Saved" />}
     </Form>
   );
 }
 
 /**
-Admin, Our year: the year's word, statement, guiding question and three pillars,
-kept as the top goal container and the three under it.
+Admin, Our year: what is on the wall under Goals as one tree, with adding and taking off in
+place, and the year's own words beside it.
 */
 export function YearAdmin() {
   const containers = useGoalContainers();
   return (
-    <Stack gap="md" maw={720}>
+    <Stack gap="md">
       <SectionHeader
         title="Our year"
-        about="The words at the top of Goals. Every goal sits under one pillar."
+        action={
+          <QueryState query={containers} errorTitle="Could not load the year">
+            {(list) => <AddPart list={list} />}
+          </QueryState>
+        }
       />
-      <QueryState query={containers} errorTitle="Could not load the year">
-        {(list) => <YearForm list={list} />}
-      </QueryState>
-      <PutAwayParts />
+      <AdminColumns
+        aside={
+          <QueryState query={containers} errorTitle="Could not load the year">
+            {(list) => {
+              const { year } = yearOf(list);
+              return year === undefined ? null : (
+                <>
+                  <Title order={3}>The year</Title>
+                  <YearForm year={year} />
+                </>
+              );
+            }}
+          </QueryState>
+        }
+      >
+        <PutAwayParts />
+      </AdminColumns>
     </Stack>
   );
 }
