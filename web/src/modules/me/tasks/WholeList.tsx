@@ -45,11 +45,18 @@ export function WholeList({
   onEdit,
 }: WholeListProperties) {
   const [isDoneOpen, setDoneOpen] = useState(false);
+  // What was done when the list opened folds away; a row ticked while it is
+  // open stays where it is, struck through, until the next time it opens.
+  const doneNow = () =>
+    new Set(groups.flatMap((group) => group.rows.filter((row) => row.isDone).map((row) => row.id)));
+  const [visit, setVisit] = useState(() => ({ opened, folded: doneNow() }));
+  if (visit.opened !== opened) setVisit({ opened, folded: doneNow() });
+  const isFolded = (row: { id: string; isDone: boolean }) => row.isDone && visit.folded.has(row.id);
   const color = useFamily().people.find((each) => each.id === person.id)?.color;
   const counted = groups.filter((group) => group.isCounted).flatMap((group) => group.rows);
-  const done = groups.flatMap((group) => group.rows.filter((row) => row.isDone));
+  const done = groups.flatMap((group) => group.rows.filter((row) => isFolded(row)));
   const shown = groups
-    .map((group) => ({ ...group, rows: group.rows.filter((row) => !row.isDone) }))
+    .map((group) => ({ ...group, rows: group.rows.filter((row) => !isFolded(row)) }))
     .filter((group) => group.rows.length > 0);
   const title = `${person.name}'s day`;
   return (

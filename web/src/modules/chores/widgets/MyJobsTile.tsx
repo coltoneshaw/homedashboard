@@ -212,7 +212,10 @@ Every row of the whole view, for the pop-out "+N more" opens: no row is left out
 function All(properties: ViewProperties) {
   const [isDoneOpen, setDoneOpen] = useState(false);
   const { today } = splitJobs(properties.person);
-  const doneToday = today.filter((job) => job.isDone);
+  // What was done when the pop-out opened folds away; a job ticked while it is
+  // open stays where it is, struck through, until the next time it opens.
+  const [folded] = useState(() => new Set(today.filter((job) => job.isDone).map((job) => job.id)));
+  const doneToday = today.filter((job) => job.isDone && folded.has(job.id));
   const doneIds = new Set(doneToday.map((job) => job.id));
   const person = {
     ...properties.person,

@@ -28,7 +28,7 @@ export function ActionRow({ label, aside, action }: ActionRowProperties) {
       role="group"
       aria-label={label}
     >
-      <Group wrap="nowrap" gap="sm" mih="var(--wall-touch)">
+      <Group wrap="nowrap" gap="sm">
         <Text kind="strong" flex={1} miw={0}>
           {label}
         </Text>
