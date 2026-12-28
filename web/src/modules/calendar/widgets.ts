@@ -32,7 +32,6 @@ export const dayWidget = defineWidget({
         kind: 'people',
         key: 'people',
         label: 'Whose day',
-        description: 'Nobody picked shows everyone.',
       },
     ],
   }),

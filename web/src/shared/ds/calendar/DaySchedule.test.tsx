@@ -238,11 +238,23 @@ describe('the hours', () => {
       hour: '72px',
       why: 'a narrow column with room: the ceiling',
     },
+    {
+      root: 16,
+      room: 140,
+      column: 70,
+      first: 100,
+      hour: '54.4px',
+      why: 'narrow lanes beside a first column wider for its hours: the taller floor',
+    },
   ])(
     'at a $root px root, in a box $room high, are $hour: $why',
-    ({ root, room, hour, column = 300 }) => {
+    ({ root, room, hour, column = 300, first = column }) => {
       document.documentElement.style.fontSize = `${String(root)}px`;
-      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(column);
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.parentElement?.matches('[data-person]:first-child') === true ? first : column;
+      });
       vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room);
       day([standup]);
       const view = document.querySelector<HTMLElement>('.mantine-DayView-dayView');
