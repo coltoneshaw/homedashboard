@@ -202,11 +202,31 @@ describe('an empty hour', () => {
         people={[{ id: 1, name: 'Alex', color: 'blue', events: [] }]}
       />,
     );
-    const slots = document.querySelectorAll<HTMLElement>('.mantine-DayView-dayViewSlot');
+    const slots = document.querySelectorAll<HTMLElement>('[data-slot]');
     const target = slots[slot];
     if (!target) throw new Error(`no slot ${String(slot)}`);
     await userEvent.click(target);
     expect(onAdd).toHaveBeenCalledWith(minutes);
+  });
+
+  it.each([
+    { from: 0, key: '{ArrowDown}', to: 1 },
+    { from: 1, key: '{ArrowUp}', to: 0 },
+    { from: 0, key: '{ArrowUp}', to: 0 },
+  ])('$key from hour $from goes to hour $to', async ({ from, key, to }) => {
+    renderUi(
+      <DaySchedule
+        date="2026-12-14"
+        fromHour={7}
+        toHour={21}
+        onAdd={vi.fn()}
+        people={[{ id: 1, name: 'Alex', color: 'blue', events: [] }]}
+      />,
+    );
+    const slots = document.querySelectorAll<HTMLElement>('[data-slot]');
+    slots[from]?.focus();
+    await userEvent.keyboard(key);
+    expect(slots[to]).toHaveFocus();
   });
 });
 
@@ -257,7 +277,7 @@ describe('the hours', () => {
       });
       vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room);
       day([standup]);
-      const view = document.querySelector<HTMLElement>('.mantine-DayView-dayView');
+      const view = document.querySelector<HTMLElement>('[data-day]');
       expect(view?.style.getPropertyValue('--day-view-slot-height')).toBe(hour);
       vi.restoreAllMocks();
       document.documentElement.style.fontSize = '';

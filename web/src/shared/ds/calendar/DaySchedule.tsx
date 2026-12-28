@@ -1,7 +1,5 @@
 import { Group, Indicator, Stack, UnstyledButton } from '@mantine/core';
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
-import { DayView } from '@mantine/schedule';
-import type { ScheduleEventData } from '@mantine/schedule';
 import { clockOfMinutes, clockText } from '@/lib/dates';
 import { Panel } from '../base/Panel';
 import { Dialog } from '../base/Dialog';
@@ -11,6 +9,7 @@ import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { afterFonts } from '../layout/afterFonts';
 import classes from './DaySchedule.module.css';
+import { DayLane } from './DayLane';
 
 interface PersonEvent {
   id: string;
@@ -380,7 +379,7 @@ function MoreDialog({
 
 /**
 Everyone's day, a column each, with the clock running down the side. Each
-column is Mantine's DayView, so a chip is exactly as tall as the event is
+column is a lane in Mantine's day view look, so a chip is exactly as tall as the event is
 long. The hours take the room the tile has, between a floor and a ceiling;
 at the floor the hours scroll under the names, starting at now, and fade at
 the foot while there is more below. Every event keeps its block at its time:
@@ -435,9 +434,9 @@ export function DaySchedule({
     if (!box || hour === undefined) return;
     // An hour is out of sight when its label is cut: under the names at the top, past the box at the foot.
     // Only the labels that are drawn count: the other columns' labels have no box.
-    const labels = [
-      ...box.querySelectorAll<HTMLElement>(':scope .mantine-DayView-dayViewSlotLabel'),
-    ].filter((label) => label.getBoundingClientRect().height > 0);
+    const labels = [...box.querySelectorAll<HTMLElement>(':scope [data-hour-label]')].filter(
+      (label) => label.getBoundingClientRect().height > 0,
+    );
     const names = box.querySelector<HTMLElement>(':scope [data-person] > :first-child');
     const first = labels.at(0) ?? null;
     const last = labels.at(-1) ?? null;
@@ -500,12 +499,11 @@ export function DaySchedule({
     const box = root.current;
     // The last column has no hour labels beside it: its width is a lane's.
     const day = box?.querySelector<HTMLElement>(':scope [data-person]:last-child > :last-child');
-    const slot = day?.querySelector('.mantine-DayView-dayViewSlot');
-    if (!box || !day || !slot || box.clientHeight === 0) return;
+    const lane = day?.querySelector<HTMLElement>(':scope [data-lane]');
+    if (!box || !day || !lane || box.clientHeight === 0) return;
     const above = day.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     lead.current = above;
-    const drawn = slot.getBoundingClientRect().height;
-    const chrome = day.getBoundingClientRect().height - drawn * hours;
+    const chrome = day.getBoundingClientRect().height - lane.getBoundingClientRect().height;
     const next = hourFor(box.clientHeight - above - chrome, hours, remOf(), day.clientWidth);
     if (hour === undefined || Math.abs(next - hour) >= 1) setHour(next);
     readBelow();
@@ -518,7 +516,8 @@ export function DaySchedule({
       isScrolling && now !== undefined ? Math.max(0, ((now - fromHour * 60) / 60 - 1) * hour) : 0;
     readBelow();
     // Again whenever the box, the day or what sits over the hours (the count) may have changed.
-  }, [hours, hour, signature, now, fromHour, ways, room, readBelow]);
+    // An event written shorter changes none of them: its block keeps its size.
+  }, [hours, hour, signature, now, fromHour, room, readBelow]);
   // The top strip moves the box's top edge as it comes and goes: the hours are scrolled by as much,
   // so what was in sight (the now line) stays where it was.
   const boxTop = useRef<number | null>(null);
@@ -583,16 +582,6 @@ export function DaySchedule({
         onScroll={readBelow}
       >
         {columns.map(({ person, shown, left }, index) => {
-          const events: ScheduleEventData[] = shown.map((event) => ({
-            id: event.id,
-            title: event.title,
-            start: `${date} ${clock(event.start)}`,
-            end: `${date} ${clock(event.end)}`,
-            color: person.color,
-            variant: 'filled',
-            display: event.isBackdrop ? 'background' : 'default',
-            ...(event.joined && { payload: { place: event.joined.place } }),
-          }));
           return (
             <Stack
               key={person.id}
@@ -618,42 +607,19 @@ export function DaySchedule({
                 )}
                 <Title order={4}>{person.name}</Title>
               </Stack>
-              <DayView
+              <DayLane
                 date={date}
-                events={events}
-                startTime={clock(fromHour * 60)}
-                endTime={clock(toHour * 60)}
-                slotLabelFormat={hourLabel}
-                // In pixels as measured, not scaled again by the wall's size.
-                {...(hour !== undefined && {
-                  vars: () => ({ dayView: { '--day-view-slot-height': `${String(hour)}px` } }),
-                })}
-                withCurrentTimeIndicator={now !== undefined}
-                // The time is written once, by the hours; the other columns carry the line on.
-                withCurrentTimeBubble={index === 0}
-                {...(now !== undefined && {
-                  getTimeSlotProps: ({ end }: { end: string }) =>
-                    end <= `${date} ${clock(now)}` ? { 'data-past': true } : {},
-                })}
-                {...((onPick ?? onAdd) && {
-                  // A still picture unless something can be pressed.
-                  mode: 'default' as const,
-                })}
-                {...(onPick && {
-                  onEventClick: (event) => {
-                    onPick(String(event.id));
-                  },
-                })}
-                {...(onAdd && {
-                  onTimeSlotClick: ({ slotStart }) => {
-                    const [hour = 0, minute = 0] = slotStart
-                      .slice(11, 16)
-                      .split(':', 2)
-                      .map(Number);
-                    onAdd(hour * 60 + minute);
-                  },
-                })}
-                {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}
+                events={shown}
+                color={person.color}
+                fromHour={fromHour}
+                toHour={toHour}
+                hour={hour}
+                now={now}
+                isFirst={index === 0}
+                clock={clock}
+                label={hourLabel}
+                onPick={onPick}
+                onAdd={onAdd}
                 renderEvent={(event, properties) => {
                   const place = (event.payload as { place?: string } | undefined)?.place;
                   const source = shown.find((candidate) => candidate.id === event.id);
