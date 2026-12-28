@@ -81,7 +81,7 @@ function jobEntry(
     size?: 'md' | 'lg';
   },
 ): Entry {
-  const hasWhen = withWhen && job.cadence !== 'daily' && job.cadence !== 'once';
+  const hasWhen = withWhen && job.stretchLabel !== '';
   const row = (rowSize: 'md' | 'lg') => (
     <JobRow
       job={job}
@@ -143,7 +143,9 @@ function Wide({ person, color, taps }: ViewProperties) {
       <Fitted entries={today.map((job) => jobEntry(job, { color, taps, withWhen: false }))} />
       {next ? (
         <Text size="sm" tone="quiet">
-          {`Also: ${next.title}, ${next.stars} ★, ${next.cadence === 'monthly' ? 'this month' : 'this week'}`}
+          {[`Also: ${next.title}`, `${next.stars} ★`, next.stretchName.toLowerCase()]
+            .filter((part) => part !== '')
+            .join(', ')}
         </Text>
       ) : null}
     </>
@@ -415,6 +417,10 @@ const made: ChorePerson = {
       id: 4,
       title: 'Tidy the bookshelf',
       cadence: 'monthly',
+      repeatLabel: 'Every month',
+      stretchLabel: 'This month, any day',
+      stretchName: 'This month',
+      isEveryDay: false,
       stars: 3,
       due: 'month',
     }),
@@ -422,7 +428,14 @@ const made: ChorePerson = {
 };
 
 const madeGrabs: ChoreItem[] = [
-  previewJobOf({ id: 5, title: 'Take out the recycling', cadence: 'once', stars: 2 }),
+  previewJobOf({
+    id: 5,
+    title: 'Take out the recycling',
+    cadence: 'once',
+    repeatLabel: '',
+    isEveryDay: false,
+    stars: 2,
+  }),
 ];
 
 /**
