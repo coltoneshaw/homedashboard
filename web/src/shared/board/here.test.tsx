@@ -588,6 +588,19 @@ describe('useAskWho', () => {
     ).toEqual(faces);
   });
 
+  it('on a locked screen runs for a parent the list leaves out', async () => {
+    wallServer({ isLocked: true });
+    renderScreen({ personIds: [FI, WREN] });
+    await dock().findByRole('button', { name: 'Alex' });
+    await userEvent.click(screen.getByRole('button', { name: 'Water the plants' }));
+    const question = await screen.findByRole('dialog', {
+      name: 'Who is it? A parent, to water the plants',
+    });
+    await userEvent.click(within(question).getByText('Alex'));
+    await typePin('1111');
+    expect(await screen.findByText(`Ran for ${String(ALEX)}`)).toBeVisible();
+  });
+
   it('runs nothing when the question is dismissed', async () => {
     const server = wallServer();
     renderScreen({ personIds: [FI, WREN] });

@@ -16,7 +16,7 @@ called once that person is here. Dismissing the question or the pad runs
 nothing.
 
 On a locked screen only a parent can make a change, so only the parents
-are asked.
+are asked, and any parent may do it, listed or not.
 
 `purpose` is what it is for, said when only a parent will do: "Who is it?
 A parent, to skip this week". `dialog` is the question; a tile that asks
@@ -36,7 +36,9 @@ export function useAskWho(
 
   const canRun = (arrived: Arrived | undefined): arrived is Arrived =>
     arrived !== undefined &&
-    (personIds === undefined || personIds.includes(arrived.forId)) &&
+    (personIds === undefined ||
+      personIds.includes(arrived.forId) ||
+      (isParentNeeded && arrived.isParent)) &&
     (!isParentNeeded || arrived.isParent);
 
   const parents = family.people.filter((person) => !person.isKid);

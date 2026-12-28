@@ -161,21 +161,15 @@ describe('a get-ahead step this reader may not tick', () => {
     });
   });
 
-  it("a bare wall asks who it is, sends the tick for the one picked, and a locked screen then asks for a parent's PIN", async () => {
+  it('a locked wall asks only for a parent, never a kid, and sends nothing until one is here', async () => {
     const open = server(step(true));
     const sent: string[] = [];
-    const face = { in: false };
-    const asFi = session({ isLocked: true, kind: 'pin', personId: 3, role: 'kid' });
     renderModule(mealsModule, {
       at: '/meals',
       who: 'wall',
       api: {
         ...open.api,
-        'GET /session': () => (face.in ? asFi : session({ isLocked: true })),
-        'POST /session/face': () => {
-          face.in = true;
-          return asFi;
-        },
+        'GET /session': () => session({ isLocked: true }),
         'PUT /todos/{source}/{id}/done': ({ path }) => {
           sent.push(`PUT ${path['id'] ?? ''}`);
           return refuse(423, "This screen is locked. It needs a parent's PIN.");
@@ -183,11 +177,10 @@ describe('a get-ahead step this reader may not tick', () => {
       },
     });
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Start' }));
-    const who = await screen.findByRole('dialog', { name: 'Who is it?' });
+    const who = await screen.findByRole('dialog', { name: /^Who is it\? A parent/ });
+    expect(within(who).queryByRole('button', { name: /Fi/ })).toBeNull();
+    expect(within(who).getByRole('button', { name: /Alex/ })).toBeVisible();
     expect(sent).toEqual([]);
-    await userEvent.click(within(who).getByRole('button', { name: /Fi/ }));
-    expect(await screen.findByRole('dialog', { name: /parent's PIN/i })).toBeVisible();
-    expect(sent).toEqual(['PUT 7']);
   });
 
   it('is words on the Tonight tile too, and a click sends nothing', async () => {
