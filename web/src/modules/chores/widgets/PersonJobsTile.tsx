@@ -1,6 +1,8 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
 import { Link, useNavigate } from 'react-router';
-import type { ChorePerson } from '@/lib/wire';
+import { useQueryClient } from '@tanstack/react-query';
+import type { ChorePerson, PersonList } from '@/lib/wire';
+import { qk } from '@/lib/queryKeys';
 import { shortDay } from '@/lib/dates';
 import { countOf } from '@/lib/words';
 import type { WidgetProperties } from '@/shared/board';
@@ -64,7 +66,7 @@ function Head({
     <Group justify="space-between" wrap="nowrap" gap="sm" miw={0}>
       <Group gap="sm" wrap="nowrap" miw={0}>
         <PersonAvatar name={name} color={color} />
-        <Title order={2} size="h3">
+        <Title order={2} size="h3" lineClamp={1} miw={0}>
           {href === undefined ? (
             name
           ) : (
@@ -74,7 +76,7 @@ function Head({
           )}
         </Title>
       </Group>
-      <Group gap="xs" wrap="nowrap">
+      <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
         <PlaceBadge place={person.place} stars={person.starsThisWeek} />
         {isAddable ? <AddJobButton personId={person.personId} name={name} /> : null}
       </Group>
@@ -315,11 +317,13 @@ function noop() {
 
 /**
 The tile with made-up jobs, for the gallery: each person's choice in their own
-name and color, so the gallery's cards say whose jobs they are.
+name and color, so the gallery's cards say whose jobs they are. The family is
+read from what the screen already holds: a gallery picture never asks the
+server, and with nobody held it draws a made-up name.
 */
 export function PersonJobsPreview({ settings }: { settings: { personId: number } }) {
-  const { people } = useFamily();
-  const who = people.find((candidate) => candidate.id === settings.personId);
+  const held = useQueryClient().getQueryData<PersonList>(qk.people.list());
+  const who = held?.people.find((candidate) => candidate.id === settings.personId);
   return (
     <PersonJobs
       name={who?.name ?? 'Fi'}

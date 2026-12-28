@@ -1,6 +1,8 @@
+import { QueryClient } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
+import { qk } from '@/lib/queryKeys';
 import { renderUi, stubApi } from '@/test/renderUi';
 import {
   chorePerson,
@@ -31,15 +33,19 @@ const family = () =>
   });
 
 describe('PersonJobsTile', () => {
-  // The gallery draws one card for each person: each says whose jobs it is.
+  // The gallery draws one card for each person from the family the screen
+  // holds, with nothing served: a gallery picture never asks the server.
   it.each([
-    { personId: 2, name: 'Alex' },
-    { personId: 3, name: 'Jo' },
-    { personId: 4, name: 'Fi' },
-  ])('previews $name in the gallery', async ({ personId, name }) => {
-    stubApi({ 'GET /people': family });
-    renderUi(<PersonJobsPreview settings={{ personId }} />);
-    expect(await screen.findByRole('heading', { name })).toBeVisible();
+    { personId: 2, held: true, name: 'Alex' },
+    { personId: 3, held: true, name: 'Jo' },
+    { personId: 4, held: true, name: 'Fi' },
+    { personId: 3, held: false, name: 'Fi' },
+  ])('previews person $personId as $name, family held: $held', ({ personId, held, name }) => {
+    stubApi({});
+    const client = new QueryClient();
+    if (held) client.setQueryData(qk.people.list(), family);
+    renderUi(<PersonJobsPreview settings={{ personId }} />, { client });
+    expect(screen.getByRole('heading', { name })).toBeVisible();
   });
 
   it.each<{ size: TileSize; shows: string[]; ticks: number }>([
