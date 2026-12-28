@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, call } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { countOf } from '@/lib/words';
 import type { Device, Health, Integration, LogEntry, Notice, PersonDetail } from '@/lib/wire';
@@ -62,7 +62,7 @@ function useServerHealth() {
     queryKey: [...qk.health.all(), 'even-unavailable'],
     queryFn: async () => {
       try {
-        return await api('GET /health');
+        return await call('GET /health', undefined, { willKeepBody: true });
       } catch (error: unknown) {
         if (error instanceof ApiError && error.status === UNAVAILABLE && isHealth(error.body))
           return error.body;

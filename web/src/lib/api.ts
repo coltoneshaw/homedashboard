@@ -78,8 +78,9 @@ export class ApiError extends Error {
   readonly sentence: string;
 
   /**
-  The body of the refusal as JSON, when it had one. A route whose failure still
-  says something, such as `GET /health` answering 503 with what is down, reads it.
+  The body of the refusal as JSON, only when the caller asked for it with
+  `willKeepBody` and it had one. A route whose failure still says something, such
+  as `GET /health` answering 503 with what is down, reads it.
   */
   readonly body?: unknown;
 
@@ -294,6 +295,7 @@ async function send(
   willAsk: boolean,
   signal?: AbortSignal,
   accept = 'application/json',
+  willKeepBody = false,
 ): Promise<Response> {
   // Each request gets headers of its own, so a PIN goes with one request only.
   const request = (pin?: string) => {
@@ -332,7 +334,7 @@ async function send(
   if (!response.ok) {
     const problemType = await problemTypeOf(response.clone());
     const about = await fieldOf(response.clone());
-    const body = await bodyOf(response.clone());
+    const body = willKeepBody ? await bodyOf(response.clone()) : undefined;
     const sentence = await problemMessage(response);
     if (sentence === SERVER_SILENT || sentence === REFUSED_SILENT) {
       // The wall's console is read when something goes wrong: the family read the plain
@@ -452,11 +454,13 @@ with a `signal`). Anything else calls `api`.
 `willAsk: false` is for a write nobody asked for, such as marking a log seen:
 a 423 or a `parent_needed` 403 is thrown as it is and never brings up a PIN pad.
 `signal` calls the request off (a read that has waited too long).
+`willKeepBody` keeps a refusal's body on the `ApiError`, for the one read whose
+failure still says something (`GET /health` answering 503).
 */
 export async function call<R extends Route>(
   route: R,
   input: RouteInput<R> | undefined,
-  options: { willAsk?: boolean; signal?: AbortSignal } = {},
+  options: { willAsk?: boolean; signal?: AbortSignal; willKeepBody?: boolean } = {},
 ): Promise<Routes[R]['response']> {
   // A sign-out on its way: the screen is a bare wall and asks nothing else. A
   // screen sees this only after a touch found the server away (photos cover
@@ -480,6 +484,8 @@ export async function call<R extends Route>(
       isActive(route),
       options.willAsk ?? true,
       limit?.signal ?? options.signal,
+      undefined,
+      options.willKeepBody ?? false,
     );
   } catch (error) {
     if (limit?.hasRunOut() === true) throw new ApiError(0, 'The server cannot be reached.');
