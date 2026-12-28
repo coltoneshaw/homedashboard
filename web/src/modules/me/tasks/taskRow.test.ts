@@ -17,7 +17,9 @@ describe("Admin's task rows", () => {
       sends: { title: 'Pack', personId: 3, due: '2026-12-30', note: 'Bag' },
     },
   ])('sends $name to POST', ({ row, sends }) => {
-    expect(inputOf({ id: '', personId: '3', isDone: false, ...row })).toEqual(sends);
+    expect(inputOf({ id: '', personId: '3', isDone: false, repeatLabel: '', ...row })).toEqual(
+      sends,
+    );
   });
 
   it.each([

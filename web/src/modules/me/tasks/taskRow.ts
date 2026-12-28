@@ -10,6 +10,10 @@ export interface TaskRow {
   title: string;
   personId: string;
   due: string;
+  /**
+  The server's words for how often; empty for once.
+  */
+  repeatLabel: string;
   note: string;
   isDone: boolean;
 }
@@ -23,6 +27,7 @@ export function rowOf(task: Task): TaskRow {
     title: task.title,
     personId: String(task.personId),
     due: task.due ?? '',
+    repeatLabel: task.repeatLabel,
     note: task.note,
     isDone: task.doneOn !== undefined,
   };
@@ -43,12 +48,12 @@ export function inputOf(row: TaskRow): TaskInput {
 
 /**
 What PATCH /tasks/{id} is sent for a changed row: only what changed, a move
-to someone else included.
+to someone else included. Admin's row does not hold the rule, so it keeps it.
 */
 export function rowChangeOf(row: TaskRow, task: Task): TaskChange {
   const personId = Number(row.personId);
   return {
-    ...changeOf(row, task),
+    ...changeOf({ ...row, repeat: task.repeat ?? null }, task),
     ...(personId !== task.personId && { personId }),
   };
 }

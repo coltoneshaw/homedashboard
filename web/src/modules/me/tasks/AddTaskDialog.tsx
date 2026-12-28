@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { useFamily, useHere } from '@/shared/board';
+import { useFamily, useHere, useNow } from '@/shared/board';
 import { Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
+import type { Repeat } from '@/lib/wire';
 import { useAddTask } from '../api/useTasks';
 
 interface AddTaskDialogProperties {
@@ -16,6 +17,7 @@ interface AddTaskDialogProperties {
 interface Draft {
   title: string;
   who: readonly number[];
+  repeat: Repeat | null;
 }
 
 /**
@@ -43,15 +45,22 @@ function AddTaskForm({ personId, onClose }: { personId: number | undefined; onCl
   const offered = person?.isKid ? people.filter((each) => each.id === person.id) : people;
   const first = personId ?? person?.id;
   // Until a face is tapped, the signed-in person (who may load late) is picked.
-  const [typed, setDraft] = useState<{ title: string; who?: readonly number[] }>({ title: '' });
+  const { today } = useNow();
+  const [typed, setDraft] = useState<{
+    title: string;
+    who?: readonly number[];
+    repeat: Repeat | null;
+  }>({ title: '', repeat: null });
   const fallback = first !== undefined && offered.some((each) => each.id === first) ? [first] : [];
-  const draft: Draft = { title: typed.title, who: typed.who ?? fallback };
+  const draft: Draft = { title: typed.title, who: typed.who ?? fallback, repeat: typed.repeat };
   const [error, setError] = useState<string>();
   // Set at once, so a held Enter sends once.
   const sending = useRef(false);
   const fields: readonly FormField<Draft>[] = [
     { kind: 'text', key: 'title', label: 'To-do', isRequired: true },
     { kind: 'people', key: 'who', label: 'For', people: offered, isRequired: true },
+    // With no due day, a rule counts from today, as the server counts it.
+    { kind: 'repeat', key: 'repeat', label: 'How often', start: () => today, isAnyDay: true },
   ];
   const send = async (done: Draft) => {
     if (sending.current) return;
@@ -60,7 +69,11 @@ function AddTaskForm({ personId, onClose }: { personId: number | undefined; onCl
     const left = [...done.who];
     try {
       for (const id of done.who) {
-        await add.mutateAsync({ title: done.title.trim(), personId: id });
+        await add.mutateAsync({
+          title: done.title.trim(),
+          personId: id,
+          ...(done.repeat !== null && { repeat: done.repeat }),
+        });
         left.shift();
       }
       onClose();
