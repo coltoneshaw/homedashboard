@@ -440,14 +440,18 @@ func wordsFor(g *scoredGoal) wording {
 	return w
 }
 
-// amount is a value as a sentence shows it. Every unit follows one rule: a
-// whole value shows no decimals ("20", "$186") and any other shows the
-// unit's decimals ("20.50", "$186.50").
+// amount is a value as a sentence shows it. A whole value shows no decimals
+// ("20", "$186"). Money keeps its cents ("$186.50"); any other unit shows the
+// decimals the value has, up to the unit's, with no trailing zero: 20.5, 20.25.
 func (w wording) amount(q quantity.Quantity) string {
 	if q%quantity.Scale == 0 {
 		return q.Text(0)
 	}
-	return q.Text(w.decimals)
+	text := q.Text(w.decimals)
+	if !w.isMoney && strings.Contains(text, ".") {
+		text = strings.TrimSuffix(strings.TrimRight(text, "0"), ".")
+	}
+	return text
 }
 
 // say fills a template with its values and its unit. Money's sign goes before
