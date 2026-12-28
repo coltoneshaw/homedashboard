@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -492,6 +492,29 @@ describe('a tile on a board fades out at its foot when what is in it is taller',
     const body = screen.getByText('Pick the movie').closest('[data-over]');
     if (isOver) expect(body).not.toBeNull();
     else expect(body).toBeNull();
+  });
+
+  // A picture that arrives late changes what is inside without changing the
+  // size of anything watched: the tile reads again when it loads.
+  it('drops the fade when a late picture makes it fit', async () => {
+    let content = 900;
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => content);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    renderUi(
+      <TileFrameContext value={{ size: '2x1' }}>
+        <Tile label="Dinner tonight">
+          <img alt="Tacos" src="tacos.jpg" />
+        </Tile>
+      </TileFrameContext>,
+    );
+    const picture = screen.getByRole('img', { name: 'Tacos' });
+    expect(picture.closest('[data-over]')).not.toBeNull();
+    content = 200;
+    await act(async () => {
+      fireEvent.load(picture);
+      await new Promise((done) => requestAnimationFrame(done));
+    });
+    expect(picture.closest('[data-over]')).toBeNull();
   });
 });
 
