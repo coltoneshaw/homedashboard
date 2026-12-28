@@ -132,7 +132,7 @@ export function inputOf(
       (isNew || !isSameRepeat(draft.repeat, was)) && {
         repeat: draft.repeat,
       }),
-    ...(draft.repeat === null && !isNew && was !== null && { repeats: 'never' as const }),
+    ...(draft.repeat === null && !isNew && was !== null && { clearRepeat: true }),
   };
 }
 
