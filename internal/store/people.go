@@ -38,9 +38,9 @@ type Person struct {
 func (p Person) HasPin() bool { return p.PinHash != nil }
 
 // SignsInAsParent reports whether the person is an active parent who can
-// sign in: with a PIN or a sign-in name.
-func (p Person) SignsInAsParent() bool {
-	return p.Role == "parent" && p.Active && (p.PinHash != nil || p.SSOSubject != nil)
+// sign in: with a PIN, or with a sign-in name while proxy sign-in is on.
+func (p Person) SignsInAsParent(proxyOn bool) bool {
+	return p.Role == "parent" && p.Active && (p.PinHash != nil || (proxyOn && p.SSOSubject != nil))
 }
 
 // ErrLastParent is returned when a change would leave the household with no
@@ -69,15 +69,21 @@ func (db *DB) LockParentsTx(ctx context.Context, tx Tx, also int64) ([]Person, e
 // KeepParentTx is ErrLastParent when before, the rows LockParentsTx
 // returned, had a parent who could sign in and the people now have none. A
 // household that had none yet (being set up) is not refused.
-func (db *DB) KeepParentTx(ctx context.Context, tx Tx, before []Person) error {
-	if !slices.ContainsFunc(before, Person.SignsInAsParent) {
+//
+// proxyOn says whether proxy sign-in is on (the caller's config; the store
+// reads none). Only then does a sign-in name count as a way in. A host that
+// turns proxy sign-in off later, while a parent signs in only by it, leaves
+// that parent with the command line (homedashboard pin reset): that is the
+// host's doing, and nothing here guards it.
+func (db *DB) KeepParentTx(ctx context.Context, tx Tx, before []Person, proxyOn bool) error {
+	if !slices.ContainsFunc(before, func(p Person) bool { return p.SignsInAsParent(proxyOn) }) {
 		return nil
 	}
 	left, err := QueryOne(ctx, tx, "look for a parent who can sign in", Value[bool], `
 		SELECT EXISTS (
 			SELECT 1 FROM people
-			WHERE role = 'parent' AND active AND (pin_hash IS NOT NULL OR sso_subject IS NOT NULL)
-		) AS left`)
+			WHERE role = 'parent' AND active AND (pin_hash IS NOT NULL OR ($1 AND sso_subject IS NOT NULL))
+		) AS left`, proxyOn)
 	if err != nil {
 		return err
 	}
@@ -219,8 +225,9 @@ func (db *DB) personSetPinHash(ctx context.Context, q Querier, id int64, hash *s
 
 // PersonDelete removes a person. ErrReferenced when something that must keep
 // its owner (a chore, a task, a goal) still points at them, and
-// ErrLastParent when they were the last parent who could sign in.
-func (db *DB) PersonDelete(ctx context.Context, id int64) error {
+// ErrLastParent when they were the last parent who could sign in (proxyOn as
+// for KeepParentTx).
+func (db *DB) PersonDelete(ctx context.Context, id int64, proxyOn bool) error {
 	return db.InTx(ctx, func(tx Tx) error {
 		before, err := db.LockParentsTx(ctx, tx, id)
 		if err != nil {
@@ -238,6 +245,6 @@ func (db *DB) PersonDelete(ctx context.Context, id int64) error {
 			  AND NOT EXISTS (SELECT 1 FROM notice_people np WHERE np.notice_id = notices.id)`, db.Now()); err != nil {
 			return err
 		}
-		return db.KeepParentTx(ctx, tx, before)
+		return db.KeepParentTx(ctx, tx, before, proxyOn)
 	})
 }

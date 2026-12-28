@@ -70,7 +70,7 @@ func TestAPINPadAfterAStateChangeAnswersItsOwnRefusal(t *testing.T) {
 		{
 			name: "the person is deleted",
 			state: func(t *testing.T, ts *testServer, _ *apitest.Client, alex store.Person) {
-				if err := ts.DB.PersonDelete(t.Context(), alex.ID); err != nil {
+				if err := ts.DB.PersonDelete(t.Context(), alex.ID, false); err != nil {
 					t.Fatal(err)
 				}
 			},

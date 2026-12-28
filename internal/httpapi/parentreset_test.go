@@ -217,23 +217,33 @@ func TestTheLastParentWhoCanSignInStays(t *testing.T) {
 	tests := []struct {
 		name string
 		// jo is how Jo, the other parent, can sign in: "", "pin" or "name".
-		jo   string
-		do   func(t *testing.T, ts *testServer, c *apitest.Client, alex store.Person) *http.Response
-		want int
+		jo string
+		// proxy turns proxy sign-in on: only then is a sign-in name a way in.
+		proxy bool
+		do    func(t *testing.T, ts *testServer, c *apitest.Client, alex store.Person) *http.Response
+		want  int
 	}{
-		{"Alex makes himself a kid", "", demoteAlex, http.StatusConflict},
-		{"Alex sets himself inactive", "", deactivateAlex, http.StatusConflict},
-		{"Alex removes his own PIN", "", clearAlexPIN, http.StatusConflict},
-		{"Alex is removed", "", deleteAlex, http.StatusConflict},
-		{"Alex makes himself a kid while Jo has a PIN", "pin", demoteAlex, http.StatusOK},
-		{"Alex sets himself inactive while Jo has a PIN", "pin", deactivateAlex, http.StatusOK},
-		{"Alex removes his own PIN while Jo has a sign-in name", "name", clearAlexPIN, http.StatusNoContent},
-		{"Alex is removed while Jo has a PIN", "pin", deleteAlex, http.StatusNoContent},
+		{"Alex makes himself a kid", "", false, demoteAlex, http.StatusConflict},
+		{"Alex sets himself inactive", "", false, deactivateAlex, http.StatusConflict},
+		{"Alex removes his own PIN", "", false, clearAlexPIN, http.StatusConflict},
+		{"Alex is removed", "", false, deleteAlex, http.StatusConflict},
+		{"Alex makes himself a kid while Jo has a PIN", "pin", false, demoteAlex, http.StatusOK},
+		{"Alex sets himself inactive while Jo has a PIN", "pin", false, deactivateAlex, http.StatusOK},
+		{"Alex removes his own PIN while Jo has a PIN", "pin", false, clearAlexPIN, http.StatusNoContent},
+		{"Alex is removed while Jo has a PIN", "pin", false, deleteAlex, http.StatusNoContent},
+		{"Alex makes himself a kid while Jo has a sign-in name, proxy on", "name", true, demoteAlex, http.StatusOK},
+		{"Alex sets himself inactive while Jo has a sign-in name, proxy on", "name", true, deactivateAlex, http.StatusOK},
+		{"Alex removes his own PIN while Jo has a sign-in name, proxy on", "name", true, clearAlexPIN, http.StatusNoContent},
+		{"Alex is removed while Jo has a sign-in name, proxy on", "name", true, deleteAlex, http.StatusNoContent},
+		{"Alex makes himself a kid while Jo has a sign-in name, proxy off", "name", false, demoteAlex, http.StatusConflict},
+		{"Alex sets himself inactive while Jo has a sign-in name, proxy off", "name", false, deactivateAlex, http.StatusConflict},
+		{"Alex removes his own PIN while Jo has a sign-in name, proxy off", "name", false, clearAlexPIN, http.StatusConflict},
+		{"Alex is removed while Jo has a sign-in name, proxy off", "name", false, deleteAlex, http.StatusConflict},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			ts := newTestServer(t)
+			ts := newTestServer(t, func(cfg *auth.Config) { cfg.SSOEnabled = tt.proxy })
 			ctx := t.Context()
 			alex, jo := ts.Person(t, "Alex"), ts.Person(t, "Jo")
 			if err := ts.Auth.SetPIN(ctx, alex.ID, alexPIN); err != nil {
@@ -258,7 +268,7 @@ func TestTheLastParentWhoCanSignInStays(t *testing.T) {
 				t.Errorf("detail %q, want %q", got, lastParent)
 			}
 			stored, err := ts.DB.PersonGet(ctx, alex.ID)
-			if err != nil || !stored.SignsInAsParent() {
+			if err != nil || !stored.SignsInAsParent(tt.proxy) {
 				t.Fatalf("the refused change went through: %+v, %v", stored, err)
 			}
 		})

@@ -224,7 +224,7 @@ func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string
 		if err := s.db.PersonSetPinHashTx(ctx, tx, personID, hash); err != nil {
 			return err
 		}
-		if err := s.db.KeepParentTx(ctx, tx, parents); err != nil {
+		if err := s.db.KeepParentTx(ctx, tx, parents, s.cfg.SSOEnabled); err != nil {
 			return err
 		}
 		// The throttle rows go before the sessions end: the lock order at the
