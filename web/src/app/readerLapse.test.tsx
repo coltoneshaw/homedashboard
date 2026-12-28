@@ -26,9 +26,6 @@ const family = [
 
 type Who = 'parent' | 'kid' | 'wall';
 
-/** How GET /modules answers: as it should, with a 500, or never. */
-type Pages = 'answer' | 'refuse' | 'hang';
-
 const sessionOf: Record<Who, () => ReturnType<typeof session>> = {
   parent: () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
   kid: () => session({ kind: 'pin', canAdmin: false, personId: KID, role: 'kid' }),
@@ -41,6 +38,8 @@ open it, and its two reads answer 403 to anyone else. `refused` lists every
 read that went out as someone who may not.
 */
 function parentOnTravel() {
+  /** How GET /modules answers: as it should, with a 500, or never. */
+  type Pages = 'answer' | 'refuse' | 'hang';
   const wall = { who: 'parent' as Who, refused: [] as string[], pages: 'answer' as Pages };
   const parentsOnly =
     <T,>(read: string, answer: () => T) =>
