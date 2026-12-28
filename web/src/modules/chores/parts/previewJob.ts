@@ -8,6 +8,8 @@ export function previewJobOf(job: Partial<ChoreItem> & Pick<ChoreItem, 'id' | 't
     note: '',
     cadence: 'daily',
     repeatLabel: 'Every day',
+    stretchLabel: '',
+    isEveryDay: true,
     stars: 1,
     dayPart: 'anytime',
     sortOrder: job.id,
