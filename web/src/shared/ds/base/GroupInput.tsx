@@ -1,6 +1,6 @@
 import { Box, Group, Stack, SimpleGrid } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { formRowWide, touchPx } from '../theme/tokens';
 import { pick } from '../internal/pick';
 import groupFields from './GroupFields.module.css';
@@ -8,6 +8,7 @@ import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { Panel } from './Panel';
 import { Text } from './Text';
+import { rowTitle, useRowFocus } from './useRowFocus';
 import { askedOf, fieldsOf, numbersOf, problemWith, rowsOf } from './formRules';
 import type { FieldDrawer, FormField, GroupRow, GroupSpec } from './formFields';
 
@@ -34,23 +35,14 @@ to the add button when the last row went.
 export function GroupInput({ field, value, hasProblem, write, Field }: GroupInputProperties) {
   const rows = rowsOf(value);
   const noteId = useId();
-  const box = useRef<HTMLDivElement>(null);
   // A row is not its place in the list: each keeps an id, so a row below a removed
   // one stays the same input, with what was typed in it and the cursor. They are
   // kept here, in step with add and remove, never on the value.
   const [held, setHeld] = useState(() => ({ ids: rows.map((_row, at) => at), next: rows.length }));
   const ids = held.ids.length === rows.length ? held.ids : rows.map((_row, at) => -1 - at);
-  // Where the cursor goes after the next draw: a row by id, or the add button.
-  const [goTo, setGoTo] = useState<{ target: number | 'add' }>();
-  useEffect(() => {
-    if (!goTo) return;
-    const where =
-      goTo.target === 'add'
-        ? '[data-group-add]'
-        : `[data-row-id="${String(goTo.target)}"] :is(input, select, textarea)`;
-    box.current?.querySelector<HTMLElement>(where)?.focus();
-  }, [goTo]);
-  const name = field.rowName.charAt(0).toUpperCase() + field.rowName.slice(1);
+  // Where the cursor goes after the next draw: a row, or the add button.
+  const { box, focus } = useRowFocus('data-row-id', 'data-group-add');
+  const name = rowTitle(field.rowName);
   const isAtMost = rows.length >= field.max;
   return (
     <Stack ref={box} gap="sm" role="group" aria-label={field.label}>
@@ -86,7 +78,7 @@ export function GroupInput({ field, value, hasProblem, write, Field }: GroupInpu
             onClick={() => {
               const taken = ids[index + 1];
               setHeld({ ids: ids.filter((_id, at) => at !== index), next: held.next });
-              setGoTo({ target: taken ?? 'add' });
+              focus(taken ?? 'add');
               write(rows.filter((_row, at) => at !== index));
             }}
           />
@@ -205,7 +197,7 @@ export function GroupInput({ field, value, hasProblem, write, Field }: GroupInpu
           {...(isAtMost && { 'aria-describedby': noteId })}
           onClick={() => {
             setHeld({ ids: [...ids, held.next], next: held.next + 1 });
-            setGoTo({ target: held.next });
+            focus(held.next);
             write([...rows, { ...field.blank }]);
           }}
         >
