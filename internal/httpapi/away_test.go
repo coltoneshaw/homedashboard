@@ -346,7 +346,7 @@ func TestRemovingWhoTurnedAwayOnKeepsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.set(t, true, added.ID)
-	if err := w.ts.DB.PersonDelete(t.Context(), added.ID); err != nil {
+	if err := w.ts.DB.PersonDelete(t.Context(), added.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.state(t); !got.On() || got.ByID != nil || got.ByName != nil {

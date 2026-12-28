@@ -44,7 +44,9 @@ func newFixture(t *testing.T, at time.Time, opts ...func(*auth.Config)) *fixture
 	t.Helper()
 	clk := clock.Fixed(at)
 	db := storetest.OpenAt(t, clk)
-	cfg := auth.Config{PublicURL: "http://wall.test/", Params: tiny}
+	// Proxy sign-in is on, so Rowan (below) counts as a parent who can sign
+	// in. With no proxy secret no proxy header is honored all the same.
+	cfg := auth.Config{PublicURL: "http://wall.test/", Params: tiny, SSOEnabled: true}
 	for _, opt := range opts {
 		opt(&cfg)
 	}

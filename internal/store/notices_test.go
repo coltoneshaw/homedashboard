@@ -189,14 +189,14 @@ func TestPeopleNoticeGoesWithItsPeople(t *testing.T) {
 	if err != nil || !isNew {
 		t.Fatalf("raise: %v new=%v", err, isNew)
 	}
-	if err := db.PersonDelete(ctx, ids[0]); err != nil {
+	if err := db.PersonDelete(ctx, ids[0], false); err != nil {
 		t.Fatal(err)
 	}
 	list, err := db.NoticeList(ctx, store.ParentReader)
 	if err != nil || len(list) != 1 || list[0].ID != n.ID || len(list[0].People) != 1 || list[0].People[0] != ids[1] {
 		t.Fatalf("after one goes: %+v err=%v", list, err)
 	}
-	if err := db.PersonDelete(ctx, ids[1]); err != nil {
+	if err := db.PersonDelete(ctx, ids[1], false); err != nil {
 		t.Fatal(err)
 	}
 	if list, err = db.NoticeList(ctx, store.ParentReader); err != nil || len(list) != 0 {

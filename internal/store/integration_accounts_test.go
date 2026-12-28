@@ -251,7 +251,7 @@ func TestTheLog(t *testing.T) {
 		t.Fatal("an entry that worked was given a code")
 	}
 	// It outlives the person it was for.
-	if err := db.PersonDelete(ctx, parent.ID); err != nil {
+	if err := db.PersonDelete(ctx, parent.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := list(store.LogFilter{Module: "calendar"}); len(got) != 1 || got[0].PersonID != nil {

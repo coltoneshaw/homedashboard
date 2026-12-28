@@ -111,7 +111,7 @@ func TestPeopleLifecycle(t *testing.T) {
 		t.Fatal("PIN hash not cleared")
 	}
 
-	if err := db.PersonDelete(ctx, fi.ID); err != nil {
+	if err := db.PersonDelete(ctx, fi.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PersonGet(ctx, fi.ID); !errors.Is(err, store.ErrNotFound) {
@@ -167,7 +167,7 @@ func TestPeopleErrors(t *testing.T) {
 	if _, err := db.PersonUpdate(ctx, nobody, params); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("PersonUpdate: %v", err)
 	}
-	if err := db.PersonDelete(ctx, nobody); !errors.Is(err, store.ErrNotFound) {
+	if err := db.PersonDelete(ctx, nobody, false); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("PersonDelete: %v", err)
 	}
 	if err := db.PersonSetPinHash(ctx, nobody, nil); !errors.Is(err, store.ErrNotFound) {

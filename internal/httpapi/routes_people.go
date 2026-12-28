@@ -263,7 +263,7 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 		if err != nil {
 			return colorTaken(err)
 		}
-		if err := s.db.KeepParentTx(ctx, tx, parents); err != nil {
+		if err := s.db.KeepParentTx(ctx, tx, parents, s.auth.ProxySignIn()); err != nil {
 			return lastParent(err)
 		}
 		if changesIdentity {
@@ -285,7 +285,7 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 }
 
 func (s *Server) deletePerson(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
-	err := lastParent(s.db.PersonDelete(ctx, in.ID))
+	err := lastParent(s.db.PersonDelete(ctx, in.ID, s.auth.ProxySignIn()))
 	if errors.Is(err, store.ErrReferenced) {
 		return nil, kit.Fail(ctx, s.log, kit.Refuse("Something still belongs to them. Set them inactive instead."))
 	}

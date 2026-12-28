@@ -477,3 +477,8 @@ func (s *Service) warnUnlessLeft(ctx context.Context, msg string, err error) {
 	}
 	s.log.Warn(msg, "error", err)
 }
+
+// ProxySignIn reports whether proxy sign-in is on, so a sign-in name is a way
+// in. The last-parent guard (store.KeepParentTx) counts a sign-in name only
+// then.
+func (s *Service) ProxySignIn() bool { return s.cfg.SSOEnabled }

@@ -61,7 +61,8 @@ func TestAPINTappedWhileTheWorldChangesGetsItsOwnAnswer(t *testing.T) {
 	}
 	deleted := func(t *testing.T, f *fixture) {
 		t.Helper()
-		if err := f.db.PersonDelete(t.Context(), f.alex.ID); err != nil {
+		// true: the fixture has proxy sign-in on, so Rowan is still a way in.
+		if err := f.db.PersonDelete(t.Context(), f.alex.ID, true); err != nil {
 			t.Fatal(err)
 		}
 	}
