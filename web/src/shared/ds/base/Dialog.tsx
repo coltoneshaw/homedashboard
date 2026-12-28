@@ -7,6 +7,7 @@ import { Button } from './Button';
 import { FailCallout } from './FailCallout';
 import { useIsAboveDialogOpen, useAnnounceAbove } from './aboveDialogs';
 import { InDialogProvider } from './inDialog';
+import { CLOSE_LABEL } from '../theme/touchClasses';
 import { Text } from './Text';
 
 /**
@@ -28,7 +29,8 @@ type DialogProperties = Pick<
   /**
   A list over the page that is only as big as the list: on the wall about a
   third of the width, on a phone it rises from the bottom only as high as it
-  needs. The title is at heading size and the cross at touch size.
+  needs. The title is at heading size and the cross at touch size. Set by
+  `PopOut`, the part a list over the page uses.
   */
   isPopOut?: boolean;
   /**
@@ -55,20 +57,20 @@ export function Dialog({
   const isCovered = useIsAboveDialogOpen() && !isAbove;
   const isPhone = useMediaQuery(PHONE, false, { getInitialValueInEffect: false });
   const popOut = isPopOut
-    ? isPhone
+    ? (isPhone
       ? {
           size: '100%',
           centered: false,
           transitionProps: { transition: 'slide-up' as const },
         }
-      : { size: 'max(30rem, 34vw)', centered: true }
+      : { size: 'max(30rem, 34vw)', centered: true })
     : {};
   return (
     <Modal
       {...properties}
       {...popOut}
       {...(isAbove && { zIndex: ABOVE_DIALOGS })}
-      {...(isPopOut && { closeButtonProps: { size: 'xl' } })}
+      {...(isPopOut && { closeButtonProps: { size: 'xl', 'aria-label': CLOSE_LABEL } })}
       closeOnEscape={!isCovered}
       styles={{
         ...(isPopOut &&

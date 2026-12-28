@@ -177,7 +177,7 @@ describe("adding a to-do from a person's card", () => {
   it.each(who.filter((row) => row.page === FI))('$name', async ({ who, me, sends }) => {
     const sent = serve({ who, ...(me !== undefined && { me }), at: '/cards' });
     await userEvent.click(await screen.findByRole('button', { name: /^Show all \d+ to-dos/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
+    const dialog = await screen.findByRole('dialog', { name: /Fi's day/ });
     if (sends === undefined) {
       expect(within(dialog).queryByRole('textbox', { name: 'New to-do' })).not.toBeInTheDocument();
       return;
@@ -339,7 +339,7 @@ describe("a person's whole list", () => {
     async ({ who, me, canEdit }) => {
       const sent = serve({ who, ...(me !== undefined && { me }), at: '/cards' });
       await userEvent.click(await screen.findByRole('button', { name: /^Show all \d+ to-dos/ }));
-      const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
+      const dialog = await screen.findByRole('dialog', { name: /Fi's day/ });
       for (const title of [/Feed the dogs/, /Pack the library books/]) {
         expect(within(dialog).getByRole('checkbox', { name: title })).toBeVisible();
       }
@@ -370,9 +370,9 @@ describe("a person's whole list, grouped by when it is due", () => {
       ],
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Show all \d+ to-dos/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
+    const dialog = await screen.findByRole('dialog', { name: /Fi's day/ });
     // The number is the server's (7 for Fi), not a count of the four rows listed.
-    expect(within(dialog).getByText('7 left today')).toBeVisible();
+    expect(within(dialog).getByText('7 of 7 left today')).toBeVisible();
     const sections = within(dialog).getAllByRole('region');
     expect(sections.map((each) => each.getAttribute('aria-label'))).toEqual([
       'Overdue',
@@ -381,9 +381,28 @@ describe("a person's whole list, grouped by when it is due", () => {
       'This month',
     ]);
     expect(
-      sections.map((each) => within(each).queryByText('Not counted in what is left') !== null),
+      sections.map((each) => within(each).queryByText(/, not counted$/) !== null),
     ).toEqual([false, false, true, true]);
     expect(within(sections[2] ?? dialog).getByRole('checkbox', { name: /Vacuum/ })).toBeVisible();
+  });
+
+  it('folds what was done before it opened, and keeps a row ticked while open', async () => {
+    serve({
+      who: 'parent',
+      me: 1,
+      at: '/cards',
+      listed: [
+        todo({ id: '1', title: 'Feed the dogs', personId: FI, due: 'today', done: true }),
+        todo({ id: '2', title: 'Make my bed', personId: FI, due: 'today' }),
+      ],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^Show all \d+ to-dos/ }));
+    const dialog = await screen.findByRole('dialog', { name: /Fi's day/ });
+    await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Make my bed/ }));
+    expect(within(dialog).getByRole('checkbox', { name: /Make my bed/ })).toBeVisible();
+    expect(within(dialog).queryByRole('checkbox', { name: /Feed the dogs/ })).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Done today (1)' }));
+    expect(within(dialog).getByRole('checkbox', { name: /Feed the dogs/ })).toBeVisible();
   });
 
   it('leaves out a group with no rows', async () => {
@@ -397,7 +416,7 @@ describe("a person's whole list, grouped by when it is due", () => {
       ],
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Show all \d+ to-dos/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
+    const dialog = await screen.findByRole('dialog', { name: /Fi's day/ });
     await within(dialog).findByRole('checkbox', { name: /Feed the dogs/ });
     expect(within(dialog).getAllByRole('region')).toHaveLength(1);
   });

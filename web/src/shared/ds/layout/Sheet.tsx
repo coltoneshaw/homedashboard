@@ -3,7 +3,6 @@ import { Group, Modal } from '@mantine/core';
 import { useWindowEvent } from '@mantine/hooks';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { Dialog } from '../base/Dialog';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
@@ -21,25 +20,12 @@ interface SheetProperties {
   /**
   A quiet word after the title: "Tonight", "December".
   */
-  aside?: string | undefined;
+  aside?: string;
   /**
   Buttons in the header, after the title and before the close button:
   Arrange, for a sheet that holds a board.
   */
   actions?: ReactNode;
-  /**
-  Opens as a pop-out over the page, the size of a person's to-dos, instead of
-  taking the whole screen: for a list the family ticks and closes.
-  */
-  isPopOut?: boolean;
-  /**
-  A pop-out's head in place of the title: a person's face, name and day.
-  */
-  head?: ReactNode;
-  /**
-  The person's color behind a pop-out's head.
-  */
-  headColor?: string | undefined;
   children: ReactNode;
 }
 
@@ -67,45 +53,7 @@ A dialog opened from inside the sheet (a board's gallery, a tile's editor)
 sits over it, and Escape closes only that dialog: the sheet closes on
 Escape only when it is the one in front.
 */
-export function Sheet({
-  isOpen,
-  onClose,
-  title,
-  lead,
-  aside,
-  actions,
-  isPopOut = false,
-  head,
-  headColor,
-  children,
-}: SheetProperties) {
-  if (isPopOut)
-    return (
-      <Dialog
-        opened={isOpen}
-        onClose={onClose}
-        isPopOut
-        headColor={headColor}
-        title={
-          head ?? (
-            <Group gap="sm" align="center" wrap="nowrap">
-              {lead}
-              <span>{title}</span>
-              {actions}
-            </Group>
-          )
-        }
-      >
-        <TileFrameContext value={undefined}>{children}</TileFrameContext>
-      </Dialog>
-    );
-  return <FullSheet {...{ isOpen, onClose, title, lead, aside, actions, children }} />;
-}
-
-/**
-The sheet that takes the whole screen.
-*/
-function FullSheet({ isOpen, onClose, title, lead, aside, actions, children }: SheetProperties) {
+export function Sheet({ isOpen, onClose, title, lead, aside, actions, children }: SheetProperties) {
   const id = useId();
   useWindowEvent(
     'keydown',

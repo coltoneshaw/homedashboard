@@ -68,6 +68,7 @@ export { ViewSwitcher } from './nav/ViewSwitcher';
 // Layout: the frame of a screen.
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';
+export { PopOut } from './layout/PopOut';
 export { ScrollPanel } from './layout/ScrollPanel';
 export { holdArranging } from './layout/arranging';
 export { flushMeasures } from './layout/measureQueue';
@@ -107,7 +108,6 @@ export { WhoDialog } from './people/WhoDialog';
 export { PersonAvatar } from './people/PersonAvatar';
 export { FaceRow } from './people/FaceRow';
 export { PersonCard } from './people/PersonCard';
-export { PersonHead } from './people/PersonHead';
 export { MoreForParents } from './people/MoreForParents';
 export { PinPad } from './people/PinPad';
 

@@ -1,6 +1,6 @@
 import type { SheetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
-import { PersonHead, Sheet } from '@/shared/ds';
+import { PopOut } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
 import { Body } from './MyJobsTile';
@@ -27,28 +27,23 @@ export function PersonJobsSheet({ subject, onClose }: SheetProperties) {
   const today = jobs ? splitJobs(jobs).today : [];
   const title = person ? `${person.name}'s jobs` : 'Jobs';
   return (
-    <Sheet
-      isPopOut
+    <PopOut
       isOpen={subject !== undefined}
       onClose={onClose}
       title={title}
-      {...(person && {
-        headColor: person.color,
-        head: (
-          <PersonHead
-            name={person.name}
-            color={person.color}
-            title={title}
-            left={today.filter((job) => !job.isDone).length}
-            total={today.length}
-            stars={jobs?.starsThisWeek}
-          />
-        ),
-      })}
+      person={
+        person && {
+          name: person.name,
+          color: person.color,
+          left: today.filter((job) => !job.isDone).length,
+          total: today.length,
+          stars: jobs?.starsThisWeek,
+        }
+      }
     >
       {personId === undefined ? null : (
         <Loaded personId={personId} {...(person && { color: person.color, name: person.name })} />
       )}
-    </Sheet>
+    </PopOut>
   );
 }

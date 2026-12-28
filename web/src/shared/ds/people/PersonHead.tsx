@@ -34,9 +34,9 @@ export function PersonHead({ name, color, title, left, total, stars }: PersonHea
           <Box component="span" fz="md" fw={700}>
             {total === 0
               ? 'Nothing today'
-              : left === 0
+              : (left === 0
                 ? 'All done today'
-                : `${left} of ${total} left today`}
+                : `${left} of ${total} left today`)}
           </Box>
           {stars === undefined ? null : (
             <Box component="span" fz="md" fw={700}>{`${stars} ★ this week`}</Box>

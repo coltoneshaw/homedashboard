@@ -14,7 +14,7 @@ import {
   Notice,
   PersonAvatar,
   RowList,
-  Sheet,
+  PopOut,
   Text,
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -164,14 +164,13 @@ export function LogSheetView({ subject, onClose }: SheetProperties) {
   const personId = subject === undefined ? undefined : Number(subject);
   const person = useFamily().people.find((each) => each.id === personId);
   return (
-    <Sheet
-      isPopOut
+    <PopOut
       isOpen={subject !== undefined}
       onClose={onClose}
       title={person ? `${person.name}'s log` : 'Log'}
       {...(person && { lead: <PersonAvatar name={person.name} color={person.color} size="md" /> })}
     >
       {personId === undefined ? null : <Entries personId={personId} />}
-    </Sheet>
+    </PopOut>
   );
 }

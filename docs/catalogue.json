@@ -331,7 +331,8 @@
       "sheets": [
         "chores.grabs",
         "chores.wheel",
-        "chores.addJob"
+        "chores.addJob",
+        "chores.personJobs"
       ],
       "adds": [
         {
