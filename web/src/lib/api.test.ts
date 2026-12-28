@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { refuse, stubApi } from '@/test/renderUi';
 import { board, health, session, todoList } from '@/test/wireFixtures';
-import { ANSWER_WITHIN, api, apiBlob, ApiError } from './api';
+import { ANSWER_WITHIN, api, apiBlob, ApiError, call } from './api';
 import { setLeaving } from './leaving';
 
 describe('api', () => {
@@ -36,6 +36,25 @@ describe('api', () => {
     expect(init?.body).toBe(recording);
     expect(new Headers(init?.headers).get('Content-Type')).toBe('audio/wav');
     vi.unstubAllGlobals();
+  });
+
+  // Only a caller that asks keeps a refusal's body: the health read draws a 503's answer.
+  it.each([
+    { name: 'keeps it when asked', willKeepBody: true, kept: true },
+    { name: 'drops it otherwise', willKeepBody: false, kept: false },
+  ])("a refusal's body: $name", async ({ willKeepBody, kept }) => {
+    const down = health({ status: 'degraded', database: 'unreachable' });
+    stubApi({ 'GET /health': () => Response.json(down, { status: 503 }) });
+    let refused: unknown;
+    try {
+      await call('GET /health', undefined, { willKeepBody });
+    } catch (error: unknown) {
+      refused = error;
+    }
+    expect(refused).toBeInstanceOf(ApiError);
+    expect(refused instanceof ApiError ? refused.body : 'not thrown').toEqual(
+      kept ? down : undefined,
+    );
   });
 
   it('returns the decoded body', async () => {
