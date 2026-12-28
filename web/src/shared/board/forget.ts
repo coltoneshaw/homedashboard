@@ -97,12 +97,9 @@ export function dropWhatTheyWereSent(
   }
   // A task later: the screen has drawn the new reader by then, so a page it
   // left is unmounted and asks nothing.
-  const afterDrawn = () => {
+  void client.refetchQueries({ queryKey: qk.modules.all(), exact: true }).finally(() => {
     setTimeout(rest, 0);
-  };
-  void client
-    .refetchQueries({ queryKey: qk.modules.all(), exact: true })
-    .then(afterDrawn, afterDrawn);
+  });
   startSettling(client);
 }
 

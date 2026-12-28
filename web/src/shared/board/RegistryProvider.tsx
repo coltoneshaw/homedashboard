@@ -161,13 +161,15 @@ export function RegistryProvider({
     : { modules: on, waiting: undefined };
   const closed = closedPaths(modules, listed);
   return (
-    <RegistryContext value={createRegistry(shown, {
+    <RegistryContext
+      value={createRegistry(shown, {
         waiting,
         isWidgetsKnown,
         closed,
         isFailed,
         isPagesKnown: said?.isTheirs !== false,
-      })}>
+      })}
+    >
       {children}
     </RegistryContext>
   );

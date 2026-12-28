@@ -39,11 +39,13 @@ read that went out as someone who may not.
 */
 function parentOnTravel() {
   const wall = { who: 'parent' as Who, refused: [] as string[] };
-  const parentsOnly = (read: string, answer: () => unknown) => () => {
-    if (wall.who === 'parent') return answer();
-    wall.refused.push(read);
-    return refuse(403, 'Parents only.');
-  };
+  const parentsOnly =
+    <T,>(read: string, answer: () => T) =>
+    () => {
+      if (wall.who === 'parent') return answer();
+      wall.refused.push(read);
+      return refuse(403, 'Parents only.');
+    };
   stubApi({
     'GET /session': () => sessionOf[wall.who](),
     'GET /modules': () =>
@@ -77,13 +79,13 @@ function parentOnTravel() {
 The server's five idle minutes run out: the session's next answer is the bare
 wall's, with nothing on the screen done.
 */
-function Lapses({ wall }: { wall: { who: Who } }) {
+function Lapses({ runOut }: { runOut: () => void }) {
   const client = useQueryClient();
   return (
     <button
       type="button"
       onClick={() => {
-        wall.who = 'wall';
+        runOut();
         void client.invalidateQueries({ queryKey: qk.session.all() });
       }}
     >
@@ -147,7 +149,11 @@ describe('a page the next reader may not open', () => {
     renderUi(
       <>
         <Where />
-        <Lapses wall={wall} />
+        <Lapses
+          runOut={() => {
+            wall.who = 'wall';
+          }}
+        />
         <FiSignsIn />
         <App />
       </>,
