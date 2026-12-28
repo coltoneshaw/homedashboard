@@ -622,6 +622,8 @@ export function Tile({
       color="coral"
       label={count}
       disabled={count <= 0}
+      // Above the tile's own controls (2), under the dock (the app layer, 100).
+      zIndex={3}
       className={pick(classes, 'tile')}
       h={h}
       mod={{
