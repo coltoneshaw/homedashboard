@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -44,10 +45,37 @@ func (s *Service) Routes(api huma.API) {
 }
 
 func toWire(t *task) wire.Task {
-	return wire.Task{
+	out := wire.Task{
 		ID: t.ID, Title: t.Title, PersonID: t.PersonID, Due: kit.DatePtr(t.DueOn), Note: t.Note,
 		CreatedBy: t.CreatedBy, DoneOn: kit.DatePtr(t.DoneOn), DoneBy: t.DoneBy,
 	}
+	if t.Rule != nil {
+		out.Repeat = kit.WireRepeat(t.Rule)
+		out.StartsOn = kit.DatePtr(&t.StartsOn)
+		out.RepeatLabel = t.Rule.Label(t.StartsOn)
+	}
+	return out
+}
+
+// needsDay is the answer to a to-do that repeats with no day it is due.
+const needsDay = "A to-do that repeats needs a day it is due."
+
+// repeatFrom sets a task's rule from the wire, counted from its day, which
+// becomes today when it has none.
+func (s *Service) repeatFrom(ctx context.Context, t *task, w *wire.Repeat) error {
+	if t.DueOn == nil {
+		local, err := home.LocalNow(ctx, s.deps)
+		if err != nil {
+			return err
+		}
+		t.DueOn = &local.Today
+	}
+	r, err := kit.RepeatOf(w, *t.DueOn)
+	if err != nil {
+		return err
+	}
+	t.Rule, t.StartsOn = r, *t.DueOn
+	return nil
 }
 
 type taskOutput struct{ Body wire.Task }
@@ -162,6 +190,11 @@ func (s *Service) create(ctx context.Context, b *wire.TaskInput) (task, error) {
 		}
 		t.DueOn = &d
 	}
+	if b.Repeat != nil {
+		if err := s.repeatFrom(ctx, &t, b.Repeat); err != nil {
+			return task{}, err
+		}
+	}
 	var made task
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		if err := personOpen(ctx, tx, b.PersonID); err != nil {
@@ -237,6 +270,18 @@ func (s *Service) apply(ctx context.Context, in *changeInput) (task, error) {
 			return task{}, err
 		}
 		t.DueOn = &d
+	}
+	switch {
+	case b.ClearRepeat:
+		t.Rule, t.StartsOn = nil, dates.Date{}
+	case b.Repeat != nil:
+		if err := s.repeatFrom(ctx, &t, b.Repeat); err != nil {
+			return task{}, err
+		}
+	case t.Rule != nil && t.DueOn == nil:
+		return task{}, kit.Invalid(needsDay)
+	case t.Rule != nil && t.Rule.Ended(t.StartsOn, *t.DueOn):
+		return task{}, kit.Invalid("That day is after it stops repeating.")
 	}
 	if b.PersonID != nil && *b.PersonID != t.PersonID {
 		if !auth.From(ctx).Parent() {

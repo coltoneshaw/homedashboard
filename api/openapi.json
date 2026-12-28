@@ -13288,6 +13288,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "repeat": {
+            "$ref": "#/components/schemas/Repeat"
+          },
+          "repeatLabel": {
+            "type": "string"
+          },
+          "startsOn": {
+            "format": "date",
+            "type": "string"
+          },
           "title": {
             "type": "string"
           }
@@ -13296,7 +13306,8 @@
           "id",
           "title",
           "personId",
-          "note"
+          "note",
+          "repeatLabel"
         ],
         "type": "object"
       },
@@ -13304,6 +13315,9 @@
         "additionalProperties": false,
         "properties": {
           "clearDue": {
+            "type": "boolean"
+          },
+          "clearRepeat": {
             "type": "boolean"
           },
           "due": {
@@ -13318,6 +13332,9 @@
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "repeat": {
+            "$ref": "#/components/schemas/Repeat"
           },
           "title": {
             "maxLength": 120,
@@ -13342,6 +13359,9 @@
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "repeat": {
+            "$ref": "#/components/schemas/Repeat"
           },
           "title": {
             "maxLength": 120,

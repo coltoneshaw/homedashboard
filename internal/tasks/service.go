@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -184,12 +185,12 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	changed := false
 	switch {
 	case done && t.DoneOn == nil:
-		t, changed, err = s.settle(ctx, t.ID, func() (task, error) { return tickTask(ctx, s.deps.DB, t.ID, on, tapped, at) })
+		t, changed, err = s.settle(ctx, t.ID, func() (task, error) { return s.tick(ctx, t.ID, on, tapped, at) })
 	case !done && t.DoneOn != nil:
 		// An untick is allowed even when the person is at the cap of open
 		// tasks: it is their own task coming back, so they may end with more
 		// than maxOpen open until they finish some.
-		t, changed, err = s.settle(ctx, t.ID, func() (task, error) { return untickTask(ctx, s.deps.DB, t.ID, at) })
+		t, changed, err = s.settle(ctx, t.ID, func() (task, error) { return s.untick(ctx, t.ID, at) })
 	}
 	if err != nil {
 		return home.TodoChange{}, fmt.Errorf("tasks: %w", err)
@@ -204,6 +205,64 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 		day = *t.DoneOn
 	}
 	return home.TodoChange{Todo: toTodo(&t, day)}, nil
+}
+
+// tick ticks a task and, for one that repeats, makes the next in the same
+// step: due on the rule's next day after the later of the day it was done
+// and the day it was due, so one ticked early is not due again at once; one
+// due any day of its week or month is next due by the end of the next.
+// Nothing is made once the rule has ended.
+func (s *Service) tick(ctx context.Context, id int64, on dates.Date, by int64, at time.Time) (task, error) {
+	var done task
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		if done, err = tickTask(ctx, tx, id, on, by, at); err != nil || done.Rule == nil {
+			return err
+		}
+		after := on
+		if done.DueOn != nil && done.DueOn.After(after) {
+			after = *done.DueOn
+		}
+		if done.Rule.AnyDay() {
+			// Done any day of its stretch is done for that stretch.
+			_, after = done.Rule.Block(done.StartsOn, after)
+		}
+		due, ok := done.Rule.Next(done.StartsOn, after)
+		if !ok {
+			return nil
+		}
+		next := task{
+			Title: done.Title, Note: done.Note, PersonID: done.PersonID, CreatedBy: done.CreatedBy,
+			DueOn: &due, Rule: done.Rule, StartsOn: done.StartsOn, Follows: &done.ID,
+		}
+		_, err = createTask(ctx, tx, next, at)
+		return err
+	})
+	return done, err
+}
+
+// untick takes a tick back and, with it, the next one its tick made, so a
+// to-do that repeats is never open twice. That one goes only while it is
+// open and nobody has changed it, so a take back never removes a to-do
+// moved to someone else or edited; otherwise the take back is refused.
+func (s *Service) untick(ctx context.Context, id int64, at time.Time) (task, error) {
+	var back task
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		switch next, err := lockFollower(ctx, tx, id); {
+		case err != nil && !errors.Is(err, store.ErrNotFound):
+			return err
+		case err == nil && next.Done:
+			return kit.Refuse(sayNextTicked)
+		case err == nil && !next.AsMade:
+			return kit.Refuse(sayNextChanged)
+		}
+		if back, err = untickTask(ctx, tx, id, at); err != nil {
+			return err
+		}
+		return dropFollower(ctx, tx, id)
+	})
+	return back, err
 }
 
 // settle runs a tick or an untick and says whether it changed anything. When
