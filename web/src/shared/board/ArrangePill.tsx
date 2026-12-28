@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, ConfirmDialog, Icon, Text, holdArranging, pick } from '@/shared/ds';
 import classes from './ArrangePill.module.css';
 import { isInOtherLayer } from './arrangeKeys';
-import { setArrangeSlot } from './arrangeSlot';
+import { setArrangeSlot, setAwaySlot } from './arrangeSlot';
 import type { BoardLayout } from './boardStore';
 import { GridPicker } from './GridPicker';
 import { useRegistry } from './registry';
@@ -166,6 +166,8 @@ export function ArrangePill({ layout, onDone, template }: ArrangeOptions & { onD
           >
             {/* Docked only: in a sheet the picked tile keeps its controls on itself. */}
             {dock ? <Box ref={setArrangeSlot} className={pick(classes, 'chosen')} /> : null}
+            {/* What is not showing now: a chip each, or one that lists them. */}
+            {dock ? <Box ref={setAwaySlot} className={pick(classes, 'away')} /> : null}
             <Button
               kind="bare"
               aria-label="Add a tile"

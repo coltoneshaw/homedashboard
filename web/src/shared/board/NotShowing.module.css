@@ -1,0 +1,26 @@
+/* A tile not showing now: a dashed pill, as tall as a press, its words on one line. */
+.chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: var(--wall-float-hit);
+  padding-inline: var(--mantine-spacing-md);
+  overflow: hidden;
+  border: var(--wall-hairline) dashed currentColor;
+  border-radius: 999px;
+  font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A row of the list: a finger tall, the name over its times. */
+.row {
+  min-height: var(--wall-float-hit);
+}
+
+/* The picked tile's name and times, cut at the end only when the bar is narrow. */
+.line {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

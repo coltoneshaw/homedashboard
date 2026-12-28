@@ -52,6 +52,15 @@ export function hoursOn(schedule: Schedule, today: Day): [number, number][] {
   return runsOf(schedule.hours[weekdayOf(today) - 1] ?? 0);
 }
 
+/**
+When a tile that is off comes on later today, in plain words: "on at 7 PM".
+Nothing when it does not come on again today.
+*/
+export function nextOnWords(schedule: Schedule, today: Day, minutes: number): string | undefined {
+  const next = hoursOn(schedule, today).find(([from]) => from * 60 > minutes);
+  return next ? `on at ${hourText(next[0])}` : undefined;
+}
+
 function daysWords(days: readonly number[]): string {
   if (days.length === 7) return 'Every day';
   const first = days[0];

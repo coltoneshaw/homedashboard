@@ -29,7 +29,9 @@ import { useNotices } from './useNotices';
 import type { BoardSubject, Frame, TileBox } from './frame';
 import { fitOffers } from './fitOffers';
 import { useRegistry } from './registry';
-import { hiddenNow, isOn, scheduleWords, shownAt, shownWords } from './schedule';
+import { hiddenNow, isOn, nextOnWords, scheduleWords, shownAt, shownWords } from './schedule';
+import { AwayPicked, NotShowing } from './NotShowing';
+import { useAwaySlot } from './arrangeSlot';
 import { PlacedTile } from './PlacedTile';
 import { ScheduleDialog } from './ScheduleDialog';
 import { TileNames } from './TileNames';
@@ -287,6 +289,8 @@ export function Board({
   const registry = useRegistry();
   const { items } = layout;
   const [pickedId, setPickedId] = useState<string>();
+  // A tile not showing now, picked from the bar's list of them.
+  const [awayId, setAwayId] = useState<string>();
   // What was last done, said to a screen reader.
   const [said, setSaid] = useState('');
   // The tile whose press takes the focus back once the board has moved it.
@@ -303,7 +307,10 @@ export function Board({
     },
   });
   const now = useNow();
-  // What is on right now. Arranging keeps every tile, so an off one cannot get lost.
+  const awaySlot = useAwaySlot();
+  // What is on right now. Arranging under a docked bar lays out the same, so
+  // nothing moves when Arrange opens, and the bar lists what is not showing.
+  // Elsewhere arranging keeps every tile, so an off one cannot get lost.
   // While someone touches the screen the board stays at the moment they started,
   // so a tile coming or going never moves another under a finger. The same holds
   // for a tile the server hides or shows again.
@@ -312,7 +319,12 @@ export function Board({
     { today: now.today, minutes: now.minutes, hidden: new Set(offNow) },
     `${now.today} ${now.minutes} ${offNow.join(' ')}`,
   );
-  const shown = shownAt(items, at, isArranging);
+  const isAwayListed = isArranging && awaySlot !== null;
+  const shown = shownAt(items, at, isArranging && !isAwayListed);
+  const away = isAwayListed
+    ? items.filter((placement) => !shown.includes(placement) && registry.widget(placement.widget))
+    : [];
+  const awayPicked = picked ? undefined : away.find((placement) => placement.id === awayId);
   const [editing, setEditing] = useState<{
     id: string;
     box?: TileBox;
@@ -344,12 +356,17 @@ export function Board({
 
   // Escape puts the picked tile down, and a tap on bare background does too.
   // Escape with nothing picked is the arrange pill's: it leaves arranging.
+  const isAnyPicked = picked !== undefined || awayPicked !== undefined;
   useEffect(() => {
-    if (!picked) return;
+    if (!isAnyPicked) return;
+    const putDown = () => {
+      setPickedId(undefined);
+      setAwayId(undefined);
+    };
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || isInOtherLayer(event.target)) return;
       event.preventDefault();
-      setPickedId(undefined);
+      putDown();
       setSaid('Put down');
     };
     const onTap = (event: MouseEvent) => {
@@ -361,7 +378,7 @@ export function Board({
         target.isConnected &&
         !target.closest('[data-placement], [data-arrange-keep]') &&
         !isInOtherLayer(target);
-      if (isBare) setPickedId(undefined);
+      if (isBare) putDown();
     };
     // Caught on the way down, so the pill's Escape (leave arranging) never sees it.
     document.addEventListener('keydown', onKey, { capture: true });
@@ -370,7 +387,7 @@ export function Board({
       document.removeEventListener('keydown', onKey, { capture: true });
       document.removeEventListener('click', onTap);
     };
-  }, [picked, wasDragged]);
+  }, [isAnyPicked, wasDragged]);
 
   // A tile just added from the gallery is brought into view, wherever it went.
   useEffect(() => {
@@ -403,6 +420,7 @@ export function Board({
         return;
       }
       setPickedId(placement.id);
+      setAwayId(undefined);
       const at = items.indexOf(placement);
       setSaid(`${name} picked, ${placeWords(at, items.length)}, ${sizeWords(placement.size)}`);
     },
@@ -624,11 +642,59 @@ export function Board({
           if (removing) layout.remove(removing.id);
           setRemoving(undefined);
           setPickedId(undefined);
+          setAwayId(undefined);
           setSaid('Taken off this page');
         }}
       >
         Its settings go with it.
       </ConfirmDialog>
+      {away.length > 0 ? (
+        <TileNames items={away} widgets={registry.widget}>
+          {(tiles) => {
+            const awayTiles = away.map((placement, index) => {
+              const { schedule } = placement;
+              const words =
+                shownWords(placement.shown) ?? (schedule ? scheduleWords(schedule) : 'Not showing');
+              const next = schedule && nextOnWords(schedule, now.today, now.minutes);
+              return {
+                id: placement.id,
+                name: tiles[index]?.name ?? placement.widget,
+                words,
+                ...(next && { next }),
+              };
+            });
+            const pickedTile = awayTiles.find((tile) => tile.id === awayPicked?.id);
+            return (
+              <>
+                <NotShowing
+                  tiles={awayTiles}
+                  isHidden={isAnyPicked}
+                  onPick={(id) => {
+                    setPickedId(undefined);
+                    setAwayId(id);
+                    const name = awayTiles.find((tile) => tile.id === id)?.name ?? 'Tile';
+                    setSaid(`${name} picked, not showing now`);
+                  }}
+                />
+                {pickedTile ? (
+                  <AwayPicked
+                    tile={pickedTile}
+                    onWhen={() => {
+                      setEditing({ id: pickedTile.id, isOnlyTimes: true });
+                    }}
+                    {...(!layout.isFollowing &&
+                      !layout.isKept(pickedTile.id) && {
+                        onRemove: () => {
+                          setRemoving({ id: pickedTile.id, name: pickedTile.name });
+                        },
+                      })}
+                  />
+                ) : null}
+              </>
+            );
+          }}
+        </TileNames>
+      ) : null}
       {draft && draftWidget ? (
         <TileNames items={items} widgets={registry.widget}>
           {(tiles) => (

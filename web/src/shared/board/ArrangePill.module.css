@@ -51,6 +51,25 @@ the picked tile's controls, so it grows with the wall.
   display: none;
 }
 
+/* The tiles not showing now, in the bar on every width, before its buttons. */
+.away {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--mantine-spacing-xs);
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.away:empty {
+  display: none;
+}
+
+/* With nothing picked the chips take the left and push the buttons right. */
+.chosen:empty + .away {
+  flex: 1 1 auto;
+}
+
 /* On a phone the picked tile's line is its own surface, just above the bar. */
 @media (max-width: 47.99em) {
   .chosen {
