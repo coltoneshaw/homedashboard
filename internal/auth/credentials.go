@@ -17,17 +17,21 @@ var ErrInvalidPIN = errors.New("auth: a PIN is 4 to 8 digits")
 // PIN. A PIN says who is there, so no two people can share one.
 var ErrPinTaken = errors.New("auth: someone else already has that PIN")
 
-// MayChangeCredentials reports whether by may set or clear target's PIN, or
-// change their role or sign-in name. A parent who already has a PIN is the
-// only one who may: that is what keeps a private goal private from the other
-// parent, because nobody else can sign in as them. A parent with no PIN yet,
-// and any kid, can be set up by any parent. The caller has already checked
-// that by is a parent at all.
+// MayChangeCredentials reports whether by may set, change or clear target's
+// PIN, or change their role or sign-in name. The caller has already checked
+// that by is a parent at all. The owner's rule (q254, confirmed q1037): a
+// parent signed in as a person may do it for anyone, the other parent
+// included, so a forgotten PIN can be reset at the wall. Its cost: a parent
+// who resets the other's PIN can sign in as them, so a private goal is
+// private from the kids and the wall, not from a parent who resets the PIN.
+// Each such change to someone else is written to Admin's log by name. A
+// service token is nobody, so it may still not change a parent who has a
+// PIN.
 func MayChangeCredentials(by Principal, target store.Person) bool {
-	if target.Role == RoleParent && target.HasPin() {
-		return by.Is(target.ID)
+	if by.Role == RoleParent && by.Is(by.PersonID) {
+		return true
 	}
-	return true
+	return target.Role != RoleParent || !target.HasPin()
 }
 
 // SetPIN gives a person a new PIN, signs them out everywhere and forgets
@@ -179,7 +183,9 @@ func pinTaken(people []store.Person, personID int64, pin string) error {
 	return nil
 }
 
-// ClearPIN removes a person's PIN and signs them out everywhere.
+// ClearPIN removes a person's PIN and signs them out everywhere. It wraps
+// store.ErrLastParent when that would leave no active parent who can sign
+// in.
 func (s *Service) ClearPIN(ctx context.Context, personID int64) error {
 	return s.storePinHash(ctx, personID, nil, "")
 }
@@ -205,7 +211,20 @@ func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string
 				return err
 			}
 		}
+		// Taking a PIN away can leave no parent who can sign in; giving one
+		// cannot. The rows are held before the write, so a change beside it
+		// cannot leave the other parent the last one.
+		var parents []store.Person
+		if hash == nil {
+			var err error
+			if parents, err = s.db.LockParentsTx(ctx, tx, personID); err != nil {
+				return err
+			}
+		}
 		if err := s.db.PersonSetPinHashTx(ctx, tx, personID, hash); err != nil {
+			return err
+		}
+		if err := s.db.KeepParentTx(ctx, tx, parents); err != nil {
 			return err
 		}
 		// The throttle rows go before the sessions end: the lock order at the

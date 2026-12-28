@@ -733,7 +733,11 @@ func TestMayChangeCredentials(t *testing.T) {
 		target store.Person
 		want   bool
 	}{
-		{"another parent who has a PIN", alex, joWithPin, false},
+		{"another parent who has a PIN (q254)", alex, joWithPin, true},
+		{"another parent who has a PIN, through the proxy", auth.Principal{Kind: auth.KindSSO, PersonID: 1, Role: auth.RoleParent}, joWithPin, true},
+		{"a proxy parent linked to nobody", auth.Principal{Kind: auth.KindSSO, Role: auth.RoleParent}, joWithPin, false},
+		{"a kid is not a parent", auth.Principal{Kind: auth.KindPIN, PersonID: 3, Role: auth.RoleKid}, joWithPin, false},
+		{"a screen is nobody", auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, joWithPin, false},
 		{"another parent with no PIN yet", alex, joWithout, true},
 		{"a kid, PIN or not", alex, kidWithPin, true},
 		{"yourself", alex, store.Person{ID: 1, Role: auth.RoleParent, PinHash: &pin}, true},
