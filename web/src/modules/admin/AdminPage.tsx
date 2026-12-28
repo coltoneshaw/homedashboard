@@ -1,5 +1,5 @@
 import { AppShell, Burger, Group, NavLink, ScrollArea } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useElementSize } from '@mantine/hooks';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { useIsFirstLoad } from '@/lib/useIsFirstLoad';
 import { ParentPlace, SheetHost, useRegistry } from '@/shared/board';
@@ -17,6 +17,7 @@ import { PlusAdmin } from './PlusAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
 import { ScreensAdmin } from './ScreensAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
+import { UpdateBanner } from './UpdateBanner';
 import { VersionLine } from './VersionLine';
 import { VisibilityAdmin } from './VisibilityAdmin';
 import classes from './AdminPage.module.css';
@@ -120,18 +121,22 @@ are the family, whatever each module brings, and the dashboard's own.
 */
 export function AdminPage() {
   const [isMenuOpen, menu] = useDisclosure(false);
+  const { ref: banner, height: bannerHeight } = useElementSize();
   const isBusy = useIsFirstLoad();
   const { pathname } = useLocation();
   const adminSections = useAdminSections();
   return (
     <ThemedMantine surface="admin">
       <AppShell
-        header={{ height: 56 }}
+        header={{ height: 56 + Math.ceil(bannerHeight) }}
         navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: !isMenuOpen } }}
         padding="md"
       >
         <AppShell.Header>
-          <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+          <div ref={banner}>
+            <UpdateBanner />
+          </div>
+          <Group h={56} px="md" justify="space-between" wrap="nowrap">
             <Group gap="sm" wrap="nowrap">
               <Burger
                 opened={isMenuOpen}
