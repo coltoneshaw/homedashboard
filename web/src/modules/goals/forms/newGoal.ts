@@ -84,9 +84,9 @@ function isNumberGoal(type: GoalType | undefined): boolean {
 
 /**
 A target or a reading typed in the form's words, 10 miles, as the server
-keeps it, 10000. The one place the two meet, and one direction only: the form
-never shows milli-units and the edit form has no target. A number with more
-places than a thousandth is rounded to the nearest thousandth, silently.
+keeps it, 10000. The form never shows milli-units; targetOf turns the server's
+number back for the edit form. A number with more places than a thousandth is
+rounded to the nearest thousandth, silently.
 */
 export function milliOf(typed: string): number {
   return Math.round(Number(typed) * 1000);

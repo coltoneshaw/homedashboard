@@ -21,6 +21,7 @@ import { GoalDrawing } from './parts/GoalDrawing';
 import { isBlank } from './parts/drawingOf';
 import { LogButton } from './parts/LogButton';
 import { previewGoal } from './parts/previewGoal';
+import { toneOfChip } from './parts/chipTone';
 import { trackOf } from './parts/trackOf';
 
 /**
@@ -29,14 +30,6 @@ Whether a size lists goals at all; a 1x1 counts them instead.
 function isListed(size: TileSize): boolean {
   return size !== '1x1';
 }
-
-const rollupTones = {
-  quiet: 'plain',
-  calm: 'plain',
-  good: 'good',
-  attention: 'attention',
-  alert: 'urgent',
-} as const satisfies Record<GoalRollup['tone'], string>;
 
 interface MyGoalsViewProperties {
   goals: readonly Goal[];
@@ -171,7 +164,7 @@ export function MyGoalsView({
         </Title>
         {rollup.label === '' ? null : (
           <Group>
-            <Badge tone={rollupTones[rollup.tone]}>{rollup.label}</Badge>
+            <Badge tone={toneOfChip(rollup.tone)}>{rollup.label}</Badge>
           </Group>
         )}
         {streak ? (

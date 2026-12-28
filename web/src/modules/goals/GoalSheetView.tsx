@@ -22,6 +22,7 @@ import { counted, inUnits, leftWords } from './oneGoal/goalFacts';
 import { YearSection } from './oneGoal/YearSection';
 import { FollowerActions } from './oneGoal/FollowerActions';
 import { SkipsTile } from './skips/SkipsTile';
+import { helpersOf, ownersOf } from './parts/owners';
 
 /**
 The most days of entries the server answers for at once.
@@ -185,9 +186,9 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                       track,
                       ...(goal.steps.length > 0 && { steps: goal.steps }),
                       ...(goal.source && { source: goal.source }),
-                      owners: people.filter((person) => goal.ownerIds.includes(person.id)),
+                      owners: ownersOf(goal, people),
                       left: leftWords(goal),
-                      helpers: people.filter((person) => goal.supportIds.includes(person.id)),
+                      helpers: helpersOf(goal, people),
                       ...(goal.why && { why: goal.why }),
                       ...(goal.dueOn && { due: shortDay(goal.dueOn) }),
                       history: track.series

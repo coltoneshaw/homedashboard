@@ -10,7 +10,7 @@ const tones: Record<string, BadgeTone | undefined> = {
 };
 
 /**
-The look of a chip from the tone the server sent, in the one place a goal's
+The look of a chip or a rollup from the tone the server sent, in the one place a goal's
 tone becomes a badge's. A tone this screen does not know draws quiet.
 */
 export function toneOfChip(tone: string): BadgeTone {

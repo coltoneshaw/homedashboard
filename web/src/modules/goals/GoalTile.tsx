@@ -18,6 +18,7 @@ import { GoalStatus } from './parts/GoalStatus';
 import { StepLines } from './parts/StepLines';
 import { trackOrBare } from './parts/trackOf';
 import { useGoalLog } from './parts/useGoalLog';
+import { ownersOf } from './parts/owners';
 
 /**
 The tile's drawing for its size: the usual picture of the goal when small, the days of the window when there is room.
@@ -104,7 +105,7 @@ function GoalTileView({
   onOpen,
 }: GoalTileViewProperties) {
   const { people } = useFamily();
-  const owners = people.filter((person) => goal.ownerIds.includes(person.id));
+  const owners = ownersOf(goal, people);
   const [only] = owners;
   const display = displayFor(goal, size);
   const streak = track.streak;

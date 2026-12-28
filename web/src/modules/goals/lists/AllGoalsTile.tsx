@@ -9,8 +9,9 @@ import { useGoalList } from '../api/useGoalList';
 import { GoalStatus } from '../parts/GoalStatus';
 import { toneOfChip } from '../parts/chipTone';
 import { listedTrack, trackOf } from '../parts/trackOf';
+import { ownersOf } from '../parts/owners';
 import { cost, fitting, room } from './fit';
-import { ownersOf, standingOf } from './goalLines';
+import { standingOf } from './goalLines';
 import type { Who } from './goalLines';
 import { WhoMark } from './WhoMark';
 

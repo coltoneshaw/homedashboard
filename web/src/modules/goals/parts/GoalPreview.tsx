@@ -6,6 +6,7 @@ import { trackOf } from './trackOf';
 import { GoalCard } from './GoalCard';
 import { GoalDrawing } from './GoalDrawing';
 import { previewGoal, previewTrack } from './previewGoal';
+import { ownersOf } from './owners';
 
 const ladder: GoalTrack = {
   ...previewTrack,
@@ -17,7 +18,7 @@ const ladder: GoalTrack = {
     { label: 'Two', state: 'done' },
     { label: 'Three', state: 'open' },
     { label: 'Four', state: 'open' },
-  ] as GoalTrack['cells'],
+  ],
 };
 
 const countdown: GoalTrack = { ...previewTrack, standing: '12 days to go' };
@@ -60,12 +61,7 @@ function ListedGoalCard({ goal }: { goal: Goal }) {
   const track = trackOf(goal);
   if (!track) return null;
   return (
-    <GoalCard
-      goal={goal}
-      track={track}
-      owners={people.filter((person) => goal.ownerIds.includes(person.id))}
-      standing={track.standing}
-    >
+    <GoalCard goal={goal} track={track} owners={ownersOf(goal, people)} standing={track.standing}>
       <GoalDrawing goal={goal} track={track} isFilling />
     </GoalCard>
   );

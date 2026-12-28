@@ -47,10 +47,6 @@ interface GoalDrawingProperties {
   */
   isFilling?: boolean;
   /**
-  The goals under an overarching goal, for the list drawing.
-  */
-  parts?: readonly { id: string; title: string; track: GoalTrack }[];
-  /**
   A checklist's steps, for the list drawing. Left out, a checklist is drawn as how far it is.
   */
   steps?: readonly GoalStep[];
@@ -91,7 +87,6 @@ function Drawn({
   color,
   size = 'md',
   display,
-  parts = [],
   steps = [],
 }: Omit<GoalDrawingProperties, 'isFilling'>) {
   const tint = color ? { color } : {};
@@ -185,7 +180,7 @@ function Drawn({
       if (goal.shape === 'steps') {
         return <PaceBar value={percent} {...pace} label={label} size={size} {...tint} />;
       }
-      return <GroupList parts={parts} />;
+      return <GroupList />;
     }
     case 'countdown': {
       return <Countdown count={goal.daysLeft ?? 0} unit="days" until={`until ${goal.title}`} />;

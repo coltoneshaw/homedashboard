@@ -1,5 +1,6 @@
 import type { Goal, GoalRollup, GoalTrack } from '@/lib/wire';
 import type { FamilyPerson as Person } from '@/shared/board';
+import { ownersOf, ownersOfTrack } from './parts/owners';
 
 /**
 Statuses that ask someone to look: a push, behind, or over a cap.
@@ -57,15 +58,6 @@ export function goalsNeedingLook(goals: readonly Goal[]): Goal[] {
   return goals.filter((goal) => goal.tracks.some((track) => isLooked(track)));
 }
 
-/**
-Who a goal is for: its owners, or nobody when it is the whole household's.
-*/
-export function ownersOf(goal: Goal, people: readonly Person[]): Person[] {
-  return goal.audience === 'household'
-    ? []
-    : people.filter((person) => goal.ownerIds.includes(person.id));
-}
-
 interface Group {
   key: string;
   name: string;
@@ -117,14 +109,13 @@ export function streaksOf(goals: readonly Goal[], people: readonly Person[]): St
     for (const track of goal.tracks) {
       const streak = track.streak;
       if (!streak || streak.count <= 0) continue;
-      const own = people.filter((person) => person.id === track.personId);
       found.push({
         key: String(track.trackId),
         title: goal.shortTitle || goal.title,
         count: streak.count,
         best: streak.best,
         label: streak.label,
-        owners: own.length > 0 ? own : ownersOf(goal, people),
+        owners: ownersOfTrack(goal, track, people),
         isNewBest: streak.count > 1 && streak.count >= streak.best,
       });
     }

@@ -1,7 +1,5 @@
 import type { GoalContainer, GoalContainerList } from '@/lib/wire';
 
-type BadgeTone = 'plain' | 'good' | 'attention' | 'urgent';
-
 /**
 The year and its parts, read from the containers the server sent: the top
 container is the year, the ones directly under it are its parts of life.
@@ -25,14 +23,3 @@ export function partsOf(list: GoalContainerList): GoalContainer[] {
   const { year } = yearOf(list);
   return list.containers.filter((container) => container.id !== year?.id);
 }
-
-/**
-The badge tone for a part of a roll-up's chip.
-*/
-export const rollupTones: Record<GoalContainer['rollup']['tone'], BadgeTone> = {
-  quiet: 'plain',
-  calm: 'plain',
-  good: 'good',
-  attention: 'attention',
-  alert: 'urgent',
-};
