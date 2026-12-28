@@ -66,12 +66,13 @@ The Money tiles at each size. Lengths come from the theme spacing.
 .limit[data-words][data-amounts] {
   grid-template-columns:
     minmax(calc(var(--mantine-spacing-xs) * 14), 1fr)
-    minmax(0, calc(var(--mantine-spacing-xs) * 22)) minmax(0, calc(var(--mantine-spacing-xs) * 14))
+    max-content minmax(0, calc(var(--mantine-spacing-xs) * 14))
     minmax(0, calc(var(--mantine-spacing-xs) * 21));
 }
 
 .state {
   text-align: right;
+  white-space: nowrap;
 }
 
 .spent {

@@ -15,7 +15,7 @@ import {
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
-import { amountWords, Cents } from './amounts';
+import { amountWords, Cents, formatSpent } from './amounts';
 import { categoryWords, limitCounts, limitsSentence } from './budgetFacts';
 import { byAttention } from './budgetWords';
 import classes from './Money.module.css';
@@ -47,7 +47,7 @@ function CategoryRow({
       {withWords ? (
         <Text
           size="sm"
-          tone={category.percent >= 100 ? 'attention' : 'quiet'}
+          tone={category.percent > 100 ? 'attention' : 'quiet'}
           className={pick(classes, 'state')}
         >
           {categoryWords(category.percent, gone)}
@@ -56,7 +56,7 @@ function CategoryRow({
       {hasAmounts ? (
         <>
           <Text size="md" kind="strong" className={pick(classes, 'spent')}>
-            <Cents cents={amounts.spentCents ?? 0} />
+            <Figure value={formatSpent(amounts.spentCents ?? 0, amounts.limitCents ?? 0)} />
           </Text>
           <Text size="md" className={pick(classes, 'of')}>
             of <Cents cents={amounts.limitCents ?? 0} />
@@ -90,7 +90,7 @@ function Worst({ data, worst }: { data: MoneyBudget; worst: MoneyCategory }) {
         {worst.name}
       </Text>
       <BigNumber layout="beside" big={`${worst.percent}%`} small="of limit" />
-      <Text size="sm" kind="strong" tone={worst.percent >= 100 ? 'attention' : 'quiet'}>
+      <Text size="sm" kind="strong" tone={worst.percent > 100 ? 'attention' : 'quiet'}>
         {worstAmounts === undefined ? (
           categoryWords(worst.percent, data.gone)
         ) : (
