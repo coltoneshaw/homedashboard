@@ -17,10 +17,11 @@ export const ASK_AGAIN_EVERY = 15_000;
 
 /**
 An error that may pass by itself: nothing answered (the browser's own
-TypeError, or 0), or what stands in front of the server said it was down or
-busy (502, 503, 504). Any other answer is the server's own and is shown.
+TypeError, or 0), or what stands in front of the server could not reach it
+(502, 504). Any other answer is the server's own and is shown: a 503 is the
+server saying a part of it is down, as /health does.
 */
-const PASSING = new Set([0, 502, 503, 504]);
+const PASSING = new Set([0, 502, 504]);
 
 export function canPass(error: unknown): boolean {
   return error instanceof TypeError || (error instanceof ApiError && PASSING.has(error.status));

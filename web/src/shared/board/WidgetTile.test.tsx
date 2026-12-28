@@ -92,7 +92,7 @@ describe('WidgetTile with a query', () => {
       'GET /modules/{id}/settings': () =>
         isUp
           ? moduleSettings({ settings: { dishes: ['Fajitas', 'rice'] } })
-          : refuse(503, 'Service unavailable'),
+          : refuse(502, 'Bad gateway'),
     });
     const { client } = renderUi(<DinnerTile />);
     if (hasShown) {
