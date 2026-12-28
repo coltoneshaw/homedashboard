@@ -79,7 +79,12 @@ export { KidGate } from './KidGate';
 export { useThemes } from './useThemes';
 export { tryTheme } from './triedTheme';
 export { defineWidget, noSettings, tileRead } from './widget';
-export type { Placement, WidgetMakeProperties, WidgetProperties } from './widget';
+export type {
+  Placement,
+  SettingsProperties,
+  WidgetMakeProperties,
+  WidgetProperties,
+} from './widget';
 export { pickFields, pickKeyOf, pickedOf, settlePicks, wholePick } from './outputs/picks';
 export type { PickFields, Picks } from './outputs/picks';
 export { WidgetSlot } from './WidgetSlot';

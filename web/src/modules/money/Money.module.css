@@ -217,8 +217,8 @@ The Money tiles at each size. Lengths come from the theme spacing.
 .accountBar {
   display: flex;
   gap: calc(var(--mantine-spacing-xs) * 0.25);
-  height: calc(var(--mantine-spacing-xs) * 2.5);
-  border-radius: var(--mantine-spacing-xs);
+  height: var(--wall-bar-max);
+  border-radius: calc(var(--wall-bar-max) / 2);
   overflow: hidden;
   width: 100%;
 }
@@ -237,6 +237,30 @@ The Money tiles at each size. Lengths come from the theme spacing.
 
 .accountRow {
   min-width: 0;
+}
+
+/* One account: dot, name, kind and balance in columns, so the balances line up. */
+.accountLine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--mantine-spacing-sm);
+  min-height: 2.5em;
+  border-top: var(--wall-border-width) solid var(--wall-border);
+}
+
+.accountLine > :nth-child(3) {
+  min-width: 6em;
+}
+
+.accountLine > :nth-child(3):empty {
+  min-width: 0;
+}
+
+.accountLine > :last-child {
+  min-width: 5.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Budget used: the layout follows the tile's own width, so nothing flips after the first paint. */

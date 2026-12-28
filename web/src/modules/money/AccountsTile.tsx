@@ -6,6 +6,8 @@ import type { MoneyAccount } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
 import classes from './Money.module.css';
 import { useAccounts } from './useAccounts';
+import { shownOf } from './accountsSettings';
+import type { AccountsSettings } from './accountsSettings';
 
 const MINUS = '\u{2212}';
 
@@ -49,22 +51,31 @@ function Slice({ account, held }: { account: MoneyAccount; held: number }) {
   return <Box className={pick(classes, 'accountDot')} style={toneOf(account, held)} />;
 }
 
+/**
+The account's kind, left out when its name already says it ("Savings" called Savings).
+*/
+function kindBeside(account: MoneyAccount): string {
+  const kind = KIND_WORDS[account.kind];
+  return account.name.toLowerCase().includes(kind.toLowerCase()) ? '' : kind;
+}
+
 function ParentRow({ account, held }: { account: MoneyAccount; held: number }) {
   return (
-    <Group gap="xs" wrap="nowrap" justify="space-between" className={pick(classes, 'accountRow')}>
-      <Group gap="xs" wrap="nowrap" miw={0}>
-        <Slice account={account} held={held} />
-        <Text size="sm" truncate>
-          {account.name}
-        </Text>
-      </Group>
+    <Box className={pick(classes, 'accountLine')}>
+      <Slice account={account} held={held} />
+      <Text size="sm" truncate>
+        {account.name}
+      </Text>
+      <Text size="xs" tone="quiet" truncate>
+        {kindBeside(account)}
+      </Text>
       {account.balanceCents === undefined ? null : (
         <Text size="sm" {...(account.isOwed ? { tone: 'attention' as const } : {})}>
           {account.isOwed ? MINUS : ''}
           <Cents cents={Math.abs(account.balanceCents)} />
         </Text>
       )}
-    </Group>
+    </Box>
   );
 }
 
@@ -84,7 +95,7 @@ function ReaderRow({ account }: { account: MoneyAccount }) {
 /**
 Every open account: for a parent the net figure, a bar of what each holds or owes and the balances; for anyone else only names and kinds, with a line saying more is kept for parents and never how much.
 */
-export function AccountsTile({ size }: WidgetProperties<unknown>) {
+export function AccountsTile({ settings }: WidgetProperties<AccountsSettings>) {
   const accounts = useAccounts();
   return (
     <WidgetTile
@@ -96,7 +107,8 @@ export function AccountsTile({ size }: WidgetProperties<unknown>) {
       emptyTitle="No accounts"
       emptyDetail="The budget app has no open accounts."
     >
-      {(data) => {
+      {(all) => {
+        const data = { ...all, accounts: shownOf(all.accounts, settings.shown) };
         const more = <MoreForParentsLine isMore={data.isMoreForParents} />;
         const isParent = data.accounts.some((account) => account.balanceCents !== undefined);
         if (!isParent) {
@@ -106,7 +118,7 @@ export function AccountsTile({ size }: WidgetProperties<unknown>) {
                 label="Accounts"
                 noun="accounts"
                 items={data.accounts}
-                keyOf={(account) => `${data.accounts.indexOf(account)}-${account.name}`}
+                keyOf={(account) => account.ref}
                 isTight
                 isSpread
               >
@@ -126,7 +138,7 @@ export function AccountsTile({ size }: WidgetProperties<unknown>) {
           >
             {data.accounts.map((account, index) => (
               <Box
-                key={`${index}-${account.name}`}
+                key={account.ref}
                 className={pick(classes, 'accountSlice')}
                 style={{
                   ...toneOf(account, heldBefore(data.accounts, index)),
@@ -144,34 +156,25 @@ export function AccountsTile({ size }: WidgetProperties<unknown>) {
               account,
               held: heldBefore(data.accounts, index),
             }))}
-            keyOf={(item) => `${data.accounts.indexOf(item.account)}-${item.account.name}`}
+            keyOf={(item) => item.account.ref}
             isTight
-            isSpread
           >
             {(item) => <ParentRow account={item.account} held={item.held} />}
           </FitList>
         );
         return (
           <Stack gap="sm" flex={1} mih={0}>
-            <Group gap="md" align="stretch" wrap="nowrap" flex={1} mih={0}>
-              <Stack gap="sm" justify="center" flex={1}>
-                <BigNumber
-                  layout="beside"
-                  big={`${net < 0 ? MINUS : ''}${formatCents(Math.abs(net))}`}
-                  small="net"
-                  isCompact={size === '2x1'}
-                />
-                {bar}
-              </Stack>
-              {size === '2x1' ? (
-                <Stack flex={1} gap="xs" mih={0}>
-                  {list}
-                  {more}
-                </Stack>
-              ) : null}
+            <Group gap="md" wrap="nowrap" align="center">
+              <BigNumber
+                layout="beside"
+                big={`${net < 0 ? MINUS : ''}${formatCents(Math.abs(net))}`}
+                small="net"
+                isCompact
+              />
+              <Box flex={1}>{bar}</Box>
             </Group>
-            {size === '2x1' ? null : list}
-            {size === '2x1' ? null : more}
+            {list}
+            {more}
           </Stack>
         );
       }}

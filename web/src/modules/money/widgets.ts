@@ -31,6 +31,8 @@ import {
 import { YearSoFarTile } from './MoneyTiles';
 import type { YearSettings } from './MoneyTiles';
 import { AccountsTile } from './AccountsTile';
+import { AccountsSettingsPanel } from './AccountsSettingsPanel';
+import { parseAccounts } from './accountsSettings';
 import { SavingsTile } from './SavingsTile';
 import { SpendCalendarTile, WentTile } from './SpendTiles';
 import { BudgetUsedTile, DaysLeftTile } from './UsedTiles';
@@ -171,7 +173,8 @@ export const accountsWidget = defineWidget({
   needs: BUDGET,
   name: 'Accounts',
   sizes: ['2x2', '2x1'],
-  parse: noSettings,
+  parse: parseAccounts,
+  Settings: AccountsSettingsPanel,
   emptyState: {
     'GET /money/accounts': () => ({ accounts: [], isMoreForParents: false }),
   },
