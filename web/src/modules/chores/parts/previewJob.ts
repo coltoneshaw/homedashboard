@@ -7,6 +7,7 @@ export function previewJobOf(job: Partial<ChoreItem> & Pick<ChoreItem, 'id' | 't
   return {
     note: '',
     cadence: 'daily',
+    repeatLabel: 'Every day',
     stars: 1,
     dayPart: 'anytime',
     sortOrder: job.id,
