@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { measureAfter, measureInSteps } from './measureQueue';
+import { measureAfter, measureInSteps, readOnce } from './measureQueue';
 
 describe('measureQueue', () => {
   it.each([
@@ -85,11 +85,30 @@ describe('measureQueue', () => {
       },
       want: ['read 1', 'read 2', 'write 1', 'write 2'],
     },
+    {
+      name: 'a read asked twice in one step is read once, and again in the next',
+      ask: (log: string[]) => {
+        const key = {};
+        const look = (who: string) => () => {
+          log.push(`${who} ${readOnce(key, () => (log.push('looked'), 'seen'))}`);
+        };
+        measureInSteps(look('a1'), look('a2'));
+        measureInSteps(look('b1'), look('b2'));
+      },
+      want: ['looked', 'a1 seen', 'b1 seen', 'looked', 'a2 seen', 'b2 seen'],
+    },
   ])('$name', async ({ ask, want }) => {
     const log: string[] = [];
     ask(log);
     expect(log).toEqual([]);
     await Promise.resolve();
     expect(log).toEqual(want);
+  });
+  it('reads every time outside a flush', () => {
+    const key = {};
+    let looks = 0;
+    readOnce(key, () => (looks += 1));
+    readOnce(key, () => (looks += 1));
+    expect(looks).toBe(2);
   });
 });

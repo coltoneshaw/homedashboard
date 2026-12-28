@@ -14,6 +14,26 @@ const plain: (() => (() => void) | undefined)[] = [];
 const planned = { isPlanned: false };
 
 /**
+What the steps running now have read, by what it was read from. A read step
+writes nothing, so what one job reads holds for every job in the same step;
+it is forgotten when the step ends.
+*/
+const read = new Map<object, unknown>();
+const stepping = { isStepping: false };
+
+/**
+Reads once for every job in this step: the first to ask runs `look`, the
+rest get its answer. Only for a read step; outside a flush it just reads.
+*/
+export function readOnce<T>(key: object, look: () => T): T {
+  if (!stepping.isStepping) return look();
+  if (read.has(key)) return read.get(key) as T;
+  const value = look();
+  read.set(key, value);
+  return value;
+}
+
+/**
 Runs one step so a step that throws does not stop the others: the first error
 is thrown once the flush is done, so it is still reported.
 */
@@ -39,9 +59,12 @@ function flush() {
   const after = plain.splice(0);
   flushSync(() => {
     const longest = Math.max(0, ...steps.map((job) => job.length));
+    stepping.isStepping = true;
     for (let at = 0; at < longest; at += 1) {
       for (const job of steps) attempt(() => job[at]?.());
+      read.clear();
     }
+    stepping.isStepping = false;
     const writes: (() => void)[] = [];
     for (const job of after)
       attempt(() => {

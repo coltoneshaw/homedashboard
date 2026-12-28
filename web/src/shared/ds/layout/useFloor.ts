@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-import { measureInSteps } from './measureQueue';
+import { measureInSteps, readOnce } from './measureQueue';
 
 /**
 The least rows a list shows: where the tile grows to hold them, and where
@@ -61,21 +61,31 @@ marked off and the marks themselves are not counted.
 function restOfBoard(tile: Element | null): number {
   const grid = tile?.parentElement;
   if (!tile || !grid) return 0;
-  const tileBox = tile.getBoundingClientRect();
-  const marks = [...grid.querySelectorAll(':scope > [data-rest]')].map(
-    (mark) => mark.getBoundingClientRect().top,
-  );
+  // Every list on the board asks in the same step, so the grid is read once.
+  const { marks, boxes, rowGap } = readOnce(grid, () => ({
+    marks: [...grid.querySelectorAll(':scope > [data-rest]')].map(
+      (mark) => mark.getBoundingClientRect().top,
+    ),
+    boxes: new Map(
+      [...grid.children]
+        .filter((child) => !child.matches('[data-off], [data-rest]'))
+        .map((child) => [child, child.getBoundingClientRect()]),
+    ),
+    rowGap: pixels(getComputedStyle(grid).rowGap),
+  }));
+  const tileBox = boxes.get(tile) ?? tile.getBoundingClientRect();
   const start = Math.max(-Infinity, ...marks.filter((top) => top <= tileBox.top + 1));
   const end = Math.min(Infinity, ...marks.filter((top) => top > tileBox.top + 1));
-  const near = [...grid.children].filter((child) => {
-    if (child === tile || child.matches('[data-off], [data-rest]')) return false;
-    const box = child.getBoundingClientRect();
-    return box.height > 0 && box.top >= start - 1 && box.top < end - 1;
-  });
-  const tops = [tileBox.top, ...near.map((child) => child.getBoundingClientRect().top)];
-  const bottoms = [tileBox.bottom, ...near.map((child) => child.getBoundingClientRect().bottom)];
+  const near = [...boxes]
+    .filter(
+      ([child, box]) =>
+        child !== tile && box.height > 0 && box.top >= start - 1 && box.top < end - 1,
+    )
+    .map(([, box]) => box);
+  const tops = [tileBox.top, ...near.map((box) => box.top)];
+  const bottoms = [tileBox.bottom, ...near.map((box) => box.bottom)];
   const rest = Math.max(...bottoms) - Math.min(...tops) - tileBox.height;
-  return rest > 1 ? rest + pixels(getComputedStyle(grid).rowGap) : 0;
+  return rest > 1 ? rest + rowGap : 0;
 }
 
 /**
