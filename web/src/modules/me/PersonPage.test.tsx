@@ -169,8 +169,11 @@ describe('PersonPage', () => {
     stubApi({ 'GET /people': () => personList() });
     renderUi(page, { route: '/me/99' });
     expect(await screen.findByRole('heading', { name: 'Nobody here by that name' })).toBeVisible();
-    // The picker's face, by the name under it: the dock's face only says who is here.
-    await userEvent.click(screen.getByRole('heading', { name: 'Wren' }));
+    // The picker's card, one press: the dock's face only says who is here.
+    const cards = screen.getByRole('heading', { name: 'Who are you?' }).closest('section, div');
+    await userEvent.click(
+      within(cards?.parentElement ?? document.body).getByRole('button', { name: 'Wren' }),
+    );
     expect(screen.getByRole('heading', { name: "Wren's day" })).toBeVisible();
   });
 

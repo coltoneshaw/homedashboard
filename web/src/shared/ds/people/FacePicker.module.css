@@ -1,0 +1,32 @@
+/* Each person is a card in their own color: the face, then the name, one press. */
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mantine-spacing-sm);
+  min-height: calc(var(--wall-touch) * 3);
+  padding: var(--mantine-spacing-lg) var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-lg);
+  /* Every person color is a pastel: the words are the dark ink in both schemes. */
+  color: var(--wall-on-fill);
+  transition: transform 120ms ease;
+}
+
+.card:active {
+  transform: scale(0.97);
+}
+
+.card:focus-visible {
+  outline: calc(var(--wall-mark-stroke) * 2) solid var(--mantine-color-text);
+  outline-offset: calc(var(--wall-mark-stroke) * 2);
+}
+
+.card :global(.mantine-Title-root) {
+  color: inherit;
+}
+
+/* The face keeps a ring of the page around it, so it stands off a card of the same color. */
+.card :global(.mantine-Avatar-root) {
+  box-shadow: 0 0 0 calc(var(--wall-mark-stroke) * 2) var(--mantine-color-body);
+}

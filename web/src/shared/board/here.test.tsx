@@ -555,9 +555,10 @@ describe('useAskWho', () => {
     // The people who may, then the parents.
     expect(
       within(question)
-        .getAllByRole('heading')
-        .map((heading) => heading.textContent),
-    ).toEqual(['Who is it?', 'Fi', 'Wren', 'Alex', 'Jo']);
+        .getAllByRole('button')
+        .map((card) => card.getAttribute('aria-label'))
+        .filter((name) => name !== 'Close'),
+    ).toEqual(['Fi', 'Wren', 'Alex', 'Jo']);
     await userEvent.click(within(question).getByText('Wren'));
     expect(await screen.findByText(`Ran for ${String(WREN)}`)).toBeVisible();
     expect(server.log).toEqual([`face ${String(WREN)}`]);
@@ -580,9 +581,9 @@ describe('useAskWho', () => {
       const question = await screen.findByRole('dialog', { name: 'Who is it?' });
       expect(
         within(question)
-          .getAllByRole('heading')
-          .map((heading) => heading.textContent)
-          .slice(1),
+          .getAllByRole('button')
+          .map((card) => card.getAttribute('aria-label'))
+          .filter((name) => name !== 'Close'),
       ).toEqual(['Fi', 'Wren', 'Alex', 'Jo']);
       await userEvent.click(within(question).getByText('Fi'));
       expect(await screen.findByText(`Ran for ${String(FI)}`)).toBeVisible();
