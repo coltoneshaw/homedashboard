@@ -22,14 +22,20 @@ func TestRepeatOf(t *testing.T) {
 		sentence string
 	}{
 		{"once", nil, nil, ""},
-		{"every 2 weeks on Mon, Wed until June",
+		{
+			"every 2 weeks on Mon, Wed until June",
 			&wire.Repeat{Every: "week", Interval: 2, Weekdays: 5, EndsOn: "2027-06-30"},
-			&repeat.Rule{Every: repeat.Week, Interval: 2, Weekdays: dates.WeekdaysOf(1, 3), EndsOn: dates.New(2027, 6, 30)}, ""},
-		{"the last Friday, 10 times",
+			&repeat.Rule{Every: repeat.Week, Interval: 2, Weekdays: dates.WeekdaysOf(1, 3), EndsOn: dates.New(2027, 6, 30)}, "",
+		},
+		{
+			"the last Friday, 10 times",
 			&wire.Repeat{Every: "month", Interval: 1, Nth: -1, Weekday: 5, Count: 10},
-			&repeat.Rule{Every: repeat.Month, Interval: 1, Nth: repeat.Last, Weekday: 5, Count: 10}, ""},
-		{"the 15th", &wire.Repeat{Every: "month", Interval: 1, MonthDay: 15},
-			&repeat.Rule{Every: repeat.Month, Interval: 1, MonthDay: 15}, ""},
+			&repeat.Rule{Every: repeat.Month, Interval: 1, Nth: repeat.Last, Weekday: 5, Count: 10}, "",
+		},
+		{
+			"the 15th", &wire.Repeat{Every: "month", Interval: 1, MonthDay: 15},
+			&repeat.Rule{Every: repeat.Month, Interval: 1, MonthDay: 15}, "",
+		},
 		{"weekdays past Sunday", &wire.Repeat{Every: "week", Interval: 1, Weekdays: 300}, nil, "Weekdays are Monday to Sunday."},
 		{"weekdays off a week", &wire.Repeat{Every: "day", Interval: 1, Weekdays: 3}, nil, "Only a weekly repeat takes weekdays."},
 		{"not a date", &wire.Repeat{Every: "day", Interval: 1, EndsOn: "June"}, nil, "endsOn must be a date, as YYYY-MM-DD"},

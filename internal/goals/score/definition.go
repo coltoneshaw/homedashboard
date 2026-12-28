@@ -168,7 +168,7 @@ type Definition struct {
 	Aggregate  Aggregate // level only
 	Counting   Counting  // total only; copied from the goal's type by the service
 	Frame      Frame
-	Period     Period   // repeating only
+	Period     Period         // repeating only
 	Weekdays   dates.Weekdays // a habit on fixed days: period week, rhythm each
 	Rhythm     Rhythm
 	StartOn    dates.Date
