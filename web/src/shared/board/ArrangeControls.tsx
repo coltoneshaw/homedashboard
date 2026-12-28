@@ -15,6 +15,7 @@ import classes from './ArrangeControls.module.css';
 import { useArrangeSlot } from './arrangeSlot';
 import type { Frame } from './frame';
 import { sizeWords, stepSize } from './sizeSteps';
+import { didScrollToTile } from './tileInView';
 
 /**
 What the board gives a tile's controls while it is being arranged: whether
@@ -78,11 +79,7 @@ export function TileControls({
     frame.onRowStart?.(!isRowStart);
     const { id } = frame.placement;
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        document
-          .querySelector(`[data-tile-id="${CSS.escape(id)}"]`)
-          ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      });
+      requestAnimationFrame(() => didScrollToTile(id));
     });
   };
   const opens = (
