@@ -63,3 +63,8 @@ while they fit. The face and the way back stay on the title's line.
     gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   }
 }
+
+/* The trail's touch area lies over the title under it: the title is words, the trail is a way back. */
+.crumb::after {
+  z-index: 1;
+}
