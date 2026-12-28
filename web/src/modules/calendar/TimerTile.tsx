@@ -249,12 +249,12 @@ export function TimerTile() {
 }
 
 /**
-What the gallery shows: a tile with the buttons, no timers running.
+What the gallery shows: the tile's own buttons, no timers running.
 */
 export function TimerPreview() {
   return (
     <WidgetTile label="Timer" hint="Tap a time to start it">
-      <Text>1, 5, 10, 15, 30 and 45 minutes, or your own.</Text>
+      <Presets onStart={() => undefined} />
     </WidgetTile>
   );
 }
