@@ -54,6 +54,30 @@ describe('MealCard', () => {
     expect(screen.getByRole('img', { name: picture })).toBeVisible();
   });
 
+  it.each([
+    {
+      name: 'with things to do and Change',
+      extra: { toBuy: meal.toBuy, prep: meal.prep },
+      canChange: true,
+    },
+    { name: 'with nothing to do', extra: {}, canChange: false },
+  ])('$name, who cooks and when is the last line', ({ extra, canChange }) => {
+    renderUi(
+      <MealCard
+        day="Wed 23"
+        meal={{ title: 'Pasta bake', cook: meal.cook, serveTime: meal.serveTime, ...extra }}
+        {...(canChange && { onChange: vi.fn() })}
+      />,
+    );
+    const cook = screen.getByText('Jo cooks');
+    const card = cook.closest('[data-tile]') ?? document.body;
+    const words = [...card.querySelectorAll('p, span, button')].filter(
+      (part) => part.children.length === 0,
+    );
+    expect(words.at(-1)).toHaveTextContent('6:30 PM');
+    expect(words.at(-2)).toBe(cook);
+  });
+
   it('clamps a long name to three lines and keeps the full name for assistive tech', () => {
     const title =
       'Slow-roasted pulled pork shoulder with coleslaw, pickles and soft rolls for everyone';

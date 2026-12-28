@@ -117,6 +117,7 @@ export function MealCard({
       </Tile>
     );
   }
+  const hasToDo = (meal.prep?.length ?? 0) > 0 || meal.toBuy !== undefined;
   const words = (
     <Stack gap={0}>
       <Title order={4} lineClamp={3} isWholeOnTap>
@@ -164,20 +165,31 @@ export function MealCard({
             words
           )}
         </Box>
-        <Group gap="xs" className={pick(classes, 'meta')}>
-          <DinnerMarks
-            {...(meal.cook ? { cook: meal.cook } : {})}
-            {...(meal.serveTime ? { serveTime: meal.serveTime } : {})}
-            {...(meal.prep ? { prep: meal.prep } : {})}
-            {...(meal.toBuy ? { toBuy: meal.toBuy } : {})}
-            {...(onPrepToggle ? { onPrepToggle } : {})}
-          />
-          {onChange ? (
-            <Button kind="quiet" size="xs" ml="auto" onClick={onChange}>
-              Change
-            </Button>
+        {/* Who cooks and when is the last row, so it sits on one line across the week; what is to be done and Change go above it. */}
+        <Stack gap="xs" className={pick(classes, 'meta')} data-rows>
+          {hasToDo || onChange ? (
+            <Group gap="xs" align="center">
+              {hasToDo ? (
+                <DinnerMarks
+                  {...(meal.prep ? { prep: meal.prep } : {})}
+                  {...(meal.toBuy ? { toBuy: meal.toBuy } : {})}
+                  {...(onPrepToggle ? { onPrepToggle } : {})}
+                />
+              ) : null}
+              {onChange ? (
+                <Button kind="quiet" size="xs" ml="auto" onClick={onChange}>
+                  Change
+                </Button>
+              ) : null}
+            </Group>
           ) : null}
-        </Group>
+          {meal.cook || meal.serveTime ? (
+            <DinnerMarks
+              {...(meal.cook ? { cook: meal.cook } : {})}
+              {...(meal.serveTime ? { serveTime: meal.serveTime } : {})}
+            />
+          ) : null}
+        </Stack>
       </Box>
     </Tile>
   );
