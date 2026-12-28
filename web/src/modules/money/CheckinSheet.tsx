@@ -16,7 +16,7 @@ import {
 import { useCheckin, useCheckinChanges } from './useCheckin';
 
 /**
-What each step is called and the tile that shows its figures. The figures belong to other tiles and are drawn through them.
+The tile that shows each step's figures. The figures belong to other tiles and are drawn through them.
 */
 const STEPS: Record<CheckinStep, { widget: string; size: '2x1' | '2x2' }> = {
   goals: { widget: 'goals.summary', size: '2x1' },
