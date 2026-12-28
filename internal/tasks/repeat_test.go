@@ -27,6 +27,23 @@ func (w *world) series(t *testing.T, title string) (open, done []wire.Task) {
 	return open, done
 }
 
+// What a take back is refused with.
+const (
+	nextTicked  = "Take back the tick on the next one first."
+	nextChanged = "The next one has been changed. Remove it first."
+)
+
+// has says whether the to-do is still there, whoever it is for.
+func (w *world) has(t *testing.T, id int64) bool {
+	t.Helper()
+	for _, task := range w.listed(t, w.parent) {
+		if task.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 // A to-do that repeats makes the next one when it is ticked, due on the
 // rule's next day after the later of today and the day it was due, and none
 // once the rule has ended. apitest.Today is Monday 14 December.
@@ -106,9 +123,76 @@ func TestTakingBackARepeatsTick(t *testing.T) {
 		t.Fatalf("ticked again: %+v", open)
 	}
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, donePath(open[0].ID), nil), http.StatusOK)
-	if got := apitest.WantProblem(t, apitest.Do(t, w.parent, http.MethodDelete, donePath(first.ID), nil), http.StatusConflict); got !=
-		"Take back the tick on the next one first." {
+	if got := apitest.WantProblem(t, apitest.Do(t, w.parent, http.MethodDelete, donePath(first.ID), nil), http.StatusConflict); got != nextTicked {
 		t.Fatalf("taking back an earlier tick: %q", got)
+	}
+}
+
+// A take back removes the next one only while it is open and as it was made:
+// moved to someone else, edited or ticked, it is kept and the take back is
+// refused. Who may take the tick back is the same for a kid and a parent.
+func TestTakingBackKeepsAChangedNextOne(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	note, sooner := "Bring the green one", day("2026-12-20")
+	tests := []struct {
+		name   string
+		change *wire.TaskChange
+		tick   bool
+		status int
+		want   string
+	}{
+		{"untouched", nil, false, http.StatusOK, ""},
+		{"moved to a sibling", &wire.TaskChange{PersonID: &w.wren}, false, http.StatusConflict, nextChanged},
+		{"edited note", &wire.TaskChange{Note: &note}, false, http.StatusConflict, nextChanged},
+		{"edited day", &wire.TaskChange{Due: sooner}, false, http.StatusConflict, nextChanged},
+		{"already ticked", nil, true, http.StatusConflict, nextTicked},
+	}
+	for _, as := range []struct {
+		name string
+		c    *apitest.Client
+	}{{"kid", w.kidFi}, {"parent", w.parent}} {
+		for _, tt := range tests {
+			t.Run(as.name+" "+tt.name, func(t *testing.T) {
+				t.Parallel()
+				title := "Back " + as.name + " " + tt.name
+				weekly := wire.Repeat{Every: "week", Interval: 1}
+				resp := apitest.Do(t, w.parent, http.MethodPost, "/api/v1/tasks",
+					wire.TaskInput{Title: title, PersonID: w.fi, Due: day("2026-12-14"), Repeat: &weekly})
+				apitest.WantStatus(t, resp, http.StatusCreated)
+				first := apitest.Decode[wire.Task](t, resp)
+				apitest.WantStatus(t, apitest.Do(t, as.c, http.MethodPut, donePath(first.ID), nil), http.StatusOK)
+				open, _ := w.series(t, title)
+				if len(open) != 1 {
+					t.Fatalf("the next one: %+v", open)
+				}
+				next := open[0].ID
+				if tt.change != nil {
+					apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPatch, path(next), *tt.change), http.StatusOK)
+				}
+				if tt.tick {
+					apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, donePath(next), nil), http.StatusOK)
+				}
+
+				resp = apitest.Do(t, as.c, http.MethodDelete, donePath(first.ID), nil)
+				if tt.want != "" {
+					if got := apitest.WantProblem(t, resp, tt.status); got != tt.want {
+						t.Fatalf("refused with %q, want %q", got, tt.want)
+					}
+					if !w.has(t, next) {
+						t.Fatal("the next one was removed")
+					}
+					if _, done := w.series(t, title); len(done) == 0 || done[0].ID != first.ID {
+						t.Fatalf("the first one lost its tick: %+v", done)
+					}
+					return
+				}
+				apitest.WantStatus(t, resp, tt.status)
+				if w.has(t, next) {
+					t.Fatal("the next one is still there")
+				}
+			})
+		}
 	}
 }
 

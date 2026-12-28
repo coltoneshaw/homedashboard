@@ -144,9 +144,9 @@ func createTask(ctx context.Context, q store.Querier, t task, at time.Time) (tas
 	c := columnsOf(&t)
 	return store.QueryOne(ctx, q, "create task", scanTask, `
 		INSERT INTO tasks (title, note, person_id, due_on, created_by_id, created_at, updated_at, follows_id,
-		    starts_on, repeat_every, repeat_interval, repeat_weekdays, repeat_month_day, repeat_nth, repeat_weekday,
-		    repeat_ends_on, repeat_count)
-		VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		    is_as_made, starts_on, repeat_every, repeat_interval, repeat_weekdays, repeat_month_day, repeat_nth,
+		    repeat_weekday, repeat_ends_on, repeat_count)
+		VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $7::bigint IS NOT NULL, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		RETURNING `+taskColumns,
 		t.Title, t.Note, t.PersonID, t.DueOn, t.CreatedBy, at, t.Follows,
 		c.StartsOn, c.Every, c.Interval, c.Weekdays, c.MonthDay, c.Nth, c.Weekday, c.EndsOn, c.Count)
@@ -157,7 +157,7 @@ func createTask(ctx context.Context, q store.Querier, t task, at time.Time) (tas
 func updateTask(ctx context.Context, q store.Querier, t task, at time.Time) (task, error) {
 	c := columnsOf(&t)
 	return store.QueryOne(ctx, q, fmt.Sprintf("update task %d", t.ID), scanTask, `
-		UPDATE tasks SET title = $2, note = $3, person_id = $4, due_on = $5, updated_at = $6,
+		UPDATE tasks SET title = $2, note = $3, person_id = $4, due_on = $5, updated_at = $6, is_as_made = false,
 		    starts_on = $7, repeat_every = $8, repeat_interval = $9, repeat_weekdays = $10, repeat_month_day = $11,
 		    repeat_nth = $12, repeat_weekday = $13, repeat_ends_on = $14, repeat_count = $15
 		WHERE id = $1 AND done_on IS NULL
@@ -183,21 +183,28 @@ func untickTask(ctx context.Context, q store.Querier, id int64, at time.Time) (t
 		RETURNING `+taskColumns, id, at)
 }
 
-// followerDone says whether the to-do made when this one was ticked is done.
-// ErrNotFound when there is none.
-func followerDone(ctx context.Context, q store.Querier, id int64) (bool, error) {
-	return store.QueryOne(ctx, q, fmt.Sprintf("the to-do after %d", id), func(r store.Row) (bool, error) {
-		var done bool
-		err := r.Scan(&done)
-		return done, err
-	}, `SELECT done_on IS NOT NULL AS done FROM tasks WHERE follows_id = $1`, id)
+// follower is the to-do made when this one was ticked: whether it is done,
+// and whether it is still as it was made, nobody having changed it since.
+// The row is locked for the rest of the transaction, so a tick of it waits.
+type follower struct {
+	Done, AsMade bool
 }
 
-// dropFollower removes the open to-do made when this one was ticked, if there
-// is one still open.
+// lockFollower reads and locks the to-do made when this one was ticked.
+// ErrNotFound when there is none.
+func lockFollower(ctx context.Context, q store.Querier, id int64) (follower, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("the to-do after %d", id), func(r store.Row) (follower, error) {
+		var f follower
+		err := r.Scan(&f.Done, &f.AsMade)
+		return f, err
+	}, `SELECT done_on IS NOT NULL AS done, is_as_made FROM tasks WHERE follows_id = $1 FOR UPDATE`, id)
+}
+
+// dropFollower removes the to-do made when this one was ticked, if it is
+// still open and as it was made.
 func dropFollower(ctx context.Context, q store.Querier, id int64) error {
 	return store.Exec(ctx, q, fmt.Sprintf("drop the to-do after %d", id),
-		`DELETE FROM tasks WHERE follows_id = $1 AND done_on IS NULL`, id)
+		`DELETE FROM tasks WHERE follows_id = $1 AND done_on IS NULL AND is_as_made`, id)
 }
 
 // deleteTask removes a task. ErrNotFound when there is none.

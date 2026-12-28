@@ -27,6 +27,13 @@ var (
 	noteLong  = fmt.Sprintf("Keep the note to %d letters or fewer.", noteLength)
 )
 
+// Why taking back a repeating to-do's tick is refused: the next one it made
+// is done, or has changed since it was made, and is kept.
+const (
+	sayNextTicked  = "Take back the tick on the next one first."
+	sayNextChanged = "The next one has been changed. Remove it first."
+)
+
 // Sayings is the to-do Talk may add from a typed sentence. It tells what the
 // add endpoint tells, and Add does what the endpoint does (create).
 func (s *Service) Sayings() []home.Saying {

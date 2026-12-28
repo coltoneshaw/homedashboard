@@ -241,17 +241,21 @@ func (s *Service) tick(ctx context.Context, id int64, on dates.Date, by int64, a
 	return done, err
 }
 
-// untick takes a tick back and, with it, the next one its tick made while
-// that is still open, so a to-do that repeats is never open twice.
+// untick takes a tick back and, with it, the next one its tick made, so a
+// to-do that repeats is never open twice. That one goes only while it is
+// open and nobody has changed it, so a take back never removes a to-do
+// moved to someone else or edited; otherwise the take back is refused.
 func (s *Service) untick(ctx context.Context, id int64, at time.Time) (task, error) {
 	var back task
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		var err error
-		switch done, err := followerDone(ctx, tx, id); {
+		switch next, err := lockFollower(ctx, tx, id); {
 		case err != nil && !errors.Is(err, store.ErrNotFound):
 			return err
-		case err == nil && done:
-			return kit.Refuse("Take back the tick on the next one first.")
+		case err == nil && next.Done:
+			return kit.Refuse(sayNextTicked)
+		case err == nil && !next.AsMade:
+			return kit.Refuse(sayNextChanged)
 		}
 		if back, err = untickTask(ctx, tx, id, at); err != nil {
 			return err

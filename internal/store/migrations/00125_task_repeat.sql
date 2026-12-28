@@ -3,6 +3,8 @@
 -- is due. When it is ticked, the done row stays as it is and the next one is
 -- made, due on the rule's next day; follows_id points the new row at the one
 -- it came from, so taking the tick back takes the new row away again.
+-- is_as_made is true on that new row until anything changes it, so a take
+-- back removes only a row nobody has moved or edited since.
 --
 -- No to-do repeats yet, so Up fills nothing and Down loses only the rules.
 
@@ -18,6 +20,7 @@ ALTER TABLE tasks
   ADD COLUMN repeat_ends_on DATE NULL,
   ADD COLUMN repeat_count SMALLINT NULL CHECK (repeat_count BETWEEN 2 AND 730),
   ADD COLUMN follows_id BIGINT NULL UNIQUE REFERENCES tasks (id) ON DELETE SET NULL,
+  ADD COLUMN is_as_made BOOLEAN NOT NULL DEFAULT false,
   ADD CONSTRAINT tasks_repeat_check CHECK (
     (repeat_every IS NULL) = (repeat_interval IS NULL)
     AND (repeat_every IS NULL) = (starts_on IS NULL)
@@ -36,6 +39,7 @@ ALTER TABLE tasks
 
 -- +goose Down
 ALTER TABLE tasks
+  DROP COLUMN is_as_made,
   DROP COLUMN follows_id,
   DROP COLUMN repeat_count,
   DROP COLUMN repeat_ends_on,
