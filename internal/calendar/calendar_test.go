@@ -1077,6 +1077,39 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	if two := lessons(); len(two) != 2 || !two[0].IsRepeating || about(two[0].EntryID).Repeats != "weekly" {
 		t.Fatalf("after it started repeating: %+v", two)
 	}
+	// Its rule names no day, so it reads back on its first day's weekday.
+	chicago, err := time.LoadLocation("America/Chicago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := about(lessons()[0].EntryID).RepeatLabel, "Every week on "+lessons()[0].Start.In(chicago).Weekday().String()[:3]+", 2 times"; got != want {
+		t.Fatalf("the words of a plain weekly rule, read after its write = %q, want %q", got, want)
+	}
+	// A full rule goes to Google whole, its last day the end of that day
+	// where the household lives, and reads back as itself and its words.
+	// The old words are left out of a rule they cannot say; a read sent
+	// back as it came is a valid write, and words that say something else
+	// are refused.
+	two := lessons()
+	again.Repeats, again.RepeatCount = "", 0
+	again.Repeat = &wire.Repeat{Every: "week", Interval: 2, Weekdays: 1 | 4, EndsOn: "2027-06-30"}
+	apitest.WantStatus(t, set(two[0].EntryID, "?series=true", again), http.StatusOK)
+	if said := last(); !strings.Contains(said, `"recurrence":["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20270701T045959Z"]`) {
+		t.Fatalf("what Google was given for a full rule: %s", said)
+	}
+	full := about(lessons()[0].EntryID)
+	if full.Repeat == nil || *full.Repeat != *again.Repeat || full.RepeatLabel != "Every 2 weeks on Mon, Wed, until Jun 30, 2027" ||
+		full.Repeats != "" || full.RepeatCount != 0 {
+		t.Fatalf("the details of a full rule: %+v", full)
+	}
+	again.Repeat, again.Repeats, again.RepeatCount = full.Repeat, full.Repeats, full.RepeatCount
+	apitest.WantStatus(t, set(lessons()[0].EntryID, "?series=true", again), http.StatusOK)
+	again.Repeats = "weekly"
+	if got := apitest.WantProblem(t, set(lessons()[0].EntryID, "?series=true", again), http.StatusUnprocessableEntity); got !=
+		"Repeats says something different from the rule sent with it." {
+		t.Fatalf("old words that say something else: %q", got)
+	}
+	again.Repeat, again.Repeats = nil, ""
 
 	// What Google says about an event is read with it: where, the notes,
 	// its page, and who is invited. Not for a calendar that shows only its

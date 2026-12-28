@@ -624,6 +624,7 @@ export function calendarEventDetail(
     notes: 'Bring water',
     link: 'https://calendar.example.test/event',
     guests: [{ name: 'Jo', response: 'yes' }],
+    repeatLabel: '',
     seenBy: { audience: 'everyone', personIds: [] },
     ...overrides,
   };

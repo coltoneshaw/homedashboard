@@ -496,9 +496,15 @@
           "notes": {
             "type": "string"
           },
+          "repeat": {
+            "$ref": "#/components/schemas/Repeat"
+          },
           "repeatCount": {
             "format": "int64",
             "type": "integer"
+          },
+          "repeatLabel": {
+            "type": "string"
           },
           "repeats": {
             "enum": [
@@ -519,6 +525,7 @@
           "notes",
           "link",
           "guests",
+          "repeatLabel",
           "seenBy"
         ],
         "type": "object"
@@ -545,6 +552,9 @@
           "notes": {
             "maxLength": 4000,
             "type": "string"
+          },
+          "repeat": {
+            "$ref": "#/components/schemas/Repeat"
           },
           "repeatCount": {
             "format": "int64",
