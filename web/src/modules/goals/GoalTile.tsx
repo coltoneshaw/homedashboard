@@ -29,17 +29,17 @@ function displayFor(goal: Goal, size: TileSize): string | undefined {
 
 /**
 The one figure a child can read from across the room, in the server's numbers:
-"11" beside "of 12 books". None for a checklist, a countdown, a goal
-counted as a share (money, a percent), or a goal the server sends no
-amounts for. A goal drawn as its number shows this figure in place of its
-drawing, on the same line as every other tile's.
+"11" beside "of 12 books". None for a checklist, a countdown, a money or
+percent goal drawn as its number (that drawing writes the $ or %), or a goal
+the server sends no amounts for. Any other goal drawn as its number shows this
+figure in place of its drawing, on the same line as every other tile's.
 */
 function figureOf(goal: Goal, track: GoalTrack) {
   if (
     goal.shape === 'steps' ||
     goal.shape === 'date' ||
-    goal.unit.kind === 'money' ||
-    goal.unit.kind === 'percent' ||
+    (goal.drawings[0] === 'number' &&
+      (goal.unit.kind === 'money' || goal.unit.kind === 'percent')) ||
     track.amounts?.currentMilli === undefined
   ) {
     return undefined;

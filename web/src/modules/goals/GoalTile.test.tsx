@@ -10,6 +10,7 @@ import {
   goal,
   goalAmounts,
   goalAmountsOpen,
+  goalUnit,
   goalCell,
   goalDetail,
   goalStreak,
@@ -315,6 +316,29 @@ describe('GoalTile', () => {
     stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x2" />);
     expect(await screen.findByText('of 5 pull-ups')).toBeVisible();
+  });
+
+  it.each([
+    { name: 'shows the figure for money drawn as a bar', drawing: 'bar', isFigure: true },
+    { name: 'leaves money drawn as its number to its drawing', drawing: 'number', isFigure: false },
+  ] as const)('$name', async ({ drawing, isFigure }) => {
+    fitLayout(400);
+    const detail = goalDetail({
+      ...goal({ drawings: [drawing], unit: goalUnit({ kind: 'money', label: 'dollars' }) }),
+      tracks: [
+        goalTrack({
+          amounts: goalAmountsOpen({
+            currentMilli: 123_000,
+            targetMilli: 500_000,
+            beside: 'of $500',
+          }),
+        }),
+      ],
+    });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x2" />);
+    await screen.findAllByText(detail.title);
+    expect(screen.queryAllByText('123')).toHaveLength(isFigure ? 1 : 0);
   });
 
   it('says so when the goal cannot be read', async () => {
