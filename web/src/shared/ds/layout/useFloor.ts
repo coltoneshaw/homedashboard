@@ -187,6 +187,9 @@ export function useFloor(
         list.style.removeProperty('min-height');
         look.probe.remove();
       },
+      // Nothing to read here: the labels' last read (Tile), so the floors
+      // below are set after every label copy is read and put away.
+      () => undefined,
       // A tile that grew may have been stretched by a neighbor asking in the
       // same row, so those are asked again, one by one. Then the floors are set.
       () => {

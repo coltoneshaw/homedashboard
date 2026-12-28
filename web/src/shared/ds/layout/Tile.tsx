@@ -25,7 +25,7 @@ import { Panel } from '../base/Panel';
 import { IconButton } from '../base/IconButton';
 import { pick } from '../internal/pick';
 import { afterFonts } from './afterFonts';
-import { measureInSteps } from './measureQueue';
+import { measureAfter, measureInSteps } from './measureQueue';
 import classes from './Tile.module.css';
 import headingClasses from './TileLabel.module.css';
 import { TilePlaceContext } from './fittedSize';
@@ -154,8 +154,21 @@ function useOverflow(isPlaced: boolean) {
   useLayoutEffect(() => {
     const box = body.current;
     if (!box || !isPlaced) return undefined;
+    // Every read is after the commit with the other measurers (measureAfter):
+    // what asks while one is waiting is answered by it.
+    let isStopped = false;
+    let isPending = false;
     const read = () => {
-      setIsOver(box.scrollHeight > box.clientHeight + 1);
+      if (isPending || isStopped) return;
+      isPending = true;
+      measureAfter(() => {
+        isPending = false;
+        if (isStopped) return undefined;
+        const isOverNow = box.scrollHeight > box.clientHeight + 1;
+        return () => {
+          setIsOver(isOverNow);
+        };
+      });
     };
     const sizes = new ResizeObserver(read);
     const watch = () => {
@@ -176,6 +189,7 @@ function useOverflow(isPlaced: boolean) {
       attributeFilter: ['style', 'data-grows'],
     });
     return () => {
+      isStopped = true;
       sizes.disconnect();
       parts.disconnect();
       marks.disconnect();
@@ -255,12 +269,19 @@ function useLabelFit(header: RefObject<HTMLDivElement | null>, text: string | un
           isLong: boolean;
         }
       | undefined;
+    // What the last read decided, set when the copies are put away.
+    let settled: { isAlone: boolean; short?: string } | undefined;
     const isLive = () => !isStopped && box.isConnected;
     const ask = () => {
       if (isPending || isStopped) return;
       isPending = true;
       seen = undefined;
+      settled = undefined;
       measureInSteps(
+        // Nothing to write first: the steps of every job alternate writing and
+        // reading in step with the lists' floors (useFloor), so a step of
+        // reads never follows a write in the same step.
+        () => undefined,
         // Read the label, its controls and the room beside them.
         () => {
           isPending = false;
@@ -316,12 +337,9 @@ function useLabelFit(header: RefObject<HTMLDivElement | null>, text: string | un
             ...tries.map((tried) => drawLabel(label, beside, tried)),
           ];
         },
-        // Read them, put them away and settle.
+        // Read them.
         () => {
-          if (!seen || !isLive()) {
-            clear();
-            return;
-          }
+          if (!seen || !isLive()) return;
           const { beside, width } = seen;
           const [lineBeside, lineRow, row, ...shortened] = copies;
           const besideLine = sizeOf(lineBeside, beside).height;
@@ -330,9 +348,14 @@ function useLabelFit(header: RefObject<HTMLDivElement | null>, text: string | un
           const kept = isRowCheap
             ? undefined
             : tries.find((_, at) => linesIn(sizeOf(shortened[at], beside), besideLine) <= 2);
+          settled = { isAlone: !kept, ...(kept && { short: kept }) };
+        },
+        // Put them away and settle.
+        () => {
           clear();
-          settle({ isAlone: !kept, ...(kept && { short: kept }) });
+          if (seen && settled && isLive()) settle(settled);
           seen = undefined;
+          settled = undefined;
         },
       );
     };

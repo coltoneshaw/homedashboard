@@ -100,7 +100,7 @@ export function useFitting<Element extends HTMLElement>(
     let isStopped = false;
     // After the lists' floors are read (useFloor), so they read all rows drawn.
     measureAfter(() => {
-      if (isStopped || !box.isConnected) return;
+      if (isStopped || !box.isConnected) return undefined;
       const things = [...box.children].filter(
         (element): element is HTMLElement =>
           element instanceof HTMLElement && element.dataset['more'] === undefined,
@@ -116,23 +116,32 @@ export function useFitting<Element extends HTMLElement>(
       // px), read off this pass that draws it all: a tile on a fitted board takes
       // that many more rows where the board has room for them (TileGrid).
       const last = things.at(-1);
-      if (isBoxed && last && fitting < things.length && fit.level === levels - 1) {
-        box.dataset['need'] = String(Math.ceil(last.getBoundingClientRect().bottom - top - room));
-      } else if (fitting === things.length) delete box.dataset['need'];
+      const need =
+        isBoxed && last && fitting < things.length && fit.level === levels - 1
+          ? String(Math.ceil(last.getBoundingClientRect().bottom - top - room))
+          : undefined;
       // Where the first thing ends, for data-first once the line is checked below.
       const first = things[0];
-      firstEnd.current =
+      const firstBottom =
         first && fit.level === levels - 1 ? first.getBoundingClientRect().bottom - top : 0;
-      if (fitting === things.length) setFit({ signature, level: fit.level, shown: things.length });
-      else if (fit.level < levels - 1) setFit({ signature, level: fit.level + 1, shown: null });
-      // The most that fit are shown, then the "+N more" line is drawn and checked below.
-      else
-        setFit({
-          signature,
-          level: fit.level,
-          shown: hasMore ? Math.max(least, fitting) : fitting,
-          isChecked: !hasMore,
-        });
+      // Written once every list has read (measureAfter), so all read in one layout.
+      return () => {
+        if (isStopped) return;
+        if (need !== undefined) box.dataset['need'] = need;
+        else if (fitting === things.length) delete box.dataset['need'];
+        firstEnd.current = firstBottom;
+        if (fitting === things.length)
+          setFit({ signature, level: fit.level, shown: things.length });
+        else if (fit.level < levels - 1) setFit({ signature, level: fit.level + 1, shown: null });
+        // The most that fit are shown, then the "+N more" line is drawn and checked below.
+        else
+          setFit({
+            signature,
+            level: fit.level,
+            shown: hasMore ? Math.max(least, fitting) : fitting,
+            isChecked: !hasMore,
+          });
+      };
     });
     return () => {
       isStopped = true;
@@ -143,43 +152,60 @@ export function useFitting<Element extends HTMLElement>(
   const { level, shown, isChecked } = fit;
   useLayoutEffect(() => {
     const box = reference.current;
-    if (!box || shown === null || isChecked) return;
-    const after = box.nextElementSibling;
-    const line =
-      isBoxed && after instanceof HTMLElement && after.dataset['more'] !== undefined
-        ? after
-        : box.querySelector<HTMLElement>(':scope > [data-more]');
-    const { top, height } = box.getBoundingClientRect();
-    const room = roomOf(box, height);
-    // Outside the box, the line has to end inside the list.
-    const foot =
-      isBoxed && box.parentElement ? box.parentElement.getBoundingClientRect().bottom : top + room;
-    // The last row drawn and the line both end inside the box: a row is whole or not drawn.
-    const last = [...box.children].findLast(
-      (element) => element instanceof HTMLElement && element.dataset['more'] === undefined,
-    );
-    const isUnsized = room === 0 && !isBoxed;
-    const isLastWhole = !last || isUnsized || last.getBoundingClientRect().bottom - top <= room + 1;
-    const isRoomy =
-      isLastWhole && (!line || isUnsized || line.getBoundingClientRect().bottom <= foot + 1);
-    const isSettled = isRoomy || shown <= least;
-    // How much taller the list must be to show its first thing and the line
-    // under it (data-first, in px), when it settles on none: a fitted board
-    // then draws the tile at a taller size it offers, where one keeps the
-    // pages (planBoard's floors). The line counts: a first row that fits only
-    // without it is still not shown.
-    if (isBoxed && isSettled && shown === 0 && line && firstEnd.current > 0) {
-      // The gap and the line are what sits under the rows box; the list's foot is the room.
-      const under = line.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
-      const lack = Math.ceil(firstEnd.current + under - (foot - top));
-      if (lack > 0) box.dataset['first'] = String(lack);
-      else delete box.dataset['first'];
-    } else if (isSettled) delete box.dataset['first'];
-    setFit(
-      isSettled
-        ? { signature, level, shown, isChecked: true }
-        : { signature, level, shown: shown - 1 },
-    );
+    if (!box || shown === null || isChecked) return undefined;
+    let isStopped = false;
+    // Read with every other list's (measureAfter), then written.
+    measureAfter(() => {
+      if (isStopped || !box.isConnected) return undefined;
+      const after = box.nextElementSibling;
+      const line =
+        isBoxed && after instanceof HTMLElement && after.dataset['more'] !== undefined
+          ? after
+          : box.querySelector<HTMLElement>(':scope > [data-more]');
+      const { top, height } = box.getBoundingClientRect();
+      const room = roomOf(box, height);
+      // Outside the box, the line has to end inside the list.
+      const foot =
+        isBoxed && box.parentElement
+          ? box.parentElement.getBoundingClientRect().bottom
+          : top + room;
+      // The last row drawn and the line both end inside the box: a row is whole or not drawn.
+      const last = [...box.children].findLast(
+        (element) => element instanceof HTMLElement && element.dataset['more'] === undefined,
+      );
+      const isUnsized = room === 0 && !isBoxed;
+      const isLastWhole =
+        !last || isUnsized || last.getBoundingClientRect().bottom - top <= room + 1;
+      const isRoomy =
+        isLastWhole && (!line || isUnsized || line.getBoundingClientRect().bottom <= foot + 1);
+      const isSettled = isRoomy || shown <= least;
+      // How much taller the list must be to show its first thing and the line
+      // under it (data-first, in px), when it settles on none: a fitted board
+      // then draws the tile at a taller size it offers, where one keeps the
+      // pages (planBoard's floors). The line counts: a first row that fits only
+      // without it is still not shown.
+      const lack =
+        isBoxed && isSettled && shown === 0 && line && firstEnd.current > 0
+          ? // The gap and the line are what sits under the rows box; the list's foot is the room.
+            Math.ceil(
+              firstEnd.current +
+                (line.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom) -
+                (foot - top),
+            )
+          : 0;
+      return () => {
+        if (lack > 0) box.dataset['first'] = String(lack);
+        else if (isSettled) delete box.dataset['first'];
+        setFit(
+          isSettled
+            ? { signature, level, shown, isChecked: true }
+            : { signature, level, shown: shown - 1 },
+        );
+      };
+    });
+    return () => {
+      isStopped = true;
+    };
   }, [level, shown, isChecked, isBoxed, least, signature]);
   // Once settled, a row that changes height on its own (a font arriving, a name
   // wrapping) without the box changing measures everything again.
@@ -188,11 +214,21 @@ export function useFitting<Element extends HTMLElement>(
     if (!box || !isChecked) return undefined;
     const rows = [...box.children].filter((element) => element instanceof HTMLElement);
     const heights = () => rows.map((element) => element.offsetHeight).join(',');
-    const settled = heights();
-    return watchSizes(rows, () => {
-      if (heights() === settled) return;
+    // Read after the commit with the other measurers (measureAfter).
+    let settled: string | undefined;
+    let isStopped = false;
+    measureAfter(() => {
+      if (!isStopped) settled = heights();
+      return undefined;
+    });
+    const unwatch = watchSizes(rows, () => {
+      if (settled === undefined || heights() === settled) return;
       setFit({ signature, level: 0, shown: null });
     });
+    return () => {
+      isStopped = true;
+      unwatch();
+    };
   }, [level, shown, isChecked, signature]);
   return { ref: reference, level, shown, isChecked: isChecked === true };
 }

@@ -10,7 +10,7 @@ export type Step = () => void;
 The jobs asked for since the last flush.
 */
 const phased: Step[][] = [];
-const plain: (() => void)[] = [];
+const plain: (() => (() => void) | undefined)[] = [];
 const planned = { isPlanned: false };
 
 /**
@@ -28,8 +28,9 @@ function attempt(step: () => void) {
 
 /**
 Runs everything asked for, once: step 1 of every job, then step 2 of every
-job, and so on, then the plain jobs in the order they were asked. The page is
-laid out once for each step, not once for each job. Updates the jobs set are
+job, and so on, then the reads of the plain jobs in the order they were asked,
+then the writes they returned. The page is laid out once for each step, not
+once for each job. Updates the jobs set are
 drawn together when it ends, before the browser paints.
 */
 function flush() {
@@ -41,7 +42,13 @@ function flush() {
     for (let at = 0; at < longest; at += 1) {
       for (const job of steps) attempt(() => job[at]?.());
     }
-    for (const job of after) attempt(job);
+    const writes: (() => void)[] = [];
+    for (const job of after)
+      attempt(() => {
+        const write = job();
+        if (write) writes.push(write);
+      });
+    for (const write of writes) attempt(write);
   });
   const [first] = failures.splice(0);
   if (first !== undefined)
@@ -66,9 +73,10 @@ export function measureInSteps(...job: Step[]) {
 
 /**
 Asks to run `job` after this commit and after every stepped job, in the order
-asked. For a job that measures and writes as it goes.
+asked. A job only reads; what it must write it returns, and that runs once
+every plain job has read, so they are all read in one layout.
 */
-export function measureAfter(job: () => void) {
+export function measureAfter(job: () => (() => void) | undefined) {
   plain.push(job);
   plan();
 }

@@ -173,7 +173,10 @@ export function HeaderRow({
     const read = () => {
       if (isPending || isStopped) return;
       isPending = true;
-      measureAfter(measure);
+      measureAfter(() => {
+        measure();
+        return undefined;
+      });
     };
     read();
     const sizes = new ResizeObserver(read);

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { measureAfter } from './measureQueue';
 import { afterFonts } from './afterFonts';
 
 /**
@@ -42,10 +43,18 @@ export function useDropsWhenCut<Element extends HTMLElement>(signature: string, 
   }, [signature]);
   useLayoutEffect(() => {
     const column = reference.current;
-    if (!column || level >= steps) return;
-    if (column.scrollHeight > column.clientHeight + 1) {
-      setState((was) => ({ ...was, signature, level: level + 1 }));
-    }
+    if (!column || level >= steps) return undefined;
+    let isStopped = false;
+    // Read with the other measurers after the commit (measureAfter), then written.
+    measureAfter(() => {
+      if (isStopped || column.scrollHeight <= column.clientHeight + 1) return undefined;
+      return () => {
+        if (!isStopped) setState((was) => ({ ...was, signature, level: level + 1 }));
+      };
+    });
+    return () => {
+      isStopped = true;
+    };
   }, [level, signature, steps, state.tries]);
   return { ref: reference, level };
 }

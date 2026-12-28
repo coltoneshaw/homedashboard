@@ -50,6 +50,7 @@ describe('measureQueue', () => {
       ask: (log: string[]) => {
         measureAfter(() => {
           log.push('p1');
+          return undefined;
         });
         measureInSteps(
           () => {
@@ -61,9 +62,28 @@ describe('measureQueue', () => {
         );
         measureAfter(() => {
           log.push('p2');
+          return undefined;
         });
       },
       want: ['a1', 'a2', 'p1', 'p2'],
+    },
+    {
+      name: 'plain jobs all read before any writes what it returned',
+      ask: (log: string[]) => {
+        measureAfter(() => {
+          log.push('read 1');
+          return () => {
+            log.push('write 1');
+          };
+        });
+        measureAfter(() => {
+          log.push('read 2');
+          return () => {
+            log.push('write 2');
+          };
+        });
+      },
+      want: ['read 1', 'read 2', 'write 1', 'write 2'],
     },
   ])('$name', async ({ ask, want }) => {
     const log: string[] = [];
