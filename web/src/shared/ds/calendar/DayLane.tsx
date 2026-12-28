@@ -76,7 +76,8 @@ function placeOf(events: readonly LaneEvent[]): Placed[] {
     for (const other of direct) {
       last = Math.max(last, other.column);
       for (const next of placed) {
-        if (next !== other && isOverlapping(next.event, other.event)) last = Math.max(last, next.column);
+        if (next !== other && isOverlapping(next.event, other.event))
+          last = Math.max(last, next.column);
       }
     }
     const total = last + 1;
@@ -127,7 +128,8 @@ export function DayLane({
   const from = fromHour * 60;
   const to = toHour * 60;
   const hours = toHour - fromHour;
-  const percent = (minutes: number) => ((Math.min(Math.max(minutes, from), to) - from) / (to - from)) * 100;
+  const percent = (minutes: number) =>
+    ((Math.min(Math.max(minutes, from), to) - from) / (to - from)) * 100;
   const inDay = events.filter((event) => event.start < to && event.end > from);
   const data = (event: LaneEvent): ScheduleEventData => ({
     id: event.id,
@@ -175,7 +177,9 @@ export function DayLane({
               ))}
             </div>
           ) : null}
-          <div className={`${pick(DayView.classes, 'dayViewSlots')} ${pick(theme, 'dayViewSlots')}`}>
+          <div
+            className={`${pick(DayView.classes, 'dayViewSlots')} ${pick(theme, 'dayViewSlots')}`}
+          >
             <div
               className={`${pick(DayView.classes, 'dayViewTimeSlots')} ${pick(classes, 'lane')}`}
               style={lane}

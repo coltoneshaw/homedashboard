@@ -434,9 +434,9 @@ export function DaySchedule({
     if (!box || hour === undefined) return;
     // An hour is out of sight when its label is cut: under the names at the top, past the box at the foot.
     // Only the labels that are drawn count: the other columns' labels have no box.
-    const labels = [
-      ...box.querySelectorAll<HTMLElement>(':scope [data-hour-label]'),
-    ].filter((label) => label.getBoundingClientRect().height > 0);
+    const labels = [...box.querySelectorAll<HTMLElement>(':scope [data-hour-label]')].filter(
+      (label) => label.getBoundingClientRect().height > 0,
+    );
     const names = box.querySelector<HTMLElement>(':scope [data-person] > :first-child');
     const first = labels.at(0) ?? null;
     const last = labels.at(-1) ?? null;
