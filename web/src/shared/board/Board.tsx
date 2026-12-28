@@ -41,7 +41,7 @@ import { TilePicker } from './TilePicker';
 import { TilePreview } from './TilePreview';
 import { useSession } from './useSession';
 import { useHeldWhileTouched } from './useHeld';
-import { scrollTileIntoView } from './tileInView';
+import { didScrollToTile } from './tileInView';
 import { useNow } from './useNow';
 import { useTileDrag } from './useTileDrag';
 import type { Placement, Widget } from './widget';
@@ -380,7 +380,7 @@ export function Board({
   useEffect(() => {
     const id = showAdded.current;
     if (id === undefined) return;
-    if (scrollTileIntoView(id)) showAdded.current = undefined;
+    if (didScrollToTile(id)) showAdded.current = undefined;
   });
 
   // A tile the keys moved keeps the focus on its press, wherever it went.
