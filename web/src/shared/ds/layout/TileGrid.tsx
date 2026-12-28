@@ -419,9 +419,13 @@ function FittedGrid({
 }) {
   const { room, grid, probe, floor, counter, measured } = useRoom();
   // The tiles in the order and at the sizes they are drawn (planBoard): as
-  // they are while the board is arranged, or with no sizes offered.
+  // they are while the board is arranged, with no sizes offered, or where a
+  // tile begins a row (planBoard knows no breaks, and would move a tile
+  // across one).
   const roomKey = measured ? `${measured.space} ${measured.columns} ${measured.cell}` : '';
-  const isPlanned = !isArranging && measured !== undefined && offers?.length === own.length;
+  const isBroken = ownStarts?.some((each, at) => each && at > 0) === true;
+  const isPlanned =
+    !isArranging && !isBroken && measured !== undefined && offers?.length === own.length;
   const floorsKey = `${own.join(' ')}|${roomKey}|${rows}`;
   const [floorState, setFloors] = useState<Floors>({ key: floorsKey, rows: {} });
   const floors = floorState.key === floorsKey ? floorState.rows : {};
