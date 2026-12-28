@@ -96,11 +96,16 @@ func TestUIEncodings(t *testing.T) {
 	t.Parallel()
 	zipped := gz(t, bundleBody)
 	s := &Server{ui: fstest.MapFS{
-		"index.html":         {Data: []byte(`<html><head></head></html>`)},
-		"assets/app-1.js":    {Data: bundleBody},
-		"assets/app-1.js.gz": {Data: zipped},
-		"assets/app-1.js.br": {Data: fakeBr},
-		"assets/plain.css":   {Data: []byte("a{}")},
+		"index.html":              {Data: []byte(`<html><head></head></html>`)},
+		"assets/app-1.js":         {Data: bundleBody},
+		"assets/app-1.js.gz":      {Data: zipped},
+		"assets/app-1.js.br":      {Data: fakeBr},
+		"assets/plain.css":        {Data: []byte("a{}")},
+		"manifest.webmanifest":    {Data: bundleBody},
+		"manifest.webmanifest.gz": {Data: zipped},
+		"manifest.webmanifest.br": {Data: fakeBr},
+		"odd.zzq":                 {Data: []byte("<!DOCTYPE html><p>hi")},
+		"odd.zzq.gz":              {Data: zipped},
 	}}
 	cases := []struct {
 		name, path, accept, rng string
@@ -116,6 +121,9 @@ func TestUIEncodings(t *testing.T) {
 		{"star", "/assets/app-1.js", "*", "", "br", fakeBr},
 		{"identity only", "/assets/app-1.js", "identity", "", "", bundleBody},
 		{"range is identity", "/assets/app-1.js", "br, gzip", "bytes=0-9", "", bundleBody[:10]},
+		{"manifest gzip", "/manifest.webmanifest", "gzip", "", "gzip", zipped},
+		{"manifest br", "/manifest.webmanifest", "br", "", "br", fakeBr},
+		{"unknown ext typed from original", "/odd.zzq", "gzip", "", "gzip", zipped},
 		{"no variant", "/assets/plain.css", "br, gzip", "", "", []byte("a{}")},
 	}
 	for _, c := range cases {
@@ -144,12 +152,18 @@ func TestUIEncodings(t *testing.T) {
 			if got := h.Get("Vary"); got != "Accept-Encoding" {
 				t.Errorf("Vary = %q", got)
 			}
-			if got := h.Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
-				t.Errorf("Cache-Control = %q", got)
-			}
+			wantCache := "public, max-age=31536000, immutable"
 			wantType := "text/javascript; charset=utf-8"
-			if strings.HasSuffix(c.path, ".css") {
+			switch {
+			case strings.HasSuffix(c.path, ".css"):
 				wantType = "text/css; charset=utf-8"
+			case strings.HasSuffix(c.path, ".webmanifest"):
+				wantType, wantCache = "application/manifest+json", "no-cache"
+			case strings.HasSuffix(c.path, ".zzq"):
+				wantType, wantCache = "text/html; charset=utf-8", "no-cache"
+			}
+			if got := h.Get("Cache-Control"); got != wantCache {
+				t.Errorf("Cache-Control = %q, want %q", got, wantCache)
 			}
 			if got := h.Get("Content-Type"); got != wantType {
 				t.Errorf("Content-Type = %q, want %q", got, wantType)

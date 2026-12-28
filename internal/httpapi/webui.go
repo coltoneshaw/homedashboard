@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"errors"
 	"html"
 	"io"
 	"io/fs"
@@ -165,10 +166,14 @@ func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request, ui fs.FS, n
 		}
 		rs = bytes.NewReader(data)
 	}
-	// The type is the original file's, not the variant's.
-	if ct := mime.TypeByExtension(path.Ext(name)); ct != "" {
-		h.Set("Content-Type", ct)
+	// The type never comes from the variant's bytes: a sniffed .gz would be
+	// application/x-gzip, which nosniff turns into a broken manifest.
+	ct, err := typeOf(ui, name)
+	if err != nil {
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
 	}
+	h.Set("Content-Type", ct)
 	if token != "" {
 		h.Set("Content-Encoding", token)
 	}
@@ -207,4 +212,39 @@ func etagOf(rs io.ReadSeeker, token string) (string, error) {
 		tag += "-" + token
 	}
 	return `"` + tag + `"`, nil
+}
+
+// types are the extensions the build compresses, so a type never depends on
+// the machine's mime table.
+var types = map[string]string{
+	".js":          "text/javascript; charset=utf-8",
+	".css":         "text/css; charset=utf-8",
+	".svg":         "image/svg+xml",
+	".json":        "application/json",
+	".map":         "application/json",
+	".webmanifest": "application/manifest+json",
+	".txt":         "text/plain; charset=utf-8",
+}
+
+// typeOf is the content type of the file at name: the table, then Go's mime
+// types, then a sniff of the file's own first 512 bytes (never a variant's).
+func typeOf(ui fs.FS, name string) (string, error) {
+	ext := strings.ToLower(path.Ext(name))
+	if ct, ok := types[ext]; ok {
+		return ct, nil
+	}
+	if ct := mime.TypeByExtension(ext); ct != "" {
+		return ct, nil
+	}
+	f, err := ui.Open(name)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = f.Close() }()
+	head := make([]byte, 512)
+	n, err := io.ReadFull(f, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	return http.DetectContentType(head[:n]), nil
 }
