@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -82,6 +82,18 @@ describe('PersonPage', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Switch to Jo' }));
     expect(screen.getByRole('heading', { name: "Jo's day" })).toBeVisible();
+  });
+
+  it('marks the face of the person whose page it is, and no page link', async () => {
+    stubApi({ ...choresStubs(), 'GET /people': () => personList(), 'GET /session': wallHere });
+    renderUi(page, { route: '/me/3' });
+    const dock = await screen.findByRole('navigation', { name: 'Screens' });
+    expect(await within(dock).findByRole('button', { name: 'Fi' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(dock).getByRole('button', { name: 'Jo' })).not.toHaveAttribute('aria-current');
+    expect(within(dock).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
   });
 
   it("shows the person's jobs and stars from the chores board", async () => {

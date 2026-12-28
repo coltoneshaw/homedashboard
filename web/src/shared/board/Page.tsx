@@ -33,7 +33,7 @@ const TODAY = '/today';
 
 type Frame = ComponentProps<typeof Screen>;
 
-interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
+interface PageProperties extends Pick<Frame, 'faces'> {
   /**
   What the page is called, when that depends on what it shows ("Winnie's
   day"). Left out, the title its route declares.
@@ -41,7 +41,8 @@ interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
   title?: string;
   /**
   The dock item to light, for a page no module's manifest names: a board a
-  parent made. Left out, the module's own.
+  parent made. Left out, the module's own, or this address when the module has
+  none in the dock, so a person's page marks their face.
   */
   active?: string;
   /**
@@ -190,7 +191,7 @@ export function Page({
 
   return (
     <StayContext value={stay}>
-      <Screen active={active ?? here?.module.nav?.to ?? ''} header={header ?? bar} {...frame}>
+      <Screen active={active ?? here?.module.nav?.to ?? pathname} header={header ?? bar} {...frame}>
         {isFitted ? <Box mod={{ fits: true }}>{children}</Box> : children}
       </Screen>
     </StayContext>
