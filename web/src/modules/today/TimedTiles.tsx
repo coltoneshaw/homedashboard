@@ -46,7 +46,8 @@ export function LeaveTimes() {
             const at = minutesOf(leave.start, now.timezone);
             const soon = soonWords(at - now.minutes);
             return (
-              <Group gap="sm" wrap="nowrap" justify="space-between">
+              // A narrow tile puts the clock under the name, never past the edge.
+              <Group gap="sm" justify="space-between">
                 <Group gap="sm" wrap="nowrap">
                   <PersonAvatar name={who.name} color={who.color} size="md" />
                   <ReadWords
