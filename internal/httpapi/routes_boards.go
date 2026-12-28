@@ -59,12 +59,13 @@ func toWireBoard(b store.Board, canArrange, locked bool) wire.Board {
 	out.Schedule = toWireSchedule(b.Schedule)
 	for _, it := range b.Items {
 		out.Items = append(out.Items, wire.BoardItem{
-			ID:       it.ID,
-			Widget:   it.Widget,
-			Size:     fmt.Sprintf("%dx%d", it.Cols, it.Rows),
-			Settings: it.Settings,
-			Schedule: toWireSchedule(it.Schedule),
-			ShowWhen: toWireShowWhen(it.ShowWhen),
+			ID:         it.ID,
+			Widget:     it.Widget,
+			Size:       fmt.Sprintf("%dx%d", it.Cols, it.Rows),
+			Settings:   it.Settings,
+			Schedule:   toWireSchedule(it.Schedule),
+			ShowWhen:   toWireShowWhen(it.ShowWhen),
+			IsRowStart: it.StartsRow,
 		})
 	}
 	return out
@@ -235,13 +236,14 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 		}
 		// The pattern on Size has already held: one digit, an x, one digit.
 		items = append(items, store.BoardItem{
-			ID:       it.ID,
-			Widget:   it.Widget,
-			Cols:     int(it.Size[0] - '0'),
-			Rows:     int(it.Size[2] - '0'),
-			Settings: settings,
-			Schedule: fromWireSchedule(it.Schedule),
-			ShowWhen: fromWireShowWhen(it.ShowWhen),
+			ID:        it.ID,
+			Widget:    it.Widget,
+			Cols:      int(it.Size[0] - '0'),
+			Rows:      int(it.Size[2] - '0'),
+			Settings:  settings,
+			Schedule:  fromWireSchedule(it.Schedule),
+			ShowWhen:  fromWireShowWhen(it.ShowWhen),
+			StartsRow: it.IsRowStart,
 		})
 	}
 	if err := showWhenCaps(items); err != nil {

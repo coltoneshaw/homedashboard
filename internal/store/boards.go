@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -22,6 +23,9 @@ type BoardItem struct {
 	// ShowWhen is the number the tile shows by, or nil for a tile that
 	// does not depend on one.
 	ShowWhen *ShowWhen
+	// StartsRow is a tile that begins a row. It means nothing on the first
+	// tile, and BoardPut keeps it false there.
+	StartsRow bool
 }
 
 // BoardGrid is how many square cells a board has across the screen and down it.
@@ -62,7 +66,7 @@ func scanBoardHead(row Row) (Board, error) {
 func scanBoardItem(row Row) (BoardItem, error) {
 	var it BoardItem
 	var sched, showWhen []byte
-	if err := row.Scan(&it.ID, &it.Widget, &it.Cols, &it.Rows, &it.Settings, &sched, &showWhen); err != nil {
+	if err := row.Scan(&it.ID, &it.Widget, &it.Cols, &it.Rows, &it.Settings, &sched, &showWhen, &it.StartsRow); err != nil {
 		return it, err
 	}
 	var err error
@@ -86,7 +90,7 @@ func boardGet(ctx context.Context, q Querier, key string) (Board, error) {
 		return Board{}, err
 	}
 	items, err := QueryAll(ctx, q, "list board items", scanBoardItem, `
-		SELECT item_id, widget, cols, rows, settings, schedule, show_when
+		SELECT item_id, widget, cols, rows, settings, schedule, show_when, starts_row
 		FROM board_items WHERE board_key = $1 ORDER BY position`, key)
 	if err != nil {
 		return Board{}, err
@@ -157,6 +161,11 @@ func (db *DB) boardPutTx(ctx context.Context, tx Tx, key string, items []BoardIt
 	if err != nil {
 		return Board{}, err
 	}
+	if len(items) > 0 && items[0].StartsRow {
+		// A row start on the first tile means nothing: save it as false.
+		items = slices.Clone(items)
+		items[0].StartsRow = false
+	}
 	b := Board{Key: key, Items: items, Grid: grid, Schedule: schedule}
 	var across, down *int
 	if grid != nil {
@@ -187,9 +196,9 @@ func (db *DB) boardPutTx(ctx context.Context, tx Tx, key string, items []BoardIt
 			return Board{}, err
 		}
 		err = Exec(ctx, tx, "put board item", `
-			INSERT INTO board_items (board_key, position, item_id, widget, cols, rows, settings, schedule, show_when)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			key, i, it.ID, it.Widget, it.Cols, it.Rows, it.Settings, sched, showWhen)
+			INSERT INTO board_items (board_key, position, item_id, widget, cols, rows, settings, schedule, show_when, starts_row)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			key, i, it.ID, it.Widget, it.Cols, it.Rows, it.Settings, sched, showWhen, it.StartsRow)
 		if err != nil {
 			return Board{}, err
 		}

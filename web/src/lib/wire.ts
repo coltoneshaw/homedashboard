@@ -76,6 +76,12 @@ export interface BoardItem {
    */
   showWhen?: ShowWhen;
   /**
+   * IsRowStart says this tile begins a row. The tiles before it are packed
+   * as before and nothing after it moves up into space left before it. On
+   * the first tile it means nothing and is saved as false.
+   */
+  isRowStart?: boolean;
+  /**
    * Shown is whether the showWhen passes now, sent with every showWhen and
    * never asked for: a save ignores it.
    */

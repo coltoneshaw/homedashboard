@@ -24,6 +24,10 @@ type BoardItem struct {
 	// on one. A reader is sent it only when they may read that number; a
 	// tile whose number they may not read is not sent at all.
 	ShowWhen *ShowWhen `json:"showWhen,omitempty"`
+	// IsRowStart says this tile begins a row. The tiles before it are packed
+	// as before and nothing after it moves up into space left before it. On
+	// the first tile it means nothing and is saved as false.
+	IsRowStart bool `json:"isRowStart,omitempty"`
 	// Shown is whether the showWhen passes now, sent with every showWhen and
 	// never asked for: a save ignores it.
 	Shown *ShownState `json:"shown,omitempty" readOnly:"true"`
