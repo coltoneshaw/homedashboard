@@ -2,7 +2,16 @@ import { Box, Group, SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
 import { useElementSize, useMediaQuery } from '@mantine/hooks';
 import type { Film } from '@/lib/wire';
 import { useFamily, useOpenSheet } from '@/shared/board';
-import { FIT_QUERY, FitCard, FitList, FitPoster, PersonAvatar, Text, Tile } from '@/shared/ds';
+import {
+  FIT_QUERY,
+  FitCard,
+  FitList,
+  FitPoster,
+  PersonAvatar,
+  PressRow,
+  Text,
+  Tile,
+} from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { AnswerButtons } from './AnswerButtons';
 import { FilmPoster } from './FilmPoster';
@@ -142,7 +151,7 @@ export function QueueRow({ film }: { film: Film }) {
   const askedBy = asker?.name;
   return (
     <Stack gap="xs">
-      <UnstyledButton
+      <PressRow
         w="100%"
         aria-label={film.title}
         onClick={() => {
@@ -160,7 +169,7 @@ export function QueueRow({ film }: { film: Film }) {
             </Text>
           </Stack>
         </Group>
-      </UnstyledButton>
+      </PressRow>
       <AnswerButtons film={film} />
     </Stack>
   );

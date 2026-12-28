@@ -3,6 +3,7 @@ import {
   ActionIcon,
   Avatar,
   Button,
+  Checkbox,
   createTheme,
   DEFAULT_THEME,
   Input,
@@ -43,6 +44,7 @@ export const adminTheme = createTheme({
     Autocomplete: Autocomplete.extend({ classNames: touchClasses.combobox }),
     Pill: Pill.extend({ classNames: touchClasses.pill }),
     Switch: Switch.extend({ classNames: touchClasses.switch }),
+    Checkbox: Checkbox.extend({ classNames: touchClasses.checkbox }),
     // Badges carry status words that Mantine otherwise clips with an ellipsis
     // inside table cells. Let every badge size to its text.
     Badge: {

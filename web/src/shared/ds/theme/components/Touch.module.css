@@ -105,3 +105,28 @@ press. Only its hit area grows, up and down; the chip keeps its look.
 :global(:root[data-wall]) .option {
   min-height: var(--wall-touch);
 }
+
+/*
+A checkbox's words are its target too: its label's hit area is a finger's
+height and reaches back over the box, so the whole row presses. Its look and
+its room stay.
+*/
+.checkboxLabel {
+  position: relative;
+}
+
+@media (pointer: coarse) {
+  .checkboxLabel::after {
+    position: absolute;
+    inset-block: min(calc(var(--wall-border-width) * 0), calc((100% - var(--wall-touch)) / 2));
+    inset-inline: calc(-1 * (var(--checkbox-size) + var(--label-offset-start))) 0;
+    content: '';
+  }
+}
+
+:global(:root[data-wall]) .checkboxLabel::after {
+  position: absolute;
+  inset-block: min(calc(var(--wall-border-width) * 0), calc((100% - var(--wall-touch)) / 2));
+  inset-inline: calc(-1 * (var(--checkbox-size) + var(--label-offset-start))) 0;
+  content: '';
+}

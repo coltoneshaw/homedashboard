@@ -112,7 +112,7 @@ export function PageBar({
                   {crumbs.map((crumb) => (
                     <UnstyledButton
                       key={crumb.label}
-                      className={pick(press, 'hit')}
+                      className={`${pick(press, 'hit')} ${pick(classes, 'crumb')}`}
                       onClick={crumb.onOpen}
                     >
                       <Text size="sm" tone="quiet" truncate="end">

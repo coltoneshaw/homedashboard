@@ -184,6 +184,7 @@ export function createWallTheme(preset: WallPreset): MantineThemeOverride {
       Autocomplete: Autocomplete.extend({ classNames: touchClasses.combobox }),
       Pill: Pill.extend({ classNames: touchClasses.pill }),
       Switch: Switch.extend({ classNames: touchClasses.switch }),
+      Checkbox: Checkbox.extend({ classNames: touchClasses.checkbox }),
       Badge: Badge.extend({
         defaultProps: { radius: 'xl', size: 'md' },
         classNames: badgeClasses,

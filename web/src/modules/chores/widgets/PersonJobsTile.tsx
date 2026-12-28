@@ -68,7 +68,7 @@ function Head({
           {href === undefined ? (
             name
           ) : (
-            <TextLink kind="plain" component={Link} to={href}>
+            <TextLink kind="plain" component={Link} to={href} isStandalone>
               {name}
             </TextLink>
           )}
