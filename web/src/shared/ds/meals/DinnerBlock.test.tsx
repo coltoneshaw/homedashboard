@@ -1,12 +1,14 @@
-/// <reference types="node" />
-import { readFileSync } from 'node:fs';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { DinnerBlock } from './DinnerBlock';
 
 describe('DinnerBlock as one target', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it.each([
     {
       name: 'a planned dinner opens its recipe',
@@ -34,14 +36,25 @@ describe('DinnerBlock as one target', () => {
     },
   );
 
-  // Dinner tonight at 1024x600 was 5 to 9 px over: the marks row wraps, and the name and
-  // the button were already given up. jsdom measures nothing, so the ladder is read.
-  it('gives up its gaps as the last step of the drop ladder', () => {
-    const source = readFileSync(`${import.meta.dirname}/DinnerBlock.tsx`, 'utf8');
-    expect(source).toMatch(/\]\.join\('\/'\),\s*3,\s*\)/);
-    expect(source).toContain("const gap = level >= 3 ? 'xs' : 'sm';");
-    renderUi(<DinnerBlock title="Pasta" onRecipe={() => undefined} />);
+  // Dinner tonight was over at 1024x600 and 1024x768: the marks row wraps, and the
+  // button, the name's size and the gaps were already given up. Last the buy mark goes.
+  it.each([
+    { name: 'a block that fits keeps the buy mark', isCut: false, hasBuy: true, hasButton: true },
+    { name: 'a block cut to the last step drops it', isCut: true, hasBuy: false, hasButton: false },
+  ])('$name', ({ isCut, hasBuy, hasButton }) => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(isCut ? 10 : 0);
+    renderUi(
+      <DinnerBlock
+        title="Pasta"
+        toBuy={{ count: 1, firstName: 'Carrots' }}
+        onRecipe={() => undefined}
+      />,
+    );
     expect(screen.getByRole('heading', { name: 'Pasta' })).toBeInTheDocument();
+    expect(screen.queryByText('Buy Carrots') !== null).toBe(hasBuy);
+    expect(screen.queryByRole('button', { name: 'Recipe' }) !== null).toBe(hasButton);
+    // The corner still counts what is left to buy.
+    expect(screen.getByText('1 to buy')).toBeInTheDocument();
   });
 
   it('is reached from the keyboard: the tile first, then Recipe', async () => {
