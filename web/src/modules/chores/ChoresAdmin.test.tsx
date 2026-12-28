@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { ChoreJobInput, ChoreJobOrder } from '@/lib/wire';
+import type { ChoreJobInput, ChoreJobOrder, Repeat } from '@/lib/wire';
 import { holdWrites } from '@/test/holdWrites';
 import { refuse, renderAdmin } from '@/test/renderUi';
 import type { Stubs } from '@/test/stubApi';
@@ -11,6 +11,7 @@ import {
   choreTick,
   choreTickResult,
   choreTicks,
+  repeat,
   starRules,
 } from '@/test/wireFixtures';
 import { choresModule } from './module';
@@ -34,6 +35,9 @@ function serverWith(extra: Stubs = {}) {
             id: 11,
             title: 'Take out the bins',
             cadence: 'weekly',
+            repeat: repeat({ interval: 2, weekdays: 2 }),
+            startsOn: '2026-12-15',
+            repeatLabel: 'Every 2 weeks on Tuesday',
             stars: 2,
             dueWeekday: 2,
             dayPart: 'evening',
@@ -68,9 +72,18 @@ function serverWith(extra: Stubs = {}) {
   return { api, sent };
 }
 
-async function openRow(title: string) {
-  await userEvent.click(await screen.findByRole('button', { name: `Edit ${title}` }));
-  return screen.findByRole('dialog', { name: `Edit ${title}` });
+/**
+A rule with no weekdays: the fixture's own names one.
+*/
+function anyDay(every: Repeat['every']): Repeat {
+  const rule = repeat({ every });
+  delete rule.weekdays;
+  return rule;
+}
+
+async function openBins() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Take out the bins' }));
+  return screen.findByRole('dialog', { name: 'Edit Take out the bins' });
 }
 
 describe('ChoresAdmin', () => {
@@ -80,7 +93,9 @@ describe('ChoresAdmin', () => {
       await screen.findByRole('row', { name: /Feed the cat.*Every day.*Morning.*1/ }),
     ).toBeVisible();
     expect(
-      screen.getByRole('row', { name: /Take out the bins.*Up for grabs.*Every week.*Evening.*2/ }),
+      screen.getByRole('row', {
+        name: /Take out the bins.*Up for grabs.*Every 2 weeks on Tuesday.*Evening.*2/,
+      }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Undo Feed the cat' })).toBeVisible();
   });
@@ -106,36 +121,75 @@ describe('ChoresAdmin', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(sent.added).toEqual([
-        { title: 'Wash the car', cadence: 'weekly', stars: 3, dayPart: 'evening', personId: 2 },
+        {
+          title: 'Wash the car',
+          stars: 3,
+          dayPart: 'evening',
+          personId: 2,
+          repeat: anyDay('week'),
+          startsOn: '2026-12-14',
+        },
       ]);
     });
   });
 
-  it('changes a job and sends it whole', async () => {
+  it.each<[string, Partial<ChoreJobInput>]>([
+    [
+      'Every day',
+      {
+        repeat: anyDay('day'),
+        startsOn: '2026-12-15',
+        personId: 3,
+      },
+    ],
+    ['Every week (any day)', { repeat: anyDay('week'), startsOn: '2026-12-15', personId: 3 }],
+  ])('changes a job to %s and sends it whole', async (choice, when) => {
     const { api, sent } = serverWith();
     renderAdmin(choresModule, 'chores', { api });
-    const dialog = await openRow('Take out the bins');
+    const dialog = await openBins();
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Who' }), 'Fi');
-    await userEvent.selectOptions(
-      within(dialog).getByRole('combobox', { name: 'Due on' }),
-      'Friday',
-    );
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'How often' }));
+    await userEvent.click(await screen.findByRole('option', { name: choice, hidden: true }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(sent.changed).toEqual([
         {
           id: '11',
-          job: {
-            title: 'Take out the bins',
-            cadence: 'weekly',
-            stars: 2,
-            dayPart: 'evening',
-            personId: 3,
-            dueWeekday: 5,
-          },
+          job: { title: 'Take out the bins', stars: 2, dayPart: 'evening', ...when },
         },
       ]);
     });
+  });
+
+  it('makes a job a one-off on its start day, up for grabs', async () => {
+    const { api, sent } = serverWith();
+    renderAdmin(choresModule, 'chores', { api });
+    const dialog = await openBins();
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Who' }), 'Fi');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'How often' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Does not repeat', hidden: true }),
+    );
+    expect(within(dialog).queryByRole('combobox', { name: 'Who' })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent.changed).toEqual([
+        {
+          id: '11',
+          job: { title: 'Take out the bins', stars: 2, dayPart: 'evening', dueOn: '2026-12-15' },
+        },
+      ]);
+    });
+  });
+
+  it('keeps the form open and shows the sentence when the server says no', async () => {
+    const { api } = serverWith({
+      'PUT /chores/jobs/{id}': () => refuse(422, 'A job that ends must start first.'),
+    });
+    renderAdmin(choresModule, 'chores', { api });
+    const dialog = await openBins();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('A job that ends must start first.')).toBeVisible();
   });
 
   it.each([

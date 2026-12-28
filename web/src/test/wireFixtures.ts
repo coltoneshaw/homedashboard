@@ -1281,6 +1281,8 @@ export function choreJob(overrides: Partial<ChoreJob> = {}): ChoreJob {
     id: 10,
     title: 'Feed the cat',
     cadence: 'daily',
+    repeat: { every: 'day', interval: 1 },
+    startsOn: TODAY,
     repeatLabel: 'Every day',
     stars: 1,
     dayPart: 'morning',

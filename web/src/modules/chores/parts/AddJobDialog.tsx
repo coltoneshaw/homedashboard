@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Dialog, Form } from '@/shared/ds';
+import { useNow } from '@/shared/board';
 import { useAddChoreJob } from '../api/useChoreJobEdits';
 import { useChoresBoard } from '../api/useChoresBoard';
 import type { JobRow } from './jobForm';
@@ -20,9 +21,10 @@ function AddJobForm({ onClose, personId }: Omit<AddJobDialogProperties, 'opened'
   const people = useFamilyRows();
   const board = useChoresBoard();
   const add = useAddChoreJob();
+  const { today } = useNow();
   const [edited, setEdited] = useState<JobRow>();
   // Until the board answers the stars start at 1; a field the person has touched is theirs.
-  const draft = edited ?? blankJob(board.data?.defaultStars ?? 1, personId);
+  const draft = edited ?? blankJob(board.data?.defaultStars ?? 1, today, personId);
   const { send, isSending, refusal } = useSubmit(onClose);
   const submit = (row: JobRow) => send(() => add.mutateAsync(inputOf(row)));
   return (

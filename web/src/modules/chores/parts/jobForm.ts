@@ -1,9 +1,8 @@
 import type { FormField } from '@/shared/ds';
 import { personChoices } from '@/shared/admin';
-import { WEEKDAYS } from '@/lib/dates';
-import type { ChoreJob, ChoreJobInput } from '@/lib/wire';
+import type { Day } from '@/lib/dates';
+import type { ChoreJob, ChoreJobInput, Repeat } from '@/lib/wire';
 
-type Cadence = NonNullable<ChoreJobInput['cadence']>;
 type DayPart = ChoreJobInput['dayPart'];
 
 /**
@@ -13,7 +12,6 @@ export interface JobRow {
   id: string;
   title: string;
   note: string;
-  cadence: string;
   /**
   Who does it; empty for up for grabs.
   */
@@ -21,43 +19,43 @@ export interface JobRow {
   stars: number;
   dayPart: string;
   /**
-  Monday 1 to Sunday 7, for a weekly job; empty for none.
+  The first day, which every "every 2 weeks" counts from; a one-off's own day.
   */
-  dueWeekday: string;
-  dueOn: string;
+  startsOn: Day;
+  /**
+  How often it comes round; null for once.
+  */
+  repeat: Repeat | null;
+  /**
+  The server's words for how often, shown as sent; empty for a job not yet saved.
+  */
+  repeatLabel: string;
 }
 
-export const cadences: readonly { value: Cadence; label: string }[] = [
-  { value: 'daily', label: 'Every day' },
-  { value: 'weekly', label: 'Every week' },
-  { value: 'monthly', label: 'Every month' },
-  { value: 'once', label: 'Once' },
-];
 export const dayParts: readonly { value: DayPart; label: string }[] = [
   { value: 'morning', label: 'Morning' },
   { value: 'anytime', label: 'Any time' },
   { value: 'evening', label: 'Evening' },
-];
-const weekdays = [
-  { value: '', label: 'Any day' },
-  ...WEEKDAYS.long.map((label, index) => ({ value: String(index + 1), label })),
 ];
 
 export function labelOf(options: readonly { value: string; label: string }[], value: string) {
   return options.find((option) => option.value === value)?.label ?? value;
 }
 
-export function rowOf(job: ChoreJob): JobRow {
+/**
+The form's copy of a saved job. `today` starts a job that has no first day.
+*/
+export function rowOf(job: ChoreJob, today: Day): JobRow {
   return {
     id: String(job.id),
     title: job.title,
     note: job.note ?? '',
-    cadence: job.cadence ?? 'once',
     personId: job.personId === undefined ? '' : String(job.personId),
     stars: job.stars,
     dayPart: job.dayPart,
-    dueWeekday: job.dueWeekday === undefined ? '' : String(job.dueWeekday),
-    dueOn: job.dueOn ?? '',
+    startsOn: job.startsOn ?? job.dueOn ?? today,
+    repeat: job.repeat ?? null,
+    repeatLabel: job.repeatLabel,
   };
 }
 
@@ -65,31 +63,33 @@ export function inputOf(row: JobRow): ChoreJobInput {
   const note = row.note.trim();
   return {
     title: row.title.trim(),
-    cadence: cadences.find((each) => each.value === row.cadence)?.value ?? 'weekly',
     stars: row.stars,
     dayPart: dayParts.find((each) => each.value === row.dayPart)?.value ?? 'anytime',
     ...(note !== '' && { note }),
-    ...(row.personId !== '' && { personId: Number(row.personId) }),
-    ...(row.cadence === 'weekly' &&
-      row.dueWeekday !== '' && { dueWeekday: Number(row.dueWeekday) }),
-    ...(row.cadence === 'once' && row.dueOn !== '' && { dueOn: row.dueOn }),
+    ...(row.repeat === null
+      ? { dueOn: row.startsOn }
+      : {
+          repeat: row.repeat,
+          startsOn: row.startsOn,
+          ...(row.personId !== '' && { personId: Number(row.personId) }),
+        }),
   };
 }
 
 /**
-A job with nothing filled in: weekly, any time, up for grabs unless `personId` says whose it is.
+A job with nothing filled in: every week from `today`, any time, up for grabs unless `personId` says whose it is.
 */
-export function blankJob(stars: number, personId?: number): JobRow {
+export function blankJob(stars: number, today: Day, personId?: number): JobRow {
   return {
     id: '',
     title: '',
     note: '',
-    cadence: 'weekly',
     personId: personId === undefined ? '' : String(personId),
     stars,
     dayPart: 'anytime',
-    dueWeekday: '',
-    dueOn: '',
+    startsOn: today,
+    repeat: { every: 'week', interval: 1 },
+    repeatLabel: '',
   };
 }
 
@@ -103,22 +103,23 @@ export function jobFields(
   return [
     { kind: 'text', key: 'title', label: 'Job', isRequired: true },
     { kind: 'textarea', key: 'note', label: 'Note' },
-    { kind: 'select', key: 'personId', label: 'Who', options: personChoices(people, nobody) },
-    { kind: 'select', key: 'cadence', label: 'How often', options: cadences },
-    { kind: 'select', key: 'dayPart', label: 'When', options: dayParts },
     {
       kind: 'select',
-      key: 'dueWeekday',
-      label: 'Due on',
-      options: weekdays,
-      isShown: (draft) => draft.cadence === 'weekly',
+      key: 'personId',
+      label: 'Who',
+      options: personChoices(people, nobody),
+      // A one-off is up for grabs.
+      isShown: (draft) => draft.repeat !== null,
     },
+    { kind: 'date', key: 'startsOn', label: 'Starts', isRequired: true },
     {
-      kind: 'date',
-      key: 'dueOn',
-      label: 'Due on',
-      isShown: (draft) => draft.cadence === 'once',
+      kind: 'repeat',
+      key: 'repeat',
+      label: 'How often',
+      start: (draft) => draft.startsOn,
+      isAnyDay: true,
     },
+    { kind: 'select', key: 'dayPart', label: 'When', options: dayParts },
     { kind: 'number', key: 'stars', label: 'Stars', min: 1, max: 10 },
   ];
 }
