@@ -314,10 +314,19 @@ function noop() {
 }
 
 /**
-The tile with made-up jobs, for the gallery.
+The tile with made-up jobs, for the gallery: each person's choice in their own
+name and color, so the gallery's cards say whose jobs they are.
 */
-export function PersonJobsPreview() {
+export function PersonJobsPreview({ settings }: { settings: { personId: number } }) {
+  const { people } = useFamily();
+  const who = people.find((candidate) => candidate.id === settings.personId);
   return (
-    <PersonJobs name="Fi" color={personColours[2].value} person={made} size="2x1" onTick={noop} />
+    <PersonJobs
+      name={who?.name ?? 'Fi'}
+      color={who?.color ?? personColours[2].value}
+      person={{ ...made, personId: settings.personId }}
+      size="2x1"
+      onTick={noop}
+    />
   );
 }

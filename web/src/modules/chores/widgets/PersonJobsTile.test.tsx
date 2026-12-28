@@ -11,7 +11,7 @@ import {
   without,
 } from '@/test/wireFixtures';
 import type { TileSize } from '@/shared/ds';
-import { PersonJobsTile } from './PersonJobsTile';
+import { PersonJobsPreview, PersonJobsTile } from './PersonJobsTile';
 
 /**
 A week the server sends without a place.
@@ -31,6 +31,17 @@ const family = () =>
   });
 
 describe('PersonJobsTile', () => {
+  // The gallery draws one card for each person: each says whose jobs it is.
+  it.each([
+    { personId: 2, name: 'Alex' },
+    { personId: 3, name: 'Jo' },
+    { personId: 4, name: 'Fi' },
+  ])('previews $name in the gallery', async ({ personId, name }) => {
+    stubApi({ 'GET /people': family });
+    renderUi(<PersonJobsPreview settings={{ personId }} />);
+    expect(await screen.findByRole('heading', { name })).toBeVisible();
+  });
+
   it.each<{ size: TileSize; shows: string[]; ticks: number }>([
     { size: '1x1', shows: ['3 of 4', 'Still to do'], ticks: 0 },
     { size: '2x1', shows: ['Feed the cat', 'Take out the bins'], ticks: 3 },
