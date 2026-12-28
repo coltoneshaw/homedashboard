@@ -16,11 +16,11 @@
 }
 
 .card:focus-visible {
-  outline: 2px solid var(--mantine-color-text);
-  outline-offset: 2px;
+  outline: calc(var(--wall-mark-stroke) * 2) solid var(--mantine-color-text);
+  outline-offset: calc(var(--wall-mark-stroke) * 2);
 }
 
 /* The face keeps a ring of the page around it, so it stands off a card of the same color. */
 .card :global(.mantine-Avatar-root) {
-  box-shadow: 0 0 0 4px var(--mantine-color-body);
+  box-shadow: 0 0 0 calc(var(--wall-mark-stroke) * 2) var(--mantine-color-body);
 }

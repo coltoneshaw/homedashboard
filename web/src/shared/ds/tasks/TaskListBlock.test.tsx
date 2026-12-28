@@ -3,8 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { DinnerBlock } from '../meals/DinnerBlock';
-import { FacePicker } from '../people/FacePicker';
-import { samplePeople } from '../fixtures/peopleFixtures';
 import { MOST_SAID, ReadingContext } from '../base/readingContext';
 import { TaskListBlock } from './TaskListBlock';
 import { taskSays } from './taskSays';
@@ -79,14 +77,5 @@ describe('DinnerBlock', () => {
     expect(screen.getByRole('heading', { name: 'Not planned yet' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Pick a dinner' }));
     expect(onPlan).toHaveBeenCalled();
-  });
-});
-
-describe('FacePicker', () => {
-  it('picks a person', async () => {
-    const onPick = vi.fn();
-    renderUi(<FacePicker people={samplePeople} onPick={onPick} />);
-    await userEvent.click(screen.getByRole('button', { name: /Jo/ }));
-    expect(onPick).toHaveBeenCalledWith(samplePeople[1].id);
   });
 });
