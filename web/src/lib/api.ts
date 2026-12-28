@@ -77,6 +77,12 @@ export class ApiError extends Error {
   */
   readonly sentence: string;
 
+  /**
+  The body of the refusal as JSON, when it had one. A route whose failure still
+  says something, such as `GET /health` answering 503 with what is down, reads it.
+  */
+  readonly body?: unknown;
+
   constructor(
     status: number,
     message: string,
@@ -85,7 +91,14 @@ export class ApiError extends Error {
       problemType,
       field,
       sentence = message,
-    }: { retryAfterSeconds?: number; problemType?: string; field?: string; sentence?: string } = {},
+      body,
+    }: {
+      retryAfterSeconds?: number;
+      problemType?: string;
+      field?: string;
+      sentence?: string;
+      body?: unknown;
+    } = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -94,6 +107,7 @@ export class ApiError extends Error {
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
     if (problemType !== undefined) this.problemType = problemType;
     if (field !== undefined) this.field = field;
+    if (body !== undefined) this.body = body;
   }
 }
 
@@ -167,6 +181,18 @@ async function problemTypeOf(response: Response): Promise<string | undefined> {
   try {
     const body: unknown = await response.json();
     return isProblem(body) ? body.type : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+The body of a refusal as JSON, or nothing when it is not JSON.
+*/
+async function bodyOf(response: Response): Promise<unknown> {
+  try {
+    const body: unknown = await response.json();
+    return body;
   } catch {
     return undefined;
   }
@@ -306,6 +332,7 @@ async function send(
   if (!response.ok) {
     const problemType = await problemTypeOf(response.clone());
     const about = await fieldOf(response.clone());
+    const body = await bodyOf(response.clone());
     const sentence = await problemMessage(response);
     if (sentence === SERVER_SILENT || sentence === REFUSED_SILENT) {
       // The wall's console is read when something goes wrong: the family read the plain
@@ -319,6 +346,7 @@ async function send(
       ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
       ...(problemType !== undefined && { problemType }),
       ...about,
+      ...(body !== undefined && { body }),
     });
   }
   return response;

@@ -1,0 +1,9 @@
+/* One need is one row a finger's height, with a line between. */
+.row {
+  min-height: var(--wall-touch);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+}
+
+.row + .row {
+  border-top: var(--wall-border-width) solid var(--mantine-color-default-border);
+}
