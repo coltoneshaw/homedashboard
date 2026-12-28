@@ -14,6 +14,7 @@ import { BoardPage } from './BoardPage';
 import { resetBoards, useBoardLayout } from './boardStore';
 import { useFrame } from './frame';
 import { useSession } from './useSession';
+import { fieldSettings } from './fieldSettings';
 import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
 import { defineWidget, noSettings } from './widget';
@@ -347,8 +348,8 @@ describe('Board', () => {
     await pickTile('Clock');
     await userEvent.click(screen.getByRole('button', { name: 'When Clock shows' }));
     await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Mon 6:00' }));
-    fireEvent.pointerUp(screen.getByRole('button', { name: 'Mon 6:00' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Mon 6 AM' }));
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Mon 6 AM' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(saved).toHaveLength(1);
@@ -368,8 +369,8 @@ describe('Board', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Schedule' }));
     await screen.findByRole('dialog', { name: 'When should this show?' });
     await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Tue 7:00' }));
-    fireEvent.pointerUp(screen.getByRole('button', { name: 'Tue 7:00' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Tue 7 AM' }));
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Tue 7 AM' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(saved).toHaveLength(2);
@@ -1226,6 +1227,87 @@ const rex: Placement = {
   size: '1x1',
   settings: 'Rex',
 };
+
+const sign = defineWidget({
+  id: 'signs.sign',
+  name: 'A sign',
+  sizes: everySize('1x1'),
+  isRepeatable: true,
+  ...fieldSettings<{ words: string }>({
+    defaults: { words: '' },
+    fields: [{ kind: 'text', key: 'words', label: 'Words', isRequired: true }],
+  }),
+  Component: ({ settings }) => (
+    <WidgetTile label="Sign">
+      <Text>{`Sign: ${settings.words}`}</Text>
+    </WidgetTile>
+  ),
+});
+
+const signs = defineModule({ id: 'signs', name: 'Signs', widgets: [sign] });
+
+function SignPage() {
+  return (
+    <RegistryProvider modules={[signs, sample]}>
+      <BoardPage board="sample" title="Sample" defaults={defaults} />
+    </RegistryProvider>
+  );
+}
+
+describe('A tile a parent fills in, put on from the gallery', () => {
+  it.each([
+    { name: 'put on with its settings once saved', isSaved: true, writes: 1 },
+    { name: 'never put on when closed unsaved', isSaved: false, writes: 0 },
+  ])('asks for its settings at once and is $name', async ({ isSaved, writes }) => {
+    const puts = serve();
+    renderUi(<SignPage />);
+    const gallery = await openGallery();
+    await userEvent.click(within(gallery).getByRole('button', { name: 'Put A sign on this page' }));
+    const editor = await screen.findByRole('dialog', { name: 'Set up a tile: A sign' });
+    if (isSaved) {
+      await userEvent.type(within(editor).getByRole('textbox', { name: 'Words' }), 'Shoes off');
+      await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Sign: Shoes off')).toBeVisible();
+    } else {
+      await userEvent.click(within(editor).getByRole('button', { name: 'Close' }));
+    }
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: 'Set up a tile: A sign' }),
+      ).not.toBeInTheDocument();
+    });
+    // One write, with the settings in it, or none at all.
+    expect(puts).toHaveLength(writes);
+    if (isSaved) {
+      expect(puts[0]?.at(-1)).toMatchObject({
+        widget: 'signs.sign',
+        settings: { words: 'Shoes off' },
+      });
+    } else {
+      expect(screen.queryByText(/^Sign:/)).not.toBeInTheDocument();
+    }
+    // Arranging was never turned on.
+    expect(screen.getByRole('button', { name: 'Arrange' })).toBeVisible();
+  });
+
+  it('shows a tile with nothing to fill in where it went, and says so', async () => {
+    serve();
+    const scrolled: Element[] = [];
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockImplementation(function (this: Element) {
+        scrolled.push(this);
+      });
+    renderUi(<SamplePage />);
+    const gallery = await openGallery();
+    await userEvent.click(within(gallery).getByRole('button', { name: 'Put Tom on this page' }));
+    expect(await screen.findByText('Added to this page')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(scrolled.some((each) => each.textContent.includes('Feed Tom'))).toBe(true);
+    });
+    scrollIntoView.mockRestore();
+  });
+});
 
 describe('The "Add a widget" square', () => {
   it('shows whoever may arrange the square after the last tile, without arranging', async () => {

@@ -101,7 +101,10 @@ describe('PlaygroundPage', () => {
     renderUi(<AddBoard />);
     await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
     await user.click(await screen.findByRole('button', { name: 'Put A note on this page' }));
-    expect(screen.getAllByRole('button', { name: 'Note' })).toHaveLength(2);
+    // A note is filled in first, and goes on when saved.
+    const editor = await screen.findByRole('dialog', { name: 'Set up a tile: A note' });
+    await user.click(within(editor).getByRole('button', { name: 'Save' }));
+    expect(await screen.findAllByRole('button', { name: 'Note' })).toHaveLength(2);
   });
 
   it('sets the size of the grid on a picture of it', async () => {

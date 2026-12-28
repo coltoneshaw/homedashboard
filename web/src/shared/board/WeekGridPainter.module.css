@@ -1,7 +1,7 @@
 /* One week: a column a day, a row an hour. A finger scrolls it and taps a square; a pointer drags to paint. */
 .scroller {
   /* Shorter on a short screen, so the dialog and its Save fit. */
-  max-height: min(calc(var(--mantine-spacing-xl) * 12), 22dvh);
+  max-height: min(calc(var(--mantine-spacing-xl) * 16), 28dvh);
   overflow: auto;
   touch-action: pan-x pan-y;
 }
@@ -30,7 +30,7 @@
 }
 
 .cell {
-  height: calc(var(--mantine-spacing-xl) * 1.25);
+  height: calc(var(--mantine-spacing-xl) * 1.75);
   padding: 0;
   border: var(--wall-border-width) solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-sm);
