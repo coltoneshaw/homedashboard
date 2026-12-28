@@ -530,13 +530,19 @@ describe('the timers', () => {
 
   it('leave nothing running when the screen goes away', async () => {
     serve();
-    const { unmount } = renderUi(<Wall />);
+    // A cache that never collects starts no timer when the screen's queries let go.
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    });
+    const { unmount } = renderUi(<Wall />, { client });
     await goIdle();
-    const timers = vi.getTimerCount();
-    expect(timers).toBeGreaterThan(0);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
     unmount();
-    // The query cache keeps its own timers; the wall's are gone.
-    expect(vi.getTimerCount()).toBeLessThan(timers);
+    // The cache tells its listeners on the next tick; let that run, and nothing may be left.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(vi.getTimerCount()).toBe(0);
     const random = vi.spyOn(Math, 'random');
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10 * 60 * SECOND);
