@@ -44,3 +44,11 @@ updates:
   - package-ecosystem: docker-compose
     directories: [/, /deploy]
     schedule: { interval: weekly }
+    ignore:
+      # These images are built here and published nowhere, so there is nothing
+      # to look up. Dependabot cannot find them and its job fails.
+      - dependency-name: homedashboard
+      - dependency-name: homedashboard-mock
+      - dependency-name: homedashboard-hear
+      - dependency-name: homedashboard-read
+      - dependency-name: homedashboard-piper
