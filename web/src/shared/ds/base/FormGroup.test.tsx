@@ -272,10 +272,11 @@ describe('a repeated group with numbers in its row', () => {
     ).toEqual(numbers);
   });
 
-  // The unit inside a number field is as wide as its letters, so 'min' does not touch the edge.
+  // The unit inside a number field is as wide as its letters, so 'min' does not
+  // touch More beside it.
   it.each([
-    { unit: 'lb', width: 'calc(2ch + var(--mantine-spacing-md))' },
-    { unit: 'min', width: 'calc(3ch + var(--mantine-spacing-md))' },
+    { unit: 'lb', width: 'calc(var(--wall-touch) + 2ch + var(--mantine-spacing-xs))' },
+    { unit: 'min', width: 'calc(var(--wall-touch) + 3ch + var(--mantine-spacing-xs))' },
   ])('the unit $unit has room for its letters', ({ unit, width }) => {
     renderUi(
       <Form

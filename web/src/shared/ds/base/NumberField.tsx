@@ -50,7 +50,9 @@ function roomFor(w: string | number) {
 A number box. With a mouse it keeps Mantine's small stacked steppers; on a
 touch screen and at the wall those are too small to press, so it draws two
 touch-size buttons beside the field instead: fewer on the left, more on the
-right. They are never hidden: a wall may have no keyboard. `min`, `max` and
+right. They are never hidden: a wall may have no keyboard. A unit ('lb') sits
+inside the box before More, and a box with one has the two buttons for a
+mouse as well, since the unit takes the stacked steppers' place. `min`, `max` and
 `step` bound and size both kinds. A `w` is the room for the number: the two
 buttons add their own. Without one the box keeps room for a few digits between
 its buttons, and a blank one shows a dash, so the value is always seen.
@@ -58,8 +60,10 @@ its buttons, and a blank one shows a dash, so the value is always seen.
 export function NumberField({ unit, ...properties }: NumberFieldProperties) {
   const isTouch = useIsTouch();
   const handlers = useRef<NumberInputHandlers>(null);
+  // A unit takes the place of the small stacked steppers, so a box with one
+  // draws the two buttons for a mouse too.
   const isStepped =
-    isTouch &&
+    (isTouch || unit !== undefined) &&
     properties.hideControls !== true &&
     properties.rightSection === undefined &&
     properties.disabled !== true &&
@@ -70,9 +74,6 @@ export function NumberField({ unit, ...properties }: NumberFieldProperties) {
         {unit}
       </Text>
     );
-  // As wide as its letters ('lb', 'min', 'km/h'), never touching the edge.
-  const unitRoom = unit === undefined ? '' : `${String(unit.length)}ch + var(--mantine-spacing-xs)`;
-  const withUnit = (room: string) => (unit === undefined ? room : `calc(${room} + ${unitRoom})`);
   if (!isStepped) {
     return unit === undefined ? (
       <NumberInput {...properties} />
@@ -86,6 +87,9 @@ export function NumberField({ unit, ...properties }: NumberFieldProperties) {
     );
   }
   const { w, ...rest } = properties;
+  // As wide as its letters ('lb', 'min', 'km/h'), never touching the edge.
+  const unitRoom = unit === undefined ? '' : `${String(unit.length)}ch + var(--mantine-spacing-xs)`;
+  const withUnit = (room: string) => (unit === undefined ? room : `calc(${room} + ${unitRoom})`);
   return (
     <NumberInput
       {...rest}
