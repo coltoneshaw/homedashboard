@@ -35,10 +35,6 @@
   }
 }
 
-.person:not([data-first]) :global(.mantine-DayView-dayViewSlotLabels) {
-  display: none;
-}
-
 /* The now line starts at the lanes, so it never runs through an hour label; the time bubble stays by the hours. */
 .person :global(.mantine-DayView-currentTimeIndicatorLine) {
   inset-inline-start: 0;
@@ -107,4 +103,22 @@
   display: block;
   width: calc(var(--mantine-spacing-xs) * 2);
   height: calc(var(--mantine-spacing-xs) * 2);
+}
+
+/* The lane under one person's events: the hours that are over are shaded by one background. */
+.lane {
+  --day-lane-over: color-mix(in srgb, var(--wall-lane), var(--wall-text) 6%);
+}
+
+/* An empty hour that adds: a plain button the height of the hour, with nothing of its own to draw. */
+.slot {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid transparent;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  appearance: none;
 }

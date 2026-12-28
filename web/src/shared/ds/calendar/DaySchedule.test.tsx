@@ -202,7 +202,7 @@ describe('an empty hour', () => {
         people={[{ id: 1, name: 'Alex', color: 'blue', events: [] }]}
       />,
     );
-    const slots = document.querySelectorAll<HTMLElement>('.mantine-DayView-dayViewSlot');
+    const slots = document.querySelectorAll<HTMLElement>('[data-slot]');
     const target = slots[slot];
     if (!target) throw new Error(`no slot ${String(slot)}`);
     await userEvent.click(target);
@@ -257,7 +257,7 @@ describe('the hours', () => {
       });
       vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room);
       day([standup]);
-      const view = document.querySelector<HTMLElement>('.mantine-DayView-dayView');
+      const view = document.querySelector<HTMLElement>('[data-day]');
       expect(view?.style.getPropertyValue('--day-view-slot-height')).toBe(hour);
       vi.restoreAllMocks();
       document.documentElement.style.fontSize = '';
