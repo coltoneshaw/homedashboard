@@ -401,6 +401,11 @@ wraps in a narrow tile and a phone instead of running off the screen.
 */
 export const readingNoteWide = '16rem';
 /**
+The narrow column of an Admin section, where settings and small forms sit beside the lists
+(420 px at the phone scale, the owner's pick, q1069).
+*/
+export const adminAsideWide = '26.25rem';
+/**
 The most a list under a search field may be tall, so it stays above the keyboard on a phone and
 scrolls inside itself.
 */

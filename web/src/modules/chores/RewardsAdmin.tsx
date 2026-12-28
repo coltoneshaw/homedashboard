@@ -151,10 +151,14 @@ export function RewardsAdmin() {
             onAdd={(row) => add.mutateAsync(inputOf(row))}
             onSave={(row) => change.mutateAsync({ id: Number(row.id), input: inputOf(row) })}
             onRemove={(id) => remove.mutateAsync(Number(id))}
+            aside={
+              <>
+                <SpinCost />
+                <AdjustBank />
+              </>
+            }
           >
             <FailCallout error={refusal} />
-            <SpinCost />
-            <AdjustBank />
             <Choices />
             <Ledger />
           </CrudAdmin>

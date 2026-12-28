@@ -2,8 +2,8 @@ import { Stack } from '@mantine/core';
 import { IconMinus, IconPencil, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { countOf } from '@/lib/words';
-import { FailCallout, DataTable, IconButton, Text, TextLink, Title } from '@/shared/ds';
-import { PersonCell, useAdminPeople, SectionHeader } from '@/shared/admin';
+import { FailCallout, DataTable, IconButton, TextLink, Title } from '@/shared/ds';
+import { AdminColumns, PersonCell, useAdminPeople, SectionHeader } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
 import { minutesWords } from './planDays';
 import { DinnerEditor } from './DinnerEditor';
@@ -27,60 +27,98 @@ export function MealsAdmin() {
   const { use, more, failure } = useStockActions();
   return (
     <Stack gap="md">
-      <SectionHeader
-        title="Meals"
-        about="Dinners that can go on the week plan. The recipes are kept in Mealie; the cook and the get-ahead steps are kept here."
-      />
-      <QueryState query={recipes} errorTitle="Could not load the dinners">
-        {(rows) => (
-          <DataTable
-            columns={[
-              { header: 'Dinner', cell: (recipe) => recipe.title },
-              {
-                header: 'Cook',
-                cell: (recipe) => (
-                  <PersonCell
-                    person={people.find((person) => person.id === String(recipe.cookPersonId))}
-                    nobody="Anyone"
-                  />
-                ),
-              },
-              {
-                header: 'How long',
-                cell: (recipe) => minutesWords(recipe.prepMin + recipe.cookMin),
-              },
-              {
-                header: 'Get ahead',
-                cell: (recipe) =>
-                  recipe.prepCount === 0 ? 'None' : countOf(recipe.prepCount, 'step'),
-              },
-              { header: 'Serves', cell: (recipe) => recipe.servings },
-            ]}
-            rows={rows}
-            rowKey={(recipe) => recipe.id}
-            minWidth={520}
-            empty="No dinners yet."
-            actions={(recipe) => (
-              <>
-                <IconButton
-                  kind="soft"
-                  isTouchSized
-                  label={`Edit ${recipe.title}`}
-                  onClick={() => {
-                    setEditing({ id: recipe.id, title: recipe.title });
-                  }}
-                  icon={IconPencil}
+      <SectionHeader title="Meals" about="Recipes come from Mealie." />
+      <AdminColumns
+        aside={
+          <Stack gap="xs">
+            <Title order={3}>In the house</Title>
+            <FailCallout error={failure} />
+            <QueryState query={stock} errorTitle="Could not load what is in the house">
+              {(items) => (
+                <DataTable
+                  columns={stockColumns}
+                  rows={items}
+                  rowKey={(item) => item.id}
+                  minWidth={0}
+                  empty="Nothing in the house."
+                  actions={(item) => (
+                    <>
+                      <IconButton
+                        isTouchSized
+                        label={`One less ${item.name}`}
+                        onClick={() => {
+                          use(String(item.id));
+                        }}
+                        icon={IconMinus}
+                      />
+                      <IconButton
+                        isTouchSized
+                        label={`One more ${item.name}`}
+                        onClick={() => {
+                          more(String(item.id));
+                        }}
+                        icon={IconPlus}
+                      />
+                    </>
+                  )}
                 />
-                {recipe.editUrl ? (
-                  <TextLink href={recipe.editUrl} target="_blank" rel="noreferrer" isStandalone>
-                    Edit in Mealie
-                  </TextLink>
-                ) : null}
-              </>
-            )}
-          />
-        )}
-      </QueryState>
+              )}
+            </QueryState>
+          </Stack>
+        }
+      >
+        <Title order={3}>Dinners</Title>
+        <QueryState query={recipes} errorTitle="Could not load the dinners">
+          {(rows) => (
+            <DataTable
+              columns={[
+                { header: 'Dinner', cell: (recipe) => recipe.title },
+                {
+                  header: 'Cook',
+                  cell: (recipe) => (
+                    <PersonCell
+                      person={people.find((person) => person.id === String(recipe.cookPersonId))}
+                      nobody="Anyone"
+                    />
+                  ),
+                },
+                {
+                  header: 'How long',
+                  cell: (recipe) => minutesWords(recipe.prepMin + recipe.cookMin),
+                },
+                {
+                  header: 'Get ahead',
+                  cell: (recipe) =>
+                    recipe.prepCount === 0 ? 'None' : countOf(recipe.prepCount, 'step'),
+                },
+                { header: 'Serves', cell: (recipe) => recipe.servings },
+              ]}
+              rows={rows}
+              rowKey={(recipe) => recipe.id}
+              minWidth={520}
+              empty="No dinners yet."
+              actions={(recipe) => (
+                <>
+                  <IconButton
+                    kind="soft"
+                    isTouchSized
+                    label={`Edit ${recipe.title}`}
+                    onClick={() => {
+                      setEditing({ id: recipe.id, title: recipe.title });
+                    }}
+                    icon={IconPencil}
+                  />
+                  {recipe.editUrl ? (
+                    <TextLink href={recipe.editUrl} target="_blank" rel="noreferrer" isStandalone>
+                      Edit in Mealie
+                    </TextLink>
+                  ) : null}
+                </>
+              )}
+            />
+          )}
+        </QueryState>
+      </AdminColumns>
 
       <DinnerEditor
         recipeId={editing?.id}
@@ -89,45 +127,6 @@ export function MealsAdmin() {
           setEditing(undefined);
         }}
       />
-
-      <Stack gap="xs" mt="lg">
-        <Stack gap={0}>
-          <Title order={3}>In the house</Title>
-          <Text tone="quiet">The same counts the wall shows. At none, it leaves the list.</Text>
-        </Stack>
-        <FailCallout error={failure} />
-        <QueryState query={stock} errorTitle="Could not load what is in the house">
-          {(items) => (
-            <DataTable
-              columns={stockColumns}
-              rows={items}
-              rowKey={(item) => item.id}
-              minWidth={420}
-              empty="Nothing in the house."
-              actions={(item) => (
-                <>
-                  <IconButton
-                    isTouchSized
-                    label={`One less ${item.name}`}
-                    onClick={() => {
-                      use(String(item.id));
-                    }}
-                    icon={IconMinus}
-                  />
-                  <IconButton
-                    isTouchSized
-                    label={`One more ${item.name}`}
-                    onClick={() => {
-                      more(String(item.id));
-                    }}
-                    icon={IconPlus}
-                  />
-                </>
-              )}
-            />
-          )}
-        </QueryState>
-      </Stack>
     </Stack>
   );
 }
