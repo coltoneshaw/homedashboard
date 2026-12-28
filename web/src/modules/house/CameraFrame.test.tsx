@@ -70,7 +70,7 @@ describe('a camera picture', () => {
     draw({ 'GET /house/cameras/{id}/snapshot': asked }, () =>
       house({ isConnected: false, cameras: [houseCamera()] }),
     );
-    const notices = await screen.findAllByText('Home Assistant is not connected');
+    const notices = await screen.findAllByText('Not connected');
     expect(notices.length).toBeGreaterThan(0);
     expect(asked).not.toHaveBeenCalled();
   });
