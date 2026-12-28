@@ -208,6 +208,26 @@ describe('an empty hour', () => {
     await userEvent.click(target);
     expect(onAdd).toHaveBeenCalledWith(minutes);
   });
+
+  it.each([
+    { from: 0, key: '{ArrowDown}', to: 1 },
+    { from: 1, key: '{ArrowUp}', to: 0 },
+    { from: 0, key: '{ArrowUp}', to: 0 },
+  ])('$key from hour $from goes to hour $to', async ({ from, key, to }) => {
+    renderUi(
+      <DaySchedule
+        date="2026-12-14"
+        fromHour={7}
+        toHour={21}
+        onAdd={vi.fn()}
+        people={[{ id: 1, name: 'Alex', color: 'blue', events: [] }]}
+      />,
+    );
+    const slots = document.querySelectorAll<HTMLElement>('[data-slot]');
+    slots[from]?.focus();
+    await userEvent.keyboard(key);
+    expect(slots[to]).toHaveFocus();
+  });
 });
 
 describe('the hours', () => {
