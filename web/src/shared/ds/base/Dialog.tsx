@@ -57,13 +57,13 @@ export function Dialog({
   const isCovered = useIsAboveDialogOpen() && !isAbove;
   const isPhone = useMediaQuery(PHONE, false, { getInitialValueInEffect: false });
   const popOut = isPopOut
-    ? (isPhone
+    ? isPhone
       ? {
           size: '100%',
           centered: false,
           transitionProps: { transition: 'slide-up' as const },
         }
-      : { size: 'max(30rem, 34vw)', centered: true })
+      : { size: 'max(30rem, 34vw)', centered: true }
     : {};
   return (
     <Modal

@@ -19,7 +19,13 @@ describe('PopOut', () => {
   });
 
   it.each([
-    { left: 2, total: 5, stars: 4, says: ['2 of 5 left today', '4 ★ this week'], bar: '3 of 5 done today' },
+    {
+      left: 2,
+      total: 5,
+      stars: 4,
+      says: ['2 of 5 left today', '4 ★ this week'],
+      bar: '3 of 5 done today',
+    },
     { left: 0, total: 3, stars: undefined, says: ['All done today'], bar: '3 of 3 done today' },
     { left: 0, total: 0, stars: undefined, says: ['Nothing today'], bar: undefined },
   ])('heads a person’s list: $says', async ({ left, total, stars, says, bar }) => {

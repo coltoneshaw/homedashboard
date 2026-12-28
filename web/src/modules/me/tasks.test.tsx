@@ -380,9 +380,12 @@ describe("a person's whole list, grouped by when it is due", () => {
       'This week',
       'This month',
     ]);
-    expect(
-      sections.map((each) => within(each).queryByText(/, not counted$/) !== null),
-    ).toEqual([false, false, true, true]);
+    expect(sections.map((each) => within(each).queryByText(/, not counted$/) !== null)).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
     expect(within(sections[2] ?? dialog).getByRole('checkbox', { name: /Vacuum/ })).toBeVisible();
   });
 
@@ -400,7 +403,9 @@ describe("a person's whole list, grouped by when it is due", () => {
     const dialog = await screen.findByRole('dialog', { name: /Fi's day/ });
     await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Make my bed/ }));
     expect(within(dialog).getByRole('checkbox', { name: /Make my bed/ })).toBeVisible();
-    expect(within(dialog).queryByRole('checkbox', { name: /Feed the dogs/ })).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('checkbox', { name: /Feed the dogs/ }),
+    ).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done today (1)' }));
     expect(within(dialog).getByRole('checkbox', { name: /Feed the dogs/ })).toBeVisible();
   });

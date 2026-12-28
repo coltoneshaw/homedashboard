@@ -70,7 +70,16 @@ export function WholeList({
       isOpen={opened}
       onClose={onClose}
       title={title}
-      person={color ? { name: person.name, color, left: person.left, total: Math.max(counted.length, person.left) } : undefined}
+      person={
+        color
+          ? {
+              name: person.name,
+              color,
+              left: person.left,
+              total: Math.max(counted.length, person.left),
+            }
+          : undefined
+      }
     >
       <Stack gap="lg">
         {groups.length === 0 ? <Text tone="quiet">Nothing to do today</Text> : null}
