@@ -60,13 +60,17 @@ func decodeCard(t *testing.T, body string) wire.Integration {
 	return apitest.Decode[wire.Integration](t, &http.Response{Body: io.NopCloser(strings.NewReader(body))})
 }
 
-// deadAddress is where nothing answers.
+// deadAddress is where nothing answers: a dial is refused, so the check
+// reports the system as unreachable. It is port 1 on 127.0.0.1, not a port
+// this test opened and closed: under t.Parallel another test's listener can
+// take a freed port before this one dials it, and the dial then connects to
+// someone else's server. Linux hands out listen(0) ports from 32768 to 60999
+// only, so no parallel test is given port 1. Nothing in the gate's containers
+// listens there (only a root process could bind it, and then the case fails
+// loudly rather than passing for the wrong server).
 func deadAddress(t *testing.T) string {
 	t.Helper()
-	dead := httptest.NewServer(http.NotFoundHandler())
-	address := dead.URL
-	dead.Close()
-	return address
+	return "http://127.0.0.1:1"
 }
 
 func TestAKeySaveAnswersWithTheCheckedState(t *testing.T) {
