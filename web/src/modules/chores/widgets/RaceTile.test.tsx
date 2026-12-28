@@ -45,15 +45,20 @@ afterEach(() => {
 
 describe('RaceTile', () => {
   // Whole rows only: with room for one row and the line, the rest go to "+N more".
-  it.each([
-    { size: '2x1' as const, list: 'Places', more: '+1 more' },
-    { size: '1x1' as const, list: 'The rest of the race', more: null },
-  ])('keeps whole rows at $size and says how many it left out', async ({ size, list, more }) => {
+  it('keeps whole rows at 1x1 and says how many it left out', async () => {
     fitLayout(fitRow + fitGap + fitLine);
-    show(size, choresStubs());
-    const rows = await screen.findByRole('list', { name: list });
+    show('1x1', choresStubs());
+    const rows = await screen.findByRole('list', { name: 'The rest of the race' });
     expect(rows.children).toHaveLength(1);
-    if (more) expect(screen.getByText(more)).toBeVisible();
+  });
+
+  // A family tile never hides a person: at 2x1 every one is there, even short of room.
+  it('shows every person at 2x1', async () => {
+    fitLayout(fitRow + fitGap + fitLine);
+    show('2x1', choresStubs());
+    const rows = await screen.findByRole('list', { name: 'Places' });
+    expect(rows.children.length).toBeGreaterThan(1);
+    expect(screen.queryByText(/^\+\d+ more$/)).not.toBeInTheDocument();
   });
 
   it.each([

@@ -44,12 +44,10 @@ describe('the bank and the shop on one board', () => {
         },
       },
     });
-    expect(await screen.findByText('12 ★ to spend')).toBeVisible();
     expect(await screen.findByText('12')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Get it: Pick the film' }));
     const ask = await screen.findByRole('dialog', { name: /Spend/ });
     await userEvent.click(within(ask).getByRole('button', { name: 'Get it' }));
-    expect(await screen.findByText('2 ★ to spend')).toBeVisible();
     expect(await screen.findByText('2')).toBeVisible();
     expect(screen.queryByText('12')).toBeNull();
   });

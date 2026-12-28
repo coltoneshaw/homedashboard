@@ -361,7 +361,7 @@ func New(deps home.Deps) *Registry {
 				{Path: "/chores/travel", Key: "travel", Name: "Travel", Under: "/chores", Closed: true},
 			},
 			Services: []any{chores.New(deps.For("chores")), rewards.New(deps.For("chores"))},
-			Widgets:  append(open("chores.race", "chores.person", "chores.bank", "chores.grabs", "chores.rewards", "chores.mine", "chores.stars", "chores.week"), Widget{ID: "chores.travel", Seen: ParentsAlone}),
+			Widgets:  append(open("chores.race", "chores.person", "chores.bank", "chores.grabs", "chores.rewards", "chores.mine", "chores.stars", "chores.week", "chores.fourWeeks"), Widget{ID: "chores.travel", Seen: ParentsAlone}),
 		},
 		{
 			ID: "meals", Name: "Meals", About: "Dinner tonight, the week's plan and what is in stock.",

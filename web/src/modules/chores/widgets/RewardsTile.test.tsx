@@ -126,8 +126,11 @@ describe('RewardsTile', () => {
     },
   ])('draws the shop at $size', async ({ size, seen, unseen }) => {
     show(size);
-    expect(await screen.findByText('12 ★ to spend')).toBeVisible();
+    const [first] = await screen.findAllByText(String(seen[0]));
+    expect(first).toBeVisible();
     for (const text of seen) expect(screen.getAllByText(text)[0]).toBeVisible();
+    // The bank tile says the balance; the shop does not say it again.
+    expect(screen.queryByText(/to spend$/)).toBeNull();
     for (const text of unseen) expect(screen.queryByText(text)).toBeNull();
   });
 
@@ -246,13 +249,11 @@ describe('RewardsTile', () => {
         return redemptionResult();
       },
     });
-    expect(await screen.findByText('12 ★ to spend')).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Get it: Pick the film' }));
     expect(screen.queryByText('Bought today')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Get it: Pick the film' }));
     const ask = await screen.findByRole('dialog', { name: /Spend/ });
     await userEvent.click(within(ask).getByRole('button', { name: 'Get it' }));
-    expect(await screen.findByText('2 ★ to spend')).toBeVisible();
-    expect(screen.getByText('Bought today')).toBeVisible();
+    expect(await screen.findByText('Bought today')).toBeVisible();
     expect(screen.getByText('Pick the film, by Alex')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
   });

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { choresHousehold, choresStubs } from '@/test/choresHousehold';
@@ -63,13 +63,23 @@ describe('WeekTile', () => {
   it.each([
     ['1x1' as const, '7 of 9', ['Most left: Alex, 2']],
     ['2x1' as const, '3 of 3', []],
-    ['2x2' as const, '7 of 9', ['Still open this week', 'Last week the family added 14 ★']],
+    ['2x2' as const, '7 of 9', ['done so far']],
   ])('draws the week at %s', async (size, count, words) => {
     stubApi({ ...choresStubs(), 'GET /people': family });
     renderUi(<WeekTile size={size} />);
     expect(await screen.findByText('Jobs this week')).toBeVisible();
     expect(await screen.findAllByText(new RegExp(count))).not.toHaveLength(0);
     for (const word of words) expect(screen.getByText(word)).toBeVisible();
+  });
+
+  // 2x2 is the family's count, then one row of days a person.
+  it('draws a row of days for each person at 2x2', async () => {
+    stubApi({ ...choresStubs(), 'GET /people': family });
+    renderUi(<WeekTile size="2x2" />);
+    const grid = await screen.findByRole('table', { name: 'Jobs done each day' });
+    // A cell for each day the board sends, for each person.
+    expect(await within(grid).findAllByRole('cell', { name: /^Alex, / })).toHaveLength(2);
+    expect(within(grid).getAllByRole('cell', { name: /^Fi, / })).toHaveLength(2);
   });
 
   it('tells a closed week in the past at 2x2', async () => {
@@ -80,7 +90,7 @@ describe('WeekTile', () => {
       'GET /chores': () => ({ ...board, weekStart: '2020-01-06', weekEnd: '2020-01-12' }),
     });
     renderUi(<WeekTile size="2x2" settings={{ date: '2020-01-06' }} />);
-    expect(await screen.findByText('Left open')).toBeVisible();
+    expect(await screen.findByText('done')).toBeVisible();
     expect(screen.queryByText(/so far|Still open|This week|Last week the family/)).toBeNull();
   });
 

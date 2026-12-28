@@ -46,7 +46,6 @@ export function ChoresPage() {
       defaults={defaultLayout(
         people.map((person) => ({
           personId: person.personId,
-          jobs: person.jobs.length,
           isKid: family.find((who) => who.id === person.personId)?.isKid ?? false,
         })),
         me,

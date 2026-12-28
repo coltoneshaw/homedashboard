@@ -14,7 +14,7 @@ import {
   Title,
 } from '@/shared/ds';
 import { daySpan, weekdayName, weekdayShort } from '@/lib/dates';
-import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
+import type { ChoresBoard, ChorePerson } from '@/lib/wire';
 import { useCanOpen, useFamily, useNow } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -50,19 +50,6 @@ function mostLeft(rows: readonly Row[]): Row | undefined {
   return first && first.chores.leftThisWeek > 0 ? first : undefined;
 }
 
-function openJobs(rows: readonly Row[]): { row: Row; job: ChoreItem }[] {
-  return rows.flatMap((row) =>
-    row.chores.jobs
-      .filter((job) => !job.isDone && (job.cadence === 'weekly' || job.cadence === 'monthly'))
-      .map((job) => ({ row, job })),
-  );
-}
-
-function jobSpan(job: ChoreItem, isPast: boolean): string {
-  const span = job.cadence === 'monthly' ? 'month' : 'week';
-  return isPast ? span.replace(/^./, (first) => first.toUpperCase()) : `This ${span}`;
-}
-
 function Grid({ board, rows }: { board: ChoresBoard; rows: readonly Row[] }) {
   return (
     <Box
@@ -70,7 +57,7 @@ function Grid({ board, rows }: { board: ChoresBoard; rows: readonly Row[] }) {
       aria-label="Jobs done each day"
       style={{
         display: 'grid',
-        gridTemplateColumns: 'auto repeat(7, minmax(0, 1fr)) auto',
+        gridTemplateColumns: 'auto repeat(7, minmax(0, 1fr))',
         gap: 'var(--mantine-spacing-xs)',
         alignItems: 'center',
       }}
@@ -92,9 +79,6 @@ function Grid({ board, rows }: { board: ChoresBoard; rows: readonly Row[] }) {
             </span>
           </Text>
         ))}
-        <Text role="columnheader" size="sm" ta="center">
-          Stars
-        </Text>
       </Box>
       {rows.map((row) => (
         <Box key={row.id} role="row" style={{ display: 'contents' }}>
@@ -116,9 +100,6 @@ function Grid({ board, rows }: { board: ChoresBoard; rows: readonly Row[] }) {
               </Panel>
             );
           })}
-          <Box role="cell">
-            <StarsBadge stars={row.chores.starsThisWeek} />
-          </Box>
         </Box>
       ))}
     </Box>
@@ -187,8 +168,6 @@ function Faces({ rows }: { rows: readonly Row[] }) {
 function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const { people } = useFamily();
   const { today } = useNow();
-  const navigate = useNavigate();
-  const canOpen = useCanOpen('/chores');
   // A week that has closed is told in the past: nothing is "so far" or "this week" in it.
   const isPast = board.weekEnd < today;
   const rows: Row[] = board.people
@@ -205,7 +184,6 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
     }));
   const { family } = board;
   const left = mostLeft(rows);
-  const open = openJobs(rows);
   const span = daySpan(board.weekStart, board.weekEnd);
   const done = doneOf(family);
   const stars = `${family.starsThisWeek} ★ ${isPast ? 'banked' : 'to the bank'}`;
@@ -236,48 +214,12 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
                 </Title>
                 <Text kind="strong">{isPast ? 'done' : 'done so far'}</Text>
               </Group>
-              <Badge tone="family" size="lg">
-                {stars}
-              </Badge>
             </Group>
             <Grid board={board} rows={rows} />
-            {/* The closing lines sit above the open jobs, which show as many as fit under them. */}
-            <Stack gap="xs">
-              {left ? (
-                <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
-              ) : null}
-              {isPast ? null : (
-                <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
-              )}
-            </Stack>
-            {open.length > 0 ? (
-              <Text size="sm" kind="strong">
-                {isPast ? 'Left open' : 'Still open this week'}
-              </Text>
+            {left ? (
+              <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
             ) : null}
           </Stack>
-          <FitList
-            label={isPast ? 'Left open' : 'Still open this week'}
-            noun="open jobs"
-            items={open}
-            {...(canOpen && {
-              onMore: () => {
-                void navigate('/chores');
-              },
-            })}
-            keyOf={({ row, job }) => `${row.id}-${job.id}`}
-          >
-            {({ row, job }) => (
-              <Group wrap="nowrap" gap="sm">
-                <PersonAvatar name={row.name} color={row.color} size="sm" />
-                <Text flex={1} miw={0}>
-                  {job.title}
-                </Text>
-                <Text size="sm">{jobSpan(job, isPast)}</Text>
-                <Badge tone="family">{`${job.stars} ★`}</Badge>
-              </Group>
-            )}
-          </FitList>
         </Stack>
       ) : null}
     </Tile>

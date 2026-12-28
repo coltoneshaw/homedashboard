@@ -229,7 +229,6 @@ export function RewardsTile({ size }: WidgetProperties<Record<string, never>>) {
   const { open } = useOpenSheet();
   const choice = useRewardChoice();
   const [isAllShown, setIsAllShown] = useState(false);
-  const balance = shop.data?.balance;
   const onBuy = (offer: { rewardId: number; title: string; cost: number }) => {
     choice.choose({ kind: 'buy', ...offer });
   };
@@ -241,9 +240,6 @@ export function RewardsTile({ size }: WidgetProperties<Record<string, never>>) {
       <WidgetTile
         label="What stars can buy"
         owner="family"
-        {...(balance === undefined
-          ? {}
-          : { status: <Text tone="quiet" size="sm">{`${String(balance)} ★ to spend`}</Text> })}
         query={shop}
         isEmpty={(answer) => answer.rewards.length === 0}
         emptyTitle="No rewards yet"

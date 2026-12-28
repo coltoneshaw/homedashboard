@@ -1,24 +1,12 @@
 import { QueryClient } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { qk } from '@/lib/queryKeys';
 import { renderUi, stubApi } from '@/test/renderUi';
-import {
-  chorePerson,
-  choreWeek,
-  choresBoard,
-  person,
-  personList,
-  without,
-} from '@/test/wireFixtures';
+import { person, personList } from '@/test/wireFixtures';
 import type { TileSize } from '@/shared/ds';
 import { PersonJobsPreview, PersonJobsTile } from './PersonJobsTile';
-
-/**
-A week the server sends without a place.
-*/
-const unplacedWeek = without(choreWeek({ weekStart: '2026-11-30', stars: 4 }), 'place');
 
 /**
 The people the household's chores belong to: Alex 2, Jo 3 and Fi 4.
@@ -33,6 +21,10 @@ const family = () =>
   });
 
 describe('PersonJobsTile', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   // The gallery draws one card for each person from the family the screen
   // holds, with nothing served: a gallery picture never asks the server.
   it.each([
@@ -53,7 +45,7 @@ describe('PersonJobsTile', () => {
     { size: '2x1', shows: ['Feed the cat', 'Take out the bins'], ticks: 3 },
     {
       size: '2x2',
-      shows: ['Last four weeks', 'Stars this week', 'Take out the bins'],
+      shows: ['Feed the cat', 'Take out the bins'],
       ticks: 3,
     },
   ])('draws Alex at $size', async ({ size, shows, ticks }) => {
@@ -64,24 +56,20 @@ describe('PersonJobsTile', () => {
     expect(screen.queryAllByRole('checkbox')).toHaveLength(ticks);
   });
 
-  // Last four weeks: a week with a place says it; one without (a kid's reader) says the stars only.
-  it('draws each past week with its place only when one is sent', async () => {
-    stubApi({
-      ...choresStubs(),
-      'GET /people': family,
-      'GET /chores': () =>
-        choresBoard({
-          people: [
-            chorePerson({
-              personId: 2,
-              weeks: [choreWeek({ weekStart: '2026-12-07', stars: 6, place: 1 }), unplacedWeek],
-            }),
-          ],
-        }),
-    });
-    renderUi(<PersonJobsTile settings={{ personId: 2 }} size="2x2" />);
-    expect(await screen.findByText('Last four weeks')).toBeVisible();
-    expect(screen.getByText('6 ★, 1st')).toBeVisible();
-    expect(screen.getByText('4 ★')).toBeVisible();
+  // A phone scrolls, so the tile lists every job, with no "+N more".
+  it('lists every job on a phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }));
+    stubApi({ ...choresStubs(), 'GET /people': family });
+    renderUi(<PersonJobsTile settings={{ personId: 2 }} size="2x1" />);
+    expect(await screen.findByRole('heading', { name: 'Alex' })).toBeVisible();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(3);
+    expect(screen.queryByText(/^\+\d+ more$/)).not.toBeInTheDocument();
   });
 });

@@ -2,7 +2,7 @@ import { Box, Group, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useFamily, useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { PaceBar, PersonAvatar, Text, Title, pick, tileSpan, useFitting } from '@/shared/ds';
+import { PaceBar, Text, Title, pick, tileSpan, useFitting } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { weekdayName, dayOf } from '@/lib/dates';
 import type { ChoresBoard, Redemption, RewardShop, StarBank } from '@/lib/wire';
@@ -86,14 +86,6 @@ stars this week, what was spent last and how many rewards the bank can buy.
 function StarBankView({ bank, shop, board, people, timezone, size }: BankViewProperties) {
   const isWide = tileSpan(size).cols >= 2;
   const { next, affordable, total } = rewardsFor(shop);
-  const adders = board.people
-    .map((person) => ({
-      face: people.find((each) => each.id === person.personId),
-      stars: person.starsThisWeek ?? 0,
-    }))
-    .filter(
-      (each): each is { face: Face; stars: number } => each.face !== undefined && each.stars > 0,
-    );
   const last = shop.lastRedemption;
   const hasSpent = last !== undefined && !last.isRefunded;
   // What each column draws below its headline, most wanted first: the tile
@@ -118,19 +110,6 @@ function StarBankView({ bank, shop, board, people, timezone, size }: BankViewPro
     ),
   ].filter((part) => part !== null);
   const sideParts = [
-    adders.length > 0 ? (
-      <Stack key="faces" gap="xs">
-        <Text tone="quiet">Added this week</Text>
-        <Box className={pick(classes, 'faces')}>
-          {adders.map(({ face, stars }) => (
-            <Box key={face.id} className={pick(classes, 'face')}>
-              <PersonAvatar name={face.name} color={face.color} size="md" />
-              <Text kind="strong" size="sm">{`+${String(stars)}`}</Text>
-            </Box>
-          ))}
-        </Box>
-      </Stack>
-    ) : null,
     hasSpent ? <LastSpent key="spent" last={last} people={people} timezone={timezone} /> : null,
     <Text key="family" tone="quiet">
       {`Last week the family added ${String(board.family.starsLastWeek)} ★`}
