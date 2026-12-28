@@ -6,17 +6,23 @@ import { WidgetSlot } from '@/shared/board';
 import { FlowBar, Form, Notice, Panel, Sheet, Steps, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { MoneyCheckin } from '@/lib/wire';
-import { type CheckinStep, checkinMonthName, checkinOpensAt, isCheckinStep } from './checkinNames';
+import {
+  type CheckinStep,
+  checkinOpensAt,
+  checkinStepTitle,
+  checkinTitle,
+  isCheckinStep,
+} from './checkinNames';
 import { useCheckin, useCheckinChanges } from './useCheckin';
 
 /**
 What each step is called and the tile that shows its figures. The figures belong to other tiles and are drawn through them.
 */
-const STEPS: Record<CheckinStep, { title: string; widget: string; size: '2x1' | '2x2' }> = {
-  goals: { title: 'Goals', widget: 'goals.summary', size: '2x1' },
-  budget: { title: 'Budget', widget: 'money.budget', size: '2x2' },
-  savings: { title: 'Savings', widget: 'money.savings', size: '2x2' },
-  waiting: { title: 'Waiting', widget: 'money.waiting', size: '2x2' },
+const STEPS: Record<CheckinStep, { widget: string; size: '2x1' | '2x2' }> = {
+  goals: { widget: 'goals.summary', size: '2x1' },
+  budget: { widget: 'money.budget', size: '2x2' },
+  savings: { widget: 'money.savings', size: '2x2' },
+  waiting: { widget: 'money.waiting', size: '2x2' },
 };
 
 interface Draft {
@@ -126,7 +132,7 @@ function Walk({ checkin, onClose }: { checkin: MoneyCheckin; onClose: () => void
   const isLast = at >= steps.length - 1;
   return (
     <Stack gap="lg">
-      <Steps labels={steps.map((name) => STEPS[name].title)} at={at} />
+      <Steps labels={steps.map((name) => checkinStepTitle(name))} at={at} />
       {checkin.readOnly ? (
         <Notice
           kind="not-shown"
@@ -159,8 +165,7 @@ The monthly check-in as a walk through four steps, each with its figures, last m
 */
 export function CheckinSheet({ subject, onClose }: SheetProperties) {
   const checkin = useCheckin();
-  const title =
-    checkin.data === undefined ? 'Check-in' : `Check-in, ${checkinMonthName(checkin.data.month)}`;
+  const title = checkinTitle(checkin.data?.month);
   return (
     <Sheet isOpen={subject !== undefined} onClose={onClose} title={title}>
       <QueryState query={checkin} errorTitle="Could not load the check-in">
