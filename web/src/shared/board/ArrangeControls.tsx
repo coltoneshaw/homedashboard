@@ -1,9 +1,11 @@
 import { Box, UnstyledButton } from '@mantine/core';
 import { IconAdjustmentsHorizontal, IconMinus, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { IconButton, Text, pick, tileSpan } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
+import { useArrangeSlot } from './arrangeSlot';
 import type { Frame } from './frame';
 import { sizeWords, stepSize } from './sizeSteps';
 
@@ -38,11 +40,12 @@ function boxOf(element: Element) {
 
 /**
 What arranging lays over a tile. Every tile is one press that picks it. The
-picked tile gets small quiet controls inside its corners: its settings and
-remove at the top right, the size steps at the bottom left, and a grip to
-drag its size at the bottom right. Each is drawn small and pressed across a
-larger area that grows with the screen; neighbors' areas never overlap.
-Other tiles show nothing extra.
+picked tile shows only its ring and a grip at the bottom right to drag its
+size; its name, size steps, settings and remove are in the arrange bar, so
+nothing covers the tile's own buttons. Where there is no bar they sit inside
+its corners instead: settings and remove at the top right, the size steps at
+the bottom left. Each is drawn small and pressed across a larger area that
+grows with the screen. Other tiles show nothing extra.
 */
 export function TileControls({
   frame,
@@ -56,9 +59,73 @@ export function TileControls({
   const { size } = frame.placement;
   const smaller = stepSize(frame.sizes, size, -1);
   const bigger = stepSize(frame.sizes, size, 1);
+  const slot = useArrangeSlot();
+  // The tile's own press: what the editor's box is read from, wherever the controls are drawn.
+  const tile = useRef<HTMLButtonElement>(null);
+  const actions = (
+    <>
+      {frame.onEdit ? (
+        <IconButton
+          kind="float"
+          label={`Settings for ${name}`}
+          onClick={(event) => {
+            frame.onEdit?.(boxOf(tile.current ?? event.currentTarget));
+          }}
+          icon={IconAdjustmentsHorizontal}
+        />
+      ) : null}
+      {frame.onSchedule ? (
+        <IconButton
+          kind="float"
+          label={`When ${name} shows`}
+          onClick={(event) => {
+            frame.onSchedule?.(boxOf(tile.current ?? event.currentTarget));
+          }}
+          icon={IconAdjustmentsHorizontal}
+        />
+      ) : null}
+      {frame.onRemove ? (
+        <IconButton
+          kind="float-danger"
+          label={`Take ${name} off this page`}
+          onClick={() => {
+            frame.onRemove?.(name);
+          }}
+          icon={IconTrash}
+        />
+      ) : null}
+    </>
+  );
+  const steps =
+    frame.sizes.length > 1 ? (
+      <>
+        <IconButton
+          kind="float"
+          label={`Make ${name} smaller`}
+          disabled={!smaller}
+          onClick={() => {
+            if (smaller) frame.onResize(smaller);
+          }}
+          icon={IconMinus}
+        />
+        <Text size="sm" className={pick(classes, 'size')}>
+          {sizeWords(size)}
+        </Text>
+        <IconButton
+          kind="float"
+          label={`Make ${name} bigger`}
+          disabled={!bigger}
+          onClick={() => {
+            if (bigger) frame.onResize(bigger);
+          }}
+          icon={IconPlus}
+        />
+      </>
+    ) : null;
   return (
     <>
       <UnstyledButton
+        ref={tile}
         className={pick(classes, 'pick')}
         aria-label={name}
         aria-pressed={picking.isPicked}
@@ -73,63 +140,24 @@ export function TileControls({
       />
       {picking.isPicked ? (
         <>
-          <Box className={pick(classes, 'topRight')}>
-            {frame.onEdit ? (
-              <IconButton
-                kind="float"
-                label={`Settings for ${name}`}
-                onClick={(event) => {
-                  frame.onEdit?.(boxOf(event.currentTarget));
-                }}
-                icon={IconAdjustmentsHorizontal}
-              />
-            ) : null}
-            {frame.onSchedule ? (
-              <IconButton
-                kind="float"
-                label={`When ${name} shows`}
-                onClick={(event) => {
-                  frame.onSchedule?.(boxOf(event.currentTarget));
-                }}
-                icon={IconAdjustmentsHorizontal}
-              />
-            ) : null}
-            {frame.onRemove ? (
-              <IconButton
-                kind="float-danger"
-                label={`Take ${name} off this page`}
-                onClick={() => {
-                  frame.onRemove?.(name);
-                }}
-                icon={IconTrash}
-              />
-            ) : null}
-          </Box>
-          {frame.sizes.length > 1 ? (
-            <Box className={pick(classes, 'steps')}>
-              <IconButton
-                kind="float"
-                label={`Make ${name} smaller`}
-                disabled={!smaller}
-                onClick={() => {
-                  if (smaller) frame.onResize(smaller);
-                }}
-                icon={IconMinus}
-              />
-              <Text size="sm" className={pick(classes, 'size')}>
-                {sizeWords(size)}
-              </Text>
-              <IconButton
-                kind="float"
-                label={`Make ${name} bigger`}
-                disabled={!bigger}
-                onClick={() => {
-                  if (bigger) frame.onResize(bigger);
-                }}
-                icon={IconPlus}
-              />
-            </Box>
-          ) : null}
+          {slot ? (
+            createPortal(
+              <>
+                <Text size="sm" className={pick(classes, 'name')}>
+                  <span className={pick(classes, 'ring')} aria-hidden />
+                  {name}
+                </Text>
+                {steps}
+                {actions}
+              </>,
+              slot,
+            )
+          ) : (
+            <>
+              <Box className={pick(classes, 'topRight')}>{actions}</Box>
+              {steps ? <Box className={pick(classes, 'steps')}>{steps}</Box> : null}
+            </>
+          )}
           <ResizeGrip frame={frame} name={name} />
         </>
       ) : null}

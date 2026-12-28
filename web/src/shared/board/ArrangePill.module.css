@@ -1,6 +1,7 @@
 /*
-The arrange pill: one soft translucent surface with a hairline edge, in the
-bottom right corner just above the dock. Its buttons are normal small ones;
+The arrange bar: one soft translucent surface with a hairline edge. On the
+screen it lies exactly over the dock, which hides under it; in a sheet it
+is a pill in the bottom right corner. Its buttons are normal small ones;
 Done is the only filled one. Each is at least --hit tall, the same press as
 the picked tile's controls, so it grows with the wall.
 */
@@ -25,6 +26,47 @@ the picked tile's controls, so it grows with the wall.
 @media (min-width: 48em) {
   .pill {
     right: var(--mantine-spacing-xl);
+  }
+}
+
+/* Over the dock: as wide and tall as it, the picked tile on the left, the board's buttons on the right. */
+.pill[data-docked] {
+  right: auto;
+  box-sizing: border-box;
+  justify-content: flex-end;
+  padding-inline: var(--mantine-spacing-sm);
+  background: color-mix(in srgb, var(--mantine-color-body) 94%, transparent);
+}
+
+/* The picked tile's name and controls. Empty, it takes no room and draws nothing. */
+.tile {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--mantine-spacing-xs);
+  align-items: center;
+  min-width: 0;
+}
+
+.tile:empty {
+  display: none;
+}
+
+/* On a phone the picked tile's line is its own surface, just above the bar. */
+@media (max-width: 47.99em) {
+  .tile {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--mantine-spacing-xs));
+    left: 0;
+    padding: calc(var(--mantine-spacing-xs) / 2) var(--mantine-spacing-xs);
+    border: inherit;
+    border-radius: inherit;
+    background: var(--mantine-color-body);
+    box-shadow: inherit;
+  }
+
+  .pill:not([data-docked]) .tile {
+    left: auto;
   }
 }
 

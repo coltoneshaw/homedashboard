@@ -596,7 +596,6 @@ export function Board({
           />
         ) : null}
       </TileGrid>
-      {isArranging ? <div className={pick(classes, 'room')} aria-hidden /> : null}
       {canAdd || (!isHeld && layout.isPicking) ? (
         <TilePicker
           isOpen={layout.isPicking}

@@ -46,8 +46,8 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
 }
 
 /*
-The picked tile: a thin ring in the color for what is on, and a soft lift.
-The whole tile is what drags it, so a finger on it carries it and does not
+The picked tile: a thin ring in the color for what is on and a soft shadow.
+It does not move: its controls are in the arrange bar. The whole tile is what drags it, so a finger on it carries it and does not
 scroll the page.
 */
 .tile[data-picked] {
@@ -57,7 +57,6 @@ scroll the page.
   outline: var(--wall-pick-ring) solid var(--wall-active);
   outline-offset: var(--wall-pick-gap);
   box-shadow: var(--wall-soft-lift);
-  transform: translateY(calc(var(--wall-lift) * -1));
   cursor: grab;
   touch-action: none;
 }
