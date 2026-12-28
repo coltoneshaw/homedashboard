@@ -1,4 +1,5 @@
-import { Group, UnstyledButton } from '@mantine/core';
+import { Group, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { IconCheck, IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
@@ -46,6 +47,39 @@ interface DinnerMarksProperties {
   One mark to a row, the last at the bottom: a day card stacks its notes over its Change line.
   */
   isStacked?: boolean;
+  /**
+  Always one line: when it cannot fit, "Jo cooks" is drawn "Jo" (the word is still read).
+  */
+  isOneLine?: boolean;
+}
+
+/**
+Whether the row is too wide for its box on one line. Its natural width is read
+while it is whole (again when its words change), so it comes back whole once
+there is room again.
+*/
+function useTooWide(isOn: boolean, words: string) {
+  const row = useRef<HTMLDivElement | null>(null);
+  const [room, setRoom] = useState(0);
+  const [whole, setWhole] = useState(0);
+  const isTooWide = isOn && room > 0 && whole > room;
+  useLayoutEffect(() => {
+    const box = row.current?.parentElement;
+    if (!isOn || !box) return undefined;
+    setRoom(box.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      setRoom(box.clientWidth);
+    });
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+    };
+  }, [isOn]);
+  useLayoutEffect(() => {
+    if (isOn && !isTooWide && row.current) setWhole(row.current.scrollWidth);
+  }, [isOn, isTooWide, room, words]);
+  return { row, isTooWide };
 }
 
 function buyWords({ count, firstName }: { count: number; firstName?: string }): string {
@@ -64,21 +98,24 @@ export function DinnerMarks({
   toBuy,
   onPrepToggle,
   isStacked = false,
+  isOneLine = false,
 }: DinnerMarksProperties) {
-  // Stacked, every row is a pressable row's height, so a plain line and a tick sit alike.
-  const row = isStacked ? pick(classes, 'row') : undefined;
+  const { row, isTooWide } = useTooWide(isOneLine, `${cook?.name ?? ''} ${serveTime ?? ''}`);
   return (
     <Group
+      ref={row}
       gap="xs"
       align={isStacked ? 'flex-start' : 'baseline'}
       className={pick(classes, 'marks')}
       {...(isStacked && { 'data-stacked': true })}
+      {...(isOneLine && { wrap: 'nowrap', 'data-one-line': true })}
     >
       {cook ? (
         <Group gap="xs" wrap="nowrap" align="center">
           <PersonAvatar name={cook.name} color={cook.color} size="sm" />
           <Text size="sm" kind="strong">
-            {cook.name} cooks
+            {cook.name}
+            {isTooWide ? <VisuallyHidden> cooks</VisuallyHidden> : ' cooks'}
           </Text>
         </Group>
       ) : null}
@@ -91,7 +128,7 @@ export function DinnerMarks({
         const words = prepWords(step);
         if (step.isLocked) {
           return (
-            <Group key={index} gap="xs" wrap="nowrap" align="center" className={row}>
+            <Group key={index} gap="xs" wrap="nowrap" align="center">
               {step.isDone ? <Icon of={IconCheck} size="sm" tone="quiet" label="Done" /> : null}
               <Icon of={IconLock} size="sm" tone="quiet" label="Locked" />
               <Text size="sm" tone="quiet" className={step.isDone ? pick(classes, 'done') : ''}>
@@ -103,7 +140,7 @@ export function DinnerMarks({
         const tone = step.isDone ? 'quiet' : 'attention';
         if (!onPrepToggle) {
           return (
-            <Text key={index} size="sm" tone={tone} className={row}>
+            <Text key={index} size="sm" tone={tone}>
               {words}
             </Text>
           );
@@ -113,7 +150,7 @@ export function DinnerMarks({
             key={index}
             role="checkbox"
             aria-checked={step.isDone}
-            className={pick(classes, 'step')}
+            className={pick(classes, isStacked ? 'stackedStep' : 'step')}
             onClick={() => {
               onPrepToggle(index, !step.isDone);
             }}
@@ -130,7 +167,7 @@ export function DinnerMarks({
         );
       })}
       {toBuy && toBuy.count > 0 ? (
-        <Text size="sm" tone="attention" className={row}>
+        <Text size="sm" tone="attention">
           {buyWords(toBuy)}
         </Text>
       ) : null}

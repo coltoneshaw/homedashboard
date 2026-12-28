@@ -194,6 +194,7 @@ export function MealCard({
           <Box mih={footHeight}>
             {meal.cook || meal.serveTime ? (
               <DinnerMarks
+                isOneLine
                 {...(meal.cook ? { cook: meal.cook } : {})}
                 {...(meal.serveTime ? { serveTime: meal.serveTime } : {})}
               />
