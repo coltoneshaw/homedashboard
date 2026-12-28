@@ -21,7 +21,7 @@ function parent() {
 }
 
 describe('AdminPage', () => {
-  it('opens on an overview with a card and a menu entry for each of the twenty-five sections', () => {
+  it('opens on what needs a parent and a menu entry for each of the twenty-five sections', () => {
     renderAdmin('/admin');
     expect(screen.getByRole('heading', { name: 'Home dashboard admin' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to the wall' })).toHaveAttribute(
@@ -62,8 +62,8 @@ describe('AdminPage', () => {
       'Integrations',
       'Logs',
     ]);
-    expect(screen.getByRole('heading', { name: 'Our year' })).toBeVisible();
-    expect(screen.getByText('Jobs, who does them, how often, and their stars.')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Needs you' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Health' })).toBeVisible();
   });
 
   it('goes to a section from the menu and marks it as the current one', async () => {

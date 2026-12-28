@@ -1,10 +1,11 @@
-import { AppShell, Burger, Group, NavLink, ScrollArea, SimpleGrid, Stack } from '@mantine/core';
+import { AppShell, Burger, Group, NavLink, ScrollArea } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { useIsFirstLoad } from '@/lib/useIsFirstLoad';
 import { ParentPlace, SheetHost, useRegistry } from '@/shared/board';
 import type { AdminSection } from '@/shared/board';
-import { Panel, Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
+import { Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
+import { AdminHome } from './AdminHome';
 import { DevicesAdmin } from './DevicesAdmin';
 import { HouseholdAdmin } from './HouseholdAdmin';
 import { IntegrationsAdmin } from './IntegrationsAdmin';
@@ -113,36 +114,6 @@ function useAdminSections(): readonly AdminSection[] {
   return [...first, ...modules.flatMap((module) => module.admin ?? []), ...last];
 }
 
-function Overview() {
-  const adminSections = useAdminSections();
-  return (
-    <Stack gap="md">
-      <Stack gap={0}>
-        <Title order={2}>Admin</Title>
-        <Text tone="quiet">Everything the wall shows is set up here.</Text>
-      </Stack>
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 3, xl: 4 }} spacing="sm" verticalSpacing="sm">
-        {adminSections.map((section) => (
-          <Panel
-            key={section.path}
-            kind="outlined"
-            p="sm"
-            component={Link}
-            to={`/admin/${section.path}`}
-          >
-            <Title order={3} size="h4">
-              {section.label}
-            </Title>
-            <Text size="sm" tone="quiet">
-              {section.about}
-            </Text>
-          </Panel>
-        ))}
-      </SimpleGrid>
-    </Stack>
-  );
-}
-
 /**
 The admin area: plain forms and tables for a laptop or phone. Its sections
 are the family, whatever each module brings, and the dashboard's own.
@@ -202,7 +173,7 @@ export function AdminPage() {
         <AppShell.Main aria-busy={isBusy || undefined}>
           <ParentPlace name="Admin">
             <Routes>
-              <Route index element={<Overview />} />
+              <Route index element={<AdminHome />} />
               {adminSections.map((section) => (
                 <Route key={section.path} path={section.path} element={<section.Component />} />
               ))}
