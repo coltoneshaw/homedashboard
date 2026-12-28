@@ -132,32 +132,6 @@ const (
 // Valid reports whether x is one of the ways of counting.
 func (x Counting) Valid() bool { return x == CountSum || x == CountDays }
 
-// Weekdays is a set of ISO weekdays as a bit mask: Monday 1, Tuesday 2,
-// Wednesday 4 and so on to Sunday 64. Zero is any day.
-type Weekdays uint8
-
-// everyWeekday is the seven bits a Weekdays may hold.
-const everyWeekday Weekdays = 1<<7 - 1
-
-// Has reports whether the ISO weekday (1 is Monday, 7 is Sunday) is in the set.
-func (w Weekdays) Has(isoWeekday int) bool {
-	return isoWeekday >= 1 && isoWeekday <= 7 && w&(1<<(isoWeekday-1)) != 0
-}
-
-// Count is how many weekdays are in the set.
-func (w Weekdays) Count() int {
-	n := 0
-	for iso := 1; iso <= 7; iso++ {
-		if w.Has(iso) {
-			n++
-		}
-	}
-	return n
-}
-
-// Valid reports whether w holds nothing but weekdays.
-func (w Weekdays) Valid() bool { return w&^everyWeekday == 0 }
-
 // Field names the column a Revision changed.
 type Field string
 
@@ -195,7 +169,7 @@ type Definition struct {
 	Counting   Counting  // total only; copied from the goal's type by the service
 	Frame      Frame
 	Period     Period   // repeating only
-	Weekdays   Weekdays // a habit on fixed days: period week, rhythm each
+	Weekdays   dates.Weekdays // a habit on fixed days: period week, rhythm each
 	Rhythm     Rhythm
 	StartOn    dates.Date
 	DueOn      dates.Date        // required by a date and for a year; optional when repeating; zero when open
@@ -258,7 +232,7 @@ type Revision struct {
 	OldMilli    quantity.Quantity // target, start, floor
 	OldIsEmpty  bool              // the target or floor was not set before
 	OldDate     dates.Date        // due_on, start_on
-	OldWeekdays Weekdays
+	OldWeekdays dates.Weekdays
 	OldBool     bool // catch_up
 }
 
