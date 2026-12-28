@@ -222,6 +222,7 @@ import type {
   Redemption,
   RedemptionResult,
   Redemptions,
+  Repeat,
   Reward,
   RewardChoice,
   RewardGot,
@@ -378,6 +379,10 @@ export function idlePhotos(overrides: Partial<IdlePhotos> = {}): IdlePhotos {
 
 export function health(overrides: Partial<Health> = {}): Health {
   return { status: 'ok', version: VERSION, database: 'ok', ...overrides };
+}
+
+export function repeat(overrides: Partial<Repeat> = {}): Repeat {
+  return { every: 'week', interval: 1, weekdays: 1 << 3, ...overrides };
 }
 
 export function liveHello(overrides: Partial<LiveHello> = {}): LiveHello {
