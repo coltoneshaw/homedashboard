@@ -25,12 +25,23 @@
   outline-offset: var(--mantine-spacing-xs);
 }
 
-/* A module with nothing left to offer is not listed. */
-.group:not(:has(button)) {
-  display: none;
+/* The search and the kinds stay on top while the gallery scrolls under them. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding-bottom: var(--mantine-spacing-sm);
+  border-bottom: var(--wall-border-width) solid var(--wall-border);
+  background: var(--mantine-color-body);
 }
 
-/* With something left to offer, the line that says there is nothing goes. */
-.gallery:has(button) .none {
-  display: none;
+/* The kinds stay one row; on a narrow screen the row scrolls by itself. */
+.kinds {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.kinds > * {
+  flex-shrink: 0;
+  white-space: nowrap;
 }

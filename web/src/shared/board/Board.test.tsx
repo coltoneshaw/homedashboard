@@ -227,7 +227,7 @@ describe('Board', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Put Tom on this page' }));
       expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1', 'Feed Tom']);
       await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-      await screen.findByRole('dialog', { name: 'Add a widget' });
+      await screen.findByRole('dialog', { name: 'Add a tile' });
       expect(screen.queryByRole('button', { name: /^Put / })).not.toBeInTheDocument();
       expect(screen.getByText('Everything is already on this page.')).toBeInTheDocument();
     },
@@ -993,7 +993,7 @@ function ThingBoard({
 const offered = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
   await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-  const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+  const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
   return within(gallery)
     .queryAllByRole('button', { name: /^Put / })
     .map((each) => each.getAttribute('aria-label'));
@@ -1033,7 +1033,7 @@ describe('A board for one thing', () => {
     });
 
     await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     expect(
       within(gallery).getByText('Reader about design.thing 7, person none'),
     ).toBeInTheDocument();
@@ -1201,7 +1201,7 @@ const square = () => screen.queryByRole('button', { name: 'Add a widget' });
 
 const openGallery = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Add a widget' }));
-  return screen.findByRole('dialog', { name: 'Add a widget' });
+  return screen.findByRole('dialog', { name: 'Add a tile' });
 };
 
 const suggested = (gallery: HTMLElement) =>
@@ -1295,7 +1295,7 @@ describe('A tile a parent fills in, put on from the gallery', () => {
     renderUi(<SignPage />);
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     await userEvent.click(within(gallery).getByRole('button', { name: 'Put A sign on this page' }));
     const editor = await screen.findByRole('dialog', { name: 'Set up a tile: A sign' });
     expect(puts).toHaveLength(0);
@@ -1365,9 +1365,9 @@ describe('The "Add a widget" square', () => {
     const gallery = await openGallery();
     const groups = within(gallery).getAllByRole('heading', { level: 4 });
     expect(groups.map((each) => each.textContent)).toEqual([
-      'Suggested for this page',
-      'Notes',
-      'Sample',
+      'Suggested for this page2',
+      'Notes1',
+      'Sample1',
     ]);
     const first = suggested(gallery)?.parentElement;
     if (!first) throw new Error('no suggested group');
@@ -1508,7 +1508,43 @@ describe('The "Add a widget" square', () => {
       within(gallery)
         .getAllByRole('heading', { level: 4 })
         .map((each) => each.textContent),
-    ).toEqual(['Notes', 'Sample']);
+    ).toEqual(['Notes1', 'Sample1']);
     expect(within(gallery).getByRole('button', { name: 'Put Tom on this page' })).toBeVisible();
+  });
+
+  it('counts what each kind holds, folds a kind and narrows by name', async () => {
+    serve();
+    renderUi(<SamplePage />);
+    const gallery = await openGallery();
+    const kinds = within(gallery).getByRole('group', { name: 'What kind of tile' });
+    expect(
+      within(kinds)
+        .getAllByRole('button')
+        .map((each) => [each.textContent, each.getAttribute('aria-description')]),
+    ).toEqual([
+      ['Everything2', '2'],
+      ['Notes1', '1'],
+      ['Sample1', '1'],
+    ]);
+    const fold = within(within(gallery).getByRole('heading', { name: 'Sample' })).getByRole(
+      'button',
+    );
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(fold);
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      within(gallery).queryByRole('button', { name: 'Put Tom on this page' }),
+    ).not.toBeInTheDocument();
+    const search = within(gallery).getByRole('searchbox', { name: 'Search tiles' });
+    await userEvent.type(search, 'TOM');
+    expect(
+      within(gallery)
+        .getAllByRole('heading', { level: 4 })
+        .map((each) => each.textContent),
+    ).toEqual(['Sample1']);
+    expect(within(gallery).getByRole('button', { name: 'Put Tom on this page' })).toBeVisible();
+    await userEvent.type(search, 'xyz');
+    expect(within(gallery).getByText('No tile is called that.')).toBeVisible();
+    expect(within(gallery).queryAllByRole('heading', { level: 4 })).toEqual([]);
   });
 });

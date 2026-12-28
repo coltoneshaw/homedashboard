@@ -179,7 +179,7 @@ describe('BoardSheet', () => {
     renderUi(<Host />);
     await arrange();
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Add a tile' }));
-    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     await userEvent.click(within(gallery).getByRole('button', { name: 'Put Tom on this page' }));
     expect(await within(sheet()).findByText('Feed Tom')).toBeVisible();
     await waitFor(() => {
@@ -208,13 +208,13 @@ describe('BoardSheet', () => {
     renderUi(<Host />);
     await arrange();
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Add a tile' }));
-    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     await waitFor(() => {
       expect(gallery).toContainElement(document.activeElement as HTMLElement | null);
     });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Add a widget' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Add a tile' })).not.toBeInTheDocument();
     });
     stillOpen();
     await waitFor(() => {
