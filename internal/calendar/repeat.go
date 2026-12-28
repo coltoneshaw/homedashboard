@@ -24,6 +24,13 @@ var (
 // valid write. A Repeat sets Repeats to its unit's word, so every later
 // check that a rule was asked for sees one.
 func ruleAsked(in *wire.CalendarEventInput, loc *time.Location) (*repeat.Rule, error) {
+	if in.ClearRepeat {
+		if _, sets := unitOf[in.Repeats]; sets || in.Repeat != nil {
+			return nil, kit.Invalid("Clear the repeat or set one, not both.")
+		}
+		in.Repeats = repeatsNever
+		return nil, nil
+	}
 	if in.Repeat == nil {
 		every, ok := unitOf[in.Repeats]
 		if !ok {

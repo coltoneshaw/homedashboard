@@ -470,6 +470,13 @@ export interface CalendarEventInput {
    */
   repeat?: Repeat;
   /**
+   * ClearRepeat makes a repeating event happen once, as the first of its
+   * occurrences. It needs series=true like any change to how an event
+   * repeats, and is refused beside a Repeat or a Repeats that sets a rule.
+   * On a new event it means nothing.
+   */
+  clearRepeat?: boolean;
+  /**
    * Repeats says how it repeats. Adding: left out (or "never"), it
    * happens once. Changing: left out, how it repeats stays as it is;
    * "never" stops a repeating event repeating (it becomes one event, the

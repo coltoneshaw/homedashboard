@@ -533,6 +533,9 @@
       "CalendarEventInput": {
         "additionalProperties": false,
         "properties": {
+          "clearRepeat": {
+            "type": "boolean"
+          },
           "end": {
             "format": "date-time",
             "type": "string"
