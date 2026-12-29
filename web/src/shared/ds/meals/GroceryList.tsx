@@ -102,7 +102,8 @@ export function GroceryList({
         item.canRemove && {
           action: (
             <IconButton
-              kind="quiet"
+              kind="soft"
+              isTouchSized
               label={`Remove ${item.name}`}
               icon={IconTrash}
               onClick={() => {
