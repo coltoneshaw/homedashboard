@@ -6,3 +6,8 @@ export function didScrollToTile(id: string): boolean {
   tile.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   return true;
 }
+
+// The board's own box for the tile with this id, the one that is picked and moved.
+export function placementOf(id: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-placement="${CSS.escape(id)}"]`);
+}

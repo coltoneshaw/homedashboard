@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { TileFrame } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import type { BoardLayout } from './boardStore';
+import { placementOf } from './tileInView';
 
 /**
 How far a mouse moves with the button down before a tile counts as being
@@ -27,7 +28,7 @@ the wall's colors, that follows the pointer. Returns a way to move it and a
 way to take it away.
 */
 function liftCopy(id: string, x: number, y: number) {
-  const tile = document.querySelector<HTMLElement>(`[data-placement="${CSS.escape(id)}"]`);
+  const tile = placementOf(id);
   if (!tile?.parentElement) return undefined;
   const box = tile.getBoundingClientRect();
   const copy = tile.cloneNode(true);
@@ -80,7 +81,7 @@ page last. A board can sit inside more than one thing that scrolls.
 function scrollersOf(id: string): Element[] {
   const page = document.scrollingElement ?? document.documentElement;
   const found: Element[] = [];
-  const tile = document.querySelector(`[data-placement="${CSS.escape(id)}"]`);
+  const tile = placementOf(id);
   for (let element = tile?.parentElement; element; element = element.parentElement) {
     if (element === page || element === document.body) break;
     const { overflowY } = getComputedStyle(element);
