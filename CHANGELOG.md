@@ -1,5 +1,78 @@
 # Changelog
 
+## [0.21.0](https://github.com/coltoneshaw/homedashboard/compare/v0.20.0...v0.21.0) (2026-12-29)
+
+
+### Features
+
+* a calendar event's repeat can be cleared by name ([#1636](https://github.com/coltoneshaw/homedashboard/issues/1636)) ([67cea26](https://github.com/coltoneshaw/homedashboard/commit/67cea26b115358b57ea5fd8abeeece899df63c2c))
+* a day of the month opens in a pop-out, and the month tile adds from its head ([#1598](https://github.com/coltoneshaw/homedashboard/issues/1598)) ([8ec9984](https://github.com/coltoneshaw/homedashboard/commit/8ec9984b75f7c6f3666a8f587050310054c9e5a7))
+* a day of the month opens in the shared PopOut ([#1610](https://github.com/coltoneshaw/homedashboard/issues/1610)) ([4781052](https://github.com/coltoneshaw/homedashboard/commit/47810526ec68d7b28e562a58afc9620213916daf))
+* a day's chore says the stretch it is due in ([#1629](https://github.com/coltoneshaw/homedashboard/issues/1629)) ([fb686f1](https://github.com/coltoneshaw/homedashboard/commit/fb686f17ae6d05dfdf7088753c3310cb92d3812d))
+* a money account carries a lasting id ([#1599](https://github.com/coltoneshaw/homedashboard/issues/1599)) ([23fa684](https://github.com/coltoneshaw/homedashboard/commit/23fa6845284ded70786d4b22e7aaceadc670bcf6))
+* a shared Repeats field like a calendar's ([#1600](https://github.com/coltoneshaw/homedashboard/issues/1600)) ([98ce8df](https://github.com/coltoneshaw/homedashboard/commit/98ce8df02c9ac9f17ac52a72e2756db0885cacd5))
+* a tile can begin a new row ([#1639](https://github.com/coltoneshaw/homedashboard/issues/1639)) ([cdbdb09](https://github.com/coltoneshaw/homedashboard/commit/cdbdb09aeb9bdf5535bb2ff33d35792e631d1e36))
+* a tile can start a new row ([#1602](https://github.com/coltoneshaw/homedashboard/issues/1602)) ([3cd61b6](https://github.com/coltoneshaw/homedashboard/commit/3cd61b66d1b6a7c71cf13b2179a3e146cc88fb7a))
+* Add a tile opens at once, with search and folded groups ([#1611](https://github.com/coltoneshaw/homedashboard/issues/1611)) ([215eb31](https://github.com/coltoneshaw/homedashboard/commit/215eb31506cc9e24f36fe78bd7827d535bec1307))
+* Admin Money is two lists, Spending and Pots, with a move button on each row ([#1606](https://github.com/coltoneshaw/homedashboard/issues/1606)) ([dae5a91](https://github.com/coltoneshaw/homedashboard/commit/dae5a91ed47fdeb02f64f3e62f66bf9119c06d0d))
+* Admin opens on what needs a parent and the house's health ([#1595](https://github.com/coltoneshaw/homedashboard/issues/1595)) ([36f5dc3](https://github.com/coltoneshaw/homedashboard/commit/36f5dc386e003149a8f8666c3a93d5fc5a718a3e))
+* Admin Our year lists the parts as one tree beside the year's words ([#1603](https://github.com/coltoneshaw/homedashboard/issues/1603)) ([35669d7](https://github.com/coltoneshaw/homedashboard/commit/35669d735c735c6fa3882bf139f353e9100f24e7))
+* Admin sections put lists wide and settings in a narrow column ([#1597](https://github.com/coltoneshaw/homedashboard/issues/1597)) ([1dda40e](https://github.com/coltoneshaw/homedashboard/commit/1dda40e8052f3a95f81d70857f127dfce29e7c0f))
+* Admin shows a new version as a banner across the top ([#1577](https://github.com/coltoneshaw/homedashboard/issues/1577)) ([33e4737](https://github.com/coltoneshaw/homedashboard/commit/33e4737b2bbea9676fb9488326c71f90329cf3e7))
+* arranging shows a bar in the dock's place with the picked tile's controls ([#1605](https://github.com/coltoneshaw/homedashboard/issues/1605)) ([c143f1b](https://github.com/coltoneshaw/homedashboard/commit/c143f1bf7768517ab21923bdbe25b34e3b3745d8))
+* chores and to-dos say how often only by the rule ([#1634](https://github.com/coltoneshaw/homedashboard/issues/1634)) ([96a56c2](https://github.com/coltoneshaw/homedashboard/commit/96a56c28c717e9f7157ce3e67bcca53d14dd6207))
+* Chores page from the designer's look ([#1612](https://github.com/coltoneshaw/homedashboard/issues/1612)) ([6b5c300](https://github.com/coltoneshaw/homedashboard/commit/6b5c3007111072b900fce63c4a047753c3ac4674))
+* chores repeat by the shared rule ([#1609](https://github.com/coltoneshaw/homedashboard/issues/1609)) ([5687226](https://github.com/coltoneshaw/homedashboard/commit/5687226c6077f600e3037f659bba61f9b0377fa4))
+* Dinners shows the next seven dinners from tonight ([#1582](https://github.com/coltoneshaw/homedashboard/issues/1582)) ([024549e](https://github.com/coltoneshaw/homedashboard/commit/024549ec40c83b26e56f5e70a53f29875ab0f5aa))
+* My jobs shows the server's stretch words ([#1633](https://github.com/coltoneshaw/homedashboard/issues/1633)) ([cbe58d1](https://github.com/coltoneshaw/homedashboard/commit/cbe58d1f91711977654a1de42a7f688194505c2f))
+* one pop-out frame for a person's day, their jobs, Up for grabs and the log ([#1607](https://github.com/coltoneshaw/homedashboard/issues/1607)) ([8495e01](https://github.com/coltoneshaw/homedashboard/commit/8495e019db380d8a48a85155dcf90a0295bed238))
+* one repeat rule (library and wire type), nothing reads it yet ([#1594](https://github.com/coltoneshaw/homedashboard/issues/1594)) ([bec4e18](https://github.com/coltoneshaw/homedashboard/commit/bec4e18fc3e470fc0ac594c9281ad1831f1abc7f))
+* the Accounts card puts the net on top and shows the accounts a parent picks ([#1608](https://github.com/coltoneshaw/homedashboard/issues/1608)) ([a552912](https://github.com/coltoneshaw/homedashboard/commit/a55291229c1593996107fe906d27d32ed98210df))
+* the Admin menu folds into five groups under Admin home ([#1604](https://github.com/coltoneshaw/homedashboard/issues/1604)) ([dabd49d](https://github.com/coltoneshaw/homedashboard/commit/dabd49df20b155c401503c3fb550d9e036938a74))
+* the calendar event form repeats with the shared Repeat field ([#1630](https://github.com/coltoneshaw/homedashboard/issues/1630)) ([da1f51e](https://github.com/coltoneshaw/homedashboard/commit/da1f51ef3f5f37af35853101224e8e72ccda70ea))
+* the calendar says how often only by the rule ([#1640](https://github.com/coltoneshaw/homedashboard/issues/1640)) ([9796f6b](https://github.com/coltoneshaw/homedashboard/commit/9796f6bd85f78abbb35ef147845af240fd1dbc72))
+* the calendar writes and reads a full repeat rule ([#1620](https://github.com/coltoneshaw/homedashboard/issues/1620)) ([81a032a](https://github.com/coltoneshaw/homedashboard/commit/81a032ab71f7c16e8067720887fd2de07d8912af))
+* the chore job form says Starts and How often with the shared Repeats field ([#1621](https://github.com/coltoneshaw/homedashboard/issues/1621)) ([78dd74a](https://github.com/coltoneshaw/homedashboard/commit/78dd74af490445b5c20331ecd289d85b4c692600))
+* the Meals page shows the week in one row and groceries two rows tall ([#1592](https://github.com/coltoneshaw/homedashboard/issues/1592)) ([265dfe1](https://github.com/coltoneshaw/homedashboard/commit/265dfe16e0d0b7fe548295b53208355aeea10a3a))
+* the Movies board leads with New releases across the top ([#1585](https://github.com/coltoneshaw/homedashboard/issues/1585)) ([1f8a37a](https://github.com/coltoneshaw/homedashboard/commit/1f8a37a827a0fb2121e94ed61733b84c1811a498))
+* the seeded Kitchen board is laid out as approved ([#1573](https://github.com/coltoneshaw/homedashboard/issues/1573)) ([9734450](https://github.com/coltoneshaw/homedashboard/commit/97344508b5a5429ce2be1371107b885bd17c16d7))
+* to-dos repeat by the shared rule ([#1625](https://github.com/coltoneshaw/homedashboard/issues/1625)) ([98dc49a](https://github.com/coltoneshaw/homedashboard/commit/98dc49a97f438d15d6feec595479861495f6a5cb))
+* to-dos repeat with How often on the shared Repeat field ([#1632](https://github.com/coltoneshaw/homedashboard/issues/1632)) ([21ae96c](https://github.com/coltoneshaw/homedashboard/commit/21ae96ccad86acd24b51014a719ab385921ffa99))
+* who is it shows each person as a card in their color ([#1590](https://github.com/coltoneshaw/homedashboard/issues/1590)) ([cb3498d](https://github.com/coltoneshaw/homedashboard/commit/cb3498d150a584314b54f28b829bc13e7f4a4717))
+
+
+### Fixes
+
+* a board's grid of squares reaches the header's edges ([#1579](https://github.com/coltoneshaw/homedashboard/issues/1579)) ([ce78c2d](https://github.com/coltoneshaw/homedashboard/commit/ce78c2dd6a98a7b859d37c8ea7364fccdb434e58))
+* a goal tile that opens the goal marks its clamped title whole on tap ([#1616](https://github.com/coltoneshaw/homedashboard/issues/1616)) ([876e55c](https://github.com/coltoneshaw/homedashboard/commit/876e55c4428007c3be8ca2b183f555bec8720b49))
+* a page that cannot reach the server says so instead of staying blank ([#1580](https://github.com/coltoneshaw/homedashboard/issues/1580)) ([aeadf34](https://github.com/coltoneshaw/homedashboard/commit/aeadf34e533717acb495beeba7663a3fc849d8bd))
+* a person's log shows each day once ([#1586](https://github.com/coltoneshaw/homedashboard/issues/1586)) ([6955e50](https://github.com/coltoneshaw/homedashboard/commit/6955e50066c4f83584284719362666cfdef20a77))
+* a tile drops its fade when a late picture or font makes it fit ([#1637](https://github.com/coltoneshaw/homedashboard/issues/1637)) ([bb0e5c0](https://github.com/coltoneshaw/homedashboard/commit/bb0e5c0da6a73d1079f271cc6a6e35e64342e9aa))
+* a tile that would cross a page edge starts the next page ([#1635](https://github.com/coltoneshaw/homedashboard/issues/1635)) ([42c9a7f](https://github.com/coltoneshaw/homedashboard/commit/42c9a7f23314b302638fd89652434944e6840253))
+* Admin Fitness says Barbell weight with the number and a way back ([#1593](https://github.com/coltoneshaw/homedashboard/issues/1593)) ([f275b6c](https://github.com/coltoneshaw/homedashboard/commit/f275b6c5a15d972202345929d4f95760dfba998d))
+* an event set to happen once sends clearRepeat ([#1638](https://github.com/coltoneshaw/homedashboard/issues/1638)) ([dc27480](https://github.com/coltoneshaw/homedashboard/commit/dc27480988a1a8f725424c87beddf6f63439da86))
+* Dinner tonight gives up its buy mark last when its tile is short ([#1618](https://github.com/coltoneshaw/homedashboard/issues/1618)) ([416592b](https://github.com/coltoneshaw/homedashboard/commit/416592bb6b7a1de361da5c51ff61cf35ae7766fc))
+* gallery counts read as descriptions and one observer per card ([#1615](https://github.com/coltoneshaw/homedashboard/issues/1615)) ([cf2cf49](https://github.com/coltoneshaw/homedashboard/commit/cf2cf496fa7b44f3badad0030ab9fd5d4191c67f))
+* Leave times shows the whole rows its tile holds and counts the rest ([#1613](https://github.com/coltoneshaw/homedashboard/issues/1613)) ([dbe6378](https://github.com/coltoneshaw/homedashboard/commit/dbe6378d78d6fdc82ddf5886aa7d25294e17fb6b))
+* only the health read keeps a refusal's body ([#1601](https://github.com/coltoneshaw/homedashboard/issues/1601)) ([c42c2b8](https://github.com/coltoneshaw/homedashboard/commit/c42c2b84268593b86ce80d54c881024051a11d6a))
+* the page update survives a slow link and says why it failed ([#1574](https://github.com/coltoneshaw/homedashboard/issues/1574)) ([4de6334](https://github.com/coltoneshaw/homedashboard/commit/4de633424951a109a6fa518af723e4175b0ae497))
+* the server sends the web app's text files compressed (br, gzip) ([#1575](https://github.com/coltoneshaw/homedashboard/issues/1575)) ([36c4a47](https://github.com/coltoneshaw/homedashboard/commit/36c4a47445ad0f1a2ac1ff1af8709401a271d522))
+* to-do rows are centered, the same height with stars, and a clamped heading keeps its letter tails ([#1578](https://github.com/coltoneshaw/homedashboard/issues/1578)) ([5407192](https://github.com/coltoneshaw/homedashboard/commit/54071926395bd9ac5ff11e47f3fce0ac03cd19c5))
+
+
+### Performance
+
+* dates make each formatter once ([#1614](https://github.com/coltoneshaw/homedashboard/issues/1614)) ([1381173](https://github.com/coltoneshaw/homedashboard/commit/1381173558b7b97eb22e29cfe545f49a7ac1cc4f))
+* Everyone's day draws each lane's hours as one block ([#1623](https://github.com/coltoneshaw/homedashboard/issues/1623)) ([9fd83e0](https://github.com/coltoneshaw/homedashboard/commit/9fd83e0f4fb5f83c209a635d24cc09d30bc71f64))
+* keep only the schedule styles the app draws ([#1631](https://github.com/coltoneshaw/homedashboard/issues/1631)) ([8813224](https://github.com/coltoneshaw/homedashboard/commit/8813224b6edd95de6e82557b4cdb46d3f4ef8edd))
+* load only the Mantine core styles the app draws ([#1626](https://github.com/coltoneshaw/homedashboard/issues/1626)) ([319dd26](https://github.com/coltoneshaw/homedashboard/commit/319dd264ac85925ba36a04c02bff9de4c473f9e1))
+* measure the tiles' labels, floors and lists in shared layouts ([#1628](https://github.com/coltoneshaw/homedashboard/issues/1628)) ([3ee34f0](https://github.com/coltoneshaw/homedashboard/commit/3ee34f0a8576eb5fc5e57e2832aa8fdab861f5bd))
+
+
+### Docs
+
+* arranging, New row, the page edge and the gallery's previews ([#1643](https://github.com/coltoneshaw/homedashboard/issues/1643)) ([edf942a](https://github.com/coltoneshaw/homedashboard/commit/edf942a906d77155cc8b803e35e9975f4839cd6b))
+
 ## [0.20.0](https://github.com/coltoneshaw/homedashboard/compare/v0.19.0...v0.20.0) (2026-12-28)
 
 
