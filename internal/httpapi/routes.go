@@ -43,6 +43,7 @@ func (s *Server) areas() []area {
 		{"", s.registerIntegrations},
 		{"", s.registerLogs},
 		{"", s.registerPersonLog},
+		{"", s.registerLists},
 	}
 	all := s.mods.All()
 	for i := range all {
