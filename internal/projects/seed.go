@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -106,94 +105,43 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		TemplateID: hosting, Name: "Game night", Day: env.Day(5).String(),
 		PersonIDs: []int64{env.P("Alex"), env.P("Fi")}, IsForEveryone: true,
 	}
-	list, made, err := s.seedList(ctx, env, in, hosting)
-	if err != nil || !made {
-		return err
-	}
-	_, err = s.makeProjectWith(ctx, in, seedMakers(list))
-	if err != nil {
+	if _, err := s.seedProject(ctx, env.DB, in); err != nil {
 		return fmt.Errorf("projects: seed: %w", err)
 	}
 	return nil
 }
 
-// seedList is the sample project's list, made or found, and whether the
-// project is still to make. Outside a request the list kit makes a list only
-// with MakeAtStart, in a transaction of its own, so the seed makes the list
-// first and the project and its board then hold it. The seed is safe to run
-// again: a project of the name already there means nothing is left to do,
-// and an open list of the kind that no project holds, left by a seed that
-// failed after making it, is taken again rather than made twice.
-func (s *Service) seedList(ctx context.Context, env *seed.Env, in *wire.ProjectNew, templateID int64) (store.List, bool, error) {
-	have, err := listProjects(ctx, env.DB)
+// seedProject makes the project in as a parent's request would, unless one
+// of its name is there, and says whether it made it. The seed is safe to run
+// again: the project, its board and its list are made in one transaction,
+// all of them or none.
+func (s *Service) seedProject(ctx context.Context, db *store.DB, in *wire.ProjectNew) (bool, error) {
+	have, err := listProjects(ctx, db)
 	if err != nil {
-		return store.List{}, false, fmt.Errorf("projects: seed: %w", err)
+		return false, err
 	}
-	held := map[int64]bool{}
 	for i := range have {
 		if have[i].name == in.Name {
-			return store.List{}, false, nil
-		}
-		held[have[i].listID] = true
-	}
-	open, err := store.ListsOpen(ctx, env.DB, TasksKind)
-	if err != nil {
-		return store.List{}, false, fmt.Errorf("projects: seed: %w", err)
-	}
-	for i := range open {
-		if !held[open[i].ID] && open[i].Name == in.Name {
-			return open[i], true, nil
+			return false, nil
 		}
 	}
-	items, err := listTemplateItems(ctx, env.DB, templateID)
-	if err != nil {
-		return store.List{}, false, fmt.Errorf("projects: seed: %w", err)
+	if _, err := s.makeProjectWith(ctx, in, s.seedMakers()); err != nil {
+		return false, err
 	}
-	day, err := dates.Parse(in.Day)
-	if err != nil {
-		return store.List{}, false, fmt.Errorf("projects: seed: %w", err)
-	}
-	list, err := s.lists.MakeAtStart(ctx, tasksList(in.Name, day, audience(in.IsForEveryone), items))
-	if err != nil {
-		return store.List{}, false, fmt.Errorf("projects: seed: %w", err)
-	}
-	return list, true, nil
+	return true, nil
 }
 
-// seedMakers make the seed's board and rule with the store, as goals' seed
-// writes its rules: the kit's entries are for a parent's request, and the
-// seed has none. The list is the one seedList made or found; it is put under
-// the project here and its own rule dropped, as MakeTx would have made it.
-func seedMakers(list store.List) makers {
+// seedMakers make the seed's board, list and rule with the kit's entries
+// for a module's start: the request entries are a parent's, and the seed
+// runs with nobody signed in and no request.
+func (s *Service) seedMakers() makers {
 	return makers{
-		board: func(ctx context.Context, tx store.Tx, m *kit.MakeBoard, everyone bool) (store.MadeBoard, error) {
-			b, err := store.MadeBoardCreateHeldTx(ctx, tx, &store.HeldBoard{
-				Module: ID, KeyBase: m.Key, Name: m.Name, Thing: kit.BoardThing, Everyone: everyone, Under: m.Under,
-			})
-			if err != nil {
-				return store.MadeBoard{}, fmt.Errorf("projects: seed board: %w", err)
-			}
-			return b, nil
+		board: func(ctx context.Context, tx store.Tx, m *kit.MakeBoard) (store.MadeBoard, error) {
+			return s.boards.MakeAtStartTx(ctx, tx, ID, m)
 		},
-		list: func(ctx context.Context, tx store.Tx, m *kit.MakeList) (store.List, error) {
-			if err := store.ListPutUnderTx(ctx, tx, list.ID, m.Under); err != nil {
-				return store.List{}, fmt.Errorf("projects: seed list under: %w", err)
-			}
-			if err := store.VisibilityForgetTx(ctx, tx, kit.ListThing(list.ID)); err != nil {
-				return store.List{}, fmt.Errorf("projects: seed list rule: %w", err)
-			}
-			list.Under = m.Under
-			return list, nil
-		},
-		show: func(ctx context.Context, tx store.Tx, _ kit.Audience, everyone bool, chain ...string) error {
-			if everyone {
-				return nil
-			}
-			rule := store.VisibilityRule{Thing: chain[0], Audience: store.AudienceParents}
-			if err := store.VisibilityShowTx(ctx, tx, rule); err != nil {
-				return fmt.Errorf("projects: seed rule: %w", err)
-			}
-			return nil
+		list: s.lists.MakeAtStartTx,
+		show: func(ctx context.Context, tx store.Tx, a kit.Audience, chain ...string) error {
+			return kit.ShowAtStart(ctx, tx, ID, a, chain[0])
 		},
 	}
 }

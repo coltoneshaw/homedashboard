@@ -32,7 +32,7 @@ Over leaves the dinner in the plan, and going again plans nothing a second time:
 
 ## Held boards and lists
 
-The board is held by the module (`made_boards.module`): `/made-boards` refuses to rename or remove it (409). The list's kind is `ModuleManaged`, so only this module makes, puts away or brings back such a list. The module writes neither platform table: it calls `kit.Boards(...).MakeTx`, `ArchiveTx`, `BringBackTx` and the list kit's matching calls inside its own transaction. The seed runs with nobody signed in, where those entries refuse. It makes the list first with `MakeAtStart`, then, in one transaction of its own, puts it under the project (`store.ListPutUnderTx`) and drops its own rule, and makes the board (`store.MadeBoardCreateHeldTx`, held by `projects`), the project and its rule, through the store's functions as goals' seed writes its rules, never by SQL. Run again, it finds the project by name and stops, or reuses the open list a failed run left.
+The board is held by the module (`made_boards.module`): `/made-boards` refuses to rename or remove it (409). The list's kind is `ModuleManaged`, so only this module makes, puts away or brings back such a list. The module writes neither platform table: it calls `kit.Boards(...).MakeTx`, `ArchiveTx`, `BringBackTx` and the list kit's matching calls inside its own transaction. The seed runs with nobody signed in, where those entries refuse. It makes the project through the same path with the kit's start entries instead (`BoardsKit.MakeAtStartTx`, `ListsKit.MakeAtStartTx`, `kit.ShowAtStart`), all in one transaction. Run again, it finds the project by name and stops.
 
 ## Events
 

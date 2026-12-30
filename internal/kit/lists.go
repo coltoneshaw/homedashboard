@@ -165,8 +165,8 @@ func (k ListsKit) Make(ctx context.Context, m *MakeList) (store.List, error) {
 // belongs to a request (the server gives every request an id) or carries
 // anyone signed in, so no route can reach it.
 func (k ListsKit) MakeAtStart(ctx context.Context, m *MakeList) (store.List, error) {
-	if RequestID(ctx) != "" || auth.From(ctx).Authenticated() {
-		return store.List{}, errors.New("kit: MakeAtStart is not for a request")
+	if err := atStart(ctx, "MakeAtStart"); err != nil {
+		return store.List{}, err
 	}
 	return k.make(ctx, m, false)
 }

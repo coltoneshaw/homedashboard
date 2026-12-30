@@ -47,6 +47,32 @@ func newPerson(t *testing.T, db *store.DB, name, color, role string, active bool
 	return p.ID
 }
 
+// In a request an everyone rule is Everyone: Show writes no row for either.
+func TestShowWritesNoEveryoneRow(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	cases := []struct {
+		name  string
+		a     kit.Audience
+		thing string
+	}{
+		{"everyone", kit.Everyone(), "goals.goal.21"},
+		{"an everyone rule", kit.EveryoneRule(), "goals.goal.22"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if err := showIn(aWriteOf(t, "goals"), db, tc.a, tc.thing, "goals.container.2"); err != nil {
+				t.Fatalf("show: %v", err)
+			}
+			held, err := store.VisibilityRulesOf(t.Context(), db, []string{tc.thing})
+			if err != nil || len(held) != 0 {
+				t.Errorf("rules %v, %v; want none", held, err)
+			}
+		})
+	}
+}
+
 // A thing shown to the parents as it is made is the parents' alone: every
 // kind of reader is asked.
 func TestShowParentsOnlyHoldsForEveryReader(t *testing.T) {

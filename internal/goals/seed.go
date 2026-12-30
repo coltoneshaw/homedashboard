@@ -66,18 +66,22 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err != nil {
 		return err
 	}
-	var parentsOnly containerRow
-	var surprises madeGoal
 	err = env.DB.InTx(ctx, func(tx store.Tx) error {
 		w := &seedWriter{tx: tx, env: env, fam: fam, setUp: env.At(env.Day(-7*61), 20, 0), offers: s.offersInCode()}
-		parentsOnly, surprises = w.write(ctx)
+		parentsOnly, surprises := w.write(ctx)
 		if w.err != nil {
 			return w.err
 		}
 		// Locked as the offer says, the way kit.Show writes it on a real add.
 		for _, thing := range w.locked {
-			rule := store.VisibilityRule{Thing: thing, Audience: store.AudienceParents, Locked: true}
-			if err := store.VisibilityShowTx(ctx, tx, rule); err != nil {
+			if err := kit.ShowAtStart(ctx, tx, moduleID, kit.LockedToParents(), thing); err != nil {
+				return err
+			}
+		}
+		// Shown to the parents only: a whole container, and one goal inside
+		// a container everyone sees. A goal's thing is its series'.
+		for _, thing := range []string{containerThing(parentsOnly.ID), goalThing(surprises.Goal.SeriesID)} {
+			if err := kit.ShowAtStart(ctx, tx, moduleID, kit.ParentsOnly(), thing); err != nil {
 				return err
 			}
 		}
@@ -85,13 +89,6 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	})
 	if err != nil {
 		return fmt.Errorf("goals: seed: %w", err)
-	}
-	// Shown to the parents only: a whole container, and one goal inside a
-	// container everyone sees. A goal's thing is its series'.
-	for _, thing := range []string{containerThing(parentsOnly.ID), goalThing(surprises.Goal.SeriesID)} {
-		if err := env.DB.VisibilityPut(ctx, store.VisibilityRule{Thing: thing, Audience: store.AudienceParents}); err != nil {
-			return fmt.Errorf("goals: seed: %w", err)
-		}
 	}
 	return nil
 }

@@ -368,8 +368,10 @@ func budgetConnected(ctx context.Context, db *store.DB) (bool, error) {
 }
 
 // seedVisibility says who sees which category, by the same rows the
-// Visibility screen saves. It writes a rule only for a category the budget
-// has, by the seeded ref or the stand-in's, and none for a real budget's.
+// Visibility screen saves, through kit.ShowAtStart. It writes a rule only for
+// a category the budget has, by the seeded ref or the stand-in's, and none
+// for a real budget's. A category that has a rule keeps it: seeding again
+// never replaces what a parent set.
 func seedVisibility(ctx context.Context, db *store.DB) error {
 	refs, err := store.QueryAll(ctx, db, "list budget refs", store.Value[string], `SELECT DISTINCT outside_ref FROM money_categories`)
 	if err != nil {
@@ -380,35 +382,46 @@ func seedVisibility(ctx context.Context, db *store.DB) error {
 		have[r] = true
 	}
 	ids := map[string]int64{}
-	for _, r := range sampleVisibility {
-		ref := r.seeded
-		if !have[ref] {
-			ref = r.standIn
-		}
-		if !have[ref] {
-			continue
-		}
-		rule := store.VisibilityRule{Thing: categoryThing(ref), Audience: store.AudienceEveryone}
-		if len(r.people) > 0 {
-			rule.Audience = store.AudiencePeople
-			for _, name := range r.people {
-				id, ok := ids[name]
-				if !ok {
-					p, err := db.PersonByName(ctx, name)
-					if err != nil {
-						return fmt.Errorf("money: seed: %s: %w", name, err)
+	return db.InTx(ctx, func(tx store.Tx) error {
+		for _, r := range sampleVisibility {
+			ref := r.seeded
+			if !have[ref] {
+				ref = r.standIn
+			}
+			if !have[ref] {
+				continue
+			}
+			thing := categoryThing(ref)
+			held, err := store.VisibilityRulesOf(ctx, tx, []string{thing})
+			if err != nil {
+				return fmt.Errorf("money: seed: %w", err)
+			}
+			if len(held) > 0 {
+				continue
+			}
+			a := kit.EveryoneRule()
+			if len(r.people) > 0 {
+				var people []int64
+				for _, name := range r.people {
+					id, ok := ids[name]
+					if !ok {
+						p, err := db.PersonByName(ctx, name)
+						if err != nil {
+							return fmt.Errorf("money: seed: %s: %w", name, err)
+						}
+						id = p.ID
+						ids[name] = id
 					}
-					id = p.ID
-					ids[name] = id
+					people = append(people, id)
 				}
-				rule.PersonIDs = append(rule.PersonIDs, id)
+				a = kit.OnlyPeople(people...)
+			}
+			if err := kit.ShowAtStart(ctx, tx, ID, a, thing); err != nil {
+				return fmt.Errorf("money: seed: %w", err)
 			}
 		}
-		if err := db.VisibilityPut(ctx, rule); err != nil {
-			return fmt.Errorf("money: seed: %s: %w", rule.Thing, err)
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // sampleAccounts is what the household keeps in the budget app: money to

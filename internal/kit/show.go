@@ -13,11 +13,12 @@ import (
 
 // Audience is who a module asks for a thing it is making to be shown to
 // (Show). Build one with ParentsOnly, LockedToParents, OnlyPeople or
-// Everyone.
+// Everyone, or at start EveryoneRule.
 type Audience struct {
 	audience string
 	people   []int64
 	locked   bool
+	rule     bool // an everyone rule ShowAtStart writes as a row
 }
 
 // ParentsOnly is a thing for the parents alone, until a parent opens it in
@@ -40,6 +41,12 @@ func OnlyPeople(personIDs ...int64) Audience {
 // rule, so the thing inherits. It is there so a module can hand Show what a
 // form chose without a branch of its own.
 func Everyone() Audience { return Audience{audience: store.AudienceEveryone} }
+
+// EveryoneRule is an everyone rule written as a row, for a seed's thing that
+// sits under a narrower rule and that the whole family should see. Only
+// ShowAtStart writes it, on its own module's thing with no rule yet; a
+// locked rule above still wins (Resolve). Show treats it as Everyone.
+func EveryoneRule() Audience { return Audience{audience: store.AudienceEveryone, rule: true} }
 
 // String says the audience for the log: "parents (locked)", "people 3, 4".
 func (a Audience) String() string {
