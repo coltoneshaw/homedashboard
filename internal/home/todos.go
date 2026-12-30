@@ -13,8 +13,9 @@ import (
 )
 
 // todoSourceOrder is the order sources appear in within one person and day
-// part: a goal's item first, then tasks, then prep for a meal, then chores.
-var todoSourceOrder = map[string]int{"goal": 0, "task": 1, "mealPrep": 2, "chore": 3}
+// part: a goal's item first, then tasks, then prep for a meal, then chores,
+// then rows given on a list.
+var todoSourceOrder = map[string]int{"goal": 0, "task": 1, "mealPrep": 2, "chore": 3, "list": 4}
 
 // ListTodos is the one to-do list: every registered source's todos for the
 // date, sorted by person, then day part, then source, then the source's own

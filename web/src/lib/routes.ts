@@ -509,9 +509,9 @@ export interface Routes {
   'GET /today/day': { query: { personId: number }; response: PersonDay };
   'GET /today/leave-times': { response: LeaveTimes };
   'GET /today/tomorrow': { response: TomorrowPlan };
-  'GET /todos': { query?: { date?: string; personId?: number; source?: 'chore' | 'task' | 'mealPrep' | 'goal' }; response: TodoList };
-  'DELETE /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
-  'PUT /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; body: TodoTickInput; response: TodoResult };
+  'GET /todos': { query?: { date?: string; personId?: number; source?: 'chore' | 'task' | 'mealPrep' | 'goal' | 'list' }; response: TodoList };
+  'DELETE /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' | 'list' }; query?: { date?: string }; response: TodoResult };
+  'PUT /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' | 'list' }; query?: { date?: string }; body: TodoTickInput; response: TodoResult };
   'GET /tokens': { response: ApiTokenList };
   'POST /tokens': { body: ApiTokenInput; response: ApiTokenCreated };
   'DELETE /tokens/{id}': { path: { id: number }; response: void };
@@ -687,8 +687,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /themes/{key}': ['themes'],
   'DELETE /themes/{key}/run': ['themes'],
   'PUT /themes/{key}/run': ['themes'],
-  'DELETE /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
-  'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
+  'DELETE /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals', 'lists'],
+  'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals', 'lists'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
   'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'projects', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],

@@ -1,6 +1,7 @@
 import {
   IconBell,
   IconChecklist,
+  IconList,
   IconSquareCheck,
   IconTarget,
   IconToolsKitchen2,
@@ -16,6 +17,7 @@ export const sourceOf: Record<Todo['source'], { word: string; icon: IconPicture 
   goal: { word: 'Goal', icon: IconTarget },
   task: { word: 'To-do', icon: IconSquareCheck },
   mealPrep: { word: 'Meal prep', icon: IconToolsKitchen2 },
+  list: { word: 'List', icon: IconList },
 };
 
 /**

@@ -4,7 +4,7 @@ import "time"
 
 // Todo is one thing for one person to do, whichever feature it comes from.
 type Todo struct {
-	Source string `json:"source" enum:"chore,task,mealPrep,goal" tstype:"'chore' | 'task' | 'mealPrep' | 'goal'"`
+	Source string `json:"source" enum:"chore,task,mealPrep,goal,list" tstype:"'chore' | 'task' | 'mealPrep' | 'goal' | 'list'"`
 	// ID is the source's own identifier; with Source it names the todo.
 	ID       string `json:"id"`
 	Title    string `json:"title"`
