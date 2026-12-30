@@ -12,7 +12,7 @@ empty hour or day open the form, filled in with that day and time. For a
 signed-in parent only: for anyone else `add` is left out, and nothing that
 adds is drawn.
 */
-export function useAdding() {
+export function useAdding(on?: Day) {
   const now = useNow();
   const isParent = useShouldShowParentButtons();
   const parent = useAskParent();
@@ -27,7 +27,7 @@ export function useAdding() {
     label: 'Add event',
     icon: IconPlus,
     onRun: () => {
-      add(now.today);
+      add(on ?? now.today);
     },
   };
   return {

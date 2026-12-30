@@ -1,6 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { addDays, monthYear, shortDay, weekdayShortDay } from '@/lib/dates';
+import { addDays, type Day, dayOr, monthYear, shortDay, weekdayShortDay } from '@/lib/dates';
 import { useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
 import {
@@ -41,6 +41,7 @@ export function DayView({
   isOpenable,
   hasSteps = false,
   only = [],
+  on,
 }: {
   isOpenable: boolean;
   /**
@@ -51,25 +52,32 @@ export function DayView({
   Show only these people's days, by id. Empty, everyone's.
   */
   only?: readonly number[];
+  /**
+  The day it opens on. Left out, today.
+  */
+  on?: Day;
 }) {
   const { open } = useOpenSheet();
   const now = useNow();
   const family = useFamily();
   const [days, setDays] = useStepped();
-  const day = addDays(now.today, days);
+  const day = addDays(on ?? now.today, days);
+  const isToday = day === now.today;
   const events = useCalendarEvents(day, day);
   const { onPick, details } = usePicked(events.data?.events ?? []);
-  const { add, actions: wide, adding } = useAdding();
+  // Add event starts on the day the tile shows.
+  const { add, actions: wide, adding } = useAdding(day);
   // On a phone the button is "Add", so the title keeps its one line.
   const isPhone = useMediaQuery('(max-width: 36em)');
   const actions = isPhone ? wide?.map((action) => ({ ...action, label: 'Add' })) : wide;
   const picked = family.people.filter((person) => only.includes(person.id));
   // Someone picked who has since left the family leaves everyone showing, not nobody.
   const shown = picked.length > 0 ? picked : family.people;
+  const whose =
+    picked.length === 0 ? "Everyone's day" : picked.map((person) => person.name).join(' and ');
+  // Everyone's day on today says no day; a set day, or someone's day, names it.
   const label =
-    picked.length === 0
-      ? "Everyone's day"
-      : `${picked.map((person) => person.name).join(' and ')}: ${days === 0 ? 'today' : shortDay(day)}`;
+    isToday && picked.length === 0 ? whose : `${whose}: ${isToday ? 'today' : shortDay(day)}`;
   return (
     <>
       <WidgetTile
@@ -105,7 +113,7 @@ export function DayView({
               people={scheduleOf(list.events, shown, day, now.timezone)}
               fromHour={7}
               toHour={21}
-              {...(days === 0 && { now: now.minutes })}
+              {...(isToday && { now: now.minutes })}
               onPick={onPick}
               {...(add && {
                 onAdd: (minutes: number) => {
@@ -189,6 +197,10 @@ export interface DaySettings {
   The people to show, by id. Empty, everyone.
   */
   people: readonly number[];
+  /**
+  The day to show, as 2027-06-14. Empty, today.
+  */
+  day: string;
 }
 
 /**
@@ -196,7 +208,15 @@ Everyone's day as a tile on a board, or only the people a parent picked.
 */
 export function DayTile({ settings }: WidgetProperties<DaySettings>) {
   const hasSteps = useHasSteps();
-  return <DayView isOpenable hasSteps={hasSteps} only={settings.people} />;
+  const { today } = useNow();
+  return (
+    <DayView
+      isOpenable
+      hasSteps={hasSteps}
+      only={settings.people}
+      on={dayOr(settings.day, today)}
+    />
+  );
 }
 
 /**

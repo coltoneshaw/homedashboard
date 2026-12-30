@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dayOr,
   nearDay,
   weekdayShort,
   addDays,
@@ -176,5 +177,18 @@ describe('nearDay', () => {
     ['2027-01-01', undefined],
   ])('%s from 2026-12-25 is %s', (day, words) => {
     expect(nearDay(day, '2026-12-25')).toBe(words);
+  });
+});
+
+describe('dayOr', () => {
+  it.each([
+    { words: '2027-01-02', shown: '2027-01-02' },
+    { words: '2026-12-10', shown: '2026-12-10' },
+    { words: '', shown: '2026-12-14' },
+    { words: 'soon', shown: '2026-12-14' },
+    { words: '2026-02-31', shown: '2026-12-14' },
+    { words: '2026-13-45', shown: '2026-12-14' },
+  ])('reads $words as $shown', ({ words, shown }) => {
+    expect(dayOr(words, '2026-12-14')).toBe(shown);
   });
 });

@@ -2,12 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { renderModule } from '@/test/renderUi';
-import { refuse } from '@/test/stubApi';
+import { renderModule, renderUi } from '@/test/renderUi';
+import { refuse, stubApi } from '@/test/stubApi';
+import { addDays } from '@/lib/dates';
 import { mealToBuy, mealPlanPrep, session } from '@/test/wireFixtures';
 import { ArrangeButton, Board, BoardPage, defineModule, useBoardLayout } from '@/shared/board';
 import { freeDay, planStub, recipeDay } from '@/test/mealsPlan';
+import { TonightTile } from './TonightTile';
 import { mealsModule } from './module';
+import { nightOf } from './planDays';
 
 // The default clock is Monday, December 14, 2026, a little after noon in the household's zone.
 const week = {
@@ -37,6 +40,29 @@ const tonightHost = defineModule({
   id: 'host',
   name: 'Host',
   routes: [{ path: '/tonight', Component: () => <Host widget="meals.tonight" size="2x1" /> }],
+});
+const saturdayHost = defineModule({
+  id: 'sathost',
+  name: 'Host',
+  routes: [
+    {
+      path: '/sat',
+      Component: () => (
+        <BoardPage
+          board="sat"
+          title="Host"
+          defaults={[
+            {
+              id: 'meals.tonight',
+              widget: 'meals.tonight',
+              size: '2x1',
+              settings: { day: '2026-12-19' },
+            },
+          ]}
+        />
+      ),
+    },
+  ],
 });
 const weekHost = defineModule({
   id: 'weekhost',
@@ -158,6 +184,50 @@ const drawnRows = () =>
   screen
     .getAllByText(/^(Tonight|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
     .map((day) => [day.textContent, day.nextElementSibling?.textContent]);
+
+describe('Dinner on a set day', () => {
+  it.each([
+    { name: 'nothing planned', planned: {}, heading: 'Not planned yet' },
+    { name: 'a dinner planned', planned: { 5: freeDay('Pizza night') }, heading: 'Pizza night' },
+  ])('names the night with $name', async ({ planned, heading }) => {
+    renderModule(saturdayHost, {
+      at: '/sat',
+      beside: [mealsModule],
+      api: { 'GET /meals/plan': planStub(planned) },
+    });
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
+    expect(screen.getByText('Dinner Sat')).toBeVisible();
+    expect(screen.queryByText('Dinner tonight')).toBeNull();
+  });
+
+  it.each([
+    { name: 'a set day', day: '2026-12-19', label: 'Dinner Sat', asked: '2026-12-19' },
+    { name: 'an impossible day', day: '2026-02-31', label: 'Dinner tonight', asked: '2026-12-14' },
+    { name: 'words, not a day', day: 'soon', label: 'Dinner tonight', asked: '2026-12-14' },
+  ])('on $name shows $label', async ({ day, label, asked }) => {
+    const plan = planStub({});
+    const from: string[] = [];
+    stubApi({
+      'GET /meals/plan': (request) => {
+        from.push(request.query.get('from') ?? '');
+        return plan(request);
+      },
+    });
+    renderUi(<TonightTile settings={{ day }} size="2x1" />, { modules: [mealsModule] });
+    expect(await screen.findByText(label)).toBeVisible();
+    // The week asked for holds the day shown.
+    expect(from.some((first) => first <= asked && asked <= addDays(first, 6))).toBe(true);
+  });
+
+  it.each([
+    { day: '2026-12-14', night: undefined },
+    { day: '2026-12-19', night: 'Sat' },
+    { day: '2026-12-21', night: 'Dec 21' },
+    { day: '2026-12-10', night: 'Dec 10' },
+  ])('calls $day $night', ({ day, night }) => {
+    expect(nightOf(day, '2026-12-14')).toBe(night);
+  });
+});
 
 describe('Next dinners', () => {
   it.each([

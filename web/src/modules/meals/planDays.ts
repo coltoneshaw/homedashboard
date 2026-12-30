@@ -1,6 +1,6 @@
 import { countOf } from '@/lib/words';
 import type { Day } from '@/lib/dates';
-import { weekdayName, weekdayShortDay } from '@/lib/dates';
+import { daysBetween, shortDay, weekdayName, weekdayShort, weekdayShortDay } from '@/lib/dates';
 import type { FamilyPerson } from '@/shared/board';
 import type { MealPlanDay } from '@/lib/wire';
 
@@ -58,4 +58,14 @@ export function dayWords(date: Day, today: Day): string {
 */
 export function whenWords(date: Day, today: Day): string {
   return date === today ? 'Tonight' : weekdayName(date);
+}
+
+/**
+How the tile names a night that is not tonight: its weekday within the week
+ahead, its date further off. Tonight, nothing.
+*/
+export function nightOf(day: string, today: string): string | undefined {
+  if (day === today) return undefined;
+  const ahead = daysBetween(today, day);
+  return ahead > 0 && ahead < 7 ? weekdayShort(day) : shortDay(day);
 }
