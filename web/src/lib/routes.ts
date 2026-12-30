@@ -6,6 +6,7 @@
 // route here is wrong, fix the Go and regenerate; a test fails when they disagree.
 
 import type {
+  AddListItem,
   AddMealGrocery,
   AddMealRecipeToList,
   AddMealStock,
@@ -23,6 +24,7 @@ import type {
   CalendarFeed,
   CalendarFeedInput,
   CalendarFeedList,
+  ChangeListItem,
   ChoreJob,
   ChoreJobInput,
   ChoreJobOrder,
@@ -123,6 +125,10 @@ import type {
   IntegrationSecretInput,
   IntegrationTest,
   LeaveTimes,
+  ListDetail,
+  ListItem,
+  ListSummaries,
+  ListsCleared,
   LogList,
   MadeBoard,
   MadeBoardInput,
@@ -356,6 +362,14 @@ export interface Routes {
   'PUT /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; body: IntegrationSecretInput; response: Integration };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
   'POST /integrations/{key}/test': { path: { key: string }; response: IntegrationTest };
+  'GET /lists': { response: ListSummaries };
+  'GET /lists/{id}': { path: { id: number }; response: ListDetail };
+  'DELETE /lists/{id}/done': { path: { id: number }; response: ListsCleared };
+  'POST /lists/{id}/items': { path: { id: number }; body: AddListItem; response: ListItem };
+  'DELETE /lists/{id}/items/{itemId}': { path: { id: number; itemId: number }; response: void };
+  'PATCH /lists/{id}/items/{itemId}': { path: { id: number; itemId: number }; body: ChangeListItem; response: ListItem };
+  'DELETE /lists/{id}/items/{itemId}/done': { path: { id: number; itemId: number }; response: void };
+  'PUT /lists/{id}/items/{itemId}/done': { path: { id: number; itemId: number }; response: void };
   'GET /log': { query: { before?: number; limit?: number; personId: number }; response: PersonLog };
   'PUT /log/seen': { body: PersonLogSeenInput; response: PersonLogSeen };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
@@ -581,6 +595,12 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /integrations/{key}/secrets/{name}': ['integrations'],
   'POST /integrations/{key}/sync': ['integrations'],
   'POST /integrations/{key}/test': ['integrations'],
+  'DELETE /lists/{id}/done': ['lists'],
+  'POST /lists/{id}/items': ['lists'],
+  'DELETE /lists/{id}/items/{itemId}': ['lists'],
+  'PATCH /lists/{id}/items/{itemId}': ['lists'],
+  'DELETE /lists/{id}/items/{itemId}/done': ['lists'],
+  'PUT /lists/{id}/items/{itemId}/done': ['lists'],
   'PUT /log/seen': ['log'],
   'POST /made-boards': ['dashboard', 'visibility', 'modules'],
   'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],

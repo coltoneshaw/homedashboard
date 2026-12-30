@@ -872,6 +872,10 @@ Each parent connects their own Strava under Admin, Integrations (`docs/integrati
 The import of a CSV by the household's own template comes in a later change in this package.
 
 
+## 16. Lists
+
+The platform list: `GET /lists`, `GET /lists/{id}`, and writes to a list's rows under `/lists/{id}/items` and `/lists/{id}/done`. The routes, kinds and events are in `docs/lists.md`; who may do what is in `docs/visibility.md`, "Lists". The kit tells every write itself, to those who may see the list, so each route is `kit.Touches("lists")`.
+
 ## Talk (voice)
 
 Talk turns a typed sentence into things to add, shown once and added when the person agrees. The module starts off.

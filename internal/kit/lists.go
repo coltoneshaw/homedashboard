@@ -338,6 +338,12 @@ func (k ListsKit) Items(ctx context.Context, id int64) (ListView, []store.ListIt
 	return v, items, nil
 }
 
+// CanTick says whether the reader may tick or untick a row of a list that
+// ticks (mayTick).
+func CanTick(ctx context.Context, l *store.List, it *store.ListItem) bool {
+	return l.Ticks && mayTick(ctx, l, it) == nil
+}
+
 // CanRemove says whether the reader may change or remove a row: a parent,
 // or the one who added it while it is open.
 func CanRemove(ctx context.Context, it *store.ListItem) bool {

@@ -3431,6 +3431,137 @@ export interface IdlePreview {
 }
 
 //////////
+// source: lists.go
+
+/**
+ * ListSummary is a list as GET /api/v1/lists reads it: one the reader may
+ * see and that is not archived.
+ */
+export interface ListSummary {
+  id: number /* int64 */;
+  name: string;
+  /**
+   * Kind is the key of the list's kind: "lists.shopping".
+   */
+  kind: string;
+  /**
+   * PersonID is whose list it is; left out for the family's.
+   */
+  personId?: number /* int64 */;
+  /**
+   * Fields are what a row may carry beside its name, in the order a
+   * screen shows them.
+   */
+  fields: Array<'note' | 'amount' | 'label' | 'day' | 'person'>;
+  /**
+   * LabelName is what the label is called, such as "Store", when the list
+   * has one.
+   */
+  labelName?: string;
+  /**
+   * Ticks says rows are ticked off.
+   */
+  ticks: boolean;
+  /**
+   * IsOnPlus says the dock's plus offers to add to it.
+   */
+  isOnPlus: boolean;
+  /**
+   * HasPage says it has a page of its own in the dock.
+   */
+  hasPage: boolean;
+  /**
+   * CanAdd says whether the reader may add a row.
+   */
+  canAdd: boolean;
+  /**
+   * Left is how many open rows it has.
+   */
+  left: number /* int */;
+}
+/**
+ * ListSummaries is the answer from GET /api/v1/lists, in the lists' order.
+ */
+export interface ListSummaries {
+  lists: ListSummary[];
+}
+/**
+ * ListItem is one row of a list.
+ */
+export interface ListItem {
+  id: number /* int64 */;
+  name: string;
+  note?: string;
+  /**
+   * Amount is a decimal with at most three places, as
+   * MealGroceryItem.quantity.
+   */
+  amount?: string;
+  unit?: string;
+  label?: string;
+  day?: string;
+  personId?: number /* int64 */;
+  isDone: boolean;
+  tickedBy?: number /* int64 */;
+  addedBy?: number /* int64 */;
+  /**
+   * CanTick is whether the reader may tick or untick the row: whoever
+   * may add to the list, and on a row given to a person, that person or a
+   * parent. False on a list that does not tick.
+   */
+  canTick: boolean;
+  /**
+   * CanRemove is whether the reader may change or remove the row: a
+   * parent, or the one who added it while it is open.
+   */
+  canRemove: boolean;
+}
+/**
+ * ListDetail is the answer from GET /api/v1/lists/{id}: the list and its
+ * rows, the open ones in the order they were added, then the ticked ones,
+ * newest first.
+ */
+export interface ListDetail extends ListSummary {
+  items: ListItem[];
+}
+/**
+ * AddListItem is the body of POST /api/v1/lists/{id}/items. A field the
+ * list does not use is refused.
+ */
+export interface AddListItem {
+  name: string;
+  note?: string;
+  amount?: string;
+  unit?: string;
+  label?: string;
+  day?: string;
+  personId?: number /* int64 */;
+}
+/**
+ * ChangeListItem is the body of PATCH /api/v1/lists/{id}/items/{itemId}:
+ * only what is sent changes. An empty note, amount, unit or label empties
+ * it; clearDay and clearPerson empty those.
+ */
+export interface ChangeListItem {
+  name?: string;
+  note?: string;
+  amount?: string;
+  unit?: string;
+  label?: string;
+  day?: string;
+  personId?: number /* int64 */;
+  clearDay?: boolean;
+  clearPerson?: boolean;
+}
+/**
+ * ListsCleared is the answer from DELETE /api/v1/lists/{id}/done: how many
+ * ticked rows went.
+ */
+export interface ListsCleared {
+  removed: number /* int */;
+}
+
+//////////
 // source: log.go
 
 /**
