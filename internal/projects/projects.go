@@ -123,7 +123,7 @@ func (s *Service) templates(ctx context.Context, _ *struct{}) (*templatesOutput,
 		t := &rows[i]
 		out[i] = wire.ProjectTemplate{
 			ID: t.id, Name: t.name, Blurb: t.blurb, DayLabel: dayLabel(t.dayMeans),
-			IsSaved: t.isSaved, Rows: t.rows, HasDinner: t.hasDinner, Key: t.key,
+			IsSaved: t.isSaved, Rows: t.rows, HasDinner: t.hasDinner, Key: t.key, Notes: t.notes,
 		}
 	}
 	return &templatesOutput{Body: wire.ProjectTemplates{Templates: out}}, nil
@@ -196,17 +196,80 @@ type makers struct {
 
 // tasksList is the list a project of name starts with, its rows from the
 // template's items counted back from day.
-func tasksList(name string, day dates.Date, who kit.Audience, items []templateItem) *kit.MakeList {
+func tasksList(name string, day dates.Date, who kit.Audience, items []templateItem, to []int64) *kit.MakeList {
 	rows := make([]kit.ListRow, len(items))
 	for i := range items {
 		due := day.AddDays(-items[i].daysBefore)
-		rows[i] = kit.ListRow{Name: items[i].title, Note: items[i].note, Day: &due}
+		rows[i] = kit.ListRow{Name: items[i].title, Note: items[i].note, Day: &due, PersonID: to[i]}
 	}
 	return &kit.MakeList{
 		Name: name, Kind: TasksKind, WhoAdds: store.ListAddAnyone,
 		Fields: []home.ListField{home.ListNote, home.ListDay, home.ListPerson},
 		Ticks:  true, Audience: who, Rows: rows,
 	}
+}
+
+// helper is someone picked for a project, as the hand-out reads them.
+type helper struct {
+	id     int64
+	parent bool
+}
+
+// helpersOf is the people picked, in the order sent, once each. Someone not
+// active in the family is left out: nothing is handed to them.
+func helpersOf(people []store.Person, picked []int64) []helper {
+	byID := make(map[int64]store.Person, len(people))
+	for i := range people {
+		byID[people[i].ID] = people[i]
+	}
+	out := make([]helper, 0, len(picked))
+	seen := map[int64]bool{}
+	for _, id := range picked {
+		p, ok := byID[id]
+		if !ok || !p.Active || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, helper{id: id, parent: p.Role == "parent"})
+	}
+	return out
+}
+
+// handOut is whom each of a template's rows goes to, 0 for nobody. Rows for
+// anyone go round the helpers in the order they were picked; rows for a
+// parent go round the parents among them, or to the parent making the
+// project when none was picked. A row goes only to someone who sees the
+// project: on one for the parents alone, a kid among the helpers is passed
+// over. With nobody picked, no row has a person. The same picks always give
+// the same hand-out.
+func handOut(items []templateItem, picked int, helpers []helper, everyone bool, maker int64) []int64 {
+	to := make([]int64, len(items))
+	if picked == 0 {
+		return to
+	}
+	var anyone, parents []int64
+	for _, h := range helpers {
+		if h.parent || everyone {
+			anyone = append(anyone, h.id)
+		}
+		if h.parent {
+			parents = append(parents, h.id)
+		}
+	}
+	var nextAnyone, nextParent int
+	for i := range items {
+		switch {
+		case items[i].who == whoParent && len(parents) > 0:
+			to[i] = parents[nextParent%len(parents)]
+			nextParent++
+		case items[i].who == whoParent:
+			to[i] = maker
+		case len(anyone) > 0:
+			to[i] = anyone[nextAnyone%len(anyone)]
+			nextAnyone++
+		}
+	}
+	return to
 }
 
 // audience is who a project, its board and its list are shown to.
@@ -256,7 +319,12 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 		if err != nil {
 			return err
 		}
-		tasks := tasksList(name, day, who, items)
+		people, err := s.deps.DB.PeopleListTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		to := handOut(items, len(in.PersonIDs), helpersOf(people, in.PersonIDs), in.IsForEveryone, madeBy)
+		tasks := tasksList(name, day, who, items, to)
 		tasks.Under = under
 		list, err := mk.list(ctx, tx, tasks)
 		if err != nil {

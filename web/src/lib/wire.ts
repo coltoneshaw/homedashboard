@@ -5780,6 +5780,11 @@ export interface ProjectTemplate {
    * "hosting"; left out for a saved one.
    */
   key?: string;
+  /**
+   * Notes are a few short lines the screen puts on a note tile when it
+   * places a new project's starting tiles; left out when there are none.
+   */
+  notes?: string[];
 }
 /**
  * ProjectTemplates is the answer from GET /api/v1/projects/templates.
