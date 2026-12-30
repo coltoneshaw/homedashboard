@@ -55,7 +55,7 @@ describe('AdminPage', () => {
     );
     expect(pages).toEqual({
       Family: ['Household', 'People', 'Visibility'],
-      'Every day': ['Calendar', 'Sounds', 'Chores', 'Rewards', 'Meals', 'Tasks'],
+      'Every day': ['Calendar', 'Sounds', 'Chores', 'Rewards', 'Meals', 'Tasks', 'Projects'],
       Goals: ['Goals', 'Our year', 'Fitness', 'Money'],
       Wall: ['Themes', 'Screens', 'Devices', 'Plus button', 'Modules', 'Needs a PIN', 'Talk'],
       System: ['Integrations', 'Seerr users', 'Notices', 'Phones', 'Logs'],
