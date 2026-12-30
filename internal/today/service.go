@@ -81,7 +81,7 @@ func (s *Service) Routes(api huma.API) {
 // day is the events of one day, as the viewer may see them, and the family
 // that day's events are matched against.
 type day struct {
-	local  home.Local
+	local home.Local
 	// events are the day's ordinary events that start on it: what leave
 	// times read.
 	events []home.Event
