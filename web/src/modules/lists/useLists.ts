@@ -1,18 +1,16 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { keysFor } from '@/lib/queryKeys';
+import { qk } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { ListItemInput } from '@/lib/wire';
-
-const keys = keysFor('lists');
+import type { AddListItem } from '@/lib/wire';
 
 /**
 The read of every list this reader may see: what the settings panel offers and
 what the tiles name.
 */
-export function listsQuery() {
+function listsQuery() {
   return queryOptions({
-    queryKey: keys.list(),
+    queryKey: qk.lists.list(),
     queryFn: async ({ signal }) => {
       const { lists } = await api('GET /lists', { signal });
       return lists;
@@ -32,8 +30,8 @@ The read of one list and its rows.
 */
 export function listQuery(id: number) {
   return queryOptions({
-    queryKey: keys.detail(id),
-    queryFn: ({ signal }) => api('GET /lists/{id}', { path: { id }, signal }),
+    queryKey: qk.lists.detail(id),
+    queryFn: () => api('GET /lists/{id}', { path: { id } }),
   });
 }
 
@@ -48,7 +46,7 @@ export function useList(id: number) {
 Puts a row on a list. On a list with amounts the server joins it to the same thing already there.
 */
 export function useAddItem(id: number) {
-  return useChange('POST /lists/{id}/items', (body: ListItemInput) => ({ path: { id }, body }));
+  return useChange('POST /lists/{id}/items', (body: AddListItem) => ({ path: { id }, body }));
 }
 
 /**

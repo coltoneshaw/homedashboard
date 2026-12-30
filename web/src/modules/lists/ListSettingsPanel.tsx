@@ -24,7 +24,7 @@ export function ListSettingsPanel({
   const options = (lists.data ?? []).map((list) => ({ value: String(list.id), label: list.name }));
   return (
     <Form<Draft>
-      fields={[{ kind: 'select', key: 'listId', label: 'List', isRequired: true, options }]}
+      fields={[{ kind: 'select', key: 'listId', label: 'List', options }]}
       value={draft}
       onChange={(next) => {
         setDraft(next);

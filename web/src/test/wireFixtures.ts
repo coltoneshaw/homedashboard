@@ -3281,7 +3281,14 @@ export function outputReaders(overrides: Partial<OutputReaders> = {}): OutputRea
 One row of a list a parent made: open, and not this reader's to remove.
 */
 export function listItem(overrides: Partial<ListItem> = {}): ListItem {
-  return { id: 1, name: 'Paper towels', isDone: false, canRemove: false, ...overrides };
+  return {
+    id: 1,
+    name: 'Paper towels',
+    isDone: false,
+    canTick: true,
+    canRemove: false,
+    ...overrides,
+  };
 }
 
 /**

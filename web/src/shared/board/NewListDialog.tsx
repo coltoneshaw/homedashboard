@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { ListInput } from '@/lib/wire';
+import type { MakeList } from '@/lib/wire';
 import { useChange } from '@/lib/useChange';
 import { Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { useFamily } from './useFamily';
 
-type Field = ListInput['fields'][number];
+type Field = MakeList['fields'][number];
 
 interface Draft {
   name: string;
   fields: readonly Field[];
   who: string;
-  adds: ListInput['whoAdds'];
+  adds: MakeList['whoAdds'];
   whose: string;
   shows: readonly ('page' | 'plus')[];
 }
@@ -84,7 +84,7 @@ straight away; any list goes on a board from Arrange as "A list".
 export function NewListDialog({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const family = useFamily();
   const navigate = useNavigate();
-  const make = useChange('POST /lists', (body: ListInput) => ({ body }));
+  const make = useChange('POST /lists', (body: MakeList) => ({ body }));
   const [draft, setDraft] = useState<Draft>(fresh);
   const close = () => {
     make.reset();

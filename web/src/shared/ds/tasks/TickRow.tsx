@@ -144,7 +144,7 @@ function TickRowBody({
     </Text>
   );
   // A row shortened to fit a short tile keeps its label and what is beside it, not its detail.
-  const detailText = detail && !isShort ? detail : null;
+  const detailText = detail && !isShort && !isOneLine ? detail : null;
   const shownLine = detailText ? (
     <Text
       size="sm"

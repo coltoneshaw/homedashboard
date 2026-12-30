@@ -9,7 +9,7 @@ A list's own page: every row, grown to its length, with the same rows, trash and
 adding as its tile.
 */
 export function ListPage() {
-  const id = Number(useParams().id);
+  const id = Number(useParams()['id']);
   const list = useList(id);
   return (
     <Page {...(list.data && { title: list.data.name })}>
