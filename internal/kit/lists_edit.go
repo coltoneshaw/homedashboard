@@ -89,10 +89,10 @@ func (k ListsKit) Edit(ctx context.Context, id int64, e *ListEdit) (ListView, er
 	if err != nil {
 		return ListView{}, err
 	}
-	k.tell(ctx, ListChanged, &l, v.Kind.Module)
+	k.tell(ctx, ListChanged, &l, &v.Kind)
 	if reshow {
 		// Those who saw it before learn it has gone from them.
-		k.tellTo(ctx, ListChanged, &l, v.Kind.Module, before, beforeErr)
+		k.tellTo(ctx, ListChanged, &l, &v.Kind, before, beforeErr)
 		k.d.Bus.Publish(ctx, events.Event{Type: ListChanged, Topics: []string{"visibility"}, Parents: true})
 	}
 	return k.get(ctx, id)

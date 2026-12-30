@@ -191,7 +191,7 @@ func (k ListsKit) make(ctx context.Context, m *MakeList, own bool) (store.List, 
 	if err != nil {
 		return store.List{}, err
 	}
-	k.tell(ctx, ListMade, &made, kind.Module)
+	k.tell(ctx, ListMade, &made, &kind)
 	k.d.Bus.Publish(ctx, events.Event{Type: ListMade, Topics: []string{"visibility"}, Parents: true})
 	return made, nil
 }
@@ -668,7 +668,7 @@ func (k ListsKit) AddAll(ctx context.Context, id int64, rows []ListRow) ([]Put, 
 	if err != nil {
 		return nil, k.sentence(err)
 	}
-	k.tell(ctx, ListItemAdded, &v.List, v.Kind.Module)
+	k.tell(ctx, ListItemAdded, &v.List, &v.Kind)
 	return out, nil
 }
 
@@ -802,7 +802,7 @@ func (k ListsKit) Change(ctx context.Context, id, itemID int64, c *ListChange) (
 	if err != nil {
 		return store.ListItem{}, k.sentence(err)
 	}
-	k.tell(ctx, ListItemChanged, &v.List, v.Kind.Module)
+	k.tell(ctx, ListItemChanged, &v.List, &v.Kind)
 	return out, nil
 }
 
@@ -817,7 +817,7 @@ func (k ListsKit) Tick(ctx context.Context, id, itemID int64) error {
 	if err := store.ListItemTick(ctx, k.d.DB, id, itemID, k.d.DB.Now(), by); err != nil {
 		return fmt.Errorf("kit: tick list item %d: %w", itemID, err)
 	}
-	k.tell(ctx, ListItemTicked, &v.List, v.Kind.Module)
+	k.tell(ctx, ListItemTicked, &v.List, &v.Kind)
 	return nil
 }
 
@@ -847,7 +847,7 @@ func (k ListsKit) Untick(ctx context.Context, id, itemID int64) error {
 	if err != nil {
 		return k.sentence(err)
 	}
-	k.tell(ctx, ListItemUnticked, &v.List, v.Kind.Module)
+	k.tell(ctx, ListItemUnticked, &v.List, &v.Kind)
 	return nil
 }
 
@@ -884,7 +884,7 @@ func (k ListsKit) Remove(ctx context.Context, id, itemID int64) error {
 	if err := store.ListItemDelete(ctx, k.d.DB, id, itemID); err != nil {
 		return fmt.Errorf("kit: remove list item %d: %w", itemID, err)
 	}
-	k.tell(ctx, ListItemRemoved, &v.List, v.Kind.Module)
+	k.tell(ctx, ListItemRemoved, &v.List, &v.Kind)
 	return nil
 }
 
@@ -901,7 +901,7 @@ func (k ListsKit) Clear(ctx context.Context, id int64) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("kit: clear list %d: %w", id, err)
 	}
-	k.tell(ctx, ListCleared, &v.List, v.Kind.Module)
+	k.tell(ctx, ListCleared, &v.List, &v.Kind)
 	return n, nil
 }
 
@@ -925,7 +925,7 @@ func (k ListsKit) Archive(ctx context.Context, id int64) error {
 	if err := store.ListArchive(ctx, k.d.DB, id, k.d.DB.Now()); err != nil {
 		return fmt.Errorf("kit: archive list %d: %w", id, err)
 	}
-	k.tellTo(ctx, ListPutAway, &v.List, v.Kind.Module, who, whoErr)
+	k.tellTo(ctx, ListPutAway, &v.List, &v.Kind, who, whoErr)
 	return nil
 }
 
@@ -1014,25 +1014,25 @@ func ownKind(ctx context.Context, what string, kind *home.ListKind) error {
 // Tells beside its own topic.
 const ListsTopic = home.PlatformListModule
 
-// topics are the topics a list's write tells: lists, its own, and the
-// module of its kind.
-func (k ListsKit) topics(l *store.List, module string) []string {
+// topics are the topics a list's write tells: lists, its own, the module
+// of its kind and the kind's own Topics.
+func (k ListsKit) topics(l *store.List, kind *home.ListKind) []string {
 	out := []string{home.PlatformListModule, ListTopic(l.ID)}
-	if module != "" {
-		out = append(out, module)
+	if kind.Module != "" {
+		out = append(out, kind.Module)
 	}
 	if l.UsesPerson && l.Ticks {
 		out = append(out, "todos") // its rows given to someone are on Today
 	}
-	return out
+	return append(out, kind.Topics...)
 }
 
 // tell publishes a write to the readers who may see the list: the stream
 // carries its topic to nobody else, so a hidden list's id never reaches a
 // screen.
-func (k ListsKit) tell(ctx context.Context, event string, l *store.List, module string) {
+func (k ListsKit) tell(ctx context.Context, event string, l *store.List, kind *home.ListKind) {
 	who, err := k.audience(ctx, l)
-	k.tellTo(ctx, event, l, module, who, err)
+	k.tellTo(ctx, event, l, kind, who, err)
 }
 
 // audience is who may see the list now.
@@ -1051,8 +1051,8 @@ func (k ListsKit) audience(ctx context.Context, l *store.List) (Effective, error
 
 // tellTo publishes a write to who, as audience read it. When it could not
 // be read the write goes to the parents alone: never wider than the list.
-func (k ListsKit) tellTo(ctx context.Context, event string, l *store.List, module string, who Effective, err error) {
-	e := events.Event{Type: event, Topics: k.topics(l, module)}
+func (k ListsKit) tellTo(ctx context.Context, event string, l *store.List, kind *home.ListKind, who Effective, err error) {
+	e := events.Event{Type: event, Topics: k.topics(l, kind)}
 	if err != nil {
 		Log(ctx, k.d.Log).Warn("kit: list audience", "list", l.ID, "err", err)
 		e.Parents = true

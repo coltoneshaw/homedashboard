@@ -4049,24 +4049,6 @@ export interface MealGroceryItem {
   canRemove: boolean;
 }
 /**
- * MealGroceryList is the answer from GET /api/v1/meals/groceries: the open
- * items in the order they were added, then the ticked ones, newest first.
- */
-export interface MealGroceryList {
-  items: MealGroceryItem[];
-}
-/**
- * AddMealGrocery is the body of POST /api/v1/meals/groceries.
- */
-export interface AddMealGrocery {
-  name: string;
-  quantity?: string;
-  unit?: string;
-  store?: string;
-  note?: string;
-  forDate?: string;
-}
-/**
  * AddMealRecipeToList is the body of POST /api/v1/meals/groceries/from-recipe.
  * IngredientIds left out means every ingredient; the ids are the ones the
  * recipe was last read with, and a recipe the source has replaced since no
