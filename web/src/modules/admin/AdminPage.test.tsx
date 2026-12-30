@@ -60,7 +60,7 @@ describe('AdminPage', () => {
       Wall: ['Themes', 'Screens', 'Devices', 'Plus button', 'Modules', 'Needs a PIN', 'Talk'],
       System: ['Integrations', 'Seerr users', 'Notices', 'Phones', 'Logs'],
     });
-    expect(within(menu).getAllByRole('link')).toHaveLength(26);
+    expect(within(menu).getAllByRole('link')).toHaveLength(27);
   });
 
   it('opens the fold of the page that is open, and goes to a section from the menu', async () => {
