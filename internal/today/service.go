@@ -27,10 +27,19 @@ const (
 	leaveBeforeHour = 10
 	// planMax is the most items tomorrow's plan shows.
 	planMax = 6
-	// eventKind is the only kind of calendar entry Today draws: contributed
-	// dates (trips, protected days, goal nights) are not appointments.
+	// eventKind is an ordinary calendar entry: the only kind that gives a
+	// leave time.
 	eventKind = "event"
 )
+
+// shownKinds are the kinds of calendar entry Today draws, the one list: an
+// ordinary event and three dates other features put on the calendar (a
+// project's day, a trip, a goal's planned night). Who sees each is the
+// calendar's answer for the same reader; Today adds no rule of its own.
+var shownKinds = []string{eventKind, "project", "travel", "goal"}
+
+// shows says whether Today draws a calendar entry of kind.
+func shows(kind string) bool { return slices.Contains(shownKinds, kind) }
 
 // Service is the Today feature.
 type Service struct {
@@ -72,9 +81,14 @@ func (s *Service) Routes(api huma.API) {
 // day is the events of one day, as the viewer may see them, and the family
 // that day's events are matched against.
 type day struct {
-	local  home.Local
+	local home.Local
+	// events are the day's ordinary events that start on it: what leave
+	// times read.
 	events []home.Event
-	family []int64
+	// planned are what the plan draws: the events, and each contributed
+	// date that covers the day, on every day it covers.
+	planned []home.Event
+	family  []int64
 }
 
 func (s *Service) read(ctx context.Context, offset int) (day, error) {
@@ -99,13 +113,20 @@ func (s *Service) read(ctx context.Context, offset int) (day, error) {
 	for i := range people {
 		out.family = append(out.family, people[i].ID)
 	}
+	dayStart, dayEnd := d.Start(local.Loc), d.AddDays(1).Start(local.Loc)
 	for i := range all {
 		e := all[i]
-		e.Start = e.Start.In(local.Loc)
-		// Only what starts on the day asked for: a longer event is on the
-		// day it begins.
-		if e.Kind == eventKind && dates.Of(e.Start) == d {
-			out.events = append(out.events, e)
+		e.Start, e.End = e.Start.In(local.Loc), e.End.In(local.Loc)
+		switch {
+		case e.Kind == eventKind:
+			// Only what starts on the day asked for: a longer event is on
+			// the day it begins.
+			if dates.Of(e.Start) == d {
+				out.events = append(out.events, e)
+				out.planned = append(out.planned, e)
+			}
+		case shows(e.Kind) && e.Start.Before(dayEnd) && (e.End.After(dayStart) || e.Start.Equal(e.End) && !e.Start.Before(dayStart)):
+			out.planned = append(out.planned, e)
 		}
 	}
 	slices.SortStableFunc(out.events, func(a, b home.Event) int { return a.Start.Compare(b.Start) })
@@ -154,7 +175,7 @@ func (d day) leaveTimes() []wire.LeaveTime {
 // plan is the first items of the day, all-day first and then by start.
 func (d day) plan() (items []wire.PlanItem, more int) {
 	items = []wire.PlanItem{}
-	ordered := slices.Clone(d.events)
+	ordered := slices.Clone(d.planned)
 	slices.SortStableFunc(ordered, func(a, b home.Event) int {
 		if a.AllDay != b.AllDay {
 			if a.AllDay {
@@ -170,9 +191,21 @@ func (d day) plan() (items []wire.PlanItem, more int) {
 			continue
 		}
 		e := &ordered[i]
-		items = append(items, wire.PlanItem{Start: e.Start, IsAllDay: e.AllDay, Title: e.Title, PersonIDs: d.involved(e)})
+		items = append(items, wire.PlanItem{
+			Kind: e.Kind, Start: e.Start, IsAllDay: e.AllDay, TimeLabel: timeLabel(e), Title: e.Title, PersonIDs: d.involved(e),
+		})
 	}
 	return items, more
+}
+
+// timeLabel is the calendar's words for when an entry is ("6:30 to 9:00",
+// "All day"), made the calendar's way for an entry that came without them.
+func timeLabel(e *home.Event) string {
+	if e.TimeLabel != "" {
+		return e.TimeLabel
+	}
+	span, _ := dates.WhenWords(e.Start, e.End, e.AllDay)
+	return span
 }
 
 type leaveTimesOutput struct{ Body wire.LeaveTimes }

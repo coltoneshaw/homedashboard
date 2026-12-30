@@ -23,11 +23,17 @@ type LeaveTimes struct {
 
 // PlanItem is one thing on tomorrow's plan.
 type PlanItem struct {
+	// Kind is the calendar's kind: an ordinary event, a project's day, a trip
+	// or a goal's planned night.
+	Kind string `json:"kind" enum:"event,project,travel,goal" tstype:"'event' | 'project' | 'travel' | 'goal'"`
 	// Start is when it starts, in the household's timezone.
 	Start time.Time `json:"start"`
 	// IsAllDay is true for an event that has no time: the tile says "all day".
 	IsAllDay bool `json:"isAllDay"`
-	// Title is as Calendar shows it to the wall.
+	// TimeLabel is when it is, in the calendar's words: "6:30 to 9:00", or
+	// "All day" on every day a longer date covers.
+	TimeLabel string `json:"timeLabel"`
+	// Title is as Calendar shows it to this reader.
 	Title string `json:"title"`
 	// PersonIDs are who it involves, in the family's order; everyone's
 	// events list every active person.
@@ -57,8 +63,9 @@ type DayLink struct {
 // DayItem is one thing in a person's day: an event of theirs or the family's,
 // or tonight's dinner.
 type DayItem struct {
-	// Kind is event or dinner.
-	Kind string `json:"kind" enum:"event,dinner" tstype:"'event' | 'dinner'"`
+	// Kind is an ordinary event, a project's day, a trip, a goal's planned
+	// night, or the dinner.
+	Kind string `json:"kind" enum:"event,project,travel,goal,dinner" tstype:"'event' | 'project' | 'travel' | 'goal' | 'dinner'"`
 	// ID names the item among the ones in the answer.
 	ID string `json:"id"`
 	// Title is as Calendar shows it to this reader ("Busy", "Appointment"),
@@ -67,6 +74,10 @@ type DayItem struct {
 	// StartsAt is when it starts, in the household's timezone. An event that
 	// began yesterday keeps its real start, so the screen can clip it.
 	StartsAt time.Time `json:"startsAt"`
+	// TimeLabel is when it is, in the calendar's words: "6:30 to 9:00",
+	// "6:30" for a dinner with no length, or "All day" on every day a longer
+	// date covers.
+	TimeLabel string `json:"timeLabel"`
 	// EndsAt is when it ends; left out for a dinner with no length.
 	EndsAt *time.Time `json:"endsAt,omitempty"`
 	// IsAllDay is true for an event that has no time.

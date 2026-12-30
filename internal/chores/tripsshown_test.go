@@ -148,9 +148,10 @@ func tripSeenIn(t *testing.T, w *world, c *apitest.Client) map[string]bool {
 	return out
 }
 
-// The calendar follows the rule for chores.trips. Today draws only a calendar's
-// events, never a contributed entry like a trip, so its day, tomorrow's plan
-// and leave times name a trip to no reader at all, whatever the rule says.
+// The calendar follows the rule for chores.trips, and Today draws what the
+// calendar gives the reader: its day and tomorrow's plan show the trip to
+// exactly those the calendar shows it to. A reader the rule keeps out sees it
+// nowhere. A trip is all day, so it never makes a leave time.
 func TestTripsInTodayFollowTheSameRule(t *testing.T) {
 	t.Parallel()
 	rules := []struct {
@@ -190,7 +191,7 @@ func TestTripsInTodayFollowTheSameRule(t *testing.T) {
 					apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, "/api/v1/visibility/chores.trips", in), http.StatusOK)
 				}
 				for where, seen := range tripSeenIn(t, w, rd.client(w, t)) {
-					want := rd.sees && where == "calendar"
+					want := rd.sees
 					if seen != want {
 						t.Errorf("%s: sees the trip = %v, want %v", where, seen, want)
 					}

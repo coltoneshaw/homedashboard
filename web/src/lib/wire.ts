@@ -7478,6 +7478,11 @@ export interface LeaveTimes {
  */
 export interface PlanItem {
   /**
+   * Kind is the calendar's kind: an ordinary event, a project's day, a trip
+   * or a goal's planned night.
+   */
+  kind: 'event' | 'project' | 'travel' | 'goal';
+  /**
    * Start is when it starts, in the household's timezone.
    */
   start: string /* RFC3339 */;
@@ -7486,7 +7491,12 @@ export interface PlanItem {
    */
   isAllDay: boolean;
   /**
-   * Title is as Calendar shows it to the wall.
+   * TimeLabel is when it is, in the calendar's words: "6:30 to 9:00", or
+   * "All day" on every day a longer date covers.
+   */
+  timeLabel: string;
+  /**
+   * Title is as Calendar shows it to this reader.
    */
   title: string;
   /**
@@ -7533,9 +7543,10 @@ export interface DayLink {
  */
 export interface DayItem {
   /**
-   * Kind is event or dinner.
+   * Kind is an ordinary event, a project's day, a trip, a goal's planned
+   * night, or the dinner.
    */
-  kind: 'event' | 'dinner';
+  kind: 'event' | 'project' | 'travel' | 'goal' | 'dinner';
   /**
    * ID names the item among the ones in the answer.
    */
@@ -7550,6 +7561,12 @@ export interface DayItem {
    * began yesterday keeps its real start, so the screen can clip it.
    */
   startsAt: string /* RFC3339 */;
+  /**
+   * TimeLabel is when it is, in the calendar's words: "6:30 to 9:00",
+   * "6:30" for a dinner with no length, or "All day" on every day a longer
+   * date covers.
+   */
+  timeLabel: string;
   /**
    * EndsAt is when it ends; left out for a dinner with no length.
    */
