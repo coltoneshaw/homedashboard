@@ -1,35 +1,59 @@
 import type { BoardItem, Project } from '@/lib/wire';
 
 /**
-The tiles one kind of project adds beside the two every project starts with,
-by the template's key. A template a parent saved has no key and adds none.
-Each goes on a board once, so the server takes it only under its widget's name.
+The small tile one kind of project adds under its countdown, by the template's
+key. A template a parent saved has no key and adds none: the countdown then
+takes the column's two rows. Each goes on a board once, so the server takes it
+only under its widget's name.
 */
-const EXTRA: Readonly<Record<string, readonly Omit<BoardItem, 'id'>[]>> = {
-  hosting: [{ widget: 'meals.tonight', size: '2x1' }],
-  moving: [{ widget: 'calendar.month', size: '4x2' }],
-  trip: [{ widget: 'calendar.weather', size: '2x1' }],
+const EXTRA: Readonly<Record<string, (project: Project) => BoardItem>> = {
+  hosting: (project) => ({
+    id: 'meals.tonight',
+    widget: 'meals.tonight',
+    size: '1x1',
+    settings: { day: project.day },
+  }),
+  trip: () => ({ id: 'calendar.weather', widget: 'calendar.weather', size: '1x1' }),
 };
 
 /**
-The tiles a new project's board starts with: a countdown to its day, its list
-of tasks, and what its kind of project adds. A parent arranges the rest.
+The tiles a new project's board starts with, in two whole rows of the wall: its
+list of tasks, a countdown to its day with what its kind adds under it, and
+everyone's day on the day. The template's notes, when it has any, are a third
+row under them, and the day grows to meet it. A parent arranges the rest.
 */
-export function projectTiles(project: Project): BoardItem[] {
-  const extra = EXTRA[project.templateKey ?? ''] ?? [];
+export function projectTiles(project: Project, notes: readonly string[] = []): BoardItem[] {
+  const extra = EXTRA[project.templateKey ?? '']?.(project);
+  const hasNotes = notes.length > 0;
   return [
-    {
-      id: 'basics.countdown:1',
-      widget: 'basics.countdown',
-      size: '2x1',
-      settings: { title: project.name, day: project.day },
-    },
     {
       id: 'lists.list:1',
       widget: 'lists.list',
-      size: '4x2',
+      size: '3x2',
       settings: { listId: project.listId },
     },
-    ...extra.map((tile) => ({ ...tile, id: tile.widget })),
+    {
+      id: 'basics.countdown:1',
+      widget: 'basics.countdown',
+      size: extra ? '1x1' : '1x2',
+      settings: { title: project.name, day: project.day },
+    },
+    {
+      id: 'calendar.day',
+      widget: 'calendar.day',
+      size: hasNotes ? '2x3' : '2x2',
+      settings: { people: project.personIds, day: project.day },
+    },
+    ...(extra ? [extra] : []),
+    ...(hasNotes
+      ? [
+          {
+            id: 'basics.note:1',
+            widget: 'basics.note',
+            size: '4x1',
+            settings: { title: 'Remember', words: notes.join('\n') },
+          },
+        ]
+      : []),
   ];
 }

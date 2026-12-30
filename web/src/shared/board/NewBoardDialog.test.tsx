@@ -113,7 +113,7 @@ describe('NewBoardDialog', () => {
         },
         {
           route: 'PUT /boards/hosting-friends',
-          body: ['basics.countdown', 'lists.list', 'meals.tonight'],
+          body: ['lists.list', 'basics.countdown', 'calendar.day', 'meals.tonight'],
         },
       ]);
     });
