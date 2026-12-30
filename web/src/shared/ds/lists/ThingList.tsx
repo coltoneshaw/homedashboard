@@ -1,4 +1,5 @@
 import { Box, Group } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
@@ -9,7 +10,6 @@ import { Tile } from '../layout/Tile';
 import { pick } from '../internal/pick';
 import { Notice } from '../layout/Notice';
 import { TickRow } from '../tasks/TickRow';
-import { useBoxWidth } from '../base/useBoxWidth';
 import classes from '../layout/fit.module.css';
 import press from '../internal/press.module.css';
 import { FitList } from './FitList';
@@ -108,11 +108,6 @@ interface ThingListProperties {
   isBare?: boolean;
 }
 
-/**
-The width in pixels under which a list is a phone's: one row a card, no pairs.
-*/
-const NARROW = 480;
-
 const asideOf = (item: ThingItem): ReactNode => {
   if (!item.tag) return item.aside;
   const pill = (
@@ -149,9 +144,8 @@ export function ThingList({
   isBare = false,
 }: ThingListProperties) {
   const left = items.filter((item) => !item.isDone).length;
-  // Narrower than a phone's list, every row puts its day and whose under the name, not only the long ones.
-  const { ref: listBox, width } = useBoxWidth();
-  const isNarrow = width > 0 && width < NARROW;
+  // On a phone every row puts its day and whose under the name, not only the long ones.
+  const isNarrow = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   // A tile's rows are one line each (a name of two lines at most on a phone); a page or a pop-out shows the whole name and the detail.
   const isOneLine = !isBare && !isScrolling && !isGrowing;
   const row = (item: ThingItem) => {
@@ -252,12 +246,7 @@ export function ThingList({
       </FitList>
     );
   };
-  const measured = (
-    <Box ref={listBox} miw={0} h="100%">
-      {list()}
-    </Box>
-  );
-  if (isBare) return measured;
+  if (isBare) return list();
   return (
     <Tile
       label={words.label}
@@ -267,7 +256,7 @@ export function ThingList({
       isGrowing={isGrowing}
       {...(onAdd || onClear || onSendToPhone ? { actions } : {})}
     >
-      {measured}
+      {list()}
     </Tile>
   );
 }
