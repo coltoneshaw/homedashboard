@@ -157,3 +157,13 @@ picture's height (PosterList). The list takes all the room the tile has left.
   gap: var(--mantine-spacing-xs);
   min-width: 0;
 }
+
+/* Cards in one row are as tall as the tallest: the card fills its cell. */
+.cards > [role='listitem'] {
+  display: flex;
+  flex-direction: column;
+}
+
+.cards > [role='listitem'] > * {
+  flex: 1 1 auto;
+}
