@@ -98,6 +98,10 @@ interface ThingListProperties {
   */
   isGrowing?: boolean;
   /**
+  Every name shows whole, for the list's own page or a pop-out. A tile keeps a name to two lines.
+  */
+  isWhole?: boolean;
+  /**
   Only the rows, every one, with no tile around them: for a pop-out, whose head carries the name.
   */
   isBare?: boolean;
@@ -135,10 +139,11 @@ export function ThingList({
   onOpen,
   isScrolling = false,
   isGrowing = false,
+  isWhole = false,
   isBare = false,
 }: ThingListProperties) {
   const left = items.filter((item) => !item.isDone).length;
-  // A tile's rows are one line each (two on a phone, where the tile scrolls); a page or a pop-out shows the whole name and the detail.
+  // A tile's rows are one line each (a name of two lines at most on a phone); a page or a pop-out shows the whole name and the detail.
   const isOneLine = !isBare && !isScrolling && !isGrowing;
   const row = (item: ThingItem) => {
     const aside = asideOf(item);
@@ -149,7 +154,7 @@ export function ThingList({
         isDone={item.isDone}
         size="lg"
         isOneLine={isOneLine}
-        isTwoLines={isScrolling && !isGrowing}
+        isTwoLines={!isOneLine && !isBare && !isWhole}
         onChange={(isDone) => {
           onToggle(item.id, isDone);
         }}

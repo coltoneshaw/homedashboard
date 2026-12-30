@@ -16,6 +16,10 @@ interface ListViewProperties {
   "+N more" opens the whole list over the board.
   */
   canPopOut: boolean;
+  /**
+  The list's own page: every name shows whole.
+  */
+  isPage?: boolean;
 }
 
 /**
@@ -23,7 +27,7 @@ One list, drawn by the shared list part: a tile on a board, or the whole list
 on its page. Anyone who may add adds; each row carries its own quiet trash for
 whoever may remove it; a parent clears what is ticked.
 */
-export function ListView({ list, isGrowing, canPopOut }: ListViewProperties) {
+export function ListView({ list, isGrowing, canPopOut, isPage = false }: ListViewProperties) {
   const family = useFamily();
   const { today } = useNow();
   const isParent = useShouldShowParentButtons();
@@ -59,6 +63,7 @@ export function ListView({ list, isGrowing, canPopOut }: ListViewProperties) {
       <ThingList
         {...shared}
         isGrowing={isGrowing}
+        isWhole={isPage}
         {...(list.canAdd && {
           onAdd: () => {
             setAdding(true);

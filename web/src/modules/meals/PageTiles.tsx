@@ -188,6 +188,7 @@ export function GroceriesTile() {
                 canRemove: item.canRemove,
               }))}
               isGrowing={isPhone || isInside}
+              isWhole={isInside}
               {...(!isInside &&
                 (isHere || canOpen) && {
                   onOpen: () => {

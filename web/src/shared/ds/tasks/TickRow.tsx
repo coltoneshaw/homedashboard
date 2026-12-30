@@ -82,7 +82,9 @@ function useAsideDrops(isOn: boolean, label: string) {
     const name = words.current?.firstElementChild;
     if (!isOn || isDropped || width === 0 || !(name instanceof HTMLElement)) return;
     const line = Number(getComputedStyle(name).lineHeight.replace('px', ''));
-    if (line > 0 && name.getBoundingClientRect().height > line * 2.5) setDroppedAt(width);
+    // A name kept to two lines still has its whole height to scroll.
+    const tall = Math.max(name.getBoundingClientRect().height, name.scrollHeight);
+    if (line > 0 && tall > line * 2.5) setDroppedAt(width);
   }, [isOn, isDropped, width, label]);
   return { row, words, isDropped };
 }

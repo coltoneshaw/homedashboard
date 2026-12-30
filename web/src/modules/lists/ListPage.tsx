@@ -14,7 +14,7 @@ export function ListPage() {
   return (
     <Page {...(list.data && { title: list.data.name })}>
       <QueryState query={list} errorTitle="Could not load the list">
-        {(detail) => <ListView list={detail} isGrowing canPopOut={false} />}
+        {(detail) => <ListView list={detail} isGrowing isPage canPopOut={false} />}
       </QueryState>
     </Page>
   );
