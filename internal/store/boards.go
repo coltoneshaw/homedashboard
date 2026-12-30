@@ -99,6 +99,11 @@ func boardGet(ctx context.Context, q Querier, key string) (Board, error) {
 	return b, nil
 }
 
+// BoardGetTx is BoardGet inside tx.
+func BoardGetTx(ctx context.Context, tx Tx, key string) (Board, error) {
+	return boardGet(ctx, tx, key)
+}
+
 // BoardPut replaces a board's arrangement with items, in the order given,
 // its grid with grid (nil for none) and its schedule with schedule (nil for
 // always shown). Two items with one id are a conflict; a schedule that

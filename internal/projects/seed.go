@@ -94,7 +94,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err := stockTemplates(ctx, env.DB); err != nil {
 		return err
 	}
-	templates, err := listTemplates(ctx, env.DB)
+	templates, err := listTemplates(ctx, env.DB, false)
 	if err != nil {
 		return fmt.Errorf("projects: seed: %w", err)
 	}

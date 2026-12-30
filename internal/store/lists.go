@@ -254,6 +254,13 @@ func ListItems(ctx context.Context, q Querier, listID int64, since time.Time) ([
 		ORDER BY (ticked_at IS NOT NULL), ticked_at DESC NULLS FIRST, created_at, id`, listID, since)
 }
 
+// ListItemsAsAdded returns every row of one list, open or ticked, in the
+// order they were added.
+func ListItemsAsAdded(ctx context.Context, q Querier, listID int64) ([]ListItem, error) {
+	return QueryAll(ctx, q, "list items as added", scanListItem, `
+		SELECT `+listItemCols+` FROM list_items WHERE list_id = $1 ORDER BY created_at, id`, listID)
+}
+
 // ListItemGet returns one row of one list. ErrNotFound when the list has no
 // such row.
 func ListItemGet(ctx context.Context, q Querier, listID, itemID int64) (ListItem, error) {

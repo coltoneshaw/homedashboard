@@ -215,6 +215,10 @@ The platform list (`kit.Lists`, the owner's plan in q1119) keeps every rule belo
 - **On Today** a row given to a person (the to-do source `list`) is shown only to a reader who may see its list, and ticked there by the same rules as on the list, with someone signed in as every source asks (the bare wall gets "Tap your face first"). A list under a project follows the project's rule. A parent naming someone else for it gets 409.
 - **Who may make, change, put away and clear a list**: a parent. A reader who may not see the list gets 404 before the parent check. A module that keeps a list of its own makes it at its seed or start with `MakeAtStart`, which refuses any request and anyone signed in. A `ModuleManaged` kind (the grocery list) is made and put away only by a parent inside its own module's write (`MakeTx`, `ArchiveTx`, `BringBackTx`); the `/lists` routes never change it or put it away, a parent's request included (409).
 
+## Saved project templates
+
+A template a parent saved from a project (`docs/projects.md`, "Saved templates") is the parents' alone: a kid and the bare wall are sent only the templates built in, from `GET /projects/templates`, and every route that reads one template, saves, changes or removes one is a parent's (403 to anyone else). A saved template carries the row names and note lines of a project that may have been shown to the parents alone, and it has no rule of its own to follow the project's, so it is closed to all but the parents. Saving reads the project as the parent sees it: one they may not see answers 404.
+
 ## What it does not do yet
 
 - **A kid arranging at the wall.** A kid arranges their own page where they are signed in as themselves: their phone, through the proxy. At the wall the Money screen asks for that kid's own PIN: the PIN call takes a `personId`, only that kid's PIN opens it, and a sibling's or parent's PIN counts as wrong toward the lock. A kid with no PIN set is refused with a 409 (a parent sets one in Admin).

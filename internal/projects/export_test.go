@@ -10,7 +10,7 @@ import (
 // SeedProject runs the seed's project step for a project of name from the
 // first template, and says whether it made it.
 func SeedProject(ctx context.Context, s *Service, db *store.DB, name, day string) (bool, error) {
-	templates, err := listTemplates(ctx, db)
+	templates, err := listTemplates(ctx, db, false)
 	if err != nil {
 		return false, err
 	}

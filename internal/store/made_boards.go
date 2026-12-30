@@ -61,6 +61,12 @@ func (db *DB) MadeBoardGet(ctx context.Context, key string) (MadeBoard, error) {
 		`SELECT `+madeBoardCols+` FROM made_boards WHERE key = $1`, key)
 }
 
+// MadeBoardGetTx is MadeBoardGet inside tx.
+func MadeBoardGetTx(ctx context.Context, tx Tx, key string) (MadeBoard, error) {
+	return QueryOne(ctx, tx, "get made board", scanMadeBoard,
+		`SELECT `+madeBoardCols+` FROM made_boards WHERE key = $1`, key)
+}
+
 // madeBoardNameLock serializes every write of a made board's name, so two
 // makers of the same name cannot both pass the check. The unique index on
 // the lowercased name is the backstop.
