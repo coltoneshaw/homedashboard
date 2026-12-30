@@ -1929,6 +1929,9 @@
           "kind": {
             "enum": [
               "event",
+              "project",
+              "travel",
+              "goal",
               "dinner"
             ],
             "type": "string"
@@ -1950,6 +1953,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "timeLabel": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           }
@@ -1959,6 +1965,7 @@
           "id",
           "title",
           "startsAt",
+          "timeLabel",
           "isAllDay",
           "isFamily",
           "personIds",
@@ -11936,6 +11943,15 @@
           "isAllDay": {
             "type": "boolean"
           },
+          "kind": {
+            "enum": [
+              "event",
+              "project",
+              "travel",
+              "goal"
+            ],
+            "type": "string"
+          },
           "personIds": {
             "items": {
               "format": "int64",
@@ -11950,13 +11966,18 @@
             "format": "date-time",
             "type": "string"
           },
+          "timeLabel": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           }
         },
         "required": [
+          "kind",
           "start",
           "isAllDay",
+          "timeLabel",
           "title",
           "personIds"
         ],
