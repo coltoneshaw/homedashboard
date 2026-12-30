@@ -3,10 +3,13 @@ import { useMediaQuery } from '@mantine/hooks';
 import { addDays, type Day, dayOr, monthYear, shortDay, weekdayShortDay } from '@/lib/dates';
 import { useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
+import type { DayLine } from '@/shared/ds';
 import {
   Badge,
   Button,
   DaySchedule,
+  EventLine,
+  MoreLine,
   MonthGrid,
   RollingGrid,
   Sheet,
@@ -19,6 +22,7 @@ import { FULL, WEEK_FULL } from './calendarBoardIds';
 import { useCalendarSettings } from './calendarSettings';
 import {
   aheadOf,
+  allDayOf,
   monthWeeksAround,
   monthFrom,
   monthOf,
@@ -108,6 +112,15 @@ export function DayView({
                 />
               </Group>
             )}
+            <WholeDays
+              lines={allDayOf(list.events, shown, day, now.timezone)}
+              onPick={onPick}
+              {...(isOpenable && {
+                onMore: () => {
+                  open(FULL);
+                },
+              })}
+            />
             <DaySchedule
               date={day}
               people={scheduleOf(list.events, shown, day, now.timezone)}
@@ -129,6 +142,35 @@ export function DayView({
     </>
   );
 }
+
+/**
+A day's whole-day dates above its columns: two at most, then how many more,
+so the hours are never pushed far down.
+*/
+function WholeDays({
+  lines,
+  onPick,
+  onMore,
+}: {
+  lines: readonly DayLine[];
+  onPick: (id: string) => void;
+  onMore?: () => void;
+}) {
+  if (lines.length === 0) return null;
+  const shown = lines.length > MOST_WHOLE_DAYS ? lines.slice(0, MOST_WHOLE_DAYS) : lines;
+  return (
+    <Stack gap="xs">
+      {shown.map((line) => (
+        <EventLine key={line.id} line={line} size="sm" onPick={onPick} />
+      ))}
+      {lines.length > shown.length && (
+        <MoreLine count={lines.length - shown.length} {...(onMore && { onOpen: onMore })} />
+      )}
+    </Stack>
+  );
+}
+
+const MOST_WHOLE_DAYS = 2;
 
 /**
 The week ahead on a board. It opens the calendar full screen unless it is

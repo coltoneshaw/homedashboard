@@ -1,8 +1,17 @@
-import { Box, Group } from '@mantine/core';
-import { IconCalendarEvent } from '@tabler/icons-react';
+import { Box, Group, UnstyledButton } from '@mantine/core';
+import { useNavigate } from 'react-router';
 import { clockText, minutesOf } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
-import { Badge, FitList, Icon, PersonAvatar, ReadWords, Text, Title } from '@/shared/ds';
+import {
+  Badge,
+  datePictures,
+  FitList,
+  Icon,
+  PersonAvatar,
+  ReadWords,
+  Text,
+  Title,
+} from '@/shared/ds';
 import { useLeaveTimes, useTomorrowPlan } from './useTimed';
 
 function soonWords(minutesAway: number) {
@@ -78,6 +87,7 @@ morning is over.
 */
 export function TomorrowsPlan() {
   const query = useTomorrowPlan();
+  const navigate = useNavigate();
   const { timezone } = useNow();
   return (
     <WidgetTile
@@ -96,24 +106,39 @@ export function TomorrowsPlan() {
           keyOf={(item) => `${item.start}|${item.title}`}
           unlisted={plan.more}
         >
-          {(item) => (
-            <Box
-              display="grid"
-              style={{
-                gridTemplateColumns: 'auto 6em 1fr',
-                columnGap: 'var(--mantine-spacing-sm)',
-                alignItems: 'center',
-              }}
-            >
-              <Icon of={IconCalendarEvent} size="md" />
-              <Text kind="strong">
-                {item.isAllDay ? 'All day' : clockText(minutesOf(item.start, timezone))}
-              </Text>
-              <Text truncate miw={0}>
-                {item.title}
-              </Text>
-            </Box>
-          )}
+          {(item) => {
+            const row = (
+              <Box
+                display="grid"
+                style={{
+                  gridTemplateColumns: 'auto 6em 1fr',
+                  columnGap: 'var(--mantine-spacing-sm)',
+                  alignItems: 'center',
+                }}
+              >
+                <Icon of={datePictures[item.kind === 'event' ? 'allDay' : item.kind]} size="md" />
+                <Text kind="strong">
+                  {item.isAllDay ? 'All day' : clockText(minutesOf(item.start, timezone))}
+                </Text>
+                <Text truncate miw={0}>
+                  {item.title}
+                </Text>
+              </Box>
+            );
+            const { page } = item;
+            // A date another page put on the plan opens that page, as the server named it.
+            if (page === undefined) return row;
+            return (
+              <UnstyledButton
+                w="100%"
+                onClick={() => {
+                  void navigate(page);
+                }}
+              >
+                {row}
+              </UnstyledButton>
+            );
+          }}
         </FitList>
       )}
     </WidgetTile>

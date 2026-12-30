@@ -1,5 +1,4 @@
 import { UnstyledButton } from '@mantine/core';
-import { IconCalendarEvent, IconPlane, IconStar } from '@tabler/icons-react';
 import { use } from 'react';
 import { Icon } from '../base/Icon';
 import { ReadWords } from '../base/Reading';
@@ -8,15 +7,8 @@ import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { IsRowShort } from '../lists/inListItem';
 import { PersonDots } from '../people/PersonDots';
+import { type DateKind, datePictures } from './datePictures';
 import classes from './EventLine.module.css';
-
-/**
-What kind of date that matters a line is, which picks its icon: a special
-date (a birthday, a holiday), someone traveling, or any other all-day event.
-*/
-export type DateKind = 'special' | 'travel' | 'allDay';
-
-const pictures = { special: IconStar, travel: IconPlane, allDay: IconCalendarEvent } as const;
 
 /**
 One thing on a calendar day, as the week and the month write it.
@@ -100,7 +92,7 @@ export function EventLine({
   const body = (
     <>
       {line.kind ? (
-        <Icon of={pictures[line.kind]} size="sm" className={pick(classes, 'mark')} />
+        <Icon of={datePictures[line.kind]} size="sm" className={pick(classes, 'mark')} />
       ) : (
         <span className={pick(classes, 'mark')}>
           <PersonDots colors={line.colors} />

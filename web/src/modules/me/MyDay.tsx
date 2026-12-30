@@ -1,6 +1,7 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
+import { useNavigate } from 'react-router';
 import { useFamily, useNow, useOpenSheet, MoreForParentsLine, WidgetTile } from '@/shared/board';
-import { Badge, FaceRow, FitList, pick, Text, Title } from '@/shared/ds';
+import { Badge, datePictures, FaceRow, FitList, Icon, pick, Text, Title } from '@/shared/ds';
 import type { DayItem, PersonDay } from '@/lib/wire';
 import { usePersonDay } from './api/usePersonDay';
 import classes from './MyDay.module.css';
@@ -47,15 +48,21 @@ function Row({
   isBig: boolean;
 }) {
   const { open } = useOpenSheet();
+  const navigate = useNavigate();
   const state = stateOf(slot, now);
   const { item } = slot;
-  const link = item.link;
+  const { link, page } = item;
   const body = (
     <Group gap="md" wrap="nowrap" justify="space-between" w="100%">
       <Stack gap={0} {...(state === 'past' ? { c: 'dimmed' } : {})}>
-        <Text size={isBig ? 'xl' : 'lg'} kind="strong">
-          {item.title}
-        </Text>
+        <Group gap="xs" wrap="nowrap">
+          <Text size={isBig ? 'xl' : 'lg'} kind="strong">
+            {item.title}
+          </Text>
+          {item.kind === 'event' || item.kind === 'dinner' ? null : (
+            <Icon of={datePictures[item.kind]} size="md" />
+          )}
+        </Group>
         <Text size={isBig ? 'lg' : 'md'}>{timeOf(slot)}</Text>
         {item.kind === 'dinner' ? <CookLine item={item} /> : null}
       </Stack>
@@ -70,6 +77,19 @@ function Row({
       </Group>
     </Group>
   );
+  // A date another page put on the day opens that page, as the server named it.
+  if (page !== undefined) {
+    return (
+      <UnstyledButton
+        w="100%"
+        onClick={() => {
+          void navigate(page);
+        }}
+      >
+        {body}
+      </UnstyledButton>
+    );
+  }
   if (link === undefined) return body;
   return (
     <UnstyledButton

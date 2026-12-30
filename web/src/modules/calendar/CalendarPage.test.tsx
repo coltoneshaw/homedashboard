@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { renderUi } from '@/test/renderUi';
@@ -364,5 +365,74 @@ describe('the day and week tiles off the Calendar page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add event' }));
     const add = within(await screen.findByRole('dialog', { name: 'Add event' }));
     expect(add.getByRole('textbox', { name: 'Day' })).toHaveValue(shown);
+  });
+});
+
+// Today is Monday, Dec 14 in the household's zone (UTC-6).
+const whole = (id: string, title: string, kind: 'project' | 'travel' | 'goal' | 'event') =>
+  calendarEvent({
+    id,
+    title,
+    kind,
+    isAllDay: true,
+    start: '2026-12-14T06:00:00Z',
+    end: '2026-12-15T06:00:00Z',
+    timeLabel: 'All day',
+  });
+
+describe("the day tile's whole-day lines", () => {
+  const all = [
+    whole('project-1', 'Hosting friends', 'project'),
+    whole('trip-1', 'Lake trip', 'travel'),
+    whole('goal-1', 'Reading night', 'goal'),
+  ];
+
+  it.each([
+    { name: 'one', events: all.slice(0, 1), shown: ['Hosting friends'], more: null },
+    { name: 'two', events: all.slice(0, 2), shown: ['Hosting friends', 'Lake trip'], more: null },
+    { name: 'three', events: all, shown: ['Hosting friends', 'Lake trip'], more: '+1 more' },
+  ])('with $name on the day shows at most two, then a count', async ({ events, shown, more }) => {
+    stubApi({ 'GET /calendar/events': () => ({ events }) });
+    renderUi(<DayTile settings={{ people: [], day: '' }} size="2x3" />, {
+      route: '/',
+      modules: [calendarModule],
+    });
+    for (const title of shown) expect(await screen.findByText(title)).toBeVisible();
+    expect(screen.queryByText('Reading night')).toBeNull();
+    if (more === null) expect(screen.queryByText(/more$/)).toBeNull();
+    else expect(screen.getByText(more)).toBeVisible();
+  });
+});
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
+describe('a date another page put on the day', () => {
+  it.each([
+    { name: 'a project', id: 'project-1', page: '/boards/hosting', where: '/boards/hosting' },
+    { name: 'a trip', id: 'trip-1', page: '/chores/travel', where: '/chores/travel' },
+    { name: 'a goal night, which has no page yet', id: 'goal-1', page: undefined, where: '/' },
+  ])('opens its page when pressed: $name', async ({ id, page, where }) => {
+    const event = calendarEvent({
+      id,
+      title: 'The date',
+      kind: 'project',
+      isAllDay: true,
+      start: '2026-12-14T06:00:00Z',
+      end: '2026-12-15T06:00:00Z',
+      timeLabel: 'All day',
+      ...(page !== undefined && { page }),
+    });
+    stubApi({ 'GET /calendar/events': () => ({ events: [event] }) });
+    renderUi(
+      <>
+        <DayTile settings={{ people: [], day: '' }} size="2x3" />
+        <Where />
+      </>,
+      { route: '/', modules: [calendarModule] },
+    );
+    await userEvent.click(await screen.findByText('The date'));
+    expect(screen.getByTestId('where')).toHaveTextContent(where);
   });
 });
