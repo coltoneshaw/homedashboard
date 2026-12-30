@@ -64,6 +64,7 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
    | `switch` | true or false | show or hide a part |
    | `follow` | the id of a number another module keeps, an output it asks for (`OutputAsk`), or `''` | linking the tile to data |
    | `people` | the ids of the family members picked | narrowing the tile to some people |
+   | `list` | the id of a list from `GET /lists`, or 0 | the list a tile shows |
 
    Any field can have `isShown: (settings) => boolean`, for one that only applies sometimes: the numbers typed by hand are not asked for once a tile is linked. A field that is not asked is not checked.
 

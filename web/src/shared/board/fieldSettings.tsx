@@ -2,10 +2,11 @@ import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
-import type { GoalUnit, Output, OutputAsk, OutputField } from '@/lib/wire';
+import type { GoalUnit, ListSummary, Output, OutputAsk, OutputField } from '@/lib/wire';
 import { parseAsk } from './followAsk';
 import { SPAN_LABELS } from './spanLabels';
 import { useFamily } from './useFamily';
+import { useListChoices } from './useListChoices';
 import { useOutputList } from './useOutputs';
 import { useRegistry } from './registry';
 import type { SettingsProperties } from './widget';
@@ -61,6 +62,21 @@ interface FamilyField<Settings> {
 }
 
 /**
+Shows one of the lists the household keeps (`/lists`). The setting holds the
+list's id, or 0 when none is picked; the tile reads the list itself.
+*/
+interface ListField<Settings> {
+  /**
+  Asks this only when it applies. Left out, it is always asked.
+  */
+  isShown?: (settings: Settings) => boolean;
+  kind: 'list';
+  key: KeysOf<Settings, number>;
+  label: string;
+  description?: string;
+}
+
+/**
 One thing a parent can set on a tile: any field a form has, or one of the
 two only a board can fill in, because it knows the family and what every
 module publishes.
@@ -73,7 +89,8 @@ type SettingField<Settings> =
       }
     >
   | FollowField<Settings>
-  | FamilyField<Settings>;
+  | FamilyField<Settings>
+  | ListField<Settings>;
 
 /**
 One stored value as its field allows it, or undefined when it is not one:
@@ -121,6 +138,12 @@ function kept<Settings>(field: SettingField<Settings>, value: unknown) {
     // What it follows may have gone since; the tile finds that out when it reads it.
     case 'follow': {
       return typeof value === 'string' ? value : parseAsk(value);
+    }
+    // A list put away since stays picked; the tile finds that out when it reads it.
+    case 'list': {
+      return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+        ? value
+        : undefined;
     }
     case 'people': {
       return Array.isArray(value)
@@ -253,6 +276,13 @@ function followFields<Settings>(fields: readonly SettingField<Settings>[]) {
 }
 
 /**
+The list fields among the fields: a select holds their id as a string.
+*/
+function listFields<Settings>(fields: readonly SettingField<Settings>[]) {
+  return fields.filter((field) => field.kind === 'list');
+}
+
+/**
 The settings as the form holds them.
 */
 function toDraft<Settings extends object>(
@@ -260,6 +290,10 @@ function toDraft<Settings extends object>(
   fields: readonly SettingField<Settings>[],
 ): Settings {
   let draft = settings;
+  for (const { key } of listFields(fields)) {
+    const id = storedAt(settings, key);
+    draft = { ...draft, [key]: typeof id === 'number' && id > 0 ? String(id) : '' };
+  }
   for (const { key } of followFields(fields)) {
     const ask = parseAsk(storedAt(settings, key));
     draft = {
@@ -289,6 +323,9 @@ function fromDraft<Settings extends object>(
   const held = new Map<string, unknown>(Object.entries(draft));
   const was = new Map<string, unknown>(Object.entries(opened));
   const settings = new Map(held);
+  for (const { key } of listFields(fields)) {
+    settings.set(key, Number(held.get(key) ?? 0) || 0);
+  }
   for (const { key, isByDay = false } of followFields(fields)) {
     settings.delete(`${key}~whose`);
     settings.delete(`${key}~over`);
@@ -327,6 +364,7 @@ numbers the modules publish and the family as it is now.
 function useFormFields<Settings extends object>(
   fields: readonly SettingField<Settings>[],
   outputs: readonly Output[],
+  lists: readonly ListSummary[],
 ): readonly FormField<Settings>[] {
   const { people } = useFamily();
   const { modules } = useRegistry();
@@ -403,6 +441,18 @@ function useFormFields<Settings extends object>(
           },
         }),
       );
+    } else if (field.kind === 'list') {
+      const { isShown, description } = field;
+      asked.push(
+        draftField({
+          kind: 'select',
+          key: field.key,
+          label: field.label,
+          ...(description !== undefined && { description }),
+          ...(isShown && { isShown: (draft) => isShown(draft as unknown as Settings) }),
+          options: lists.map((list) => ({ value: String(list.id), label: list.name })),
+        }),
+      );
     } else asked.push(field.kind === 'people' ? { ...field, people } : field);
   }
   return asked;
@@ -462,7 +512,8 @@ export function fieldSettings<Settings extends object>({
     const outputs = useOutputList(fields.some((field) => field.kind === 'follow'));
     const { people } = useFamily();
     const [draft, setDraft] = useState(() => toDraft(settings, fields));
-    const formFields = useFormFields(fields, outputs);
+    const lists = useListChoices(fields.some((field) => field.kind === 'list'));
+    const formFields = useFormFields(fields, outputs, lists);
     const settled = (next: Settings) => fromDraft(next, settings, fields, outputs, people);
     return (
       <Form

@@ -524,7 +524,13 @@
           ],
           "isRepeatable": true,
           "hasChoices": false,
-          "settings": [],
+          "settings": [
+            {
+              "key": "listId",
+              "label": "List",
+              "kind": "list"
+            }
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []

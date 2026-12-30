@@ -5,27 +5,6 @@ import { useChange } from '@/lib/useChange';
 import type { AddListItem } from '@/lib/wire';
 
 /**
-The read of every list this reader may see: what the settings panel offers and
-what the tiles name.
-*/
-function listsQuery() {
-  return queryOptions({
-    queryKey: qk.lists.list(),
-    queryFn: async ({ signal }) => {
-      const { lists } = await api('GET /lists', { signal });
-      return lists;
-    },
-  });
-}
-
-/**
-Every list this reader may see, in the server's order.
-*/
-export function useLists() {
-  return useQuery(listsQuery());
-}
-
-/**
 The read of one list and its rows.
 */
 export function listQuery(id: number) {
