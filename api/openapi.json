@@ -14297,7 +14297,8 @@
               "chore",
               "task",
               "mealPrep",
-              "goal"
+              "goal",
+              "list"
             ],
             "type": "string"
           },
@@ -31381,7 +31382,8 @@
                 "chore",
                 "task",
                 "mealPrep",
-                "goal"
+                "goal",
+                "list"
               ],
               "type": "string"
             }
@@ -31442,7 +31444,8 @@
                 "chore",
                 "task",
                 "mealPrep",
-                "goal"
+                "goal",
+                "list"
               ],
               "type": "string"
             }
@@ -31513,7 +31516,8 @@
           "chores",
           "goals",
           "people",
-          "meals"
+          "meals",
+          "lists"
         ]
       },
       "put": {
@@ -31531,7 +31535,8 @@
                 "chore",
                 "task",
                 "mealPrep",
-                "goal"
+                "goal",
+                "list"
               ],
               "type": "string"
             }
@@ -31611,7 +31616,8 @@
           "chores",
           "goals",
           "people",
-          "meals"
+          "meals",
+          "lists"
         ]
       }
     },

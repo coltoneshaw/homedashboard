@@ -200,11 +200,12 @@ func TestNewConnectsWhatTheServicesOffer(t *testing.T) {
 		keys = append(keys, source.Key())
 	}
 	slices.Sort(keys)
-	if !slices.Equal(keys, []string{"chore", "goal", "mealPrep", "task"}) {
+	if !slices.Equal(keys, []string{"chore", "goal", "list", "mealPrep", "task"}) {
 		t.Errorf("to-do sources: %v", keys)
 	}
-	// People is core, so its tasks cannot be switched away.
-	want := map[string]string{"chore": "chores", "goal": "goals", "mealPrep": "meals"}
+	// People is core, so its tasks cannot be switched away. A row given on a
+	// list tells the lists' topic.
+	want := map[string]string{"chore": "chores", "goal": "goals", "mealPrep": "meals", "list": "lists"}
 	if !maps.Equal(src.TodoModule, want) {
 		t.Errorf("which module each source is: %v, want %v", src.TodoModule, want)
 	}
@@ -319,7 +320,8 @@ func TestAServiceBringsWhatItImplements(t *testing.T) {
 	})
 
 	src := registry.Deps().Src
-	if len(src.Todos) != 1 || src.Todos[0].Key() != "pet" || src.TodoModule["pet"] != "pets" {
+	// The pet source, and the platform list's own.
+	if len(src.Todos) != 2 || src.Todos[0].Key() != "pet" || src.TodoModule["pet"] != "pets" {
 		t.Errorf("to-do sources: %+v, %v", src.Todos, src.TodoModule)
 	}
 	if len(src.GoalOffers) != 1 || src.GoalOffers[0].Key != "pets.walks" || src.GoalOffers[0].Module != "pets" {

@@ -53,9 +53,13 @@ A summary carries `canAdd` and `canEdit` (a parent, on a list that is not `Modul
 
 ## Events
 
-Every write is told by the kit on the topics `lists`, `lists.<id>` and, for a module's kind, the module's id, to the readers who may see the list and nobody else. The events are `lists.item.added` (a merge too), `lists.item.changed`, `lists.item.ticked`, `lists.item.unticked`, `lists.item.removed` and `lists.cleared`, and for the list itself `lists.made`, `lists.changed` and `lists.put_away`. An event carries its type and topics and nothing more. When a change moves the list's audience, `lists.changed` goes to the old audience and the new one, and the parents get one on `visibility`. The routes say `kit.Touches("lists")` (making and changing a list also `visibility`).
+Every write is told by the kit on the topics `lists`, `lists.<id>`, for a module's kind the module's id, and `todos` when the list ticks and uses the person field (see On Today), to the readers who may see the list and nobody else. The events are `lists.item.added` (a merge too), `lists.item.changed`, `lists.item.ticked`, `lists.item.unticked`, `lists.item.removed` and `lists.cleared`, and for the list itself `lists.made`, `lists.changed` and `lists.put_away`. An event carries its type and topics and nothing more. When a change moves the list's audience, `lists.changed` goes to the old audience and the new one, and the parents get one on `visibility`. The routes say `kit.Touches("lists")` (making and changing a list also `visibility`).
 
 `lists` (`kit.ListsTopic`) is the topic every list write tells, whoever made it: a module's operation that makes, changes or puts away a list puts it in its `Tells` beside its own topic. `lists.<id>` is told only by the kit and the platform's own `/lists` routes, and is a finer hint: a screen showing one list refetches on `lists` too and never relies on `lists.<id>` alone.
+
+## On Today
+
+A row given to a person on an open list that ticks is a to-do: the source `list`, its id `<list>-<row>`. `GET /todos` and a person's list carry the open ones and those ticked that day, to a reader who may see the list and only while its kind is on. `due` is late, today or later by its day, today when it has none; `note` is the row's note, else the list's name; `givenBy` is who added it when that is someone else. `PUT` and `DELETE /todos/list/{id}/done` tick and untick it by the list's own rules (a 403 for whom it does not allow), and a parent's `personId` must be the row's person (409). A write on a list that ticks and uses the person field also tells `todos`, so Today refetches.
 
 ## The grocery list
 

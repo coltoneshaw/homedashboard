@@ -1019,6 +1019,9 @@ func (k ListsKit) topics(l *store.List, module string) []string {
 	if module != "" {
 		out = append(out, module)
 	}
+	if l.UsesPerson && l.Ticks {
+		out = append(out, "todos") // its rows given to someone are on Today
+	}
 	return out
 }
 

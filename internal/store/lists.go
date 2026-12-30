@@ -261,6 +261,18 @@ func ListItemGet(ctx context.Context, q Querier, listID, itemID int64) (ListItem
 		`SELECT `+listItemCols+` FROM list_items WHERE list_id = $1 AND id = $2`, listID, itemID)
 }
 
+// ListTodoItems returns the rows given to a person on the open lists that
+// tick: every open one, and those ticked in [from, to). personID narrows to
+// one person; zero means everyone. In the order they were added.
+func ListTodoItems(ctx context.Context, q Querier, personID int64, from, to time.Time) ([]ListItem, error) {
+	return QueryAll(ctx, q, "list todo items", scanListItem, `
+		SELECT `+listItemCols+` FROM list_items
+		WHERE person_id IS NOT NULL AND ($1 = 0 OR person_id = $1)
+		  AND (ticked_at IS NULL OR (ticked_at >= $2 AND ticked_at < $3))
+		  AND list_id IN (SELECT id FROM lists WHERE archived_at IS NULL AND ticks)
+		ORDER BY created_at, id`, personID, from, to)
+}
+
 // ListOpenCount is how many open rows a list has.
 func ListOpenCount(ctx context.Context, q Querier, listID int64) (int, error) {
 	return QueryOne(ctx, q, "count open list items", Value[int],

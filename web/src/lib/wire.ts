@@ -6520,7 +6520,7 @@ export interface SetupInput {
  * Todo is one thing for one person to do, whichever feature it comes from.
  */
 export interface Todo {
-  source: 'chore' | 'task' | 'mealPrep' | 'goal';
+  source: 'chore' | 'task' | 'mealPrep' | 'goal' | 'list';
   /**
    * ID is the source's own identifier; with Source it names the todo.
    */

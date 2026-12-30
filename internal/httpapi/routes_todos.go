@@ -91,7 +91,7 @@ func toWireStarBank(b home.StarBank) wire.StarBank {
 type listTodosInput struct {
 	Date     string `query:"date" format:"date" doc:"The local date, as YYYY-MM-DD. Today when left out."`
 	PersonID int64  `query:"personId" minimum:"1" doc:"Only this person's todos."`
-	Source   string `query:"source" enum:"chore,task,mealPrep,goal" doc:"Only this source's todos."`
+	Source   string `query:"source" enum:"chore,task,mealPrep,goal,list" doc:"Only this source's todos."`
 }
 
 type todosOutput struct {
@@ -206,13 +206,13 @@ func toWirePersonTodoList(l *home.TodoLists) *wire.PersonTodoList {
 }
 
 type todoDoneInput struct {
-	Source string `path:"source" enum:"chore,task,mealPrep,goal" doc:"Which feature the todo comes from."`
+	Source string `path:"source" enum:"chore,task,mealPrep,goal,list" doc:"Which feature the todo comes from."`
 	ID     string `path:"id" pattern:"^[0-9]+(-[0-9]+)*$" doc:"The source's own id for the todo."`
 	Date   string `query:"date" format:"date" doc:"The local date to tick for. Today unless a parent asks otherwise."`
 }
 
 type todoTickInput struct {
-	Source string              `path:"source" enum:"chore,task,mealPrep,goal" doc:"Which feature the todo comes from."`
+	Source string              `path:"source" enum:"chore,task,mealPrep,goal,list" doc:"Which feature the todo comes from."`
 	ID     string              `path:"id" pattern:"^[0-9]+(-[0-9]+)*$" doc:"The source's own id for the todo."`
 	Date   string              `query:"date" format:"date" doc:"The local date to tick for. Today unless a parent asks otherwise."`
 	Body   *wire.TodoTickInput `required:"false"`

@@ -804,6 +804,11 @@ func (r *Registry) connect() {
 			}
 		}
 	}
+	// The platform list is a to-do source of its own: a row given to a
+	// person is on their Today. A tick also tells the lists' topic.
+	claim("the to-do key "+strconv.Quote(kit.ListTodoKey), home.PlatformListModule)
+	src.Todos = append(src.Todos, kit.ListTodoSource(r.deps.For(home.PlatformListModule)))
+	src.TodoModule[kit.ListTodoKey] = home.PlatformListModule
 	// A key listed twice, no Reveals, money anyone may read, an integration
 	// the module does not declare: refused at start.
 	if err := home.ValidOutputs(src.Outputs, src.Integrations); err != nil {
