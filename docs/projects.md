@@ -4,13 +4,20 @@ A project is a named day to get ready for, such as hosting friends, a move or a 
 
 ## Templates
 
-A template is a name, a blurb, whether the day is the day itself (`on`) or a day to be done by (`by`), and its rows: a title, a note and how many days before the day it falls (0 to 365). Three are built in (keys `hosting`, `moving`, `trip`), written at start when missing, so every household has them. A built-in template has a `key`; one the family saves later has none.
+A template is a name, a blurb, whether the day is the day itself (`on`) or a day to be done by (`by`), its rows: a title, a note, how many days before the day it falls (0 to 365) and whom it is handed to (`who`: `anyone` or `parent`), and up to 6 note lines of at most 80 characters each (`notes`, left out of `GET /projects/templates` when empty). The schema holds both limits. The screen puts the note lines on a `basics.note` tile when it places a new project's starting tiles; a project carries none of them. Three are built in (keys `hosting`, `moving`, `trip`), written at start when missing, so every household has them. A built-in template has a `key`; one the family saves later has none.
 
 ## Routes
 
 - `GET /projects/templates`: the templates and their rows. Anyone signed in, and the wall.
 - `GET /projects`: the projects the reader may see, going first. A project is the thing `projects.<id>` under `projects.everything`, shown at making to everyone or to its people (`kit.Show`). A project the reader cannot see is in no listing, and its board and list are not sent either.
-- `POST /projects` `{name, day, templateId?, personIds, isForEveryone, startTime?, endTime?, wantsDinner?}`: a parent only. `startTime` and `endTime` are `HH:MM` in the household's zone, both or neither, the end after the start; without them the day is all day. A project sends them back with `timeLabel`, the calendar's own words for the span ("6:30 to 9:00"). Each template row becomes a list row whose day is the project's day minus its `daysBefore`, with nobody on it. The board starts empty: its starting tiles are the screen's job, which arranges it with `PUT /boards/{key}`. The board's key is `project-<name>`, with `-2`, `-3` and so on when taken.
+- `POST /projects` `{name, day, templateId?, personIds, isForEveryone, startTime?, endTime?, wantsDinner?}`: a parent only. `startTime` and `endTime` are `HH:MM` in the household's zone, both or neither, the end after the start; without them the day is all day. A project sends them back with `timeLabel`, the calendar's own words for the span ("6:30 to 9:00"). Each template row becomes a list row whose day is the project's day minus its `daysBefore`, handed out to the helpers (`personIds`, in the order sent):
+
+- `anyone` rows go round all the helpers in that order.
+- `parent` rows go round the parents among them, or go to the parent making the project when none was picked.
+- A row goes only to someone who sees the project. On a project for the parents alone, a kid among the helpers is passed over, so `anyone` rows go round the parents picked, or to nobody when only kids were. Someone not active in the family is passed over too.
+- With no helpers picked, no row has a person.
+
+The same picks always give the same hand-out. A parent changes a row's person afterwards with the list's own `PATCH`. A row given to someone reaches their Today through the list source, which shows it only to a reader who sees the list, and so the project. The board starts empty: its starting tiles are the screen's job, which arranges it with `PUT /boards/{key}`. The board's key is `project-<name>`, with `-2`, `-3` and so on when taken.
 - `PUT /projects/{id}/state` `{state}`: a parent only, `going` or `over`. Over puts the board and the list away: the board leaves `GET /made-boards` and cannot be arranged, but `GET /boards/{key}` still reads it; the list leaves `GET /lists`. Going brings both back with their ticks. Nothing is deleted, and there is no route to remove a project.
 
 ## On the calendar

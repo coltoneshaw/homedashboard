@@ -16,6 +16,9 @@ type ProjectTemplate struct {
 	// Key is a short stable word for one that comes with the app, such as
 	// "hosting"; left out for a saved one.
 	Key *string `json:"key,omitempty"`
+	// Notes are a few short lines the screen puts on a note tile when it
+	// places a new project's starting tiles; left out when there are none.
+	Notes []string `json:"notes,omitempty" maxItems:"6"`
 }
 
 // ProjectTemplates is the answer from GET /api/v1/projects/templates.

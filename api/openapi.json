@@ -12177,6 +12177,16 @@
           "name": {
             "type": "string"
           },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "rows": {
             "format": "int64",
             "type": "integer"
