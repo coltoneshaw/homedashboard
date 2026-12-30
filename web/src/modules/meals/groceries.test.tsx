@@ -83,7 +83,7 @@ describe('the grocery list', () => {
   it('shows each row on one line with its store, and the count', async () => {
     show(groceryServer().api);
     expect(await screen.findByRole('checkbox', { name: /Milk/ })).toBeVisible();
-    expect(screen.queryByText('2 gal')).not.toBeInTheDocument();
+    expect(screen.getByText('2 gal')).toBeVisible();
     expect(screen.getByText('Costco')).toBeVisible();
     expect(screen.getByText('2 to get')).toBeVisible();
   });

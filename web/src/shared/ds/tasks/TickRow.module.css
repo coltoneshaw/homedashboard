@@ -151,3 +151,29 @@ every other row in the list.
   top: 50%;
   transform: translateY(-50%);
 }
+
+/* A one-line row: the name keeps its room and the amount after it shortens first, so every row is one height. */
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+.line > .label {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.lineDetail {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A pill moved under a long name sits on the detail line and takes its own height there. */
+.under .aside.aside {
+  height: auto;
+}

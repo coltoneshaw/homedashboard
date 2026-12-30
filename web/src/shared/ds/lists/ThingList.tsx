@@ -138,6 +138,8 @@ export function ThingList({
   isBare = false,
 }: ThingListProperties) {
   const left = items.filter((item) => !item.isDone).length;
+  // A tile's rows are one line each (two on a phone, where the tile scrolls); a page or a pop-out shows the whole name and the detail.
+  const isOneLine = !isBare && !isScrolling && !isGrowing;
   const row = (item: ThingItem) => {
     const aside = asideOf(item);
     return (
@@ -146,6 +148,8 @@ export function ThingList({
         {...(item.detail ? { detail: item.detail } : {})}
         isDone={item.isDone}
         size="lg"
+        isOneLine={isOneLine}
+        isTwoLines={isScrolling && !isGrowing}
         onChange={(isDone) => {
           onToggle(item.id, isDone);
         }}
