@@ -1,11 +1,4 @@
 import { UnstyledButton } from '@mantine/core';
-import {
-  IconCalendarEvent,
-  IconClipboardList,
-  IconPlane,
-  IconStar,
-  IconTarget,
-} from '@tabler/icons-react';
 import { use } from 'react';
 import { Icon } from '../base/Icon';
 import { ReadWords } from '../base/Reading';
@@ -14,25 +7,8 @@ import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { IsRowShort } from '../lists/inListItem';
 import { PersonDots } from '../people/PersonDots';
+import { type DateKind, datePictures } from './datePictures';
 import classes from './EventLine.module.css';
-
-/**
-What kind of date that matters a line is, which picks its icon: a special
-date (a birthday, a holiday), someone traveling, a project's day, a goal's
-night, or any other all-day event.
-*/
-export type DateKind = 'special' | 'travel' | 'project' | 'goal' | 'allDay';
-
-/**
-The icon of each kind of date that matters, one table for every list that draws one.
-*/
-export const datePictures = {
-  special: IconStar,
-  travel: IconPlane,
-  project: IconClipboardList,
-  goal: IconTarget,
-  allDay: IconCalendarEvent,
-} as const;
 
 /**
 One thing on a calendar day, as the week and the month write it.

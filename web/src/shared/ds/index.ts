@@ -123,8 +123,8 @@ export { ActionRow } from './tasks/ActionRow';
 // Calendar.
 export { ComingUp } from './calendar/ComingUp';
 export { DaySchedule } from './calendar/DaySchedule';
-export { datePictures, EventLine } from './calendar/EventLine';
-export type { DateKind, DayLine } from './calendar/EventLine';
+export { datePictures, type DateKind } from './calendar/datePictures';
+export { EventLine, type DayLine } from './calendar/EventLine';
 export { DayPopOut } from './calendar/DayPopOut';
 export { MonthGrid } from './calendar/MonthGrid';
 export { RollingGrid } from './calendar/RollingGrid';
