@@ -65,7 +65,7 @@ One thing a parent can set on a tile: any field a form has, or one of the
 two only a board can fill in, because it knows the family and what every
 module publishes.
 */
-export type SettingField<Settings> =
+type SettingField<Settings> =
   | Exclude<
       FormField<Settings>,
       {
