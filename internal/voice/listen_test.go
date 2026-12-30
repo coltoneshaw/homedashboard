@@ -79,7 +79,7 @@ func listen(t *testing.T, env *apitest.Env, c *apitest.Client, wav []byte) *http
 	}
 	req.Header.Set("Content-Type", "audio/wav")
 	c.Sign(req)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := c.HTTP().Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

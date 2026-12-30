@@ -184,8 +184,11 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 		// Every .go file under internal/ and cmd/, for home.Refused literals.
 		"internal/kit/fail_test.go": nil,
 		// Every .go file under internal/ and cmd/, for calls of WithLogLines.
-		"internal/kit/stamp_test.go":   nil,
-		"internal/goals/names_test.go": {"web/src/lib/x.ts", "web/src/test/x.ts", "api/openapi.json"},
+		"internal/kit/stamp_test.go": nil,
+		// Every _test.go file under internal/ and cmd/, for sends on the
+		// default transport.
+		"internal/apitest/transport_test.go": nil,
+		"internal/goals/names_test.go":       {"web/src/lib/x.ts", "web/src/test/x.ts", "api/openapi.json"},
 		// Built with -tags composesmoke, run by the compose job.
 		"internal/composesmoke/smoke_test.go": {"deploy/compose.yml", "deploy/compose.staging.yml"},
 	}

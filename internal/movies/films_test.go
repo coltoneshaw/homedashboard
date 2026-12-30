@@ -620,7 +620,7 @@ func TestTwoFirstReadsOfOneFilmMakeOneRow(t *testing.T) {
 	var bad atomic.Int32
 	for range 6 {
 		wg.Go(func() {
-			resp, err := http.DefaultClient.Do(mustRequest(t, parent, filmPath(toyStory, ""), env.URL))
+			resp, err := parent.HTTP().Do(mustRequest(t, parent, filmPath(toyStory, ""), env.URL))
 			if err != nil || resp.StatusCode != http.StatusOK {
 				bad.Add(1)
 			}
