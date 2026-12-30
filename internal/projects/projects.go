@@ -177,23 +177,21 @@ func (s *Service) make(ctx context.Context, in *makeInput) (*projectOutput, erro
 // sees each in one transaction: all of them or none.
 func (s *Service) makeProject(ctx context.Context, in *wire.ProjectNew) (projectRow, error) {
 	return s.makeProjectWith(ctx, in, makers{
-		board: func(ctx context.Context, tx store.Tx, m *kit.MakeBoard, _ bool) (store.MadeBoard, error) {
-			return s.boards.MakeTx(ctx, tx, m)
-		},
-		list: s.lists.MakeTx,
-		show: func(ctx context.Context, tx store.Tx, a kit.Audience, _ bool, chain ...string) error {
+		board: s.boards.MakeTx,
+		list:  s.lists.MakeTx,
+		show: func(ctx context.Context, tx store.Tx, a kit.Audience, chain ...string) error {
 			return kit.Show(ctx, tx, a, true, chain...)
 		},
 	})
 }
 
 // makers make a project's board, list and rule on who sees it: the kit's
-// entries in a parent's request, the store's in the seed, which runs with
-// nobody signed in and no request (seed.go).
+// entries in a parent's request, the kit's start entries in the seed, which
+// runs with nobody signed in and no request (seed.go).
 type makers struct {
-	board func(ctx context.Context, tx store.Tx, m *kit.MakeBoard, everyone bool) (store.MadeBoard, error)
+	board func(ctx context.Context, tx store.Tx, m *kit.MakeBoard) (store.MadeBoard, error)
 	list  func(ctx context.Context, tx store.Tx, m *kit.MakeList) (store.List, error)
-	show  func(ctx context.Context, tx store.Tx, a kit.Audience, everyone bool, chain ...string) error
+	show  func(ctx context.Context, tx store.Tx, a kit.Audience, chain ...string) error
 }
 
 // tasksList is the list a project of name starts with, its rows from the
@@ -254,7 +252,7 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 			return err
 		}
 		under := projectThing(id)
-		board, err := mk.board(ctx, tx, &kit.MakeBoard{Key: boardKey(name), Name: name, Under: under}, in.IsForEveryone)
+		board, err := mk.board(ctx, tx, &kit.MakeBoard{Key: boardKey(name), Name: name, Under: under})
 		if err != nil {
 			return err
 		}
@@ -281,7 +279,7 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 			}
 			return err
 		}
-		if err := mk.show(ctx, tx, who, in.IsForEveryone, projectChain(id)...); err != nil {
+		if err := mk.show(ctx, tx, who, projectChain(id)...); err != nil {
 			return err
 		}
 		made, err = getProject(ctx, tx, id)

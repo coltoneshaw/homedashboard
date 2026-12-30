@@ -234,3 +234,27 @@ func TestAModuleTouchesOnlyItsOwnTables(t *testing.T) {
 		}
 	}
 }
+
+// platformWriter is a store function that writes the platform's boards,
+// lists or rules on who sees a thing inside a transaction. A module reaches them only through the
+// kit: BoardsKit, ListsKit, Show and their start entries (MakeAtStartTx,
+// ShowAtStart), which check whose thing it is and refuse a request where a
+// request has no business.
+var platformWriter = regexp.MustCompile(`^(?:MadeBoard|Visibility|List)\w*Tx$`)
+
+// No module, seed and start included, calls the store's board, list or rule
+// writers itself.
+func TestNoModuleCallsThePlatformsWriters(t *testing.T) {
+	t.Parallel()
+	for dir := range moduleDirs(t) {
+		for _, f := range parseDir(t, dir, false) {
+			ast.Inspect(f.file, func(n ast.Node) bool {
+				sel, ok := n.(*ast.SelectorExpr)
+				if ok && platformWriter.MatchString(sel.Sel.Name) {
+					t.Errorf("%s: calls %s; use the kit's entry (BoardsKit, ListsKit, kit.Show or ShowAtStart)", f.path, sel.Sel.Name)
+				}
+				return true
+			})
+		}
+	}
+}

@@ -73,6 +73,7 @@ For a few values a parent sets, do not make a table: use the module's settings (
 - It looks and acts real. No "sample" label, flag or column: seeded rows are rows.
 - Only the sample people: Alex and Jo (parents), Fi and Wren (kids), by `env.P(name)`.
 - Every date is relative to the seed's now (`env.Day`, `env.At`, laid out around this week's Monday), so the data never looks stale. Never `time.Now()` or a fixed date.
+- It writes the platform's boards, lists and rules on who sees a thing only through the kit's start entries, which refuse a request and anyone signed in: `kit.Boards(deps).MakeAtStartTx`, `kit.Lists(deps).MakeAtStart` and `MakeAtStartTx`, and `kit.ShowAtStart` (only narrows the module's own new thing). `TestNoModuleCallsThePlatformsWriters` holds that no module calls the store's writers for them.
 - Nothing is sent to an outside service. A row an outside system would sync is written as if the sync had run.
 - The same seed twice gives the same rows: no random values. Every name, number, date, PIN and link between rows is the same on each run, relative to its now. Two things differ, and only because they are secrets: a PIN's stored hash, which is salted so two equal PINs never hash alike, and the enroll link, whose code is a fresh one-time secret like every enrollment code.
 
