@@ -769,7 +769,12 @@ export function Form<Values>({
           />
         );
         return next && isPaired(field) ? (
-          <SimpleGrid key={field.key} cols={{ base: 1, xs: 2 }} spacing="md">
+          // Two times are short enough to sit side by side on a phone too; a day beside a time stacks.
+          <SimpleGrid
+            key={field.key}
+            cols={{ base: field.kind === 'time' && next.kind === 'time' ? 2 : 1, xs: 2 }}
+            spacing="md"
+          >
             {first}
             <FieldInput
               key={next.key}
