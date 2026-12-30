@@ -109,6 +109,10 @@ interface PickedOption {
   Drawn beside the words when the field is `isBig`.
   */
   icon?: IconPicture;
+  /**
+  Options that share a group sit under its name, after the options with none.
+  */
+  group?: string;
 }
 
 interface PickedChoice<Values> extends ChoiceBase<Values> {

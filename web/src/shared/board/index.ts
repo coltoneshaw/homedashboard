@@ -24,6 +24,13 @@ export { defineModule } from './module';
 export type { AddAction } from './addAction';
 export type { AdminSection, Module } from './module';
 export { BoardMenu } from './BoardMenu';
+export {
+  useBoardTemplates,
+  useProjects,
+  useProjectState,
+  useRemoveTemplate,
+  useRenameTemplate,
+} from './useBoardTemplates';
 export { BoardPage } from './BoardPage';
 export { BoardSheet } from './BoardSheet';
 export { Page } from './Page';
