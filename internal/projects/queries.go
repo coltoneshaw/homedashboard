@@ -19,14 +19,16 @@ type templateRow struct {
 	hasDinner bool
 	isSaved   bool
 	rows      int
+	// notes are the short lines the screen puts on a note tile.
+	notes []string
 }
 
-const templateColumns = `t.id, t.key, t.name, t.blurb, t.day_means, t.has_dinner, t.is_saved,
+const templateColumns = `t.id, t.key, t.name, t.blurb, t.day_means, t.has_dinner, t.is_saved, t.notes,
 	(SELECT count(*) FROM project_template_rows r WHERE r.template_id = t.id)`
 
 func scanTemplate(row store.Row) (templateRow, error) {
 	var t templateRow
-	err := row.Scan(&t.id, &t.key, &t.name, &t.blurb, &t.dayMeans, &t.hasDinner, &t.isSaved, &t.rows)
+	err := row.Scan(&t.id, &t.key, &t.name, &t.blurb, &t.dayMeans, &t.hasDinner, &t.isSaved, &t.notes, &t.rows)
 	return t, err
 }
 
@@ -48,15 +50,23 @@ type templateItem struct {
 	title      string
 	note       string
 	daysBefore int
+	// who is whom it is handed to: whoAnyone or whoParent.
+	who string
 }
 
-const templateItemColumns = `title, note, days_before`
+// Whom a template row is handed to when a project is made.
+const (
+	whoAnyone = "anyone"
+	whoParent = "parent"
+)
+
+const templateItemColumns = `title, note, days_before, who`
 
 // listTemplateItems is a template's rows, in their order.
 func listTemplateItems(ctx context.Context, q store.Querier, templateID int64) ([]templateItem, error) {
 	return store.QueryAll(ctx, q, "list project template rows", func(row store.Row) (templateItem, error) {
 		var it templateItem
-		err := row.Scan(&it.title, &it.note, &it.daysBefore)
+		err := row.Scan(&it.title, &it.note, &it.daysBefore, &it.who)
 		return it, err
 	}, `SELECT `+templateItemColumns+` FROM project_template_rows WHERE template_id = $1 ORDER BY sort_order, id`, templateID)
 }
@@ -65,21 +75,33 @@ func listTemplateItems(ctx context.Context, q store.Querier, templateID int64) (
 // rows, once: a key already there is left as it is, and says false.
 func createBuiltInTemplate(ctx context.Context, tx store.Tx, t *templateRow, items []templateItem) (bool, error) {
 	ids, err := store.QueryAll(ctx, tx, "create project template", scanID, `
-		INSERT INTO project_templates (key, name, blurb, day_means, has_dinner)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO project_templates (key, name, blurb, day_means, has_dinner, notes)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (key) WHERE key IS NOT NULL DO NOTHING
-		RETURNING id`, t.key, t.name, t.blurb, t.dayMeans, t.hasDinner)
+		RETURNING id`, t.key, t.name, t.blurb, t.dayMeans, t.hasDinner, notesOrEmpty(t.notes))
 	if err != nil || len(ids) == 0 {
 		return false, err
 	}
 	for i, it := range items {
+		who := it.who
+		if who == "" {
+			who = whoAnyone
+		}
 		if err := store.ExecOne(ctx, tx, "create project template row", `
-			INSERT INTO project_template_rows (template_id, title, note, days_before, sort_order)
-			VALUES ($1, $2, $3, $4, $5)`, ids[0], it.title, it.note, it.daysBefore, i); err != nil {
+			INSERT INTO project_template_rows (template_id, title, note, days_before, sort_order, who)
+			VALUES ($1, $2, $3, $4, $5, $6)`, ids[0], it.title, it.note, it.daysBefore, i, who); err != nil {
 			return false, err
 		}
 	}
 	return true, nil
+}
+
+// notesOrEmpty is a template's note lines, never nil, for a NOT NULL array.
+func notesOrEmpty(notes []string) []string {
+	if notes == nil {
+		return []string{}
+	}
+	return notes
 }
 
 func scanID(row store.Row) (int64, error) {

@@ -24,11 +24,12 @@ var builtIns = []builtIn{
 		row: templateRow{
 			key: keyOf("hosting"), name: "Hosting friends", blurb: "Friends over for dinner: a menu, the shop and a clean house.",
 			dayMeans: "on", hasDinner: true,
+			notes: []string{"Ask about food allergies", "Spare blankets", "Bedtime"},
 		},
 		items: []templateItem{
-			{title: "Pick a menu", daysBefore: 7},
-			{title: "Ask about allergies", daysBefore: 7},
-			{title: "Shop for food", daysBefore: 2},
+			{title: "Pick a menu", who: whoParent, daysBefore: 7},
+			{title: "Ask about allergies", who: whoParent, daysBefore: 7},
+			{title: "Shop for food", who: whoParent, daysBefore: 2},
 			{title: "Clean the living room", daysBefore: 1},
 			{title: "Set the table", note: "Plates, glasses, napkins.", daysBefore: 0},
 		},
@@ -37,12 +38,13 @@ var builtIns = []builtIn{
 		row: templateRow{
 			key: keyOf("moving"), name: "Moving a room", blurb: "One room into another, done by the day.",
 			dayMeans: "by",
+			notes:    []string{"Label every box", "Keep the tools out"},
 		},
 		items: []templateItem{
 			{title: "Clear out the old room", daysBefore: 14},
-			{title: "Get boxes", daysBefore: 10},
+			{title: "Get boxes", who: whoParent, daysBefore: 10},
 			{title: "Pack boxes", daysBefore: 7},
-			{title: "Move the furniture", daysBefore: 2},
+			{title: "Move the furniture", who: whoParent, daysBefore: 2},
 			{title: "Unpack and set up", daysBefore: 0},
 		},
 	},
@@ -50,10 +52,11 @@ var builtIns = []builtIn{
 		row: templateRow{
 			key: keyOf("trip"), name: "A trip", blurb: "Away for a few days: where to stay, the car and the packing.",
 			dayMeans: "on",
+			notes:    []string{"Check the weather", "Leave a key with someone"},
 		},
 		items: []templateItem{
-			{title: "Book where to stay", daysBefore: 30},
-			{title: "Check the car", daysBefore: 7},
+			{title: "Book where to stay", who: whoParent, daysBefore: 30},
+			{title: "Check the car", who: whoParent, daysBefore: 7},
 			{title: "Pack clothes", daysBefore: 2},
 			{title: "Pack chargers", daysBefore: 1},
 			{title: "Pack snacks", daysBefore: 1},

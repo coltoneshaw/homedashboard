@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -158,7 +159,8 @@ func TestListTodosTickWho(t *testing.T) {
 
 // A project's list has the project's rule: a project closed to parents
 // puts nothing on a kid's Today and nothing in their left count; one for
-// everyone puts the row there.
+// everyone puts the row there, with the template's rows for anyone, never
+// one for a parent.
 func TestListTodosProjectClosed(t *testing.T) {
 	t.Parallel()
 	w := newListsWorld(t)
@@ -198,7 +200,22 @@ func TestListTodosProjectClosed(t *testing.T) {
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	open := apitest.Decode[wire.Project](t, resp)
 	w.add(t, w.parent, open.ListID, wire.AddListItem{Name: "Rug", PersonID: &w.kidID})
-	if got := listTodos(t, w.kid, w.kidID, ""); len(got) != 1 || got["Rug"].Title == "" {
+	// The kid is a helper on it, so the template's rows for anyone are
+	// handed to them too; a row for a parent never is.
+	got := listTodos(t, w.kid, w.kidID, "")
+	if got["Rug"].Title == "" {
 		t.Fatalf("the kid's Today with a project for everyone: %+v", got)
+	}
+	if k := tpls.Templates[0].Key; k == nil || *k != "hosting" {
+		t.Fatalf("the first template is %v, want hosting", k)
+	}
+	parentRows := map[string]bool{"Pick a menu": true, "Ask about allergies": true, "Shop for food": true}
+	for title, row := range got {
+		if !strings.HasPrefix(row.ID, strconv.FormatInt(open.ListID, 10)+"-") {
+			t.Errorf("%s: not from the open project's list: %s", title, row.ID)
+		}
+		if parentRows[title] {
+			t.Errorf("%s: a parent's row reached the kid", title)
+		}
 	}
 }
