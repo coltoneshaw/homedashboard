@@ -3,6 +3,7 @@ import type { BoardItem, Project } from '@/lib/wire';
 /**
 The tiles one kind of project adds beside the two every project starts with,
 by the template's key. A template a parent saved has no key and adds none.
+Each goes on a board once, so the server takes it only under its widget's name.
 */
 const EXTRA: Readonly<Record<string, readonly Omit<BoardItem, 'id'>[]>> = {
   hosting: [{ widget: 'meals.tonight', size: '2x1' }],
@@ -29,6 +30,6 @@ export function projectTiles(project: Project): BoardItem[] {
       size: '4x2',
       settings: { listId: project.listId },
     },
-    ...extra.map((tile) => ({ ...tile, id: `${tile.widget}:1` })),
+    ...extra.map((tile) => ({ ...tile, id: tile.widget })),
   ];
 }

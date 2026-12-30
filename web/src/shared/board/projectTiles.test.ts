@@ -13,6 +13,15 @@ describe('projectTiles', () => {
     expect(tiles.map((tile) => tile.widget)).toEqual(widgets);
   });
 
+  it('names a tile that goes on a board once by its widget', () => {
+    const tiles = projectTiles(project({ templateKey: 'hosting' }));
+    expect(tiles.map((tile) => tile.id)).toEqual([
+      'basics.countdown:1',
+      'lists.list:1',
+      'meals.tonight',
+    ]);
+  });
+
   it('counts down to the project and shows its own list', () => {
     const [countdown, list] = projectTiles(
       project({ name: 'Moving day', day: '2027-03-01', listId: 12 }),
