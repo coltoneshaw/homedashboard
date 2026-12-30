@@ -125,9 +125,27 @@ type MakeList struct {
 	Audience Audience
 }
 
-// Make keeps a new list and who sees it in one transaction. Who may make one
-// is the caller's to decide; a bad name, kind, field or person is a 422.
+// Make keeps a new list and who sees it in one transaction: a parent's. A
+// bad name, kind, field or person is a 422.
 func (k ListsKit) Make(ctx context.Context, m *MakeList) (store.List, error) {
+	if !auth.From(ctx).Parent() {
+		return store.List{}, NeedsParent()
+	}
+	return k.make(ctx, m)
+}
+
+// MakeAtStart is Make for a module that keeps a list of its own, called from
+// its seed or its start and never from a handler: it refuses a context that
+// belongs to a request (the server gives every request an id) or carries
+// anyone signed in, so no route can reach it.
+func (k ListsKit) MakeAtStart(ctx context.Context, m *MakeList) (store.List, error) {
+	if RequestID(ctx) != "" || auth.From(ctx).Authenticated() {
+		return store.List{}, errors.New("kit: MakeAtStart is not for a request")
+	}
+	return k.make(ctx, m)
+}
+
+func (k ListsKit) make(ctx context.Context, m *MakeList) (store.List, error) {
 	name := PlainText(m.Name)
 	if n := len([]rune(name)); n < 1 || n > 60 {
 		return store.List{}, Invalid("The name must be 1 to 60 characters.")
@@ -345,16 +363,22 @@ func mayAdd(ctx context.Context, l *store.List) error {
 	return ActFor(ctx, l.PersonID)
 }
 
-// mayTick is nil when the reader may tick or untick a row of the list: any
-// enrolled screen, and someone signed in on a list only they add to.
-func mayTick(ctx context.Context, l *store.List) error {
-	if l.WhoAdds == store.ListAddAnyone {
-		return nil
+// mayTick is nil when the reader may tick or untick the row: whoever may add
+// to the list, and on a row given to someone, that person or a parent. So a
+// bare wall ticks only where it may add, and a kid never ticks another
+// kid's row. The one place the rule lives; the owner's answer q1125.
+func mayTick(ctx context.Context, l *store.List, it *store.ListItem) error {
+	err := mayAdd(ctx, l)
+	if err == nil || it.PersonID == 0 {
+		return err
 	}
 	if _, ok := Actor(ctx); !ok {
-		return Refuse(tapYourFace)
+		return err
 	}
-	return nil
+	if ActFor(ctx, it.PersonID) == nil {
+		return nil
+	}
+	return err
 }
 
 // ListRow is what a row says, for Add and Change. Fields the list does not
@@ -589,7 +613,7 @@ func (k ListsKit) Change(ctx context.Context, id, itemID int64, c *ListChange) (
 // Tick marks a row got. Ticking one ticked already changes nothing and is
 // no error. A list that does not tick is a 409.
 func (k ListsKit) Tick(ctx context.Context, id, itemID int64) error {
-	v, err := k.ticking(ctx, id)
+	v, err := k.ticking(ctx, id, itemID)
 	if err != nil {
 		return err
 	}
@@ -604,7 +628,7 @@ func (k ListsKit) Tick(ctx context.Context, id, itemID int64) error {
 // Untick makes a ticked row open again: a 409 when the list is full, or on
 // a kind that merges when the same row is open.
 func (k ListsKit) Untick(ctx context.Context, id, itemID int64) error {
-	v, err := k.ticking(ctx, id)
+	v, err := k.ticking(ctx, id, itemID)
 	if err != nil {
 		return err
 	}
@@ -631,8 +655,8 @@ func (k ListsKit) Untick(ctx context.Context, id, itemID int64) error {
 	return nil
 }
 
-// ticking is the list when the reader may tick its rows.
-func (k ListsKit) ticking(ctx context.Context, id int64) (ListView, error) {
+// ticking is the list when the reader may tick or untick the row.
+func (k ListsKit) ticking(ctx context.Context, id, itemID int64) (ListView, error) {
 	v, err := k.get(ctx, id)
 	if err != nil {
 		return v, err
@@ -640,7 +664,11 @@ func (k ListsKit) ticking(ctx context.Context, id int64) (ListView, error) {
 	if !v.Ticks {
 		return v, Refuse("This list does not tick.")
 	}
-	return v, mayTick(ctx, &v.List)
+	it, err := store.ListItemGet(ctx, k.d.DB, id, itemID)
+	if err != nil {
+		return v, fmt.Errorf("kit: list item %d: %w", itemID, err)
+	}
+	return v, mayTick(ctx, &v.List, &it)
 }
 
 // Remove takes a row off: a parent may, or the one who added it while it is
@@ -682,8 +710,11 @@ func (k ListsKit) Clear(ctx context.Context, id int64) (int, error) {
 }
 
 // Archive retires a list: it and its rows are kept and nobody reads them.
-// Who may is the caller's to decide.
+// A parent's.
 func (k ListsKit) Archive(ctx context.Context, id int64) error {
+	if !auth.From(ctx).Parent() {
+		return NeedsParent()
+	}
 	l, err := store.ListGet(ctx, k.d.DB, id)
 	if err != nil {
 		return fmt.Errorf("kit: archive list %d: %w", id, err)

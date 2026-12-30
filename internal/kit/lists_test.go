@@ -181,6 +181,42 @@ func TestListsWhoMay(t *testing.T) {
 			it := w.add(t, parent, l.ID, &kit.ListRow{Name: "Tape"})
 			return k.Tick(w.as(t, r), l.ID, it.ID)
 		}, want{wall: conflict, kid: conflict, other: conflict, parent: conflict}},
+		{"tick on a sibling's list", func(t *testing.T, r reader) error {
+			l := w.make(t, &kit.MakeList{Ticks: true, PersonID: w.other})
+			it := w.add(t, parent, l.ID, &kit.ListRow{Name: "Tape"})
+			return k.Tick(w.as(t, r), l.ID, it.ID)
+		}, want{wall: ok, kid: forbidden, other: ok, parent: ok}},
+		{"tick the kid's given row on a parents' list", func(t *testing.T, r reader) error {
+			l := w.make(t, &kit.MakeList{Ticks: true, WhoAdds: store.ListAddParents, Fields: []home.ListField{home.ListPerson}})
+			it := w.add(t, parent, l.ID, &kit.ListRow{Name: "Tape", PersonID: w.kid})
+			return k.Tick(w.as(t, r), l.ID, it.ID)
+		}, want{wall: forbidden, kid: ok, other: forbidden, parent: ok}},
+		{"tick an ungiven row on a parents' list", func(t *testing.T, r reader) error {
+			l := w.make(t, &kit.MakeList{Ticks: true, WhoAdds: store.ListAddParents, Fields: []home.ListField{home.ListPerson}})
+			it := w.add(t, parent, l.ID, &kit.ListRow{Name: "Tape"})
+			return k.Tick(w.as(t, r), l.ID, it.ID)
+		}, want{wall: forbidden, kid: forbidden, other: forbidden, parent: ok}},
+		{"tick the kid's given row on a signed-in list", func(t *testing.T, r reader) error {
+			l := w.make(t, &kit.MakeList{Ticks: true, WhoAdds: store.ListAddSignedIn, Fields: []home.ListField{home.ListPerson}})
+			it := w.add(t, parent, l.ID, &kit.ListRow{Name: "Tape", PersonID: w.kid})
+			return k.Tick(w.as(t, r), l.ID, it.ID)
+		}, want{wall: conflict, kid: ok, other: ok, parent: ok}},
+		{"untick the kid's given row on a parents' list", func(t *testing.T, r reader) error {
+			l := w.make(t, &kit.MakeList{Ticks: true, WhoAdds: store.ListAddParents, Fields: []home.ListField{home.ListPerson}})
+			it := w.add(t, parent, l.ID, &kit.ListRow{Name: "Tape", PersonID: w.kid})
+			if err := k.Tick(w.as(t, parent), l.ID, it.ID); err != nil {
+				t.Fatal(err)
+			}
+			return k.Untick(w.as(t, r), l.ID, it.ID)
+		}, want{wall: forbidden, kid: ok, other: forbidden, parent: ok}},
+		{"make a list", func(t *testing.T, r reader) error {
+			_, err := k.Make(w.as(t, r), &kit.MakeList{Name: "New", Kind: "lists.plain", WhoAdds: store.ListAddAnyone})
+			return err
+		}, want{wall: forbidden, kid: forbidden, other: forbidden, parent: ok}},
+		{"put a list away", func(t *testing.T, r reader) error {
+			l := w.make(t, &kit.MakeList{})
+			return k.Archive(w.as(t, r), l.ID)
+		}, want{wall: forbidden, kid: forbidden, other: forbidden, parent: ok}},
 		{"untick on a signed-in list", func(t *testing.T, r reader) error {
 			l := w.make(t, &kit.MakeList{Ticks: true, WhoAdds: store.ListAddSignedIn})
 			it := w.add(t, parent, l.ID, &kit.ListRow{Name: "Tape"})
@@ -452,6 +488,33 @@ func TestListsMakeKeepsWhereItShows(t *testing.T) {
 			}
 			if got.IsOnPlus != tc.plus || got.HasPage != tc.page {
 				t.Errorf("plus %v page %v, want %v %v", got.IsOnPlus, got.HasPage, tc.plus, tc.page)
+			}
+		})
+	}
+}
+
+// MakeAtStart is for a module's seed or start: it makes a list only outside
+// a request and with nobody signed in.
+func TestListsMakeAtStartIsNoRoute(t *testing.T) {
+	t.Parallel()
+	w := newListWorld(t)
+	k := kit.Lists(w.d)
+	cases := []struct {
+		name string
+		ctx  func(t *testing.T) context.Context
+		ok   bool
+	}{
+		{"at start", func(t *testing.T) context.Context { return t.Context() }, true},
+		{"in a request", func(t *testing.T) context.Context { return kit.WithRequestID(t.Context(), "r1") }, false},
+		{"as a parent", func(t *testing.T) context.Context { return w.as(t, parent) }, false},
+		{"as a bare wall", func(t *testing.T) context.Context { return w.as(t, wall) }, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := k.MakeAtStart(tc.ctx(t), &kit.MakeList{Name: "Own", Kind: "lists.plain", WhoAdds: store.ListAddAnyone})
+			if (err == nil) != tc.ok {
+				t.Errorf("err = %v, want ok %v", err, tc.ok)
 			}
 		})
 	}
