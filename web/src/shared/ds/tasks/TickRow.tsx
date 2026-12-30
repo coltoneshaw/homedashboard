@@ -66,10 +66,6 @@ interface TickRowProperties {
   The name keeps to two lines and ends in an ellipsis; the whole name is its title. For a tile's rows that are not one line.
   */
   isTwoLines?: boolean;
-  /**
-  What is beside the words sits under the name whatever the name's length, so every row of a narrow list is laid out alike.
-  */
-  isAsideUnder?: boolean;
 }
 
 /**
@@ -126,16 +122,13 @@ function TickRowBody({
   says,
   isOneLine = false,
   isTwoLines = false,
-  isAsideUnder = false,
 }: TickRowProperties) {
   const isShort = use(IsRowShort);
-  const hasAside = aside !== undefined && !isShort;
   const {
     row: rowBox,
     words: wordsBox,
-    isDropped: isMeasuredDown,
-  } = useAsideDrops(hasAside && !isOneLine && !isAsideUnder, label);
-  const isDropped = isMeasuredDown || (hasAside && isAsideUnder);
+    isDropped,
+  } = useAsideDrops(aside !== undefined && !isOneLine && !isShort, label);
   // What is beside the words (a stars chip) takes no height of its own, so a row with one is as tall as a row without.
   const asideBox = aside ? <span className={pick(classes, 'aside')}>{aside}</span> : null;
   const reading = useReading();

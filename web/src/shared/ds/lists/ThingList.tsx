@@ -6,6 +6,7 @@ import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { Badge } from '../base/Badge';
 import { IconButton } from '../base/IconButton';
 import { Button } from '../base/Button';
+import { Text } from '../base/Text';
 import { Tile } from '../layout/Tile';
 import { pick } from '../internal/pick';
 import { Notice } from '../layout/Notice';
@@ -30,9 +31,13 @@ export interface ThingItem {
   */
   tag?: string;
   /**
-  Drawn beside the pill: whose it is, or a day.
+  Whose it is: a person's name.
   */
-  aside?: ReactNode;
+  whose?: string;
+  /**
+  When it is due: "Today", "Thu, Dec 31".
+  */
+  when?: string;
   isDone: boolean;
   /**
   The reader may take it off the list: the server says so.
@@ -108,18 +113,31 @@ interface ThingListProperties {
   isBare?: boolean;
 }
 
-const asideOf = (item: ThingItem): ReactNode => {
-  if (!item.tag) return item.aside;
-  const pill = (
+const pillOf = (item: ThingItem): ReactNode =>
+  item.tag ? (
     <Badge size="sm" tone="plain">
       {item.tag}
     </Badge>
-  );
-  if (item.aside === undefined) return pill;
+  ) : undefined;
+
+/**
+Whose and when beside the name, as columns that line up down the list; the
+whose column only when some row has a person.
+*/
+const columnsOf = (item: ThingItem, hasWhose: boolean): ReactNode => {
+  const pill = pillOf(item);
+  if (!item.whose && !item.when) return pill;
   return (
     <Group gap="xs" wrap="nowrap">
       {pill}
-      {item.aside}
+      {hasWhose && (
+        <Text size="sm" w="4.5em" truncate="end">
+          {item.whose ?? ''}
+        </Text>
+      )}
+      <Text size="sm" w="6.5em" ta="end" truncate="end">
+        {item.when ?? ''}
+      </Text>
     </Group>
   );
 };
@@ -144,21 +162,24 @@ export function ThingList({
   isBare = false,
 }: ThingListProperties) {
   const left = items.filter((item) => !item.isDone).length;
-  // On a phone every row puts its day and whose under the name, not only the long ones.
   const isNarrow = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
   // A tile's rows are one line each (a name of two lines at most on a phone); a page or a pop-out shows the whole name and the detail.
   const isOneLine = !isBare && !isScrolling && !isGrowing;
+  const hasWhose = items.some((item) => item.whose);
   const row = (item: ThingItem) => {
-    const aside = asideOf(item);
+    // On a phone whose and when lead the line under the name, the same on every row.
+    const detail = isNarrow
+      ? [item.whose, item.when, item.detail].filter(Boolean).join(' · ')
+      : item.detail;
+    const aside = isNarrow ? pillOf(item) : columnsOf(item, hasWhose);
     return (
       <TickRow
         label={item.name}
-        {...(item.detail ? { detail: item.detail } : {})}
+        {...(detail ? { detail } : {})}
         isDone={item.isDone}
         size="lg"
         isOneLine={isOneLine}
         isTwoLines={!isOneLine && !isBare && !isWhole}
-        isAsideUnder={isNarrow}
         onChange={(isDone) => {
           onToggle(item.id, isDone);
         }}

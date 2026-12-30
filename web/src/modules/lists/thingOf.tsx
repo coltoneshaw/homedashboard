@@ -2,7 +2,6 @@ import { nearDay, weekdayShortDay } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import type { ListItem, ListSummary } from '@/lib/wire';
 import type { FamilyPerson } from '@/shared/board';
-import { Text } from '@/shared/ds';
 import type { ThingItem, ThingListWords } from '@/shared/ds';
 
 /**
@@ -14,18 +13,6 @@ export function thingOf(item: ListItem, people: readonly FamilyPerson[], today: 
   const detail = [amount, item.note].filter(Boolean).join(', ');
   const person = people.find((one) => one.id === item.personId);
   const day = item.day ? (nearDay(item.day, today) ?? weekdayShortDay(item.day)) : '';
-  // Whose and when are columns: each row keeps them at the same width, so they line up down the list.
-  const aside =
-    person || day ? (
-      <>
-        <Text size="sm" w="4.5em" truncate="end">
-          {person?.name ?? ''}
-        </Text>
-        <Text size="sm" w="5.5em" ta="end" truncate="end">
-          {day}
-        </Text>
-      </>
-    ) : undefined;
   return {
     id: String(item.id),
     name: item.name,
@@ -33,7 +20,8 @@ export function thingOf(item: ListItem, people: readonly FamilyPerson[], today: 
     canRemove: item.canRemove,
     ...(detail && { detail }),
     ...(item.label && { tag: item.label }),
-    ...(aside && { aside }),
+    ...(person && { whose: person.name }),
+    ...(day && { when: day }),
   };
 }
 
