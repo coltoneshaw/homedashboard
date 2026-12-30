@@ -420,9 +420,8 @@ func TestTheSeedReads(t *testing.T) {
 	}
 }
 
-// TestTheSeedRunsAgain holds that the seed's list is never made twice: its
-// project already there leaves nothing to do, and a list a failed seed left
-// with no project is taken again.
+// TestTheSeedRunsAgain holds that the seed never makes a project, or its
+// list, twice: a project of the name already there leaves nothing to do.
 func TestTheSeedRunsAgain(t *testing.T) {
 	t.Parallel()
 	ts := moduletest.New(t)
@@ -442,21 +441,13 @@ func TestTheSeedRunsAgain(t *testing.T) {
 	}{
 		{name: "Game night", wantMake: false},
 		{name: "Picnic", wantMake: true},
-		{name: "Picnic", wantMake: true},
+		{name: "Picnic", wantMake: false},
 	}
-	var picnic int64
 	for _, s := range steps {
-		id, made, err := projects.SeedList(t.Context(), svc, ts.DB, s.name, day)
+		made, err := projects.SeedProject(t.Context(), svc, ts.DB, s.name, day)
 		if err != nil || made != s.wantMake {
 			t.Fatalf("%s: made %v, %v", s.name, made, err)
 		}
-		if s.name != "Picnic" {
-			continue
-		}
-		if picnic != 0 && id != picnic {
-			t.Errorf("a second run made list %d beside %d", id, picnic)
-		}
-		picnic = id
 	}
 	open, err := store.ListsOpen(t.Context(), ts.DB, projects.TasksKind)
 	if err != nil {

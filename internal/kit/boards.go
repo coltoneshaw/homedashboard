@@ -96,6 +96,16 @@ func (k BoardsKit) MakeTx(ctx context.Context, tx store.Tx, m *MakeBoard) (store
 	if err != nil {
 		return store.MadeBoard{}, err
 	}
+	var by int64
+	if who, ok := Actor(ctx); ok {
+		by = who
+	}
+	return makeBoard(ctx, tx, module, by, m)
+}
+
+// makeBoard checks and keeps a board module holds, made by by (0 for
+// nobody).
+func makeBoard(ctx context.Context, tx store.Tx, module string, by int64, m *MakeBoard) (store.MadeBoard, error) {
 	if err := underOwn("make board", m.Under, module); err != nil {
 		return store.MadeBoard{}, err
 	}
@@ -117,10 +127,6 @@ func (k BoardsKit) MakeTx(ctx context.Context, tx store.Tx, m *MakeBoard) (store
 		everyone = true
 	default:
 		return store.MadeBoard{}, errors.New("kit: make board: everyone or the parents")
-	}
-	var by int64
-	if who, ok := Actor(ctx); ok {
-		by = who
 	}
 	b, err := store.MadeBoardCreateHeldTx(ctx, tx, &store.HeldBoard{
 		Module: module, KeyBase: key, Name: name, MadeBy: by, Thing: BoardThing, Everyone: everyone, Under: m.Under,

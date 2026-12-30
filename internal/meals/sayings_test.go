@@ -15,7 +15,6 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/store"
-	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 func grocerySaying(t *testing.T, env *apitest.Env) home.Saying {
@@ -55,25 +54,22 @@ func TestSayingAnswersAsTheEndpointDoes(t *testing.T) {
 		}
 		return string(b)
 	}
-	qty := func(s string) *string { return &s }
 	tests := []struct {
 		name   string
 		fields map[string]string
-		body   wire.AddMealGrocery
 		status int
 	}{
-		{"a name alone", map[string]string{"name": "Milk"}, wire.AddMealGrocery{Name: "Milk"}, http.StatusCreated},
+		{"a name alone", map[string]string{"name": "Milk"}, http.StatusCreated},
 		{
 			"every field",
 			map[string]string{"name": "Chicken thighs", "quantity": "1.5", "unit": "lb", "store": "Butcher", "note": "Bone in"},
-			wire.AddMealGrocery{Name: "Chicken thighs", Quantity: qty("1.5"), Unit: "lb", Store: "Butcher", Note: "Bone in"},
 			http.StatusCreated,
 		},
-		{"no name", map[string]string{"name": "  "}, wire.AddMealGrocery{Name: "  "}, http.StatusUnprocessableEntity},
-		{"a bad amount", map[string]string{"name": "Eggs", "quantity": "lots"}, wire.AddMealGrocery{Name: "Eggs", Quantity: qty("lots")}, http.StatusUnprocessableEntity},
-		{"a zero amount", map[string]string{"name": "Eggs", "quantity": "0"}, wire.AddMealGrocery{Name: "Eggs", Quantity: qty("0")}, http.StatusUnprocessableEntity},
-		{"a name too long", map[string]string{"name": long(81)}, wire.AddMealGrocery{Name: long(81)}, http.StatusUnprocessableEntity},
-		{"a note too long", map[string]string{"name": "Eggs", "note": long(201)}, wire.AddMealGrocery{Name: "Eggs", Note: long(201)}, http.StatusUnprocessableEntity},
+		{"no name", map[string]string{"name": "  "}, http.StatusUnprocessableEntity},
+		{"a bad amount", map[string]string{"name": "Eggs", "quantity": "lots"}, http.StatusUnprocessableEntity},
+		{"a zero amount", map[string]string{"name": "Eggs", "quantity": "0"}, http.StatusUnprocessableEntity},
+		{"a name too long", map[string]string{"name": long(81)}, http.StatusUnprocessableEntity},
+		{"a note too long", map[string]string{"name": "Eggs", "note": long(201)}, http.StatusUnprocessableEntity},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -93,10 +89,8 @@ func TestSayingAnswersAsTheEndpointDoes(t *testing.T) {
 			} else if err != nil {
 				t.Fatalf("Add: %v", err)
 			}
-			// The endpoint on a list of its own: the same add twice would merge.
-			endpoint := addGrocery(t, moduletest.New(t).AsDevice(t), tt.body).StatusCode
-			if got != endpoint || got != tt.status {
-				t.Fatalf("Add answered %d, the endpoint %d, want %d", got, endpoint, tt.status)
+			if got != tt.status {
+				t.Fatalf("Add answered %d, want %d", got, tt.status)
 			}
 		})
 	}

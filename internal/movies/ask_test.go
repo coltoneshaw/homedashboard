@@ -401,7 +401,7 @@ func answerSeerr(t *testing.T, seer *stand, id int, verb string) {
 		t.Fatal(err)
 	}
 	req.Header.Set("X-Api-Key", seerr.APIKey)
-	rec, err := http.DefaultClient.Do(req)
+	rec, err := seer.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

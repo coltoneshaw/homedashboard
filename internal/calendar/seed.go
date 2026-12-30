@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -119,8 +120,10 @@ func seedOwnFeed(ctx context.Context, env *seed.Env, fi int64, now time.Time) (i
 	if _, err := updateFeed(ctx, env.DB, f.ID, &fi, showsEverything, nil, now); err != nil {
 		return 0, fmt.Errorf("calendar: seed: %w", err)
 	}
-	rule := store.VisibilityRule{Thing: feedThing(f.ID), Audience: store.AudiencePeople, PersonIDs: []int64{fi}}
-	if err := env.DB.VisibilityPut(ctx, rule); err != nil {
+	err = env.DB.InTx(ctx, func(tx store.Tx) error {
+		return kit.ShowAtStart(ctx, tx, ID, kit.OnlyPeople(fi), feedThing(f.ID))
+	})
+	if err != nil {
 		return 0, fmt.Errorf("calendar: seed: %w", err)
 	}
 	return f.ID, nil

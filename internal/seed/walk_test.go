@@ -120,7 +120,6 @@ var rows = map[string]string{
 	"/log":                          "entries",
 	"/logs":                         "entries",
 	"/made-boards":                  "boards",
-	"/meals/groceries":              "items",
 	"/meals/plan":                   "days",
 	"/meals/recipes":                "recipes",
 	"/meals/recipes/{id}":           "ingredients",

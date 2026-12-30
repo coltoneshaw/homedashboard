@@ -1207,6 +1207,7 @@ export function dayItem(overrides: Partial<DayItem> = {}): DayItem {
     title: 'Dentist',
     startsAt: '2026-12-14T09:00:00-06:00',
     endsAt: '2026-12-14T10:00:00-06:00',
+    timeLabel: '9:00 to 10:00',
     isAllDay: false,
     isFamily: false,
     personIds: [1],
@@ -3220,7 +3221,9 @@ One thing on tomorrow's plan, with a time.
 */
 export function planItem(overrides: Partial<PlanItem> = {}): PlanItem {
   return {
+    kind: 'event',
     start: '2026-12-15T14:00:00Z',
+    timeLabel: '8:00',
     isAllDay: false,
     title: 'School run',
     personIds: [1],

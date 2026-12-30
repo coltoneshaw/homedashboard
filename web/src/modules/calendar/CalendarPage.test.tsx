@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { renderUi } from '@/test/renderUi';
 import { refuse, stubApi } from '@/test/stubApi';
-import { calendarEvent, calendarEventDetail, session } from '@/test/wireFixtures';
+import { calendarEvent, calendarEventDetail, calendarFeed, session } from '@/test/wireFixtures';
 import { DayTile, WeekTile } from './CalendarTiles';
 import { calendarModule } from './module';
 
@@ -294,7 +294,7 @@ describe('the day and week tiles off the Calendar page', () => {
     stubApi({ 'GET /calendar/events': () => ({ events: [] }) });
     renderUi(
       <>
-        <DayTile settings={{ people: [] }} size="2x3" />
+        <DayTile settings={{ people: [], day: '' }} size="2x3" />
         <WeekTile />
       </>,
       { route: at, modules: [calendarModule] },
@@ -303,5 +303,45 @@ describe('the day and week tiles off the Calendar page', () => {
     for (const name of ['Previous day', 'Next day', 'Last week', 'Next week', 'Today']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
+  });
+
+  it.each([
+    { name: 'today', day: '', label: "Everyone's day", asked: '2026-12-14' },
+    { name: 'a set day', day: '2026-12-19', label: "Everyone's day: Dec 19", asked: '2026-12-19' },
+    { name: 'a past day', day: '2026-12-10', label: "Everyone's day: Dec 10", asked: '2026-12-10' },
+    { name: 'an impossible day', day: '2026-02-31', label: "Everyone's day", asked: '2026-12-14' },
+    { name: 'words, not a day', day: 'soon', label: "Everyone's day", asked: '2026-12-14' },
+  ])('on $name is titled $label', async ({ day, label, asked }) => {
+    const days: string[] = [];
+    stubApi({
+      'GET /calendar/events': ({ query }) => {
+        days.push(query.get('from') ?? '');
+        return { events: [] };
+      },
+    });
+    renderUi(<DayTile settings={{ people: [], day }} size="2x3" />, {
+      route: '/',
+      modules: [calendarModule],
+    });
+    expect(await screen.findByText(label)).toBeVisible();
+    expect(days).toContain(asked);
+  });
+
+  it.each([
+    { name: 'today', day: '', shown: 'Mon, Dec 14, 2026' },
+    { name: 'a set day', day: '2026-12-19', shown: 'Sat, Dec 19, 2026' },
+  ])('starts Add event on $name', async ({ day, shown }) => {
+    stubApi({
+      'GET /calendar/events': () => ({ events: [] }),
+      'GET /calendar/feeds': () => ({ feeds: [calendarFeed({ id: 1, canWrite: true })] }),
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+    });
+    renderUi(<DayTile settings={{ people: [], day }} size="2x3" />, {
+      route: '/',
+      modules: [calendarModule],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add event' }));
+    const add = within(await screen.findByRole('dialog', { name: 'Add event' }));
+    expect(add.getByRole('textbox', { name: 'Day' })).toHaveValue(shown);
   });
 });

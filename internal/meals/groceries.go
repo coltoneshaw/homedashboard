@@ -4,14 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
-	"github.com/danielgtaylor/huma/v2"
-
-	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -28,58 +23,8 @@ const (
 	tickedKeep = 14 * 24 * time.Hour
 )
 
-// The events a list write tells.
-const (
-	eventGroceryAdded    = "meals.grocery.added"
-	eventGroceryTicked   = "meals.grocery.ticked"
-	eventGroceryUnticked = "meals.grocery.unticked"
-	eventGroceryRemoved  = "meals.grocery.removed"
-	eventGroceryCleared  = "meals.grocery.cleared"
-)
-
-// registerGroceryRoutes wires the list's endpoints. The list is the
-// platform's (kit.Lists): each write also tells the lists topics, so a tile
-// of it on /lists keeps in step. Any enrolled screen reads,
-// adds, ticks and unticks. Only a parent clears the ticked ones (CapParent: a
-// bare wall is answered parent_needed, and X-Parent-Pin on the one write is
-// accepted). Removing one item is a parent, or the signed-in person who added
-// it while it is still open (mayRemove).
-func (s *Service) registerGroceryRoutes(api huma.API) {
-	huma.Register(api, kit.Op("list-meal-groceries", http.MethodGet, "/meals/groceries", "The grocery list", "Meals", auth.CapWall,
-		kit.Describe("Open items first, in the order they were added, then ticked ones, newest first. A ticked item older than "+
-			"14 days is not sent. quantity is text as recipes send it, left out when there is none. The list starts empty and "+
-			"only fills when someone adds to it.")), s.listGroceries)
-	huma.Register(api, kit.Op("add-meal-grocery", http.MethodPost, "/meals/groceries", "Add to the grocery list", "Meals", auth.CapWall,
-		kit.Status(http.StatusCreated),
-		kit.Describe("Answers 201 with the new item. An open item with the same name and unit (case and the space around "+
-			"them ignored) is not added twice: when both have a quantity it gains this one; when only one has a quantity the item "+
-			"keeps the one that exists (its own if it had one, else the new one is taken); its store, note and day stay as they "+
-			"were. That answers 200 with that item and its new quantity. "+
-			"The list holds 200 open items: past that, 409. Anyone at an enrolled screen may add, a signed-in kid included. "+
-			"addedBy is the person signed in and is absent at a bare wall. "+
-			"Ticked items older than 14 days are removed on the way."),
-		kit.Tells(eventGroceryAdded, ID, kit.ListsTopic, "today")), s.addGrocery)
-	s.registerFromRecipeRoute(api)
-	huma.Register(api, kit.Op("tick-meal-grocery", http.MethodPut, "/meals/groceries/{id}/done", "Tick an item off", "Meals", auth.CapWall,
-		kit.Status(http.StatusNoContent),
-		kit.Describe("Marks the item got, by the person signed in. 204 when it is ticked already."),
-		kit.Tells(eventGroceryTicked, ID, kit.ListsTopic, "today")), s.tickGrocery)
-	huma.Register(api, kit.Op("untick-meal-grocery", http.MethodDelete, "/meals/groceries/{id}/done", "Put an item back", "Meals", auth.CapWall,
-		kit.Status(http.StatusNoContent),
-		kit.Describe("Makes a ticked item open again. 409 when another open item has the same name and unit now: it is "+
-			"not merged, and the ticked one stays ticked. 204 when it is open already."),
-		kit.Tells(eventGroceryUnticked, ID, kit.ListsTopic, "today")), s.untickGrocery)
-	huma.Register(api, kit.Op("remove-meal-grocery", http.MethodDelete, "/meals/groceries/{id}", "Take an item off the list", "Meals", auth.CapWall,
-		kit.Status(http.StatusNoContent),
-		kit.Describe("A parent may, and so may the signed-in person who added the item while it is still open. Anyone else, "+
-			"a bare wall included, is refused: parent_needed where a parent could step in with a PIN. Each item says "+
-			"canRemove for the reader."),
-		kit.Tells(eventGroceryRemoved, ID, kit.ListsTopic, "today")), s.removeGrocery)
-	huma.Register(api, kit.Op("clear-meal-groceries", http.MethodDelete, "/meals/groceries/done", "Clear the ticked items", "Meals", auth.CapParent,
-		kit.Status(http.StatusNoContent),
-		kit.Describe("Removes every ticked item. Parents only. 204 when there were none."),
-		kit.Tells(eventGroceryCleared, ID, kit.ListsTopic, "today")), s.clearGroceries)
-}
+// eventGroceryAdded is what adding from a recipe, and Talk, tells.
+const eventGroceryAdded = "meals.grocery.added"
 
 // groceryKind is the kind of the one grocery list. The migration that
 // moved the list onto the platform's lists made it, and the schema holds it
@@ -102,6 +47,7 @@ func (s *Service) ListKinds() []home.ListKind {
 		Open:          true,
 		ModuleManaged: true,
 		Single:        true,
+		Topics:        []string{"today"}, // Today shows what is still to buy
 	}}
 }
 
@@ -162,135 +108,23 @@ func (s *Service) groceryWires(ctx context.Context, items []store.ListItem) ([]w
 	return out, nil
 }
 
-type groceryListOutput struct{ Body wire.MealGroceryList }
-
-func (s *Service) listGroceries(ctx context.Context, _ *struct{}) (*groceryListOutput, error) {
-	id, err := s.theList(ctx)
-	if errors.Is(err, store.ErrNotFound) {
-		// A parent hid the list from this reader: an empty list, as Meals'
-		// screens draw one, and every write to it is a 404.
-		return &groceryListOutput{Body: wire.MealGroceryList{Items: []wire.MealGroceryItem{}}}, nil
-	}
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	_, items, err := kit.Lists(s.deps).Items(ctx, id)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	ws, err := s.groceryWires(ctx, items)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	return &groceryListOutput{Body: wire.MealGroceryList{Items: ws}}, nil
-}
-
-type addGroceryInput struct{ Body wire.AddMealGrocery }
-
-type groceryOutput struct {
-	Status int `json:"-"`
-	Body   wire.MealGroceryItem
-}
-
-func (s *Service) addGrocery(ctx context.Context, in *addGroceryInput) (*groceryOutput, error) {
-	out, err := s.addToList(ctx, &in.Body)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	return out, nil
-}
-
-// addToList is the add the endpoint and a typed sentence (Talk) share: the
-// checks, then the list's add (the merge of one already open, the full
-// list's 409 and who added it). Its errors are not yet kit.Fail'd; each
-// caller answers its own way.
-func (s *Service) addToList(ctx context.Context, body *wire.AddMealGrocery) (*groceryOutput, error) {
-	row, err := checkedGrocery(body)
-	if err != nil {
-		return nil, err
-	}
+// addToList is Talk's add: the list's add (the merge of one already open,
+// the full list's 409 and who added it), answered as the list shows it. Its
+// errors are not yet kit.Fail'd.
+func (s *Service) addToList(ctx context.Context, row *kit.ListRow) (wire.MealGroceryItem, error) {
 	id, err := s.theList(ctx)
 	if err != nil {
-		return nil, err
+		return wire.MealGroceryItem{}, err
 	}
-	it, merged, err := kit.Lists(s.deps).Add(ctx, id, &row)
+	it, _, err := kit.Lists(s.deps).Add(ctx, id, row)
 	if err != nil {
-		return nil, err
+		return wire.MealGroceryItem{}, err
 	}
 	ws, err := s.groceryWires(ctx, []store.ListItem{it})
 	if err != nil {
-		return nil, err
+		return wire.MealGroceryItem{}, err
 	}
-	status := http.StatusCreated
-	if merged {
-		status = http.StatusOK
-	}
-	return &groceryOutput{Status: status, Body: ws[0]}, nil
-}
-
-// checkedGrocery reads a body into a list row, in the list's own sentences.
-func checkedGrocery(b *wire.AddMealGrocery) (kit.ListRow, error) {
-	row := kit.ListRow{
-		Name: kit.PlainText(b.Name), Unit: kit.PlainText(b.Unit),
-		Label: kit.PlainText(b.Store), Note: kit.PlainText(b.Note),
-	}
-	if row.Name == "" {
-		return row, kit.Invalid("Give the item a name.")
-	}
-	if b.Quantity != nil && strings.TrimSpace(*b.Quantity) != "" {
-		q, err := quantity.Parse(strings.TrimSpace(*b.Quantity))
-		if err != nil || q <= 0 || q > maxQuantity {
-			return row, kit.Invalid("The amount must be a number above 0 with at most three decimal places.")
-		}
-		row.Amount = strings.TrimSpace(*b.Quantity)
-	}
-	if b.ForDate != nil {
-		d, err := kit.ParseDate("forDate", *b.ForDate)
-		if err != nil {
-			return row, err
-		}
-		row.Day = &d
-	}
-	return row, nil
-}
-
-type groceryIDInput struct {
-	ID int64 `path:"id" minimum:"1"`
-}
-
-// onList runs a write on one item of the grocery list.
-func (s *Service) onList(ctx context.Context, do func(k kit.ListsKit, list int64) error) (*struct{}, error) {
-	id, err := s.theList(ctx)
-	if err == nil {
-		err = do(kit.Lists(s.deps), id)
-	}
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	return nil, nil
-}
-
-// tickGrocery marks an item got. One ticked already keeps who and when.
-func (s *Service) tickGrocery(ctx context.Context, in *groceryIDInput) (*struct{}, error) {
-	return s.onList(ctx, func(k kit.ListsKit, list int64) error { return k.Tick(ctx, list, in.ID) })
-}
-
-// untickGrocery puts an item back: it counts against the cap like an add.
-func (s *Service) untickGrocery(ctx context.Context, in *groceryIDInput) (*struct{}, error) {
-	return s.onList(ctx, func(k kit.ListsKit, list int64) error { return k.Untick(ctx, list, in.ID) })
-}
-
-// removeGrocery takes an item off: a parent, or the signed-in person who
-// added it while it is open (kit.CanRemove).
-func (s *Service) removeGrocery(ctx context.Context, in *groceryIDInput) (*struct{}, error) {
-	return s.onList(ctx, func(k kit.ListsKit, list int64) error { return k.Remove(ctx, list, in.ID) })
-}
-
-func (s *Service) clearGroceries(ctx context.Context, _ *struct{}) (*struct{}, error) {
-	return s.onList(ctx, func(k kit.ListsKit, list int64) error {
-		_, err := k.Clear(ctx, list)
-		return err
-	})
+	return ws[0], nil
 }
 
 // toBuyBetween is what each day from one date to another still needs from the

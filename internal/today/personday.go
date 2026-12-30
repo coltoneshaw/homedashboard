@@ -56,7 +56,7 @@ func (s *Service) buildPersonDay(ctx context.Context, personID int64) (wire.Pers
 	hiddenN := 0
 	for i := range events {
 		e := &events[i]
-		if e.Kind != eventKind || !e.End.After(dayStart) && !e.Start.Equal(e.End) || !e.Start.Before(dayEnd) {
+		if !shows(e.Kind) || !e.End.After(dayStart) && !e.Start.Equal(e.End) || !e.Start.Before(dayEnd) {
 			continue
 		}
 		// Only the family's calendar is everyone's. One of a person who has
@@ -100,7 +100,7 @@ func eventItem(e *home.Event, on dates.Date, n int, family bool, loc *time.Locat
 		id = "hidden-" + on.String() + "-" + strconv.Itoa(n)
 	}
 	item := wire.DayItem{
-		Kind: "event", ID: id, Title: e.Title, StartsAt: e.Start.In(loc), EndsAt: &end,
+		Kind: e.Kind, ID: id, Title: e.Title, TimeLabel: timeLabel(e), StartsAt: e.Start.In(loc), EndsAt: &end,
 		IsAllDay: e.AllDay, IsFamily: family, PersonIDs: slices.Clone(e.PersonIDs),
 	}
 	if item.PersonIDs == nil || family {
@@ -135,9 +135,11 @@ func (s *Service) dinnerItem(ctx context.Context, local home.Local, personID int
 		PersonIDs: []int64{}, CookPersonID: d.CookPersonID, IsCook: d.CookPersonID == personID,
 		Link: &wire.DayLink{Module: "meals", ID: local.Today.String()},
 	}
+	_, item.TimeLabel = dates.WhenWords(start, start, false)
 	if d.DurationMin > 0 {
 		end := start.Add(time.Duration(d.DurationMin) * time.Minute)
 		item.EndsAt = &end
+		item.TimeLabel, _ = dates.WhenWords(start, end, false)
 	}
 	return item, true, nil
 }

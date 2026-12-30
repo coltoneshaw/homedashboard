@@ -30,13 +30,13 @@ func TestFreeTextNamesAreCleaned(t *testing.T) {
 		sentence string
 		send     func(t *testing.T, env *apitest.Env, text string) (*http.Response, func(*http.Response) string)
 	}{
-		{"a grocery item's name", "Give the item a name.", func(t *testing.T, env *apitest.Env, text string) (*http.Response, func(*http.Response) string) {
-			resp := apitest.Do(t, env.AsDevice(t), http.MethodPost, groceriesPath, wire.AddMealGrocery{Name: text})
-			return resp, func(r *http.Response) string { return apitest.Decode[wire.MealGroceryItem](t, r).Name }
+		{"a grocery item's name", "The name must be 1 to 120 characters.", func(t *testing.T, env *apitest.Env, text string) (*http.Response, func(*http.Response) string) {
+			resp := apitest.Do(t, env.AsDevice(t), http.MethodPost, groceriesPath+"/items", wire.AddListItem{Name: text})
+			return resp, func(r *http.Response) string { return apitest.Decode[wire.ListItem](t, r).Name }
 		}},
 		{"a grocery item's note", "", func(t *testing.T, env *apitest.Env, text string) (*http.Response, func(*http.Response) string) {
-			resp := apitest.Do(t, env.AsDevice(t), http.MethodPost, groceriesPath, wire.AddMealGrocery{Name: "Milk", Note: text})
-			return resp, func(r *http.Response) string { return apitest.Decode[wire.MealGroceryItem](t, r).Note }
+			resp := apitest.Do(t, env.AsDevice(t), http.MethodPost, groceriesPath+"/items", wire.AddListItem{Name: "Milk", Note: str(text)})
+			return resp, func(r *http.Response) string { return val(apitest.Decode[wire.ListItem](t, r).Note) }
 		}},
 		{"a stock name", "Give it a name.", func(t *testing.T, env *apitest.Env, text string) (*http.Response, func(*http.Response) string) {
 			resp := apitest.Do(t, env.AsDevice(t), http.MethodPost, stockPath, wire.AddMealStock{Name: text})

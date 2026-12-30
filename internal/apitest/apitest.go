@@ -56,7 +56,11 @@ var Params = auth.Params{Memory: 8, Time: 1, Threads: 1, KeyLen: 16, SaltLen: 8}
 // the clock with Clock.Advance.
 type Env struct {
 	// URL is the server's root, such as http://127.0.0.1:54321.
-	URL     string
+	URL string
+	// http sends to the server on a transport of its own. Never the default
+	// one: every test server's Close drops the default transport's idle
+	// connections, which breaks a request another test just started on one.
+	http    *http.Client
 	DB      *store.DB
 	Clock   *clock.Manual
 	Bus     *events.Bus
@@ -230,7 +234,7 @@ func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.
 	srv := httptest.NewServer(serve(Parts{Home: set.Deps(), Modules: set, Auth: authSvc}))
 	t.Cleanup(srv.Close)
 	return &Env{
-		URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src,
+		URL: srv.URL, http: srv.Client(), DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src,
 		cfg: cfg, serve: serve, address: address, devices: &atomic.Int64{},
 	}
 }
@@ -309,6 +313,13 @@ type Client struct {
 	// applicable.
 	DeviceID int64
 	PersonID int64
+}
+
+// HTTP is the client's server's own HTTP client, for a test that builds a
+// request itself: sign it with Sign and send it with this, never with
+// http.DefaultClient (see Env).
+func (c *Client) HTTP() *http.Client {
+	return c.env.http
 }
 
 // Anonymous returns a client with no credentials at all.
@@ -454,7 +465,7 @@ func Do(t *testing.T, c *Client, method, path string, body any) *http.Response {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	c.Sign(req)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := c.HTTP().Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,7 +528,7 @@ func CallbackFrom(t *testing.T, ts *Env, key, state, browser, code string) strin
 		req.AddCookie(&http.Cookie{Name: "hd_oauth", Value: browser}) //nolint:gosec // G124: a request cookie, as a browser would send it
 	}
 	// The answer is a redirect to the app, which no test is serving.
-	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	noFollow := &http.Client{Transport: ts.http.Transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := noFollow.Do(req)
 	if err != nil {
 		t.Fatal(err)

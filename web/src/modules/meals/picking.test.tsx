@@ -8,6 +8,7 @@ import type { Stubs } from '@/test/stubApi';
 import { mealPlan, mealRecipeList, mealRecipeSummary, mealUnplannedDay } from '@/test/wireFixtures';
 import { addDays } from '@/lib/dates';
 import type { MealPlanDay } from '@/lib/wire';
+import { BoardPage, defineModule } from '@/shared/board';
 import { mealsModule } from './module';
 
 // The default clock is Monday, December 14, 2026. Alex's PIN is 4821.
@@ -168,6 +169,49 @@ describe('who can set a day, and what is sent', () => {
     expect(screen.queryByRole('button', { name: 'Pick a dinner' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
     expect(server.writes).toEqual([]);
+  });
+});
+
+// A board with the dinner tile set to Saturday, December 19.
+const saturdayHost = defineModule({
+  id: 'sathost',
+  name: 'Host',
+  routes: [
+    {
+      path: '/sat',
+      Component: () => (
+        <BoardPage
+          board="sat"
+          title="Host"
+          defaults={[
+            {
+              id: 'meals.tonight',
+              widget: 'meals.tonight',
+              size: '2x1',
+              settings: { day: '2026-12-19' },
+            },
+          ]}
+        />
+      ),
+    },
+  ],
+});
+
+describe('Pick a dinner on a tile set to a day', () => {
+  it('plans that day, not tonight', async () => {
+    const server = planServer();
+    renderModule(saturdayHost, {
+      at: '/sat',
+      beside: [mealsModule],
+      api: server.api,
+      who: 'parent',
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Pick a dinner' }));
+    const picker = await screen.findByRole('dialog', { name: 'Pick a dinner for Saturday' });
+    await userEvent.click(within(picker).getByRole('button', { name: /Chicken fajitas/ }));
+    await waitFor(() => {
+      expect(server.writes).toEqual(['PUT 2026-12-19 {"recipeId":2}']);
+    });
   });
 });
 

@@ -438,7 +438,7 @@ func TestParentPINWhereItIsNotTaken(t *testing.T) {
 	wall.Sign(req)
 	req.Header.Add(auth.ParentPINHeader, alexPIN)
 	req.Header.Add(auth.ParentPINHeader, alexPIN)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := wall.HTTP().Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -549,7 +549,7 @@ func TestParentPINIsNeverLogged(t *testing.T) {
 	withPIN(wall, alexPIN).Sign(req)
 	gone := make(chan error, 1)
 	go func() {
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := wall.HTTP().Do(req)
 		if resp != nil {
 			_ = resp.Body.Close()
 		}

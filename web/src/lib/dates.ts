@@ -229,6 +229,14 @@ export function isDay(words: string): boolean {
 }
 
 /**
+The day a setting names, when it is a real day ('2027-01-02', past or future);
+today for anything else ('', 'soon', '2026-02-31'). Never throws.
+*/
+export function dayOr(words: string, today: Day): Day {
+  return isDay(words) && addDays(words, 0) === words ? words : today;
+}
+
+/**
 The day of the week as the API numbers it: Monday is 1, Sunday is 7.
 */
 export function weekdayOf(day: Day): number {

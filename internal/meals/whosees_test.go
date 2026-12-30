@@ -126,7 +126,7 @@ func TestAnInactiveCookIsRefusedAndNeverNamed(t *testing.T) {
 func TestGroceriesNeverNameAnInactivePerson(t *testing.T) {
 	t.Parallel()
 	w := newPrepWorld(t)
-	item := added(t, w.kidFi, wire.AddMealGrocery{Name: "Milk"})
+	item := added(t, w.kidFi, wire.AddListItem{Name: "Milk"})
 	apitest.WantStatus(t, apitest.Do(t, w.kidFi, http.MethodPut, itemPath(item.ID, "/done"), nil), http.StatusNoContent)
 	if got := groceryList(t, w.wall)[0]; got.AddedBy == nil || got.TickedBy == nil {
 		t.Fatalf("before: %+v", got)
