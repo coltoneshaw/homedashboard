@@ -295,25 +295,25 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 
 // hours reads a project's start and end: both or neither, the end after
 // the start.
-func hours(start, end *string) (*dates.TimeOfDay, *dates.TimeOfDay, error) {
+func hours(start, end *string) (from, to *dates.TimeOfDay, err error) {
 	if (start == nil) != (end == nil) {
 		return nil, nil, kit.Invalid("Give a start and an end time, or neither.")
 	}
 	if start == nil {
 		return nil, nil, nil
 	}
-	from, err := dates.ParseTimeOfDay(*start)
+	f, err := dates.ParseTimeOfDay(*start)
 	if err != nil {
 		return nil, nil, kit.Invalid("The start time must be HH:MM.")
 	}
-	to, err := dates.ParseTimeOfDay(*end)
+	e, err := dates.ParseTimeOfDay(*end)
 	if err != nil {
 		return nil, nil, kit.Invalid("The end time must be HH:MM.")
 	}
-	if to.Minutes() <= from.Minutes() {
+	if e.Minutes() <= f.Minutes() {
 		return nil, nil, kit.Invalid("The end time must be after the start.")
 	}
-	return &from, &to, nil
+	return &f, &e, nil
 }
 
 // Dinner is what came of asking for a project's dinner, as the projects
