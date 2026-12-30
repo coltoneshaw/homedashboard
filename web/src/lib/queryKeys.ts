@@ -50,6 +50,8 @@ export const qk = {
   todos: keysFor('todos'),
   // The dock's plus button (GET /plus).
   plus: keysFor('plus'),
+  // The platform's lists (GET /lists).
+  lists: keysFor('lists'),
   // What a tile can follow (GET /outputs).
   outputs: keysFor('outputs'),
 };

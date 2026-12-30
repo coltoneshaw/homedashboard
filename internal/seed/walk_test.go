@@ -53,13 +53,16 @@ var ids = map[string]map[string]pick{
 	"/integrations/{key}/authorize/callback":     {"key": fixed(calendar.Google)},
 	"/integrations/{key}/fields/{field}/choices": {"key": fixed(movies.SeerrKey), "field": fixed("request_user_id")},
 	"/integrations/{key}/holds/{id}":             {"key": fixed(moneyynab.Key), "id": fixed("months")},
-	"/meals/recipes/{id}":                        {"id": row(`SELECT id::text FROM meal_recipes ORDER BY id LIMIT 1`)},
-	"/meals/recipes/{id}/image":                  {"id": row(`SELECT id::text FROM meal_recipes ORDER BY id LIMIT 1`)},
-	"/modules/{id}/settings":                     {"id": fixed("money")},
-	"/modules/{id}/uses":                         {"id": fixed("money")},
-	"/visibility/{thing}/uses":                   {"thing": fixed("money.page")},
-	"/movies/films/{id}":                         {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
-	"/movies/films/{id}/poster":                  {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
+	// Nothing seeds a list until the grocery list moves onto it; till then
+	// the walk asks for list 1, a 404.
+	"/lists/{id}":               {"id": row(`SELECT COALESCE(min(id), 1)::text FROM lists`)},
+	"/meals/recipes/{id}":       {"id": row(`SELECT id::text FROM meal_recipes ORDER BY id LIMIT 1`)},
+	"/meals/recipes/{id}/image": {"id": row(`SELECT id::text FROM meal_recipes ORDER BY id LIMIT 1`)},
+	"/modules/{id}/settings":    {"id": fixed("money")},
+	"/modules/{id}/uses":        {"id": fixed("money")},
+	"/visibility/{thing}/uses":  {"thing": fixed("money.page")},
+	"/movies/films/{id}":        {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
+	"/movies/films/{id}/poster": {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
 }
 
 // queries fill the query parameters of a GET route, by the route's path and
