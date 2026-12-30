@@ -24,6 +24,10 @@ interface DinnerBlockProperties {
   */
   says?: string;
   /**
+  The night it is for, as the tile names it: "Sat". Left out, tonight.
+  */
+  night?: string;
+  /**
   Leave out when nothing is planned.
   */
   title?: string;
@@ -71,6 +75,7 @@ it says so and offers to pick.
 export function DinnerBlock({
   title,
   says,
+  night,
   photo,
   sides = [],
   facts = [],
@@ -128,11 +133,12 @@ export function DinnerBlock({
     <Tile
       tone="dark"
       isRaised
-      label="Dinner tonight"
+      label={night ? `Dinner ${night}` : 'Dinner tonight'}
       count={title ? (toBuy?.count ?? 0) : 0}
       countLabel="to buy"
       {...(title && onRecipe && { onPress: onRecipe, pressLabel: `Open the recipe for ${title}` })}
-      {...(!title && onPlan && { onPress: onPlan, pressLabel: 'Pick a dinner for tonight' })}
+      {...(!title &&
+        onPlan && { onPress: onPlan, pressLabel: `Pick a dinner for ${night ?? 'tonight'}` })}
     >
       <Group gap="lg" wrap="nowrap" align="stretch" flex={1} mih={0}>
         {title ? (

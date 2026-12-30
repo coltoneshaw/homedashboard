@@ -5,21 +5,34 @@ import {
   useNow,
   useOpenSheet,
   useShouldShowParentButtons,
+  type WidgetProperties,
 } from '@/shared/board';
 import { DinnerBlock } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { DINNER_SHEET } from './mealsBoard';
-import { dinnerOf, minutesWords } from './planDays';
+import { dinnerOf, minutesWords, nightOf } from './planDays';
 import { PlanPicker } from './PlanPicker';
 import { usePlan } from './usePlan';
 import { usePrep } from './usePrep';
 
 /**
-Tonight's dinner on a board. A dinner with a recipe opens full screen.
+Which night the tile shows.
 */
-export function TonightTile() {
+export interface TonightSettings {
+  /**
+  The day, as 2027-06-14. Empty, tonight.
+  */
+  day: string;
+}
+
+/**
+Tonight's dinner on a board, or a set night's. A dinner with a recipe opens full screen.
+*/
+export function TonightTile({ settings }: WidgetProperties<TonightSettings>) {
   const { open } = useOpenSheet();
-  const { today } = useNow();
+  const now = useNow();
+  const today = settings.day || now.today;
+  const night = nightOf(today, now.today);
   const { people } = useFamily();
   const plan = usePlan(today);
   const canPlan = useShouldShowParentButtons();
@@ -29,7 +42,7 @@ export function TonightTile() {
     <OffBoard>
       <PlanPicker
         date={isPlanning ? today : undefined}
-        today={today}
+        today={now.today}
         onClose={() => {
           setPlanning(false);
         }}
@@ -44,6 +57,7 @@ export function TonightTile() {
           if (!tonight?.planned) {
             return (
               <DinnerBlock
+                {...(night && { night })}
                 {...(canPlan && {
                   onPlan: () => {
                     setPlanning(true);
@@ -57,7 +71,8 @@ export function TonightTile() {
           return (
             <DinnerBlock
               title={dinner.title}
-              says={`Dinner tonight is ${dinner.title}.${dinner.cook ? ` ${dinner.cook.name} is cooking.` : ''}`}
+              {...(night && { night })}
+              says={`Dinner ${night ?? 'tonight'} is ${dinner.title}.${dinner.cook ? ` ${dinner.cook.name} is cooking.` : ''}`}
               {...(dinner.photo ? { photo: { src: dinner.photo, alt: '' } } : {})}
               {...(minutes ? { facts: [minutes] } : {})}
               {...(dinner.cook ? { cook: dinner.cook } : {})}

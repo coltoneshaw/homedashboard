@@ -26,19 +26,23 @@ export const dayWidget = defineWidget({
   name: "Everyone's day",
   sizes: ['2x3', '2x2', '1x3', '3x3'],
   ...fieldSettings<DaySettings>({
-    defaults: { people: [] },
+    defaults: { people: [], day: '' },
     fields: [
       {
         kind: 'people',
         key: 'people',
         label: 'Whose day',
       },
+      { kind: 'date', key: 'day', label: 'The day', description: 'Left empty, today.' },
     ],
   }),
   notices: ['calendar.leave'],
   Preview: DayPreview,
   emptyState: noEvents,
-  reads: (_settings, now) => [tileRead(eventsQuery(now.today, now.today))],
+  reads: (settings, now) => {
+    const day = settings.day || now.today;
+    return [tileRead(eventsQuery(day, day))];
+  },
   Component: DayTile,
 });
 

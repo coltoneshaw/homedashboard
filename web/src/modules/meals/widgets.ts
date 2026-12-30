@@ -1,4 +1,4 @@
-import { defineSheet, defineWidget, noSettings, tileRead } from '@/shared/board';
+import { defineSheet, defineWidget, fieldSettings, noSettings, tileRead } from '@/shared/board';
 import { groceriesQuery } from './useGroceries';
 import { comingQuery, planQuery } from './usePlan';
 import { stockQuery } from './useStock';
@@ -12,7 +12,7 @@ import {
   WeekPreview,
 } from './MealsPreviews';
 import { DinnerCardsTile, GroceriesTile, StockTile } from './PageTiles';
-import { TonightTile } from './TonightTile';
+import { type TonightSettings, TonightTile } from './TonightTile';
 import { WeekSheet } from './WeekSheet';
 import { WeekTile } from './WeekTile';
 
@@ -25,8 +25,11 @@ export const tonightWidget = defineWidget({
   id: TONIGHT_TILE,
   name: 'Dinner tonight',
   sizes: ['2x1', '1x1', '2x2'],
-  parse: noSettings,
-  reads: (_settings, now) => [tileRead(planQuery(now.today))],
+  ...fieldSettings<TonightSettings>({
+    defaults: { day: '' },
+    fields: [{ kind: 'date', key: 'day', label: 'The day', description: 'Left empty, tonight.' }],
+  }),
+  reads: (settings, now) => [tileRead(planQuery(settings.day || now.today))],
   Component: TonightTile,
   Preview: TonightPreview,
   emptyState: nothingPlanned,

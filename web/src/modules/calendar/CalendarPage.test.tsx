@@ -294,7 +294,7 @@ describe('the day and week tiles off the Calendar page', () => {
     stubApi({ 'GET /calendar/events': () => ({ events: [] }) });
     renderUi(
       <>
-        <DayTile settings={{ people: [] }} size="2x3" />
+        <DayTile settings={{ people: [], day: '' }} size="2x3" />
         <WeekTile />
       </>,
       { route: at, modules: [calendarModule] },
@@ -303,5 +303,24 @@ describe('the day and week tiles off the Calendar page', () => {
     for (const name of ['Previous day', 'Next day', 'Last week', 'Next week', 'Today']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
+  });
+
+  it.each([
+    { name: 'today', day: '', label: "Everyone's day", asked: '2026-12-14' },
+    { name: 'a set day', day: '2026-12-19', label: "Everyone's day: Dec 19", asked: '2026-12-19' },
+  ])('on $name is titled $label', async ({ day, label, asked }) => {
+    const days: string[] = [];
+    stubApi({
+      'GET /calendar/events': ({ query }) => {
+        days.push(query.get('from') ?? '');
+        return { events: [] };
+      },
+    });
+    renderUi(<DayTile settings={{ people: [], day }} size="2x3" />, {
+      route: '/',
+      modules: [calendarModule],
+    });
+    expect(await screen.findByText(label)).toBeVisible();
+    expect(days).toContain(asked);
   });
 });

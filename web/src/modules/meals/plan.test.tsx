@@ -8,6 +8,7 @@ import { mealToBuy, mealPlanPrep, session } from '@/test/wireFixtures';
 import { ArrangeButton, Board, BoardPage, defineModule, useBoardLayout } from '@/shared/board';
 import { freeDay, planStub, recipeDay } from '@/test/mealsPlan';
 import { mealsModule } from './module';
+import { nightOf } from './planDays';
 
 // The default clock is Monday, December 14, 2026, a little after noon in the household's zone.
 const week = {
@@ -37,6 +38,29 @@ const tonightHost = defineModule({
   id: 'host',
   name: 'Host',
   routes: [{ path: '/tonight', Component: () => <Host widget="meals.tonight" size="2x1" /> }],
+});
+const saturdayHost = defineModule({
+  id: 'sathost',
+  name: 'Host',
+  routes: [
+    {
+      path: '/sat',
+      Component: () => (
+        <BoardPage
+          board="sat"
+          title="Host"
+          defaults={[
+            {
+              id: 'meals.tonight',
+              widget: 'meals.tonight',
+              size: '2x1',
+              settings: { day: '2026-12-19' },
+            },
+          ]}
+        />
+      ),
+    },
+  ],
 });
 const weekHost = defineModule({
   id: 'weekhost',
@@ -158,6 +182,31 @@ const drawnRows = () =>
   screen
     .getAllByText(/^(Tonight|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
     .map((day) => [day.textContent, day.nextElementSibling?.textContent]);
+
+describe('Dinner on a set day', () => {
+  it.each([
+    { name: 'nothing planned', planned: {}, heading: 'Not planned yet' },
+    { name: 'a dinner planned', planned: { 5: freeDay('Pizza night') }, heading: 'Pizza night' },
+  ])('names the night with $name', async ({ planned, heading }) => {
+    renderModule(saturdayHost, {
+      at: '/sat',
+      beside: [mealsModule],
+      api: { 'GET /meals/plan': planStub(planned) },
+    });
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
+    expect(screen.getByText('Dinner Sat')).toBeVisible();
+    expect(screen.queryByText('Dinner tonight')).toBeNull();
+  });
+
+  it.each([
+    { day: '2026-12-14', night: undefined },
+    { day: '2026-12-19', night: 'Sat' },
+    { day: '2026-12-21', night: 'Dec 21' },
+    { day: '2026-12-10', night: 'Dec 10' },
+  ])('calls $day $night', ({ day, night }) => {
+    expect(nightOf(day, '2026-12-14')).toBe(night);
+  });
+});
 
 describe('Next dinners', () => {
   it.each([

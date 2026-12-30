@@ -69,6 +69,11 @@
               "key": "people",
               "label": "Whose day",
               "kind": "people"
+            },
+            {
+              "key": "day",
+              "label": "The day",
+              "kind": "date"
             }
           ],
           "isPersonal": false,
@@ -404,7 +409,13 @@
           ],
           "isRepeatable": false,
           "hasChoices": false,
-          "settings": [],
+          "settings": [
+            {
+              "key": "day",
+              "label": "The day",
+              "kind": "date"
+            }
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
