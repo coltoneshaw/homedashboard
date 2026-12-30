@@ -41,7 +41,8 @@ describe('ProjectsAdmin', () => {
     { list: 'Your templates', shown: 'Our brunch', hidden: 'Hosting friends' },
   ])('lists in $list only $shown', async ({ list, shown, hidden }) => {
     serve();
-    const table = (await screen.findAllByRole('table'))[list === 'Put away' ? 0 : 1];
+    const tables = await screen.findAllByRole('table');
+    const table = tables[list === 'Put away' ? 0 : 1];
     expect(await within(table).findByRole('rowheader', { name: shown })).toBeVisible();
     expect(within(table).queryByText(hidden)).toBeNull();
   });
