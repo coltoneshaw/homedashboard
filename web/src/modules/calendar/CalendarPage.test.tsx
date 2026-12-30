@@ -5,7 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { renderUi } from '@/test/renderUi';
 import { refuse, stubApi } from '@/test/stubApi';
-import { calendarEvent, calendarEventDetail, calendarFeed, session } from '@/test/wireFixtures';
+import {
+  calendarEvent,
+  calendarEventDetail,
+  calendarFeed,
+  personList,
+  session,
+} from '@/test/wireFixtures';
 import { DayTile, WeekTile } from './CalendarTiles';
 import { calendarModule } from './module';
 
@@ -312,15 +318,30 @@ describe('the day and week tiles off the Calendar page', () => {
     { name: 'a past day', day: '2026-12-10', label: "Everyone's day: Dec 10", asked: '2026-12-10' },
     { name: 'an impossible day', day: '2026-02-31', label: "Everyone's day", asked: '2026-12-14' },
     { name: 'words, not a day', day: 'soon', label: "Everyone's day", asked: '2026-12-14' },
-  ])('on $name is titled $label', async ({ day, label, asked }) => {
+    {
+      name: 'a set day with everyone picked',
+      day: '2026-12-19',
+      people: [1, 2, 3, 4],
+      label: "Everyone's day: Dec 19",
+      asked: '2026-12-19',
+    },
+    {
+      name: 'a set day with one picked',
+      day: '2026-12-19',
+      people: [2],
+      label: 'Jo: Dec 19',
+      asked: '2026-12-19',
+    },
+  ])('on $name is titled $label', async ({ day, people = [], label, asked }) => {
     const days: string[] = [];
     stubApi({
+      'GET /people': () => personList(),
       'GET /calendar/events': ({ query }) => {
         days.push(query.get('from') ?? '');
         return { events: [] };
       },
     });
-    renderUi(<DayTile settings={{ people: [], day }} size="2x3" />, {
+    renderUi(<DayTile settings={{ people, day }} size="2x3" />, {
       route: '/',
       modules: [calendarModule],
     });

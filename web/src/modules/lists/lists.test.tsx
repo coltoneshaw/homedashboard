@@ -55,6 +55,16 @@ describe('a list page', () => {
     });
   });
 
+  it('shows whose a row is beside its day', async () => {
+    const { api } = server(
+      household(['day', 'person'], [listItem({ id: 1, name: 'Set out towels', personId: 1 })]),
+    );
+    renderModule(listsModule, { at: '/lists/4', api });
+    const tick = await screen.findByRole('checkbox', { name: /Set out towels/ });
+    const card = tick.closest('div')?.parentElement?.parentElement?.parentElement ?? document.body;
+    expect(within(card).getByText('Alex')).toBeInTheDocument();
+  });
+
   it.each([
     { fields: ['amount', 'label'] as const, shown: ['How many', 'Unit', 'Store'], hidden: ['Day'] },
     { fields: ['note', 'day'] as const, shown: ['Note', 'Day'], hidden: ['Store', 'How many'] },

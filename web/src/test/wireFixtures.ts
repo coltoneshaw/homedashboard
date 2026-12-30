@@ -275,6 +275,8 @@ import type {
   VoiceListened,
   VoiceProposal,
   Weather,
+  Project,
+  ProjectTemplate,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
 
@@ -2833,6 +2835,41 @@ export function fitnessWeek(overrides: Partial<FitnessWeek> = {}): FitnessWeek {
 
 export function madeBoard(overrides: Partial<MadeBoard> = {}): MadeBoard {
   return { key: 'garage', name: 'Garage', madeAt: '2026-12-20T10:00:00Z', ...overrides };
+}
+
+/**
+A template that comes with the app: a few tasks and a dinner, on a day.
+*/
+export function projectTemplate(overrides: Partial<ProjectTemplate> = {}): ProjectTemplate {
+  return {
+    id: 1,
+    name: 'Hosting friends',
+    blurb: 'Clean, shop and cook for guests',
+    dayLabel: 'On',
+    isSaved: false,
+    rows: 8,
+    hasDinner: true,
+    ...overrides,
+  };
+}
+
+/**
+A project going, with its board and its list.
+*/
+export function project(overrides: Partial<Project> = {}): Project {
+  return {
+    id: 1,
+    name: 'Hosting friends',
+    day: '2026-12-19',
+    dayLabel: 'On',
+    personIds: [],
+    templateId: 1,
+    boardKey: 'hosting-friends',
+    listId: 9,
+    state: 'going',
+    isForEveryone: true,
+    ...overrides,
+  };
 }
 
 export function moduleSettings(overrides: Partial<ModuleSettings> = {}): ModuleSettings {

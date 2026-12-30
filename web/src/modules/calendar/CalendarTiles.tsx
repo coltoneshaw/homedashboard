@@ -77,11 +77,11 @@ export function DayView({
   const picked = family.people.filter((person) => only.includes(person.id));
   // Someone picked who has since left the family leaves everyone showing, not nobody.
   const shown = picked.length > 0 ? picked : family.people;
-  const whose =
-    picked.length === 0 ? "Everyone's day" : picked.map((person) => person.name).join(' and ');
+  // Everyone picked is everyone's day, as nobody picked is.
+  const isEveryone = picked.length === 0 || picked.length === family.people.length;
+  const whose = isEveryone ? "Everyone's day" : picked.map((person) => person.name).join(' and ');
   // Everyone's day on today says no day; a set day, or someone's day, names it.
-  const label =
-    isToday && picked.length === 0 ? whose : `${whose}: ${isToday ? 'today' : shortDay(day)}`;
+  const label = isToday && isEveryone ? whose : `${whose}: ${isToday ? 'today' : shortDay(day)}`;
   return (
     <>
       <WidgetTile

@@ -140,56 +140,65 @@ export function DinnerBlock({
       {...(!title &&
         onPlan && { onPress: onPlan, pressLabel: `Pick a dinner for ${night ?? 'tonight'}` })}
     >
-      <Group gap="lg" wrap="nowrap" align="stretch" flex={1} mih={0}>
-        {title ? (
-          <Box className={pick(classes, 'photo')}>
-            <MealPicture title={photo?.alt ?? title} {...(photo ? { src: photo.src } : {})} />
-          </Box>
-        ) : null}
-        <Stack gap={gap} flex={1} mih={0} miw={0} ref={columnReference}>
-          <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
-            <Title
-              order={2}
-              lineClamp={isPhone ? 3 : 2}
-              className={`${pick(classes, 'title')} ${title && (isNameSmall || title.length > LONG_TITLE) ? pick(classes, 'long') : ''}`}
-            >
-              {title ? (
-                <ReadWords says={says} name={title}>
-                  {title}
-                </ReadWords>
-              ) : (
-                'Not planned yet'
-              )}
-            </Title>
-          </Group>
-          <Stack gap="sm" ref={ref} className={pick(fit, 'room')}>
-            {extras.slice(0, shown ?? extras.length)}
-          </Stack>
+      <Box className={pick(classes, 'frame')}>
+        <Group
+          gap="lg"
+          wrap="nowrap"
+          align="stretch"
+          flex={1}
+          mih={0}
+          className={pick(classes, 'row')}
+        >
           {title ? (
-            <DinnerMarks
-              {...(cook ? { cook } : {})}
-              {...(serveTime ? { serveTime } : {})}
-              {...(prep ? { prep } : {})}
-              {...(toBuy && isBuyShown ? { toBuy } : {})}
-              {...(onPrepToggle ? { onPrepToggle } : {})}
-            />
+            <Box className={pick(classes, 'photo')}>
+              <MealPicture title={photo?.alt ?? title} {...(photo ? { src: photo.src } : {})} />
+            </Box>
           ) : null}
-          {isButtonShown ? (
-            <Group gap="sm" align="center">
-              {title && onRecipe ? (
-                <Button kind="family" onClick={onRecipe}>
-                  Recipe
-                </Button>
-              ) : null}
-              {!title && onPlan ? (
-                <Button kind="family" onClick={onPlan}>
-                  Pick a dinner
-                </Button>
-              ) : null}
+          <Stack gap={gap} flex={1} mih={0} miw={0} ref={columnReference}>
+            <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
+              <Title
+                order={2}
+                lineClamp={isPhone ? 3 : 2}
+                className={`${pick(classes, 'title')} ${title && (isNameSmall || title.length > LONG_TITLE) ? pick(classes, 'long') : ''}`}
+              >
+                {title ? (
+                  <ReadWords says={says} name={title}>
+                    {title}
+                  </ReadWords>
+                ) : (
+                  'Not planned yet'
+                )}
+              </Title>
             </Group>
-          ) : null}
-        </Stack>
-      </Group>
+            <Stack gap="sm" ref={ref} className={pick(fit, 'room')}>
+              {extras.slice(0, shown ?? extras.length)}
+            </Stack>
+            {title ? (
+              <DinnerMarks
+                {...(cook ? { cook } : {})}
+                {...(serveTime ? { serveTime } : {})}
+                {...(prep ? { prep } : {})}
+                {...(toBuy && isBuyShown ? { toBuy } : {})}
+                {...(onPrepToggle ? { onPrepToggle } : {})}
+              />
+            ) : null}
+            {isButtonShown ? (
+              <Group gap="sm" align="center">
+                {title && onRecipe ? (
+                  <Button kind="family" onClick={onRecipe}>
+                    Recipe
+                  </Button>
+                ) : null}
+                {!title && onPlan ? (
+                  <Button kind="family" onClick={onPlan}>
+                    Pick a dinner
+                  </Button>
+                ) : null}
+              </Group>
+            ) : null}
+          </Stack>
+        </Group>
+      </Box>
     </Tile>
   );
 }
