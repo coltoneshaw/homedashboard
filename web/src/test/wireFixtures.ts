@@ -2516,6 +2516,7 @@ function listSummary(overrides: Partial<ListSummary> = {}): ListSummary {
     fields: [],
     ticks: true,
     canAdd: true,
+    canEdit: false,
     left: 0,
     isOnPlus: true,
     hasPage: true,
