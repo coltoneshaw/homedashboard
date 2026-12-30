@@ -79,6 +79,8 @@ export function Dialog({
             inner: { alignItems: 'flex-end', padding: 0 },
           }),
         header: {
+          // The body scrolls, never the head: a long title keeps its padding.
+          flexShrink: 0,
           ...(isPopOut && { alignItems: 'center', paddingBlock: 'var(--mantine-spacing-md)' }),
           ...(headColor && {
             background: headColor,
