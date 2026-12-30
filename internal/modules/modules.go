@@ -709,6 +709,10 @@ func (r *Registry) connect() {
 				claim("dinners", m.ID)
 				src.Dinners = g.dinners(v)
 			}
+			if v, ok := svc.(home.DinnerPlanner); ok {
+				claim("dinner planner", m.ID)
+				src.Planner = g.planner(v)
+			}
 			if v, ok := svc.(home.ChoreSource); ok {
 				claim("chores", m.ID)
 				src.Chores = g.chores(v)

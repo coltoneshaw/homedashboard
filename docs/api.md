@@ -434,7 +434,8 @@ A module's backend is one or more services, listed under the module in `modules.
 | `Integrations() []home.Integration` | the outside systems it uses, shown in Admin and reached with `kit.Connect`; one that declares a `Sync` gets its job, log and failure notice from the platform (`docs/integrations.md`) |
 | `GoalOffers() []home.GoalOffer` | things that can become goals, and the numbers for them (`docs/building-a-module.md`, "Offering something as a goal"; the seam is `docs/goals/architecture/04-plugin-seam.md`) |
 | `home.TodoSource` | things for people to do, in the shared list and the left counts |
-| `home.DateContributor` | dates on the calendar |
+| `home.DateContributor` | dates on the calendar (`kind` `travel`, `special_date`, `goal` or `project`) |
+| `home.DinnerPlanner` | plans a night's dinner inside the caller's transaction (`PlanNightTx`); Meals answers it, Projects asks, and a switched-off Meals answers `off` |
 | `home.EventSource`, `WeatherSource`, `DinnerSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |
 
 A service is built from `home.Deps` (the store, the clock, the bus, the logger, the secrets for outside systems) and reads other modules only through `deps.Src`, never by importing them.

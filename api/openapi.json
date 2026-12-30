@@ -452,7 +452,8 @@
               "event",
               "travel",
               "special_date",
-              "goal"
+              "goal",
+              "project"
             ],
             "type": "string"
           },
@@ -12016,6 +12017,13 @@
             ],
             "type": "string"
           },
+          "dinner": {
+            "$ref": "#/components/schemas/ProjectDinner"
+          },
+          "endTime": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -12030,6 +12038,18 @@
           "name": {
             "type": "string"
           },
+          "notMade": {
+            "items": {
+              "enum": [
+                "dinner"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "personIds": {
             "items": {
               "format": "int64",
@@ -12039,6 +12059,10 @@
               "array",
               "null"
             ]
+          },
+          "startTime": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
           },
           "state": {
             "enum": [
@@ -12052,6 +12076,9 @@
             "type": "integer"
           },
           "templateKey": {
+            "type": "string"
+          },
+          "timeLabel": {
             "type": "string"
           }
         },
@@ -12068,11 +12095,32 @@
         ],
         "type": "object"
       },
+      "ProjectDinner": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "wasAlreadyPlanned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "wasAlreadyPlanned"
+        ],
+        "type": "object"
+      },
       "ProjectNew": {
         "additionalProperties": false,
         "properties": {
           "day": {
             "format": "date",
+            "type": "string"
+          },
+          "endTime": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "type": "string"
           },
           "isForEveryone": {
@@ -12094,10 +12142,17 @@
               "null"
             ]
           },
+          "startTime": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
           "templateId": {
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "wantsDinner": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -28258,7 +28313,7 @@
         "x-module": "projects"
       },
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Makes the project, an empty board and a list filled from the template's rows in one transaction, each shown to everyone or to the parents alone.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Makes the project, an empty board and a list filled from the template's rows in one transaction, each shown to everyone or to the parents alone. With wantsDinner and a template that has a dinner, plans a dinner titled with its name on its day in the same transaction, unless the night already has one, which is kept. When Meals is off or cannot plan that day, the project is still made and notMade says dinner. 422 for a start time without an end, or an end not after the start.",
         "operationId": "make-project",
         "requestBody": {
           "content": {
@@ -28314,7 +28369,10 @@
           "lists",
           "dashboard",
           "visibility",
-          "modules"
+          "modules",
+          "calendar",
+          "meals",
+          "today"
         ]
       }
     },
@@ -28364,7 +28422,7 @@
     },
     "/projects/{id}/state": {
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Over puts the project's board and list away; going brings them back. Nothing is deleted.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Over puts the project's board and list away and takes its day off the calendar; going brings them back. Nothing is deleted, and its dinner stays on the meal plan either way.",
         "operationId": "set-project-state",
         "parameters": [
           {
@@ -28433,7 +28491,8 @@
           "projects",
           "lists",
           "dashboard",
-          "modules"
+          "modules",
+          "calendar"
         ]
       }
     },

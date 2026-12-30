@@ -1,4 +1,4 @@
-package calendar
+package dates
 
 import (
 	"testing"
@@ -25,9 +25,9 @@ func TestWhenWordsSayTheSpanAndTheStart(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			span, from := whenWords(tc.start, tc.end, tc.allDay)
+			span, from := WhenWords(tc.start, tc.end, tc.allDay)
 			if span != tc.span || from != tc.from {
-				t.Fatalf("whenWords = %q, %q; want %q, %q", span, from, tc.span, tc.from)
+				t.Fatalf("WhenWords = %q, %q; want %q, %q", span, from, tc.span, tc.from)
 			}
 		})
 	}

@@ -60,8 +60,9 @@ func New(deps home.Deps) *Service {
 }
 
 var (
-	_ home.Visibles = (*Service)(nil)
-	_ home.Lister   = (*Service)(nil)
+	_ home.Visibles        = (*Service)(nil)
+	_ home.Lister          = (*Service)(nil)
+	_ home.DateContributor = (*Service)(nil)
 )
 
 // ListKinds is the one kind of list a project holds.
@@ -96,12 +97,16 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("make-project", http.MethodPost, "/projects", "Make a project from a template",
 		"Projects", auth.CapParent, kit.Status(http.StatusCreated),
 		kit.Describe("Parents only. Makes the project, an empty board and a list filled from the template's rows "+
-			"in one transaction, each shown to everyone or to the parents alone."),
-		kit.Tells(eventMade, ID, kit.ListsTopic, "dashboard", "visibility", "modules")), s.make)
+			"in one transaction, each shown to everyone or to the parents alone. With wantsDinner and a template that "+
+			"has a dinner, plans a dinner titled with its name on its day in the same transaction, unless the night "+
+			"already has one, which is kept. When Meals is off or cannot plan that day, the project is still made and "+
+			"notMade says dinner. 422 for a start time without an end, or an end not after the start."),
+		kit.Tells(eventMade, ID, kit.ListsTopic, "dashboard", "visibility", "modules", "calendar", "meals", "today")), s.make)
 	huma.Register(api, kit.Op("set-project-state", http.MethodPut, "/projects/{id}/state",
 		"Say a project is over or going again", "Projects", auth.CapParent,
-		kit.Describe("Parents only. Over puts the project's board and list away; going brings them back. Nothing is deleted."),
-		kit.Tells(eventState, ID, kit.ListsTopic, "dashboard", "modules")), s.setState)
+		kit.Describe("Parents only. Over puts the project's board and list away and takes its day off the calendar; going "+
+			"brings them back. Nothing is deleted, and its dinner stays on the meal plan either way."),
+		kit.Tells(eventState, ID, kit.ListsTopic, "dashboard", "modules", "calendar")), s.setState)
 }
 
 type templatesOutput struct {
@@ -223,6 +228,10 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 	if name == "" {
 		return projectRow{}, kit.Invalid("A project needs a name.")
 	}
+	start, end, err := hours(in.StartTime, in.EndTime)
+	if err != nil {
+		return projectRow{}, err
+	}
 	who := audience(in.IsForEveryone)
 	madeBy, _ := kit.Actor(ctx)
 	var made projectRow
@@ -255,9 +264,16 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 		if err != nil {
 			return err
 		}
+		var dinner *string
+		if in.WantsDinner && t.hasDinner {
+			if dinner, err = s.planDinner(ctx, tx, day, name, madeBy); err != nil {
+				return err
+			}
+		}
 		err = createProject(ctx, tx, &newProject{
 			id: id, name: name, day: day, templateID: t.id, boardKey: board.Key, listID: list.ID,
-			isForEveryone: in.IsForEveryone, madeBy: madeBy, personIDs: in.PersonIDs,
+			isForEveryone: in.IsForEveryone, startTime: start, endTime: end, dinner: dinner,
+			madeBy: madeBy, personIDs: in.PersonIDs,
 		})
 		if err != nil {
 			if errors.Is(err, store.ErrReferenced) {
@@ -275,6 +291,109 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 		return projectRow{}, fmt.Errorf("projects: make: %w", err)
 	}
 	return made, nil
+}
+
+// hours reads a project's start and end: both or neither, the end after
+// the start.
+func hours(start, end *string) (*dates.TimeOfDay, *dates.TimeOfDay, error) {
+	if (start == nil) != (end == nil) {
+		return nil, nil, kit.Invalid("Give a start and an end time, or neither.")
+	}
+	if start == nil {
+		return nil, nil, nil
+	}
+	from, err := dates.ParseTimeOfDay(*start)
+	if err != nil {
+		return nil, nil, kit.Invalid("The start time must be HH:MM.")
+	}
+	to, err := dates.ParseTimeOfDay(*end)
+	if err != nil {
+		return nil, nil, kit.Invalid("The end time must be HH:MM.")
+	}
+	if to.Minutes() <= from.Minutes() {
+		return nil, nil, kit.Invalid("The end time must be after the start.")
+	}
+	return &from, &to, nil
+}
+
+// Dinner is what came of asking for a project's dinner, as the projects
+// table keeps it.
+const (
+	dinnerPlanned = "planned"
+	dinnerKept    = "kept"
+	dinnerNotMade = "not_made"
+)
+
+// planDinner asks the meal plan for a dinner on day inside tx, so a project
+// that fails leaves no dinner behind. Meals off, or a day it does not plan,
+// is not a failure: the project is made and says the dinner was not.
+func (s *Service) planDinner(ctx context.Context, tx store.Tx, day dates.Date, name string, by int64) (*string, error) {
+	answer := home.NightOff
+	if s.deps.Src != nil && s.deps.Src.Planner != nil {
+		var err error
+		if answer, err = s.deps.Src.Planner.PlanNightTx(ctx, tx, day, name, by); err != nil {
+			return nil, err
+		}
+	}
+	out := dinnerNotMade
+	switch answer {
+	case home.NightPlanned:
+		out = dinnerPlanned
+	case home.NightKept:
+		out = dinnerKept
+	case home.NightOff, home.NightOutOfReach:
+	}
+	return &out, nil
+}
+
+// Dates puts each going project the viewer may see on the calendar, on its
+// day: the whole day, or its hours in the household's zone. A project that
+// is over is not on it. A service token is told of none.
+func (s *Service) Dates(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]home.Event, error) {
+	if viewer.Kind == auth.KindService {
+		return nil, nil
+	}
+	rows, err := listGoingBetween(ctx, s.deps.DB, from, to)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	sight, err := kit.SeesAs(ctx, s.deps.DB, viewer)
+	if err != nil {
+		return nil, fmt.Errorf("projects: dates: %w", err)
+	}
+	chains := make([][]string, len(rows))
+	for i := range rows {
+		chains[i] = projectChain(rows[i].id)
+	}
+	if err := sight.Prepare(chains...); err != nil {
+		return nil, fmt.Errorf("projects: dates: %w", err)
+	}
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, fmt.Errorf("projects: dates: %w", err)
+	}
+	out := make([]home.Event, 0, len(rows))
+	for i := range rows {
+		p := &rows[i]
+		if !sight.Can(true, projectChain(p.id)...) {
+			continue
+		}
+		e := home.Event{
+			ID: "project-" + strconv.FormatInt(p.id, 10), Title: p.name,
+			Start: p.day.Start(local.Loc), End: p.day.AddDays(1).Start(local.Loc), AllDay: true,
+			Family: len(p.personIDs) == 0, ShowInWeek: true, Display: "normal", Kind: "project",
+			PersonIDs: slices.Clone(p.personIDs), DayLabel: p.day.Long(),
+		}
+		if e.PersonIDs == nil {
+			e.PersonIDs = []int64{}
+		}
+		if p.startTime != nil && p.endTime != nil {
+			e.Start, e.End, e.AllDay = p.day.AtTime(local.Loc, *p.startTime), p.day.AtTime(local.Loc, *p.endTime), false
+		}
+		e.TimeLabel, e.StartLabel = dates.WhenWords(e.Start, e.End, e.AllDay)
+		out = append(out, e)
+	}
+	return out, nil
 }
 
 type stateInput struct {
@@ -351,11 +470,27 @@ func projectFor(p *projectRow) wire.Project {
 	if people == nil {
 		people = []int64{}
 	}
-	return wire.Project{
+	out := wire.Project{
 		ID: p.id, Name: p.name, Day: p.day.String(), DayLabel: dayLabel(p.dayMeans), PersonIDs: people,
 		TemplateID: p.templateID, TemplateKey: p.templateKey, BoardKey: p.boardKey, ListID: p.listID,
 		State: p.state, IsForEveryone: p.isForEveryone,
 	}
+	if p.startTime != nil && p.endTime != nil {
+		start, end := p.startTime.String(), p.endTime.String()
+		// The words are the calendar's; the day and zone do not change
+		// them, only the clock does.
+		span, _ := dates.WhenWords(p.day.AtTime(time.UTC, *p.startTime), p.day.AtTime(time.UTC, *p.endTime), false)
+		out.StartTime, out.EndTime, out.TimeLabel = &start, &end, &span
+	}
+	if p.dinner != nil {
+		switch *p.dinner {
+		case dinnerPlanned, dinnerKept:
+			out.Dinner = &wire.ProjectDinner{Date: p.day.String(), WasAlreadyPlanned: *p.dinner == dinnerKept}
+		case dinnerNotMade:
+			out.NotMade = []string{"dinner"}
+		}
+	}
+	return out
 }
 
 // dayLabel is what a template's day means, as a screen says it.

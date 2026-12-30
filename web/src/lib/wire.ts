@@ -322,9 +322,9 @@ export interface CalendarEvent {
    */
   personIds: number /* int64 */[];
   /**
-   * Kind is event, travel, special_date or goal.
+   * Kind is event, travel, special_date, goal or project.
    */
-  kind: 'event' | 'travel' | 'special_date' | 'goal';
+  kind: 'event' | 'travel' | 'special_date' | 'goal' | 'project';
   /**
    * TimeLabel is when, in words: "9:30 to 10:15", or "All day".
    */
@@ -5835,6 +5835,38 @@ export interface Project {
   listId: number /* int64 */;
   state: 'going' | 'over';
   isForEveryone: boolean;
+  /**
+   * StartTime and EndTime are its hours on its day, HH:MM, both or
+   * neither; left out for a project of the whole day.
+   */
+  startTime?: string;
+  endTime?: string;
+  /**
+   * TimeLabel is its hours in words, as the calendar says an event's:
+   * "5:00 to 9:30". Left out with the times.
+   */
+  timeLabel?: string;
+  /**
+   * Dinner is the night's dinner as the project left it; left out when none
+   * was asked for or none could be planned (then NotMade says dinner).
+   */
+  dinner?: ProjectDinner;
+  /**
+   * NotMade are the parts asked for that could not be made, such as the
+   * dinner when Meals is off. Left out when empty.
+   */
+  notMade?: Array<'dinner'>;
+}
+/**
+ * ProjectDinner is a project's dinner on the meal plan.
+ */
+export interface ProjectDinner {
+  date: string;
+  /**
+   * WasAlreadyPlanned is true when the night had a dinner before the
+   * project, which was kept; false when the project planned it.
+   */
+  wasAlreadyPlanned: boolean;
 }
 /**
  * Projects is the answer from GET /api/v1/projects: the ones the reader may
@@ -5859,6 +5891,18 @@ export interface ProjectNew {
    * otherwise the parents alone see them.
    */
   isForEveryone: boolean;
+  /**
+   * StartTime and EndTime are its hours on its day, HH:MM, both or
+   * neither, the end after the start. Left out, it takes the whole day.
+   */
+  startTime?: string;
+  endTime?: string;
+  /**
+   * WantsDinner plans a dinner on the day, titled with the project's name,
+   * when the template has one and the night has none. Ignored for a
+   * template without a dinner.
+   */
+  wantsDinner?: boolean;
 }
 /**
  * ProjectState is the body of PUT /api/v1/projects/{id}/state.

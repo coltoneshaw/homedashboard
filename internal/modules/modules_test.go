@@ -208,13 +208,14 @@ func TestNewConnectsWhatTheServicesOffer(t *testing.T) {
 	if !maps.Equal(src.TodoModule, want) {
 		t.Errorf("which module each source is: %v, want %v", src.TodoModule, want)
 	}
-	// Chores (travel), goals (plans), year (protected dates), in that order.
-	if len(src.Contributors) != 3 {
-		t.Errorf("date contributors: %d, want 3", len(src.Contributors))
+	// Chores (travel), goals (plans), year (protected dates) and projects
+	// (a project's day).
+	if len(src.Contributors) != 4 {
+		t.Errorf("date contributors: %d, want 4", len(src.Contributors))
 	}
 	for name, got := range map[string]any{
 		"events": src.Events, "weather": src.Weather, "dinners": src.Dinners,
-		"chores": src.Chores, "year": src.Year,
+		"chores": src.Chores, "year": src.Year, "dinner planner": src.Planner,
 	} {
 		if got == nil {
 			t.Errorf("nobody offers %s", name)

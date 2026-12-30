@@ -45,6 +45,18 @@ func ClockRange(from, to time.Time) string {
 	return ClockLabel(from) + " to " + ClockLabel(to)
 }
 
+// WhenWords are an event's times in words, read in the zone start and end
+// carry: the whole span ("5:00 to 6:30") and the start alone ("5:00"). An
+// all-day event is "All day" for both. The calendar says a stored event's
+// time with it, and a feature that puts a timed date on the calendar says
+// its own the same way.
+func WhenWords(start, end time.Time, allDay bool) (span, from string) {
+	if allDay {
+		return "All day", "All day"
+	}
+	return ClockRange(start, end), ClockLabel(start)
+}
+
 // Count is n with the right noun: Count(1, "week", "weeks") is "1 week".
 func Count(n int, one, many string) string {
 	if n == 1 {
