@@ -136,8 +136,8 @@ type Sources struct {
 	// Planner plans a dinner another feature asks for: nil when no module
 	// offers it.
 	Planner DinnerPlanner
-	Chores       ChoreSource
-	Year         YearSource
+	Chores  ChoreSource
+	Year    YearSource
 	// GoalUser answers which goals use a module or a thing; nil when no
 	// module offers it.
 	GoalUser GoalUser
