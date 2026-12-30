@@ -828,6 +828,60 @@
         ],
         "type": "object"
       },
+      "ChangeList": {
+        "additionalProperties": false,
+        "properties": {
+          "clearPerson": {
+            "type": "boolean"
+          },
+          "fields": {
+            "items": {
+              "enum": [
+                "note",
+                "amount",
+                "label",
+                "day",
+                "person"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": [
+              "array",
+              "null"
+            ],
+            "uniqueItems": true
+          },
+          "hasPage": {
+            "type": "boolean"
+          },
+          "isForEveryone": {
+            "type": "boolean"
+          },
+          "isOnPlus": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "whoAdds": {
+            "enum": [
+              "anyone",
+              "signedIn",
+              "parents"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ChangeListItem": {
         "additionalProperties": false,
         "properties": {
@@ -8217,6 +8271,9 @@
           "canAdd": {
             "type": "boolean"
           },
+          "canEdit": {
+            "type": "boolean"
+          },
           "fields": {
             "items": {
               "enum": [
@@ -8239,6 +8296,9 @@
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "isForEveryone": {
+            "type": "boolean"
           },
           "isOnPlus": {
             "type": "boolean"
@@ -8271,6 +8331,14 @@
           },
           "ticks": {
             "type": "boolean"
+          },
+          "whoAdds": {
+            "enum": [
+              "anyone",
+              "signedIn",
+              "parents"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -8283,6 +8351,7 @@
           "isOnPlus",
           "hasPage",
           "canAdd",
+          "canEdit",
           "left"
         ],
         "type": "object"
@@ -8368,6 +8437,9 @@
           "canAdd": {
             "type": "boolean"
           },
+          "canEdit": {
+            "type": "boolean"
+          },
           "fields": {
             "items": {
               "enum": [
@@ -8391,6 +8463,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "isForEveryone": {
+            "type": "boolean"
+          },
           "isOnPlus": {
             "type": "boolean"
           },
@@ -8413,6 +8488,14 @@
           },
           "ticks": {
             "type": "boolean"
+          },
+          "whoAdds": {
+            "enum": [
+              "anyone",
+              "signedIn",
+              "parents"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -8424,6 +8507,7 @@
           "isOnPlus",
           "hasPage",
           "canAdd",
+          "canEdit",
           "left"
         ],
         "type": "object"
@@ -8820,6 +8904,65 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "MakeList": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "items": {
+              "enum": [
+                "note",
+                "amount",
+                "label",
+                "day",
+                "person"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": [
+              "array",
+              "null"
+            ],
+            "uniqueItems": true
+          },
+          "hasPage": {
+            "type": "boolean"
+          },
+          "isForEveryone": {
+            "type": "boolean"
+          },
+          "isOnPlus": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "whoAdds": {
+            "enum": [
+              "anyone",
+              "signedIn",
+              "parents"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "fields",
+          "isForEveryone",
+          "whoAdds",
+          "isOnPlus",
+          "hasPage"
         ],
         "type": "object"
       },
@@ -22817,9 +22960,113 @@
         "tags": [
           "Lists"
         ]
+      },
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA parent's; anyone else is answered parent_needed. It is the platform's own kind, lists.made, and merges same name and unit exactly when it uses amount. Not for everyone, it is seen by its person and the parents, or the parents alone on the family's.",
+        "operationId": "make-list",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MakeList"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSummary"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make a list",
+        "tags": [
+          "Lists"
+        ],
+        "x-topics": [
+          "lists",
+          "visibility"
+        ]
       }
     },
     "/lists/{id}": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA parent's. The list and its rows are kept and it leaves every list read. A list its module keeps is a 409 for everyone.",
+        "operationId": "put-away-list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Put a list away",
+        "tags": [
+          "Lists"
+        ],
+        "x-topics": [
+          "lists"
+        ]
+      },
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe open rows in the order they were added, then the ticked ones, newest first.",
         "operationId": "get-list",
@@ -22871,6 +23118,73 @@
         "summary": "A list and its rows",
         "tags": [
           "Lists"
+        ]
+      },
+      "patch": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA parent's; only what is sent changes. Adding a field is always fine; taking one away is a 422 while an open row carries it. A list its module keeps is a 409 for everyone.",
+        "operationId": "change-list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeList"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSummary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a list",
+        "tags": [
+          "Lists"
+        ],
+        "x-topics": [
+          "lists",
+          "visibility"
         ]
       }
     },

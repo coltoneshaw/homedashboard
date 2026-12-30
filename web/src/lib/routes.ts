@@ -24,6 +24,7 @@ import type {
   CalendarFeed,
   CalendarFeedInput,
   CalendarFeedList,
+  ChangeList,
   ChangeListItem,
   ChoreJob,
   ChoreJobInput,
@@ -128,12 +129,14 @@ import type {
   ListDetail,
   ListItem,
   ListSummaries,
+  ListSummary,
   ListsCleared,
   LogList,
   MadeBoard,
   MadeBoardInput,
   MadeBoardList,
   MadeBoardRename,
+  MakeList,
   MealGroceryItem,
   MealGroceryList,
   MealPlan,
@@ -363,7 +366,10 @@ export interface Routes {
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
   'POST /integrations/{key}/test': { path: { key: string }; response: IntegrationTest };
   'GET /lists': { response: ListSummaries };
+  'POST /lists': { body: MakeList; response: ListSummary };
+  'DELETE /lists/{id}': { path: { id: number }; response: void };
   'GET /lists/{id}': { path: { id: number }; response: ListDetail };
+  'PATCH /lists/{id}': { path: { id: number }; body: ChangeList; response: ListSummary };
   'DELETE /lists/{id}/done': { path: { id: number }; response: ListsCleared };
   'POST /lists/{id}/items': { path: { id: number }; body: AddListItem; response: ListItem };
   'DELETE /lists/{id}/items/{itemId}': { path: { id: number; itemId: number }; response: void };
@@ -595,6 +601,9 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /integrations/{key}/secrets/{name}': ['integrations'],
   'POST /integrations/{key}/sync': ['integrations'],
   'POST /integrations/{key}/test': ['integrations'],
+  'POST /lists': ['lists', 'visibility'],
+  'DELETE /lists/{id}': ['lists'],
+  'PATCH /lists/{id}': ['lists', 'visibility'],
   'DELETE /lists/{id}/done': ['lists'],
   'POST /lists/{id}/items': ['lists'],
   'DELETE /lists/{id}/items/{itemId}': ['lists'],

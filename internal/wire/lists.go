@@ -5,7 +5,8 @@ package wire
 type ListSummary struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Kind is the key of the list's kind: "lists.shopping".
+	// Kind is the key of the list's kind: "lists.made" for one a parent
+	// made, or a module's own, such as "meals.groceries".
 	Kind string `json:"kind"`
 	// PersonID is whose list it is; left out for the family's.
 	PersonID *int64 `json:"personId,omitempty"`
@@ -23,8 +24,45 @@ type ListSummary struct {
 	HasPage bool `json:"hasPage"`
 	// CanAdd says whether the reader may add a row.
 	CanAdd bool `json:"canAdd"`
+	// CanEdit says whether the reader may change it or put it away: a
+	// parent, on a list no module keeps.
+	CanEdit bool `json:"canEdit"`
+	// WhoAdds is who may add rows. Sent only when canEdit.
+	WhoAdds *string `json:"whoAdds,omitempty" enum:"anyone,signedIn,parents" tstype:"'anyone' | 'signedIn' | 'parents'"`
+	// IsForEveryone says everyone sees it. Sent only when canEdit.
+	IsForEveryone *bool `json:"isForEveryone,omitempty"`
 	// Left is how many open rows it has.
 	Left int `json:"left"`
+}
+
+// MakeList is the body of POST /api/v1/lists: a parent's new list.
+type MakeList struct {
+	Name   string   `json:"name" minLength:"1" maxLength:"60"`
+	Fields []string `json:"fields" maxItems:"5" uniqueItems:"true" enum:"note,amount,label,day,person" tstype:"Array<'note' | 'amount' | 'label' | 'day' | 'person'>"`
+	// IsForEveryone says everyone sees it; otherwise its person and the
+	// parents, or the parents alone on the family's.
+	IsForEveryone bool   `json:"isForEveryone"`
+	WhoAdds       string `json:"whoAdds" enum:"anyone,signedIn,parents" tstype:"'anyone' | 'signedIn' | 'parents'"`
+	// PersonID is whose list it is; left out for the family's.
+	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
+	IsOnPlus bool   `json:"isOnPlus"`
+	HasPage  bool   `json:"hasPage"`
+}
+
+// ChangeList is the body of PATCH /api/v1/lists/{id}: only what is sent
+// changes.
+type ChangeList struct {
+	Name *string `json:"name,omitempty" minLength:"1" maxLength:"60"`
+	// Fields are all the fields its rows carry from now on. Taking one away
+	// is refused while an open row carries it.
+	Fields        []string `json:"fields,omitempty" maxItems:"5" uniqueItems:"true" enum:"note,amount,label,day,person" tstype:"Array<'note' | 'amount' | 'label' | 'day' | 'person'>"`
+	IsForEveryone *bool    `json:"isForEveryone,omitempty"`
+	WhoAdds       *string  `json:"whoAdds,omitempty" enum:"anyone,signedIn,parents" tstype:"'anyone' | 'signedIn' | 'parents'"`
+	PersonID      *int64   `json:"personId,omitempty" minimum:"1"`
+	// ClearPerson makes it the family's.
+	ClearPerson bool  `json:"clearPerson,omitempty"`
+	IsOnPlus    *bool `json:"isOnPlus,omitempty"`
+	HasPage     *bool `json:"hasPage,omitempty"`
 }
 
 // ListSummaries is the answer from GET /api/v1/lists, in the lists' order.

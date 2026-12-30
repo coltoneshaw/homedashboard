@@ -59,7 +59,7 @@ func TestValidListKindsRefusesATwin(t *testing.T) {
 	}{
 		{"none", nil, true},
 		{"two of one key", []home.ListKind{{Key: "a.b"}, {Key: "a.b"}}, false},
-		{"a platform key", []home.ListKind{{Key: "lists.plain"}}, false},
+		{"a platform key", []home.ListKind{{Key: "lists.made"}}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -121,6 +121,49 @@ func ListRestore(ctx context.Context, q Querier, id int64) error {
 		`UPDATE lists SET archived_at = NULL WHERE id = $1`, id)
 }
 
+// ListChange is what ListUpdate writes: the whole of what a parent may
+// change on a list.
+type ListChange struct {
+	Name                                                 string
+	PersonID                                             int64
+	WhoAdds                                              string
+	UsesNote, UsesAmount, UsesLabel, UsesDay, UsesPerson bool
+	IsOnPlus, HasPage                                    bool
+}
+
+// ListUpdateTx writes a list's name, person, adders, fields and places in
+// the dock, and answers it. ErrNotFound when there is none; ErrReferenced
+// when its person is not there.
+func ListUpdateTx(ctx context.Context, tx Tx, id int64, c *ListChange) (List, error) {
+	return QueryOne(ctx, tx, fmt.Sprintf("update list %d", id), scanList, `
+		UPDATE lists SET name = $2, person_id = $3, who_adds = $4, uses_note = $5, uses_amount = $6, uses_label = $7,
+		                 uses_day = $8, uses_person = $9, is_on_plus = $10, has_page = $11
+		WHERE id = $1
+		RETURNING `+listCols,
+		id, c.Name, orNull(c.PersonID), c.WhoAdds, c.UsesNote, c.UsesAmount, c.UsesLabel, c.UsesDay, c.UsesPerson,
+		c.IsOnPlus, c.HasPage)
+}
+
+// ListOpenUsing is how many open rows of a list carry each field, by the
+// field's name: note, amount (an amount or a unit), label, day, person.
+func ListOpenUsing(ctx context.Context, q Querier, listID int64) (map[string]int, error) {
+	type using struct{ note, amount, label, day, person int }
+	u, err := QueryOne(ctx, q, fmt.Sprintf("count fields of list %d", listID), func(r Row) (using, error) {
+		var u using
+		return u, r.Scan(&u.note, &u.amount, &u.label, &u.day, &u.person)
+	}, `
+		SELECT count(*) FILTER (WHERE note <> '')::int,
+		       count(*) FILTER (WHERE quantity_milli IS NOT NULL OR unit <> '')::int,
+		       count(*) FILTER (WHERE label <> '')::int,
+		       count(*) FILTER (WHERE day IS NOT NULL)::int,
+		       count(*) FILTER (WHERE person_id IS NOT NULL)::int
+		FROM list_items WHERE list_id = $1 AND ticked_at IS NULL`, listID)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int{"note": u.note, "amount": u.amount, "label": u.label, "day": u.day, "person": u.person}, nil
+}
+
 // ListsOpenCounts is how many open rows each list has, by list id. A list
 // with none is not in the map.
 func ListsOpenCounts(ctx context.Context, q Querier) (map[int64]int, error) {

@@ -43,7 +43,7 @@ func newList(ctx context.Context, t *testing.T, db *store.DB, amount bool) store
 	err := db.InTx(ctx, func(tx store.Tx) error {
 		var err error
 		l, err = store.ListCreateTx(ctx, tx, &store.List{
-			Name: "Shopping", Kind: "lists.shopping", WhoAdds: store.ListAddAnyone,
+			Name: "Shopping", Kind: "lists.made", WhoAdds: store.ListAddAnyone,
 			UsesAmount: amount, UsesNote: true, Ticks: true,
 		})
 		return err
@@ -65,10 +65,10 @@ func TestTheListTablesRefuseWhatCannotBe(t *testing.T) {
 		sql  string
 		args []any
 	}{
-		{"a name too long", `INSERT INTO lists (name, kind, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, created_at) VALUES (repeat('a', 61), 'lists.plain', 'anyone', false, false, false, false, false, true, now())`, nil},
-		{"an empty name", `INSERT INTO lists (name, kind, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, created_at) VALUES ('', 'lists.plain', 'anyone', false, false, false, false, false, true, now())`, nil},
+		{"a name too long", `INSERT INTO lists (name, kind, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, created_at) VALUES (repeat('a', 61), 'lists.made', 'anyone', false, false, false, false, false, true, now())`, nil},
+		{"an empty name", `INSERT INTO lists (name, kind, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, created_at) VALUES ('', 'lists.made', 'anyone', false, false, false, false, false, true, now())`, nil},
 		{"a kind that is no key", `INSERT INTO lists (name, kind, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, created_at) VALUES ('A', 'Lists plain', 'anyone', false, false, false, false, false, true, now())`, nil},
-		{"an unknown adder", `INSERT INTO lists (name, kind, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, created_at) VALUES ('A', 'lists.plain', 'kids', false, false, false, false, false, true, now())`, nil},
+		{"an unknown adder", `INSERT INTO lists (name, kind, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, created_at) VALUES ('A', 'lists.made', 'kids', false, false, false, false, false, true, now())`, nil},
 		{"a row name too long", `INSERT INTO list_items (list_id, name, merges, created_at) VALUES ($1, repeat('a', 121), false, now())`, []any{l.ID}},
 		{"a note too long", `INSERT INTO list_items (list_id, name, note, merges, created_at) VALUES ($1, 'A', repeat('a', 201), false, now())`, []any{l.ID}},
 		{"no amount", `INSERT INTO list_items (list_id, name, quantity_milli, merges, created_at) VALUES ($1, 'A', 0, false, now())`, []any{l.ID}},
