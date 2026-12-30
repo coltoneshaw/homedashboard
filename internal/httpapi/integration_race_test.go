@@ -42,7 +42,7 @@ func sendAtOnce(t *testing.T, w *secretsWorld, c *apitest.Client, requests []sen
 			req.Header.Set("Content-Type", "application/json")
 			c.Sign(req)
 			<-start
-			resp, err := http.DefaultClient.Do(req)
+			resp, err := c.HTTP().Do(req)
 			if err != nil {
 				out[i].err = err
 				return

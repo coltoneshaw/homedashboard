@@ -258,7 +258,7 @@ func patchContainer(ctx context.Context, base string, c *apitest.Client, goalID,
 	}
 	req.Header.Set("Content-Type", "application/json")
 	c.Sign(req)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := c.HTTP().Do(req)
 	if err != nil {
 		return 0, err
 	}

@@ -218,7 +218,7 @@ func TestAParentsTileSurvivesAKidSavingAtTheSameTime(t *testing.T) {
 		}
 		req.Header.Set("Content-Type", "application/json")
 		c.Sign(req)
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := c.HTTP().Do(req)
 		if err != nil {
 			return 0
 		}

@@ -276,7 +276,7 @@ func TestAskedTogetherThePictureIsFetchedOnce(t *testing.T) {
 				return
 			}
 			client.Sign(resp)
-			got, err := http.DefaultClient.Do(resp)
+			got, err := client.HTTP().Do(resp)
 			if err != nil {
 				return
 			}

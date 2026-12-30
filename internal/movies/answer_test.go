@@ -28,7 +28,7 @@ func seerrOwn(t *testing.T, seer *stand, method, path string) int {
 		t.Fatal(err)
 	}
 	req.Header.Set("X-Api-Key", seerr.APIKey)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := seer.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -365,7 +365,7 @@ func TestARefusedKeyInTheSettingsBodyIsNeverEchoed(t *testing.T) {
 			}
 			req.Header.Set("Content-Type", "application/json")
 			client.Sign(req)
-			resp, err := http.DefaultClient.Do(req)
+			resp, err := client.HTTP().Do(req)
 			if err != nil {
 				t.Fatal(err)
 			}
