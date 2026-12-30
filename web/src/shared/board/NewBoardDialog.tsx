@@ -13,6 +13,8 @@ interface Draft {
   from: string;
   name: string;
   day: string;
+  start: string;
+  end: string;
   helps: readonly number[];
   who: string;
 }
@@ -24,6 +26,8 @@ const BLANK: Draft = {
   from: EMPTY,
   name: '',
   day: '',
+  start: '',
+  end: '',
   helps: [],
   who: PARENTS,
 };
@@ -37,6 +41,7 @@ interface Person {
 const fieldsFor = (
   templates: readonly ProjectTemplate[],
   people: readonly Person[],
+  draft: Draft,
 ): readonly FormField<Draft>[] => {
   const picked = (draft: Draft) => templates.find((t) => String(t.id) === draft.from);
   // The day's label is the template's own, so each label is a field shown for its templates.
@@ -70,6 +75,23 @@ const fieldsFor = (
       isRequired: true,
       isShown: (d: Draft) => picked(d)?.dayLabel === label,
     })),
+    // Its hours on the day, both or neither: empty, it takes the whole day.
+    // A day a project is done by has no hours.
+    {
+      kind: 'time',
+      key: 'start',
+      label: 'Starts',
+      isPaired: true,
+      isRequired: draft.end !== '',
+      isShown: (d) => picked(d)?.dayLabel === 'On',
+    },
+    {
+      kind: 'time',
+      key: 'end',
+      label: 'Ends',
+      isRequired: draft.start !== '',
+      isShown: (d) => picked(d)?.dayLabel === 'On',
+    },
     {
       kind: 'people',
       key: 'helps',
@@ -137,7 +159,7 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
   return (
     <Dialog opened={opened} onClose={onClose} title="New board">
       <Form
-        fields={fieldsFor(templates, family.people)}
+        fields={fieldsFor(templates, family.people, draft)}
         value={draft}
         onChange={(next) => {
           setDraft((was) => pick(templates, family.people, was, next));
@@ -165,6 +187,9 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
               templateId: Number(done.from),
               name,
               day: done.day,
+              ...(templates.find((t) => String(t.id) === done.from)?.dayLabel === 'On' &&
+                done.start !== '' &&
+                done.end !== '' && { startTime: done.start, endTime: done.end }),
               personIds: [...done.helps],
               isForEveryone: isEveryone,
             },

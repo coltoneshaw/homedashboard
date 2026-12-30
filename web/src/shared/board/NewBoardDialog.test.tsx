@@ -39,6 +39,26 @@ function server() {
   return sent;
 }
 
+/**
+Types an evening time into the nth time box of the dialog: 0 is Starts, 1 is Ends.
+*/
+async function evening(nth: number, hour: string) {
+  const boxes = screen.getAllByRole('spinbutton');
+  const hours = boxes[nth * 2];
+  const minutes = boxes[nth * 2 + 1];
+  const period = document.querySelectorAll<HTMLInputElement>('[data-am-pm]')[nth];
+  if (!hours || !minutes || !period) throw new Error('The time has no boxes');
+  await userEvent.type(hours, hour);
+  await userEvent.type(minutes, '00');
+  await userEvent.click(period);
+  await userEvent.keyboard('[KeyP]');
+}
+
+async function pickDay() {
+  await userEvent.click(screen.getByLabelText(/^The day/));
+  await userEvent.click(await screen.findByRole('button', { name: /19 December 2026/ }));
+}
+
 async function startFrom(name: string) {
   await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Start from' }), name);
 }
@@ -59,16 +79,18 @@ describe('NewBoardDialog', () => {
   });
 
   it.each([
-    { template: 'Hosting friends', dayLabel: 'The day' },
-    { template: 'New bedroom', dayLabel: 'Done by' },
+    { template: 'Hosting friends', dayLabel: 'The day', hasHours: true },
+    { template: 'New bedroom', dayLabel: 'Done by', hasHours: false },
   ])(
     'fills the name from $template and asks for its day as $dayLabel',
-    async ({ template, dayLabel }) => {
+    async ({ template, dayLabel, hasHours }) => {
       server();
       renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
       await startFrom(template);
       expect(screen.getByLabelText(/Name/)).toHaveValue(template);
       expect(screen.getByText(dayLabel)).toBeInTheDocument();
+      expect(screen.queryByText('Starts') !== null).toBe(hasHours);
+      expect(screen.queryByText('Ends') !== null).toBe(hasHours);
       expect(screen.getByText('Who helps')).toBeInTheDocument();
       expect(screen.getByRole('combobox', { name: 'Who sees it' })).toHaveDisplayValue(
         'Everyone in the family',
@@ -117,5 +139,51 @@ describe('NewBoardDialog', () => {
         },
       ]);
     });
+  });
+
+  it.each([
+    {
+      name: 'sends its hours when both are typed',
+      hours: ['06', '09'],
+      startTime: '18:00',
+      endTime: '21:00',
+    },
+    {
+      name: 'takes the whole day with no hours',
+      hours: [],
+      startTime: undefined,
+      endTime: undefined,
+    },
+  ])('$name', async ({ hours, startTime, endTime }) => {
+    const sent = server();
+    renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
+    await startFrom('Hosting friends');
+    await pickDay();
+    for (const [nth, hour] of hours.entries()) await evening(nth, hour);
+    await userEvent.click(screen.getByRole('button', { name: 'Make the board' }));
+    await waitFor(() => {
+      expect(sent[0]).toEqual({
+        route: 'POST /projects',
+        body: {
+          templateId: 1,
+          name: 'Hosting friends',
+          day: '2026-12-19',
+          personIds: [3, 4],
+          isForEveryone: true,
+          ...(startTime !== undefined && { startTime, endTime }),
+        },
+      });
+    });
+  });
+
+  it('asks for the end when only the start is typed', async () => {
+    const sent = server();
+    renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
+    await startFrom('Hosting friends');
+    await pickDay();
+    await evening(0, '06');
+    await userEvent.click(screen.getByRole('button', { name: 'Make the board' }));
+    expect(await screen.findByText('Ends is needed')).toBeVisible();
+    expect(sent).toEqual([]);
   });
 });
