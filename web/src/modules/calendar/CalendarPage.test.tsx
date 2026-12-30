@@ -345,3 +345,38 @@ describe('the day and week tiles off the Calendar page', () => {
     expect(add.getByRole('textbox', { name: 'Day' })).toHaveValue(shown);
   });
 });
+
+describe("the day tile's whole-day lines", () => {
+  // Today is Monday, Dec 14 in the household's zone (UTC-6).
+  const whole = (id: string, title: string, kind: 'project' | 'travel' | 'goal' | 'event') =>
+    calendarEvent({
+      id,
+      title,
+      kind,
+      isAllDay: true,
+      start: '2026-12-14T06:00:00Z',
+      end: '2026-12-15T06:00:00Z',
+      timeLabel: 'All day',
+    });
+  const all = [
+    whole('project-1', 'Hosting friends', 'project'),
+    whole('trip-1', 'Lake trip', 'travel'),
+    whole('goal-1', 'Reading night', 'goal'),
+  ];
+
+  it.each([
+    { name: 'one', events: all.slice(0, 1), shown: ['Hosting friends'], more: null },
+    { name: 'two', events: all.slice(0, 2), shown: ['Hosting friends', 'Lake trip'], more: null },
+    { name: 'three', events: all, shown: ['Hosting friends', 'Lake trip'], more: '+1 more' },
+  ])('with $name on the day shows at most two, then a count', async ({ events, shown, more }) => {
+    stubApi({ 'GET /calendar/events': () => ({ events }) });
+    renderUi(<DayTile settings={{ people: [], day: '' }} size="2x3" />, {
+      route: '/',
+      modules: [calendarModule],
+    });
+    for (const title of shown) expect(await screen.findByText(title)).toBeVisible();
+    expect(screen.queryByText('Reading night')).toBeNull();
+    if (more === null) expect(screen.queryByText(/more$/)).toBeNull();
+    else expect(screen.getByText(more)).toBeVisible();
+  });
+});

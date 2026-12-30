@@ -1,6 +1,6 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
 import { useFamily, useNow, useOpenSheet, MoreForParentsLine, WidgetTile } from '@/shared/board';
-import { Badge, FaceRow, FitList, pick, Text, Title } from '@/shared/ds';
+import { Badge, datePictures, FaceRow, FitList, Icon, pick, Text, Title } from '@/shared/ds';
 import type { DayItem, PersonDay } from '@/lib/wire';
 import { usePersonDay } from './api/usePersonDay';
 import classes from './MyDay.module.css';
@@ -52,13 +52,18 @@ function Row({
   const link = item.link;
   const body = (
     <Group gap="md" wrap="nowrap" justify="space-between" w="100%">
-      <Stack gap={0} {...(state === 'past' ? { c: 'dimmed' } : {})}>
-        <Text size={isBig ? 'xl' : 'lg'} kind="strong">
-          {item.title}
-        </Text>
-        <Text size={isBig ? 'lg' : 'md'}>{timeOf(slot)}</Text>
-        {item.kind === 'dinner' ? <CookLine item={item} /> : null}
-      </Stack>
+      <Group gap="sm" wrap="nowrap" align="flex-start">
+        {item.kind === 'event' || item.kind === 'dinner' ? null : (
+          <Icon of={datePictures[item.kind]} size="md" />
+        )}
+        <Stack gap={0} {...(state === 'past' ? { c: 'dimmed' } : {})}>
+          <Text size={isBig ? 'xl' : 'lg'} kind="strong">
+            {item.title}
+          </Text>
+          <Text size={isBig ? 'lg' : 'md'}>{timeOf(slot)}</Text>
+          {item.kind === 'dinner' ? <CookLine item={item} /> : null}
+        </Stack>
+      </Group>
       <Group gap="xs" wrap="nowrap">
         <Faces item={item} />
         {state === 'now' ? <Badge size="lg">Now</Badge> : null}
