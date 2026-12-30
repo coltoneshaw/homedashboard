@@ -25,7 +25,7 @@ const nothingPlanned = { 'GET /meals/plan': () => ({ days: [] }) };
 export const tonightWidget = defineWidget({
   id: TONIGHT_TILE,
   name: 'Dinner tonight',
-  sizes: ['2x1', '1x1', '2x2'],
+  sizes: ['2x1', '1x1', '1x2', '2x2'],
   ...fieldSettings<TonightSettings>({
     defaults: { day: '' },
     fields: [{ kind: 'date', key: 'day', label: 'The day', description: 'Left empty, tonight.' }],

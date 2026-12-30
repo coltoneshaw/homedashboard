@@ -15,7 +15,7 @@ const words: ThingListWords = {
 
 const items: ThingItem[] = [
   { id: '1', name: 'Paper towels', detail: '2 packs', tag: 'Costco', isDone: false },
-  { id: '2', name: 'Dish soap', aside: <span>Jo</span>, isDone: false },
+  { id: '2', name: 'Dish soap', whose: 'Jo', isDone: false },
   { id: '3', name: 'Light bulbs', isDone: true, canRemove: true },
 ];
 

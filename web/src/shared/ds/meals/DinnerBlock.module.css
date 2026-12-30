@@ -2,6 +2,53 @@
 The picture takes the left of the block, as tall as the block lets it be:
 a short block crops the picture and never grows past its tile.
 */
+/*
+The frame measures the tile. A narrow tall tile puts the picture above the
+name; a narrow short one leaves the picture out, so the name keeps the width.
+Only where the grid sets every tile's height: a board fitted to the screen
+(boardFit.ts FIT_QUERY, TileGrid's data-board), and the wall's grid of
+squares where it shows whole (TileGrid's .measured). Anywhere else a tile is
+as tall as what is in it, and a measured frame would have no height of its own.
+*/
+.frame {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+@media (orientation: landscape) and (min-width: 56.25em) and (min-height: 35em) {
+  :global([data-board]) .frame {
+    container-type: size;
+  }
+}
+
+@media (min-width: 75em) {
+  :global([data-squares]) .frame {
+    container-type: size;
+  }
+}
+
+.row {
+  width: 100%;
+}
+
+@container (max-width: 22em) and (min-height: 28em) {
+  .row {
+    flex-direction: column;
+  }
+
+  .row > .photo {
+    flex: 0 0 auto;
+    align-self: stretch;
+  }
+}
+
+@container (max-width: 22em) and (max-height: 28em) {
+  .row > .photo {
+    display: none;
+  }
+}
+
 .photo {
   position: relative;
   flex: 0 0 46%;
