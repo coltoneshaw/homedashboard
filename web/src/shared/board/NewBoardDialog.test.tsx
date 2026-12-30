@@ -16,7 +16,7 @@ function server() {
     }),
     'GET /projects/templates': () => ({
       templates: [
-        projectTemplate(),
+        projectTemplate({ notes: ['Hide the good towels'] }),
         projectTemplate({ id: 2, name: 'New bedroom', dayLabel: 'Done by', hasDinner: false }),
       ],
     }),
@@ -113,7 +113,7 @@ describe('NewBoardDialog', () => {
         },
         {
           route: 'PUT /boards/hosting-friends',
-          body: ['lists.list', 'basics.countdown', 'calendar.day', 'meals.tonight'],
+          body: ['lists.list', 'basics.countdown', 'calendar.day', 'meals.tonight', 'basics.note'],
         },
       ]);
     });

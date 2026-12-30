@@ -170,10 +170,11 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
             },
             {
               onSuccess: (project) => {
+                const notes = templates.find((t) => String(t.id) === done.from)?.notes ?? [];
                 // The board is made empty: its starting tiles go on after. If
                 // that fails it opens empty, ready to arrange.
                 place.mutate(
-                  { key: project.boardKey, input: { items: projectTiles(project) } },
+                  { key: project.boardKey, input: { items: projectTiles(project, notes) } },
                   {
                     onSettled: () => {
                       open(project.boardKey);
