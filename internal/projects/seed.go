@@ -38,7 +38,7 @@ var builtIns = []builtIn{
 		row: templateRow{
 			key: keyOf("moving"), name: "Moving a room", blurb: "One room into another, done by the day.",
 			dayMeans: "by",
-			notes: []string{"Label every box", "Keep the tools out"},
+			notes:    []string{"Label every box", "Keep the tools out"},
 		},
 		items: []templateItem{
 			{title: "Clear out the old room", daysBefore: 14},
@@ -52,7 +52,7 @@ var builtIns = []builtIn{
 		row: templateRow{
 			key: keyOf("trip"), name: "A trip", blurb: "Away for a few days: where to stay, the car and the packing.",
 			dayMeans: "on",
-			notes: []string{"Check the weather", "Leave a key with someone"},
+			notes:    []string{"Check the weather", "Leave a key with someone"},
 		},
 		items: []templateItem{
 			{title: "Book where to stay", who: whoParent, daysBefore: 30},
