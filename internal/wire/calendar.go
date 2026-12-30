@@ -37,6 +37,10 @@ type CalendarEvent struct {
 	// EntryID is what to change or remove it by. Left out for a date
 	// another feature contributes.
 	EntryID int64 `json:"entryId,omitempty"`
+	// Page is where a tap on a date another feature contributes opens, as
+	// the web routes it: a project's board, the trips page. Left out for a
+	// stored entry and when this reader may not open that page.
+	Page string `json:"page,omitempty"`
 	// IsEditable is true for an event of a calendar the dashboard may
 	// write to.
 	IsEditable bool `json:"isEditable"`

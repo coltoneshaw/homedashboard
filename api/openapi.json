@@ -425,6 +425,9 @@
           "location": {
             "type": "string"
           },
+          "page": {
+            "type": "string"
+          },
           "personIds": {
             "items": {
               "format": "int64",
@@ -1903,6 +1906,9 @@
           },
           "link": {
             "$ref": "#/components/schemas/DayLink"
+          },
+          "page": {
+            "type": "string"
           },
           "personIds": {
             "items": {
@@ -11897,6 +11903,9 @@
               "travel",
               "goal"
             ],
+            "type": "string"
+          },
+          "page": {
             "type": "string"
           },
           "personIds": {

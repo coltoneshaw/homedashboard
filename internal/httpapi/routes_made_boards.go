@@ -27,18 +27,7 @@ const madeBoardsModule = "boards"
 
 // madeBoardThing is the id a made board is kept under in Visibility: the
 // board's key, so renaming it keeps its rule.
-func madeBoardThing(key string) string { return "board." + key }
-
-// madeBoardSight is what kit.Sees is asked about a made board: the one place
-// its chain is chosen. A made board is at the top of its module and starts
-// for the parents alone; one held under a module's thing follows that
-// thing's chain, open, and has no rule of its own (kit.UnderChain).
-func madeBoardSight(b *store.MadeBoard) (open bool, chain []string) {
-	if b.Under != "" {
-		return true, kit.UnderChain(b.Under)
-	}
-	return false, []string{madeBoardThing(b.Key)}
-}
+func madeBoardThing(key string) string { return kit.BoardThing(key) }
 
 func (s *Server) registerMadeBoards(api huma.API) {
 	huma.Register(api, kit.Op("list-made-boards", http.MethodGet, "/made-boards", "The boards a parent made", "Boards",
@@ -71,13 +60,6 @@ func toWireMadeBoard(b store.MadeBoard) wire.MadeBoard {
 	return wire.MadeBoard{Key: b.Key, Name: b.Name, MadeBy: b.MadeBy, MadeAt: b.MadeAt}
 }
 
-// seenMadeBoard reads a made board for whoever asked: store.ErrNotFound when
-// there is none, and the same when they may not see it.
-func (s *Server) seenMadeBoard(ctx context.Context, key string) error {
-	_, err := s.seenMadeBoardRow(ctx, key)
-	return err
-}
-
 // heldBoard refuses a board a module holds: the module names it, puts it
 // away and brings it back, never the made-board routes.
 func heldBoard(b *store.MadeBoard) error {
@@ -87,31 +69,18 @@ func heldBoard(b *store.MadeBoard) error {
 	return nil
 }
 
-// seenMadeBoardRow is seenMadeBoard with the row it read.
+// seenMadeBoardRow reads a made board for whoever asked: store.ErrNotFound
+// when there is none, and the same when they may not see it.
 func (s *Server) seenMadeBoardRow(ctx context.Context, key string) (store.MadeBoard, error) {
-	b, err := s.db.MadeBoardGet(ctx, key)
-	if err != nil {
-		return store.MadeBoard{}, err
-	}
 	sight, err := kit.Sees(ctx, s.db)
 	if err != nil {
 		return store.MadeBoard{}, err
 	}
-	if open, chain := madeBoardSight(&b); !sight.Can(open, chain...) {
-		return store.MadeBoard{}, store.ErrNotFound
+	b, made, err := kit.SeenMadeBoard(ctx, s.db, sight, key)
+	if err == nil && !made {
+		err = store.ErrNotFound
 	}
-	return b, nil
-}
-
-// madeBoardGate refuses a key that is a made board its reader may not see,
-// as if nothing were there. Any other key passes.
-func (s *Server) madeBoardGate(ctx context.Context, key string) error {
-	if _, err := s.db.MadeBoardGet(ctx, key); errors.Is(err, store.ErrNotFound) {
-		return nil
-	} else if err != nil {
-		return err
-	}
-	return s.seenMadeBoard(ctx, key)
+	return b, err
 }
 
 func (s *Server) listMadeBoards(ctx context.Context, _ *struct{}) (*madeBoardsOutput, error) {
@@ -129,7 +98,7 @@ func (s *Server) listMadeBoards(ctx context.Context, _ *struct{}) (*madeBoardsOu
 		if all[i].ArchivedAt != nil {
 			continue
 		}
-		if open, chain := madeBoardSight(&all[i]); sight.Can(open, chain...) {
+		if open, chain := kit.MadeBoardSight(&all[i]); sight.Can(open, chain...) {
 			out.Boards = append(out.Boards, toWireMadeBoard(all[i]))
 		}
 	}
