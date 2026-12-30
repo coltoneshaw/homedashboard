@@ -5,12 +5,20 @@ a short block crops the picture and never grows past its tile.
 /*
 The frame measures the tile. A narrow tall tile puts the picture above the
 name; a narrow short one leaves the picture out, so the name keeps the width.
+Only where the board fits the screen: there every tile has its height. On a
+board that scrolls, a tile is as tall as what is in it, and a measured frame
+would have no height of its own.
 */
 .frame {
-  container-type: size;
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+@media (min-width: 75em) {
+  .frame {
+    container-type: size;
+  }
 }
 
 .row {
