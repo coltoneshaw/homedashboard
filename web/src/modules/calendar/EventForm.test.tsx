@@ -97,6 +97,14 @@ function blocked(writeBlock: WriteBlock | 'fromANewerServer') {
   return Object.assign(calendarFeed({ id: 9, canWrite: false }), { writeBlock });
 }
 
+// How many across a grid is below the first width step, from the rule Mantine writes for it.
+function phoneColumns(grid: Element | null | undefined) {
+  const own = [...(grid?.classList ?? [])].find((name) => name.startsWith('__m__'));
+  const rules = [...document.querySelectorAll('style')].map((style) => style.textContent);
+  const rule = rules.find((text) => own !== undefined && text.startsWith(`.${own}{`));
+  return Number(/--sg-cols:(\d+)/.exec(rule ?? '')?.[1]);
+}
+
 async function form() {
   const [plus] = await screen.findAllByRole('button', { name: 'Add event' });
   if (!plus) throw new Error('no Add event');
@@ -119,6 +127,19 @@ describe('Add event', () => {
     } else {
       expect(screen.queryByRole('button', { name: 'Add event' })).toBeNull();
     }
+  });
+
+  it.each([
+    { pair: ['Day', 'End day'], onAPhone: 1 },
+    { pair: ['Start', 'End'], onAPhone: 2 },
+  ])('puts $pair on one row, $onAPhone across on a phone', async ({ pair, onAPhone }) => {
+    const { add } = await openAdd();
+    const [first, second] = pair.map((name) =>
+      add.getByText(name, { selector: 'label' }).closest('.mantine-SimpleGrid-root'),
+    );
+    expect(first).not.toBeNull();
+    expect(first).toBe(second);
+    expect(phoneColumns(first)).toBe(onAPhone);
   });
 
   it('is on the opened week too, which is where the week adds from', async () => {
