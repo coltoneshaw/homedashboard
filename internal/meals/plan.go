@@ -226,7 +226,7 @@ func (s *Service) planRange(ctx context.Context, from, to dates.Date) ([]wire.Me
 	for i := range rows {
 		byDay[rows[i].On] = &rows[i]
 	}
-	toBuy, err := toBuyBetween(ctx, s.deps.DB, from, to)
+	toBuy, err := s.toBuyBetween(ctx, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("meals: %w", err)
 	}
@@ -385,7 +385,7 @@ func (s *Service) dayOn(ctx context.Context, on dates.Date) (wire.MealPlanDay, e
 	if err != nil {
 		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
 	}
-	toBuy, err := toBuyBetween(ctx, s.deps.DB, on, on)
+	toBuy, err := s.toBuyBetween(ctx, on, on)
 	if err != nil {
 		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
 	}

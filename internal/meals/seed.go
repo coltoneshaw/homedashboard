@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
@@ -75,7 +75,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err := seedPlan(ctx, env, ids, live); err != nil {
 		return err
 	}
-	if err := seedGroceries(ctx, env, ids); err != nil {
+	if err := s.seedGroceries(ctx, env, ids); err != nil {
 		return err
 	}
 	if err := seedStock(ctx, env); err != nil {
@@ -152,50 +152,50 @@ func seedPlan(ctx context.Context, env *seed.Env, people map[string]int64, live 
 }
 
 // seedGroceries puts a short list on the wall: five items, two with a store,
-// one ticked, two for sample plan days so a card shows what to buy. Nothing is
-// added when the list has items already, so a second seed changes nothing.
-func seedGroceries(ctx context.Context, env *seed.Env, people map[string]int64) error {
-	n, err := store.QueryOne(ctx, env.DB, "count groceries", store.Value[int], `SELECT count(*) FROM grocery_items`)
+// one ticked, two for sample plan days so a card shows what to buy. Each is
+// added through the list as the one who added it would, and one with nobody
+// as a parent's service token would. Nothing is added when the list has
+// items already, so a second seed changes nothing.
+func (s *Service) seedGroceries(ctx context.Context, env *seed.Env, people map[string]int64) error {
+	lists := kit.Lists(s.deps)
+	nobody := auth.With(ctx, auth.Identity{Principal: auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}})
+	list, err := s.theList(nobody)
 	if err != nil {
 		return fmt.Errorf("meals: seed groceries: %w", err)
 	}
-	if n > 0 {
+	_, have, err := lists.Items(nobody, list)
+	if err != nil {
+		return fmt.Errorf("meals: seed groceries: %w", err)
+	}
+	if len(have) > 0 {
 		return nil
 	}
 	day := func(offset int) *dates.Date { d := env.Today.AddDays(offset); return &d }
 	items := []struct {
-		name, unit, store string
-		milli             int64
-		forDate           *dates.Date
-		by                string
-		ticked            bool
+		row    kit.ListRow
+		by     string
+		ticked bool
 	}{
-		{name: "Milk", unit: "gallon", store: "Costco", milli: 1000, by: "Jo"},
-		{name: "Carrots", unit: "lb", milli: 1500, forDate: day(0)},
-		{name: "Beef", unit: "lb", store: "Butcher", milli: 2000, forDate: day(1), by: "Alex"},
-		{name: "Paper towels"},
-		{name: "Bananas", milli: 6000, ticked: true, by: "Jo"},
+		{row: kit.ListRow{Name: "Milk", Unit: "gallon", Label: "Costco", Amount: "1"}, by: "Jo"},
+		{row: kit.ListRow{Name: "Carrots", Unit: "lb", Amount: "1.5", Day: day(0)}},
+		{row: kit.ListRow{Name: "Beef", Unit: "lb", Label: "Butcher", Amount: "2", Day: day(1)}, by: "Alex"},
+		{row: kit.ListRow{Name: "Paper towels"}},
+		{row: kit.ListRow{Name: "Bananas", Amount: "6"}, by: "Jo", ticked: true},
 	}
 	for i := range items {
 		it := &items[i]
-		at := env.Clock.Now().Add(time.Duration(i) * time.Minute)
-		var by *int64
+		by := nobody
 		if id, ok := people[it.by]; ok {
-			by = &id
+			by = auth.With(ctx, auth.Identity{Principal: auth.Principal{Kind: auth.KindPIN, PersonID: id, Role: auth.RoleParent}})
 		}
-		var milli *int64
-		if it.milli > 0 {
-			milli = &it.milli
-		}
-		var ticked *time.Time
-		if it.ticked {
-			ticked = &at
-		}
-		if err := store.Exec(ctx, env.DB, "seed grocery", `
-			INSERT INTO grocery_items (name, quantity_milli, unit, store, for_date, added_by_id, ticked_at, ticked_by_id, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7::timestamptz IS NULL THEN NULL ELSE $6::bigint END, $8)`,
-			it.name, milli, it.unit, it.store, it.forDate, by, ticked, at); err != nil {
+		put, _, err := lists.Add(by, list, &it.row)
+		if err != nil {
 			return fmt.Errorf("meals: seed groceries: %w", err)
+		}
+		if it.ticked {
+			if err := lists.Tick(by, list, put.ID); err != nil {
+				return fmt.Errorf("meals: seed groceries: %w", err)
+			}
 		}
 	}
 	return nil

@@ -207,11 +207,11 @@ Who sees something is this document. Who arranges a board is a second, smaller r
 
 The platform list (`kit.Lists`, the owner's plan in q1119) keeps every rule below in the kit, so a route only calls it and no route can skip one.
 
-- **Who sees a list** is its thing, `lists.<id>` under `lists.everything`, closed as made, with the audience its maker chose. A reader who may not see it gets 404, as for a list that is not there. A list whose module is switched off is not there.
+- **Who sees a list** is its thing, `lists.<id>` under `lists.everything`, closed as made, with the audience its maker chose. A list of an `Open` kind (the grocery list) has no rule as made, so everyone sees it until a parent sets one; a parent can hide it that way. A reader who may not see it gets 404, as for a list that is not there. A list whose module is switched off is not there.
 - **Who may add** is the list's own setting: anyone (the bare wall too), someone signed in, or a parent. On a person's list `kit.ActFor` holds as well, so a kid never adds to a brother's or sister's list. A row given to a person is likewise `kit.ActFor` that person.
 - **Who may tick or untick** is whoever may add, and on a row given to a person, that person and a parent (the owner's answer q1125). A kid never ticks another kid's row, and the bare wall ticks only where it may add.
 - **Who may change or remove a row**: the one who added it while it is open, or a parent. A ticked row, a row the wall added and giving a row to someone are a parent's.
-- **Who may make, rename, put away and clear a list**: a parent. A module that keeps a list of its own makes it at its seed or start with `MakeAtStart`, which refuses any request and anyone signed in.
+- **Who may make, rename, put away and clear a list**: a parent. A module that keeps a list of its own makes it at its seed or start with `MakeAtStart`, which refuses any request and anyone signed in. A `ModuleManaged` kind (the grocery list) is made and put away only by a parent inside its own module's write (`MakeTx`, `ArchiveTx`, `BringBackTx`); the `/lists` routes never rename it or put it away, a parent's request included.
 
 ## What it does not do yet
 

@@ -271,8 +271,8 @@ func TestWhoAddsARecipeIsRecordedAndTheListIsTold(t *testing.T) {
 	if got.Items[0].AddedBy == nil || *got.Items[0].AddedBy != fi.ID {
 		t.Errorf("addedBy = %v, want %d", got.Items[0].AddedBy, fi.ID)
 	}
-	if want := []string{"meals.grocery.added: meals,today"}; !slices.Equal(published(), want) {
-		t.Errorf("published %v, want %v", published(), want)
+	if got, want := published(), []string{"lists.item.added: lists,lists.1,meals", "meals.grocery.added: meals,today"}; !slices.Equal(got, want) {
+		t.Errorf("published %v, want %v", got, want)
 	}
 	apitest.WantStatus(t, fromRecipe(t, env.Anonymous(), wire.AddMealRecipeToList{RecipeID: id}), http.StatusUnauthorized)
 }

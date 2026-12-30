@@ -135,7 +135,7 @@ func TestSayingRefusesWhenTheListIsFull(t *testing.T) {
 	t.Parallel()
 	env := moduletest.New(t)
 	if err := store.Exec(t.Context(), env.DB, "fill", `
-		INSERT INTO grocery_items (name, created_at) SELECT 'Item ' || n, now() FROM generate_series(1, 200) n`); err != nil {
+		INSERT INTO list_items (list_id, name, merges, created_at) SELECT (SELECT id FROM lists WHERE kind = 'meals.groceries'), 'Item ' || n, true, now() FROM generate_series(1, 200) n`); err != nil {
 		t.Fatal(err)
 	}
 	s := grocerySaying(t, env)

@@ -2,10 +2,8 @@ package meals
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -44,96 +42,81 @@ type addRecipeInput struct{ Body wire.AddMealRecipeToList }
 type addedOutput struct{ Body wire.MealRecipeAdded }
 
 func (s *Service) addRecipeToList(ctx context.Context, in *addRecipeInput) (*addedOutput, error) {
-	b := &in.Body
-	g := grocery{RecipeID: &b.RecipeID}
-	if b.Date != nil {
-		d, err := kit.ParseDate("date", *b.Date)
-		if err != nil {
-			return nil, kit.Fail(ctx, s.deps.Log, err)
-		}
-		g.ForDate = &d
-	}
-	if actor, ok := kit.Actor(ctx); ok {
-		g.AddedBy = &actor
-	}
-	now := s.deps.Clock.Now()
-	var out *addedOutput
-	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		if err := lockGroceries(ctx, tx); err != nil {
-			return err
-		}
-		r, err := getRecipe(ctx, tx, b.RecipeID)
-		if err != nil {
-			return err
-		}
-		ings, err := recipeIngredients(ctx, tx, b.RecipeID)
-		if err != nil {
-			return err
-		}
-		picked, err := pickIngredients(ings, b.IngredientIDs)
-		if err != nil {
-			return err
-		}
-		if err := store.Exec(ctx, tx, "drop old ticked groceries",
-			`DELETE FROM grocery_items WHERE ticked_at IS NOT NULL AND ticked_at <= $1`, now.Add(-tickedKeep)); err != nil {
-			return err
-		}
-		if b.Servings != nil && r.Servings == nil {
-			return kit.Invalid("This recipe does not say how many it serves.")
-		}
-		// Asking for the recipe's own servings keeps every amount exact.
-		scale := b.Servings != nil && *b.Servings != *r.Servings
-		var want *int
-		if scale {
-			want = b.Servings
-		}
-		var order []int64
-		touched := map[int64]grocery{}
-		unscaled := []string{}
-		for i := range picked {
-			item := g
-			unscale := fillFromIngredient(&item, &picked[i], want, scaleBase(r.Servings))
-			if unscale && scale {
-				unscaled = append(unscaled, item.Name)
-			}
-			put, err := s.putOne(ctx, tx, &item, now)
-			if err != nil {
-				return err
-			}
-			if _, seen := touched[put.ID]; !seen {
-				order = append(order, put.ID)
-			}
-			touched[put.ID] = put
-		}
-		out = &addedOutput{Body: wire.MealRecipeAdded{Items: make([]wire.MealGroceryItem, 0, len(order)), Unscaled: unscaled}}
-		for _, id := range order {
-			t := touched[id]
-			out.Body.Items = append(out.Body.Items, toGroceryWire(ctx, &t))
-		}
-		return nil
-	})
-	err = kit.When(err, store.ErrConflict, "That is already on the list.")
+	out, err := s.recipeToList(ctx, &in.Body)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return out, nil
 }
 
-// putOne grows the open item of the same name and unit, or makes the item.
-// The list's lock is already held.
-func (s *Service) putOne(ctx context.Context, tx store.Tx, g *grocery, now time.Time) (grocery, error) {
-	merged, err := mergeGrocery(ctx, tx, g.Name, g.Unit, g.Milli)
-	if err == nil {
-		return merged, nil
+// recipeToList checks the recipe and the lines asked for, then puts them on
+// the list in one go (kit's AddAll): all or nothing.
+func (s *Service) recipeToList(ctx context.Context, b *wire.AddMealRecipeToList) (*addedOutput, error) {
+	base := kit.ListRow{Ref: recipeRef(b.RecipeID)}
+	if b.Date != nil {
+		d, err := kit.ParseDate("date", *b.Date)
+		if err != nil {
+			return nil, err
+		}
+		base.Day = &d
 	}
-	if !errors.Is(err, store.ErrNotFound) {
-		return grocery{}, err
+	list, err := s.theList(ctx)
+	if err != nil {
+		return nil, err
 	}
-	made, err := insertGrocery(ctx, tx, g, now)
-	if errors.Is(err, store.ErrNotFound) {
-		return grocery{}, kit.Refuse("The list is full.")
+	r, err := getRecipe(ctx, s.deps.DB, b.RecipeID)
+	if err != nil {
+		return nil, err
 	}
-	return made, err
+	ings, err := recipeIngredients(ctx, s.deps.DB, b.RecipeID)
+	if err != nil {
+		return nil, err
+	}
+	picked, err := pickIngredients(ings, b.IngredientIDs)
+	if err != nil {
+		return nil, err
+	}
+	if b.Servings != nil && r.Servings == nil {
+		return nil, kit.Invalid("This recipe does not say how many it serves.")
+	}
+	// Asking for the recipe's own servings keeps every amount exact.
+	scale := b.Servings != nil && *b.Servings != *r.Servings
+	var want *int
+	if scale {
+		want = b.Servings
+	}
+	rows := make([]kit.ListRow, 0, len(picked))
+	unscaled := []string{}
+	for i := range picked {
+		row := base
+		if fillFromIngredient(&row, &picked[i], want, scaleBase(r.Servings)) && scale {
+			unscaled = append(unscaled, row.Name)
+		}
+		rows = append(rows, row)
+	}
+	puts, err := kit.Lists(s.deps).AddAll(ctx, list, rows)
+	if err != nil {
+		return nil, err
+	}
+	// Each item once, where it first came, as it is after the last line.
+	var order []int64
+	last := map[int64]store.ListItem{}
+	for i := range puts {
+		p := &puts[i]
+		if _, seen := last[p.Item.ID]; !seen {
+			order = append(order, p.Item.ID)
+		}
+		last[p.Item.ID] = p.Item
+	}
+	items := make([]store.ListItem, 0, len(order))
+	for _, id := range order {
+		items = append(items, last[id])
+	}
+	ws, err := s.groceryWires(ctx, items)
+	if err != nil {
+		return nil, err
+	}
+	return &addedOutput{Body: wire.MealRecipeAdded{Items: ws, Unscaled: unscaled}}, nil
 }
 
 // pickIngredients is the ingredients to add, in the recipe's order, each once.
@@ -168,14 +151,14 @@ func scaleBase(p *int) int {
 	return *p
 }
 
-// fillFromIngredient sets an item's name, amount, unit and note from a line.
+// fillFromIngredient sets a row's name, amount, unit and note from a line.
 // It reports true when the line has no amount to scale.
-func fillFromIngredient(g *grocery, i *ingredient, servings *int, base int) bool {
-	g.Name = kit.PlainText(i.Name)
-	if g.Name == "" {
-		g.Name = cutRunes(kit.PlainText(i.Text), maxItemName)
+func fillFromIngredient(row *kit.ListRow, i *ingredient, servings *int, base int) bool {
+	row.Name = kit.PlainText(i.Name)
+	if row.Name == "" {
+		row.Name = cutRunes(kit.PlainText(i.Text), maxItemName)
 	}
-	g.Unit, g.Note, g.Milli = i.Unit, i.Note, nil
+	row.Unit, row.Note, row.Amount = i.Unit, i.Note, ""
 	if i.Milli == nil {
 		return true
 	}
@@ -183,7 +166,7 @@ func fillFromIngredient(g *grocery, i *ingredient, servings *int, base int) bool
 	if servings != nil && base > 0 {
 		m = scaleAmount(m, *servings, base)
 	}
-	g.Milli = kit.Ptr(m.Reveal())
+	row.Amount = m.Text(3)
 	return false
 }
 

@@ -3,7 +3,9 @@ package meals
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -34,7 +37,9 @@ const (
 	eventGroceryCleared  = "meals.grocery.cleared"
 )
 
-// registerGroceryRoutes wires the list's endpoints. Any enrolled screen reads,
+// registerGroceryRoutes wires the list's endpoints. The list is the
+// platform's (kit.Lists): each write also tells the lists topics, so a tile
+// of it on /lists keeps in step. Any enrolled screen reads,
 // adds, ticks and unticks. Only a parent clears the ticked ones (CapParent: a
 // bare wall is answered parent_needed, and X-Parent-Pin on the one write is
 // accepted). Removing one item is a parent, or the signed-in person who added
@@ -76,101 +81,108 @@ func (s *Service) registerGroceryRoutes(api huma.API) {
 		kit.Tells(eventGroceryCleared, ID, "today")), s.clearGroceries)
 }
 
-// grocery is one row of grocery_items.
-type grocery struct {
-	ID       int64
-	Name     string
-	Milli    *int64
-	Unit     string
-	Store    string
-	Note     string
-	RecipeID *int64
-	ForDate  *dates.Date
-	AddedBy  *int64
-	TickedAt *time.Time
-	TickedBy *int64
+// groceryKind is the kind of the one grocery list. The migration that
+// moved the list onto the platform's lists made it, and the schema holds it
+// to one open list of the kind, so meals finds it by kind (theList).
+const groceryKind = "meals.groceries"
+
+// ListKinds is the grocery list's kind (home.Lister): amounts, a store, a
+// note and a day; a thing already open grows instead of coming twice; 200
+// open; a ticked one kept 14 days so it can be put back.
+func (s *Service) ListKinds() []home.ListKind {
+	return []home.ListKind{{
+		Key:           groceryKind,
+		Label:         "Groceries",
+		Fields:        []home.ListField{home.ListAmount, home.ListLabel, home.ListNote, home.ListDay},
+		LabelName:     "Store",
+		Merges:        true,
+		Cap:           MaxOpenGroceries,
+		Ticks:         true,
+		TidyAfterDays: int(tickedKeep / (24 * time.Hour)),
+		Open:          true,
+		ModuleManaged: true,
+		Single:        true,
+	}}
 }
 
-// groceryColumns read an item with who added and ticked it only while that
-// person is active, so a person who is made inactive is never named.
-var groceryColumns = `id, name, quantity_milli, unit, store, note, recipe_id, for_date, ` + activePerson("added_by_id") + ` AS added_by_id, ticked_at, ` + activePerson("ticked_by_id") + ` AS ticked_by_id`
+var _ home.Lister = (*Service)(nil)
 
-func scanGrocery(row store.Row) (grocery, error) {
-	var g grocery
-	err := row.Scan(&g.ID, &g.Name, &g.Milli, &g.Unit, &g.Store, &g.Note, &g.RecipeID, &g.ForDate, &g.AddedBy, &g.TickedAt, &g.TickedBy)
-	return g, err
-}
-
-// listGroceryRows reads the open items, then the ticked ones newer than the
-// cut-off.
-func listGroceryRows(ctx context.Context, q store.Querier, since time.Time) ([]grocery, error) {
-	return store.QueryAll(ctx, q, "groceries", scanGrocery, `
-		SELECT `+groceryColumns+` FROM grocery_items
-		WHERE ticked_at IS NULL OR ticked_at > $1
-		ORDER BY (ticked_at IS NOT NULL), ticked_at DESC NULLS FIRST, created_at, id`, since)
-}
-
-func getGrocery(ctx context.Context, q store.Querier, id int64) (grocery, error) {
-	return store.QueryOne(ctx, q, "grocery", scanGrocery, `SELECT `+groceryColumns+` FROM grocery_items WHERE id = $1`, id)
-}
-
-// mergeGrocery adds an amount to the open item of the same name and unit. With
-// two amounts it is their sum; with one, that one (the item's own wins). ErrNotFound
-// when there is no such item.
-func mergeGrocery(ctx context.Context, q store.Querier, name, unit string, milli *int64) (grocery, error) {
-	return store.QueryOne(ctx, q, "merge grocery", scanGrocery, `
-		UPDATE grocery_items
-		SET quantity_milli = CASE WHEN quantity_milli IS NOT NULL AND $3::bigint IS NOT NULL
-		                          THEN LEAST(quantity_milli + $3::bigint, 1000000000) ELSE COALESCE(quantity_milli, $3::bigint) END
-		WHERE ticked_at IS NULL AND lower(btrim(name)) = lower($1) AND lower(btrim(unit)) = lower($2)
-		RETURNING `+groceryColumns, name, unit, milli)
-}
-
-// groceryLockKey names the advisory lock every add to the list takes.
-const groceryLockKey = "meals.groceries"
-
-// lockGroceries holds the list's lock until the transaction ends, so adds are
-// one at a time: the cap and the merge cannot race.
-func lockGroceries(ctx context.Context, tx store.Tx) error {
-	return store.Exec(ctx, tx, "lock groceries", `SELECT pg_advisory_xact_lock(hashtext($1))`, groceryLockKey)
-}
-
-// insertGrocery adds an item unless the list is full. ErrNotFound when it is.
-func insertGrocery(ctx context.Context, q store.Querier, g *grocery, at time.Time) (grocery, error) {
-	return store.QueryOne(ctx, q, "insert grocery", scanGrocery, `
-		INSERT INTO grocery_items (name, quantity_milli, unit, store, note, recipe_id, for_date, added_by_id, created_at)
-		SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
-		WHERE (SELECT count(*) FROM grocery_items WHERE ticked_at IS NULL) < $10
-		RETURNING `+groceryColumns, g.Name, g.Milli, g.Unit, g.Store, g.Note, g.RecipeID, g.ForDate, g.AddedBy, at, MaxOpenGroceries)
-}
-
-// toGroceryWire builds the wire item.
-func toGroceryWire(ctx context.Context, g *grocery) wire.MealGroceryItem {
-	w := wire.MealGroceryItem{
-		ID: g.ID, Name: g.Name, Unit: g.Unit, Store: g.Store, Note: g.Note, RecipeID: g.RecipeID,
-		IsGot: g.TickedAt != nil, TickedBy: g.TickedBy, AddedBy: g.AddedBy, CanRemove: mayRemove(ctx, g),
+// theList is the grocery list's id for the reader, or store.ErrNotFound.
+func (s *Service) theList(ctx context.Context) (int64, error) {
+	views, err := kit.Lists(s.deps).ByKind(ctx, groceryKind)
+	if err != nil {
+		return 0, fmt.Errorf("meals: grocery list: %w", err)
 	}
-	if g.Milli != nil {
-		w.Quantity = kit.Ptr(amountText(quantity.Quantity(*g.Milli)))
+	if len(views) == 0 {
+		return 0, fmt.Errorf("meals: grocery list: %w", store.ErrNotFound)
 	}
-	if g.ForDate != nil {
-		w.ForDate = kit.Ptr(g.ForDate.String())
+	return views[0].ID, nil
+}
+
+// recipeRef is the ref a list row keeps for the recipe it came from.
+func recipeRef(id int64) string { return strconv.FormatInt(id, 10) }
+
+// groceryWires builds the wire items. An item names its recipe only while
+// the recipe is there, archived or not, as the old recipe column did.
+func (s *Service) groceryWires(ctx context.Context, items []store.ListItem) ([]wire.MealGroceryItem, error) {
+	refs := make([]int64, 0, len(items))
+	for i := range items {
+		if id, err := strconv.ParseInt(items[i].Ref, 10, 64); err == nil && id > 0 {
+			refs = append(refs, id)
+		}
 	}
-	return w
+	have, err := recipesThere(ctx, s.deps.DB, refs)
+	if err != nil {
+		return nil, fmt.Errorf("meals: grocery recipes: %w", err)
+	}
+	out := make([]wire.MealGroceryItem, 0, len(items))
+	for i := range items {
+		it := &items[i]
+		w := wire.MealGroceryItem{
+			ID: it.ID, Name: it.Name, Unit: it.Unit, Store: it.Label, Note: it.Note,
+			IsGot: it.TickedAt != nil, CanRemove: kit.CanRemove(ctx, it),
+		}
+		if id, err := strconv.ParseInt(it.Ref, 10, 64); err == nil && have[id] {
+			w.RecipeID = kit.Ptr(id)
+		}
+		if it.AddedBy != 0 {
+			w.AddedBy = kit.Ptr(it.AddedBy)
+		}
+		if it.TickedAt != nil && it.TickedBy != 0 {
+			w.TickedBy = kit.Ptr(it.TickedBy)
+		}
+		if it.Milli != nil {
+			w.Quantity = kit.Ptr(amountText(quantity.Quantity(*it.Milli)))
+		}
+		if it.Day != nil {
+			w.ForDate = kit.Ptr(it.Day.String())
+		}
+		out = append(out, w)
+	}
+	return out, nil
 }
 
 type groceryListOutput struct{ Body wire.MealGroceryList }
 
 func (s *Service) listGroceries(ctx context.Context, _ *struct{}) (*groceryListOutput, error) {
-	rows, err := listGroceryRows(ctx, s.deps.DB, s.deps.Clock.Now().Add(-tickedKeep))
+	id, err := s.theList(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		// A parent hid the list from this reader: an empty list, as Meals'
+		// screens draw one, and every write to it is a 404.
+		return &groceryListOutput{Body: wire.MealGroceryList{Items: []wire.MealGroceryItem{}}}, nil
+	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	out := &groceryListOutput{Body: wire.MealGroceryList{Items: make([]wire.MealGroceryItem, 0, len(rows))}}
-	for i := range rows {
-		out.Body.Items = append(out.Body.Items, toGroceryWire(ctx, &rows[i]))
+	_, items, err := kit.Lists(s.deps).Items(ctx, id)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return out, nil
+	ws, err := s.groceryWires(ctx, items)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &groceryListOutput{Body: wire.MealGroceryList{Items: ws}}, nil
 }
 
 type addGroceryInput struct{ Body wire.AddMealGrocery }
@@ -189,204 +201,129 @@ func (s *Service) addGrocery(ctx context.Context, in *addGroceryInput) (*grocery
 }
 
 // addToList is the add the endpoint and a typed sentence (Talk) share: the
-// checks, the merge of one already open, the full list's 409 and who added it.
-// Its errors are not yet kit.Fail'd; each caller answers its own way.
+// checks, then the list's add (the merge of one already open, the full
+// list's 409 and who added it). Its errors are not yet kit.Fail'd; each
+// caller answers its own way.
 func (s *Service) addToList(ctx context.Context, body *wire.AddMealGrocery) (*groceryOutput, error) {
-	g, milli, err := s.checkedGrocery(body)
+	row, err := checkedGrocery(body)
 	if err != nil {
 		return nil, err
 	}
-	if actor, ok := kit.Actor(ctx); ok {
-		g.AddedBy = &actor
-	}
-	now := s.deps.Clock.Now()
-	// Two adds of one thing can race; the lock inside addOnce orders them, and
-	// a conflict that still gets through is a merge, tried once more.
-	var out *groceryOutput
-	for attempt := range 2 {
-		out, err = s.addOnce(ctx, &g, milli, now)
-		if !errors.Is(err, store.ErrConflict) || attempt == 1 {
-			break
-		}
-	}
-	err = kit.When(err, store.ErrConflict, "That is already on the list.")
+	id, err := s.theList(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return out, nil
+	it, merged, err := kit.Lists(s.deps).Add(ctx, id, &row)
+	if err != nil {
+		return nil, err
+	}
+	ws, err := s.groceryWires(ctx, []store.ListItem{it})
+	if err != nil {
+		return nil, err
+	}
+	status := http.StatusCreated
+	if merged {
+		status = http.StatusOK
+	}
+	return &groceryOutput{Status: status, Body: ws[0]}, nil
 }
 
-// addOnce is one add in one transaction. The list's lock comes first, so the
-// merge, the count of open items and the insert see the same list.
-func (s *Service) addOnce(ctx context.Context, g *grocery, milli *int64, now time.Time) (*groceryOutput, error) {
-	var out *groceryOutput
-	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		if err := lockGroceries(ctx, tx); err != nil {
-			return err
-		}
-		// Anything ticked and past its keeping time goes with the next add.
-		if err := store.Exec(ctx, tx, "drop old ticked groceries",
-			`DELETE FROM grocery_items WHERE ticked_at IS NOT NULL AND ticked_at <= $1`, now.Add(-tickedKeep)); err != nil {
-			return err
-		}
-		merged, err := mergeGrocery(ctx, tx, g.Name, g.Unit, milli)
-		if err == nil {
-			out = &groceryOutput{Status: http.StatusOK, Body: toGroceryWire(ctx, &merged)}
-			return nil
-		}
-		if !errors.Is(err, store.ErrNotFound) {
-			return err
-		}
-		made, err := insertGrocery(ctx, tx, g, now)
-		if errors.Is(err, store.ErrNotFound) {
-			return kit.Refuse("The list is full.")
-		}
-		if err != nil {
-			return err
-		}
-		out = &groceryOutput{Status: http.StatusCreated, Body: toGroceryWire(ctx, &made)}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// checkedGrocery reads a body into an item and its amount in thousandths.
-func (s *Service) checkedGrocery(b *wire.AddMealGrocery) (grocery, *int64, error) {
-	g := grocery{
+// checkedGrocery reads a body into a list row, in the list's own sentences.
+func checkedGrocery(b *wire.AddMealGrocery) (kit.ListRow, error) {
+	row := kit.ListRow{
 		Name: kit.PlainText(b.Name), Unit: kit.PlainText(b.Unit),
-		Store: kit.PlainText(b.Store), Note: kit.PlainText(b.Note),
+		Label: kit.PlainText(b.Store), Note: kit.PlainText(b.Note),
 	}
-	if g.Name == "" {
-		return g, nil, kit.Invalid("Give the item a name.")
+	if row.Name == "" {
+		return row, kit.Invalid("Give the item a name.")
 	}
-	var milli *int64
 	if b.Quantity != nil && strings.TrimSpace(*b.Quantity) != "" {
 		q, err := quantity.Parse(strings.TrimSpace(*b.Quantity))
 		if err != nil || q <= 0 || q > maxQuantity {
-			return g, nil, kit.Invalid("The amount must be a number above 0 with at most three decimal places.")
+			return row, kit.Invalid("The amount must be a number above 0 with at most three decimal places.")
 		}
-		milli = kit.Ptr(q.Reveal())
-		g.Milli = milli
+		row.Amount = strings.TrimSpace(*b.Quantity)
 	}
 	if b.ForDate != nil {
 		d, err := kit.ParseDate("forDate", *b.ForDate)
 		if err != nil {
-			return g, nil, err
+			return row, err
 		}
-		g.ForDate = &d
+		row.Day = &d
 	}
-	return g, milli, nil
+	return row, nil
 }
 
 type groceryIDInput struct {
 	ID int64 `path:"id" minimum:"1"`
 }
 
+// onList runs a write on one item of the grocery list.
+func (s *Service) onList(ctx context.Context, do func(k kit.ListsKit, list int64) error) (*struct{}, error) {
+	id, err := s.theList(ctx)
+	if err == nil {
+		err = do(kit.Lists(s.deps), id)
+	}
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return nil, nil
+}
+
+// tickGrocery marks an item got. One ticked already keeps who and when.
 func (s *Service) tickGrocery(ctx context.Context, in *groceryIDInput) (*struct{}, error) {
-	var by *int64
-	if actor, ok := kit.Actor(ctx); ok {
-		by = &actor
-	}
-	// An item already ticked keeps who ticked it and when.
-	err := store.ExecOne(ctx, s.deps.DB, "tick grocery", `
-		UPDATE grocery_items SET ticked_at = COALESCE(ticked_at, $2), ticked_by_id = CASE WHEN ticked_at IS NULL THEN $3 ELSE ticked_by_id END
-		WHERE id = $1`, in.ID, s.deps.Clock.Now(), by)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	return nil, nil
+	return s.onList(ctx, func(k kit.ListsKit, list int64) error { return k.Tick(ctx, list, in.ID) })
 }
 
+// untickGrocery puts an item back: it counts against the cap like an add.
 func (s *Service) untickGrocery(ctx context.Context, in *groceryIDInput) (*struct{}, error) {
-	// An item put back is open again, so it counts against the cap like an
-	// add, under the same lock.
-	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		if err := lockGroceries(ctx, tx); err != nil {
-			return err
-		}
-		g, err := getGrocery(ctx, tx, in.ID)
-		if err != nil {
-			return err
-		}
-		if g.TickedAt != nil {
-			open, err := store.QueryOne(ctx, tx, "count open groceries", store.Value[int],
-				`SELECT count(*) FROM grocery_items WHERE ticked_at IS NULL`)
-			if err != nil {
-				return err
-			}
-			if open >= MaxOpenGroceries {
-				return kit.Refuse("The list is full.")
-			}
-		}
-		return store.ExecOne(ctx, tx, "untick grocery",
-			`UPDATE grocery_items SET ticked_at = NULL, ticked_by_id = NULL WHERE id = $1`, in.ID)
-	})
-	err = kit.When(err, store.ErrConflict, "That is already on the list.")
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	return nil, nil
+	return s.onList(ctx, func(k kit.ListsKit, list int64) error { return k.Untick(ctx, list, in.ID) })
 }
 
-// mayRemove is whether the reader may take the item off: a parent, or the
-// signed-in person who added it while it is open.
-func mayRemove(ctx context.Context, g *grocery) bool {
-	if auth.From(ctx).Parent() {
-		return true
-	}
-	actor, ok := kit.Actor(ctx)
-	return ok && g.AddedBy != nil && *g.AddedBy == actor && g.TickedAt == nil
-}
-
+// removeGrocery takes an item off: a parent, or the signed-in person who
+// added it while it is open (kit.CanRemove).
 func (s *Service) removeGrocery(ctx context.Context, in *groceryIDInput) (*struct{}, error) {
-	g, err := getGrocery(ctx, s.deps.DB, in.ID)
-	if err == nil && !mayRemove(ctx, &g) {
-		err = kit.NeedsParent()
-	}
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	if err = store.ExecOne(ctx, s.deps.DB, "remove grocery", `DELETE FROM grocery_items WHERE id = $1`, in.ID); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	return nil, nil
+	return s.onList(ctx, func(k kit.ListsKit, list int64) error { return k.Remove(ctx, list, in.ID) })
 }
 
 func (s *Service) clearGroceries(ctx context.Context, _ *struct{}) (*struct{}, error) {
-	if err := store.Exec(ctx, s.deps.DB, "clear groceries", `DELETE FROM grocery_items WHERE ticked_at IS NOT NULL`); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	return nil, nil
+	return s.onList(ctx, func(k kit.ListsKit, list int64) error {
+		_, err := k.Clear(ctx, list)
+		return err
+	})
 }
 
 // toBuyBetween is what each day from one date to another still needs from the
-// store: its open items, counted, and the first by creation.
-func toBuyBetween(ctx context.Context, q store.Querier, from, to dates.Date) (map[dates.Date]wire.MealToBuy, error) {
-	type row struct {
-		On   dates.Date
-		Name string
+// store: its open items, counted, and the first by creation. A reader who
+// may not see the list is told of nothing to buy.
+func (s *Service) toBuyBetween(ctx context.Context, from, to dates.Date) (map[dates.Date]wire.MealToBuy, error) {
+	out := make(map[dates.Date]wire.MealToBuy)
+	id, err := s.theList(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		return out, nil
 	}
-	rows, err := store.QueryAll(ctx, q, "to buy", func(r store.Row) (row, error) {
-		var x row
-		return x, r.Scan(&x.On, &x.Name)
-	}, `
-		SELECT for_date, name FROM grocery_items
-		WHERE ticked_at IS NULL AND for_date BETWEEN $1 AND $2
-		ORDER BY for_date, created_at, id`, from, to)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[dates.Date]wire.MealToBuy)
-	for _, r := range rows {
-		b := out[r.On]
+	_, items, err := kit.Lists(s.deps).Items(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	// Items gives the open rows first, in the order they were added.
+	for i := range items {
+		it := &items[i]
+		if it.TickedAt != nil || it.Day == nil || it.Day.Before(from) || to.Before(*it.Day) {
+			continue
+		}
+		b := out[*it.Day]
 		if b.Count == 0 {
-			b.FirstName = r.Name
+			b.FirstName = it.Name
 		}
 		b.Count++
-		out[r.On] = b
+		out[*it.Day] = b
 	}
 	return out, nil
 }

@@ -81,11 +81,12 @@ func TestListsRoutesWhoSees(t *testing.T) {
 	t.Parallel()
 	w := newListsWorld(t)
 	hidden := w.add(t, w.parent, w.parents.ID, wire.AddListItem{Name: "Gift"})
+	// Groceries is Meals' list, open to everyone as the grocery list was.
 	seen := map[string][]string{
-		"wall":      {"Family"},
-		"kid":       {"Family", "Fi's"},
-		"other kid": {"Family"},
-		"parent":    {"Family", "Fi's", "Parents'"},
+		"wall":      {"Family", "Groceries"},
+		"kid":       {"Family", "Fi's", "Groceries"},
+		"other kid": {"Family", "Groceries"},
+		"parent":    {"Family", "Fi's", "Groceries", "Parents'"},
 	}
 	for _, r := range listReaders {
 		t.Run(r, func(t *testing.T) {
@@ -95,6 +96,9 @@ func TestListsRoutesWhoSees(t *testing.T) {
 			var names []string
 			for _, l := range got.Lists {
 				names = append(names, l.Name)
+				if l.Kind == "meals.groceries" && !l.CanAdd {
+					t.Errorf("%s cannot add to the grocery list", r)
+				}
 			}
 			slices.Sort(names)
 			want := slices.Sorted(slices.Values(seen[r]))
