@@ -40,6 +40,7 @@ async function draw() {
         <>
           <Button>Add goal</Button>
           <Button>Arrange</Button>
+          <Button aria-haspopup="menu">Board</Button>
         </>
       }
     />,
@@ -99,13 +100,17 @@ describe('HeaderRow', () => {
     expect(more).toHaveFocus();
   });
 
-  it('closes More once a control in it is used', async () => {
+  // A control that opens a menu keeps More open, so its menu has the button to hang from.
+  it.each([
+    { control: 'Arrange', isOpen: 'false' },
+    { control: 'Board', isOpen: 'true' },
+  ])('after $control is used, More is open: $isOpen', async ({ control, isOpen }) => {
     widths(320);
     await draw();
     const more = screen.getByRole('button', { name: 'More controls' });
     await userEvent.click(more);
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
-    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(screen.getByRole('button', { name: control }));
+    expect(more).toHaveAttribute('aria-expanded', isOpen);
   });
 
   // More sits at the top: a phone page scrolled down to a tile must not jump up to it.

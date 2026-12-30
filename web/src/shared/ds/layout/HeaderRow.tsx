@@ -286,13 +286,11 @@ export function HeaderRow({
         mod={{ open: isShown }}
         {...(isFolded && { role: 'group', 'aria-label': 'More controls' })}
         onClick={(event) => {
-          // A control used from More has done its job: the panel goes away.
-          if (
-            !isShown ||
-            !(event.target instanceof Element) ||
-            !event.target.closest('button, a, input')
-          )
-            return;
+          // A control used from More has done its job: the panel goes away. One that opens a
+          // menu of its own keeps the panel, so the menu has its button to hang from.
+          const used =
+            event.target instanceof Element ? event.target.closest('button, a, input') : null;
+          if (!isShown || !used || used.hasAttribute('aria-haspopup')) return;
           setIsOpen(false);
           // The control that had focus is about to be hidden: focus goes back to More, and a
           // phone page scrolled down stays where it was.
