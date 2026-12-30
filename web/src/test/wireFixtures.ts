@@ -6,6 +6,9 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  ListDetail,
+  ListItem,
+  ListSummary,
   ApiToken,
   ApiTokenCreated,
   ApiTokenInput,
@@ -3272,4 +3275,42 @@ Who may read a number: the whole family and the wall.
 */
 export function outputReaders(overrides: Partial<OutputReaders> = {}): OutputReaders {
   return { personIds: [1, 2, 3, 4], wall: true, ...overrides };
+}
+
+/**
+One row of a list a parent made: open, and not this reader's to remove.
+*/
+export function listItem(overrides: Partial<ListItem> = {}): ListItem {
+  return { id: 1, name: 'Paper towels', isDone: false, canRemove: false, ...overrides };
+}
+
+/**
+A list a parent made, as GET /lists names it: plain rows, anyone adds, on the plus and with a page.
+*/
+export function listSummary(overrides: Partial<ListSummary> = {}): ListSummary {
+  return {
+    id: 4,
+    name: 'Household',
+    kind: 'lists.plain',
+    fields: [],
+    ticks: true,
+    canAdd: true,
+    left: 0,
+    isOnPlus: true,
+    hasPage: true,
+    canEdit: false,
+    ...overrides,
+  };
+}
+
+/**
+One list and its rows, as GET /lists/{id} answers.
+*/
+export function listDetail(overrides: Partial<ListDetail> = {}): ListDetail {
+  const items = overrides.items ?? [listItem()];
+  return {
+    ...listSummary({ left: items.filter((item) => !item.isDone).length }),
+    ...overrides,
+    items,
+  };
 }

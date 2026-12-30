@@ -506,6 +506,37 @@
       "hasAttention": false
     },
     {
+      "id": "lists",
+      "name": "Lists",
+      "pages": [
+        "/lists/:id"
+      ],
+      "widgets": [
+        {
+          "id": "lists.list",
+          "name": "A list",
+          "sizes": [
+            "2x3",
+            "2x2",
+            "3x2",
+            "4x2",
+            "6x2"
+          ],
+          "isRepeatable": true,
+          "hasChoices": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
+      "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
+      "admin": [],
+      "hasAttention": false
+    },
+    {
       "id": "goals",
       "name": "Goals",
       "dock": "/goals",
