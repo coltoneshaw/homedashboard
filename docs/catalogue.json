@@ -2161,7 +2161,12 @@
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
-      "admin": [],
+      "admin": [
+        {
+          "path": "projects",
+          "label": "Projects"
+        }
+      ],
       "hasAttention": false
     },
     {

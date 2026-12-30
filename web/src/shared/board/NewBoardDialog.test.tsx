@@ -18,6 +18,7 @@ function server() {
       templates: [
         projectTemplate({ notes: ['Hide the good towels'] }),
         projectTemplate({ id: 2, name: 'New bedroom', dayLabel: 'Done by', hasDinner: false }),
+        projectTemplate({ id: 5, name: 'Our brunch', isSaved: true }),
       ],
     }),
     'POST /projects': ({ body }) => {
@@ -64,6 +65,24 @@ async function startFrom(name: string) {
 }
 
 describe('NewBoardDialog', () => {
+  it("puts a parent's own templates under Yours, after the ones that come with the app", async () => {
+    server();
+    renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
+    const start = await screen.findByRole('combobox', { name: 'Start from' });
+    await screen.findByRole('option', { name: 'Our brunch' });
+    expect(
+      within(start)
+        .getAllByRole('option')
+        .map((each) => each.textContent),
+    ).toEqual(['Empty board', 'Hosting friends', 'New bedroom', 'Our brunch']);
+    const yours = within(start).getByRole('group', { name: 'Yours' });
+    expect(
+      within(yours)
+        .getAllByRole('option')
+        .map((each) => each.textContent),
+    ).toEqual(['Our brunch']);
+  });
+
   it('makes an empty board with only a name and who sees it', async () => {
     const sent = server();
     renderUi(<NewBoardDialog opened onClose={vi.fn()} />);

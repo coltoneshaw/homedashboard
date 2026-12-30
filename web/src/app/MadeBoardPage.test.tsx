@@ -5,7 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import type { MadeBoard } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { board, madeBoard, moduleList, session } from '@/test/wireFixtures';
+import {
+  board,
+  madeBoard,
+  moduleList,
+  project,
+  projectTemplate,
+  session,
+} from '@/test/wireFixtures';
 import { MadeBoardPage } from './MadeBoardPage';
 
 const parentSession = session({ kind: 'pin', personId: 1, canAdmin: true });
@@ -188,6 +195,50 @@ describe('a board a parent made', () => {
     expect(screen.queryByRole('button', { name: 'Arrange' })).not.toBeInTheDocument();
     expect(await screen.findByText('no mark')).toBeInTheDocument();
   });
+  it.each([
+    { tick: false, sent: ['over'] },
+    { tick: true, sent: ['save Game night', 'over'] },
+  ])(
+    'puts a project away, saving it as a template first when ticked: $tick',
+    async ({ tick, sent }) => {
+      const user = userEvent.setup();
+      const seen: string[] = [];
+      stubApi({
+        'GET /session': () => parentSession,
+        'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
+        'GET /boards/{key}': () => board({ key: 'game' }),
+        'GET /modules': () => moduleList(),
+        'GET /projects': () => ({
+          projects: [project({ id: 4, name: 'Game night', boardKey: 'game' })],
+        }),
+        'POST /projects/{id}/template': ({ body }) => {
+          seen.push(`save ${body.name}`);
+          return projectTemplate({ id: 9, name: body.name, isSaved: true });
+        },
+        'PUT /projects/{id}/state': ({ body }) => {
+          seen.push(body.state);
+          return project({ id: 4, state: body.state });
+        },
+      });
+      open('/boards/game');
+      // A project's Board is a menu once the projects are in.
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute(
+          'aria-haspopup',
+          'menu',
+        );
+      });
+      await user.click(screen.getByRole('button', { name: 'Board' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Put away' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Put away Game night?' });
+      if (tick)
+        await user.click(within(dialog).getByRole('switch', { name: 'Save as a template too' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Put away' }));
+      await waitFor(() => {
+        expect(seen).toEqual(sent);
+      });
+    },
+  );
 });
 
 function Mark() {

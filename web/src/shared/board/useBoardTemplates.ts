@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { ProjectNew, ProjectTemplate } from '@/lib/wire';
+import type { Project, ProjectNew, ProjectTemplate } from '@/lib/wire';
 
 const projects = keysFor('projects');
 
@@ -31,4 +31,57 @@ export function useStartProject() {
   return useChange('POST /projects', (given: ProjectNew) => ({
     body: given,
   }));
+}
+
+/**
+Every project the reader may see, going first: a board finds its own by its
+key, and Admin lists the ones put away.
+*/
+export function useProjects() {
+  return useQuery({
+    queryKey: projects.sub('list'),
+    queryFn: async (): Promise<readonly Project[]> => {
+      const { projects: list } = await api('GET /projects');
+      return list;
+    },
+    retry: false,
+  });
+}
+
+/**
+Puts a project away (its board and list leave the dock, its day the
+calendar) or brings it back. Nothing is deleted.
+*/
+export function useProjectState() {
+  return useChange('PUT /projects/{id}/state', (given: { id: number; isGoing: boolean }) => ({
+    path: { id: given.id },
+    body: { state: given.isGoing ? 'going' : 'over' },
+  }));
+}
+
+/**
+Saves a project as a template of this parent's own: its rows, notes and tiles.
+*/
+export function useSaveTemplate() {
+  return useChange('POST /projects/{id}/template', (given: { id: number; name: string }) => ({
+    path: { id: given.id },
+    body: { name: given.name },
+  }));
+}
+
+/**
+Renames a saved template.
+*/
+export function useRenameTemplate() {
+  return useChange('PATCH /projects/templates/{id}', (given: { id: number; name: string }) => ({
+    path: { id: given.id },
+    body: { name: given.name },
+  }));
+}
+
+/**
+Removes a saved template. Projects made from it keep going.
+*/
+export function useRemoveTemplate() {
+  return useChange('DELETE /projects/templates/{id}', (id: number) => ({ path: { id } }));
 }

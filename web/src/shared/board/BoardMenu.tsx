@@ -1,7 +1,10 @@
+import { Menu } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import type { Project } from '@/lib/wire';
 import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
+import { useProjects, useProjectState, useSaveTemplate } from './useBoardTemplates';
 import { useRemoveBoard, useRenameBoard } from './useMadeBoards';
 
 interface Draft {
@@ -21,7 +24,8 @@ const fields: readonly FormField<Draft>[] = [
 
 /**
 The Board button of a board a parent made: Rename, and Remove, which asks
-first. The server says who may; a refusal is shown in the form.
+first. A project's board also offers Save as a template and Put away. The
+server says who may; a refusal is shown in the form.
 */
 export function BoardMenu({ boardKey, name }: { boardKey: string; name: string }) {
   const navigate = useNavigate();
@@ -30,21 +34,24 @@ export function BoardMenu({ boardKey, name }: { boardKey: string; name: string }
   const [isOpen, setIsOpen] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const [draft, setDraft] = useState<Draft>({ name });
+  const project = useProjects().data?.find((each) => each.boardKey === boardKey);
   const close = () => {
     setIsOpen(false);
   };
+  const startRename = () => {
+    setDraft({ name });
+    rename.reset();
+    setIsOpen(true);
+  };
   return (
     <>
-      <Button
-        kind="quiet"
-        onClick={() => {
-          setDraft({ name });
-          rename.reset();
-          setIsOpen(true);
-        }}
-      >
-        Board
-      </Button>
+      {project ? (
+        <ProjectMenu project={project} onRename={startRename} />
+      ) : (
+        <Button kind="quiet" onClick={startRename}>
+          Board
+        </Button>
+      )}
       <Dialog opened={isOpen} onClose={close} title={name}>
         <Form
           fields={fields}
@@ -85,6 +92,127 @@ export function BoardMenu({ boardKey, name }: { boardKey: string; name: string }
       >
         The board and its tiles go. What the tiles showed is not touched. This cannot be undone.
       </ConfirmDialog>
+    </>
+  );
+}
+
+interface Saving {
+  name: string;
+}
+
+const savingFields: readonly FormField<Saving>[] = [
+  { kind: 'text', key: 'name', label: 'Name', isRequired: true, maxLength: 60 },
+];
+
+interface PuttingAway {
+  isSaved: boolean;
+  name: string;
+}
+
+const awayFields: readonly FormField<PuttingAway>[] = [
+  { kind: 'switch', key: 'isSaved', label: 'Save as a template too' },
+  {
+    kind: 'text',
+    key: 'name',
+    label: 'Template name',
+    isRequired: true,
+    maxLength: 60,
+    isShown: (draft) => draft.isSaved,
+  },
+];
+
+/**
+A project's board: Rename, Save as a template and Put away. Put away can save
+it as a template on the way; Admin, Projects brings it back.
+*/
+function ProjectMenu({ project, onRename }: { project: Project; onRename: () => void }) {
+  const save = useSaveTemplate();
+  const state = useProjectState();
+  const [isSaving, setIsSaving] = useState(false);
+  const [isAway, setIsAway] = useState(false);
+  const [saving, setSaving] = useState<Saving>({ name: project.name });
+  const [away, setAway] = useState<PuttingAway>({ isSaved: false, name: project.name });
+  return (
+    <>
+      <Menu position="bottom-end" shadow="md">
+        <Menu.Target>
+          <Button kind="quiet">Board</Button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item onClick={onRename}>Rename</Menu.Item>
+          <Menu.Item
+            onClick={() => {
+              setSaving({ name: project.name });
+              save.reset();
+              setIsSaving(true);
+            }}
+          >
+            Save as a template
+          </Menu.Item>
+          <Menu.Item
+            onClick={() => {
+              setAway({ isSaved: false, name: project.name });
+              save.reset();
+              state.reset();
+              setIsAway(true);
+            }}
+          >
+            Put away
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+      <Dialog
+        opened={isSaving}
+        onClose={() => {
+          setIsSaving(false);
+        }}
+        title="Save as a template"
+      >
+        <Form
+          fields={savingFields}
+          value={saving}
+          onChange={setSaving}
+          submitLabel="Save"
+          onCancel={() => {
+            setIsSaving(false);
+          }}
+          isBusy={save.isPending}
+          error={save.error?.message}
+          onSubmit={(done) => {
+            save.mutate(
+              { id: project.id, name: done.name.trim() },
+              {
+                onSuccess: () => {
+                  setIsSaving(false);
+                },
+              },
+            );
+          }}
+        />
+      </Dialog>
+      <Dialog
+        opened={isAway}
+        onClose={() => {
+          setIsAway(false);
+        }}
+        title={`Put away ${project.name}?`}
+      >
+        <Form
+          fields={awayFields}
+          value={away}
+          onChange={setAway}
+          submitLabel="Put away"
+          onCancel={() => {
+            setIsAway(false);
+          }}
+          isBusy={save.isPending || state.isPending}
+          error={save.error?.message ?? state.error?.message}
+          onSubmit={async (done) => {
+            if (done.isSaved) await save.mutateAsync({ id: project.id, name: done.name.trim() });
+            await state.mutateAsync({ id: project.id, isGoing: false });
+          }}
+        />
+      </Dialog>
     </>
   );
 }

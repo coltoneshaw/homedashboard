@@ -16,7 +16,7 @@ import {
   SimpleGrid,
   UnstyledButton,
 } from '@mantine/core';
-import type { DataAttributes } from '@mantine/core';
+import type { ComboboxData, ComboboxItem, DataAttributes } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
 import { IconCheck } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
@@ -387,7 +387,7 @@ function FieldInput<Values>({
               ? { label: field.label, ...(field.description && { description: field.description }) }
               : { 'aria-label': ariaLabel })}
             disabled={field.isDisabled === true}
-            data={[...offered]}
+            data={grouped(offered)}
             value={words === '' ? null : words}
             error={error}
             searchable
@@ -404,7 +404,7 @@ function FieldInput<Values>({
             ? { label: field.label, ...(field.description && { description: field.description }) }
             : { 'aria-label': ariaLabel })}
           disabled={field.isDisabled === true}
-          data={[...(typeof field.options === 'function' ? field.options(draft) : field.options)]}
+          data={grouped(offered)}
           value={words}
           error={error}
           onChange={(event) => {
@@ -813,4 +813,25 @@ export function Form<Values>({
       </Stack>
     </form>
   );
+}
+
+type Offered = string | { value: string; label: string; group?: string };
+
+/**
+The options as a select takes them: those with no group first, then each group
+under its name, in the order the groups first come.
+*/
+function grouped(offered: readonly Offered[]): ComboboxData {
+  const loose: (string | ComboboxItem)[] = [];
+  const groups = new Map<string, ComboboxItem[]>();
+  for (const one of offered) {
+    if (typeof one === 'string' || one.group === undefined) {
+      loose.push(typeof one === 'string' ? one : { value: one.value, label: one.label });
+      continue;
+    }
+    const items = groups.get(one.group) ?? [];
+    items.push({ value: one.value, label: one.label });
+    groups.set(one.group, items);
+  }
+  return [...loose, ...[...groups].map(([group, items]) => ({ group, items }))];
 }

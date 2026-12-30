@@ -55,7 +55,12 @@ const fieldsFor = (
             label: 'Start from',
             options: [
               { value: EMPTY, label: 'Empty board' },
-              ...templates.map((t) => ({ value: String(t.id), label: t.name })),
+              // A parent's own come after the ones that come with the app, under Yours.
+              ...templates.map((t) => ({
+                value: String(t.id),
+                label: t.name,
+                ...(t.isSaved && { group: 'Yours' }),
+              })),
             ],
           },
         ]
