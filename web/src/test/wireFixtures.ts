@@ -6,9 +6,6 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
-  ListDetail,
-  ListItem,
-  ListSummary,
   ApiToken,
   ApiTokenCreated,
   ApiTokenInput,
@@ -2491,51 +2488,6 @@ export function mealGroceryItem(overrides: Partial<MealGroceryItem> = {}): MealG
     isGot: false,
     canRemove: false,
     ...overrides,
-  };
-}
-
-/**
-One row of a list: open, anyone ticks it, and not this reader's to remove.
-*/
-function listItem(overrides: Partial<ListItem> = {}): ListItem {
-  return {
-    id: 1,
-    name: 'Paper towels',
-    isDone: false,
-    canTick: true,
-    canRemove: false,
-    ...overrides,
-  };
-}
-
-/**
-A list as GET /lists names it: plain rows, anyone adds, on the plus and with a page.
-*/
-function listSummary(overrides: Partial<ListSummary> = {}): ListSummary {
-  return {
-    id: 4,
-    name: 'Household',
-    kind: 'lists.plain',
-    fields: [],
-    ticks: true,
-    canAdd: true,
-    canEdit: false,
-    left: 0,
-    isOnPlus: true,
-    hasPage: true,
-    ...overrides,
-  };
-}
-
-/**
-One list and its rows, as GET /lists/{id} answers.
-*/
-function listDetail(overrides: Partial<ListDetail> = {}): ListDetail {
-  const items = overrides.items ?? [listItem()];
-  return {
-    ...listSummary({ left: items.filter((item) => !item.isDone).length }),
-    ...overrides,
-    items,
   };
 }
 
