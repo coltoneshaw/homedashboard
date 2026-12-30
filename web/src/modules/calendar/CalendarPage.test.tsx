@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { renderUi } from '@/test/renderUi';
 import { refuse, stubApi } from '@/test/stubApi';
-import { calendarEvent, calendarEventDetail, session } from '@/test/wireFixtures';
+import { calendarEvent, calendarEventDetail, calendarFeed, session } from '@/test/wireFixtures';
 import { DayTile, WeekTile } from './CalendarTiles';
 import { calendarModule } from './module';
 
@@ -322,5 +322,23 @@ describe('the day and week tiles off the Calendar page', () => {
     });
     expect(await screen.findByText(label)).toBeVisible();
     expect(days).toContain(asked);
+  });
+
+  it.each([
+    { name: 'today', day: '', shown: 'Mon, Dec 14, 2026' },
+    { name: 'a set day', day: '2026-12-19', shown: 'Sat, Dec 19, 2026' },
+  ])('starts Add event on $name', async ({ day, shown }) => {
+    stubApi({
+      'GET /calendar/events': () => ({ events: [] }),
+      'GET /calendar/feeds': () => ({ feeds: [calendarFeed({ id: 1, canWrite: true })] }),
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+    });
+    renderUi(<DayTile settings={{ people: [], day }} size="2x3" />, {
+      route: '/',
+      modules: [calendarModule],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add event' }));
+    const add = within(await screen.findByRole('dialog', { name: 'Add event' }));
+    expect(add.getByRole('textbox', { name: 'Day' })).toHaveValue(shown);
   });
 });

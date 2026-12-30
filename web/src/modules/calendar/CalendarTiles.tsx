@@ -65,7 +65,8 @@ export function DayView({
   const isToday = day === now.today;
   const events = useCalendarEvents(day, day);
   const { onPick, details } = usePicked(events.data?.events ?? []);
-  const { add, actions: wide, adding } = useAdding();
+  // Add event starts on the day the tile shows.
+  const { add, actions: wide, adding } = useAdding(day);
   // On a phone the button is "Add", so the title keeps its one line.
   const isPhone = useMediaQuery('(max-width: 36em)');
   const actions = isPhone ? wide?.map((action) => ({ ...action, label: 'Add' })) : wide;
