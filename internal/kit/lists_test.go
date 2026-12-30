@@ -428,3 +428,31 @@ func TestListsAreThings(t *testing.T) {
 		t.Fatalf("rules = %+v, want the parents", rules)
 	}
 }
+
+// Make keeps where a list shows, and a list shows nowhere unless asked.
+func TestListsMakeKeepsWhereItShows(t *testing.T) {
+	t.Parallel()
+	w := newListWorld(t)
+	cases := []struct {
+		name       string
+		plus, page bool
+	}{
+		{"nowhere", false, false},
+		{"on the plus", true, false},
+		{"its own page", false, true},
+		{"both", true, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			l := w.make(t, &kit.MakeList{IsOnPlus: tc.plus, HasPage: tc.page})
+			got, err := store.ListGet(t.Context(), w.db, l.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.IsOnPlus != tc.plus || got.HasPage != tc.page {
+				t.Errorf("plus %v page %v, want %v %v", got.IsOnPlus, got.HasPage, tc.plus, tc.page)
+			}
+		})
+	}
+}

@@ -115,7 +115,11 @@ type MakeList struct {
 	// Fields are the fields its rows carry, each one its kind allows.
 	Fields []home.ListField
 	// Ticks says its rows are ticked off; only when the kind ticks.
-	Ticks     bool
+	Ticks bool
+	// IsOnPlus says the dock's plus offers to add to it.
+	IsOnPlus bool
+	// HasPage says it has a page of its own in the dock.
+	HasPage   bool
 	SortOrder int
 	// Audience is who sees it. The zero value is the parents alone.
 	Audience Audience
@@ -143,7 +147,7 @@ func (k ListsKit) Make(ctx context.Context, m *MakeList) (store.List, error) {
 	if m.Ticks && !kind.Ticks {
 		return store.List{}, Invalid("This kind of list does not tick.")
 	}
-	row := store.List{Name: name, Kind: kind.Key, PersonID: m.PersonID, WhoAdds: m.WhoAdds, Ticks: m.Ticks, SortOrder: m.SortOrder}
+	row := store.List{Name: name, Kind: kind.Key, PersonID: m.PersonID, WhoAdds: m.WhoAdds, Ticks: m.Ticks, IsOnPlus: m.IsOnPlus, HasPage: m.HasPage, SortOrder: m.SortOrder}
 	for _, f := range m.Fields {
 		if !kind.Allows(f) {
 			return store.List{}, Invalid(fmt.Sprintf("A %s list has no %s.", strings.ToLower(kind.Label), f))

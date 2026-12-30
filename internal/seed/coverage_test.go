@@ -43,6 +43,9 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"movie_seerr_people": {"movies", design + "a parent says which Seerr user is which person, in Admin"},
 	"idle_immich_albums": {"idle", design + "replaced hourly by the Immich sync, an outside service"},
 	"idle_immich_photos": {"idle", design + "replaced hourly by the Immich sync, an outside service"},
+	// The platform list has no reader yet.
+	"lists":      {"platform", gap + "nothing reads a list until the grocery list moves onto it in the next slice, which seeds it and removes this line"},
+	"list_items": {"platform", gap + "nothing reads a list until the grocery list moves onto it in the next slice, which seeds it and removes this line"},
 	// No row is the default.
 	"module_switches": {"platform", design + "no row means on; a row would switch a feature off"},
 	"theme_shown":     {"themes", design + "no row means the dates pick the theme"},

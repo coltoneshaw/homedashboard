@@ -22,6 +22,8 @@ CREATE TABLE lists (
     uses_day      BOOLEAN     NOT NULL,
     uses_person   BOOLEAN     NOT NULL,
     ticks         BOOLEAN     NOT NULL,
+    is_on_plus    BOOLEAN     NOT NULL DEFAULT false,
+    has_page      BOOLEAN     NOT NULL DEFAULT false,
     sort_order    INT         NOT NULL DEFAULT 0,
     made_by_id    BIGINT      NULL REFERENCES people (id) ON DELETE SET NULL,
     archived_at   TIMESTAMPTZ NULL,
