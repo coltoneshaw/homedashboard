@@ -271,11 +271,17 @@ func (s *Service) setPlanDay(ctx context.Context, in *setDayInput) (*dayOutput, 
 
 var _ home.DinnerPlanner = (*Service)(nil)
 
-// PlanNightTx plans a dinner of title alone on a night that has none, in the
-// caller's transaction: a project's dinner, its recipe picked later. A night
-// already planned is kept as it is, and a day the plan does not reach (as
-// checkedDay) is not planned. It copies no get-ahead steps: a title has none.
-func (s *Service) PlanNightTx(ctx context.Context, tx store.Tx, on dates.Date, title string, by int64) (home.NightPlan, error) {
+// heldNightTitle is the title of a night another feature asked for: always
+// these words, never the asker's, so nothing it names reaches the meal plan,
+// which the whole family reads.
+const heldNightTitle = "Dinner"
+
+// PlanNightTx plans a dinner on a night that has none, in the caller's
+// transaction: a project's dinner, its recipe picked later. It is titled
+// heldNightTitle. A night already planned is kept as it is, and a day the
+// plan does not reach (as checkedDay) is not planned. It copies no get-ahead
+// steps: a title has none.
+func (s *Service) PlanNightTx(ctx context.Context, tx store.Tx, on dates.Date, by int64) (home.NightPlan, error) {
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
 		return "", fmt.Errorf("meals: plan night: %w", err)
@@ -283,12 +289,9 @@ func (s *Service) PlanNightTx(ctx context.Context, tx store.Tx, on dates.Date, t
 	if on.After(local.Today.AddDays(maxDaysAhead)) || on.Before(local.Today.AddDays(-maxDaysBack)) {
 		return home.NightOutOfReach, nil
 	}
-	w := planWrite{On: on, Title: kit.PlainText(title)}
+	w := planWrite{On: on, Title: heldNightTitle}
 	if by != 0 {
 		w.SetBy = &by
-	}
-	if w.Title == "" {
-		return "", fmt.Errorf("meals: plan night %s: %w", on, kit.Invalid("A dinner needs a title."))
 	}
 	_, added, err := insertPlanned(ctx, tx, &w, tx.Now())
 	if err != nil {

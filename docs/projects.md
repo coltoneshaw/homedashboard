@@ -19,7 +19,7 @@ The module is a `home.DateContributor`. Each going project the reader may see (`
 
 ## Dinner
 
-A template that has a dinner (`hasDinner`, so far `hosting`) lets the maker ask for one with `wantsDinner`; for any other template it is ignored. The night is planned through `home.DinnerPlanner`, which Meals answers with `PlanNightTx`, inside the project's own transaction: the night's row is written with the project or not at all, and any failure rolls back the whole making. The dinner's title is the project's name. A night already planned is never replaced. What the project left is in `projects.dinner` and on the wire:
+A template that has a dinner (`hasDinner`, so far `hosting`) lets the maker ask for one with `wantsDinner`; for any other template it is ignored. The night is planned through `home.DinnerPlanner`, which Meals answers with `PlanNightTx`, inside the project's own transaction: the night's row is written with the project or not at all, and any failure rolls back the whole making. The meal plan is told the day and nothing else: the night is titled in Meals' own words ("Dinner"), never with the project's name, since the whole family reads the meal plan and who sees a project can change later. The link from the project to its night is only on the project (`projects.dinner` and its day), which only those who see the project read. A night already planned is never replaced. What the project left is in `projects.dinner` and on the wire:
 
 | State | Wire | The screen reads it as |
 |---|---|---|

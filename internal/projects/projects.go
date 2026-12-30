@@ -266,7 +266,7 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 		}
 		var dinner *string
 		if in.WantsDinner && t.hasDinner {
-			if dinner, err = s.planDinner(ctx, tx, day, name, madeBy); err != nil {
+			if dinner, err = s.planDinner(ctx, tx, day, madeBy); err != nil {
 				return err
 			}
 		}
@@ -325,13 +325,14 @@ const (
 )
 
 // planDinner asks the meal plan for a dinner on day inside tx, so a project
-// that fails leaves no dinner behind. Meals off, or a day it does not plan,
+// that fails leaves no dinner behind. It gives the meal plan the day alone,
+// never the project's name: the family reads the meal plan. Meals off, or a day it does not plan,
 // is not a failure: the project is made and says the dinner was not.
-func (s *Service) planDinner(ctx context.Context, tx store.Tx, day dates.Date, name string, by int64) (*string, error) {
+func (s *Service) planDinner(ctx context.Context, tx store.Tx, day dates.Date, by int64) (*string, error) {
 	answer := home.NightOff
 	if s.deps.Src != nil && s.deps.Src.Planner != nil {
 		var err error
-		if answer, err = s.deps.Src.Planner.PlanNightTx(ctx, tx, day, name, by); err != nil {
+		if answer, err = s.deps.Src.Planner.PlanNightTx(ctx, tx, day, by); err != nil {
 			return nil, err
 		}
 	}

@@ -349,9 +349,9 @@ type gatedPlanner struct {
 }
 
 // PlanNightTx plans nothing for a module that is off, and says so.
-func (g gatedPlanner) PlanNightTx(ctx context.Context, tx store.Tx, on dates.Date, title string, by int64) (home.NightPlan, error) {
+func (g gatedPlanner) PlanNightTx(ctx context.Context, tx store.Tx, on dates.Date, by int64) (home.NightPlan, error) {
 	if off, err := g.off(ctx); off || err != nil {
 		return home.NightOff, err
 	}
-	return g.inner.PlanNightTx(ctx, tx, on, title, by)
+	return g.inner.PlanNightTx(ctx, tx, on, by)
 }

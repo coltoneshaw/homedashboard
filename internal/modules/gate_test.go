@@ -75,7 +75,7 @@ func (o *offerer) PlannedNights(context.Context, dates.Date) (int, int, error) {
 	return 3, 7, nil
 }
 
-func (o *offerer) PlanNightTx(context.Context, store.Tx, dates.Date, string, int64) (home.NightPlan, error) {
+func (o *offerer) PlanNightTx(context.Context, store.Tx, dates.Date, int64) (home.NightPlan, error) {
 	o.calls.Add(1)
 	return home.NightPlanned, nil
 }
@@ -200,7 +200,7 @@ func TestASwitchedOffModuleOffersNothing(t *testing.T) {
 			return "unplanned 1 " + itoa(planned) + "/" + itoa(total) + map[bool]string{true: " nil", false: " ahead"}[g == nil], nil
 		}},
 		{name: "plan a night", on: "planned", off: "off", mod: "pets", of: petCalls, call: func() (string, error) {
-			got, err := src.Planner.PlanNightTx(ctx, store.Tx{}, day, "Soup", 0)
+			got, err := src.Planner.PlanNightTx(ctx, store.Tx{}, day, 0)
 			return string(got), err
 		}},
 		{name: "chores", on: "2/4 1 1", off: "0/0 0 0", mod: "pets", of: petCalls, call: func() (string, error) {

@@ -1,9 +1,12 @@
 package projects_test
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -186,7 +189,7 @@ func TestAProjectsDinner(t *testing.T) {
 		notMade  []string
 		title    string
 	}{
-		{"planned", "hosting", "2027-02-06", true, "", false, &wire.ProjectDinner{Date: "2027-02-06"}, nil, "Game night"},
+		{"planned", "hosting", "2027-02-06", true, "", false, &wire.ProjectDinner{Date: "2027-02-06"}, nil, "Dinner"},
 		{"already planned", "hosting", "2027-02-06", true, "Tacos", false, &wire.ProjectDinner{Date: "2027-02-06", WasAlreadyPlanned: true}, nil, "Tacos"},
 		{"not asked for", "hosting", "2027-02-06", false, "", false, nil, nil, ""},
 		{"Meals off", "hosting", "2027-02-06", true, "", true, nil, []string{"dinner"}, ""},
@@ -244,13 +247,15 @@ func TestADinnerOutlivesOver(t *testing.T) {
 		if got.Dinner == nil || got.Dinner.WasAlreadyPlanned {
 			t.Errorf("%s: dinner %+v", state, got.Dinner)
 		}
-		if night := dinnerOn(t, w, "2027-02-06"); night.Title != "Game night" {
+		if night := dinnerOn(t, w, "2027-02-06"); night.Title != "Dinner" {
 			t.Errorf("%s: the night's dinner %q", state, night.Title)
 		}
 	}
 }
 
-// A dinner note reaches only a reader who may see the project.
+// A dinner note reaches only a reader who may see the project, and the meal
+// plan, which the whole family reads, never carries the project's name: a kid
+// reads the night as a plain dinner.
 func TestAHiddenProjectsDinnerIsHidden(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -264,5 +269,22 @@ func TestAHiddenProjectsDinnerIsHidden(t *testing.T) {
 		if n := len(projectEvents(eventsOn(t, w, who, "2027-02-06", "2027-02-06"))); n != 0 {
 			t.Errorf("%s reads %d project events", who, n)
 		}
+	}
+	resp := apitest.Do(t, w.kid, http.MethodGet, "/api/v1/meals/plan?from=2027-02-06&to=2027-02-06", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	body, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "Surprise") {
+		t.Errorf("the kid's meal plan names the project: %s", body)
+	}
+	var plan wire.MealPlan
+	if err := json.Unmarshal(body, &plan); err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Days) != 1 || plan.Days[0].Title != "Dinner" {
+		t.Errorf("the kid's meal plan %+v, want the night as Dinner", plan.Days)
 	}
 }

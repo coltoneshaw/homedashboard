@@ -421,14 +421,16 @@ const (
 )
 
 // DinnerPlanner is the meal plan taking a night another feature asks for,
-// such as a project's dinner: a night with a title only, its recipe picked
-// later on the meal plan.
+// such as a project's dinner: a night in the meal plan's own words, its
+// recipe picked later. It takes nothing that names the asker: the meal plan
+// is the whole family's, and who sees the asker can change later. The link
+// from the asker to its night stays with the asker.
 type DinnerPlanner interface {
-	// PlanNightTx plans a dinner of title on the date inside tx, so the
+	// PlanNightTx plans a dinner on the date inside tx, so the
 	// caller's transaction keeps it or drops it with its own writes. A night
 	// that already has a dinner is never replaced. by is who planned it,
 	// zero for nobody. The caller has checked that by may plan a dinner.
-	PlanNightTx(ctx context.Context, tx store.Tx, on dates.Date, title string, by int64) (NightPlan, error)
+	PlanNightTx(ctx context.Context, tx store.Tx, on dates.Date, by int64) (NightPlan, error)
 }
 
 // PersonCount is one person's share of a week's jobs.
