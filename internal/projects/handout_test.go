@@ -9,6 +9,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/projects"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -157,5 +158,42 @@ func TestATemplatesNotes(t *testing.T) {
 		if got := w.templates[key].Notes; !slices.Equal(got, lines) {
 			t.Errorf("%s notes %v, want %v", key, got, lines)
 		}
+	}
+}
+
+// The schema holds a template's notes and a row's who, whatever writes them.
+func TestTheSchemaHoldsNotesAndWho(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	id := w.templates["hosting"].ID
+	long := strings.Repeat("x", 81)
+	for _, c := range []struct {
+		name string
+		sql  string
+		arg  any
+		ok   bool
+	}{
+		{"six lines of 80", `UPDATE project_templates SET notes = $2 WHERE id = $1`, []string{strings.Repeat("x", 80), "b", "c", "d", "e", "f"}, true},
+		{"no lines", `UPDATE project_templates SET notes = $2 WHERE id = $1`, []string{}, true},
+		{"seven lines", `UPDATE project_templates SET notes = $2 WHERE id = $1`, []string{"a", "b", "c", "d", "e", "f", "g"}, false},
+		{"a line of 81", `UPDATE project_templates SET notes = $2 WHERE id = $1`, []string{long}, false},
+		{"an empty line", `UPDATE project_templates SET notes = $2 WHERE id = $1`, []string{"a", ""}, false},
+		{"a null line", `UPDATE project_templates SET notes = ARRAY['a', NULL] WHERE id = $1 AND $2::text IS NULL`, nil, false},
+		{"no notes at all", `UPDATE project_templates SET notes = NULL WHERE id = $1 AND $2::text IS NULL`, nil, false},
+		{"who is parent", `UPDATE project_template_rows SET who = $2 WHERE template_id = $1`, "parent", true},
+		{"who is someone else", `UPDATE project_template_rows SET who = $2 WHERE template_id = $1`, "kid", false},
+		{"who is empty", `UPDATE project_template_rows SET who = $2 WHERE template_id = $1`, "", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			err := store.Exec(t.Context(), w.ts.DB, c.name, c.sql, id, c.arg)
+			if (err == nil) != c.ok {
+				t.Fatalf("err = %v, want ok %v", err, c.ok)
+			}
+			// Refused by the schema's own rule, not by a mistake in the test.
+			if err != nil && !strings.Contains(err.Error(), "_check") && !strings.Contains(err.Error(), "null value") {
+				t.Fatalf("refused for another reason: %v", err)
+			}
+		})
 	}
 }
