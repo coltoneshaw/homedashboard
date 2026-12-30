@@ -101,11 +101,14 @@ type projectRow struct {
 	listID        int64
 	state         string
 	isForEveryone bool
+	startTime     *dates.TimeOfDay
+	endTime       *dates.TimeOfDay
+	dinner        *string
 	personIDs     []int64
 }
 
 const projectColumns = `p.id, p.name, p.day, p.template_id, t.key, coalesce(t.day_means, 'on'), p.board_key, p.list_id,
-	p.state, p.is_for_everyone,
+	p.state, p.is_for_everyone, p.start_time, p.end_time, p.dinner,
 	coalesce((SELECT array_agg(pp.person_id ORDER BY pp.person_id) FROM project_people pp WHERE pp.project_id = p.id), '{}')`
 
 const projectFrom = ` FROM projects p LEFT JOIN project_templates t ON t.id = p.template_id`
@@ -113,7 +116,7 @@ const projectFrom = ` FROM projects p LEFT JOIN project_templates t ON t.id = p.
 func scanProject(row store.Row) (projectRow, error) {
 	var p projectRow
 	err := row.Scan(&p.id, &p.name, &p.day, &p.templateID, &p.templateKey, &p.dayMeans, &p.boardKey, &p.listID,
-		&p.state, &p.isForEveryone, &p.personIDs)
+		&p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.personIDs)
 	return p, err
 }
 
@@ -121,6 +124,13 @@ func scanProject(row store.Row) (projectRow, error) {
 func listProjects(ctx context.Context, q store.Querier) ([]projectRow, error) {
 	return store.QueryAll(ctx, q, "list projects", scanProject,
 		`SELECT `+projectColumns+projectFrom+` ORDER BY p.state = 'over', p.day, p.id`)
+}
+
+// listGoingBetween is every going project with its day from one date to
+// another, by its day.
+func listGoingBetween(ctx context.Context, q store.Querier, from, to dates.Date) ([]projectRow, error) {
+	return store.QueryAll(ctx, q, "list going projects", scanProject,
+		`SELECT `+projectColumns+projectFrom+` WHERE p.state = 'going' AND p.day BETWEEN $1 AND $2 ORDER BY p.day, p.id`, from, to)
 }
 
 // getProject is one project, or store.ErrNotFound.
@@ -145,8 +155,12 @@ type newProject struct {
 	boardKey      string
 	listID        int64
 	isForEveryone bool
-	madeBy        int64
-	personIDs     []int64
+	startTime     *dates.TimeOfDay
+	endTime       *dates.TimeOfDay
+	// dinner is what came of asking for one, nil when nobody asked.
+	dinner    *string
+	madeBy    int64
+	personIDs []int64
 }
 
 // nextProjectID takes the next id from the projects identity, so a project's
@@ -161,10 +175,12 @@ func nextProjectID(ctx context.Context, tx store.Tx) (int64, error) {
 // people. store.ErrReferenced when a person is not there.
 func createProject(ctx context.Context, tx store.Tx, p *newProject) error {
 	err := store.ExecOne(ctx, tx, "create project", `
-		INSERT INTO projects (id, name, day, template_id, board_key, list_id, is_for_everyone, made_by_id, created_at)
+		INSERT INTO projects (id, name, day, template_id, board_key, list_id, is_for_everyone, made_by_id, created_at,
+		                      start_time, end_time, dinner)
 		OVERRIDING SYSTEM VALUE
-		VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, 0), $9)`,
-		p.id, p.name, p.day, p.templateID, p.boardKey, p.listID, p.isForEveryone, p.madeBy, tx.Now())
+		VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, 0), $9, $10, $11, $12)`,
+		p.id, p.name, p.day, p.templateID, p.boardKey, p.listID, p.isForEveryone, p.madeBy, tx.Now(),
+		p.startTime, p.endTime, p.dinner)
 	if err != nil || len(p.personIDs) == 0 {
 		return err
 	}

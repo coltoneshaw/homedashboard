@@ -27,8 +27,8 @@ type CalendarEvent struct {
 	Location string `json:"location"`
 	// PersonIDs are whose it is; empty for everyone's.
 	PersonIDs []int64 `json:"personIds"`
-	// Kind is event, travel, special_date or goal.
-	Kind string `json:"kind" enum:"event,travel,special_date,goal" tstype:"'event' | 'travel' | 'special_date' | 'goal'"`
+	// Kind is event, travel, special_date, goal or project.
+	Kind string `json:"kind" enum:"event,travel,special_date,goal,project" tstype:"'event' | 'travel' | 'special_date' | 'goal' | 'project'"`
 	// TimeLabel is when, in words: "9:30 to 10:15", or "All day".
 	TimeLabel string `json:"timeLabel"`
 	// StartLabel is when it starts, in words, in the household's zone: the

@@ -133,8 +133,11 @@ type Sources struct {
 	Contributors []DateContributor
 	Weather      WeatherSource
 	Dinners      DinnerSource
-	Chores       ChoreSource
-	Year         YearSource
+	// Planner plans a dinner another feature asks for: nil when no module
+	// offers it.
+	Planner DinnerPlanner
+	Chores  ChoreSource
+	Year    YearSource
 	// GoalUser answers which goals use a module or a thing; nil when no
 	// module offers it.
 	GoalUser GoalUser
@@ -282,7 +285,7 @@ type Event struct {
 	PersonIDs           []int64
 	// Display is "normal" or "background".
 	Display string
-	// Kind is "event", "travel", "special_date" or "goal".
+	// Kind is "event", "travel", "special_date", "goal" or "project".
 	Kind      string
 	DayLabel  string
 	TimeLabel string
@@ -400,6 +403,34 @@ type DinnerSource interface {
 	GetAhead(ctx context.Context, on dates.Date) (*GetAhead, error)
 	// PlannedNights counts the dinners planned in the week starting monday.
 	PlannedNights(ctx context.Context, monday dates.Date) (planned, total int, err error)
+}
+
+// NightPlan is what DinnerPlanner did with a night.
+type NightPlan string
+
+const (
+	// NightPlanned is a night that had no dinner and now has one.
+	NightPlanned NightPlan = "planned"
+	// NightKept is a night that already had a dinner, left as it was.
+	NightKept NightPlan = "kept"
+	// NightOff is the meal plan's module switched off: nothing was written.
+	NightOff NightPlan = "off"
+	// NightOutOfReach is a day the meal plan does not plan (too far ahead or
+	// back): nothing was written.
+	NightOutOfReach NightPlan = "out_of_reach"
+)
+
+// DinnerPlanner is the meal plan taking a night another feature asks for,
+// such as a project's dinner: a night in the meal plan's own words, its
+// recipe picked later. It takes nothing that names the asker: the meal plan
+// is the whole family's, and who sees the asker can change later. The link
+// from the asker to its night stays with the asker.
+type DinnerPlanner interface {
+	// PlanNightTx plans a dinner on the date inside tx, so the
+	// caller's transaction keeps it or drops it with its own writes. A night
+	// that already has a dinner is never replaced. by is who planned it,
+	// zero for nobody. The caller has checked that by may plan a dinner.
+	PlanNightTx(ctx context.Context, tx store.Tx, on dates.Date, by int64) (NightPlan, error)
 }
 
 // PersonCount is one person's share of a week's jobs.
