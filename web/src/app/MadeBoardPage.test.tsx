@@ -245,7 +245,7 @@ describe('a board a parent made', () => {
   it('waits on Put away while it is sent, so a second press sends nothing', async () => {
     const user = userEvent.setup();
     let sent = 0;
-    let letGo = () => {};
+    const held = Promise.withResolvers<undefined>();
     stubApi({
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
@@ -259,9 +259,7 @@ describe('a board a parent made', () => {
         return projectTemplate({ id: 9, name: body.name, isSaved: true });
       },
       'PUT /projects/{id}/state': async ({ body }) => {
-        await new Promise<void>((resolve) => {
-          letGo = resolve;
-        });
+        await held.promise;
         return project({ id: 4, state: body.state });
       },
     });
@@ -282,7 +280,7 @@ describe('a board a parent made', () => {
       expect(button).toBeDisabled();
     });
     await user.click(button);
-    letGo();
+    held.resolve(undefined);
     expect(await screen.findByText('Gone to the start')).toBeVisible();
     expect(sent).toBe(1);
   });

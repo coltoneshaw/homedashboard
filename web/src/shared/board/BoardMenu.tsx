@@ -217,7 +217,7 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
             const name = done.name.trim();
             setIsPutting(true);
             try {
-              if (done.isSaved && savedAs !== name) {
+              if (savedAs !== name && done.isSaved) {
                 await save.mutateAsync({ id: project.id, name });
                 setSavedAs(name);
               }
