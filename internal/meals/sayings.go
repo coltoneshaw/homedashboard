@@ -29,7 +29,7 @@ func (s *Service) Sayings() []home.Saying {
 	return []home.Saying{{
 		Kind:   "grocery",
 		Event:  eventGroceryAdded,
-		Topics: []string{ID, "today"},
+		Topics: []string{ID, kit.ListsTopic, "today"},
 		Add:    s.say,
 	}}
 }

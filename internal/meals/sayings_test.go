@@ -35,7 +35,7 @@ func TestTheGrocerySayingTellsWhatTheEndpointTells(t *testing.T) {
 	if s.Module != "meals" || s.Event != "meals.grocery.added" {
 		t.Fatalf("saying %+v: want module meals, event meals.grocery.added", s)
 	}
-	want := map[string]bool{"meals": true, "today": true}
+	want := map[string]bool{"meals": true, "lists": true, "today": true}
 	for _, topic := range s.Topics {
 		delete(want, topic)
 	}
