@@ -166,6 +166,7 @@ export function ThingList({
   // A tile's rows are one line each (a name of two lines at most on a phone); a page or a pop-out shows the whole name and the detail.
   const isOneLine = !isBare && !isScrolling && !isGrowing;
   const hasWhose = items.some((item) => item.whose);
+  const hasColumns = hasWhose || items.some((item) => item.when);
   const row = (item: ThingItem) => {
     // On a phone whose and when lead the line under the name, the same on every row.
     const detail = isNarrow
@@ -258,7 +259,8 @@ export function ThingList({
         noun={words.noun}
         items={items}
         keyOf={(item) => item.id}
-        isCards
+        // Rows with whose and when are one column of whole rows, those columns lined up; others go two across.
+        isCards={!hasColumns}
         cardWidth="pair"
         signature={items.map((item) => (item.isDone ? '1' : '0')).join('')}
         {...(onOpen ? { onMore: onOpen } : {})}

@@ -2,6 +2,38 @@
 The picture takes the left of the block, as tall as the block lets it be:
 a short block crops the picture and never grows past its tile.
 */
+/*
+The frame measures the tile. A narrow tall tile puts the picture above the
+name; a narrow short one leaves the picture out, so the name keeps the width.
+*/
+.frame {
+  container-type: size;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.row {
+  width: 100%;
+}
+
+@container (max-width: 22em) and (min-height: 28em) {
+  .row {
+    flex-direction: column;
+  }
+
+  .row > .photo {
+    flex: 0 0 auto;
+    align-self: stretch;
+  }
+}
+
+@container (max-width: 22em) and (max-height: 28em) {
+  .row > .photo {
+    display: none;
+  }
+}
+
 .photo {
   position: relative;
   flex: 0 0 46%;

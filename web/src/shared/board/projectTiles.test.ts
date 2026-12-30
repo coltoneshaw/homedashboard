@@ -9,30 +9,45 @@ describe('projectTiles', () => {
   it.each([
     [
       'hosting',
-      ['lists.list:1 3x2', 'basics.countdown:1 1x1', 'calendar.day 2x2', 'meals.tonight 1x1'],
+      ['lists.list:1 3x3', 'basics.countdown:1 1x1', 'calendar.day 2x3', 'meals.tonight 1x2'],
     ],
     [
       'trip',
-      ['lists.list:1 3x2', 'basics.countdown:1 1x1', 'calendar.day 2x2', 'calendar.weather 1x1'],
+      ['lists.list:1 3x3', 'basics.countdown:1 1x1', 'calendar.day 2x3', 'calendar.weather 1x2'],
     ],
-    ['moving', ['lists.list:1 3x2', 'basics.countdown:1 1x2', 'calendar.day 2x2']],
-    [undefined, ['lists.list:1 3x2', 'basics.countdown:1 1x2', 'calendar.day 2x2']],
-  ])('fills two whole rows for a %s project', (templateKey, tiles) => {
+    ['moving', ['lists.list:1 3x3', 'basics.countdown:1 1x3', 'calendar.day 2x3']],
+    [undefined, ['lists.list:1 3x3', 'basics.countdown:1 1x3', 'calendar.day 2x3']],
+  ])('fills the three rows of the wall for a %s project', (templateKey, tiles) => {
     const given = project(templateKey ? { templateKey } : {});
     expect(shape(projectTiles(given))).toEqual(tiles);
   });
 
-  it('puts the notes in a row of their own and grows the day to meet it', () => {
-    const tiles = projectTiles(project({ templateKey: 'hosting' }), ['Spare blankets', 'Bedtime']);
-    expect(shape(tiles)).toEqual([
-      'lists.list:1 3x2',
-      'basics.countdown:1 1x1',
-      'calendar.day 2x3',
-      'meals.tonight 1x1',
-      'basics.note:1 4x1',
-    ]);
-    expect(tiles.at(-1)?.settings).toEqual({ title: 'Remember', words: 'Spare blankets\nBedtime' });
-  });
+  it.each([
+    [
+      'hosting',
+      [
+        'lists.list:1 3x3',
+        'basics.countdown:1 1x1',
+        'calendar.day 2x3',
+        'meals.tonight 1x1',
+        'basics.note:1 1x1',
+      ],
+    ],
+    [
+      'moving',
+      ['lists.list:1 3x3', 'basics.countdown:1 1x1', 'calendar.day 2x3', 'basics.note:1 1x2'],
+    ],
+  ])(
+    'puts the notes under the countdown on a %s project, in the room the tile above held',
+    (templateKey, tiles) => {
+      const given = projectTiles(project({ templateKey }), ['Spare blankets', 'Bedtime']);
+      expect(shape(given)).toEqual(tiles);
+      expect(given.at(-1)?.settings).toEqual({
+        title: 'Remember',
+        words: 'Spare blankets\nBedtime',
+      });
+    },
+  );
 
   it('sets every tile to the project: its list, its day and who helps', () => {
     const tiles = projectTiles(
