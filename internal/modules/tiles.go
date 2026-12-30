@@ -24,6 +24,7 @@ var ownNames = map[string]bool{
 	"basics.number":     true,
 	"basics.progress":   true,
 	"basics.daySquares": true,
+	"lists.list":        true,
 }
 
 // PlacedOnce is whether widget goes on a board once, its tile named by the
