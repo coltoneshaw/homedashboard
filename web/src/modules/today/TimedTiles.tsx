@@ -1,8 +1,16 @@
 import { Box, Group } from '@mantine/core';
-import { IconCalendarEvent } from '@tabler/icons-react';
 import { clockText, minutesOf } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
-import { Badge, FitList, Icon, PersonAvatar, ReadWords, Text, Title } from '@/shared/ds';
+import {
+  Badge,
+  datePictures,
+  FitList,
+  Icon,
+  PersonAvatar,
+  ReadWords,
+  Text,
+  Title,
+} from '@/shared/ds';
 import { useLeaveTimes, useTomorrowPlan } from './useTimed';
 
 function soonWords(minutesAway: number) {
@@ -105,7 +113,7 @@ export function TomorrowsPlan() {
                 alignItems: 'center',
               }}
             >
-              <Icon of={IconCalendarEvent} size="md" />
+              <Icon of={datePictures[item.kind === 'event' ? 'allDay' : item.kind]} size="md" />
               <Text kind="strong">
                 {item.isAllDay ? 'All day' : clockText(minutesOf(item.start, timezone))}
               </Text>

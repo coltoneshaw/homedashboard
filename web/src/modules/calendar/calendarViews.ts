@@ -10,7 +10,7 @@ import {
 import type { Day } from '@/lib/dates';
 import type { CalendarEvent } from '@/lib/wire';
 import type { FamilyPerson } from '@/shared/board';
-import type { DateKind } from '@/shared/ds';
+import type { DateKind, DayLine } from '@/shared/ds';
 
 const DAY_MINUTES = 24 * 60;
 
@@ -48,7 +48,8 @@ Nothing for an event at a time.
 function kindOf(event: CalendarEvent): DateKind | undefined {
   if (!event.isAllDay) return undefined;
   if (event.kind === 'special_date') return 'special';
-  return event.kind === 'travel' ? 'travel' : 'allDay';
+  if (event.kind === 'event') return 'allDay';
+  return event.kind;
 }
 
 function withKind(kind: DateKind | undefined) {
@@ -123,6 +124,32 @@ export function scheduleOf(
         };
       }),
   }));
+}
+
+/**
+One day's all-day dates, for the people shown: a project's day, a trip, a
+goal's night or an all-day event, a line apiece above the day's columns.
+*/
+export function allDayOf(
+  events: readonly CalendarEvent[],
+  people: readonly FamilyPerson[],
+  day: Day,
+  timeZone: string,
+): DayLine[] {
+  return events
+    .filter(
+      (event) =>
+        event.isAllDay &&
+        isOn(event, day, timeZone) &&
+        (event.isFamily || people.some((person) => event.personIds.includes(person.id))),
+    )
+    .map((event) => ({
+      id: event.id,
+      text: event.title,
+      colors: dotsOf(event, people),
+      ...withKind(kindOf(event)),
+      ...withNames(namesOf(event, people)),
+    }));
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   Badge,
   Button,
   DaySchedule,
+  EventLine,
   MonthGrid,
   RollingGrid,
   Sheet,
@@ -19,6 +20,7 @@ import { FULL, WEEK_FULL } from './calendarBoardIds';
 import { useCalendarSettings } from './calendarSettings';
 import {
   aheadOf,
+  allDayOf,
   monthWeeksAround,
   monthFrom,
   monthOf,
@@ -108,6 +110,9 @@ export function DayView({
                 />
               </Group>
             )}
+            {allDayOf(list.events, shown, day, now.timezone).map((line) => (
+              <EventLine key={line.id} line={line} size="sm" onPick={onPick} />
+            ))}
             <DaySchedule
               date={day}
               people={scheduleOf(list.events, shown, day, now.timezone)}
