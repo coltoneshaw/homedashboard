@@ -8,13 +8,13 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
-	"github.com/coltoneshaw/homedashboard/internal/wire"
+	"github.com/coltoneshaw/homedashboard/internal/quantity"
 )
 
 var _ home.Sayable = (*Service)(nil)
 
-// What the add endpoint's schema holds a body to, which a typed sentence is
-// held to as well: Talk's Add does not go through the endpoint's validation.
+// What a typed sentence's fields are held to: Talk's Add does not go
+// through an endpoint's validation.
 const (
 	nameLength     = 80
 	quantityLength = 20
@@ -23,8 +23,8 @@ const (
 	noteLength     = 200
 )
 
-// Sayings is the grocery Talk may add from a typed sentence. It tells what the
-// add endpoint tells, and Add does what the endpoint does.
+// Sayings is the grocery Talk may add from a typed sentence. It tells what
+// adding from a recipe tells.
 func (s *Service) Sayings() []home.Saying {
 	return []home.Saying{{
 		Kind:   "grocery",
@@ -37,15 +37,14 @@ func (s *Service) Sayings() []home.Saying {
 // say adds a grocery from text fields: name, quantity, unit, store and note.
 // It answers the item as the list now shows it: "2 lb Chicken thighs".
 func (s *Service) say(ctx context.Context, fields map[string]string) (string, error) {
-	body, err := groceryBodyOf(fields)
+	row, err := groceryRowOf(fields)
 	if err != nil {
 		return "", err
 	}
-	out, err := s.addToList(ctx, &body)
+	item, err := s.addToList(ctx, &row)
 	if err != nil {
 		return "", err
 	}
-	item := out.Body
 	parts := make([]string, 0, 3)
 	if item.Quantity != nil {
 		parts = append(parts, *item.Quantity)
@@ -56,33 +55,37 @@ func (s *Service) say(ctx context.Context, fields map[string]string) (string, er
 	return strings.Join(append(parts, item.Name), " "), nil
 }
 
-// groceryBodyOf reads the endpoint's body out of text, refusing what the
-// endpoint's schema refuses.
-func groceryBodyOf(fields map[string]string) (wire.AddMealGrocery, error) {
-	b := wire.AddMealGrocery{
-		Name: fields["name"], Unit: fields["unit"], Store: fields["store"], Note: fields["note"],
-	}
-	if strings.TrimSpace(b.Name) == "" {
-		return b, kit.Invalid("Give the item a name.")
-	}
-	if quantity := fields["quantity"]; quantity != "" {
-		b.Quantity = &quantity
-	}
+// groceryRowOf reads a list row out of text, in the list's own sentences.
+func groceryRowOf(fields map[string]string) (kit.ListRow, error) {
 	limits := []struct {
 		what  string
 		value string
 		most  int
 	}{
-		{"name", b.Name, nameLength},
+		{"name", fields["name"], nameLength},
 		{"amount", fields["quantity"], quantityLength},
-		{"unit", b.Unit, unitLength},
-		{"store", b.Store, storeLength},
-		{"note", b.Note, noteLength},
+		{"unit", fields["unit"], unitLength},
+		{"store", fields["store"], storeLength},
+		{"note", fields["note"], noteLength},
+	}
+	row := kit.ListRow{
+		Name: kit.PlainText(fields["name"]), Unit: kit.PlainText(fields["unit"]),
+		Label: kit.PlainText(fields["store"]), Note: kit.PlainText(fields["note"]),
+	}
+	if row.Name == "" {
+		return row, kit.Invalid("Give the item a name.")
 	}
 	for _, l := range limits {
 		if utf8.RuneCountInString(l.value) > l.most {
-			return b, kit.Invalid(fmt.Sprintf("Keep the %s to %d letters or fewer.", l.what, l.most))
+			return row, kit.Invalid(fmt.Sprintf("Keep the %s to %d letters or fewer.", l.what, l.most))
 		}
 	}
-	return b, nil
+	if q := strings.TrimSpace(fields["quantity"]); q != "" {
+		n, err := quantity.Parse(q)
+		if err != nil || n <= 0 || n > maxQuantity {
+			return row, kit.Invalid("The amount must be a number above 0 with at most three decimal places.")
+		}
+		row.Amount = q
+	}
+	return row, nil
 }

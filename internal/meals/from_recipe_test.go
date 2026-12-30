@@ -14,7 +14,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-const fromRecipePath = groceriesPath + "/from-recipe"
+const fromRecipePath = "/api/v1/meals/groceries/from-recipe"
 
 func fromRecipe(t *testing.T, c *apitest.Client, body any) *http.Response {
 	t.Helper()
@@ -109,13 +109,13 @@ func TestARecipeAddJoinsWhatIsOnTheListByNameAndUnit(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
-		before wire.AddMealGrocery
+		before wire.AddListItem
 		items  int
 		beef   string
 	}{
-		{"same unit adds", wire.AddMealGrocery{Name: "beef", Unit: "LB", Quantity: kit.Ptr("1")}, 3, "3"},
-		{"another unit is its own item", wire.AddMealGrocery{Name: "Beef", Unit: "kg", Quantity: kit.Ptr("1")}, 4, "2"},
-		{"no unit is its own item", wire.AddMealGrocery{Name: "Beef", Quantity: kit.Ptr("1")}, 4, "2"},
+		{"same unit adds", wire.AddListItem{Name: "beef", Unit: str("LB"), Amount: kit.Ptr("1")}, 3, "3"},
+		{"another unit is its own item", wire.AddListItem{Name: "Beef", Unit: str("kg"), Amount: kit.Ptr("1")}, 4, "2"},
+		{"no unit is its own item", wire.AddListItem{Name: "Beef", Amount: kit.Ptr("1")}, 4, "2"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -248,7 +248,7 @@ func TestARecipeThatNeedsMoreThanTheListHoldsAddsNothing(t *testing.T) {
 	wall := env.AsDevice(t)
 	id := upsert(t, env, stew(nil))
 	for i := range meals.MaxOpenGroceries - 1 {
-		added(t, wall, wire.AddMealGrocery{Name: "Thing " + strings.Repeat("x", i%5) + string(rune('a'+i/5%26)) + string(rune('a'+i/130))})
+		added(t, wall, wire.AddListItem{Name: "Thing " + strings.Repeat("x", i%5) + string(rune('a'+i/5%26)) + string(rune('a'+i/130))})
 	}
 	before := len(groceryList(t, wall))
 	resp := fromRecipe(t, wall, wire.AddMealRecipeToList{RecipeID: id})
@@ -271,7 +271,7 @@ func TestWhoAddsARecipeIsRecordedAndTheListIsTold(t *testing.T) {
 	if got.Items[0].AddedBy == nil || *got.Items[0].AddedBy != fi.ID {
 		t.Errorf("addedBy = %v, want %d", got.Items[0].AddedBy, fi.ID)
 	}
-	if got, want := published(), []string{"lists.item.added: lists,lists.1,meals", "meals.grocery.added: meals,lists,today"}; !slices.Equal(got, want) {
+	if got, want := published(), []string{"lists.item.added: lists,lists.1,meals,today", "meals.grocery.added: meals,lists,today"}; !slices.Equal(got, want) {
 		t.Errorf("published %v, want %v", got, want)
 	}
 	apitest.WantStatus(t, fromRecipe(t, env.Anonymous(), wire.AddMealRecipeToList{RecipeID: id}), http.StatusUnauthorized)
@@ -304,7 +304,7 @@ func TestTwoAddsOfOneRecipeAtOnceAreOneItemEachWithTheSum(t *testing.T) {
 		}
 	}
 	items := groceryList(t, wall)
-	if len(items) != 3 || items[0].Name != "Beef" || *items[0].Quantity != "16" {
+	if len(items) != 3 || items[0].Name != "Beef" || *items[0].Amount != "16" {
 		t.Errorf("list = %+v, want three items and Beef 16", items)
 	}
 }

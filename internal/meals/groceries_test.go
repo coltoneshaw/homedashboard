@@ -11,30 +11,46 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-const groceriesPath = "/api/v1/meals/groceries"
+// groceriesPath is the grocery list on the platform's routes. The migration
+// makes it first, so in a test's own database it is list 1; groceryList
+// holds that to the kind.
+const groceriesPath = "/api/v1/lists/1"
 
-func addGrocery(t *testing.T, c *apitest.Client, body wire.AddMealGrocery) *http.Response {
+func addGrocery(t *testing.T, c *apitest.Client, body wire.AddListItem) *http.Response {
 	t.Helper()
-	return apitest.Do(t, c, http.MethodPost, groceriesPath, body)
+	return apitest.Do(t, c, http.MethodPost, groceriesPath+"/items", body)
 }
 
-func groceryList(t *testing.T, c *apitest.Client) []wire.MealGroceryItem {
+func groceryList(t *testing.T, c *apitest.Client) []wire.ListItem {
 	t.Helper()
-	return apitest.Decode[wire.MealGroceryList](t, apitest.Do(t, c, http.MethodGet, groceriesPath, nil)).Items
+	got := apitest.Decode[wire.ListDetail](t, apitest.Do(t, c, http.MethodGet, groceriesPath, nil))
+	if got.Kind != "meals.groceries" {
+		t.Fatalf("%s is %q, not the grocery list", groceriesPath, got.Kind)
+	}
+	return got.Items
 }
 
 func itemPath(id int64, suffix string) string {
-	return groceriesPath + "/" + strconv.FormatInt(id, 10) + suffix
+	return groceriesPath + "/items/" + strconv.FormatInt(id, 10) + suffix
 }
 
-func added(t *testing.T, c *apitest.Client, body wire.AddMealGrocery) wire.MealGroceryItem {
+// val is what a field holds, or "" when it is left out.
+func val(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func added(t *testing.T, c *apitest.Client, body wire.AddListItem) wire.ListItem {
 	t.Helper()
-	return apitest.Decode[wire.MealGroceryItem](t, addGrocery(t, c, body))
+	return apitest.Decode[wire.ListItem](t, addGrocery(t, c, body))
 }
 
 func TestTheListStartsEmptyAndFillsOnlyWhenSomeoneAdds(t *testing.T) {
@@ -58,19 +74,19 @@ func TestAddingToTheList(t *testing.T) {
 	cases := []struct {
 		name   string
 		client *apitest.Client
-		body   wire.AddMealGrocery
+		body   wire.AddListItem
 		status int
 		by     bool
 	}{
-		{"a bare wall adds", wall, wire.AddMealGrocery{Name: "Milk", Quantity: qty("1"), Unit: "gallon", Store: "Costco"}, http.StatusCreated, false},
-		{"a kid adds", kid, wire.AddMealGrocery{Name: "Bread"}, http.StatusCreated, true},
-		{"a name is trimmed", wall, wire.AddMealGrocery{Name: "  Eggs  ", Note: " large "}, http.StatusCreated, false},
-		{"a blank name", wall, wire.AddMealGrocery{Name: "   "}, http.StatusUnprocessableEntity, false},
-		{"an amount of zero", wall, wire.AddMealGrocery{Name: "Rice", Quantity: qty("0")}, http.StatusUnprocessableEntity, false},
-		{"an amount that is not a number", wall, wire.AddMealGrocery{Name: "Rice", Quantity: qty("lots")}, http.StatusUnprocessableEntity, false},
-		{"too many places", wall, wire.AddMealGrocery{Name: "Rice", Quantity: qty("1.2345")}, http.StatusUnprocessableEntity, false},
-		{"a name that is too long", wall, wire.AddMealGrocery{Name: strings.Repeat("a", 81)}, http.StatusUnprocessableEntity, false},
-		{"a bad day", wall, wire.AddMealGrocery{Name: "Rice", ForDate: qty("soon")}, http.StatusUnprocessableEntity, false},
+		{"a bare wall adds", wall, wire.AddListItem{Name: "Milk", Amount: qty("1"), Unit: str("gallon"), Label: str("Costco")}, http.StatusCreated, false},
+		{"a kid adds", kid, wire.AddListItem{Name: "Bread"}, http.StatusCreated, true},
+		{"a name is trimmed", wall, wire.AddListItem{Name: "  Eggs  ", Note: str(" large ")}, http.StatusCreated, false},
+		{"a blank name", wall, wire.AddListItem{Name: "   "}, http.StatusUnprocessableEntity, false},
+		{"an amount of zero", wall, wire.AddListItem{Name: "Rice", Amount: qty("0")}, http.StatusUnprocessableEntity, false},
+		{"an amount that is not a number", wall, wire.AddListItem{Name: "Rice", Amount: qty("lots")}, http.StatusUnprocessableEntity, false},
+		{"too many places", wall, wire.AddListItem{Name: "Rice", Amount: qty("1.2345")}, http.StatusUnprocessableEntity, false},
+		{"a name that is too long", wall, wire.AddListItem{Name: strings.Repeat("a", 121)}, http.StatusUnprocessableEntity, false},
+		{"a bad day", wall, wire.AddListItem{Name: "Rice", Day: qty("soon")}, http.StatusUnprocessableEntity, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -79,8 +95,8 @@ func TestAddingToTheList(t *testing.T) {
 			if c.status != http.StatusCreated {
 				return
 			}
-			got := apitest.Decode[wire.MealGroceryItem](t, resp)
-			if got.ID == 0 || got.IsGot || got.TickedBy != nil || (got.AddedBy != nil) != c.by {
+			got := apitest.Decode[wire.ListItem](t, resp)
+			if got.ID == 0 || got.IsDone || got.TickedBy != nil || (got.AddedBy != nil) != c.by {
 				t.Errorf("item = %+v", got)
 			}
 			if c.by && *got.AddedBy != fi.ID {
@@ -89,7 +105,7 @@ func TestAddingToTheList(t *testing.T) {
 		})
 	}
 	items := groceryList(t, wall)
-	if len(items) != 3 || items[2].Name != "Eggs" || items[2].Note != "large" || items[0].Quantity == nil || *items[0].Quantity != "1" {
+	if len(items) != 3 || items[2].Name != "Eggs" || val(items[2].Note) != "large" || items[0].Amount == nil || *items[0].Amount != "1" {
 		t.Errorf("list = %+v", items)
 	}
 }
@@ -99,19 +115,19 @@ func TestTheSameNameAndUnitIsOneItem(t *testing.T) {
 	qty := func(s string) *string { return &s }
 	cases := []struct {
 		name      string
-		first     wire.AddMealGrocery
-		second    wire.AddMealGrocery
+		first     wire.AddListItem
+		second    wire.AddListItem
 		merged    bool
 		want      *string
 		wantItems int
 	}{
-		{"both have an amount", wire.AddMealGrocery{Name: "Milk", Unit: "gal", Quantity: qty("1")}, wire.AddMealGrocery{Name: "Milk", Unit: "gal", Quantity: qty("0.5")}, true, qty("1.5"), 1},
-		{"case and space are ignored", wire.AddMealGrocery{Name: "Milk", Unit: "Gal", Quantity: qty("1")}, wire.AddMealGrocery{Name: "  milk ", Unit: " gal", Quantity: qty("2")}, true, qty("3"), 1},
-		{"only the first has an amount", wire.AddMealGrocery{Name: "Milk", Quantity: qty("2")}, wire.AddMealGrocery{Name: "Milk"}, true, qty("2"), 1},
-		{"only the new one has an amount", wire.AddMealGrocery{Name: "Milk"}, wire.AddMealGrocery{Name: "Milk", Quantity: qty("2")}, true, qty("2"), 1},
-		{"neither has an amount", wire.AddMealGrocery{Name: "Salt"}, wire.AddMealGrocery{Name: "salt"}, true, nil, 1},
-		{"a different unit is a second item", wire.AddMealGrocery{Name: "Milk", Unit: "gal", Quantity: qty("1")}, wire.AddMealGrocery{Name: "Milk", Unit: "qt", Quantity: qty("1")}, false, qty("1"), 2},
-		{"a different store does not matter", wire.AddMealGrocery{Name: "Milk", Store: "A", Quantity: qty("1")}, wire.AddMealGrocery{Name: "Milk", Store: "B", Quantity: qty("1")}, true, qty("2"), 1},
+		{"both have an amount", wire.AddListItem{Name: "Milk", Unit: str("gal"), Amount: qty("1")}, wire.AddListItem{Name: "Milk", Unit: str("gal"), Amount: qty("0.5")}, true, qty("1.5"), 1},
+		{"case and space are ignored", wire.AddListItem{Name: "Milk", Unit: str("Gal"), Amount: qty("1")}, wire.AddListItem{Name: "  milk ", Unit: str(" gal"), Amount: qty("2")}, true, qty("3"), 1},
+		{"only the first has an amount", wire.AddListItem{Name: "Milk", Amount: qty("2")}, wire.AddListItem{Name: "Milk"}, true, qty("2"), 1},
+		{"only the new one has an amount", wire.AddListItem{Name: "Milk"}, wire.AddListItem{Name: "Milk", Amount: qty("2")}, true, qty("2"), 1},
+		{"neither has an amount", wire.AddListItem{Name: "Salt"}, wire.AddListItem{Name: "salt"}, true, nil, 1},
+		{"a different unit is a second item", wire.AddListItem{Name: "Milk", Unit: str("gal"), Amount: qty("1")}, wire.AddListItem{Name: "Milk", Unit: str("qt"), Amount: qty("1")}, false, qty("1"), 2},
+		{"a different store does not matter", wire.AddListItem{Name: "Milk", Label: str("A"), Amount: qty("1")}, wire.AddListItem{Name: "Milk", Label: str("B"), Amount: qty("1")}, true, qty("2"), 1},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -124,12 +140,12 @@ func TestTheSameNameAndUnitIsOneItem(t *testing.T) {
 				want = http.StatusOK
 			}
 			apitest.WantStatus(t, resp, want)
-			got := apitest.Decode[wire.MealGroceryItem](t, resp)
+			got := apitest.Decode[wire.ListItem](t, resp)
 			if c.merged && got.ID != first.ID {
 				t.Errorf("merged into %d, want %d", got.ID, first.ID)
 			}
-			if (got.Quantity == nil) != (c.want == nil) || (got.Quantity != nil && *got.Quantity != *c.want) {
-				t.Errorf("quantity = %v, want %v", got.Quantity, c.want)
+			if (got.Amount == nil) != (c.want == nil) || (got.Amount != nil && *got.Amount != *c.want) {
+				t.Errorf("quantity = %v, want %v", got.Amount, c.want)
 			}
 			if n := len(groceryList(t, wall)); n != c.wantItems {
 				t.Errorf("%d items, want %d", n, c.wantItems)
@@ -143,9 +159,9 @@ func TestAMergeLeavesTheItemsOtherFieldsAlone(t *testing.T) {
 	env := moduletest.New(t)
 	wall := env.AsDevice(t)
 	one, day := "1", "2027-01-05"
-	added(t, wall, wire.AddMealGrocery{Name: "Milk", Quantity: &one, Store: "Costco", Note: "whole", ForDate: &day})
-	got := apitest.Decode[wire.MealGroceryItem](t, addGrocery(t, wall, wire.AddMealGrocery{Name: "Milk", Quantity: &one, Store: "Aldi", Note: "2%"}))
-	if got.Store != "Costco" || got.Note != "whole" || got.ForDate == nil || *got.ForDate != day {
+	added(t, wall, wire.AddListItem{Name: "Milk", Amount: &one, Label: str("Costco"), Note: str("whole"), Day: &day})
+	got := apitest.Decode[wire.ListItem](t, addGrocery(t, wall, wire.AddListItem{Name: "Milk", Amount: &one, Label: str("Aldi"), Note: str("2%")}))
+	if val(got.Label) != "Costco" || val(got.Note) != "whole" || got.Day == nil || *got.Day != day {
 		t.Errorf("item = %+v, want the first one's store, note and day", got)
 	}
 }
@@ -158,18 +174,18 @@ func TestTheListHoldsTwoHundredOpenItems(t *testing.T) {
 		INSERT INTO list_items (list_id, name, merges, created_at) SELECT (SELECT id FROM lists WHERE kind = 'meals.groceries'), 'Item ' || n, true, now() FROM generate_series(1, 199) n`); err != nil {
 		t.Fatal(err)
 	}
-	apitest.WantStatus(t, addGrocery(t, wall, wire.AddMealGrocery{Name: "The 200th"}), http.StatusCreated)
-	resp := addGrocery(t, wall, wire.AddMealGrocery{Name: "The 201st"})
+	apitest.WantStatus(t, addGrocery(t, wall, wire.AddListItem{Name: "The 200th"}), http.StatusCreated)
+	resp := addGrocery(t, wall, wire.AddListItem{Name: "The 201st"})
 	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "The list is full." {
 		t.Errorf("sentence = %q", got)
 	}
 	// An item already on the list still gains its amount.
 	two := "2"
-	apitest.WantStatus(t, addGrocery(t, wall, wire.AddMealGrocery{Name: "Item 1", Quantity: &two}), http.StatusOK)
+	apitest.WantStatus(t, addGrocery(t, wall, wire.AddListItem{Name: "Item 1", Amount: &two}), http.StatusOK)
 	// A ticked item does not count.
 	items := groceryList(t, wall)
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, itemPath(items[0].ID, "/done"), nil), http.StatusNoContent)
-	apitest.WantStatus(t, addGrocery(t, wall, wire.AddMealGrocery{Name: "The 201st"}), http.StatusCreated)
+	apitest.WantStatus(t, addGrocery(t, wall, wire.AddListItem{Name: "The 201st"}), http.StatusCreated)
 }
 
 func TestTickingAndUnticking(t *testing.T) {
@@ -178,25 +194,25 @@ func TestTickingAndUnticking(t *testing.T) {
 	wall := env.AsDevice(t)
 	fi := env.Person(t, "Fi")
 	kid := env.AsPerson(t, fi.ID)
-	milk := added(t, wall, wire.AddMealGrocery{Name: "Milk"})
-	bread := added(t, wall, wire.AddMealGrocery{Name: "Bread"})
+	milk := added(t, wall, wire.AddListItem{Name: "Milk"})
+	bread := added(t, wall, wire.AddListItem{Name: "Bread"})
 
 	apitest.WantStatus(t, apitest.Do(t, kid, http.MethodPut, itemPath(milk.ID, "/done"), nil), http.StatusNoContent)
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, itemPath(bread.ID, "/done"), nil), http.StatusNoContent)
 	// Ticking again keeps who ticked it first.
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, itemPath(milk.ID, "/done"), nil), http.StatusNoContent)
-	byName := map[string]wire.MealGroceryItem{}
+	byName := map[string]wire.ListItem{}
 	for _, it := range groceryList(t, wall) {
 		byName[it.Name] = it
 	}
-	if m := byName["Milk"]; !m.IsGot || m.TickedBy == nil || *m.TickedBy != fi.ID {
+	if m := byName["Milk"]; !m.IsDone || m.TickedBy == nil || *m.TickedBy != fi.ID {
 		t.Errorf("milk = %+v, want ticked by Fi", m)
 	}
-	if b := byName["Bread"]; !b.IsGot || b.TickedBy != nil {
+	if b := byName["Bread"]; !b.IsDone || b.TickedBy != nil {
 		t.Errorf("bread = %+v, want ticked by nobody", b)
 	}
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, itemPath(milk.ID, "/done"), nil), http.StatusNoContent)
-	if m := groceryList(t, wall)[0]; m.Name != "Milk" || m.IsGot || m.TickedBy != nil {
+	if m := groceryList(t, wall)[0]; m.Name != "Milk" || m.IsDone || m.TickedBy != nil {
 		t.Errorf("milk = %+v, want open and nobody's tick", m)
 	}
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, itemPath(99999, "/done"), nil), http.StatusNotFound)
@@ -207,15 +223,15 @@ func TestUntickingIntoAnOpenItemIsRefused(t *testing.T) {
 	t.Parallel()
 	env := moduletest.New(t)
 	wall := env.AsDevice(t)
-	first := added(t, wall, wire.AddMealGrocery{Name: "Milk", Unit: "gal"})
+	first := added(t, wall, wire.AddListItem{Name: "Milk", Unit: str("gal")})
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, itemPath(first.ID, "/done"), nil), http.StatusNoContent)
-	added(t, wall, wire.AddMealGrocery{Name: "milk", Unit: "Gal"})
+	added(t, wall, wire.AddListItem{Name: "milk", Unit: str("Gal")})
 	resp := apitest.Do(t, wall, http.MethodDelete, itemPath(first.ID, "/done"), nil)
 	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "That is already on the list." {
 		t.Errorf("sentence = %q", got)
 	}
 	items := groceryList(t, wall)
-	if len(items) != 2 || items[1].ID != first.ID || !items[1].IsGot {
+	if len(items) != 2 || items[1].ID != first.ID || !items[1].IsDone {
 		t.Errorf("list = %+v, want the open one then the ticked one, still ticked", items)
 	}
 }
@@ -226,7 +242,7 @@ func TestTheListIsOpenItemsInOrderThenTickedNewestFirst(t *testing.T) {
 	wall := env.AsDevice(t)
 	ids := make([]int64, 0, 5)
 	for _, n := range []string{"A", "B", "C", "D", "E"} {
-		ids = append(ids, added(t, wall, wire.AddMealGrocery{Name: n}).ID)
+		ids = append(ids, added(t, wall, wire.AddListItem{Name: n}).ID)
 		env.Clock.Advance(time.Minute)
 	}
 	for _, i := range []int{3, 0, 2} { // D, then A, then C
@@ -247,7 +263,7 @@ func TestATickedItemGoesAfterFourteenDays(t *testing.T) {
 	t.Parallel()
 	env := moduletest.New(t)
 	wall := env.AsDevice(t)
-	milk := added(t, wall, wire.AddMealGrocery{Name: "Milk"})
+	milk := added(t, wall, wire.AddListItem{Name: "Milk"})
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, itemPath(milk.ID, "/done"), nil), http.StatusNoContent)
 	env.Clock.Advance(13*24*time.Hour + 23*time.Hour)
 	if got := groceryList(t, wall); len(got) != 1 {
@@ -260,7 +276,7 @@ func TestATickedItemGoesAfterFourteenDays(t *testing.T) {
 	if n := count(t, env, "list_items"); n != 1 {
 		t.Fatalf("%d rows, want it kept until someone adds", n)
 	}
-	added(t, wall, wire.AddMealGrocery{Name: "Bread"})
+	added(t, wall, wire.AddListItem{Name: "Bread"})
 	if n := count(t, env, "list_items"); n != 1 {
 		t.Errorf("%d rows after an add, want the old ticked item removed", n)
 	}
@@ -296,7 +312,7 @@ func TestRemovingOneItem(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			item := added(t, c.owner, wire.AddMealGrocery{Name: "Milk " + c.name})
+			item := added(t, c.owner, wire.AddListItem{Name: "Milk " + c.name})
 			if c.ticked {
 				apitest.WantStatus(t, apitest.Do(t, c.owner, http.MethodPut, itemPath(item.ID, "/done"), nil), http.StatusNoContent)
 			}
@@ -327,7 +343,7 @@ func TestCanRemoveIsTheReadersOwn(t *testing.T) {
 	t.Parallel()
 	env := moduletest.New(t)
 	fiKid, wrenKid := env.AsPerson(t, env.Person(t, "Fi").ID), env.AsPerson(t, env.Person(t, "Wren").ID)
-	added(t, fiKid, wire.AddMealGrocery{Name: "Milk"})
+	added(t, fiKid, wire.AddListItem{Name: "Milk"})
 	for _, c := range []struct {
 		name   string
 		client *apitest.Client
@@ -361,16 +377,16 @@ func TestClearingTheTickedItemsIsForParents(t *testing.T) {
 	}{
 		{"a kid", func() *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) }, http.StatusForbidden, "", 2},
 		{"a bare wall", func() *apitest.Client { return env.AsDevice(t) }, http.StatusForbidden, "parent_needed", 2},
-		{"a parent's PIN", func() *apitest.Client { return env.AsDevice(t).With("X-Parent-Pin", pin) }, http.StatusNoContent, "", 1},
-		{"a parent", func() *apitest.Client { return env.AsParent(t) }, http.StatusNoContent, "", 1},
+		{"a parent's PIN", func() *apitest.Client { return env.AsDevice(t).With("X-Parent-Pin", pin) }, http.StatusOK, "", 1},
+		{"a parent", func() *apitest.Client { return env.AsParent(t) }, http.StatusOK, "", 1},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			if err := store.Exec(t.Context(), env.DB, "reset", `DELETE FROM list_items`); err != nil {
 				t.Fatal(err)
 			}
-			a := added(t, wall, wire.AddMealGrocery{Name: "A"})
-			added(t, wall, wire.AddMealGrocery{Name: "B"})
+			a := added(t, wall, wire.AddListItem{Name: "A"})
+			added(t, wall, wire.AddListItem{Name: "B"})
 			apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, itemPath(a.ID, "/done"), nil), http.StatusNoContent)
 			resp := apitest.Do(t, c.client(), http.MethodDelete, groceriesPath+"/done", nil)
 			apitest.WantStatus(t, resp, c.status)
@@ -394,21 +410,61 @@ func TestGroceryWritesTellMealsAndToday(t *testing.T) {
 	env := moduletest.New(t)
 	wall, parent := env.AsDevice(t), env.AsParent(t)
 	published := env.Published(t)
-	item := added(t, wall, wire.AddMealGrocery{Name: "Milk"})
+	item := added(t, wall, wire.AddListItem{Name: "Milk"})
 	apitest.Do(t, wall, http.MethodPut, itemPath(item.ID, "/done"), nil)
 	apitest.Do(t, wall, http.MethodDelete, itemPath(item.ID, "/done"), nil)
 	apitest.Do(t, parent, http.MethodDelete, itemPath(item.ID, ""), nil)
 	apitest.Do(t, parent, http.MethodDelete, groceriesPath+"/done", nil)
-	// The kit tells the lists topics first, so a tile on /lists keeps step.
+	// The kind's Topics add today: Today's tile shows what is still to buy.
 	want := []string{
-		"lists.item.added: lists,lists.1,meals", "meals.grocery.added: meals,lists,today",
-		"lists.item.ticked: lists,lists.1,meals", "meals.grocery.ticked: meals,lists,today",
-		"lists.item.unticked: lists,lists.1,meals", "meals.grocery.unticked: meals,lists,today",
-		"lists.item.removed: lists,lists.1,meals", "meals.grocery.removed: meals,lists,today",
-		"lists.cleared: lists,lists.1,meals", "meals.grocery.cleared: meals,lists,today",
+		"lists.item.added: lists,lists.1,meals,today",
+		"lists.item.ticked: lists,lists.1,meals,today",
+		"lists.item.unticked: lists,lists.1,meals,today",
+		"lists.item.removed: lists,lists.1,meals,today",
+		"lists.cleared: lists,lists.1,meals,today",
 	}
 	if got := published(); !slices.Equal(got, want) {
 		t.Errorf("published %v, want %v", got, want)
+	}
+}
+
+// A tick on the grocery list reaches today only for those who may see the
+// list: hidden to the parents, its event goes to the parents alone.
+func TestATickReachesTodayForTheListsAudience(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	wall, parent := env.AsDevice(t), env.AsParent(t)
+	item := added(t, wall, wire.AddListItem{Name: "Milk"})
+	cases := []struct {
+		name     string
+		audience string
+		parents  bool
+	}{
+		{"open to everyone", "", false},
+		{"hidden to the parents", "parents", true},
+	}
+	for _, c := range cases {
+		if c.audience != "" {
+			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/lists.1",
+				wire.VisibilityInput{Audience: c.audience}), http.StatusOK)
+		}
+		ch, cancel := env.Bus.Subscribe()
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, itemPath(item.ID, "/done"), nil), http.StatusNoContent)
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, itemPath(item.ID, "/done"), nil), http.StatusNoContent)
+		var got []events.Event
+		for len(got) < 2 {
+			select {
+			case e := <-ch:
+				got = append(got, e)
+			default:
+				t.Fatalf("%s: %d events, want 2", c.name, len(got))
+			}
+		}
+		cancel()
+		e := got[0]
+		if e.Type != "lists.item.ticked" || !slices.Contains(e.Topics, "today") || e.Parents != c.parents || len(e.People) != 0 {
+			t.Errorf("%s: event %+v, want a tick on today to parents=%v", c.name, e, c.parents)
+		}
 	}
 }
 
@@ -420,11 +476,11 @@ func TestADayShowsWhatIsStillToBuyForIt(t *testing.T) {
 	day, other := today.AddDays(1), today.AddDays(2)
 	putDay(t, parent, day, wire.SetMealPlanDay{Title: str("Soup")})
 	ds, os := day.String(), other.String()
-	first := added(t, wall, wire.AddMealGrocery{Name: "Leeks", ForDate: &ds})
+	first := added(t, wall, wire.AddListItem{Name: "Leeks", Day: &ds})
 	env.Clock.Advance(time.Minute)
-	added(t, wall, wire.AddMealGrocery{Name: "Stock", ForDate: &ds})
-	added(t, wall, wire.AddMealGrocery{Name: "Wine", ForDate: &os})
-	added(t, wall, wire.AddMealGrocery{Name: "Milk"})
+	added(t, wall, wire.AddListItem{Name: "Stock", Day: &ds})
+	added(t, wall, wire.AddListItem{Name: "Wine", Day: &os})
+	added(t, wall, wire.AddListItem{Name: "Milk"})
 
 	got := readDays(t, wall, today, other)
 	if b := got[1].ToBuy; b.Count != 2 || b.FirstName != "Leeks" {
@@ -467,15 +523,12 @@ func TestAnArchivedRecipeLeavesTheItem(t *testing.T) {
 		if len(items) != 1 || items[0].Name != "Beef" {
 			t.Fatalf("%s: list = %+v, want the item kept", step.name, items)
 		}
-		if step.name == "deleted" && items[0].RecipeID != nil {
-			t.Errorf("recipeId = %v after the recipe went, want none", *items[0].RecipeID)
-		}
 	}
 }
 
 // raceAdds posts the bodies at once, held at a gate until every request is
 // ready, and returns the answers' statuses and problem sentences.
-func raceAdds(t *testing.T, c *apitest.Client, bodies []wire.AddMealGrocery) (statuses []int, sentences []string) {
+func raceAdds(t *testing.T, c *apitest.Client, bodies []wire.AddListItem) (statuses []int, sentences []string) {
 	t.Helper()
 	gate := make(chan struct{})
 	var wg, ready sync.WaitGroup
@@ -513,9 +566,9 @@ func TestParallelAddsOfOneThingAreOneItemWithTheSum(t *testing.T) {
 	wall := env.AsDevice(t)
 	const n = 12
 	one := "1"
-	bodies := make([]wire.AddMealGrocery, n)
+	bodies := make([]wire.AddListItem, n)
 	for i := range bodies {
-		bodies[i] = wire.AddMealGrocery{Name: "Milk", Unit: "l", Quantity: &one}
+		bodies[i] = wire.AddListItem{Name: "Milk", Unit: str("l"), Amount: &one}
 	}
 	statuses, _ := raceAdds(t, wall, bodies)
 	created := 0
@@ -532,7 +585,7 @@ func TestParallelAddsOfOneThingAreOneItemWithTheSum(t *testing.T) {
 		t.Errorf("%d adds created the item, want 1", created)
 	}
 	items := groceryList(t, wall)
-	if len(items) != 1 || items[0].Quantity == nil || *items[0].Quantity != "12" {
+	if len(items) != 1 || items[0].Amount == nil || *items[0].Amount != "12" {
 		t.Errorf("list = %+v, want one Milk of 12", items)
 	}
 }
@@ -546,9 +599,9 @@ func TestParallelAddsPastTheCapStopAtTwoHundred(t *testing.T) {
 		t.Fatal(err)
 	}
 	const n = 10
-	bodies := make([]wire.AddMealGrocery, n)
+	bodies := make([]wire.AddListItem, n)
 	for i := range bodies {
-		bodies[i] = wire.AddMealGrocery{Name: "New " + strconv.Itoa(i)}
+		bodies[i] = wire.AddListItem{Name: "New " + strconv.Itoa(i)}
 	}
 	statuses, sentences := raceAdds(t, wall, bodies)
 	created := 0
@@ -576,7 +629,7 @@ func TestUntickingIntoAFullListIsRefused(t *testing.T) {
 	t.Parallel()
 	env := moduletest.New(t)
 	wall := env.AsDevice(t)
-	milk := added(t, wall, wire.AddMealGrocery{Name: "Milk"})
+	milk := added(t, wall, wire.AddListItem{Name: "Milk"})
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, itemPath(milk.ID, "/done"), nil), http.StatusNoContent)
 	if err := store.Exec(t.Context(), env.DB, "fill", `
 		INSERT INTO list_items (list_id, name, merges, created_at) SELECT (SELECT id FROM lists WHERE kind = 'meals.groceries'), 'Item ' || n, true, now() FROM generate_series(1, 200) n`); err != nil {

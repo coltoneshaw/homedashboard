@@ -31,7 +31,7 @@ func (s *Service) Routes(api huma.API) {
 	s.registerImageRoute(api)
 	s.registerPlanRoutes(api)
 	s.registerPrepRoutes(api)
-	s.registerGroceryRoutes(api)
+	s.registerFromRecipeRoute(api)
 	s.registerStockRoutes(api)
 }
 

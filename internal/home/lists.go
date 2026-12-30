@@ -70,6 +70,10 @@ type ListKind struct {
 	// Single says the kind has one open list at most: the list is made
 	// is_single, and the schema refuses a second open one of the kind.
 	Single bool
+	// Topics are more topics every write to a list of the kind tells,
+	// beside lists, the list's own and the module's: the grocery list
+	// tells today, whose tile shows what is still to buy.
+	Topics []string
 }
 
 // Allows says whether a row of the kind may carry a field.

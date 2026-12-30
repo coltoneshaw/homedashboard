@@ -205,22 +205,6 @@ type MealGroceryItem struct {
 	CanRemove bool `json:"canRemove"`
 }
 
-// MealGroceryList is the answer from GET /api/v1/meals/groceries: the open
-// items in the order they were added, then the ticked ones, newest first.
-type MealGroceryList struct {
-	Items []MealGroceryItem `json:"items"`
-}
-
-// AddMealGrocery is the body of POST /api/v1/meals/groceries.
-type AddMealGrocery struct {
-	Name     string  `json:"name" minLength:"1" maxLength:"80"`
-	Quantity *string `json:"quantity,omitempty" maxLength:"20" doc:"A decimal with at most three places, above 0."`
-	Unit     string  `json:"unit,omitempty" maxLength:"20"`
-	Store    string  `json:"store,omitempty" maxLength:"40"`
-	Note     string  `json:"note,omitempty" maxLength:"200"`
-	ForDate  *string `json:"forDate,omitempty" format:"date"`
-}
-
 // AddMealRecipeToList is the body of POST /api/v1/meals/groceries/from-recipe.
 // IngredientIds left out means every ingredient; the ids are the ones the
 // recipe was last read with, and a recipe the source has replaced since no

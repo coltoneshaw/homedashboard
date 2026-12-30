@@ -7,7 +7,6 @@
 
 import type {
   AddListItem,
-  AddMealGrocery,
   AddMealRecipeToList,
   AddMealStock,
   ApiTokenCreated,
@@ -137,8 +136,6 @@ import type {
   MadeBoardList,
   MadeBoardRename,
   MakeList,
-  MealGroceryItem,
-  MealGroceryList,
   MealPlan,
   MealPlanCopy,
   MealPlanDay,
@@ -389,13 +386,7 @@ export interface Routes {
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
   'DELETE /made-boards/{key}': { path: { key: string }; response: void };
   'PUT /made-boards/{key}': { path: { key: string }; body: MadeBoardRename; response: MadeBoard };
-  'GET /meals/groceries': { response: MealGroceryList };
-  'POST /meals/groceries': { body: AddMealGrocery; response: MealGroceryItem };
-  'DELETE /meals/groceries/done': { response: void };
   'POST /meals/groceries/from-recipe': { body: AddMealRecipeToList; response: MealRecipeAdded };
-  'DELETE /meals/groceries/{id}': { path: { id: number }; response: void };
-  'DELETE /meals/groceries/{id}/done': { path: { id: number }; response: void };
-  'PUT /meals/groceries/{id}/done': { path: { id: number }; response: void };
   'GET /meals/plan': { query: { from: string; to: string }; response: MealPlan };
   'POST /meals/plan/copy': { body: CopyMealPlanWeek; response: MealPlanCopy };
   'DELETE /meals/plan/{date}': { path: { date: string }; response: void };
@@ -623,12 +614,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /made-boards': ['dashboard', 'visibility', 'modules'],
   'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],
-  'POST /meals/groceries': ['meals', 'lists', 'today'],
-  'DELETE /meals/groceries/done': ['meals', 'lists', 'today'],
   'POST /meals/groceries/from-recipe': ['meals', 'lists', 'today'],
-  'DELETE /meals/groceries/{id}': ['meals', 'lists', 'today'],
-  'DELETE /meals/groceries/{id}/done': ['meals', 'lists', 'today'],
-  'PUT /meals/groceries/{id}/done': ['meals', 'lists', 'today'],
   'POST /meals/plan/copy': ['meals', 'today', 'todos', 'people'],
   'DELETE /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
   'PUT /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
