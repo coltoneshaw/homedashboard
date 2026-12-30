@@ -81,6 +81,13 @@ func (s *Server) things(ctx context.Context) ([]wire.VisibleThing, error) {
 	for _, t := range made {
 		out = append(out, wire.VisibleThing{ID: t.ID, Name: t.Name, Module: madeBoardsModule, Parent: t.Parent, IsOpen: t.Open})
 	}
+	lists, err := kit.Lists(s.home).Things(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range lists {
+		out = append(out, wire.VisibleThing{ID: t.ID, Name: t.Name, Module: kit.ListsModule, Parent: t.Parent, IsOpen: t.Open})
+	}
 	for _, from := range s.mods.Deps().Src.Visibles {
 		on, err := s.mods.Enabled(ctx, from.Module)
 		if err != nil {

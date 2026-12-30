@@ -262,6 +262,25 @@ func TestEveryQueryGoesThroughTheHelpers(t *testing.T) {
 // of them in its own tables, never a JOIN.
 var platformTables = regexp.MustCompile(`\b(star_ledger|star_bank|star_rules)\b`)
 
+// listTables is SQL that reads or writes the platform's lists.
+var listTables = regexp.MustCompile(`\b(FROM|JOIN|INTO|UPDATE|TABLE|USING)\s+(lists|list_items)\b|\blist_items\b`)
+
+// Only the store touches the lists' tables: every module and every route
+// reads and writes a list through kit.Lists (docs/lists.md).
+func TestOnlyTheStoreTouchesLists(t *testing.T) {
+	t.Parallel()
+	for name, src := range goSources(t) {
+		if strings.HasPrefix(name, "store/") || strings.HasPrefix(name, "storetest/") {
+			continue
+		}
+		for i, line := range strings.Split(src, "\n") {
+			if m := listTables.FindString(line); m != "" {
+				t.Errorf("%s:%d: %q touches a list's table; use kit.Lists (docs/lists.md)", name, i+1, m)
+			}
+		}
+	}
+}
+
 // A module's SQL never names a platform table (docs/sql.md section 1).
 func TestAModuleNeverNamesAPlatformTable(t *testing.T) {
 	t.Parallel()
