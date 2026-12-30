@@ -25,7 +25,7 @@ func HandOut(whos []string, picked, parents, kids, gone []int64, everyone bool, 
 	for i := range whos {
 		items[i] = templateItem{title: "row", who: whos[i]}
 	}
-	var people []store.Person
+	people := make([]store.Person, 0, len(parents)+len(kids)+len(gone))
 	for _, id := range parents {
 		people = append(people, store.Person{ID: id, Role: "parent", Active: true})
 	}
