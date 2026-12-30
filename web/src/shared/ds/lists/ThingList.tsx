@@ -1,4 +1,4 @@
-import { Group, SimpleGrid } from '@mantine/core';
+import { Box, Group } from '@mantine/core';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
@@ -206,17 +206,17 @@ export function ThingList({
     if (items.length === 0) return <Notice kind="empty" title="Nothing on the list" />;
     if (isScrolling || isGrowing || isBare)
       return (
-        <SimpleGrid
-          cols={{ base: 1, sm: 2, lg: 3 }}
-          spacing="xs"
-          {...(isGrowing || isBare
-            ? {}
-            : { className: `${pick(classes, 'scroll')} ${pick(own, 'scroll')}` })}
+        <Box
+          className={
+            isGrowing || isBare
+              ? pick(own, 'all')
+              : `${pick(own, 'all')} ${pick(classes, 'scroll')} ${pick(own, 'scroll')}`
+          }
         >
           {items.map((item) => (
             <Fragment key={item.id}>{row(item)}</Fragment>
           ))}
-        </SimpleGrid>
+        </Box>
       );
     return (
       <FitList

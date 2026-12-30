@@ -12,12 +12,10 @@ export function ListPage() {
   const id = Number(useParams().id);
   const list = useList(id);
   return (
-    <QueryState query={list} errorTitle="Could not load the list">
-      {(detail) => (
-        <Page title={detail.name}>
-          <ListView list={detail} isGrowing canPopOut={false} />
-        </Page>
-      )}
-    </QueryState>
+    <Page {...(list.data && { title: list.data.name })}>
+      <QueryState query={list} errorTitle="Could not load the list">
+        {(detail) => <ListView list={detail} isGrowing canPopOut={false} />}
+      </QueryState>
+    </Page>
   );
 }
