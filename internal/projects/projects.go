@@ -1,0 +1,391 @@
+// Package projects is the Projects module: a named thing with a day, such as
+// hosting friends, moving a room or a trip, that holds together a board made
+// for it and a list of what to do before it. A project is made from a
+// template, whose rows become the list's rows, each due the given number of
+// days before the project's day. Making one writes the project, its board and
+// its list in one transaction, each shown to the same people; putting one
+// away (over) puts its board and its list away, and bringing it back brings
+// both back. Nothing is deleted. docs/projects.md is the module's page.
+package projects
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// ID is the module's id, its topic and the start of its things.
+const ID = "projects"
+
+const (
+	// TasksKind is the list kind a project's list is: managed by this
+	// module, so only its own writes make, put away or bring one back.
+	TasksKind = ID + ".tasks"
+
+	eventMade  = ID + ".made"
+	eventState = ID + ".state"
+
+	everythingThing = ID + ".everything"
+)
+
+// projectThing is the thing a project is under projects.everything.
+func projectThing(id int64) string { return ID + "." + strconv.FormatInt(id, 10) }
+
+func projectChain(id int64) []string { return []string{projectThing(id), everythingThing} }
+
+// Service is the module's service.
+type Service struct {
+	deps   home.Deps
+	boards kit.BoardsKit
+	lists  kit.ListsKit
+}
+
+// New returns the module's service.
+func New(deps home.Deps) *Service {
+	return &Service{deps: deps, boards: kit.Boards(deps), lists: kit.Lists(deps)}
+}
+
+var (
+	_ home.Visibles = (*Service)(nil)
+	_ home.Lister   = (*Service)(nil)
+)
+
+// ListKinds is the one kind of list a project holds.
+func (s *Service) ListKinds() []home.ListKind {
+	return []home.ListKind{{
+		Key: TasksKind, Module: ID, Label: "Project tasks",
+		Fields: []home.ListField{home.ListNote, home.ListDay, home.ListPerson},
+		Cap:    200, Ticks: true, ModuleManaged: true,
+	}}
+}
+
+// Things is every project, under projects.everything.
+func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
+	rows, err := listProjects(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("projects: things: %w", err)
+	}
+	things := make([]home.Thing, 0, 1+len(rows))
+	things = append(things, home.Thing{ID: everythingThing, Name: "Projects", Open: true})
+	for i := range rows {
+		things = append(things, home.Thing{ID: projectThing(rows[i].id), Name: rows[i].name, Parent: everythingThing, Open: true})
+	}
+	return things, nil
+}
+
+// Routes are the module's endpoints.
+func (s *Service) Routes(api huma.API) {
+	huma.Register(api, kit.Op("list-project-templates", http.MethodGet, "/projects/templates",
+		"The templates a project is made from", "Projects", auth.CapWall), s.templates)
+	huma.Register(api, kit.Op("list-projects", http.MethodGet, "/projects",
+		"The projects the reader may see, going first", "Projects", auth.CapWall), s.list)
+	huma.Register(api, kit.Op("make-project", http.MethodPost, "/projects", "Make a project from a template",
+		"Projects", auth.CapParent, kit.Status(http.StatusCreated),
+		kit.Describe("Parents only. Makes the project, an empty board and a list filled from the template's rows "+
+			"in one transaction, each shown to everyone or to the parents alone."),
+		kit.Tells(eventMade, ID, kit.ListsTopic, "dashboard", "visibility", "modules")), s.make)
+	huma.Register(api, kit.Op("set-project-state", http.MethodPut, "/projects/{id}/state",
+		"Say a project is over or going again", "Projects", auth.CapParent,
+		kit.Describe("Parents only. Over puts the project's board and list away; going brings them back. Nothing is deleted."),
+		kit.Tells(eventState, ID, kit.ListsTopic, "dashboard", "modules")), s.setState)
+}
+
+type templatesOutput struct {
+	Body wire.ProjectTemplates
+}
+
+func (s *Service) templates(ctx context.Context, _ *struct{}) (*templatesOutput, error) {
+	rows, err := listTemplates(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out := make([]wire.ProjectTemplate, len(rows))
+	for i := range rows {
+		t := &rows[i]
+		out[i] = wire.ProjectTemplate{
+			ID: t.id, Name: t.name, Blurb: t.blurb, DayLabel: dayLabel(t.dayMeans),
+			IsSaved: t.isSaved, Rows: t.rows, HasDinner: t.hasDinner, Key: t.key,
+		}
+	}
+	return &templatesOutput{Body: wire.ProjectTemplates{Templates: out}}, nil
+}
+
+type listOutput struct {
+	Body wire.Projects
+}
+
+func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	rows, err := listProjects(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	chains := make([][]string, len(rows))
+	for i := range rows {
+		chains[i] = projectChain(rows[i].id)
+	}
+	if err := sight.Prepare(chains...); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	rows = slices.DeleteFunc(rows, func(p projectRow) bool { return !sight.Can(true, projectChain(p.id)...) })
+	out := make([]wire.Project, len(rows))
+	for i := range rows {
+		out[i] = projectFor(&rows[i])
+	}
+	return &listOutput{Body: wire.Projects{Projects: out}}, nil
+}
+
+type makeInput struct {
+	Body wire.ProjectNew
+}
+
+type projectOutput struct {
+	Body wire.Project
+}
+
+func (s *Service) make(ctx context.Context, in *makeInput) (*projectOutput, error) {
+	p, err := s.makeProject(ctx, &in.Body)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &projectOutput{Body: projectFor(&p)}, nil
+}
+
+// makeProject keeps the project, its people, its board, its list and who
+// sees each in one transaction: all of them or none.
+func (s *Service) makeProject(ctx context.Context, in *wire.ProjectNew) (projectRow, error) {
+	return s.makeProjectWith(ctx, in, makers{
+		board: func(ctx context.Context, tx store.Tx, m *kit.MakeBoard, _ bool) (store.MadeBoard, error) {
+			return s.boards.MakeTx(ctx, tx, m)
+		},
+		list: s.lists.MakeTx,
+		show: func(ctx context.Context, tx store.Tx, a kit.Audience, _ bool, chain ...string) error {
+			return kit.Show(ctx, tx, a, true, chain...)
+		},
+	})
+}
+
+// makers make a project's board, list and rule on who sees it: the kit's
+// entries in a parent's request, the store's in the seed, which runs with
+// nobody signed in and no request (seed.go).
+type makers struct {
+	board func(ctx context.Context, tx store.Tx, m *kit.MakeBoard, everyone bool) (store.MadeBoard, error)
+	list  func(ctx context.Context, tx store.Tx, m *kit.MakeList) (store.List, error)
+	show  func(ctx context.Context, tx store.Tx, a kit.Audience, everyone bool, chain ...string) error
+}
+
+// tasksList is the list a project of name starts with, its rows from the
+// template's items counted back from day.
+func tasksList(name string, day dates.Date, who kit.Audience, items []templateItem) *kit.MakeList {
+	rows := make([]kit.ListRow, len(items))
+	for i := range items {
+		due := day.AddDays(-items[i].daysBefore)
+		rows[i] = kit.ListRow{Name: items[i].title, Note: items[i].note, Day: &due}
+	}
+	return &kit.MakeList{
+		Name: name, Kind: TasksKind, WhoAdds: store.ListAddAnyone,
+		Fields: []home.ListField{home.ListNote, home.ListDay, home.ListPerson},
+		Ticks:  true, Audience: who, Rows: rows,
+	}
+}
+
+// audience is who a project, its board and its list are shown to.
+func audience(forEveryone bool) kit.Audience {
+	if forEveryone {
+		return kit.Everyone()
+	}
+	return kit.ParentsOnly()
+}
+
+func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk makers) (projectRow, error) {
+	day, err := dates.Parse(in.Day)
+	if err != nil {
+		return projectRow{}, kit.Invalid("That day is not a date.")
+	}
+	name := kit.PlainTextMax(in.Name, 60)
+	if name == "" {
+		return projectRow{}, kit.Invalid("A project needs a name.")
+	}
+	who := audience(in.IsForEveryone)
+	madeBy, _ := kit.Actor(ctx)
+	var made projectRow
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		t, err := getTemplate(ctx, tx, in.TemplateID)
+		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return kit.Invalid("That template is not there.")
+			}
+			return err
+		}
+		items, err := listTemplateItems(ctx, tx, t.id)
+		if err != nil {
+			return err
+		}
+		// The board and the list sit under the project, so its id comes
+		// first: who sees the project is who sees all three.
+		id, err := nextProjectID(ctx, tx)
+		if err != nil {
+			return err
+		}
+		under := projectThing(id)
+		board, err := mk.board(ctx, tx, &kit.MakeBoard{Key: boardKey(name), Name: name, Under: under}, in.IsForEveryone)
+		if err != nil {
+			return err
+		}
+		tasks := tasksList(name, day, who, items)
+		tasks.Under = under
+		list, err := mk.list(ctx, tx, tasks)
+		if err != nil {
+			return err
+		}
+		err = createProject(ctx, tx, &newProject{
+			id: id, name: name, day: day, templateID: t.id, boardKey: board.Key, listID: list.ID,
+			isForEveryone: in.IsForEveryone, madeBy: madeBy, personIDs: in.PersonIDs,
+		})
+		if err != nil {
+			if errors.Is(err, store.ErrReferenced) {
+				return kit.Invalid("Someone on that project is not in the family.")
+			}
+			return err
+		}
+		if err := mk.show(ctx, tx, who, in.IsForEveryone, projectChain(id)...); err != nil {
+			return err
+		}
+		made, err = getProject(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		return projectRow{}, fmt.Errorf("projects: make: %w", err)
+	}
+	return made, nil
+}
+
+type stateInput struct {
+	ID   int64 `path:"id" minimum:"1" doc:"The project's id."`
+	Body wire.ProjectState
+}
+
+func (s *Service) setState(ctx context.Context, in *stateInput) (*projectOutput, error) {
+	p, err := s.putState(ctx, in.ID, in.Body.State == "over")
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &projectOutput{Body: projectFor(&p)}, nil
+}
+
+// putState puts a project and its board and list away (over) or brings all
+// three back. A project the reader may not see answers as one not there.
+func (s *Service) putState(ctx context.Context, id int64, over bool) (projectRow, error) {
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return projectRow{}, fmt.Errorf("projects: state %d: %w", id, err)
+	}
+	if !sight.Can(true, projectChain(id)...) {
+		return projectRow{}, fmt.Errorf("projects: state %d: %w", id, store.ErrNotFound)
+	}
+	var out projectRow
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		p, err := getProjectForUpdate(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if (p.state == "over") == over {
+			out = p
+			return nil
+		}
+		if over {
+			at := tx.Now()
+			err = s.putAway(ctx, tx, &p, &at)
+		} else {
+			err = s.putAway(ctx, tx, &p, nil)
+		}
+		if err != nil {
+			return err
+		}
+		out, err = getProject(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		return projectRow{}, fmt.Errorf("projects: state %d: %w", id, err)
+	}
+	return out, nil
+}
+
+// putAway is the three writes of a state change, at nil bringing back.
+func (s *Service) putAway(ctx context.Context, tx store.Tx, p *projectRow, at *time.Time) error {
+	if err := setProjectState(ctx, tx, p.id, at); err != nil {
+		return err
+	}
+	if at == nil {
+		if err := s.boards.BringBackTx(ctx, tx, p.boardKey); err != nil {
+			return err
+		}
+		return s.lists.BringBackTx(ctx, tx, p.listID)
+	}
+	if err := s.boards.ArchiveTx(ctx, tx, p.boardKey); err != nil {
+		return err
+	}
+	return s.lists.ArchiveTx(ctx, tx, p.listID)
+}
+
+// projectFor is a project on the wire.
+func projectFor(p *projectRow) wire.Project {
+	people := p.personIDs
+	if people == nil {
+		people = []int64{}
+	}
+	return wire.Project{
+		ID: p.id, Name: p.name, Day: p.day.String(), DayLabel: dayLabel(p.dayMeans), PersonIDs: people,
+		TemplateID: p.templateID, TemplateKey: p.templateKey, BoardKey: p.boardKey, ListID: p.listID,
+		State: p.state, IsForEveryone: p.isForEveryone,
+	}
+}
+
+// dayLabel is what a template's day means, as a screen says it.
+func dayLabel(means string) string {
+	if means == "by" {
+		return "Done by"
+	}
+	return "On"
+}
+
+// boardKey is the board key a project's name asks for: project-<words>. The
+// kit makes it free with -2, -3 and so on.
+func boardKey(name string) string {
+	var b strings.Builder
+	b.WriteString("project")
+	dash := true
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			if dash {
+				b.WriteByte('-')
+				dash = false
+			}
+			b.WriteRune(r)
+		default:
+			dash = true
+		}
+		if b.Len() >= 40 {
+			break
+		}
+	}
+	return b.String()
+}

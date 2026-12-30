@@ -2141,6 +2141,17 @@
       "hasAttention": false
     },
     {
+      "id": "projects",
+      "name": "Projects",
+      "pages": [],
+      "widgets": [],
+      "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
+      "admin": [],
+      "hasAttention": false
+    },
+    {
       "id": "design",
       "name": "Design system",
       "pages": [

@@ -876,6 +876,10 @@ The import of a CSV by the household's own template comes in a later change in t
 
 The platform list: `GET /lists`, `GET /lists/{id}`, a parent's `POST /lists`, `PATCH /lists/{id}` and `DELETE /lists/{id}` (make, change, put away), and writes to a list's rows under `/lists/{id}/items` and `/lists/{id}/done`. The routes, kinds and events are in `docs/lists.md`; who may do what is in `docs/visibility.md`, "Lists". The kit tells every write itself, to those who may see the list, so each route is `kit.Touches("lists")`, and making or changing a list also `visibility`.
 
+## 17. Projects
+
+A project, its list and its board are made together by a parent: `GET /projects/templates`, `GET /projects`, `POST /projects` and `PUT /projects/{id}/state` (`going` or `over`, which puts the board and list away and brings them back; nothing is deleted). The board starts empty; the screen sets its starting tiles with `PUT /boards/{key}`. Details are in `docs/projects.md`.
+
 ## Talk (voice)
 
 Talk turns a typed sentence into things to add, shown once and added when the person agrees. The module starts off.

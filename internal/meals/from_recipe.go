@@ -34,7 +34,7 @@ func (s *Service) registerFromRecipeRoute(api huma.API) {
 			"A recipe with no ingredients answers 200 with no items. servings on a recipe that does not say how many it serves is 422 "+
 			"and adds nothing; left out, every line is added as written. servings equal to the recipe's own keeps every amount exact. "+
 			"Anyone at an enrolled screen may add; addedBy is the person signed in, absent at a bare wall."),
-		kit.Tells(eventGroceryAdded, ID, "today")), s.addRecipeToList)
+		kit.Tells(eventGroceryAdded, ID, kit.ListsTopic, "today")), s.addRecipeToList)
 }
 
 type addRecipeInput struct{ Body wire.AddMealRecipeToList }

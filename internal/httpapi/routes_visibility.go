@@ -173,6 +173,16 @@ func (s *Server) getVisibility(ctx context.Context, _ *struct{}) (*visibilityOut
 }
 
 func (s *Server) putVisibility(ctx context.Context, in *putVisibilityInput) (*visibilityOutput, error) {
+	// A board or list under a module's thing has no rule of its own: who
+	// sees it is who sees that thing, so a rule on it is refused, not kept
+	// to be ignored.
+	follows, err := s.db.ThingFollows(ctx, in.Thing)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	if follows {
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Set this on what it is part of."))
+	}
 	things, err := s.things(ctx)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

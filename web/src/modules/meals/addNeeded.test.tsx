@@ -2,11 +2,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { AddMealRecipeToList } from '@/lib/wire';
+import { newQueryClient } from '@/lib/queryClient';
 import { planStub, recipeDay } from '@/test/mealsPlan';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
 import {
+  groceryList,
+  groceryLists,
   mealGroceryItem,
   mealIngredient,
   mealRecipe,
@@ -26,11 +29,21 @@ const recipe = mealRecipe({
 Opens the sheet of today's dinner and then "Add what we need". Returns the bodies sent.
 */
 async function openChoice(answer: Stubs['POST /meals/groceries/from-recipe'], servings?: number) {
+  // The app's own client: an answer stays fresh for minutes, so the list is read again
+  // only when a write's topics say it changed, not each time a tile mounts.
+  const client = newQueryClient();
   const sent: AddMealRecipeToList[] = [];
   const reads: number[] = [];
+  const listReads: number[] = [];
   renderModule(mealsModule, {
     at: '/meals',
+    client,
     api: {
+      'GET /lists': () => groceryLists([]),
+      'GET /lists/{id}': () => {
+        listReads.push(listReads.length);
+        return groceryList([]);
+      },
       'GET /meals/plan': planStub({
         0: recipeDay({ title: 'Pasta bake', recipeId: 1, ...(servings && { servings }) }),
       }),
@@ -65,7 +78,7 @@ async function openChoice(answer: Stubs['POST /meals/groceries/from-recipe'], se
   await userEvent.click(await screen.findByRole('button', { name: 'Open Pasta bake' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Add what we need' }));
   const choice = await screen.findByRole('dialog', { name: 'Add what we need' });
-  return { sent, choice, reads };
+  return { sent, choice, reads, listReads };
 }
 
 const added = () => ({
@@ -94,6 +107,19 @@ describe('Add what we need', () => {
     expect(sent[0]?.recipeId).toBe(1);
     expect(sent[0]?.ingredientIds).toEqual(ids);
     expect(sent[0]?.servings).toBe(recipe.servings);
+  });
+
+  it('reads the grocery list again once the ingredients are on it', async () => {
+    const { choice, listReads } = await openChoice(added);
+    await waitFor(() => {
+      expect(listReads.length).toBeGreaterThan(0);
+    });
+    const before = listReads.length;
+    await userEvent.click(within(choice).getByRole('button', { name: 'Add to groceries' }));
+    expect(await within(choice).findByText('On the list now')).toBeVisible();
+    await waitFor(() => {
+      expect(listReads.length).toBeGreaterThan(before);
+    });
   });
 
   it('holds the button when nothing is ticked', async () => {

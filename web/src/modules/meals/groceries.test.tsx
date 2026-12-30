@@ -5,15 +5,15 @@ import { planStub, recipeDay } from '@/test/mealsPlan';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
-import { mealGroceryItem, mealGroceryList } from '@/test/wireFixtures';
-import type { MealGroceryItem } from '@/lib/wire';
+import { groceryItem, groceryList, groceryLists, listsCleared } from '@/test/wireFixtures';
+import type { ListItem } from '@/lib/wire';
 import { mealsModule } from './module';
 
 // The default clock is Monday, December 14, 2026. Alex's PIN is 4821.
-const start: MealGroceryItem[] = [
-  mealGroceryItem({ id: 1, name: 'Milk', quantity: '2', unit: 'gal', canRemove: true }),
-  mealGroceryItem({ id: 2, name: 'Buns', store: 'Costco', note: 'brioche', forDate: '2026-12-15' }),
-  mealGroceryItem({ id: 3, name: 'Eggs', isGot: true, canRemove: true }),
+const start: ListItem[] = [
+  groceryItem({ id: 1, name: 'Milk', amount: '2', unit: 'gal', canRemove: true }),
+  groceryItem({ id: 2, name: 'Buns', label: 'Costco', note: 'brioche', day: '2026-12-15' }),
+  groceryItem({ id: 3, name: 'Eggs', isDone: true, canRemove: true }),
 ];
 
 /**
@@ -22,39 +22,37 @@ A server that keeps the list. `needsPin` makes clearing ask a bare wall for a pa
 function groceryServer({
   needsPin = false,
   items = start,
-}: { needsPin?: boolean; items?: MealGroceryItem[] } = {}) {
+}: { needsPin?: boolean; items?: ListItem[] } = {}) {
   let list = [...items];
   const writes: string[] = [];
   const pins: (string | null)[] = [];
   const api: Stubs = {
     'GET /meals/plan': planStub({ 0: recipeDay() }),
-    'GET /meals/groceries': () => mealGroceryList(list),
-    'POST /meals/groceries': ({ body }) => {
+    'GET /lists': () => groceryLists(list),
+    'GET /lists/{id}': () => groceryList(list),
+    'POST /lists/{id}/items': ({ body }) => {
       writes.push(`POST ${JSON.stringify(body)}`);
-      const item = mealGroceryItem({
-        id: 9,
-        ...body,
-        unit: body.unit ?? '',
-        store: body.store ?? '',
-      });
+      const item = groceryItem({ id: 9, ...body });
       list = [...list, item];
       return item;
     },
-    'PUT /meals/groceries/{id}/done': ({ path }) => {
-      writes.push(`PUT ${path['id'] ?? ''} done`);
-      list = list.map((item) => (String(item.id) === path['id'] ? { ...item, isGot: true } : item));
-    },
-    'DELETE /meals/groceries/{id}/done': ({ path }) => {
-      writes.push(`DELETE ${path['id'] ?? ''} done`);
+    'PUT /lists/{id}/items/{itemId}/done': ({ path }) => {
+      writes.push(`PUT ${path['itemId'] ?? ''} done`);
       list = list.map((item) =>
-        String(item.id) === path['id'] ? { ...item, isGot: false } : item,
+        String(item.id) === path['itemId'] ? { ...item, isDone: true } : item,
       );
     },
-    'DELETE /meals/groceries/{id}': ({ path }) => {
-      writes.push(`DELETE ${path['id'] ?? ''}`);
-      list = list.filter((item) => String(item.id) !== path['id']);
+    'DELETE /lists/{id}/items/{itemId}/done': ({ path }) => {
+      writes.push(`DELETE ${path['itemId'] ?? ''} done`);
+      list = list.map((item) =>
+        String(item.id) === path['itemId'] ? { ...item, isDone: false } : item,
+      );
     },
-    'DELETE /meals/groceries/done': ({ headers }) => {
+    'DELETE /lists/{id}/items/{itemId}': ({ path }) => {
+      writes.push(`DELETE ${path['itemId'] ?? ''}`);
+      list = list.filter((item) => String(item.id) !== path['itemId']);
+    },
+    'DELETE /lists/{id}/done': ({ headers }) => {
       if (needsPin) {
         const pin = headers.get('X-Parent-Pin');
         pins.push(pin);
@@ -62,8 +60,8 @@ function groceryServer({
         if (pin !== '4821') return refuse(401, 'Wrong PIN. 3 tries left.');
       }
       writes.push('DELETE done');
-      list = list.filter((item) => !item.isGot);
-      return undefined;
+      list = list.filter((item) => !item.isDone);
+      return listsCleared();
     },
   };
   return { api, writes, pins };
@@ -90,7 +88,7 @@ describe('the grocery list', () => {
 
   it.each([
     { name: 'a nothing list', items: [], words: 'Nothing on the list' },
-    { name: 'a list all got', items: [mealGroceryItem({ isGot: true })], words: 'All got' },
+    { name: 'a list all got', items: [groceryItem({ isDone: true })], words: 'All got' },
   ])('$name', async ({ items, words }) => {
     show(groceryServer({ items }).api);
     expect(await screen.findByText(words)).toBeVisible();
@@ -98,8 +96,32 @@ describe('the grocery list', () => {
 
   it('says so when the list will not load', async () => {
     const { api } = groceryServer();
-    show({ ...api, 'GET /meals/groceries': () => refuse(500, 'Down.') });
+    show({ ...api, 'GET /lists/{id}': () => refuse(500, 'Down.') });
     expect(await screen.findByText('Could not load the grocery list')).toBeVisible();
+  });
+
+  it('shows nothing when a parent hid the list from this reader', async () => {
+    const { api } = groceryServer();
+    let isAsked = false;
+    show(
+      {
+        ...api,
+        'GET /lists': () => {
+          isAsked = true;
+          return groceryLists(null);
+        },
+      },
+      'kid',
+    );
+    await waitFor(() => {
+      expect(isAsked).toBe(true);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(/loading/i)).toBeNull();
+    });
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByText('Could not load the grocery list')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add something' })).toBeNull();
   });
 
   it.each([
@@ -152,8 +174,8 @@ describe('the grocery list', () => {
     },
   ])('sends one write for $name', async ({ second, name2 }) => {
     const server = groceryServer();
-    const slow = server.api['PUT /meals/groceries/{id}/done'];
-    const list = server.api['GET /meals/groceries'];
+    const slow = server.api['PUT /lists/{id}/items/{itemId}/done'];
+    const list = server.api['GET /lists/{id}'];
     if (!list) throw new Error('the server has no list');
     let release: (() => void) | undefined;
     // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
@@ -163,11 +185,11 @@ describe('the grocery list', () => {
     let reads = 0;
     show({
       ...server.api,
-      'GET /meals/groceries': (given) => {
+      'GET /lists/{id}': (given) => {
         reads += 1;
         return list(given);
       },
-      'PUT /meals/groceries/{id}/done': async (given) => {
+      'PUT /lists/{id}/items/{itemId}/done': async (given) => {
         await answer;
         return slow?.(given);
       },
@@ -194,7 +216,7 @@ describe('adding something', () => {
     {
       name: 'the whole of it',
       fill: { Name: 'Rice', 'How many': '1.5', Unit: 'kg', Store: 'Costco' },
-      sent: 'POST {"name":"Rice","quantity":"1.5","unit":"kg","store":"Costco"}',
+      sent: 'POST {"name":"Rice","amount":"1.5","unit":"kg","label":"Costco"}',
     },
   ])('$name', async ({ fill, sent }) => {
     const server = groceryServer();
@@ -214,7 +236,7 @@ describe('adding something', () => {
 
   it("shows the server's words when the list is full and keeps the form open", async () => {
     const { api } = groceryServer();
-    show({ ...api, 'POST /meals/groceries': () => refuse(409, 'The list is full.') }, 'kid');
+    show({ ...api, 'POST /lists/{id}/items': () => refuse(409, 'The list is full.') }, 'kid');
     await openAdd();
     const form = await screen.findByRole('dialog', { name: 'Add something' });
     await userEvent.type(within(form).getByRole('textbox', { name: /Name/ }), 'Bread');
@@ -283,7 +305,7 @@ describe('when the server says no', () => {
   it.each([
     {
       name: 'a tick that is refused',
-      route: 'PUT /meals/groceries/{id}/done' as const,
+      route: 'PUT /lists/{id}/items/{itemId}/done' as const,
       answer: () => refuse(409, 'That already changed.'),
       item: /Milk/,
       isTicked: false,
@@ -292,7 +314,7 @@ describe('when the server says no', () => {
     },
     {
       name: 'an untick that is refused',
-      route: 'DELETE /meals/groceries/{id}/done' as const,
+      route: 'DELETE /lists/{id}/items/{itemId}/done' as const,
       answer: () => refuse(409, 'That already changed.'),
       item: /Eggs/,
       isTicked: true,
@@ -301,7 +323,7 @@ describe('when the server says no', () => {
     },
     {
       name: 'a tick on a locked screen, the pad put away',
-      route: 'PUT /meals/groceries/{id}/done' as const,
+      route: 'PUT /lists/{id}/items/{itemId}/done' as const,
       answer: () => refuse(423, "This screen is locked. It needs a parent's PIN."),
       item: /Milk/,
       isTicked: false,
@@ -326,7 +348,7 @@ describe('when the server says no', () => {
 
   it('refuses a name the server will not take, with the form kept open', async () => {
     const { api } = groceryServer();
-    show({ ...api, 'POST /meals/groceries': () => refuse(422, 'Give it a name.') }, 'kid');
+    show({ ...api, 'POST /lists/{id}/items': () => refuse(422, 'Give it a name.') }, 'kid');
     await openAdd();
     const form = await screen.findByRole('dialog', { name: 'Add something' });
     await userEvent.type(within(form).getByRole('textbox', { name: /Name/ }), 'Bread');
@@ -375,12 +397,12 @@ describe('when the server says no', () => {
     show(
       {
         ...api,
-        'PUT /meals/groceries/{id}/done': ({ path }) => {
+        'PUT /lists/{id}/items/{itemId}/done': ({ path }) => {
           if (isFirst) {
             isFirst = false;
             return refuse(409, 'That already changed.');
           }
-          return api['PUT /meals/groceries/{id}/done']?.({ path } as never) ?? undefined;
+          return api['PUT /lists/{id}/items/{itemId}/done']?.({ path } as never) ?? undefined;
         },
       },
       'kid',

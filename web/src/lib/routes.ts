@@ -177,6 +177,11 @@ import type {
   PersonLogSeenInput,
   PillarList,
   PlusActions,
+  Project,
+  ProjectNew,
+  ProjectState,
+  ProjectTemplates,
+  Projects,
   Push,
   PushFetch,
   PushLine,
@@ -448,6 +453,10 @@ export interface Routes {
   'GET /pillars': { response: PillarList };
   'GET /plus': { response: PlusActions };
   'PUT /plus': { body: PlusActions; response: PlusActions };
+  'GET /projects': { response: Projects };
+  'POST /projects': { body: ProjectNew; response: Project };
+  'GET /projects/templates': { response: ProjectTemplates };
+  'PUT /projects/{id}/state': { path: { id: number }; body: ProjectState; response: Project };
   'GET /push': { response: Push };
   'POST /push/deliveries': { body: PushFetch; response: PushLine };
   'DELETE /push/subscription': { response: void };
@@ -614,12 +623,12 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /made-boards': ['dashboard', 'visibility', 'modules'],
   'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],
-  'POST /meals/groceries': ['meals', 'today'],
-  'DELETE /meals/groceries/done': ['meals', 'today'],
-  'POST /meals/groceries/from-recipe': ['meals', 'today'],
-  'DELETE /meals/groceries/{id}': ['meals', 'today'],
-  'DELETE /meals/groceries/{id}/done': ['meals', 'today'],
-  'PUT /meals/groceries/{id}/done': ['meals', 'today'],
+  'POST /meals/groceries': ['meals', 'lists', 'today'],
+  'DELETE /meals/groceries/done': ['meals', 'lists', 'today'],
+  'POST /meals/groceries/from-recipe': ['meals', 'lists', 'today'],
+  'DELETE /meals/groceries/{id}': ['meals', 'lists', 'today'],
+  'DELETE /meals/groceries/{id}/done': ['meals', 'lists', 'today'],
+  'PUT /meals/groceries/{id}/done': ['meals', 'lists', 'today'],
   'POST /meals/plan/copy': ['meals', 'today', 'todos', 'people'],
   'DELETE /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
   'PUT /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
@@ -648,6 +657,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /people/{id}/pin': ['people'],
   'PUT /people/{id}/pin': ['people'],
   'PUT /plus': ['plus'],
+  'POST /projects': ['projects', 'lists', 'dashboard', 'visibility', 'modules'],
+  'PUT /projects/{id}/state': ['projects', 'lists', 'dashboard', 'modules'],
   'DELETE /push/subscription': ['push'],
   'PUT /push/subscription': ['push'],
   'DELETE /push/subscriptions/{id}': ['push'],
@@ -680,8 +691,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'projects', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'projects', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
   'POST /voice/confirm': ['meals', 'today', 'me', 'todos', 'people'],
 };
 

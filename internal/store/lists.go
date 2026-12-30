@@ -42,16 +42,24 @@ type List struct {
 	MadeBy     int64 // 0 when nobody is recorded
 	ArchivedAt *time.Time
 	CreatedAt  time.Time
+	// Under is the thing of its kind's module it sits under ("projects.7"),
+	// "" for none: who sees the list is who sees that thing, and the list has
+	// no rule of its own.
+	Under string
 }
 
-const listCols = `id, name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, is_on_plus, has_page, sort_order, is_single, made_by_id, archived_at, created_at`
+const listCols = `id, name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, is_on_plus, has_page, sort_order, is_single, made_by_id, archived_at, created_at, under_thing`
 
 func scanList(row Row) (List, error) {
 	var l List
 	var person, by *int64
+	var under *string
 	err := row.Scan(&l.ID, &l.Name, &l.Kind, &person, &l.WhoAdds, &l.UsesNote, &l.UsesAmount, &l.UsesLabel, &l.UsesDay,
-		&l.UsesPerson, &l.Ticks, &l.IsOnPlus, &l.HasPage, &l.SortOrder, &l.IsSingle, &by, &l.ArchivedAt, &l.CreatedAt)
+		&l.UsesPerson, &l.Ticks, &l.IsOnPlus, &l.HasPage, &l.SortOrder, &l.IsSingle, &by, &l.ArchivedAt, &l.CreatedAt, &under)
 	l.PersonID, l.MadeBy = deref(person), deref(by)
+	if under != nil {
+		l.Under = *under
+	}
 	return l, err
 }
 
@@ -77,11 +85,20 @@ func orNull(id int64) *int64 {
 func ListCreateTx(ctx context.Context, tx Tx, l *List) (List, error) {
 	return QueryOne(ctx, tx, "create list", scanList, `
 		INSERT INTO lists (name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks,
-		                   is_on_plus, has_page, sort_order, is_single, made_by_id, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		                   is_on_plus, has_page, sort_order, is_single, made_by_id, created_at, under_thing)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF($17, ''))
 		RETURNING `+listCols,
 		l.Name, l.Kind, orNull(l.PersonID), l.WhoAdds, l.UsesNote, l.UsesAmount, l.UsesLabel, l.UsesDay, l.UsesPerson, l.Ticks,
-		l.IsOnPlus, l.HasPage, l.SortOrder, l.IsSingle, orNull(l.MadeBy), tx.Now())
+		l.IsOnPlus, l.HasPage, l.SortOrder, l.IsSingle, orNull(l.MadeBy), tx.Now(), l.Under)
+}
+
+// ListPutUnderTx sets the thing a list that sits under nothing yet sits
+// under, for a module's seed, which makes its list before the thing; the
+// caller forgets the list's own rule in the same tx. ErrNotFound when the
+// list is not there or already sits under something.
+func ListPutUnderTx(ctx context.Context, tx Tx, id int64, under string) error {
+	return ExecOne(ctx, tx, fmt.Sprintf("put list %d under", id), `
+		UPDATE lists SET under_thing = $2 WHERE id = $1 AND under_thing IS NULL`, id, under)
 }
 
 // ListGet returns one list, archived or not. ErrNotFound when there is none.

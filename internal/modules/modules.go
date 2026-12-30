@@ -55,6 +55,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/money"
 	moneyynab "github.com/coltoneshaw/homedashboard/internal/money/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/movies"
+	"github.com/coltoneshaw/homedashboard/internal/projects"
 	"github.com/coltoneshaw/homedashboard/internal/push"
 	"github.com/coltoneshaw/homedashboard/internal/rewards"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
@@ -391,6 +392,10 @@ func New(deps home.Deps) *Registry {
 		{
 			ID: "voice", Name: "Talk", About: "Say a sentence and it becomes the groceries and to-dos it names, added once you agree.",
 			StartsOff: true, Services: []any{voice.New(deps.For("voice"))},
+		},
+		{
+			ID: "projects", Name: "Projects", About: "A day to get ready for, such as hosting, a move or a trip: a board and a list made together.",
+			Services: []any{projects.New(deps.For("projects"))},
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",

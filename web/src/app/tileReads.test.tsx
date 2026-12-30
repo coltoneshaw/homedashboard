@@ -8,6 +8,8 @@ import {
   fitnessStrengthList,
   fitnessWeek,
   moduleSettings,
+  groceryList,
+  groceryLists,
   personList,
   session,
   todoList,
@@ -59,9 +61,13 @@ function countingServer() {
       note('GET /meals/plan', query);
       return { days: [] };
     },
-    'GET /meals/groceries': ({ query }) => {
-      note('GET /meals/groceries', query);
-      return { items: [] };
+    'GET /lists': ({ query }) => {
+      note('GET /lists', query);
+      return groceryLists([]);
+    },
+    'GET /lists/{id}': ({ path, query }) => {
+      note(`GET /lists/${path['id'] ?? ''}`, query);
+      return groceryList([]);
     },
     'GET /meals/stock': ({ query }) => {
       note('GET /meals/stock', query);

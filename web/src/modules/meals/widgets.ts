@@ -62,7 +62,7 @@ export const groceriesWidget = defineWidget({
   reads: () => [tileRead(groceriesQuery())],
   Component: GroceriesTile,
   Preview: GroceriesPreview,
-  emptyState: { 'GET /meals/groceries': () => ({ items: [] }) },
+  emptyState: { 'GET /lists': () => ({ lists: [] }) },
 });
 
 export const stockWidget = defineWidget({

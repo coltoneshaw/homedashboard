@@ -401,11 +401,11 @@ func TestGroceryWritesTellMealsAndToday(t *testing.T) {
 	apitest.Do(t, parent, http.MethodDelete, groceriesPath+"/done", nil)
 	// The kit tells the lists topics first, so a tile on /lists keeps step.
 	want := []string{
-		"lists.item.added: lists,lists.1,meals", "meals.grocery.added: meals,today",
-		"lists.item.ticked: lists,lists.1,meals", "meals.grocery.ticked: meals,today",
-		"lists.item.unticked: lists,lists.1,meals", "meals.grocery.unticked: meals,today",
-		"lists.item.removed: lists,lists.1,meals", "meals.grocery.removed: meals,today",
-		"lists.cleared: lists,lists.1,meals", "meals.grocery.cleared: meals,today",
+		"lists.item.added: lists,lists.1,meals", "meals.grocery.added: meals,lists,today",
+		"lists.item.ticked: lists,lists.1,meals", "meals.grocery.ticked: meals,lists,today",
+		"lists.item.unticked: lists,lists.1,meals", "meals.grocery.unticked: meals,lists,today",
+		"lists.item.removed: lists,lists.1,meals", "meals.grocery.removed: meals,lists,today",
+		"lists.cleared: lists,lists.1,meals", "meals.grocery.cleared: meals,lists,today",
 	}
 	if got := published(); !slices.Equal(got, want) {
 		t.Errorf("published %v, want %v", got, want)

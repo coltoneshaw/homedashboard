@@ -58,27 +58,27 @@ func (s *Service) registerGroceryRoutes(api huma.API) {
 			"The list holds 200 open items: past that, 409. Anyone at an enrolled screen may add, a signed-in kid included. "+
 			"addedBy is the person signed in and is absent at a bare wall. "+
 			"Ticked items older than 14 days are removed on the way."),
-		kit.Tells(eventGroceryAdded, ID, "today")), s.addGrocery)
+		kit.Tells(eventGroceryAdded, ID, kit.ListsTopic, "today")), s.addGrocery)
 	s.registerFromRecipeRoute(api)
 	huma.Register(api, kit.Op("tick-meal-grocery", http.MethodPut, "/meals/groceries/{id}/done", "Tick an item off", "Meals", auth.CapWall,
 		kit.Status(http.StatusNoContent),
 		kit.Describe("Marks the item got, by the person signed in. 204 when it is ticked already."),
-		kit.Tells(eventGroceryTicked, ID, "today")), s.tickGrocery)
+		kit.Tells(eventGroceryTicked, ID, kit.ListsTopic, "today")), s.tickGrocery)
 	huma.Register(api, kit.Op("untick-meal-grocery", http.MethodDelete, "/meals/groceries/{id}/done", "Put an item back", "Meals", auth.CapWall,
 		kit.Status(http.StatusNoContent),
 		kit.Describe("Makes a ticked item open again. 409 when another open item has the same name and unit now: it is "+
 			"not merged, and the ticked one stays ticked. 204 when it is open already."),
-		kit.Tells(eventGroceryUnticked, ID, "today")), s.untickGrocery)
+		kit.Tells(eventGroceryUnticked, ID, kit.ListsTopic, "today")), s.untickGrocery)
 	huma.Register(api, kit.Op("remove-meal-grocery", http.MethodDelete, "/meals/groceries/{id}", "Take an item off the list", "Meals", auth.CapWall,
 		kit.Status(http.StatusNoContent),
 		kit.Describe("A parent may, and so may the signed-in person who added the item while it is still open. Anyone else, "+
 			"a bare wall included, is refused: parent_needed where a parent could step in with a PIN. Each item says "+
 			"canRemove for the reader."),
-		kit.Tells(eventGroceryRemoved, ID, "today")), s.removeGrocery)
+		kit.Tells(eventGroceryRemoved, ID, kit.ListsTopic, "today")), s.removeGrocery)
 	huma.Register(api, kit.Op("clear-meal-groceries", http.MethodDelete, "/meals/groceries/done", "Clear the ticked items", "Meals", auth.CapParent,
 		kit.Status(http.StatusNoContent),
 		kit.Describe("Removes every ticked item. Parents only. 204 when there were none."),
-		kit.Tells(eventGroceryCleared, ID, "today")), s.clearGroceries)
+		kit.Tells(eventGroceryCleared, ID, kit.ListsTopic, "today")), s.clearGroceries)
 }
 
 // groceryKind is the kind of the one grocery list. The migration that
