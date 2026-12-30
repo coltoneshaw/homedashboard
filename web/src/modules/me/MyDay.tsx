@@ -1,4 +1,5 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
+import { useNavigate } from 'react-router';
 import { useFamily, useNow, useOpenSheet, MoreForParentsLine, WidgetTile } from '@/shared/board';
 import { Badge, datePictures, FaceRow, FitList, Icon, pick, Text, Title } from '@/shared/ds';
 import type { DayItem, PersonDay } from '@/lib/wire';
@@ -47,9 +48,10 @@ function Row({
   isBig: boolean;
 }) {
   const { open } = useOpenSheet();
+  const navigate = useNavigate();
   const state = stateOf(slot, now);
   const { item } = slot;
-  const link = item.link;
+  const { link, page } = item;
   const body = (
     <Group gap="md" wrap="nowrap" justify="space-between" w="100%">
       <Group gap="sm" wrap="nowrap" align="flex-start">
@@ -75,6 +77,19 @@ function Row({
       </Group>
     </Group>
   );
+  // A date another page put on the day opens that page, as the server named it.
+  if (page !== undefined) {
+    return (
+      <UnstyledButton
+        w="100%"
+        onClick={() => {
+          void navigate(page);
+        }}
+      >
+        {body}
+      </UnstyledButton>
+    );
+  }
   if (link === undefined) return body;
   return (
     <UnstyledButton
