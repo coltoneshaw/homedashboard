@@ -755,7 +755,9 @@ func (r *Registry) connect() {
 				}
 			}
 			if v, ok := svc.(home.Lister); ok {
-				for _, kind := range v.ListKinds() {
+				kinds := v.ListKinds()
+				for i := range kinds {
+					kind := kinds[i]
 					if why := home.ValidListKind(m.ID, &kind); why != "" {
 						panic(fmt.Sprintf("modules: %s has a list %s", m.ID, why))
 					}

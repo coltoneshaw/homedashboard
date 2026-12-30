@@ -34,20 +34,23 @@ type List struct {
 	// IsOnPlus says the dock's plus offers to add to it.
 	IsOnPlus bool
 	// HasPage says it has a page of its own in the dock.
-	HasPage    bool
-	SortOrder  int
+	HasPage   bool
+	SortOrder int
+	// IsSingle says it is the one open list of its kind (home.ListKind
+	// Single): the schema refuses a second.
+	IsSingle   bool
 	MadeBy     int64 // 0 when nobody is recorded
 	ArchivedAt *time.Time
 	CreatedAt  time.Time
 }
 
-const listCols = `id, name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, is_on_plus, has_page, sort_order, made_by_id, archived_at, created_at`
+const listCols = `id, name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, is_on_plus, has_page, sort_order, is_single, made_by_id, archived_at, created_at`
 
 func scanList(row Row) (List, error) {
 	var l List
 	var person, by *int64
 	err := row.Scan(&l.ID, &l.Name, &l.Kind, &person, &l.WhoAdds, &l.UsesNote, &l.UsesAmount, &l.UsesLabel, &l.UsesDay,
-		&l.UsesPerson, &l.Ticks, &l.IsOnPlus, &l.HasPage, &l.SortOrder, &by, &l.ArchivedAt, &l.CreatedAt)
+		&l.UsesPerson, &l.Ticks, &l.IsOnPlus, &l.HasPage, &l.SortOrder, &l.IsSingle, &by, &l.ArchivedAt, &l.CreatedAt)
 	l.PersonID, l.MadeBy = deref(person), deref(by)
 	return l, err
 }
@@ -74,11 +77,11 @@ func orNull(id int64) *int64 {
 func ListCreateTx(ctx context.Context, tx Tx, l *List) (List, error) {
 	return QueryOne(ctx, tx, "create list", scanList, `
 		INSERT INTO lists (name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks,
-		                   is_on_plus, has_page, sort_order, made_by_id, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+		                   is_on_plus, has_page, sort_order, is_single, made_by_id, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		RETURNING `+listCols,
 		l.Name, l.Kind, orNull(l.PersonID), l.WhoAdds, l.UsesNote, l.UsesAmount, l.UsesLabel, l.UsesDay, l.UsesPerson, l.Ticks,
-		l.IsOnPlus, l.HasPage, l.SortOrder, orNull(l.MadeBy), tx.Now())
+		l.IsOnPlus, l.HasPage, l.SortOrder, l.IsSingle, orNull(l.MadeBy), tx.Now())
 }
 
 // ListGet returns one list, archived or not. ErrNotFound when there is none.
@@ -108,6 +111,14 @@ func ListsOpen(ctx context.Context, q Querier, kind string) ([]List, error) {
 func ListArchive(ctx context.Context, q Querier, id int64, at time.Time) error {
 	return ExecOne(ctx, q, fmt.Sprintf("archive list %d", id),
 		`UPDATE lists SET archived_at = COALESCE(archived_at, $2) WHERE id = $1`, id, at)
+}
+
+// ListRestore brings back an archived list. Bringing back one that is not
+// archived changes nothing. ErrNotFound when there is none; ErrConflict when
+// its kind allows one open list and another is open.
+func ListRestore(ctx context.Context, q Querier, id int64) error {
+	return ExecOne(ctx, q, fmt.Sprintf("restore list %d", id),
+		`UPDATE lists SET archived_at = NULL WHERE id = $1`, id)
 }
 
 // ListsOpenCounts is how many open rows each list has, by list id. A list

@@ -31,6 +31,8 @@ const (
 	maxListAmount     = 1_000_000 * quantity.Scale
 	listFullSentence  = "The list is full."
 	listAlreadyOnList = "That is already on the list."
+	listModuleManaged = "This list is kept by its module."
+	listOneOpen       = "There is one open list of this kind already."
 )
 
 // ListsModule is the topic every list write tells and the module the
@@ -65,6 +67,9 @@ type ListView struct {
 	Kind home.ListKind
 	// CanAdd says whether the reader may add a row.
 	CanAdd bool
+	// CanEdit says whether the reader may rename it or put it away: a
+	// parent, and never on a list its module manages.
+	CanEdit bool
 	// Left is how many open rows it has.
 	Left int
 }
@@ -123,6 +128,9 @@ type MakeList struct {
 	SortOrder int
 	// Audience is who sees it. The zero value is the parents alone.
 	Audience Audience
+	// Rows are its first rows, added in the same transaction as the list,
+	// each as Add would: the same checks, merge and cap.
+	Rows []ListRow
 }
 
 // Make keeps a new list and who sees it in one transaction: a parent's. A
@@ -131,7 +139,7 @@ func (k ListsKit) Make(ctx context.Context, m *MakeList) (store.List, error) {
 	if !auth.From(ctx).Parent() {
 		return store.List{}, NeedsParent()
 	}
-	return k.make(ctx, m)
+	return k.make(ctx, m, true)
 }
 
 // MakeAtStart is Make for a module that keeps a list of its own, called from
@@ -142,33 +150,80 @@ func (k ListsKit) MakeAtStart(ctx context.Context, m *MakeList) (store.List, err
 	if RequestID(ctx) != "" || auth.From(ctx).Authenticated() {
 		return store.List{}, errors.New("kit: MakeAtStart is not for a request")
 	}
-	return k.make(ctx, m)
+	return k.make(ctx, m, false)
 }
 
-func (k ListsKit) make(ctx context.Context, m *MakeList) (store.List, error) {
-	name := PlainText(m.Name)
-	if n := len([]rune(name)); n < 1 || n > 60 {
-		return store.List{}, Invalid("The name must be 1 to 60 characters.")
-	}
-	kind, ok, err := k.kind(ctx, m.Kind)
+// make makes the list and tells the parents. In a request (own) a
+// ModuleManaged kind is its module's alone, as in MakeTx.
+func (k ListsKit) make(ctx context.Context, m *MakeList, own bool) (store.List, error) {
+	row, kind, a, err := k.prepare(ctx, m)
 	if err != nil {
 		return store.List{}, err
 	}
+	if own {
+		if err := ownKind(ctx, "make list", &kind); err != nil {
+			return store.List{}, err
+		}
+	}
+	var made store.List
+	err = k.d.DB.InTx(ctx, func(tx store.Tx) error {
+		made, err = k.makeIn(ctx, tx, &row, &kind, a, m.Rows)
+		return err
+	})
+	if err != nil {
+		return store.List{}, err
+	}
+	k.d.Bus.Publish(ctx, events.Event{Type: ListMade, Topics: []string{home.PlatformListModule, "visibility"}, Parents: true})
+	return made, nil
+}
+
+// MakeTx is Make inside the calling module's own transaction, so a module
+// keeps a list beside a row of its own (a project and its list) or neither.
+// It is a parent's. A list of a kind that is ModuleManaged is made only in a
+// write of the kind's own module, which the platform stamps on the request
+// (as Show reads it) and no argument names: from another module, the
+// platform's /lists routes or outside a write it is ErrNotYours. It
+// publishes nothing: what the write tells is its operation's Tells, with
+// ListsTopic beside the module's own topic.
+func (k ListsKit) MakeTx(ctx context.Context, tx store.Tx, m *MakeList) (store.List, error) {
+	if !auth.From(ctx).Parent() {
+		return store.List{}, NeedsParent()
+	}
+	row, kind, a, err := k.prepare(ctx, m)
+	if err != nil {
+		return store.List{}, err
+	}
+	if err := ownKind(ctx, "make list", &kind); err != nil {
+		return store.List{}, err
+	}
+	return k.makeIn(ctx, tx, &row, &kind, a, m.Rows)
+}
+
+// prepare checks a new list and gives its row, its kind and who sees it.
+func (k ListsKit) prepare(ctx context.Context, m *MakeList) (store.List, home.ListKind, Audience, error) {
+	name := PlainText(m.Name)
+	if n := len([]rune(name)); n < 1 || n > 60 {
+		return store.List{}, home.ListKind{}, Audience{}, Invalid("The name must be 1 to 60 characters.")
+	}
+	kind, ok, err := k.kind(ctx, m.Kind)
+	if err != nil {
+		return store.List{}, home.ListKind{}, Audience{}, err
+	}
 	if !ok {
-		return store.List{}, Invalid("There is no such kind of list.")
+		return store.List{}, home.ListKind{}, Audience{}, Invalid("There is no such kind of list.")
 	}
 	switch m.WhoAdds {
 	case store.ListAddAnyone, store.ListAddSignedIn, store.ListAddParents:
 	default:
-		return store.List{}, Invalid("Who adds must be anyone, signed_in or parents.")
+		return store.List{}, home.ListKind{}, Audience{}, Invalid("Who adds must be anyone, signed_in or parents.")
 	}
 	if m.Ticks && !kind.Ticks {
-		return store.List{}, Invalid("This kind of list does not tick.")
+		return store.List{}, home.ListKind{}, Audience{}, Invalid("This kind of list does not tick.")
 	}
-	row := store.List{Name: name, Kind: kind.Key, PersonID: m.PersonID, WhoAdds: m.WhoAdds, Ticks: m.Ticks, IsOnPlus: m.IsOnPlus, HasPage: m.HasPage, SortOrder: m.SortOrder}
+	row := store.List{Name: name, Kind: kind.Key, PersonID: m.PersonID, WhoAdds: m.WhoAdds, Ticks: m.Ticks, IsOnPlus: m.IsOnPlus, HasPage: m.HasPage, SortOrder: m.SortOrder, IsSingle: kind.Single}
 	for _, f := range m.Fields {
 		if !kind.Allows(f) {
-			return store.List{}, Invalid(fmt.Sprintf("A %s list has no %s.", strings.ToLower(kind.Label), f))
+			return store.List{}, home.ListKind{}, Audience{}, Invalid(fmt.Sprintf("A %s list has no %s.", strings.ToLower(kind.Label), f))
 		}
 		switch f {
 		case home.ListNote:
@@ -190,31 +245,50 @@ func (k ListsKit) make(ctx context.Context, m *MakeList) (store.List, error) {
 	if a.audience == "" {
 		a = ParentsOnly()
 	}
-	var made store.List
-	err = k.d.DB.InTx(ctx, func(tx store.Tx) error {
-		made, err = store.ListCreateTx(ctx, tx, &row)
-		if err != nil {
-			return err
-		}
-		// A list is closed as made, as a made board is, and the rule on it
-		// is what the parent chose: written on the new thing itself, so
-		// nothing lists.everything says later changes who sees it.
-		err = store.VisibilityShowTx(ctx, tx, store.VisibilityRule{
-			Thing: ListThing(made.ID), Audience: a.audience, PersonIDs: a.people, Locked: a.locked,
-		})
-		if errors.Is(err, store.ErrReferenced) {
-			return Invalid("One of those people is not in the family.")
-		}
-		return err
-	})
+	return row, kind, a, nil
+}
+
+// makeIn keeps a checked list, the rule on it and its first rows in tx.
+func (k ListsKit) makeIn(ctx context.Context, tx store.Tx, row *store.List, kind *home.ListKind, a Audience, rows []ListRow) (store.List, error) {
+	made, err := store.ListCreateTx(ctx, tx, row)
 	if errors.Is(err, store.ErrReferenced) {
 		return store.List{}, Invalid("That person is not in the family.")
+	}
+	if errors.Is(err, store.ErrConflict) {
+		return store.List{}, Refuse(listOneOpen)
 	}
 	if err != nil {
 		return store.List{}, fmt.Errorf("kit: make list: %w", err)
 	}
+	// A list is closed as made, as a made board is, and the rule on it is
+	// what the parent chose: written on the new thing itself, so nothing
+	// lists.everything says later changes who sees it.
+	err = store.VisibilityShowTx(ctx, tx, store.VisibilityRule{
+		Thing: ListThing(made.ID), Audience: a.audience, PersonIDs: a.people, Locked: a.locked,
+	})
+	if errors.Is(err, store.ErrReferenced) {
+		return store.List{}, Invalid("One of those people is not in the family.")
+	}
+	if err != nil {
+		return store.List{}, fmt.Errorf("kit: make list: %w", err)
+	}
+	for i := range rows {
+		it, err := cleaned(&made, &rows[i])
+		if err != nil {
+			return store.List{}, err
+		}
+		if err := ActFor(ctx, it.PersonID); err != nil {
+			return store.List{}, err
+		}
+		it.Merges = kind.Merges
+		if by, ok := Actor(ctx); ok {
+			it.AddedBy = by
+		}
+		if _, err := k.put(ctx, tx, kind, &it); err != nil {
+			return store.List{}, k.sentence(err)
+		}
+	}
 	AddFact(ctx, Fact{Label: "list", Value: ListThing(made.ID) + " to " + a.String()})
-	k.d.Bus.Publish(ctx, events.Event{Type: ListMade, Topics: []string{home.PlatformListModule, "visibility"}, Parents: true})
 	return made, nil
 }
 
@@ -254,17 +328,17 @@ var errNoList = fmt.Errorf("kit: list: %w", store.ErrNotFound)
 
 // view is a list as the reader sees it, or errNoList.
 func (k ListsKit) view(ctx context.Context, sight Sight, l *store.List, left int) (ListView, error) {
-	if l.ArchivedAt != nil || !sight.Can(false, listChain(l.ID)...) {
+	if l.ArchivedAt != nil {
 		return ListView{}, errNoList
 	}
 	kind, ok, err := k.kind(ctx, l.Kind)
 	if err != nil {
 		return ListView{}, err
 	}
-	if !ok {
+	if !ok || !sight.Can(kind.Open, listChain(l.ID)...) {
 		return ListView{}, errNoList
 	}
-	return ListView{List: *l, Kind: kind, CanAdd: mayAdd(ctx, l) == nil, Left: left}, nil
+	return ListView{List: *l, Kind: kind, CanAdd: mayAdd(ctx, l) == nil, CanEdit: auth.From(ctx).Parent() && !kind.ModuleManaged, Left: left}, nil
 }
 
 // get reads one list for the reader.
@@ -449,28 +523,50 @@ func cleaned(l *store.List, r *ListRow) (store.ListItem, error) {
 // amount to that row; otherwise it is a new row, refused when the list is
 // at its kind's cap. Old ticked rows are tidied first.
 func (k ListsKit) Add(ctx context.Context, id int64, r *ListRow) (store.ListItem, bool, error) {
+	put, err := k.AddAll(ctx, id, []ListRow{*r})
+	if err != nil {
+		return store.ListItem{}, false, err
+	}
+	return put[0].Item, put[0].Merged, nil
+}
+
+// Put is one row AddAll put on a list: the row as it is now, and whether it
+// merged into one already open.
+type Put struct {
+	Item   store.ListItem
+	Merged bool
+}
+
+// AddAll puts rows on a list in one go, each as Add would, in their order:
+// all of them or, on the first that is refused, none. A row that merges
+// into one an earlier row made answers that row again. It tells once.
+func (k ListsKit) AddAll(ctx context.Context, id int64, rows []ListRow) ([]Put, error) {
 	v, err := k.get(ctx, id)
 	if err != nil {
-		return store.ListItem{}, false, err
+		return nil, err
 	}
 	if err := mayAdd(ctx, &v.List); err != nil {
-		return store.ListItem{}, false, err
+		return nil, err
 	}
-	it, err := cleaned(&v.List, r)
-	if err != nil {
-		return store.ListItem{}, false, err
+	items := make([]store.ListItem, 0, len(rows))
+	for i := range rows {
+		it, err := cleaned(&v.List, &rows[i])
+		if err != nil {
+			return nil, err
+		}
+		if err := ActFor(ctx, it.PersonID); err != nil {
+			return nil, err
+		}
+		it.Merges = v.Kind.Merges
+		if by, ok := Actor(ctx); ok {
+			it.AddedBy = by
+		}
+		items = append(items, it)
 	}
-	if err := ActFor(ctx, it.PersonID); err != nil {
-		return store.ListItem{}, false, err
+	if len(items) == 0 {
+		return []Put{}, nil
 	}
-	it.Merges = v.Kind.Merges
-	if by, ok := Actor(ctx); ok {
-		it.AddedBy = by
-	}
-	var (
-		out    store.ListItem
-		merged bool
-	)
+	out := make([]Put, 0, len(items))
 	err = k.d.DB.InTx(ctx, func(tx store.Tx) error {
 		if err := k.lock(ctx, tx, id); err != nil {
 			return err
@@ -478,27 +574,39 @@ func (k ListsKit) Add(ctx context.Context, id int64, r *ListRow) (store.ListItem
 		if err := k.tidy(ctx, tx, &v.Kind, id); err != nil {
 			return err
 		}
-		if it.Merges {
-			row, err := store.ListItemMerge(ctx, tx, id, it.Name, it.Unit, it.Milli)
-			if err == nil {
-				out, merged = row, true
-				return nil
-			}
-			if !errors.Is(err, store.ErrNotFound) {
+		for i := range items {
+			p, err := k.put(ctx, tx, &v.Kind, &items[i])
+			if err != nil {
 				return err
 			}
+			out = append(out, p)
 		}
-		if err := k.room(ctx, tx, &v.Kind, id); err != nil {
-			return err
-		}
-		out, err = store.ListItemInsert(ctx, tx, &it, tx.Now())
-		return err
+		return nil
 	})
 	if err != nil {
-		return store.ListItem{}, false, k.sentence(err)
+		return nil, k.sentence(err)
 	}
 	k.tell(ctx, ListItemAdded, &v.List, v.Kind.Module)
-	return out, merged, nil
+	return out, nil
+}
+
+// put merges a row into the open one of its name and unit, or inserts it
+// when there is room. The list's row is locked already.
+func (k ListsKit) put(ctx context.Context, tx store.Tx, kind *home.ListKind, it *store.ListItem) (Put, error) {
+	if it.Merges {
+		row, err := store.ListItemMerge(ctx, tx, it.ListID, it.Name, it.Unit, it.Milli)
+		if err == nil {
+			return Put{Item: row, Merged: true}, nil
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			return Put{}, err
+		}
+	}
+	if err := k.room(ctx, tx, kind, it.ListID); err != nil {
+		return Put{}, err
+	}
+	row, err := store.ListItemInsert(ctx, tx, it, tx.Now())
+	return Put{Item: row}, err
 }
 
 // lock holds the list's row for the transaction, and is errNoList when it
@@ -725,12 +833,102 @@ func (k ListsKit) Archive(ctx context.Context, id int64) error {
 	if err != nil {
 		return fmt.Errorf("kit: archive list %d: %w", id, err)
 	}
+	if kind, ok, err := k.kind(ctx, l.Kind); err != nil {
+		return err
+	} else if ok && kind.ModuleManaged {
+		return Refuse(listModuleManaged)
+	}
 	if err := store.ListArchive(ctx, k.d.DB, id, k.d.DB.Now()); err != nil {
 		return fmt.Errorf("kit: archive list %d: %w", id, err)
 	}
 	k.d.Bus.Publish(ctx, events.Event{Type: ListArchived, Topics: k.topics(&l, ""), Parents: true})
 	return nil
 }
+
+// ArchiveTx puts a list away inside the calling module's own transaction,
+// beside a change of its own (a project marked over). BringBackTx brings it
+// back. Both are a parent's, checked here so no handler can skip it.
+//
+// Why these are reachable from a request when MakeAtStart is not: a module
+// acts on its own list in answer to a parent, inside that parent's write, so
+// a request is the very place they belong. What keeps them the owning
+// module's is not the absence of a request but the module the platform
+// stamps on the write (as Show reads it): a list whose kind is
+// ModuleManaged is put away or brought back only in a write of the module
+// that declared the kind, and the platform's own /lists routes, which write
+// as "lists", never qualify. A list of any other kind is refused here too:
+// it is a parent's to put away from /lists. A kid, a bare wall and a token
+// are refused before any of that.
+//
+// They publish nothing: the write's operation tells, with ListsTopic.
+func (k ListsKit) ArchiveTx(ctx context.Context, tx store.Tx, id int64) error {
+	return k.setAway(ctx, tx, id, true)
+}
+
+// BringBackTx brings back a list ArchiveTx put away, under the same rules.
+func (k ListsKit) BringBackTx(ctx context.Context, tx store.Tx, id int64) error {
+	return k.setAway(ctx, tx, id, false)
+}
+
+func (k ListsKit) setAway(ctx context.Context, tx store.Tx, id int64, away bool) error {
+	if !auth.From(ctx).Parent() {
+		return NeedsParent()
+	}
+	l, err := store.ListLockTx(ctx, tx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return errNoList
+	}
+	if err != nil {
+		return fmt.Errorf("kit: list %d: %w", id, err)
+	}
+	kind, ok, err := k.kind(ctx, l.Kind)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errNoList
+	}
+	if err := ownKind(ctx, "put away list", &kind); err != nil {
+		return err
+	}
+	if !kind.ModuleManaged {
+		return fmt.Errorf("kit: put away list %d: kind %s is not module managed: %w", id, kind.Key, ErrNotYours)
+	}
+	if away {
+		err = store.ListArchive(ctx, tx, id, tx.Now())
+	} else {
+		err = store.ListRestore(ctx, tx, id)
+	}
+	if errors.Is(err, store.ErrConflict) {
+		return Refuse(listOneOpen)
+	}
+	if err != nil {
+		return fmt.Errorf("kit: list %d: %w", id, err)
+	}
+	return nil
+}
+
+// ownKind is ErrNotYours unless this is a write of the module that declared
+// the kind, when the kind is ModuleManaged. The module is the one the
+// platform stamped on the write, never one a caller names.
+func ownKind(ctx context.Context, what string, kind *home.ListKind) error {
+	if !kind.ModuleManaged {
+		return nil
+	}
+	l, ok := ctx.Value(logLinesKey{}).(*logLines)
+	if !ok {
+		return fmt.Errorf("kit: %s %s: outside a write: %w", what, kind.Key, ErrNotYours)
+	}
+	if l.module != kind.Module {
+		return fmt.Errorf("kit: %s %s: a write of %q: %w", what, kind.Key, l.module, ErrNotYours)
+	}
+	return nil
+}
+
+// ListsTopic is the topic every list write tells, whoever made it: a module
+// whose write makes, changes or puts away a list puts it in its operation's
+// Tells beside its own topic.
+const ListsTopic = home.PlatformListModule
 
 // topics are the topics a list's write tells: lists, its own, and the
 // module of its kind.
@@ -748,7 +946,11 @@ func (k ListsKit) topics(l *store.List, module string) []string {
 func (k ListsKit) tell(ctx context.Context, event string, l *store.List, module string) {
 	e := events.Event{Type: event, Topics: k.topics(l, module)}
 	chain := listChain(l.ID)
-	held, err := store.VisibilityRulesOf(ctx, k.d.DB, chain)
+	kind, _, err := k.kind(ctx, l.Kind)
+	var held []store.VisibilityRule
+	if err == nil {
+		held, err = store.VisibilityRulesOf(ctx, k.d.DB, chain)
+	}
 	if err != nil {
 		// Unread, it goes to the parents alone: never wider than the list.
 		Log(ctx, k.d.Log).Warn("kit: list audience", "list", l.ID, "err", err)
@@ -760,7 +962,7 @@ func (k ListsKit) tell(ctx context.Context, event string, l *store.List, module 
 	for _, r := range held {
 		rules[r.Thing] = r
 	}
-	switch who := Resolve(rules, false, chain...); who.Audience {
+	switch who := Resolve(rules, kind.Open, chain...); who.Audience {
 	case store.AudienceEveryone:
 	case store.AudiencePeople:
 		e.People = append([]int64{}, who.PersonIDs...)
@@ -789,7 +991,11 @@ func (k ListsKit) Things(ctx context.Context) ([]home.Thing, error) {
 	out := make([]home.Thing, 0, len(all)+1)
 	out = append(out, home.Thing{ID: ListsEverything(), Name: "Lists"})
 	for i := range all {
-		out = append(out, home.Thing{ID: ListThing(all[i].ID), Name: all[i].Name, Parent: ListsEverything()})
+		kind, _, err := k.kind(ctx, all[i].Kind)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, home.Thing{ID: ListThing(all[i].ID), Name: all[i].Name, Parent: ListsEverything(), Open: kind.Open})
 	}
 	return out, nil
 }

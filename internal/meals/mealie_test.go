@@ -366,7 +366,7 @@ func TestASyncAfterTheSeedFindsTheSixDinnersCurrent(t *testing.T) {
 	w := newWorld(t, mealie.Token, "")
 	today := dates.Of(apitest.Now.In(time.UTC))
 	senv := &seed.Env{DB: w.env.DB, Clock: w.env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
-	if err := new(meals.Service).Seed(t.Context(), senv); err != nil {
+	if err := bareSeeder(senv).Seed(t.Context(), senv); err != nil {
 		t.Fatal(err)
 	}
 	w.sync(t)

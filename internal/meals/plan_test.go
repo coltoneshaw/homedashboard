@@ -561,7 +561,7 @@ func TestCopyingAWeekFillsOnlyTheEmptyDaysAndCopiesTheDaysOwnValues(t *testing.T
 	// The target week already has Wednesday planned: it is kept.
 	apitest.WantStatus(t, putDay(t, w.parent, to.AddDays(2), wire.SetMealPlanDay{Title: new("Leftovers")}), http.StatusOK)
 	groceries := func() int {
-		n, err := store.QueryOne(t.Context(), w.env.DB, "groceries", store.Value[int], `SELECT count(*) FROM grocery_items`)
+		n, err := store.QueryOne(t.Context(), w.env.DB, "groceries", store.Value[int], `SELECT count(*) FROM list_items`)
 		if err != nil {
 			t.Fatal(err)
 		}

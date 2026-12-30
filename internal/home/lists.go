@@ -56,6 +56,19 @@ type ListKind struct {
 	// TidyAfterDays is how long a ticked row stays; 0 keeps it until a
 	// parent clears it.
 	TidyAfterDays int
+	// Open says a list of the kind with no rule of its own is seen by
+	// whoever may see what it is in, as a module's page is, until a parent
+	// closes it in Admin. A list Make keeps always has a rule, so this
+	// matters for a list its module keeps, such as the grocery list.
+	Open bool
+	// ModuleManaged says a list of the kind is its module's to manage: it
+	// is made, put away and brought back only in a write of that module
+	// (kit.Lists MakeTx, ArchiveTx, BringBackTx), and Archive from the
+	// platform's routes refuses it, a parent included.
+	ModuleManaged bool
+	// Single says the kind has one open list at most: the list is made
+	// is_single, and the schema refuses a second open one of the kind.
+	Single bool
 }
 
 // Allows says whether a row of the kind may carry a field.

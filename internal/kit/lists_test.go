@@ -446,6 +446,9 @@ func TestListsAreThings(t *testing.T) {
 	}
 	want := []home.Thing{
 		{ID: "lists.everything", Name: "Lists"},
+		// The grocery list the migrations make. This kit knows no Meals,
+		// so not its kind's openness either.
+		{ID: kit.ListThing(first.ID - 1), Name: "Groceries", Parent: "lists.everything"},
 		{ID: kit.ListThing(first.ID), Name: "Hardware", Parent: "lists.everything"},
 	}
 	if len(things) != len(want) {

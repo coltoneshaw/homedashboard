@@ -2,12 +2,15 @@ package meals_test
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"testing"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
 	"github.com/coltoneshaw/homedashboard/internal/mock/mealie"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
@@ -23,7 +26,7 @@ func TestSeedGivesSixRecipes(t *testing.T) {
 	today := dates.Of(apitest.Now.In(time.UTC))
 	senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
 	for range 2 {
-		if err := new(meals.Service).Seed(t.Context(), senv); err != nil {
+		if err := bareSeeder(senv).Seed(t.Context(), senv); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -79,7 +82,7 @@ func TestSeedPlansTheWeekAroundToday(t *testing.T) {
 			monday := c.today.Monday()
 			senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: c.today, W: monday}
 			for range 2 {
-				if err := new(meals.Service).Seed(t.Context(), senv); err != nil {
+				if err := bareSeeder(senv).Seed(t.Context(), senv); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -114,10 +117,10 @@ func TestNoSeededQuantityIsUnderATenth(t *testing.T) {
 	env.People(t)
 	today := dates.Of(apitest.Now.In(time.UTC))
 	senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
-	if err := new(meals.Service).Seed(t.Context(), senv); err != nil {
+	if err := bareSeeder(senv).Seed(t.Context(), senv); err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"meal_recipe_ingredients", "grocery_items"} {
+	for _, table := range []string{"meal_recipe_ingredients", "list_items"} {
 		t.Run(table, func(t *testing.T) {
 			if n := count(t, env, table+" WHERE quantity_milli < 100"); n != 0 {
 				t.Errorf("%d seeded quantities are under 0.1", n)
@@ -138,7 +141,7 @@ func TestSeedPutsStockInTheHouse(t *testing.T) {
 	today := dates.Of(apitest.Now.In(time.UTC))
 	senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
 	for range 2 {
-		if err := new(meals.Service).Seed(t.Context(), senv); err != nil {
+		if err := bareSeeder(senv).Seed(t.Context(), senv); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -205,7 +208,7 @@ func TestSeedOnALiveMealieAddsNoStandInRecipes(t *testing.T) {
 			} else if recipes != 6 || linked == 0 {
 				t.Errorf("added %d recipes and %d planned dinners, want 6 and some", recipes, linked)
 			}
-			for _, table := range []string{"grocery_items", "meal_stock"} {
+			for _, table := range []string{"list_items", "meal_stock"} {
 				if count(t, w.env, table) == 0 {
 					t.Errorf("%s is empty", table)
 				}
@@ -216,4 +219,12 @@ func TestSeedOnALiveMealieAddsNoStandInRecipes(t *testing.T) {
 
 type seeder interface {
 	Seed(ctx context.Context, env *seed.Env) error
+}
+
+// bareSeeder is a meals service over the seed's database with no sources:
+// nothing is connected, as on a fresh install.
+func bareSeeder(senv *seed.Env) seeder {
+	log := slog.New(slog.DiscardHandler)
+	src := &home.Sources{ListKinds: new(meals.Service).ListKinds()}
+	return meals.New(home.Deps{DB: senv.DB, Clock: senv.Clock, Bus: events.NewBus(senv.Clock, log), Log: log, Src: src})
 }

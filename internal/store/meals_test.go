@@ -44,10 +44,10 @@ func init() {
 	registerRoundTrip("65_meal_groceries", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
-			INSERT INTO grocery_items (name, quantity_milli, unit, store, note, recipe_id, for_date, added_by_id, ticked_at, ticked_by_id, created_at)
-			SELECT 'Carrots', 1500, 'lb', 'Costco', 'bagged', r.id, '2026-12-20', p.id, $1, p.id, $1
+			INSERT INTO list_items (list_id, name, quantity_milli, unit, label, note, ref, day, merges, added_by_id, ticked_at, ticked_by_id, created_at)
+			SELECT (SELECT id FROM lists WHERE kind = 'meals.groceries'), 'Carrots', 1500, 'lb', 'Costco', 'bagged', r.id::text, '2026-12-20', true, p.id, $1, p.id, $1
 			FROM meal_recipes r, people p WHERE r.title = 'Round trip stew' AND p.name = 'Round Trip Kid'`, foundationAt)
-		foundationExec(ctx, t, db, `INSERT INTO grocery_items (name, created_at) VALUES ('Salt', $1)`, foundationAt)
+		foundationExec(ctx, t, db, `INSERT INTO list_items (list_id, name, merges, created_at) VALUES ((SELECT id FROM lists WHERE kind = 'meals.groceries'), 'Salt', true, $1)`, foundationAt)
 	})
 }
 

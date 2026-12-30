@@ -396,7 +396,7 @@ func TestTheSeedKeepsPicturesThatTravelTheSameRoute(t *testing.T) {
 	today := dates.Of(apitest.Now.In(time.UTC))
 	senv := &seed.Env{DB: w.env.DB, Clock: w.env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
 	for range 2 {
-		if err := new(meals.Service).Seed(t.Context(), senv); err != nil {
+		if err := bareSeeder(senv).Seed(t.Context(), senv); err != nil {
 			t.Fatal(err)
 		}
 	}

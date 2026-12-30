@@ -303,3 +303,19 @@ func unreadLines(ctx context.Context, q store.Querier) (map[string][]string, err
 	}
 	return out, nil
 }
+
+// recipesThere is which of the ids are recipes, archived or not.
+func recipesThere(ctx context.Context, q store.Querier, ids []int64) (map[int64]bool, error) {
+	out := make(map[int64]bool, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	have, err := store.QueryAll(ctx, q, "recipes there", store.Value[int64], `SELECT id FROM meal_recipes WHERE id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range have {
+		out[id] = true
+	}
+	return out, nil
+}

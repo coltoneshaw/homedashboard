@@ -155,7 +155,7 @@ func TestTheListHoldsTwoHundredOpenItems(t *testing.T) {
 	env := moduletest.New(t)
 	wall := env.AsDevice(t)
 	if err := store.Exec(t.Context(), env.DB, "fill", `
-		INSERT INTO grocery_items (name, created_at) SELECT 'Item ' || n, now() FROM generate_series(1, 199) n`); err != nil {
+		INSERT INTO list_items (list_id, name, merges, created_at) SELECT (SELECT id FROM lists WHERE kind = 'meals.groceries'), 'Item ' || n, true, now() FROM generate_series(1, 199) n`); err != nil {
 		t.Fatal(err)
 	}
 	apitest.WantStatus(t, addGrocery(t, wall, wire.AddMealGrocery{Name: "The 200th"}), http.StatusCreated)
@@ -257,11 +257,11 @@ func TestATickedItemGoesAfterFourteenDays(t *testing.T) {
 	if got := groceryList(t, wall); len(got) != 0 {
 		t.Fatalf("list = %+v, want the old ticked item not sent", got)
 	}
-	if n := count(t, env, "grocery_items"); n != 1 {
+	if n := count(t, env, "list_items"); n != 1 {
 		t.Fatalf("%d rows, want it kept until someone adds", n)
 	}
 	added(t, wall, wire.AddMealGrocery{Name: "Bread"})
-	if n := count(t, env, "grocery_items"); n != 1 {
+	if n := count(t, env, "list_items"); n != 1 {
 		t.Errorf("%d rows after an add, want the old ticked item removed", n)
 	}
 }
@@ -366,7 +366,7 @@ func TestClearingTheTickedItemsIsForParents(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if err := store.Exec(t.Context(), env.DB, "reset", `DELETE FROM grocery_items`); err != nil {
+			if err := store.Exec(t.Context(), env.DB, "reset", `DELETE FROM list_items`); err != nil {
 				t.Fatal(err)
 			}
 			a := added(t, wall, wire.AddMealGrocery{Name: "A"})
@@ -399,9 +399,13 @@ func TestGroceryWritesTellMealsAndToday(t *testing.T) {
 	apitest.Do(t, wall, http.MethodDelete, itemPath(item.ID, "/done"), nil)
 	apitest.Do(t, parent, http.MethodDelete, itemPath(item.ID, ""), nil)
 	apitest.Do(t, parent, http.MethodDelete, groceriesPath+"/done", nil)
+	// The kit tells the lists topics first, so a tile on /lists keeps step.
 	want := []string{
-		"meals.grocery.added: meals,today", "meals.grocery.ticked: meals,today", "meals.grocery.unticked: meals,today",
-		"meals.grocery.removed: meals,today", "meals.grocery.cleared: meals,today",
+		"lists.item.added: lists,lists.1,meals", "meals.grocery.added: meals,today",
+		"lists.item.ticked: lists,lists.1,meals", "meals.grocery.ticked: meals,today",
+		"lists.item.unticked: lists,lists.1,meals", "meals.grocery.unticked: meals,today",
+		"lists.item.removed: lists,lists.1,meals", "meals.grocery.removed: meals,today",
+		"lists.cleared: lists,lists.1,meals", "meals.grocery.cleared: meals,today",
 	}
 	if got := published(); !slices.Equal(got, want) {
 		t.Errorf("published %v, want %v", got, want)
@@ -449,7 +453,7 @@ func TestAnArchivedRecipeLeavesTheItem(t *testing.T) {
 	wall := env.AsDevice(t)
 	recipe := upsert(t, env, stew(nil))
 	if err := store.Exec(t.Context(), env.DB, "an item from the recipe", `
-		INSERT INTO grocery_items (name, recipe_id, created_at) VALUES ('Beef', $1, now())`, recipe); err != nil {
+		INSERT INTO list_items (list_id, name, ref, merges, created_at) VALUES ((SELECT id FROM lists WHERE kind = 'meals.groceries'), 'Beef', $1::bigint::text, true, now())`, recipe); err != nil {
 		t.Fatal(err)
 	}
 	for _, step := range []struct{ name, sql string }{
@@ -538,7 +542,7 @@ func TestParallelAddsPastTheCapStopAtTwoHundred(t *testing.T) {
 	env := moduletest.New(t)
 	wall := env.AsDevice(t)
 	if err := store.Exec(t.Context(), env.DB, "fill", `
-		INSERT INTO grocery_items (name, created_at) SELECT 'Item ' || n, now() FROM generate_series(1, 199) n`); err != nil {
+		INSERT INTO list_items (list_id, name, merges, created_at) SELECT (SELECT id FROM lists WHERE kind = 'meals.groceries'), 'Item ' || n, true, now() FROM generate_series(1, 199) n`); err != nil {
 		t.Fatal(err)
 	}
 	const n = 10
@@ -575,7 +579,7 @@ func TestUntickingIntoAFullListIsRefused(t *testing.T) {
 	milk := added(t, wall, wire.AddMealGrocery{Name: "Milk"})
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, itemPath(milk.ID, "/done"), nil), http.StatusNoContent)
 	if err := store.Exec(t.Context(), env.DB, "fill", `
-		INSERT INTO grocery_items (name, created_at) SELECT 'Item ' || n, now() FROM generate_series(1, 200) n`); err != nil {
+		INSERT INTO list_items (list_id, name, merges, created_at) SELECT (SELECT id FROM lists WHERE kind = 'meals.groceries'), 'Item ' || n, true, now() FROM generate_series(1, 200) n`); err != nil {
 		t.Fatal(err)
 	}
 	resp := apitest.Do(t, wall, http.MethodDelete, itemPath(milk.ID, "/done"), nil)
