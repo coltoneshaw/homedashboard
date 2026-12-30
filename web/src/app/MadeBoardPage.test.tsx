@@ -237,8 +237,55 @@ describe('a board a parent made', () => {
       await waitFor(() => {
         expect(seen).toEqual(sent);
       });
+      expect(await screen.findByText('Gone to the start')).toBeVisible();
+      expect(screen.queryByRole('dialog')).toBeNull();
     },
   );
+
+  it('waits on Put away while it is sent, so a second press sends nothing', async () => {
+    const user = userEvent.setup();
+    let sent = 0;
+    let letGo = () => {};
+    stubApi({
+      'GET /session': () => parentSession,
+      'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
+      'GET /boards/{key}': () => board({ key: 'game' }),
+      'GET /modules': () => moduleList(),
+      'GET /projects': () => ({
+        projects: [project({ id: 4, name: 'Game night', boardKey: 'game' })],
+      }),
+      'POST /projects/{id}/template': ({ body }) => {
+        sent += 1;
+        return projectTemplate({ id: 9, name: body.name, isSaved: true });
+      },
+      'PUT /projects/{id}/state': async ({ body }) => {
+        await new Promise<void>((resolve) => {
+          letGo = resolve;
+        });
+        return project({ id: 4, state: body.state });
+      },
+    });
+    open('/boards/game');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute(
+        'aria-haspopup',
+        'menu',
+      );
+    });
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Put away' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Put away Game night?' });
+    await user.click(within(dialog).getByRole('switch', { name: 'Save as a template too' }));
+    const button = within(dialog).getByRole('button', { name: 'Put away' });
+    await user.click(button);
+    await waitFor(() => {
+      expect(button).toBeDisabled();
+    });
+    await user.click(button);
+    letGo();
+    expect(await screen.findByText('Gone to the start')).toBeVisible();
+    expect(sent).toBe(1);
+  });
 });
 
 function Mark() {

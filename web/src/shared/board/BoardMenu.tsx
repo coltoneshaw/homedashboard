@@ -126,12 +126,17 @@ A project's board: Rename, Save as a template and Put away. Put away can save
 it as a template on the way; Admin, Projects brings it back.
 */
 function ProjectMenu({ project, onRename }: { project: Project; onRename: () => void }) {
+  const navigate = useNavigate();
   const save = useSaveTemplate();
   const state = useProjectState();
   const [isSaving, setIsSaving] = useState(false);
   const [isAway, setIsAway] = useState(false);
   const [saving, setSaving] = useState<Saving>({ name: project.name });
   const [away, setAway] = useState<PuttingAway>({ isSaved: false, name: project.name });
+  // Put away is two writes. The button waits for both, and a template saved before the
+  // second one failed is not saved again when it is pressed once more.
+  const [isPutting, setIsPutting] = useState(false);
+  const [savedAs, setSavedAs] = useState<string | undefined>();
   return (
     <>
       <Menu position="bottom-end" shadow="md">
@@ -152,6 +157,7 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
           <Menu.Item
             onClick={() => {
               setAway({ isSaved: false, name: project.name });
+              setSavedAs(undefined);
               save.reset();
               state.reset();
               setIsAway(true);
@@ -205,11 +211,22 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
           onCancel={() => {
             setIsAway(false);
           }}
-          isBusy={save.isPending || state.isPending}
+          isBusy={isPutting}
           error={save.error?.message ?? state.error?.message}
           onSubmit={async (done) => {
-            if (done.isSaved) await save.mutateAsync({ id: project.id, name: done.name.trim() });
-            await state.mutateAsync({ id: project.id, isGoing: false });
+            const name = done.name.trim();
+            setIsPutting(true);
+            try {
+              if (done.isSaved && savedAs !== name) {
+                await save.mutateAsync({ id: project.id, name });
+                setSavedAs(name);
+              }
+              await state.mutateAsync({ id: project.id, isGoing: false });
+              setIsAway(false);
+              void navigate('/today', { replace: true });
+            } finally {
+              setIsPutting(false);
+            }
           }}
         />
       </Dialog>
