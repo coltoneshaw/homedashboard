@@ -12,7 +12,7 @@ import (
 
 // beds is a kind its module keeps: garden makes and puts its lists away.
 var beds = home.ListKind{
-	Key: "garden.beds", Module: "garden", Label: "Beds", Fields: []home.ListField{home.ListNote},
+	Key: "garden.beds", Module: "garden", Label: "Beds", Fields: []home.ListField{home.ListNote, home.ListAmount},
 	Cap: 2, Merges: true, ModuleManaged: true,
 }
 
@@ -35,7 +35,7 @@ func (w *listWorld) in(t *testing.T, r reader, module string) context.Context {
 }
 
 func bedsList(rows ...string) *kit.MakeList {
-	m := &kit.MakeList{Name: "Beds", Kind: beds.Key, WhoAdds: store.ListAddAnyone, Audience: kit.Everyone()}
+	m := &kit.MakeList{Name: "Beds", Kind: beds.Key, WhoAdds: store.ListAddAnyone, Fields: []home.ListField{home.ListAmount}, Audience: kit.Everyone()}
 	for _, r := range rows {
 		m.Rows = append(m.Rows, kit.ListRow{Name: r})
 	}

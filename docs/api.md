@@ -874,7 +874,7 @@ The import of a CSV by the household's own template comes in a later change in t
 
 ## 16. Lists
 
-The platform list: `GET /lists`, `GET /lists/{id}`, and writes to a list's rows under `/lists/{id}/items` and `/lists/{id}/done`. The routes, kinds and events are in `docs/lists.md`; who may do what is in `docs/visibility.md`, "Lists". The kit tells every write itself, to those who may see the list, so each route is `kit.Touches("lists")`.
+The platform list: `GET /lists`, `GET /lists/{id}`, a parent's `POST /lists`, `PATCH /lists/{id}` and `DELETE /lists/{id}` (make, change, put away), and writes to a list's rows under `/lists/{id}/items` and `/lists/{id}/done`. The routes, kinds and events are in `docs/lists.md`; who may do what is in `docs/visibility.md`, "Lists". The kit tells every write itself, to those who may see the list, so each route is `kit.Touches("lists")`, and making or changing a list also `visibility`.
 
 ## Talk (voice)
 

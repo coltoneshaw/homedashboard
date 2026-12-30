@@ -8,7 +8,8 @@ Who may see, add, tick, change and clear is in `docs/visibility.md`, "Lists". It
 
 A list is of one kind (`home.ListKind`). A kind says which fields its rows may carry (`note`, `amount`, `label`, `day`, `person`), whether they tick, whether a second add of the same open row adds to it (`Merges`), how many open rows it holds (`Cap`) and how long a ticked row stays (`TidyAfterDays`).
 
-- The platform's kinds are `lists.plain` (note, day, person) and `lists.shopping` (amount, label, note; merges by name and unit).
+- The platform's own kind is `lists.made`: every list a parent makes from `POST /lists`. It allows all five fields, names the label Store, ticks, holds 200 open rows and drops a ticked row after 14 days.
+- A list merges a second add of the same open row (same name and unit) exactly when its kind says `Merges` and the list uses `amount`. A made list without amount never merges.
 - A module brings its own by implementing `home.Lister`. Its kind's key starts with the module's id, and its lists are gone while the module is off.
 
 Two more switches on a kind:
@@ -20,9 +21,9 @@ A list uses some of its kind's fields, chosen when it is made. A row with a fiel
 
 ## Making a list
 
-There is no route yet. A parent's code calls `kit.Lists(deps).Make(ctx, &kit.MakeList{...})`; a module that keeps a list of its own calls `MakeAtStart` from its seed or start. `MakeList.Rows` are the first rows, added in the same transaction under the same rules as an add (fields, merge, cap).
+A parent makes one with `POST /lists` (below). In code, a parent's request calls `kit.Lists(deps).Make(ctx, &kit.MakeList{...})`; a module that keeps a list of its own calls `MakeAtStart` from its seed or start. `MakeList.Rows` are the first rows, added in the same transaction under the same rules as an add (fields, merge, cap).
 
-A module that keeps a list beside a row of its own uses `MakeTx`, `ArchiveTx` and `BringBackTx` inside its own transaction, so both change or neither. Each is a parent's, checked in the kit. For a `ModuleManaged` kind they work only in a write of the kind's own module: the module is the one the platform stamps on the request (as `kit.Show` reads it), never an argument. Another module's write and the platform's own `/lists` routes (which write as `lists`) are refused. `ArchiveTx` and `BringBackTx` refuse a list of any other kind. None of the three publishes: the operation tells, with `kit.ListsTopic` beside the module's own topic. The list is a thing (`lists.<id>`, under `lists.everything`) with the audience its maker gives it. `isOnPlus` and `hasPage` are kept and sent, and nothing changes them yet.
+A module that keeps a list beside a row of its own uses `MakeTx`, `ArchiveTx` and `BringBackTx` inside its own transaction, so both change or neither. Each is a parent's, checked in the kit. For a `ModuleManaged` kind they work only in a write of the kind's own module: the module is the one the platform stamps on the request (as `kit.Show` reads it), never an argument. Another module's write and the platform's own `/lists` routes (which write as `lists`) are refused. `ArchiveTx` and `BringBackTx` refuse a list of any other kind. None of the three publishes: the operation tells, with `kit.ListsTopic` beside the module's own topic. The list is a thing (`lists.<id>`, under `lists.everything`) with the audience its maker gives it. `isOnPlus` and `hasPage` are kept and sent; `PATCH /lists/{id}` changes them.
 
 ## Routes
 
@@ -32,6 +33,9 @@ All under `/api/v1`. A list the reader may not see is 404 on every one.
 |---|---|
 | `GET /lists` | the lists the reader may see, `{lists: [ListSummary]}` |
 | `GET /lists/{id}` | one list and its rows: open ones in the order added, then ticked ones, newest first |
+| `POST /lists` | a parent makes a list: 201 with its summary |
+| `PATCH /lists/{id}` | a parent changes a list; only what is sent changes |
+| `DELETE /lists/{id}` | a parent puts a list away (204); it leaves `GET /lists` and nothing is deleted |
 | `POST /lists/{id}/items` | add a row: 201, or 200 with the row it merged into |
 | `PATCH /lists/{id}/items/{itemId}` | change a row; `clearDay` and `clearPerson` empty those fields |
 | `PUT /lists/{id}/items/{itemId}/done` | tick a row (204) |
@@ -39,11 +43,17 @@ All under `/api/v1`. A list the reader may not see is 404 on every one.
 | `DELETE /lists/{id}/items/{itemId}` | remove a row (204) |
 | `DELETE /lists/{id}/done` | clear the ticked rows, `{removed}` |
 
-A summary carries `canAdd`; a row carries `canTick` and `canRemove`. A screen shows a control only when it says so, and never works the rule out for itself.
+`POST /lists` takes `{name (1 to 60), fields, isForEveryone, whoAdds (anyone, signedIn, parents), personId?, isOnPlus, hasPage}`. There is no kind in the body: a made list is `lists.made`, and its label is Store. Its audience is everyone when `isForEveryone`, else its person and the parents when it has one, else the parents.
+
+`PATCH /lists/{id}` takes the same fields, each optional, and `clearPerson: true` (422 with `personId` as well). Adding a field is always fine; taking one away is a 422 naming the field while an open row uses it ("An open row still has a day."). A changed `isForEveryone`, or a changed person on a list not for everyone, rewrites the list's who-sees rule, as making it does. Bringing a put-away list back has no route.
+
+A `ModuleManaged` list (the grocery list, a project's) refuses `PATCH` and `DELETE` for everyone with 409.
+
+A summary carries `canAdd` and `canEdit` (a parent, on a list that is not `ModuleManaged`); a row carries `canTick` and `canRemove`. A screen shows a control only when it says so, and never works the rule out for itself. Only when `canEdit` does a summary carry `whoAdds` and `isForEveryone`, so the edit form fills itself and a kid learns neither.
 
 ## Events
 
-Every write is told by the kit on the topics `lists`, `lists.<id>` and, for a module's kind, the module's id, to the readers who may see the list and nobody else. The events are `lists.item.added` (a merge too), `lists.item.changed`, `lists.item.ticked`, `lists.item.unticked`, `lists.item.removed` and `lists.cleared`. The routes say `kit.Touches("lists")`.
+Every write is told by the kit on the topics `lists`, `lists.<id>` and, for a module's kind, the module's id, to the readers who may see the list and nobody else. The events are `lists.item.added` (a merge too), `lists.item.changed`, `lists.item.ticked`, `lists.item.unticked`, `lists.item.removed` and `lists.cleared`, and for the list itself `lists.made`, `lists.changed` and `lists.put_away`. An event carries its type and topics and nothing more. When a change moves the list's audience, `lists.changed` goes to the old audience and the new one, and the parents get one on `visibility`. The routes say `kit.Touches("lists")` (making and changing a list also `visibility`).
 
 `lists` (`kit.ListsTopic`) is the topic every list write tells, whoever made it: a module's operation that makes, changes or puts away a list puts it in its `Tells` beside its own topic. `lists.<id>` is told only by the kit and the platform's own `/lists` routes, and is a finer hint: a screen showing one list refetches on `lists` too and never relies on `lists.<id>` alone.
 

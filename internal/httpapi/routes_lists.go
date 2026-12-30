@@ -19,13 +19,28 @@ import (
 const listsTopic = home.PlatformListModule
 
 // registerLists is the platform's lists (docs/lists.md). Any enrolled screen
-// reads what it may see; who may add, change, tick and remove is kit.Lists'
-// rule, and a handler only calls it. Making, renaming and archiving a list
-// has no route yet.
+// reads what it may see; who may make, change and put away a list, and who
+// may add, change, tick and remove a row, is kit.Lists' rule, and a handler
+// only calls it.
 func (s *Server) registerLists(api huma.API) {
 	huma.Register(api, kit.Op("list-lists", http.MethodGet, "/lists", "The lists", "Lists", auth.CapWall,
 		kit.Describe("The lists that are not archived and whoever asks may see (Admin, Visibility), in their order. "+
 			"A list someone may not see is left out and its address answers 404.")), s.listLists)
+	huma.Register(api, kit.Op("make-list", http.MethodPost, "/lists", "Make a list", "Lists", auth.CapWall,
+		kit.Status(http.StatusCreated),
+		kit.Describe("A parent's; anyone else is answered parent_needed. It is the platform's own kind, lists.made, and "+
+			"merges same name and unit exactly when it uses amount. Not for everyone, it is seen by its person and the "+
+			"parents, or the parents alone on the family's."),
+		kit.Touches(listsTopic, "visibility")), s.makeList)
+	huma.Register(api, kit.Op("change-list", http.MethodPatch, "/lists/{id}", "Change a list", "Lists", auth.CapWall,
+		kit.Describe("A parent's; only what is sent changes. Adding a field is always fine; taking one away is a 422 "+
+			"while an open row carries it. A list its module keeps is a 409 for everyone."),
+		kit.Touches(listsTopic, "visibility")), s.changeList)
+	huma.Register(api, kit.Op("put-away-list", http.MethodDelete, "/lists/{id}", "Put a list away", "Lists", auth.CapWall,
+		kit.Status(http.StatusNoContent),
+		kit.Describe("A parent's. The list and its rows are kept and it leaves every list read. A list its module keeps "+
+			"is a 409 for everyone."),
+		kit.Touches(listsTopic)), s.putAwayList)
 	huma.Register(api, kit.Op("get-list", http.MethodGet, "/lists/{id}", "A list and its rows", "Lists", auth.CapWall,
 		kit.Describe("The open rows in the order they were added, then the ticked ones, newest first.")), s.getList)
 	huma.Register(api, kit.Op("add-list-item", http.MethodPost, "/lists/{id}/items", "Add a row to a list", "Lists", auth.CapWall,
@@ -101,6 +116,91 @@ func (s *Server) getList(ctx context.Context, in *listID) (*listDetailOutput, er
 		out.Items = append(out.Items, toWireListItem(ctx, &v.List, &items[i]))
 	}
 	return &listDetailOutput{Body: out}, nil
+}
+
+type listSummaryOutput struct {
+	Status int `json:"-"`
+	Body   wire.ListSummary
+}
+
+type makeListInput struct{ Body wire.MakeList }
+
+func (s *Server) makeList(ctx context.Context, in *makeListInput) (*listSummaryOutput, error) {
+	b := &in.Body
+	m := kit.MakeList{
+		Name: b.Name, Kind: home.PlatformMadeKind, WhoAdds: whoAddsFromWire(b.WhoAdds), Fields: listFieldsFromWire(b.Fields),
+		Ticks: true, IsOnPlus: b.IsOnPlus, HasPage: b.HasPage,
+	}
+	if b.PersonID != nil {
+		m.PersonID = *b.PersonID
+	}
+	m.Audience = kit.ListAudience(b.IsForEveryone, m.PersonID)
+	lists := kit.Lists(s.home)
+	made, err := lists.Make(ctx, &m)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	v, err := lists.Get(ctx, made.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &listSummaryOutput{Status: http.StatusCreated, Body: toWireListSummary(&v)}, nil
+}
+
+type changeListInput struct {
+	ID   int64 `path:"id" minimum:"1"`
+	Body wire.ChangeList
+}
+
+func (s *Server) changeList(ctx context.Context, in *changeListInput) (*listSummaryOutput, error) {
+	b := &in.Body
+	e := kit.ListEdit{
+		Name: b.Name, ForEveryone: b.IsForEveryone, PersonID: b.PersonID, ClearPerson: b.ClearPerson,
+		IsOnPlus: b.IsOnPlus, HasPage: b.HasPage,
+	}
+	if b.Fields != nil {
+		e.Fields = kit.Ptr(listFieldsFromWire(b.Fields))
+	}
+	if b.WhoAdds != nil {
+		e.WhoAdds = kit.Ptr(whoAddsFromWire(*b.WhoAdds))
+	}
+	v, err := kit.Lists(s.home).Edit(ctx, in.ID, &e)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &listSummaryOutput{Status: http.StatusOK, Body: toWireListSummary(&v)}, nil
+}
+
+func (s *Server) putAwayList(ctx context.Context, in *listID) (*struct{}, error) {
+	if err := kit.Lists(s.home).Archive(ctx, in.ID); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return nil, nil
+}
+
+// whoAddsFromWire is the wire's who adds as the store keeps it.
+func whoAddsFromWire(w string) string {
+	if w == "signedIn" {
+		return store.ListAddSignedIn
+	}
+	return w
+}
+
+// whoAddsToWire is the store's who adds as the wire sends it.
+func whoAddsToWire(w string) string {
+	if w == store.ListAddSignedIn {
+		return "signedIn"
+	}
+	return w
+}
+
+// listFieldsFromWire is the wire's fields as the kit names them.
+func listFieldsFromWire(in []string) []home.ListField {
+	out := make([]home.ListField, 0, len(in))
+	for _, f := range in {
+		out = append(out, home.ListField(f))
+	}
+	return out
 }
 
 type addListItemInput struct {
@@ -200,7 +300,12 @@ func toWireListSummary(v *kit.ListView) wire.ListSummary {
 	fields := v.Fields()
 	out := wire.ListSummary{
 		ID: v.ID, Name: v.Name, Kind: v.Kind.Key, Fields: make([]string, 0, len(fields)),
-		Ticks: v.Ticks, IsOnPlus: v.IsOnPlus, HasPage: v.HasPage, CanAdd: v.CanAdd, Left: v.Left,
+		Ticks: v.Ticks, IsOnPlus: v.IsOnPlus, HasPage: v.HasPage, CanAdd: v.CanAdd, CanEdit: v.CanEdit, Left: v.Left,
+	}
+	if v.CanEdit {
+		// Only for the one who may change it: a kid learns neither.
+		out.WhoAdds = kit.Ptr(whoAddsToWire(v.WhoAdds))
+		out.IsForEveryone = kit.Ptr(v.ForEveryone)
 	}
 	for _, f := range fields {
 		out.Fields = append(out.Fields, string(f))

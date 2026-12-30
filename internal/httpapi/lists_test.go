@@ -42,7 +42,7 @@ func newListsWorld(t *testing.T) *listsWorld {
 func (w *listsWorld) make(t *testing.T, name, whoAdds string, who kit.Audience) store.List {
 	t.Helper()
 	l, err := kit.Lists(w.ts.Server.home).MakeAtStart(t.Context(), &kit.MakeList{
-		Name: name, Kind: "lists.plain", WhoAdds: whoAdds, Ticks: true,
+		Name: name, Kind: "lists.made", WhoAdds: whoAdds, Ticks: true,
 		Fields: []home.ListField{home.ListNote, home.ListPerson}, Audience: who,
 	})
 	if err != nil {
@@ -221,7 +221,7 @@ func TestListsRoutesAddAndTell(t *testing.T) {
 	t.Parallel()
 	w := newListsWorld(t)
 	shop, err := kit.Lists(w.ts.Server.home).MakeAtStart(t.Context(), &kit.MakeList{
-		Name: "Shop", Kind: "lists.shopping", WhoAdds: store.ListAddAnyone, Ticks: true,
+		Name: "Shop", Kind: "lists.made", WhoAdds: store.ListAddAnyone, Ticks: true,
 		Fields: []home.ListField{home.ListNote, home.ListAmount}, Audience: kit.Everyone(),
 	})
 	if err != nil {

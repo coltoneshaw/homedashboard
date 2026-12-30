@@ -3441,7 +3441,8 @@ export interface ListSummary {
   id: number /* int64 */;
   name: string;
   /**
-   * Kind is the key of the list's kind: "lists.shopping".
+   * Kind is the key of the list's kind: "lists.made" for one a parent
+   * made, or a module's own, such as "meals.groceries".
    */
   kind: string;
   /**
@@ -3475,9 +3476,62 @@ export interface ListSummary {
    */
   canAdd: boolean;
   /**
+   * CanEdit says whether the reader may change it or put it away: a
+   * parent, on a list no module keeps.
+   */
+  canEdit: boolean;
+  /**
+   * WhoAdds is who may add rows. Sent only when canEdit.
+   */
+  whoAdds?: 'anyone' | 'signedIn' | 'parents';
+  /**
+   * IsForEveryone says everyone sees it. Sent only when canEdit.
+   */
+  isForEveryone?: boolean;
+  /**
    * Left is how many open rows it has.
    */
   left: number /* int */;
+}
+/**
+ * MakeList is the body of POST /api/v1/lists: a parent's new list.
+ */
+export interface MakeList {
+  name: string;
+  fields: Array<'note' | 'amount' | 'label' | 'day' | 'person'>;
+  /**
+   * IsForEveryone says everyone sees it; otherwise its person and the
+   * parents, or the parents alone on the family's.
+   */
+  isForEveryone: boolean;
+  whoAdds: 'anyone' | 'signedIn' | 'parents';
+  /**
+   * PersonID is whose list it is; left out for the family's.
+   */
+  personId?: number /* int64 */;
+  isOnPlus: boolean;
+  hasPage: boolean;
+}
+/**
+ * ChangeList is the body of PATCH /api/v1/lists/{id}: only what is sent
+ * changes.
+ */
+export interface ChangeList {
+  name?: string;
+  /**
+   * Fields are all the fields its rows carry from now on. Taking one away
+   * is refused while an open row carries it.
+   */
+  fields?: Array<'note' | 'amount' | 'label' | 'day' | 'person'>;
+  isForEveryone?: boolean;
+  whoAdds?: 'anyone' | 'signedIn' | 'parents';
+  personId?: number /* int64 */;
+  /**
+   * ClearPerson makes it the family's.
+   */
+  clearPerson?: boolean;
+  isOnPlus?: boolean;
+  hasPage?: boolean;
 }
 /**
  * ListSummaries is the answer from GET /api/v1/lists, in the lists' order.

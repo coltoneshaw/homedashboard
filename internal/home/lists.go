@@ -45,8 +45,9 @@ type ListKind struct {
 	// LabelName is what the label field is called on a screen: "Store".
 	// Needed when Fields has ListLabel.
 	LabelName string
-	// Merges adds an amount to the open row of the same name and unit
-	// instead of a second row.
+	// Merges lets a list of the kind add an amount to the open row of the
+	// same name and unit instead of a second row. A list merges exactly
+	// when its kind does and it uses amount.
 	Merges bool
 	// Cap is the most open rows a list of the kind holds.
 	Cap int
@@ -92,17 +93,17 @@ type Lister interface {
 const PlatformListModule = "lists"
 
 // PlatformListKinds are the platform's own kinds, declared by no module and
-// never off.
+// never off. A parent makes a list of lists.made from POST /lists and picks
+// its fields; it merges exactly when it uses amount.
 var PlatformListKinds = []ListKind{
 	{
-		Key: "lists.plain", Label: "List", Fields: []ListField{ListNote, ListDay, ListPerson},
-		Cap: 200, Ticks: true, TidyAfterDays: 14,
-	},
-	{
-		Key: "lists.shopping", Label: "Shopping", Fields: []ListField{ListAmount, ListLabel, ListNote},
+		Key: PlatformMadeKind, Label: "List", Fields: []ListField{ListNote, ListAmount, ListLabel, ListDay, ListPerson},
 		LabelName: "Store", Merges: true, Cap: 200, Ticks: true, TidyAfterDays: 14,
 	},
 }
+
+// PlatformMadeKind is the kind of every list a parent makes from POST /lists.
+const PlatformMadeKind = "lists.made"
 
 // listKindKey is a kind's key, the pattern lists.kind holds in the schema.
 var listKindKey = regexp.MustCompile(`^[a-z][a-z0-9]{0,29}\.[a-z][a-zA-Z0-9]{0,39}$`)

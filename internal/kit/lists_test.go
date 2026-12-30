@@ -86,7 +86,7 @@ func (w *listWorld) make(t *testing.T, m *kit.MakeList) store.List {
 		m.Name = "Things"
 	}
 	if m.Kind == "" {
-		m.Kind = "lists.plain"
+		m.Kind = "lists.made"
 	}
 	if m.WhoAdds == "" {
 		m.WhoAdds = store.ListAddAnyone
@@ -210,7 +210,7 @@ func TestListsWhoMay(t *testing.T) {
 			return k.Untick(w.as(t, r), l.ID, it.ID)
 		}, want{wall: forbidden, kid: ok, other: forbidden, parent: ok}},
 		{"make a list", func(t *testing.T, r reader) error {
-			_, err := k.Make(w.as(t, r), &kit.MakeList{Name: "New", Kind: "lists.plain", WhoAdds: store.ListAddAnyone})
+			_, err := k.Make(w.as(t, r), &kit.MakeList{Name: "New", Kind: "lists.made", WhoAdds: store.ListAddAnyone})
 			return err
 		}, want{wall: forbidden, kid: forbidden, other: forbidden, parent: ok}},
 		{"put a list away", func(t *testing.T, r reader) error {
@@ -340,7 +340,7 @@ func TestListsMergeCapAndModuleOff(t *testing.T) {
 	w := newListWorld(t)
 	k := kit.Lists(w.d)
 	ctx := w.as(t, parent)
-	shop := w.make(t, &kit.MakeList{Kind: "lists.shopping", Fields: []home.ListField{home.ListAmount, home.ListLabel}, Ticks: true})
+	shop := w.make(t, &kit.MakeList{Kind: "lists.made", Fields: []home.ListField{home.ListAmount, home.ListLabel}, Ticks: true})
 	cases := []struct {
 		row        kit.ListRow
 		wantMerged bool
@@ -394,7 +394,7 @@ func TestListsTickUntickAndTidy(t *testing.T) {
 	t.Parallel()
 	w := newListWorld(t)
 	k := kit.Lists(w.d)
-	shop := w.make(t, &kit.MakeList{Kind: "lists.shopping", Fields: []home.ListField{home.ListAmount}, Ticks: true})
+	shop := w.make(t, &kit.MakeList{Kind: "lists.made", Fields: []home.ListField{home.ListAmount}, Ticks: true})
 	milk := w.add(t, kid, shop.ID, &kit.ListRow{Name: "Milk", Unit: "l"})
 	if err := k.Tick(w.as(t, kid), shop.ID, milk.ID); err != nil {
 		t.Fatal(err)
@@ -515,7 +515,7 @@ func TestListsMakeAtStartIsNoRoute(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := k.MakeAtStart(tc.ctx(t), &kit.MakeList{Name: "Own", Kind: "lists.plain", WhoAdds: store.ListAddAnyone})
+			_, err := k.MakeAtStart(tc.ctx(t), &kit.MakeList{Name: "Own", Kind: "lists.made", WhoAdds: store.ListAddAnyone})
 			if (err == nil) != tc.ok {
 				t.Errorf("err = %v, want ok %v", err, tc.ok)
 			}

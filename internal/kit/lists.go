@@ -26,7 +26,8 @@ const (
 	ListItemRemoved   = "lists.item.removed"
 	ListCleared       = "lists.cleared"
 	ListMade          = "lists.made"
-	ListArchived      = "lists.archived"
+	ListChanged       = "lists.changed"
+	ListPutAway       = "lists.put_away"
 	listsEverything   = "lists.everything"
 	maxListAmount     = 1_000_000 * quantity.Scale
 	listFullSentence  = "The list is full."
@@ -67,9 +68,12 @@ type ListView struct {
 	Kind home.ListKind
 	// CanAdd says whether the reader may add a row.
 	CanAdd bool
-	// CanEdit says whether the reader may rename it or put it away: a
+	// CanEdit says whether the reader may change it or put it away: a
 	// parent, and never on a list its module manages.
 	CanEdit bool
+	// ForEveryone says the rule that decides who sees it gives it to
+	// everyone. It is read only when CanEdit, and false otherwise.
+	ForEveryone bool
 	// Left is how many open rows it has.
 	Left int
 }
@@ -173,7 +177,8 @@ func (k ListsKit) make(ctx context.Context, m *MakeList, own bool) (store.List, 
 	if err != nil {
 		return store.List{}, err
 	}
-	k.d.Bus.Publish(ctx, events.Event{Type: ListMade, Topics: []string{home.PlatformListModule, "visibility"}, Parents: true})
+	k.tell(ctx, ListMade, &made, kind.Module)
+	k.d.Bus.Publish(ctx, events.Event{Type: ListMade, Topics: []string{"visibility"}, Parents: true})
 	return made, nil
 }
 
@@ -280,7 +285,7 @@ func (k ListsKit) makeIn(ctx context.Context, tx store.Tx, row *store.List, kind
 		if err := ActFor(ctx, it.PersonID); err != nil {
 			return store.List{}, err
 		}
-		it.Merges = kind.Merges
+		it.Merges = merges(kind, &made)
 		if by, ok := Actor(ctx); ok {
 			it.AddedBy = by
 		}
@@ -358,7 +363,15 @@ func (k ListsKit) get(ctx context.Context, id int64) (ListView, error) {
 	if err != nil {
 		return ListView{}, fmt.Errorf("kit: list %d: %w", id, err)
 	}
-	return k.view(ctx, sight, &l, left)
+	v, err := k.view(ctx, sight, &l, left)
+	if err != nil || !v.CanEdit {
+		return v, err
+	}
+	views := []ListView{v}
+	if err := k.readForEveryone(ctx, views); err != nil {
+		return ListView{}, err
+	}
+	return views[0], nil
 }
 
 // Get is one list as the reader sees it: store.ErrNotFound when it is not
@@ -391,8 +404,47 @@ func (k ListsKit) ByKind(ctx context.Context, kind string) ([]ListView, error) {
 		}
 		out = append(out, v)
 	}
+	if auth.From(ctx).Parent() {
+		if err := k.readForEveryone(ctx, out); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
 }
+
+// readForEveryone fills ForEveryone on the views a parent may edit, from
+// one read of the rules.
+func (k ListsKit) readForEveryone(ctx context.Context, views []ListView) error {
+	things := make([]string, 0, 1+len(views))
+	things = append(things, listsEverything)
+	for i := range views {
+		things = append(things, ListThing(views[i].ID))
+	}
+	held, err := store.VisibilityRulesOf(ctx, k.d.DB, things)
+	if err != nil {
+		return fmt.Errorf("kit: lists audience: %w", err)
+	}
+	rules := rulesByThing(held)
+	for i := range views {
+		if views[i].CanEdit {
+			views[i].ForEveryone = Resolve(rules, views[i].Kind.Open, listChain(views[i].ID)...).Audience == store.AudienceEveryone
+		}
+	}
+	return nil
+}
+
+// rulesByThing is rules keyed by their thing, as Resolve reads them.
+func rulesByThing(held []store.VisibilityRule) map[string]store.VisibilityRule {
+	rules := make(map[string]store.VisibilityRule, len(held))
+	for _, r := range held {
+		rules[r.Thing] = r
+	}
+	return rules
+}
+
+// merges says whether a new row of the list merges: its kind allows it and
+// the list uses amount.
+func merges(kind *home.ListKind, l *store.List) bool { return kind.Merges && l.UsesAmount }
 
 // Items is a list and its rows: open ones in the order they were added,
 // then those ticked within the kind's TidyAfterDays, newest first.
@@ -557,7 +609,7 @@ func (k ListsKit) AddAll(ctx context.Context, id int64, rows []ListRow) ([]Put, 
 		if err := ActFor(ctx, it.PersonID); err != nil {
 			return nil, err
 		}
-		it.Merges = v.Kind.Merges
+		it.Merges = merges(&v.Kind, &v.List)
 		if by, ok := Actor(ctx); ok {
 			it.AddedBy = by
 		}
@@ -823,25 +875,27 @@ func (k ListsKit) Clear(ctx context.Context, id int64) (int, error) {
 	return n, nil
 }
 
-// Archive retires a list: it and its rows are kept and nobody reads them.
-// A parent's.
+// Archive puts a list away: it and its rows are kept, nobody reads them,
+// and it leaves every list read. A parent's, and never a list its module
+// manages, whoever asks. A list the parent cannot find, put away already
+// included, is a 404.
 func (k ListsKit) Archive(ctx context.Context, id int64) error {
+	v, err := k.get(ctx, id)
+	if err != nil {
+		return err
+	}
 	if !auth.From(ctx).Parent() {
 		return NeedsParent()
 	}
-	l, err := store.ListGet(ctx, k.d.DB, id)
-	if err != nil {
-		return fmt.Errorf("kit: archive list %d: %w", id, err)
-	}
-	if kind, ok, err := k.kind(ctx, l.Kind); err != nil {
-		return err
-	} else if ok && kind.ModuleManaged {
+	if v.Kind.ModuleManaged {
 		return Refuse(listModuleManaged)
 	}
+	// Who is told is read before it goes, while the rule still decides.
+	who, whoErr := k.audience(ctx, &v.List)
 	if err := store.ListArchive(ctx, k.d.DB, id, k.d.DB.Now()); err != nil {
 		return fmt.Errorf("kit: archive list %d: %w", id, err)
 	}
-	k.d.Bus.Publish(ctx, events.Event{Type: ListArchived, Topics: k.topics(&l, ""), Parents: true})
+	k.tellTo(ctx, ListPutAway, &v.List, v.Kind.Module, who, whoErr)
 	return nil
 }
 
@@ -944,25 +998,35 @@ func (k ListsKit) topics(l *store.List, module string) []string {
 // carries its topic to nobody else, so a hidden list's id never reaches a
 // screen.
 func (k ListsKit) tell(ctx context.Context, event string, l *store.List, module string) {
-	e := events.Event{Type: event, Topics: k.topics(l, module)}
+	who, err := k.audience(ctx, l)
+	k.tellTo(ctx, event, l, module, who, err)
+}
+
+// audience is who may see the list now.
+func (k ListsKit) audience(ctx context.Context, l *store.List) (Effective, error) {
 	chain := listChain(l.ID)
 	kind, _, err := k.kind(ctx, l.Kind)
-	var held []store.VisibilityRule
-	if err == nil {
-		held, err = store.VisibilityRulesOf(ctx, k.d.DB, chain)
-	}
 	if err != nil {
-		// Unread, it goes to the parents alone: never wider than the list.
+		return Effective{}, err
+	}
+	held, err := store.VisibilityRulesOf(ctx, k.d.DB, chain)
+	if err != nil {
+		return Effective{}, fmt.Errorf("kit: list %d audience: %w", l.ID, err)
+	}
+	return Resolve(rulesByThing(held), kind.Open, chain...), nil
+}
+
+// tellTo publishes a write to who, as audience read it. When it could not
+// be read the write goes to the parents alone: never wider than the list.
+func (k ListsKit) tellTo(ctx context.Context, event string, l *store.List, module string, who Effective, err error) {
+	e := events.Event{Type: event, Topics: k.topics(l, module)}
+	if err != nil {
 		Log(ctx, k.d.Log).Warn("kit: list audience", "list", l.ID, "err", err)
 		e.Parents = true
 		k.d.Bus.Publish(ctx, e)
 		return
 	}
-	rules := make(map[string]store.VisibilityRule, len(held))
-	for _, r := range held {
-		rules[r.Thing] = r
-	}
-	switch who := Resolve(rules, kind.Open, chain...); who.Audience {
+	switch who.Audience {
 	case store.AudienceEveryone:
 	case store.AudiencePeople:
 		e.People = append([]int64{}, who.PersonIDs...)
