@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { madeBoard, person, project, projectTemplate } from '@/test/wireFixtures';
+import { board, madeBoard, person, project, projectTemplate } from '@/test/wireFixtures';
 import { NewBoardDialog } from './NewBoardDialog';
 
 function server() {
@@ -22,7 +22,14 @@ function server() {
     }),
     'POST /projects': ({ body }) => {
       sent.push({ route: 'POST /projects', body });
-      return project({ name: body.name });
+      return project({ name: body.name, templateKey: 'hosting' });
+    },
+    'PUT /boards/{key}': ({ path, body }) => {
+      sent.push({
+        route: `PUT /boards/${path['key'] ?? ''}`,
+        body: body.items.map((tile) => tile.widget),
+      });
+      return board();
     },
     'POST /made-boards': ({ body }) => {
       sent.push({ route: 'POST /made-boards', body });
@@ -103,6 +110,10 @@ describe('NewBoardDialog', () => {
             personIds: [4],
             isForEveryone: true,
           },
+        },
+        {
+          route: 'PUT /boards/hosting-friends',
+          body: ['basics.countdown', 'lists.list', 'meals.tonight'],
         },
       ]);
     });

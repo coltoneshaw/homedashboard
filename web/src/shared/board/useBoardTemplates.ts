@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { ProjectInput, ProjectTemplate } from '@/lib/wire';
+import type { ProjectNew, ProjectTemplate } from '@/lib/wire';
 
 const projects = keysFor('projects');
 
@@ -14,8 +14,8 @@ board only.
 export function useBoardTemplates() {
   return useQuery({
     queryKey: projects.sub('templates'),
-    queryFn: async ({ signal }): Promise<readonly ProjectTemplate[]> => {
-      const { templates } = await api('GET /projects/templates', { signal });
+    queryFn: async (): Promise<readonly ProjectTemplate[]> => {
+      const { templates } = await api('GET /projects/templates');
       return templates;
     },
     retry: false,
@@ -28,7 +28,7 @@ among who helps, on its day. Answers with the project, so the screen can open
 its board.
 */
 export function useStartProject() {
-  return useChange('POST /projects', (given: ProjectInput) => ({
+  return useChange('POST /projects', (given: ProjectNew) => ({
     body: given,
   }));
 }

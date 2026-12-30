@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router';
 import { Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import type { ProjectTemplate } from '@/lib/wire';
+import { projectTiles } from './projectTiles';
 import { useBoardTemplates, useStartProject } from './useBoardTemplates';
+import { useSaveBoardAs } from './useSavedBoard';
 import { useFamily } from './useFamily';
 import { useMakeBoard } from './useMadeBoards';
 
@@ -116,6 +118,7 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
   const navigate = useNavigate();
   const make = useMakeBoard();
   const start = useStartProject();
+  const place = useSaveBoardAs();
   const templates = useBoardTemplates().data ?? [];
   const family = useFamily();
   const [draft, setDraft] = useState<Draft>(BLANK);
@@ -141,7 +144,7 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
         }}
         submitLabel="Make the board"
         onCancel={onClose}
-        isBusy={make.isPending || start.isPending}
+        isBusy={make.isPending || start.isPending || place.isPending}
         error={make.error?.message ?? start.error?.message}
         onSubmit={(done) => {
           const name = done.name.trim();
@@ -167,7 +170,16 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
             },
             {
               onSuccess: (project) => {
-                open(project.boardKey);
+                // The board is made empty: its starting tiles go on after. If
+                // that fails it opens empty, ready to arrange.
+                place.mutate(
+                  { key: project.boardKey, input: { items: projectTiles(project) } },
+                  {
+                    onSettled: () => {
+                      open(project.boardKey);
+                    },
+                  },
+                );
               },
             },
           );
