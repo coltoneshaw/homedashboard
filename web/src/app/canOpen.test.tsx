@@ -13,7 +13,9 @@ import {
   choreTrips,
   goalContainerList,
   idlePhotos,
-  mealGroceryItem,
+  groceryItem,
+  groceryList,
+  groceryLists,
   moduleEntry,
   moduleList,
   person,
@@ -234,11 +236,11 @@ describe('a tile whose list opens a page when it runs over', () => {
               person({ id: 4, name: 'Fi', role: 'kid' }),
             ],
           }),
-        'GET /meals/groceries': () => ({
-          items: ['Milk', 'Eggs', 'Rice'].map((name, index) =>
-            mealGroceryItem({ id: index + 1, name }),
+        'GET /lists': () => groceryLists(),
+        'GET /lists/{id}': () =>
+          groceryList(
+            ['Milk', 'Eggs', 'Rice'].map((name, index) => groceryItem({ id: index + 1, name })),
           ),
-        }),
       });
       const placement = { id, widget: id, size };
       const open = renderUi(<Tile placement={placement} />);

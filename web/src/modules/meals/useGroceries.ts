@@ -1,63 +1,90 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { keysFor } from '@/lib/queryKeys';
+import { qk } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { AddMealGrocery, AddMealRecipeToList } from '@/lib/wire';
+import type { AddListItem, AddMealRecipeToList } from '@/lib/wire';
 
-const keys = keysFor('meals');
+/**
+The kind of the one list Meals keeps.
+*/
+const groceriesKind = 'meals.groceries';
 
 /**
 The grocery list: the open items in the order they were added, then the ticked
-ones. Every Meals screen reads this one answer.
+ones, or null when the reader may not see it. Every Meals screen reads this one
+answer.
 */
 export function useGroceries() {
-  return useQuery({ ...groceriesQuery(), select: (list) => list.items });
+  return useQuery({ ...groceriesQuery(), select: (list) => list?.items ?? null });
 }
 
 /**
 The read of the grocery list: what `useGroceries` runs and what a board
-fetches before it is opened.
+fetches before it is opened. It is the platform list of the Meals kind, found
+in the reader's lists; a list a parent hid from them is not there.
 */
 export function groceriesQuery() {
   return queryOptions({
-    queryKey: keys.sub('groceries'),
-    queryFn: () => api('GET /meals/groceries'),
+    queryKey: qk.lists.sub(groceriesKind),
+    queryFn: async () => {
+      const { lists } = await api('GET /lists');
+      const found = lists.find((list) => list.kind === groceriesKind);
+      return found ? api('GET /lists/{id}', { path: { id: found.id } }) : null;
+    },
   });
+}
+
+/**
+The grocery list's id, once it is read.
+*/
+function useListId() {
+  return useQuery({ ...groceriesQuery(), select: (list) => list?.id ?? 0 }).data ?? 0;
 }
 
 /**
 Puts something on the list. The server joins it to the same thing already there.
 */
 export function useAddGrocery() {
-  return useChange('POST /meals/groceries', (body: AddMealGrocery) => ({ body }));
+  const id = useListId();
+  return useChange('POST /lists/{id}/items', (body: AddListItem) => ({ path: { id }, body }));
 }
 
 /**
 Ticks an item: it is in the trolley.
 */
 export function useTickGrocery() {
-  return useChange('PUT /meals/groceries/{id}/done', (id: number) => ({ path: { id } }));
+  const id = useListId();
+  return useChange('PUT /lists/{id}/items/{itemId}/done', (itemId: number) => ({
+    path: { id, itemId },
+  }));
 }
 
 /**
 Puts a ticked item back on the list.
 */
 export function useUntickGrocery() {
-  return useChange('DELETE /meals/groceries/{id}/done', (id: number) => ({ path: { id } }));
+  const id = useListId();
+  return useChange('DELETE /lists/{id}/items/{itemId}/done', (itemId: number) => ({
+    path: { id, itemId },
+  }));
 }
 
 /**
 Takes an item off the list. The server says who may.
 */
 export function useRemoveGrocery() {
-  return useChange('DELETE /meals/groceries/{id}', (id: number) => ({ path: { id } }));
+  const id = useListId();
+  return useChange('DELETE /lists/{id}/items/{itemId}', (itemId: number) => ({
+    path: { id, itemId },
+  }));
 }
 
 /**
 Takes every ticked item off the list. Parents only.
 */
 export function useClearGroceries() {
-  return useChange('DELETE /meals/groceries/done');
+  const id = useListId();
+  return useChange('DELETE /lists/{id}/done', () => ({ path: { id } }));
 }
 
 /**

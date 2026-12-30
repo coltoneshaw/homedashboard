@@ -10,6 +10,7 @@ import {
   board,
   moduleList,
   moduleSettings,
+  groceryLists,
   personList,
   session,
   themes,
@@ -92,10 +93,10 @@ function wallServer({
       return moduleSettings({ settings: {} });
     },
     'GET /meals/plan': () => ({ days: [] }),
-    'GET /meals/groceries': () => {
+    'GET /lists': () => {
       note('groceries');
       wall.groceriesBy.push(wall.who);
-      return { items: [] };
+      return groceryLists([]);
     },
     'GET /meals/stock': () => {
       note('stock');

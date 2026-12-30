@@ -5,8 +5,9 @@ import { renderModule } from '@/test/renderUi';
 import type { stubApi } from '@/test/renderUi';
 import { planStub, recipeDay } from '@/test/mealsPlan';
 import {
-  mealGroceryItem,
-  mealGroceryList,
+  groceryItem,
+  groceryList,
+  groceryLists,
   mealStockItem,
   mealStockList,
 } from '@/test/wireFixtures';
@@ -18,10 +19,11 @@ function show(extra: Parameters<typeof stubApi>[0] = {}) {
     at: '/meals',
     api: {
       'GET /meals/plan': planStub({ 0: recipeDay() }),
-      'GET /meals/groceries': () =>
-        mealGroceryList([
-          mealGroceryItem({ name: 'Milk' }),
-          mealGroceryItem({ id: 2, name: 'Buns', store: 'Costco' }),
+      'GET /lists': () => groceryLists(),
+      'GET /lists/{id}': () =>
+        groceryList([
+          groceryItem({ name: 'Milk' }),
+          groceryItem({ id: 2, name: 'Buns', label: 'Costco' }),
         ]),
       'GET /meals/stock': () =>
         mealStockList([mealStockItem({ id: 3, name: 'Chicken soup', count: 1 })]),
@@ -89,11 +91,9 @@ describe('MealsPage', () => {
       return { top: 0, bottom: place < 0 ? 80 : (place + 1) * 40, height: 40 } as DOMRect;
     });
     show({
-      'GET /meals/groceries': () =>
-        mealGroceryList(
-          Array.from({ length: 40 }, (_, n) =>
-            mealGroceryItem({ id: n + 1, name: `Item ${n + 1}` }),
-          ),
+      'GET /lists/{id}': () =>
+        groceryList(
+          Array.from({ length: 40 }, (_, n) => groceryItem({ id: n + 1, name: `Item ${n + 1}` })),
         ),
     });
     const more = await screen.findByRole('button', { name: /^show all 40 groceries$/i });

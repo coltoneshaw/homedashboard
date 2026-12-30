@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { planStub, recipeDay } from '@/test/mealsPlan';
 import { renderModule } from '@/test/renderUi';
-import { mealGroceryList, session } from '@/test/wireFixtures';
+import { groceryList, groceryLists, session } from '@/test/wireFixtures';
 import { mealsModule } from './module';
 import { groceriesAddress } from './phoneAddress';
 
@@ -12,7 +12,8 @@ function show(publicUrl: string) {
     at: '/meals',
     api: {
       'GET /meals/plan': planStub({ 0: recipeDay() }),
-      'GET /meals/groceries': () => mealGroceryList([]),
+      'GET /lists': () => groceryLists([]),
+      'GET /lists/{id}': () => groceryList([]),
       'GET /session': () => session({ publicUrl }),
     },
   });

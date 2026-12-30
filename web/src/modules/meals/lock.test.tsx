@@ -7,8 +7,9 @@ import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
 import {
-  mealGroceryItem,
-  mealGroceryList,
+  groceryItem,
+  groceryList,
+  groceryLists,
   mealPlanPrep,
   mealRecipe,
   mealRecipeList,
@@ -261,16 +262,20 @@ describe('a cook, or a person on the list, who is not in the family', () => {
   });
 
   it.each([
-    { name: 'no one added or ticked it', item: mealGroceryItem({ name: 'Milk' }) },
+    { name: 'no one added or ticked it', item: groceryItem({ name: 'Milk' }) },
     {
       name: 'a person who is gone did',
-      item: mealGroceryItem({ name: 'Milk', addedBy: 999, tickedBy: 998, isGot: true }),
+      item: groceryItem({ name: 'Milk', addedBy: 999, tickedBy: 998, isDone: true }),
     },
   ])('lists a grocery item when $name', async ({ item }) => {
     const { api } = server(step(true));
     renderModule(mealsModule, {
       at: '/meals',
-      api: { ...api, 'GET /meals/groceries': () => mealGroceryList([item]) },
+      api: {
+        ...api,
+        'GET /lists': () => groceryLists([item]),
+        'GET /lists/{id}': () => groceryList([item]),
+      },
     });
     expect(await screen.findByRole('checkbox', { name: /Milk/ })).toBeVisible();
     expect(screen.queryByText(/undefined/)).toBeNull();
