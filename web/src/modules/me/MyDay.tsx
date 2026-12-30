@@ -54,18 +54,18 @@ function Row({
   const { link, page } = item;
   const body = (
     <Group gap="md" wrap="nowrap" justify="space-between" w="100%">
-      <Group gap="sm" wrap="nowrap" align="flex-start">
-        {item.kind === 'event' || item.kind === 'dinner' ? null : (
-          <Icon of={datePictures[item.kind]} size="md" />
-        )}
-        <Stack gap={0} {...(state === 'past' ? { c: 'dimmed' } : {})}>
+      <Stack gap={0} {...(state === 'past' ? { c: 'dimmed' } : {})}>
+        <Group gap="xs" wrap="nowrap">
           <Text size={isBig ? 'xl' : 'lg'} kind="strong">
             {item.title}
           </Text>
-          <Text size={isBig ? 'lg' : 'md'}>{timeOf(slot)}</Text>
-          {item.kind === 'dinner' ? <CookLine item={item} /> : null}
-        </Stack>
-      </Group>
+          {item.kind === 'event' || item.kind === 'dinner' ? null : (
+            <Icon of={datePictures[item.kind]} size="md" />
+          )}
+        </Group>
+        <Text size={isBig ? 'lg' : 'md'}>{timeOf(slot)}</Text>
+        {item.kind === 'dinner' ? <CookLine item={item} /> : null}
+      </Stack>
       <Group gap="xs" wrap="nowrap">
         <Faces item={item} />
         {state === 'now' ? <Badge size="lg">Now</Badge> : null}
