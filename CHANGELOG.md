@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.22.0](https://github.com/coltoneshaw/homedashboard/compare/v0.21.0...v0.22.0) (2026-12-30)
+
+
+### Features
+
+* a calendar date opens its page, for a reader who may open it ([#1673](https://github.com/coltoneshaw/homedashboard/issues/1673)) ([1871b92](https://github.com/coltoneshaw/homedashboard/commit/1871b92a125291a9be0b3357d18859c1a3b879ed))
+* a list row given to someone is on their Today ([#1660](https://github.com/coltoneshaw/homedashboard/issues/1660)) ([0b288c1](https://github.com/coltoneshaw/homedashboard/commit/0b288c13a7bf44ce992e430508cac25d2ae17dc7))
+* a parent saves a project as a template of their own ([#1675](https://github.com/coltoneshaw/homedashboard/issues/1675)) ([f5e9b84](https://github.com/coltoneshaw/homedashboard/commit/f5e9b84813f271b83afa4e8fa7ddbd8a0fab66ce))
+* a project from a template takes optional start and end hours ([#1676](https://github.com/coltoneshaw/homedashboard/issues/1676)) ([97193f5](https://github.com/coltoneshaw/homedashboard/commit/97193f51f8151c62050c9c5b92ceaa020bda66a7))
+* a project's rows are handed out and its template has note lines ([#1672](https://github.com/coltoneshaw/homedashboard/issues/1672)) ([761e743](https://github.com/coltoneshaw/homedashboard/commit/761e743c99eb29a05abb488b6c96f90096311711))
+* contributed dates on Everyone's day and the plan ([#1674](https://github.com/coltoneshaw/homedashboard/issues/1674)) ([9ab335f](https://github.com/coltoneshaw/homedashboard/commit/9ab335fac1f1a1cacc733aac56372de7982f1cad))
+* Dinner and Everyone's day can show a set day ([#1669](https://github.com/coltoneshaw/homedashboard/issues/1669)) ([346ea95](https://github.com/coltoneshaw/homedashboard/commit/346ea953ca0409f839431ab6b00ae43c8087a550))
+* lists screens on the platform's list routes ([#1661](https://github.com/coltoneshaw/homedashboard/issues/1661)) ([a180bcf](https://github.com/coltoneshaw/homedashboard/commit/a180bcfe2710526af303d4e55f9a4d57040a17c2))
+* make, change and put away a list ([#1658](https://github.com/coltoneshaw/homedashboard/issues/1658)) ([4dcc404](https://github.com/coltoneshaw/homedashboard/commit/4dcc4044577e15e45af78a12c4bb14acb1b69ee7))
+* Meals reads and writes the grocery list through the platform lists ([#1656](https://github.com/coltoneshaw/homedashboard/issues/1656)) ([1992cdc](https://github.com/coltoneshaw/homedashboard/commit/1992cdceea973afda6ceae011a6cb5d75dcb0f2d))
+* New board starts from a template and places its starting tiles ([#1666](https://github.com/coltoneshaw/homedashboard/issues/1666)) ([cd8910f](https://github.com/coltoneshaw/homedashboard/commit/cd8910f2b5d0f58dc7f6e5c9e232f2b33f76c7e5))
+* on a phone two paired times sit side by side ([#1677](https://github.com/coltoneshaw/homedashboard/issues/1677)) ([5136759](https://github.com/coltoneshaw/homedashboard/commit/5136759142a1e31acaa1dc6af5602ceed62d9f58))
+* platform list routes ([#1652](https://github.com/coltoneshaw/homedashboard/issues/1652)) ([830a357](https://github.com/coltoneshaw/homedashboard/commit/830a357ef3b8af4bb2a692ef2b03edbbfed3d855))
+* platform lists, tables, kinds and kit ([#1651](https://github.com/coltoneshaw/homedashboard/issues/1651)) ([0a825de](https://github.com/coltoneshaw/homedashboard/commit/0a825de79e737135e4ffc4ca86b6d913a190f42a))
+* projects module, slice 1 (templates, a project's board and list) ([#1657](https://github.com/coltoneshaw/homedashboard/issues/1657)) ([c8b1330](https://github.com/coltoneshaw/homedashboard/commit/c8b133098f9fbf797f7b2d1e4cad5be75807f3da))
+* projects slice 2 (a project's day on the calendar and its dinner) ([#1662](https://github.com/coltoneshaw/homedashboard/issues/1662)) ([6897007](https://github.com/coltoneshaw/homedashboard/commit/68970077eb5129eb56543ae1e4b3011137479d62))
+* the grocery list moves onto the platform list ([#1654](https://github.com/coltoneshaw/homedashboard/issues/1654)) ([c51e9dd](https://github.com/coltoneshaw/homedashboard/commit/c51e9ddca89d35802fbef866add3db1dacc29b78))
+* Today shows a project's day, a trip and a goal's night as the calendar does ([#1668](https://github.com/coltoneshaw/homedashboard/issues/1668)) ([2049886](https://github.com/coltoneshaw/homedashboard/commit/20498869d13e7ec259bf7900760a73a33f7ba334))
+
+
+### Fixes
+
+* a board read that ran out of time is slow, not failed ([#1664](https://github.com/coltoneshaw/homedashboard/issues/1664)) ([c88384a](https://github.com/coltoneshaw/homedashboard/commit/c88384ad1e1931d699936fa905e20dc6db7396e9))
+* a Meals write that changes the grocery list tells lists ([#1659](https://github.com/coltoneshaw/homedashboard/issues/1659)) ([bc7e94e](https://github.com/coltoneshaw/homedashboard/commit/bc7e94e6d0abc7fc88f66872cf8034b5f1150cad))
+* on a phone a menu button keeps More controls open ([#1678](https://github.com/coltoneshaw/homedashboard/issues/1678)) ([d67a210](https://github.com/coltoneshaw/homedashboard/commit/d67a2107f5a2a567fb4c1f240753d86e669fa7b3))
+* tests send on their server's own transport, not the default one ([#1671](https://github.com/coltoneshaw/homedashboard/issues/1671)) ([58fba11](https://github.com/coltoneshaw/homedashboard/commit/58fba11b51ebb9fb80519bd6dc5acce2c2b633b1))
+* the grocery row's trash is quiet and smaller ([#1647](https://github.com/coltoneshaw/homedashboard/issues/1647)) ([13f6b02](https://github.com/coltoneshaw/homedashboard/commit/13f6b0204f83fffc7c9bf9f71bf6f4577b8bb74f))
+
+
+### Docs
+
+* `docs/projects.md`, plus section 17 of `docs/api.md`. ([c8b1330](https://github.com/coltoneshaw/homedashboard/commit/c8b133098f9fbf797f7b2d1e4cad5be75807f3da))
+
 ## [0.21.0](https://github.com/coltoneshaw/homedashboard/compare/v0.20.0...v0.21.0) (2026-12-29)
 
 
