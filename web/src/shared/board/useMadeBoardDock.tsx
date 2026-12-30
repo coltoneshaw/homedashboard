@@ -1,7 +1,8 @@
-import { IconLayoutBoard, IconPlus } from '@tabler/icons-react';
+import { IconLayoutBoard, IconListCheck, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { DockItem } from '@/shared/ds';
 import { NewBoardDialog } from './NewBoardDialog';
+import { NewListDialog } from './NewListDialog';
 import { useAskParent } from './useAskParent';
 import { useMadeBoards } from './useMadeBoards';
 import { useShouldShowParentButtons } from './useShouldShowParentButtons';
@@ -21,6 +22,7 @@ export function useMadeBoardDock(): { items: readonly DockItem[]; dialog: React.
   const isParent = useShouldShowParentButtons();
   const parent = useAskParent();
   const [isOpen, setIsOpen] = useState(false);
+  const [isListOpen, setIsListOpen] = useState(false);
   const items: DockItem[] = (boards.data ?? []).map((board, index) => ({
     to: `/boards/${board.key}`,
     label: board.name,
@@ -39,6 +41,18 @@ export function useMadeBoardDock(): { items: readonly DockItem[]; dialog: React.
         });
       },
     });
+  if (isParent)
+    items.push({
+      to: '/new-list',
+      label: 'New list',
+      icon: IconListCheck,
+      isMore: true,
+      onPress: () => {
+        parent.ask(() => {
+          setIsListOpen(true);
+        });
+      },
+    });
   return {
     items,
     dialog: (
@@ -47,6 +61,12 @@ export function useMadeBoardDock(): { items: readonly DockItem[]; dialog: React.
           opened={isOpen}
           onClose={() => {
             setIsOpen(false);
+          }}
+        />
+        <NewListDialog
+          opened={isListOpen}
+          onClose={() => {
+            setIsListOpen(false);
           }}
         />
         {parent.gate}

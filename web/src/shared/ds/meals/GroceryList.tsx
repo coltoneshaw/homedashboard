@@ -50,6 +50,10 @@ interface GroceryListProperties {
   The tile grows with its rows and shows every one, for a screen that scrolls as a whole (a phone).
   */
   isGrowing?: boolean;
+  /**
+  Every name shows whole, for a pop-out.
+  */
+  isWhole?: boolean;
 }
 
 const words: ThingListWords = {

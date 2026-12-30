@@ -1,8 +1,9 @@
 import { Box, Checkbox, Group, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
-import { use } from 'react';
+import { use, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
+import { useBoxWidth } from '../base/useBoxWidth';
 import { ReadWords } from '../base/Reading';
 import { isReadable, useReading } from '../base/readingContext';
 import { Text } from '../base/Text';
@@ -57,6 +58,35 @@ interface TickRowProperties {
   What reading mode says for this row, in plain words ("Feed the dogs, not done"). Left out, no speaker.
   */
   says?: string;
+  /**
+  The name keeps to one line and ends in an ellipsis, so every row of a list tile is one height. The whole name is its title.
+  */
+  isOneLine?: boolean;
+  /**
+  The name keeps to two lines and ends in an ellipsis; the whole name is its title. For a tile's rows that are not one line.
+  */
+  isTwoLines?: boolean;
+}
+
+/**
+What is beside the words (a store pill) moves under the name when the name would pass two lines
+beside it, so the name has the row's width. It is decided at the row's width and kept until the
+row grows wider, so the move never flips back and forth.
+*/
+function useAsideDrops(isOn: boolean, label: string) {
+  const words = useRef<HTMLDivElement | null>(null);
+  const { ref: row, width } = useBoxWidth();
+  const [droppedAt, setDroppedAt] = useState(0);
+  const isDropped = isOn && droppedAt > 0 && width <= droppedAt;
+  useLayoutEffect(() => {
+    const name = words.current?.firstElementChild;
+    if (!isOn || isDropped || width === 0 || !(name instanceof HTMLElement)) return;
+    const line = Number(getComputedStyle(name).lineHeight.replace('px', ''));
+    // A name kept to two lines still has its whole height to scroll.
+    const tall = Math.max(name.getBoundingClientRect().height, name.scrollHeight);
+    if (line > 0 && tall > line * 2.5) setDroppedAt(width);
+  }, [isOn, isDropped, width, label]);
+  return { row, words, isDropped };
 }
 
 /**
@@ -90,8 +120,15 @@ function TickRowBody({
   isLocked = false,
   lockedNote,
   says,
+  isOneLine = false,
+  isTwoLines = false,
 }: TickRowProperties) {
   const isShort = use(IsRowShort);
+  const {
+    row: rowBox,
+    words: wordsBox,
+    isDropped,
+  } = useAsideDrops(aside !== undefined && !isOneLine && !isShort, label);
   // What is beside the words (a stars chip) takes no height of its own, so a row with one is as tall as a row without.
   const asideBox = aside ? <span className={pick(classes, 'aside')}>{aside}</span> : null;
   const reading = useReading();
@@ -100,14 +137,14 @@ function TickRowBody({
       className={`${pick(classes, 'label')} ${pick(scale, 'rowName')}`}
       size={size === 'lg' ? 'xl' : 'md'}
       kind="strong"
-      mod={{ short: isShort }}
-      {...(isShort && { title: label })}
+      mod={{ short: isShort || isTwoLines, 'one-line': isOneLine }}
+      {...((isShort || isOneLine || isTwoLines) && { title: label })}
     >
       {words}
     </Text>
   );
   // A row shortened to fit a short tile keeps its label and what is beside it, not its detail.
-  const detailText = detail && !isShort ? detail : null;
+  const detailText = detail && !isShort && !isOneLine ? detail : null;
   const shownLine = detailText ? (
     <Text
       size="sm"
@@ -117,8 +154,38 @@ function TickRowBody({
       {detailText}
     </Text>
   ) : null;
-  const detailLine =
+  const hiddenOrShown =
     detailText && isDetailHidden ? <VisuallyHidden>{detailText}</VisuallyHidden> : shownLine;
+  const detailLine =
+    asideBox && isDropped ? (
+      <Group gap="xs" wrap="nowrap" className={pick(classes, 'under')}>
+        {asideBox}
+        {hiddenOrShown}
+      </Group>
+    ) : (
+      hiddenOrShown
+    );
+  const besideBox = isDropped ? null : asideBox;
+  // A one-line row keeps its amount or note on the name's line, quiet, shortened before the name is.
+  const oneLineDetail =
+    isOneLine && detail && !isShort && !isDetailHidden ? (
+      <Text
+        size="sm"
+        className={pick(classes, 'lineDetail')}
+        {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}
+      >
+        {detail}
+      </Text>
+    ) : null;
+  const nameLine = (name: ReactNode) =>
+    oneLineDetail ? (
+      <Box className={pick(classes, 'line')}>
+        {name}
+        {oneLineDetail}
+      </Box>
+    ) : (
+      name
+    );
   if (isReadable(reading, says)) {
     // Read is on: the row is not one big button. The tick circle ticks, the words read, and the row
     // is drawn exactly as it was, so nothing moves.
@@ -133,6 +200,7 @@ function TickRowBody({
         {...(isChoice ? { 'data-choice': true } : {})}
       >
         <Group
+          ref={rowBox}
           wrap="nowrap"
           align="center"
           gap={size === 'lg' ? 'lg' : 'sm'}
@@ -149,16 +217,18 @@ function TickRowBody({
           >
             <Checkbox.Indicator size={size} checked={isDone} {...(color ? { color } : {})} />
           </UnstyledButton>
-          <Stack gap={0} className={pick(classes, 'words')}>
-            {named(
-              <ReadWords says={says} name={label}>
-                {label}
-              </ReadWords>,
+          <Stack ref={wordsBox} gap={0} className={pick(classes, 'words')}>
+            {nameLine(
+              named(
+                <ReadWords says={says} name={label}>
+                  {label}
+                </ReadWords>,
+              ),
             )}
             {detailLine}
           </Stack>
           {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
-          {asideBox}
+          {besideBox}
         </Group>
       </Box>
     );
@@ -175,18 +245,19 @@ function TickRowBody({
     >
       {/* The tick and the words are centered up and down in the row, however many lines they take. */}
       <Group
+        ref={rowBox}
         wrap="nowrap"
         align="center"
         gap={size === 'lg' ? 'lg' : 'sm'}
         className={pick(classes, 'inner')}
       >
         <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
-        <Stack gap={0} className={pick(classes, 'words')}>
-          {named(label)}
+        <Stack ref={wordsBox} gap={0} className={pick(classes, 'words')}>
+          {nameLine(named(label))}
           {detailLine}
         </Stack>
         {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
-        {asideBox}
+        {besideBox}
       </Group>
     </Checkbox.Card>
   );

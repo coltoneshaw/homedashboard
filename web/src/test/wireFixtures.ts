@@ -2492,51 +2492,6 @@ export function mealGroceryItem(overrides: Partial<MealGroceryItem> = {}): MealG
 }
 
 /**
-One row of a list: open, anyone ticks it, and not this reader's to remove.
-*/
-function listItem(overrides: Partial<ListItem> = {}): ListItem {
-  return {
-    id: 1,
-    name: 'Paper towels',
-    isDone: false,
-    canTick: true,
-    canRemove: false,
-    ...overrides,
-  };
-}
-
-/**
-A list as GET /lists names it: plain rows, anyone adds, on the plus and with a page.
-*/
-function listSummary(overrides: Partial<ListSummary> = {}): ListSummary {
-  return {
-    id: 4,
-    name: 'Household',
-    kind: 'lists.plain',
-    fields: [],
-    ticks: true,
-    canAdd: true,
-    canEdit: false,
-    left: 0,
-    isOnPlus: true,
-    hasPage: true,
-    ...overrides,
-  };
-}
-
-/**
-One list and its rows, as GET /lists/{id} answers.
-*/
-function listDetail(overrides: Partial<ListDetail> = {}): ListDetail {
-  const items = overrides.items ?? [listItem()];
-  return {
-    ...listSummary({ left: items.filter((item) => !item.isDone).length }),
-    ...overrides,
-    items,
-  };
-}
-
-/**
 The grocery list's summary: the Meals kind, with amounts, notes, stores and days.
 */
 const grocerySummary = listSummary({
@@ -3359,4 +3314,49 @@ Who may read a number: the whole family and the wall.
 */
 export function outputReaders(overrides: Partial<OutputReaders> = {}): OutputReaders {
   return { personIds: [1, 2, 3, 4], wall: true, ...overrides };
+}
+
+/**
+One row of a list a parent made: open, and not this reader's to remove.
+*/
+export function listItem(overrides: Partial<ListItem> = {}): ListItem {
+  return {
+    id: 1,
+    name: 'Paper towels',
+    isDone: false,
+    canTick: true,
+    canRemove: false,
+    ...overrides,
+  };
+}
+
+/**
+A list a parent made, as GET /lists names it: plain rows, anyone adds, on the plus and with a page.
+*/
+export function listSummary(overrides: Partial<ListSummary> = {}): ListSummary {
+  return {
+    id: 4,
+    name: 'Household',
+    kind: 'lists.plain',
+    fields: [],
+    ticks: true,
+    canAdd: true,
+    left: 0,
+    isOnPlus: true,
+    hasPage: true,
+    canEdit: false,
+    ...overrides,
+  };
+}
+
+/**
+One list and its rows, as GET /lists/{id} answers.
+*/
+export function listDetail(overrides: Partial<ListDetail> = {}): ListDetail {
+  const items = overrides.items ?? [listItem()];
+  return {
+    ...listSummary({ left: items.filter((item) => !item.isDone).length }),
+    ...overrides,
+    items,
+  };
 }

@@ -158,6 +158,8 @@ export { StarRow } from './progress/StarRow';
 export { DinnerBlock } from './meals/DinnerBlock';
 export { StockList } from './meals/StockList';
 export { GroceryList } from './meals/GroceryList';
+export { ThingList } from './lists/ThingList';
+export type { ThingItem, ThingListWords } from './lists/ThingList';
 export { DinnerPicker } from './meals/DinnerPicker';
 export { MealCard } from './meals/MealCard';
 export { MealSheet } from './meals/MealSheet';

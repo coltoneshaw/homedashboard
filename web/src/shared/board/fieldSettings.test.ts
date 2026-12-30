@@ -7,6 +7,7 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import {
   goalChoice,
   goalUnit,
+  listSummary,
   offeredOutput,
   outputAsk,
   outputField,
@@ -94,7 +95,48 @@ function optionsOf(select: HTMLElement): (string | null)[] {
     .map((option) => option.textContent);
 }
 
+// A tile that shows one of the household's lists.
+const listTile = fieldSettings<{ listId: number }>({
+  defaults: { listId: 0 },
+  fields: [{ kind: 'list', key: 'listId', label: 'List' }],
+});
+
 describe('fieldSettings', () => {
+  it.each([
+    { raw: { listId: 4 }, listId: 4 },
+    { raw: { listId: 0 }, listId: 0 },
+    { raw: { listId: -2 }, listId: 0 },
+    { raw: { listId: 1.5 }, listId: 0 },
+    { raw: { listId: '4' }, listId: 0 },
+    { raw: null, listId: 0 },
+  ])('reads $raw as list $listId', ({ raw, listId }) => {
+    expect(listTile.parse(raw)).toEqual({ listId });
+  });
+
+  it('offers the lists the server sends and keeps the one picked by its id', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /lists': () => ({
+        lists: [listSummary({ id: 3, name: 'Packing' }), listSummary({ id: 5, name: 'Hardware' })],
+      }),
+    });
+    const onChange = vi.fn();
+    const { unmount } = renderUi(
+      createElement(listTile.Settings, { settings: { listId: 0 }, onChange }),
+    );
+    const list = await screen.findByRole('combobox', { name: 'List' });
+    await within(list).findByRole('option', { name: 'Hardware' });
+    expect(optionsOf(list)).toEqual(expect.arrayContaining(['Packing', 'Hardware']));
+    await userEvent.selectOptions(list, 'Hardware');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onChange).toHaveBeenCalledWith({ listId: 5 });
+    unmount();
+    renderUi(createElement(listTile.Settings, { settings: { listId: 3 }, onChange }));
+    const again = await screen.findByRole('combobox', { name: 'List' });
+    await within(again).findByRole('option', { name: 'Packing' });
+    expect(again).toHaveDisplayValue('Packing');
+  });
+
   it('reads back what its fields allow', () => {
     expect(parse({ title: 'Hi', count: 5, look: 'loud', isOn: true })).toEqual({
       title: 'Hi',

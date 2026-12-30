@@ -10,3 +10,11 @@ as the fade so the last row scrolls clear of it.
     transparent
   );
 }
+
+/* Every row: as many columns as fit at 20em each, by the list's own width. */
+.all {
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20em), 1fr));
+  align-content: start;
+}

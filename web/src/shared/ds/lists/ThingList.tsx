@@ -1,4 +1,4 @@
-import { Group, SimpleGrid } from '@mantine/core';
+import { Box, Group } from '@mantine/core';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
@@ -98,6 +98,10 @@ interface ThingListProperties {
   */
   isGrowing?: boolean;
   /**
+  Every name shows whole, for the list's own page or a pop-out. A tile keeps a name to two lines.
+  */
+  isWhole?: boolean;
+  /**
   Only the rows, every one, with no tile around them: for a pop-out, whose head carries the name.
   */
   isBare?: boolean;
@@ -135,9 +139,12 @@ export function ThingList({
   onOpen,
   isScrolling = false,
   isGrowing = false,
+  isWhole = false,
   isBare = false,
 }: ThingListProperties) {
   const left = items.filter((item) => !item.isDone).length;
+  // A tile's rows are one line each (a name of two lines at most on a phone); a page or a pop-out shows the whole name and the detail.
+  const isOneLine = !isBare && !isScrolling && !isGrowing;
   const row = (item: ThingItem) => {
     const aside = asideOf(item);
     return (
@@ -146,6 +153,8 @@ export function ThingList({
         {...(item.detail ? { detail: item.detail } : {})}
         isDone={item.isDone}
         size="lg"
+        isOneLine={isOneLine}
+        isTwoLines={!isOneLine && !isBare && !isWhole}
         onChange={(isDone) => {
           onToggle(item.id, isDone);
         }}
@@ -206,17 +215,17 @@ export function ThingList({
     if (items.length === 0) return <Notice kind="empty" title="Nothing on the list" />;
     if (isScrolling || isGrowing || isBare)
       return (
-        <SimpleGrid
-          cols={{ base: 1, sm: 2, lg: 3 }}
-          spacing="xs"
-          {...(isGrowing || isBare
-            ? {}
-            : { className: `${pick(classes, 'scroll')} ${pick(own, 'scroll')}` })}
+        <Box
+          className={
+            isGrowing || isBare
+              ? pick(own, 'all')
+              : `${pick(own, 'all')} ${pick(classes, 'scroll')} ${pick(own, 'scroll')}`
+          }
         >
           {items.map((item) => (
             <Fragment key={item.id}>{row(item)}</Fragment>
           ))}
-        </SimpleGrid>
+        </Box>
       );
     return (
       <FitList

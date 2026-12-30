@@ -371,6 +371,11 @@ func New(deps home.Deps) *Registry {
 			Widgets:  open("meals.tonight", "meals.week", "meals.days", "meals.groceries", "meals.stock"),
 		},
 		{
+			ID: home.PlatformListModule, Name: "Lists", About: "The lists a parent makes, each on a tile and a page of its own.", Core: true,
+			Pages:   []Page{{Path: "/lists/:id"}},
+			Widgets: open("lists.list"),
+		},
+		{
 			ID: "goals", Name: "Goals", About: "The year's goals, the Sunday reset and the family's word.",
 			Pages: []Page{
 				{Path: "/goals/year", Key: "year", Name: "Our year", Under: "/goals/:personId?"},
