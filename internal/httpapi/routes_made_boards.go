@@ -60,13 +60,6 @@ func toWireMadeBoard(b store.MadeBoard) wire.MadeBoard {
 	return wire.MadeBoard{Key: b.Key, Name: b.Name, MadeBy: b.MadeBy, MadeAt: b.MadeAt}
 }
 
-// seenMadeBoard reads a made board for whoever asked: store.ErrNotFound when
-// there is none, and the same when they may not see it.
-func (s *Server) seenMadeBoard(ctx context.Context, key string) error {
-	_, err := s.seenMadeBoardRow(ctx, key)
-	return err
-}
-
 // heldBoard refuses a board a module holds: the module names it, puts it
 // away and brings it back, never the made-board routes.
 func heldBoard(b *store.MadeBoard) error {
@@ -76,7 +69,8 @@ func heldBoard(b *store.MadeBoard) error {
 	return nil
 }
 
-// seenMadeBoardRow is seenMadeBoard with the row it read.
+// seenMadeBoardRow reads a made board for whoever asked: store.ErrNotFound
+// when there is none, and the same when they may not see it.
 func (s *Server) seenMadeBoardRow(ctx context.Context, key string) (store.MadeBoard, error) {
 	sight, err := kit.Sees(ctx, s.db)
 	if err != nil {
