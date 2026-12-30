@@ -79,6 +79,9 @@ func TestShowAtStartOnlyNarrowsItsOwn(t *testing.T) {
 		{"no module", "", "garden.bed.6", kit.ParentsOnly(), false, kit.ErrNotYours, ""},
 		{"a rule already there", "garden", "garden.bed.7", kit.Everyone(), true, nil, store.AudienceParents},
 		{"never replaced", "garden", "garden.bed.8", kit.OnlyPeople(w.kid), true, store.ErrConflict, store.AudienceParents},
+		{"an everyone rule is a row", "garden", "garden.bed.9", kit.EveryoneRule(), false, nil, store.AudienceEveryone},
+		{"an everyone rule never replaces", "garden", "garden.bed.10", kit.EveryoneRule(), true, store.ErrConflict, store.AudienceParents},
+		{"an everyone rule on another's", "garden", "goals.goal.11", kit.EveryoneRule(), false, kit.ErrNotYours, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -105,6 +108,48 @@ func TestShowAtStartOnlyNarrowsItsOwn(t *testing.T) {
 			})
 			if err != nil || got != tc.wantRule {
 				t.Errorf("rule %q, %v; want %q", got, err, tc.wantRule)
+			}
+		})
+	}
+}
+
+// An everyone rule under a locked rule opens nothing: the lock above stays
+// the answer. Under a plain parents rule it opens the thing to everyone.
+func TestEveryoneRuleNeverReachesPastALock(t *testing.T) {
+	t.Parallel()
+	w := newListWorld(t)
+	cases := []struct {
+		name   string
+		above  kit.Audience
+		box    string
+		wantAt string
+	}{
+		{"under a locked rule", kit.LockedToParents(), "garden.locked", store.AudienceParents},
+		{"under a parents rule", kit.ParentsOnly(), "garden.plain", store.AudienceEveryone},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			thing := tc.box + ".1"
+			var got kit.Effective
+			err := w.db.InTx(ctx, func(tx store.Tx) error {
+				if err := kit.ShowAtStart(ctx, tx, "garden", tc.above, tc.box); err != nil {
+					return err
+				}
+				if err := kit.ShowAtStart(ctx, tx, "garden", kit.EveryoneRule(), thing); err != nil {
+					return err
+				}
+				held, err := store.VisibilityRulesOf(ctx, tx, []string{thing, tc.box})
+				rules := map[string]store.VisibilityRule{}
+				for _, r := range held {
+					rules[r.Thing] = r
+				}
+				got = kit.Resolve(rules, true, thing, tc.box)
+				return err
+			})
+			if err != nil || got.Audience != tc.wantAt {
+				t.Errorf("resolves to %q, %v; want %q", got.Audience, err, tc.wantAt)
 			}
 		})
 	}

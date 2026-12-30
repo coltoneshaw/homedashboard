@@ -66,10 +66,10 @@ func ShowAtStart(ctx context.Context, tx store.Tx, module string, a Audience, th
 	if module == "" || !strings.HasPrefix(thing, module+".") || len(thing) == len(module)+1 {
 		return fmt.Errorf("kit: show at start %q: not a thing of %q: %w", thing, module, ErrNotYours)
 	}
-	switch a.audience {
-	case store.AudienceEveryone:
+	switch {
+	case a.audience == store.AudienceEveryone && !a.rule:
 		return nil
-	case "":
+	case a.audience == "":
 		return fmt.Errorf("kit: show at start %q: no audience", thing)
 	}
 	err := store.VisibilityShowTx(ctx, tx, store.VisibilityRule{

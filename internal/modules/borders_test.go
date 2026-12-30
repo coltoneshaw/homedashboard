@@ -235,22 +235,75 @@ func TestAModuleTouchesOnlyItsOwnTables(t *testing.T) {
 	}
 }
 
-// platformWriter is a store function that writes the platform's boards,
-// lists or rules on who sees a thing inside a transaction. A module reaches them only through the
+// platformFamily is the name of a store function or method about the
+// platform's boards, lists or rules on who sees a thing: MadeBoard*,
+// Visibility* and List* (ListItem*, Lists* included; Listen is not one).
+var platformFamily = regexp.MustCompile(`^(?:MadeBoard|Visibility|List)(?:[A-Z]|s|$)`)
+
+// platformReads are the only ones of that family a module may call: they
+// read and write nothing. Every other name in the family, now or added
+// later, is a writer by default, and a module reaches it only through the
 // kit: BoardsKit, ListsKit, Show and their start entries (MakeAtStartTx,
 // ShowAtStart), which check whose thing it is and refuse a request where a
 // request has no business.
-var platformWriter = regexp.MustCompile(`^(?:MadeBoard|Visibility|List)\w*Tx$`)
+var platformReads = []string{
+	"MadeBoardGet", "MadeBoardsList",
+	"VisibilityList", "VisibilityRulesOf",
+	"ListGet", "ListItemGet", "ListItems", "ListOpenCount", "ListOpenUsing",
+	"ListTodoItems", "ListsOpen", "ListsOpenCounts",
+}
+
+// platformWriters reads internal/store for every exported function and
+// method in the family that is not a named read. A read on the list that
+// executes a statement, or that the store no longer has, fails the test,
+// so the list cannot hide a writer or go stale.
+func platformWriters(t *testing.T) map[string]bool {
+	t.Helper()
+	writers := map[string]bool{}
+	reads := map[string]bool{}
+	for _, f := range parseDir(t, "store", false) {
+		for _, d := range f.file.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || !fn.Name.IsExported() || !platformFamily.MatchString(fn.Name.Name) {
+				continue
+			}
+			name := fn.Name.Name
+			if !slices.Contains(platformReads, name) {
+				writers[name] = true
+				continue
+			}
+			reads[name] = true
+			ast.Inspect(fn, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok {
+					if id, ok := call.Fun.(*ast.Ident); ok && strings.HasPrefix(id.Name, "Exec") {
+						t.Errorf("store.%s is named a read but calls %s", name, id.Name)
+					}
+				}
+				return true
+			})
+		}
+	}
+	for _, name := range platformReads {
+		if !reads[name] {
+			t.Errorf("store.%s is named a read but the store has no such function", name)
+		}
+	}
+	if len(writers) < 20 {
+		t.Fatalf("found %d platform writers in internal/store: the test is not reading it", len(writers))
+	}
+	return writers
+}
 
 // No module, seed and start included, calls the store's board, list or rule
-// writers itself.
+// writers itself, by any name, inside a transaction or not.
 func TestNoModuleCallsThePlatformsWriters(t *testing.T) {
 	t.Parallel()
+	writers := platformWriters(t)
 	for dir := range moduleDirs(t) {
 		for _, f := range parseDir(t, dir, false) {
 			ast.Inspect(f.file, func(n ast.Node) bool {
 				sel, ok := n.(*ast.SelectorExpr)
-				if ok && platformWriter.MatchString(sel.Sel.Name) {
+				if ok && writers[sel.Sel.Name] {
 					t.Errorf("%s: calls %s; use the kit's entry (BoardsKit, ListsKit, kit.Show or ShowAtStart)", f.path, sel.Sel.Name)
 				}
 				return true
