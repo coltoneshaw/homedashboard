@@ -76,7 +76,7 @@ interface MomentField<Values> extends Shown<Values> {
   isRequired?: boolean;
   /**
   Sits beside the field after it when there is room, as a start beside its
-  end; on a phone they stack.
+  end. On a phone a day pair stacks; two times stay side by side.
   */
   isPaired?: boolean;
 }
