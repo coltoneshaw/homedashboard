@@ -754,6 +754,15 @@ func (r *Registry) connect() {
 					src.Outputs = append(src.Outputs, output)
 				}
 			}
+			if v, ok := svc.(home.Lister); ok {
+				for _, kind := range v.ListKinds() {
+					if why := home.ValidListKind(m.ID, &kind); why != "" {
+						panic(fmt.Sprintf("modules: %s has a list %s", m.ID, why))
+					}
+					kind.Module = m.ID
+					src.ListKinds = append(src.ListKinds, kind)
+				}
+			}
 			if v, ok := svc.(home.Sayable); ok {
 				said := v.Sayings()
 				for i := range said {
@@ -791,6 +800,9 @@ func (r *Registry) connect() {
 	// A key listed twice, no Reveals, money anyone may read, an integration
 	// the module does not declare: refused at start.
 	if err := home.ValidOutputs(src.Outputs, src.Integrations); err != nil {
+		panic(fmt.Sprintf("modules: %v", err))
+	}
+	if err := home.ValidListKinds(src.ListKinds); err != nil {
 		panic(fmt.Sprintf("modules: %v", err))
 	}
 	if err := home.ValidGoalOffers(src.GoalOffers); err != nil {

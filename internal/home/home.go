@@ -106,6 +106,9 @@ type Sources struct {
 	// Sayings are the things Talk may add from a typed sentence, each with
 	// the id of its module.
 	Sayings []Saying
+	// ListKinds are the kinds of list modules offer, each with the id of its
+	// module. The platform's own (PlatformListKinds) are not in it.
+	ListKinds []ListKind
 	// Visibles are the services with things a parent can show or hide, each
 	// with the id of its module.
 	Visibles []ModuleThings

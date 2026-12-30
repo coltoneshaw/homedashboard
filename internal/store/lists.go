@@ -1,0 +1,263 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+)
+
+// Who may add to a list (List.WhoAdds).
+const (
+	// ListAddAnyone is any enrolled screen, a bare wall included.
+	ListAddAnyone = "anyone"
+	// ListAddSignedIn is someone signed in.
+	ListAddSignedIn = "signed_in"
+	// ListAddParents is a parent.
+	ListAddParents = "parents"
+)
+
+// List is one row of lists: the platform's list, read and written only
+// through kit.Lists.
+type List struct {
+	ID   int64
+	Name string
+	// Kind is the key of the kind it was made as (home.ListKind).
+	Kind string
+	// PersonID is whose list it is, 0 for the family's.
+	PersonID int64
+	WhoAdds  string
+	// Which of the fields a row may carry the list uses.
+	UsesNote, UsesAmount, UsesLabel, UsesDay, UsesPerson bool
+	Ticks                                                bool
+	SortOrder                                            int
+	MadeBy                                               int64 // 0 when nobody is recorded
+	ArchivedAt                                           *time.Time
+	CreatedAt                                            time.Time
+}
+
+const listCols = `id, name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, sort_order, made_by_id, archived_at, created_at`
+
+func scanList(row Row) (List, error) {
+	var l List
+	var person, by *int64
+	err := row.Scan(&l.ID, &l.Name, &l.Kind, &person, &l.WhoAdds, &l.UsesNote, &l.UsesAmount, &l.UsesLabel, &l.UsesDay,
+		&l.UsesPerson, &l.Ticks, &l.SortOrder, &by, &l.ArchivedAt, &l.CreatedAt)
+	l.PersonID, l.MadeBy = deref(person), deref(by)
+	return l, err
+}
+
+// deref is a nullable id as 0 when it is NULL.
+func deref(id *int64) int64 {
+	if id == nil {
+		return 0
+	}
+	return *id
+}
+
+// orNull is an id as NULL when it is 0.
+func orNull(id int64) *int64 {
+	if id == 0 {
+		return nil
+	}
+	return &id
+}
+
+// ListCreateTx keeps a new list inside a transaction the caller holds, so
+// its visibility rule commits with it. ErrReferenced when its person or its
+// maker is not there.
+func ListCreateTx(ctx context.Context, tx Tx, l *List) (List, error) {
+	return QueryOne(ctx, tx, "create list", scanList, `
+		INSERT INTO lists (name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks,
+		                   sort_order, made_by_id, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		RETURNING `+listCols,
+		l.Name, l.Kind, orNull(l.PersonID), l.WhoAdds, l.UsesNote, l.UsesAmount, l.UsesLabel, l.UsesDay, l.UsesPerson, l.Ticks,
+		l.SortOrder, orNull(l.MadeBy), tx.Now())
+}
+
+// ListGet returns one list, archived or not. ErrNotFound when there is none.
+func ListGet(ctx context.Context, q Querier, id int64) (List, error) {
+	return QueryOne(ctx, q, fmt.Sprintf("get list %d", id), scanList, `SELECT `+listCols+` FROM lists WHERE id = $1`, id)
+}
+
+// ListLockTx reads a list and holds its row until the transaction ends, so
+// writes to its rows that count or merge take turns. ErrNotFound when there
+// is none.
+func ListLockTx(ctx context.Context, tx Tx, id int64) (List, error) {
+	return QueryOne(ctx, tx, fmt.Sprintf("lock list %d", id), scanList, `SELECT `+listCols+` FROM lists WHERE id = $1 FOR UPDATE`, id)
+}
+
+// ListsOpen returns the lists that are not archived, of one kind or of every
+// kind (""), in their order.
+func ListsOpen(ctx context.Context, q Querier, kind string) ([]List, error) {
+	return QueryAll(ctx, q, "list lists", scanList, `
+		SELECT `+listCols+` FROM lists
+		WHERE archived_at IS NULL AND ($1 = '' OR kind = $1)
+		ORDER BY sort_order, id`, kind)
+}
+
+// ListArchive retires a list: it is kept with its rows and read by nobody.
+// Archiving one already archived keeps its time. ErrNotFound when there is
+// none.
+func ListArchive(ctx context.Context, q Querier, id int64, at time.Time) error {
+	return ExecOne(ctx, q, fmt.Sprintf("archive list %d", id),
+		`UPDATE lists SET archived_at = COALESCE(archived_at, $2) WHERE id = $1`, id, at)
+}
+
+// ListsOpenCounts is how many open rows each list has, by list id. A list
+// with none is not in the map.
+func ListsOpenCounts(ctx context.Context, q Querier) (map[int64]int, error) {
+	type count struct {
+		list int64
+		n    int
+	}
+	rows, err := QueryAll(ctx, q, "count open list items", func(r Row) (count, error) {
+		var c count
+		return c, r.Scan(&c.list, &c.n)
+	}, `SELECT list_id, count(*)::int FROM list_items WHERE ticked_at IS NULL GROUP BY list_id ORDER BY list_id`)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]int, len(rows))
+	for _, c := range rows {
+		out[c.list] = c.n
+	}
+	return out, nil
+}
+
+// ListItem is one row of list_items.
+type ListItem struct {
+	ID     int64
+	ListID int64
+	Name   string
+	Note   string
+	// Milli is the amount in thousandths, nil when there is none.
+	Milli *int64
+	Unit  string
+	Label string
+	Day   *dates.Date
+	// PersonID is who the row is given to, 0 for nobody.
+	PersonID int64
+	// Ref is the kind's own pointer, such as a recipe. The platform never
+	// reads it.
+	Ref    string
+	Merges bool
+	// AddedBy and TickedBy are 0 for nobody, and for a person no longer
+	// active, so one made inactive is never named.
+	AddedBy   int64
+	TickedAt  *time.Time
+	TickedBy  int64
+	CreatedAt time.Time
+}
+
+// activeListPerson reads a person column only while that person is active.
+func activeListPerson(column string) string {
+	return `(SELECT pe.id FROM people pe WHERE pe.id = list_items.` + column + ` AND pe.active) AS ` + column
+}
+
+var listItemCols = `id, list_id, name, note, quantity_milli, unit, label, day, person_id, ref, merges, ` +
+	activeListPerson("added_by_id") + `, ticked_at, ` + activeListPerson("ticked_by_id") + `, created_at`
+
+func scanListItem(row Row) (ListItem, error) {
+	var it ListItem
+	var person, added, ticked *int64
+	err := row.Scan(&it.ID, &it.ListID, &it.Name, &it.Note, &it.Milli, &it.Unit, &it.Label, &it.Day, &person, &it.Ref,
+		&it.Merges, &added, &it.TickedAt, &ticked, &it.CreatedAt)
+	it.PersonID, it.AddedBy, it.TickedBy = deref(person), deref(added), deref(ticked)
+	return it, err
+}
+
+// ListItems returns a list's open rows in the order they were added, then
+// its ticked ones newest first, leaving out those ticked at or before
+// since (the zero time keeps every one).
+func ListItems(ctx context.Context, q Querier, listID int64, since time.Time) ([]ListItem, error) {
+	return QueryAll(ctx, q, "list items", scanListItem, `
+		SELECT `+listItemCols+` FROM list_items
+		WHERE list_id = $1 AND (ticked_at IS NULL OR ticked_at > $2)
+		ORDER BY (ticked_at IS NOT NULL), ticked_at DESC NULLS FIRST, created_at, id`, listID, since)
+}
+
+// ListItemGet returns one row of one list. ErrNotFound when the list has no
+// such row.
+func ListItemGet(ctx context.Context, q Querier, listID, itemID int64) (ListItem, error) {
+	return QueryOne(ctx, q, fmt.Sprintf("get list item %d", itemID), scanListItem,
+		`SELECT `+listItemCols+` FROM list_items WHERE list_id = $1 AND id = $2`, listID, itemID)
+}
+
+// ListOpenCount is how many open rows a list has.
+func ListOpenCount(ctx context.Context, q Querier, listID int64) (int, error) {
+	return QueryOne(ctx, q, "count open list items", Value[int],
+		`SELECT count(*)::int FROM list_items WHERE list_id = $1 AND ticked_at IS NULL`, listID)
+}
+
+// ListItemMerge adds an amount to the open merging row of the same name and
+// unit (case and the space around them ignored). With two amounts it is
+// their sum, capped at the most a row holds; with one, that one, the row's
+// own first. Its note, label, day and person stay. ErrNotFound when there is
+// no such row.
+func ListItemMerge(ctx context.Context, q Querier, listID int64, name, unit string, milli *int64) (ListItem, error) {
+	return QueryOne(ctx, q, "merge list item", scanListItem, `
+		UPDATE list_items
+		SET quantity_milli = CASE WHEN quantity_milli IS NOT NULL AND $4::bigint IS NOT NULL
+		                          THEN LEAST(quantity_milli + $4::bigint, 1000000000) ELSE COALESCE(quantity_milli, $4::bigint) END
+		WHERE list_id = $1 AND merges AND ticked_at IS NULL
+		  AND lower(btrim(name)) = lower(btrim($2)) AND lower(btrim(unit)) = lower(btrim($3))
+		RETURNING `+listItemCols, listID, name, unit, milli)
+}
+
+// ListItemInsert adds a row. ErrConflict when it merges and an open row has
+// its name and unit; ErrReferenced when its list or person is not there.
+func ListItemInsert(ctx context.Context, q Querier, it *ListItem, at time.Time) (ListItem, error) {
+	return QueryOne(ctx, q, "insert list item", scanListItem, `
+		INSERT INTO list_items (list_id, name, note, quantity_milli, unit, label, day, person_id, ref, merges, added_by_id, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		RETURNING `+listItemCols,
+		it.ListID, it.Name, it.Note, it.Milli, it.Unit, it.Label, it.Day, orNull(it.PersonID), it.Ref, it.Merges, orNull(it.AddedBy), at)
+}
+
+// ListItemUpdate writes a row's name, note, amount, unit, label, day and
+// person as given. ErrNotFound when the list has no such row; ErrConflict
+// when it merges, is open and another open row has its name and unit now.
+func ListItemUpdate(ctx context.Context, q Querier, it *ListItem) (ListItem, error) {
+	return QueryOne(ctx, q, fmt.Sprintf("update list item %d", it.ID), scanListItem, `
+		UPDATE list_items SET name = $3, note = $4, quantity_milli = $5, unit = $6, label = $7, day = $8, person_id = $9
+		WHERE list_id = $1 AND id = $2
+		RETURNING `+listItemCols,
+		it.ListID, it.ID, it.Name, it.Note, it.Milli, it.Unit, it.Label, it.Day, orNull(it.PersonID))
+}
+
+// ListItemTick marks a row got. A row ticked already keeps who ticked it and
+// when. ErrNotFound when the list has no such row.
+func ListItemTick(ctx context.Context, q Querier, listID, itemID int64, at time.Time, by int64) error {
+	return ExecOne(ctx, q, fmt.Sprintf("tick list item %d", itemID), `
+		UPDATE list_items SET ticked_at = COALESCE(ticked_at, $3),
+		       ticked_by_id = CASE WHEN ticked_at IS NULL THEN $4 ELSE ticked_by_id END
+		WHERE list_id = $1 AND id = $2`, listID, itemID, at, orNull(by))
+}
+
+// ListItemUntick makes a row open again. ErrNotFound when the list has no
+// such row; ErrConflict when it merges and an open row has its name and unit.
+func ListItemUntick(ctx context.Context, q Querier, listID, itemID int64) error {
+	return ExecOne(ctx, q, fmt.Sprintf("untick list item %d", itemID),
+		`UPDATE list_items SET ticked_at = NULL, ticked_by_id = NULL WHERE list_id = $1 AND id = $2`, listID, itemID)
+}
+
+// ListItemDelete removes a row. ErrNotFound when the list has no such row.
+func ListItemDelete(ctx context.Context, q Querier, listID, itemID int64) error {
+	return ExecOne(ctx, q, fmt.Sprintf("delete list item %d", itemID),
+		`DELETE FROM list_items WHERE list_id = $1 AND id = $2`, listID, itemID)
+}
+
+// ListClearTicked removes every ticked row of a list and says how many.
+func ListClearTicked(ctx context.Context, q Querier, listID int64) (int, error) {
+	return ExecCount(ctx, q, "clear ticked list items",
+		`DELETE FROM list_items WHERE list_id = $1 AND ticked_at IS NOT NULL`, listID)
+}
+
+// ListTidy removes a list's rows ticked at or before a time.
+func ListTidy(ctx context.Context, q Querier, listID int64, before time.Time) error {
+	return Exec(ctx, q, "tidy list items",
+		`DELETE FROM list_items WHERE list_id = $1 AND ticked_at IS NOT NULL AND ticked_at <= $2`, listID, before)
+}
