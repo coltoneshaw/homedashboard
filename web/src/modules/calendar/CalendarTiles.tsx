@@ -1,6 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { addDays, type Day, monthYear, shortDay, weekdayShortDay } from '@/lib/dates';
+import { addDays, type Day, dayOr, monthYear, shortDay, weekdayShortDay } from '@/lib/dates';
 import { useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
 import {
@@ -208,12 +208,13 @@ Everyone's day as a tile on a board, or only the people a parent picked.
 */
 export function DayTile({ settings }: WidgetProperties<DaySettings>) {
   const hasSteps = useHasSteps();
+  const { today } = useNow();
   return (
     <DayView
       isOpenable
       hasSteps={hasSteps}
       only={settings.people}
-      {...(settings.day !== '' && { on: settings.day })}
+      on={dayOr(settings.day, today)}
     />
   );
 }

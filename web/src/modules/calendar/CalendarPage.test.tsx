@@ -308,6 +308,9 @@ describe('the day and week tiles off the Calendar page', () => {
   it.each([
     { name: 'today', day: '', label: "Everyone's day", asked: '2026-12-14' },
     { name: 'a set day', day: '2026-12-19', label: "Everyone's day: Dec 19", asked: '2026-12-19' },
+    { name: 'a past day', day: '2026-12-10', label: "Everyone's day: Dec 10", asked: '2026-12-10' },
+    { name: 'an impossible day', day: '2026-02-31', label: "Everyone's day", asked: '2026-12-14' },
+    { name: 'words, not a day', day: 'soon', label: "Everyone's day", asked: '2026-12-14' },
   ])('on $name is titled $label', async ({ day, label, asked }) => {
     const days: string[] = [];
     stubApi({

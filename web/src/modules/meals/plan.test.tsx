@@ -2,11 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { renderModule } from '@/test/renderUi';
-import { refuse } from '@/test/stubApi';
+import { renderModule, renderUi } from '@/test/renderUi';
+import { refuse, stubApi } from '@/test/stubApi';
+import { addDays } from '@/lib/dates';
 import { mealToBuy, mealPlanPrep, session } from '@/test/wireFixtures';
 import { ArrangeButton, Board, BoardPage, defineModule, useBoardLayout } from '@/shared/board';
 import { freeDay, planStub, recipeDay } from '@/test/mealsPlan';
+import { TonightTile } from './TonightTile';
 import { mealsModule } from './module';
 import { nightOf } from './planDays';
 
@@ -196,6 +198,25 @@ describe('Dinner on a set day', () => {
     expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
     expect(screen.getByText('Dinner Sat')).toBeVisible();
     expect(screen.queryByText('Dinner tonight')).toBeNull();
+  });
+
+  it.each([
+    { name: 'a set day', day: '2026-12-19', label: 'Dinner Sat', asked: '2026-12-19' },
+    { name: 'an impossible day', day: '2026-02-31', label: 'Dinner tonight', asked: '2026-12-14' },
+    { name: 'words, not a day', day: 'soon', label: 'Dinner tonight', asked: '2026-12-14' },
+  ])('on $name shows $label', async ({ day, label, asked }) => {
+    const plan = planStub({});
+    const from: string[] = [];
+    stubApi({
+      'GET /meals/plan': (request) => {
+        from.push(request.query.get('from') ?? '');
+        return plan(request);
+      },
+    });
+    renderUi(<TonightTile settings={{ day }} size="2x1" />, { modules: [mealsModule] });
+    expect(await screen.findByText(label)).toBeVisible();
+    // The week asked for holds the day shown.
+    expect(from.some((first) => first <= asked && asked <= addDays(first, 6))).toBe(true);
   });
 
   it.each([

@@ -1,4 +1,5 @@
 import { defineSheet, defineWidget, fieldSettings, noSettings, tileRead } from '@/shared/board';
+import { dayOr } from '@/lib/dates';
 import { groceriesQuery } from './useGroceries';
 import { comingQuery, planQuery } from './usePlan';
 import { stockQuery } from './useStock';
@@ -29,7 +30,7 @@ export const tonightWidget = defineWidget({
     defaults: { day: '' },
     fields: [{ kind: 'date', key: 'day', label: 'The day', description: 'Left empty, tonight.' }],
   }),
-  reads: (settings, now) => [tileRead(planQuery(settings.day || now.today))],
+  reads: (settings, now) => [tileRead(planQuery(dayOr(settings.day, now.today)))],
   Component: TonightTile,
   Preview: TonightPreview,
   emptyState: nothingPlanned,

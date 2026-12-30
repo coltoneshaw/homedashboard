@@ -8,6 +8,7 @@ import {
   type WidgetProperties,
 } from '@/shared/board';
 import { DinnerBlock } from '@/shared/ds';
+import { dayOr } from '@/lib/dates';
 import { QueryState } from '@/shared/ui/QueryState';
 import { DINNER_SHEET } from './mealsBoard';
 import { dinnerOf, minutesWords, nightOf } from './planDays';
@@ -31,7 +32,7 @@ Tonight's dinner on a board, or a set night's. A dinner with a recipe opens full
 export function TonightTile({ settings }: WidgetProperties<TonightSettings>) {
   const { open } = useOpenSheet();
   const now = useNow();
-  const today = settings.day || now.today;
+  const today = dayOr(settings.day, now.today);
   const night = nightOf(today, now.today);
   const { people } = useFamily();
   const plan = usePlan(today);

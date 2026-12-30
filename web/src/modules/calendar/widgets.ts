@@ -1,4 +1,4 @@
-import { addDays } from '@/lib/dates';
+import { addDays, dayOr } from '@/lib/dates';
 import {
   defineSheet,
   defineWidget,
@@ -40,7 +40,7 @@ export const dayWidget = defineWidget({
   Preview: DayPreview,
   emptyState: noEvents,
   reads: (settings, now) => {
-    const day = settings.day || now.today;
+    const day = dayOr(settings.day, now.today);
     return [tileRead(eventsQuery(day, day))];
   },
   Component: DayTile,
