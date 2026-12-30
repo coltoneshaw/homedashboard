@@ -245,7 +245,11 @@ describe('a board a parent made', () => {
   it('waits on Put away while it is sent, so a second press sends nothing', async () => {
     const user = userEvent.setup();
     let sent = 0;
-    const held = Promise.withResolvers<undefined>();
+    let release: (() => void) | undefined;
+    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here does not type withResolvers
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     stubApi({
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
@@ -259,7 +263,7 @@ describe('a board a parent made', () => {
         return projectTemplate({ id: 9, name: body.name, isSaved: true });
       },
       'PUT /projects/{id}/state': async ({ body }) => {
-        await held.promise;
+        await held;
         return project({ id: 4, state: body.state });
       },
     });
@@ -280,7 +284,7 @@ describe('a board a parent made', () => {
       expect(button).toBeDisabled();
     });
     await user.click(button);
-    held.resolve(undefined);
+    release?.();
     expect(await screen.findByText('Gone to the start')).toBeVisible();
     expect(sent).toBe(1);
   });
