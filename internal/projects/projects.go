@@ -449,7 +449,7 @@ func (s *Service) Dates(ctx context.Context, from, to dates.Date, viewer auth.Pr
 			ID: "project-" + strconv.FormatInt(p.id, 10), Title: p.name,
 			Start: p.day.Start(local.Loc), End: p.day.AddDays(1).Start(local.Loc), AllDay: true,
 			Family: len(p.personIDs) == 0, ShowInWeek: true, Display: "normal", Kind: "project",
-			PersonIDs: slices.Clone(p.personIDs), DayLabel: p.day.Long(),
+			PersonIDs: slices.Clone(p.personIDs), DayLabel: p.day.Long(), Page: s.boards.Page(p.boardKey),
 		}
 		if e.PersonIDs == nil {
 			e.PersonIDs = []int64{}

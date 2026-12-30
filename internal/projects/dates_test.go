@@ -67,6 +67,13 @@ func TestAProjectsDayIsOnTheCalendar(t *testing.T) {
 			if e.TimeLabel != "All day" || e.StartLabel != "All day" {
 				t.Errorf("labels %q %q", e.TimeLabel, e.StartLabel)
 			}
+			// A tap opens the project's board, for each reader who sees it.
+			for _, id := range c.sees {
+				p := map[string]wire.Project{eventID(everyone): everyone, eventID(parents): parents}[id]
+				if got[id].Page != "/boards/"+p.BoardKey {
+					t.Errorf("%s: page %q, want its board %q", id, got[id].Page, p.BoardKey)
+				}
+			}
 		})
 	}
 }

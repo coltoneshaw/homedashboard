@@ -138,9 +138,6 @@ func badSchedule(err error) error {
 // as a key nothing answers: a made board they may not see, and the board
 // behind a module's page they may not open (modules.Registry.SeesBoard).
 func (s *Server) boardGate(ctx context.Context, key string) (kit.Sight, error) {
-	if err := s.madeBoardGate(ctx, key); err != nil {
-		return kit.Sight{}, err
-	}
 	sight, err := kit.Sees(ctx, s.db)
 	if err != nil {
 		return kit.Sight{}, err
@@ -153,8 +150,8 @@ func (s *Server) boardGate(ctx context.Context, key string) (kit.Sight, error) {
 	if sight.Child() {
 		child = auth.From(ctx).PersonID
 	}
-	if !s.mods.SeesBoard(sight, child, key) {
-		return kit.Sight{}, store.ErrNotFound
+	if _, _, err := s.mods.OpensBoard(ctx, sight, child, key); err != nil {
+		return kit.Sight{}, err
 	}
 	return sight, nil
 }

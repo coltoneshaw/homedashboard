@@ -291,7 +291,7 @@ func toWireEvent(e *home.Event) wire.CalendarEvent {
 	return wire.CalendarEvent{
 		ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
 		IsMasked: e.Masked, IsHealth: e.Health, Location: e.Location, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel, StartLabel: e.StartLabel,
-		EntryID: e.EntryID, IsEditable: e.Editable, IsRepeating: e.Repeating,
+		EntryID: e.EntryID, Page: e.Page, IsEditable: e.Editable, IsRepeating: e.Repeating,
 		Sources: sources,
 	}
 }

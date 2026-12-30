@@ -223,3 +223,49 @@ func TestATripCannotBeFetchedByItsId(t *testing.T) {
 		})
 	}
 }
+
+// A trip opens the trips page, for a reader who may open it: a parent by
+// default, the family and the wall once a parent shows them the page.
+func TestATripOpensTheTripsPageForWhoMayOpenIt(t *testing.T) {
+	t.Parallel()
+	readers := []struct {
+		name   string
+		client func(w *world, t *testing.T) *apitest.Client
+		// byDefault, and once a parent shows the page to everyone.
+		byDefault, shown string
+	}{
+		{"a parent", func(w *world, _ *testing.T) *apitest.Client { return w.parent }, "/chores/travel", "/chores/travel"},
+		{"a kid", func(w *world, _ *testing.T) *apitest.Client { return w.fi }, "", "/chores/travel"},
+		{"the bare wall", func(w *world, t *testing.T) *apitest.Client { return w.env.AsDevice(t) }, "", "/chores/travel"},
+	}
+	page := func(t *testing.T, c *apitest.Client) string {
+		t.Helper()
+		resp := apitest.Do(t, c, http.MethodGet, "/api/v1/calendar/events?from=2026-12-20&to=2026-12-31", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		for _, e := range apitest.Decode[wire.CalendarEventList](t, resp).Events {
+			if e.Kind == "travel" {
+				return e.Page
+			}
+		}
+		t.Fatal("no trip")
+		return ""
+	}
+	for _, r := range readers {
+		for _, shown := range []bool{false, true} {
+			t.Run(r.name+" shown "+strconv.FormatBool(shown), func(t *testing.T) {
+				t.Parallel()
+				w := newWorld(t)
+				w.trip(t, wire.ChoreTripInput{FirstDay: "2026-12-26", LastDay: "2026-12-26", Title: "Lake house"}, http.StatusCreated)
+				want := r.byDefault
+				if shown {
+					rule := apitest.Do(t, w.parent, http.MethodPut, "/api/v1/visibility/chores.page.travel", wire.VisibilityInput{Audience: "everyone"})
+					apitest.WantStatus(t, rule, http.StatusOK)
+					want = r.shown
+				}
+				if got := page(t, r.client(w, t)); got != want {
+					t.Fatalf("page %q, want %q", got, want)
+				}
+			})
+		}
+	}
+}

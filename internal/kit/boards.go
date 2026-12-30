@@ -48,6 +48,53 @@ type MakeBoard struct {
 	Under string
 }
 
+// MadeBoardPage is the page a made board opens at, as the web routes it
+// (web/src/app/App.tsx): the platform's page, not a module's. A test holds
+// the two equal. A module never spells it: it asks BoardsKit.Page.
+const MadeBoardPage = "/boards/:key"
+
+// madeBoardPrefix is MadeBoardPage up to its key.
+var madeBoardPrefix, _, _ = strings.Cut(MadeBoardPage, ":key")
+
+// Page is the page a board's key opens at: MadeBoardPage with the key, for
+// a date the module puts on the calendar (home.Event.Page).
+func (BoardsKit) Page(key string) string { return madeBoardPrefix + key }
+
+// MadeBoardAt is the key in a path that is a made board's page, false for
+// any other path.
+func MadeBoardAt(path string) (string, bool) {
+	key, ok := strings.CutPrefix(path, madeBoardPrefix)
+	return key, ok && key != "" && !strings.Contains(key, "/")
+}
+
+// MadeBoardSight is what Sight is asked about a made board: the one place
+// its chain is chosen. A made board is at the top of its module and starts
+// for the parents alone; one held under a module's thing follows that
+// thing's chain, open, and has no rule of its own (UnderChain).
+func MadeBoardSight(b *store.MadeBoard) (open bool, chain []string) {
+	if b.Under != "" {
+		return true, UnderChain(b.Under)
+	}
+	return false, []string{BoardThing(b.Key)}
+}
+
+// SeenMadeBoard reads the made board at key as a sight may see it. made is
+// false, with no error, for a key that is no made board; a made board the
+// sight may not see is store.ErrNotFound, as if nothing were there.
+func SeenMadeBoard(ctx context.Context, db *store.DB, sight Sight, key string) (b store.MadeBoard, made bool, err error) {
+	b, err = db.MadeBoardGet(ctx, key)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.MadeBoard{}, false, nil
+	}
+	if err != nil {
+		return store.MadeBoard{}, false, fmt.Errorf("kit: made board: %w", err)
+	}
+	if open, chain := MadeBoardSight(&b); !sight.Can(open, chain...) {
+		return store.MadeBoard{}, true, store.ErrNotFound
+	}
+	return b, true, nil
+}
+
 // UnderChain is the chain Sight is asked about for a held board or a list
 // that sits under a module's thing: the thing, then its module's everything
 // ("projects.7", "projects.everything"). It is asked as open, as the module

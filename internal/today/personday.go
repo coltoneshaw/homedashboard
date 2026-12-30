@@ -101,7 +101,7 @@ func eventItem(e *home.Event, on dates.Date, n int, family bool, loc *time.Locat
 	}
 	item := wire.DayItem{
 		Kind: e.Kind, ID: id, Title: e.Title, TimeLabel: timeLabel(e), StartsAt: e.Start.In(loc), EndsAt: &end,
-		IsAllDay: e.AllDay, IsFamily: family, PersonIDs: slices.Clone(e.PersonIDs),
+		IsAllDay: e.AllDay, IsFamily: family, PersonIDs: slices.Clone(e.PersonIDs), Page: e.Page,
 	}
 	if item.PersonIDs == nil || family {
 		item.PersonIDs = []int64{}

@@ -295,6 +295,12 @@ type Event struct {
 	// Sources are the calendars the event is on, by person then feed. Empty
 	// for a date another feature contributes.
 	Sources []EventFeed
+	// Page is where a tap on a contributed date opens, as the web routes it:
+	// a page its module lists ("/chores/travel") or the page of a board the
+	// module holds (kit.BoardsKit.Page). Empty for a stored entry. The
+	// platform keeps it only for a reader who may open that page; anything
+	// else it leaves out (modules, pagedDates).
+	Page string
 }
 
 // EventFeed is one calendar an event is on. Name is "Busy" for a calendar

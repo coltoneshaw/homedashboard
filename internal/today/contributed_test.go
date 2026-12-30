@@ -147,11 +147,14 @@ func TestARealProjectIsOnTodayAsTheCalendarShowsIt(t *testing.T) {
 			template = tp.ID
 		}
 	}
+	boards := map[string]string{}
 	for _, p := range []wire.ProjectNew{
 		{TemplateID: template, Name: "Surprise", Day: w.today.String(), PersonIDs: []int64{parent}},
 		{TemplateID: template, Name: "Fi's party", Day: w.today.AddDays(1).String(), PersonIDs: []int64{fi}, IsForEveryone: true},
 	} {
-		apitest.WantStatus(t, apitest.Do(t, asParent, http.MethodPost, "/api/v1/projects", p), http.StatusCreated)
+		resp := apitest.Do(t, asParent, http.MethodPost, "/api/v1/projects", p)
+		apitest.WantStatus(t, resp, http.StatusCreated)
+		boards[p.Name] = "/boards/" + apitest.Decode[wire.Project](t, resp).BoardKey
 	}
 	readers := []struct {
 		name            string
@@ -168,12 +171,21 @@ func TestARealProjectIsOnTodayAsTheCalendarShowsIt(t *testing.T) {
 		if !same(titles(got.Items), rd.today) {
 			t.Errorf("%s: the parent's day %v, want %v", rd.name, titles(got.Items), rd.today)
 		}
+		// A tap on a project opens its board, as on the calendar.
+		for _, it := range got.Items {
+			if it.Page != boards[it.Title] {
+				t.Errorf("%s: %s opens %q, want %q", rd.name, it.Title, it.Page, boards[it.Title])
+			}
+		}
 		resp := apitest.Do(t, rd.client, http.MethodGet, "/api/v1/today/tomorrow", nil)
 		apitest.WantStatus(t, resp, http.StatusOK)
 		plan := apitest.Decode[wire.TomorrowPlan](t, resp)
 		names := []string{}
 		for _, it := range plan.Items {
 			names = append(names, it.Title)
+			if it.Page != boards[it.Title] {
+				t.Errorf("%s: tomorrow's %s opens %q, want %q", rd.name, it.Title, it.Page, boards[it.Title])
+			}
 		}
 		if !same(names, rd.tomorrow) || plan.More != 0 {
 			t.Errorf("%s: tomorrow %v (+%d), want %v", rd.name, names, plan.More, rd.tomorrow)

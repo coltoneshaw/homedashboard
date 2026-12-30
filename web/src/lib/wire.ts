@@ -340,6 +340,12 @@ export interface CalendarEvent {
    */
   entryId?: number /* int64 */;
   /**
+   * Page is where a tap on a date another feature contributes opens, as
+   * the web routes it: a project's board, the trips page. Left out for a
+   * stored entry and when this reader may not open that page.
+   */
+  page?: string;
+  /**
    * IsEditable is true for an event of a calendar the dashboard may
    * write to.
    */
@@ -7509,6 +7515,12 @@ export interface PlanItem {
    * events list every active person.
    */
   personIds: number /* int64 */[];
+  /**
+   * Page is where a tap on a date another feature contributes opens, as
+   * the web routes it: a project's board, the trips page. Left out for an
+   * ordinary event and when this reader may not open that page.
+   */
+  page?: string;
 }
 /**
  * TomorrowPlan is the answer from GET /api/v1/today/tomorrow.
@@ -7606,6 +7618,12 @@ export interface DayItem {
    * Link is where it opens; left out for an item with nowhere to open.
    */
   link?: DayLink;
+  /**
+   * Page is where a tap on a date another feature contributes opens, as
+   * the web routes it: a project's board, the trips page. Left out for an
+   * ordinary event, a dinner, and when this reader may not open that page.
+   */
+  page?: string;
 }
 /**
  * PersonDay is the answer from GET /api/v1/today/day: one person's day.

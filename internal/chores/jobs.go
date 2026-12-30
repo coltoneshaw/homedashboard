@@ -19,6 +19,11 @@ import (
 // ID is the module's id, and the topic its screens read again.
 const ID = "chores"
 
+// TravelPage is the page of trips, as the module lists it
+// (internal/modules) and the web routes it: where a trip on the calendar
+// opens.
+const TravelPage = "/chores/travel"
+
 const eventChanged = ID + ".changed"
 
 // dayParts maps the wire's words to home.DayPart*.

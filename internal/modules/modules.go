@@ -359,7 +359,7 @@ func New(deps home.Deps) *Registry {
 			ID: "chores", Name: "Chores", About: "Jobs, stars and what is up for grabs.",
 			Pages: []Page{
 				{Path: "/chores"},
-				{Path: "/chores/travel", Key: "travel", Name: "Travel", Under: "/chores", Closed: true},
+				{Path: chores.TravelPage, Key: "travel", Name: "Travel", Under: "/chores", Closed: true},
 			},
 			Services: []any{chores.New(deps.For("chores")), rewards.New(deps.For("chores"))},
 			Widgets:  append(open("chores.race", "chores.person", "chores.bank", "chores.grabs", "chores.rewards", "chores.mine", "chores.stars", "chores.week", "chores.fourWeeks"), Widget{ID: "chores.travel", Seen: ParentsAlone}),
@@ -578,6 +578,23 @@ func (r *Registry) SeesBoard(sight kit.Sight, child int64, key string) bool {
 	return len(m.PagesFor(sight)) > 0
 }
 
+// OpensBoard is whether a reader may open the board at key, as GET
+// /boards/{key} asks it: a made board they may see (kit.SeenMadeBoard), and
+// a board behind a module's page they may open (SeesBoard). One they may
+// not is store.ErrNotFound, the same as a key nothing answers. made is the
+// made board's row and true when key is one. The sight is prepared with
+// SightChains first; child is the child signed in as themselves, else 0.
+func (r *Registry) OpensBoard(ctx context.Context, sight kit.Sight, child int64, key string) (store.MadeBoard, bool, error) {
+	b, made, err := kit.SeenMadeBoard(ctx, r.deps.DB, sight, key)
+	if err != nil {
+		return store.MadeBoard{}, made, err
+	}
+	if !r.SeesBoard(sight, child, key) {
+		return store.MadeBoard{}, made, store.ErrNotFound
+	}
+	return b, made, nil
+}
+
 // SightChains are the chains SeesWidget and SeesBoard may ask a sight
 // about: each page a widget is tied to, and each module's pages and a
 // child's own screen at them. A route that asks about many tiles hands them
@@ -696,7 +713,7 @@ func (r *Registry) connect() {
 				}
 			}
 			if v, ok := svc.(home.DateContributor); ok {
-				src.Contributors = append(src.Contributors, g.dates(v))
+				src.Contributors = append(src.Contributors, r.paged(m, g.dates(v)))
 			}
 			if v, ok := svc.(home.EventSource); ok {
 				claim("events", m.ID)
