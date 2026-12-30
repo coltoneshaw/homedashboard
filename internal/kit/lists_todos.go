@@ -77,6 +77,9 @@ func (s ListTodos) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, er
 // SetDone ticks or unticks a row through the list's rules. forID, when a
 // parent names someone, must be the row's person.
 func (s ListTodos) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal, forID int64) (home.TodoChange, error) {
+	if _, _, err := DoneBy(ctx, s.d.DB, forID); err != nil {
+		return home.TodoChange{}, err
+	}
 	listID, itemID, ok := listTodoID(id)
 	if !ok {
 		return home.TodoChange{}, fmt.Errorf("kit: list todo %q: %w", id, store.ErrNotFound)

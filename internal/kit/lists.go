@@ -525,8 +525,10 @@ func mayAdd(ctx context.Context, l *store.List) error {
 
 // mayTick is nil when the reader may tick or untick the row: whoever may add
 // to the list, and on a row given to someone, that person or a parent. So a
-// bare wall ticks only where it may add, and a kid never ticks another
-// kid's row. The one place the rule lives; the owner's answer q1125.
+// bare wall ticks only where it may add, and a kid may tick a sibling's row
+// on a list they may add to, on the list and from Today; a list only parents
+// add to holds each kid to their own. The one place the rule lives, for the
+// list and for Today alike: the owner's answers q1125 and q1141.
 func mayTick(ctx context.Context, l *store.List, it *store.ListItem) error {
 	err := mayAdd(ctx, l)
 	if err == nil || it.PersonID == 0 {

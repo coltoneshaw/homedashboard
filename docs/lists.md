@@ -59,7 +59,7 @@ Every write is told by the kit on the topics `lists`, `lists.<id>`, for a module
 
 ## On Today
 
-A row given to a person on an open list that ticks is a to-do: the source `list`, its id `<list>-<row>`. `GET /todos` and a person's list carry the open ones and those ticked that day, to a reader who may see the list and only while its kind is on. `due` is late, today or later by its day, today when it has none; `note` is the row's note, else the list's name; `givenBy` is who added it when that is someone else. `PUT` and `DELETE /todos/list/{id}/done` tick and untick it by the list's own rules (a 403 for whom it does not allow), and a parent's `personId` must be the row's person (409). A write on a list that ticks and uses the person field also tells `todos`, so Today refetches.
+A row given to a person on an open list that ticks is a to-do: the source `list`, its id `<list>-<row>`. `GET /todos` and a person's list carry the open ones and those ticked that day, to a reader who may see the list and only while its kind is on. `due` is late, today or later by its day, today when it has none; `note` is the row's note, else the list's name; `givenBy` is who added it when that is someone else. `PUT` and `DELETE /todos/list/{id}/done` tick and untick it by the list's own rules (a 403 for whom it does not allow), with someone signed in as every source asks (`kit.DoneBy`; the bare wall gets 409), and a parent's `personId` must be the row's person (409). A write on a list that ticks and uses the person field also tells `todos`, so Today refetches.
 
 ## The grocery list
 

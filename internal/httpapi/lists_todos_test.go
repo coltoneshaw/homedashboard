@@ -128,3 +128,77 @@ func TestListTodosTick(t *testing.T) {
 		t.Fatalf("untick: %+v", got["Feed the cat"])
 	}
 }
+
+// Ticking from Today needs someone signed in, as every source does. On a
+// list anyone adds to, whoever may add may tick (q1125): a sibling too.
+func TestListTodosTickWho(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		who  string
+		want int
+	}{
+		{"the bare wall is asked to tap a face", "wall", http.StatusConflict},
+		{"a sibling may tick it", "other", http.StatusOK},
+		{"the row's person may tick it", "kid", http.StatusOK},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := newListsWorld(t)
+			row := w.add(t, w.parent, w.family.ID, wire.AddListItem{Name: "Bins", PersonID: &w.kidID})
+			done := fmt.Sprintf("/api/v1/todos/list/%d-%d/done", w.family.ID, row.ID)
+			apitest.WantStatus(t, apitest.Do(t, w.client(c.who), http.MethodPut, done, nil), c.want)
+			if got := listTodos(t, w.kid, w.kidID, "")["Bins"].Done; got != (c.want == http.StatusOK) {
+				t.Fatalf("done = %v after %d", got, c.want)
+			}
+		})
+	}
+}
+
+// A project's list has the project's rule: a project closed to parents
+// puts nothing on a kid's Today and nothing in their left count; one for
+// everyone puts the row there.
+func TestListTodosProjectClosed(t *testing.T) {
+	t.Parallel()
+	w := newListsWorld(t)
+	if err := w.ts.Modules.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	left := func() int {
+		got := apitest.Decode[wire.TodoList](t, apitest.Do(t, w.kid, http.MethodGet,
+			"/api/v1/todos?personId="+strconv.FormatInt(w.kidID, 10), nil))
+		if got.List == nil {
+			t.Fatal("no list for the kid")
+		}
+		return got.List.Left
+	}
+	before := left()
+	tpls := apitest.Decode[wire.ProjectTemplates](t, apitest.Do(t, w.parent, http.MethodGet, "/api/v1/projects/templates", nil))
+	resp := apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", wire.ProjectNew{
+		TemplateID: tpls.Templates[0].ID, Name: "Party", Day: todayOf(t, w.parent).AddDays(3).String(), PersonIDs: []int64{w.kidID},
+	})
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	p := apitest.Decode[wire.Project](t, resp)
+	w.add(t, w.parent, p.ListID, wire.AddListItem{Name: "Cake", PersonID: &w.kidID})
+	if got := listTodos(t, w.parent, w.kidID, ""); got["Cake"].Title == "" {
+		t.Fatalf("a parent sees the kid's project row: %+v", got)
+	}
+	if got := listTodos(t, w.kid, w.kidID, ""); len(got) != 0 {
+		t.Fatalf("the kid sees a closed project's row: %+v", got)
+	}
+	if got := left(); got != before {
+		t.Fatalf("left = %d, want %d", got, before)
+	}
+
+	resp = apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", wire.ProjectNew{
+		TemplateID: tpls.Templates[0].ID, Name: "Picnic", Day: todayOf(t, w.parent).AddDays(3).String(),
+		PersonIDs: []int64{w.kidID}, IsForEveryone: true,
+	})
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	open := apitest.Decode[wire.Project](t, resp)
+	w.add(t, w.parent, open.ListID, wire.AddListItem{Name: "Rug", PersonID: &w.kidID})
+	if got := listTodos(t, w.kid, w.kidID, ""); len(got) != 1 || got["Rug"].Title == "" {
+		t.Fatalf("the kid's Today with a project for everyone: %+v", got)
+	}
+}
