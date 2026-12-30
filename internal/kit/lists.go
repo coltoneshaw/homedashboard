@@ -954,6 +954,41 @@ func (k ListsKit) BringBackTx(ctx context.Context, tx store.Tx, id int64) error 
 	return k.setAway(ctx, tx, id, false)
 }
 
+// HeldRowsTx is every row of a list of a kind the request's module manages
+// (ModuleManaged), open or ticked, put away or not, in the order they were
+// added. Only that module's own write reads them, the same rule as
+// ArchiveTx; the module has asked who sees the list's thing before.
+func (k ListsKit) HeldRowsTx(ctx context.Context, tx store.Tx, id int64) ([]store.ListItem, error) {
+	if !auth.From(ctx).Parent() {
+		return nil, NeedsParent()
+	}
+	l, err := store.ListGet(ctx, tx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, errNoList
+	}
+	if err != nil {
+		return nil, fmt.Errorf("kit: list %d: %w", id, err)
+	}
+	kind, ok, err := k.kind(ctx, l.Kind)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, errNoList
+	}
+	if !kind.ModuleManaged {
+		return nil, fmt.Errorf("kit: read list %d rows: kind %s is not module managed: %w", id, kind.Key, ErrNotYours)
+	}
+	if err := ownKind(ctx, "read list rows", &kind); err != nil {
+		return nil, err
+	}
+	items, err := store.ListItemsAsAdded(ctx, tx, id)
+	if err != nil {
+		return nil, fmt.Errorf("kit: list %d rows: %w", id, err)
+	}
+	return items, nil
+}
+
 func (k ListsKit) setAway(ctx context.Context, tx store.Tx, id int64, away bool) error {
 	if !auth.From(ctx).Parent() {
 		return NeedsParent()

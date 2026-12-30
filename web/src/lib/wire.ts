@@ -5903,6 +5903,93 @@ export interface ProjectNew {
 export interface ProjectState {
   state: 'going' | 'over';
 }
+/**
+ * ProjectTemplateRow is one row a template's list begins with.
+ */
+export interface ProjectTemplateRow {
+  id: number /* int64 */;
+  name: string;
+  note: string;
+  /**
+   * DaysBefore is how many days before the project's day the row falls.
+   */
+  daysBefore: number /* int */;
+  /**
+   * Who is whom the row is handed to when a project is made.
+   */
+  who: 'anyone' | 'parent';
+}
+/**
+ * TemplateTile is a tile a saved template's board had, for the screen to
+ * place on a new project's board with PUT /boards/{key}. It has no id: the
+ * screen gives one when placing.
+ */
+export interface TemplateTile {
+  widget: string;
+  size: string;
+  /**
+   * IsRowStart says the tile begins a row.
+   */
+  isRowStart?: boolean;
+  /**
+   * Settings is the widget's own JSON, with each top-level key that held
+   * the old project's own value taken out (FromProject).
+   */
+  settings?: unknown;
+  /**
+   * FromProject names the settings keys the screen sets from the new
+   * project: listId its list, boardKey its board, day its day, people its
+   * person ids, title its name. Left out when none.
+   */
+  fromProject?: Array<'listId' | 'boardKey' | 'day' | 'people' | 'title'>;
+}
+/**
+ * ProjectTemplateDetail is the answer from GET
+ * /api/v1/projects/templates/{id}: a template, its rows in order and the
+ * tiles a saved one keeps (none for one that comes with the app).
+ */
+export interface ProjectTemplateDetail {
+  template: ProjectTemplate;
+  rows: ProjectTemplateRow[];
+  tiles: TemplateTile[];
+}
+/**
+ * ProjectTemplateSave is the body of POST /api/v1/projects/{id}/template.
+ */
+export interface ProjectTemplateSave {
+  name: string;
+  blurb?: string;
+}
+/**
+ * ProjectTemplateChange is the body of PATCH
+ * /api/v1/projects/templates/{id}: each field left out is kept.
+ */
+export interface ProjectTemplateChange {
+  name?: string;
+  blurb?: string;
+  dayLabel?: 'On' | 'Done by';
+  /**
+   * Notes replaces the note lines: at most 6, each 1 to 80 characters.
+   */
+  notes?: string[];
+  hasDinner?: boolean;
+}
+/**
+ * ProjectTemplateRowNew is one row in PUT /api/v1/projects/templates/{id}/rows.
+ */
+export interface ProjectTemplateRowNew {
+  name: string;
+  note?: string;
+  daysBefore: number /* int */;
+  who: 'anyone' | 'parent';
+}
+/**
+ * ProjectTemplateRows is the body of PUT /api/v1/projects/templates/{id}/rows:
+ * the whole list of rows, in order.
+ */
+export interface ProjectTemplateRows {
+  rows: ProjectTemplateRowNew[];
+}
 
 //////////
 // source: push.go

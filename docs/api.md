@@ -881,7 +881,7 @@ A row given to a person on a list that ticks is also the to-do source `list` (id
 
 ## 17. Projects
 
-A project, its list and its board are made together by a parent: `GET /projects/templates`, `GET /projects`, `POST /projects` and `PUT /projects/{id}/state` (`going` or `over`, which puts the board and list away and brings them back; nothing is deleted). The board starts empty; the screen sets its starting tiles with `PUT /boards/{key}`. Details are in `docs/projects.md`.
+A project, its list and its board are made together by a parent: `GET /projects/templates`, `GET /projects`, `POST /projects` and `PUT /projects/{id}/state` (`going` or `over`, which puts the board and list away and brings them back; nothing is deleted). A parent saves a project as a template with `POST /projects/{id}/template` and reads, changes and removes their own with `GET`, `PATCH` and `DELETE /projects/templates/{id}` and `PUT /projects/templates/{id}/rows`; those are the parents' alone, and a kid and the bare wall list only the templates built in. The board starts empty; the screen sets its starting tiles with `PUT /boards/{key}`. Details are in `docs/projects.md`.
 
 ## Talk (voice)
 

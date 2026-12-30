@@ -1,5 +1,7 @@
 package wire
 
+import "encoding/json"
+
 // ProjectTemplate is a kind of project a parent starts from: the rows its
 // list begins with, each due some days before the day.
 type ProjectTemplate struct {
@@ -96,4 +98,72 @@ type ProjectNew struct {
 // ProjectState is the body of PUT /api/v1/projects/{id}/state.
 type ProjectState struct {
 	State string `json:"state" enum:"going,over" tstype:"'going' | 'over'"`
+}
+
+// ProjectTemplateRow is one row a template's list begins with.
+type ProjectTemplateRow struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Note string `json:"note"`
+	// DaysBefore is how many days before the project's day the row falls.
+	DaysBefore int `json:"daysBefore" minimum:"0" maximum:"365"`
+	// Who is whom the row is handed to when a project is made.
+	Who string `json:"who" enum:"anyone,parent" tstype:"'anyone' | 'parent'"`
+}
+
+// TemplateTile is a tile a saved template's board had, for the screen to
+// place on a new project's board with PUT /boards/{key}. It has no id: the
+// screen gives one when placing.
+type TemplateTile struct {
+	Widget string `json:"widget"`
+	Size   string `json:"size"`
+	// IsRowStart says the tile begins a row.
+	IsRowStart bool `json:"isRowStart,omitempty"`
+	// Settings is the widget's own JSON, with each top-level key that held
+	// the old project's own value taken out (FromProject).
+	Settings json.RawMessage `json:"settings,omitempty"`
+	// FromProject names the settings keys the screen sets from the new
+	// project: listId its list, boardKey its board, day its day, people its
+	// person ids, title its name. Left out when none.
+	FromProject []string `json:"fromProject,omitempty" enum:"listId,boardKey,day,people,title" tstype:"Array<'listId' | 'boardKey' | 'day' | 'people' | 'title'>"`
+}
+
+// ProjectTemplateDetail is the answer from GET
+// /api/v1/projects/templates/{id}: a template, its rows in order and the
+// tiles a saved one keeps (none for one that comes with the app).
+type ProjectTemplateDetail struct {
+	Template ProjectTemplate      `json:"template"`
+	Rows     []ProjectTemplateRow `json:"rows"`
+	Tiles    []TemplateTile       `json:"tiles"`
+}
+
+// ProjectTemplateSave is the body of POST /api/v1/projects/{id}/template.
+type ProjectTemplateSave struct {
+	Name  string `json:"name" minLength:"1" maxLength:"60"`
+	Blurb string `json:"blurb,omitempty" maxLength:"120"`
+}
+
+// ProjectTemplateChange is the body of PATCH
+// /api/v1/projects/templates/{id}: each field left out is kept.
+type ProjectTemplateChange struct {
+	Name     *string `json:"name,omitempty" minLength:"1" maxLength:"60"`
+	Blurb    *string `json:"blurb,omitempty" maxLength:"120"`
+	DayLabel *string `json:"dayLabel,omitempty" enum:"On,Done by" tstype:"'On' | 'Done by'"`
+	// Notes replaces the note lines: at most 6, each 1 to 80 characters.
+	Notes     *[]string `json:"notes,omitempty" maxItems:"6"`
+	HasDinner *bool     `json:"hasDinner,omitempty"`
+}
+
+// ProjectTemplateRowNew is one row in PUT /api/v1/projects/templates/{id}/rows.
+type ProjectTemplateRowNew struct {
+	Name       string `json:"name" minLength:"1" maxLength:"120"`
+	Note       string `json:"note,omitempty" maxLength:"200"`
+	DaysBefore int    `json:"daysBefore" minimum:"0" maximum:"365"`
+	Who        string `json:"who" enum:"anyone,parent" tstype:"'anyone' | 'parent'"`
+}
+
+// ProjectTemplateRows is the body of PUT /api/v1/projects/templates/{id}/rows:
+// the whole list of rows, in order.
+type ProjectTemplateRows struct {
+	Rows []ProjectTemplateRowNew `json:"rows" maxItems:"40"`
 }

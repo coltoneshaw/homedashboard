@@ -211,3 +211,30 @@ func (k BoardsKit) BringBackTx(ctx context.Context, tx store.Tx, key string) err
 	}
 	return nil
 }
+
+// HeldTilesTx is the tiles of a board the request's module holds, as a
+// parent arranged them, put away or not, in their order: none for a board
+// nobody has arranged. They are not filtered for any reader: a module reads
+// them only to keep them where parents alone read them (a saved template).
+// A board another module holds, or none holds, is ErrNotYours.
+func (k BoardsKit) HeldTilesTx(ctx context.Context, tx store.Tx, key string) ([]store.BoardItem, error) {
+	module, err := actingModule(ctx, "read board tiles")
+	if err != nil {
+		return nil, err
+	}
+	b, err := store.MadeBoardGetTx(ctx, tx, key)
+	if err != nil {
+		return nil, fmt.Errorf("kit: read board %q tiles: %w", key, err)
+	}
+	if b.Module != module {
+		return nil, fmt.Errorf("kit: read board %q tiles: held by %q: %w", key, b.Module, ErrNotYours)
+	}
+	board, err := store.BoardGetTx(ctx, tx, key)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("kit: read board %q tiles: %w", key, err)
+	}
+	return board.Items, nil
+}

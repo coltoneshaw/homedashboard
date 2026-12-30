@@ -107,6 +107,7 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("Parents only. Over puts the project's board and list away and takes its day off the calendar; going "+
 			"brings them back. Nothing is deleted, and its dinner stays on the meal plan either way."),
 		kit.Tells(eventState, ID, kit.ListsTopic, "dashboard", "modules", "calendar")), s.setState)
+	s.templateRoutes(api)
 }
 
 type templatesOutput struct {
@@ -114,7 +115,7 @@ type templatesOutput struct {
 }
 
 func (s *Service) templates(ctx context.Context, _ *struct{}) (*templatesOutput, error) {
-	rows, err := listTemplates(ctx, s.deps.DB)
+	rows, err := listTemplates(ctx, s.deps.DB, auth.From(ctx).Parent())
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}

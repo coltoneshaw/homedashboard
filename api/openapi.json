@@ -12212,6 +12212,176 @@
         ],
         "type": "object"
       },
+      "ProjectTemplateChange": {
+        "additionalProperties": false,
+        "properties": {
+          "blurb": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "dayLabel": {
+            "enum": [
+              "On",
+              "Done by"
+            ],
+            "type": "string"
+          },
+          "hasDinner": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectTemplateDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectTemplateRow"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "template": {
+            "$ref": "#/components/schemas/ProjectTemplate"
+          },
+          "tiles": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateTile"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "template",
+          "rows",
+          "tiles"
+        ],
+        "type": "object"
+      },
+      "ProjectTemplateRow": {
+        "additionalProperties": false,
+        "properties": {
+          "daysBefore": {
+            "format": "int64",
+            "maximum": 365,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "who": {
+            "enum": [
+              "anyone",
+              "parent"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "note",
+          "daysBefore",
+          "who"
+        ],
+        "type": "object"
+      },
+      "ProjectTemplateRowNew": {
+        "additionalProperties": false,
+        "properties": {
+          "daysBefore": {
+            "format": "int64",
+            "maximum": 365,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "who": {
+            "enum": [
+              "anyone",
+              "parent"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "daysBefore",
+          "who"
+        ],
+        "type": "object"
+      },
+      "ProjectTemplateRows": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectTemplateRowNew"
+            },
+            "maxItems": 40,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
+      "ProjectTemplateSave": {
+        "additionalProperties": false,
+        "properties": {
+          "blurb": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "ProjectTemplates": {
         "additionalProperties": false,
         "properties": {
@@ -14031,6 +14201,42 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "TemplateTile": {
+        "additionalProperties": false,
+        "properties": {
+          "fromProject": {
+            "items": {
+              "enum": [
+                "listId",
+                "boardKey",
+                "day",
+                "people",
+                "title"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isRowStart": {
+            "type": "boolean"
+          },
+          "settings": {},
+          "size": {
+            "type": "string"
+          },
+          "widget": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "widget",
+          "size"
         ],
         "type": "object"
       },
@@ -28100,6 +28306,259 @@
         "x-module": "projects"
       }
     },
+    "/projects/templates/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. A project made from it keeps going, with no templateId. A template that comes with the app answers 409.",
+        "operationId": "remove-project-template",
+        "parameters": [
+          {
+            "description": "The template's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The template's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a saved template",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.templates",
+        "x-module": "projects",
+        "x-topics": [
+          "projects"
+        ]
+      },
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "get-project-template",
+        "parameters": [
+          {
+            "description": "The template's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The template's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectTemplateDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A template's rows and the tiles a saved one keeps",
+        "tags": [
+          "Projects"
+        ],
+        "x-module": "projects"
+      },
+      "patch": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. A template that comes with the app answers 409.",
+        "operationId": "change-project-template",
+        "parameters": [
+          {
+            "description": "The template's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The template's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectTemplateChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectTemplate"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a saved template",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.templates",
+        "x-module": "projects",
+        "x-topics": [
+          "projects"
+        ]
+      }
+    },
+    "/projects/templates/{id}/rows": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. The whole list of rows, in order, at most 40. A template that comes with the app answers 409.",
+        "operationId": "put-project-template-rows",
+        "parameters": [
+          {
+            "description": "The template's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The template's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectTemplateRows"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectTemplateDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Replace a saved template's rows",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.templates",
+        "x-module": "projects",
+        "x-topics": [
+          "projects"
+        ]
+      }
+    },
     "/projects/{id}/state": {
       "put": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Over puts the project's board and list away and takes its day off the calendar; going brings them back. Nothing is deleted, and its dinner stays on the meal plan either way.",
@@ -28173,6 +28632,78 @@
           "dashboard",
           "modules",
           "calendar"
+        ]
+      }
+    },
+    "/projects/{id}/template": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Keeps the project's list rows (the first 40, ticked or not), its template's note lines, day label and dinner, and its board's tiles, each tile's settings without the project's own list, board, day, people and name. A project going or over may be saved; one the parent may not see answers 404.",
+        "operationId": "save-project-template",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectTemplateSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectTemplate"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Save a project as a template",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.templates",
+        "x-module": "projects",
+        "x-topics": [
+          "projects"
         ]
       }
     },

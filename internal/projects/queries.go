@@ -33,10 +33,96 @@ func scanTemplate(row store.Row) (templateRow, error) {
 }
 
 // listTemplates is every template that is not put away, the ones that come
-// with the app first.
-func listTemplates(ctx context.Context, q store.Querier) ([]templateRow, error) {
+// with the app first; withSaved false leaves out the ones parents saved.
+func listTemplates(ctx context.Context, q store.Querier, withSaved bool) ([]templateRow, error) {
 	return store.QueryAll(ctx, q, "list project templates", scanTemplate,
-		`SELECT `+templateColumns+` FROM project_templates t WHERE t.archived_at IS NULL ORDER BY t.is_saved, t.id`)
+		`SELECT `+templateColumns+` FROM project_templates t
+		WHERE t.archived_at IS NULL AND ($1 OR NOT t.is_saved) ORDER BY t.is_saved, t.id`, withSaved)
+}
+
+// getTemplateForUpdate is a template that is not put away, held until the
+// transaction ends, or store.ErrNotFound.
+func getTemplateForUpdate(ctx context.Context, tx store.Tx, id int64) (templateRow, error) {
+	return store.QueryOne(ctx, tx, fmt.Sprintf("hold project template %d", id), scanTemplate,
+		`SELECT `+templateColumns+` FROM project_templates t WHERE t.id = $1 AND t.archived_at IS NULL FOR UPDATE OF t`, id)
+}
+
+// getTemplateTiles is the tiles a template keeps, as JSON.
+func getTemplateTiles(ctx context.Context, q store.Querier, id int64) ([]byte, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get project template %d tiles", id), func(row store.Row) ([]byte, error) {
+		var b []byte
+		err := row.Scan(&b)
+		return b, err
+	}, `SELECT tiles FROM project_templates WHERE id = $1`, id)
+}
+
+// savedTemplate is what createSavedTemplate keeps.
+type savedTemplate struct {
+	name      string
+	blurb     string
+	dayMeans  string
+	hasDinner bool
+	notes     []string
+	tiles     []byte
+	madeBy    int64
+}
+
+// createSavedTemplate keeps a template a parent saved, and its rows.
+func createSavedTemplate(ctx context.Context, tx store.Tx, t *savedTemplate, items []templateItem) (int64, error) {
+	id, err := store.QueryOne(ctx, tx, "create saved project template", scanID, `
+		INSERT INTO project_templates (name, blurb, day_means, has_dinner, notes, tiles, is_saved, made_by_id)
+		VALUES ($1, $2, $3, $4, $5, $6, true, NULLIF($7, 0))
+		RETURNING id`, t.name, t.blurb, t.dayMeans, t.hasDinner, notesOrEmpty(t.notes), t.tiles, t.madeBy)
+	if err != nil {
+		return 0, err
+	}
+	return id, addTemplateItems(ctx, tx, id, items)
+}
+
+// templateChange is a saved template's new head; nil keeps a field.
+type templateChange struct {
+	name      *string
+	blurb     *string
+	dayMeans  *string
+	hasDinner *bool
+	notes     []string
+	setNotes  bool
+}
+
+// updateTemplate changes a saved template's head.
+func updateTemplate(ctx context.Context, tx store.Tx, id int64, c *templateChange) error {
+	return store.ExecOne(ctx, tx, fmt.Sprintf("update project template %d", id), `
+		UPDATE project_templates SET
+			name = coalesce($2, name), blurb = coalesce($3, blurb), day_means = coalesce($4, day_means),
+			has_dinner = coalesce($5, has_dinner), notes = CASE WHEN $6 THEN $7 ELSE notes END
+		WHERE id = $1 AND is_saved`, id, c.name, c.blurb, c.dayMeans, c.hasDinner, c.setNotes, notesOrEmpty(c.notes))
+}
+
+// replaceTemplateItems puts items in place of a template's rows.
+func replaceTemplateItems(ctx context.Context, tx store.Tx, id int64, items []templateItem) error {
+	if err := store.Exec(ctx, tx, fmt.Sprintf("clear project template %d rows", id),
+		`DELETE FROM project_template_rows WHERE template_id = $1`, id); err != nil {
+		return err
+	}
+	return addTemplateItems(ctx, tx, id, items)
+}
+
+func addTemplateItems(ctx context.Context, tx store.Tx, id int64, items []templateItem) error {
+	for i, it := range items {
+		if err := store.ExecOne(ctx, tx, "create project template row", `
+			INSERT INTO project_template_rows (template_id, title, note, days_before, sort_order, who)
+			VALUES ($1, $2, $3, $4, $5, $6)`, id, it.title, it.note, it.daysBefore, i, it.who); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// deleteTemplate removes a saved template and its rows; a project made
+// from it keeps going with no template (ON DELETE SET NULL).
+func deleteTemplate(ctx context.Context, tx store.Tx, id int64) error {
+	return store.ExecOne(ctx, tx, fmt.Sprintf("delete project template %d", id),
+		`DELETE FROM project_templates WHERE id = $1 AND is_saved`, id)
 }
 
 // getTemplate is a template that is not put away, or store.ErrNotFound.
@@ -47,6 +133,7 @@ func getTemplate(ctx context.Context, q store.Querier, id int64) (templateRow, e
 
 // templateItem is one row a template's list begins with.
 type templateItem struct {
+	id         int64
 	title      string
 	note       string
 	daysBefore int
@@ -60,13 +147,13 @@ const (
 	whoParent = "parent"
 )
 
-const templateItemColumns = `title, note, days_before, who`
+const templateItemColumns = `id, title, note, days_before, who`
 
 // listTemplateItems is a template's rows, in their order.
 func listTemplateItems(ctx context.Context, q store.Querier, templateID int64) ([]templateItem, error) {
 	return store.QueryAll(ctx, q, "list project template rows", func(row store.Row) (templateItem, error) {
 		var it templateItem
-		err := row.Scan(&it.title, &it.note, &it.daysBefore, &it.who)
+		err := row.Scan(&it.id, &it.title, &it.note, &it.daysBefore, &it.who)
 		return it, err
 	}, `SELECT `+templateItemColumns+` FROM project_template_rows WHERE template_id = $1 ORDER BY sort_order, id`, templateID)
 }
