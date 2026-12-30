@@ -5770,6 +5770,104 @@ export interface PlusActions {
 }
 
 //////////
+// source: projects.go
+
+/**
+ * ProjectTemplate is a kind of project a parent starts from: the rows its
+ * list begins with, each due some days before the day.
+ */
+export interface ProjectTemplate {
+  id: number /* int64 */;
+  name: string;
+  blurb: string;
+  /**
+   * DayLabel is what the day means: "On" the day, or "Done by" it.
+   */
+  dayLabel: 'On' | 'Done by';
+  /**
+   * IsSaved says a parent saved it; the ones that come with the app are not.
+   */
+  isSaved: boolean;
+  /**
+   * Rows is how many rows its list begins with.
+   */
+  rows: number /* int */;
+  hasDinner: boolean;
+  /**
+   * Key is a short stable word for one that comes with the app, such as
+   * "hosting"; left out for a saved one.
+   */
+  key?: string;
+}
+/**
+ * ProjectTemplates is the answer from GET /api/v1/projects/templates.
+ */
+export interface ProjectTemplates {
+  templates: ProjectTemplate[];
+}
+/**
+ * Project is a named thing with a day that holds a board and a list together.
+ */
+export interface Project {
+  id: number /* int64 */;
+  name: string;
+  day: string;
+  /**
+   * DayLabel is what the day means: "On" the day, or "Done by" it.
+   */
+  dayLabel: 'On' | 'Done by';
+  personIds: number /* int64 */[];
+  /**
+   * TemplateID is what it was made from; left out when that is gone.
+   */
+  templateId?: number /* int64 */;
+  /**
+   * TemplateKey is the key of a template that comes with the app.
+   */
+  templateKey?: string;
+  /**
+   * BoardKey is its board, read at GET /boards/{key}.
+   */
+  boardKey: string;
+  /**
+   * ListID is its list, read at GET /lists/{id}.
+   */
+  listId: number /* int64 */;
+  state: 'going' | 'over';
+  isForEveryone: boolean;
+}
+/**
+ * Projects is the answer from GET /api/v1/projects: the ones the reader may
+ * see, going first, each by its day.
+ */
+export interface Projects {
+  projects: Project[];
+}
+/**
+ * ProjectNew is the body of POST /api/v1/projects.
+ */
+export interface ProjectNew {
+  templateId: number /* int64 */;
+  name: string;
+  day: string;
+  /**
+   * PersonIDs are who it is for.
+   */
+  personIds: number /* int64 */[];
+  /**
+   * IsForEveryone shows it, its board and its list to the whole family;
+   * otherwise the parents alone see them.
+   */
+  isForEveryone: boolean;
+}
+/**
+ * ProjectState is the body of PUT /api/v1/projects/{id}/state.
+ */
+export interface ProjectState {
+  state: 'going' | 'over';
+}
+
+//////////
 // source: push.go
 
 /**

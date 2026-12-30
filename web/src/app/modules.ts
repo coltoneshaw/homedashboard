@@ -11,6 +11,7 @@ import { meModule } from '@/modules/me/module';
 import { mealsModule } from '@/modules/meals/module';
 import { moneyModule } from '@/modules/money/module';
 import { moviesModule } from '@/modules/movies/module';
+import { projectsModule } from '@/modules/projects/module';
 import { speechModule } from '@/modules/speech/module';
 import { voiceModule } from '@/modules/voice/module';
 import { todayModule } from '@/modules/today/module';
@@ -36,6 +37,7 @@ export const modules: readonly Module[] = [
   idleModule,
   speechModule,
   voiceModule,
+  projectsModule,
   // A dev build only: a release build has no design gallery, route or code,
   // and the bundler drops the import with the constant condition.
   ...(import.meta.env.DEV ? [designModule] : []),

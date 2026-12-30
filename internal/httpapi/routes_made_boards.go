@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -28,9 +29,16 @@ const madeBoardsModule = "boards"
 // board's key, so renaming it keeps its rule.
 func madeBoardThing(key string) string { return "board." + key }
 
-// madeBoardChain is the chain kit.Sees is asked about a made board. A made
-// board is at the top of its module and starts for the parents alone.
-func madeBoardChain(key string) []string { return []string{madeBoardThing(key)} }
+// madeBoardSight is what kit.Sees is asked about a made board: the one place
+// its chain is chosen. A made board is at the top of its module and starts
+// for the parents alone; one held under a module's thing follows that
+// thing's chain, open, and has no rule of its own (kit.UnderChain).
+func madeBoardSight(b *store.MadeBoard) (open bool, chain []string) {
+	if b.Under != "" {
+		return true, kit.UnderChain(b.Under)
+	}
+	return false, []string{madeBoardThing(b.Key)}
+}
 
 func (s *Server) registerMadeBoards(api huma.API) {
 	huma.Register(api, kit.Op("list-made-boards", http.MethodGet, "/made-boards", "The boards a parent made", "Boards",
@@ -66,17 +74,33 @@ func toWireMadeBoard(b store.MadeBoard) wire.MadeBoard {
 // seenMadeBoard reads a made board for whoever asked: store.ErrNotFound when
 // there is none, and the same when they may not see it.
 func (s *Server) seenMadeBoard(ctx context.Context, key string) error {
-	if _, err := s.db.MadeBoardGet(ctx, key); err != nil {
-		return err
+	_, err := s.seenMadeBoardRow(ctx, key)
+	return err
+}
+
+// heldBoard refuses a board a module holds: the module names it, puts it
+// away and brings it back, never the made-board routes.
+func heldBoard(b *store.MadeBoard) error {
+	if b.Module != "" {
+		return kit.Refuse("This board belongs to a project.")
+	}
+	return nil
+}
+
+// seenMadeBoardRow is seenMadeBoard with the row it read.
+func (s *Server) seenMadeBoardRow(ctx context.Context, key string) (store.MadeBoard, error) {
+	b, err := s.db.MadeBoardGet(ctx, key)
+	if err != nil {
+		return store.MadeBoard{}, err
 	}
 	sight, err := kit.Sees(ctx, s.db)
 	if err != nil {
-		return err
+		return store.MadeBoard{}, err
 	}
-	if !sight.Can(false, madeBoardChain(key)...) {
-		return store.ErrNotFound
+	if open, chain := madeBoardSight(&b); !sight.Can(open, chain...) {
+		return store.MadeBoard{}, store.ErrNotFound
 	}
-	return nil
+	return b, nil
 }
 
 // madeBoardGate refuses a key that is a made board its reader may not see,
@@ -101,7 +125,11 @@ func (s *Server) listMadeBoards(ctx context.Context, _ *struct{}) (*madeBoardsOu
 	}
 	out := wire.MadeBoardList{Boards: []wire.MadeBoard{}}
 	for i := range all {
-		if sight.Can(false, madeBoardChain(all[i].Key)...) {
+		// A board put away is gone from the list and the dock; its key still reads.
+		if all[i].ArchivedAt != nil {
+			continue
+		}
+		if open, chain := madeBoardSight(&all[i]); sight.Can(open, chain...) {
 			out.Boards = append(out.Boards, toWireMadeBoard(all[i]))
 		}
 	}
@@ -213,17 +241,18 @@ type renameBoardInput struct {
 }
 
 func (s *Server) renameBoard(ctx context.Context, in *renameBoardInput) (*madeBoardOutput, error) {
-	if err := s.seenMadeBoard(ctx, in.Key); err != nil {
+	b, err := s.seenMadeBoardRow(ctx, in.Key)
+	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	if err := s.mayArrange(ctx, in.Key); err != nil {
+	if err := cmp.Or(s.mayArrange(ctx, in.Key), heldBoard(&b)); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	name, err := cleanBoardName(in.Body.Name)
 	if err != nil {
 		return nil, err
 	}
-	b, err := s.db.MadeBoardRename(ctx, in.Key, name)
+	b, err = s.db.MadeBoardRename(ctx, in.Key, name)
 	err = kit.When(err, store.ErrNameTaken, nameTaken(name))
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -232,10 +261,11 @@ func (s *Server) renameBoard(ctx context.Context, in *renameBoardInput) (*madeBo
 }
 
 func (s *Server) removeBoard(ctx context.Context, in *madeBoardKey) (*struct{}, error) {
-	if err := s.seenMadeBoard(ctx, in.Key); err != nil {
+	b, err := s.seenMadeBoardRow(ctx, in.Key)
+	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	if err := s.mayArrange(ctx, in.Key); err != nil {
+	if err := cmp.Or(s.mayArrange(ctx, in.Key), heldBoard(&b)); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	if err := s.db.MadeBoardDelete(ctx, in.Key, madeBoardThing(in.Key)); err != nil {
@@ -245,7 +275,7 @@ func (s *Server) removeBoard(ctx context.Context, in *madeBoardKey) (*struct{}, 
 }
 
 // madeBoardThings lists the made boards for Admin, Visibility, in the order
-// they were made.
+// they were made. A board under a module's thing is not one: it follows it.
 func (s *Server) madeBoardThings(ctx context.Context) ([]home.Thing, error) {
 	all, err := s.db.MadeBoardsList(ctx)
 	if err != nil {
@@ -253,6 +283,9 @@ func (s *Server) madeBoardThings(ctx context.Context) ([]home.Thing, error) {
 	}
 	out := make([]home.Thing, 0, len(all))
 	for i := range all {
+		if all[i].Under != "" {
+			continue
+		}
 		out = append(out, home.Thing{ID: madeBoardThing(all[i].Key), Name: all[i].Name})
 	}
 	return out, nil

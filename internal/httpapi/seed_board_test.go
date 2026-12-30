@@ -25,7 +25,8 @@ func TestTheSeedLeavesAMadeBoardWithAnArrangement(t *testing.T) {
 	for _, b := range list.Boards {
 		names[b.Key] = b.Name
 	}
-	if len(names) != 2 || names[key] != "Kitchen" || names[seed.HallBoardKey] != "Hall" {
+	// The third is the sample project's board, which the projects module holds.
+	if len(names) != 3 || names[key] != "Kitchen" || names[seed.HallBoardKey] != "Hall" || names["project-game-night"] != "Game night" {
 		t.Fatalf("made boards: %+v", list.Boards)
 	}
 

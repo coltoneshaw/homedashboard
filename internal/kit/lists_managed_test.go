@@ -245,3 +245,50 @@ func TestASingleKindHasOneOpenList(t *testing.T) {
 		t.Fatalf("bringing back beside an open one: %v, want refused", err)
 	}
 }
+
+// A list or a held board sits under a thing only of its own module, a list
+// only of a managed kind, and then it has no rule of its own.
+func TestUnderIsOnlyTheModulesOwnThing(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, under string
+		board       bool
+		kind        home.ListKind
+		ok          bool
+	}{
+		{name: "list under its module's thing", under: "garden.7", kind: beds, ok: true},
+		{name: "list under another module's thing", under: "meals.7", kind: beds},
+		{name: "list under the bare module", under: "garden.", kind: beds},
+		{name: "list of a plain kind", under: "garden.7", kind: plants},
+		{name: "board under its module's thing", under: "garden.7", board: true, ok: true},
+		{name: "board under another module's thing", under: "meals.7", board: true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := newManagedWorld(t)
+			ctx := w.in(t, parent, "garden")
+			var thing string
+			err := w.db.InTx(ctx, func(tx store.Tx) error {
+				if c.board {
+					b, err := kit.Boards(w.d).MakeTx(ctx, tx, &kit.MakeBoard{Key: "bed", Name: "Bed", Under: c.under})
+					thing = "board." + b.Key
+					return err
+				}
+				m := bedsList()
+				m.Kind, m.Under = c.kind.Key, c.under
+				l, err := kit.Lists(w.d).MakeTx(ctx, tx, m)
+				thing = kit.ListThing(l.ID)
+				return err
+			})
+			wantMay(t, err, false, c.ok)
+			if !c.ok {
+				return
+			}
+			rules, err := store.VisibilityRulesOf(t.Context(), w.db, []string{thing})
+			if err != nil || len(rules) != 0 {
+				t.Fatalf("rules on %s: %v (%v), want none", thing, rules, err)
+			}
+		})
+	}
+}

@@ -49,6 +49,15 @@ func ListTopic(id int64) string { return ListThing(id) }
 // ListsEverything is the thing every list is in.
 func ListsEverything() string { return listsEverything }
 
+// listSight is listChain, or the thing's chain, open, for a list under one
+// (UnderChain): the one place a list's chain is chosen.
+func listSight(l *store.List, kind *home.ListKind) (open bool, chain []string) {
+	if l.Under != "" {
+		return true, UnderChain(l.Under)
+	}
+	return kind.Open, listChain(l.ID)
+}
+
 // listChain is what Sight.Can is asked about a list: closed, in
 // lists.everything, as a made board is closed at the top of its module.
 func listChain(id int64) []string { return []string{ListThing(id), listsEverything} }
@@ -135,6 +144,11 @@ type MakeList struct {
 	// Rows are its first rows, added in the same transaction as the list,
 	// each as Add would: the same checks, merge and cap.
 	Rows []ListRow
+	// Under is a thing of the kind's module the list sits under
+	// ("projects.7"), only for a ModuleManaged kind: who sees the list is
+	// then who sees that thing (UnderChain), Audience is unused, and the list
+	// has no rule of its own and no entry in Visibility.
+	Under string
 }
 
 // Make keeps a new list and who sees it in one transaction: a parent's. A
@@ -225,7 +239,13 @@ func (k ListsKit) prepare(ctx context.Context, m *MakeList) (store.List, home.Li
 	if m.Ticks && !kind.Ticks {
 		return store.List{}, home.ListKind{}, Audience{}, Invalid("This kind of list does not tick.")
 	}
-	row := store.List{Name: name, Kind: kind.Key, PersonID: m.PersonID, WhoAdds: m.WhoAdds, Ticks: m.Ticks, IsOnPlus: m.IsOnPlus, HasPage: m.HasPage, SortOrder: m.SortOrder, IsSingle: kind.Single}
+	if m.Under != "" && !kind.ModuleManaged {
+		return store.List{}, home.ListKind{}, Audience{}, fmt.Errorf("kit: make list %s: under a thing: %w", kind.Key, ErrNotYours)
+	}
+	if err := underOwn("make list", m.Under, kind.Module); err != nil {
+		return store.List{}, home.ListKind{}, Audience{}, err
+	}
+	row := store.List{Name: name, Kind: kind.Key, PersonID: m.PersonID, WhoAdds: m.WhoAdds, Ticks: m.Ticks, IsOnPlus: m.IsOnPlus, HasPage: m.HasPage, SortOrder: m.SortOrder, IsSingle: kind.Single, Under: m.Under}
 	for _, f := range m.Fields {
 		if !kind.Allows(f) {
 			return store.List{}, home.ListKind{}, Audience{}, Invalid(fmt.Sprintf("A %s list has no %s.", strings.ToLower(kind.Label), f))
@@ -267,10 +287,13 @@ func (k ListsKit) makeIn(ctx context.Context, tx store.Tx, row *store.List, kind
 	}
 	// A list is closed as made, as a made board is, and the rule on it is
 	// what the parent chose: written on the new thing itself, so nothing
-	// lists.everything says later changes who sees it.
-	err = store.VisibilityShowTx(ctx, tx, store.VisibilityRule{
-		Thing: ListThing(made.ID), Audience: a.audience, PersonIDs: a.people, Locked: a.locked,
-	})
+	// lists.everything says later changes who sees it. A list under a thing
+	// has none: the thing's chain decides.
+	if made.Under == "" {
+		err = store.VisibilityShowTx(ctx, tx, store.VisibilityRule{
+			Thing: ListThing(made.ID), Audience: a.audience, PersonIDs: a.people, Locked: a.locked,
+		})
+	}
 	if errors.Is(err, store.ErrReferenced) {
 		return store.List{}, Invalid("One of those people is not in the family.")
 	}
@@ -340,7 +363,10 @@ func (k ListsKit) view(ctx context.Context, sight Sight, l *store.List, left int
 	if err != nil {
 		return ListView{}, err
 	}
-	if !ok || !sight.Can(kind.Open, listChain(l.ID)...) {
+	if !ok {
+		return ListView{}, errNoList
+	}
+	if open, chain := listSight(l, &kind); !sight.Can(open, chain...) {
 		return ListView{}, errNoList
 	}
 	return ListView{List: *l, Kind: kind, CanAdd: mayAdd(ctx, l) == nil, CanEdit: auth.From(ctx).Parent() && !kind.ModuleManaged, Left: left}, nil
@@ -415,10 +441,11 @@ func (k ListsKit) ByKind(ctx context.Context, kind string) ([]ListView, error) {
 // readForEveryone fills ForEveryone on the views a parent may edit, from
 // one read of the rules.
 func (k ListsKit) readForEveryone(ctx context.Context, views []ListView) error {
-	things := make([]string, 0, 1+len(views))
+	things := make([]string, 0, 1+2*len(views))
 	things = append(things, listsEverything)
 	for i := range views {
-		things = append(things, ListThing(views[i].ID))
+		_, chain := listSight(&views[i].List, &views[i].Kind)
+		things = append(things, chain...)
 	}
 	held, err := store.VisibilityRulesOf(ctx, k.d.DB, things)
 	if err != nil {
@@ -427,7 +454,8 @@ func (k ListsKit) readForEveryone(ctx context.Context, views []ListView) error {
 	rules := rulesByThing(held)
 	for i := range views {
 		if views[i].CanEdit {
-			views[i].ForEveryone = Resolve(rules, views[i].Kind.Open, listChain(views[i].ID)...).Audience == store.AudienceEveryone
+			open, chain := listSight(&views[i].List, &views[i].Kind)
+			views[i].ForEveryone = Resolve(rules, open, chain...).Audience == store.AudienceEveryone
 		}
 	}
 	return nil
@@ -1004,16 +1032,16 @@ func (k ListsKit) tell(ctx context.Context, event string, l *store.List, module 
 
 // audience is who may see the list now.
 func (k ListsKit) audience(ctx context.Context, l *store.List) (Effective, error) {
-	chain := listChain(l.ID)
 	kind, _, err := k.kind(ctx, l.Kind)
 	if err != nil {
 		return Effective{}, err
 	}
+	open, chain := listSight(l, &kind)
 	held, err := store.VisibilityRulesOf(ctx, k.d.DB, chain)
 	if err != nil {
 		return Effective{}, fmt.Errorf("kit: list %d audience: %w", l.ID, err)
 	}
-	return Resolve(rulesByThing(held), kind.Open, chain...), nil
+	return Resolve(rulesByThing(held), open, chain...), nil
 }
 
 // tellTo publishes a write to who, as audience read it. When it could not
@@ -1046,7 +1074,8 @@ func AmountText(milli int64) string {
 }
 
 // Things are the lists a parent can show to some of the family: lists.everything
-// and under it each list that is not archived, closed as made.
+// and under it each list that is not archived, closed as made. A list under
+// a thing is not one: it follows the thing.
 func (k ListsKit) Things(ctx context.Context) ([]home.Thing, error) {
 	all, err := store.ListsOpen(ctx, k.d.DB, "")
 	if err != nil {
@@ -1055,6 +1084,9 @@ func (k ListsKit) Things(ctx context.Context) ([]home.Thing, error) {
 	out := make([]home.Thing, 0, len(all)+1)
 	out = append(out, home.Thing{ID: ListsEverything(), Name: "Lists"})
 	for i := range all {
+		if all[i].Under != "" {
+			continue
+		}
 		kind, _, err := k.kind(ctx, all[i].Kind)
 		if err != nil {
 			return nil, err
