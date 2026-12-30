@@ -16,7 +16,7 @@ import {
   SimpleGrid,
   UnstyledButton,
 } from '@mantine/core';
-import type { ComboboxData, ComboboxItem, DataAttributes } from '@mantine/core';
+import type { ComboboxItem, ComboboxItemGroup, DataAttributes } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
 import { IconCheck } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
@@ -821,7 +821,9 @@ type Offered = string | { value: string; label: string; group?: string };
 The options as a select takes them: those with no group first, then each group
 under its name, in the order the groups first come.
 */
-function grouped(offered: readonly Offered[]): ComboboxData {
+function grouped(
+  offered: readonly Offered[],
+): (string | ComboboxItem | ComboboxItemGroup<ComboboxItem, string>)[] {
   const loose: (string | ComboboxItem)[] = [];
   const groups = new Map<string, ComboboxItem[]>();
   for (const one of offered) {

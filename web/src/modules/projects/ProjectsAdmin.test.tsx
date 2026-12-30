@@ -42,7 +42,7 @@ describe('ProjectsAdmin', () => {
   ])('lists in $list only $shown', async ({ list, shown, hidden }) => {
     serve();
     const tables = await screen.findAllByRole('table');
-    const table = tables[list === 'Put away' ? 0 : 1];
+    const table = tables.at(list === 'Put away' ? 0 : 1) ?? document.body;
     expect(await within(table).findByRole('rowheader', { name: shown })).toBeVisible();
     expect(within(table).queryByText(hidden)).toBeNull();
   });
