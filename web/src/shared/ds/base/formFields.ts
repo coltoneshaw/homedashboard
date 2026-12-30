@@ -423,7 +423,7 @@ export interface GroupSpec extends GroupBase<GroupRow> {
 How often, like a calendar: a short list read from the start day, and Custom. Its value is the
 rule, or null for once.
 */
-export interface RepeatField<Values> extends Shown<Values> {
+interface RepeatField<Values> extends Shown<Values> {
   kind: 'repeat';
   key: KeysOf<Values, Repeat | null>;
   label: string;

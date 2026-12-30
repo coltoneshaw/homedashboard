@@ -3,7 +3,7 @@ import type { Module } from './module';
 /**
 One module as plain data: everything it brings, by name and id.
 */
-export interface CatalogueEntry {
+interface CatalogueEntry {
   id: string;
   name: string;
   /**

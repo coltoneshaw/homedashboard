@@ -39,7 +39,7 @@ export interface TemplateTile {
 The form's starting answers. Days are counted from the day the goal is made,
 because a template knows no dates.
 */
-export interface GoalPrefill {
+interface GoalPrefill {
   title?: string;
   frame?: string;
   period?: string;

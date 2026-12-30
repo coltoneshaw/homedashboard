@@ -91,7 +91,7 @@ function ordinalWeekday(nth: Nth, weekday: number): string {
 What the month choices may be for a start day: its date, its nth weekday, the last such weekday
 when it is one (both when the fourth is also the last), and any day for a chore or a to-do.
 */
-export type MonthBy = 'date' | 'nth' | 'last' | 'any';
+type MonthBy = 'date' | 'nth' | 'last' | 'any';
 
 /**
 The month choices a start day offers, with their words: "Day 28", "The fourth Monday".
@@ -205,7 +205,7 @@ export function repeatWords(rule: Repeat | null, start: Day, isAnyDay: boolean):
 /**
 A choice in the short list: its id, its words and the rule it sets.
 */
-export interface RepeatPreset {
+interface RepeatPreset {
   id: string;
   label: string;
   rule: Repeat | null;

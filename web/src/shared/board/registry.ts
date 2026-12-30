@@ -11,7 +11,7 @@ import type { Widget } from './widget';
 /**
 Every module that is switched on, indexed the ways the shell asks.
 */
-export interface Registry {
+interface Registry {
   modules: readonly Module[];
   nav: readonly DockItem[];
   widgets: readonly Widget[];

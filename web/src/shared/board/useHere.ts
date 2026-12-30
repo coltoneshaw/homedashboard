@@ -22,7 +22,7 @@ export interface Arrived {
 Called once a tapped face is here, or with nothing when it did not come to
 that (the pad was dismissed, the server said no).
 */
-export type AfterFace = (arrived: Arrived | undefined) => void;
+type AfterFace = (arrived: Arrived | undefined) => void;
 
 /**
 What the shell holds beyond the session. Who is signed in is never kept

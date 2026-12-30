@@ -4,7 +4,7 @@ import type { Photo, Slot } from './collage';
 Where a picture stands: loading, ready to draw (loaded and decoded), or
 failed.
 */
-export type PictureState = 'loading' | 'ready' | 'failed';
+type PictureState = 'loading' | 'ready' | 'failed';
 
 /**
 The pictures one idle screen has asked for, each loaded and decoded once,

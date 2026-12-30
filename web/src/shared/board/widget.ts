@@ -13,7 +13,7 @@ What the server answers when the family has nothing yet, route by route,
 keyed like `api()`: `{ 'GET /money/budget': () => ({ ..., categories: [] }) }`.
 Typed from the server, so a wrong shape does not compile.
 */
-export type EmptyState = { [R in Route]?: () => Routes[R]['response'] };
+type EmptyState = { [R in Route]?: () => Routes[R]['response'] };
 
 /**
 One read a tile makes, made from the query options its own hook runs
@@ -80,7 +80,7 @@ export type TileWhen = Pick<Placement, 'schedule' | 'showWhen'>;
 /**
 One thing a parent can put on a board from a widget: a goal, a room, a person.
 */
-export interface WidgetChoice {
+interface WidgetChoice {
   /**
   Becomes the placement's id, so the same choice cannot be placed twice.
   */
@@ -126,7 +126,7 @@ export interface WidgetProperties<Settings> {
 /**
 One way a tile can be drawn, which a parent picks while arranging.
 */
-export interface WidgetLook<Settings> {
+interface WidgetLook<Settings> {
   /**
   What the pick is kept as, under `look` in the tile's settings. Never reuse
   one for a different look: a tile that kept it would change.

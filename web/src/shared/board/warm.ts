@@ -48,7 +48,7 @@ async function inTurn(client: QueryClient, ask: () => Promise<void>): Promise<vo
 A board a reader's dock offers: the page's address, its key and the tiles it
 starts with.
 */
-export interface Warmable {
+interface Warmable {
   to: string;
   key: string;
   defaults: readonly Placement[];
