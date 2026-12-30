@@ -64,7 +64,7 @@ const fieldsFor = (
     ...dayLabels.map((label) => ({
       kind: 'date' as const,
       key: 'day' as const,
-      label,
+      label: label === 'On' ? 'The day' : label,
       isRequired: true,
       isShown: (d: Draft) => picked(d)?.dayLabel === label,
     })),
@@ -86,9 +86,15 @@ const fieldsFor = (
 
 /**
 A new pick of template fills the name, unless a name was typed, and shows the
-board to everyone, since the family has tasks on it.
+board to everyone, since the family has tasks on it. The first template picked
+has everyone helping; a tap takes someone off.
 */
-const pick = (templates: readonly ProjectTemplate[], was: Draft, next: Draft): Draft => {
+const pick = (
+  templates: readonly ProjectTemplate[],
+  people: readonly Person[],
+  was: Draft,
+  next: Draft,
+): Draft => {
   if (next.from === was.from) return next;
   const before = templates.find((t) => String(t.id) === was.from);
   const after = templates.find((t) => String(t.id) === next.from);
@@ -97,6 +103,7 @@ const pick = (templates: readonly ProjectTemplate[], was: Draft, next: Draft): D
     ...next,
     name: isTyped ? next.name : (after?.name ?? ''),
     who: after ? EVERYONE : PARENTS,
+    helps: after ? (before ? next.helps : people.map((p) => p.id)) : [],
   };
 };
 
@@ -130,7 +137,7 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
         fields={fieldsFor(templates, family.people)}
         value={draft}
         onChange={(next) => {
-          setDraft((was) => pick(templates, was, next));
+          setDraft((was) => pick(templates, family.people, was, next));
         }}
         submitLabel="Make the board"
         onCancel={onClose}

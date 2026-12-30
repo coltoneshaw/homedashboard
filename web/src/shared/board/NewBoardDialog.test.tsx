@@ -8,7 +8,12 @@ import { NewBoardDialog } from './NewBoardDialog';
 function server() {
   const sent: { route: string; body: unknown }[] = [];
   stubApi({
-    'GET /people': () => ({ people: [person({ id: 3, name: 'Jo', color: '#9be7b8' })] }),
+    'GET /people': () => ({
+      people: [
+        person({ id: 3, name: 'Jo', color: '#9be7b8' }),
+        person({ id: 4, name: 'Fi', color: '#f9b4c8' }),
+      ],
+    }),
     'GET /projects/templates': () => ({
       templates: [
         projectTemplate(),
@@ -47,7 +52,7 @@ describe('NewBoardDialog', () => {
   });
 
   it.each([
-    { template: 'Hosting friends', dayLabel: 'On' },
+    { template: 'Hosting friends', dayLabel: 'The day' },
     { template: 'New bedroom', dayLabel: 'Done by' },
   ])(
     'fills the name from $template and asks for its day as $dayLabel',
@@ -74,13 +79,17 @@ describe('NewBoardDialog', () => {
     expect(screen.getByLabelText(/Name/)).toHaveValue('Game night');
   });
 
-  it('starts a project with its day and who helps', async () => {
+  it('starts a project with its day and everyone helping but whoever is taken off', async () => {
     const sent = server();
     renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
     await startFrom('Hosting friends');
-    await userEvent.click(screen.getByLabelText(/^On/));
+    await userEvent.click(screen.getByLabelText(/^The day/));
     await userEvent.click(await screen.findByRole('button', { name: /19 December 2026/ }));
     const helps = screen.getByRole('group', { name: 'Who helps' });
+    expect(within(helps).getByRole('button', { name: 'Fi' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await userEvent.click(within(helps).getByRole('button', { name: 'Jo' }));
     await userEvent.click(screen.getByRole('button', { name: 'Make the board' }));
     await waitFor(() => {
@@ -91,7 +100,7 @@ describe('NewBoardDialog', () => {
             templateId: 1,
             name: 'Hosting friends',
             day: '2026-12-19',
-            personIds: [3],
+            personIds: [4],
             isForEveryone: true,
           },
         },
