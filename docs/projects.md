@@ -22,7 +22,7 @@ The same picks always give the same hand-out. A parent changes a row's person af
 
 ## On the calendar
 
-The module is a `home.DateContributor`. Each going project the reader may see (`kit.SeesAs` with the viewer, the same chain as the listing) is one event on its day: `kind` `project`, the project's name as its title, id `project-<id>`, never editable. Without hours it is all day; with them it starts and ends at those times in the household's zone and carries `timeLabel` and `startLabel` as any timed event does. An over project gives no event, and going brings it back.
+The module is a `home.DateContributor`. Each going project the reader may see (`kit.SeesAs` with the viewer, the same chain as the listing) is one event on its day: `kind` `project`, the project's name as its title, id `project-<id>`, never editable. Without hours it is all day; with them it starts and ends at those times in the household's zone and carries `timeLabel` and `startLabel` as any timed event does. An over project gives no event, and going brings it back. Its `page` is the project's board (`BoardsKit.Page`), sent only to a reader who may open that board.
 
 ## Dinner
 

@@ -193,6 +193,7 @@ func (d day) plan() (items []wire.PlanItem, more int) {
 		e := &ordered[i]
 		items = append(items, wire.PlanItem{
 			Kind: e.Kind, Start: e.Start, IsAllDay: e.AllDay, TimeLabel: timeLabel(e), Title: e.Title, PersonIDs: d.involved(e),
+			Page: e.Page,
 		})
 	}
 	return items, more

@@ -38,6 +38,10 @@ type PlanItem struct {
 	// PersonIDs are who it involves, in the family's order; everyone's
 	// events list every active person.
 	PersonIDs []int64 `json:"personIds"`
+	// Page is where a tap on a date another feature contributes opens, as
+	// the web routes it: a project's board, the trips page. Left out for an
+	// ordinary event and when this reader may not open that page.
+	Page string `json:"page,omitempty"`
 }
 
 // TomorrowPlan is the answer from GET /api/v1/today/tomorrow.
@@ -96,6 +100,10 @@ type DayItem struct {
 	IsCook bool `json:"isCook"`
 	// Link is where it opens; left out for an item with nowhere to open.
 	Link *DayLink `json:"link,omitempty"`
+	// Page is where a tap on a date another feature contributes opens, as
+	// the web routes it: a project's board, the trips page. Left out for an
+	// ordinary event, a dinner, and when this reader may not open that page.
+	Page string `json:"page,omitempty"`
 }
 
 // PersonDay is the answer from GET /api/v1/today/day: one person's day.
