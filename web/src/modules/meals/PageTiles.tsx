@@ -177,14 +177,16 @@ export function GroceriesTile() {
     <>
       <QueryState query={groceries} errorTitle="Could not load the grocery list">
         {(items) => {
+          // A parent hid the list from this reader: the tile shows nothing.
+          if (items === null) return null;
           const list = (isInside: boolean) => (
             <GroceryList
               items={items.map((item) => ({
                 id: String(item.id),
                 name: item.name,
                 detail: groceryDetail(item, today),
-                store: item.store,
-                isGot: item.isGot,
+                store: item.label ?? '',
+                isGot: item.isDone,
                 canRemove: item.canRemove,
               }))}
               isGrowing={isPhone || isInside}

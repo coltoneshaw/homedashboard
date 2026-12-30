@@ -52,9 +52,9 @@ export function GroceryAdder({ opened, onClose }: { opened: boolean; onClose: ()
           add.mutate(
             {
               name: done.name.trim(),
-              ...(done.quantity && { quantity: done.quantity }),
+              ...(done.quantity && { amount: done.quantity }),
               ...(done.unit.trim() && { unit: done.unit.trim() }),
-              ...(done.store.trim() && { store: done.store.trim() }),
+              ...(done.store.trim() && { label: done.store.trim() }),
             },
             { onSuccess: close },
           );

@@ -11,7 +11,8 @@ import {
   apiTokenCreated,
   board,
   idlePhotos,
-  mealGroceryList,
+  groceryList,
+  groceryLists,
   mealPlan,
   mealRecipeList,
   mealRecipeSummary,
@@ -117,7 +118,8 @@ function serve(start: { who: Who; isLocked?: boolean }) {
     'GET /calendar/sounds': () => sounds(),
     'GET /made-boards': () => ({ boards: [] }),
     'GET /boards/{key}': ({ path }) => board({ key: path['key'] ?? 'meals' }),
-    'GET /meals/groceries': () => mealGroceryList(),
+    'GET /lists': () => groceryLists(),
+    'GET /lists/{id}': () => groceryList(),
     'GET /meals/stock': () => mealStockList(),
     // Kid lock's own pad: a parent is signed in for the change, then out again.
     'POST /session/pin': () => {

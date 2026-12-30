@@ -155,8 +155,12 @@ import type {
   LogEntry,
   LogList,
   MadeBoard,
+  ListDetail,
+  ListItem,
+  ListsCleared,
+  ListSummaries,
+  ListSummary,
   MealGroceryItem,
-  MealGroceryList,
   MealIngredient,
   MealPlan,
   MealPlanCopy,
@@ -2488,12 +2492,94 @@ export function mealGroceryItem(overrides: Partial<MealGroceryItem> = {}): MealG
 }
 
 /**
-The grocery list: one item, or the ones given.
+One row of a list: open, anyone ticks it, and not this reader's to remove.
 */
-export function mealGroceryList(
-  items: readonly MealGroceryItem[] = [mealGroceryItem()],
-): MealGroceryList {
-  return { items: [...items] };
+function listItem(overrides: Partial<ListItem> = {}): ListItem {
+  return {
+    id: 1,
+    name: 'Paper towels',
+    isDone: false,
+    canTick: true,
+    canRemove: false,
+    ...overrides,
+  };
+}
+
+/**
+A list as GET /lists names it: plain rows, anyone adds, on the plus and with a page.
+*/
+function listSummary(overrides: Partial<ListSummary> = {}): ListSummary {
+  return {
+    id: 4,
+    name: 'Household',
+    kind: 'lists.plain',
+    fields: [],
+    ticks: true,
+    canAdd: true,
+    left: 0,
+    isOnPlus: true,
+    hasPage: true,
+    ...overrides,
+  };
+}
+
+/**
+One list and its rows, as GET /lists/{id} answers.
+*/
+function listDetail(overrides: Partial<ListDetail> = {}): ListDetail {
+  const items = overrides.items ?? [listItem()];
+  return {
+    ...listSummary({ left: items.filter((item) => !item.isDone).length }),
+    ...overrides,
+    items,
+  };
+}
+
+/**
+The grocery list's summary: the Meals kind, with amounts, notes, stores and days.
+*/
+const grocerySummary = listSummary({
+  id: 7,
+  name: 'Groceries',
+  kind: 'meals.groceries',
+  fields: ['amount', 'note', 'label', 'day'],
+  labelName: 'Store',
+  isOnPlus: false,
+  hasPage: false,
+});
+
+/**
+The reader's lists with the grocery list among them, or without it when
+`items` is null (a parent hid it from them).
+*/
+export function groceryLists(items: readonly ListItem[] | null = [groceryItem()]): ListSummaries {
+  return {
+    lists:
+      items === null
+        ? []
+        : [{ ...grocerySummary, left: items.filter((item) => !item.isDone).length }],
+  };
+}
+
+/**
+The grocery list as GET /lists/{id} answers: one item, or the ones given.
+*/
+export function groceryList(items: readonly ListItem[] = [groceryItem()]): ListDetail {
+  return listDetail({ ...grocerySummary, items: [...items] });
+}
+
+/**
+One row of the grocery list: milk, open, not this reader's to remove.
+*/
+export function groceryItem(overrides: Partial<ListItem> = {}): ListItem {
+  return listItem({ name: 'Milk', ...overrides });
+}
+
+/**
+What clearing a list's ticked rows answers: how many went.
+*/
+export function listsCleared(removed = 1): ListsCleared {
+  return { removed };
 }
 
 /**
