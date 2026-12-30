@@ -269,6 +269,40 @@ func (s *Service) setPlanDay(ctx context.Context, in *setDayInput) (*dayOutput, 
 	return &dayOutput{Body: day}, nil
 }
 
+var _ home.DinnerPlanner = (*Service)(nil)
+
+// heldNightTitle is the title of a night another feature asked for: always
+// these words, never the asker's, so nothing it names reaches the meal plan,
+// which the whole family reads.
+const heldNightTitle = "Dinner"
+
+// PlanNightTx plans a dinner on a night that has none, in the caller's
+// transaction: a project's dinner, its recipe picked later. It is titled
+// heldNightTitle. A night already planned is kept as it is, and a day the
+// plan does not reach (as checkedDay) is not planned. It copies no get-ahead
+// steps: a title has none.
+func (s *Service) PlanNightTx(ctx context.Context, tx store.Tx, on dates.Date, by int64) (home.NightPlan, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return "", fmt.Errorf("meals: plan night: %w", err)
+	}
+	if on.After(local.Today.AddDays(maxDaysAhead)) || on.Before(local.Today.AddDays(-maxDaysBack)) {
+		return home.NightOutOfReach, nil
+	}
+	w := planWrite{On: on, Title: heldNightTitle}
+	if by != 0 {
+		w.SetBy = &by
+	}
+	_, added, err := insertPlanned(ctx, tx, &w, tx.Now())
+	if err != nil {
+		return "", fmt.Errorf("meals: plan night %s: %w", on, err)
+	}
+	if added {
+		return home.NightPlanned, nil
+	}
+	return home.NightKept, nil
+}
+
 // checkedDay reads a day that may be planned: not more than a year ahead and
 // not more than 60 days back, by the household's today.
 func (s *Service) checkedDay(ctx context.Context, raw string) (dates.Date, error) {
@@ -532,9 +566,10 @@ func copyDaysOf(ctx context.Context, q store.Querier, monday dates.Date) ([]copy
 }
 
 // insertPlanned adds a day only when the date has none, and says whether it
-// did, with the new day's id. It is the one place that says what a copy does
-// with a target day that already has a dinner: leave it (ON CONFLICT DO
-// NOTHING). Refusing the whole copy instead is a change here and in copyWeek.
+// did, with the new day's id. It is the one place that says what a copy, or
+// another feature's night (PlanNightTx), does with a day that already has a
+// dinner: leave it (ON CONFLICT DO NOTHING). Refusing the whole copy instead
+// is a change here and in copyWeek.
 func insertPlanned(ctx context.Context, q store.Querier, w *planWrite, at time.Time) (id int64, added bool, err error) {
 	id, err = store.QueryOne(ctx, q, "copy planned day", store.Value[int64], `
 		INSERT INTO meal_plan (on_date, recipe_id, title, cook_person_id, serve_time, servings, note, set_by_id, created_at, updated_at)

@@ -10,8 +10,25 @@ A template is a name, a blurb, whether the day is the day itself (`on`) or a day
 
 - `GET /projects/templates`: the templates and their rows. Anyone signed in, and the wall.
 - `GET /projects`: the projects the reader may see, going first. A project is the thing `projects.<id>` under `projects.everything`, shown at making to everyone or to its people (`kit.Show`). A project the reader cannot see is in no listing, and its board and list are not sent either.
-- `POST /projects` `{name, day, templateId?, personIds, isForEveryone}`: a parent only. Each template row becomes a list row whose day is the project's day minus its `daysBefore`, with nobody on it. The board starts empty: its starting tiles are the screen's job, which arranges it with `PUT /boards/{key}`. The board's key is `project-<name>`, with `-2`, `-3` and so on when taken.
+- `POST /projects` `{name, day, templateId?, personIds, isForEveryone, startTime?, endTime?, wantsDinner?}`: a parent only. `startTime` and `endTime` are `HH:MM` in the household's zone, both or neither, the end after the start; without them the day is all day. A project sends them back with `timeLabel`, the calendar's own words for the span ("6:30 to 9:00"). Each template row becomes a list row whose day is the project's day minus its `daysBefore`, with nobody on it. The board starts empty: its starting tiles are the screen's job, which arranges it with `PUT /boards/{key}`. The board's key is `project-<name>`, with `-2`, `-3` and so on when taken.
 - `PUT /projects/{id}/state` `{state}`: a parent only, `going` or `over`. Over puts the board and the list away: the board leaves `GET /made-boards` and cannot be arranged, but `GET /boards/{key}` still reads it; the list leaves `GET /lists`. Going brings both back with their ticks. Nothing is deleted, and there is no route to remove a project.
+
+## On the calendar
+
+The module is a `home.DateContributor`. Each going project the reader may see (`kit.SeesAs` with the viewer, the same chain as the listing) is one event on its day: `kind` `project`, the project's name as its title, id `project-<id>`, never editable. Without hours it is all day; with them it starts and ends at those times in the household's zone and carries `timeLabel` and `startLabel` as any timed event does. An over project gives no event, and going brings it back.
+
+## Dinner
+
+A template that has a dinner (`hasDinner`, so far `hosting`) lets the maker ask for one with `wantsDinner`; for any other template it is ignored. The night is planned through `home.DinnerPlanner`, which Meals answers with `PlanNightTx`, inside the project's own transaction: the night's row is written with the project or not at all, and any failure rolls back the whole making. The meal plan is told the day and nothing else: the night is titled in Meals' own words ("Dinner"), never with the project's name, since the whole family reads the meal plan and who sees a project can change later. The link from the project to its night is only on the project (`projects.dinner` and its day), which only those who see the project read. A night already planned is never replaced. What the project left is in `projects.dinner` and on the wire:
+
+| State | Wire | The screen reads it as |
+|---|---|---|
+| Not asked for | no `dinner`, no `notMade` | nothing to say |
+| Planned by the project | `dinner: {date, wasAlreadyPlanned: false}` | dinner is planned for the night |
+| A dinner was already there | `dinner: {date, wasAlreadyPlanned: true}` | the night already had a dinner, kept as it was |
+| Not made | no `dinner`, `notMade: ["dinner"]` | dinner was not planned: Meals is off, or the day is past what Meals can plan |
+
+Over leaves the dinner in the plan, and going again plans nothing a second time: the night is planned only when the project is made. The dinner note reaches only a reader who may see the project.
 
 ## Held boards and lists
 
@@ -21,8 +38,8 @@ The board is held by the module (`made_boards.module`): `/made-boards` refuses t
 
 Who sees the board and the list is who sees the project. Both sit under it (`under_thing` = `projects.<id>`, so the project's id is taken from its identity first) and have no rule of their own: the made-board reads and the list kit ask `kit.UnderChain`, `projects.<id>` then `projects.everything`, in the one place each picks its chain, and list events go to that audience too. Visibility does not offer them, and a rule put on `board.<key>` or `lists.<id>` of one is refused (409). Only `MakeBoard.Under` and `MakeList.Under` set it, for the calling module's own thing, on a held board or a managed kind; the schema checks the module prefix as well.
 
-`projects.made` tells `projects, lists, dashboard, visibility, modules`; `projects.state` tells `projects, lists, dashboard, modules`. They carry only the type and topics: no id, name or count, so a reader who cannot see a project learns nothing from them.
+`projects.made` tells `projects, lists, dashboard, visibility, modules, calendar, meals, today`; `projects.state` tells `projects, lists, dashboard, modules, calendar`. They carry only the type and topics: no id, name or count, so a reader who cannot see a project learns nothing from them.
 
 ## Not yet
 
-Times on the wire, dinner, the calendar, saving a project as a template and removing a project.
+Saving a project as a template, removing a project and changing a made project's day or hours. Today's plan and a person's day read only `event` kinds, so a project's day is on the calendar but not there yet.

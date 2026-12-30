@@ -75,6 +75,11 @@ func (o *offerer) PlannedNights(context.Context, dates.Date) (int, int, error) {
 	return 3, 7, nil
 }
 
+func (o *offerer) PlanNightTx(context.Context, store.Tx, dates.Date, int64) (home.NightPlan, error) {
+	o.calls.Add(1)
+	return home.NightPlanned, nil
+}
+
 func (o *offerer) WeekStats(context.Context, dates.Date) (home.ChoreWeekStats, error) {
 	o.calls.Add(1)
 	return home.ChoreWeekStats{Done: 2, Total: 4}, nil
@@ -194,6 +199,10 @@ func TestASwitchedOffModuleOffersNothing(t *testing.T) {
 			}
 			return "unplanned 1 " + itoa(planned) + "/" + itoa(total) + map[bool]string{true: " nil", false: " ahead"}[g == nil], nil
 		}},
+		{name: "plan a night", on: "planned", off: "off", mod: "pets", of: petCalls, call: func() (string, error) {
+			got, err := src.Planner.PlanNightTx(ctx, store.Tx{}, day, 0)
+			return string(got), err
+		}},
 		{name: "chores", on: "2/4 1 1", off: "0/0 0 0", mod: "pets", of: petCalls, call: func() (string, error) {
 			stats, err := src.Chores.WeekStats(ctx, day)
 			if err != nil {
@@ -310,7 +319,7 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 	t.Parallel()
 	gated := []string{
 		"TodoSource", "EventSource", "DaySource", "DateContributor", "WeatherSource",
-		"DinnerSource", "ChoreSource", "YearSource", "QuietHours", "Visibles", "GoalUser",
+		"DinnerSource", "DinnerPlanner", "ChoreSource", "YearSource", "QuietHours", "Visibles", "GoalUser",
 	}
 	declared := map[string]string{
 		"DayBound":    "names topics once; a topic of an off module refreshes nothing",

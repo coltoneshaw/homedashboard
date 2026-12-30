@@ -17,7 +17,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -166,18 +165,8 @@ func shown(e *event, local home.Local, active map[int64]bool) home.Event {
 		out.Title = "No title"
 	}
 	out.DayLabel = dates.Of(out.Start).Long()
-	out.TimeLabel, out.StartLabel = whenWords(out.Start, out.End, e.AllDay)
+	out.TimeLabel, out.StartLabel = dates.WhenWords(out.Start, out.End, e.AllDay)
 	return out
-}
-
-// whenWords are an event's times in words, read in the zone start and end
-// carry: the whole span ("5:00 to 6:30") and the start alone ("5:00"). An
-// all-day event is "All day" for both.
-func whenWords(start, end time.Time, allDay bool) (span, from string) {
-	if allDay {
-		return "All day", "All day"
-	}
-	return dates.ClockRange(start, end), dates.ClockLabel(start)
 }
 
 // Routes are the module's endpoints.

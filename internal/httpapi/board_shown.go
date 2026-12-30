@@ -324,16 +324,20 @@ func (s *Server) shownStands(ctx context.Context, d home.Deps, o *home.Output, a
 }
 
 // readShown reads the number and puts it to the test. The number goes no
-// further than this function.
+// further than this function. A read that ran out of time is slow, whichever
+// limit ended it: the board's wait, or the read's own (outputReadLimit),
+// which a board read after the wait finds kept.
 func readShown(ctx context.Context, d home.Deps, r *outputRead, test string, line *int64) (shownAnswer, error) {
-	failed := shownAnswer{state: shownUnknown, reason: reasonFailed}
 	res, err := readOne(ctx, d, r)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return shownAnswer{state: shownUnknown, reason: reasonSlow}, err
+	}
 	answer := res.answer
 	if err == nil {
 		err = nowShapeFault(&answer)
 	}
 	if err != nil {
-		return failed, err
+		return shownAnswer{state: shownUnknown, reason: reasonFailed}, err
 	}
 	return shownTest(&answer, test, line)
 }

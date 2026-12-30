@@ -396,8 +396,8 @@ func TestWhatTheWritesTell(t *testing.T) {
 	p := w.make(t, "trip", "Away", "2027-03-10", false)
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, statePath(p.ID), wire.ProjectState{State: "over"}), http.StatusOK)
 	want := []string{
-		"projects.made: projects,lists,dashboard,visibility,modules",
-		"projects.state: projects,lists,dashboard,modules",
+		"projects.made: projects,lists,dashboard,visibility,modules,calendar,meals,today",
+		"projects.state: projects,lists,dashboard,modules,calendar",
 	}
 	if got := heard(); !slices.Equal(got, want) {
 		t.Errorf("published %q, want %q", got, want)

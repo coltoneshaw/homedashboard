@@ -41,6 +41,27 @@ type Project struct {
 	ListID        int64  `json:"listId"`
 	State         string `json:"state" enum:"going,over" tstype:"'going' | 'over'"`
 	IsForEveryone bool   `json:"isForEveryone"`
+	// StartTime and EndTime are its hours on its day, HH:MM, both or
+	// neither; left out for a project of the whole day.
+	StartTime *string `json:"startTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	EndTime   *string `json:"endTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	// TimeLabel is its hours in words, as the calendar says an event's:
+	// "5:00 to 9:30". Left out with the times.
+	TimeLabel *string `json:"timeLabel,omitempty"`
+	// Dinner is the night's dinner as the project left it; left out when none
+	// was asked for or none could be planned (then NotMade says dinner).
+	Dinner *ProjectDinner `json:"dinner,omitempty"`
+	// NotMade are the parts asked for that could not be made, such as the
+	// dinner when Meals is off. Left out when empty.
+	NotMade []string `json:"notMade,omitempty" enum:"dinner" tstype:"Array<'dinner'>"`
+}
+
+// ProjectDinner is a project's dinner on the meal plan.
+type ProjectDinner struct {
+	Date string `json:"date" format:"date"`
+	// WasAlreadyPlanned is true when the night had a dinner before the
+	// project, which was kept; false when the project planned it.
+	WasAlreadyPlanned bool `json:"wasAlreadyPlanned"`
 }
 
 // Projects is the answer from GET /api/v1/projects: the ones the reader may
@@ -59,6 +80,14 @@ type ProjectNew struct {
 	// IsForEveryone shows it, its board and its list to the whole family;
 	// otherwise the parents alone see them.
 	IsForEveryone bool `json:"isForEveryone"`
+	// StartTime and EndTime are its hours on its day, HH:MM, both or
+	// neither, the end after the start. Left out, it takes the whole day.
+	StartTime *string `json:"startTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	EndTime   *string `json:"endTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	// WantsDinner plans a dinner on the day, titled with the project's name,
+	// when the template has one and the night has none. Ignored for a
+	// template without a dinner.
+	WantsDinner bool `json:"wantsDinner,omitempty"`
 }
 
 // ProjectState is the body of PUT /api/v1/projects/{id}/state.

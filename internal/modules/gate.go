@@ -79,6 +79,13 @@ func (g gate) dinners(v home.DinnerSource) home.DinnerSource {
 	return gatedDinners{g, v}
 }
 
+func (g gate) planner(v home.DinnerPlanner) home.DinnerPlanner {
+	if g.core {
+		return v
+	}
+	return gatedPlanner{g, v}
+}
+
 func (g gate) chores(v home.ChoreSource) home.ChoreSource {
 	if g.core {
 		return v
@@ -334,4 +341,17 @@ func (g gatedThings) Things(ctx context.Context) ([]home.Thing, error) {
 		return nil, err
 	}
 	return g.inner.Things(ctx)
+}
+
+type gatedPlanner struct {
+	gate
+	inner home.DinnerPlanner
+}
+
+// PlanNightTx plans nothing for a module that is off, and says so.
+func (g gatedPlanner) PlanNightTx(ctx context.Context, tx store.Tx, on dates.Date, by int64) (home.NightPlan, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return home.NightOff, err
+	}
+	return g.inner.PlanNightTx(ctx, tx, on, by)
 }

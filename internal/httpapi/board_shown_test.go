@@ -54,6 +54,9 @@ func withShownOutput(ts *testServer) *atomic.Int64 {
 			a.Status.Tone = home.NowToneAlert
 		case "boom":
 			return home.NowAnswer{}, errors.New("the module broke")
+		case "late":
+			// What a read cut off by its own limit gives, without waiting it out.
+			return home.NowAnswer{}, fmt.Errorf("the module: %w", context.DeadlineExceeded)
 		case "slow":
 			<-ctx.Done()
 			return home.NowAnswer{}, ctx.Err()
@@ -290,6 +293,28 @@ func TestShownDoesNotWaitPastItsLimit(t *testing.T) {
 		}
 		if took > outputReadLimit {
 			t.Errorf("%s waited %v, more than the read's own limit", tc.name, took)
+		}
+	}
+}
+
+// A read its own limit cut off is slow, not failed, to the parent who reads it
+// after the board's wait: whichever limit ends a read, it ran out of time. The
+// fake gives the deadline at once, so no real time is measured.
+func TestARunOutReadIsSlow(t *testing.T) {
+	t.Parallel()
+	w := newShowWorld(t)
+	withShownOutput(w.ts)
+	if status, body := put(t, w.parent, "today", w.shownTile("late", "late", store.ShowAny, nil), w.shownTile("boom", "boom", store.ShowAny, nil)); status != http.StatusOK {
+		t.Fatalf("put %d: %s", status, body)
+	}
+	for _, tc := range []struct {
+		name       string
+		c          *apitest.Client
+		late, boom string
+	}{{"parent", w.parent, "slow", "failed"}, {"kid", w.kid, "", ""}} {
+		got := shownOf(readBoard(t, tc.c, "today"))
+		if got["late"] != (wire.ShownState{State: "unknown", Reason: tc.late}) || got["boom"] != (wire.ShownState{State: "unknown", Reason: tc.boom}) {
+			t.Errorf("%s reads %+v", tc.name, got)
 		}
 	}
 }
