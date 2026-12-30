@@ -424,21 +424,27 @@ func (s *Server) pageLocked(ctx context.Context, key string) (bool, error) {
 }
 
 // canArrange is the one rule for who arranges a board. A parent arranges any
-// of them, and a board a parent made is arranged by parents alone. A person arranges their own page, signed in as themselves, unless
+// of them but a made board put away, which nobody arranges, and a board a
+// parent made is arranged by parents alone. A person arranges their own page, signed in as themselves, unless
 // a parent has locked it (people.board_locked). Nobody else arranges
 // anything: not a brother or sister, not a screen nobody is signed in at,
 // not a token without the admin scope. This is not kid lock, which is about
 // the screen and is asked before any handler runs.
 func (s *Server) canArrange(ctx context.Context, key string) (bool, error) {
 	who := auth.From(ctx)
+	made, err := s.db.MadeBoardGet(ctx, key)
+	switch {
+	case err == nil && made.ArchivedAt != nil:
+		// A board put away is arranged by nobody, a parent included.
+		return false, nil
+	case err == nil:
+		// A board a parent made is arranged by parents alone, however many may see it.
+		return who.Parent(), nil
+	case !errors.Is(err, store.ErrNotFound):
+		return false, err
+	}
 	if who.Parent() {
 		return true, nil
-	}
-	// A board a parent made is arranged by parents alone, however many may see it.
-	if _, err := s.db.MadeBoardGet(ctx, key); err == nil {
-		return false, nil
-	} else if !errors.Is(err, store.ErrNotFound) {
-		return false, err
 	}
 	owner := boardOwner(key)
 	if !who.Is(owner) {
@@ -462,8 +468,11 @@ func (s *Server) mayArrange(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	if !can {
-		return kit.NeedsParent()
+	if can {
+		return nil
 	}
-	return nil
+	if made, err := s.db.MadeBoardGet(ctx, key); err == nil && made.ArchivedAt != nil {
+		return kit.Refuse("This board is put away.")
+	}
+	return kit.NeedsParent()
 }

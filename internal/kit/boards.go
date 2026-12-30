@@ -1,0 +1,160 @@
+package kit
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// BoardsKit is how a module makes a board of its own and puts it away and
+// back: a made board (docs/boards.md) the module holds, which the made-board
+// routes neither rename nor remove. Its tiles are not the kit's: a screen
+// places them with PUT /boards/{key}, as on any board. Every entry runs in a
+// transaction the module holds, in one of the module's own writes by a
+// parent, and none publishes: the write's kit.Tells names what a made board
+// tells ("dashboard", "visibility", "modules").
+type BoardsKit struct{ d home.Deps }
+
+// Boards is the kit's entry for a module's boards.
+func Boards(d home.Deps) BoardsKit { return BoardsKit{d: d} }
+
+// boardKey is the start of a made board's key, leaving room for "-999".
+var boardKey = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,49}$`)
+
+// BoardThing is a made board's visibility thing.
+func BoardThing(key string) string { return "board." + key }
+
+// MakeBoard is a new board a module holds.
+type MakeBoard struct {
+	// Key is the key it would like, lowercase letters, digits and "-", at
+	// most 50 characters; "-2", "-3" ... follow when it is taken.
+	Key string
+	// Name is its name, cut to 40 characters; " 2", " 3" ... follow when
+	// another made board has it.
+	Name string
+	// Audience is who sees it: Everyone() or ParentsOnly(), the zero value.
+	// Unused when Under is set.
+	Audience Audience
+	// Under is the module's own thing the board sits under ("projects.7"),
+	// "" for none. Who sees the board is then who sees that thing, at making
+	// and after any change in Visibility, and the board has no rule of its
+	// own (UnderChain).
+	Under string
+}
+
+// UnderChain is the chain Sight is asked about for a held board or a list
+// that sits under a module's thing: the thing, then its module's everything
+// ("projects.7", "projects.everything"). It is asked as open, as the module
+// shows the thing (Show with open true). The made-board reads and the lists
+// kit ask it in place of the board's or the list's own chain, so the three
+// cannot drift.
+func UnderChain(under string) []string {
+	module, _, _ := strings.Cut(under, ".")
+	return []string{under, module + ".everything"}
+}
+
+// underOwn refuses an Under that is not a thing of module.
+func underOwn(what, under, module string) error {
+	if under != "" && (module == "" || !strings.HasPrefix(under, module+".") || len(under) == len(module)+1) {
+		return fmt.Errorf("kit: %s: under %q is not a thing of %q: %w", what, under, module, ErrNotYours)
+	}
+	return nil
+}
+
+// writeModule is the module whose write the context belongs to.
+func writeModule(ctx context.Context) (string, bool) {
+	l, ok := ctx.Value(logLinesKey{}).(*logLines)
+	if !ok || l.module == "" {
+		return "", false
+	}
+	return l.module, true
+}
+
+// actingModule is the module a module entry acts for: a parent's write of
+// the module.
+func actingModule(ctx context.Context, what string) (string, error) {
+	if !auth.From(ctx).Parent() {
+		return "", NeedsParent()
+	}
+	module, ok := writeModule(ctx)
+	if !ok {
+		return "", fmt.Errorf("kit: %s: outside a write: %w", what, ErrNotYours)
+	}
+	return module, nil
+}
+
+// MakeTx keeps a new empty board the request's module holds, and who sees
+// it, inside tx.
+func (k BoardsKit) MakeTx(ctx context.Context, tx store.Tx, m *MakeBoard) (store.MadeBoard, error) {
+	module, err := actingModule(ctx, "make board")
+	if err != nil {
+		return store.MadeBoard{}, err
+	}
+	if err := underOwn("make board", m.Under, module); err != nil {
+		return store.MadeBoard{}, err
+	}
+	key := m.Key
+	if len(key) > 50 {
+		key = key[:50]
+	}
+	if !boardKey.MatchString(key) {
+		return store.MadeBoard{}, fmt.Errorf("kit: make board: bad key %q", m.Key)
+	}
+	name := PlainTextMax(m.Name, 40)
+	if name == "" {
+		return store.MadeBoard{}, Invalid("The name must be 1 to 40 characters.")
+	}
+	var everyone bool
+	switch m.Audience.audience {
+	case "", store.AudienceParents:
+	case store.AudienceEveryone:
+		everyone = true
+	default:
+		return store.MadeBoard{}, errors.New("kit: make board: everyone or the parents")
+	}
+	var by int64
+	if who, ok := Actor(ctx); ok {
+		by = who
+	}
+	b, err := store.MadeBoardCreateHeldTx(ctx, tx, &store.HeldBoard{
+		Module: module, KeyBase: key, Name: name, MadeBy: by, Thing: BoardThing, Everyone: everyone, Under: m.Under,
+	})
+	if err != nil {
+		return store.MadeBoard{}, fmt.Errorf("kit: make board: %w", err)
+	}
+	AddFact(ctx, Fact{Label: "board", Value: BoardThing(b.Key)})
+	return b, nil
+}
+
+// ArchiveTx puts away a board the request's module holds: gone from the
+// list of made boards and the dock, still read by its key, arranged by
+// nobody. Its tiles and who sees it are kept.
+func (k BoardsKit) ArchiveTx(ctx context.Context, tx store.Tx, key string) error {
+	module, err := actingModule(ctx, "archive board")
+	if err != nil {
+		return err
+	}
+	now := tx.Now()
+	if err := store.MadeBoardArchiveTx(ctx, tx, module, key, &now); err != nil {
+		return fmt.Errorf("kit: archive board %q: %w", key, err)
+	}
+	return nil
+}
+
+// BringBackTx brings back a board ArchiveTx put away.
+func (k BoardsKit) BringBackTx(ctx context.Context, tx store.Tx, key string) error {
+	module, err := actingModule(ctx, "bring back board")
+	if err != nil {
+		return err
+	}
+	if err := store.MadeBoardArchiveTx(ctx, tx, module, key, nil); err != nil {
+		return fmt.Errorf("kit: bring back board %q: %w", key, err)
+	}
+	return nil
+}
