@@ -147,4 +147,10 @@ describe('a locked TickRow', () => {
     await userEvent.tab();
     expect(screen.getByRole('checkbox', { name: 'Open job' })).toHaveFocus();
   });
+
+  // Kitchen at 1920 zooms its tiles to 0.95, and a row drew at 43 px. jsdom does no layout.
+  it('is at least a finger tall', () => {
+    const sheet = readFileSync(`${import.meta.dirname}/TickRow.module.css`, 'utf8');
+    expect(sheet).toMatch(/\.row \{\s*min-height: var\(--wall-touch\);/);
+  });
 });

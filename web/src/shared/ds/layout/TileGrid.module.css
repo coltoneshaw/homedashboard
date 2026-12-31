@@ -57,10 +57,14 @@ the rows keep the cell's height.
     grid-template-columns: repeat(var(--tile-across), minmax(var(--tile-cell), 1fr));
     /* The grid is this many across here, so a tile may span as many. */
     --sg-cols: var(--tile-across);
+    /* The touch size before zoom, read by each tile below. */
+    --grid-touch: var(--wall-touch);
   }
 
   .grid[data-squares] > * {
     zoom: var(--tile-zoom, 1);
+    /* Text zooms with the tile; a control is never drawn under a finger's size. */
+    --wall-touch: max(var(--grid-touch), calc(var(--grid-touch) / var(--tile-zoom, 1)));
   }
 }
 
