@@ -167,6 +167,18 @@ describe('touch size', () => {
     expect(css).toContain(':global(:root[data-wall]) :is(.title, .message)');
   });
 
+  it('a menu item is a finger tall under a coarse pointer and on a wall, compact with a mouse', () => {
+    const css = source('theme/components/Touch.module.css');
+    expect(css).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.menuItem \{\s*min-height: var\(--wall-touch\);/,
+    );
+    expect(css).toMatch(
+      /:global\(:root\[data-wall\]\) \.menuItem \{\s*min-height: var\(--wall-touch\);/,
+    );
+    // With a mouse no rule applies: the item keeps Mantine's compact size.
+    expect(css).not.toMatch(/^\.menuItem \{/m);
+  });
+
   it('a pill opens its overflow, or its Badge clips the hit area it grows', () => {
     expect(source('meals/AheadPill.module.css')).toMatch(/\.pill \{[^}]*overflow: visible;/);
   });
