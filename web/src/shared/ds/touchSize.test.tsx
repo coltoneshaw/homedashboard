@@ -3,6 +3,7 @@ import path from 'node:path';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { IconPencil } from '@tabler/icons-react';
+import { Menu } from '@mantine/core';
 import { renderUi } from '@/test/renderUi';
 import { arrangePx, touchCoarsePx, touchPx } from './theme/tokens';
 import { Callout } from './base/Callout';
@@ -61,6 +62,21 @@ const pressables = [
     ui: <AheadPill note="Buy buns" isDone={false} onToggle={noop} />,
     find: () => screen.getByRole('checkbox', { name: 'Buy buns' }),
     mark: /pill/,
+  },
+  {
+    name: 'an item in a menu',
+    ui: (
+      <Menu defaultOpened>
+        <Menu.Target>
+          <span>Board</span>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item onClick={noop}>Arrange</Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+    ),
+    find: () => screen.getByRole('menuitem', { name: 'Arrange' }),
+    mark: /menuItem/,
   },
 ];
 
@@ -149,6 +165,18 @@ describe('touch size', () => {
       /@media \(pointer: coarse\) \{[\s\S]*\.title,\s*\.message \{\s*font-size: var\(--mantine-font-size-md\);/,
     );
     expect(css).toContain(':global(:root[data-wall]) :is(.title, .message)');
+  });
+
+  it('a menu item is a finger tall under a coarse pointer and on a wall, compact with a mouse', () => {
+    const css = source('theme/components/Touch.module.css');
+    expect(css).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.menuItem \{\s*min-height: var\(--wall-touch\);/,
+    );
+    expect(css).toMatch(
+      /:global\(:root\[data-wall\]\) \.menuItem \{\s*min-height: var\(--wall-touch\);/,
+    );
+    // With a mouse no rule applies: the item keeps Mantine's compact size.
+    expect(css).not.toMatch(/^\.menuItem \{/m);
   });
 
   it('a pill opens its overflow, or its Badge clips the hit area it grows', () => {

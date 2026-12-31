@@ -7,6 +7,7 @@ import {
   createTheme,
   DEFAULT_THEME,
   Input,
+  Menu,
   Modal,
   Pill,
   Select,
@@ -45,6 +46,7 @@ export const adminTheme = createTheme({
     Pill: Pill.extend({ classNames: touchClasses.pill }),
     Switch: Switch.extend({ classNames: touchClasses.switch }),
     Checkbox: Checkbox.extend({ classNames: touchClasses.checkbox }),
+    Menu: Menu.extend({ classNames: touchClasses.menu }),
     // Badges carry status words that Mantine otherwise clips with an ellipsis
     // inside table cells. Let every badge size to its text.
     Badge: {
