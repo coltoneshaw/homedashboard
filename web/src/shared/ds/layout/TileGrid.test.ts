@@ -70,11 +70,20 @@ describe('a grid of squares where the whole grid shows', () => {
       /grid-template-columns:\s*repeat\(var\(--tile-across\),\s*minmax\(var\(--tile-cell\),\s*1fr\)\)/,
     ],
     ['is as many across as the board says', /--sg-cols:\s*var\(--tile-across\)/],
+    ['keeps the touch size before zoom', /--grid-touch:\s*var\(--wall-touch\)/],
   ])('%s', (_, rule) => {
     expect(block).toMatch(rule);
   });
 
   it('keeps its rows one cell tall', () => {
     expect(css).toMatch(/\.grid\[data-squares\]\s*\{\s*grid-auto-rows:\s*var\(--tile-cell\);/);
+  });
+
+  // Hall at 1920 zooms its tiles to 0.86, and Open full screen drew at 41 px. jsdom does no
+  // layout, so the rule is read: inside a zoomed tile the touch size grows by 1 / zoom.
+  it('draws a control in a zoomed tile at a finger size at least', () => {
+    expect(css).toMatch(
+      /\.grid\[data-squares\] > \* \{\s*zoom: var\(--tile-zoom, 1\);[^}]*--wall-touch: max\(var\(--grid-touch\), calc\(var\(--grid-touch\) \/ var\(--tile-zoom, 1\)\)\);/,
+    );
   });
 });

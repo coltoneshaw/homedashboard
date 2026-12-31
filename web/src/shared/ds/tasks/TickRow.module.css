@@ -177,3 +177,8 @@ every other row in the list.
 .under .aside.aside {
   height: auto;
 }
+
+/* A finger can always press a row, however far its tile is zoomed. */
+.row {
+  min-height: var(--wall-touch);
+}
