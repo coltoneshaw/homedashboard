@@ -106,6 +106,17 @@ press. Only its hit area grows, up and down; the chip keeps its look.
   min-height: var(--wall-touch);
 }
 
+/* An item in a menu: a finger's height on a touch screen and at the wall, compact with a mouse. */
+@media (pointer: coarse) {
+  .menuItem {
+    min-height: var(--wall-touch);
+  }
+}
+
+:global(:root[data-wall]) .menuItem {
+  min-height: var(--wall-touch);
+}
+
 /*
 A checkbox's words are its target too: its label's hit area is a finger's
 height and reaches back over the box, so the whole row presses. Its look and

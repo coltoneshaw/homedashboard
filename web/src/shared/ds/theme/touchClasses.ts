@@ -2,7 +2,7 @@ import { pick } from '../internal/pick';
 import classes from './components/Touch.module.css';
 
 /**
-The class names that make Button, ActionIcon, Switch, Checkbox and a select's rows a finger's size on a
+The class names that make Button, ActionIcon, Switch, Checkbox, a select's rows and a menu's items a finger's size on a
 touch screen and at the wall (Touch.module.css). Both themes use them.
 */
 export const touchClasses = {
@@ -14,6 +14,7 @@ export const touchClasses = {
   pill: { remove: pick(classes, 'pillRemove') },
   switch: { body: pick(classes, 'switchBody') },
   checkbox: { label: pick(classes, 'checkboxLabel') },
+  menu: { item: pick(classes, 'menuItem') },
 } as const;
 
 /**

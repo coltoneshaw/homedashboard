@@ -3,6 +3,7 @@ import path from 'node:path';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { IconPencil } from '@tabler/icons-react';
+import { Menu } from '@mantine/core';
 import { renderUi } from '@/test/renderUi';
 import { arrangePx, touchCoarsePx, touchPx } from './theme/tokens';
 import { Callout } from './base/Callout';
@@ -61,6 +62,21 @@ const pressables = [
     ui: <AheadPill note="Buy buns" isDone={false} onToggle={noop} />,
     find: () => screen.getByRole('checkbox', { name: 'Buy buns' }),
     mark: /pill/,
+  },
+  {
+    name: 'an item in a menu',
+    ui: (
+      <Menu defaultOpened>
+        <Menu.Target>
+          <span>Board</span>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item onClick={noop}>Arrange</Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+    ),
+    find: () => screen.getByRole('menuitem', { name: 'Arrange' }),
+    mark: /menuItem/,
   },
 ];
 

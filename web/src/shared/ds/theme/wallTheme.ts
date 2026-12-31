@@ -10,6 +10,7 @@ import {
   defaultVariantColorsResolver,
   Indicator,
   Input,
+  Menu,
   Modal,
   Paper,
   Pill,
@@ -185,6 +186,7 @@ export function createWallTheme(preset: WallPreset): MantineThemeOverride {
       Pill: Pill.extend({ classNames: touchClasses.pill }),
       Switch: Switch.extend({ classNames: touchClasses.switch }),
       Checkbox: Checkbox.extend({ classNames: touchClasses.checkbox }),
+      Menu: Menu.extend({ classNames: touchClasses.menu }),
       Badge: Badge.extend({
         defaultProps: { radius: 'xl', size: 'md' },
         classNames: badgeClasses,
