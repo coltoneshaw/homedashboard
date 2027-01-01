@@ -1,6 +1,3 @@
--- PLACEHOLDER NUMBER: 00133 is main+1 today; the lead gives the real
--- number before the pull request opens.
---
 -- A project may have no day, such as a room redo. Hours need a day. A
 -- project's dinner keeps the night it was planned for (dinner_day), so a
 -- project whose day moves later still says which night holds its dinner:
