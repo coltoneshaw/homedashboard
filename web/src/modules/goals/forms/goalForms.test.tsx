@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { GoalChange, GoalNew } from '@/lib/wire';
+import type { Goal, GoalChange, GoalNew } from '@/lib/wire';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderModule, renderUi, refuse, stubApi } from '@/test/renderUi';
 import {
@@ -331,7 +331,7 @@ describe('Add goal', () => {
 });
 
 function sheetServer(
-  can: { canManage: boolean },
+  can: Partial<Goal['can']>,
   {
     state = 'active',
     continues,
