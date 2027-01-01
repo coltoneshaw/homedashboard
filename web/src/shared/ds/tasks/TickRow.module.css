@@ -24,6 +24,13 @@ row name's size steps.
   overflow: visible;
 }
 
+/* A row on a tile is one line: a long name ends in an ellipsis, so every row is one height. */
+.row .label.label[data-one-line] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The one row a list shows shortened, with room for no row whole, keeps its label to two lines (FitList). */
 .row .label.label[data-short] {
   display: -webkit-box;

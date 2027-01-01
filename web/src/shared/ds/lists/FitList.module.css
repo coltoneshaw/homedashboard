@@ -42,11 +42,11 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 1fr));
 }
 
-/* Cards in pairs: two across while each has 10em, else one. */
+/* Cards in pairs: two across while each has 20em, else one. */
 .cards[data-pair] {
   grid-template-columns: repeat(
     auto-fill,
-    minmax(min(100%, max(10em, calc((100% - var(--mantine-spacing-sm)) / 2))), 1fr)
+    minmax(min(100%, max(20em, calc((100% - var(--mantine-spacing-sm)) / 2))), 1fr)
   );
 }
 

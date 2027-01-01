@@ -28,7 +28,11 @@ function useBoardTiles(boardKey: string) {
   const save = useSaveBoard(boardKey);
   return (items: (current: NonNullable<typeof board>['items']) => typeof current) => {
     if (board === undefined) return;
-    save.mutate({ items: items(board.items), grid: board.grid, schedule: board.schedule });
+    save.mutate({
+      items: items(board.items),
+      ...(board.grid && { grid: board.grid }),
+      ...(board.schedule && { schedule: board.schedule }),
+    });
   };
 }
 
@@ -165,8 +169,8 @@ export function ListsDialog({
       <ConfirmDialog
         opened={leaving !== undefined}
         title={`Put away ${leaving?.name ?? ''}?`}
-        confirmLabel="Put it away"
-        cancelLabel="Keep it"
+        confirmLabel="Put away"
+        cancelLabel="Cancel"
         onClose={() => {
           setLeaving(undefined);
         }}
@@ -178,7 +182,7 @@ export function ListsDialog({
           if (lists.length <= 1) onClose();
         }}
       >
-        The list, its rows and its tile go. This cannot be undone.
+        Its tile leaves the board. Reopen it from Lists.
       </ConfirmDialog>
     </>
   );

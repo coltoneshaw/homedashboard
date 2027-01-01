@@ -422,7 +422,7 @@ describe('a board a parent made', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Lists' });
     await user.click(within(dialog).getByRole('button', { name: 'Put away' }));
     const confirm = await screen.findByRole('dialog', { name: 'Put away Wish list?' });
-    await user.click(within(confirm).getByRole('button', { name: 'Put it away' }));
+    await user.click(within(confirm).getByRole('button', { name: 'Put away' }));
     await waitFor(() => {
       expect(sent).toEqual([{ away: '13' }, { board: ['lists.list:1 6x3'] }]);
     });
