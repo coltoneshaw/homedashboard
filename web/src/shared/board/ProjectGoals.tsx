@@ -113,7 +113,9 @@ export function GoalsDialog({
                 { id: project.id, seriesId },
                 {
                   onSuccess: () => {
-                    tiles.change((items, grid) => withLinkedTile(items, goalLink(seriesId), sizesOf, grid));
+                    tiles.change((items, grid) =>
+                      withLinkedTile(items, goalLink(seriesId), sizesOf, grid),
+                    );
                   },
                 },
               );

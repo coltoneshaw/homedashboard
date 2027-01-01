@@ -1,7 +1,7 @@
 import { Box, Group, Stack } from '@mantine/core';
 import type { WidgetProperties } from '@/shared/board';
 import { WidgetTile } from '@/shared/board';
-import { limitFill, PaceBar, Text } from '@/shared/ds';
+import { limitFill, PaceBar, Text, Title } from '@/shared/ds';
 import { Cents } from './amounts';
 import type { LinkedBudgetSettings } from './linkedBudget';
 import { linkedBudgetFacts } from './linkedBudget';
@@ -22,9 +22,9 @@ export function LinkedBudgetTile({ settings }: WidgetProperties<LinkedBudgetSett
           <Stack gap="md" flex={1} justify="space-between">
             <Group justify="space-between" align="baseline" wrap="nowrap">
               <Group gap="xs" align="baseline" wrap="nowrap">
-                <Text kind="strong" className={classes['big']}>
+                <Title order={1} isHeading={false} phone="bigNumber" className={classes['big']}>
                   <Cents cents={facts.bigCents} />
-                </Text>
+                </Title>
                 <Text className={classes['mid']}>{facts.word}</Text>
               </Group>
               {facts.ofCents === undefined ? null : (

@@ -741,7 +741,12 @@ describe('the budget a project links', () => {
 
   it.each([
     { name: 'unlinks a budget', isGone: false, shown: "Kids' rooms", press: 'Unlink' },
-    { name: 'clears a budget gone from Money', isGone: true, shown: 'No longer in Money', press: 'Clear' },
+    {
+      name: 'clears a budget gone from Money',
+      isGone: true,
+      shown: 'No longer in Money',
+      press: 'Clear',
+    },
   ])('$name and takes its tile off the board', async ({ isGone, shown, press }) => {
     const user = userEvent.setup();
     const sent: unknown[] = [];
@@ -755,5 +760,4 @@ describe('the budget a project links', () => {
       expect(sent).toEqual([{ unlink: 'c2' }, { board: ['lists.list:1 4x3'] }]);
     });
   });
-
 });

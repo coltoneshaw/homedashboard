@@ -261,7 +261,8 @@ export function withLinkedTile(
   const giver =
     last.find((item) => item.widget !== 'lists.list' && canGive(item)) ??
     last.find((item) => canGive(item));
-  if (giver === undefined) return [...items, tile(sizesOf(link.widget).includes('2x2') ? '2x2' : '2x1')];
+  if (giver === undefined)
+    return [...items, tile(sizesOf(link.widget).includes('2x2') ? '2x2' : '2x1')];
   const { across, down } = cellsOf(giver.size);
   return items.flatMap((item) =>
     item === giver
