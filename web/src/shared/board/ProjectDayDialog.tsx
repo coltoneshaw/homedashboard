@@ -11,6 +11,7 @@ const fieldsFor = (project: Project, draft: DayDraft): readonly FormField<DayDra
     kind: 'date',
     key: 'day',
     label: project.dayLabel === 'Done by' ? 'Done by' : 'Day',
+    placeholder: 'No day',
   },
   {
     kind: 'time',

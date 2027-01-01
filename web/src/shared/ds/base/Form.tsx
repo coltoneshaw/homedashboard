@@ -270,6 +270,7 @@ function FieldInput<Values>({
           valueFormat="ddd, MMM D, YYYY"
           clearable={field.isRequired !== true}
           clearButtonProps={{ 'aria-label': 'Clear the day' }}
+          {...(field.placeholder !== undefined && { placeholder: field.placeholder })}
           popoverProps={{ withinPortal: true }}
           value={words === '' ? null : words}
           error={error}

@@ -49,6 +49,21 @@ describe('projectTiles', () => {
     },
   );
 
+  it.each([
+    ['moving', [], ['lists.list:1 3x3', 'calendar.day 3x3']],
+    ['trip', [], ['lists.list:1 3x3', 'calendar.weather 1x3', 'calendar.day 2x3']],
+    [
+      'hosting',
+      ['Bedtime'],
+      ['lists.list:1 3x3', 'meals.tonight 1x1', 'calendar.day 2x3', 'basics.note:1 1x2'],
+    ],
+  ])('leaves out the countdown on a %s project with no day', (templateKey, notes, tiles) => {
+    const { day: _day, ...noDay } = project({ templateKey });
+    const given = projectTiles(noDay, notes);
+    expect(shape(given)).toEqual(tiles);
+    expect(given.find((tile) => tile.id === 'calendar.day')?.settings).not.toHaveProperty('day');
+  });
+
   it('sets every tile to the project: its list, its day and who helps', () => {
     const tiles = projectTiles(
       project({

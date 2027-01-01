@@ -5,7 +5,12 @@ import type { Project } from '@/lib/wire';
 import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { ProjectDayDialog } from './ProjectDayDialog';
-import { useProjects, useProjectState, useSaveTemplate } from './useBoardTemplates';
+import {
+  useChangeProject,
+  useProjects,
+  useProjectState,
+  useSaveTemplate,
+} from './useBoardTemplates';
 import { useRemoveBoard, useRenameBoard } from './useMadeBoards';
 
 interface Draft {
@@ -30,7 +35,8 @@ server says who may; a refusal is shown in the form.
 */
 export function BoardMenu({ boardKey, name }: { boardKey: string; name: string }) {
   const navigate = useNavigate();
-  const rename = useRenameBoard();
+  const renameBoard = useRenameBoard();
+  const changeProject = useChangeProject();
   const remove = useRemoveBoard();
   const [isOpen, setIsOpen] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -39,6 +45,8 @@ export function BoardMenu({ boardKey, name }: { boardKey: string; name: string }
   const close = () => {
     setIsOpen(false);
   };
+  // A project is renamed as a project, so its list takes the name too.
+  const rename = project ? changeProject : renameBoard;
   const startRename = () => {
     setDraft({ name });
     rename.reset();
@@ -74,7 +82,14 @@ export function BoardMenu({ boardKey, name }: { boardKey: string; name: string }
             </Button>
           }
           onSubmit={(done) => {
-            rename.mutate({ key: boardKey, name: done.name.trim() }, { onSuccess: close });
+            if (project) {
+              changeProject.mutate(
+                { id: project.id, change: { name: done.name.trim() } },
+                { onSuccess: close },
+              );
+              return;
+            }
+            renameBoard.mutate({ key: boardKey, name: done.name.trim() }, { onSuccess: close });
           }}
         />
       </Dialog>

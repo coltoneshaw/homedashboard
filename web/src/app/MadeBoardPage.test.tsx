@@ -263,7 +263,7 @@ describe('a board a parent made', () => {
         ],
       }),
       'PATCH /projects/{id}': ({ path, body }) => {
-        sent.push({ id: path.id, body });
+        sent.push({ id: path['id'], body });
         return projectChanged({ project: project({ id: 4 }) });
       },
     });
@@ -286,6 +286,41 @@ describe('a board a parent made', () => {
     });
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('renames a project as a project, so its list takes the name too', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubApi({
+      'GET /session': () => parentSession,
+      'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
+      'GET /boards/{key}': () => board({ key: 'game' }),
+      'GET /modules': () => moduleList(),
+      'GET /projects': () => ({
+        projects: [project({ id: 4, name: 'Game night', boardKey: 'game' })],
+      }),
+      'PATCH /projects/{id}': ({ path, body }) => {
+        sent.push({ id: path['id'], body });
+        return projectChanged({ project: project({ id: 4, name: 'Games' }) });
+      },
+    });
+    open('/boards/game');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute(
+        'aria-haspopup',
+        'menu',
+      );
+    });
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Game night' });
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'Games');
+    await user.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ id: '4', body: { name: 'Games' } }]);
     });
   });
 

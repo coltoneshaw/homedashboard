@@ -77,6 +77,7 @@ const fieldsFor = (
       kind: 'date' as const,
       key: 'day' as const,
       label: label === 'On' ? 'The day' : label,
+      placeholder: 'No day',
       isShown: (d: Draft) => picked(d)?.dayLabel === label,
     })),
     // Its hours on the day, both or neither: empty, it takes the whole day.

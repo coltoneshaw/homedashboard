@@ -79,6 +79,10 @@ interface MomentField<Values> extends Shown<Values> {
   end. On a phone a day pair stacks; two times stay side by side.
   */
   isPaired?: boolean;
+  /**
+  What an empty day reads, as "No day" where a day may be left out.
+  */
+  placeholder?: string;
 }
 
 interface ChoiceBase<Values> extends Shown<Values> {
