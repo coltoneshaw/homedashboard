@@ -12062,13 +12062,58 @@
         "required": [
           "id",
           "name",
-          "day",
-          "dayLabel",
           "personIds",
           "boardKey",
           "listId",
           "state",
           "isForEveryone"
+        ],
+        "type": "object"
+      },
+      "ProjectChange": {
+        "additionalProperties": false,
+        "properties": {
+          "clearDay": {
+            "type": "boolean"
+          },
+          "clearTime": {
+            "type": "boolean"
+          },
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "endTime": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "startTime": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectChanged": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/Project"
+          },
+          "rowsMoved": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project",
+          "rowsMoved"
         ],
         "type": "object"
       },
@@ -12135,7 +12180,6 @@
         "required": [
           "templateId",
           "name",
-          "day",
           "personIds",
           "isForEveryone"
         ],
@@ -28556,6 +28600,84 @@
         "x-module": "projects",
         "x-topics": [
           "projects"
+        ]
+      }
+    },
+    "/projects/{id}": {
+      "patch": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. A new name renames its board too, and its list when the list still had the project's name. Moving the day from one date to another moves every open row of its list that has a day by as many days, in the same transaction; done rows and rows with no day stay, and rowsMoved counts the rest. Giving a day to a project with none, or clearing it, moves nothing. Clearing the day clears its hours. Its dinner stays on the night it was planned for. 422 for clearDay beside day, clearTime beside a time, hours without a day, or a start without an end.",
+        "operationId": "change-project",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectChanged"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Rename a project, move its day or change its hours",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.changed",
+        "x-module": "projects",
+        "x-topics": [
+          "projects",
+          "lists",
+          "dashboard",
+          "visibility",
+          "modules",
+          "calendar",
+          "today"
         ]
       }
     },

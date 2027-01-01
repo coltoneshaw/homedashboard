@@ -104,8 +104,9 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			hosting = templates[i].id
 		}
 	}
+	day := env.Day(5).String()
 	in := &wire.ProjectNew{
-		TemplateID: hosting, Name: "Game night", Day: env.Day(5).String(),
+		TemplateID: hosting, Name: "Game night", Day: &day,
 		PersonIDs: []int64{env.P("Alex"), env.P("Fi")}, IsForEveryone: true,
 	}
 	if _, err := s.seedProject(ctx, env.DB, in); err != nil {

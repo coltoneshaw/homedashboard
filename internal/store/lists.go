@@ -161,6 +161,14 @@ func ListUpdateTx(ctx context.Context, tx Tx, id int64, c *ListChange) (List, er
 		c.IsOnPlus, c.HasPage)
 }
 
+// ListRenameTx renames a list when its name is still from, and says
+// whether it did. ErrNotFound when there is no such list.
+func ListRenameTx(ctx context.Context, tx Tx, id int64, from, to string) (bool, error) {
+	n, err := ExecCount(ctx, tx, fmt.Sprintf("rename list %d", id),
+		`UPDATE lists SET name = $3 WHERE id = $1 AND name = $2`, id, from, to)
+	return n == 1, err
+}
+
 // ListOpenUsing is how many open rows of a list carry each field, by the
 // field's name: note, amount (an amount or a unit), label, day, person.
 func ListOpenUsing(ctx context.Context, q Querier, listID int64) (map[string]int, error) {
@@ -342,6 +350,14 @@ func ListItemUntick(ctx context.Context, q Querier, listID, itemID int64) error 
 func ListItemDelete(ctx context.Context, q Querier, listID, itemID int64) error {
 	return ExecOne(ctx, q, fmt.Sprintf("delete list item %d", itemID),
 		`DELETE FROM list_items WHERE list_id = $1 AND id = $2`, listID, itemID)
+}
+
+// ListItemsShiftOpenDays moves every open row of a list that has a day by
+// days, and says how many moved. Ticked rows and rows with no day stay.
+func ListItemsShiftOpenDays(ctx context.Context, tx Tx, listID int64, days int) (int, error) {
+	return ExecCount(ctx, tx, fmt.Sprintf("shift list %d open days", listID), `
+		UPDATE list_items SET day = day + $2::int
+		WHERE list_id = $1 AND ticked_at IS NULL AND day IS NOT NULL`, listID, days)
 }
 
 // ListClearTicked removes every ticked row of a list and says how many.

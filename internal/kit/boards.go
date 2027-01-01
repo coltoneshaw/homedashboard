@@ -212,6 +212,30 @@ func (k BoardsKit) BringBackTx(ctx context.Context, tx store.Tx, key string) err
 	return nil
 }
 
+// RenameTx renames a board the request's module holds, inside tx: a
+// project renamed takes its board's name with it. The name is checked as a
+// new board's is (1 to 40 characters, trimmed), and one another board has
+// takes the first free number from 2. A board another module holds, or none
+// holds, is ErrNotYours.
+func (k BoardsKit) RenameTx(ctx context.Context, tx store.Tx, key, name string) (store.MadeBoard, error) {
+	module, err := actingModule(ctx, "rename board")
+	if err != nil {
+		return store.MadeBoard{}, err
+	}
+	clean := PlainTextMax(name, 40)
+	if clean == "" {
+		return store.MadeBoard{}, Invalid("The name must be 1 to 40 characters.")
+	}
+	b, err := store.MadeBoardRenameHeldTx(ctx, tx, module, key, clean)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.MadeBoard{}, fmt.Errorf("kit: rename board %q: not held by %q: %w", key, module, ErrNotYours)
+	}
+	if err != nil {
+		return store.MadeBoard{}, fmt.Errorf("kit: rename board %q: %w", key, err)
+	}
+	return b, nil
+}
+
 // HeldTilesTx is the tiles of a board the request's module holds, as a
 // parent arranged them, put away or not, in their order: none for a board
 // nobody has arranged. They are not filtered for any reader: a module reads

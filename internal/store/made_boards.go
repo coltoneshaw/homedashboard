@@ -160,7 +160,7 @@ func MadeBoardCreateHeldTx(ctx context.Context, tx Tx, h *HeldBoard) (MadeBoard,
 
 // freeMadeBoard is base, or base with sep and the first number from 2 that
 // taken says is free, base cut so the whole stays within most characters.
-func freeMadeBoard(ctx context.Context, tx Tx, base, sep string, most int, taken string) (string, error) {
+func freeMadeBoard(ctx context.Context, tx Tx, base, sep string, most int, taken string, args ...any) (string, error) {
 	for n := 1; n < 1000; n++ {
 		try := base
 		if n > 1 {
@@ -175,7 +175,7 @@ func freeMadeBoard(ctx context.Context, tx Tx, base, sep string, most int, taken
 			var b bool
 			err := row.Scan(&b)
 			return b, err
-		}, taken, try)
+		}, taken, append([]any{try}, args...)...)
 		if err != nil {
 			return "", err
 		}
@@ -184,6 +184,23 @@ func freeMadeBoard(ctx context.Context, tx Tx, base, sep string, most int, taken
 		}
 	}
 	return "", fmt.Errorf("store: create held board %q: %w", base, ErrConflict)
+}
+
+// MadeBoardRenameHeldTx renames a board module holds inside a transaction
+// the caller holds, under the name lock, to name or, when another board has
+// it, name with the first free number from 2, as a new held board is named.
+// ErrNotFound when module holds no board of that key.
+func MadeBoardRenameHeldTx(ctx context.Context, tx Tx, module, key, name string) (MadeBoard, error) {
+	if err := madeBoardNameLock(ctx, tx); err != nil {
+		return MadeBoard{}, err
+	}
+	free, err := freeMadeBoard(ctx, tx, name, " ", 40,
+		`SELECT EXISTS (SELECT 1 FROM made_boards WHERE lower(name) = lower($1) AND key <> $2)`, key)
+	if err != nil {
+		return MadeBoard{}, err
+	}
+	return QueryOne(ctx, tx, "rename held board", scanMadeBoard,
+		`UPDATE made_boards SET name = $3 WHERE key = $1 AND module = $2 RETURNING `+madeBoardCols, key, module, free)
 }
 
 // MadeBoardArchiveTx puts away or brings back (at nil) a board module holds.

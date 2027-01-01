@@ -178,7 +178,7 @@ func TestListTodosProjectClosed(t *testing.T) {
 	before := left()
 	tpls := apitest.Decode[wire.ProjectTemplates](t, apitest.Do(t, w.parent, http.MethodGet, "/api/v1/projects/templates", nil))
 	resp := apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", wire.ProjectNew{
-		TemplateID: tpls.Templates[0].ID, Name: "Party", Day: todayOf(t, w.parent).AddDays(3).String(), PersonIDs: []int64{w.kidID},
+		TemplateID: tpls.Templates[0].ID, Name: "Party", Day: new(todayOf(t, w.parent).AddDays(3).String()), PersonIDs: []int64{w.kidID},
 	})
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	p := apitest.Decode[wire.Project](t, resp)
@@ -194,7 +194,7 @@ func TestListTodosProjectClosed(t *testing.T) {
 	}
 
 	resp = apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", wire.ProjectNew{
-		TemplateID: tpls.Templates[0].ID, Name: "Picnic", Day: todayOf(t, w.parent).AddDays(3).String(),
+		TemplateID: tpls.Templates[0].ID, Name: "Picnic", Day: new(todayOf(t, w.parent).AddDays(3).String()),
 		PersonIDs: []int64{w.kidID}, IsForEveryone: true,
 	})
 	apitest.WantStatus(t, resp, http.StatusCreated)

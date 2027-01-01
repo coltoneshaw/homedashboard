@@ -57,11 +57,14 @@ func (w *world) client(who string) *apitest.Client {
 	}
 }
 
+// make makes a project as a parent; an empty day makes one with no day.
 func (w *world) make(t *testing.T, key, name, day string, everyone bool, people ...int64) wire.Project {
 	t.Helper()
-	resp := apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", wire.ProjectNew{
-		TemplateID: w.templates[key].ID, Name: name, Day: day, PersonIDs: people, IsForEveryone: everyone,
-	})
+	in := wire.ProjectNew{TemplateID: w.templates[key].ID, Name: name, PersonIDs: people, IsForEveryone: everyone}
+	if day != "" {
+		in.Day = &day
+	}
+	resp := apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", in)
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	return apitest.Decode[wire.Project](t, resp)
 }
@@ -129,6 +132,9 @@ func TestRoutesWhoMay(t *testing.T) {
 		{"over", "wall", http.StatusForbidden},
 		{"over", "kid", http.StatusForbidden},
 		{"over", "parent", http.StatusOK},
+		{"change", "wall", http.StatusForbidden},
+		{"change", "kid", http.StatusForbidden},
+		{"change", "parent", http.StatusOK},
 	}
 	for _, c := range cases {
 		t.Run(c.route+" "+c.who, func(t *testing.T) {
@@ -143,10 +149,12 @@ func TestRoutesWhoMay(t *testing.T) {
 				resp = apitest.Do(t, w.client(c.who), http.MethodGet, "/api/v1/projects", nil)
 			case "make":
 				resp = apitest.Do(t, w.client(c.who), http.MethodPost, "/api/v1/projects", wire.ProjectNew{
-					TemplateID: w.templates["moving"].ID, Name: "Fi's room", Day: "2027-04-01", IsForEveryone: true,
+					TemplateID: w.templates["moving"].ID, Name: "Fi's room", Day: new("2027-04-01"), IsForEveryone: true,
 				})
 			case "over":
 				resp = apitest.Do(t, w.client(c.who), http.MethodPut, statePath(p.ID), wire.ProjectState{State: "over"})
+			case "change":
+				resp = apitest.Do(t, w.client(c.who), http.MethodPatch, projectPath(p.ID), wire.ProjectChange{Day: new("2027-03-12")})
 			}
 			apitest.WantStatus(t, resp, c.want)
 		})
@@ -220,7 +228,7 @@ func TestMakingFillsTheListFromTheTemplate(t *testing.T) {
 		t.Run(c.key, func(t *testing.T) {
 			t.Parallel()
 			p := w.make(t, c.key, "The "+c.key, c.day, true)
-			if p.Day != c.day || p.State != "going" || p.TemplateKey == nil || *p.TemplateKey != c.key {
+			if p.Day == nil || *p.Day != c.day || p.State != "going" || p.TemplateKey == nil || *p.TemplateKey != c.key {
 				t.Errorf("project %+v", p)
 			}
 			list := get[wire.ListDetail](t, w.parent, listPath(p.ListID))
@@ -275,13 +283,13 @@ func TestMakingIsWhole(t *testing.T) {
 		want int
 	}{
 		{"a person not in the family", func(w *world) wire.ProjectNew {
-			return wire.ProjectNew{TemplateID: w.templates["trip"].ID, Name: "Away", Day: "2027-03-10", PersonIDs: []int64{w.parentID, 999999}}
+			return wire.ProjectNew{TemplateID: w.templates["trip"].ID, Name: "Away", Day: new("2027-03-10"), PersonIDs: []int64{w.parentID, 999999}}
 		}, http.StatusUnprocessableEntity},
 		{"a template not there", func(*world) wire.ProjectNew {
-			return wire.ProjectNew{TemplateID: 999999, Name: "Away", Day: "2027-03-10"}
+			return wire.ProjectNew{TemplateID: 999999, Name: "Away", Day: new("2027-03-10")}
 		}, http.StatusUnprocessableEntity},
 		{"a name of only spaces", func(w *world) wire.ProjectNew {
-			return wire.ProjectNew{TemplateID: w.templates["trip"].ID, Name: "   ", Day: "2027-03-10"}
+			return wire.ProjectNew{TemplateID: w.templates["trip"].ID, Name: "   ", Day: new("2027-03-10")}
 		}, http.StatusUnprocessableEntity},
 	}
 	for _, c := range cases {
@@ -394,9 +402,11 @@ func TestWhatTheWritesTell(t *testing.T) {
 	w := newWorld(t)
 	heard := w.ts.Published(t)
 	p := w.make(t, "trip", "Away", "2027-03-10", false)
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPatch, projectPath(p.ID), wire.ProjectChange{Day: new("2027-03-12")}), http.StatusOK)
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, statePath(p.ID), wire.ProjectState{State: "over"}), http.StatusOK)
 	want := []string{
 		"projects.made: projects,lists,dashboard,visibility,modules,calendar,meals,today",
+		"projects.changed: projects,lists,dashboard,visibility,modules,calendar,today",
 		"projects.state: projects,lists,dashboard,modules,calendar",
 	}
 	if got := heard(); !slices.Equal(got, want) {

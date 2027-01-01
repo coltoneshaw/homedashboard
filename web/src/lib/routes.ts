@@ -175,6 +175,8 @@ import type {
   PillarList,
   PlusActions,
   Project,
+  ProjectChange,
+  ProjectChanged,
   ProjectNew,
   ProjectState,
   ProjectTemplate,
@@ -456,6 +458,7 @@ export interface Routes {
   'GET /projects/templates/{id}': { path: { id: number }; response: ProjectTemplateDetail };
   'PATCH /projects/templates/{id}': { path: { id: number }; body: ProjectTemplateChange; response: ProjectTemplate };
   'PUT /projects/templates/{id}/rows': { path: { id: number }; body: ProjectTemplateRows; response: ProjectTemplateDetail };
+  'PATCH /projects/{id}': { path: { id: number }; body: ProjectChange; response: ProjectChanged };
   'PUT /projects/{id}/state': { path: { id: number }; body: ProjectState; response: Project };
   'POST /projects/{id}/template': { path: { id: number }; body: ProjectTemplateSave; response: ProjectTemplate };
   'GET /push': { response: Push };
@@ -657,6 +660,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /projects/templates/{id}': ['projects'],
   'PATCH /projects/templates/{id}': ['projects'],
   'PUT /projects/templates/{id}/rows': ['projects'],
+  'PATCH /projects/{id}': ['projects', 'lists', 'dashboard', 'visibility', 'modules', 'calendar', 'today'],
   'PUT /projects/{id}/state': ['projects', 'lists', 'dashboard', 'modules', 'calendar'],
   'POST /projects/{id}/template': ['projects'],
   'DELETE /push/subscription': ['push'],

@@ -5799,16 +5799,21 @@ export interface ProjectTemplates {
   templates: ProjectTemplate[];
 }
 /**
- * Project is a named thing with a day that holds a board and a list together.
+ * Project is a named thing, with a day or none, that holds a board and a
+ * list together.
  */
 export interface Project {
   id: number /* int64 */;
   name: string;
-  day: string;
   /**
-   * DayLabel is what the day means: "On" the day, or "Done by" it.
+   * Day is its day; left out for a project with none, such as a room redo.
    */
-  dayLabel: 'On' | 'Done by';
+  day?: string;
+  /**
+   * DayLabel is what the day means: "On" the day, or "Done by" it. Left
+   * out with the day.
+   */
+  dayLabel?: 'On' | 'Done by';
   personIds: number /* int64 */[];
   /**
    * TemplateID is what it was made from; left out when that is gone.
@@ -5830,7 +5835,7 @@ export interface Project {
   isForEveryone: boolean;
   /**
    * StartTime and EndTime are its hours on its day, HH:MM, both or
-   * neither; left out for a project of the whole day.
+   * neither; left out for a project of the whole day or with no day.
    */
   startTime?: string;
   endTime?: string;
@@ -5841,12 +5846,13 @@ export interface Project {
   timeLabel?: string;
   /**
    * Dinner is the night's dinner as the project left it; left out when none
-   * was asked for or none could be planned (then NotMade says dinner).
+   * was asked for or none could be planned (then NotMade says dinner). Its
+   * date is the night it was planned for, which stays when the day moves.
    */
   dinner?: ProjectDinner;
   /**
    * NotMade are the parts asked for that could not be made, such as the
-   * dinner when Meals is off. Left out when empty.
+   * dinner when Meals is off or the project has no day. Left out when empty.
    */
   notMade?: Array<'dinner'>;
 }
@@ -5874,7 +5880,10 @@ export interface Projects {
 export interface ProjectNew {
   templateId: number /* int64 */;
   name: string;
-  day: string;
+  /**
+   * Day is its day; left out, it has none, and its rows have no day.
+   */
+  day?: string;
   /**
    * PersonIDs are who it is for.
    */
@@ -5896,6 +5905,35 @@ export interface ProjectNew {
    * template without a dinner.
    */
   wantsDinner?: boolean;
+}
+/**
+ * ProjectChange is the body of PATCH /api/v1/projects/{id}: each field left
+ * out is kept. ClearDay takes the day and its hours away; ClearTime makes it
+ * a project of the whole day. Each is refused beside what it clears.
+ */
+export interface ProjectChange {
+  name?: string;
+  /**
+   * Day moves the project. Moving it from one date to another moves each
+   * open row of its list that has a day by as many days.
+   */
+  day?: string;
+  clearDay?: boolean;
+  /**
+   * StartTime and EndTime are its hours on its day, HH:MM, both or
+   * neither, the end after the start. They need a day.
+   */
+  startTime?: string;
+  endTime?: string;
+  clearTime?: boolean;
+}
+/**
+ * ProjectChanged is the answer from PATCH /api/v1/projects/{id}: the project
+ * as it is now and how many rows of its list moved with its day.
+ */
+export interface ProjectChanged {
+  project: Project;
+  rowsMoved: number /* int */;
 }
 /**
  * ProjectState is the body of PUT /api/v1/projects/{id}/state.
