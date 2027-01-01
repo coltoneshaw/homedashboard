@@ -225,19 +225,30 @@ type makers struct {
 // tasksList is the list a project of name starts with, its rows from the
 // template's items counted back from day, or with no day when it is nil.
 func tasksList(name string, day *dates.Date, who kit.Audience, items []templateItem, to []int64) *kit.MakeList {
-	rows := make([]kit.ListRow, len(items))
-	for i := range items {
-		rows[i] = kit.ListRow{Name: items[i].title, Note: items[i].note, PersonID: to[i]}
-		if day != nil {
-			due := day.AddDays(-items[i].daysBefore)
-			rows[i].Day = &due
-		}
-	}
+	rows := rowsFrom(items, day, to)
 	return &kit.MakeList{
 		Name: name, Kind: TasksKind, WhoAdds: store.ListAddAnyone,
 		Fields: []home.ListField{home.ListNote, home.ListDay, home.ListPerson},
 		Ticks:  true, Audience: who, Rows: rows,
 	}
+}
+
+// rowsFrom is list rows from a template's items counted back from day, or
+// with no day when it is nil, each handed to the person in to at its place,
+// or to nobody when to is nil.
+func rowsFrom(items []templateItem, day *dates.Date, to []int64) []kit.ListRow {
+	rows := make([]kit.ListRow, len(items))
+	for i := range items {
+		rows[i] = kit.ListRow{Name: items[i].title, Note: items[i].note}
+		if to != nil {
+			rows[i].PersonID = to[i]
+		}
+		if day != nil {
+			due := day.AddDays(-items[i].daysBefore)
+			rows[i].Day = &due
+		}
+	}
+	return rows
 }
 
 // helper is someone picked for a project, as the hand-out reads them.
@@ -350,10 +361,14 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 			}
 			return err
 		}
-		items, err := listTemplateItems(ctx, tx, t.id)
+		lists, err := listTemplateLists(ctx, tx, t.id)
 		if err != nil {
 			return err
 		}
+		if len(lists) == 0 || !lists[0].isTasks {
+			return fmt.Errorf("template %d has no tasks list", t.id)
+		}
+		items := lists[0].items
 		// The board and the list sit under the project, so its id comes
 		// first: who sees the project is who sees all three.
 		id, err := nextProjectID(ctx, tx)
@@ -396,6 +411,14 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 				return kit.Invalid("Someone on that project is not in the family.")
 			}
 			return err
+		}
+		// Each other list's rows are handed to nobody: see docs/projects.md.
+		owner := &projectRow{id: id, isForEveryone: in.IsForEveryone}
+		for i := range lists[1:] {
+			l := &lists[1+i]
+			if _, err := addProjectList(ctx, tx, mk.list, owner, l.name, l.usesPrice, rowsFrom(l.items, day, nil)); err != nil {
+				return err
+			}
 		}
 		if err := mk.show(ctx, tx, who, projectChain(id)...); err != nil {
 			return err

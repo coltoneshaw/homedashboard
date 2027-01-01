@@ -12442,6 +12442,10 @@
           "key": {
             "type": "string"
           },
+          "lists": {
+            "format": "int64",
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -12467,6 +12471,7 @@
           "dayLabel",
           "isSaved",
           "rows",
+          "lists",
           "hasDinner"
         ],
         "type": "object"
@@ -12506,9 +12511,9 @@
       "ProjectTemplateDetail": {
         "additionalProperties": false,
         "properties": {
-          "rows": {
+          "lists": {
             "items": {
-              "$ref": "#/components/schemas/ProjectTemplateRow"
+              "$ref": "#/components/schemas/ProjectTemplateList"
             },
             "type": [
               "array",
@@ -12530,8 +12535,94 @@
         },
         "required": [
           "template",
-          "rows",
+          "lists",
           "tiles"
+        ],
+        "type": "object"
+      },
+      "ProjectTemplateList": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isTasks": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectTemplateRow"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "usesPrice": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "isTasks",
+          "usesPrice",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "ProjectTemplateListNew": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectTemplateRowNew"
+            },
+            "maxItems": 40,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "usesPrice": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
+      "ProjectTemplateLists": {
+        "additionalProperties": false,
+        "properties": {
+          "lists": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectTemplateListNew"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "lists"
         ],
         "type": "object"
       },
@@ -12601,25 +12692,6 @@
           "name",
           "daysBefore",
           "who"
-        ],
-        "type": "object"
-      },
-      "ProjectTemplateRows": {
-        "additionalProperties": false,
-        "properties": {
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/ProjectTemplateRowNew"
-            },
-            "maxItems": 40,
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "rows"
         ],
         "type": "object"
       },
@@ -14484,6 +14556,12 @@
           },
           "isRowStart": {
             "type": "boolean"
+          },
+          "listAt": {
+            "format": "int64",
+            "maximum": 5,
+            "minimum": 0,
+            "type": "integer"
           },
           "settings": {},
           "size": {
@@ -28713,7 +28791,7 @@
             "serviceToken": []
           }
         ],
-        "summary": "A template's rows and the tiles a saved one keeps",
+        "summary": "A template's lists and the tiles a saved one keeps",
         "tags": [
           "Projects"
         ],
@@ -28790,10 +28868,10 @@
         ]
       }
     },
-    "/projects/templates/{id}/rows": {
+    "/projects/templates/{id}/lists": {
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. The whole list of rows, in order, at most 40. A template that comes with the app answers 409.",
-        "operationId": "put-project-template-rows",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Every list, in order, the tasks list first (no name, no price), each with its rows, at most 40. A list sent with its id keeps it and the tiles on it; a list the template had that is not sent is removed, and so are the tiles on it. Only the tasks list has rows for a parent. A template that comes with the app answers 409.",
+        "operationId": "put-project-template-lists",
         "parameters": [
           {
             "description": "The template's id.",
@@ -28812,7 +28890,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectTemplateRows"
+                "$ref": "#/components/schemas/ProjectTemplateLists"
               }
             }
           },
@@ -28851,7 +28929,7 @@
             "serviceToken": []
           }
         ],
-        "summary": "Replace a saved template's rows",
+        "summary": "Replace a saved template's lists",
         "tags": [
           "Projects"
         ],
@@ -29325,7 +29403,7 @@
     },
     "/projects/{id}/template": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Keeps the project's list rows (the first 40, ticked or not), its template's note lines, day label and dinner, and its board's tiles, each tile's settings without the project's own list, board, day, people and name. A project going or over may be saved; one the parent may not see answers 404.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Keeps each list the project has in use, in order, with its rows (the first 40 of each, ticked or not) but no prices; its template's note lines, day label and dinner; and its board's tiles, each tile's settings without the project's own lists, board, day, people and name. A tile on a list put away is left out. A project going or over may be saved; one the parent may not see answers 404.",
         "operationId": "save-project-template",
         "parameters": [
           {

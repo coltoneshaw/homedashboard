@@ -50,7 +50,7 @@ func listNames(p wire.Project) []string {
 func TestAProjectsLists(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Away", "2027-03-10", true)
+	p := w.make(t, "moving", "Away", "2027-03-10", true)
 	if len(p.Lists) != 1 || !p.Lists[0].IsTasks || p.Lists[0].Name != "Away" {
 		t.Fatalf("made with %+v", p.Lists)
 	}
@@ -76,8 +76,8 @@ func TestAProjectsLists(t *testing.T) {
 func TestAProjectsListsWhoMay(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Away", "2027-03-10", true)
-	hidden := w.make(t, "trip", "Secret", "2027-03-10", false)
+	p := w.make(t, "moving", "Away", "2027-03-10", true)
+	hidden := w.make(t, "moving", "Secret", "2027-03-10", false)
 	extra := w.addList(t, p.ID, "Wish list")
 	cases := []struct {
 		name, who, method, path string
@@ -114,7 +114,7 @@ func TestAProjectsListsWhoMay(t *testing.T) {
 func TestAProjectsListsRefuse(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Away", "2027-03-10", true)
+	p := w.make(t, "moving", "Away", "2027-03-10", true)
 	wish := w.addList(t, p.ID, "Wish list")
 	other := w.addList(t, p.ID, "Packing")
 	cases := []struct {
@@ -180,7 +180,7 @@ func awayNames(p wire.Project) []string {
 func TestPuttingAListAwayAndBack(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Away", "2027-03-10", true)
+	p := w.make(t, "moving", "Away", "2027-03-10", true)
 	wish := w.addList(t, p.ID, "Wish list")
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(wish.ListID)+"/items",
 		wire.AddListItem{Name: "Kite", PersonID: &w.kidID}), http.StatusCreated)
@@ -245,7 +245,7 @@ func TestPuttingAListAwayAndBack(t *testing.T) {
 func TestPutAwayListsRefuse(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Away", "2027-03-10", true)
+	p := w.make(t, "moving", "Away", "2027-03-10", true)
 	for i := range putAwayCap {
 		l := w.addList(t, p.ID, fmt.Sprintf("Old %d", i))
 		apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodDelete, projectListPath(p.ID, l.ListID), nil), http.StatusNoContent)
@@ -262,7 +262,7 @@ func TestPutAwayListsRefuse(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, backPath(p.ID, old), nil), http.StatusConflict)
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodDelete, projectListPath(p.ID, last.ListID), nil), http.StatusConflict)
 
-	q := w.make(t, "trip", "Beach", "2027-03-10", true)
+	q := w.make(t, "moving", "Beach", "2027-03-10", true)
 	gone := w.addList(t, q.ID, "Wish list")
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodDelete, projectListPath(q.ID, gone.ListID), nil), http.StatusNoContent)
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, statePath(q.ID), wire.ProjectState{State: "over"}), http.StatusOK)
@@ -274,7 +274,7 @@ func TestPutAwayListsRefuse(t *testing.T) {
 func TestAPutAwayListStaysPutAway(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Away", "2027-03-10", true)
+	p := w.make(t, "moving", "Away", "2027-03-10", true)
 	wish := w.addList(t, p.ID, "Wish list")
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(wish.ListID)+"/items",
 		wire.AddListItem{Name: "Kite", Day: new("2027-03-08")}), http.StatusCreated)
@@ -307,7 +307,7 @@ func TestAPutAwayListStaysPutAway(t *testing.T) {
 func TestEveryListFollowsTheProject(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Away", "2027-03-10", true)
+	p := w.make(t, "moving", "Away", "2027-03-10", true)
 	wish := w.addList(t, p.ID, "Wish list")
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(wish.ListID)+"/items",
 		wire.AddListItem{Name: "Kite", Day: new("2027-03-08")}), http.StatusCreated)
@@ -352,42 +352,58 @@ func TestEveryListFollowsTheProject(t *testing.T) {
 	}
 }
 
-// Saving as a template keeps the tasks list's rows only, and leaves out a
-// tile that shows an extra list.
-func TestSavingKeepsTheTasksListOnly(t *testing.T) {
+// Saving as a template keeps every list in use with its rows and leaves
+// out a put-away list and its tile; prices are not kept, and a tile on an
+// extra list comes back pointing at that list.
+func TestSavingKeepsTheListsInUse(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Away", "2027-03-10", true)
-	wish := w.addList(t, p.ID, "Wish list")
-	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(wish.ListID)+"/items",
-		wire.AddListItem{Name: "Kite"}), http.StatusCreated)
-	settings, err := json.Marshal(map[string]any{"listId": wish.ListID})
-	if err != nil {
-		t.Fatal(err)
+	p := w.make(t, "hosting", "Party", "2027-03-10", true)
+	resp := apitest.Do(t, w.parent, http.MethodPost, listsPath(p.ID), wire.ProjectListNew{Name: "Shop", UsesPrice: true})
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	shop := apitest.Decode[wire.ProjectList](t, resp)
+	gone := w.addList(t, p.ID, "Old ideas")
+	price := int64(250)
+	for _, add := range []struct {
+		list  int64
+		name  string
+		price *int64
+	}{{shop.ListID, "Cake", &price}, {gone.ListID, "Kite", nil}} {
+		apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(add.list)+"/items",
+			wire.AddListItem{Name: add.name, PriceCents: add.price}), http.StatusCreated)
 	}
 	w.arrange(t, p)
 	board := get[wire.Board](t, w.parent, "/api/v1/boards/"+p.BoardKey)
-	items := append(board.Items, wire.BoardItem{ID: "lists.wish", Widget: "lists.list", Size: "2x2", Settings: settings})
+	items := board.Items
+	for _, l := range []int64{shop.ListID, gone.ListID} {
+		settings, err := json.Marshal(map[string]any{"listId": l})
+		if err != nil {
+			t.Fatal(err)
+		}
+		items = append(items, wire.BoardItem{ID: fmt.Sprintf("lists.%d", l), Widget: "lists.list", Size: "2x2", Settings: settings})
+	}
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, "/api/v1/boards/"+p.BoardKey, wire.BoardInput{Items: items}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodDelete, projectListPath(p.ID, gone.ListID), nil), http.StatusNoContent)
 
-	saved := w.save(t, p, "Trip again")
-	detail := get[wire.ProjectTemplateDetail](t, w.parent, templatePath(saved.ID))
-	if len(detail.Rows) != len(rowDays(t, w, p.Lists[0].ListID)) {
-		t.Errorf("saved %d rows", len(detail.Rows))
+	saved := w.save(t, p, "Party again")
+	d := get[wire.ProjectTemplateDetail](t, w.parent, templatePath(saved.ID))
+	if saved.Lists != 2 || len(d.Lists) != 2 || !d.Lists[0].IsTasks || d.Lists[0].Name != nil {
+		t.Fatalf("saved lists %+v", d.Lists)
 	}
-	for _, r := range detail.Rows {
-		if r.Name == "Kite" {
-			t.Errorf("saved the extra list's row")
+	if l := d.Lists[1]; l.Name == nil || *l.Name != "Shop" || !l.UsesPrice || len(l.Rows) != 1 || l.Rows[0].Name != "Cake" {
+		t.Errorf("the shop list %+v", l)
+	}
+	if len(d.Lists[0].Rows) != len(rowDays(t, w, p.Lists[0].ListID)) {
+		t.Errorf("saved %d tasks", len(d.Lists[0].Rows))
+	}
+	var at []int
+	for _, tile := range d.Tiles {
+		if tile.Widget == "lists.list" && tile.ListAt != nil {
+			at = append(at, *tile.ListAt)
 		}
 	}
-	lists := 0
-	for _, tile := range detail.Tiles {
-		if tile.Widget == "lists.list" {
-			lists++
-		}
-	}
-	if lists != 1 {
-		t.Errorf("saved %d list tiles", lists)
+	if !slices.Equal(at, []int{0, 1}) {
+		t.Errorf("list tiles at %v, want [0 1]", at)
 	}
 }
 
@@ -395,7 +411,7 @@ func TestSavingKeepsTheTasksListOnly(t *testing.T) {
 func TestAProjectsListWithAPrice(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Party", "2027-03-10", true)
+	p := w.make(t, "moving", "Party", "2027-03-10", true)
 	resp := apitest.Do(t, w.parent, http.MethodPost, listsPath(p.ID), wire.ProjectListNew{Name: "Shop", UsesPrice: true})
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	shop := apitest.Decode[wire.ProjectList](t, resp)
@@ -431,7 +447,7 @@ func TestAProjectsListWithAPrice(t *testing.T) {
 func TestAParentsOnlyProjectsExtraList(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Gift", "2027-03-10", false)
+	p := w.make(t, "moving", "Gift", "2027-03-10", false)
 	wish := w.addList(t, p.ID, "Wish list")
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(wish.ListID)+"/items",
 		wire.AddListItem{Name: "Kite", PersonID: &w.kidID}), http.StatusCreated)

@@ -64,6 +64,7 @@ func TestSavedTemplatesAreTheParents(t *testing.T) {
 	p := w.make(t, "hosting", "Game night", "2027-02-06", true, w.kidID, w.parentID)
 	saved := w.save(t, p, "Our game night")
 	builtIn := w.templates["trip"].ID
+	oneList := wire.ProjectTemplateLists{Lists: []wire.ProjectTemplateListNew{{Rows: []wire.ProjectTemplateRowNew{}}}}
 	cases := []struct {
 		name, who, method, path string
 		body                    any
@@ -82,8 +83,8 @@ func TestSavedTemplatesAreTheParents(t *testing.T) {
 		{"change", "kid", http.MethodPatch, templatePath(saved.ID), wire.ProjectTemplateChange{Name: new("Mine")}, http.StatusForbidden},
 		{"change built-in", "parent", http.MethodPatch, templatePath(builtIn), wire.ProjectTemplateChange{Name: new("Mine")}, http.StatusConflict},
 		{"change missing", "parent", http.MethodPatch, templatePath(saved.ID + 1000), wire.ProjectTemplateChange{Name: new("Mine")}, http.StatusNotFound},
-		{"rows", "wall", http.MethodPut, templatePath(saved.ID) + "/rows", wire.ProjectTemplateRows{}, http.StatusForbidden},
-		{"rows built-in", "parent", http.MethodPut, templatePath(builtIn) + "/rows", wire.ProjectTemplateRows{}, http.StatusConflict},
+		{"rows", "wall", http.MethodPut, templatePath(saved.ID) + "/lists", oneList, http.StatusForbidden},
+		{"rows built-in", "parent", http.MethodPut, templatePath(builtIn) + "/lists", oneList, http.StatusConflict},
 		{"remove", "kid", http.MethodDelete, templatePath(saved.ID), nil, http.StatusForbidden},
 		{"remove built-in", "parent", http.MethodDelete, templatePath(builtIn), nil, http.StatusConflict},
 	}
@@ -144,11 +145,11 @@ func TestSavingKeepsTheProject(t *testing.T) {
 	d := get[wire.ProjectTemplateDetail](t, w.parent, templatePath(saved.ID))
 	hosting := w.templates["hosting"]
 	if !d.Template.IsSaved || d.Template.Name != "Our game night" || d.Template.DayLabel != hosting.DayLabel ||
-		!d.Template.HasDinner || !slices.Equal(d.Template.Notes, hosting.Notes) || d.Template.Rows != len(d.Rows) {
+		!d.Template.HasDinner || !slices.Equal(d.Template.Notes, hosting.Notes) || d.Template.Rows != len(d.Lists[0].Rows) {
 		t.Errorf("template %+v, want the hosting head", d.Template)
 	}
 	byName := map[string]wire.ProjectTemplateRow{}
-	for _, r := range d.Rows {
+	for _, r := range d.Lists[0].Rows {
 		byName[r.Name] = r
 	}
 	rows := []struct {
@@ -248,14 +249,14 @@ func TestASavedTemplatesLife(t *testing.T) {
 		})
 	}
 
-	rows := wire.ProjectTemplateRows{Rows: []wire.ProjectTemplateRowNew{
+	rows := wire.ProjectTemplateLists{Lists: []wire.ProjectTemplateListNew{{Rows: []wire.ProjectTemplateRowNew{
 		{Name: "Buy food", DaysBefore: 2, Who: "parent"},
 		{Name: "Pack a bag", Note: "warm socks", DaysBefore: 1, Who: "anyone"},
-	}}
-	resp = apitest.Do(t, w.parent, http.MethodPut, templatePath(saved.ID)+"/rows", rows)
+	}}}}
+	resp = apitest.Do(t, w.parent, http.MethodPut, templatePath(saved.ID)+"/lists", rows)
 	apitest.WantStatus(t, resp, http.StatusOK)
-	if d := apitest.Decode[wire.ProjectTemplateDetail](t, resp); len(d.Rows) != 2 || d.Template.Rows != 2 ||
-		d.Rows[1].Note != "warm socks" {
+	if d := apitest.Decode[wire.ProjectTemplateDetail](t, resp); len(d.Lists[0].Rows) != 2 || d.Template.Rows != 2 ||
+		d.Lists[0].Rows[1].Note != "warm socks" {
 		t.Errorf("rows %+v", d)
 	}
 
@@ -291,15 +292,15 @@ func TestASavedTemplatesLife(t *testing.T) {
 func TestSavingKeepsFortyRows(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	p := w.make(t, "trip", "Away", "2027-03-10", true)
+	p := w.make(t, "hosting", "Away", "2027-03-10", true)
 	for i := range 45 {
 		apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(p.Lists[0].ListID)+"/items",
 			wire.AddListItem{Name: fmt.Sprintf("Extra %02d", i)}), http.StatusCreated)
 	}
 	saved := w.save(t, p, "Big trip")
 	d := get[wire.ProjectTemplateDetail](t, w.parent, templatePath(saved.ID))
-	if saved.Rows != 40 || len(d.Rows) != 40 || d.Rows[39].Name == "Extra 44" {
-		t.Errorf("saved %d rows, detail %d, last %q", saved.Rows, len(d.Rows), d.Rows[len(d.Rows)-1].Name)
+	if saved.Rows != 40 || len(d.Lists[0].Rows) != 40 || d.Lists[0].Rows[39].Name == "Extra 44" {
+		t.Errorf("saved %d rows, detail %d, last %q", saved.Rows, len(d.Lists[0].Rows), d.Lists[0].Rows[len(d.Lists[0].Rows)-1].Name)
 	}
 }
 

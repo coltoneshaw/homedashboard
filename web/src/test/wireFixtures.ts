@@ -2863,6 +2863,7 @@ export function projectTemplate(overrides: Partial<ProjectTemplate> = {}): Proje
     dayLabel: 'On',
     isSaved: false,
     rows: 8,
+    lists: 1,
     hasDinner: true,
     ...overrides,
   };
