@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { project, projectList } from '@/test/wireFixtures';
 import {
+  budgetLink,
+  goalLink,
   projectTiles,
-  withGoalTile,
+  withLinkedTile,
   withListTile,
-  withoutGoalTile,
+  withoutLinkedTile,
   withoutListTile,
 } from './projectTiles';
 
@@ -203,15 +205,18 @@ describe('list tiles', () => {
   });
 });
 
-describe('goal tiles', () => {
+describe('linked tiles', () => {
   const sizes: Record<string, readonly string[]> = {
     'goals.goal': ['1x1', '2x1', '2x2'],
+    'money.linked': ['2x1'],
     'lists.list': ['2x3', '2x2', '4x3', '6x3'],
     'basics.note': ['2x3', '2x2', '1x2', '1x1'],
     'basics.countdown': ['1x1', '1x2'],
   };
   const sizesOf = (widget: string) => sizes[widget] ?? [];
   const note = { id: 'basics.note:1', widget: 'basics.note', size: '2x3' };
+  const goal5 = goalLink(5);
+  const budget = budgetLink('cat-7');
 
   it.each([
     {
@@ -251,24 +256,24 @@ describe('goal tiles', () => {
       shape: ['lists.list:1 6x3', 'goals.goal:5 2x2'],
     },
   ])('$name', ({ items, shape: want }) => {
-    expect(shape(withGoalTile(items, 5, sizesOf))).toEqual(want);
+    expect(shape(withLinkedTile(items, goal5, sizesOf))).toEqual(want);
   });
 
   it('places a goal once', () => {
-    const once = withGoalTile([tasks('4x3')], 5, sizesOf);
-    expect(withGoalTile(once, 5, sizesOf)).toEqual(once);
+    const once = withLinkedTile([tasks('4x3')], goalLink(5), sizesOf);
+    expect(withLinkedTile(once, goalLink(5), sizesOf)).toEqual(once);
     expect(once.at(-1)?.settings).toEqual({ seriesId: 5 });
   });
 
   it.each([
     {
       name: 'the tile before takes its row back',
-      items: withGoalTile([tasks('4x3'), note], 5, sizesOf),
+      items: withLinkedTile([tasks('4x3'), note], goalLink(5), sizesOf),
       shape: ['lists.list:1 4x3', 'basics.note:1 2x3'],
     },
     {
       name: 'a tile of another width keeps its size',
-      items: withGoalTile([tasks('6x3')], 5, sizesOf),
+      items: withLinkedTile([tasks('6x3')], goalLink(5), sizesOf),
       shape: ['lists.list:1 6x3'],
     },
     {
@@ -277,6 +282,30 @@ describe('goal tiles', () => {
       shape: ['lists.list:1 4x3', 'basics.note:1 2x3'],
     },
   ])('$name', ({ items, shape: want }) => {
-    expect(shape(withoutGoalTile(items, 5, sizesOf))).toEqual(want);
+    expect(shape(withoutLinkedTile(items, goal5.id, sizesOf))).toEqual(want);
+  });
+
+  it.each([
+    {
+      name: 'a budget takes a row from the note',
+      items: [tasks('4x3'), note],
+      shape: ['lists.list:1 4x3', 'basics.note:1 2x2', 'money.linked:cat-7 2x1'],
+    },
+    {
+      name: 'a full board takes the budget one across at the end',
+      items: [tasks('6x3')],
+      shape: ['lists.list:1 6x3', 'money.linked:cat-7 2x1'],
+    },
+  ])('$name', ({ items, shape: want }) => {
+    expect(shape(withLinkedTile(items, budget, sizesOf))).toEqual(want);
+  });
+
+  it('takes a budget away and gives its row back', () => {
+    const linked = withLinkedTile([tasks('4x3'), note], budgetLink('cat-7'), sizesOf);
+    expect(linked.at(-1)?.settings).toEqual({ ref: 'cat-7' });
+    expect(shape(withoutLinkedTile(linked, budget.id, sizesOf))).toEqual([
+      'lists.list:1 4x3',
+      'basics.note:1 2x3',
+    ]);
   });
 });

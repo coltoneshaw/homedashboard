@@ -6,6 +6,7 @@ import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { ProjectDayDialog } from './ProjectDayDialog';
 import { GoalsDialog } from './ProjectGoals';
+import { MoneyDialog } from './ProjectMoney';
 import { AddListDialog, ListsDialog } from './ProjectLists';
 import {
   useChangeProject,
@@ -141,7 +142,7 @@ const awayFields: readonly FormField<PuttingAway>[] = [
 
 /**
 A project's board: Add a list, Lists (when it has more than its tasks list),
-Link a goal, Rename, Change day, Save as a template and Put away. Put away can save
+Link a goal, Link a budget, Rename, Change day, Save as a template and Put away. Put away can save
 it as a template on the way; Admin, Projects brings it back.
 */
 function ProjectMenu({ project, onRename }: { project: Project; onRename: () => void }) {
@@ -154,6 +155,7 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
   const [isAdding, setIsAdding] = useState(false);
   const [isLists, setIsLists] = useState(false);
   const [isGoals, setIsGoals] = useState(false);
+  const [isMoney, setIsMoney] = useState(false);
   const hasMoreLists =
     project.lists.some((list) => !list.isTasks) || (project.putAwayLists ?? []).length > 0;
   const [saving, setSaving] = useState<Saving>({ name: project.name });
@@ -191,6 +193,13 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
             }}
           >
             Link a goal
+          </Menu.Item>
+          <Menu.Item
+            onClick={() => {
+              setIsMoney(true);
+            }}
+          >
+            Link a budget
           </Menu.Item>
           <Menu.Divider />
           <Menu.Item onClick={onRename}>Rename</Menu.Item>
@@ -242,6 +251,13 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
         opened={isGoals}
         onClose={() => {
           setIsGoals(false);
+        }}
+      />
+      <MoneyDialog
+        project={project}
+        opened={isMoney}
+        onClose={() => {
+          setIsMoney(false);
         }}
       />
       <ProjectDayDialog
