@@ -45,7 +45,12 @@ tall as its digits draw, so a number at the foot of a tile is never cut.
   line-height: 1;
 }
 
-/* Its box is the digits' height and no more: the digits fill it, and nothing past them crosses the tile's edge. */
+/* Its box is the digits' height and no more. The face's line runs a little past the digits at
+   each end; the clip keeps that empty room from counting as overflow, and no digit reaches it. */
+.beside[data-display] {
+  overflow: clip;
+}
+
 .beside[data-display] > * {
   display: inline-block;
   vertical-align: top;
