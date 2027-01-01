@@ -91,7 +91,6 @@ import type {
   GoalMark,
   GoalNeighbor,
   GoalPace,
-  GoalPlusItem,
   GoalPerson,
   GoalPoint,
   GoalRecord,
@@ -1522,10 +1521,6 @@ export function starLedger(overrides: Partial<StarLedger> = {}): StarLedger {
 
 export function goalUnit(overrides: Partial<GoalUnit> = {}): GoalUnit {
   return { kind: 'count', label: 'books', decimals: 0, stepMilli: 1000, ...overrides };
-}
-
-export function goalPlusItem(overrides: Partial<GoalPlusItem> = {}): GoalPlusItem {
-  return { goalId: 4, trackId: 41, title: 'Water', valueMilli: 1000, ...overrides };
 }
 
 export function goalPace(overrides: Partial<GoalPace> = {}): GoalPace {

@@ -56,7 +56,7 @@ describe("the goals under the dock's +", () => {
     const logged: unknown[] = [];
     stubApi({
       'GET /goals/plus': () => ({
-        items: [goalPlusItem()],
+        items: [goalPlusItem({ goalId: 4, trackId: 41, title: 'Water' })],
       }),
       'POST /goals/{id}/entries': ({ path, body }) => {
         logged.push([path['id'], body]);
