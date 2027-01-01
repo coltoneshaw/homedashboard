@@ -59,11 +59,13 @@ jobs:
           [ "$(git describe --tags --exact-match "$sha")" = "$TAG" ] || {
             echo "::error::git describe does not give $TAG for ${sha:0:8}; is another tag on the same commit?"; exit 1; }
 
-  # The gate, on the tagged commit itself: the go and web jobs below are
-  # ci.yml's, step for step. They are copied rather than called because ci.yml
-  # has no workflow_call trigger; keep the two in step until it does. They
-  # keep CI's caches: they decide pass or fail and ship nothing.
-  go:
+  # The gate, on the tagged commit itself: the go-static, go-test-a, go-test-b
+  # and web jobs below are ci.yml's, step for step. They are copied rather
+  # than called because ci.yml has no workflow_call trigger; keep the two in
+  # step until it does. The Go gate is split in three as in ci.yml, each part
+  # on its own runner, so one runner does not carry every test. They keep
+  # CI's caches: they decide pass or fail and ship nothing.
+  go-static:
     needs: tag
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -84,11 +86,79 @@ jobs:
           path: .tools
           key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
 
-      # fmt-check, vet, lint, types-check, and test (race) on the in-memory
-      # test Postgres, as in ci.yml.
-      - run: make ci-go
+      - run: make ci-go-static
+
+      - run: make test-static
 
       - run: make vuln
+
+  go-test-a:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
+
+      # A registry hiccup (a 502 on the pull) is not a failing test. The pull is
+      # tried again a few times; the test database is still the pinned image.
+      - name: Pull the test database image
+        run: |
+          for attempt in 1 2 3 4; do
+            docker compose --profile test pull test-db && exit 0
+            echo "pull failed (attempt $attempt of 4)"
+            sleep $((attempt * 10))
+          done
+          exit 1
+
+      - run: make test-a
+
+  go-test-b:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
+
+      # A registry hiccup (a 502 on the pull) is not a failing test. The pull is
+      # tried again a few times; the test database is still the pinned image.
+      - name: Pull the test database image
+        run: |
+          for attempt in 1 2 3 4; do
+            docker compose --profile test pull test-db && exit 0
+            echo "pull failed (attempt $attempt of 4)"
+            sleep $((attempt * 10))
+          done
+          exit 1
+
+      - run: make test-b
 
   web:
     needs: tag
@@ -201,7 +271,7 @@ jobs:
   # out nothing and runs no build code. A published release cannot change,
   # which is why the draft is checked first.
   publish:
-    needs: [go, web, image]
+    needs: [go-static, go-test-a, go-test-b, web, image]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
