@@ -2,7 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, madeBoard, person, project, projectTemplate } from '@/test/wireFixtures';
+import {
+  board,
+  madeBoard,
+  person,
+  project,
+  projectTemplate,
+  projectTemplateDetail,
+  templateTile,
+} from '@/test/wireFixtures';
 import { NewBoardDialog } from './NewBoardDialog';
 
 function server() {
@@ -21,6 +29,13 @@ function server() {
         projectTemplate({ id: 5, name: 'Our brunch', isSaved: true }),
       ],
     }),
+    'GET /projects/templates/{id}': () =>
+      projectTemplateDetail({
+        tiles: [
+          templateTile({ size: '4x3', fromProject: ['listId'], listAt: 0 }),
+          templateTile({ widget: 'calendar.day', size: '2x3' }),
+        ],
+      }),
     'POST /projects': ({ body }) => {
       sent.push({ route: 'POST /projects', body });
       return project({ name: body.name, templateKey: 'hosting' });
@@ -204,6 +219,19 @@ describe('NewBoardDialog', () => {
           isForEveryone: true,
           ...(startTime !== undefined && { startTime, endTime }),
         },
+      });
+    });
+  });
+
+  it("places a saved template's own tiles", async () => {
+    const sent = server();
+    renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
+    await startFrom('Our brunch');
+    await userEvent.click(screen.getByRole('button', { name: 'Make the board' }));
+    await waitFor(() => {
+      expect(sent[1]).toEqual({
+        route: 'PUT /boards/hosting-friends',
+        body: ['lists.list', 'calendar.day'],
       });
     });
   });
