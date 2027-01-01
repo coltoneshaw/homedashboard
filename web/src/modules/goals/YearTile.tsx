@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { SimpleGrid, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { BigNumber, Text, Title } from '@/shared/ds';
+import { BigNumber, countsRowWide, Text, Title } from '@/shared/ds';
 import { useCanOpen, WidgetTile } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalByGoal, GoalRollup } from '@/lib/wire';
@@ -41,7 +41,12 @@ function Counts({ rollup }: { rollup: GoalRollup }) {
   ));
   // Two even rows of two in a narrow tile; one even row of four when it has room.
   return parts.length === 0 ? null : (
-    <SimpleGrid type="container" cols={{ base: 2, '560px': 4 }} spacing="lg" verticalSpacing={4}>
+    <SimpleGrid
+      type="container"
+      cols={{ base: 2, [countsRowWide]: 4 }}
+      spacing="lg"
+      verticalSpacing="xs"
+    >
       {counts}
     </SimpleGrid>
   );

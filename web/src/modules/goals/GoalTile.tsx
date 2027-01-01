@@ -48,7 +48,7 @@ function GoalTileView({ goal, track, onOpen }: GoalTileViewProperties) {
           its plain size, for a short tile whose title takes two lines. */}
       <Fit max={4}>
         {(level) => (
-          <Stack gap={4} flex="1 0 auto" miw={0} justify="space-between">
+          <Stack gap="xs" flex="1 0 auto" miw={0} justify="space-between">
             <GoalCardContent
               title={goal.title}
               owners={owners}
@@ -56,7 +56,7 @@ function GoalTileView({ goal, track, onOpen }: GoalTileViewProperties) {
               {...(onOpen ? { onOpen } : {})}
               {...(isAsking(track) ? { aside: <GoalStatus track={track} /> } : {})}
             />
-            <Stack gap={4} miw={0}>
+            <Stack gap="xs" miw={0}>
               {'big' in figure ? (
                 <BigNumber
                   big={figure.big}
