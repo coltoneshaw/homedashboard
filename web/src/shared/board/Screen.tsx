@@ -1,5 +1,11 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { type DockAdd, NumbersHiddenContext, ReadingContext, SchemeToggle, WallScreen } from '@/shared/ds';
+import {
+  type DockAdd,
+  NumbersHiddenContext,
+  ReadingContext,
+  SchemeToggle,
+  WallScreen,
+} from '@/shared/ds';
 import { AlertHost } from './AlertHost';
 import { HereHost } from './HereHost';
 import { IdleSeat } from './idle/IdleSeat';

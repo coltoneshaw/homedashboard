@@ -1,6 +1,7 @@
 import { IconTarget } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { goalAddSheet, goalsAdds } from './adds';
+import { usePlusTaps } from './usePlusTaps';
 import { GoalsPage } from './GoalsPage';
 import { ResetPage } from './ResetPage';
 import {
@@ -63,6 +64,7 @@ export const goalsModule = defineModule({
   ],
   sheets: [goalSheet, goalAddSheet],
   adds: goalsAdds,
+  usePlusTaps,
   admin: [
     {
       path: 'goals',

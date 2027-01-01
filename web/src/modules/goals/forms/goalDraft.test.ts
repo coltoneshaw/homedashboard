@@ -18,3 +18,20 @@ describe('a goal whose pillar the reader may not see', () => {
     expect(changeOf({ ...draftOf(unseen), container: '5' }, unseen)).toEqual({ containerId: 5 });
   });
 });
+
+describe("a goal's button and its place under +", () => {
+  const plain = goalDetail(goal());
+
+  it.each([
+    ['new words on the button', { logLabel: 'Drank water' }, { logLabel: 'Drank water' }],
+    ['words only of spaces, which mean Log', { logLabel: '   ' }, {}],
+    ['the tick', { isUnderPlus: true }, { isUnderPlus: true }],
+  ])('sends %s', (_name, edit, sent) => {
+    expect(changeOf({ ...draftOf(plain), ...edit }, plain)).toEqual(sent);
+  });
+
+  it('clears the words back to Log', () => {
+    const named = goalDetail(goal({ logLabel: 'Drank water' }));
+    expect(changeOf({ ...draftOf(named), logLabel: '' }, named)).toEqual({ logLabel: '' });
+  });
+});
