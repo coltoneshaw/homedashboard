@@ -280,6 +280,7 @@ import type {
   Project,
   ProjectChanged,
   ProjectList,
+  ProjectListAway,
   ProjectTemplate,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
@@ -2890,6 +2891,13 @@ A project's tasks list.
 */
 export function projectList(overrides: Partial<ProjectList> = {}): ProjectList {
   return { listId: 9, name: 'Hosting friends', isTasks: true, ...overrides };
+}
+
+/**
+A list a parent put away from a project.
+*/
+export function projectListAway(overrides: Partial<ProjectListAway> = {}): ProjectListAway {
+  return { listId: 15, name: 'Snacks', ...overrides };
 }
 
 export function projectChanged(overrides: Partial<ProjectChanged> = {}): ProjectChanged {

@@ -12,6 +12,7 @@ import {
   project,
   projectChanged,
   projectList,
+  projectListAway,
   projectTemplate,
   session,
 } from '@/test/wireFixtures';
@@ -363,7 +364,7 @@ describe('a board a parent made', () => {
             name: 'Game night',
             boardKey: 'game',
             lists: gameLists,
-            putAwayLists: [{ listId: 15, name: 'Snacks' }],
+            putAwayLists: [projectListAway()],
           }),
         ],
       }),
@@ -447,13 +448,10 @@ describe('a board a parent made', () => {
     await openBoardMenu(user);
     await user.click(await screen.findByRole('menuitem', { name: 'Lists' }));
     const dialog = await screen.findByRole('dialog', { name: 'Lists' });
-    expect(within(dialog).getByText('Put away')).toBeInTheDocument();
+    expect(within(dialog).getByText('Snacks')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Reopen' }));
     await waitFor(() => {
-      expect(sent).toEqual([
-        { back: '15' },
-        { board: ['lists.list:1 4x3', 'lists.list:l15 2x3'] },
-      ]);
+      expect(sent).toEqual([{ back: '15' }, { board: ['lists.list:1 4x3', 'lists.list:l15 2x3'] }]);
     });
   });
 

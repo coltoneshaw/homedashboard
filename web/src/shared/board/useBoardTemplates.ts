@@ -133,7 +133,9 @@ export function usePutAwayProjectList() {
   );
 }
 
-/** Brings a put-away list of a project back, at the end of its lists. */
+/**
+Brings a put-away list of a project back, at the end of its lists.
+*/
 export function useBringBackProjectList() {
   return useChange(
     'POST /projects/{id}/lists/{listId}/back',
