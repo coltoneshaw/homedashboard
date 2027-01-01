@@ -125,6 +125,27 @@ func (s *Service) putAwayList(ctx context.Context, in *projectListInput) (*struc
 	return nil, nil
 }
 
+// named fills in the names of each project's lists, from the kit. Call it
+// only for projects the reader may see.
+func (s *Service) named(ctx context.Context, q store.Querier, rows ...*projectRow) error {
+	var ids []int64
+	for _, p := range rows {
+		for _, l := range p.lists {
+			ids = append(ids, l.id)
+		}
+	}
+	names, err := s.lists.NamesOf(ctx, q, ids)
+	if err != nil {
+		return err
+	}
+	for _, p := range rows {
+		for i := range p.lists {
+			p.lists[i].name = names[p.lists[i].id]
+		}
+	}
+	return nil
+}
+
 // onProjectLists runs a change to a going project's lists with the project
 // held. A project the reader may not see answers as one not there.
 func (s *Service) onProjectLists(ctx context.Context, id int64, change func(tx store.Tx, p *projectRow) error) error {
@@ -142,6 +163,9 @@ func (s *Service) onProjectLists(ctx context.Context, id int64, change func(tx s
 		}
 		if p.state == "over" {
 			return kit.Refuse("The project is over. Bring it back first.")
+		}
+		if err := s.named(ctx, tx, &p); err != nil {
+			return err
 		}
 		return change(tx, &p)
 	})

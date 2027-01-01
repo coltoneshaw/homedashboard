@@ -167,6 +167,13 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	rows = slices.DeleteFunc(rows, func(p projectRow) bool { return !sight.Can(true, projectChain(p.id)...) })
+	held := make([]*projectRow, len(rows))
+	for i := range rows {
+		held[i] = &rows[i]
+	}
+	if err := s.named(ctx, s.deps.DB, held...); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	out := make([]wire.Project, len(rows))
 	for i := range rows {
 		out[i] = projectFor(&rows[i])
@@ -184,6 +191,9 @@ type projectOutput struct {
 
 func (s *Service) make(ctx context.Context, in *makeInput) (*projectOutput, error) {
 	p, err := s.makeProject(ctx, &in.Body)
+	if err == nil {
+		err = s.named(ctx, s.deps.DB, &p)
+	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -549,6 +559,9 @@ func (s *Service) putState(ctx context.Context, id int64, over bool) (projectRow
 		out, err = getProject(ctx, tx, id)
 		return err
 	})
+	if err == nil {
+		err = s.named(ctx, s.deps.DB, &out)
+	}
 	if err != nil {
 		return projectRow{}, fmt.Errorf("projects: state %d: %w", id, err)
 	}

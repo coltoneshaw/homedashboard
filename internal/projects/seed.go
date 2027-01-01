@@ -120,7 +120,8 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 }
 
 // seedList gives the project of that name a second list with rows, unless
-// it has one of that name. Safe to run again.
+// it has more than its tasks list already. Safe to run again. It goes by
+// the count, since the kit tells a module list names only in a request.
 func (s *Service) seedList(ctx context.Context, db *store.DB, project, name string, rows []kit.ListRow) error {
 	have, err := listProjects(ctx, db)
 	if err != nil {
@@ -128,7 +129,7 @@ func (s *Service) seedList(ctx context.Context, db *store.DB, project, name stri
 	}
 	for i := range have {
 		p := &have[i]
-		if p.name != project || p.listNamed(name, 0) != 0 {
+		if p.name != project || len(p.lists) > 1 {
 			continue
 		}
 		return db.InTx(ctx, func(tx store.Tx) error {

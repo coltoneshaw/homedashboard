@@ -252,6 +252,32 @@ func scanListItem(row Row) (ListItem, error) {
 	return it, err
 }
 
+// ListNamesOfKinds is the name of each list among ids whose kind is one of
+// kinds, by id, in one query. An id of another kind, or not there, is left
+// out.
+func ListNamesOfKinds(ctx context.Context, q Querier, kinds []string, ids []int64) (map[int64]string, error) {
+	out := make(map[int64]string, len(ids))
+	if len(ids) == 0 || len(kinds) == 0 {
+		return out, nil
+	}
+	type named struct {
+		id   int64
+		name string
+	}
+	rows, err := QueryAll(ctx, q, "list names", func(row Row) (named, error) {
+		var n named
+		err := row.Scan(&n.id, &n.name)
+		return n, err
+	}, `SELECT id, name FROM lists WHERE id = ANY($1) AND kind = ANY($2)`, ids, kinds)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.id] = r.name
+	}
+	return out, nil
+}
+
 // ListItems returns a list's open rows in the order they were added, then
 // its ticked ones newest first, leaving out those ticked at or before
 // since (the zero time keeps every one).

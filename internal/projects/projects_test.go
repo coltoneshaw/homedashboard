@@ -403,10 +403,12 @@ func TestWhatTheWritesTell(t *testing.T) {
 	heard := w.ts.Published(t)
 	p := w.make(t, "trip", "Away", "2027-03-10", false)
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPatch, projectPath(p.ID), wire.ProjectChange{Day: new("2027-03-12")}), http.StatusOK)
+	w.addList(t, p.ID, "Wish list")
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, statePath(p.ID), wire.ProjectState{State: "over"}), http.StatusOK)
 	want := []string{
 		"projects.made: projects,lists,dashboard,visibility,modules,calendar,meals,today",
 		"projects.changed: projects,lists,dashboard,visibility,modules,calendar,today",
+		"projects.lists: projects,lists,dashboard,today",
 		"projects.state: projects,lists,dashboard,modules,calendar",
 	}
 	if got := heard(); !slices.Equal(got, want) {
@@ -414,7 +416,8 @@ func TestWhatTheWritesTell(t *testing.T) {
 	}
 }
 
-// The seed's project is read by every route like any other.
+// The seed's project and both its lists are read by every route like any
+// other.
 func TestTheSeedReads(t *testing.T) {
 	t.Parallel()
 	ts := moduletest.New(t)
@@ -425,8 +428,13 @@ func TestTheSeedReads(t *testing.T) {
 		t.Fatalf("seeded projects %+v", ps)
 	}
 	get[wire.Board](t, parent, "/api/v1/boards/"+ps[0].BoardKey)
-	if l := get[wire.ListDetail](t, parent, listPath(ps[0].Lists[0].ListID)); len(l.Items) == 0 {
-		t.Error("the seeded list is empty")
+	if len(ps[0].Lists) != 2 || ps[0].Lists[1].Name != "Snacks" {
+		t.Fatalf("seeded lists %+v", ps[0].Lists)
+	}
+	for _, l := range ps[0].Lists {
+		if got := get[wire.ListDetail](t, parent, listPath(l.ListID)); len(got.Items) == 0 {
+			t.Errorf("the seeded list %q is empty", l.Name)
+		}
 	}
 }
 
@@ -463,8 +471,8 @@ func TestTheSeedRunsAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(open) != 2 {
-		t.Errorf("open project lists %d, want the seeded one and one picnic", len(open))
+	if len(open) != 3 {
+		t.Errorf("open project lists %d, want the seeded two and one picnic", len(open))
 	}
 }
 

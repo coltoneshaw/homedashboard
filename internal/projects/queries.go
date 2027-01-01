@@ -200,13 +200,13 @@ func scanID(row store.Row) (int64, error) {
 // projectRow is a project as the table keeps it, with its people, its
 // template's key and what its day means.
 type projectRow struct {
-	id            int64
-	name          string
-	day           *dates.Date
-	templateID    *int64
-	templateKey   *string
-	dayMeans      string
-	boardKey      string
+	id          int64
+	name        string
+	day         *dates.Date
+	templateID  *int64
+	templateKey *string
+	dayMeans    string
+	boardKey    string
 	// listID is its tasks list, the first of lists.
 	listID int64
 	// lists are its lists, the tasks list first, then in the order added.
@@ -225,8 +225,6 @@ type projectRow struct {
 const projectColumns = `p.id, p.name, p.day, p.template_id, t.key, coalesce(t.day_means, 'on'), p.board_key,
 	(SELECT pl.list_id FROM project_lists pl WHERE pl.project_id = p.id AND pl.is_tasks),
 	coalesce((SELECT array_agg(pl.list_id ORDER BY pl.sort_order) FROM project_lists pl WHERE pl.project_id = p.id), '{}'),
-	coalesce((SELECT array_agg(l.name ORDER BY pl.sort_order) FROM project_lists pl JOIN lists l ON l.id = pl.list_id
-	          WHERE pl.project_id = p.id), '{}'),
 	p.state, p.is_for_everyone, p.start_time, p.end_time, p.dinner, p.dinner_day,
 	coalesce((SELECT array_agg(pp.person_id ORDER BY pp.person_id) FROM project_people pp WHERE pp.project_id = p.id), '{}')`
 
@@ -235,15 +233,14 @@ const projectFrom = ` FROM projects p LEFT JOIN project_templates t ON t.id = p.
 func scanProject(row store.Row) (projectRow, error) {
 	var p projectRow
 	var ids []int64
-	var names []string
 	err := row.Scan(&p.id, &p.name, &p.day, &p.templateID, &p.templateKey, &p.dayMeans, &p.boardKey, &p.listID,
-		&ids, &names, &p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.dinnerDay, &p.personIDs)
-	if err != nil || len(ids) != len(names) {
+		&ids, &p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.dinnerDay, &p.personIDs)
+	if err != nil {
 		return p, err
 	}
 	p.lists = make([]projectList, len(ids))
 	for i, id := range ids {
-		p.lists[i] = projectList{id: id, name: names[i], isTasks: id == p.listID}
+		p.lists[i] = projectList{id: id, isTasks: id == p.listID}
 	}
 	return p, nil
 }

@@ -5884,9 +5884,10 @@ export interface Project {
    */
   boardKey: string;
   /**
-   * ListID is its list, read at GET /lists/{id}.
+   * Lists are its lists, each read at GET /lists/{id}: the tasks list
+   * first, then in the order added.
    */
-  listId: number /* int64 */;
+  lists: ProjectList[];
   state: 'going' | 'over';
   isForEveryone: boolean;
   /**
@@ -5911,6 +5912,30 @@ export interface Project {
    * dinner when Meals is off or the project has no day. Left out when empty.
    */
   notMade?: Array<'dinner'>;
+}
+/**
+ * ProjectList is one of a project's lists.
+ */
+export interface ProjectList {
+  listId: number /* int64 */;
+  name: string;
+  /**
+   * IsTasks says it is the project's tasks list, made from the template's
+   * rows, which stays while the project is going.
+   */
+  isTasks: boolean;
+}
+/**
+ * ProjectListNew is the body of POST /api/v1/projects/{id}/lists.
+ */
+export interface ProjectListNew {
+  name: string;
+}
+/**
+ * ProjectListChange is the body of PATCH /api/v1/projects/{id}/lists/{listId}.
+ */
+export interface ProjectListChange {
+  name: string;
 }
 /**
  * ProjectDinner is a project's dinner on the meal plan.

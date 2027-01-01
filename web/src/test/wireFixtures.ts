@@ -2866,7 +2866,7 @@ export function projectTemplate(overrides: Partial<ProjectTemplate> = {}): Proje
 }
 
 /**
-A project going, with its board and its list.
+A project going, with its board and its tasks list.
 */
 export function project(overrides: Partial<Project> = {}): Project {
   return {
@@ -2877,7 +2877,7 @@ export function project(overrides: Partial<Project> = {}): Project {
     personIds: [],
     templateId: 1,
     boardKey: 'hosting-friends',
-    listId: 9,
+    lists: [{ listId: 9, name: 'Hosting friends', isTasks: true }],
     state: 'going',
     isForEveryone: true,
     ...overrides,

@@ -25,6 +25,8 @@ A parent makes one with `POST /lists` (below). In code, a parent's request calls
 
 A module that keeps a list beside a row of its own uses `MakeTx`, `ArchiveTx`, `BringBackTx`, `RenameTx` and `ShiftDaysTx` inside its own transaction, so both change or neither. `RenameTx` renames only a list whose name is still the one the module names; `ShiftDaysTx` moves the open rows that have a day and answers how many. Each is a parent's, checked in the kit. For a `ModuleManaged` kind they work only in a write of the kind's own module: the module is the one the platform stamps on the request (as `kit.Show` reads it), never an argument. Another module's write and the platform's own `/lists` routes (which write as `lists`) are refused. All but `MakeTx` refuse a list of any other kind. None of them publishes: the operation tells, with `kit.ListsTopic` beside the module's own topic. The list is a thing (`lists.<id>`, under `lists.everything`) with the audience its maker gives it. `isOnPlus` and `hasPage` are kept and sent; `PATCH /lists/{id}` changes them.
 
+A module reads its own lists' names with `NamesOf`, one query for many ids, only after its own sight check on what holds them. It answers only ids of a `ModuleManaged` kind of the module on the read stamp, a second stamp the platform puts on every request, reads included, from the module that registered the operation (the platform's own operations carry `platform`); no write gate reads it, and a job, a start or a context a module builds carries none, so `NamesOf` answers nothing there.
+
 ## Routes
 
 All under `/api/v1`. A list the reader may not see is 404 on every one.

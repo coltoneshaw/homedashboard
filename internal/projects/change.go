@@ -112,6 +112,9 @@ func (s *Service) changeProject(ctx context.Context, id int64, in *wire.ProjectC
 		if err != nil {
 			return err
 		}
+		if err := s.named(ctx, tx, &p); err != nil {
+			return err
+		}
 		h := a.applied(&p)
 		if h.day == nil && h.startTime != nil {
 			return kit.Invalid("Hours need a day.")
@@ -140,8 +143,10 @@ func (s *Service) changeProject(ctx context.Context, id int64, in *wire.ProjectC
 		if err := updateProjectHead(ctx, tx, id, &h); err != nil {
 			return err
 		}
-		out, err = getProject(ctx, tx, id)
-		return err
+		if out, err = getProject(ctx, tx, id); err != nil {
+			return err
+		}
+		return s.named(ctx, tx, &out)
 	})
 	if err != nil {
 		return projectRow{}, 0, fmt.Errorf("projects: change %d: %w", id, err)
