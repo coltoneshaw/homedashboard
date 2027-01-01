@@ -1,7 +1,7 @@
 import { Box, Group, Stack } from '@mantine/core';
 import type { WidgetProperties } from '@/shared/board';
 import { WidgetTile } from '@/shared/board';
-import { limitFill, PaceBar, Text, Title } from '@/shared/ds';
+import { limitFill, Notice, PaceBar, Text, Title } from '@/shared/ds';
 import { Cents } from './amounts';
 import type { LinkedBudgetSettings } from './linkedBudget';
 import { linkedBudgetFacts } from './linkedBudget';
@@ -14,6 +14,13 @@ pot holds of its target, with a bar and what was spent.
 */
 export function LinkedBudgetTile({ settings }: WidgetProperties<LinkedBudgetSettings>) {
   const category = useMoneyCategory(settings.ref);
+  if (settings.ref === '') {
+    return (
+      <WidgetTile label="Budget" owner="family" isLight>
+        <Notice kind="empty" title="No budget" />
+      </WidgetTile>
+    );
+  }
   return (
     <WidgetTile label="Budget" owner="family" isLight query={category}>
       {(data) => {
