@@ -417,7 +417,7 @@ export interface Widget {
 // settingKeysOf is the keys of what a parse gave, in order.
 function settingKeysOf(settings: unknown): readonly string[] {
   return settings !== null && typeof settings === 'object' && !Array.isArray(settings)
-    ? Object.keys(settings).sort()
+    ? Object.keys(settings).toSorted((a, b) => a.localeCompare(b))
     : [];
 }
 
