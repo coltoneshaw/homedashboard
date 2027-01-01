@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.23.0](https://github.com/coltoneshaw/homedashboard/compare/v0.22.0...v0.23.0) (2027-01-01)
+
+
+### Features
+
+* a board from a saved template starts with the template's tiles ([#1698](https://github.com/coltoneshaw/homedashboard/issues/1698)) ([d9e89f6](https://github.com/coltoneshaw/homedashboard/commit/d9e89f6a431be78184210851247de4bb6d254221))
+* a goal's own button words, and one tap under the dock's + ([#1691](https://github.com/coltoneshaw/homedashboard/issues/1691)) ([0dcfeca](https://github.com/coltoneshaw/homedashboard/commit/0dcfeca916bd382e150ff563dd080a944ec7255f))
+* a price on a list row and a list's totals ([#1692](https://github.com/coltoneshaw/homedashboard/issues/1692)) ([144c641](https://github.com/coltoneshaw/homedashboard/commit/144c6416fb29b831f74f1c8bc73dd07f65841474))
+* a project has more than one list ([#1690](https://github.com/coltoneshaw/homedashboard/issues/1690)) ([26b4a93](https://github.com/coltoneshaw/homedashboard/commit/26b4a9345b9c446757614198237504eed4529de4))
+* a project links to a budget category ([#1700](https://github.com/coltoneshaw/homedashboard/issues/1700)) ([3a2eac8](https://github.com/coltoneshaw/homedashboard/commit/3a2eac8f6b6fa1ccd631e02006ba247ba282150c))
+* a project links to goals ([#1697](https://github.com/coltoneshaw/homedashboard/issues/1697)) ([f1b9840](https://github.com/coltoneshaw/homedashboard/commit/f1b9840e1cba34ff33fe0a19618cd1b1198a7ee6))
+* a project may have no day, and a parent changes its day from the Board menu ([#1689](https://github.com/coltoneshaw/homedashboard/issues/1689)) ([fa2a0b3](https://github.com/coltoneshaw/homedashboard/commit/fa2a0b3644f9f3c116112015d5b1a282043d420c))
+* a project's Board menu adds, renames, puts away and reopens its lists ([#1693](https://github.com/coltoneshaw/homedashboard/issues/1693)) ([eac3fe0](https://github.com/coltoneshaw/homedashboard/commit/eac3fe03fb95a460e3ffbbc8f246a39040d757f3))
+* a project's Board menu links a budget and places its tile ([#1703](https://github.com/coltoneshaw/homedashboard/issues/1703)) ([d820af7](https://github.com/coltoneshaw/homedashboard/commit/d820af77a8772a09a762e796632a5ad5a0fec795))
+* a project's Board menu links a goal and places its tile ([#1699](https://github.com/coltoneshaw/homedashboard/issues/1699)) ([c3bd5c0](https://github.com/coltoneshaw/homedashboard/commit/c3bd5c01a95409561c829769881c9fa626b3ce76))
+* a project's list can take prices, with a Total under its rows ([#1695](https://github.com/coltoneshaw/homedashboard/issues/1695)) ([7b74dba](https://github.com/coltoneshaw/homedashboard/commit/7b74dbab2db51868b6e2e1557d590f6ced656be5))
+* goal Log button words and the + list ([#1687](https://github.com/coltoneshaw/homedashboard/issues/1687)) ([a058f52](https://github.com/coltoneshaw/homedashboard/commit/a058f5222077de847ab96f6f5866716fba2e87db))
+* goal tiles at a glance ([#1701](https://github.com/coltoneshaw/homedashboard/issues/1701)) ([6a7805f](https://github.com/coltoneshaw/homedashboard/commit/6a7805f37dbea45f3d61e89f2a6d52aa099691d5))
+* own project templates, step 1 (save, put away, reopen, Yours) ([#1679](https://github.com/coltoneshaw/homedashboard/issues/1679)) ([787bebe](https://github.com/coltoneshaw/homedashboard/commit/787bebed2cd32ca43d711d1c79e0343fe9bf0752))
+* projects may have no day, and a parent changes a project's name, day and hours ([#1686](https://github.com/coltoneshaw/homedashboard/issues/1686)) ([20c403c](https://github.com/coltoneshaw/homedashboard/commit/20c403c3dda7ae29777fa8f591f56adaa0719db4))
+* templates carry a project's lists ([#1694](https://github.com/coltoneshaw/homedashboard/issues/1694)) ([45dc58e](https://github.com/coltoneshaw/homedashboard/commit/45dc58ef1891a611c356b94c3be5bc1ce5d590b2))
+
+
+### Fixes
+
+* a board leaves out a tile naming a thing the reader may not see ([#1704](https://github.com/coltoneshaw/homedashboard/issues/1704)) ([ee0e73a](https://github.com/coltoneshaw/homedashboard/commit/ee0e73ac4a21551b8c2d084605bc592707ca9e3b))
+* a project's board that does not save after a list changes says so ([#1696](https://github.com/coltoneshaw/homedashboard/issues/1696)) ([649d4ed](https://github.com/coltoneshaw/homedashboard/commit/649d4edcd3a5fb31f0f600f4b1e52f58f32d4c25))
+* a tile seer is asked for its own tiles, and a parse-only setting is held ([#1705](https://github.com/coltoneshaw/homedashboard/issues/1705)) ([b2861d0](https://github.com/coltoneshaw/homedashboard/commit/b2861d02fb99635e38123fb045471c7be7ca51b2))
+* controls in a zoomed tile keep touch size ([#1684](https://github.com/coltoneshaw/homedashboard/issues/1684)) ([9559dd4](https://github.com/coltoneshaw/homedashboard/commit/9559dd472dd8771441f7f387e7f5d6072d8d8b5e))
+* dialog heads and list card rows keep their size ([#1682](https://github.com/coltoneshaw/homedashboard/issues/1682)) ([92e9e81](https://github.com/coltoneshaw/homedashboard/commit/92e9e81a16d1993701c57adc5cc491d6840ad8c0))
+* menu items are touch size on the wall and phone ([#1683](https://github.com/coltoneshaw/homedashboard/issues/1683)) ([8ff70e8](https://github.com/coltoneshaw/homedashboard/commit/8ff70e880bbf6be35ad87938ccc2fed08a0a1e01))
+
+
+### Docs
+
+* a module references another's row only from its own link table ([#1702](https://github.com/coltoneshaw/homedashboard/issues/1702)) ([de648ab](https://github.com/coltoneshaw/homedashboard/commit/de648ab9edfc4636bc3fec831065dce4224ac5e9))
+* lists.md, api.md, projects.md, visibility.md. ([144c641](https://github.com/coltoneshaw/homedashboard/commit/144c6416fb29b831f74f1c8bc73dd07f65841474))
+
 ## [0.22.0](https://github.com/coltoneshaw/homedashboard/compare/v0.21.0...v0.22.0) (2026-12-30)
 
 
