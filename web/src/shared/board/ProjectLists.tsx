@@ -1,6 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import type { Project, ProjectList } from '@/lib/wire';
+import type { BoardGrid, BoardItem, Project, ProjectList } from '@/lib/wire';
 import { Button, Callout, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { withListTile, withoutListTile } from './projectTiles';
@@ -30,20 +30,49 @@ const newListFields: readonly FormField<NewList>[] = [
 ];
 
 /**
-Keeps a project's board in step with its lists: a new list gets a tile at the
-end, and a list put away takes its tile with it.
+Keeps a project's board in step with its lists: a new list gets a tile, and a
+list put away takes its tile with it. A board that does not save says so, with
+Try again, since the list itself has already changed.
 */
 function useBoardTiles(boardKey: string) {
+  type Change = (items: BoardItem[], grid: BoardGrid | undefined) => BoardItem[];
   const board = useSavedBoard(boardKey).data;
   const save = useSaveBoard(boardKey);
-  return (items: (current: NonNullable<typeof board>['items']) => typeof current) => {
+  const [failed, setFailed] = useState<{ next: Change; onSaved: () => void } | undefined>();
+  const change = (next: Change, onSaved: () => void = () => undefined) => {
     if (board === undefined) return;
-    save.mutate({
-      items: items(board.items),
-      ...(board.grid && { grid: board.grid }),
-      ...(board.schedule && { schedule: board.schedule }),
-    });
+    setFailed(undefined);
+    save.mutate(
+      {
+        items: next(board.items, board.grid),
+        ...(board.grid && { grid: board.grid }),
+        ...(board.schedule && { schedule: board.schedule }),
+      },
+      {
+        onSuccess: onSaved,
+        onError: () => {
+          setFailed({ next, onSaved });
+        },
+      },
+    );
   };
+  const problem = failed && (
+    <Callout kind="error" title="The board did not save">
+      <Stack gap="xs" align="flex-start">
+        {save.error?.message}
+        <Button
+          kind="quiet"
+          loading={save.isPending}
+          onClick={() => {
+            change(failed.next, failed.onSaved);
+          }}
+        >
+          Try again
+        </Button>
+      </Stack>
+    </Callout>
+  );
+  return { change, problem };
 }
 
 /**
@@ -60,16 +89,29 @@ export function AddListDialog({
   onClose: () => void;
 }) {
   const add = useAddProjectList();
-  const place = useBoardTiles(project.boardKey);
+  const tiles = useBoardTiles(project.boardKey);
   const [draft, setDraft] = useState<NewList>({ name: '', usesPrice: false });
+  const [added, setAdded] = useState<string | undefined>();
   const [wasOpen, setWasOpen] = useState(opened);
   if (wasOpen !== opened) {
     setWasOpen(opened);
     setDraft({ name: '', usesPrice: false });
+    setAdded(undefined);
     add.reset();
   }
   return (
     <Dialog opened={opened} onClose={onClose} title="Add a list">
+      {added !== undefined && tiles.problem ? (
+        <Stack gap="md">
+          <Text size="lg">{`${added} is added. Its tile is not on the board yet.`}</Text>
+          {tiles.problem}
+          <Group justify="flex-end">
+            <Button kind="quiet" onClick={onClose}>
+              Close
+            </Button>
+          </Group>
+        </Stack>
+      ) : (
       <Form
         fields={newListFields}
         value={draft}
@@ -83,13 +125,14 @@ export function AddListDialog({
             { id: project.id, name: done.name.trim(), usesPrice: done.usesPrice },
             {
               onSuccess: (list) => {
-                place((items) => withListTile(items, list.listId));
-                onClose();
+                setAdded(list.name);
+                tiles.change((items, grid) => withListTile(items, list.listId, grid), onClose);
               },
             },
           );
         }}
       />
+      )}
     </Dialog>
   );
 }
@@ -193,7 +236,7 @@ export function ListsDialog({
                       { id: project.id, listId: list.listId },
                       {
                         onSuccess: () => {
-                          tiles((items) => withListTile(items, list.listId));
+                          tiles.change((items, grid) => withListTile(items, list.listId, grid));
                         },
                       },
                     );
@@ -204,6 +247,7 @@ export function ListsDialog({
               </Group>
             ))}
             {bringBack.error && <Callout kind="error" title={bringBack.error.message} />}
+            {tiles.problem}
           </Stack>
         )}
       </Dialog>
@@ -219,7 +263,7 @@ export function ListsDialog({
         onConfirm={async () => {
           if (leaving === undefined) return;
           await putAway.mutateAsync({ id: project.id, listId: leaving.listId });
-          tiles((items) => withoutListTile(items, leaving.listId));
+          tiles.change((items, grid) => withoutListTile(items, leaving.listId, grid));
           setLeaving(undefined);
         }}
       >

@@ -126,10 +126,52 @@ describe('list tiles', () => {
     expect(shape(withListTile(items, 13))).toEqual(want);
   });
 
+  it.each([
+    {
+      name: 'a wider grid has a free column where the wall has none',
+      items: [tasks('4x3'), note],
+      grid: { across: 8, down: 3 },
+      shape: ['lists.list:1 4x3', 'basics.note:1 2x3', 'lists.list:l13 2x3'],
+    },
+    {
+      name: 'a smaller grid is full sooner',
+      items: [tasks('4x2')],
+      grid: { across: 4, down: 2 },
+      shape: ['lists.list:1 2x2', 'lists.list:l13 2x3'],
+    },
+  ])('$name', ({ items, grid, shape: want }) => {
+    expect(shape(withListTile(items, 13, grid))).toEqual(want);
+  });
+
   it('adds a tile once and takes off every tile of a list put away', () => {
     const first = tasks('6x3');
     const added = withListTile(withListTile([first], 13), 13);
     expect(added.map((item) => item.id)).toEqual(['lists.list:1', 'lists.list:l13']);
-    expect(withoutListTile(added, 13)).toEqual([{ ...first, size: '4x3' }]);
+    expect(withoutListTile(added, 13)).toEqual([first]);
+  });
+
+  it.each([
+    {
+      name: 'a narrowed list is whole again',
+      items: [tasks('2x3'), { ...tasks('2x3'), id: 'lists.list:l13', settings: { listId: 13 } }, note],
+      shape: ['lists.list:1 4x3', 'basics.note:1 2x3'],
+    },
+    {
+      name: 'a list of another height keeps its size',
+      items: [tasks('4x2'), { ...tasks('2x3'), id: 'lists.list:l13', settings: { listId: 13 } }],
+      shape: ['lists.list:1 4x2'],
+    },
+    {
+      name: 'a tile that is not a list keeps its size',
+      items: [note, { ...tasks('2x3'), id: 'lists.list:l13', settings: { listId: 13 } }],
+      shape: ['basics.note:1 2x3'],
+    },
+    {
+      name: 'a list never grows past the grid',
+      items: [tasks('6x3'), { ...tasks('2x3'), id: 'lists.list:l13', settings: { listId: 13 } }],
+      shape: ['lists.list:1 6x3'],
+    },
+  ])('putting away: $name', ({ items, shape: want }) => {
+    expect(shape(withoutListTile(items, 13))).toEqual(want);
   });
 });
