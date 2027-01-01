@@ -145,7 +145,7 @@ func TestASwitchedOffModuleOffersNothing(t *testing.T) {
 	// Weather and year both have a Current, so the year source is its own service.
 	var yearCalls atomic.Int64
 	registry := modules.Of(home.Deps{DB: db, Clock: clock.Fixed(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))}, []modules.Module{
-		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{svc}, Widgets: []modules.Widget{{ID: "pets.cat"}}},
+		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{svc}},
 		{ID: "years", Name: "Years", About: "A year.", Services: []any{yearOffer{&yearCalls}}},
 	})
 	src := registry.Deps().Src
@@ -339,7 +339,7 @@ func TestACoreModuleIsNotGated(t *testing.T) {
 	t.Parallel()
 	svc := &offerer{}
 	registry := modules.Of(home.Deps{}, []modules.Module{
-		{ID: "base", Name: "Base", About: "Core.", Core: true, Services: []any{svc}, Widgets: []modules.Widget{{ID: "pets.cat"}}},
+		{ID: "base", Name: "Base", About: "Core.", Core: true, Services: []any{svc}},
 	})
 	if registry.Deps().Src.Events != home.EventSource(svc) {
 		t.Errorf("a core module's events are wrapped: %T", registry.Deps().Src.Events)
@@ -414,7 +414,7 @@ func TestPastTravelIsReadableWhileOff(t *testing.T) {
 	db := storetest.Open(t)
 	svc := &offerer{}
 	registry := modules.Of(home.Deps{DB: db, Clock: clock.Fixed(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))}, []modules.Module{
-		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{svc}, Widgets: []modules.Widget{{ID: "pets.cat"}}},
+		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{svc}},
 	})
 	ctx := t.Context()
 	if err := registry.Switch(ctx, "pets", false); err != nil {

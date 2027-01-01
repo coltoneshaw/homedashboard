@@ -760,9 +760,6 @@ func (r *Registry) connect() {
 				claim("tile seer of "+m.ID, m.ID)
 				seer := g.tileSeer(v)
 				for _, w := range v.NamingWidgets() {
-					if !slices.ContainsFunc(m.Widgets, func(x Widget) bool { return x.ID == w }) {
-						panic(fmt.Sprintf("modules: %s names tiles of %s, a widget it does not have", m.ID, w))
-					}
 					claim("tile seer "+w, m.ID)
 					src.TileSeers[w] = seer
 				}
