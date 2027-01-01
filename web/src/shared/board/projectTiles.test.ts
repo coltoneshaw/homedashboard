@@ -153,7 +153,11 @@ describe('list tiles', () => {
   it.each([
     {
       name: 'a narrowed list is whole again',
-      items: [tasks('2x3'), { ...tasks('2x3'), id: 'lists.list:l13', settings: { listId: 13 } }, note],
+      items: [
+        tasks('2x3'),
+        { ...tasks('2x3'), id: 'lists.list:l13', settings: { listId: 13 } },
+        note,
+      ],
       shape: ['lists.list:1 4x3', 'basics.note:1 2x3'],
     },
     {

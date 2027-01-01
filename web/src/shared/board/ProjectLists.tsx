@@ -112,26 +112,26 @@ export function AddListDialog({
           </Group>
         </Stack>
       ) : (
-      <Form
-        fields={newListFields}
-        value={draft}
-        onChange={setDraft}
-        submitLabel="Add list"
-        onCancel={onClose}
-        isBusy={add.isPending}
-        error={add.error?.message}
-        onSubmit={(done) => {
-          add.mutate(
-            { id: project.id, name: done.name.trim(), usesPrice: done.usesPrice },
-            {
-              onSuccess: (list) => {
-                setAdded(list.name);
-                tiles.change((items, grid) => withListTile(items, list.listId, grid), onClose);
+        <Form
+          fields={newListFields}
+          value={draft}
+          onChange={setDraft}
+          submitLabel="Add list"
+          onCancel={onClose}
+          isBusy={add.isPending}
+          error={add.error?.message}
+          onSubmit={(done) => {
+            add.mutate(
+              { id: project.id, name: done.name.trim(), usesPrice: done.usesPrice },
+              {
+                onSuccess: (list) => {
+                  setAdded(list.name);
+                  tiles.change((items, grid) => withListTile(items, list.listId, grid), onClose);
+                },
               },
-            },
-          );
-        }}
-      />
+            );
+          }}
+        />
       )}
     </Dialog>
   );
