@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { GoalDetail, GoalMark } from '@/lib/wire';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
@@ -366,4 +366,100 @@ describe('the one-goal tiles', () => {
       });
     },
   );
+});
+
+async function tap() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Log' }));
+}
+
+describe('the pace tile at the bare wall', () => {
+  const logged: unknown[] = [];
+  beforeEach(() => {
+    logged.length = 0;
+  });
+
+  // Backing out partway leaves nothing behind: on the goal's own page the
+  // hook stays, and a signed-in person's Log asks the amount afresh.
+  it.each([
+    {
+      name: 'Who is it? closed after the amount',
+      backOut: async () => {
+        const field = await screen.findByLabelText(/Amount, mi/);
+        await userEvent.clear(field);
+        await userEvent.type(field, '5');
+        const dialogs = await screen.findAllByRole('dialog');
+        const dialog = dialogs.at(-1) ?? document.body;
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Log' }));
+        await screen.findByRole('dialog', { name: 'Who is it?' });
+        await userEvent.keyboard('{Escape}');
+      },
+    },
+    {
+      name: 'the amount cancelled',
+      backOut: async () => {
+        await screen.findByLabelText(/Amount, mi/);
+        const dialogs = await screen.findAllByRole('dialog');
+        const dialog = dialogs.at(-1) ?? document.body;
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      },
+    },
+  ])('asks the amount again after $name', async ({ backOut }) => {
+    const state: { personId?: number } = {};
+    const track = () => {
+      const each = goalTrack({
+        trackId: 11,
+        running,
+        can: goalTrackCan({ canLog: state.personId !== undefined, logPersonIds: [1, 3] }),
+      });
+      delete each.personId;
+      return each;
+    };
+    const current = () =>
+      habit({
+        shape: 'total',
+        unit: goalUnit({ kind: 'distance', label: 'mi', stepMilli: 1000 }),
+        tracks: [track()],
+      });
+    serve(habit(), {
+      ...eachSeries(() => current()),
+      'POST /goals/{id}/entries': ({ body }) => {
+        logged.push(body);
+        return goalEntry();
+      },
+      'GET /session': () =>
+        session({
+          kind: 'device',
+          canAdmin: false,
+          ...(state.personId !== undefined && {
+            personId: state.personId,
+            role: 'parent' as const,
+          }),
+        }),
+    });
+    const { client } = renderUi(<PaceTile settings={settings} size="1x1" />);
+    await tap();
+    await backOut();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /^Log |Who is it/ })).not.toBeInTheDocument();
+    });
+    // Alex, a parent, signs in at the wall and logs for Fi.
+    state.personId = 1;
+    await client.invalidateQueries();
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
+    await tap();
+    const question = await screen.findByRole('dialog', { name: 'Who is it?' });
+    await userEvent.click(within(question).getByText('Fi'));
+    const field = await screen.findByLabelText(/Amount, mi/);
+    await userEvent.clear(field);
+    await userEvent.type(field, '7');
+    const dialogs = await screen.findAllByRole('dialog');
+    const dialog = dialogs.at(-1) ?? document.body;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Log' }));
+    await waitFor(() => {
+      expect(logged).toEqual([{ trackId: 11, valueMilli: 7000, personId: 3 }]);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Who is it?' })).not.toBeInTheDocument();
+  });
 });

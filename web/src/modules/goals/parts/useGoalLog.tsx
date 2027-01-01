@@ -121,6 +121,9 @@ export function useGoalLog(
           onRun: () => {
             if (inFlight.current) return;
             setLastId(undefined);
+            // A log backed out partway leaves nothing behind for this one.
+            early.current = undefined;
+            waiting.current = undefined;
             // The server already lets a parent log for any owner and credits the
             // owner: a number with one owner or a household sends nobody. Only a
             // shared number says who: a kid is themselves, one logger is that
@@ -207,6 +210,7 @@ export function useGoalLog(
           <Dialog
             opened={isAsking}
             onClose={() => {
+              waiting.current = undefined;
               setIsAsking(false);
             }}
             title={`Log ${goal.title}`}
@@ -218,6 +222,7 @@ export function useGoalLog(
               onChange={setDraft}
               submitLabel="Log"
               onCancel={() => {
+                waiting.current = undefined;
                 setIsAsking(false);
               }}
               isBusy={log.isPending}
