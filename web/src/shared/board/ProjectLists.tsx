@@ -1,11 +1,12 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { Project, ProjectList } from '@/lib/wire';
-import { Button, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
+import { Button, Callout, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { withListTile, withoutListTile } from './projectTiles';
 import {
   useAddProjectList,
+  useBringBackProjectList,
   usePutAwayProjectList,
   useRenameProjectList,
 } from './useBoardTemplates';
@@ -84,8 +85,9 @@ export function AddListDialog({
 }
 
 /**
-A project's lists beyond its tasks list, each renamed or put away here. The
-tasks list is renamed with the project and never put away.
+A project's lists beyond its tasks list, each renamed or put away here, and
+the ones put away, each reopened with its tile. The tasks list is renamed with
+the project and never put away.
 */
 export function ListsDialog({
   project,
@@ -98,11 +100,13 @@ export function ListsDialog({
 }) {
   const rename = useRenameProjectList();
   const putAway = usePutAwayProjectList();
-  const unplace = useBoardTiles(project.boardKey);
+  const bringBack = useBringBackProjectList();
+  const tiles = useBoardTiles(project.boardKey);
   const [renaming, setRenaming] = useState<ProjectList | undefined>();
   const [leaving, setLeaving] = useState<ProjectList | undefined>();
   const [draft, setDraft] = useState<Naming>({ name: '' });
   const lists = project.lists.filter((list) => !list.isTasks);
+  const away = project.putAwayLists ?? [];
   return (
     <>
       <Dialog
@@ -163,6 +167,33 @@ export function ListsDialog({
                 </Group>
               </Group>
             ))}
+            {away.length > 0 && (
+              <Text tone="quiet" kind="label">
+                Put away
+              </Text>
+            )}
+            {away.map((list) => (
+              <Group key={list.listId} justify="space-between" wrap="nowrap">
+                <Text size="lg">{list.name}</Text>
+                <Button
+                  kind="quiet"
+                  loading={bringBack.isPending && bringBack.variables.listId === list.listId}
+                  onClick={() => {
+                    bringBack.mutate(
+                      { id: project.id, listId: list.listId },
+                      {
+                        onSuccess: () => {
+                          tiles((items) => withListTile(items, list.listId));
+                        },
+                      },
+                    );
+                  }}
+                >
+                  Reopen
+                </Button>
+              </Group>
+            ))}
+            {bringBack.error && <Callout kind="error" title={bringBack.error.message} />}
           </Stack>
         )}
       </Dialog>
@@ -177,9 +208,8 @@ export function ListsDialog({
         onConfirm={async () => {
           if (leaving === undefined) return;
           await putAway.mutateAsync({ id: project.id, listId: leaving.listId });
-          unplace((items) => withoutListTile(items, leaving.listId));
+          tiles((items) => withoutListTile(items, leaving.listId));
           setLeaving(undefined);
-          if (lists.length <= 1) onClose();
         }}
       >
         Its tile leaves the board. Reopen it from Lists.

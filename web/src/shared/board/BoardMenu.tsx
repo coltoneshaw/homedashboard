@@ -152,7 +152,8 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
   const [isDay, setIsDay] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [isLists, setIsLists] = useState(false);
-  const hasMoreLists = project.lists.some((list) => !list.isTasks);
+  const hasMoreLists =
+    project.lists.some((list) => !list.isTasks) || (project.putAwayLists ?? []).length > 0;
   const [saving, setSaving] = useState<Saving>({ name: project.name });
   const [away, setAway] = useState<PuttingAway>({ isSaved: false, name: project.name });
   // Put away is two writes. The button waits for both, and a template saved before the

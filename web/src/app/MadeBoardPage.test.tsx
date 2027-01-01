@@ -357,8 +357,20 @@ describe('a board a parent made', () => {
       'GET /boards/{key}': () => board({ key: 'game', items: items as never }),
       'GET /modules': () => moduleList(),
       'GET /projects': () => ({
-        projects: [project({ id: 4, name: 'Game night', boardKey: 'game', lists: gameLists })],
+        projects: [
+          project({
+            id: 4,
+            name: 'Game night',
+            boardKey: 'game',
+            lists: gameLists,
+            putAwayLists: [{ listId: 15, name: 'Snacks' }],
+          }),
+        ],
       }),
+      'POST /projects/{id}/lists/{listId}/back': ({ path }) => {
+        sent.push({ back: path['listId'] });
+        return projectList({ listId: 15, name: 'Snacks', isTasks: false });
+      },
       'POST /projects/{id}/lists': ({ path, body }) => {
         sent.push({ add: path['id'], body });
         return projectList({ listId: 14, name: body.name, isTasks: false });
@@ -425,6 +437,23 @@ describe('a board a parent made', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Put away' }));
     await waitFor(() => {
       expect(sent).toEqual([{ away: '13' }, { board: ['lists.list:1 6x3'] }]);
+    });
+  });
+
+  it('reopens a put-away list and puts its tile back on the board', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubLists([tasksTile], sent);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Lists' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Lists' });
+    expect(within(dialog).getByText('Put away')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reopen' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { back: '15' },
+        { board: ['lists.list:1 4x3', 'lists.list:l15 2x3'] },
+      ]);
     });
   });
 
