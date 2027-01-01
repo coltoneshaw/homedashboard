@@ -85,7 +85,7 @@ export function projectTiles(project: Project, notes: readonly string[] = []): B
 /**
 The id of the tile that shows one of a project's lists beyond its first.
 */
-export const listTileId = (listId: number) => `lists.list:l${String(listId)}`;
+const listTileId = (listId: number) => `lists.list:l${String(listId)}`;
 
 const WALL_CELLS = 18;
 
