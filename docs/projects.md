@@ -25,14 +25,14 @@ The same picks always give the same hand-out. A parent changes a row's person af
 
 A project starts with one list, its tasks list, named as the project. A parent may add more, up to 6 in use with the tasks list. A project sends the lists in use as `lists`, `[{listId, name, isTasks}]`: the tasks list first, then the others in their order. An over project still sends its lists. To a parent it also sends `putAwayLists`, `[{listId, name}]`, the oldest put away first, left out when there are none; a kid and the wall never get it.
 
-- `POST /projects/{id}/lists` `{name}`: adds a list and answers 201 with it. Every added list is made the same way: anyone adds to it, it ticks, a row has a note, a day and a person, and it is not on the plus and has no page of its own. It is kind `projects.tasks` under the project, like the tasks list.
+- `POST /projects/{id}/lists` `{name, usesPrice?}`: adds a list and answers 201 with it. Every added list is made the same way: anyone adds to it, it ticks, a row has a note, a day and a person, and a price when `usesPrice` (the list then carries totals, `docs/lists.md`), and it is not on the plus and has no page of its own. It is kind `projects.tasks` under the project, like the tasks list.
 - `PATCH /projects/{id}/lists/{listId}` `{name}`: renames one of the project's lists, the tasks list too.
 - `DELETE /projects/{id}/lists/{listId}`: puts the list away, 204. It is archived with its rows, leaves every screen and Today, and moves from `lists` to `putAwayLists`. Its name is free for another list meanwhile. A project keeps at most 20 put-away lists: at the cap this answers 409 and none is dropped.
 - `POST /projects/{id}/lists/{listId}/back`: brings back a put-away list with its rows, at the end of the order, and answers 200 with it.
 
 All four are a parent's, for a project the parent may see (404 otherwise), and a list that is not this project's is 404 (for `back`, one it has not put away). Names are trimmed, 1 to 60. Each answers 409 for a project that is over, a seventh list in use, a name another list in use has (case and outer space aside), and, on `DELETE`, the tasks list. A put-away list stays put away when the project is over and going again, and a moved day leaves its rows alone.
 
-Template rows go to the tasks list only, and saving as a template keeps only its rows. A board tile whose `listId` is another list of the project is left out of a saved template.
+Template rows go to the tasks list only, and saving as a template keeps only its rows. The tasks list never uses price, so a saved template carries no price. A board tile whose `listId` is another list of the project is left out of a saved template.
 
 ## On the calendar
 

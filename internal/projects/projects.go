@@ -71,11 +71,12 @@ var (
 	_ home.DateContributor = (*Service)(nil)
 )
 
-// ListKinds is the one kind of list a project holds.
+// ListKinds is the one kind of list a project holds. Its tasks list never
+// uses price; an extra list may.
 func (s *Service) ListKinds() []home.ListKind {
 	return []home.ListKind{{
 		Key: TasksKind, Module: ID, Label: "Project tasks",
-		Fields: []home.ListField{home.ListNote, home.ListDay, home.ListPerson},
+		Fields: []home.ListField{home.ListNote, home.ListDay, home.ListPerson, home.ListPrice},
 		Cap:    200, Ticks: true, ModuleManaged: true,
 	}}
 }

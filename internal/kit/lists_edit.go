@@ -95,7 +95,7 @@ func (k ListsKit) Edit(ctx context.Context, id int64, e *ListEdit) (ListView, er
 		k.tellTo(ctx, ListChanged, &l, &v.Kind, before, beforeErr)
 		k.d.Bus.Publish(ctx, events.Event{Type: ListChanged, Topics: []string{"visibility"}, Parents: true})
 	}
-	return k.get(ctx, id)
+	return k.Get(ctx, id)
 }
 
 // edited is the list as the change leaves it, checked as Make checks a new
@@ -104,7 +104,7 @@ func edited(v *ListView, e *ListEdit) (store.ListChange, error) {
 	c := store.ListChange{
 		Name: v.Name, PersonID: v.PersonID, WhoAdds: v.WhoAdds,
 		UsesNote: v.UsesNote, UsesAmount: v.UsesAmount, UsesLabel: v.UsesLabel, UsesDay: v.UsesDay, UsesPerson: v.UsesPerson,
-		IsOnPlus: v.IsOnPlus, HasPage: v.HasPage,
+		UsesPrice: v.UsesPrice, IsOnPlus: v.IsOnPlus, HasPage: v.HasPage,
 	}
 	if e.Name != nil {
 		c.Name = PlainText(*e.Name)
@@ -137,7 +137,7 @@ func edited(v *ListView, e *ListEdit) (store.ListChange, error) {
 	if e.Fields == nil {
 		return c, nil
 	}
-	c.UsesNote, c.UsesAmount, c.UsesLabel, c.UsesDay, c.UsesPerson = false, false, false, false, false
+	c.UsesNote, c.UsesAmount, c.UsesLabel, c.UsesDay, c.UsesPerson, c.UsesPrice = false, false, false, false, false, false
 	for _, f := range *e.Fields {
 		if !v.Kind.Allows(f) {
 			return c, Invalid(fmt.Sprintf("A %s list has no %s.", strings.ToLower(v.Kind.Label), f))
@@ -153,7 +153,12 @@ func edited(v *ListView, e *ListEdit) (store.ListChange, error) {
 			c.UsesDay = true
 		case home.ListPerson:
 			c.UsesPerson = true
+		case home.ListPrice:
+			c.UsesPrice = true
 		}
+	}
+	if merges(&v.Kind, &store.List{UsesAmount: c.UsesAmount}) && c.UsesPrice {
+		return c, Invalid(listMergesNoPrice)
 	}
 	return c, nil
 }
@@ -161,7 +166,7 @@ func edited(v *ListView, e *ListEdit) (store.ListChange, error) {
 // stillUsed is a 422 naming the first field the change takes away that an
 // open row still carries.
 func (k ListsKit) stillUsed(ctx context.Context, tx store.Tx, v *ListView, c *store.ListChange) error {
-	after := store.List{UsesNote: c.UsesNote, UsesAmount: c.UsesAmount, UsesLabel: c.UsesLabel, UsesDay: c.UsesDay, UsesPerson: c.UsesPerson}
+	after := store.List{UsesNote: c.UsesNote, UsesAmount: c.UsesAmount, UsesLabel: c.UsesLabel, UsesDay: c.UsesDay, UsesPerson: c.UsesPerson, UsesPrice: c.UsesPrice}
 	var gone []home.ListField
 	for _, f := range home.ListFields {
 		if listUses(&v.List, f) && !listUses(&after, f) {

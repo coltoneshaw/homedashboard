@@ -79,7 +79,7 @@ func (s *Service) addList(ctx context.Context, in *addListInput) (*projectListOu
 		if p.listNamed(name, 0) != 0 {
 			return kit.Refuse("This project has a list with that name.")
 		}
-		made, err := addProjectList(ctx, tx, s.lists.MakeTx, p, name, nil)
+		made, err := addProjectList(ctx, tx, s.lists.MakeTx, p, name, in.Body.UsesPrice, nil)
 		out = wire.ProjectList{ListID: made.ID, Name: made.Name}
 		return err
 	})
@@ -223,12 +223,16 @@ func (s *Service) onProjectLists(ctx context.Context, id int64, change func(tx s
 
 // addProjectList makes one more list of p's and links it after the others.
 // Every extra list is made the same way: anyone adds, it ticks, and a row
-// has a note, a day and a person. It sits under the project, so who sees
-// the project sees it.
-func addProjectList(ctx context.Context, tx store.Tx, mk func(context.Context, store.Tx, *kit.MakeList) (store.List, error), p *projectRow, name string, rows []kit.ListRow) (store.List, error) {
+// has a note, a day and a person, and a price when usesPrice. It sits under
+// the project, so who sees the project sees it.
+func addProjectList(ctx context.Context, tx store.Tx, mk func(context.Context, store.Tx, *kit.MakeList) (store.List, error), p *projectRow, name string, usesPrice bool, rows []kit.ListRow) (store.List, error) {
+	fields := []home.ListField{home.ListNote, home.ListDay, home.ListPerson}
+	if usesPrice {
+		fields = append(fields, home.ListPrice)
+	}
 	made, err := mk(ctx, tx, &kit.MakeList{
 		Name: name, Kind: TasksKind, WhoAdds: store.ListAddAnyone,
-		Fields: []home.ListField{home.ListNote, home.ListDay, home.ListPerson},
+		Fields: fields,
 		Ticks:  true, Audience: audience(p.isForEveryone), Under: projectThing(p.id),
 		Rows: rows,
 	})

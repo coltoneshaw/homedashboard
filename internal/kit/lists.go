@@ -34,7 +34,12 @@ const (
 	listAlreadyOnList = "That is already on the list."
 	listModuleManaged = "This list is kept by its module."
 	listOneOpen       = "There is one open list of this kind already."
+	listMergesNoPrice = "A list that adds up amounts has no price."
 )
+
+// MaxListPriceCents is the highest price a list row may carry, in whole
+// cents: 999,999.99. The schema holds the same.
+const MaxListPriceCents = 99_999_999
 
 // ListsModule is the topic every list write tells and the module the
 // Visibility page files lists under.
@@ -85,6 +90,9 @@ type ListView struct {
 	ForEveryone bool
 	// Left is how many open rows it has.
 	Left int
+	// Totals is what its rows cost, only for a list that uses price, and
+	// only from Get, Items and ByKind.
+	Totals *store.ListTotals
 }
 
 // Fields are the fields the list's rows carry, in the order a screen shows
@@ -116,6 +124,8 @@ func listUses(l *store.List, f home.ListField) bool {
 		return l.UsesDay
 	case home.ListPerson:
 		return l.UsesPerson
+	case home.ListPrice:
+		return l.UsesPrice
 	}
 	return false
 }
@@ -261,7 +271,12 @@ func (k ListsKit) prepare(ctx context.Context, m *MakeList) (store.List, home.Li
 			row.UsesDay = true
 		case home.ListPerson:
 			row.UsesPerson = true
+		case home.ListPrice:
+			row.UsesPrice = true
 		}
+	}
+	if merges(&kind, &row) && row.UsesPrice {
+		return store.List{}, home.ListKind{}, Audience{}, Invalid(listMergesNoPrice)
 	}
 	if by, ok := Actor(ctx); ok {
 		row.MadeBy = by
@@ -402,7 +417,54 @@ func (k ListsKit) get(ctx context.Context, id int64) (ListView, error) {
 
 // Get is one list as the reader sees it: store.ErrNotFound when it is not
 // there, archived, of a kind that is off or not theirs to see.
-func (k ListsKit) Get(ctx context.Context, id int64) (ListView, error) { return k.get(ctx, id) }
+func (k ListsKit) Get(ctx context.Context, id int64) (ListView, error) {
+	v, err := k.get(ctx, id)
+	if err != nil {
+		return ListView{}, err
+	}
+	views := []ListView{v}
+	if err := k.totals(ctx, views); err != nil {
+		return ListView{}, err
+	}
+	return views[0], nil
+}
+
+// totals fills Totals on the views of lists that use price, in one query,
+// over the rows each shows: the open ones and those ticked within its kind's
+// TidyAfterDays.
+func (k ListsKit) totals(ctx context.Context, views []ListView) error {
+	ids := make([]int64, 0, len(views))
+	since := make([]time.Time, 0, len(views))
+	for i := range views {
+		if views[i].UsesPrice {
+			ids = append(ids, views[i].ID)
+			since = append(since, k.shownSince(&views[i].Kind))
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	got, err := store.ListsTotals(ctx, k.d.DB, ids, since)
+	if err != nil {
+		return fmt.Errorf("kit: list totals: %w", err)
+	}
+	for i := range views {
+		if views[i].UsesPrice {
+			t := got[views[i].ID]
+			views[i].Totals = &t
+		}
+	}
+	return nil
+}
+
+// shownSince is when the oldest ticked row a list of the kind shows was
+// ticked: the zero time when the kind keeps them until a parent clears them.
+func (k ListsKit) shownSince(kind *home.ListKind) time.Time {
+	if kind.TidyAfterDays == 0 {
+		return time.Time{}
+	}
+	return k.d.DB.Now().AddDate(0, 0, -kind.TidyAfterDays)
+}
 
 // ByKind is the lists of a kind, or of every kind (""), the reader may see,
 // in their order. Archived lists are never in it.
@@ -434,6 +496,9 @@ func (k ListsKit) ByKind(ctx context.Context, kind string) ([]ListView, error) {
 		if err := k.readForEveryone(ctx, out); err != nil {
 			return nil, err
 		}
+	}
+	if err := k.totals(ctx, out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -477,15 +542,11 @@ func merges(kind *home.ListKind, l *store.List) bool { return kind.Merges && l.U
 // Items is a list and its rows: open ones in the order they were added,
 // then those ticked within the kind's TidyAfterDays, newest first.
 func (k ListsKit) Items(ctx context.Context, id int64) (ListView, []store.ListItem, error) {
-	v, err := k.get(ctx, id)
+	v, err := k.Get(ctx, id)
 	if err != nil {
 		return ListView{}, nil, err
 	}
-	var since time.Time
-	if v.Kind.TidyAfterDays > 0 {
-		since = k.d.DB.Now().AddDate(0, 0, -v.Kind.TidyAfterDays)
-	}
-	items, err := store.ListItems(ctx, k.d.DB, id, since)
+	items, err := store.ListItems(ctx, k.d.DB, id, k.shownSince(&v.Kind))
 	if err != nil {
 		return ListView{}, nil, fmt.Errorf("kit: list %d items: %w", id, err)
 	}
@@ -551,6 +612,8 @@ type ListRow struct {
 	Amount, Unit, Label string
 	Day                 *dates.Date
 	PersonID            int64
+	// PriceCents is a price in whole cents, nil for none.
+	PriceCents *int64
 	// Ref is the kind's own pointer, such as a recipe's id. The platform
 	// keeps it and never reads it.
 	Ref string
@@ -560,7 +623,8 @@ type ListRow struct {
 func cleaned(l *store.List, r *ListRow) (store.ListItem, error) {
 	it := store.ListItem{
 		ListID: l.ID, Name: PlainText(r.Name), Note: PlainText(r.Note), Unit: PlainText(r.Unit),
-		Label: PlainText(r.Label), Day: r.Day, PersonID: r.PersonID, Ref: strings.TrimSpace(r.Ref),
+		Label: PlainText(r.Label), Day: r.Day, PersonID: r.PersonID, PriceCents: r.PriceCents,
+		Ref: strings.TrimSpace(r.Ref),
 	}
 	amount := strings.TrimSpace(r.Amount)
 	unused := []struct {
@@ -572,6 +636,7 @@ func cleaned(l *store.List, r *ListRow) (store.ListItem, error) {
 		{home.ListLabel, it.Label != ""},
 		{home.ListDay, it.Day != nil},
 		{home.ListPerson, it.PersonID != 0},
+		{home.ListPrice, it.PriceCents != nil},
 	}
 	for _, u := range unused {
 		if u.set && !listUses(l, u.field) {
@@ -589,6 +654,8 @@ func cleaned(l *store.List, r *ListRow) (store.ListItem, error) {
 		return it, Invalid("The label must be at most 40 characters.")
 	case len(it.Ref) > 80:
 		return it, Invalid("The ref must be at most 80 characters.")
+	case it.PriceCents != nil && (*it.PriceCents < 0 || *it.PriceCents > MaxListPriceCents):
+		return it, Invalid("The price must be 0 to 999,999.99.")
 	}
 	if amount != "" {
 		q, err := quantity.Parse(amount)
@@ -737,8 +804,10 @@ type ListChange struct {
 	Name, Note, Amount, Unit, Label *string
 	Day                             *dates.Date
 	PersonID                        *int64
-	// ClearDay and ClearPerson empty the day and the person.
-	ClearDay, ClearPerson bool
+	PriceCents                      *int64
+	// ClearDay, ClearPerson and ClearPrice empty the day, the person and
+	// the price.
+	ClearDay, ClearPerson, ClearPrice bool
 }
 
 // Change changes a row: a parent may, or the one who added it while it is
@@ -755,7 +824,7 @@ func (k ListsKit) Change(ctx context.Context, id, itemID int64, c *ListChange) (
 	if !CanRemove(ctx, &old) {
 		return store.ListItem{}, NeedsParent()
 	}
-	r := ListRow{Name: old.Name, Note: old.Note, Unit: old.Unit, Label: old.Label, Day: old.Day, PersonID: old.PersonID}
+	r := ListRow{Name: old.Name, Note: old.Note, Unit: old.Unit, Label: old.Label, Day: old.Day, PersonID: old.PersonID, PriceCents: old.PriceCents}
 	if old.Milli != nil {
 		r.Amount = AmountText(*old.Milli)
 	}
@@ -780,6 +849,12 @@ func (k ListsKit) Change(ctx context.Context, id, itemID int64, c *ListChange) (
 	}
 	if c.ClearPerson {
 		r.PersonID = 0
+	}
+	if c.PriceCents != nil {
+		r.PriceCents = c.PriceCents
+	}
+	if c.ClearPrice {
+		r.PriceCents = nil
 	}
 	it, err := cleaned(&v.List, &r)
 	if err != nil {

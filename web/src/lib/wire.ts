@@ -3515,7 +3515,7 @@ export interface ListSummary {
    * Fields are what a row may carry beside its name, in the order a
    * screen shows them.
    */
-  fields: Array<'note' | 'amount' | 'label' | 'day' | 'person'>;
+  fields: Array<'note' | 'amount' | 'label' | 'day' | 'person' | 'price'>;
   /**
    * LabelName is what the label is called, such as "Store", when the list
    * has one.
@@ -3554,13 +3554,31 @@ export interface ListSummary {
    * Left is how many open rows it has.
    */
   left: number /* int */;
+  /**
+   * Totals add up the rows' prices. Sent only for a list that uses
+   * price; a row with no price counts 0.
+   */
+  totals?: ListTotals;
+}
+/**
+ * ListTotals are a list's prices added up, in whole cents.
+ */
+export interface ListTotals {
+  /**
+   * OpenCents is the open rows' prices.
+   */
+  openCents: number /* int64 */;
+  /**
+   * DoneCents is the ticked rows' prices.
+   */
+  doneCents: number /* int64 */;
 }
 /**
  * MakeList is the body of POST /api/v1/lists: a parent's new list.
  */
 export interface MakeList {
   name: string;
-  fields: Array<'note' | 'amount' | 'label' | 'day' | 'person'>;
+  fields: Array<'note' | 'amount' | 'label' | 'day' | 'person' | 'price'>;
   /**
    * IsForEveryone says everyone sees it; otherwise its person and the
    * parents, or the parents alone on the family's.
@@ -3584,7 +3602,7 @@ export interface ChangeList {
    * Fields are all the fields its rows carry from now on. Taking one away
    * is refused while an open row carries it.
    */
-  fields?: Array<'note' | 'amount' | 'label' | 'day' | 'person'>;
+  fields?: Array<'note' | 'amount' | 'label' | 'day' | 'person' | 'price'>;
   isForEveryone?: boolean;
   whoAdds?: 'anyone' | 'signedIn' | 'parents';
   personId?: number /* int64 */;
@@ -3617,6 +3635,11 @@ export interface ListItem {
   label?: string;
   day?: string;
   personId?: number /* int64 */;
+  /**
+   * PriceCents is the row's price in whole cents; left out when it has
+   * none. 0 is a price.
+   */
+  priceCents?: number /* int64 */;
   isDone: boolean;
   tickedBy?: number /* int64 */;
   addedBy?: number /* int64 */;
@@ -3652,11 +3675,15 @@ export interface AddListItem {
   label?: string;
   day?: string;
   personId?: number /* int64 */;
+  /**
+   * PriceCents is a price in whole cents.
+   */
+  priceCents?: number /* int64 */;
 }
 /**
  * ChangeListItem is the body of PATCH /api/v1/lists/{id}/items/{itemId}:
  * only what is sent changes. An empty note, amount, unit or label empties
- * it; clearDay and clearPerson empty those.
+ * it; clearDay, clearPerson and clearPrice empty those.
  */
 export interface ChangeListItem {
   name?: string;
@@ -3666,8 +3693,13 @@ export interface ChangeListItem {
   label?: string;
   day?: string;
   personId?: number /* int64 */;
+  /**
+   * PriceCents is a price in whole cents.
+   */
+  priceCents?: number /* int64 */;
   clearDay?: boolean;
   clearPerson?: boolean;
+  clearPrice?: boolean;
 }
 /**
  * ListsCleared is the answer from DELETE /api/v1/lists/{id}/done: how many
@@ -5943,6 +5975,10 @@ export interface ProjectListAway {
  */
 export interface ProjectListNew {
   name: string;
+  /**
+   * UsesPrice gives the list a price on each row, and its totals.
+   */
+  usesPrice?: boolean;
 }
 /**
  * ProjectListChange is the body of PATCH /api/v1/projects/{id}/lists/{listId}.

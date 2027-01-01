@@ -210,7 +210,10 @@ type addListItemInput struct {
 
 func (s *Server) addListItem(ctx context.Context, in *addListItemInput) (*listItemOutput, error) {
 	b := &in.Body
-	r := kit.ListRow{Name: b.Name, Note: deref(b.Note), Amount: deref(b.Amount), Unit: deref(b.Unit), Label: deref(b.Label)}
+	r := kit.ListRow{
+		Name: b.Name, Note: deref(b.Note), Amount: deref(b.Amount), Unit: deref(b.Unit), Label: deref(b.Label),
+		PriceCents: b.PriceCents,
+	}
 	if b.PersonID != nil {
 		r.PersonID = *b.PersonID
 	}
@@ -242,7 +245,7 @@ func (s *Server) changeListItem(ctx context.Context, in *changeListItemInput) (*
 	b := &in.Body
 	c := kit.ListChange{
 		Name: b.Name, Note: b.Note, Amount: b.Amount, Unit: b.Unit, Label: b.Label, PersonID: b.PersonID,
-		ClearDay: b.ClearDay, ClearPerson: b.ClearPerson,
+		PriceCents: b.PriceCents, ClearDay: b.ClearDay, ClearPerson: b.ClearPerson, ClearPrice: b.ClearPrice,
 	}
 	if b.Day != nil {
 		d, err := kit.ParseDate("day", *b.Day)
@@ -316,6 +319,9 @@ func toWireListSummary(v *kit.ListView) wire.ListSummary {
 	if v.Uses(home.ListLabel) && v.Kind.LabelName != "" {
 		out.LabelName = kit.Ptr(v.Kind.LabelName)
 	}
+	if v.Totals != nil {
+		out.Totals = &wire.ListTotals{OpenCents: v.Totals.OpenCents, DoneCents: v.Totals.DoneCents}
+	}
 	return out
 }
 
@@ -331,6 +337,7 @@ func toWireListItem(ctx context.Context, l *store.List, it *store.ListItem) wire
 		out.Day = kit.Ptr(it.Day.String())
 	}
 	out.PersonID = nonZero(it.PersonID)
+	out.PriceCents = it.PriceCents
 	out.AddedBy = nonZero(it.AddedBy)
 	out.TickedBy = nonZero(it.TickedBy)
 	return out

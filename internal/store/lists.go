@@ -29,8 +29,8 @@ type List struct {
 	PersonID int64
 	WhoAdds  string
 	// Which of the fields a row may carry the list uses.
-	UsesNote, UsesAmount, UsesLabel, UsesDay, UsesPerson bool
-	Ticks                                                bool
+	UsesNote, UsesAmount, UsesLabel, UsesDay, UsesPerson, UsesPrice bool
+	Ticks                                                           bool
 	// IsOnPlus says the dock's plus offers to add to it.
 	IsOnPlus bool
 	// HasPage says it has a page of its own in the dock.
@@ -48,14 +48,14 @@ type List struct {
 	Under string
 }
 
-const listCols = `id, name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks, is_on_plus, has_page, sort_order, is_single, made_by_id, archived_at, created_at, under_thing`
+const listCols = `id, name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, uses_price, ticks, is_on_plus, has_page, sort_order, is_single, made_by_id, archived_at, created_at, under_thing`
 
 func scanList(row Row) (List, error) {
 	var l List
 	var person, by *int64
 	var under *string
 	err := row.Scan(&l.ID, &l.Name, &l.Kind, &person, &l.WhoAdds, &l.UsesNote, &l.UsesAmount, &l.UsesLabel, &l.UsesDay,
-		&l.UsesPerson, &l.Ticks, &l.IsOnPlus, &l.HasPage, &l.SortOrder, &l.IsSingle, &by, &l.ArchivedAt, &l.CreatedAt, &under)
+		&l.UsesPerson, &l.UsesPrice, &l.Ticks, &l.IsOnPlus, &l.HasPage, &l.SortOrder, &l.IsSingle, &by, &l.ArchivedAt, &l.CreatedAt, &under)
 	l.PersonID, l.MadeBy = deref(person), deref(by)
 	if under != nil {
 		l.Under = *under
@@ -84,11 +84,11 @@ func orNull(id int64) *int64 {
 // maker is not there.
 func ListCreateTx(ctx context.Context, tx Tx, l *List) (List, error) {
 	return QueryOne(ctx, tx, "create list", scanList, `
-		INSERT INTO lists (name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, ticks,
-		                   is_on_plus, has_page, sort_order, is_single, made_by_id, created_at, under_thing)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF($17, ''))
+		INSERT INTO lists (name, kind, person_id, who_adds, uses_note, uses_amount, uses_label, uses_day, uses_person, uses_price,
+		                   ticks, is_on_plus, has_page, sort_order, is_single, made_by_id, created_at, under_thing)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NULLIF($18, ''))
 		RETURNING `+listCols,
-		l.Name, l.Kind, orNull(l.PersonID), l.WhoAdds, l.UsesNote, l.UsesAmount, l.UsesLabel, l.UsesDay, l.UsesPerson, l.Ticks,
+		l.Name, l.Kind, orNull(l.PersonID), l.WhoAdds, l.UsesNote, l.UsesAmount, l.UsesLabel, l.UsesDay, l.UsesPerson, l.UsesPrice, l.Ticks,
 		l.IsOnPlus, l.HasPage, l.SortOrder, l.IsSingle, orNull(l.MadeBy), tx.Now(), l.Under)
 }
 
@@ -141,11 +141,11 @@ func ListRestore(ctx context.Context, q Querier, id int64) error {
 // ListChange is what ListUpdate writes: the whole of what a parent may
 // change on a list.
 type ListChange struct {
-	Name                                                 string
-	PersonID                                             int64
-	WhoAdds                                              string
-	UsesNote, UsesAmount, UsesLabel, UsesDay, UsesPerson bool
-	IsOnPlus, HasPage                                    bool
+	Name                                                            string
+	PersonID                                                        int64
+	WhoAdds                                                         string
+	UsesNote, UsesAmount, UsesLabel, UsesDay, UsesPerson, UsesPrice bool
+	IsOnPlus, HasPage                                               bool
 }
 
 // ListUpdateTx writes a list's name, person, adders, fields and places in
@@ -154,11 +154,11 @@ type ListChange struct {
 func ListUpdateTx(ctx context.Context, tx Tx, id int64, c *ListChange) (List, error) {
 	return QueryOne(ctx, tx, fmt.Sprintf("update list %d", id), scanList, `
 		UPDATE lists SET name = $2, person_id = $3, who_adds = $4, uses_note = $5, uses_amount = $6, uses_label = $7,
-		                 uses_day = $8, uses_person = $9, is_on_plus = $10, has_page = $11
+		                 uses_day = $8, uses_person = $9, is_on_plus = $10, has_page = $11, uses_price = $12
 		WHERE id = $1
 		RETURNING `+listCols,
 		id, c.Name, orNull(c.PersonID), c.WhoAdds, c.UsesNote, c.UsesAmount, c.UsesLabel, c.UsesDay, c.UsesPerson,
-		c.IsOnPlus, c.HasPage)
+		c.IsOnPlus, c.HasPage, c.UsesPrice)
 }
 
 // ListRenameTx renames a list when its name is still from, and says
@@ -170,23 +170,25 @@ func ListRenameTx(ctx context.Context, tx Tx, id int64, from, to string) (bool, 
 }
 
 // ListOpenUsing is how many open rows of a list carry each field, by the
-// field's name: note, amount (an amount or a unit), label, day, person.
+// field's name: note, amount (an amount or a unit), label, day, person,
+// price.
 func ListOpenUsing(ctx context.Context, q Querier, listID int64) (map[string]int, error) {
-	type using struct{ note, amount, label, day, person int }
+	type using struct{ note, amount, label, day, person, price int }
 	u, err := QueryOne(ctx, q, fmt.Sprintf("count fields of list %d", listID), func(r Row) (using, error) {
 		var u using
-		return u, r.Scan(&u.note, &u.amount, &u.label, &u.day, &u.person)
+		return u, r.Scan(&u.note, &u.amount, &u.label, &u.day, &u.person, &u.price)
 	}, `
 		SELECT count(*) FILTER (WHERE note <> '')::int,
 		       count(*) FILTER (WHERE quantity_milli IS NOT NULL OR unit <> '')::int,
 		       count(*) FILTER (WHERE label <> '')::int,
 		       count(*) FILTER (WHERE day IS NOT NULL)::int,
-		       count(*) FILTER (WHERE person_id IS NOT NULL)::int
+		       count(*) FILTER (WHERE person_id IS NOT NULL)::int,
+		       count(*) FILTER (WHERE price_cents IS NOT NULL)::int
 		FROM list_items WHERE list_id = $1 AND ticked_at IS NULL`, listID)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]int{"note": u.note, "amount": u.amount, "label": u.label, "day": u.day, "person": u.person}, nil
+	return map[string]int{"note": u.note, "amount": u.amount, "label": u.label, "day": u.day, "person": u.person, "price": u.price}, nil
 }
 
 // ListsOpenCounts is how many open rows each list has, by list id. A list
@@ -210,6 +212,41 @@ func ListsOpenCounts(ctx context.Context, q Querier) (map[int64]int, error) {
 	return out, nil
 }
 
+// ListTotals is what a list's rows cost, in whole cents: the open rows and
+// the ticked ones. A row with no price counts 0.
+type ListTotals struct{ OpenCents, DoneCents int64 }
+
+// ListsTotals is what the rows of each list in ids cost, by list id, as the
+// list shows its rows: every open one, and those ticked after the list's
+// own time in since (the zero time for all). A list with no rows counts 0.
+func ListsTotals(ctx context.Context, q Querier, ids []int64, since []time.Time) (map[int64]ListTotals, error) {
+	if len(ids) != len(since) {
+		return nil, fmt.Errorf("store: total lists: %d ids and %d times", len(ids), len(since))
+	}
+	type total struct {
+		list int64
+		t    ListTotals
+	}
+	rows, err := QueryAll(ctx, q, "total lists", func(r Row) (total, error) {
+		var t total
+		return t, r.Scan(&t.list, &t.t.OpenCents, &t.t.DoneCents)
+	}, `
+		SELECT w.list_id,
+		       COALESCE(sum(i.price_cents) FILTER (WHERE i.ticked_at IS NULL), 0)::bigint,
+		       COALESCE(sum(i.price_cents) FILTER (WHERE i.ticked_at > w.since), 0)::bigint
+		FROM unnest($1::bigint[], $2::timestamptz[]) AS w (list_id, since)
+		LEFT JOIN list_items i ON i.list_id = w.list_id
+		GROUP BY w.list_id ORDER BY w.list_id`, ids, since)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]ListTotals, len(rows))
+	for _, t := range rows {
+		out[t.list] = t.t
+	}
+	return out, nil
+}
+
 // ListItem is one row of list_items.
 type ListItem struct {
 	ID     int64
@@ -223,6 +260,8 @@ type ListItem struct {
 	Day   *dates.Date
 	// PersonID is who the row is given to, 0 for nobody.
 	PersonID int64
+	// PriceCents is its price in whole cents, nil when it has none.
+	PriceCents *int64
 	// Ref is the kind's own pointer, such as a recipe. The platform never
 	// reads it.
 	Ref    string
@@ -240,13 +279,13 @@ func activeListPerson(column string) string {
 	return `(SELECT pe.id FROM people pe WHERE pe.id = list_items.` + column + ` AND pe.active) AS ` + column
 }
 
-var listItemCols = `id, list_id, name, note, quantity_milli, unit, label, day, person_id, ref, merges, ` +
+var listItemCols = `id, list_id, name, note, quantity_milli, unit, label, day, person_id, price_cents, ref, merges, ` +
 	activeListPerson("added_by_id") + `, ticked_at, ` + activeListPerson("ticked_by_id") + `, created_at`
 
 func scanListItem(row Row) (ListItem, error) {
 	var it ListItem
 	var person, added, ticked *int64
-	err := row.Scan(&it.ID, &it.ListID, &it.Name, &it.Note, &it.Milli, &it.Unit, &it.Label, &it.Day, &person, &it.Ref,
+	err := row.Scan(&it.ID, &it.ListID, &it.Name, &it.Note, &it.Milli, &it.Unit, &it.Label, &it.Day, &person, &it.PriceCents, &it.Ref,
 		&it.Merges, &added, &it.TickedAt, &ticked, &it.CreatedAt)
 	it.PersonID, it.AddedBy, it.TickedBy = deref(person), deref(added), deref(ticked)
 	return it, err
@@ -339,21 +378,24 @@ func ListItemMerge(ctx context.Context, q Querier, listID int64, name, unit stri
 // its name and unit; ErrReferenced when its list or person is not there.
 func ListItemInsert(ctx context.Context, q Querier, it *ListItem, at time.Time) (ListItem, error) {
 	return QueryOne(ctx, q, "insert list item", scanListItem, `
-		INSERT INTO list_items (list_id, name, note, quantity_milli, unit, label, day, person_id, ref, merges, added_by_id, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		INSERT INTO list_items (list_id, name, note, quantity_milli, unit, label, day, person_id, ref, merges, added_by_id, created_at,
+		                        price_cents)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		RETURNING `+listItemCols,
-		it.ListID, it.Name, it.Note, it.Milli, it.Unit, it.Label, it.Day, orNull(it.PersonID), it.Ref, it.Merges, orNull(it.AddedBy), at)
+		it.ListID, it.Name, it.Note, it.Milli, it.Unit, it.Label, it.Day, orNull(it.PersonID), it.Ref, it.Merges, orNull(it.AddedBy), at,
+		it.PriceCents)
 }
 
-// ListItemUpdate writes a row's name, note, amount, unit, label, day and
-// person as given. ErrNotFound when the list has no such row; ErrConflict
+// ListItemUpdate writes a row's name, note, amount, unit, label, day,
+// person and price as given. ErrNotFound when the list has no such row; ErrConflict
 // when it merges, is open and another open row has its name and unit now.
 func ListItemUpdate(ctx context.Context, q Querier, it *ListItem) (ListItem, error) {
 	return QueryOne(ctx, q, fmt.Sprintf("update list item %d", it.ID), scanListItem, `
-		UPDATE list_items SET name = $3, note = $4, quantity_milli = $5, unit = $6, label = $7, day = $8, person_id = $9
+		UPDATE list_items SET name = $3, note = $4, quantity_milli = $5, unit = $6, label = $7, day = $8, person_id = $9,
+		                      price_cents = $10
 		WHERE list_id = $1 AND id = $2
 		RETURNING `+listItemCols,
-		it.ListID, it.ID, it.Name, it.Note, it.Milli, it.Unit, it.Label, it.Day, orNull(it.PersonID))
+		it.ListID, it.ID, it.Name, it.Note, it.Milli, it.Unit, it.Label, it.Day, orNull(it.PersonID), it.PriceCents)
 }
 
 // ListItemTick marks a row got. A row ticked already keeps who ticked it and
