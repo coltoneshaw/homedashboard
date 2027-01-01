@@ -467,6 +467,7 @@ export interface Routes {
   'POST /projects/{id}/lists': { path: { id: number }; body: ProjectListNew; response: ProjectList };
   'DELETE /projects/{id}/lists/{listId}': { path: { id: number; listId: number }; response: void };
   'PATCH /projects/{id}/lists/{listId}': { path: { id: number; listId: number }; body: ProjectListChange; response: ProjectList };
+  'POST /projects/{id}/lists/{listId}/back': { path: { id: number; listId: number }; response: ProjectList };
   'PUT /projects/{id}/state': { path: { id: number }; body: ProjectState; response: Project };
   'POST /projects/{id}/template': { path: { id: number }; body: ProjectTemplateSave; response: ProjectTemplate };
   'GET /push': { response: Push };
@@ -672,6 +673,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /projects/{id}/lists': ['projects', 'lists', 'dashboard', 'today'],
   'DELETE /projects/{id}/lists/{listId}': ['projects', 'lists', 'dashboard', 'today'],
   'PATCH /projects/{id}/lists/{listId}': ['projects', 'lists', 'dashboard', 'today'],
+  'POST /projects/{id}/lists/{listId}/back': ['projects', 'lists', 'dashboard', 'today'],
   'PUT /projects/{id}/state': ['projects', 'lists', 'dashboard', 'modules', 'calendar'],
   'POST /projects/{id}/template': ['projects'],
   'DELETE /push/subscription': ['push'],

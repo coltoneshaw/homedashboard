@@ -12126,6 +12126,16 @@
               "null"
             ]
           },
+          "putAwayLists": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectListAway"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "startTime": {
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "type": "string"
@@ -12241,6 +12251,23 @@
           "listId",
           "name",
           "isTasks"
+        ],
+        "type": "object"
+      },
+      "ProjectListAway": {
+        "additionalProperties": false,
+        "properties": {
+          "listId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "listId",
+          "name"
         ],
         "type": "object"
       },
@@ -28940,7 +28967,7 @@
     },
     "/projects/{id}/lists/{listId}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Puts the list away and takes it off the project for good; its rows are kept but leave every screen. 409 for the tasks list and on a project that is over.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Puts the list away with its rows: it leaves every screen and the project's lists, and is listed in putAwayLists until a parent brings it back. 409 for the tasks list, on a project that is over, and when the project keeps 20 put-away lists already.",
         "operationId": "put-away-project-list",
         "parameters": [
           {
@@ -29080,6 +29107,83 @@
           }
         ],
         "summary": "Rename one of a project's lists",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.lists",
+        "x-module": "projects",
+        "x-topics": [
+          "projects",
+          "lists",
+          "dashboard",
+          "today"
+        ]
+      }
+    },
+    "/projects/{id}/lists/{listId}/back": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. The list and its rows come back, after the project's other lists. 409 on a project that is over, with 6 lists in use already, or when another of its lists has that name.",
+        "operationId": "bring-back-project-list",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The list's id.",
+            "in": "path",
+            "name": "listId",
+            "required": true,
+            "schema": {
+              "description": "The list's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Bring back a list put away from a project",
         "tags": [
           "Projects"
         ],

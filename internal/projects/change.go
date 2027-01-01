@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -24,7 +25,7 @@ func (s *Service) change(ctx context.Context, in *changeInput) (*changeOutput, e
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &changeOutput{Body: wire.ProjectChanged{Project: projectFor(&p), RowsMoved: moved}}, nil
+	return &changeOutput{Body: wire.ProjectChanged{Project: projectFor(&p, auth.From(ctx).Parent()), RowsMoved: moved}}, nil
 }
 
 // asked is what a change asks for, read and checked before anything is

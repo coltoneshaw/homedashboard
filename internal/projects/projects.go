@@ -176,7 +176,7 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
 	}
 	out := make([]wire.Project, len(rows))
 	for i := range rows {
-		out[i] = projectFor(&rows[i])
+		out[i] = projectFor(&rows[i], auth.From(ctx).Parent())
 	}
 	return &listOutput{Body: wire.Projects{Projects: out}}, nil
 }
@@ -197,7 +197,7 @@ func (s *Service) make(ctx context.Context, in *makeInput) (*projectOutput, erro
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &projectOutput{Body: projectFor(&p)}, nil
+	return &projectOutput{Body: projectFor(&p, auth.From(ctx).Parent())}, nil
 }
 
 // makeProject keeps the project, its people, its board, its list and who
@@ -524,7 +524,7 @@ func (s *Service) setState(ctx context.Context, in *stateInput) (*projectOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &projectOutput{Body: projectFor(&p)}, nil
+	return &projectOutput{Body: projectFor(&p, auth.From(ctx).Parent())}, nil
 }
 
 // putState puts a project and its board and list away (over) or brings all
@@ -597,7 +597,8 @@ func (s *Service) putAway(ctx context.Context, tx store.Tx, p *projectRow, at *t
 }
 
 // projectFor is a project on the wire.
-func projectFor(p *projectRow) wire.Project {
+// projectFor is p on the wire; a parent also hears of its put-away lists.
+func projectFor(p *projectRow, parent bool) wire.Project {
 	people := p.personIDs
 	if people == nil {
 		people = []int64{}
@@ -606,6 +607,11 @@ func projectFor(p *projectRow) wire.Project {
 		ID: p.id, Name: p.name, PersonIDs: people,
 		TemplateID: p.templateID, TemplateKey: p.templateKey, BoardKey: p.boardKey, Lists: listsFor(p.lists),
 		State: p.state, IsForEveryone: p.isForEveryone,
+	}
+	if parent {
+		for _, l := range p.putAway {
+			out.PutAwayLists = append(out.PutAwayLists, wire.ProjectListAway{ListID: l.id, Name: l.name})
+		}
 	}
 	if p.day != nil {
 		day, label := p.day.String(), dayLabel(p.dayMeans)

@@ -45,11 +45,15 @@ type Project struct {
 	TemplateKey *string `json:"templateKey,omitempty"`
 	// BoardKey is its board, read at GET /boards/{key}.
 	BoardKey string `json:"boardKey"`
-	// Lists are its lists, each read at GET /lists/{id}: the tasks list
-	// first, then in the order added.
-	Lists         []ProjectList `json:"lists" minItems:"1" maxItems:"6"`
-	State         string        `json:"state" enum:"going,over" tstype:"'going' | 'over'"`
-	IsForEveryone bool          `json:"isForEveryone"`
+	// Lists are its lists in use, each read at GET /lists/{id}: the tasks
+	// list first, then in the order added or brought back.
+	Lists []ProjectList `json:"lists" minItems:"1" maxItems:"6"`
+	// PutAwayLists are the lists a parent put away, the oldest first, each
+	// brought back at POST /projects/{id}/lists/{listId}/back. Sent to a
+	// parent only, and left out when empty.
+	PutAwayLists  []ProjectListAway `json:"putAwayLists,omitempty" maxItems:"20"`
+	State         string            `json:"state" enum:"going,over" tstype:"'going' | 'over'"`
+	IsForEveryone bool              `json:"isForEveryone"`
 	// StartTime and EndTime are its hours on its day, HH:MM, both or
 	// neither; left out for a project of the whole day or with no day.
 	StartTime *string `json:"startTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
@@ -73,6 +77,12 @@ type ProjectList struct {
 	// IsTasks says it is the project's tasks list, made from the template's
 	// rows, which stays while the project is going.
 	IsTasks bool `json:"isTasks"`
+}
+
+// ProjectListAway is a list a parent put away from a project.
+type ProjectListAway struct {
+	ListID int64  `json:"listId"`
+	Name   string `json:"name"`
 }
 
 // ProjectListNew is the body of POST /api/v1/projects/{id}/lists.

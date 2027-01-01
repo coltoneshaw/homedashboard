@@ -1,9 +1,10 @@
 -- PLACEHOLDER NUMBER: 00134 follows step 1's 00133; the lead gives the real
 -- number before the pull request opens.
 --
--- A project keeps up to 6 lists. The first is its tasks list (is_tasks),
--- which stays while the project is going. Each project's one list moves in
--- as its tasks list.
+-- A project keeps up to 6 lists in use. The first is its tasks list
+-- (is_tasks), which stays while the project is going. A parent may put any
+-- other away (put_away_at) and bring it back. Each project's one list moves
+-- in as its tasks list.
 
 -- +goose Up
 CREATE TABLE project_lists (
@@ -11,9 +12,11 @@ CREATE TABLE project_lists (
     list_id    BIGINT  NOT NULL UNIQUE REFERENCES lists (id),
     sort_order INTEGER NOT NULL CHECK (sort_order >= 0),
     is_tasks   BOOLEAN NOT NULL,
+    put_away_at TIMESTAMPTZ NULL,
     PRIMARY KEY (project_id, list_id),
     UNIQUE (project_id, sort_order),
-    CHECK (is_tasks = (sort_order = 0))
+    CHECK (is_tasks = (sort_order = 0)),
+    CHECK (NOT is_tasks OR put_away_at IS NULL)
 );
 CREATE UNIQUE INDEX project_lists_one_tasks_idx ON project_lists (project_id) WHERE is_tasks;
 

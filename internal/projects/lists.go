@@ -15,8 +15,12 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// maxLists is how many lists a project keeps, its tasks list counted.
+// maxLists is how many lists a project has in use, its tasks list counted.
 const maxLists = 6
+
+// maxPutAway is how many put-away lists a project keeps. At the cap a
+// parent may put no more away: none is dropped to make room.
+const maxPutAway = 20
 
 func (s *Service) listRoutes(api huma.API) {
 	huma.Register(api, kit.Op("add-project-list", http.MethodPost, "/projects/{id}/lists",
@@ -31,9 +35,15 @@ func (s *Service) listRoutes(api huma.API) {
 		kit.Tells(eventLists, ID, kit.ListsTopic, "dashboard", "today")), s.renameList)
 	huma.Register(api, kit.Op("put-away-project-list", http.MethodDelete, "/projects/{id}/lists/{listId}",
 		"Put one of a project's lists away", "Projects", auth.CapParent, kit.Status(http.StatusNoContent),
-		kit.Describe("Parents only. Puts the list away and takes it off the project for good; its rows are kept "+
-			"but leave every screen. 409 for the tasks list and on a project that is over."),
+		kit.Describe("Parents only. Puts the list away with its rows: it leaves every screen and the project's "+
+			"lists, and is listed in putAwayLists until a parent brings it back. 409 for the tasks list, on a "+
+			"project that is over, and when the project keeps 20 put-away lists already."),
 		kit.Tells(eventLists, ID, kit.ListsTopic, "dashboard", "today")), s.putAwayList)
+	huma.Register(api, kit.Op("bring-back-project-list", http.MethodPost, "/projects/{id}/lists/{listId}/back",
+		"Bring back a list put away from a project", "Projects", auth.CapParent,
+		kit.Describe("Parents only. The list and its rows come back, after the project's other lists. 409 on a "+
+			"project that is over, with 6 lists in use already, or when another of its lists has that name."),
+		kit.Tells(eventLists, ID, kit.ListsTopic, "dashboard", "today")), s.bringBackList)
 }
 
 type addListInput struct {
@@ -114,15 +124,49 @@ func (s *Service) putAwayList(ctx context.Context, in *projectListInput) (*struc
 		if l.isTasks {
 			return kit.Refuse("The tasks list stays with its project.")
 		}
+		if len(p.putAway) >= maxPutAway {
+			return kit.Refuse(fmt.Sprintf("A project keeps at most %d put-away lists.", maxPutAway))
+		}
 		if err := s.lists.ArchiveTx(ctx, tx, l.id); err != nil {
 			return err
 		}
-		return unlinkProjectList(ctx, tx, p.id, l.id)
+		return putAwayProjectList(ctx, tx, p.id, l.id)
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("projects: put away list %d of %d: %w", in.ListID, in.ID, err))
 	}
 	return nil, nil
+}
+
+func (s *Service) bringBackList(ctx context.Context, in *projectListInput) (*projectListOutput, error) {
+	var out wire.ProjectList
+	err := s.onProjectLists(ctx, in.ID, func(tx store.Tx, p *projectRow) error {
+		var l projectList
+		var ok bool
+		for _, a := range p.putAway {
+			if a.id == in.ListID {
+				l, ok = a, true
+			}
+		}
+		if !ok {
+			return store.ErrNotFound
+		}
+		if len(p.lists) >= maxLists {
+			return kit.Refuse(fmt.Sprintf("A project has at most %d lists.", maxLists))
+		}
+		if p.listNamed(l.name, 0) != 0 {
+			return kit.Refuse("This project has a list with that name.")
+		}
+		if err := s.lists.BringBackTx(ctx, tx, l.id); err != nil {
+			return err
+		}
+		out = wire.ProjectList{ListID: l.id, Name: l.name}
+		return bringBackProjectList(ctx, tx, p.id, l.id)
+	})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("projects: bring back list %d of %d: %w", in.ListID, in.ID, err))
+	}
+	return &projectListOutput{Body: out}, nil
 }
 
 // named fills in the names of each project's lists, from the kit. Call it
@@ -133,6 +177,9 @@ func (s *Service) named(ctx context.Context, q store.Querier, rows ...*projectRo
 		for _, l := range p.lists {
 			ids = append(ids, l.id)
 		}
+		for _, l := range p.putAway {
+			ids = append(ids, l.id)
+		}
 	}
 	names, err := s.lists.NamesOf(ctx, q, ids)
 	if err != nil {
@@ -141,6 +188,9 @@ func (s *Service) named(ctx context.Context, q store.Querier, rows ...*projectRo
 	for _, p := range rows {
 		for i := range p.lists {
 			p.lists[i].name = names[p.lists[i].id]
+		}
+		for i := range p.putAway {
+			p.putAway[i].name = names[p.putAway[i].id]
 		}
 	}
 	return nil

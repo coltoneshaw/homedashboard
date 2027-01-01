@@ -5884,10 +5884,16 @@ export interface Project {
    */
   boardKey: string;
   /**
-   * Lists are its lists, each read at GET /lists/{id}: the tasks list
-   * first, then in the order added.
+   * Lists are its lists in use, each read at GET /lists/{id}: the tasks
+   * list first, then in the order added or brought back.
    */
   lists: ProjectList[];
+  /**
+   * PutAwayLists are the lists a parent put away, the oldest first, each
+   * brought back at POST /projects/{id}/lists/{listId}/back. Sent to a
+   * parent only, and left out when empty.
+   */
+  putAwayLists?: ProjectListAway[];
   state: 'going' | 'over';
   isForEveryone: boolean;
   /**
@@ -5924,6 +5930,13 @@ export interface ProjectList {
    * rows, which stays while the project is going.
    */
   isTasks: boolean;
+}
+/**
+ * ProjectListAway is a list a parent put away from a project.
+ */
+export interface ProjectListAway {
+  listId: number /* int64 */;
+  name: string;
 }
 /**
  * ProjectListNew is the body of POST /api/v1/projects/{id}/lists.
