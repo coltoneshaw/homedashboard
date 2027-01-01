@@ -30,7 +30,7 @@ export function thingOf(item: ListItem, people: readonly FamilyPerson[], today: 
 /**
 An amount in cents as the list shows it, cents and all: "$24.50".
 */
-export function dollarsOf(cents: number): string {
+function dollarsOf(cents: number): string {
   return formatDollars(cents / 100, { cents: true });
 }
 
