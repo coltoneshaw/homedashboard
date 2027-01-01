@@ -97,7 +97,16 @@ The sizes a list tile comes in, as the lists widget offers them
 (modules/lists/widgets.ts). A tile changed here stays one of them, so Arrange
 can still step it bigger or smaller.
 */
-const LIST_SIZES: ReadonlySet<string> = new Set(['2x3', '2x2', '3x2', '3x3', '4x2', '6x2', '4x3', '6x3']);
+const LIST_SIZES: ReadonlySet<string> = new Set([
+  '2x3',
+  '2x2',
+  '3x2',
+  '3x3',
+  '4x2',
+  '6x2',
+  '4x3',
+  '6x3',
+]);
 
 const sizeOf = (across: number, down: number) => `${String(across)}x${String(down)}`;
 
@@ -135,7 +144,12 @@ export function withListTile(
       );
     })
     .toSorted((a, b) => cellsOf(b.size).across - cellsOf(a.size).across)[0];
-  const atEnd: BoardItem = { id, widget: 'lists.list', size: sizeOf(2, tall), settings: { listId } };
+  const atEnd: BoardItem = {
+    id,
+    widget: 'lists.list',
+    size: sizeOf(2, tall),
+    settings: { listId },
+  };
   if (widest === undefined || used + 2 * tall <= grid.across * grid.down) return [...items, atEnd];
   const { across, down } = cellsOf(widest.size);
   const beside = { ...atEnd, size: sizeOf(2, down) };
