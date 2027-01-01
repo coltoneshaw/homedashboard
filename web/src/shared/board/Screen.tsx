@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import {
   type DockAdd,
   NumbersHiddenContext,
@@ -105,7 +106,8 @@ ringed face, what a tap on one does, My page and Done), and all of it in the
 theme the server says is on.
 */
 export function Screen({ children, people, ...frame }: Frame) {
-  const { nav, modules, talk } = useRegistry();
+  const { nav, modules, talk, isClosed } = useRegistry();
+  const { pathname } = useLocation();
   const canListen = useCanListen();
   const notices = useNotices();
   const family = useFamily();
@@ -209,8 +211,10 @@ export function Screen({ children, people, ...frame }: Frame) {
     </NumbersHiddenContext>
   );
   // What acts in one tap (a goal's own button) comes first in the Add list.
+  // A page the server keeps from this reader reads nothing of its module,
+  // so it offers none.
   return (
-    <PlusTaps modules={modules}>
+    <PlusTaps modules={isClosed(pathname) ? [] : modules}>
       {(taps) =>
         people ? (
           draw(people, taps)
