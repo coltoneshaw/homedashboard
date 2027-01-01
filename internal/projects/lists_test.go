@@ -166,7 +166,7 @@ const putAwayCap = 20
 func backPath(id, listID int64) string { return projectListPath(id, listID) + "/back" }
 
 func awayNames(p wire.Project) []string {
-	var out []string
+	out := make([]string, 0, len(p.PutAwayLists))
 	for _, l := range p.PutAwayLists {
 		out = append(out, l.Name)
 	}
