@@ -41,6 +41,9 @@ const (
 	// eventChanged is a project renamed, moved to another day or given
 	// other hours.
 	eventChanged = ID + ".changed"
+	// eventLists is told when a project's lists are added, renamed or put
+	// away.
+	eventLists = ID + ".lists"
 
 	everythingThing = ID + ".everything"
 )
@@ -120,6 +123,7 @@ func (s *Service) Routes(api huma.API) {
 			"a time, hours without a day, or a start without an end."),
 		kit.Tells(eventChanged, ID, kit.ListsTopic, "dashboard", "visibility", "modules", "calendar", "today")), s.change)
 	s.templateRoutes(api)
+	s.listRoutes(api)
 }
 
 type templatesOutput struct {
@@ -551,7 +555,8 @@ func (s *Service) putState(ctx context.Context, id int64, over bool) (projectRow
 	return out, nil
 }
 
-// putAway is the three writes of a state change, at nil bringing back.
+// putAway is the writes of a state change, the project's, its board's and
+// each of its lists', at nil bringing back.
 func (s *Service) putAway(ctx context.Context, tx store.Tx, p *projectRow, at *time.Time) error {
 	if err := setProjectState(ctx, tx, p.id, at); err != nil {
 		return err
@@ -560,12 +565,22 @@ func (s *Service) putAway(ctx context.Context, tx store.Tx, p *projectRow, at *t
 		if err := s.boards.BringBackTx(ctx, tx, p.boardKey); err != nil {
 			return err
 		}
-		return s.lists.BringBackTx(ctx, tx, p.listID)
+		for _, l := range p.lists {
+			if err := s.lists.BringBackTx(ctx, tx, l.id); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 	if err := s.boards.ArchiveTx(ctx, tx, p.boardKey); err != nil {
 		return err
 	}
-	return s.lists.ArchiveTx(ctx, tx, p.listID)
+	for _, l := range p.lists {
+		if err := s.lists.ArchiveTx(ctx, tx, l.id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // projectFor is a project on the wire.
@@ -576,7 +591,7 @@ func projectFor(p *projectRow) wire.Project {
 	}
 	out := wire.Project{
 		ID: p.id, Name: p.name, PersonIDs: people,
-		TemplateID: p.templateID, TemplateKey: p.templateKey, BoardKey: p.boardKey, ListID: p.listID,
+		TemplateID: p.templateID, TemplateKey: p.templateKey, BoardKey: p.boardKey, Lists: listsFor(p.lists),
 		State: p.state, IsForEveryone: p.isForEveryone,
 	}
 	if p.day != nil {

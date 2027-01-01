@@ -238,7 +238,9 @@ func itemsFromList(p *projectRow, rows []store.ListItem, people []store.Person) 
 // schedule and show-when are not kept. Each top-level settings key that
 // holds the project's own list, board, day, people or name is taken out and
 // named in FromProject, so a project made from the template never points at
-// this one's list or board. Nested settings are not walked.
+// this one's list or board. A tile whose listId is another of the
+// project's lists is left out: only the tasks list is kept for now. Nested
+// settings are not walked.
 func tilesFromBoard(p *projectRow, items []store.BoardItem) []wire.TemplateTile {
 	tiles := make([]wire.TemplateTile, 0, min(len(items), mostTemplateTiles))
 	for i := range items {
@@ -246,6 +248,9 @@ func tilesFromBoard(p *projectRow, items []store.BoardItem) []wire.TemplateTile 
 			break
 		}
 		it := &items[i]
+		if onOtherList(p, it.Settings) {
+			continue
+		}
 		t := wire.TemplateTile{
 			Widget: it.Widget, Size: strconv.Itoa(it.Cols) + "x" + strconv.Itoa(it.Rows), IsRowStart: it.StartsRow,
 		}
@@ -294,13 +299,7 @@ func isOwn(p *projectRow, key string, v json.RawMessage) bool {
 	isString := json.Unmarshal(v, &s) == nil
 	switch key {
 	case fromListID:
-		var n json.Number
-		d := json.NewDecoder(bytes.NewReader(v))
-		d.UseNumber()
-		if d.Decode(&n) == nil && n.String() == strconv.FormatInt(p.listID, 10) {
-			return true
-		}
-		return isString && s == strconv.FormatInt(p.listID, 10)
+		return listIDOf(v) == strconv.FormatInt(p.listID, 10)
 	case fromBoardKey:
 		return isString && s == p.boardKey
 	case fromDay:
@@ -442,4 +441,40 @@ func (s *Service) inSavedTemplate(ctx context.Context, id int64, write func(tx s
 		return fmt.Errorf("projects: template %d: %w", id, err)
 	}
 	return nil
+}
+
+// listIDOf is a list id setting as digits, whether it was a number or a
+// string, or "".
+func listIDOf(v json.RawMessage) string {
+	var n json.Number
+	d := json.NewDecoder(bytes.NewReader(v))
+	d.UseNumber()
+	if d.Decode(&n) == nil {
+		return n.String()
+	}
+	var s string
+	if json.Unmarshal(v, &s) == nil {
+		return s
+	}
+	return ""
+}
+
+// onOtherList says a tile's top-level listId is one of the project's lists
+// other than its tasks list.
+func onOtherList(p *projectRow, settings []byte) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(settings, &fields) != nil {
+		return false
+	}
+	v, ok := fields[fromListID]
+	if !ok {
+		return false
+	}
+	id := listIDOf(v)
+	for _, l := range p.lists {
+		if !l.isTasks && id == strconv.FormatInt(l.id, 10) {
+			return true
+		}
+	}
+	return false
 }

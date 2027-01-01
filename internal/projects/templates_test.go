@@ -37,7 +37,7 @@ func (w *world) arrange(t *testing.T, p wire.Project, people ...int64) {
 		return b
 	}
 	items := []wire.BoardItem{
-		{ID: "lists.list", Widget: "lists.list", Size: "2x2", Settings: raw(map[string]any{"listId": p.ListID})},
+		{ID: "lists.list", Widget: "lists.list", Size: "2x2", Settings: raw(map[string]any{"listId": p.Lists[0].ListID})},
 		{
 			ID: "basics.countdown", Widget: "basics.countdown", Size: "1x1",
 			Settings: raw(map[string]any{"title": p.Name, "day": p.Day}),
@@ -48,7 +48,7 @@ func (w *world) arrange(t *testing.T, p wire.Project, people ...int64) {
 		},
 		{
 			ID: "basics.note", Widget: "basics.note", Size: "1x1",
-			Settings: raw(map[string]any{"title": "Remember", "words": "Bring chairs", "listId": strconv.FormatInt(p.ListID+1, 10)}),
+			Settings: raw(map[string]any{"title": "Remember", "words": "Bring chairs", "listId": strconv.FormatInt(p.Lists[0].ListID+1, 10)}),
 		},
 	}
 	resp := apitest.Do(t, w.parent, http.MethodPut, "/api/v1/boards/"+p.BoardKey, wire.BoardInput{Items: items})
@@ -137,7 +137,7 @@ func TestSavingKeepsTheProject(t *testing.T) {
 	p := w.make(t, "hosting", "Game night", day, true, w.kidID, w.parentID)
 	w.arrange(t, p, w.kidID, w.parentID)
 	note, early := "the big ones", "2027-02-01"
-	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(p.ListID)+"/items",
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(p.Lists[0].ListID)+"/items",
 		wire.AddListItem{Name: "Borrow chairs", Note: &note, Day: &early, PersonID: &w.kidID}), http.StatusCreated)
 
 	saved := w.save(t, p, "Our game night")
@@ -175,7 +175,7 @@ func TestSavingKeepsTheProject(t *testing.T) {
 		{"lists.list", "2x2", false, "", []string{"listId"}},
 		{"basics.countdown", "1x1", false, "", []string{"day", "title"}},
 		{"calendar.day", "2x1", true, "", []string{"boardKey", "day", "people"}},
-		{"basics.note", "1x1", false, `{"listId":"` + strconv.FormatInt(p.ListID+1, 10) + `","title":"Remember","words":"Bring chairs"}`, nil},
+		{"basics.note", "1x1", false, `{"listId":"` + strconv.FormatInt(p.Lists[0].ListID+1, 10) + `","title":"Remember","words":"Bring chairs"}`, nil},
 	}
 	if len(d.Tiles) != len(tiles) {
 		t.Fatalf("tiles %+v", d.Tiles)
@@ -201,7 +201,7 @@ func holdsOld(t *testing.T, p wire.Project, settings json.RawMessage) {
 	if err := json.Unmarshal(settings, &fields); err != nil {
 		return
 	}
-	list := strconv.FormatInt(p.ListID, 10)
+	list := strconv.FormatInt(p.Lists[0].ListID, 10)
 	if v := string(fields["listId"]); v == list || v == strconv.Quote(list) {
 		t.Errorf("settings %s keep the old list", settings)
 	}
@@ -293,7 +293,7 @@ func TestSavingKeepsFortyRows(t *testing.T) {
 	w := newWorld(t)
 	p := w.make(t, "trip", "Away", "2027-03-10", true)
 	for i := range 45 {
-		apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(p.ListID)+"/items",
+		apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(p.Lists[0].ListID)+"/items",
 			wire.AddListItem{Name: fmt.Sprintf("Extra %02d", i)}), http.StatusCreated)
 	}
 	saved := w.save(t, p, "Big trip")

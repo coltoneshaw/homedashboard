@@ -120,13 +120,21 @@ func (s *Service) changeProject(ctx context.Context, id int64, in *wire.ProjectC
 			if _, err := s.boards.RenameTx(ctx, tx, p.boardKey, h.name); err != nil {
 				return err
 			}
-			if _, err := s.lists.RenameTx(ctx, tx, p.listID, p.name, h.name); err != nil {
-				return err
+			// The tasks list keeps its name when the new one is another of
+			// the project's lists'.
+			if p.listNamed(h.name, p.listID) == 0 {
+				if _, err := s.lists.RenameTx(ctx, tx, p.listID, p.name, h.name); err != nil {
+					return err
+				}
 			}
 		}
 		if p.day != nil && h.day != nil {
-			if moved, err = s.lists.ShiftDaysTx(ctx, tx, p.listID, h.day.Sub(*p.day)); err != nil {
-				return err
+			for _, l := range p.lists {
+				n, err := s.lists.ShiftDaysTx(ctx, tx, l.id, h.day.Sub(*p.day))
+				if err != nil {
+					return err
+				}
+				moved += n
 			}
 		}
 		if err := updateProjectHead(ctx, tx, id, &h); err != nil {

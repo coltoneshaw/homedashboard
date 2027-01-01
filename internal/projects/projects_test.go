@@ -197,15 +197,15 @@ func TestWhoSeesAProject(t *testing.T) {
 			for _, l := range get[wire.ListSummaries](t, r, "/api/v1/lists").Lists {
 				lists = append(lists, l.ID)
 			}
-			if !slices.Contains(boards, everyone.BoardKey) || !slices.Contains(lists, everyone.ListID) {
+			if !slices.Contains(boards, everyone.BoardKey) || !slices.Contains(lists, everyone.Lists[0].ListID) {
 				t.Errorf("the family's project's board or list is missing: %v %v", boards, lists)
 			}
 			for _, h := range c.hides {
-				if slices.Contains(boards, h.BoardKey) || slices.Contains(lists, h.ListID) {
+				if slices.Contains(boards, h.BoardKey) || slices.Contains(lists, h.Lists[0].ListID) {
 					t.Errorf("a hidden project's board or list is listed: %v %v", boards, lists)
 				}
 				apitest.WantStatus(t, apitest.Do(t, r, http.MethodGet, "/api/v1/boards/"+h.BoardKey, nil), http.StatusNotFound)
-				apitest.WantStatus(t, apitest.Do(t, r, http.MethodGet, listPath(h.ListID), nil), http.StatusNotFound)
+				apitest.WantStatus(t, apitest.Do(t, r, http.MethodGet, listPath(h.Lists[0].ListID), nil), http.StatusNotFound)
 			}
 		})
 	}
@@ -231,7 +231,7 @@ func TestMakingFillsTheListFromTheTemplate(t *testing.T) {
 			if p.Day == nil || *p.Day != c.day || p.State != "going" || p.TemplateKey == nil || *p.TemplateKey != c.key {
 				t.Errorf("project %+v", p)
 			}
-			list := get[wire.ListDetail](t, w.parent, listPath(p.ListID))
+			list := get[wire.ListDetail](t, w.parent, listPath(p.Lists[0].ListID))
 			if len(list.Items) != w.templates[c.key].Rows {
 				t.Errorf("%d rows, the template has %d", len(list.Items), w.templates[c.key].Rows)
 			}
@@ -262,7 +262,7 @@ func TestTwoProjectsOfOneName(t *testing.T) {
 	w := newWorld(t)
 	a := w.make(t, "trip", "Beach", "2027-06-01", true)
 	b := w.make(t, "trip", "Beach", "2027-07-01", true)
-	if a.BoardKey == b.BoardKey || a.ListID == b.ListID {
+	if a.BoardKey == b.BoardKey || a.Lists[0].ListID == b.Lists[0].ListID {
 		t.Fatalf("one board or list for two projects: %+v %+v", a, b)
 	}
 	names := map[string]string{}
@@ -319,9 +319,9 @@ func TestOverAndGoingAgain(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	p := w.make(t, "hosting", "Game night", "2027-02-06", true)
-	before := get[wire.ListDetail](t, w.parent, listPath(p.ListID))
+	before := get[wire.ListDetail](t, w.parent, listPath(p.Lists[0].ListID))
 	tick := before.Items[0].ID
-	apitest.WantStatus(t, apitest.Do(t, w.kid, http.MethodPut, fmt.Sprintf("/api/v1/lists/%d/items/%d/done", p.ListID, tick), nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, w.kid, http.MethodPut, fmt.Sprintf("/api/v1/lists/%d/items/%d/done", p.Lists[0].ListID, tick), nil), http.StatusNoContent)
 	steps := []struct {
 		state string
 		shown bool
@@ -347,8 +347,8 @@ func TestOverAndGoingAgain(t *testing.T) {
 		for _, l := range summaries {
 			lists = append(lists, l.ID)
 		}
-		if slices.Contains(boards, p.BoardKey) != s.shown || slices.Contains(lists, p.ListID) != s.shown {
-			t.Errorf("%s: board listed %v, list listed %v", s.state, slices.Contains(boards, p.BoardKey), slices.Contains(lists, p.ListID))
+		if slices.Contains(boards, p.BoardKey) != s.shown || slices.Contains(lists, p.Lists[0].ListID) != s.shown {
+			t.Errorf("%s: board listed %v, list listed %v", s.state, slices.Contains(boards, p.BoardKey), slices.Contains(lists, p.Lists[0].ListID))
 		}
 		board := get[wire.Board](t, w.parent, "/api/v1/boards/"+p.BoardKey)
 		if board.CanArrange != s.shown {
@@ -362,7 +362,7 @@ func TestOverAndGoingAgain(t *testing.T) {
 			t.Errorf("%s: listed %+v", s.state, listed)
 		}
 	}
-	after := get[wire.ListDetail](t, w.parent, listPath(p.ListID))
+	after := get[wire.ListDetail](t, w.parent, listPath(p.Lists[0].ListID))
 	if len(after.Items) != len(before.Items) {
 		t.Errorf("%d rows after, %d before", len(after.Items), len(before.Items))
 	}
@@ -425,7 +425,7 @@ func TestTheSeedReads(t *testing.T) {
 		t.Fatalf("seeded projects %+v", ps)
 	}
 	get[wire.Board](t, parent, "/api/v1/boards/"+ps[0].BoardKey)
-	if l := get[wire.ListDetail](t, parent, listPath(ps[0].ListID)); len(l.Items) == 0 {
+	if l := get[wire.ListDetail](t, parent, listPath(ps[0].Lists[0].ListID)); len(l.Items) == 0 {
 		t.Error("the seeded list is empty")
 	}
 }
@@ -508,10 +508,10 @@ func TestTheBoardAndListFollowTheProject(t *testing.T) {
 		out := map[int64]bool{}
 		for _, x := range []wire.Project{p, q} {
 			board := apitest.Do(t, w.kid, http.MethodGet, "/api/v1/boards/"+x.BoardKey, nil).StatusCode == http.StatusOK
-			list := apitest.Do(t, w.kid, http.MethodGet, listPath(x.ListID), nil).StatusCode == http.StatusOK
+			list := apitest.Do(t, w.kid, http.MethodGet, listPath(x.Lists[0].ListID), nil).StatusCode == http.StatusOK
 			all := []bool{
 				slices.Contains(projects, x.ID), slices.Contains(boards, x.BoardKey), board,
-				slices.Contains(lists, x.ListID), list,
+				slices.Contains(lists, x.Lists[0].ListID), list,
 			}
 			if slices.Contains(all, !all[0]) {
 				t.Errorf("project %d: project, made-boards, board, lists, list seen %v; want all the same", x.ID, all)
@@ -537,11 +537,11 @@ func TestTheBoardAndListFollowTheProject(t *testing.T) {
 			t.Errorf("%s: kid sees %v, want %v", s.name, got, s.want)
 		}
 	}
-	for _, thing := range []string{"board." + p.BoardKey, listThing(p.ListID)} {
+	for _, thing := range []string{"board." + p.BoardKey, listThing(p.Lists[0].ListID)} {
 		put(thing, "parents", http.StatusConflict)
 	}
 	for _, v := range get[wire.Visibility](t, admin, "/api/v1/visibility").Things {
-		if v.ID == "board."+p.BoardKey || v.ID == listThing(p.ListID) {
+		if v.ID == "board."+p.BoardKey || v.ID == listThing(p.Lists[0].ListID) {
 			t.Errorf("Visibility offers %s, which follows its project", v.ID)
 		}
 	}

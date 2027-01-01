@@ -52,7 +52,7 @@ func TestTheHandOut(t *testing.T) {
 func handedTo(t *testing.T, w *world, p wire.Project) map[string]int64 {
 	t.Helper()
 	out := map[string]int64{}
-	for _, it := range get[wire.ListDetail](t, w.parent, listPath(p.ListID)).Items {
+	for _, it := range get[wire.ListDetail](t, w.parent, listPath(p.Lists[0].ListID)).Items {
 		if it.PersonID != nil {
 			out[it.Name] = *it.PersonID
 		} else {
@@ -99,10 +99,10 @@ func TestAProjectsRowsAreHandedOut(t *testing.T) {
 		{"the parent", w.parent, w.parentID, []string{
 			"Ask about allergies", "Ask about allergies", "Pick a menu", "Pick a menu",
 			"Set the table", "Shop for food", "Shop for food",
-		}, []int64{family.ListID, secret.ListID}},
-		{"the kid helper", w.kid, w.kidID, []string{"Clean the living room"}, []int64{family.ListID}},
-		{"the other kid", w.ts.AsPerson(t, wren), wren, []string{}, []int64{family.ListID}},
-		{"the bare wall", w.wall, 0, []string{}, []int64{family.ListID}},
+		}, []int64{family.Lists[0].ListID, secret.Lists[0].ListID}},
+		{"the kid helper", w.kid, w.kidID, []string{"Clean the living room"}, []int64{family.Lists[0].ListID}},
+		{"the other kid", w.ts.AsPerson(t, wren), wren, []string{}, []int64{family.Lists[0].ListID}},
+		{"the bare wall", w.wall, 0, []string{}, []int64{family.Lists[0].ListID}},
 	}
 	for _, rd := range readers {
 		t.Run(rd.name, func(t *testing.T) {
@@ -124,7 +124,7 @@ func TestAProjectsRowsAreHandedOut(t *testing.T) {
 			if !slices.Equal(mine, rd.mine) {
 				t.Errorf("rows given to them %v, want %v", mine, rd.mine)
 			}
-			for _, id := range []int64{family.ListID, secret.ListID} {
+			for _, id := range []int64{family.Lists[0].ListID, secret.Lists[0].ListID} {
 				if lists[id] != slices.Contains(rd.sees, id) {
 					t.Errorf("list %d on Today: %v, want %v", id, lists[id], slices.Contains(rd.sees, id))
 				}
