@@ -324,6 +324,10 @@ type projectRow struct {
 	// day moves; nil unless dinner is planned or kept.
 	dinnerDay *dates.Date
 	personIDs []int64
+	// linkedGoals are the goal series it links to, the first linked first,
+	// whoever may see them; goals is those the reader may see, set by named.
+	linkedGoals []int64
+	goals       []int64
 }
 
 const projectColumns = `p.id, p.name, p.day, p.template_id, t.key, coalesce(t.day_means, 'on'), p.board_key,
@@ -333,7 +337,8 @@ const projectColumns = `p.id, p.name, p.day, p.template_id, t.key, coalesce(t.da
 	coalesce((SELECT array_agg(pl.list_id ORDER BY pl.put_away_at, pl.list_id) FROM project_lists pl
 	          WHERE pl.project_id = p.id AND pl.put_away_at IS NOT NULL), '{}'),
 	p.state, p.is_for_everyone, p.start_time, p.end_time, p.dinner, p.dinner_day,
-	coalesce((SELECT array_agg(pp.person_id ORDER BY pp.person_id) FROM project_people pp WHERE pp.project_id = p.id), '{}')`
+	coalesce((SELECT array_agg(pp.person_id ORDER BY pp.person_id) FROM project_people pp WHERE pp.project_id = p.id), '{}'),
+	coalesce((SELECT array_agg(pg.series_id ORDER BY pg.added_at, pg.series_id) FROM project_goals pg WHERE pg.project_id = p.id), '{}')`
 
 const projectFrom = ` FROM projects p LEFT JOIN project_templates t ON t.id = p.template_id`
 
@@ -341,7 +346,8 @@ func scanProject(row store.Row) (projectRow, error) {
 	var p projectRow
 	var ids, away []int64
 	err := row.Scan(&p.id, &p.name, &p.day, &p.templateID, &p.templateKey, &p.dayMeans, &p.boardKey, &p.listID,
-		&ids, &away, &p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.dinnerDay, &p.personIDs)
+		&ids, &away, &p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.dinnerDay, &p.personIDs,
+		&p.linkedGoals)
 	if err != nil {
 		return p, err
 	}
@@ -487,4 +493,19 @@ func bringBackProjectList(ctx context.Context, tx store.Tx, projectID, listID in
 		UPDATE project_lists SET put_away_at = NULL,
 		       sort_order = (SELECT max(sort_order) + 1 FROM project_lists WHERE project_id = $1)
 		WHERE project_id = $1 AND list_id = $2 AND put_away_at IS NOT NULL`, projectID, listID)
+}
+
+// linkGoal links a project to a goal series; linking it again changes
+// nothing. store.ErrReferenced when the series is not there.
+func linkGoal(ctx context.Context, q store.Querier, projectID, seriesID int64, at time.Time) error {
+	return store.Exec(ctx, q, fmt.Sprintf("link project %d to goal %d", projectID, seriesID), `
+		INSERT INTO project_goals (project_id, series_id, added_at) VALUES ($1, $2, $3)
+		ON CONFLICT (project_id, series_id) DO NOTHING`, projectID, seriesID, at)
+}
+
+// unlinkGoal drops a project's link to a goal series. store.ErrNotFound when
+// it had none.
+func unlinkGoal(ctx context.Context, q store.Querier, projectID, seriesID int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("unlink project %d from goal %d", projectID, seriesID), `
+		DELETE FROM project_goals WHERE project_id = $1 AND series_id = $2`, projectID, seriesID)
 }

@@ -70,6 +70,17 @@ type Project struct {
 	// NotMade are the parts asked for that could not be made, such as the
 	// dinner when Meals is off or the project has no day. Left out when empty.
 	NotMade []string `json:"notMade,omitempty" enum:"dinner" tstype:"Array<'dinner'>"`
+	// Goals are the goals it links to that the reader may see, the first
+	// linked first. Left out when there are none, so a project with no link
+	// and one whose links the reader may not see are sent the same.
+	Goals []ProjectGoal `json:"goals,omitempty"`
+}
+
+// ProjectGoal is a goal a project links to. The screen shows it as the goal
+// tile (goals.goal, settings {seriesId}), which reads the goal from Goals.
+type ProjectGoal struct {
+	// SeriesID is the goal's series, as a goal tile follows it.
+	SeriesID int64 `json:"seriesId" minimum:"1"`
 }
 
 // ProjectList is one of a project's lists.

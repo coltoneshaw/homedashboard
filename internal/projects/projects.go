@@ -95,6 +95,12 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 	return things, nil
 }
 
+// changeTells is what a change to a project tells, and what linking a goal
+// or dropping one tells too: nothing on the bus says a link moved. A reader
+// who may not see the goal is sent the project as if it had no link, and an
+// event of its own would tell them one changed.
+var changeTells = kit.Tells(eventChanged, ID, kit.ListsTopic, "dashboard", "visibility", "modules", "calendar", "today")
+
 // Routes are the module's endpoints.
 func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("list-project-templates", http.MethodGet, "/projects/templates",
@@ -122,9 +128,10 @@ func (s *Service) Routes(api huma.API) {
 			"rest. Giving a day to a project with none, or clearing it, moves nothing. Clearing the day clears its "+
 			"hours. Its dinner stays on the night it was planned for. 422 for clearDay beside day, clearTime beside "+
 			"a time, hours without a day, or a start without an end."),
-		kit.Tells(eventChanged, ID, kit.ListsTopic, "dashboard", "visibility", "modules", "calendar", "today")), s.change)
+		changeTells), s.change)
 	s.templateRoutes(api)
 	s.listRoutes(api)
+	s.goalRoutes(api)
 }
 
 type templatesOutput struct {
@@ -620,7 +627,6 @@ func (s *Service) putAway(ctx context.Context, tx store.Tx, p *projectRow, at *t
 	return nil
 }
 
-// projectFor is a project on the wire.
 // projectFor is p on the wire; a parent also hears of its put-away lists.
 func projectFor(p *projectRow, parent bool) wire.Project {
 	people := p.personIDs
@@ -631,6 +637,9 @@ func projectFor(p *projectRow, parent bool) wire.Project {
 		ID: p.id, Name: p.name, PersonIDs: people,
 		TemplateID: p.templateID, TemplateKey: p.templateKey, BoardKey: p.boardKey, Lists: listsFor(p.lists),
 		State: p.state, IsForEveryone: p.isForEveryone,
+	}
+	for _, id := range p.goals {
+		out.Goals = append(out.Goals, wire.ProjectGoal{SeriesID: id})
 	}
 	if parent {
 		for _, l := range p.putAway {

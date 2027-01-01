@@ -178,6 +178,7 @@ import type {
   Project,
   ProjectChange,
   ProjectChanged,
+  ProjectGoal,
   ProjectList,
   ProjectListChange,
   ProjectListNew,
@@ -464,6 +465,8 @@ export interface Routes {
   'PATCH /projects/templates/{id}': { path: { id: number }; body: ProjectTemplateChange; response: ProjectTemplate };
   'PUT /projects/templates/{id}/lists': { path: { id: number }; body: ProjectTemplateLists; response: ProjectTemplateDetail };
   'PATCH /projects/{id}': { path: { id: number }; body: ProjectChange; response: ProjectChanged };
+  'POST /projects/{id}/goals': { path: { id: number }; body: ProjectGoal; response: void };
+  'DELETE /projects/{id}/goals/{seriesId}': { path: { id: number; seriesId: number }; response: void };
   'POST /projects/{id}/lists': { path: { id: number }; body: ProjectListNew; response: ProjectList };
   'DELETE /projects/{id}/lists/{listId}': { path: { id: number; listId: number }; response: void };
   'PATCH /projects/{id}/lists/{listId}': { path: { id: number; listId: number }; body: ProjectListChange; response: ProjectList };
@@ -670,6 +673,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PATCH /projects/templates/{id}': ['projects'],
   'PUT /projects/templates/{id}/lists': ['projects'],
   'PATCH /projects/{id}': ['projects', 'lists', 'dashboard', 'visibility', 'modules', 'calendar', 'today'],
+  'POST /projects/{id}/goals': ['projects', 'lists', 'dashboard', 'visibility', 'modules', 'calendar', 'today'],
+  'DELETE /projects/{id}/goals/{seriesId}': ['projects', 'lists', 'dashboard', 'visibility', 'modules', 'calendar', 'today'],
   'POST /projects/{id}/lists': ['projects', 'lists', 'dashboard', 'today'],
   'DELETE /projects/{id}/lists/{listId}': ['projects', 'lists', 'dashboard', 'today'],
   'PATCH /projects/{id}/lists/{listId}': ['projects', 'lists', 'dashboard', 'today'],

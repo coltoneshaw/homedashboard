@@ -931,3 +931,38 @@ func listGoalsUnderPlus(ctx context.Context, q store.Querier, today dates.Date) 
 		WHERE is_under_plus AND start_on <= $1 AND closed_on IS NULL AND archived_at IS NULL AND paused_on IS NULL
 		ORDER BY id`, today)
 }
+
+// seriesChain is one series and the containers it stands in, its own first
+// and then each one up.
+type seriesChain struct {
+	SeriesID   int64
+	Containers []int64
+}
+
+func scanSeriesChain(row store.Row) (seriesChain, error) {
+	var c seriesChain
+	err := row.Scan(&c.SeriesID, &c.Containers)
+	return c, err
+}
+
+// listSeriesChains is, for each of ids that is a series, the containers it
+// stands in, nearest first. An id that is no series is not in the answer.
+func listSeriesChains(ctx context.Context, q store.Querier, ids []int64) (map[int64][]int64, error) {
+	rows, err := store.QueryAll(ctx, q, "list series chains", scanSeriesChain, `
+		WITH RECURSIVE up (series_id, container_id, depth) AS (
+			SELECT s.id, s.container_id, 0 FROM goal_series s WHERE s.id = ANY($1)
+			UNION ALL
+			SELECT u.series_id, c.parent_container_id, u.depth + 1
+			FROM up u JOIN goal_containers c ON c.id = u.container_id
+			WHERE c.parent_container_id IS NOT NULL
+		)
+		SELECT series_id, array_agg(container_id ORDER BY depth) FROM up GROUP BY series_id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64][]int64, len(rows))
+	for _, r := range rows {
+		out[r.SeriesID] = r.Containers
+	}
+	return out, nil
+}

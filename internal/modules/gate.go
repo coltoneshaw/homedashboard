@@ -107,6 +107,13 @@ func (g gate) goalUser(v home.GoalUser) home.GoalUser {
 	return gatedGoalUser{g, v}
 }
 
+func (g gate) goalSeer(v home.GoalSeer) home.GoalSeer {
+	if g.core {
+		return v
+	}
+	return gatedGoalSeer{g, v}
+}
+
 func (g gate) quiet(v home.QuietHours) home.QuietHours {
 	if g.core {
 		return v
@@ -316,6 +323,19 @@ func (g gatedGoalUser) GoalUses(ctx context.Context, q home.GoalUseQuery) (home.
 		return home.GoalUseAnswer{}, err
 	}
 	return g.inner.GoalUses(ctx, q)
+}
+
+type gatedGoalSeer struct {
+	gate
+	inner home.GoalSeer
+}
+
+// SeenGoals is none for a module that is off: its goals are on no screen.
+func (g gatedGoalSeer) SeenGoals(ctx context.Context, seriesIDs []int64) ([]int64, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.SeenGoals(ctx, seriesIDs)
 }
 
 type gatedQuiet struct {

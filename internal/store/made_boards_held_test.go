@@ -37,6 +37,13 @@ func init() {
 			SELECT id, $1::bigint, 0, true FROM projects UNION ALL SELECT id, $2::bigint, 1, false FROM projects`, l.ID, extra.ID)
 		foundationExec(ctx, t, db, `INSERT INTO project_people (project_id, person_id) SELECT p.id, pe.id FROM projects p, people pe LIMIT 1`)
 	})
+	// 00138_project_goals.sql: named 99 so that it runs after 34_goals and
+	// 129_projects, whose rows it needs: seeders run in order of name.
+	registerRoundTrip("99_project_goals", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `INSERT INTO project_goals (project_id, series_id, added_at)
+			SELECT p.id, s.id, $1 FROM projects p, goal_series s LIMIT 1`, foundationAt)
+	})
 }
 
 func heldBoard(ctx context.Context, t *testing.T, db *store.DB, key, name string) store.MadeBoard {

@@ -52,6 +52,9 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 	"example_plants":    {"example", design + "the pattern for a new module, not a feature"},
 	"example_waterings": {"example", design + "the pattern for a new module, not a feature"},
 
+	// A link names one of Goals' series, which only Goals knows.
+	"project_goals": {"projects", gap + "no screen links a goal yet; the seed would need Goals to name a series"},
+
 	// Fitness: only a lift session going on lives here, and a fresh screen starts clean.
 	"fitness_sessions":     {"fitness", design + "only a lift session going on, started at the gym"},
 	"fitness_session_sets": {"fitness", design + "the sets of a lift session going on"},
