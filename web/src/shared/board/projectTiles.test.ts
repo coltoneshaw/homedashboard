@@ -61,12 +61,27 @@ describe('projectTiles', () => {
     },
   );
 
+  it('puts the tasks list on the board even when it is not first', () => {
+    const tiles = projectTiles(
+      project({
+        lists: [
+          { listId: 13, name: 'Wish list', isTasks: false },
+          { listId: 12, name: 'Moving', isTasks: true },
+        ],
+      }),
+    );
+    expect(tiles[0]?.settings).toEqual({ listId: 12 });
+  });
+
   it('sets every tile to the project: its list, its day and who helps', () => {
     const tiles = projectTiles(
       project({
         name: 'Hosting friends',
         day: '2027-03-06',
-        listId: 12,
+        lists: [
+          { listId: 12, name: 'Hosting friends', isTasks: true },
+          { listId: 13, name: 'Wish list', isTasks: false },
+        ],
         personIds: [2, 1],
         templateKey: 'hosting',
       }),
