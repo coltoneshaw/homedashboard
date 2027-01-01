@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { Project, ProjectNew, ProjectTemplate } from '@/lib/wire';
+import type { Project, ProjectChange, ProjectNew, ProjectTemplate } from '@/lib/wire';
 
 const projects = keysFor('projects');
 
@@ -84,4 +84,15 @@ Removes a saved template. Projects made from it keep going.
 */
 export function useRemoveTemplate() {
   return useChange('DELETE /projects/templates/{id}', (id: number) => ({ path: { id } }));
+}
+
+/**
+Changes a project: its name, or its day and hours. Moving the day from one
+date to another moves the open rows with a day along with it.
+*/
+export function useChangeProject() {
+  return useChange('PATCH /projects/{id}', (given: { id: number; change: ProjectChange }) => ({
+    path: { id: given.id },
+    body: given.change,
+  }));
 }

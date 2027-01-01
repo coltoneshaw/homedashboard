@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import type { Project } from '@/lib/wire';
 import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
+import { ProjectDayDialog } from './ProjectDayDialog';
 import { useProjects, useProjectState, useSaveTemplate } from './useBoardTemplates';
 import { useRemoveBoard, useRenameBoard } from './useMadeBoards';
 
@@ -122,7 +123,7 @@ const awayFields: readonly FormField<PuttingAway>[] = [
 ];
 
 /**
-A project's board: Rename, Save as a template and Put away. Put away can save
+A project's board: Rename, Change day, Save as a template and Put away. Put away can save
 it as a template on the way; Admin, Projects brings it back.
 */
 function ProjectMenu({ project, onRename }: { project: Project; onRename: () => void }) {
@@ -131,6 +132,7 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
   const state = useProjectState();
   const [isSaving, setIsSaving] = useState(false);
   const [isAway, setIsAway] = useState(false);
+  const [isDay, setIsDay] = useState(false);
   const [saving, setSaving] = useState<Saving>({ name: project.name });
   const [away, setAway] = useState<PuttingAway>({ isSaved: false, name: project.name });
   // Put away is two writes. The button waits for both, and a template saved before the
@@ -145,6 +147,13 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Item onClick={onRename}>Rename</Menu.Item>
+          <Menu.Item
+            onClick={() => {
+              setIsDay(true);
+            }}
+          >
+            Change day
+          </Menu.Item>
           <Menu.Item
             onClick={() => {
               setSaving({ name: project.name });
@@ -167,6 +176,13 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>
+      <ProjectDayDialog
+        project={project}
+        opened={isDay}
+        onClose={() => {
+          setIsDay(false);
+        }}
+      />
       <Dialog
         opened={isSaving}
         onClose={() => {

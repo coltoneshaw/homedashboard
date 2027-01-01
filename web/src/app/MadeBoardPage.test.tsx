@@ -10,6 +10,7 @@ import {
   madeBoard,
   moduleList,
   project,
+  projectChanged,
   projectTemplate,
   session,
 } from '@/test/wireFixtures';
@@ -241,6 +242,52 @@ describe('a board a parent made', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     },
   );
+
+  it('clears the day of a project from Change day, and sends only that', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubApi({
+      'GET /session': () => parentSession,
+      'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
+      'GET /boards/{key}': () => board({ key: 'game' }),
+      'GET /modules': () => moduleList(),
+      'GET /projects': () => ({
+        projects: [
+          project({
+            id: 4,
+            name: 'Game night',
+            boardKey: 'game',
+            startTime: '18:00',
+            endTime: '21:00',
+          }),
+        ],
+      }),
+      'PATCH /projects/{id}': ({ path, body }) => {
+        sent.push({ id: path.id, body });
+        return projectChanged({ project: project({ id: 4 }) });
+      },
+    });
+    open('/boards/game');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute(
+        'aria-haspopup',
+        'menu',
+      );
+    });
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Change day' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Day' });
+    expect(within(dialog).getByText('Starts')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Clear the day' }));
+    expect(within(dialog).queryByText('Starts')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ id: '4', body: { clearDay: true } }]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
 
   it('waits on Put away while it is sent, so a second press sends nothing', async () => {
     const user = userEvent.setup();

@@ -276,6 +276,7 @@ import type {
   VoiceProposal,
   Weather,
   Project,
+  ProjectChanged,
   ProjectTemplate,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
@@ -2870,6 +2871,10 @@ export function project(overrides: Partial<Project> = {}): Project {
     isForEveryone: true,
     ...overrides,
   };
+}
+
+export function projectChanged(overrides: Partial<ProjectChanged> = {}): ProjectChanged {
+  return { project: project(), rowsMoved: 0, ...overrides };
 }
 
 export function moduleSettings(overrides: Partial<ModuleSettings> = {}): ModuleSettings {
