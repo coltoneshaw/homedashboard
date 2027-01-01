@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { board, madeBoard, person, project, projectTemplate } from '@/test/wireFixtures';
 import { NewBoardDialog } from './NewBoardDialog';
@@ -54,6 +54,16 @@ async function evening(nth: number, hour: string) {
   await userEvent.click(period);
   await userEvent.keyboard('[KeyP]');
 }
+
+// The day picker opens on the month of the clock, so the clock is held in
+// December 2026, where the tests pick their day. Only Date is held; timers run.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-10T09:00:00'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function pickDay() {
   await userEvent.click(screen.getByLabelText(/^The day/));
