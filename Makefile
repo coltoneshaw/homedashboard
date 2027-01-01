@@ -455,7 +455,7 @@ vet: ## go vet
 	@go vet $(PKGS)
 
 test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on this checkout's test Postgres (make ports)
-	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(TEST_P_FLAG) $(PKGS)
+	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- $(TEST_P_FLAG) -race -cover -count=1 $(PKGS)
 
 # The same test target on one half of the packages, each on its own runner in CI.
 test-a: ## Go tests for group A (GO_TEST_A)
