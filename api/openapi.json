@@ -12130,6 +12130,15 @@
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "type": "string"
           },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectGoal"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -12277,6 +12286,20 @@
         "required": [
           "date",
           "wasAlreadyPlanned"
+        ],
+        "type": "object"
+      },
+      "ProjectGoal": {
+        "additionalProperties": false,
+        "properties": {
+          "seriesId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seriesId"
         ],
         "type": "object"
       },
@@ -29015,6 +29038,138 @@
           "modules",
           "calendar",
           "today"
+        ]
+      }
+    },
+    "/projects/{id}/goals": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Links by the goal's series, as a goal tile follows it, so the link carries on when the goal repeats. Linking again changes nothing. 404 for a goal the parent may not see or that is not there. 409 on a project that is over, or with 6 goals linked that the parent sees. Removing the goal removes the link; a template never carries one.",
+        "operationId": "link-project-goal",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectGoal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Link a project to a goal",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.goals",
+        "x-module": "projects",
+        "x-topics": [
+          "projects"
+        ]
+      }
+    },
+    "/projects/{id}/goals/{seriesId}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. 404 when the project has no link to it or the parent may not see the goal. 409 on a project that is over.",
+        "operationId": "unlink-project-goal",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The goal's series id, as a goal tile names it.",
+            "in": "path",
+            "name": "seriesId",
+            "required": true,
+            "schema": {
+              "description": "The goal's series id, as a goal tile names it.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Drop a project's link to a goal",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.goals",
+        "x-module": "projects",
+        "x-topics": [
+          "projects"
         ]
       }
     },

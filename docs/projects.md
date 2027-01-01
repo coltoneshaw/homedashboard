@@ -38,6 +38,17 @@ A project made from a template gets each of its other lists after the tasks list
 
 The module is a `home.DateContributor`. Each going project the reader may see (`kit.SeesAs` with the viewer, the same chain as the listing) is one event on its day: `kind` `project`, the project's name as its title, id `project-<id>`, never editable. Without hours it is all day; with them it starts and ends at those times in the household's zone and carries `timeLabel` and `startLabel` as any timed event does. An over project gives no event, and going brings it back. Its `page` is the project's board (`BoardsKit.Page`), sent only to a reader who may open that board.
 
+## Goals
+
+A parent links a project to up to 6 goals, by the goal's series as a goal tile names it, so a link carries on when the goal repeats. A project sends the links the reader may see as `goals`, `[{seriesId}]`, in the order linked. It is left out when there are none, and a link to a goal the reader may not see is left out too, so "no link" and "a link you may not see" are the same bytes.
+
+- `POST /projects/{id}/goals` `{seriesId}`: links the goal, 204. Linking again changes nothing. A goal the parent may not see, or that is not there, is 404. A seventh link the parent sees is 409; links they may not see are not counted, so a refusal never tells them one is there.
+- `DELETE /projects/{id}/goals/{seriesId}`: drops the link, 204. 404 when there is none the parent sees.
+
+Both are a parent's, for a project the parent may see (404 otherwise), and answer 409 on a project that is over; its links stay and are listed. A template never carries a link.
+
+Projects never reads Goals' tables. It keeps the links in `project_goals` and asks Goals which of them the reader may see through `home.GoalSeer.SeenGoals`, which only Goals answers: one query for all the ids of a listing, and a hidden goal and one that is not there are dropped the same way, at the same cost. With Goals off it answers none, and no link is sent. `project_goals.series_id` references `goal_series` with `ON DELETE CASCADE`, so deleting the last goal of a series removes the series and its links: `docs/sql.md` keeps a module to its own tables in queries and says nothing of references, and the key is the one place the schema can hold that a link names a real goal.
+
 ## Dinner
 
 A template that has a dinner (`hasDinner`, so far `hosting`) lets the maker ask for one with `wantsDinner`; for any other template it is ignored. The night is planned through `home.DinnerPlanner`, which Meals answers with `PlanNightTx`, inside the project's own transaction: the night's row is written with the project or not at all, and any failure rolls back the whole making. The meal plan is told the day and nothing else: the night is titled in Meals' own words ("Dinner"), never with the project's name, since the whole family reads the meal plan and who sees a project can change later. The link from the project to its night is only on the project (`projects.dinner` and its day), which only those who see the project read. A night already planned is never replaced. What the project left is in `projects.dinner` and on the wire:
@@ -75,7 +86,7 @@ The board is held by the module (`made_boards.module`): `/made-boards` refuses t
 
 Who sees the board and the list is who sees the project. Both sit under it (`under_thing` = `projects.<id>`, so the project's id is taken from its identity first) and have no rule of their own: the made-board reads and the list kit ask `kit.UnderChain`, `projects.<id>` then `projects.everything`, in the one place each picks its chain, and list events go to that audience too. Visibility does not offer them, and a rule put on `board.<key>` or `lists.<id>` of one is refused (409). Only `MakeBoard.Under` and `MakeList.Under` set it, for the calling module's own thing, on a held board or a managed kind; the schema checks the module prefix as well.
 
-`projects.made` tells `projects, lists, dashboard, visibility, modules, calendar, meals, today`; `projects.changed` tells `projects, lists, dashboard, visibility, modules, calendar, today`; `projects.state` tells `projects, lists, dashboard, modules, calendar`; `projects.lists` tells `projects, lists, dashboard, today`; `projects.templates` tells `projects`. They carry only the type and topics: no id, name or count, so a reader who cannot see a project learns nothing from them.
+`projects.made` tells `projects, lists, dashboard, visibility, modules, calendar, meals, today`; `projects.changed` tells `projects, lists, dashboard, visibility, modules, calendar, today`; `projects.state` tells `projects, lists, dashboard, modules, calendar`; `projects.lists` tells `projects, lists, dashboard, today`; `projects.goals` tells `projects`; `projects.templates` tells `projects`. They carry only the type and topics: no id, name or count, so a reader who cannot see a project learns nothing from them.
 
 ## Not yet
 

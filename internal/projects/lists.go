@@ -193,7 +193,7 @@ func (s *Service) named(ctx context.Context, q store.Querier, rows ...*projectRo
 			p.putAway[i].name = names[p.putAway[i].id]
 		}
 	}
-	return nil
+	return s.seenGoals(ctx, rows...)
 }
 
 // onProjectLists runs a change to a going project's lists with the project

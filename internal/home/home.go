@@ -141,6 +141,9 @@ type Sources struct {
 	// GoalUser answers which goals use a module or a thing; nil when no
 	// module offers it.
 	GoalUser GoalUser
+	// GoalSeer answers which goals the reader may see; nil when no module
+	// offers it.
+	GoalSeer GoalSeer
 	// Quiet says whether the wall is in its quiet hours: nil when no module
 	// offers it.
 	Quiet QuietHours

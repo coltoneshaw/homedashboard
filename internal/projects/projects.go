@@ -125,6 +125,7 @@ func (s *Service) Routes(api huma.API) {
 		kit.Tells(eventChanged, ID, kit.ListsTopic, "dashboard", "visibility", "modules", "calendar", "today")), s.change)
 	s.templateRoutes(api)
 	s.listRoutes(api)
+	s.goalRoutes(api)
 }
 
 type templatesOutput struct {
@@ -620,7 +621,6 @@ func (s *Service) putAway(ctx context.Context, tx store.Tx, p *projectRow, at *t
 	return nil
 }
 
-// projectFor is a project on the wire.
 // projectFor is p on the wire; a parent also hears of its put-away lists.
 func projectFor(p *projectRow, parent bool) wire.Project {
 	people := p.personIDs
@@ -631,6 +631,9 @@ func projectFor(p *projectRow, parent bool) wire.Project {
 		ID: p.id, Name: p.name, PersonIDs: people,
 		TemplateID: p.templateID, TemplateKey: p.templateKey, BoardKey: p.boardKey, Lists: listsFor(p.lists),
 		State: p.state, IsForEveryone: p.isForEveryone,
+	}
+	for _, id := range p.goals {
+		out.Goals = append(out.Goals, wire.ProjectGoal{SeriesID: id})
 	}
 	if parent {
 		for _, l := range p.putAway {

@@ -747,6 +747,10 @@ func (r *Registry) connect() {
 				claim("goal uses", m.ID)
 				src.GoalUser = g.goalUser(v)
 			}
+			if v, ok := svc.(home.GoalSeer); ok {
+				claim("goal seer", m.ID)
+				src.GoalSeer = g.goalSeer(v)
+			}
 			if v, ok := svc.(home.QuietHours); ok {
 				claim("quiet hours", m.ID)
 				src.Quiet = g.quiet(v)
