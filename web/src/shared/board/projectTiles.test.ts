@@ -134,10 +134,16 @@ describe('list tiles', () => {
       shape: ['lists.list:1 4x3', 'basics.note:1 2x3', 'lists.list:l13 2x3'],
     },
     {
-      name: 'a smaller grid is full sooner',
+      name: 'a smaller grid is full sooner, and the new tile is as tall as its neighbor',
       items: [tasks('4x2')],
       grid: { across: 4, down: 2 },
-      shape: ['lists.list:1 2x2', 'lists.list:l13 2x3'],
+      shape: ['lists.list:1 2x2', 'lists.list:l13 2x2'],
+    },
+    {
+      name: 'a grid two down with room takes a tile two down',
+      items: [tasks('2x2')],
+      grid: { across: 6, down: 2 },
+      shape: ['lists.list:1 2x2', 'lists.list:l13 2x2'],
     },
   ])('$name', ({ items, grid, shape: want }) => {
     expect(shape(withListTile(items, 13, grid))).toEqual(want);
@@ -171,11 +177,22 @@ describe('list tiles', () => {
       shape: ['basics.note:1 2x3'],
     },
     {
+      name: 'a list never grows to a size a list tile does not come in',
+      items: [tasks('3x3'), { ...tasks('2x3'), id: 'lists.list:l13', settings: { listId: 13 } }],
+      shape: ['lists.list:1 3x3'],
+    },
+    {
       name: 'a list never grows past the grid',
       items: [tasks('6x3'), { ...tasks('2x3'), id: 'lists.list:l13', settings: { listId: 13 } }],
       shape: ['lists.list:1 6x3'],
     },
-  ])('putting away: $name', ({ items, shape: want }) => {
-    expect(shape(withoutListTile(items, 13))).toEqual(want);
+    {
+      name: 'a list on a wider grid stops at the widest list size',
+      items: [tasks('6x3'), { ...tasks('2x3'), id: 'lists.list:l13', settings: { listId: 13 } }],
+      grid: { across: 8, down: 3 },
+      shape: ['lists.list:1 6x3'],
+    },
+  ])('putting away: $name', ({ items, shape: want, grid }) => {
+    expect(shape(withoutListTile(items, 13, grid))).toEqual(want);
   });
 });
