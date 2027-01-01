@@ -4,12 +4,11 @@ import { WeekPreview } from './WeekPreview';
 import { WeekTile } from './WeekTile';
 
 /**
-The week to show: the one holding `date`, or this week without it.
+The week to show: the one holding `date`, or this week when it is empty.
 */
-function parseWeek(raw: unknown): { date?: string } {
-  return typeof raw === 'object' && raw !== null && 'date' in raw && typeof raw.date === 'string'
-    ? { date: raw.date }
-    : {};
+function parseWeek(raw: unknown): { date: string } {
+  const date = typeof raw === 'object' && raw !== null && 'date' in raw ? raw.date : '';
+  return { date: typeof date === 'string' ? date : '' };
 }
 
 export const weekWidget = defineWidget({

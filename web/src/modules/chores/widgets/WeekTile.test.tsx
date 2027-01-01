@@ -32,6 +32,7 @@ afterEach(() => {
 describe('WeekTile', () => {
   it.each([
     ['no date asks for this week', undefined, null],
+    ['an empty date asks for this week', { date: '' }, null],
     ['a date asks for that week', { date: '2027-01-03' }, '2027-01-03'],
   ])('%s', async (_name, settings, want) => {
     const asked: (string | null)[] = [];

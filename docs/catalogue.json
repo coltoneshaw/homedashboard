@@ -351,7 +351,9 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
-          "settingKeys": [],
+          "settingKeys": [
+            "date"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
