@@ -43,7 +43,7 @@ function GoalTileView({ goal, track, onOpen }: GoalTileViewProperties) {
       status={null}
     >
       {/* 3: the big figure, the bar and the line. 2: the same a size
-          smaller, so a laptop's shorter tile keeps its bar. 1: the big
+          smaller, line too, so a laptop's shorter tile keeps its bar. 1: the big
           figure and the line. 0: the figure alone. */}
       <Fit max={3}>
         {(level) => (
@@ -72,7 +72,7 @@ function GoalTileView({ goal, track, onOpen }: GoalTileViewProperties) {
                 />
               ) : null}
               {line !== '' && level >= 1 ? (
-                <Text size="lg" tone="quiet">
+                <Text size={level === 2 ? 'md' : 'lg'} tone="quiet">
                   {line}
                 </Text>
               ) : null}
