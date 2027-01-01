@@ -55,16 +55,6 @@ async function evening(nth: number, hour: string) {
   await userEvent.keyboard('[KeyP]');
 }
 
-// The day picker opens on the real month, so the clock is held in December 2026
-// where the tests pick their day. Only Date is faked; timers run as usual.
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-12-10T09:00:00'));
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 async function pickDay() {
   await userEvent.click(screen.getByLabelText(/^The day/));
   await userEvent.click(await screen.findByRole('button', { name: /19 December 2026/ }));

@@ -52,7 +52,7 @@ export function ProjectDayDialog({
     change.reset();
   }
   return (
-    <Dialog opened={opened} onClose={onClose} title="Day">
+    <Dialog opened={opened} onClose={onClose} title="Change day">
       <Form
         fields={fieldsFor(project, draft)}
         value={draft}

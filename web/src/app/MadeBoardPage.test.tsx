@@ -276,7 +276,7 @@ describe('a board a parent made', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Board' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Change day' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Day' });
+    const dialog = await screen.findByRole('dialog', { name: 'Change day' });
     expect(within(dialog).getByText('Starts')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Clear the day' }));
     expect(within(dialog).queryByText('Starts')).not.toBeInTheDocument();
