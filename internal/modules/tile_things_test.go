@@ -28,6 +28,7 @@ var namesNothingHidden = map[string]string{
 // parse knows it) that names nothing, with the reason. Every other such key
 // is taken to name a thing: a new one needs a row here or a cover.
 var keysNamingNothing = map[string]string{
+	"date":   "a day to read the week for, with nothing of the household in it",
 	"lift":   "the name of a lift in the person's own training, read through its personId",
 	"module": "a module's id, which every reader of the board knows",
 }
