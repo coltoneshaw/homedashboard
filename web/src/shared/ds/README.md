@@ -63,7 +63,10 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   not cut. The one exception is a clamp inside something pressable that opens
   the thing (a poster, a card): clamp it with `lineClamp` and say
   `isWholeOnTap` on its `Text` or `Title`. Never for a label, a setting or a
-  to-do's text: those wrap and are never clamped. The words stay whole in the
+  to-do's text: those wrap and are never clamped, but for one case. On a tile
+  a list row (`TickRow` with `isOneLine`) is one line with an ellipsis, so
+  every row is one height: its full name is in its title, and the list's page
+  shows it whole. The words stay whole in the
   DOM, so a screen reader reads them all. Nothing stops a module marking text
   that is not pressable; the layout report checks where each mark is, counts
   one outside a button, link or pressable tile as cut, and checks that rule on

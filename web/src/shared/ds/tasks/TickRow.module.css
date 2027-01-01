@@ -15,7 +15,8 @@
 /*
 The label wraps whole, never clamped: a row in a tile is in a FitList, which
 leaves out a row that does not fit rather than cut its words. It keeps the
-row name's size steps.
+row name's size steps. The exception is a one-line row (below): on a tile it
+ends in an ellipsis, its full name in its title.
 */
 .row .label.label {
   display: block;
