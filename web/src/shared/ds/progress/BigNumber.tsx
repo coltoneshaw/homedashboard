@@ -28,6 +28,10 @@ interface BigNumberProperties {
   `beside` only: a smaller number, for a tile short on room.
   */
   isCompact?: boolean;
+  /**
+  `beside` only: a larger number, for a glance tile read from across the room.
+  */
+  isDisplay?: boolean;
 }
 
 /**
@@ -40,15 +44,16 @@ export function BigNumber({
   stacked,
   layout = 'inline',
   isCompact = false,
+  isDisplay = false,
 }: BigNumberProperties) {
   if (layout === 'beside' && !stacked) {
     return (
       <Group gap="sm" align="baseline" wrap="nowrap" data-layout="beside">
-        <Box className={pick(classes, 'beside')} mod={{ compact: isCompact }}>
+        <Box className={pick(classes, 'beside')} mod={{ compact: isCompact, display: isDisplay }}>
           <Figure value={big} />
         </Box>
         {small === '' ? null : (
-          <Text kind="strong" size="md">
+          <Text kind="strong" size={isDisplay ? 'lg' : 'md'}>
             {small}
           </Text>
         )}
