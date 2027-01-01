@@ -39,11 +39,16 @@ tall as its digits draw, so a number at the foot of a tile is never cut.
   font-size: var(--mantine-h3-font-size);
 }
 
-/* A glance tile's number: a third larger than the h1, read from across the room. Its line is as tall as the digits, and what the face draws past it is painted but not counted, so a tile that measures its room does not take it for a cut word. */
+/* A glance tile's number: a third larger than the h1, read from across the room. Its line is as tall as the digits, and what the face draws past it is clipped, so a tile that measures its room does not take it for a cut word. */
 .beside[data-display] {
   font-size: calc(var(--mantine-h1-font-size) * 1.35);
   line-height: 1;
   overflow: clip;
+}
+
+/* A glance number one size down, for a shorter tile: the h1, its line still as tall as the digits. */
+.beside[data-display][data-compact] {
+  font-size: var(--mantine-h1-font-size);
 }
 
 /* A glance number's word stays on one line. */

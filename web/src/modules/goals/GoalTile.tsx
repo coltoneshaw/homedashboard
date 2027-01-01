@@ -42,19 +42,22 @@ function GoalTileView({ goal, track, onOpen }: GoalTileViewProperties) {
       {...(goal.audience === 'household' ? { hint: 'Family' } : {})}
       status={null}
     >
-      <Fit max={2}>
+      {/* 3: the big figure, the bar and the line. 2: the same a size
+          smaller, so a laptop's shorter tile keeps its bar. 1: the big
+          figure and the line. 0: the figure alone. */}
+      <Fit max={3}>
         {(level) => (
           <Stack gap={4} flex="1 0 auto" miw={0} justify="space-between">
             <GoalCardContent
               title={goal.title}
               owners={owners}
-              isRoomy
+              isRoomy={level !== 2}
               {...(onOpen ? { onOpen } : {})}
               {...(isAsking(track) ? { aside: <GoalStatus track={track} /> } : {})}
             />
             <Stack gap={4} miw={0}>
               {'big' in figure ? (
-                <BigNumber big={figure.big} small={figure.small} layout="beside" isDisplay />
+                <BigNumber big={figure.big} small={figure.small} layout="beside" isDisplay isCompact={level === 2} />
               ) : (
                 <Text kind="strong" size="lg">
                   {figure.words}

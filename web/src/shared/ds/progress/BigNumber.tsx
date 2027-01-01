@@ -25,7 +25,8 @@ interface BigNumberProperties {
   */
   layout?: 'inline' | 'beside';
   /**
-  `beside` only: a smaller number, for a tile short on room.
+  `beside` only: a smaller number, for a tile short on room. With
+  `isDisplay`, the display number one size down.
   */
   isCompact?: boolean;
   /**
