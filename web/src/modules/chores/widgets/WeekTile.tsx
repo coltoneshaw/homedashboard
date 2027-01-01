@@ -235,7 +235,9 @@ export function WeekTile({
 }: Pick<WidgetProperties<{ date: string }>, 'size'> & {
   settings?: { date: string } | undefined;
 }) {
-  const query = useChoresBoard(settings?.date || undefined);
+  const query = useChoresBoard(
+    settings === undefined || settings.date === '' ? undefined : settings.date,
+  );
   return (
     <QueryState query={query}>
       {(board) =>

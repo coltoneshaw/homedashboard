@@ -414,7 +414,7 @@ export interface Widget {
   ) => ReactNode;
 }
 
-// settingKeysOf is the keys of what a parse gave, in order.
+// settingKeysOf is the keys of what a parse gave, sorted by name.
 function settingKeysOf(settings: unknown): readonly string[] {
   return settings !== null && typeof settings === 'object' && !Array.isArray(settings)
     ? Object.keys(settings).toSorted((a, b) => a.localeCompare(b))
