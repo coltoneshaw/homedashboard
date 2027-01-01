@@ -29,6 +29,7 @@ export function previewGoalOf(overrides: Partial<Goal> & Pick<Goal, 'id' | 'titl
     createdAt: '2027-01-01T00:00:00Z',
     containerPath: [],
     shortTitle: overrides.title,
+    isUnderPlus: false,
     typeKey: 'count',
     shape: 'total',
     frame: 'year',

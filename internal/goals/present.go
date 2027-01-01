@@ -70,7 +70,7 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		ID: r.ID, SeriesID: g.place.SeriesID,
 		ContainerPath: v.pathTo(r.ContainerID),
 		CreatedAt:     r.CreatedAt.UTC().Format(time.RFC3339),
-		Title:         r.Title, ShortTitle: r.ShortTitle, TypeKey: r.TypeKey,
+		Title:         r.Title, ShortTitle: r.ShortTitle, LogLabel: r.LogLabel, IsUnderPlus: r.IsUnderPlus, TypeKey: r.TypeKey,
 		Shape: r.Shape, Frame: r.Frame, Rhythm: r.Rhythm, Period: r.Period, Weekdays: r.Weekdays, Aggregate: r.Aggregate,
 		IsStepsOrdered: r.StepsOrdered,
 		Unit:           wire.GoalUnit{Kind: r.UnitKind, Label: r.UnitLabel, Decimals: r.Decimals, StepMilli: r.StepMilli.Reveal()},
@@ -1354,4 +1354,13 @@ func asOfName(src *sourceRow) string {
 		return ""
 	}
 	return strings.ToUpper(src.Module[:1]) + src.Module[1:]
+}
+
+// tapValue is what one tap of a goal's Log button logs: a tick is one, and
+// a count is one step of its unit.
+func tapValue(g goalRow, t types.Type) int64 {
+	if step := g.StepMilli.Reveal(); t.Log == types.LogAmount && step > 0 {
+		return step
+	}
+	return tickMilli
 }

@@ -304,6 +304,11 @@ type Goal struct {
 	CreatedAt  string `json:"createdAt" format:"date-time"`
 	Title      string `json:"title"`
 	ShortTitle string `json:"shortTitle"`
+	// LogLabel is the words on the goal's Log button; left out when the
+	// button says Log.
+	LogLabel string `json:"logLabel,omitempty" maxLength:"24"`
+	// IsUnderPlus is true when the goal is listed under the + on the screen.
+	IsUnderPlus bool `json:"isUnderPlus"`
 	// TypeKey is the goal's type: a built-in such as "count", or a module's
 	// offer.
 	TypeKey string `json:"typeKey"`
@@ -469,4 +474,25 @@ type GoalType struct {
 // GoalTypeList is the answer of GET /goal-types.
 type GoalTypeList struct {
 	Types []GoalType `json:"types"`
+}
+
+// GoalPlusItem is one number a reader may log with one tap from the +
+// list: POST /goals/{goalId}/entries with trackId and valueMilli logs it
+// for today.
+type GoalPlusItem struct {
+	GoalID  int64 `json:"goalId"`
+	TrackID int64 `json:"trackId"`
+	// Title is the goal's short title, or its title with none.
+	Title string `json:"title"`
+	// LogLabel is the words on the button; left out for Log.
+	LogLabel string `json:"logLabel,omitempty"`
+	// ValueMilli is what one tap logs.
+	ValueMilli int64 `json:"valueMilli"`
+	// PersonID is whose number it is; left out for a shared one.
+	PersonID *int64 `json:"personId,omitempty"`
+}
+
+// GoalPlusList is the answer of GET /goals/plus.
+type GoalPlusList struct {
+	Items []GoalPlusItem `json:"items"`
 }

@@ -55,6 +55,7 @@ func New(deps home.Deps) *Service {
 // Routes are the module's endpoints, one call per area.
 func (s *Service) Routes(api huma.API) {
 	s.registerReads(api)
+	s.registerPlus(api)
 	s.registerContainerReads(api)
 	s.registerEntryWrites(api)
 	s.registerContainerWrites(api)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -270,6 +271,9 @@ func newGoalOf(v *view, typ types.Type, in wire.GoalNew) (newGoal, error) {
 	if _, ok := v.tree.Get(in.ContainerID); !ok {
 		return newGoal{}, kit.Invalid("The container to put this in does not exist.")
 	}
+	if in.IsUnderPlus && !oneTap(typ) {
+		return newGoal{}, errNotOneTap()
+	}
 	d := types.Describe(typ)
 	if !slices.Contains(d.Frames, in.Frame) {
 		return newGoal{}, kit.Invalid("That kind of goal is not offered over that time frame.")
@@ -279,7 +283,7 @@ func newGoalOf(v *view, typ types.Type, in wire.GoalNew) (newGoal, error) {
 		return newGoal{}, err
 	}
 	g := goalRow{
-		ContainerID: in.ContainerID, Title: in.Title, ShortTitle: in.ShortTitle, Why: in.Why, TypeKey: typ.Key,
+		ContainerID: in.ContainerID, Title: in.Title, ShortTitle: in.ShortTitle, LogLabel: strings.TrimSpace(in.LogLabel), IsUnderPlus: in.IsUnderPlus, Why: in.Why, TypeKey: typ.Key,
 		Shape: string(typ.Shape), Counting: string(typ.Counting), UnitKind: string(typ.Unit.Kind),
 		UnitLabel: typ.Unit.Label, Decimals: typ.Unit.Decimals, StepMilli: typ.Unit.Step,
 		Frame: in.Frame, StartOn: start, Rhythm: in.Rhythm, Period: in.Period, Weekdays: in.Weekdays,
@@ -605,6 +609,9 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 			return err
 		}
 		changeWords(&row, in)
+		if row.IsUnderPlus && !oneTap(g.typ) {
+			return errNotOneTap()
+		}
 		now := s.deps.Clock.Now()
 		if in.ContainerID != nil {
 			if _, ok := v.tree.Get(*in.ContainerID); !ok {
@@ -767,6 +774,12 @@ func changeWords(row *goalRow, in wire.GoalChange) {
 	}
 	if in.ShortTitle != nil {
 		row.ShortTitle = *in.ShortTitle
+	}
+	if in.LogLabel != nil {
+		row.LogLabel = strings.TrimSpace(*in.LogLabel)
+	}
+	if in.IsUnderPlus != nil {
+		row.IsUnderPlus = *in.IsUnderPlus
 	}
 	if in.Why != nil {
 		row.Why = *in.Why

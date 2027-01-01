@@ -4274,6 +4274,13 @@
           "isStepsOrdered": {
             "type": "boolean"
           },
+          "isUnderPlus": {
+            "type": "boolean"
+          },
+          "logLabel": {
+            "maxLength": 24,
+            "type": "string"
+          },
           "outcome": {
             "enum": [
               "reached",
@@ -4402,6 +4409,7 @@
           "createdAt",
           "title",
           "shortTitle",
+          "isUnderPlus",
           "typeKey",
           "shape",
           "frame",
@@ -4656,6 +4664,13 @@
           },
           "isStreakKept": {
             "type": "boolean"
+          },
+          "isUnderPlus": {
+            "type": "boolean"
+          },
+          "logLabel": {
+            "maxLength": 24,
+            "type": "string"
           },
           "outcome": {
             "enum": [
@@ -5181,6 +5196,13 @@
           "isStepsOrdered": {
             "type": "boolean"
           },
+          "isUnderPlus": {
+            "type": "boolean"
+          },
+          "logLabel": {
+            "maxLength": 24,
+            "type": "string"
+          },
           "outcome": {
             "enum": [
               "reached",
@@ -5343,6 +5365,7 @@
           "createdAt",
           "title",
           "shortTitle",
+          "isUnderPlus",
           "typeKey",
           "shape",
           "frame",
@@ -5687,6 +5710,13 @@
             ],
             "type": "string"
           },
+          "isUnderPlus": {
+            "type": "boolean"
+          },
+          "logLabel": {
+            "maxLength": 24,
+            "type": "string"
+          },
           "ownerIds": {
             "items": {
               "format": "int64",
@@ -5887,6 +5917,58 @@
           "name",
           "role",
           "note"
+        ],
+        "type": "object"
+      },
+      "GoalPlusItem": {
+        "additionalProperties": false,
+        "properties": {
+          "goalId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "logLabel": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "trackId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "valueMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "goalId",
+          "trackId",
+          "title",
+          "valueMilli"
+        ],
+        "type": "object"
+      },
+      "GoalPlusList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GoalPlusItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -20855,6 +20937,50 @@
           "todos",
           "people"
         ]
+      }
+    },
+    "/goals/plus": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe open goals set to show under +, each number the reader may log with one tap through POST /goals/{id}/entries (trackId and valueMilli, today). Only what the reader may see and log: a screen with nobody signed in gets none. No scoring, no series, no cells.",
+        "operationId": "list-goals-plus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalPlusList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Goals to log from the + list",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
       }
     },
     "/goals/{id}": {

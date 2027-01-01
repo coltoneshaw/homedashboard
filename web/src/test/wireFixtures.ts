@@ -85,6 +85,8 @@ import type {
   GoalEntryLog,
   GoalHealthCounts,
   GoalList,
+  GoalPlusItem,
+  GoalPlusList,
   GoalLostStreak,
   GoalMark,
   GoalNeighbor,
@@ -1766,6 +1768,7 @@ export function goal(overrides: Partial<Goal> = {}): Goal {
     containerPath: [goalContainerReference(), goalContainerReference({ id: 2, name: 'Read more' })],
     title: 'Read twelve books',
     shortTitle: 'Read books',
+    isUnderPlus: false,
     typeKey: 'count',
     shape: 'total',
     frame: 'year',
@@ -1866,6 +1869,14 @@ export function goalList(overrides: Partial<GoalList> = {}): GoalList {
     isMoreForParents: false,
     ...overrides,
   };
+}
+
+export function goalPlusItem(overrides: Partial<GoalPlusItem> = {}): GoalPlusItem {
+  return { goalId: 21, trackId: 1, title: 'Read books', valueMilli: 1000, ...overrides };
+}
+
+export function goalPlusList(overrides: Partial<GoalPlusList> = {}): GoalPlusList {
+  return { items: [goalPlusItem()], ...overrides };
 }
 
 export function goalChoice(overrides: Partial<GoalChoice> = {}): GoalChoice {

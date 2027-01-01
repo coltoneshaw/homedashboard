@@ -7,6 +7,10 @@ type GoalNew struct {
 	ContainerID int64  `json:"containerId" minimum:"1"`
 	Title       string `json:"title" minLength:"1" maxLength:"80"`
 	ShortTitle  string `json:"shortTitle,omitempty" maxLength:"24"`
+	// LogLabel is the words on the Log button; left out for Log.
+	LogLabel string `json:"logLabel,omitempty" maxLength:"24"`
+	// IsUnderPlus lists the goal under the + on the screen.
+	IsUnderPlus bool `json:"isUnderPlus,omitempty"`
 	// TypeKey is a key from GET /goal-types.
 	TypeKey string `json:"typeKey" minLength:"2" maxLength:"63"`
 	Frame   string `json:"frame" enum:"by_date,year,repeating,open" tstype:"'by_date' | 'year' | 'repeating' | 'open'"`
@@ -55,8 +59,12 @@ type GoalStepNew struct {
 // GoalChange is what changing a goal says: every field is left out to leave
 // it as it is. State and Outcome close a goal, or open a closed one again.
 type GoalChange struct {
-	Title       *string `json:"title,omitempty" minLength:"1" maxLength:"80"`
-	ShortTitle  *string `json:"shortTitle,omitempty" maxLength:"24"`
+	Title      *string `json:"title,omitempty" minLength:"1" maxLength:"80"`
+	ShortTitle *string `json:"shortTitle,omitempty" maxLength:"24"`
+	// LogLabel sets the words on the Log button; empty goes back to Log.
+	LogLabel *string `json:"logLabel,omitempty" maxLength:"24"`
+	// IsUnderPlus lists the goal under the + on the screen, or not.
+	IsUnderPlus *bool   `json:"isUnderPlus,omitempty"`
 	Why         *string `json:"why,omitempty" maxLength:"300"`
 	ContainerID *int64  `json:"containerId,omitempty" minimum:"1"`
 	Rhythm      *string `json:"rhythm,omitempty" enum:"each,day,week,month,quarter,year,whole" tstype:"'each' | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'whole'"`
