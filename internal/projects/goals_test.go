@@ -217,3 +217,22 @@ func TestSeenGoalsCannotTellHiddenFromMissing(t *testing.T) {
 		t.Errorf("hidden costs %d statements, missing %d", hiddenCost, missingCost)
 	}
 }
+
+// Linking a goal and dropping one tell exactly what a change to the project
+// tells, so a reader who may not see the goal hears nothing that says a
+// link moved: the same type and topics as PATCH, and nothing else.
+func TestALinkTellsWhatAChangeTells(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	p := w.make(t, "hosting", "Game night", "2027-02-06", true, w.parentID, w.kidID)
+	_, series := w.goal(t, "Read")
+	heard := w.ts.Published(t)
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPatch, projectPath(p.ID), wire.ProjectChange{Name: new("Games")}), http.StatusOK)
+	change := heard()
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		apitest.WantStatus(t, goalDo(t, w.parent, method, p.ID, series), http.StatusNoContent)
+		if got := heard(); len(change) != 1 || !slices.Equal(got, change) {
+			t.Fatalf("%s told %q, a change tells %q", method, got, change)
+		}
+	}
+}

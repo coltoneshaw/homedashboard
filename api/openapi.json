@@ -29099,10 +29099,16 @@
         "tags": [
           "Projects"
         ],
-        "x-event": "projects.goals",
+        "x-event": "projects.changed",
         "x-module": "projects",
         "x-topics": [
-          "projects"
+          "projects",
+          "lists",
+          "dashboard",
+          "visibility",
+          "modules",
+          "calendar",
+          "today"
         ]
       }
     },
@@ -29166,10 +29172,16 @@
         "tags": [
           "Projects"
         ],
-        "x-event": "projects.goals",
+        "x-event": "projects.changed",
         "x-module": "projects",
         "x-topics": [
-          "projects"
+          "projects",
+          "lists",
+          "dashboard",
+          "visibility",
+          "modules",
+          "calendar",
+          "today"
         ]
       }
     },

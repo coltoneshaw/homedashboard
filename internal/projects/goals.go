@@ -19,9 +19,6 @@ import (
 // never tells them one is there.
 const maxGoals = 6
 
-// eventGoals is told when a project links to a goal or drops one.
-const eventGoals = ID + ".goals"
-
 func (s *Service) goalRoutes(api huma.API) {
 	huma.Register(api, kit.Op("link-project-goal", http.MethodPost, "/projects/{id}/goals",
 		"Link a project to a goal", "Projects", auth.CapParent, kit.Status(http.StatusNoContent),
@@ -29,12 +26,12 @@ func (s *Service) goalRoutes(api huma.API) {
 			"when the goal repeats. Linking again changes nothing. 404 for a goal the parent may not see or that is "+
 			"not there. 409 on a project that is over, or with 6 goals linked that the parent sees. Removing the goal "+
 			"removes the link; a template never carries one."),
-		kit.Tells(eventGoals, ID)), s.linkGoal)
+		changeTells), s.linkGoal)
 	huma.Register(api, kit.Op("unlink-project-goal", http.MethodDelete, "/projects/{id}/goals/{seriesId}",
 		"Drop a project's link to a goal", "Projects", auth.CapParent, kit.Status(http.StatusNoContent),
 		kit.Describe("Parents only. 404 when the project has no link to it or the parent may not see the goal. "+
 			"409 on a project that is over."),
-		kit.Tells(eventGoals, ID)), s.unlinkGoal)
+		changeTells), s.unlinkGoal)
 }
 
 type linkGoalInput struct {
