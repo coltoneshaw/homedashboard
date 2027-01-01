@@ -390,3 +390,55 @@ func TestSavingKeepsTheTasksListOnly(t *testing.T) {
 		t.Errorf("saved %d list tiles", lists)
 	}
 }
+
+// An extra list may have a price column and totals; the tasks list has none.
+func TestAProjectsListWithAPrice(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	p := w.make(t, "trip", "Party", "2027-03-10", true)
+	resp := apitest.Do(t, w.parent, http.MethodPost, listsPath(p.ID), wire.ProjectListNew{Name: "Shop", UsesPrice: true})
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	shop := apitest.Decode[wire.ProjectList](t, resp)
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(shop.ListID)+"/items",
+		wire.AddListItem{Name: "Cake", PriceCents: new(int64(2500))}), http.StatusCreated)
+	tests := []struct {
+		name   string
+		id     int64
+		priced bool
+		totals *wire.ListTotals
+	}{
+		{"the extra list", shop.ListID, true, &wire.ListTotals{OpenCents: 2500}},
+		{"the tasks list", p.Lists[0].ListID, false, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := get[wire.ListDetail](t, w.parent, listPath(tc.id))
+			if slices.Contains(got.Fields, "price") != tc.priced {
+				t.Errorf("fields %q", got.Fields)
+			}
+			if (got.Totals == nil) != (tc.totals == nil) || got.Totals != nil && *got.Totals != *tc.totals {
+				t.Errorf("totals %+v, want %+v", got.Totals, tc.totals)
+			}
+		})
+	}
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(p.Lists[0].ListID)+"/items",
+		wire.AddListItem{Name: "Glue", PriceCents: new(int64(100))}), http.StatusUnprocessableEntity)
+}
+
+// An extra list of a parents-only project is no kid's: its page answers 404
+// and a row given to the kid is not on their Today.
+func TestAParentsOnlyProjectsExtraList(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	p := w.make(t, "trip", "Gift", "2027-03-10", false)
+	wish := w.addList(t, p.ID, "Wish list")
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(wish.ListID)+"/items",
+		wire.AddListItem{Name: "Kite", PersonID: &w.kidID}), http.StatusCreated)
+	apitest.WantStatus(t, apitest.Do(t, w.kid, http.MethodGet, listPath(wish.ListID), nil), http.StatusNotFound)
+	for _, td := range listTodos(t, w.kid) {
+		if td.Title == "Kite" {
+			t.Fatal("the row is on the kid's Today")
+		}
+	}
+}

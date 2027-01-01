@@ -6,10 +6,11 @@ Who may see, add, tick, change and clear is in `docs/visibility.md`, "Lists". It
 
 ## Kinds
 
-A list is of one kind (`home.ListKind`). A kind says which fields its rows may carry (`note`, `amount`, `label`, `day`, `person`), whether they tick, whether a second add of the same open row adds to it (`Merges`), how many open rows it holds (`Cap`) and how long a ticked row stays (`TidyAfterDays`), and any more topics its lists' writes tell beside `lists`, the list's own and the module's (`Topics`).
+A list is of one kind (`home.ListKind`). A kind says which fields its rows may carry (`note`, `amount`, `label`, `day`, `person`, `price`), whether they tick, whether a second add of the same open row adds to it (`Merges`), how many open rows it holds (`Cap`) and how long a ticked row stays (`TidyAfterDays`), and any more topics its lists' writes tell beside `lists`, the list's own and the module's (`Topics`).
 
-- The platform's own kind is `lists.made`: every list a parent makes from `POST /lists`. It allows all five fields, names the label Store, ticks, holds 200 open rows and drops a ticked row after 14 days.
+- The platform's own kind is `lists.made`: every list a parent makes from `POST /lists`. It allows all six fields, names the label Store, ticks, holds 200 open rows and drops a ticked row after 14 days.
 - A list merges a second add of the same open row (same name and unit) exactly when its kind says `Merges` and the list uses `amount`. A made list without amount never merges.
+- A list that merges has no price: two rows made one would have no one price. A module's kind that `Merges` may not offer `price` (`home.ValidListKind` refuses it), and a made list may use `amount` or `price` but not both (422).
 - A module brings its own by implementing `home.Lister`. Its kind's key starts with the module's id, and its lists are gone while the module is off.
 
 Two more switches on a kind:
@@ -18,6 +19,12 @@ Two more switches on a kind:
 - `ModuleManaged`: a list of the kind is its module's to keep. It is made, put away and brought back only in a write of that module (below), and `Archive` refuses it for everyone, a parent included. The kit's view says `CanEdit` false.
 
 A list uses some of its kind's fields, chosen when it is made. A row with a field the list does not use is a 422.
+
+## Price and totals
+
+A list that uses `price` carries a price on each row: `priceCents`, whole cents from 0 to 99,999,999, left out when the row has none (0 is a real price). It is what a person typed, not Money's data. Who may set it is who may add or change the row, and who sees it is who sees the list. `PATCH` on a row takes `clearPrice: true` to empty it.
+
+Only a list that uses price carries `totals: {openCents, doneCents}`, on its read and its summary: the open rows' prices added up, and the ticked rows' still shown (ticked within the kind's `TidyAfterDays`), a row with no price counting 0. The database adds them (`store.ListsTotals`, one query for all the lists on the answer). Today's `list` source does not carry a price.
 
 ## Making a list
 
@@ -39,7 +46,7 @@ All under `/api/v1`. A list the reader may not see is 404 on every one.
 | `PATCH /lists/{id}` | a parent changes a list; only what is sent changes |
 | `DELETE /lists/{id}` | a parent puts a list away (204); it leaves `GET /lists` and nothing is deleted |
 | `POST /lists/{id}/items` | add a row: 201, or 200 with the row it merged into |
-| `PATCH /lists/{id}/items/{itemId}` | change a row; `clearDay` and `clearPerson` empty those fields |
+| `PATCH /lists/{id}/items/{itemId}` | change a row; `clearDay`, `clearPerson` and `clearPrice` empty those fields |
 | `PUT /lists/{id}/items/{itemId}/done` | tick a row (204) |
 | `DELETE /lists/{id}/items/{itemId}/done` | untick a row (204) |
 | `DELETE /lists/{id}/items/{itemId}` | remove a row (204) |

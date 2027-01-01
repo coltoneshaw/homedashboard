@@ -22,10 +22,13 @@ const (
 	ListDay ListField = "day"
 	// ListPerson is someone in the family the row is for.
 	ListPerson ListField = "person"
+	// ListPrice is a price in whole cents. A kind that merges rows never
+	// offers it: two rows made one would have no one price.
+	ListPrice ListField = "price"
 )
 
 // ListFields is every field, in the order a screen shows them.
-var ListFields = []ListField{ListNote, ListAmount, ListLabel, ListDay, ListPerson}
+var ListFields = []ListField{ListNote, ListAmount, ListLabel, ListDay, ListPerson, ListPrice}
 
 // ListKind is a kind of list a module offers: what its rows may carry and
 // how it behaves. A list is made as one kind and keeps it. Read and write
@@ -47,7 +50,8 @@ type ListKind struct {
 	LabelName string
 	// Merges lets a list of the kind add an amount to the open row of the
 	// same name and unit instead of a second row. A list merges exactly
-	// when its kind does and it uses amount.
+	// when its kind does and it uses amount. A module's kind that merges
+	// never offers price, and a list that merges never uses it.
 	Merges bool
 	// Cap is the most open rows a list of the kind holds.
 	Cap int
@@ -101,7 +105,7 @@ const PlatformListModule = "lists"
 // its fields; it merges exactly when it uses amount.
 var PlatformListKinds = []ListKind{
 	{
-		Key: PlatformMadeKind, Label: "List", Fields: []ListField{ListNote, ListAmount, ListLabel, ListDay, ListPerson},
+		Key: PlatformMadeKind, Label: "List", Fields: []ListField{ListNote, ListAmount, ListLabel, ListDay, ListPerson, ListPrice},
 		LabelName: "Store", Merges: true, Cap: 200, Ticks: true, TidyAfterDays: 14,
 	},
 }
@@ -124,6 +128,9 @@ func ValidListKind(module string, k *ListKind) string {
 		return fmt.Sprintf("key %q is not module.name", k.Key)
 	case !strings.HasPrefix(k.Key, module+"."):
 		return fmt.Sprintf("key %q does not start with %q", k.Key, module+".")
+	}
+	if k.Merges && k.Allows(ListPrice) {
+		return fmt.Sprintf("kind %q merges and has a price", k.Key)
 	}
 	return validListKindBody(k)
 }

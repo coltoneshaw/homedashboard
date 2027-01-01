@@ -33,6 +33,7 @@ func TestValidListKind(t *testing.T) {
 		{"a label without a name", "garden", func(k *home.ListKind) { k.LabelName = "" }, "label"},
 		{"a name without a label", "garden", func(k *home.ListKind) { k.Fields = []home.ListField{home.ListAmount} }, "label"},
 		{"merges without an amount", "garden", func(k *home.ListKind) { k.Fields = []home.ListField{home.ListLabel} }, "merges"},
+		{"merges with a price", "garden", func(k *home.ListKind) { k.Fields = append(k.Fields, home.ListPrice) }, "merges and has a price"},
 		{"a field twice", "garden", func(k *home.ListKind) { k.Fields = append(k.Fields, home.ListLabel) }, "twice or unknown"},
 		{"an unknown field", "garden", func(k *home.ListKind) { k.Fields = append(k.Fields, "colour") }, "twice or unknown"},
 	}
