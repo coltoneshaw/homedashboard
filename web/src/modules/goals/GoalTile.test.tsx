@@ -91,7 +91,7 @@ describe('GoalTile', () => {
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      return this.querySelector('[aria-label="4 of 12 books"]') === null ? 0 : 1;
+      return this.querySelector('[aria-label="4 of 12 books"]') === null ? 0 : 10;
     });
     await drawn();
     await waitFor(() => {
