@@ -11,6 +11,7 @@ import {
   moduleList,
   project,
   projectChanged,
+  projectList,
   projectTemplate,
   session,
 } from '@/test/wireFixtures';
@@ -25,6 +26,14 @@ const made = (name: string): MadeBoard =>
     name,
     madeAt: '2026-12-20T10:00:00Z',
   });
+
+async function openBoardMenu(user: ReturnType<typeof userEvent.setup>) {
+  open('/boards/game');
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-haspopup', 'menu');
+  });
+  await user.click(screen.getByRole('button', { name: 'Board' }));
+}
 
 function open(at: string) {
   return renderUi(
@@ -322,6 +331,117 @@ describe('a board a parent made', () => {
     await waitFor(() => {
       expect(sent).toEqual([{ id: '4', body: { name: 'Games' } }]);
     });
+  });
+
+  const tasksTile = {
+    id: 'lists.list:1',
+    widget: 'lists.list',
+    size: '6x3',
+    settings: { listId: 9 },
+  };
+  const wishTile = {
+    id: 'lists.list:l13',
+    widget: 'lists.list',
+    size: '2x2',
+    settings: { listId: 13 },
+  };
+  const gameLists = [
+    projectList({ listId: 9, name: 'Game night', isTasks: true }),
+    projectList({ listId: 13, name: 'Wish list', isTasks: false }),
+  ];
+
+  function stubLists(items: unknown[], sent: unknown[]) {
+    stubApi({
+      'GET /session': () => parentSession,
+      'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
+      'GET /boards/{key}': () => board({ key: 'game', items: items as never }),
+      'GET /modules': () => moduleList(),
+      'GET /projects': () => ({
+        projects: [project({ id: 4, name: 'Game night', boardKey: 'game', lists: gameLists })],
+      }),
+      'POST /projects/{id}/lists': ({ path, body }) => {
+        sent.push({ add: path['id'], body });
+        return projectList({ listId: 14, name: body.name, isTasks: false });
+      },
+      'PATCH /projects/{id}/lists/{listId}': ({ path, body }) => {
+        sent.push({ rename: path['listId'], body });
+        return projectList({ listId: 13, name: body.name, isTasks: false });
+      },
+      'DELETE /projects/{id}/lists/{listId}': ({ path }) => {
+        sent.push({ away: path['listId'] });
+      },
+      'PUT /boards/{key}': ({ body }) => {
+        sent.push({ board: body.items.map((item) => `${item.id} ${item.size}`) });
+        return board({ key: 'game', items: body.items });
+      },
+    });
+  }
+
+  it('adds a list and places its tile at the end of the board', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubLists([tasksTile], sent);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Add a list' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a list' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), ' Snacks ');
+    await user.click(within(dialog).getByRole('button', { name: 'Add list' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { add: '4', body: { name: 'Snacks' } },
+        { board: ['lists.list:1 4x3', 'lists.list:l14 2x3'] },
+      ]);
+    });
+  });
+
+  it('renames a list from Lists', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubLists([tasksTile, wishTile], sent);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Lists' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Lists' });
+    expect(within(dialog).queryByText('Game night')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    const form = await screen.findByRole('dialog', { name: 'Rename Wish list' });
+    const name = within(form).getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'Gifts');
+    await user.click(within(form).getByRole('button', { name: 'Rename' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ rename: '13', body: { name: 'Gifts' } }]);
+    });
+  });
+
+  it('puts a list away after asking, and takes its tile off the board', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubLists([tasksTile, wishTile], sent);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Lists' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Lists' });
+    await user.click(within(dialog).getByRole('button', { name: 'Put away' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Put away Wish list?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Put it away' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ away: '13' }, { board: ['lists.list:1 6x3'] }]);
+    });
+  });
+
+  it('offers Lists only when a project has more than its tasks list', async () => {
+    const user = userEvent.setup();
+    stubApi({
+      'GET /session': () => parentSession,
+      'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
+      'GET /boards/{key}': () => board({ key: 'game' }),
+      'GET /modules': () => moduleList(),
+      'GET /projects': () => ({
+        projects: [project({ id: 4, name: 'Game night', boardKey: 'game' })],
+      }),
+    });
+    await openBoardMenu(user);
+    expect(await screen.findByRole('menuitem', { name: 'Add a list' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Lists' })).not.toBeInTheDocument();
   });
 
   it('waits on Put away while it is sent, so a second press sends nothing', async () => {

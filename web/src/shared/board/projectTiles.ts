@@ -81,3 +81,51 @@ export function projectTiles(project: Project, notes: readonly string[] = []): B
     ...rest,
   ];
 }
+
+/**
+The id of the tile that shows one of a project's lists beyond its first.
+*/
+export const listTileId = (listId: number) => `lists.list:l${String(listId)}`;
+
+const WALL_CELLS = 18;
+
+const cellsOf = (size: string) => {
+  const [across = 0, down = 0] = size.split('x').map(Number);
+  return { across, down, cells: across * down };
+};
+
+/**
+A board's tiles with a column for a new list. A board with a free column takes
+it at the end. A full board makes room on its first page: the widest list tile,
+four across or more, gives two columns up and the new list stands beside it, so
+the rows stay whole and nothing waits alone on a second page. A board with no
+list to narrow takes the column at the end, and a parent arranges it.
+*/
+export function withListTile(items: readonly BoardItem[], listId: number): BoardItem[] {
+  const id = listTileId(listId);
+  if (items.some((item) => item.id === id)) return [...items];
+  const tile: BoardItem = { id, widget: 'lists.list', size: '2x3', settings: { listId } };
+  const used = items.reduce((sum, item) => sum + cellsOf(item.size).cells, 0);
+  const widest = items
+    .filter((item) => item.widget === 'lists.list' && cellsOf(item.size).across >= 4)
+    .toSorted((a, b) => cellsOf(b.size).across - cellsOf(a.size).across)[0];
+  if (widest === undefined || used + 6 <= WALL_CELLS) return [...items, tile];
+  const { across, down } = cellsOf(widest.size);
+  return items.flatMap((item) =>
+    item === widest ? [{ ...item, size: `${String(across - 2)}x${String(down)}` }, tile] : [item],
+  );
+}
+
+/**
+A board's tiles without any that show a list that was put away.
+*/
+export function withoutListTile(items: readonly BoardItem[], listId: number): BoardItem[] {
+  return items.filter((item) => !(item.widget === 'lists.list' && listIdOf(item) === listId));
+}
+
+const listIdOf = (item: BoardItem): number | undefined => {
+  const settings = item.settings;
+  if (typeof settings !== 'object' || settings === null || !('listId' in settings))
+    return undefined;
+  return typeof settings.listId === 'number' ? settings.listId : undefined;
+};

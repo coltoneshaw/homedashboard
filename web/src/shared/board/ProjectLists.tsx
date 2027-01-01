@@ -1,0 +1,185 @@
+import { Group, Stack } from '@mantine/core';
+import { useState } from 'react';
+import type { Project, ProjectList } from '@/lib/wire';
+import { Button, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
+import type { FormField } from '@/shared/ds';
+import { withListTile, withoutListTile } from './projectTiles';
+import {
+  useAddProjectList,
+  usePutAwayProjectList,
+  useRenameProjectList,
+} from './useBoardTemplates';
+import { useSaveBoard, useSavedBoard } from './useSavedBoard';
+
+interface Naming {
+  name: string;
+}
+
+const nameFields: readonly FormField<Naming>[] = [
+  { kind: 'text', key: 'name', label: 'Name', isRequired: true, maxLength: 60 },
+];
+
+/**
+Keeps a project's board in step with its lists: a new list gets a tile at the
+end, and a list put away takes its tile with it.
+*/
+function useBoardTiles(boardKey: string) {
+  const board = useSavedBoard(boardKey).data;
+  const save = useSaveBoard(boardKey);
+  return (items: (current: NonNullable<typeof board>['items']) => typeof current) => {
+    if (board === undefined) return;
+    save.mutate({ items: items(board.items), grid: board.grid, schedule: board.schedule });
+  };
+}
+
+/**
+Add a list: its name, then a tile for it on the project's board.
+*/
+export function AddListDialog({
+  project,
+  opened,
+  onClose,
+}: {
+  project: Project;
+  opened: boolean;
+  onClose: () => void;
+}) {
+  const add = useAddProjectList();
+  const place = useBoardTiles(project.boardKey);
+  const [draft, setDraft] = useState<Naming>({ name: '' });
+  const [wasOpen, setWasOpen] = useState(opened);
+  if (wasOpen !== opened) {
+    setWasOpen(opened);
+    setDraft({ name: '' });
+    add.reset();
+  }
+  return (
+    <Dialog opened={opened} onClose={onClose} title="Add a list">
+      <Form
+        fields={nameFields}
+        value={draft}
+        onChange={setDraft}
+        submitLabel="Add list"
+        onCancel={onClose}
+        isBusy={add.isPending}
+        error={add.error?.message}
+        onSubmit={(done) => {
+          add.mutate(
+            { id: project.id, name: done.name.trim() },
+            {
+              onSuccess: (list) => {
+                place((items) => withListTile(items, list.listId));
+                onClose();
+              },
+            },
+          );
+        }}
+      />
+    </Dialog>
+  );
+}
+
+/**
+A project's lists beyond its tasks list, each renamed or put away here. The
+tasks list is renamed with the project and never put away.
+*/
+export function ListsDialog({
+  project,
+  opened,
+  onClose,
+}: {
+  project: Project;
+  opened: boolean;
+  onClose: () => void;
+}) {
+  const rename = useRenameProjectList();
+  const putAway = usePutAwayProjectList();
+  const unplace = useBoardTiles(project.boardKey);
+  const [renaming, setRenaming] = useState<ProjectList | undefined>();
+  const [leaving, setLeaving] = useState<ProjectList | undefined>();
+  const [draft, setDraft] = useState<Naming>({ name: '' });
+  const lists = project.lists.filter((list) => !list.isTasks);
+  return (
+    <>
+      <Dialog
+        opened={opened && leaving === undefined}
+        onClose={() => {
+          setRenaming(undefined);
+          onClose();
+        }}
+        title={renaming ? `Rename ${renaming.name}` : 'Lists'}
+      >
+        {renaming ? (
+          <Form
+            fields={nameFields}
+            value={draft}
+            onChange={setDraft}
+            submitLabel="Rename"
+            onCancel={() => {
+              setRenaming(undefined);
+            }}
+            isBusy={rename.isPending}
+            error={rename.error?.message}
+            onSubmit={(done) => {
+              rename.mutate(
+                { id: project.id, listId: renaming.listId, name: done.name.trim() },
+                {
+                  onSuccess: () => {
+                    setRenaming(undefined);
+                  },
+                },
+              );
+            }}
+          />
+        ) : (
+          <Stack gap="sm">
+            {lists.map((list) => (
+              <Group key={list.listId} justify="space-between" wrap="nowrap">
+                <Text size="lg">{list.name}</Text>
+                <Group gap="xs" wrap="nowrap">
+                  <Button
+                    kind="quiet"
+                    onClick={() => {
+                      setDraft({ name: list.name });
+                      rename.reset();
+                      setRenaming(list);
+                    }}
+                  >
+                    Rename
+                  </Button>
+                  <Button
+                    kind="danger"
+                    onClick={() => {
+                      putAway.reset();
+                      setLeaving(list);
+                    }}
+                  >
+                    Put away
+                  </Button>
+                </Group>
+              </Group>
+            ))}
+          </Stack>
+        )}
+      </Dialog>
+      <ConfirmDialog
+        opened={leaving !== undefined}
+        title={`Put away ${leaving?.name ?? ''}?`}
+        confirmLabel="Put it away"
+        cancelLabel="Keep it"
+        onClose={() => {
+          setLeaving(undefined);
+        }}
+        onConfirm={async () => {
+          if (leaving === undefined) return;
+          await putAway.mutateAsync({ id: project.id, listId: leaving.listId });
+          unplace((items) => withoutListTile(items, leaving.listId));
+          setLeaving(undefined);
+          if (lists.length <= 1) onClose();
+        }}
+      >
+        The list, its rows and its tile go. This cannot be undone.
+      </ConfirmDialog>
+    </>
+  );
+}
