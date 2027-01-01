@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Project } from '@/lib/wire';
 import { Button, Callout, Dialog, Form, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
-import { withGoalTile, withoutGoalTile } from './projectTiles';
+import { goalLink, withLinkedTile, withoutLinkedTile } from './projectTiles';
 import { useRegistry } from './registry';
 import { useLinkProjectGoal, useUnlinkProjectGoal } from './useBoardTemplates';
 import { useBoardTiles } from './useBoardTiles';
@@ -76,7 +76,7 @@ export function GoalsDialog({
                   {
                     onSuccess: () => {
                       tiles.change((items, grid) =>
-                        withoutGoalTile(items, goal.seriesId, sizesOf, grid),
+                        withoutLinkedTile(items, goalLink(goal.seriesId).id, sizesOf, grid),
                       );
                     },
                   },
@@ -113,7 +113,9 @@ export function GoalsDialog({
                 { id: project.id, seriesId },
                 {
                   onSuccess: () => {
-                    tiles.change((items, grid) => withGoalTile(items, seriesId, sizesOf, grid));
+                    tiles.change((items, grid) =>
+                      withLinkedTile(items, goalLink(seriesId), sizesOf, grid),
+                    );
                   },
                 },
               );

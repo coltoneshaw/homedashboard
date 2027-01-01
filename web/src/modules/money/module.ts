@@ -30,6 +30,7 @@ import {
   kidLastWidget,
   kidSpendingWidget,
   kidStreakWidget,
+  linkedBudgetWidget,
   yearSoFarWidget,
 } from './widgets';
 
@@ -57,6 +58,7 @@ export const moneyModule = defineModule({
     checkinWidget,
     comingWidget,
     yearSoFarWidget,
+    linkedBudgetWidget,
     kidGoalWidget,
     kidSpendingWidget,
     kidStreakWidget,

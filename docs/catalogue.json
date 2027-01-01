@@ -1428,6 +1428,19 @@
           "notices": []
         },
         {
+          "id": "money.linked",
+          "name": "Linked budget",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "hasChoices": true,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        },
+        {
           "id": "money.kidGoal",
           "name": "My saving goal",
           "sizes": [

@@ -29,3 +29,19 @@ export function useSetMoneyKind() {
     }),
   );
 }
+
+/**
+Each category a linked budget tile can show, for the gallery: its name, and
+the budget app's own id as the tile's setting.
+*/
+export function useLinkedBudgetChoices() {
+  const { data } = useMoneyKinds();
+  return (data?.categories ?? []).map((category) => {
+    const reference = category.id.replace(/^money\.category\./, '');
+    return {
+      id: `money.linked:${reference}`,
+      label: category.name,
+      settings: { ref: reference },
+    };
+  });
+}

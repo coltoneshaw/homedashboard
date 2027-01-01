@@ -185,3 +185,23 @@ export function useUnlinkProjectGoal() {
     }),
   );
 }
+
+/**
+Links a project to one budget category, in place of any it linked before. The
+server takes a parent only. ref is the budget app's own id for the category.
+*/
+export function useLinkProjectMoney() {
+  return useChange('PUT /projects/{id}/money', (given: { id: number; ref: string }) => ({
+    path: { id: given.id },
+    body: { ref: given.ref },
+  }));
+}
+
+/**
+Drops a project's budget category. The category itself is not touched.
+*/
+export function useUnlinkProjectMoney() {
+  return useChange('DELETE /projects/{id}/money/{ref}', (given: { id: number; ref: string }) => ({
+    path: { id: given.id, ref: given.ref },
+  }));
+}

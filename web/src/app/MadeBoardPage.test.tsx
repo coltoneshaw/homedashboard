@@ -11,6 +11,7 @@ import {
   goalList,
   madeBoard,
   moduleList,
+  moneyCategoryKind,
   project,
   projectChanged,
   projectList,
@@ -665,6 +666,98 @@ describe('the goals a project links', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Unlink' }));
     await waitFor(() => {
       expect(sent).toEqual([{ unlink: '21' }, { board: ['lists.list:1 4x3'] }]);
+    });
+  });
+});
+
+function stubMoney(
+  items: unknown[],
+  linked: { ref: string; isGone?: boolean } | undefined,
+  sent: unknown[],
+) {
+  stubApi({
+    'GET /session': () => parentSession,
+    'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
+    'GET /boards/{key}': () => board({ key: 'game', items: items as never }),
+    'GET /modules': () => moduleList(),
+    'GET /projects': () => ({
+      projects: [
+        project({ id: 4, name: 'Game night', boardKey: 'game', ...(linked && { money: linked }) }),
+      ],
+    }),
+    'GET /money/categories': () => ({
+      categories: [
+        moneyCategoryKind({ id: 'money.category.c1', name: 'Groceries' }),
+        moneyCategoryKind({ id: 'money.category.c2', name: "Kids' rooms" }),
+      ],
+    }),
+    'PUT /projects/{id}/money': ({ path, body }) => {
+      sent.push({ link: path['id'], body });
+    },
+    'DELETE /projects/{id}/money/{ref}': ({ path }) => {
+      sent.push({ unlink: path['ref'] });
+    },
+    'PUT /boards/{key}': ({ body }) => {
+      sent.push({ board: body.items.map((item) => `${item.id} ${item.size}`) });
+      return board({ key: 'game', items: body.items });
+    },
+  });
+}
+
+describe('the budget a project links', () => {
+  const tasksTile = {
+    id: 'lists.list:1',
+    widget: 'lists.list',
+    size: '4x3',
+    settings: { listId: 9 },
+  };
+  const budgetTile = {
+    id: 'money.linked:c2',
+    widget: 'money.linked',
+    size: '2x1',
+    settings: { ref: 'c2' },
+  };
+
+  it('links a budget and places its tile', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubMoney([tasksTile], undefined, sent);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Link a budget' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Link a budget' });
+    const pick = await within(dialog).findByRole('combobox', { name: 'Budget' });
+    await waitFor(() => {
+      expect(within(pick).getByRole('option', { selected: true })).toHaveTextContent('Groceries');
+    });
+    await user.selectOptions(pick, "Kids' rooms");
+    await user.click(within(dialog).getByRole('button', { name: 'Link' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { link: '4', body: { ref: 'c2' } },
+        { board: ['lists.list:1 4x3', 'money.linked:c2 2x1'] },
+      ]);
+    });
+  });
+
+  it.each([
+    { name: 'unlinks a budget', isGone: false, shown: "Kids' rooms", press: 'Unlink' },
+    {
+      name: 'clears a budget gone from Money',
+      isGone: true,
+      shown: 'No longer in Money',
+      press: 'Clear',
+    },
+  ])('$name and takes its tile off the board', async ({ isGone, shown, press }) => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubMoney([tasksTile, budgetTile], { ref: 'c2', isGone }, sent);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Link a budget' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Link a budget' });
+    expect(await within(dialog).findByText(shown)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: press }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ unlink: 'c2' }, { board: ['lists.list:1 4x3'] }]);
     });
   });
 });

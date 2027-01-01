@@ -194,12 +194,37 @@ const listIdOf = (item: BoardItem): number | undefined => {
 };
 
 const GOAL = 'goals.goal';
+const BUDGET = 'money.linked';
 
 /**
-The id of the tile that shows a goal linked to a project, as the goals module
-places it (modules/goals/goalsBoard.ts).
+A tile a project links to: a goal (goals.goal) or a Money category
+(money.linked), with the id that keeps it on the board once.
 */
-const goalTileId = (seriesId: number) => `${GOAL}:${String(seriesId)}`;
+interface LinkedTile {
+  id: string;
+  widget: string;
+  settings: unknown;
+}
+
+/**
+The tile that shows a goal linked to a project, as the goals module places it
+(modules/goals/goalsBoard.ts).
+*/
+export const goalLink = (seriesId: number): LinkedTile => ({
+  id: `${GOAL}:${String(seriesId)}`,
+  widget: GOAL,
+  settings: { seriesId },
+});
+
+/**
+The tile that shows the Money category linked to a project: the budget app's
+own id.
+*/
+export const budgetLink = (reference: string): LinkedTile => ({
+  id: `${BUDGET}:${reference}`,
+  widget: BUDGET,
+  settings: { ref: reference },
+});
 
 /**
 The sizes each widget offers, by its name, from the registry.
@@ -207,29 +232,28 @@ The sizes each widget offers, by its name, from the registry.
 type SizesOf = (widget: string) => readonly string[];
 
 /**
-A board's tiles with a tile for a linked goal. A board with room on its grid
-takes it at the end, two across and one down. A full board makes room: the last
-tile that can step one row shorter does, and the goal takes the row it gives,
-as wide as it, so the rows stay whole. A tile other than a list gives first, so
+A board's tiles with a linked tile. A board with room on its grid takes it at
+the end, two across and one down. A full board makes room: the last tile that
+can step one row shorter does, and the linked tile takes the row it gives, as
+wide as it, so the rows stay whole. A tile other than a list gives first, so
 no list loses rows while a note can give one. A board with nothing to shorten
-takes it at the end, and a parent arranges it.
+takes it at the end, at its biggest two across, and a parent arranges it.
 */
-export function withGoalTile(
+export function withLinkedTile(
   items: readonly BoardItem[],
-  seriesId: number,
+  link: LinkedTile,
   sizesOf: SizesOf,
   grid: BoardGrid = WALL,
 ): BoardItem[] {
-  const id = goalTileId(seriesId);
-  if (items.some((item) => item.id === id)) return [...items];
-  const tile = (size: string): BoardItem => ({ id, widget: GOAL, size, settings: { seriesId } });
+  if (items.some((item) => item.id === link.id)) return [...items];
+  const tile = (size: string): BoardItem => ({ ...link, size });
   const used = items.reduce((sum, item) => sum + cellsOf(item.size).cells, 0);
   if (used + 2 <= grid.across * grid.down) return [...items, tile('2x1')];
   const canGive = (item: BoardItem) => {
     const { across, down } = cellsOf(item.size);
     return (
       down >= 2 &&
-      sizesOf(GOAL).includes(sizeOf(across, 1)) &&
+      sizesOf(link.widget).includes(sizeOf(across, 1)) &&
       sizesOf(item.widget).includes(sizeOf(across, down - 1))
     );
   };
@@ -237,7 +261,8 @@ export function withGoalTile(
   const giver =
     last.find((item) => item.widget !== 'lists.list' && canGive(item)) ??
     last.find((item) => canGive(item));
-  if (giver === undefined) return [...items, tile('2x2')];
+  if (giver === undefined)
+    return [...items, tile(sizesOf(link.widget).includes('2x2') ? '2x2' : '2x1')];
   const { across, down } = cellsOf(giver.size);
   return items.flatMap((item) =>
     item === giver
@@ -247,16 +272,16 @@ export function withGoalTile(
 }
 
 /**
-A board's tiles without a goal's tile. The tile just before it takes its rows
-back when it is as wide, still fits the grid and offers that size.
+A board's tiles without a linked tile, by its id. The tile just before it
+takes its rows back when it is as wide, still fits the grid and offers that
+size.
 */
-export function withoutGoalTile(
+export function withoutLinkedTile(
   items: readonly BoardItem[],
-  seriesId: number,
+  id: string,
   sizesOf: SizesOf,
   grid: BoardGrid = WALL,
 ): BoardItem[] {
-  const id = goalTileId(seriesId);
   const at = items.findIndex((item) => item.id === id);
   const leaving = items[at];
   if (leaving === undefined) return [...items];
