@@ -1,4 +1,4 @@
-import { Group, Stack } from '@mantine/core';
+import { Group } from '@mantine/core';
 import type { ReactNode } from 'react';
 import type { Goal, GoalTrack } from '@/lib/wire';
 import { PersonAvatar, pick, PressRow, ReadWords, Text, Tile, Title } from '@/shared/ds';
@@ -81,7 +81,7 @@ export function GoalCardContent({
   // The title starts under the faces, at the left edge, so titles line up; the status word ends that row.
   return (
     <>
-      {owners.length > 0 || aside ? (
+      {aside || owners.length > 0 ? (
         <Group gap="xs" wrap="nowrap" justify="space-between" miw={0}>
           <Group gap="xs" wrap="nowrap">
             {faces}

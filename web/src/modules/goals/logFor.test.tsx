@@ -99,7 +99,7 @@ describe('who a log is for', () => {
       tracks: [track],
     });
     renderModule(goalsModule, {
-      at: '/goals',
+      at: '/goals?sheet=goals.goal&subject=1',
       who,
       api: {
         ...goalsStubs(),

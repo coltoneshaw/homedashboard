@@ -60,7 +60,7 @@ function GoalTileView({ goal, track, onOpen }: GoalTileViewProperties) {
                   {figure.words}
                 </Text>
               )}
-              {level >= 2 && along !== undefined ? (
+              {along !== undefined && level >= 2 ? (
                 <PaceBar
                   value={Math.round(along * 100)}
                   label={track.standing}
@@ -68,7 +68,7 @@ function GoalTileView({ goal, track, onOpen }: GoalTileViewProperties) {
                   {...(only && owners.length === 1 ? { color: only.color } : {})}
                 />
               ) : null}
-              {level >= 1 && line !== '' ? (
+              {line !== '' && level >= 1 ? (
                 <Text size="lg" tone="quiet">
                   {line}
                 </Text>

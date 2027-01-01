@@ -96,9 +96,17 @@ export function useGoalLog(
       },
     );
   };
+  // How much, when it was asked before anyone signed in.
+  const early = useRef<number>(undefined);
+  // Who signs in next, once the amount is in.
+  const waiting = useRef<(signedId: number) => void>(undefined);
   const start = (personId?: number) => {
     setForId(personId);
-    if (isOneTap(goal.unit)) send(goal.unit.stepMilli > 0 ? goal.unit.stepMilli : 1000, personId);
+    const amount = early.current;
+    early.current = undefined;
+    if (amount !== undefined) send(amount, personId);
+    else if (isOneTap(goal.unit))
+      send(goal.unit.stepMilli > 0 ? goal.unit.stepMilli : 1000, personId);
     else setIsAsking(true);
   };
   const isNobodyHere = here.forId === undefined;
@@ -128,9 +136,14 @@ export function useGoalLog(
               else if (only !== undefined && logPersonIds.length === 1) start(only);
               else setIsChoosing(true);
             };
-            // At the bare wall nobody is here: someone signs in first.
+            // At the bare wall nobody is here: someone signs in first. Signing
+            // in closes the sheet this may be on, so an amount is asked before.
             if (track.can.canLog) go(here.forId ?? 0);
-            else who.ask(go);
+            else if (isOneTap(goal.unit)) who.ask(go);
+            else {
+              waiting.current = go;
+              setIsAsking(true);
+            }
           },
           isBusy: log.isPending,
         }
@@ -210,7 +223,15 @@ export function useGoalLog(
               isBusy={log.isPending}
               error={error}
               onSubmit={(done) => {
-                send(done.amount * 1000, forId);
+                const then = waiting.current;
+                waiting.current = undefined;
+                if (then === undefined) {
+                  send(done.amount * 1000, forId);
+                  return;
+                }
+                early.current = done.amount * 1000;
+                setIsAsking(false);
+                who.ask(then);
               }}
             />
           </Dialog>

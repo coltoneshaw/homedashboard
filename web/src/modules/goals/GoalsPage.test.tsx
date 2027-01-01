@@ -128,7 +128,7 @@ describe('GoalsPage', () => {
     renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
     const titles = () =>
       screen
-        .getAllByRole('heading', { level: 4 })
+        .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent)
         .filter((text) => text !== 'Our year');
     await screen.findByRole('heading', { name: 'Pick the holiday' });
@@ -210,7 +210,7 @@ function arrangedGoals({
 
 const titlesOnBoard = () =>
   screen
-    .getAllByRole('heading', { level: 4 })
+    .getAllByRole('heading', { level: 3 })
     .map((heading) => heading.textContent)
     .filter((text) => text !== 'Our year');
 

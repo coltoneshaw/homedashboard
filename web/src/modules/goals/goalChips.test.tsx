@@ -33,7 +33,8 @@ const states: {
   chip: string | undefined;
   look: string;
   /**
-  A tile says nothing while a goal is simply on track; its sheet still does.
+  A tile says its word only when the goal asks for something (a push, behind,
+  paused); its sheet always does.
   */
   isQuietOnTile?: boolean;
 }[] = [
@@ -62,14 +63,27 @@ const states: {
     chip: 'Needs a push',
     look: 'coral',
   },
-  { name: 'closed as reached', track: goalTrackReached(), chip: 'Reached', look: 'green' },
+  {
+    name: 'closed as reached',
+    track: goalTrackReached(),
+    chip: 'Reached',
+    look: 'green',
+    isQuietOnTile: true,
+  },
   {
     name: 'closed as not reached',
     track: goalTrackNotReached(),
     chip: 'Not reached',
     look: 'default',
+    isQuietOnTile: true,
   },
-  { name: 'put away', track: goalTrackPutAway(), chip: 'Put away', look: 'default' },
+  {
+    name: 'put away',
+    track: goalTrackPutAway(),
+    chip: 'Put away',
+    look: 'default',
+    isQuietOnTile: true,
+  },
   { name: 'dropped, with no chip', track: goalTrackDropped(), chip: undefined, look: 'default' },
   {
     name: 'the words Behind with a good tone',
