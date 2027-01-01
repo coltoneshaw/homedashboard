@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { board, madeBoard, person, project, projectTemplate } from '@/test/wireFixtures';
 import { NewBoardDialog } from './NewBoardDialog';
@@ -65,6 +65,16 @@ async function startFrom(name: string) {
 }
 
 describe('NewBoardDialog', () => {
+  // The day picker opens on the current month: pin the date so 19 December 2026 is always on screen.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T12:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("puts a parent's own templates under Yours, after the ones that come with the app", async () => {
     server();
     renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
