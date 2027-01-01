@@ -55,7 +55,9 @@ describe('Fit', () => {
   it.each([
     { room: 100, level: 5 },
     { room: 30, level: 3 },
-    { room: 29, level: 2 },
+    // One pixel over is rounding, not a cut line.
+    { room: 29, level: 3 },
+    { room: 28, level: 2 },
     { room: 0, level: 0 },
   ])('in $room starts at the most and settles on level $level', ({ room, level }) => {
     const state = layout();
