@@ -1,0 +1,12 @@
+/* Every button is a finger-size target, on the wall and on a phone. */
+.button {
+  min-height: 48px;
+}
+
+/* A button that does nothing now: plain words, no outline, no fill. */
+.button:disabled,
+.button[data-disabled] {
+  background: transparent;
+  border-color: transparent;
+  opacity: 0.55;
+}
