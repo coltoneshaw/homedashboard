@@ -1,6 +1,3 @@
--- PLACEHOLDER NUMBER: 00134 follows step 1's 00133; the lead gives the real
--- number before the pull request opens.
---
 -- A project keeps up to 6 lists in use. The first is its tasks list
 -- (is_tasks), which stays while the project is going. A parent may put any
 -- other away (put_away_at) and bring it back. Each project's one list moves
