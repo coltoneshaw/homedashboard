@@ -1288,3 +1288,50 @@ func (k ListsKit) Things(ctx context.Context) ([]home.Thing, error) {
 	}
 	return out, nil
 }
+
+// ListTiles answers, for the Lists module, which list tiles name a list
+// the reader may not see (home.TileSeer). Get one with NewListTiles.
+type ListTiles struct{ k ListsKit }
+
+// NewListTiles is the list tiles' seer over the platform's lists.
+func NewListTiles(d home.Deps) ListTiles { return ListTiles{k: Lists(d)} }
+
+var _ home.TileSeer = ListTiles{}
+
+// NamingWidgets is the list tile, which names its list by id.
+func (ListTiles) NamingWidgets() []string { return []string{"lists.list"} }
+
+// HiddenTiles hides a list tile whose list the reader may not open: gone,
+// archived, of a kind that is off, or hidden from them. It reads the lists
+// in one query.
+func (t ListTiles) HiddenTiles(ctx context.Context, tiles []home.Tile) ([]bool, error) {
+	return home.HiddenByID(ctx, tiles, "listId", t.k.seen)
+}
+
+// seen is which of ids name a list the reader may open, by the rules view
+// keeps.
+func (k ListsKit) seen(ctx context.Context, ids []int64) ([]int64, error) {
+	sight, err := Sees(ctx, k.d.DB)
+	if err != nil {
+		return nil, fmt.Errorf("kit: seen lists: %w", err)
+	}
+	lists, err := store.ListsGet(ctx, k.d.DB, ids)
+	if err != nil {
+		return nil, fmt.Errorf("kit: seen lists: %w", err)
+	}
+	var out []int64
+	for i := range lists {
+		l := &lists[i]
+		if l.ArchivedAt != nil {
+			continue
+		}
+		kind, ok, err := k.kind(ctx, l.Kind)
+		if err != nil {
+			return nil, fmt.Errorf("kit: seen lists: %w", err)
+		}
+		if open, chain := listSight(l, &kind); ok && sight.Can(open, chain...) {
+			out = append(out, l.ID)
+		}
+	}
+	return out, nil
+}

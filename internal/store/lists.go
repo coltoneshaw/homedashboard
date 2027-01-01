@@ -106,6 +106,12 @@ func ListGet(ctx context.Context, q Querier, id int64) (List, error) {
 	return QueryOne(ctx, q, fmt.Sprintf("get list %d", id), scanList, `SELECT `+listCols+` FROM lists WHERE id = $1`, id)
 }
 
+// ListsGet reads the lists with these ids, in one query, in no set order.
+// An id with no list is left out.
+func ListsGet(ctx context.Context, q Querier, ids []int64) ([]List, error) {
+	return QueryAll(ctx, q, "get lists", scanList, `SELECT `+listCols+` FROM lists WHERE id = ANY($1)`, ids)
+}
+
 // ListLockTx reads a list and holds its row until the transaction ends, so
 // writes to its rows that count or merge take turns. ErrNotFound when there
 // is none.

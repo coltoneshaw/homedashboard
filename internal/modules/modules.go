@@ -681,7 +681,7 @@ func (r *Registry) WidgetsFor(sight kit.Sight, listed func(*Module) bool) []stri
 // connect reads what each service offers and puts it where the shared
 // screens and the bus look for it.
 func (r *Registry) connect() {
-	src := home.Sources{TodoModule: map[string]string{}, StartsOff: map[string]bool{}}
+	src := home.Sources{TodoModule: map[string]string{}, StartsOff: map[string]bool{}, TileSeers: map[string]home.TileSeer{}}
 	// owner is who holds each single slot. A second module offering the same
 	// source would replace the first in silence, so it is found at start.
 	owner := map[string]string{}
@@ -754,6 +754,15 @@ func (r *Registry) connect() {
 			if v, ok := svc.(home.MoneySeer); ok {
 				claim("money seer", m.ID)
 				src.MoneySeer = g.moneySeer(v)
+			}
+			if v, ok := svc.(home.TileSeer); ok {
+				// One per module, so the board asks a module once for all its tiles.
+				claim("tile seer of "+m.ID, m.ID)
+				seer := g.tileSeer(v)
+				for _, w := range v.NamingWidgets() {
+					claim("tile seer "+w, m.ID)
+					src.TileSeers[w] = seer
+				}
 			}
 			if v, ok := svc.(home.QuietHours); ok {
 				claim("quiet hours", m.ID)
@@ -853,6 +862,13 @@ func (r *Registry) connect() {
 	}
 	if err := home.ValidGoalOffers(src.GoalOffers); err != nil {
 		panic(fmt.Sprintf("modules: %v", err))
+	}
+	// The list tile is the platform's own, so its seer is the kit's and no
+	// module's service: a module never reads a list but through the kit.
+	if slices.ContainsFunc(r.list, func(m Module) bool {
+		return slices.ContainsFunc(m.Widgets, func(w Widget) bool { return w.ID == "lists.list" })
+	}) {
+		src.TileSeers["lists.list"] = kit.NewListTiles(r.deps.For(home.PlatformListModule))
 	}
 	src.ModuleOn = r.Enabled
 	src.Pages = r.pagesOf

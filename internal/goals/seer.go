@@ -43,3 +43,16 @@ func (s *Service) SeenGoals(ctx context.Context, seriesIDs []int64) ([]int64, er
 	}
 	return out, nil
 }
+
+var _ home.TileSeer = (*Service)(nil)
+
+// NamingWidgets is the goal tiles: each names one goal by its series.
+func (s *Service) NamingWidgets() []string {
+	return []string{"goals.goal", "goals.record", "goals.history", "goals.pace", "goals.people", "goals.steps", "goals.about"}
+}
+
+// HiddenTiles hides a goal tile whose goal the reader may not see or that
+// is gone, with the one read SeenGoals makes (home.TileSeer).
+func (s *Service) HiddenTiles(ctx context.Context, tiles []home.Tile) ([]bool, error) {
+	return home.HiddenByID(ctx, tiles, "seriesId", s.SeenGoals)
+}

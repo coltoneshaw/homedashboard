@@ -44,23 +44,52 @@ func askKey(a store.ShowAsk) string {
 type showReads struct {
 	parent bool
 	may    map[string]bool
+	// follows is the ask each tile's settings follow, by tileKey, for a
+	// tile that follows a number some module offers.
+	follows map[string]string
+	// named is the tiles, by tileKey, that name a thing the reader may not
+	// see or that is gone (home.TileSeer).
+	named map[string]bool
 }
+
+// tileKey is a tile as the reads know it: its widget and its settings. Two
+// tiles alike are one key, so the same thing is asked about once.
+func tileKey(it store.BoardItem) string { return it.Widget + "\x00" + string(it.Settings) }
 
 // hides is the one test of which tiles a reader is not sent and a write by
 // them keeps: read, write and put back all use it. A tile is hidden when
-// its widget is one sees refuses, or when it shows by a number the reader
-// may not read. An ask the reads were not made for is hidden, so a tile
+// its widget is one sees refuses, when it shows by a number the reader
+// may not read, or when its settings name a thing or follow a number the
+// reader may not see (thingHides). An ask the reads were not made for is hidden, so a tile
 // nobody asked about is never sent.
 func (r showReads) hides(sees func(widget string) bool) func(store.BoardItem) bool {
 	return func(it store.BoardItem) bool {
 		if !sees(it.Widget) {
 			return true
 		}
-		if it.ShowWhen == nil || r.parent {
+		if r.parent {
 			return false
 		}
-		return !r.may[askKey(it.ShowWhen.Ask)]
+		return r.thingHides(it) || (it.ShowWhen != nil && !r.may[askKey(it.ShowWhen.Ask)])
 	}
+}
+
+// thingHides is whether a tile's settings name a thing the reader may not
+// see, or follow a number they may not read. A parent is held to neither.
+// A tile the reads were not made for is hidden, as hides says.
+func (r showReads) thingHides(it store.BoardItem) bool {
+	if r.parent {
+		return false
+	}
+	k := tileKey(it)
+	hidden, asked := r.named[k]
+	if !asked || hidden {
+		return true
+	}
+	if a, ok := r.follows[k]; ok {
+		return !r.may[a]
+	}
+	return false
 }
 
 // showReadsFor reads, in one batch, which of the asks of the tiles in each
@@ -72,22 +101,31 @@ func (r showReads) hides(sees func(widget string) bool) func(store.BoardItem) bo
 // request has already read (seesWidgets), so the may-read check takes every
 // module's switch from those and does not read them again.
 func (s *Server) showReadsFor(ctx context.Context, sight kit.Sight, switches map[string]bool, lists ...[]store.BoardItem) (showReads, error) {
-	r := showReads{parent: sight.Parent(), may: map[string]bool{}}
+	r := showReads{parent: sight.Parent(), may: map[string]bool{}, follows: map[string]string{}, named: map[string]bool{}}
 	if r.parent {
 		return r, nil
 	}
 	var asks []store.ShowAsk
+	ask := func(a store.ShowAsk) string {
+		k := askKey(a)
+		if _, ok := r.may[k]; !ok {
+			r.may[k] = false
+			asks = append(asks, a)
+		}
+		return k
+	}
 	for _, items := range lists {
 		for _, it := range items {
-			if it.ShowWhen == nil {
-				continue
+			if it.ShowWhen != nil {
+				ask(it.ShowWhen.Ask)
 			}
-			k := askKey(it.ShowWhen.Ask)
-			if _, ok := r.may[k]; !ok {
-				r.may[k] = false
-				asks = append(asks, it.ShowWhen.Ask)
+			if a, ok := s.followAsk(it.Settings); ok {
+				r.follows[tileKey(it)] = ask(a)
 			}
 		}
+	}
+	if err := s.namedThings(home.WithSwitches(ctx, switches), r.named, lists...); err != nil {
+		return r, err
 	}
 	if len(asks) == 0 {
 		return r, nil
@@ -155,6 +193,67 @@ func (s *Server) outputOf(key string) *home.Output {
 		return nil
 	}
 	return &d.Src.Outputs[at]
+}
+
+// followAsk is the number a tile's settings follow, as an ask, when it is
+// one some module offers. A tile that follows nothing a module offers reads
+// nothing and is held to nothing here.
+func (s *Server) followAsk(settings []byte) (store.ShowAsk, bool) {
+	var outputs []home.Output
+	if d := s.mods.Deps(); d.Src != nil {
+		outputs = d.Src.Outputs
+	}
+	f := followOf(settings, outputs)
+	if f.ask == nil || s.outputOf(f.ask.Key) == nil {
+		return store.ShowAsk{}, false
+	}
+	return store.ShowAsk{Key: f.ask.Key, Picked: f.ask.Picked, PersonID: f.ask.PersonID, Window: f.ask.Window}, true
+}
+
+// namedThings marks, in named, each tile in the lists as hidden or not by
+// the thing its settings name. It asks each module once, with all of its
+// tiles, however many there are. A tile of a widget that names nothing is
+// not hidden.
+func (s *Server) namedThings(ctx context.Context, named map[string]bool, lists ...[]store.BoardItem) error {
+	var seers map[string]home.TileSeer
+	if d := s.mods.Deps(); d.Src != nil {
+		seers = d.Src.TileSeers
+	}
+	byModule := map[string][]store.BoardItem{}
+	var order []string
+	for _, items := range lists {
+		for _, it := range items {
+			k := tileKey(it)
+			if _, done := named[k]; done {
+				continue
+			}
+			named[k] = false
+			if seers[it.Widget] == nil {
+				continue
+			}
+			mod, _ := s.mods.ModuleOf(it.Widget)
+			m := mod.ID
+			if _, ok := byModule[m]; !ok {
+				order = append(order, m)
+			}
+			byModule[m] = append(byModule[m], it)
+		}
+	}
+	for _, m := range order {
+		items := byModule[m]
+		tiles := make([]home.Tile, len(items))
+		for i, it := range items {
+			tiles[i] = home.Tile{Widget: it.Widget, Settings: it.Settings}
+		}
+		hidden, err := seers[items[0].Widget].HiddenTiles(ctx, tiles)
+		if err != nil {
+			return fmt.Errorf("httpapi: %s tiles: %w", m, err)
+		}
+		for i, it := range items {
+			named[tileKey(it)] = hidden[i]
+		}
+	}
+	return nil
 }
 
 // showWhenCaps refuses a write whose showWhen is too long, or that sends

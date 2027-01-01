@@ -115,6 +115,13 @@ func (o *offerer) SeenGoals(_ context.Context, ids []int64) ([]int64, error) {
 	return ids, nil
 }
 
+func (o *offerer) NamingWidgets() []string { return []string{"pets.cat"} }
+
+func (o *offerer) HiddenTiles(_ context.Context, tiles []home.Tile) ([]bool, error) {
+	o.calls.Add(1)
+	return make([]bool, len(tiles)), nil
+}
+
 func (o *offerer) Things(context.Context) ([]home.Thing, error) {
 	o.calls.Add(1)
 	return []home.Thing{{ID: "pets.cat", Name: "Cat"}}, nil
@@ -252,6 +259,16 @@ func TestASwitchedOffModuleOffersNothing(t *testing.T) {
 			got, err := src.GoalSeer.SeenGoals(ctx, []int64{1, 2})
 			return itoa(len(got)), err
 		}},
+		{name: "hidden tiles", on: "0", off: "2", mod: "pets", of: petCalls, call: func() (string, error) {
+			got, err := src.TileSeers["pets.cat"].HiddenTiles(ctx, []home.Tile{{Widget: "pets.cat"}, {Widget: "pets.cat"}})
+			n := 0
+			for _, h := range got {
+				if h {
+					n++
+				}
+			}
+			return itoa(n), err
+		}},
 		{name: "seen categories", on: "2", off: "0", mod: "pets", of: petCalls, call: func() (string, error) {
 			got, err := src.MoneySeer.SeenCategories(ctx, []string{"a", "b"})
 			return itoa(len(got)), err
@@ -337,7 +354,7 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 	t.Parallel()
 	gated := []string{
 		"TodoSource", "EventSource", "DaySource", "DateContributor", "WeatherSource",
-		"DinnerSource", "DinnerPlanner", "ChoreSource", "YearSource", "QuietHours", "Visibles", "GoalUser", "GoalSeer", "MoneySeer",
+		"DinnerSource", "DinnerPlanner", "ChoreSource", "YearSource", "QuietHours", "Visibles", "GoalUser", "GoalSeer", "MoneySeer", "TileSeer",
 	}
 	declared := map[string]string{
 		"DayBound":    "names topics once; a topic of an off module refreshes nothing",

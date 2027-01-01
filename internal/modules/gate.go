@@ -121,6 +121,13 @@ func (g gate) goalSeer(v home.GoalSeer) home.GoalSeer {
 	return gatedGoalSeer{g, v}
 }
 
+func (g gate) tileSeer(v home.TileSeer) home.TileSeer {
+	if g.core {
+		return v
+	}
+	return gatedTileSeer{g, v}
+}
+
 func (g gate) quiet(v home.QuietHours) home.QuietHours {
 	if g.core {
 		return v
@@ -356,6 +363,31 @@ func (g gatedGoalSeer) SeenGoals(ctx context.Context, seriesIDs []int64) ([]int6
 		return nil, err
 	}
 	return g.inner.SeenGoals(ctx, seriesIDs)
+}
+
+type gatedTileSeer struct {
+	gate
+	inner home.TileSeer
+}
+
+// NamingWidgets is the inner module's.
+func (g gatedTileSeer) NamingWidgets() []string { return g.inner.NamingWidgets() }
+
+// HiddenTiles hides every tile of a module that is off: what it names is on
+// no screen.
+func (g gatedTileSeer) HiddenTiles(ctx context.Context, tiles []home.Tile) ([]bool, error) {
+	off, err := g.off(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if off {
+		out := make([]bool, len(tiles))
+		for i := range out {
+			out[i] = true
+		}
+		return out, nil
+	}
+	return g.inner.HiddenTiles(ctx, tiles)
 }
 
 type gatedQuiet struct {

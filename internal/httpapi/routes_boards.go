@@ -271,9 +271,10 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	}
 	if !sight.Parent() {
 		// A parent may keep a tile of any widget, even one no module has any
-		// more; anyone else only one they may see.
+		// more; anyone else only one they may see, naming a thing they may
+		// see. A thing hidden from them and one that is gone answer alike.
 		for _, it := range items {
-			if !sees(it.Widget) {
+			if !sees(it.Widget) || reads.thingHides(it) {
 				return nil, kit.Fail(ctx, s.log, kit.Invalid(notHere))
 			}
 		}
