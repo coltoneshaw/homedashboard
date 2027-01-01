@@ -7,6 +7,7 @@ import type { Goal, GoalTrack } from '@/lib/wire';
 import { useLogEntry } from '../api/useLogEntry';
 import { useVoidEntry } from '../api/useVoidEntry';
 import { setLastLogged, useLastLogged } from '../lastLogged';
+import { logWords } from '../logWords';
 
 interface Logged {
   /**
@@ -108,7 +109,7 @@ export function useGoalLog(
   return {
     action: isAllowed
       ? {
-          label: goal.logLabel ?? 'Log',
+          label: logWords(goal),
           onRun: () => {
             if (inFlight.current) return;
             setLastId(undefined);

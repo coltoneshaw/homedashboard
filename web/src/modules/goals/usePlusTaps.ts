@@ -4,6 +4,7 @@ import type { DockAdd } from '@/shared/ds';
 import { useGoalPlus } from './api/useGoalPlus';
 import { useLogEntry } from './api/useLogEntry';
 import { setLastLogged } from './lastLogged';
+import { logWords } from './logWords';
 
 /**
 The goals marked "Show under +", first in the dock's Add list: one tap counts
@@ -18,7 +19,8 @@ export function usePlusTaps(): readonly DockAdd[] {
   return items.map((item) => {
     const isOneOfSeveral = items.filter((other) => other.goalId === item.goalId).length > 1;
     const person = family.people.find((one) => one.id === item.personId);
-    const words = item.logLabel ?? item.title;
+    // Under + a goal with no words of its own is named by its title.
+    const words = logWords(item, item.title);
     return {
       id: `goals.tap.${String(item.goalId)}.${String(item.trackId)}`,
       label: isOneOfSeveral && person ? `${words}, ${person.name}` : words,
