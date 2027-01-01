@@ -259,6 +259,7 @@ import type {
   Sun,
   Task,
   TaskList,
+  TemplateTile,
   Theme,
   ThemeBanner,
   ThemeLook,
@@ -283,6 +284,7 @@ import type {
   ProjectList,
   ProjectListAway,
   ProjectTemplate,
+  ProjectTemplateDetail,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
 
@@ -2867,6 +2869,29 @@ export function projectTemplate(overrides: Partial<ProjectTemplate> = {}): Proje
     hasDinner: true,
     ...overrides,
   };
+}
+
+/**
+A saved template as GET /projects/templates/{id} answers: its tasks list and
+the tiles it keeps.
+*/
+export function projectTemplateDetail(
+  overrides: Partial<ProjectTemplateDetail> = {},
+): ProjectTemplateDetail {
+  return {
+    template: projectTemplate({ id: 7, name: 'Movie night', isSaved: true }),
+    lists: [{ id: 30, isTasks: true, usesPrice: false, rows: [] }],
+    tiles: [templateTile({ fromProject: ['listId'], listAt: 0 })],
+    ...overrides,
+  };
+}
+
+/**
+A tile a saved template keeps, across the wall, with nothing taken from the
+old project.
+*/
+export function templateTile(overrides: Partial<TemplateTile> = {}): TemplateTile {
+  return { widget: 'lists.list', size: '6x3', ...overrides };
 }
 
 /**

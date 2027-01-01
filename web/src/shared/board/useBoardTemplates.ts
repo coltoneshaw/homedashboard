@@ -23,6 +23,21 @@ export function useBoardTemplates() {
 }
 
 /**
+A saved template's lists and the tiles it keeps, read once a parent picks it to
+start a board from. Nothing is read for a template that comes with the app,
+which keeps no tiles.
+*/
+export function useTemplateDetail(template: ProjectTemplate | undefined) {
+  const id = template?.isSaved === true ? template.id : undefined;
+  return useQuery({
+    queryKey: projects.sub('templates', { id: id ?? 0 }),
+    queryFn: () => api('GET /projects/templates/{id}', { path: { id: id ?? 0 } }),
+    enabled: id !== undefined,
+    retry: false,
+  });
+}
+
+/**
 Starts a project from a template: its board, its list of tasks shared out
 among who helps, on its day. Answers with the project, so the screen can open
 its board.

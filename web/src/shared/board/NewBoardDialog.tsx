@@ -4,7 +4,9 @@ import { Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import type { ProjectTemplate } from '@/lib/wire';
 import { projectTiles } from './projectTiles';
-import { useBoardTemplates, useStartProject } from './useBoardTemplates';
+import { useRegistry } from './registry';
+import { templateTiles } from './templateTiles';
+import { useBoardTemplates, useStartProject, useTemplateDetail } from './useBoardTemplates';
 import { useSaveBoardAs } from './useSavedBoard';
 import { useFamily } from './useFamily';
 import { useMakeBoard } from './useMadeBoards';
@@ -150,6 +152,10 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
   const family = useFamily();
   const [draft, setDraft] = useState<Draft>(BLANK);
   const [wasOpen, setWasOpen] = useState(opened);
+  const registry = useRegistry();
+  const chosen = templates.find((t) => String(t.id) === draft.from);
+  const detail = useTemplateDetail(chosen);
+  const kept = detail.data?.tiles ?? [];
   // A refusal belongs to the try it answered: opening or closing the form clears it.
   if (wasOpen !== opened) {
     setWasOpen(opened);
@@ -171,7 +177,7 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
         }}
         submitLabel="Make the board"
         onCancel={onClose}
-        isBusy={make.isPending || start.isPending || place.isPending}
+        isBusy={make.isPending || start.isPending || place.isPending || detail.isFetching}
         error={make.error?.message ?? start.error?.message}
         onSubmit={(done) => {
           const name = done.name.trim();
@@ -202,10 +208,15 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
             {
               onSuccess: (project) => {
                 const notes = templates.find((t) => String(t.id) === done.from)?.notes ?? [];
-                // The board is made empty: its starting tiles go on after. If
-                // that fails it opens empty, ready to arrange.
+                // The board is made empty: its starting tiles go on after, a
+                // saved template's own when it keeps some. If that fails it
+                // opens empty, ready to arrange.
+                const items =
+                  kept.length > 0
+                    ? templateTiles(kept, project, registry.widget)
+                    : projectTiles(project, notes);
                 place.mutate(
-                  { key: project.boardKey, input: { items: projectTiles(project, notes) } },
+                  { key: project.boardKey, input: { items } },
                   {
                     onSettled: () => {
                       open(project.boardKey);
