@@ -1,15 +1,19 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -232,5 +236,53 @@ func TestAKidsBoardReadIsBoundedInThingTiles(t *testing.T) {
 	}
 	if one, ten := cost(1), cost(10); ten > one {
 		t.Errorf("a read with ten tiles of each kind sends %d statements, with one %d", ten, one)
+	}
+}
+
+// askedSeer hides every tile it is asked about and keeps what it was asked.
+type askedSeer struct {
+	widget string
+	asked  *[][]string
+}
+
+func (s askedSeer) NamingWidgets() []string { return []string{s.widget} }
+func (s askedSeer) HiddenTiles(_ context.Context, tiles []home.Tile) ([]bool, error) {
+	ws := make([]string, len(tiles))
+	hidden := make([]bool, len(tiles))
+	for i := range tiles {
+		ws[i] = tiles[i].Widget
+		hidden[i] = s.widget == "pets.cat"
+	}
+	*s.asked = append(*s.asked, ws)
+	return hidden, nil
+}
+
+// A module with two tile seers has each asked once, for its own tiles.
+func TestEachTileSeerIsAskedForItsOwnTiles(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	var asked [][]string
+	registry := modules.Of(ts.Modules.Deps(), []modules.Module{{
+		ID: "pets", Name: "Pets", About: "Core.", Core: true,
+		Widgets:  []modules.Widget{{ID: "pets.cat"}, {ID: "pets.dog"}},
+		Services: []any{askedSeer{"pets.cat", &asked}, askedSeer{"pets.dog", &asked}},
+	}})
+	s := New(Deps{Home: registry.Deps(), Modules: registry, Auth: ts.Auth})
+	items := []store.BoardItem{
+		{ID: "c1", Widget: "pets.cat", Settings: []byte(`{"petId":1}`)},
+		{ID: "d1", Widget: "pets.dog", Settings: []byte(`{"petId":2}`)},
+		{ID: "c2", Widget: "pets.cat", Settings: []byte(`{"petId":3}`)},
+	}
+	named := map[string]bool{}
+	if err := s.namedThings(t.Context(), named, items); err != nil {
+		t.Fatal(err)
+	}
+	if want := [][]string{{"pets.cat", "pets.cat"}, {"pets.dog"}}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("the seers were asked %v, want %v", asked, want)
+	}
+	for _, it := range items {
+		if got, want := named[tileKey(it)], it.Widget == "pets.cat"; got != want {
+			t.Errorf("%s hidden %v, want %v", it.ID, got, want)
+		}
 	}
 }

@@ -756,8 +756,7 @@ func (r *Registry) connect() {
 				src.MoneySeer = g.moneySeer(v)
 			}
 			if v, ok := svc.(home.TileSeer); ok {
-				// One per module, so the board asks a module once for all its tiles.
-				claim("tile seer of "+m.ID, m.ID)
+				// One per widget; the board asks each seer once for all its tiles.
 				seer := g.tileSeer(v)
 				for _, w := range v.NamingWidgets() {
 					claim("tile seer "+w, m.ID)
@@ -868,6 +867,7 @@ func (r *Registry) connect() {
 	if slices.ContainsFunc(r.list, func(m Module) bool {
 		return slices.ContainsFunc(m.Widgets, func(w Widget) bool { return w.ID == "lists.list" })
 	}) {
+		claim("tile seer lists.list", home.PlatformListModule)
 		src.TileSeers["lists.list"] = kit.NewListTiles(r.deps.For(home.PlatformListModule))
 	}
 	src.ModuleOn = r.Enabled

@@ -28,6 +28,11 @@ interface CatalogueEntry {
     */
     settings: readonly { key: string; label: string; kind: string }[];
     /**
+    Every key its settings keep, fields or not: what `parse` gives for
+    nothing stored, since it returns each key with its default.
+    */
+    settingKeys: readonly string[];
+    /**
     The kind of thing it shows, for a widget that only goes on a board for
     one thing of that kind.
     */
@@ -116,6 +121,7 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       isRepeatable: widget.isRepeatable,
       hasChoices: widget.hasChoices,
       settings: widget.fields,
+      settingKeys: widget.settingKeys,
       ...(widget.subject !== undefined && { subject: widget.subject }),
       isPersonal: widget.isPersonal,
       isParentsOnly: widget.isParentsOnly,

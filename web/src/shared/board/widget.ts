@@ -364,6 +364,11 @@ export interface Widget {
   */
   fields: readonly { key: string; label: string; kind: string }[];
   /**
+  Every key its settings keep, fields or not: the keys `parse` gives for
+  nothing stored, since it returns each key with its default.
+  */
+  settingKeys: readonly string[];
+  /**
   The kind of thing it shows, when it shows one thing.
   */
   subject?: string;
@@ -409,6 +414,13 @@ export interface Widget {
   ) => ReactNode;
 }
 
+// settingKeysOf is the keys of what a parse gave, in order.
+function settingKeysOf(settings: unknown): readonly string[] {
+  return settings !== null && typeof settings === 'object' && !Array.isArray(settings)
+    ? Object.keys(settings).sort()
+    : [];
+}
+
 /**
 Declares something a module can put in a tile.
 */
@@ -437,6 +449,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     ...(spec.emptyState && { emptyState: spec.emptyState }),
     ...(spec.preview !== undefined && { preview: spec.preview }),
     fields: (spec.fields ?? []).map(({ key, label, kind }) => ({ key, label, kind })),
+    settingKeys: settingKeysOf(parse(undefined)),
     ...(subject !== undefined && { subject }),
     isPersonal: subject === 'person',
     isParentsOnly: spec.isParentsOnly ?? false,

@@ -19,6 +19,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -34,6 +35,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -76,6 +78,10 @@
               "kind": "date"
             }
           ],
+          "settingKeys": [
+            "day",
+            "people"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": [
@@ -94,6 +100,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -110,6 +117,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -144,6 +152,11 @@
               "kind": "switch"
             }
           ],
+          "settingKeys": [
+            "place",
+            "showForecast",
+            "units"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -157,6 +170,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -209,6 +223,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -222,6 +237,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -237,6 +253,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "personId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -251,6 +270,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -266,6 +286,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -281,6 +302,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -296,6 +318,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -311,6 +334,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -327,6 +351,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -341,6 +366,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -417,6 +443,9 @@
               "kind": "date"
             }
           ],
+          "settingKeys": [
+            "day"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -432,6 +461,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -448,6 +478,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -466,6 +497,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -482,6 +514,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -546,6 +579,9 @@
               "kind": "list"
             }
           ],
+          "settingKeys": [
+            "listId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -578,6 +614,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -593,6 +630,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "seriesId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -607,6 +647,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -622,6 +663,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -639,6 +681,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -653,6 +696,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "seriesId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -667,6 +713,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "seriesId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -681,6 +730,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "seriesId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -695,6 +747,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "seriesId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -710,6 +765,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "seriesId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -724,6 +782,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "seriesId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -739,6 +800,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -752,6 +814,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -766,6 +829,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -780,6 +844,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -794,6 +859,9 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [
+            "module"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -809,6 +877,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -824,6 +893,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -874,6 +944,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "personId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -890,6 +963,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "personId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -904,6 +980,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "personId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -918,6 +997,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -932,6 +1012,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "personId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -946,6 +1029,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "personId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -959,6 +1045,10 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "lift",
+            "personId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1022,6 +1112,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1036,6 +1127,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1051,6 +1143,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1066,6 +1159,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": [
@@ -1085,6 +1179,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": [
@@ -1126,6 +1221,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": [],
@@ -1144,6 +1240,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1161,6 +1258,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1178,6 +1276,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1193,6 +1292,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1207,6 +1307,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": [
@@ -1256,6 +1357,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1269,6 +1371,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1284,6 +1387,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1299,6 +1403,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1314,6 +1419,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1328,6 +1434,9 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [
+            "shown"
+          ],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1342,6 +1451,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1356,6 +1466,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1370,6 +1481,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": [
@@ -1386,6 +1498,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": [
@@ -1402,6 +1515,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1423,6 +1537,9 @@
               "kind": "follow"
             }
           ],
+          "settingKeys": [
+            "follow"
+          ],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1436,6 +1553,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "ref"
+          ],
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
@@ -1451,6 +1571,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1466,6 +1587,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1481,6 +1603,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1496,6 +1619,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1511,6 +1635,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1526,6 +1651,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1541,6 +1667,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1556,6 +1683,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1571,6 +1699,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1718,6 +1847,9 @@
           "isRepeatable": false,
           "hasChoices": true,
           "settings": [],
+          "settingKeys": [
+            "personId"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1735,6 +1867,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1751,6 +1884,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1769,6 +1903,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
@@ -1833,6 +1968,11 @@
               "kind": "switch"
             }
           ],
+          "settingKeys": [
+            "hours",
+            "showDate",
+            "showSeconds"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1876,6 +2016,11 @@
               "kind": "select"
             }
           ],
+          "settingKeys": [
+            "emphasis",
+            "title",
+            "words"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1913,6 +2058,10 @@
               "label": "The day",
               "kind": "text"
             }
+          ],
+          "settingKeys": [
+            "day",
+            "title"
           ],
           "isPersonal": false,
           "isParentsOnly": false,
@@ -1962,6 +2111,12 @@
               "kind": "text"
             }
           ],
+          "settingKeys": [
+            "caption",
+            "follow",
+            "title",
+            "value"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -1999,6 +2154,10 @@
               "label": "Linked to",
               "kind": "follow"
             }
+          ],
+          "settingKeys": [
+            "follow",
+            "title"
           ],
           "isPersonal": false,
           "isParentsOnly": false,
@@ -2053,6 +2212,13 @@
               "kind": "select"
             }
           ],
+          "settingKeys": [
+            "done",
+            "drawing",
+            "follow",
+            "of",
+            "title"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -2087,6 +2253,11 @@
               "kind": "switch"
             }
           ],
+          "settingKeys": [
+            "count",
+            "showAge",
+            "source"
+          ],
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
@@ -2114,6 +2285,10 @@
               "label": "Show the price",
               "kind": "switch"
             }
+          ],
+          "settingKeys": [
+            "showPrice",
+            "symbols"
           ],
           "isPersonal": false,
           "isParentsOnly": false,
@@ -2206,6 +2381,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "design.thing",
           "isPersonal": false,
           "isParentsOnly": false,
@@ -2222,6 +2398,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "design.thing",
           "isPersonal": false,
           "isParentsOnly": false,
@@ -2238,6 +2415,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "design.thing",
           "isPersonal": false,
           "isParentsOnly": false,
@@ -2253,6 +2431,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "design.thing",
           "isPersonal": false,
           "isParentsOnly": false,
@@ -2268,6 +2447,7 @@
           "isRepeatable": false,
           "hasChoices": false,
           "settings": [],
+          "settingKeys": [],
           "subject": "design.thing",
           "isPersonal": false,
           "isParentsOnly": false,
