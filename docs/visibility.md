@@ -181,6 +181,8 @@ The budget is closed until a parent opens it: with no rule, the wall and the chi
 
 Money in against money out (`flow` on the same answer) is a thing of its own, `money.flow`, at the top level beside Transactions and bills and not under the budget, because a share of the family's income says more than any category does: a parent who gives someone the whole budget has not given them this. With no rule only the parents are sent it; a reader it is not given gets no `flow` member at all. Its share (`inOutPercent`) goes to whoever it is given; its amounts (`inCents`, `outCents`) only to a parent, whatever the rule. No reader but a parent is sent any amount in cents anywhere in Money, so nobody else holds a number to work income out from the share.
 
+One category's money, `GET /money/categories/{ref}`, is amounts, so it is refused to everyone who is not a parent by the same rule that leaves amounts out elsewhere: 403, with the same body for a real ref and a made-up one. For a parent it answers the latest month kept (what is left, and the amounts as on the budget) and 404 for a category the budget hides or does not have. It is how a project's screen shows the category linked to it: a project stores only the ref, and sends it only to a parent (`docs/projects.md`, Money).
+
 A number a tile is linked to follows the same answer. The frontend has no "parents only" switch for one: a tile can be linked to any number its reader is sent, and shows what was typed in to a reader who is not sent it (`docs/widgets.md`).
 
 A budget group read before groups were kept by YNAB's id has none until the budget is next read (within the hour): until then its categories are listed straight under Budget.

@@ -105,6 +105,11 @@ func (o *offerer) GoalUses(context.Context, home.GoalUseQuery) (home.GoalUseAnsw
 	return home.GoalUseAnswer{Goals: []home.GoalUse{{ID: 1, Title: "A goal"}}}, nil
 }
 
+func (o *offerer) SeenCategories(_ context.Context, refs []string) ([]string, error) {
+	o.calls.Add(1)
+	return refs, nil
+}
+
 func (o *offerer) SeenGoals(_ context.Context, ids []int64) ([]int64, error) {
 	o.calls.Add(1)
 	return ids, nil
@@ -247,6 +252,10 @@ func TestASwitchedOffModuleOffersNothing(t *testing.T) {
 			got, err := src.GoalSeer.SeenGoals(ctx, []int64{1, 2})
 			return itoa(len(got)), err
 		}},
+		{name: "seen categories", on: "2", off: "0", mod: "pets", of: petCalls, call: func() (string, error) {
+			got, err := src.MoneySeer.SeenCategories(ctx, []string{"a", "b"})
+			return itoa(len(got)), err
+		}},
 	}
 	for _, k := range kinds {
 		t.Run(k.name, func(t *testing.T) {
@@ -328,7 +337,7 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 	t.Parallel()
 	gated := []string{
 		"TodoSource", "EventSource", "DaySource", "DateContributor", "WeatherSource",
-		"DinnerSource", "DinnerPlanner", "ChoreSource", "YearSource", "QuietHours", "Visibles", "GoalUser", "GoalSeer",
+		"DinnerSource", "DinnerPlanner", "ChoreSource", "YearSource", "QuietHours", "Visibles", "GoalUser", "GoalSeer", "MoneySeer",
 	}
 	declared := map[string]string{
 		"DayBound":    "names topics once; a topic of an off module refreshes nothing",

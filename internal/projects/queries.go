@@ -328,6 +328,16 @@ type projectRow struct {
 	// whoever may see them; goals is those the reader may see, set by named.
 	linkedGoals []int64
 	goals       []int64
+	// linkedMoney is the budget category it links to, nil for none; money
+	// is what a parent is sent of it, set by named, and nil for anyone else.
+	linkedMoney *string
+	money       *moneyLink
+}
+
+// moneyLink is a project's budget category as a parent is sent it.
+type moneyLink struct {
+	ref  string
+	gone bool
 }
 
 const projectColumns = `p.id, p.name, p.day, p.template_id, t.key, coalesce(t.day_means, 'on'), p.board_key,
@@ -338,7 +348,8 @@ const projectColumns = `p.id, p.name, p.day, p.template_id, t.key, coalesce(t.da
 	          WHERE pl.project_id = p.id AND pl.put_away_at IS NOT NULL), '{}'),
 	p.state, p.is_for_everyone, p.start_time, p.end_time, p.dinner, p.dinner_day,
 	coalesce((SELECT array_agg(pp.person_id ORDER BY pp.person_id) FROM project_people pp WHERE pp.project_id = p.id), '{}'),
-	coalesce((SELECT array_agg(pg.series_id ORDER BY pg.added_at, pg.series_id) FROM project_goals pg WHERE pg.project_id = p.id), '{}')`
+	coalesce((SELECT array_agg(pg.series_id ORDER BY pg.added_at, pg.series_id) FROM project_goals pg WHERE pg.project_id = p.id), '{}'),
+	(SELECT pm.category_ref FROM project_money pm WHERE pm.project_id = p.id)`
 
 const projectFrom = ` FROM projects p LEFT JOIN project_templates t ON t.id = p.template_id`
 
@@ -347,7 +358,7 @@ func scanProject(row store.Row) (projectRow, error) {
 	var ids, away []int64
 	err := row.Scan(&p.id, &p.name, &p.day, &p.templateID, &p.templateKey, &p.dayMeans, &p.boardKey, &p.listID,
 		&ids, &away, &p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.dinnerDay, &p.personIDs,
-		&p.linkedGoals)
+		&p.linkedGoals, &p.linkedMoney)
 	if err != nil {
 		return p, err
 	}
@@ -508,4 +519,20 @@ func linkGoal(ctx context.Context, q store.Querier, projectID, seriesID int64, a
 func unlinkGoal(ctx context.Context, q store.Querier, projectID, seriesID int64) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("unlink project %d from goal %d", projectID, seriesID), `
 		DELETE FROM project_goals WHERE project_id = $1 AND series_id = $2`, projectID, seriesID)
+}
+
+// setProjectMoney links a project to a budget category, in place of any it
+// had.
+func setProjectMoney(ctx context.Context, q store.Querier, projectID int64, ref string, at time.Time) error {
+	return store.Exec(ctx, q, fmt.Sprintf("link project %d to a budget category", projectID), `
+		INSERT INTO project_money (project_id, category_ref, added_at) VALUES ($1, $2, $3)
+		ON CONFLICT (project_id) DO UPDATE SET category_ref = EXCLUDED.category_ref, added_at = EXCLUDED.added_at`,
+		projectID, ref, at)
+}
+
+// clearProjectMoney drops a project's budget category. store.ErrNotFound
+// when it had none.
+func clearProjectMoney(ctx context.Context, q store.Querier, projectID int64, ref string) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("clear project %d's budget category", projectID), `
+		DELETE FROM project_money WHERE project_id = $1 AND category_ref = $2`, projectID, ref)
 }

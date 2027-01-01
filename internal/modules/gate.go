@@ -107,6 +107,13 @@ func (g gate) goalUser(v home.GoalUser) home.GoalUser {
 	return gatedGoalUser{g, v}
 }
 
+func (g gate) moneySeer(v home.MoneySeer) home.MoneySeer {
+	if g.core {
+		return v
+	}
+	return gatedMoneySeer{g, v}
+}
+
 func (g gate) goalSeer(v home.GoalSeer) home.GoalSeer {
 	if g.core {
 		return v
@@ -323,6 +330,19 @@ func (g gatedGoalUser) GoalUses(ctx context.Context, q home.GoalUseQuery) (home.
 		return home.GoalUseAnswer{}, err
 	}
 	return g.inner.GoalUses(ctx, q)
+}
+
+type gatedMoneySeer struct {
+	gate
+	inner home.MoneySeer
+}
+
+// SeenCategories is none for a module that is off: its budget is on no screen.
+func (g gatedMoneySeer) SeenCategories(ctx context.Context, refs []string) ([]string, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.SeenCategories(ctx, refs)
 }
 
 type gatedGoalSeer struct {

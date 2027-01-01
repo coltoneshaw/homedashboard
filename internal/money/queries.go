@@ -836,3 +836,16 @@ func finishCheckin(ctx context.Context, q store.Querier, id int64, by *int64, at
 		`UPDATE money_checkins SET finished_at = $2, finished_by_id = $3 WHERE id = $1 AND finished_at IS NULL`,
 		id, at, by)
 }
+
+// listLatestCategories returns the categories of the latest kept month not
+// after this one that the budget does not hide, of those named by the
+// budget's own ids, in the budget's order. A new month is not kept until
+// the first sync in it, so until then it is the month before. A ref with no
+// row that month is left out.
+func listLatestCategories(ctx context.Context, q store.Querier, this dates.Date, refs []string) ([]category, error) {
+	return store.QueryAll(ctx, q, fmt.Sprintf("list money categories up to %s", this), scanCategory, `
+		SELECT `+categoryColumns+` FROM money_categories
+		WHERE month = (SELECT max(month) FROM money_categories WHERE month <= $1)
+		  AND outside_ref = ANY($2) AND NOT hidden
+		ORDER BY sort_order, id`, this, refs)
+}

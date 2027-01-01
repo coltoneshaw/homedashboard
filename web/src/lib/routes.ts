@@ -153,6 +153,7 @@ import type {
   MoneyBudget,
   MoneyCategoryKindInput,
   MoneyCategoryKinds,
+  MoneyCategoryMoney,
   MoneyCheckin,
   MoneyCheckinNoteInput,
   MoneyComing,
@@ -182,6 +183,7 @@ import type {
   ProjectList,
   ProjectListChange,
   ProjectListNew,
+  ProjectMoneyInput,
   ProjectNew,
   ProjectState,
   ProjectTemplate,
@@ -421,6 +423,7 @@ export interface Routes {
   'GET /money/accounts': { response: MoneyAccounts };
   'GET /money/budget': { response: MoneyBudget };
   'GET /money/categories': { response: MoneyCategoryKinds };
+  'GET /money/categories/{ref}': { path: { ref: string }; response: MoneyCategoryMoney };
   'PUT /money/categories/{ref}/kind': { path: { ref: string }; body: MoneyCategoryKindInput; response: MoneyCategoryKinds };
   'GET /money/checkin': { query?: { month?: string }; response: MoneyCheckin };
   'POST /money/checkin/{month}/finish': { path: { month: string }; response: void };
@@ -471,6 +474,8 @@ export interface Routes {
   'DELETE /projects/{id}/lists/{listId}': { path: { id: number; listId: number }; response: void };
   'PATCH /projects/{id}/lists/{listId}': { path: { id: number; listId: number }; body: ProjectListChange; response: ProjectList };
   'POST /projects/{id}/lists/{listId}/back': { path: { id: number; listId: number }; response: ProjectList };
+  'PUT /projects/{id}/money': { path: { id: number }; body: ProjectMoneyInput; response: void };
+  'DELETE /projects/{id}/money/{ref}': { path: { id: number; ref: string }; response: void };
   'PUT /projects/{id}/state': { path: { id: number }; body: ProjectState; response: Project };
   'POST /projects/{id}/template': { path: { id: number }; body: ProjectTemplateSave; response: ProjectTemplate };
   'GET /push': { response: Push };
@@ -679,6 +684,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /projects/{id}/lists/{listId}': ['projects', 'lists', 'dashboard', 'today'],
   'PATCH /projects/{id}/lists/{listId}': ['projects', 'lists', 'dashboard', 'today'],
   'POST /projects/{id}/lists/{listId}/back': ['projects', 'lists', 'dashboard', 'today'],
+  'PUT /projects/{id}/money': ['projects', 'lists', 'dashboard', 'visibility', 'modules', 'calendar', 'today'],
+  'DELETE /projects/{id}/money/{ref}': ['projects', 'lists', 'dashboard', 'visibility', 'modules', 'calendar', 'today'],
   'PUT /projects/{id}/state': ['projects', 'lists', 'dashboard', 'modules', 'calendar'],
   'POST /projects/{id}/template': ['projects'],
   'DELETE /push/subscription': ['push'],

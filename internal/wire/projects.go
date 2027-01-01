@@ -74,6 +74,25 @@ type Project struct {
 	// linked first. Left out when there are none, so a project with no link
 	// and one whose links the reader may not see are sent the same.
 	Goals []ProjectGoal `json:"goals,omitempty"`
+	// Money is the budget category it links to, sent to a parent alone.
+	// Left out for anyone else, so a project with a link and one without
+	// are sent them the same.
+	Money *ProjectMoney `json:"money,omitempty"`
+}
+
+// ProjectMoney is the budget category a project links to: the budget app's
+// id for it and nothing else. The screen reads its name and amounts from
+// Money (GET /money/categories/{ref}).
+type ProjectMoney struct {
+	Ref string `json:"ref" minLength:"1" maxLength:"100"`
+	// IsGone says Money no longer has the category (or hides it), so the
+	// screen can say so and offer to clear it. Left out otherwise.
+	IsGone bool `json:"isGone,omitempty"`
+}
+
+// ProjectMoneyInput links a project to a budget category.
+type ProjectMoneyInput struct {
+	Ref string `json:"ref" minLength:"1" maxLength:"100" doc:"The budget app's own id for the category."`
 }
 
 // ProjectGoal is a goal a project links to. The screen shows it as the goal

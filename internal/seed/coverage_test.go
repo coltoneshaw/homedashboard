@@ -54,6 +54,8 @@ var mayBeEmpty = map[string]struct{ owner, reason string }{
 
 	// A link names one of Goals' series, which only Goals knows.
 	"project_goals": {"projects", gap + "no screen links a goal yet; the seed would need Goals to name a series"},
+	// A budget link names one of Money's categories, which only a sync brings.
+	"project_money": {"projects", gap + "no screen links a category yet; the seed would need Money's synced rows"},
 
 	// Fitness: only a lift session going on lives here, and a fresh screen starts clean.
 	"fitness_sessions":     {"fitness", design + "only a lift session going on, started at the gym"},
