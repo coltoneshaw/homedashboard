@@ -1,0 +1,15 @@
+/* The figures at a size read across the room, and a thicker bar. */
+.big {
+  font-size: var(--mantine-h1-font-size);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mid {
+  font-size: var(--mantine-h3-font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar [data-weight='band'] {
+  height: calc(var(--mantine-spacing-xs) * 9);
+}

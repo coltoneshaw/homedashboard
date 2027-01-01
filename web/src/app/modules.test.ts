@@ -73,6 +73,7 @@ describe('modules', () => {
       'money.checkin',
       'money.coming',
       'money.year',
+      'money.linked',
     ];
     const subject = { kind: 'person', id: '3' };
     const onKidPage = widgets.filter(offeredOn({ subject })).map((widget) => widget.id);

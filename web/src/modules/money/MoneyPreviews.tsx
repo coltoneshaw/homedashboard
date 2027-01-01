@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { qk } from '@/lib/queryKeys';
 import type {
+  MoneyCategoryMoney,
   MoneyBudget,
   MoneyCheckin,
   MoneyCategory,
@@ -34,6 +35,7 @@ import { AccountsTile } from './AccountsTile';
 import { SavingsTile } from './SavingsTile';
 import { SpendCalendarTile, WentTile } from './SpendTiles';
 import { BudgetUsedTile, DaysLeftTile } from './UsedTiles';
+import { LinkedBudgetTile } from './LinkedBudgetTile';
 import { moneyKeys } from './useBudget';
 import { kidMoneyKey } from './useKidMoney';
 
@@ -248,6 +250,15 @@ const sampleCheckin: MoneyCheckin = {
   due: true,
 };
 
+const sampleCategory: MoneyCategoryMoney = {
+  id: 'money.category.sample',
+  name: "Kids' rooms",
+  kind: 'limit',
+  leftCents: 41_500,
+  spentCents: 18_500,
+  limitCents: 60_000,
+};
+
 function Sampled({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const own = new QueryClient({
@@ -261,6 +272,7 @@ function Sampled({ children }: { children: ReactNode }) {
     own.setQueryData(moneyKeys.sub('coming'), sampleComing);
     own.setQueryData(moneyKeys.sub('checkin'), sampleCheckin);
     own.setQueryData(moneyKeys.sub('accounts'), sampleAccounts);
+    own.setQueryData(moneyKeys.detail('sample'), sampleCategory);
     // The gallery reads with nobody signed in and no board owner.
     own.setQueryData(kidMoneyKey(0, 0), sampleKid);
     own.setQueryData(qk.people.list(), { people: [] });
@@ -330,6 +342,14 @@ export function DaysLeftPreview() {
   return (
     <Sampled>
       <DaysLeftTile />
+    </Sampled>
+  );
+}
+export function LinkedBudgetPreview() {
+  const size = useSize();
+  return (
+    <Sampled>
+      <LinkedBudgetTile settings={{ ref: 'sample' }} size={size} />
     </Sampled>
   );
 }

@@ -3,6 +3,9 @@ import { CheckinSheet } from './CheckinSheet';
 import { CHECKIN_SHEET } from './checkinNames';
 import { CheckinTile } from './CheckinTile';
 import { FlowTile } from './FlowTile';
+import { parseLinkedBudget } from './linkedBudget';
+import { useLinkedBudgetChoices } from './useMoneyKinds';
+import { LinkedBudgetTile } from './LinkedBudgetTile';
 import { ComingTile, WAITING_SHEET, WaitingSheet, WaitingTile } from './LedgerTiles';
 import { BUDGET_SHEET, BudgetSheet, BudgetTile } from './LimitsTile';
 import {
@@ -21,6 +24,7 @@ import {
   KidLastPreview,
   KidSpendingPreview,
   KidStreakPreview,
+  LinkedBudgetPreview,
   AccountsPreview,
   SavingsPreview,
   SpendCalendarPreview,
@@ -109,6 +113,23 @@ export const budgetWidget = defineWidget({
   emptyState: nothingSpent,
   Preview: BudgetPreview,
   Component: BudgetTile,
+});
+
+/**
+One category: what is left of it and what was spent. A project's Board menu
+places it (settings {ref}, the budget app's own id), and a parent may add one
+for any category from the gallery.
+*/
+export const linkedBudgetWidget = defineWidget({
+  id: 'money.linked',
+  isParentsOnly: true,
+  needs: BUDGET,
+  name: 'Linked budget',
+  sizes: ['2x1'],
+  parse: parseLinkedBudget,
+  useChoices: useLinkedBudgetChoices,
+  Preview: LinkedBudgetPreview,
+  Component: LinkedBudgetTile,
 });
 
 export const budgetSheet = defineSheet({ id: BUDGET_SHEET, Component: BudgetSheet });
