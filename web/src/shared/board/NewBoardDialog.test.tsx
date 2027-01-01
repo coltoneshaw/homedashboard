@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { board, madeBoard, person, project, projectTemplate } from '@/test/wireFixtures';
 import { NewBoardDialog } from './NewBoardDialog';
@@ -55,6 +55,16 @@ async function evening(nth: number, hour: string) {
   await userEvent.keyboard('[KeyP]');
 }
 
+// The day picker opens on the real month, so the clock is held in December 2026
+// where the tests pick their day. Only Date is faked; timers run as usual.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-10T09:00:00'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 async function pickDay() {
   await userEvent.click(screen.getByLabelText(/^The day/));
   await userEvent.click(await screen.findByRole('button', { name: /19 December 2026/ }));
@@ -101,13 +111,16 @@ describe('NewBoardDialog', () => {
     { template: 'Hosting friends', dayLabel: 'The day', hasHours: true },
     { template: 'New bedroom', dayLabel: 'Done by', hasHours: false },
   ])(
-    'fills the name from $template and asks for its day as $dayLabel',
+    'fills the name from $template, asks for its day as $dayLabel, and hours only with a day',
     async ({ template, dayLabel, hasHours }) => {
       server();
       renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
       await startFrom(template);
       expect(screen.getByLabelText(/Name/)).toHaveValue(template);
       expect(screen.getByText(dayLabel)).toBeInTheDocument();
+      expect(screen.queryByText('Starts')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByLabelText(new RegExp(`^${dayLabel}`)));
+      await userEvent.click(await screen.findByRole('button', { name: /19 December 2026/ }));
       expect(screen.queryByText('Starts') !== null).toBe(hasHours);
       expect(screen.queryByText('Ends') !== null).toBe(hasHours);
       expect(screen.getByText('Who helps')).toBeInTheDocument();
@@ -191,6 +204,19 @@ describe('NewBoardDialog', () => {
           isForEveryone: true,
           ...(startTime !== undefined && { startTime, endTime }),
         },
+      });
+    });
+  });
+
+  it('starts a project with no day when none is picked', async () => {
+    const sent = server();
+    renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
+    await startFrom('New bedroom');
+    await userEvent.click(screen.getByRole('button', { name: 'Make the board' }));
+    await waitFor(() => {
+      expect(sent[0]).toEqual({
+        route: 'POST /projects',
+        body: { templateId: 2, name: 'New bedroom', personIds: [3, 4], isForEveryone: true },
       });
     });
   });
