@@ -2,6 +2,7 @@ package money
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -103,4 +104,37 @@ func (s *Service) seenCategories(ctx context.Context, refs []string) ([]category
 		}
 	}
 	return seen, nil
+}
+
+var _ home.TileSeer = (*Service)(nil)
+
+// NamingWidgets is the Money tile that names a category (home.TileSeer).
+func (s *Service) NamingWidgets() []string { return []string{"money.linked"} }
+
+// HiddenTiles hides a Money tile whose category the reader may not see or
+// that is gone, asking once for every category named (home.TileSeer). A
+// tile with no category yet is not hidden.
+func (s *Service) HiddenTiles(ctx context.Context, tiles []home.Tile) ([]bool, error) {
+	refs := make([]string, len(tiles))
+	var asked []string
+	for i := range tiles {
+		var set struct {
+			Ref string `json:"ref"`
+		}
+		if json.Unmarshal(tiles[i].Settings, &set) == nil && set.Ref != "" {
+			refs[i] = set.Ref
+			if !slices.Contains(asked, set.Ref) {
+				asked = append(asked, set.Ref)
+			}
+		}
+	}
+	seen, err := s.SeenCategories(ctx, asked)
+	if err != nil {
+		return nil, fmt.Errorf("money: hidden tiles: %w", err)
+	}
+	hidden := make([]bool, len(tiles))
+	for i, ref := range refs {
+		hidden[i] = ref != "" && !slices.Contains(seen, ref)
+	}
+	return hidden, nil
 }

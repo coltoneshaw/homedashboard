@@ -64,6 +64,13 @@ func newThingWorld(t *testing.T) *thingWorld {
 		return l.ID
 	}
 	openList, secretList := mk("Family", kit.Everyone()), mk("Gifts", kit.ParentsOnly())
+	// A budget category, which only a parent sees until one shares it.
+	if err := store.Exec(t.Context(), ts.DB, "keep a budget row", `
+		INSERT INTO money_categories (outside_ref, month, group_ref, group_name, name, hidden, budgeted_milli,
+		  spent_milli, balance_milli, target_kind, target_milli, target_percent, sort_order, created_at, updated_at)
+		VALUES ('kitchen', '2026-12-01', 'g1', 'Home', 'Kitchen', false, 0, 0, 0, '', 0, 0, 0, now(), now())`); err != nil {
+		t.Fatal(err)
+	}
 	items := []wire.BoardItem{
 		tile("chores.mine", "chores.mine"),
 		thingTile("goal-open", "goals.goal", fmt.Sprintf(`{"seriesId":%d}`, openGoal)),
@@ -76,10 +83,11 @@ func newThingWorld(t *testing.T) *thingWorld {
 		thingTile("lifts", "fitness.week", fmt.Sprintf(`{"personId":%d}`, alex.ID)),
 		thingTile("number", "basics.number", `{"follow":"money.flow"}`),
 		tile("chores.week", "chores.week"),
+		thingTile("money.linked", "money.linked", `{"ref":"kitchen"}`),
 	}
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, "/api/v1/boards/"+w.key, wire.BoardInput{Items: items}), http.StatusOK)
 	w.open = []string{"chores.mine", "goal-open", "goal-unset", "list-open", "chores.week"}
-	w.hidden = []string{"goal-secret", "goal-gone", "list-secret", "list-gone", "lifts", "number"}
+	w.hidden = []string{"goal-secret", "goal-gone", "list-secret", "list-gone", "lifts", "number", "money.linked"}
 	return w
 }
 
