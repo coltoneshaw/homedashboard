@@ -300,24 +300,30 @@ export function ThingList({
         cardWidth="pair"
         signature={items.map((item) => (item.isDone ? '1' : '0')).join('')}
         {...(onOpen ? { onMore: onOpen } : {})}
+        footer={totalLine}
       >
         {row}
       </FitList>
     );
   };
-  // The total sits under the rows, whatever the tile's height.
+  // The total sits right under the last row shown, and its "+N more".
+  const totalLine = total ? (
+    <Group justify="space-between" wrap="nowrap" className={pick(own, 'total')}>
+      <Text size="md" kind="strong" className={pick(own, 'totalFigure')}>
+        Total
+      </Text>
+      <Text size="md" kind="strong" ta="end" className={pick(own, 'totalFigure')}>
+        {total}
+      </Text>
+    </Group>
+  ) : null;
+  // A fitted list draws the total itself, under its rows.
+  const isFitted = items.length > 0 && !isScrolling && !isGrowing && !isBare;
   const body = () =>
-    total ? (
+    !isFitted && totalLine ? (
       <Stack gap={0} flex={1} mih={0}>
         {list()}
-        <Group justify="space-between" wrap="nowrap" className={pick(own, 'total')}>
-          <Text size="md" kind="strong" className={pick(own, 'totalFigure')}>
-            Total
-          </Text>
-          <Text size="md" kind="strong" ta="end" className={pick(own, 'totalFigure')}>
-            {total}
-          </Text>
-        </Group>
+        {totalLine}
       </Stack>
     ) : (
       list()

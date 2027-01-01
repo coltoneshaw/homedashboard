@@ -30,6 +30,7 @@ The total is a line of its own under a strong rule, its figure under the
 prices: the right padding is the remove button and the gap before it.
 */
 .total {
+  flex: none;
   margin-top: var(--mantine-spacing-sm);
   padding: var(--mantine-spacing-md) calc(var(--mantine-spacing-md) + 48px) 0
     var(--mantine-spacing-md);
