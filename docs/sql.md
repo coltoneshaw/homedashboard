@@ -16,6 +16,8 @@ There is no ORM and no query builder. SQL is written by hand, by whoever owns th
 
 A module reads and writes only its own tables. What it needs from another module it asks that module for (the interfaces in `internal/home`), and what it needs from the platform it asks the store for (`db.PersonGet`), never with a JOIN.
 
+A module may reference another module's row only from a link table of its own, with `ON DELETE CASCADE` to the owner's id. It never reads or joins the owner's table: it asks the owner which of its links the reader may see, through a seam in `internal/home`. The cascade means the owner deletes its row without knowing who links to it, and no dead link is left to count against a cap. The first case is `project_goals.series_id`, which references `goal_series` and is read through `home.GoalSeer`. Where the owner's row cannot take a key (Money keeps a row for each month), the link stores the owner's outside ref with no foreign key, and the owner's seam reports a link whose row is gone (`project_money.category_ref`, read through `home.MoneySeer`).
+
 A module cannot run SQL any other way: the pool is private to `store`, a `store.Querier` can only be made there, and a test refuses a package that imports the database driver.
 
 ## 2. Tables
