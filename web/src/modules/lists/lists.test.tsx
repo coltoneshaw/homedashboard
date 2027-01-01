@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { ListDetail, ListItem } from '@/lib/wire';
 import { renderModule } from '@/test/renderUi';
 import type { Stubs } from '@/test/stubApi';
-import { listDetail, listItem } from '@/test/wireFixtures';
+import { listDetail, listItem, listTotals } from '@/test/wireFixtures';
 import { listsModule } from './module';
 
 const household = (fields: ListDetail['fields'], items: ListItem[]) =>
@@ -65,8 +65,49 @@ describe('a list page', () => {
     expect(within(card).getByText('Alex')).toBeInTheDocument();
   });
 
+  it('shows each price and the total of every row', async () => {
+    const list = household(
+      ['price'],
+      [
+        listItem({ id: 1, name: 'Tent', priceCents: 12_000 }),
+        listItem({ id: 2, name: 'Lantern', priceCents: 2450, isDone: true }),
+        listItem({ id: 3, name: 'Matches' }),
+      ],
+    );
+    const { api } = server({ ...list, totals: listTotals() });
+    renderModule(listsModule, { at: '/lists/4', api });
+    expect(await screen.findByText('$120.00')).toBeInTheDocument();
+    expect(screen.getByText('$24.50')).toBeInTheDocument();
+    expect(screen.getByText('Total')).toBeInTheDocument();
+    expect(screen.getByText('$144.50')).toBeInTheDocument();
+  });
+
+  it('has no total on a list without prices', async () => {
+    const { api } = server(household(['note'], [listItem({ id: 1, name: 'Tent' })]));
+    renderModule(listsModule, { at: '/lists/4', api });
+    expect(await screen.findByText('Tent')).toBeInTheDocument();
+    expect(screen.queryByText('Total')).not.toBeInTheDocument();
+  });
+
   it.each([
-    { fields: ['amount', 'label'] as const, shown: ['How many', 'Unit', 'Store'], hidden: ['Day'] },
+    { typed: '24.5', cents: 2450 },
+    { typed: '$120', cents: 12_000 },
+  ])('adds a row priced $typed', async ({ typed, cents }) => {
+    const { api, writes } = server(household(['price'], []));
+    renderModule(listsModule, { at: '/lists/4', api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add something' }));
+    await userEvent.type(screen.getByLabelText(/Name/), 'Tent');
+    await userEvent.type(screen.getByLabelText('Price'), typed);
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Add something' }),
+    );
+    await waitFor(() => {
+      expect(writes).toEqual([`POST 4 {"name":"Tent","priceCents":${String(cents)}}`]);
+    });
+  });
+
+  it.each([
+    { fields: ['amount', 'label'] as const, shown: ['How many', 'Unit', 'Store'], hidden: ['Day', 'Price'] },
     { fields: ['note', 'day'] as const, shown: ['Note', 'Day'], hidden: ['Store', 'How many'] },
   ])('adds with only the fields $fields', async ({ fields, shown, hidden }) => {
     const { api, writes } = server(household([...fields], []));

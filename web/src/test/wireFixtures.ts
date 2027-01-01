@@ -162,6 +162,7 @@ import type {
   ListsCleared,
   ListSummaries,
   ListSummary,
+  ListTotals,
   MealGroceryItem,
   MealIngredient,
   MealPlan,
@@ -3424,6 +3425,13 @@ export function listSummary(overrides: Partial<ListSummary> = {}): ListSummary {
 /**
 One list and its rows, as GET /lists/{id} answers.
 */
+/**
+A priced list's totals: $120.00 still to buy and $24.50 bought.
+*/
+export function listTotals(overrides: Partial<ListTotals> = {}): ListTotals {
+  return { openCents: 12_000, doneCents: 2450, ...overrides };
+}
+
 export function listDetail(overrides: Partial<ListDetail> = {}): ListDetail {
   const items = overrides.items ?? [listItem()];
   return {

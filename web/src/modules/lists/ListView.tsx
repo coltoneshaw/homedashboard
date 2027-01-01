@@ -3,7 +3,7 @@ import type { ListDetail } from '@/lib/wire';
 import { OffBoard, useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import { ConfirmDialog, FailCallout, PopOut, ThingList } from '@/shared/ds';
 import { ListAdder } from './ListAdder';
-import { thingOf, wordsOf } from './thingOf';
+import { thingOf, totalOf, wordsOf } from './thingOf';
 import { useClearItems, useRemoveItem, useTickItem, useUntickItem } from './useLists';
 
 interface ListViewProperties {
@@ -48,9 +48,11 @@ export function ListView({ list, isGrowing, canPopOut, isPage = false }: ListVie
   };
   const items = list.items.map((item) => thingOf(item, family.people, today));
   const words = wordsOf(list);
+  const total = totalOf(list);
   const shared = {
     words,
     items,
+    ...(total && { total }),
     onToggle: (id: string, isDone: boolean) => {
       change(isDone ? tick : untick, id);
     },
