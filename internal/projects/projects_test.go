@@ -222,7 +222,7 @@ func TestMakingFillsTheListFromTheTemplate(t *testing.T) {
 	}{
 		{"hosting", "2027-02-06", map[string]int{"Pick a menu": 7, "Shop for food": 2, "Set the table": 0}},
 		{"moving", "2027-03-01", map[string]int{"Clear out the old room": 14, "Unpack and set up": 0}},
-		{"trip", "2027-01-31", map[string]int{"Book where to stay": 30, "Pack snacks": 1}},
+		{"trip", "2027-01-31", map[string]int{"Book where to stay": 30, "Check the car": 7}},
 	}
 	for _, c := range cases {
 		t.Run(c.key, func(t *testing.T) {
@@ -232,8 +232,9 @@ func TestMakingFillsTheListFromTheTemplate(t *testing.T) {
 				t.Errorf("project %+v", p)
 			}
 			list := get[wire.ListDetail](t, w.parent, listPath(p.Lists[0].ListID))
-			if len(list.Items) != w.templates[c.key].Rows {
-				t.Errorf("%d rows, the template has %d", len(list.Items), w.templates[c.key].Rows)
+			tasks := len(get[wire.ProjectTemplateDetail](t, w.parent, templatePath(w.templates[c.key].ID)).Lists[0].Rows)
+			if len(list.Items) != tasks {
+				t.Errorf("%d rows, the template has %d", len(list.Items), tasks)
 			}
 			day := dates.MustParse(c.day)
 			for _, it := range list.Items {

@@ -12,8 +12,10 @@ type ProjectTemplate struct {
 	DayLabel string `json:"dayLabel" enum:"On,Done by" tstype:"'On' | 'Done by'"`
 	// IsSaved says a parent saved it; the ones that come with the app are not.
 	IsSaved bool `json:"isSaved"`
-	// Rows is how many rows its list begins with.
-	Rows      int  `json:"rows"`
+	// Rows is how many rows its lists begin with, all lists together.
+	Rows int `json:"rows"`
+	// Lists is how many lists it begins with, the tasks list among them.
+	Lists     int  `json:"lists"`
 	HasDinner bool `json:"hasDinner"`
 	// Key is a short stable word for one that comes with the app, such as
 	// "hosting"; left out for a saved one.
@@ -186,15 +188,33 @@ type TemplateTile struct {
 	// project: listId its list, boardKey its board, day its day, people its
 	// person ids, title its name. Left out when none.
 	FromProject []string `json:"fromProject,omitempty" enum:"listId,boardKey,day,people,title" tstype:"Array<'listId' | 'boardKey' | 'day' | 'people' | 'title'>"`
+	// ListAt is which of the template's lists the tile's listId is, by its
+	// place in lists (0 is the tasks list): the screen sets listId to the new
+	// project's list at that place. Set only when FromProject has listId.
+	ListAt *int `json:"listAt,omitempty" minimum:"0" maximum:"5"`
+}
+
+// ProjectTemplateList is one list a template begins with: the tasks list
+// first, with no name of its own (it takes the project's), then each other
+// list a project made from it gets.
+type ProjectTemplateList struct {
+	ID int64 `json:"id"`
+	// Name is left out for the tasks list.
+	Name    *string `json:"name,omitempty"`
+	IsTasks bool    `json:"isTasks"`
+	// UsesPrice says the list's rows take a price; never the tasks list's.
+	UsesPrice bool                 `json:"usesPrice"`
+	Rows      []ProjectTemplateRow `json:"rows"`
 }
 
 // ProjectTemplateDetail is the answer from GET
-// /api/v1/projects/templates/{id}: a template, its rows in order and the
-// tiles a saved one keeps (none for one that comes with the app).
+// /api/v1/projects/templates/{id}: a template, its lists in order, the tasks
+// list first, and the tiles a saved one keeps (none for one that comes with
+// the app).
 type ProjectTemplateDetail struct {
-	Template ProjectTemplate      `json:"template"`
-	Rows     []ProjectTemplateRow `json:"rows"`
-	Tiles    []TemplateTile       `json:"tiles"`
+	Template ProjectTemplate       `json:"template"`
+	Lists    []ProjectTemplateList `json:"lists"`
+	Tiles    []TemplateTile        `json:"tiles"`
 }
 
 // ProjectTemplateSave is the body of POST /api/v1/projects/{id}/template.
@@ -214,16 +234,32 @@ type ProjectTemplateChange struct {
 	HasDinner *bool     `json:"hasDinner,omitempty"`
 }
 
-// ProjectTemplateRowNew is one row in PUT /api/v1/projects/templates/{id}/rows.
+// ProjectTemplateRowNew is one row in PUT /api/v1/projects/templates/{id}/lists.
 type ProjectTemplateRowNew struct {
 	Name       string `json:"name" minLength:"1" maxLength:"120"`
 	Note       string `json:"note,omitempty" maxLength:"200"`
 	DaysBefore int    `json:"daysBefore" minimum:"0" maximum:"365"`
-	Who        string `json:"who" enum:"anyone,parent" tstype:"'anyone' | 'parent'"`
+	// Who is "parent" only on the tasks list: rows of the other lists are
+	// never handed out.
+	Who string `json:"who" enum:"anyone,parent" tstype:"'anyone' | 'parent'"`
 }
 
-// ProjectTemplateRows is the body of PUT /api/v1/projects/templates/{id}/rows:
-// the whole list of rows, in order.
-type ProjectTemplateRows struct {
-	Rows []ProjectTemplateRowNew `json:"rows" maxItems:"40"`
+// ProjectTemplateListNew is one list in PUT
+// /api/v1/projects/templates/{id}/lists.
+type ProjectTemplateListNew struct {
+	// ID keeps a list the template has, and the tiles on it; a list sent
+	// without one is new. The first list is the tasks list.
+	ID *int64 `json:"id,omitempty" minimum:"1"`
+	// Name is left out for the tasks list and needed for every other.
+	Name      *string                 `json:"name,omitempty" minLength:"1" maxLength:"60"`
+	UsesPrice bool                    `json:"usesPrice,omitempty"`
+	Rows      []ProjectTemplateRowNew `json:"rows" maxItems:"40"`
+}
+
+// ProjectTemplateLists is the body of PUT
+// /api/v1/projects/templates/{id}/lists: every list, in order, the tasks list
+// first. A list the template had that is not sent is removed, with its rows
+// and the tiles on it.
+type ProjectTemplateLists struct {
+	Lists []ProjectTemplateListNew `json:"lists" minItems:"1" maxItems:"6"`
 }

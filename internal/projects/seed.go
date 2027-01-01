@@ -10,10 +10,17 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// builtIn is a template that comes with the app.
+// builtIn is a template that comes with the app: its tasks list's rows and
+// any other lists.
 type builtIn struct {
 	row   templateRow
 	items []templateItem
+	extra []templateList
+}
+
+// lists is the built-in's lists, the tasks list first.
+func (b *builtIn) lists() []templateList {
+	return append([]templateList{{isTasks: true, items: b.items}}, b.extra...)
 }
 
 func keyOf(s string) *string { return &s }
@@ -57,10 +64,16 @@ var builtIns = []builtIn{
 		items: []templateItem{
 			{title: "Book where to stay", who: whoParent, daysBefore: 30},
 			{title: "Check the car", who: whoParent, daysBefore: 7},
-			{title: "Pack clothes", daysBefore: 2},
-			{title: "Pack chargers", daysBefore: 1},
-			{title: "Pack snacks", daysBefore: 1},
 		},
+		extra: []templateList{{
+			name: "Packing",
+			items: []templateItem{
+				{title: "Clothes", daysBefore: 2},
+				{title: "Chargers", daysBefore: 1},
+				{title: "Snacks", daysBefore: 1},
+				{title: "Toothbrushes", daysBefore: 0},
+			},
+		}},
 	},
 }
 
@@ -76,7 +89,7 @@ func (s *Service) Stop(context.Context) error { return nil }
 func stockTemplates(ctx context.Context, db *store.DB) error {
 	err := db.InTx(ctx, func(tx store.Tx) error {
 		for i := range builtIns {
-			if _, err := createBuiltInTemplate(ctx, tx, &builtIns[i].row, builtIns[i].items); err != nil {
+			if _, err := createBuiltInTemplate(ctx, tx, &builtIns[i].row, builtIns[i].lists()); err != nil {
 				return err
 			}
 		}

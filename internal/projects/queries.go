@@ -19,16 +19,18 @@ type templateRow struct {
 	hasDinner bool
 	isSaved   bool
 	rows      int
+	lists     int
 	// notes are the short lines the screen puts on a note tile.
 	notes []string
 }
 
 const templateColumns = `t.id, t.key, t.name, t.blurb, t.day_means, t.has_dinner, t.is_saved, t.notes,
-	(SELECT count(*) FROM project_template_rows r WHERE r.template_id = t.id)`
+	(SELECT count(*) FROM project_template_rows r WHERE r.template_id = t.id),
+	(SELECT count(*) FROM project_template_lists l WHERE l.template_id = t.id)`
 
 func scanTemplate(row store.Row) (templateRow, error) {
 	var t templateRow
-	err := row.Scan(&t.id, &t.key, &t.name, &t.blurb, &t.dayMeans, &t.hasDinner, &t.isSaved, &t.notes, &t.rows)
+	err := row.Scan(&t.id, &t.key, &t.name, &t.blurb, &t.dayMeans, &t.hasDinner, &t.isSaved, &t.notes, &t.rows, &t.lists)
 	return t, err
 }
 
@@ -67,16 +69,19 @@ type savedTemplate struct {
 	madeBy    int64
 }
 
-// createSavedTemplate keeps a template a parent saved, and its rows.
-func createSavedTemplate(ctx context.Context, tx store.Tx, t *savedTemplate, items []templateItem) (int64, error) {
-	id, err := store.QueryOne(ctx, tx, "create saved project template", scanID, `
+// createSavedTemplate keeps a template a parent saved, with no lists yet:
+// addTemplateLists gives them.
+func createSavedTemplate(ctx context.Context, tx store.Tx, t *savedTemplate) (int64, error) {
+	return store.QueryOne(ctx, tx, "create saved project template", scanID, `
 		INSERT INTO project_templates (name, blurb, day_means, has_dinner, notes, tiles, is_saved, made_by_id)
 		VALUES ($1, $2, $3, $4, $5, $6, true, NULLIF($7, 0))
 		RETURNING id`, t.name, t.blurb, t.dayMeans, t.hasDinner, notesOrEmpty(t.notes), t.tiles, t.madeBy)
-	if err != nil {
-		return 0, err
-	}
-	return id, addTemplateItems(ctx, tx, id, items)
+}
+
+// setTemplateTiles puts tiles, as JSON, in place of a saved template's.
+func setTemplateTiles(ctx context.Context, tx store.Tx, id int64, tiles []byte) error {
+	return store.ExecOne(ctx, tx, fmt.Sprintf("set project template %d tiles", id),
+		`UPDATE project_templates SET tiles = $2 WHERE id = $1 AND is_saved`, id, tiles)
 }
 
 // templateChange is a saved template's new head; nil keeps a field.
@@ -98,20 +103,123 @@ func updateTemplate(ctx context.Context, tx store.Tx, id int64, c *templateChang
 		WHERE id = $1 AND is_saved`, id, c.name, c.blurb, c.dayMeans, c.hasDinner, c.setNotes, notesOrEmpty(c.notes))
 }
 
-// replaceTemplateItems puts items in place of a template's rows.
-func replaceTemplateItems(ctx context.Context, tx store.Tx, id int64, items []templateItem) error {
-	if err := store.Exec(ctx, tx, fmt.Sprintf("clear project template %d rows", id),
-		`DELETE FROM project_template_rows WHERE template_id = $1`, id); err != nil {
-		return err
-	}
-	return addTemplateItems(ctx, tx, id, items)
+// templateList is one list a template begins with and its rows. The
+// tasks list is first and has no name.
+type templateList struct {
+	// id is 0 for a list not kept yet.
+	id        int64
+	isTasks   bool
+	name      string
+	usesPrice bool
+	items     []templateItem
 }
 
-func addTemplateItems(ctx context.Context, tx store.Tx, id int64, items []templateItem) error {
+// addTemplateLists keeps lists as a template's, in order from position
+// from, each with its rows, and says the id each was given.
+func addTemplateLists(ctx context.Context, tx store.Tx, templateID int64, from int, lists []templateList) ([]int64, error) {
+	ids := make([]int64, len(lists))
+	for i := range lists {
+		l := &lists[i]
+		id, err := store.QueryOne(ctx, tx, "create project template list", scanID, `
+			INSERT INTO project_template_lists (template_id, sort_order, is_tasks, name, uses_price)
+			VALUES ($1, $2, $3, NULLIF($4, ''), $5)
+			RETURNING id`, templateID, from+i, l.isTasks, l.name, l.usesPrice)
+		if err != nil {
+			return nil, err
+		}
+		if err := addTemplateItems(ctx, tx, templateID, id, l.items); err != nil {
+			return nil, err
+		}
+		ids[i] = id
+	}
+	return ids, nil
+}
+
+// replaceTemplateLists puts lists in place of a template's, in order: a
+// list with an id keeps it (the caller has checked it is the template's),
+// one without is made, and a list the template had that is not among them
+// is removed with its rows. Every row is put in again. It says each list's
+// id.
+func replaceTemplateLists(ctx context.Context, tx store.Tx, templateID int64, lists []templateList) ([]int64, error) {
+	kept := make([]int64, 0, len(lists))
+	for i := range lists {
+		if lists[i].id != 0 {
+			kept = append(kept, lists[i].id)
+		}
+	}
+	if err := store.Exec(ctx, tx, fmt.Sprintf("clear project template %d rows", templateID),
+		`DELETE FROM project_template_rows WHERE template_id = $1`, templateID); err != nil {
+		return nil, err
+	}
+	if err := store.Exec(ctx, tx, fmt.Sprintf("remove project template %d lists", templateID),
+		`DELETE FROM project_template_lists WHERE template_id = $1 AND NOT (id = ANY($2))`, templateID, kept); err != nil {
+		return nil, err
+	}
+	ids := make([]int64, len(lists))
+	for i := range lists {
+		l := &lists[i]
+		if l.id == 0 {
+			made, err := addTemplateLists(ctx, tx, templateID, i, lists[i:i+1])
+			if err != nil {
+				return nil, err
+			}
+			ids[i] = made[0]
+			continue
+		}
+		if err := store.ExecOne(ctx, tx, fmt.Sprintf("update project template list %d", l.id), `
+			UPDATE project_template_lists SET sort_order = $3, name = NULLIF($4, ''), uses_price = $5
+			WHERE template_id = $1 AND id = $2`, templateID, l.id, i, l.name, l.usesPrice); err != nil {
+			return nil, err
+		}
+		if err := addTemplateItems(ctx, tx, templateID, l.id, l.items); err != nil {
+			return nil, err
+		}
+		ids[i] = l.id
+	}
+	return ids, nil
+}
+
+// listTemplateLists is a template's lists in order, the tasks list first,
+// each with its rows in their order.
+func listTemplateLists(ctx context.Context, q store.Querier, templateID int64) ([]templateList, error) {
+	lists, err := store.QueryAll(ctx, q, "list project template lists", func(row store.Row) (templateList, error) {
+		var l templateList
+		var name *string
+		err := row.Scan(&l.id, &l.isTasks, &name, &l.usesPrice)
+		if name != nil {
+			l.name = *name
+		}
+		return l, err
+	}, `SELECT id, is_tasks, name, uses_price FROM project_template_lists
+		WHERE template_id = $1 ORDER BY sort_order`, templateID)
+	if err != nil {
+		return nil, err
+	}
+	items, err := listTemplateItems(ctx, q, templateID)
+	if err != nil {
+		return nil, err
+	}
+	at := make(map[int64]int, len(lists))
+	for i := range lists {
+		at[lists[i].id] = i
+	}
+	for _, it := range items {
+		if i, ok := at[it.listID]; ok {
+			lists[i].items = append(lists[i].items, it)
+		}
+	}
+	return lists, nil
+}
+
+func addTemplateItems(ctx context.Context, tx store.Tx, templateID, listID int64, items []templateItem) error {
 	for i, it := range items {
+		who := it.who
+		if who == "" {
+			who = whoAnyone
+		}
 		if err := store.ExecOne(ctx, tx, "create project template row", `
-			INSERT INTO project_template_rows (template_id, title, note, days_before, sort_order, who)
-			VALUES ($1, $2, $3, $4, $5, $6)`, id, it.title, it.note, it.daysBefore, i, it.who); err != nil {
+			INSERT INTO project_template_rows (template_id, list_id, title, note, days_before, sort_order, who)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`, templateID, listID, it.title, it.note, it.daysBefore, i, who); err != nil {
 			return err
 		}
 	}
@@ -134,6 +242,7 @@ func getTemplate(ctx context.Context, q store.Querier, id int64) (templateRow, e
 // templateItem is one row a template's list begins with.
 type templateItem struct {
 	id         int64
+	listID     int64
 	title      string
 	note       string
 	daysBefore int
@@ -147,20 +256,20 @@ const (
 	whoParent = "parent"
 )
 
-const templateItemColumns = `id, title, note, days_before, who`
+const templateItemColumns = `id, list_id, title, note, days_before, who`
 
-// listTemplateItems is a template's rows, in their order.
+// listTemplateItems is a template's rows, each list's in their order.
 func listTemplateItems(ctx context.Context, q store.Querier, templateID int64) ([]templateItem, error) {
 	return store.QueryAll(ctx, q, "list project template rows", func(row store.Row) (templateItem, error) {
 		var it templateItem
-		err := row.Scan(&it.id, &it.title, &it.note, &it.daysBefore, &it.who)
+		err := row.Scan(&it.id, &it.listID, &it.title, &it.note, &it.daysBefore, &it.who)
 		return it, err
-	}, `SELECT `+templateItemColumns+` FROM project_template_rows WHERE template_id = $1 ORDER BY sort_order, id`, templateID)
+	}, `SELECT `+templateItemColumns+` FROM project_template_rows WHERE template_id = $1 ORDER BY list_id, sort_order, id`, templateID)
 }
 
 // createBuiltInTemplate keeps a template that comes with the app and its
-// rows, once: a key already there is left as it is, and says false.
-func createBuiltInTemplate(ctx context.Context, tx store.Tx, t *templateRow, items []templateItem) (bool, error) {
+// lists, once: a key already there is left as it is, and says false.
+func createBuiltInTemplate(ctx context.Context, tx store.Tx, t *templateRow, lists []templateList) (bool, error) {
 	ids, err := store.QueryAll(ctx, tx, "create project template", scanID, `
 		INSERT INTO project_templates (key, name, blurb, day_means, has_dinner, notes)
 		VALUES ($1, $2, $3, $4, $5, $6)
@@ -169,16 +278,8 @@ func createBuiltInTemplate(ctx context.Context, tx store.Tx, t *templateRow, ite
 	if err != nil || len(ids) == 0 {
 		return false, err
 	}
-	for i, it := range items {
-		who := it.who
-		if who == "" {
-			who = whoAnyone
-		}
-		if err := store.ExecOne(ctx, tx, "create project template row", `
-			INSERT INTO project_template_rows (template_id, title, note, days_before, sort_order, who)
-			VALUES ($1, $2, $3, $4, $5, $6)`, ids[0], it.title, it.note, it.daysBefore, i, who); err != nil {
-			return false, err
-		}
+	if _, err := addTemplateLists(ctx, tx, ids[0], 0, lists); err != nil {
+		return false, err
 	}
 	return true, nil
 }

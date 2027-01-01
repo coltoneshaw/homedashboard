@@ -5865,9 +5865,13 @@ export interface ProjectTemplate {
    */
   isSaved: boolean;
   /**
-   * Rows is how many rows its list begins with.
+   * Rows is how many rows its lists begin with, all lists together.
    */
   rows: number /* int */;
+  /**
+   * Lists is how many lists it begins with, the tasks list among them.
+   */
+  lists: number /* int */;
   hasDinner: boolean;
   /**
    * Key is a short stable word for one that comes with the app, such as
@@ -6110,15 +6114,40 @@ export interface TemplateTile {
    * person ids, title its name. Left out when none.
    */
   fromProject?: Array<'listId' | 'boardKey' | 'day' | 'people' | 'title'>;
+  /**
+   * ListAt is which of the template's lists the tile's listId is, by its
+   * place in lists (0 is the tasks list): the screen sets listId to the new
+   * project's list at that place. Set only when FromProject has listId.
+   */
+  listAt?: number /* int */;
+}
+/**
+ * ProjectTemplateList is one list a template begins with: the tasks list
+ * first, with no name of its own (it takes the project's), then each other
+ * list a project made from it gets.
+ */
+export interface ProjectTemplateList {
+  id: number /* int64 */;
+  /**
+   * Name is left out for the tasks list.
+   */
+  name?: string;
+  isTasks: boolean;
+  /**
+   * UsesPrice says the list's rows take a price; never the tasks list's.
+   */
+  usesPrice: boolean;
+  rows: ProjectTemplateRow[];
 }
 /**
  * ProjectTemplateDetail is the answer from GET
- * /api/v1/projects/templates/{id}: a template, its rows in order and the
- * tiles a saved one keeps (none for one that comes with the app).
+ * /api/v1/projects/templates/{id}: a template, its lists in order, the tasks
+ * list first, and the tiles a saved one keeps (none for one that comes with
+ * the app).
  */
 export interface ProjectTemplateDetail {
   template: ProjectTemplate;
-  rows: ProjectTemplateRow[];
+  lists: ProjectTemplateList[];
   tiles: TemplateTile[];
 }
 /**
@@ -6143,20 +6172,43 @@ export interface ProjectTemplateChange {
   hasDinner?: boolean;
 }
 /**
- * ProjectTemplateRowNew is one row in PUT /api/v1/projects/templates/{id}/rows.
+ * ProjectTemplateRowNew is one row in PUT /api/v1/projects/templates/{id}/lists.
  */
 export interface ProjectTemplateRowNew {
   name: string;
   note?: string;
   daysBefore: number /* int */;
+  /**
+   * Who is "parent" only on the tasks list: rows of the other lists are
+   * never handed out.
+   */
   who: 'anyone' | 'parent';
 }
 /**
- * ProjectTemplateRows is the body of PUT /api/v1/projects/templates/{id}/rows:
- * the whole list of rows, in order.
+ * ProjectTemplateListNew is one list in PUT
+ * /api/v1/projects/templates/{id}/lists.
  */
-export interface ProjectTemplateRows {
+export interface ProjectTemplateListNew {
+  /**
+   * ID keeps a list the template has, and the tiles on it; a list sent
+   * without one is new. The first list is the tasks list.
+   */
+  id?: number /* int64 */;
+  /**
+   * Name is left out for the tasks list and needed for every other.
+   */
+  name?: string;
+  usesPrice?: boolean;
   rows: ProjectTemplateRowNew[];
+}
+/**
+ * ProjectTemplateLists is the body of PUT
+ * /api/v1/projects/templates/{id}/lists: every list, in order, the tasks list
+ * first. A list the template had that is not sent is removed, with its rows
+ * and the tiles on it.
+ */
+export interface ProjectTemplateLists {
+  lists: ProjectTemplateListNew[];
 }
 
 //////////

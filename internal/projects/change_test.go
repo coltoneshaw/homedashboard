@@ -75,7 +75,7 @@ func TestMovingAProjectsDay(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t)
-			p := w.make(t, "trip", "Away", c.from, true)
+			p := w.make(t, "moving", "Away", c.from, true)
 			var done string
 			if c.tick {
 				first := get[wire.ListDetail](t, w.parent, listPath(p.Lists[0].ListID)).Items[0]
@@ -248,7 +248,7 @@ func TestAProjectWithNoDay(t *testing.T) {
 		t.Errorf("calendar has %v", got)
 	}
 	saved := w.save(t, p, "Our shed")
-	for _, r := range get[wire.ProjectTemplateDetail](t, w.parent, templatePath(saved.ID)).Rows {
+	for _, r := range get[wire.ProjectTemplateDetail](t, w.parent, templatePath(saved.ID)).Lists[0].Rows {
 		if r.DaysBefore != 0 {
 			t.Errorf("%s %d days before, want 0", r.Name, r.DaysBefore)
 		}

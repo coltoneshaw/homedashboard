@@ -26,8 +26,11 @@ func init() {
 		l := newList(ctx, t, db, false)
 		extra := newList(ctx, t, db, false)
 		foundationExec(ctx, t, db, `INSERT INTO project_templates (key, name, blurb, day_means, has_dinner) VALUES ('trip', 'A trip', '', 'on', false)`)
-		foundationExec(ctx, t, db, `INSERT INTO project_template_rows (template_id, title, note, days_before, sort_order)
-			SELECT id, 'Pack', '', 2, 0 FROM project_templates WHERE key = 'trip'`)
+		foundationExec(ctx, t, db, `INSERT INTO project_template_lists (template_id, sort_order, is_tasks, name)
+			SELECT id, 0, true, NULL FROM project_templates WHERE key = 'trip'
+			UNION ALL SELECT id, 1, false, 'Packing' FROM project_templates WHERE key = 'trip'`)
+		foundationExec(ctx, t, db, `INSERT INTO project_template_rows (template_id, list_id, title, note, days_before, sort_order)
+			SELECT template_id, id, CASE WHEN is_tasks THEN 'Book' ELSE 'Clothes' END, '', 2, 0 FROM project_template_lists`)
 		foundationExec(ctx, t, db, `INSERT INTO projects (name, day, start_time, end_time, template_id, board_key, is_for_everyone, created_at)
 			SELECT 'Away', '2026-12-20', '09:00', '11:00', id, $1, true, $2 FROM project_templates WHERE key = 'trip'`, b.Key, foundationAt)
 		foundationExec(ctx, t, db, `INSERT INTO project_lists (project_id, list_id, sort_order, is_tasks)
