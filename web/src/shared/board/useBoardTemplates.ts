@@ -162,3 +162,26 @@ export function useBringBackProjectList() {
     }),
   );
 }
+
+/**
+Links a goal to a project. The server refuses a goal the parent may not see,
+a seventh goal and a project that is over.
+*/
+export function useLinkProjectGoal() {
+  return useChange('POST /projects/{id}/goals', (given: { id: number; seriesId: number }) => ({
+    path: { id: given.id },
+    body: { seriesId: given.seriesId },
+  }));
+}
+
+/**
+Drops a goal from a project. The goal itself is not touched.
+*/
+export function useUnlinkProjectGoal() {
+  return useChange(
+    'DELETE /projects/{id}/goals/{seriesId}',
+    (given: { id: number; seriesId: number }) => ({
+      path: { id: given.id, seriesId: given.seriesId },
+    }),
+  );
+}

@@ -7,6 +7,8 @@ import type { MadeBoard } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import {
   board,
+  goal,
+  goalList,
   madeBoard,
   moduleList,
   project,
@@ -576,3 +578,93 @@ function Mark() {
   const { state } = useLocation() as { state: { isNew?: boolean } | null };
   return <p>{state === null ? 'no mark' : 'marked'}</p>;
 }
+
+function stubGoals(items: unknown[], linked: number[], sent: unknown[]) {
+  stubApi({
+    'GET /session': () => parentSession,
+    'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
+    'GET /boards/{key}': () => board({ key: 'game', items: items as never }),
+    'GET /modules': () => moduleList(),
+    'GET /projects': () => ({
+      projects: [
+        project({
+          id: 4,
+          name: 'Game night',
+          boardKey: 'game',
+          goals: linked.map((seriesId) => ({ seriesId })),
+        }),
+      ],
+    }),
+    'GET /goals': () =>
+      goalList({
+        goals: [
+          goal({ id: 1, seriesId: 21, title: 'Paint both rooms' }),
+          goal({ id: 2, seriesId: 22, title: 'Learn to swim' }),
+          goal({ id: 3, seriesId: 23, title: 'Run a 5k', state: 'done' }),
+        ],
+      }),
+    'POST /projects/{id}/goals': ({ path, body }) => {
+      sent.push({ link: path['id'], body });
+    },
+    'DELETE /projects/{id}/goals/{seriesId}': ({ path }) => {
+      sent.push({ unlink: path['seriesId'] });
+    },
+    'PUT /boards/{key}': ({ body }) => {
+      sent.push({ board: body.items.map((item) => `${item.id} ${item.size}`) });
+      return board({ key: 'game', items: body.items });
+    },
+  });
+}
+
+describe('the goals a project links', () => {
+  const tasksTile = {
+    id: 'lists.list:1',
+    widget: 'lists.list',
+    size: '4x3',
+    settings: { listId: 9 },
+  };
+  const goalTile = {
+    id: 'goals.goal:21',
+    widget: 'goals.goal',
+    size: '2x1',
+    settings: { seriesId: 21 },
+  };
+
+  it('links a goal still going and places its tile', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubGoals([tasksTile], [], sent);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Link a goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Link a goal' });
+    const pick = await within(dialog).findByRole('combobox', { name: 'Goal' });
+    await waitFor(() => {
+      expect(within(pick).getByRole('option', { selected: true })).toHaveTextContent(
+        'Paint both rooms',
+      );
+    });
+    expect(within(pick).queryByRole('option', { name: 'Run a 5k' })).not.toBeInTheDocument();
+    await user.selectOptions(pick, 'Learn to swim');
+    await user.click(within(dialog).getByRole('button', { name: 'Link' }));
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { link: '4', body: { seriesId: 22 } },
+        { board: ['lists.list:1 4x3', 'goals.goal:22 2x1'] },
+      ]);
+    });
+  });
+
+  it('unlinks a goal and takes its tile off the board', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubGoals([tasksTile, goalTile], [21], sent);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Link a goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Link a goal' });
+    expect(await within(dialog).findByText('Paint both rooms')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Unlink' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ unlink: '21' }, { board: ['lists.list:1 4x3'] }]);
+    });
+  });
+});

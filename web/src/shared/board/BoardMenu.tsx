@@ -5,6 +5,7 @@ import type { Project } from '@/lib/wire';
 import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { ProjectDayDialog } from './ProjectDayDialog';
+import { GoalsDialog } from './ProjectGoals';
 import { AddListDialog, ListsDialog } from './ProjectLists';
 import {
   useChangeProject,
@@ -140,7 +141,7 @@ const awayFields: readonly FormField<PuttingAway>[] = [
 
 /**
 A project's board: Add a list, Lists (when it has more than its tasks list),
-Rename, Change day, Save as a template and Put away. Put away can save
+Link a goal, Rename, Change day, Save as a template and Put away. Put away can save
 it as a template on the way; Admin, Projects brings it back.
 */
 function ProjectMenu({ project, onRename }: { project: Project; onRename: () => void }) {
@@ -152,6 +153,7 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
   const [isDay, setIsDay] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [isLists, setIsLists] = useState(false);
+  const [isGoals, setIsGoals] = useState(false);
   const hasMoreLists =
     project.lists.some((list) => !list.isTasks) || (project.putAwayLists ?? []).length > 0;
   const [saving, setSaving] = useState<Saving>({ name: project.name });
@@ -183,6 +185,13 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
               Lists
             </Menu.Item>
           )}
+          <Menu.Item
+            onClick={() => {
+              setIsGoals(true);
+            }}
+          >
+            Link a goal
+          </Menu.Item>
           <Menu.Divider />
           <Menu.Item onClick={onRename}>Rename</Menu.Item>
           <Menu.Item
@@ -226,6 +235,13 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
         opened={isLists}
         onClose={() => {
           setIsLists(false);
+        }}
+      />
+      <GoalsDialog
+        project={project}
+        opened={isGoals}
+        onClose={() => {
+          setIsGoals(false);
         }}
       />
       <ProjectDayDialog
