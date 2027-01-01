@@ -10,7 +10,7 @@ A template is a name, a blurb, whether the day is the day itself (`on`) or a day
 
 - `GET /projects/templates`: the templates and their rows. Anyone signed in, and the wall, but a kid and the bare wall are sent only the ones built in: a saved template is the parents' (below).
 - `GET /projects`: the projects the reader may see, going first. A project is the thing `projects.<id>` under `projects.everything`, shown at making to everyone or to its people (`kit.Show`). A project the reader cannot see is in no listing, and its board and list are not sent either.
-- `POST /projects` `{name, day, templateId?, personIds, isForEveryone, startTime?, endTime?, wantsDinner?}`: a parent only. `startTime` and `endTime` are `HH:MM` in the household's zone, both or neither, the end after the start; without them the day is all day. A project sends them back with `timeLabel`, the calendar's own words for the span ("6:30 to 9:00"). Each template row becomes a list row whose day is the project's day minus its `daysBefore`, handed out to the helpers (`personIds`, in the order sent):
+- `POST /projects` `{name, day?, templateId?, personIds, isForEveryone, startTime?, endTime?, wantsDinner?}`: a parent only. `startTime` and `endTime` are `HH:MM` in the household's zone, both or neither, the end after the start; without them the day is all day. Hours need a day (422). `day` is optional: a project with no day has no `day`, `dayLabel` or hours on the wire, its rows have no day, it gives nothing to the calendar or Today, and a dinner is not planned (`notMade: ["dinner"]`). A project sends them back with `timeLabel`, the calendar's own words for the span ("6:30 to 9:00"). Each template row becomes a list row whose day is the project's day minus its `daysBefore`, handed out to the helpers (`personIds`, in the order sent):
 
 - `anyone` rows go round all the helpers in that order.
 - `parent` rows go round the parents among them, or go to the parent making the project when none was picked.
@@ -18,6 +18,7 @@ A template is a name, a blurb, whether the day is the day itself (`on`) or a day
 - With no helpers picked, no row has a person.
 
 The same picks always give the same hand-out. A parent changes a row's person afterwards with the list's own `PATCH`. A row given to someone reaches their Today through the list source, which shows it only to a reader who sees the list, and so the project. The board starts empty: its starting tiles are the screen's job, which arranges it with `PUT /boards/{key}`. The board's key is `project-<name>`, with `-2`, `-3` and so on when taken.
+- `PATCH /projects/{id}` `{name?, day?, clearDay?, startTime?, endTime?, clearTime?}`: a parent only, for a project they may see (404 otherwise). A clear flag beside a value is refused (422), as are hours on a project with no day; clearing the day clears the hours too. Moving the day from one date to another moves every open row of the project's list that has a day by the same number of days, in the same transaction; done rows and rows with no day stay. Giving a day to a project that had none, or clearing it, moves nothing. A new name renames the board always, and the list only while its name was still the project's old name. The answer is `{project, rowsMoved}`.
 - `PUT /projects/{id}/state` `{state}`: a parent only, `going` or `over`. Over puts the board and the list away: the board leaves `GET /made-boards` and cannot be arranged, but `GET /boards/{key}` still reads it; the list leaves `GET /lists`. Going brings both back with their ticks. Nothing is deleted, and there is no route to remove a project.
 
 ## On the calendar
@@ -35,14 +36,14 @@ A template that has a dinner (`hasDinner`, so far `hosting`) lets the maker ask 
 | A dinner was already there | `dinner: {date, wasAlreadyPlanned: true}` | the night already had a dinner, kept as it was |
 | Not made | no `dinner`, `notMade: ["dinner"]` | dinner was not planned: Meals is off, or the day is past what Meals can plan |
 
-Over leaves the dinner in the plan, and going again plans nothing a second time: the night is planned only when the project is made. The dinner note reaches only a reader who may see the project.
+Over leaves the dinner in the plan, and so does moving the project's day: the dinner is real, stays on its night, and the project's dinner note keeps that date (`projects.dinner_day`). Nothing is planned for the new day. and going again plans nothing a second time: the night is planned only when the project is made. The dinner note reaches only a reader who may see the project.
 
 ## Saved templates
 
 A parent keeps a project as a template of their own, and changes or removes it later. Every route is a parent's only; each write tells `projects.templates` on `projects` alone, with no id or name.
 
 - `POST /projects/{id}/template` `{name, blurb?}`: 201 with the new template (`isSaved` true, no `key`). Only a project the parent may see, going or over; one they may not see answers 404, as if it were not there. It keeps:
-  - the list's rows in the order they were added, ticked or not, up to the first 40 (more are left out without a word; `rows` says how many were kept). Each keeps its name and note; its `daysBefore` is the project's day minus the row's day, 0 for a row with no day or a day after the project's, 365 at most; a row given to a parent is a `parent` row, any other an `anyone` row.
+  - the list's rows in the order they were added, ticked or not, up to the first 40 (more are left out without a word; `rows` says how many were kept). Each keeps its name and note; its `daysBefore` is the project's day minus the row's day, 0 for a row with no day, a project with no day or a day after the project's, 365 at most; a row given to a parent is a `parent` row, any other an `anyone` row.
   - the day label, the note lines and whether it has a dinner from the template the project was made from; with none left, the day is `on`, no note lines, and a dinner when the project planned one.
   - the board's tiles, up to 30: widget, size and row start, but not a tile's schedule or show-when. In each tile's settings a top-level key that holds the project's own value is taken out and named in `fromProject`: `listId` (its list id, as a number or a string), `boardKey` (its board key), `day` (its day), `people` (its people's ids, in any order) and `title` (its name). The screen sets those from the new project when it places the tiles, so a project made from the template never points at the old project's list or board. Settings nested inside another key are not walked: a widget that keeps a list id deeper down keeps the old one.
 - `GET /projects/templates/{id}`: the template, its rows with ids, and its tiles (`[]` for one built in). 404 for one not there.
@@ -54,14 +55,14 @@ A template built in answers 409 to each change. A project is made from a saved t
 
 ## Held boards and lists
 
-The board is held by the module (`made_boards.module`): `/made-boards` refuses to rename or remove it (409). The list's kind is `ModuleManaged`, so only this module makes, puts away or brings back such a list. The module writes neither platform table: it calls `kit.Boards(...).MakeTx`, `ArchiveTx`, `BringBackTx` and the list kit's matching calls inside its own transaction. The seed runs with nobody signed in, where those entries refuse. It makes the project through the same path with the kit's start entries instead (`BoardsKit.MakeAtStartTx`, `ListsKit.MakeAtStartTx`, `kit.ShowAtStart`), all in one transaction. Run again, it finds the project by name and stops.
+The board is held by the module (`made_boards.module`): `/made-boards` refuses to rename or remove it (409). The list's kind is `ModuleManaged`, so only this module makes, puts away or brings back such a list. The module writes neither platform table: it calls `kit.Boards(...).MakeTx`, `ArchiveTx`, `BringBackTx`, `RenameTx` and the list kit's matching calls, with the list kit's `ShiftDaysTx` for a moved day, inside its own transaction. Each works only in a write of the kind's own module, by the module the platform stamps on the request. The seed runs with nobody signed in, where those entries refuse. It makes the project through the same path with the kit's start entries instead (`BoardsKit.MakeAtStartTx`, `ListsKit.MakeAtStartTx`, `kit.ShowAtStart`), all in one transaction. Run again, it finds the project by name and stops.
 
 ## Events
 
 Who sees the board and the list is who sees the project. Both sit under it (`under_thing` = `projects.<id>`, so the project's id is taken from its identity first) and have no rule of their own: the made-board reads and the list kit ask `kit.UnderChain`, `projects.<id>` then `projects.everything`, in the one place each picks its chain, and list events go to that audience too. Visibility does not offer them, and a rule put on `board.<key>` or `lists.<id>` of one is refused (409). Only `MakeBoard.Under` and `MakeList.Under` set it, for the calling module's own thing, on a held board or a managed kind; the schema checks the module prefix as well.
 
-`projects.made` tells `projects, lists, dashboard, visibility, modules, calendar, meals, today`; `projects.state` tells `projects, lists, dashboard, modules, calendar`; `projects.templates` tells `projects`. They carry only the type and topics: no id, name or count, so a reader who cannot see a project learns nothing from them.
+`projects.made` tells `projects, lists, dashboard, visibility, modules, calendar, meals, today`; `projects.changed` tells `projects, lists, dashboard, visibility, modules, calendar, today`; `projects.state` tells `projects, lists, dashboard, modules, calendar`; `projects.templates` tells `projects`. They carry only the type and topics: no id, name or count, so a reader who cannot see a project learns nothing from them.
 
 ## Not yet
 
-Removing a project and changing a made project's day or hours. Today's plan and a person's day read only `event` kinds, so a project's day is on the calendar but not there yet.
+Removing a project. Today's plan and a person's day read only `event` kinds, so a project's day is on the calendar but not there yet.

@@ -954,6 +954,84 @@ func (k ListsKit) BringBackTx(ctx context.Context, tx store.Tx, id int64) error 
 	return k.setAway(ctx, tx, id, false)
 }
 
+// RenameTx renames a list of a kind the request's module manages, inside
+// the module's own transaction, but only while its name is still from: a
+// project renamed takes its list's name with it, and a list that was named
+// on its own keeps its name. It says whether the list was renamed. The name
+// is checked as a new list's is (1 to 60 characters, trimmed). It is a
+// parent's, and only the write of the module that declared the kind reaches
+// it, the same rule as ArchiveTx. It publishes nothing: the write's
+// operation tells, with ListsTopic.
+func (k ListsKit) RenameTx(ctx context.Context, tx store.Tx, id int64, from, to string) (bool, error) {
+	if !auth.From(ctx).Parent() {
+		return false, NeedsParent()
+	}
+	if err := k.heldTx(ctx, tx, id, "rename list"); err != nil {
+		return false, err
+	}
+	name := PlainTextMax(to, 60)
+	if name == "" {
+		return false, Invalid("The name must be 1 to 60 characters.")
+	}
+	ok, err := store.ListRenameTx(ctx, tx, id, from, name)
+	if err != nil {
+		return false, fmt.Errorf("kit: list %d: %w", id, err)
+	}
+	return ok, nil
+}
+
+// heldTx locks a list of a kind the request's module manages, for a
+// module's own write: errNoList when it is not there or its kind is off,
+// ErrNotYours when its kind is not managed or not this module's.
+func (k ListsKit) heldTx(ctx context.Context, tx store.Tx, id int64, what string) error {
+	l, err := store.ListLockTx(ctx, tx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return errNoList
+	}
+	if err != nil {
+		return fmt.Errorf("kit: list %d: %w", id, err)
+	}
+	kind, ok, err := k.kind(ctx, l.Kind)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errNoList
+	}
+	if !kind.ModuleManaged {
+		return fmt.Errorf("kit: %s %d: kind %s is not module managed: %w", what, id, kind.Key, ErrNotYours)
+	}
+	if err := ownKind(ctx, what, &kind); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ShiftDaysTx moves every open row that has a day, on a list of a kind the
+// request's module manages, by days inside the module's own transaction,
+// and says how many moved: a project whose day moves takes its rows with
+// it. Ticked rows and rows with no day stay. It is a parent's, and only the
+// write of the module that declared the kind reaches it, the same rule as
+// ArchiveTx; the platform's /lists routes never qualify. A list put away is
+// moved too: it comes back as it was left, on the new day. It publishes
+// nothing: the write's operation tells, with ListsTopic.
+func (k ListsKit) ShiftDaysTx(ctx context.Context, tx store.Tx, id int64, days int) (int, error) {
+	if !auth.From(ctx).Parent() {
+		return 0, NeedsParent()
+	}
+	if err := k.heldTx(ctx, tx, id, "move list days"); err != nil {
+		return 0, err
+	}
+	if days == 0 {
+		return 0, nil
+	}
+	n, err := store.ListItemsShiftOpenDays(ctx, tx, id, days)
+	if err != nil {
+		return 0, fmt.Errorf("kit: list %d: %w", id, err)
+	}
+	return n, nil
+}
+
 // HeldRowsTx is every row of a list of a kind the request's module manages
 // (ModuleManaged), open or ticked, put away or not, in the order they were
 // added. Only that module's own write reads them, the same rule as

@@ -50,7 +50,7 @@ function PutAway({ list }: { list: readonly Project[] }) {
       empty="Nothing put away."
       columns={[
         { header: 'Project', cell: (row) => row.name, isRowHeader: true },
-        { header: 'Day', cell: (row) => weekdayShortDay(row.day) },
+        { header: 'Day', cell: (row) => (row.day ? weekdayShortDay(row.day) : 'No day') },
       ]}
       actions={(row) => (
         <Button

@@ -38,6 +38,9 @@ const (
 
 	eventMade  = ID + ".made"
 	eventState = ID + ".state"
+	// eventChanged is a project renamed, moved to another day or given
+	// other hours.
+	eventChanged = ID + ".changed"
 
 	everythingThing = ID + ".everything"
 )
@@ -107,6 +110,15 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("Parents only. Over puts the project's board and list away and takes its day off the calendar; going "+
 			"brings them back. Nothing is deleted, and its dinner stays on the meal plan either way."),
 		kit.Tells(eventState, ID, kit.ListsTopic, "dashboard", "modules", "calendar")), s.setState)
+	huma.Register(api, kit.Op("change-project", http.MethodPatch, "/projects/{id}",
+		"Rename a project, move its day or change its hours", "Projects", auth.CapParent,
+		kit.Describe("Parents only. A new name renames its board too, and its list when the list still had the "+
+			"project's name. Moving the day from one date to another moves every open row of its list that has a day "+
+			"by as many days, in the same transaction; done rows and rows with no day stay, and rowsMoved counts the "+
+			"rest. Giving a day to a project with none, or clearing it, moves nothing. Clearing the day clears its "+
+			"hours. Its dinner stays on the night it was planned for. 422 for clearDay beside day, clearTime beside "+
+			"a time, hours without a day, or a start without an end."),
+		kit.Tells(eventChanged, ID, kit.ListsTopic, "dashboard", "visibility", "modules", "calendar", "today")), s.change)
 	s.templateRoutes(api)
 }
 
@@ -196,12 +208,15 @@ type makers struct {
 }
 
 // tasksList is the list a project of name starts with, its rows from the
-// template's items counted back from day.
-func tasksList(name string, day dates.Date, who kit.Audience, items []templateItem, to []int64) *kit.MakeList {
+// template's items counted back from day, or with no day when it is nil.
+func tasksList(name string, day *dates.Date, who kit.Audience, items []templateItem, to []int64) *kit.MakeList {
 	rows := make([]kit.ListRow, len(items))
 	for i := range items {
-		due := day.AddDays(-items[i].daysBefore)
-		rows[i] = kit.ListRow{Name: items[i].title, Note: items[i].note, Day: &due, PersonID: to[i]}
+		rows[i] = kit.ListRow{Name: items[i].title, Note: items[i].note, PersonID: to[i]}
+		if day != nil {
+			due := day.AddDays(-items[i].daysBefore)
+			rows[i].Day = &due
+		}
 	}
 	return &kit.MakeList{
 		Name: name, Kind: TasksKind, WhoAdds: store.ListAddAnyone,
@@ -281,10 +296,22 @@ func audience(forEveryone bool) kit.Audience {
 	return kit.ParentsOnly()
 }
 
-func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk makers) (projectRow, error) {
-	day, err := dates.Parse(in.Day)
+// dayAsked is the day a write sends, nil for none.
+func dayAsked(in *string) (*dates.Date, error) {
+	if in == nil {
+		return nil, nil
+	}
+	day, err := dates.Parse(*in)
 	if err != nil {
-		return projectRow{}, kit.Invalid("That day is not a date.")
+		return nil, kit.Invalid("That day is not a date.")
+	}
+	return &day, nil
+}
+
+func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk makers) (projectRow, error) {
+	day, err := dayAsked(in.Day)
+	if err != nil {
+		return projectRow{}, err
 	}
 	name := kit.PlainTextMax(in.Name, 60)
 	if name == "" {
@@ -293,6 +320,9 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 	start, end, err := hours(in.StartTime, in.EndTime)
 	if err != nil {
 		return projectRow{}, err
+	}
+	if day == nil && start != nil {
+		return projectRow{}, kit.Invalid("Hours need a day.")
 	}
 	who := audience(in.IsForEveryone)
 	madeBy, _ := kit.Actor(ctx)
@@ -332,14 +362,18 @@ func (s *Service) makeProjectWith(ctx context.Context, in *wire.ProjectNew, mk m
 			return err
 		}
 		var dinner *string
+		var dinnerDay *dates.Date
 		if in.WantsDinner && t.hasDinner {
 			if dinner, err = s.planDinner(ctx, tx, day, madeBy); err != nil {
 				return err
 			}
+			if *dinner != dinnerNotMade {
+				dinnerDay = day
+			}
 		}
 		err = createProject(ctx, tx, &newProject{
 			id: id, name: name, day: day, templateID: t.id, boardKey: board.Key, listID: list.ID,
-			isForEveryone: in.IsForEveryone, startTime: start, endTime: end, dinner: dinner,
+			isForEveryone: in.IsForEveryone, startTime: start, endTime: end, dinner: dinner, dinnerDay: dinnerDay,
 			madeBy: madeBy, personIDs: in.PersonIDs,
 		})
 		if err != nil {
@@ -393,13 +427,14 @@ const (
 
 // planDinner asks the meal plan for a dinner on day inside tx, so a project
 // that fails leaves no dinner behind. It gives the meal plan the day alone,
-// never the project's name: the family reads the meal plan. Meals off, or a day it does not plan,
-// is not a failure: the project is made and says the dinner was not.
-func (s *Service) planDinner(ctx context.Context, tx store.Tx, day dates.Date, by int64) (*string, error) {
+// never the project's name: the family reads the meal plan. Meals off, a day
+// it does not plan, or no day at all is not a failure: the project is made
+// and says the dinner was not.
+func (s *Service) planDinner(ctx context.Context, tx store.Tx, day *dates.Date, by int64) (*string, error) {
 	answer := home.NightOff
-	if s.deps.Src != nil && s.deps.Src.Planner != nil {
+	if day != nil && s.deps.Src != nil && s.deps.Src.Planner != nil {
 		var err error
-		if answer, err = s.deps.Src.Planner.PlanNightTx(ctx, tx, day, by); err != nil {
+		if answer, err = s.deps.Src.Planner.PlanNightTx(ctx, tx, *day, by); err != nil {
 			return nil, err
 		}
 	}
@@ -443,20 +478,21 @@ func (s *Service) Dates(ctx context.Context, from, to dates.Date, viewer auth.Pr
 	out := make([]home.Event, 0, len(rows))
 	for i := range rows {
 		p := &rows[i]
-		if !sight.Can(true, projectChain(p.id)...) {
+		if p.day == nil || !sight.Can(true, projectChain(p.id)...) {
 			continue
 		}
+		day := *p.day
 		e := home.Event{
 			ID: "project-" + strconv.FormatInt(p.id, 10), Title: p.name,
-			Start: p.day.Start(local.Loc), End: p.day.AddDays(1).Start(local.Loc), AllDay: true,
+			Start: day.Start(local.Loc), End: day.AddDays(1).Start(local.Loc), AllDay: true,
 			Family: len(p.personIDs) == 0, ShowInWeek: true, Display: "normal", Kind: "project",
-			PersonIDs: slices.Clone(p.personIDs), DayLabel: p.day.Long(), Page: s.boards.Page(p.boardKey),
+			PersonIDs: slices.Clone(p.personIDs), DayLabel: day.Long(), Page: s.boards.Page(p.boardKey),
 		}
 		if e.PersonIDs == nil {
 			e.PersonIDs = []int64{}
 		}
 		if p.startTime != nil && p.endTime != nil {
-			e.Start, e.End, e.AllDay = p.day.AtTime(local.Loc, *p.startTime), p.day.AtTime(local.Loc, *p.endTime), false
+			e.Start, e.End, e.AllDay = day.AtTime(local.Loc, *p.startTime), day.AtTime(local.Loc, *p.endTime), false
 		}
 		e.TimeLabel, e.StartLabel = dates.WhenWords(e.Start, e.End, e.AllDay)
 		out = append(out, e)
@@ -539,21 +575,27 @@ func projectFor(p *projectRow) wire.Project {
 		people = []int64{}
 	}
 	out := wire.Project{
-		ID: p.id, Name: p.name, Day: p.day.String(), DayLabel: dayLabel(p.dayMeans), PersonIDs: people,
+		ID: p.id, Name: p.name, PersonIDs: people,
 		TemplateID: p.templateID, TemplateKey: p.templateKey, BoardKey: p.boardKey, ListID: p.listID,
 		State: p.state, IsForEveryone: p.isForEveryone,
 	}
-	if p.startTime != nil && p.endTime != nil {
-		start, end := p.startTime.String(), p.endTime.String()
-		// The words are the calendar's; the day and zone do not change
-		// them, only the clock does.
-		span, _ := dates.WhenWords(p.day.AtTime(time.UTC, *p.startTime), p.day.AtTime(time.UTC, *p.endTime), false)
-		out.StartTime, out.EndTime, out.TimeLabel = &start, &end, &span
+	if p.day != nil {
+		day, label := p.day.String(), dayLabel(p.dayMeans)
+		out.Day, out.DayLabel = &day, &label
+		if p.startTime != nil && p.endTime != nil {
+			start, end := p.startTime.String(), p.endTime.String()
+			// The words are the calendar's; the day and zone do not change
+			// them, only the clock does.
+			span, _ := dates.WhenWords(p.day.AtTime(time.UTC, *p.startTime), p.day.AtTime(time.UTC, *p.endTime), false)
+			out.StartTime, out.EndTime, out.TimeLabel = &start, &end, &span
+		}
 	}
 	if p.dinner != nil {
 		switch *p.dinner {
 		case dinnerPlanned, dinnerKept:
-			out.Dinner = &wire.ProjectDinner{Date: p.day.String(), WasAlreadyPlanned: *p.dinner == dinnerKept}
+			if p.dinnerDay != nil {
+				out.Dinner = &wire.ProjectDinner{Date: p.dinnerDay.String(), WasAlreadyPlanned: *p.dinner == dinnerKept}
+			}
 		case dinnerNotMade:
 			out.NotMade = []string{"dinner"}
 		}

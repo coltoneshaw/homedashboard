@@ -28,13 +28,16 @@ type ProjectTemplates struct {
 	Templates []ProjectTemplate `json:"templates"`
 }
 
-// Project is a named thing with a day that holds a board and a list together.
+// Project is a named thing, with a day or none, that holds a board and a
+// list together.
 type Project struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	Day  string `json:"day" format:"date"`
-	// DayLabel is what the day means: "On" the day, or "Done by" it.
-	DayLabel  string  `json:"dayLabel" enum:"On,Done by" tstype:"'On' | 'Done by'"`
+	// Day is its day; left out for a project with none, such as a room redo.
+	Day *string `json:"day,omitempty" format:"date"`
+	// DayLabel is what the day means: "On" the day, or "Done by" it. Left
+	// out with the day.
+	DayLabel  *string `json:"dayLabel,omitempty" enum:"On,Done by" tstype:"'On' | 'Done by'"`
 	PersonIDs []int64 `json:"personIds"`
 	// TemplateID is what it was made from; left out when that is gone.
 	TemplateID *int64 `json:"templateId,omitempty"`
@@ -47,17 +50,18 @@ type Project struct {
 	State         string `json:"state" enum:"going,over" tstype:"'going' | 'over'"`
 	IsForEveryone bool   `json:"isForEveryone"`
 	// StartTime and EndTime are its hours on its day, HH:MM, both or
-	// neither; left out for a project of the whole day.
+	// neither; left out for a project of the whole day or with no day.
 	StartTime *string `json:"startTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
 	EndTime   *string `json:"endTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
 	// TimeLabel is its hours in words, as the calendar says an event's:
 	// "5:00 to 9:30". Left out with the times.
 	TimeLabel *string `json:"timeLabel,omitempty"`
 	// Dinner is the night's dinner as the project left it; left out when none
-	// was asked for or none could be planned (then NotMade says dinner).
+	// was asked for or none could be planned (then NotMade says dinner). Its
+	// date is the night it was planned for, which stays when the day moves.
 	Dinner *ProjectDinner `json:"dinner,omitempty"`
 	// NotMade are the parts asked for that could not be made, such as the
-	// dinner when Meals is off. Left out when empty.
+	// dinner when Meals is off or the project has no day. Left out when empty.
 	NotMade []string `json:"notMade,omitempty" enum:"dinner" tstype:"Array<'dinner'>"`
 }
 
@@ -79,7 +83,8 @@ type Projects struct {
 type ProjectNew struct {
 	TemplateID int64  `json:"templateId" minimum:"1"`
 	Name       string `json:"name" minLength:"1" maxLength:"60"`
-	Day        string `json:"day" format:"date"`
+	// Day is its day; left out, it has none, and its rows have no day.
+	Day *string `json:"day,omitempty" format:"date"`
 	// PersonIDs are who it is for.
 	PersonIDs []int64 `json:"personIds" maxItems:"20"`
 	// IsForEveryone shows it, its board and its list to the whole family;
@@ -93,6 +98,29 @@ type ProjectNew struct {
 	// when the template has one and the night has none. Ignored for a
 	// template without a dinner.
 	WantsDinner bool `json:"wantsDinner,omitempty"`
+}
+
+// ProjectChange is the body of PATCH /api/v1/projects/{id}: each field left
+// out is kept. ClearDay takes the day and its hours away; ClearTime makes it
+// a project of the whole day. Each is refused beside what it clears.
+type ProjectChange struct {
+	Name *string `json:"name,omitempty" minLength:"1" maxLength:"60"`
+	// Day moves the project. Moving it from one date to another moves each
+	// open row of its list that has a day by as many days.
+	Day      *string `json:"day,omitempty" format:"date"`
+	ClearDay bool    `json:"clearDay,omitempty"`
+	// StartTime and EndTime are its hours on its day, HH:MM, both or
+	// neither, the end after the start. They need a day.
+	StartTime *string `json:"startTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	EndTime   *string `json:"endTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	ClearTime bool    `json:"clearTime,omitempty"`
+}
+
+// ProjectChanged is the answer from PATCH /api/v1/projects/{id}: the project
+// as it is now and how many rows of its list moved with its day.
+type ProjectChanged struct {
+	Project   Project `json:"project"`
+	RowsMoved int     `json:"rowsMoved" minimum:"0"`
 }
 
 // ProjectState is the body of PUT /api/v1/projects/{id}/state.

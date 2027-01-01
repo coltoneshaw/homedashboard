@@ -222,7 +222,7 @@ func itemsFromList(p *projectRow, rows []store.ListItem, people []store.Person) 
 			continue
 		}
 		it := templateItem{title: title, note: kit.PlainTextMax(r.Note, 200), who: whoAnyone}
-		if r.Day != nil {
+		if p.day != nil && r.Day != nil {
 			it.daysBefore = min(max(p.day.Sub(*r.Day), 0), 365)
 		}
 		if parents[r.PersonID] {
@@ -304,7 +304,7 @@ func isOwn(p *projectRow, key string, v json.RawMessage) bool {
 	case fromBoardKey:
 		return isString && s == p.boardKey
 	case fromDay:
-		return isString && s == p.day.String()
+		return isString && p.day != nil && s == p.day.String()
 	case fromTitle:
 		return isString && s == p.name
 	case fromPeople:

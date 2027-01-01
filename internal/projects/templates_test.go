@@ -260,11 +260,11 @@ func TestASavedTemplatesLife(t *testing.T) {
 	}
 
 	resp = apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", wire.ProjectNew{
-		TemplateID: saved.ID, Name: "Lake", Day: "2027-05-01", PersonIDs: []int64{w.kidID}, IsForEveryone: true,
+		TemplateID: saved.ID, Name: "Lake", Day: new("2027-05-01"), PersonIDs: []int64{w.kidID}, IsForEveryone: true,
 	})
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	made := apitest.Decode[wire.Project](t, resp)
-	if made.TemplateID == nil || *made.TemplateID != saved.ID || made.DayLabel != "Done by" {
+	if made.TemplateID == nil || *made.TemplateID != saved.ID || made.DayLabel == nil || *made.DayLabel != "Done by" {
 		t.Errorf("made %+v", made)
 	}
 	want := map[string]int64{"Buy food": w.parentID, "Pack a bag": w.kidID}

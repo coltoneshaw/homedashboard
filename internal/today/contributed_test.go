@@ -149,8 +149,8 @@ func TestARealProjectIsOnTodayAsTheCalendarShowsIt(t *testing.T) {
 	}
 	boards := map[string]string{}
 	for _, p := range []wire.ProjectNew{
-		{TemplateID: template, Name: "Surprise", Day: w.today.String(), PersonIDs: []int64{parent}},
-		{TemplateID: template, Name: "Fi's party", Day: w.today.AddDays(1).String(), PersonIDs: []int64{fi}, IsForEveryone: true},
+		{TemplateID: template, Name: "Surprise", Day: new(w.today.String()), PersonIDs: []int64{parent}},
+		{TemplateID: template, Name: "Fi's party", Day: new(w.today.AddDays(1).String()), PersonIDs: []int64{fi}, IsForEveryone: true},
 	} {
 		resp := apitest.Do(t, asParent, http.MethodPost, "/api/v1/projects", p)
 		apitest.WantStatus(t, resp, http.StatusCreated)

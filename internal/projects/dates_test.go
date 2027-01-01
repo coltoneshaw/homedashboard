@@ -120,7 +120,7 @@ func TestAProjectsHours(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t)
 			resp := apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", wire.ProjectNew{
-				TemplateID: w.templates["hosting"].ID, Name: "Game night", Day: "2027-02-06", IsForEveryone: true,
+				TemplateID: w.templates["hosting"].ID, Name: "Game night", Day: new("2027-02-06"), IsForEveryone: true,
 				StartTime: c.start, EndTime: c.end,
 			})
 			apitest.WantStatus(t, resp, c.status)
@@ -215,7 +215,7 @@ func TestAProjectsDinner(t *testing.T) {
 				apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, "/api/v1/modules/meals", map[string]bool{"isEnabled": false}), http.StatusOK)
 			}
 			resp := apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", wire.ProjectNew{
-				TemplateID: w.templates[c.template].ID, Name: "Game night", Day: c.day, IsForEveryone: true, WantsDinner: c.wants,
+				TemplateID: w.templates[c.template].ID, Name: "Game night", Day: new(c.day), IsForEveryone: true, WantsDinner: c.wants,
 			})
 			apitest.WantStatus(t, resp, http.StatusCreated)
 			p := apitest.Decode[wire.Project](t, resp)
@@ -243,7 +243,7 @@ func TestADinnerOutlivesOver(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	resp := apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", wire.ProjectNew{
-		TemplateID: w.templates["hosting"].ID, Name: "Game night", Day: "2027-02-06", IsForEveryone: true, WantsDinner: true,
+		TemplateID: w.templates["hosting"].ID, Name: "Game night", Day: new("2027-02-06"), IsForEveryone: true, WantsDinner: true,
 	})
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	p := apitest.Decode[wire.Project](t, resp)
@@ -267,7 +267,7 @@ func TestAHiddenProjectsDinnerIsHidden(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, "/api/v1/projects", wire.ProjectNew{
-		TemplateID: w.templates["hosting"].ID, Name: "Surprise party", Day: "2027-02-06", PersonIDs: []int64{w.parentID}, WantsDinner: true,
+		TemplateID: w.templates["hosting"].ID, Name: "Surprise party", Day: new("2027-02-06"), PersonIDs: []int64{w.parentID}, WantsDinner: true,
 	}), http.StatusCreated)
 	for _, who := range []string{"wall", "kid"} {
 		if n := len(get[wire.Projects](t, w.client(who), "/api/v1/projects").Projects); n != 0 {

@@ -14,7 +14,7 @@ func SeedProject(ctx context.Context, s *Service, db *store.DB, name, day string
 	if err != nil {
 		return false, err
 	}
-	in := &wire.ProjectNew{TemplateID: templates[0].id, Name: name, Day: day, IsForEveryone: true}
+	in := &wire.ProjectNew{TemplateID: templates[0].id, Name: name, Day: &day, IsForEveryone: true}
 	return s.seedProject(ctx, db, in)
 }
 

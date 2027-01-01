@@ -202,7 +202,7 @@ func scanID(row store.Row) (int64, error) {
 type projectRow struct {
 	id            int64
 	name          string
-	day           dates.Date
+	day           *dates.Date
 	templateID    *int64
 	templateKey   *string
 	dayMeans      string
@@ -213,11 +213,14 @@ type projectRow struct {
 	startTime     *dates.TimeOfDay
 	endTime       *dates.TimeOfDay
 	dinner        *string
-	personIDs     []int64
+	// dinnerDay is the night its dinner was planned for, kept when the
+	// day moves; nil unless dinner is planned or kept.
+	dinnerDay *dates.Date
+	personIDs []int64
 }
 
 const projectColumns = `p.id, p.name, p.day, p.template_id, t.key, coalesce(t.day_means, 'on'), p.board_key, p.list_id,
-	p.state, p.is_for_everyone, p.start_time, p.end_time, p.dinner,
+	p.state, p.is_for_everyone, p.start_time, p.end_time, p.dinner, p.dinner_day,
 	coalesce((SELECT array_agg(pp.person_id ORDER BY pp.person_id) FROM project_people pp WHERE pp.project_id = p.id), '{}')`
 
 const projectFrom = ` FROM projects p LEFT JOIN project_templates t ON t.id = p.template_id`
@@ -225,14 +228,15 @@ const projectFrom = ` FROM projects p LEFT JOIN project_templates t ON t.id = p.
 func scanProject(row store.Row) (projectRow, error) {
 	var p projectRow
 	err := row.Scan(&p.id, &p.name, &p.day, &p.templateID, &p.templateKey, &p.dayMeans, &p.boardKey, &p.listID,
-		&p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.personIDs)
+		&p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.dinnerDay, &p.personIDs)
 	return p, err
 }
 
-// listProjects is every project, going first, each by its day.
+// listProjects is every project, going first, each by its day, those with
+// none last.
 func listProjects(ctx context.Context, q store.Querier) ([]projectRow, error) {
 	return store.QueryAll(ctx, q, "list projects", scanProject,
-		`SELECT `+projectColumns+projectFrom+` ORDER BY p.state = 'over', p.day, p.id`)
+		`SELECT `+projectColumns+projectFrom+` ORDER BY p.state = 'over', p.day NULLS LAST, p.id`)
 }
 
 // listGoingBetween is every going project with its day from one date to
@@ -259,7 +263,7 @@ func getProjectForUpdate(ctx context.Context, tx store.Tx, id int64) (projectRow
 type newProject struct {
 	id            int64
 	name          string
-	day           dates.Date
+	day           *dates.Date
 	templateID    int64
 	boardKey      string
 	listID        int64
@@ -267,7 +271,10 @@ type newProject struct {
 	startTime     *dates.TimeOfDay
 	endTime       *dates.TimeOfDay
 	// dinner is what came of asking for one, nil when nobody asked.
-	dinner    *string
+	dinner *string
+	// dinnerDay is the night it was planned for, with a dinner planned or
+	// kept.
+	dinnerDay *dates.Date
 	madeBy    int64
 	personIDs []int64
 }
@@ -285,11 +292,11 @@ func nextProjectID(ctx context.Context, tx store.Tx) (int64, error) {
 func createProject(ctx context.Context, tx store.Tx, p *newProject) error {
 	err := store.ExecOne(ctx, tx, "create project", `
 		INSERT INTO projects (id, name, day, template_id, board_key, list_id, is_for_everyone, made_by_id, created_at,
-		                      start_time, end_time, dinner)
+		                      start_time, end_time, dinner, dinner_day)
 		OVERRIDING SYSTEM VALUE
-		VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, 0), $9, $10, $11, $12)`,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, 0), $9, $10, $11, $12, $13)`,
 		p.id, p.name, p.day, p.templateID, p.boardKey, p.listID, p.isForEveryone, p.madeBy, tx.Now(),
-		p.startTime, p.endTime, p.dinner)
+		p.startTime, p.endTime, p.dinner, p.dinnerDay)
 	if err != nil || len(p.personIDs) == 0 {
 		return err
 	}
@@ -304,4 +311,19 @@ func setProjectState(ctx context.Context, tx store.Tx, id int64, at *time.Time) 
 		UPDATE projects SET state = CASE WHEN $2::timestamptz IS NULL THEN 'going' ELSE 'over' END,
 		                    over_at = $2
 		WHERE id = $1`, id, at)
+}
+
+// projectHead is a project's name, day and hours as a change leaves them.
+type projectHead struct {
+	name      string
+	day       *dates.Date
+	startTime *dates.TimeOfDay
+	endTime   *dates.TimeOfDay
+}
+
+// updateProjectHead writes a project's name, day and hours as given.
+func updateProjectHead(ctx context.Context, tx store.Tx, id int64, h *projectHead) error {
+	return store.ExecOne(ctx, tx, fmt.Sprintf("update project %d", id), `
+		UPDATE projects SET name = $2, day = $3, start_time = $4, end_time = $5 WHERE id = $1`,
+		id, h.name, h.day, h.startTime, h.endTime)
 }
