@@ -156,7 +156,7 @@ export function ListsDialog({
                     Rename
                   </Button>
                   <Button
-                    kind="danger"
+                    kind="quiet"
                     onClick={() => {
                       putAway.reset();
                       setLeaving(list);
@@ -200,6 +200,7 @@ export function ListsDialog({
       <ConfirmDialog
         opened={leaving !== undefined}
         title={`Put away ${leaving?.name ?? ''}?`}
+        kind="primary"
         confirmLabel="Put away"
         cancelLabel="Cancel"
         onClose={() => {
