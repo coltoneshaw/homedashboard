@@ -77,7 +77,7 @@ const fieldsFor = (
       kind: 'date' as const,
       key: 'day' as const,
       label: label === 'On' ? 'The day' : label,
-      isRequired: true,
+      placeholder: 'No day',
       isShown: (d: Draft) => picked(d)?.dayLabel === label,
     })),
     // Its hours on the day, both or neither: empty, it takes the whole day.
@@ -88,14 +88,14 @@ const fieldsFor = (
       label: 'Starts',
       isPaired: true,
       isRequired: draft.end !== '',
-      isShown: (d) => picked(d)?.dayLabel === 'On',
+      isShown: (d) => d.day !== '' && picked(d)?.dayLabel === 'On',
     },
     {
       kind: 'time',
       key: 'end',
       label: 'Ends',
       isRequired: draft.start !== '',
-      isShown: (d) => picked(d)?.dayLabel === 'On',
+      isShown: (d) => d.day !== '' && picked(d)?.dayLabel === 'On',
     },
     {
       kind: 'people',
@@ -191,8 +191,9 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
             {
               templateId: Number(done.from),
               name,
-              day: done.day,
+              ...(done.day !== '' && { day: done.day }),
               ...(templates.find((t) => String(t.id) === done.from)?.dayLabel === 'On' &&
+                done.day !== '' &&
                 done.start !== '' &&
                 done.end !== '' && { startTime: done.start, endTime: done.end }),
               personIds: [...done.helps],

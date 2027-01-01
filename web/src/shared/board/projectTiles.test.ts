@@ -49,6 +49,18 @@ describe('projectTiles', () => {
     },
   );
 
+  it.each([
+    ['moving', [], ['lists.list:1 6x3']],
+    ['trip', [], ['lists.list:1 6x3']],
+    ['hosting', ['Bedtime'], ['lists.list:1 4x3', 'basics.note:1 2x3']],
+  ])(
+    'places only the list and the notes on a %s project with no day',
+    (templateKey, notes, tiles) => {
+      const { day: _day, ...noDay } = project({ templateKey });
+      expect(shape(projectTiles(noDay, notes))).toEqual(tiles);
+    },
+  );
+
   it('sets every tile to the project: its list, its day and who helps', () => {
     const tiles = projectTiles(
       project({

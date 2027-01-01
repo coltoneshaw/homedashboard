@@ -7,7 +7,7 @@ import { listQuery } from './useLists';
 export const listWidget = defineWidget({
   id: 'lists.list',
   name: 'A list',
-  sizes: ['2x3', '2x2', '3x2', '3x3', '4x2', '6x2'],
+  sizes: ['2x3', '2x2', '3x2', '3x3', '4x2', '6x2', '4x3', '6x3'],
   isRepeatable: true,
   ...fieldSettings<ListSettings>({
     defaults: { listId: 0 },

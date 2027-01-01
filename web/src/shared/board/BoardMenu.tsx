@@ -4,7 +4,13 @@ import { useNavigate } from 'react-router';
 import type { Project } from '@/lib/wire';
 import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
-import { useProjects, useProjectState, useSaveTemplate } from './useBoardTemplates';
+import { ProjectDayDialog } from './ProjectDayDialog';
+import {
+  useChangeProject,
+  useProjects,
+  useProjectState,
+  useSaveTemplate,
+} from './useBoardTemplates';
 import { useRemoveBoard, useRenameBoard } from './useMadeBoards';
 
 interface Draft {
@@ -29,7 +35,8 @@ server says who may; a refusal is shown in the form.
 */
 export function BoardMenu({ boardKey, name }: { boardKey: string; name: string }) {
   const navigate = useNavigate();
-  const rename = useRenameBoard();
+  const renameBoard = useRenameBoard();
+  const changeProject = useChangeProject();
   const remove = useRemoveBoard();
   const [isOpen, setIsOpen] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -38,6 +45,8 @@ export function BoardMenu({ boardKey, name }: { boardKey: string; name: string }
   const close = () => {
     setIsOpen(false);
   };
+  // A project is renamed as a project, so its list takes the name too.
+  const rename = project ? changeProject : renameBoard;
   const startRename = () => {
     setDraft({ name });
     rename.reset();
@@ -73,7 +82,14 @@ export function BoardMenu({ boardKey, name }: { boardKey: string; name: string }
             </Button>
           }
           onSubmit={(done) => {
-            rename.mutate({ key: boardKey, name: done.name.trim() }, { onSuccess: close });
+            if (project) {
+              changeProject.mutate(
+                { id: project.id, change: { name: done.name.trim() } },
+                { onSuccess: close },
+              );
+              return;
+            }
+            renameBoard.mutate({ key: boardKey, name: done.name.trim() }, { onSuccess: close });
           }}
         />
       </Dialog>
@@ -122,7 +138,7 @@ const awayFields: readonly FormField<PuttingAway>[] = [
 ];
 
 /**
-A project's board: Rename, Save as a template and Put away. Put away can save
+A project's board: Rename, Change day, Save as a template and Put away. Put away can save
 it as a template on the way; Admin, Projects brings it back.
 */
 function ProjectMenu({ project, onRename }: { project: Project; onRename: () => void }) {
@@ -131,6 +147,7 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
   const state = useProjectState();
   const [isSaving, setIsSaving] = useState(false);
   const [isAway, setIsAway] = useState(false);
+  const [isDay, setIsDay] = useState(false);
   const [saving, setSaving] = useState<Saving>({ name: project.name });
   const [away, setAway] = useState<PuttingAway>({ isSaved: false, name: project.name });
   // Put away is two writes. The button waits for both, and a template saved before the
@@ -145,6 +162,13 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Item onClick={onRename}>Rename</Menu.Item>
+          <Menu.Item
+            onClick={() => {
+              setIsDay(true);
+            }}
+          >
+            Change day
+          </Menu.Item>
           <Menu.Item
             onClick={() => {
               setSaving({ name: project.name });
@@ -167,6 +191,13 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>
+      <ProjectDayDialog
+        project={project}
+        opened={isDay}
+        onClose={() => {
+          setIsDay(false);
+        }}
+      />
       <Dialog
         opened={isSaving}
         onClose={() => {

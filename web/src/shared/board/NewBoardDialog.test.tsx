@@ -111,13 +111,16 @@ describe('NewBoardDialog', () => {
     { template: 'Hosting friends', dayLabel: 'The day', hasHours: true },
     { template: 'New bedroom', dayLabel: 'Done by', hasHours: false },
   ])(
-    'fills the name from $template and asks for its day as $dayLabel',
+    'fills the name from $template, asks for its day as $dayLabel, and hours only with a day',
     async ({ template, dayLabel, hasHours }) => {
       server();
       renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
       await startFrom(template);
       expect(screen.getByLabelText(/Name/)).toHaveValue(template);
       expect(screen.getByText(dayLabel)).toBeInTheDocument();
+      expect(screen.queryByText('Starts')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByLabelText(new RegExp(`^${dayLabel}`)));
+      await userEvent.click(await screen.findByRole('button', { name: /19 December 2026/ }));
       expect(screen.queryByText('Starts') !== null).toBe(hasHours);
       expect(screen.queryByText('Ends') !== null).toBe(hasHours);
       expect(screen.getByText('Who helps')).toBeInTheDocument();
@@ -201,6 +204,19 @@ describe('NewBoardDialog', () => {
           isForEveryone: true,
           ...(startTime !== undefined && { startTime, endTime }),
         },
+      });
+    });
+  });
+
+  it('starts a project with no day when none is picked', async () => {
+    const sent = server();
+    renderUi(<NewBoardDialog opened onClose={vi.fn()} />);
+    await startFrom('New bedroom');
+    await userEvent.click(screen.getByRole('button', { name: 'Make the board' }));
+    await waitFor(() => {
+      expect(sent[0]).toEqual({
+        route: 'POST /projects',
+        body: { templateId: 2, name: 'New bedroom', personIds: [3, 4], isForEveryone: true },
       });
     });
   });
