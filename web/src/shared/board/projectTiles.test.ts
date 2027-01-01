@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { project, projectList } from '@/test/wireFixtures';
-import { projectTiles, withListTile, withoutListTile } from './projectTiles';
+import {
+  projectTiles,
+  withGoalTile,
+  withListTile,
+  withoutGoalTile,
+  withoutListTile,
+} from './projectTiles';
 
 const shape = (tiles: ReturnType<typeof projectTiles>) =>
   tiles.map((tile) => `${tile.id} ${tile.size}`);
@@ -194,5 +200,83 @@ describe('list tiles', () => {
     },
   ])('putting away: $name', ({ items, shape: want, grid }) => {
     expect(shape(withoutListTile(items, 13, grid))).toEqual(want);
+  });
+});
+
+describe('goal tiles', () => {
+  const sizes: Record<string, readonly string[]> = {
+    'goals.goal': ['1x1', '2x1', '2x2'],
+    'lists.list': ['2x3', '2x2', '4x3', '6x3'],
+    'basics.note': ['2x3', '2x2', '1x2', '1x1'],
+    'basics.countdown': ['1x1', '1x2'],
+  };
+  const sizesOf = (widget: string) => sizes[widget] ?? [];
+  const note = { id: 'basics.note:1', widget: 'basics.note', size: '2x3' };
+
+  it.each([
+    {
+      name: 'a board with room takes it at the end',
+      items: [tasks('4x3')],
+      shape: ['lists.list:1 4x3', 'goals.goal:5 2x1'],
+    },
+    {
+      name: 'a full board shortens its note before a list',
+      items: [tasks('4x3'), note],
+      shape: ['lists.list:1 4x3', 'basics.note:1 2x2', 'goals.goal:5 2x1'],
+    },
+    {
+      name: 'a column one across gives a row to a goal one across',
+      items: [
+        tasks('3x3'),
+        { id: 'basics.countdown:1', widget: 'basics.countdown', size: '1x1' },
+        { id: 'calendar.day', widget: 'calendar.day', size: '2x3' },
+        { ...note, size: '1x2' },
+      ],
+      shape: [
+        'lists.list:1 3x3',
+        'basics.countdown:1 1x1',
+        'calendar.day 2x3',
+        'basics.note:1 1x1',
+        'goals.goal:5 1x1',
+      ],
+    },
+    {
+      name: 'a list gives a row when nothing else can',
+      items: [tasks('4x3'), { ...tasks('2x3'), id: 'lists.list:l13' }],
+      shape: ['lists.list:1 4x3', 'lists.list:l13 2x2', 'goals.goal:5 2x1'],
+    },
+    {
+      name: 'a board with nothing to shorten takes it at the end',
+      items: [tasks('6x3')],
+      shape: ['lists.list:1 6x3', 'goals.goal:5 2x2'],
+    },
+  ])('$name', ({ items, shape: want }) => {
+    expect(shape(withGoalTile(items, 5, sizesOf))).toEqual(want);
+  });
+
+  it('places a goal once', () => {
+    const once = withGoalTile([tasks('4x3')], 5, sizesOf);
+    expect(withGoalTile(once, 5, sizesOf)).toEqual(once);
+    expect(once.at(-1)?.settings).toEqual({ seriesId: 5 });
+  });
+
+  it.each([
+    {
+      name: 'the tile before takes its row back',
+      items: withGoalTile([tasks('4x3'), note], 5, sizesOf),
+      shape: ['lists.list:1 4x3', 'basics.note:1 2x3'],
+    },
+    {
+      name: 'a tile of another width keeps its size',
+      items: withGoalTile([tasks('6x3')], 5, sizesOf),
+      shape: ['lists.list:1 6x3'],
+    },
+    {
+      name: 'a board without the goal is left as it is',
+      items: [tasks('4x3'), note],
+      shape: ['lists.list:1 4x3', 'basics.note:1 2x3'],
+    },
+  ])('$name', ({ items, shape: want }) => {
+    expect(shape(withoutGoalTile(items, 5, sizesOf))).toEqual(want);
   });
 });

@@ -1,16 +1,16 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import type { BoardGrid, BoardItem, Project, ProjectList } from '@/lib/wire';
+import type { Project, ProjectList } from '@/lib/wire';
 import { Button, Callout, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { withListTile, withoutListTile } from './projectTiles';
+import { useBoardTiles } from './useBoardTiles';
 import {
   useAddProjectList,
   useBringBackProjectList,
   usePutAwayProjectList,
   useRenameProjectList,
 } from './useBoardTemplates';
-import { useSaveBoard, useSavedBoard } from './useSavedBoard';
 
 interface Naming {
   name: string;
@@ -28,52 +28,6 @@ const newListFields: readonly FormField<NewList>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true, maxLength: 60 },
   { kind: 'switch', key: 'usesPrice', label: 'Prices' },
 ];
-
-/**
-Keeps a project's board in step with its lists: a new list gets a tile, and a
-list put away takes its tile with it. A board that does not save says so, with
-Try again, since the list itself has already changed.
-*/
-function useBoardTiles(boardKey: string) {
-  type Change = (items: BoardItem[], grid: BoardGrid | undefined) => BoardItem[];
-  const board = useSavedBoard(boardKey).data;
-  const save = useSaveBoard(boardKey);
-  const [failed, setFailed] = useState<{ next: Change; onSaved: () => void } | undefined>();
-  const change = (next: Change, onSaved: () => void = () => undefined) => {
-    if (board === undefined) return;
-    setFailed(undefined);
-    save.mutate(
-      {
-        items: next(board.items, board.grid),
-        ...(board.grid && { grid: board.grid }),
-        ...(board.schedule && { schedule: board.schedule }),
-      },
-      {
-        onSuccess: onSaved,
-        onError: () => {
-          setFailed({ next, onSaved });
-        },
-      },
-    );
-  };
-  const problem = failed && (
-    <Callout kind="error" title="The board did not save">
-      <Stack gap="xs" align="flex-start">
-        {save.error?.message}
-        <Button
-          kind="quiet"
-          loading={save.isPending}
-          onClick={() => {
-            change(failed.next, failed.onSaved);
-          }}
-        >
-          Try again
-        </Button>
-      </Stack>
-    </Callout>
-  );
-  return { change, problem };
-}
 
 /**
 Add a list: its name and whether its rows take a price, then a tile for it on
