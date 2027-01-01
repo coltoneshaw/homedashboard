@@ -207,7 +207,7 @@ func TestAKidsBoardReadIsBoundedInThingTiles(t *testing.T) {
 	key := fmt.Sprintf("me.%d", fi.ID)
 	parent, kid := ts.AsPerson(t, alex.ID), ts.AsPerson(t, fi.ID)
 	cost := func(n int) int64 {
-		items := []wire.BoardItem{}
+		items := make([]wire.BoardItem, 0, 4*n)
 		for i := range n {
 			items = append(items,
 				thingTile(fmt.Sprintf("g%d", i), "goals.goal", fmt.Sprintf(`{"seriesId":%d}`, 900000+i)),
