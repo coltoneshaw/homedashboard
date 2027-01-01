@@ -232,10 +232,10 @@ How the week's jobs went: how many are done, the stars that earned, and each per
 export function WeekTile({
   size,
   settings,
-}: Pick<WidgetProperties<{ date?: string }>, 'size'> & {
-  settings?: { date?: string } | undefined;
+}: Pick<WidgetProperties<{ date: string }>, 'size'> & {
+  settings?: { date: string } | undefined;
 }) {
-  const query = useChoresBoard(settings?.date);
+  const query = useChoresBoard(settings?.date || undefined);
   return (
     <QueryState query={query}>
       {(board) =>
