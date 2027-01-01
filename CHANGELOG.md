@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/coltoneshaw/homedashboard/compare/v0.23.0...v0.23.1) (2027-01-01)
+
+
+### Fixes
+
+* the week tile's settings keep every key ([#1706](https://github.com/coltoneshaw/homedashboard/issues/1706)) ([c733540](https://github.com/coltoneshaw/homedashboard/commit/c73354011f4fdb9101d329e9b3e0f6902655752c))
+
 ## [0.23.0](https://github.com/coltoneshaw/homedashboard/compare/v0.22.0...v0.23.0) (2027-01-01)
 
 
