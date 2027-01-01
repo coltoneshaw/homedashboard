@@ -18,3 +18,25 @@ as the fade so the last row scrolls clear of it.
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20em), 1fr));
   align-content: start;
 }
+
+/* A price at the row's own size, in a column that lines up. */
+.price.price {
+  font-variant-numeric: tabular-nums;
+  min-width: 4ch;
+}
+
+/*
+The total is a line of its own under a strong rule, its figure under the
+prices: the right padding is the remove button and the gap before it.
+*/
+.total {
+  margin-top: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-md) calc(var(--mantine-spacing-md) + 48px) 0
+    var(--mantine-spacing-md);
+  border-top: 4px solid var(--mantine-color-text);
+}
+
+.totalFigure.totalFigure {
+  font-size: var(--mantine-h2-font-size);
+  font-variant-numeric: tabular-nums;
+}

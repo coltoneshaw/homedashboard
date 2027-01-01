@@ -1,4 +1,4 @@
-import { Box, Group } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
@@ -43,6 +43,10 @@ export interface ThingItem {
   The reader may take it off the list: the server says so.
   */
   canRemove?: boolean;
+  /**
+  What it costs, as the server wrote it ("$24.00"), at the far end of the row.
+  */
+  price?: string;
 }
 
 /**
@@ -75,6 +79,11 @@ interface ThingListProperties {
   words: ThingListWords;
   items: readonly ThingItem[];
   onToggle: (id: string, isDone: boolean) => void;
+  /**
+  What the prices add up to, as the server wrote it: a strong last line under
+  the rows.
+  */
+  total?: string;
   /**
   Opens adding a row.
   */
@@ -121,23 +130,42 @@ const pillOf = (item: ThingItem): ReactNode =>
   ) : undefined;
 
 /**
-Whose and when beside the name, as columns that line up down the list; the
-whose column only when some row has a person.
+The columns beside the name, lined up down the list: whose when some row has a
+person, when when some row has a day, and the price when some row has one.
 */
-const columnsOf = (item: ThingItem, hasWhose: boolean): ReactNode => {
+interface Columns {
+  hasWhose: boolean;
+  hasWhen: boolean;
+  hasPrice: boolean;
+}
+
+const priceOf = (item: ThingItem): ReactNode => (
+  <Text size="xl" kind="strong" ta="end" className={pick(own, 'price')}>
+    {item.price ?? ''}
+  </Text>
+);
+
+/**
+Whose, when and the price beside the name, as columns that line up down the
+list; each column only when some row fills it.
+*/
+const columnsOf = (item: ThingItem, columns: Columns): ReactNode => {
   const pill = pillOf(item);
-  if (!item.whose && !item.when) return pill;
+  if (!item.whose && !item.when && !columns.hasPrice) return pill;
   return (
     <Group gap="xs" wrap="nowrap">
       {pill}
-      {hasWhose && (
+      {columns.hasWhose && (
         <Text size="sm" w="4.5em" truncate="end">
           {item.whose ?? ''}
         </Text>
       )}
-      <Text size="sm" w="6.5em" ta="end" truncate="end">
-        {item.when ?? ''}
-      </Text>
+      {columns.hasWhen && (
+        <Text size="sm" w="6.5em" ta="end" truncate="end">
+          {item.when ?? ''}
+        </Text>
+      )}
+      {columns.hasPrice && priceOf(item)}
     </Group>
   );
 };
@@ -151,6 +179,7 @@ export function ThingList({
   words,
   items,
   onToggle,
+  total,
   onAdd,
   onRemove,
   onClear,
@@ -166,13 +195,20 @@ export function ThingList({
   // A tile's rows are one line each (a name of two lines at most on a phone); a page or a pop-out shows the whole name and the detail.
   const isOneLine = !isBare && !isScrolling && !isGrowing;
   const hasWhose = items.some((item) => item.whose);
-  const hasColumns = hasWhose || items.some((item) => item.when);
+  const columns = {
+    hasWhose,
+    hasWhen: items.some((item) => item.when),
+    hasPrice: items.some((item) => item.price),
+  };
+  const hasColumns = columns.hasWhose || columns.hasWhen || columns.hasPrice;
   const row = (item: ThingItem) => {
     // On a phone whose and when lead the line under the name, the same on every row.
     const detail = isNarrow
       ? [item.whose, item.when, item.detail].filter(Boolean).join(' · ')
       : item.detail;
-    const aside = isNarrow ? pillOf(item) : columnsOf(item, hasWhose);
+    // On a phone the price stays at the end of the row, where it can be added up.
+    const narrowAside = columns.hasPrice ? priceOf(item) : pillOf(item);
+    const aside = isNarrow ? narrowAside : columnsOf(item, columns);
     return (
       <TickRow
         label={item.name}
@@ -269,7 +305,24 @@ export function ThingList({
       </FitList>
     );
   };
-  if (isBare) return list();
+  // The total sits under the rows, whatever the tile's height.
+  const body = () =>
+    total ? (
+      <Stack gap={0} flex={1} mih={0}>
+        {list()}
+        <Group justify="space-between" wrap="nowrap" className={pick(own, 'total')}>
+          <Text size="md" kind="strong" className={pick(own, 'totalFigure')}>
+            Total
+          </Text>
+          <Text size="md" kind="strong" ta="end" className={pick(own, 'totalFigure')}>
+            {total}
+          </Text>
+        </Group>
+      </Stack>
+    ) : (
+      list()
+    );
+  if (isBare) return body();
   return (
     <Tile
       label={words.label}
@@ -279,7 +332,7 @@ export function ThingList({
       isGrowing={isGrowing}
       {...(onAdd || onClear || onSendToPhone ? { actions } : {})}
     >
-      {list()}
+      {body()}
     </Tile>
   );
 }
