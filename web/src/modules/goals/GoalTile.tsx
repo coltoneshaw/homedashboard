@@ -52,7 +52,7 @@ function GoalTileView({ goal, track, onOpen }: GoalTileViewProperties) {
               {...(onOpen ? { onOpen } : {})}
               {...(isAsking(track) ? { aside: <GoalStatus track={track} /> } : {})}
             />
-            <Stack gap={6} miw={0}>
+            <Stack gap={4} miw={0}>
               {'big' in figure ? (
                 <BigNumber big={figure.big} small={figure.small} layout="beside" isDisplay />
               ) : (
