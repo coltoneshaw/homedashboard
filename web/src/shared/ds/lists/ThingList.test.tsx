@@ -54,6 +54,36 @@ describe('ThingList', () => {
     expect(screen.getByText(hint)).toBeInTheDocument();
   });
 
+  it.each([
+    { name: 'a tile', isBare: false },
+    { name: 'a pop-out', isBare: true },
+  ])('shows each price and the total on $name', ({ isBare }) => {
+    const priced: ThingItem[] = [
+      { id: '1', name: 'Tent', price: '$120.00', isDone: false },
+      { id: '2', name: 'Lantern', price: '$24.50', isDone: false },
+      { id: '3', name: 'Matches', isDone: false },
+    ];
+    renderUi(
+      <ThingList
+        words={words}
+        items={priced}
+        total="$144.50"
+        onToggle={() => undefined}
+        isBare={isBare}
+        isGrowing
+      />,
+    );
+    expect(screen.getByText('$120.00')).toBeInTheDocument();
+    expect(screen.getByText('$24.50')).toBeInTheDocument();
+    expect(screen.getByText('Total')).toBeInTheDocument();
+    expect(screen.getByText('$144.50')).toBeInTheDocument();
+  });
+
+  it('has no total line without a total', () => {
+    renderUi(<ThingList words={words} items={items} onToggle={() => undefined} isGrowing />);
+    expect(screen.queryByText('Total')).not.toBeInTheDocument();
+  });
+
   it('ticks a row and takes one off', async () => {
     const onToggle = vi.fn();
     const onRemove = vi.fn();

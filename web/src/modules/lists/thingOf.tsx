@@ -1,12 +1,13 @@
 import { nearDay, weekdayShortDay } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
+import { formatDollars } from '@/lib/money';
 import type { ListItem, ListSummary } from '@/lib/wire';
 import type { FamilyPerson } from '@/shared/board';
 import type { ThingItem, ThingListWords } from '@/shared/ds';
 
 /**
 One list row as the shared list part draws it: how much and the note under the
-name, the store as a tag, and whose and the day at the end.
+name, the store as a tag, and whose, the day and the price at the end.
 */
 export function thingOf(item: ListItem, people: readonly FamilyPerson[], today: Day): ThingItem {
   const amount = [item.amount, item.unit].filter(Boolean).join(' ');
@@ -22,7 +23,22 @@ export function thingOf(item: ListItem, people: readonly FamilyPerson[], today: 
     ...(item.label && { tag: item.label }),
     ...(person && { whose: person.name }),
     ...(day && { when: day }),
+    ...(item.priceCents !== undefined && { price: dollarsOf(item.priceCents) }),
   };
+}
+
+/**
+An amount in cents as the list shows it, cents and all: "$24.50".
+*/
+function dollarsOf(cents: number): string {
+  return formatDollars(cents / 100, { cents: true });
+}
+
+/**
+The line under a priced list: every row's price, ticked or not.
+*/
+export function totalOf(list: ListSummary): string | undefined {
+  return list.totals && dollarsOf(list.totals.openCents + list.totals.doneCents);
 }
 
 /**

@@ -13,9 +13,19 @@ interface Draft {
   note: string;
   day: string;
   personId: string;
+  price: string;
 }
 
-const fresh: Draft = { name: '', amount: '', unit: '', label: '', note: '', day: '', personId: '' };
+const fresh: Draft = {
+  name: '',
+  amount: '',
+  unit: '',
+  label: '',
+  note: '',
+  day: '',
+  personId: '',
+  price: '',
+};
 
 /**
 The form's fields: the name, then only what this list's rows carry.
@@ -37,6 +47,15 @@ function fieldsOf(list: ListSummary, people: readonly { id: number; name: string
       },
       { kind: 'text', key: 'unit', label: 'Unit', maxLength: 20 },
     );
+  if (doesUse('price'))
+    fields.push({
+      kind: 'text',
+      key: 'price',
+      label: 'Price',
+      maxLength: 12,
+      pattern: /^\$?\d{1,6}(\.\d{1,2})?$/,
+      patternError: 'Use dollars, like 24 or 24.50.',
+    });
   if (doesUse('label'))
     fields.push({ kind: 'text', key: 'label', label: list.labelName ?? 'Label', maxLength: 40 });
   if (doesUse('note')) fields.push({ kind: 'text', key: 'note', label: 'Note', maxLength: 200 });
@@ -53,6 +72,11 @@ function fieldsOf(list: ListSummary, people: readonly { id: number; name: string
     });
   return fields;
 }
+
+/**
+What a typed price is in cents: "$24.5" is 2450.
+*/
+const centsOf = (typed: string): number => Math.round(Number(typed.replace('$', '')) * 100);
 
 /**
 "Add something" to one list: the name and the fields the list uses. On a list
@@ -96,6 +120,7 @@ export function ListAdder({
               ...(done.note.trim() && { note: done.note.trim() }),
               ...(done.day && { day: done.day }),
               ...(done.personId && { personId: Number(done.personId) }),
+              ...(done.price && { priceCents: centsOf(done.price) }),
             },
             { onSuccess: close },
           );

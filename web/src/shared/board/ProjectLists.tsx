@@ -16,8 +16,17 @@ interface Naming {
   name: string;
 }
 
+interface NewList extends Naming {
+  usesPrice: boolean;
+}
+
 const nameFields: readonly FormField<Naming>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true, maxLength: 60 },
+];
+
+const newListFields: readonly FormField<NewList>[] = [
+  { kind: 'text', key: 'name', label: 'Name', isRequired: true, maxLength: 60 },
+  { kind: 'switch', key: 'usesPrice', label: 'Prices' },
 ];
 
 /**
@@ -38,7 +47,8 @@ function useBoardTiles(boardKey: string) {
 }
 
 /**
-Add a list: its name, then a tile for it on the project's board.
+Add a list: its name and whether its rows take a price, then a tile for it on
+the project's board.
 */
 export function AddListDialog({
   project,
@@ -51,17 +61,17 @@ export function AddListDialog({
 }) {
   const add = useAddProjectList();
   const place = useBoardTiles(project.boardKey);
-  const [draft, setDraft] = useState<Naming>({ name: '' });
+  const [draft, setDraft] = useState<NewList>({ name: '', usesPrice: false });
   const [wasOpen, setWasOpen] = useState(opened);
   if (wasOpen !== opened) {
     setWasOpen(opened);
-    setDraft({ name: '' });
+    setDraft({ name: '', usesPrice: false });
     add.reset();
   }
   return (
     <Dialog opened={opened} onClose={onClose} title="Add a list">
       <Form
-        fields={nameFields}
+        fields={newListFields}
         value={draft}
         onChange={setDraft}
         submitLabel="Add list"
@@ -70,7 +80,7 @@ export function AddListDialog({
         error={add.error?.message}
         onSubmit={(done) => {
           add.mutate(
-            { id: project.id, name: done.name.trim() },
+            { id: project.id, name: done.name.trim(), usesPrice: done.usesPrice },
             {
               onSuccess: (list) => {
                 place((items) => withListTile(items, list.listId));

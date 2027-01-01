@@ -102,6 +102,11 @@ interface FitListProperties<Item> {
   a second line), so the fit is worked out again.
   */
   signature?: string;
+  /**
+  A line of its own under the last row shown and its "+N more", such as a
+  list's total. The rows fit in the room it leaves. Posters do not read it.
+  */
+  footer?: ReactNode;
 }
 
 /**
@@ -175,6 +180,7 @@ function RowsOrCards<Item>({
   cardWidth = 'wide',
   isTight = false,
   signature = '',
+  footer,
 }: FitListProperties<Item>) {
   const keys = items.map((item) => keyOf(item)).join('|');
   const { ref, level, shown } = useFitting<HTMLDivElement>(
@@ -225,6 +231,7 @@ function RowsOrCards<Item>({
           {...(onMore ? { onOpen: onMore } : {})}
         />
       ) : null}
+      {footer}
     </Box>
   );
 }
@@ -390,6 +397,7 @@ function ScrolledRows<Item>({
   unlisted = 0,
   noun,
   singular,
+  footer,
 }: FitListProperties<Item>) {
   return (
     <Box className={pick(classes, 'list')}>
@@ -411,6 +419,7 @@ function ScrolledRows<Item>({
           {...(onMore ? { onOpen: onMore } : {})}
         />
       ) : null}
+      {footer}
     </Box>
   );
 }

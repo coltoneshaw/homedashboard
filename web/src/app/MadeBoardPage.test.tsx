@@ -407,6 +407,21 @@ describe('a board a parent made', () => {
     });
   });
 
+  it('adds a list whose rows take a price', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubLists([tasksTile], sent);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Add a list' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a list' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Gear');
+    await user.click(within(dialog).getByRole('switch', { name: 'Prices' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add list' }));
+    await waitFor(() => {
+      expect(sent[0]).toEqual({ add: '4', body: { name: 'Gear', usesPrice: true } });
+    });
+  });
+
   it('renames a list from Lists', async () => {
     const user = userEvent.setup();
     const sent: unknown[] = [];
