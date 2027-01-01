@@ -88,6 +88,8 @@ type ProjectListAway struct {
 // ProjectListNew is the body of POST /api/v1/projects/{id}/lists.
 type ProjectListNew struct {
 	Name string `json:"name" minLength:"1" maxLength:"60"`
+	// UsesPrice gives the list a price on each row, and its totals.
+	UsesPrice bool `json:"usesPrice,omitempty"`
 }
 
 // ProjectListChange is the body of PATCH /api/v1/projects/{id}/lists/{listId}.

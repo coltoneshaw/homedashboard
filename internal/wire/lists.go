@@ -12,7 +12,7 @@ type ListSummary struct {
 	PersonID *int64 `json:"personId,omitempty"`
 	// Fields are what a row may carry beside its name, in the order a
 	// screen shows them.
-	Fields []string `json:"fields" enum:"note,amount,label,day,person" tstype:"Array<'note' | 'amount' | 'label' | 'day' | 'person'>"`
+	Fields []string `json:"fields" enum:"note,amount,label,day,person,price" tstype:"Array<'note' | 'amount' | 'label' | 'day' | 'person' | 'price'>"`
 	// LabelName is what the label is called, such as "Store", when the list
 	// has one.
 	LabelName *string `json:"labelName,omitempty"`
@@ -33,12 +33,23 @@ type ListSummary struct {
 	IsForEveryone *bool `json:"isForEveryone,omitempty"`
 	// Left is how many open rows it has.
 	Left int `json:"left"`
+	// Totals add up the rows' prices. Sent only for a list that uses
+	// price; a row with no price counts 0.
+	Totals *ListTotals `json:"totals,omitempty"`
+}
+
+// ListTotals are a list's prices added up, in whole cents.
+type ListTotals struct {
+	// OpenCents is the open rows' prices.
+	OpenCents int64 `json:"openCents"`
+	// DoneCents is the ticked rows' prices.
+	DoneCents int64 `json:"doneCents"`
 }
 
 // MakeList is the body of POST /api/v1/lists: a parent's new list.
 type MakeList struct {
 	Name   string   `json:"name" minLength:"1" maxLength:"60"`
-	Fields []string `json:"fields" maxItems:"5" uniqueItems:"true" enum:"note,amount,label,day,person" tstype:"Array<'note' | 'amount' | 'label' | 'day' | 'person'>"`
+	Fields []string `json:"fields" maxItems:"6" uniqueItems:"true" enum:"note,amount,label,day,person,price" tstype:"Array<'note' | 'amount' | 'label' | 'day' | 'person' | 'price'>"`
 	// IsForEveryone says everyone sees it; otherwise its person and the
 	// parents, or the parents alone on the family's.
 	IsForEveryone bool   `json:"isForEveryone"`
@@ -55,7 +66,7 @@ type ChangeList struct {
 	Name *string `json:"name,omitempty" minLength:"1" maxLength:"60"`
 	// Fields are all the fields its rows carry from now on. Taking one away
 	// is refused while an open row carries it.
-	Fields        []string `json:"fields,omitempty" maxItems:"5" uniqueItems:"true" enum:"note,amount,label,day,person" tstype:"Array<'note' | 'amount' | 'label' | 'day' | 'person'>"`
+	Fields        []string `json:"fields,omitempty" maxItems:"6" uniqueItems:"true" enum:"note,amount,label,day,person,price" tstype:"Array<'note' | 'amount' | 'label' | 'day' | 'person' | 'price'>"`
 	IsForEveryone *bool    `json:"isForEveryone,omitempty"`
 	WhoAdds       *string  `json:"whoAdds,omitempty" enum:"anyone,signedIn,parents" tstype:"'anyone' | 'signedIn' | 'parents'"`
 	PersonID      *int64   `json:"personId,omitempty" minimum:"1"`
@@ -82,9 +93,12 @@ type ListItem struct {
 	Label    *string `json:"label,omitempty"`
 	Day      *string `json:"day,omitempty" format:"date"`
 	PersonID *int64  `json:"personId,omitempty"`
-	IsDone   bool    `json:"isDone"`
-	TickedBy *int64  `json:"tickedBy,omitempty"`
-	AddedBy  *int64  `json:"addedBy,omitempty"`
+	// PriceCents is the row's price in whole cents; left out when it has
+	// none. 0 is a price.
+	PriceCents *int64 `json:"priceCents,omitempty"`
+	IsDone     bool   `json:"isDone"`
+	TickedBy   *int64 `json:"tickedBy,omitempty"`
+	AddedBy    *int64 `json:"addedBy,omitempty"`
 	// CanTick is whether the reader may tick or untick the row: whoever
 	// may add to the list, and on a row given to a person, that person or a
 	// parent. False on a list that does not tick.
@@ -112,21 +126,26 @@ type AddListItem struct {
 	Label    *string `json:"label,omitempty" maxLength:"40"`
 	Day      *string `json:"day,omitempty" format:"date"`
 	PersonID *int64  `json:"personId,omitempty" minimum:"1"`
+	// PriceCents is a price in whole cents.
+	PriceCents *int64 `json:"priceCents,omitempty" minimum:"0" maximum:"99999999"`
 }
 
 // ChangeListItem is the body of PATCH /api/v1/lists/{id}/items/{itemId}:
 // only what is sent changes. An empty note, amount, unit or label empties
-// it; clearDay and clearPerson empty those.
+// it; clearDay, clearPerson and clearPrice empty those.
 type ChangeListItem struct {
-	Name        *string `json:"name,omitempty" minLength:"1" maxLength:"120"`
-	Note        *string `json:"note,omitempty" maxLength:"200"`
-	Amount      *string `json:"amount,omitempty" maxLength:"20" doc:"A decimal with at most three places, above 0, or empty."`
-	Unit        *string `json:"unit,omitempty" maxLength:"20"`
-	Label       *string `json:"label,omitempty" maxLength:"40"`
-	Day         *string `json:"day,omitempty" format:"date"`
-	PersonID    *int64  `json:"personId,omitempty" minimum:"1"`
-	ClearDay    bool    `json:"clearDay,omitempty"`
-	ClearPerson bool    `json:"clearPerson,omitempty"`
+	Name     *string `json:"name,omitempty" minLength:"1" maxLength:"120"`
+	Note     *string `json:"note,omitempty" maxLength:"200"`
+	Amount   *string `json:"amount,omitempty" maxLength:"20" doc:"A decimal with at most three places, above 0, or empty."`
+	Unit     *string `json:"unit,omitempty" maxLength:"20"`
+	Label    *string `json:"label,omitempty" maxLength:"40"`
+	Day      *string `json:"day,omitempty" format:"date"`
+	PersonID *int64  `json:"personId,omitempty" minimum:"1"`
+	// PriceCents is a price in whole cents.
+	PriceCents  *int64 `json:"priceCents,omitempty" minimum:"0" maximum:"99999999"`
+	ClearDay    bool   `json:"clearDay,omitempty"`
+	ClearPerson bool   `json:"clearPerson,omitempty"`
+	ClearPrice  bool   `json:"clearPrice,omitempty"`
 }
 
 // ListsCleared is the answer from DELETE /api/v1/lists/{id}/done: how many
