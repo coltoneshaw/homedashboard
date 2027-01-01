@@ -403,11 +403,15 @@ func TestWhatTheWritesTell(t *testing.T) {
 	heard := w.ts.Published(t)
 	p := w.make(t, "trip", "Away", "2027-03-10", false)
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPatch, projectPath(p.ID), wire.ProjectChange{Day: new("2027-03-12")}), http.StatusOK)
-	w.addList(t, p.ID, "Wish list")
+	wish := w.addList(t, p.ID, "Wish list")
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodDelete, projectListPath(p.ID, wish.ListID), nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, backPath(p.ID, wish.ListID), nil), http.StatusOK)
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, statePath(p.ID), wire.ProjectState{State: "over"}), http.StatusOK)
 	want := []string{
 		"projects.made: projects,lists,dashboard,visibility,modules,calendar,meals,today",
 		"projects.changed: projects,lists,dashboard,visibility,modules,calendar,today",
+		"projects.lists: projects,lists,dashboard,today",
+		"projects.lists: projects,lists,dashboard,today",
 		"projects.lists: projects,lists,dashboard,today",
 		"projects.state: projects,lists,dashboard,modules,calendar",
 	}

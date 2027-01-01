@@ -471,7 +471,7 @@ func onOtherList(p *projectRow, settings []byte) bool {
 		return false
 	}
 	id := listIDOf(v)
-	for _, l := range p.lists {
+	for _, l := range append(append([]projectList{}, p.lists...), p.putAway...) {
 		if !l.isTasks && id == strconv.FormatInt(l.id, 10) {
 			return true
 		}
