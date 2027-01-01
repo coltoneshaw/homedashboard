@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Button } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { goalEntry, personList } from '@/test/wireFixtures';
+import { goalEntry, goalPlusItem, personList } from '@/test/wireFixtures';
 import { setLastLogged, useLastLogged } from './lastLogged';
 import { usePlusTaps } from './usePlusTaps';
 
@@ -33,16 +33,16 @@ describe("the goals under the dock's +", () => {
     {
       name: 'the words on the button, or the title',
       items: [
-        { goalId: 4, trackId: 41, title: 'Water', logLabel: 'Drank water', valueMilli: 1000 },
-        { goalId: 5, trackId: 51, title: 'Read', valueMilli: 1000 },
+        goalPlusItem({ logLabel: 'Drank water' }),
+        goalPlusItem({ goalId: 5, trackId: 51, title: 'Read' }),
       ],
       shown: ['Drank water', 'Read'],
     },
     {
       name: 'whose, when a goal has several numbers',
       items: [
-        { goalId: 4, trackId: 41, title: 'Read', valueMilli: 1000, personId: 3 },
-        { goalId: 4, trackId: 42, title: 'Read', valueMilli: 1000, personId: 4 },
+        goalPlusItem({ title: 'Read', personId: 3 }),
+        goalPlusItem({ trackId: 42, title: 'Read', personId: 4 }),
       ],
       shown: ['Read, Fi', 'Read, Wren'],
     },
@@ -56,7 +56,7 @@ describe("the goals under the dock's +", () => {
     const logged: unknown[] = [];
     stubApi({
       'GET /goals/plus': () => ({
-        items: [{ goalId: 4, trackId: 41, title: 'Water', valueMilli: 1000 }],
+        items: [goalPlusItem()],
       }),
       'POST /goals/{id}/entries': ({ path, body }) => {
         logged.push([path['id'], body]);

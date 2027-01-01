@@ -24,7 +24,7 @@ describe("a goal's button and its place under +", () => {
 
   it.each([
     ['new words on the button', { logLabel: 'Drank water' }, { logLabel: 'Drank water' }],
-    ['words only of spaces, which mean Log', { logLabel: '   ' }, {}],
+    ['words only of spaces, which mean Log', { logLabel: ' '.repeat(3) }, {}],
     ['the tick', { isUnderPlus: true }, { isUnderPlus: true }],
   ])('sends %s', (_name, edit, sent) => {
     expect(changeOf({ ...draftOf(plain), ...edit }, plain)).toEqual(sent);

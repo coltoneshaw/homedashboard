@@ -123,12 +123,7 @@ A goal whose button counts in one tap, so it may be listed under +: a total logg
 not one a module feeds. The server refuses the tick on any other.
 */
 function isOneTap(goal: GoalDetail | undefined): boolean {
-  return (
-    goal !== undefined &&
-    goal.shape === 'total' &&
-    goal.can.canLogByHand &&
-    goal.source === undefined
-  );
+  return goal?.shape === 'total' && goal.can.canLogByHand && goal.source === undefined;
 }
 
 /**

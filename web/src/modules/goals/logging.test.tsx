@@ -64,7 +64,7 @@ describe('logging on a goal', () => {
       api: api({
         unit: goalUnit({ kind: 'count', label: 'books', stepMilli: 1000 }),
         tracks: mine,
-        ...(label === 'Log' ? {} : { logLabel: label }),
+        ...(label !== 'Log' && { logLabel: label }),
       }),
     });
     await tap(label);
