@@ -127,3 +127,27 @@ func plainText(s string) string {
 	}, s)
 	return strings.TrimSpace(s)
 }
+
+var _ home.TileSeer = (*Service)(nil)
+
+// NamingWidgets is the training tiles: each names the person it is for.
+func (s *Service) NamingWidgets() []string {
+	return []string{"fitness.done", "fitness.week", "fitness.log", "fitness.lifts", "fitness.next", "fitness.lift"}
+}
+
+// HiddenTiles hides a training tile for a person the reader may not see, or
+// who is not a parent here any more, with one read of the family
+// (home.TileSeer). A tile that names nobody yet is not hidden.
+func (s *Service) HiddenTiles(ctx context.Context, tiles []home.Tile) ([]bool, error) {
+	return home.HiddenByID(ctx, tiles, "personId", func(ctx context.Context, _ []int64) ([]int64, error) {
+		people, _, err := s.visible(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("fitness: hidden tiles: %w", err)
+		}
+		ids := make([]int64, len(people))
+		for i := range people {
+			ids[i] = people[i].ID
+		}
+		return ids, nil
+	})
+}

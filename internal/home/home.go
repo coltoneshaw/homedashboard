@@ -147,6 +147,9 @@ type Sources struct {
 	// MoneySeer answers which budget categories the reader may see; nil
 	// when no module offers it.
 	MoneySeer MoneySeer
+	// TileSeers answer which tiles name a thing the reader may not see,
+	// one for each widget whose settings name one (TileSeer).
+	TileSeers map[string]TileSeer
 	// Quiet says whether the wall is in its quiet hours: nil when no module
 	// offers it.
 	Quiet QuietHours
