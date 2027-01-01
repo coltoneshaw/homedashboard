@@ -21,6 +21,11 @@ PKGS := ./cmd/... ./internal/...
 # without anyone adding it. go-groups-check fails the gate if the two are not
 # exactly PKGS or overlap.
 GO_TEST_A := ./internal/httpapi ./internal/idle ./internal/movies ./internal/auth ./internal/money/... ./internal/calendar ./internal/tasks
+# How many test packages run at once (go test -p). Empty means one per core. CI
+# sets it: a package under -race holds about 4.6 GB, and the runner has 16 GB
+# with the in-memory test database (a 3 GB or larger tmpfs) beside it.
+TEST_P ?=
+TEST_P_FLAG = $(if $(TEST_P),-p $(TEST_P))
 # The static group runs in CI's go-static job on every pull request, with no
 # database, because it reads files from both sides of the repo (buildtest
 # reads every tracked file). ci-changes.sh relies on it running every time.
@@ -450,7 +455,7 @@ vet: ## go vet
 	@go vet $(PKGS)
 
 test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on this checkout's test Postgres (make ports)
-	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(PKGS)
+	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- $(TEST_P_FLAG) -race -cover -count=1 $(PKGS)
 
 # The same test target on one half of the packages, each on its own runner in CI.
 test-a: ## Go tests for group A (GO_TEST_A)
