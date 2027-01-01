@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { GoalChange, GoalNew } from '@/lib/wire';
+import type { Goal, GoalChange, GoalNew } from '@/lib/wire';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderModule, renderUi, refuse, stubApi } from '@/test/renderUi';
 import {
@@ -331,7 +331,7 @@ describe('Add goal', () => {
 });
 
 function sheetServer(
-  can: { canManage: boolean },
+  can: Partial<Goal['can']>,
   {
     state = 'active',
     continues,
@@ -411,6 +411,27 @@ describe('the goal sheet', () => {
       expect(within(dialog).queryByText('Moves every repeat') !== null).toBe(isShown);
     },
   );
+
+  it.each([
+    { name: 'a total logged by hand', canLogByHand: true, isTick: true },
+    { name: 'one not logged by hand', canLogByHand: false, isTick: false },
+  ])('offers Button, and Show under + only for $name', async ({ canLogByHand, isTick }) => {
+    const { changed, api } = sheetServer({ canManage: true, canLogByHand });
+    stubApi(api);
+    renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit goal' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Button' }), 'Drank water');
+    const tick = within(dialog).queryByRole('switch', { name: 'Show under +' });
+    expect(tick !== null).toBe(isTick);
+    if (tick) await user.click(tick);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(changed).toEqual([
+        { id: '1', change: { logLabel: 'Drank water', ...(isTick && { isUnderPlus: true }) } },
+      ]);
+    });
+  });
 
   it('shows no kind to change', async () => {
     stubApi(sheetServer({ canManage: true }).api);

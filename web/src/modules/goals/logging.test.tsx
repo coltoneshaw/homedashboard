@@ -56,6 +56,7 @@ describe('logging on a goal', () => {
   it.each([
     ['a parent', 'parent' as const, 'Log'],
     ['a kid for their own number', 'kid' as const, 'Log'],
+    ['a parent, on a button with its own words', 'parent' as const, 'Drank water'],
   ])('lets %s log with one tap, and undo it', async (_name, who, label) => {
     renderModule(goalsModule, {
       at: '/goals',
@@ -63,6 +64,7 @@ describe('logging on a goal', () => {
       api: api({
         unit: goalUnit({ kind: 'count', label: 'books', stepMilli: 1000 }),
         tracks: mine,
+        ...(label !== 'Log' && { logLabel: label }),
       }),
     });
     await tap(label);

@@ -103,6 +103,7 @@ export { PageBar } from './layout/PageBar';
 export { SchemeToggle } from './layout/SchemeToggle';
 export { ScrollList } from './layout/ScrollList';
 export { WallHeader } from './layout/WallHeader';
+export type { DockAdd } from './layout/DockAdd';
 export { WallScreen } from './layout/WallScreen';
 
 // People.

@@ -46,6 +46,14 @@ export interface GoalDraft extends NewGoalDraft, Picks {
   What to do with the streak when how often changes: keep it, or start again today.
   */
   streak: 'keep' | 'again';
+  /**
+  The words on the goal's Log button; empty says Log.
+  */
+  logLabel: string;
+  /**
+  The goal's button is first under the dock's +.
+  */
+  isUnderPlus: boolean;
 }
 
 /**
@@ -81,6 +89,8 @@ export function blankDraft(
         template: '',
         howOften: '',
         streak: 'keep',
+        logLabel: '',
+        isUnderPlus: false,
       },
       types,
     ),
@@ -109,6 +119,14 @@ function startsWith(goal: GoalDetail): string {
 }
 
 /**
+A goal whose button counts in one tap, so it may be listed under +: a total logged by hand,
+not one a module feeds. The server refuses the tick on any other.
+*/
+function isOneTap(goal: GoalDetail | undefined): boolean {
+  return goal?.shape === 'total' && goal.can.canLogByHand && goal.source === undefined;
+}
+
+/**
 A draft for a goal that is there: what the form may change, as it stands.
 */
 export function draftOf(goal: GoalDetail): GoalDraft {
@@ -127,6 +145,8 @@ export function draftOf(goal: GoalDetail): GoalDraft {
     template: '',
     howOften: goal.rhythm ?? '',
     streak: 'keep',
+    logLabel: goal.logLabel ?? '',
+    isUnderPlus: goal.isUnderPlus,
     target: targetOf(goal),
     hasTarget: targetOf(goal) !== '',
   };
@@ -250,6 +270,20 @@ export function goalFields({
       isShown: (draft) => hasHowOften && draft.howOften !== rhythmNow,
     },
     {
+      kind: 'text',
+      key: 'logLabel',
+      label: 'Button',
+      placeholder: 'Log',
+      maxLength: 24,
+      isShown: () => !isNew,
+    },
+    {
+      kind: 'switch',
+      key: 'isUnderPlus',
+      label: 'Show under +',
+      isShown: () => !isNew && isOneTap(goal),
+    },
+    {
       kind: 'select',
       key: 'container',
       label: 'Pillar',
@@ -347,6 +381,8 @@ export function changeOf(draft: GoalDraft, goal: GoalDetail): GoalChange {
       Number(draft.container) !== goal.containerId && { containerId: Number(draft.container) }),
     ...(due !== '' && due !== goal.dueOn && { dueOn: due }),
     ...(why !== goal.why && { why }),
+    ...(draft.logLabel.trim() !== (goal.logLabel ?? '') && { logLabel: draft.logLabel.trim() }),
+    ...(draft.isUnderPlus !== goal.isUnderPlus && { isUnderPlus: draft.isUnderPlus }),
     ...(draft.howOften !== '' &&
       draft.howOften !== goal.rhythm && {
         rhythm: draft.howOften as NonNullable<GoalChange['rhythm']>,

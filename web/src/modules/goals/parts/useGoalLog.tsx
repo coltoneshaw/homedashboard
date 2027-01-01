@@ -6,6 +6,8 @@ import { Button, Dialog, Form, Text, WhoDialog } from '@/shared/ds';
 import type { Goal, GoalTrack } from '@/lib/wire';
 import { useLogEntry } from '../api/useLogEntry';
 import { useVoidEntry } from '../api/useVoidEntry';
+import { setLastLogged, useLastLogged } from '../lastLogged';
+import { logWords } from '../logWords';
 
 interface Logged {
   /**
@@ -40,14 +42,17 @@ entry back. The server decides who may log, and a refusal is said in its words.
 `action` is undefined when the reader may not log this number.
 */
 export function useGoalLog(
-  goal: Pick<Goal, 'id' | 'title' | 'unit' | 'can' | 'shape' | 'audience'>,
+  goal: Pick<Goal, 'id' | 'title' | 'unit' | 'can' | 'shape' | 'audience' | 'logLabel'>,
   track: GoalTrack,
 ): Logged {
   const log = useLogEntry();
   const undo = useVoidEntry();
   const [isAsking, setIsAsking] = useState(false);
   const [draft, setDraft] = useState({ amount: 1 });
-  const [lastId, setLastId] = useState<number>();
+  const lastId = useLastLogged(goal.id, track.trackId);
+  const setLastId = (entryId: number | undefined) => {
+    setLastLogged(goal.id, track.trackId, entryId);
+  };
   const [error, setError] = useState<string>();
   const [isUndoing, setIsUndoing] = useState(false);
   const here = useHere();
@@ -104,7 +109,7 @@ export function useGoalLog(
   return {
     action: isAllowed
       ? {
-          label: 'Log',
+          label: logWords(goal),
           onRun: () => {
             if (inFlight.current) return;
             setLastId(undefined);

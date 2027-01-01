@@ -1,5 +1,12 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { NumbersHiddenContext, ReadingContext, SchemeToggle, WallScreen } from '@/shared/ds';
+import { useLocation } from 'react-router';
+import {
+  type DockAdd,
+  NumbersHiddenContext,
+  ReadingContext,
+  SchemeToggle,
+  WallScreen,
+} from '@/shared/ds';
 import { AlertHost } from './AlertHost';
 import { HereHost } from './HereHost';
 import { IdleSeat } from './idle/IdleSeat';
@@ -28,6 +35,7 @@ import { SheetHost } from './SheetHost';
 import { TryBar } from './TryBar';
 import { useWallPreset } from './useThemes';
 import { PhoneNotices } from './PhoneNotices';
+import { PlusTaps } from './PlusTaps';
 import { useClearShownNotices, usePush } from './usePush';
 import { useSession } from './useSession';
 
@@ -98,7 +106,8 @@ ringed face, what a tap on one does, My page and Done), and all of it in the
 theme the server says is on.
 */
 export function Screen({ children, people, ...frame }: Frame) {
-  const { nav, modules, talk } = useRegistry();
+  const { nav, modules, talk, isClosed } = useRegistry();
+  const { pathname } = useLocation();
   const canListen = useCanListen();
   const notices = useNotices();
   const family = useFamily();
@@ -136,7 +145,7 @@ export function Screen({ children, people, ...frame }: Frame) {
   });
   const items = [...dock, ...made.items];
 
-  const draw = (faces: ComponentProps<typeof WallScreen>['people']) => (
+  const draw = (faces: ComponentProps<typeof WallScreen>['people'], taps: readonly DockAdd[]) => (
     <NumbersHiddenContext value={numbers.isHidden}>
       <ReadingContext value={reading}>
         <WallScreen
@@ -182,7 +191,7 @@ export function Screen({ children, people, ...frame }: Frame) {
                 open(talk);
               },
             })}
-          adds={adds}
+          adds={[...taps, ...adds]}
           {...(phone !== 'none' && {
             personControls: <PhoneNotices state={phone} {...phoneControls} />,
           })}
@@ -201,20 +210,31 @@ export function Screen({ children, people, ...frame }: Frame) {
       </ReadingContext>
     </NumbersHiddenContext>
   );
-  if (people) return draw(people);
-  // The server's family comes with what each person really has left; the
-  // sample family gets what the modules' sample data says. Either way the
-  // screen is drawn at the same place in the tree, so nothing on it is
-  // thrown away and started again when the family arrives.
+  // What acts in one tap (a goal's own button) comes first in the Add list.
+  // A page the server keeps from this reader reads nothing of its module,
+  // so it offers none.
   return (
-    <RollUp modules={asking} counts={{}}>
-      {(counts) =>
-        draw(
-          family.isSample
-            ? family.people.map((person) => ({ ...person, left: counts[person.id] ?? 0 }))
-            : family.people,
+    <PlusTaps modules={isClosed(pathname) ? [] : modules}>
+      {(taps) =>
+        people ? (
+          draw(people, taps)
+        ) : (
+          // The server's family comes with what each person really has left; the
+          // sample family gets what the modules' sample data says. Either way the
+          // screen is drawn at the same place in the tree, so nothing on it is
+          // thrown away and started again when the family arrives.
+          <RollUp modules={asking} counts={{}}>
+            {(counts) =>
+              draw(
+                family.isSample
+                  ? family.people.map((person) => ({ ...person, left: counts[person.id] ?? 0 }))
+                  : family.people,
+                taps,
+              )
+            }
+          </RollUp>
         )
       }
-    </RollUp>
+    </PlusTaps>
   );
 }
