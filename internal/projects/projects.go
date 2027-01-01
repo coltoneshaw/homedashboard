@@ -132,6 +132,7 @@ func (s *Service) Routes(api huma.API) {
 	s.templateRoutes(api)
 	s.listRoutes(api)
 	s.goalRoutes(api)
+	s.moneyRoutes(api)
 }
 
 type templatesOutput struct {
@@ -642,6 +643,9 @@ func projectFor(p *projectRow, parent bool) wire.Project {
 		out.Goals = append(out.Goals, wire.ProjectGoal{SeriesID: id})
 	}
 	if parent {
+		if p.money != nil {
+			out.Money = &wire.ProjectMoney{Ref: p.money.ref, IsGone: p.money.gone}
+		}
 		for _, l := range p.putAway {
 			out.PutAwayLists = append(out.PutAwayLists, wire.ProjectListAway{ListID: l.id, Name: l.name})
 		}

@@ -62,6 +62,7 @@ var ids = map[string]map[string]pick{
 	"/projects/templates/{id}":                   {"id": row(`SELECT id::text FROM project_templates ORDER BY id LIMIT 1`)},
 	"/movies/films/{id}":                         {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
 	"/movies/films/{id}/poster":                  {"id": row(`SELECT tmdb_key::text FROM movie_films ORDER BY tmdb_key LIMIT 1`)},
+	"/money/categories/{ref}":                    {"ref": row(`SELECT outside_ref FROM money_categories WHERE NOT hidden ORDER BY month DESC, sort_order, id LIMIT 1`)},
 }
 
 // queries fill the query parameters of a GET route, by the route's path and

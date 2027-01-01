@@ -25,9 +25,9 @@ type world struct {
 	templates         map[string]wire.ProjectTemplate
 }
 
-func newWorld(t *testing.T) *world {
+func newWorld(t *testing.T, opts ...apitest.Option) *world {
 	t.Helper()
-	ts := moduletest.New(t)
+	ts := moduletest.New(t, opts...)
 	if err := ts.Modules.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

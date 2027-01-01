@@ -4348,6 +4348,21 @@ export interface MoneyAmounts {
   targetCents?: number /* int64 */;
 }
 /**
+ * MoneyCategoryMoney is one category in money, for a parent:
+ * its name and kind, what is left in it (carried over money included) and
+ * what its share is worked out from. Whole cents.
+ */
+export interface MoneyCategoryMoney extends MoneyAmounts {
+  id: string;
+  name: string;
+  kind: 'limit' | 'pot';
+  /**
+   * LeftCents is what the budget app says is available in it now, money
+   * carried over from before included. Less than nothing when overspent.
+   */
+  leftCents: number /* int64 */;
+}
+/**
  * MoneySpend is what several limits spent this month, in whole cents, and
  * what there was to spend in them. Only a parent is sent one.
  */
@@ -5960,6 +5975,31 @@ export interface Project {
    * and one whose links the reader may not see are sent the same.
    */
   goals?: ProjectGoal[];
+  /**
+   * Money is the budget category it links to, sent to a parent alone.
+   * Left out for anyone else, so a project with a link and one without
+   * are sent them the same.
+   */
+  money?: ProjectMoney;
+}
+/**
+ * ProjectMoney is the budget category a project links to: the budget app's
+ * id for it and nothing else. The screen reads its name and amounts from
+ * Money (GET /money/categories/{ref}).
+ */
+export interface ProjectMoney {
+  ref: string;
+  /**
+   * IsGone says Money no longer has the category (or hides it), so the
+   * screen can say so and offer to clear it. Left out otherwise.
+   */
+  isGone?: boolean;
+}
+/**
+ * ProjectMoneyInput links a project to a budget category.
+ */
+export interface ProjectMoneyInput {
+  ref: string;
 }
 /**
  * ProjectGoal is a goal a project links to. The screen shows it as the goal

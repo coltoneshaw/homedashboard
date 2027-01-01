@@ -23,6 +23,19 @@ type MoneyAmounts struct {
 	TargetCents *int64 `json:"targetCents,omitempty"`
 }
 
+// MoneyCategoryMoney is one category in money, for a parent:
+// its name and kind, what is left in it (carried over money included) and
+// what its share is worked out from. Whole cents.
+type MoneyCategoryMoney struct {
+	ID   string `json:"id" doc:"The category's thing id, money.category.<ref>."`
+	Name string `json:"name"`
+	Kind string `json:"kind" enum:"limit,pot" tstype:"'limit' | 'pot'"`
+	// LeftCents is what the budget app says is available in it now, money
+	// carried over from before included. Less than nothing when overspent.
+	LeftCents    int64 `json:"leftCents"`
+	MoneyAmounts `tstype:",extends"`
+}
+
 // MoneySpend is what several limits spent this month, in whole cents, and
 // what there was to spend in them. Only a parent is sent one.
 type MoneySpend struct {

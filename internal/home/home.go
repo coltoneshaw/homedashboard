@@ -144,6 +144,9 @@ type Sources struct {
 	// GoalSeer answers which goals the reader may see; nil when no module
 	// offers it.
 	GoalSeer GoalSeer
+	// MoneySeer answers which budget categories the reader may see; nil
+	// when no module offers it.
+	MoneySeer MoneySeer
 	// Quiet says whether the wall is in its quiet hours: nil when no module
 	// offers it.
 	Quiet QuietHours

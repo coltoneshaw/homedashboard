@@ -60,6 +60,7 @@ func (s *Service) Routes(api huma.API) {
 			"parent has given them (Admin, Visibility; closed until then), with isMoreForParents when one was left out. "+
 			"The balance, in whole cents, only to a parent. An account number is never sent.")), s.getAccounts)
 	s.kindRoutes(api)
+	s.categoryRoutes(api)
 	s.kidRoutes(api)
 	s.checkinRoutes(api)
 }
