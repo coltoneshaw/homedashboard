@@ -42,28 +42,35 @@ function GoalTileView({ goal, track, onOpen }: GoalTileViewProperties) {
       {...(goal.audience === 'household' ? { hint: 'Family' } : {})}
       status={null}
     >
-      {/* 3: the big figure, the bar and the line. 2: the same a size
-          smaller, line too, so a laptop's shorter tile keeps its bar. 1: the big
-          figure and the line. 0: the figure alone. */}
-      <Fit max={3}>
+      {/* 4: the big figure, the bar and the line. 3: the same a size
+          smaller, line too, so a laptop's shorter tile keeps its bar. 2: the big
+          figure and the line. 1: the smaller figure alone. 0: the figure at
+          its plain size, for a short tile whose title takes two lines. */}
+      <Fit max={4}>
         {(level) => (
           <Stack gap={4} flex="1 0 auto" miw={0} justify="space-between">
             <GoalCardContent
               title={goal.title}
               owners={owners}
-              isRoomy={level !== 2}
+              isRoomy={level !== 3 && level !== 0}
               {...(onOpen ? { onOpen } : {})}
               {...(isAsking(track) ? { aside: <GoalStatus track={track} /> } : {})}
             />
             <Stack gap={4} miw={0}>
               {'big' in figure ? (
-                <BigNumber big={figure.big} small={figure.small} layout="beside" isDisplay isCompact={level === 2} />
+                <BigNumber
+                  big={figure.big}
+                  small={figure.small}
+                  layout="beside"
+                  isDisplay={level > 0}
+                  isCompact={level === 3 || level <= 1}
+                />
               ) : (
                 <Text kind="strong" size="lg">
                   {figure.words}
                 </Text>
               )}
-              {along !== undefined && level >= 2 ? (
+              {along !== undefined && level >= 3 ? (
                 <PaceBar
                   value={Math.round(along * 100)}
                   label={track.standing}
@@ -71,8 +78,8 @@ function GoalTileView({ goal, track, onOpen }: GoalTileViewProperties) {
                   {...(only && owners.length === 1 ? { color: only.color } : {})}
                 />
               ) : null}
-              {line !== '' && level >= 1 ? (
-                <Text size={level === 2 ? 'md' : 'lg'} tone="quiet">
+              {line !== '' && level >= 2 ? (
+                <Text size={level === 3 ? 'md' : 'lg'} tone="quiet">
                   {line}
                 </Text>
               ) : null}
