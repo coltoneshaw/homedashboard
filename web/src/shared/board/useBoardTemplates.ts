@@ -96,3 +96,51 @@ export function useChangeProject() {
     body: given.change,
   }));
 }
+
+/**
+Adds a list to a project. The server refuses a seventh list, a name the
+project already has and a project that is over.
+*/
+export function useAddProjectList() {
+  return useChange('POST /projects/{id}/lists', (given: { id: number; name: string }) => ({
+    path: { id: given.id },
+    body: { name: given.name },
+  }));
+}
+
+/**
+Renames one of a project's lists.
+*/
+export function useRenameProjectList() {
+  return useChange(
+    'PATCH /projects/{id}/lists/{listId}',
+    (given: { id: number; listId: number; name: string }) => ({
+      path: { id: given.id, listId: given.listId },
+      body: { name: given.name },
+    }),
+  );
+}
+
+/**
+Puts one of a project's lists away, with its rows. The tasks list stays.
+*/
+export function usePutAwayProjectList() {
+  return useChange(
+    'DELETE /projects/{id}/lists/{listId}',
+    (given: { id: number; listId: number }) => ({
+      path: { id: given.id, listId: given.listId },
+    }),
+  );
+}
+
+/**
+Brings a put-away list of a project back, at the end of its lists.
+*/
+export function useBringBackProjectList() {
+  return useChange(
+    'POST /projects/{id}/lists/{listId}/back',
+    (given: { id: number; listId: number }) => ({
+      path: { id: given.id, listId: given.listId },
+    }),
+  );
+}

@@ -57,13 +57,16 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   width, so the rows reach the tile's far edge, and the picture keeps its shape.
   Its card is a `FitCard`: the picture (a `FitPoster`) over its words, or beside
   them when the cell is twice a picture wide or more. Cards of a short name and a state,
-  such as rooms, are `cardWidth="pair"`: two across while each has 10em, else
+  such as rooms, are `cardWidth="pair"`: two across while each has 20em, else
   one. Never set a font size around a list to fit more cards.
 - **Words are whole, or one press from whole.** A name or title wraps; it is
   not cut. The one exception is a clamp inside something pressable that opens
   the thing (a poster, a card): clamp it with `lineClamp` and say
   `isWholeOnTap` on its `Text` or `Title`. Never for a label, a setting or a
-  to-do's text: those wrap and are never clamped. The words stay whole in the
+  to-do's text: those wrap and are never clamped, but for one case. On a tile
+  a list row (`TickRow` with `isOneLine`) is one line with an ellipsis, so
+  every row is one height: its full name is in its title, and the list's page
+  shows it whole. The words stay whole in the
   DOM, so a screen reader reads them all. Nothing stops a module marking text
   that is not pressable; the layout report checks where each mark is, counts
   one outside a button, link or pressable tile as cut, and checks that rule on

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { project, projectList } from '@/test/wireFixtures';
-import { projectTiles } from './projectTiles';
+import { projectTiles, withListTile, withoutListTile } from './projectTiles';
 
 const shape = (tiles: ReturnType<typeof projectTiles>) =>
   tiles.map((tile) => `${tile.id} ${tile.size}`);
@@ -88,5 +88,48 @@ describe('projectTiles', () => {
       { people: [2, 1], day: '2027-03-06' },
       { day: '2027-03-06' },
     ]);
+  });
+});
+
+const tasks = (size: string) => ({
+  id: 'lists.list:1',
+  widget: 'lists.list',
+  size,
+  settings: { listId: 9 },
+});
+
+describe('list tiles', () => {
+  const note = { id: 'basics.note:1', widget: 'basics.note', size: '2x3' };
+
+  it.each([
+    {
+      name: 'a full board narrows its widest list',
+      items: [tasks('4x3'), note],
+      shape: ['lists.list:1 2x3', 'lists.list:l13 2x3', 'basics.note:1 2x3'],
+    },
+    {
+      name: 'a list across the whole wall gives up two columns',
+      items: [tasks('6x3')],
+      shape: ['lists.list:1 4x3', 'lists.list:l13 2x3'],
+    },
+    {
+      name: 'a board with a free column takes it at the end',
+      items: [tasks('4x3')],
+      shape: ['lists.list:1 4x3', 'lists.list:l13 2x3'],
+    },
+    {
+      name: 'a full board with no wide list takes it at the end',
+      items: [tasks('2x3'), { ...note, size: '4x3' }],
+      shape: ['lists.list:1 2x3', 'basics.note:1 4x3', 'lists.list:l13 2x3'],
+    },
+  ])('$name', ({ items, shape: want }) => {
+    expect(shape(withListTile(items, 13))).toEqual(want);
+  });
+
+  it('adds a tile once and takes off every tile of a list put away', () => {
+    const first = tasks('6x3');
+    const added = withListTile(withListTile([first], 13), 13);
+    expect(added.map((item) => item.id)).toEqual(['lists.list:1', 'lists.list:l13']);
+    expect(withoutListTile(added, 13)).toEqual([{ ...first, size: '4x3' }]);
   });
 });

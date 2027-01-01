@@ -5,6 +5,7 @@ import type { Project } from '@/lib/wire';
 import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { ProjectDayDialog } from './ProjectDayDialog';
+import { AddListDialog, ListsDialog } from './ProjectLists';
 import {
   useChangeProject,
   useProjects,
@@ -138,7 +139,8 @@ const awayFields: readonly FormField<PuttingAway>[] = [
 ];
 
 /**
-A project's board: Rename, Change day, Save as a template and Put away. Put away can save
+A project's board: Add a list, Lists (when it has more than its tasks list),
+Rename, Change day, Save as a template and Put away. Put away can save
 it as a template on the way; Admin, Projects brings it back.
 */
 function ProjectMenu({ project, onRename }: { project: Project; onRename: () => void }) {
@@ -148,6 +150,10 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
   const [isSaving, setIsSaving] = useState(false);
   const [isAway, setIsAway] = useState(false);
   const [isDay, setIsDay] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+  const [isLists, setIsLists] = useState(false);
+  const hasMoreLists =
+    project.lists.some((list) => !list.isTasks) || (project.putAwayLists ?? []).length > 0;
   const [saving, setSaving] = useState<Saving>({ name: project.name });
   const [away, setAway] = useState<PuttingAway>({ isSaved: false, name: project.name });
   // Put away is two writes. The button waits for both, and a template saved before the
@@ -161,6 +167,23 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
           <Button kind="quiet">Board</Button>
         </Menu.Target>
         <Menu.Dropdown>
+          <Menu.Item
+            onClick={() => {
+              setIsAdding(true);
+            }}
+          >
+            Add a list
+          </Menu.Item>
+          {hasMoreLists && (
+            <Menu.Item
+              onClick={() => {
+                setIsLists(true);
+              }}
+            >
+              Lists
+            </Menu.Item>
+          )}
+          <Menu.Divider />
           <Menu.Item onClick={onRename}>Rename</Menu.Item>
           <Menu.Item
             onClick={() => {
@@ -191,6 +214,20 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>
+      <AddListDialog
+        project={project}
+        opened={isAdding}
+        onClose={() => {
+          setIsAdding(false);
+        }}
+      />
+      <ListsDialog
+        project={project}
+        opened={isLists}
+        onClose={() => {
+          setIsLists(false);
+        }}
+      />
       <ProjectDayDialog
         project={project}
         opened={isDay}

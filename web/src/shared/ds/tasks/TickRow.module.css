@@ -15,13 +15,21 @@
 /*
 The label wraps whole, never clamped: a row in a tile is in a FitList, which
 leaves out a row that does not fit rather than cut its words. It keeps the
-row name's size steps.
+row name's size steps. The exception is a one-line row (below): on a tile it
+ends in an ellipsis, its full name in its title.
 */
 .row .label.label {
   display: block;
   -webkit-line-clamp: unset;
   line-clamp: none;
   overflow: visible;
+}
+
+/* A row on a tile is one line: a long name ends in an ellipsis, so every row is one height. */
+.row .label.label[data-one-line] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The one row a list shows shortened, with room for no row whole, keeps its label to two lines (FitList). */
