@@ -107,7 +107,11 @@ describe('a list page', () => {
   });
 
   it.each([
-    { fields: ['amount', 'label'] as const, shown: ['How many', 'Unit', 'Store'], hidden: ['Day', 'Price'] },
+    {
+      fields: ['amount', 'label'] as const,
+      shown: ['How many', 'Unit', 'Store'],
+      hidden: ['Day', 'Price'],
+    },
     { fields: ['note', 'day'] as const, shown: ['Note', 'Day'], hidden: ['Store', 'How many'] },
   ])('adds with only the fields $fields', async ({ fields, shown, hidden }) => {
     const { api, writes } = server(household([...fields], []));

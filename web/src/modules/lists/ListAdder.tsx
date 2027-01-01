@@ -16,7 +16,16 @@ interface Draft {
   price: string;
 }
 
-const fresh: Draft = { name: '', amount: '', unit: '', label: '', note: '', day: '', personId: '', price: '' };
+const fresh: Draft = {
+  name: '',
+  amount: '',
+  unit: '',
+  label: '',
+  note: '',
+  day: '',
+  personId: '',
+  price: '',
+};
 
 /**
 The form's fields: the name, then only what this list's rows carry.

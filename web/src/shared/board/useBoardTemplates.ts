@@ -102,10 +102,13 @@ Adds a list to a project. The server refuses a seventh list, a name the
 project already has and a project that is over.
 */
 export function useAddProjectList() {
-  return useChange('POST /projects/{id}/lists', (given: { id: number; name: string; usesPrice: boolean }) => ({
-    path: { id: given.id },
-    body: { name: given.name, ...(given.usesPrice && { usesPrice: true }) },
-  }));
+  return useChange(
+    'POST /projects/{id}/lists',
+    (given: { id: number; name: string; usesPrice: boolean }) => ({
+      path: { id: given.id },
+      body: { name: given.name, ...(given.usesPrice && { usesPrice: true }) },
+    }),
+  );
 }
 
 /**
