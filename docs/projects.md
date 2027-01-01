@@ -47,7 +47,7 @@ A parent links a project to up to 6 goals, by the goal's series as a goal tile n
 
 Both are a parent's, for a project the parent may see (404 otherwise), and answer 409 on a project that is over; its links stay and are listed. A template never carries a link.
 
-Projects never reads Goals' tables. It keeps the links in `project_goals` and asks Goals which of them the reader may see through `home.GoalSeer.SeenGoals`, which only Goals answers: one query for all the ids of a listing, and a hidden goal and one that is not there are dropped the same way, at the same cost. With Goals off it answers none, and no link is sent. `project_goals.series_id` references `goal_series` with `ON DELETE CASCADE`, so deleting the last goal of a series removes the series and its links: `docs/sql.md` keeps a module to its own tables in queries and says nothing of references, and the key is the one place the schema can hold that a link names a real goal.
+Projects never reads Goals' tables. It keeps the links in `project_goals` and asks Goals which of them the reader may see through `home.GoalSeer.SeenGoals`, which only Goals answers: one query for all the ids of a listing, and a hidden goal and one that is not there are dropped the same way, at the same cost. With Goals off it answers none, and no link is sent. `project_goals.series_id` references `goal_series` with `ON DELETE CASCADE`, so deleting the last goal of a series removes the series and its links: this is the cross-module reference rule in `docs/sql.md` section 1, and the key is the one place the schema can hold that a link names a real goal.
 
 ## Money
 
