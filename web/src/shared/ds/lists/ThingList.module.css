@@ -32,9 +32,9 @@ prices: the right padding is the remove button and the gap before it.
 .total {
   flex: none;
   margin-top: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-md) calc(var(--mantine-spacing-md) + 48px) 0
+  padding: var(--mantine-spacing-md) calc(var(--mantine-spacing-md) + var(--wall-touch)) 0
     var(--mantine-spacing-md);
-  border-top: 4px solid var(--mantine-color-text);
+  border-top: calc(var(--wall-border-width) * 4) solid var(--mantine-color-text);
 }
 
 .totalFigure.totalFigure {
