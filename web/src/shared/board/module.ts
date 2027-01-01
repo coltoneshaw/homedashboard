@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { DockItem } from '@/shared/ds';
+import type { DockAdd, DockItem } from '@/shared/ds';
 import type { AddAction } from './addAction';
 import type { GoalOfferUi } from './goalOffer';
 import type { GoalTemplate } from './goalTemplate';
@@ -77,6 +77,11 @@ export interface Module {
   What it offers in the dock's Add list, each opening one of its own sheets.
   */
   adds?: readonly AddAction[];
+  /**
+  What it offers first in the dock's Add list that acts in one tap, with no
+  sheet: a goal's own button. Only what this reader may do.
+  */
+  usePlusTaps?: () => readonly DockAdd[];
   /**
   Its sections in Admin.
   */
