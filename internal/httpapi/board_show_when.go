@@ -211,15 +211,17 @@ func (s *Server) followAsk(settings []byte) (store.ShowAsk, bool) {
 }
 
 // namedThings marks, in named, each tile in the lists as hidden or not by
-// the thing its settings name. It asks each module once, with all of its
-// tiles, however many there are. A tile of a widget that names nothing is
-// not hidden.
+// the thing its settings name. It asks each tile seer once, with all of its
+// own tiles, however many there are: a module with two seers has each asked
+// for its own. A tile of a widget that names nothing is not hidden.
 func (s *Server) namedThings(ctx context.Context, named map[string]bool, lists ...[]store.BoardItem) error {
 	var seers map[string]home.TileSeer
 	if d := s.mods.Deps(); d.Src != nil {
 		seers = d.Src.TileSeers
 	}
-	byModule := map[string][]store.BoardItem{}
+	// A seer is known by the first widget it names: each widget has one seer
+	// at most, so no two seers share it.
+	bySeer := map[string][]store.BoardItem{}
 	var order []string
 	for _, items := range lists {
 		for _, it := range items {
@@ -228,26 +230,29 @@ func (s *Server) namedThings(ctx context.Context, named map[string]bool, lists .
 				continue
 			}
 			named[k] = false
-			if seers[it.Widget] == nil {
+			seer := seers[it.Widget]
+			if seer == nil {
 				continue
 			}
-			mod, _ := s.mods.ModuleOf(it.Widget)
-			m := mod.ID
-			if _, ok := byModule[m]; !ok {
-				order = append(order, m)
+			id := seer.NamingWidgets()[0]
+			if _, ok := bySeer[id]; !ok {
+				order = append(order, id)
 			}
-			byModule[m] = append(byModule[m], it)
+			bySeer[id] = append(bySeer[id], it)
 		}
 	}
-	for _, m := range order {
-		items := byModule[m]
+	for _, id := range order {
+		items := bySeer[id]
 		tiles := make([]home.Tile, len(items))
 		for i, it := range items {
 			tiles[i] = home.Tile{Widget: it.Widget, Settings: it.Settings}
 		}
-		hidden, err := seers[items[0].Widget].HiddenTiles(ctx, tiles)
+		hidden, err := seers[id].HiddenTiles(ctx, tiles)
 		if err != nil {
-			return fmt.Errorf("httpapi: %s tiles: %w", m, err)
+			return fmt.Errorf("httpapi: the tiles of %s's seer: %w", id, err)
+		}
+		if len(hidden) != len(items) {
+			return fmt.Errorf("httpapi: %s's seer answered %d tiles of %d", id, len(hidden), len(items))
 		}
 		for i, it := range items {
 			named[tileKey(it)] = hidden[i]

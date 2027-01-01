@@ -9,4 +9,16 @@ describe('the catalogue', () => {
     const now = `${JSON.stringify({ modules: catalogueOf(modules) }, undefined, 2)}\n`;
     await expect(now).toMatchFileSnapshot('../../../docs/catalogue.json');
   });
+
+  // settingKeys is what each parse keeps, and the server holds every key
+  // that names a thing to a check. A field the parse drops would escape it.
+  it.each(
+    catalogueOf(modules).flatMap((module) =>
+      module.widgets.flatMap((widget) =>
+        widget.settings.map((field) => ({ widget, key: field.key })),
+      ),
+    ),
+  )('keeps $widget.id field $key in its settingKeys', ({ widget, key }) => {
+    expect(widget.settingKeys).toContain(key);
+  });
 });
