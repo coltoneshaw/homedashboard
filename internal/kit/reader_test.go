@@ -28,20 +28,20 @@ func TestNamesOfAnswersOnlyTheReadingModule(t *testing.T) {
 	ids := []int64{bed.ID, family.ID, bed.ID + family.ID + 100}
 	cases := []struct {
 		name string
-		ctx  context.Context
+		ctx  func() context.Context
 		want map[int64]string
 	}{
-		{name: "garden reads", ctx: kit.WithReader(w.as(t, kid), "garden"), want: map[int64]string{bed.ID: "Beds"}},
-		{name: "another module reads", ctx: kit.WithReader(w.as(t, parent), "meals"), want: map[int64]string{}},
-		{name: "the lists routes read", ctx: kit.WithReader(w.as(t, parent), home.PlatformListModule), want: map[int64]string{}},
-		{name: "the platform reads", ctx: kit.WithReader(w.as(t, parent), "platform"), want: map[int64]string{}},
-		{name: "a write stamp only", ctx: own, want: map[int64]string{}},
-		{name: "no stamp", ctx: t.Context(), want: map[int64]string{}},
+		{name: "garden reads", ctx: func() context.Context { return kit.WithReader(w.as(t, kid), "garden") }, want: map[int64]string{bed.ID: "Beds"}},
+		{name: "another module reads", ctx: func() context.Context { return kit.WithReader(w.as(t, parent), "meals") }, want: map[int64]string{}},
+		{name: "the lists routes read", ctx: func() context.Context { return kit.WithReader(w.as(t, parent), home.PlatformListModule) }, want: map[int64]string{}},
+		{name: "the platform reads", ctx: func() context.Context { return kit.WithReader(w.as(t, parent), "platform") }, want: map[int64]string{}},
+		{name: "a write stamp only", ctx: func() context.Context { return own }, want: map[int64]string{}},
+		{name: "no stamp", ctx: func() context.Context { return t.Context() }, want: map[int64]string{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := kit.Lists(w.d).NamesOf(c.ctx, w.db, ids)
+			got, err := kit.Lists(w.d).NamesOf(c.ctx(), w.db, ids)
 			if err != nil {
 				t.Fatal(err)
 			}
