@@ -279,6 +279,7 @@ import type {
   Weather,
   Project,
   ProjectChanged,
+  ProjectList,
   ProjectTemplate,
 } from '@/lib/wire';
 import { modules } from '@/app/modules';
@@ -2866,7 +2867,7 @@ export function projectTemplate(overrides: Partial<ProjectTemplate> = {}): Proje
 }
 
 /**
-A project going, with its board and its list.
+A project going, with its board and its tasks list.
 */
 export function project(overrides: Partial<Project> = {}): Project {
   return {
@@ -2877,11 +2878,18 @@ export function project(overrides: Partial<Project> = {}): Project {
     personIds: [],
     templateId: 1,
     boardKey: 'hosting-friends',
-    listId: 9,
+    lists: [projectList()],
     state: 'going',
     isForEveryone: true,
     ...overrides,
   };
+}
+
+/**
+A project's tasks list.
+*/
+export function projectList(overrides: Partial<ProjectList> = {}): ProjectList {
+  return { listId: 9, name: 'Hosting friends', isTasks: true, ...overrides };
 }
 
 export function projectChanged(overrides: Partial<ProjectChanged> = {}): ProjectChanged {

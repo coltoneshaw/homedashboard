@@ -78,19 +78,19 @@ func TestMovingAProjectsDay(t *testing.T) {
 			p := w.make(t, "trip", "Away", c.from, true)
 			var done string
 			if c.tick {
-				first := get[wire.ListDetail](t, w.parent, listPath(p.ListID)).Items[0]
+				first := get[wire.ListDetail](t, w.parent, listPath(p.Lists[0].ListID)).Items[0]
 				done = first.Name
 				apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut,
-					fmt.Sprintf("%s/items/%d/done", listPath(p.ListID), first.ID), nil), http.StatusNoContent)
+					fmt.Sprintf("%s/items/%d/done", listPath(p.Lists[0].ListID), first.ID), nil), http.StatusNoContent)
 			}
 			if c.undated {
-				apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(p.ListID)+"/items",
+				apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPost, listPath(p.Lists[0].ListID)+"/items",
 					wire.AddListItem{Name: "Water the ferns"}), http.StatusCreated)
 			}
-			before := rowDays(t, w, p.ListID)
+			before := rowDays(t, w, p.Lists[0].ListID)
 			got := w.change(t, p.ID, c.change)
 			moved := 0
-			for name, day := range rowDays(t, w, p.ListID) {
+			for name, day := range rowDays(t, w, p.Lists[0].ListID) {
 				want := before[name]
 				if want != "" && name != done && c.shift != 0 {
 					want = dates.MustParse(want).AddDays(c.shift).String()
@@ -138,7 +138,7 @@ func TestAChangeIsChecked(t *testing.T) {
 		if got := get[wire.Projects](t, w.parent, "/api/v1/projects"); len(got.Projects) != 2 {
 			t.Fatalf("%d projects", len(got.Projects))
 		}
-		if days := rowDays(t, w, p.ListID); len(days) == 0 {
+		if days := rowDays(t, w, p.Lists[0].ListID); len(days) == 0 {
 			t.Errorf("%s lost its rows", p.Name)
 		}
 	}
@@ -182,7 +182,7 @@ func TestRenamingAProject(t *testing.T) {
 	if got.Project.Name != "Beach week" || got.Project.BoardKey != p.BoardKey || got.RowsMoved != 0 {
 		t.Errorf("project %+v", got)
 	}
-	if l := get[wire.ListDetail](t, w.parent, listPath(p.ListID)); l.Name != "Beach week" {
+	if l := get[wire.ListDetail](t, w.parent, listPath(p.Lists[0].ListID)); l.Name != "Beach week" {
 		t.Errorf("list %q, want the new name", l.Name)
 	}
 	var board string
@@ -239,7 +239,7 @@ func TestAProjectWithNoDay(t *testing.T) {
 	if p.Day != nil || p.DayLabel != nil || p.StartTime != nil || p.Dinner != nil || len(p.NotMade) != 1 || p.NotMade[0] != "dinner" {
 		t.Errorf("project %+v, want no day and dinner not made", p)
 	}
-	for name, day := range rowDays(t, w, p.ListID) {
+	for name, day := range rowDays(t, w, p.Lists[0].ListID) {
 		if day != "" {
 			t.Errorf("%s on %s, want no day", name, day)
 		}

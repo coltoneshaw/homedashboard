@@ -12090,9 +12090,16 @@
           "isForEveryone": {
             "type": "boolean"
           },
-          "listId": {
-            "format": "int64",
-            "type": "integer"
+          "lists": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectList"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "name": {
             "type": "string"
@@ -12114,6 +12121,16 @@
               "format": "int64",
               "type": "integer"
             },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "putAwayLists": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectListAway"
+            },
+            "maxItems": 20,
             "type": [
               "array",
               "null"
@@ -12146,7 +12163,7 @@
           "name",
           "personIds",
           "boardKey",
-          "listId",
+          "lists",
           "state",
           "isForEveryone"
         ],
@@ -12213,6 +12230,72 @@
         "required": [
           "date",
           "wasAlreadyPlanned"
+        ],
+        "type": "object"
+      },
+      "ProjectList": {
+        "additionalProperties": false,
+        "properties": {
+          "isTasks": {
+            "type": "boolean"
+          },
+          "listId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "listId",
+          "name",
+          "isTasks"
+        ],
+        "type": "object"
+      },
+      "ProjectListAway": {
+        "additionalProperties": false,
+        "properties": {
+          "listId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "listId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ProjectListChange": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ProjectListNew": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -28803,6 +28886,313 @@
           "visibility",
           "modules",
           "calendar",
+          "today"
+        ]
+      }
+    },
+    "/projects/{id}/lists": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. A plain list under the project: whoever sees the project sees it, and anyone adds to it and ticks it, as on the tasks list. 409 on a project that is over, with 6 lists already, or with a list of that name.",
+        "operationId": "add-project-list",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectListNew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add a list to a project",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.lists",
+        "x-module": "projects",
+        "x-topics": [
+          "projects",
+          "lists",
+          "dashboard",
+          "today"
+        ]
+      }
+    },
+    "/projects/{id}/lists/{listId}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Puts the list away with its rows: it leaves every screen and the project's lists, and is listed in putAwayLists until a parent brings it back. 409 for the tasks list, on a project that is over, and when the project keeps 20 put-away lists already.",
+        "operationId": "put-away-project-list",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The list's id.",
+            "in": "path",
+            "name": "listId",
+            "required": true,
+            "schema": {
+              "description": "The list's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Put one of a project's lists away",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.lists",
+        "x-module": "projects",
+        "x-topics": [
+          "projects",
+          "lists",
+          "dashboard",
+          "today"
+        ]
+      },
+      "patch": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. 409 on a project that is over or when another of its lists has that name.",
+        "operationId": "rename-project-list",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The list's id.",
+            "in": "path",
+            "name": "listId",
+            "required": true,
+            "schema": {
+              "description": "The list's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectListChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Rename one of a project's lists",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.lists",
+        "x-module": "projects",
+        "x-topics": [
+          "projects",
+          "lists",
+          "dashboard",
+          "today"
+        ]
+      }
+    },
+    "/projects/{id}/lists/{listId}/back": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. The list and its rows come back, after the project's other lists. 409 on a project that is over, with 6 lists in use already, or when another of its lists has that name.",
+        "operationId": "bring-back-project-list",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The list's id.",
+            "in": "path",
+            "name": "listId",
+            "required": true,
+            "schema": {
+              "description": "The list's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Bring back a list put away from a project",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.lists",
+        "x-module": "projects",
+        "x-topics": [
+          "projects",
+          "lists",
+          "dashboard",
           "today"
         ]
       }

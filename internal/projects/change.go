@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -24,7 +25,7 @@ func (s *Service) change(ctx context.Context, in *changeInput) (*changeOutput, e
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &changeOutput{Body: wire.ProjectChanged{Project: projectFor(&p), RowsMoved: moved}}, nil
+	return &changeOutput{Body: wire.ProjectChanged{Project: projectFor(&p, auth.From(ctx).Parent()), RowsMoved: moved}}, nil
 }
 
 // asked is what a change asks for, read and checked before anything is
@@ -112,6 +113,9 @@ func (s *Service) changeProject(ctx context.Context, id int64, in *wire.ProjectC
 		if err != nil {
 			return err
 		}
+		if err := s.named(ctx, tx, &p); err != nil {
+			return err
+		}
 		h := a.applied(&p)
 		if h.day == nil && h.startTime != nil {
 			return kit.Invalid("Hours need a day.")
@@ -120,20 +124,30 @@ func (s *Service) changeProject(ctx context.Context, id int64, in *wire.ProjectC
 			if _, err := s.boards.RenameTx(ctx, tx, p.boardKey, h.name); err != nil {
 				return err
 			}
-			if _, err := s.lists.RenameTx(ctx, tx, p.listID, p.name, h.name); err != nil {
-				return err
+			// The tasks list keeps its name when the new one is another of
+			// the project's lists'.
+			if p.listNamed(h.name, p.listID) == 0 {
+				if _, err := s.lists.RenameTx(ctx, tx, p.listID, p.name, h.name); err != nil {
+					return err
+				}
 			}
 		}
 		if p.day != nil && h.day != nil {
-			if moved, err = s.lists.ShiftDaysTx(ctx, tx, p.listID, h.day.Sub(*p.day)); err != nil {
-				return err
+			for _, l := range p.lists {
+				n, err := s.lists.ShiftDaysTx(ctx, tx, l.id, h.day.Sub(*p.day))
+				if err != nil {
+					return err
+				}
+				moved += n
 			}
 		}
 		if err := updateProjectHead(ctx, tx, id, &h); err != nil {
 			return err
 		}
-		out, err = getProject(ctx, tx, id)
-		return err
+		if out, err = getProject(ctx, tx, id); err != nil {
+			return err
+		}
+		return s.named(ctx, tx, &out)
 	})
 	if err != nil {
 		return projectRow{}, 0, fmt.Errorf("projects: change %d: %w", id, err)

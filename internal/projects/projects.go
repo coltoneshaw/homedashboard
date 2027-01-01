@@ -41,6 +41,9 @@ const (
 	// eventChanged is a project renamed, moved to another day or given
 	// other hours.
 	eventChanged = ID + ".changed"
+	// eventLists is told when a project's lists are added, renamed or put
+	// away.
+	eventLists = ID + ".lists"
 
 	everythingThing = ID + ".everything"
 )
@@ -120,6 +123,7 @@ func (s *Service) Routes(api huma.API) {
 			"a time, hours without a day, or a start without an end."),
 		kit.Tells(eventChanged, ID, kit.ListsTopic, "dashboard", "visibility", "modules", "calendar", "today")), s.change)
 	s.templateRoutes(api)
+	s.listRoutes(api)
 }
 
 type templatesOutput struct {
@@ -163,9 +167,16 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	rows = slices.DeleteFunc(rows, func(p projectRow) bool { return !sight.Can(true, projectChain(p.id)...) })
+	held := make([]*projectRow, len(rows))
+	for i := range rows {
+		held[i] = &rows[i]
+	}
+	if err := s.named(ctx, s.deps.DB, held...); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	out := make([]wire.Project, len(rows))
 	for i := range rows {
-		out[i] = projectFor(&rows[i])
+		out[i] = projectFor(&rows[i], auth.From(ctx).Parent())
 	}
 	return &listOutput{Body: wire.Projects{Projects: out}}, nil
 }
@@ -180,10 +191,13 @@ type projectOutput struct {
 
 func (s *Service) make(ctx context.Context, in *makeInput) (*projectOutput, error) {
 	p, err := s.makeProject(ctx, &in.Body)
+	if err == nil {
+		err = s.named(ctx, s.deps.DB, &p)
+	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &projectOutput{Body: projectFor(&p)}, nil
+	return &projectOutput{Body: projectFor(&p, auth.From(ctx).Parent())}, nil
 }
 
 // makeProject keeps the project, its people, its board, its list and who
@@ -510,7 +524,7 @@ func (s *Service) setState(ctx context.Context, in *stateInput) (*projectOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &projectOutput{Body: projectFor(&p)}, nil
+	return &projectOutput{Body: projectFor(&p, auth.From(ctx).Parent())}, nil
 }
 
 // putState puts a project and its board and list away (over) or brings all
@@ -545,13 +559,17 @@ func (s *Service) putState(ctx context.Context, id int64, over bool) (projectRow
 		out, err = getProject(ctx, tx, id)
 		return err
 	})
+	if err == nil {
+		err = s.named(ctx, s.deps.DB, &out)
+	}
 	if err != nil {
 		return projectRow{}, fmt.Errorf("projects: state %d: %w", id, err)
 	}
 	return out, nil
 }
 
-// putAway is the three writes of a state change, at nil bringing back.
+// putAway is the writes of a state change, the project's, its board's and
+// each of its lists', at nil bringing back.
 func (s *Service) putAway(ctx context.Context, tx store.Tx, p *projectRow, at *time.Time) error {
 	if err := setProjectState(ctx, tx, p.id, at); err != nil {
 		return err
@@ -560,24 +578,40 @@ func (s *Service) putAway(ctx context.Context, tx store.Tx, p *projectRow, at *t
 		if err := s.boards.BringBackTx(ctx, tx, p.boardKey); err != nil {
 			return err
 		}
-		return s.lists.BringBackTx(ctx, tx, p.listID)
+		for _, l := range p.lists {
+			if err := s.lists.BringBackTx(ctx, tx, l.id); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 	if err := s.boards.ArchiveTx(ctx, tx, p.boardKey); err != nil {
 		return err
 	}
-	return s.lists.ArchiveTx(ctx, tx, p.listID)
+	for _, l := range p.lists {
+		if err := s.lists.ArchiveTx(ctx, tx, l.id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // projectFor is a project on the wire.
-func projectFor(p *projectRow) wire.Project {
+// projectFor is p on the wire; a parent also hears of its put-away lists.
+func projectFor(p *projectRow, parent bool) wire.Project {
 	people := p.personIDs
 	if people == nil {
 		people = []int64{}
 	}
 	out := wire.Project{
 		ID: p.id, Name: p.name, PersonIDs: people,
-		TemplateID: p.templateID, TemplateKey: p.templateKey, BoardKey: p.boardKey, ListID: p.listID,
+		TemplateID: p.templateID, TemplateKey: p.templateKey, BoardKey: p.boardKey, Lists: listsFor(p.lists),
 		State: p.state, IsForEveryone: p.isForEveryone,
+	}
+	if parent {
+		for _, l := range p.putAway {
+			out.PutAwayLists = append(out.PutAwayLists, wire.ProjectListAway{ListID: l.id, Name: l.name})
+		}
 	}
 	if p.day != nil {
 		day, label := p.day.String(), dayLabel(p.dayMeans)

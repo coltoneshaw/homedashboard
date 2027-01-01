@@ -5884,9 +5884,16 @@ export interface Project {
    */
   boardKey: string;
   /**
-   * ListID is its list, read at GET /lists/{id}.
+   * Lists are its lists in use, each read at GET /lists/{id}: the tasks
+   * list first, then in the order added or brought back.
    */
-  listId: number /* int64 */;
+  lists: ProjectList[];
+  /**
+   * PutAwayLists are the lists a parent put away, the oldest first, each
+   * brought back at POST /projects/{id}/lists/{listId}/back. Sent to a
+   * parent only, and left out when empty.
+   */
+  putAwayLists?: ProjectListAway[];
   state: 'going' | 'over';
   isForEveryone: boolean;
   /**
@@ -5911,6 +5918,37 @@ export interface Project {
    * dinner when Meals is off or the project has no day. Left out when empty.
    */
   notMade?: Array<'dinner'>;
+}
+/**
+ * ProjectList is one of a project's lists.
+ */
+export interface ProjectList {
+  listId: number /* int64 */;
+  name: string;
+  /**
+   * IsTasks says it is the project's tasks list, made from the template's
+   * rows, which stays while the project is going.
+   */
+  isTasks: boolean;
+}
+/**
+ * ProjectListAway is a list a parent put away from a project.
+ */
+export interface ProjectListAway {
+  listId: number /* int64 */;
+  name: string;
+}
+/**
+ * ProjectListNew is the body of POST /api/v1/projects/{id}/lists.
+ */
+export interface ProjectListNew {
+  name: string;
+}
+/**
+ * ProjectListChange is the body of PATCH /api/v1/projects/{id}/lists/{listId}.
+ */
+export interface ProjectListChange {
+  name: string;
 }
 /**
  * ProjectDinner is a project's dinner on the meal plan.

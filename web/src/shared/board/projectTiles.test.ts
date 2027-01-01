@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { project } from '@/test/wireFixtures';
+import { project, projectList } from '@/test/wireFixtures';
 import { projectTiles } from './projectTiles';
 
 const shape = (tiles: ReturnType<typeof projectTiles>) =>
   tiles.map((tile) => `${tile.id} ${tile.size}`);
+
+const wishList = projectList({ listId: 13, name: 'Wish list', isTasks: false });
 
 describe('projectTiles', () => {
   it.each([
@@ -61,12 +63,21 @@ describe('projectTiles', () => {
     },
   );
 
+  it('puts the tasks list on the board even when it is not first', () => {
+    const tiles = projectTiles(
+      project({
+        lists: [wishList, projectList({ listId: 12, name: 'Moving' })],
+      }),
+    );
+    expect(tiles[0]?.settings).toEqual({ listId: 12 });
+  });
+
   it('sets every tile to the project: its list, its day and who helps', () => {
     const tiles = projectTiles(
       project({
         name: 'Hosting friends',
         day: '2027-03-06',
-        listId: 12,
+        lists: [projectList({ listId: 12 }), wishList],
         personIds: [2, 1],
         templateKey: 'hosting',
       }),

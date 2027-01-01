@@ -200,14 +200,20 @@ func scanID(row store.Row) (int64, error) {
 // projectRow is a project as the table keeps it, with its people, its
 // template's key and what its day means.
 type projectRow struct {
-	id            int64
-	name          string
-	day           *dates.Date
-	templateID    *int64
-	templateKey   *string
-	dayMeans      string
-	boardKey      string
-	listID        int64
+	id          int64
+	name        string
+	day         *dates.Date
+	templateID  *int64
+	templateKey *string
+	dayMeans    string
+	boardKey    string
+	// listID is its tasks list, the first of lists.
+	listID int64
+	// lists are its lists in use, the tasks list first, then in the order
+	// added or brought back.
+	lists []projectList
+	// putAway are the lists a parent put away, the oldest first.
+	putAway       []projectList
 	state         string
 	isForEveryone bool
 	startTime     *dates.TimeOfDay
@@ -219,7 +225,12 @@ type projectRow struct {
 	personIDs []int64
 }
 
-const projectColumns = `p.id, p.name, p.day, p.template_id, t.key, coalesce(t.day_means, 'on'), p.board_key, p.list_id,
+const projectColumns = `p.id, p.name, p.day, p.template_id, t.key, coalesce(t.day_means, 'on'), p.board_key,
+	(SELECT pl.list_id FROM project_lists pl WHERE pl.project_id = p.id AND pl.is_tasks),
+	coalesce((SELECT array_agg(pl.list_id ORDER BY pl.sort_order) FROM project_lists pl
+	          WHERE pl.project_id = p.id AND pl.put_away_at IS NULL), '{}'),
+	coalesce((SELECT array_agg(pl.list_id ORDER BY pl.put_away_at, pl.list_id) FROM project_lists pl
+	          WHERE pl.project_id = p.id AND pl.put_away_at IS NOT NULL), '{}'),
 	p.state, p.is_for_everyone, p.start_time, p.end_time, p.dinner, p.dinner_day,
 	coalesce((SELECT array_agg(pp.person_id ORDER BY pp.person_id) FROM project_people pp WHERE pp.project_id = p.id), '{}')`
 
@@ -227,9 +238,21 @@ const projectFrom = ` FROM projects p LEFT JOIN project_templates t ON t.id = p.
 
 func scanProject(row store.Row) (projectRow, error) {
 	var p projectRow
+	var ids, away []int64
 	err := row.Scan(&p.id, &p.name, &p.day, &p.templateID, &p.templateKey, &p.dayMeans, &p.boardKey, &p.listID,
-		&p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.dinnerDay, &p.personIDs)
-	return p, err
+		&ids, &away, &p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.dinnerDay, &p.personIDs)
+	if err != nil {
+		return p, err
+	}
+	p.lists = make([]projectList, len(ids))
+	for i, id := range ids {
+		p.lists[i] = projectList{id: id, isTasks: id == p.listID}
+	}
+	p.putAway = make([]projectList, len(away))
+	for i, id := range away {
+		p.putAway[i] = projectList{id: id}
+	}
+	return p, nil
 }
 
 // listProjects is every project, going first, each by its day, those with
@@ -291,12 +314,17 @@ func nextProjectID(ctx context.Context, tx store.Tx) (int64, error) {
 // people. store.ErrReferenced when a person is not there.
 func createProject(ctx context.Context, tx store.Tx, p *newProject) error {
 	err := store.ExecOne(ctx, tx, "create project", `
-		INSERT INTO projects (id, name, day, template_id, board_key, list_id, is_for_everyone, made_by_id, created_at,
+		INSERT INTO projects (id, name, day, template_id, board_key, is_for_everyone, made_by_id, created_at,
 		                      start_time, end_time, dinner, dinner_day)
 		OVERRIDING SYSTEM VALUE
-		VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, 0), $9, $10, $11, $12, $13)`,
-		p.id, p.name, p.day, p.templateID, p.boardKey, p.listID, p.isForEveryone, p.madeBy, tx.Now(),
+		VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, 0), $8, $9, $10, $11, $12)`,
+		p.id, p.name, p.day, p.templateID, p.boardKey, p.isForEveryone, p.madeBy, tx.Now(),
 		p.startTime, p.endTime, p.dinner, p.dinnerDay)
+	if err != nil {
+		return err
+	}
+	err = store.ExecOne(ctx, tx, "link project tasks list", `
+		INSERT INTO project_lists (project_id, list_id, sort_order, is_tasks) VALUES ($1, $2, 0, TRUE)`, p.id, p.listID)
 	if err != nil || len(p.personIDs) == 0 {
 		return err
 	}
@@ -326,4 +354,36 @@ func updateProjectHead(ctx context.Context, tx store.Tx, id int64, h *projectHea
 	return store.ExecOne(ctx, tx, fmt.Sprintf("update project %d", id), `
 		UPDATE projects SET name = $2, day = $3, start_time = $4, end_time = $5 WHERE id = $1`,
 		id, h.name, h.day, h.startTime, h.endTime)
+}
+
+// projectList is one of a project's lists.
+type projectList struct {
+	id      int64
+	name    string
+	isTasks bool
+}
+
+// linkProjectList keeps a list as the project's last.
+func linkProjectList(ctx context.Context, tx store.Tx, projectID, listID int64) error {
+	return store.ExecOne(ctx, tx, fmt.Sprintf("link list %d to project %d", listID, projectID), `
+		INSERT INTO project_lists (project_id, list_id, sort_order, is_tasks)
+		SELECT $1, $2, coalesce(max(sort_order), 0) + 1, FALSE FROM project_lists WHERE project_id = $1`,
+		projectID, listID)
+}
+
+// putAwayProjectList marks a list in use that is not the tasks list put
+// away, or store.ErrNotFound.
+func putAwayProjectList(ctx context.Context, tx store.Tx, projectID, listID int64) error {
+	return store.ExecOne(ctx, tx, fmt.Sprintf("put away list %d of project %d", listID, projectID), `
+		UPDATE project_lists SET put_away_at = $3
+		WHERE project_id = $1 AND list_id = $2 AND NOT is_tasks AND put_away_at IS NULL`, projectID, listID, tx.Now())
+}
+
+// bringBackProjectList clears a put-away list's mark and puts it after the
+// project's others, or store.ErrNotFound.
+func bringBackProjectList(ctx context.Context, tx store.Tx, projectID, listID int64) error {
+	return store.ExecOne(ctx, tx, fmt.Sprintf("bring back list %d of project %d", listID, projectID), `
+		UPDATE project_lists SET put_away_at = NULL,
+		       sort_order = (SELECT max(sort_order) + 1 FROM project_lists WHERE project_id = $1)
+		WHERE project_id = $1 AND list_id = $2 AND put_away_at IS NOT NULL`, projectID, listID)
 }

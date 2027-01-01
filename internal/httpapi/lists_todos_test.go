@@ -182,7 +182,7 @@ func TestListTodosProjectClosed(t *testing.T) {
 	})
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	p := apitest.Decode[wire.Project](t, resp)
-	w.add(t, w.parent, p.ListID, wire.AddListItem{Name: "Cake", PersonID: &w.kidID})
+	w.add(t, w.parent, p.Lists[0].ListID, wire.AddListItem{Name: "Cake", PersonID: &w.kidID})
 	if got := listTodos(t, w.parent, w.kidID, ""); got["Cake"].Title == "" {
 		t.Fatalf("a parent sees the kid's project row: %+v", got)
 	}
@@ -199,7 +199,7 @@ func TestListTodosProjectClosed(t *testing.T) {
 	})
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	open := apitest.Decode[wire.Project](t, resp)
-	w.add(t, w.parent, open.ListID, wire.AddListItem{Name: "Rug", PersonID: &w.kidID})
+	w.add(t, w.parent, open.Lists[0].ListID, wire.AddListItem{Name: "Rug", PersonID: &w.kidID})
 	// The kid is a helper on it, so the template's rows for anyone are
 	// handed to them too; a row for a parent never is.
 	got := listTodos(t, w.kid, w.kidID, "")
@@ -211,7 +211,7 @@ func TestListTodosProjectClosed(t *testing.T) {
 	}
 	parentRows := map[string]bool{"Pick a menu": true, "Ask about allergies": true, "Shop for food": true}
 	for title, row := range got {
-		if !strings.HasPrefix(row.ID, strconv.FormatInt(open.ListID, 10)+"-") {
+		if !strings.HasPrefix(row.ID, strconv.FormatInt(open.Lists[0].ListID, 10)+"-") {
 			t.Errorf("%s: not from the open project's list: %s", title, row.ID)
 		}
 		if parentRows[title] {

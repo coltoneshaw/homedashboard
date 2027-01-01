@@ -28,6 +28,8 @@ parent arranges the rest.
 */
 export function projectTiles(project: Project, notes: readonly string[] = []): BoardItem[] {
   const day = project.day;
+  // The tasks list leads; a list's widget with no list reads 0 as none chosen.
+  const listId = (project.lists.find((list) => list.isTasks) ?? project.lists[0])?.listId ?? 0;
   const note: BoardItem | undefined =
     notes.length > 0
       ? {
@@ -43,7 +45,7 @@ export function projectTiles(project: Project, notes: readonly string[] = []): B
         id: 'lists.list:1',
         widget: 'lists.list',
         size: note ? '4x3' : '6x3',
-        settings: { listId: project.listId },
+        settings: { listId },
       },
       ...(note ? [note] : []),
     ];
@@ -67,7 +69,7 @@ export function projectTiles(project: Project, notes: readonly string[] = []): B
       id: 'lists.list:1',
       widget: 'lists.list',
       size: '3x3',
-      settings: { listId: project.listId },
+      settings: { listId },
     },
     ...(first ? [first] : []),
     {

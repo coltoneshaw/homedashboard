@@ -573,22 +573,26 @@ func (s *Server) sameOrigin(origin, host string) bool {
 // never hears of a change the server refused, and whoever made the change
 // has been told of it by the time they hear back.
 //
+// It stamps every request, reads included, with the module that registered
+// its operation (kit.WithReader), which only ListsKit.NamesOf reads.
+//
 // It also writes what a write's handler logged for people (kit.Logs), at the
 // same moment and only then, so a refused or failed write logs nothing and a
 // read never logs. A write that logged then tells log.added on the log
 // topic, after its own event, which it leaves as it is.
 func (s *Server) tell(ctx huma.Context, next func(huma.Context)) {
-	if m := ctx.Method(); m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions {
-		next(ctx)
-		return
-	}
-	what, tells := kit.ToldBy(ctx.Operation())
-	tells = tells && what.Event != ""
 	module, _ := kit.ModuleOf(ctx.Operation())
 	if module == "" {
 		module = platformModule
 	}
-	with, lines := kit.WithLogLines(ctx.Context(), module)
+	read := kit.WithReader(ctx.Context(), module)
+	if m := ctx.Method(); m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions {
+		next(huma.WithContext(ctx, read))
+		return
+	}
+	what, tells := kit.ToldBy(ctx.Operation())
+	tells = tells && what.Event != ""
+	with, lines := kit.WithLogLines(read, module)
 	var saying *kit.Saying
 	if tells {
 		with, saying = kit.WithSaying(with)
