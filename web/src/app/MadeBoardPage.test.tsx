@@ -351,7 +351,8 @@ describe('a board a parent made', () => {
     projectList({ listId: 13, name: 'Wish list', isTasks: false }),
   ];
 
-  function stubLists(items: unknown[], sent: unknown[]) {
+  function stubLists(items: unknown[], sent: unknown[], boardFails = 0) {
+    let fails = boardFails;
     stubApi({
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [madeBoard({ key: 'game', name: 'Game night' })] }),
@@ -385,6 +386,10 @@ describe('a board a parent made', () => {
       },
       'PUT /boards/{key}': ({ body }) => {
         sent.push({ board: body.items.map((item) => `${item.id} ${item.size}`) });
+        if (fails > 0) {
+          fails -= 1;
+          return refuse(409, 'The board changed on another screen');
+        }
         return board({ key: 'game', items: body.items });
       },
     });
@@ -420,6 +425,39 @@ describe('a board a parent made', () => {
     await waitFor(() => {
       expect(sent[0]).toEqual({ add: '4', body: { name: 'Gear', usesPrice: true } });
     });
+  });
+
+  it('says when the new tile did not save, and tries again', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubLists([tasksTile], sent, 1);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Add a list' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a list' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Snacks');
+    await user.click(within(dialog).getByRole('button', { name: 'Add list' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('The board did not save');
+    expect(alert).toHaveTextContent('The board changed on another screen');
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Add a list' })).not.toBeInTheDocument();
+    });
+    expect(sent.filter((line) => 'board' in (line as object))).toHaveLength(2);
+  });
+
+  it('says when a tile did not leave the board after a list is put away', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    stubLists([tasksTile, wishTile], sent, 1);
+    await openBoardMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Lists' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Lists' });
+    await user.click(within(dialog).getByRole('button', { name: 'Put away' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Put away Wish list?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Put away' }));
+    const lists = await screen.findByRole('dialog', { name: 'Lists' });
+    expect(await within(lists).findByRole('alert')).toHaveTextContent('The board did not save');
   });
 
   it('renames a list from Lists', async () => {

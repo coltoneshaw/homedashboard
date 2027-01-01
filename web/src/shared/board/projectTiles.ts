@@ -1,4 +1,4 @@
-import type { BoardItem, Project } from '@/lib/wire';
+import type { BoardGrid, BoardItem, Project } from '@/lib/wire';
 
 /**
 The small tile one kind of project adds under its countdown, by the template's
@@ -87,7 +87,28 @@ The id of the tile that shows one of a project's lists beyond its first.
 */
 const listTileId = (listId: number) => `lists.list:l${String(listId)}`;
 
-const WALL_CELLS = 18;
+/**
+The grid a board without one of its own stands on: six across, three down.
+*/
+const WALL = { across: 6, down: 3 } as const;
+
+/**
+The sizes a list tile comes in, as the lists widget offers them
+(modules/lists/widgets.ts). A tile changed here stays one of them, so Arrange
+can still step it bigger or smaller.
+*/
+const LIST_SIZES: ReadonlySet<string> = new Set([
+  '2x3',
+  '2x2',
+  '3x2',
+  '3x3',
+  '4x2',
+  '6x2',
+  '4x3',
+  '6x3',
+]);
+
+const sizeOf = (across: number, down: number) => `${String(across)}x${String(down)}`;
 
 const cellsOf = (size: string) => {
   const [across = 0, down = 0] = size.split('x').map(Number);
@@ -95,32 +116,74 @@ const cellsOf = (size: string) => {
 };
 
 /**
-A board's tiles with a column for a new list. A board with a free column takes
-it at the end. A full board makes room on its first page: the widest list tile,
+A board's tiles with a column for a new list. A board with a free column on its
+grid takes it at the end. A full board makes room on its first page: the widest list tile,
 four across or more, gives two columns up and the new list stands beside it, so
 the rows stay whole and nothing waits alone on a second page. A board with no
-list to narrow takes the column at the end, and a parent arranges it.
+list to narrow takes the column at the end, and a parent arranges it. The new
+tile is as tall as the list it stands beside, otherwise three down, never
+taller than the grid.
 */
-export function withListTile(items: readonly BoardItem[], listId: number): BoardItem[] {
+export function withListTile(
+  items: readonly BoardItem[],
+  listId: number,
+  grid: BoardGrid = WALL,
+): BoardItem[] {
   const id = listTileId(listId);
   if (items.some((item) => item.id === id)) return [...items];
-  const tile: BoardItem = { id, widget: 'lists.list', size: '2x3', settings: { listId } };
+  const tall = Math.min(3, grid.down);
   const used = items.reduce((sum, item) => sum + cellsOf(item.size).cells, 0);
   const widest = items
-    .filter((item) => item.widget === 'lists.list' && cellsOf(item.size).across >= 4)
+    .filter((item) => {
+      const { across, down } = cellsOf(item.size);
+      return (
+        item.widget === 'lists.list' &&
+        across >= 4 &&
+        down <= grid.down &&
+        LIST_SIZES.has(sizeOf(across - 2, down))
+      );
+    })
     .toSorted((a, b) => cellsOf(b.size).across - cellsOf(a.size).across)[0];
-  if (widest === undefined || used + 6 <= WALL_CELLS) return [...items, tile];
+  const atEnd: BoardItem = {
+    id,
+    widget: 'lists.list',
+    size: sizeOf(2, tall),
+    settings: { listId },
+  };
+  if (widest === undefined || used + 2 * tall <= grid.across * grid.down) return [...items, atEnd];
   const { across, down } = cellsOf(widest.size);
+  const beside = { ...atEnd, size: sizeOf(2, down) };
   return items.flatMap((item) =>
-    item === widest ? [{ ...item, size: `${String(across - 2)}x${String(down)}` }, tile] : [item],
+    item === widest ? [{ ...item, size: sizeOf(across - 2, down) }, beside] : [item],
   );
 }
 
 /**
-A board's tiles without any that show a list that was put away.
+A board's tiles without any that show a list that was put away. The list tile
+just before one that leaves, as tall as it, takes its columns back when that
+makes a size a list tile comes in and fits the grid, so a list narrowed to
+make room is whole again and the row keeps no gap.
 */
-export function withoutListTile(items: readonly BoardItem[], listId: number): BoardItem[] {
-  return items.filter((item) => !(item.widget === 'lists.list' && listIdOf(item) === listId));
+export function withoutListTile(
+  items: readonly BoardItem[],
+  listId: number,
+  grid: BoardGrid = WALL,
+): BoardItem[] {
+  const isLeaving = (item: BoardItem | undefined) =>
+    item?.widget === 'lists.list' && listIdOf(item) === listId;
+  return items
+    .filter((item) => !isLeaving(item))
+    .map((item) => {
+      const next = items[items.indexOf(item) + 1];
+      if (next === undefined || item.widget !== 'lists.list' || !isLeaving(next)) return item;
+      const mine = cellsOf(item.size);
+      const its = cellsOf(next.size);
+      const across = mine.across + its.across;
+      const size = sizeOf(across, mine.down);
+      return mine.down === its.down && across <= grid.across && LIST_SIZES.has(size)
+        ? { ...item, size }
+        : item;
+    });
 }
 
 const listIdOf = (item: BoardItem): number | undefined => {
