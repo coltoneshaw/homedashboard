@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Group, Stack } from '@mantine/core';
+import { SimpleGrid, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { Figure, Text, Title } from '@/shared/ds';
+import { BigNumber, countsRowWide, Text, Title } from '@/shared/ds';
 import { useCanOpen, WidgetTile } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalByGoal, GoalRollup } from '@/lib/wire';
@@ -30,17 +30,25 @@ function Counts({ rollup }: { rollup: GoalRollup }) {
   const parts = groups
     .map(({ key, words }) => ({ count: rollup.byGoal[key], words }))
     .filter((part) => part.count > 0);
+  const counts = parts.map((part) => (
+    <BigNumber
+      key={part.words}
+      big={String(part.count)}
+      small={part.words}
+      layout="beside"
+      isDisplay
+    />
+  ));
+  // Two even rows of two in a narrow tile; one even row of four when it has room.
   return parts.length === 0 ? null : (
-    <Group gap="xl" mt="md" align="flex-start">
-      {parts.map((part) => (
-        <Stack key={part.words} gap={0}>
-          <Title order={1} isHeading={false}>
-            <Figure value={String(part.count)} />
-          </Title>
-          <Text kind="strong">{part.words}</Text>
-        </Stack>
-      ))}
-    </Group>
+    <SimpleGrid
+      type="container"
+      cols={{ base: 2, [countsRowWide]: 4 }}
+      spacing="lg"
+      verticalSpacing="xs"
+    >
+      {counts}
+    </SimpleGrid>
   );
 }
 
@@ -49,9 +57,14 @@ function YearFace({ name, note, children }: { name: string; note: string; childr
   return (
     <Fit max={2}>
       {(level) => (
-        <Stack gap="xs" flex="1 0 auto" miw={0}>
+        // The name and note at the top, the counts at the foot: no hole between.
+        <Stack gap="md" flex="1 0 auto" miw={0}>
           <Title order={2}>{name}</Title>
-          {note !== '' && level >= 2 ? <Text lineClamp={3}>{note}</Text> : null}
+          {note !== '' && level >= 2 ? (
+            <Text size="lg" lineClamp={2}>
+              {note}
+            </Text>
+          ) : null}
           {level >= 1 ? children : null}
         </Stack>
       )}

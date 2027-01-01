@@ -9,6 +9,14 @@ import { GoalStatus } from './GoalStatus';
 interface GoalCardContentProperties {
   title: string;
   /**
+  What ends the faces row, such as the status word.
+  */
+  aside?: ReactNode;
+  /**
+  A larger title and faces, for a glance tile with room.
+  */
+  isRoomy?: boolean;
+  /**
   Whose goal it is. Leave empty for a whole-family goal.
   */
   owners: readonly { name: string; color: string }[];
@@ -23,7 +31,7 @@ interface GoalCardContentProperties {
   /**
   The goal's drawing: a GoalDrawing.
   */
-  children: ReactNode;
+  children?: ReactNode;
   /**
   Holds the title to one line when the tile has no room for more. Only with
   `onOpen`: the whole tile opens the goal, where the title is whole.
@@ -43,30 +51,45 @@ export function GoalCardContent({
   onOpen,
   children,
   isTitleShort = false,
+  aside,
+  isRoomy = false,
 }: GoalCardContentProperties) {
   const isShort = isTitleShort && onOpen !== undefined;
   // A tile that opens the goal shows the title whole there, at one line or two.
   const heading = (
-    <Title order={4} lineClamp={isShort ? 1 : 2} isWholeOnTap={onOpen !== undefined}>
+    <Title order={isRoomy ? 3 : 4} lineClamp={isShort ? 1 : 2} isWholeOnTap={onOpen !== undefined}>
       <ReadWords says={title} name={title}>
         {title}
       </ReadWords>
     </Title>
   );
+  const titled = onOpen ? (
+    <PressRow className={pick(classes, 'open')} aria-label={`Open ${title}`} onClick={onOpen}>
+      {heading}
+    </PressRow>
+  ) : (
+    heading
+  );
+  const faces = owners.map((owner) => (
+    <PersonAvatar
+      key={owner.name}
+      name={owner.name}
+      color={owner.color}
+      size={isRoomy ? 'md' : 'sm'}
+    />
+  ));
+  // The title starts under the faces, at the left edge, so titles line up; the status word ends that row.
   return (
     <>
-      <Group gap="sm" wrap="nowrap" align="flex-start">
-        {owners.map((owner) => (
-          <PersonAvatar key={owner.name} name={owner.name} color={owner.color} size="sm" />
-        ))}
-        {onOpen ? (
-          <PressRow className={pick(classes, 'open')} aria-label={`Open ${title}`} onClick={onOpen}>
-            {heading}
-          </PressRow>
-        ) : (
-          heading
-        )}
-      </Group>
+      {aside || owners.length > 0 ? (
+        <Group gap="xs" wrap="nowrap" justify="space-between" miw={0}>
+          <Group gap="xs" wrap="nowrap">
+            {faces}
+          </Group>
+          {aside}
+        </Group>
+      ) : null}
+      {titled}
       {standing ? (
         <Text size="sm" tone="quiet">
           {standing}

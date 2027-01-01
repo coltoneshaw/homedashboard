@@ -38,3 +38,25 @@ tall as its digits draw, so a number at the foot of a tile is never cut.
 .beside[data-compact] {
   font-size: var(--mantine-h3-font-size);
 }
+
+/* A glance tile's number: a third larger than the h1, read from across the room. */
+.beside[data-display] {
+  font-size: calc(var(--mantine-h1-font-size) * 1.35);
+  line-height: 1;
+}
+
+/* Its box is the digits' height and no more. The face's line runs a little past the digits at
+   each end; the clip keeps that empty room from counting as overflow, and no digit reaches it. */
+.beside[data-display] {
+  overflow: clip;
+}
+
+.beside[data-display] > * {
+  display: inline-block;
+  vertical-align: top;
+}
+
+/* A glance number one size down, for a shorter tile: the h1. */
+.beside[data-display][data-compact] {
+  font-size: var(--mantine-h1-font-size);
+}

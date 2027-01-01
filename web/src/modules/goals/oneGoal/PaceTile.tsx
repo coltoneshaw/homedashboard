@@ -8,6 +8,7 @@ import type { WidgetProperties } from '@/shared/board';
 import { BigNumber, Button, Facts, Icon, pick, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useGoalLog } from '../parts/useGoalLog';
+import { logWords } from '../logWords';
 import { inUnits, nounFor, windowNoun } from './goalFacts';
 import { readYear } from './historyFacts';
 import { OneGoal } from './OneGoal';
@@ -139,7 +140,7 @@ export function PaceView({
               loading={isBusy}
               onClick={onLog}
             >
-              {ask?.isTickable === true ? 'Tick' : 'Log'}
+              {ask?.isTickable === true ? 'Tick' : logWords(goal)}
             </Button>
           </Box>
         ) : null}

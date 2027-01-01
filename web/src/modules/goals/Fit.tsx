@@ -67,10 +67,18 @@ export function Fit({ max, children }: FitProperties) {
       }
       return;
     }
-    // No slack: a pixel over is a cut line. A list left with no row at all
-    // (only its "+N more") is too little room as well. It only steps down,
-    // so it cannot flip.
-    const isOver = element !== null && element.scrollHeight > element.clientHeight;
+    // One pixel of slack: that much over is rounding (a line's glyphs against
+    // its box), and a cut line is more. A list left with no row at all (only
+    // its "+N more") is too little room as well. It only steps down, so it
+    // cannot flip.
+    // The boxes as well: scrollHeight is a whole pixel, and a part 1.2 px past
+    // the foot is cut all the same.
+    const drawn = element?.firstElementChild;
+    const isOver =
+      element !== null &&
+      (element.scrollHeight > element.clientHeight + 1 ||
+        (drawn instanceof HTMLElement &&
+          drawn.getBoundingClientRect().bottom > element.getBoundingClientRect().bottom + 1));
     const isListEmpty = element?.querySelector('[role="list"]:empty') !== null;
     if (element && level > 0 && (isOver || isListEmpty)) {
       setLevel(level - 1);

@@ -10,3 +10,10 @@ Mantine's own one-class rules whatever order the stylesheets load in.
     font-size: var(--wall-type-body);
   }
 }
+
+/* A glance tile on a phone is as tall as its four lines. */
+@media (max-width: 48em) {
+  .roomy.roomy :global([data-rows]) {
+    grid-auto-rows: min-content;
+  }
+}

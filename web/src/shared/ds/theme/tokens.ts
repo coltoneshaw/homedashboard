@@ -396,6 +396,11 @@ on the row itself (a container), not the screen: a row in a narrow column stays 
 */
 export const formRowWide = { two: '24rem', all: '40rem' } as const;
 /**
+How wide a row of big counts (a year's goals by how they stand) is before its four counts go one
+row across instead of two rows of two, measured on the row itself (a container).
+*/
+export const countsRowWide = '560px';
+/**
 The most a note under a reading word may be wide (the server's sentence when a tap fails), so it
 wraps in a narrow tile and a phone instead of running off the screen.
 */

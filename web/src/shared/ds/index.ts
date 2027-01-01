@@ -11,6 +11,7 @@ export { everyday, presetOf, presets } from './theme/presets';
 export type { WallPreset } from './theme/presets';
 export {
   adminAsideWide,
+  countsRowWide,
   fitToScreen,
   personColours,
   searchListTall,

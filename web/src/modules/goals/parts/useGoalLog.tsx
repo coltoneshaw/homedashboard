@@ -96,9 +96,17 @@ export function useGoalLog(
       },
     );
   };
+  // How much, when it was asked before anyone signed in.
+  const early = useRef<number>(undefined);
+  // Who signs in next, once the amount is in.
+  const waiting = useRef<(signedId: number) => void>(undefined);
   const start = (personId?: number) => {
     setForId(personId);
-    if (isOneTap(goal.unit)) send(goal.unit.stepMilli > 0 ? goal.unit.stepMilli : 1000, personId);
+    const amount = early.current;
+    early.current = undefined;
+    if (amount !== undefined) send(amount, personId);
+    else if (isOneTap(goal.unit))
+      send(goal.unit.stepMilli > 0 ? goal.unit.stepMilli : 1000, personId);
     else setIsAsking(true);
   };
   const isNobodyHere = here.forId === undefined;
@@ -113,6 +121,9 @@ export function useGoalLog(
           onRun: () => {
             if (inFlight.current) return;
             setLastId(undefined);
+            // A log backed out partway leaves nothing behind for this one.
+            early.current = undefined;
+            waiting.current = undefined;
             // The server already lets a parent log for any owner and credits the
             // owner: a number with one owner or a household sends nobody. Only a
             // shared number says who: a kid is themselves, one logger is that
@@ -128,9 +139,14 @@ export function useGoalLog(
               else if (only !== undefined && logPersonIds.length === 1) start(only);
               else setIsChoosing(true);
             };
-            // At the bare wall nobody is here: someone signs in first.
+            // At the bare wall nobody is here: someone signs in first. Signing
+            // in closes the sheet this may be on, so an amount is asked before.
             if (track.can.canLog) go(here.forId ?? 0);
-            else who.ask(go);
+            else if (isOneTap(goal.unit)) who.ask(go);
+            else {
+              waiting.current = go;
+              setIsAsking(true);
+            }
           },
           isBusy: log.isPending,
         }
@@ -194,6 +210,7 @@ export function useGoalLog(
           <Dialog
             opened={isAsking}
             onClose={() => {
+              waiting.current = undefined;
               setIsAsking(false);
             }}
             title={`Log ${goal.title}`}
@@ -205,12 +222,21 @@ export function useGoalLog(
               onChange={setDraft}
               submitLabel="Log"
               onCancel={() => {
+                waiting.current = undefined;
                 setIsAsking(false);
               }}
               isBusy={log.isPending}
               error={error}
               onSubmit={(done) => {
-                send(done.amount * 1000, forId);
+                const then = waiting.current;
+                waiting.current = undefined;
+                if (then === undefined) {
+                  send(done.amount * 1000, forId);
+                  return;
+                }
+                early.current = done.amount * 1000;
+                setIsAsking(false);
+                who.ask(then);
               }}
             />
           </Dialog>
