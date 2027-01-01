@@ -185,7 +185,7 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 
 	// The household's: every entry credits nobody and says who typed it in.
 	dinner := w.goal(ctx, seedGoal{in: theYear, target: w.whole(5), row: goalRow{
-		Title: "Dinner at the table, 5 a week", ShortTitle: "Dinner together", TypeKey: "habit", Shape: "total",
+		Title: "Dinner at the table, 5 a week", ShortTitle: "Dinner together", LogLabel: "We ate", IsUnderPlus: true, TypeKey: "habit", Shape: "total",
 		Direction: "at_least", Counting: "days", UnitKind: "count", UnitLabel: "dinners",
 		Frame: "repeating", StartOn: day(-42), Period: "week", Rhythm: "week",
 	}})
@@ -284,7 +284,7 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 
 	// The parents' own container.
 	dateNight := w.goal(ctx, seedGoal{in: parentsOnly, owners: []int64{f.alex, f.jo}, target: w.whole(1), row: goalRow{
-		Title: "Date night once a month", ShortTitle: "Date night", TypeKey: "habit", Shape: "total",
+		Title: "Date night once a month", ShortTitle: "Date night", LogLabel: "We went", IsUnderPlus: true, TypeKey: "habit", Shape: "total",
 		Direction: "at_least", Counting: "days", UnitKind: "count", UnitLabel: "nights",
 		Frame: "repeating", StartOn: today.MonthStart().AddMonths(-5), Period: "month", Rhythm: "month",
 	}})

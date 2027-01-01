@@ -2190,6 +2190,15 @@ export interface Goal {
   title: string;
   shortTitle: string;
   /**
+   * LogLabel is the words on the goal's Log button; left out when the
+   * button says Log.
+   */
+  logLabel?: string;
+  /**
+   * IsUnderPlus is true when the goal is listed under the + on the screen.
+   */
+  isUnderPlus: boolean;
+  /**
    * TypeKey is the goal's type: a built-in such as "count", or a module's
    * offer.
    */
@@ -2429,6 +2438,37 @@ export interface GoalType {
  */
 export interface GoalTypeList {
   types: GoalType[];
+}
+/**
+ * GoalPlusItem is one number a reader may log with one tap from the +
+ * list: POST /goals/{goalId}/entries with trackId and valueMilli logs it
+ * for today.
+ */
+export interface GoalPlusItem {
+  goalId: number /* int64 */;
+  trackId: number /* int64 */;
+  /**
+   * Title is the goal's short title, or its title with none.
+   */
+  title: string;
+  /**
+   * LogLabel is the words on the button; left out for Log.
+   */
+  logLabel?: string;
+  /**
+   * ValueMilli is what one tap logs.
+   */
+  valueMilli: number /* int64 */;
+  /**
+   * PersonID is whose number it is; left out for a shared one.
+   */
+  personId?: number /* int64 */;
+}
+/**
+ * GoalPlusList is the answer of GET /goals/plus.
+ */
+export interface GoalPlusList {
+  items: GoalPlusItem[];
 }
 
 //////////
@@ -2943,6 +2983,14 @@ export interface GoalNew {
   title: string;
   shortTitle?: string;
   /**
+   * LogLabel is the words on the Log button; left out for Log.
+   */
+  logLabel?: string;
+  /**
+   * IsUnderPlus lists the goal under the + on the screen.
+   */
+  isUnderPlus?: boolean;
+  /**
    * TypeKey is a key from GET /goal-types.
    */
   typeKey: string;
@@ -3018,6 +3066,14 @@ export interface GoalStepNew {
 export interface GoalChange {
   title?: string;
   shortTitle?: string;
+  /**
+   * LogLabel sets the words on the Log button; empty goes back to Log.
+   */
+  logLabel?: string;
+  /**
+   * IsUnderPlus lists the goal under the + on the screen, or not.
+   */
+  isUnderPlus?: boolean;
   why?: string;
   containerId?: number /* int64 */;
   rhythm?: 'each' | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'whole';

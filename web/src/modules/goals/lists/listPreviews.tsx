@@ -50,6 +50,7 @@ function made(id: number, title: string, ownerIds: number[], over: Partial<Goal>
     containerPath: [{ id: 1, name: 'Our year' }],
     title,
     shortTitle: title,
+    isUnderPlus: false,
     typeKey: 'habit',
     shape: 'level',
     frame: 'repeating',

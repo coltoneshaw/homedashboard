@@ -94,6 +94,7 @@ import type {
   GoalEntryLog,
   GoalList,
   GoalNew,
+  GoalPlusList,
   GoalSeriesList,
   GoalSkip,
   GoalSkipInput,
@@ -336,6 +337,7 @@ export interface Routes {
   'GET /goal-types/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: GoalChoiceList };
   'GET /goals': { query?: { containerId?: number; from?: string; module?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
   'POST /goals': { body: GoalNew; response: GoalDetail };
+  'GET /goals/plus': { response: GoalPlusList };
   'DELETE /goals/{id}': { path: { id: number }; response: void };
   'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
   'PATCH /goals/{id}': { path: { id: number }; body: GoalChange; response: GoalDetail };

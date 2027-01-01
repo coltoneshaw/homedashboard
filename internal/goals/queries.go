@@ -119,6 +119,8 @@ type goalRow struct {
 	SeriesID    int64 // set when the goal is read; insertGoal makes or finds it
 	Title       string
 	ShortTitle  string
+	LogLabel    string
+	IsUnderPlus bool
 	Why         string
 
 	TypeKey      string
@@ -158,7 +160,7 @@ type goalRow struct {
 	UpdatedAt   time.Time
 }
 
-const goalColumns = `id, container_id, series_id, title, short_title, why,
+const goalColumns = `id, container_id, series_id, title, short_title, log_label, is_under_plus, why,
 	type_key, shape, direction, aggregate, counting, steps_ordered, unit_kind, unit_label, decimals, step_milli,
 	frame, start_on, due_on, period, weekdays, rhythm, audience, tracking, is_catch_up,
 	closed_on, outcome, continues_goal_id, continues_kind, streak_from_on, archived_at, created_by_id,
@@ -170,7 +172,7 @@ func scanGoal(row store.Row) (goalRow, error) {
 		direction, aggregate, counting, period, rhythm, outcome, continues *string
 		weekdays                                                           *int
 	)
-	err := row.Scan(&g.ID, &g.ContainerID, &g.SeriesID, &g.Title, &g.ShortTitle, &g.Why,
+	err := row.Scan(&g.ID, &g.ContainerID, &g.SeriesID, &g.Title, &g.ShortTitle, &g.LogLabel, &g.IsUnderPlus, &g.Why,
 		&g.TypeKey, &g.Shape, &direction, &aggregate, &counting, &g.StepsOrdered, &g.UnitKind, &g.UnitLabel,
 		&g.Decimals, &g.StepMilli,
 		&g.Frame, &g.StartOn, &g.DueOn, &period, &weekdays, &rhythm, &g.Audience, &g.Tracking, &g.IsCatchUp,
@@ -194,12 +196,12 @@ func insertGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (
 	}
 	g.ContainerID = containerID
 	return store.QueryOne(ctx, q, "insert goal", scanGoal, `
-		INSERT INTO goals (container_id, series_id, title, short_title, why,
+		INSERT INTO goals (container_id, series_id, title, short_title, log_label, is_under_plus, why,
 			type_key, shape, direction, aggregate, counting, steps_ordered, unit_kind, unit_label, decimals, step_milli,
 			frame, start_on, due_on, period, weekdays, rhythm, audience, tracking, is_catch_up,
 			closed_on, outcome, continues_goal_id, continues_kind, streak_from_on, archived_at, created_by_id,
 			created_at, updated_at)
-		VALUES ($1, $32, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+		VALUES ($1, $32, $2, $3, $33, $34, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
 			$21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $31)
 		RETURNING `+goalColumns,
 		g.ContainerID, g.Title, g.ShortTitle, g.Why,
@@ -208,7 +210,7 @@ func insertGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (
 		g.Frame, g.StartOn, g.DueOn, orNull(g.Period), maskOrNull(g.Weekdays), orNull(g.Rhythm),
 		g.Audience, g.Tracking, g.IsCatchUp,
 		g.ClosedOn, orNull(g.Outcome), g.ContinuesGoalID, orNull(g.ContinuesKind), g.StreakFromOn, g.ArchivedAt,
-		g.CreatedByID, at, seriesID)
+		g.CreatedByID, at, seriesID, g.LogLabel, g.IsUnderPlus)
 }
 
 // scanID reads a row of one id.
@@ -579,11 +581,12 @@ func maskOrNull(mask int) *int {
 func updateGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (goalRow, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("update goal %d", g.ID), scanGoal, `
 		UPDATE goals SET title = $2, short_title = $3, why = $4, due_on = $5, rhythm = $6,
-			closed_on = $7, outcome = $8, streak_from_on = $9, updated_at = $10, paused_on = $11, paused_by_id = $12
+			closed_on = $7, outcome = $8, streak_from_on = $9, updated_at = $10, paused_on = $11, paused_by_id = $12,
+			log_label = $13, is_under_plus = $14
 		WHERE id = $1
 		RETURNING `+goalColumns,
 		g.ID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), g.StreakFromOn, at,
-		g.PausedOn, g.PausedByID)
+		g.PausedOn, g.PausedByID, g.LogLabel, g.IsUnderPlus)
 }
 
 // setGoalType writes a goal's type key.
@@ -918,4 +921,13 @@ func listRevisions(ctx context.Context, q store.Querier, goalIDs []int64) ([]rev
 		SELECT `+revisionColumns+` FROM goal_revisions
 		WHERE goal_id = ANY($1::bigint[])
 		ORDER BY goal_id, effective_on, id`, goalIDs)
+}
+
+// listGoalsUnderPlus reads the goals set to show under +, open and started,
+// not paused: one query, no scoring.
+func listGoalsUnderPlus(ctx context.Context, q store.Querier, today dates.Date) ([]goalRow, error) {
+	return store.QueryAll(ctx, q, "list goals under plus", scanGoal, `
+		SELECT `+goalColumns+` FROM goals
+		WHERE is_under_plus AND start_on <= $1 AND closed_on IS NULL AND archived_at IS NULL AND paused_on IS NULL
+		ORDER BY id`, today)
 }
