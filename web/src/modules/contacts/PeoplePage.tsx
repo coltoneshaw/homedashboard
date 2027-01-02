@@ -108,8 +108,8 @@ function PersonCard({ person, onOpen }: { person: PeopleContact; onOpen: () => v
   const isSoon = next !== undefined && next.daysAway <= 1;
   return (
     <Panel kind="outlined" p={0} h="100%">
-      <PressRow w="100%" h="100%" p="xl" mih="calc(var(--mantine-spacing-xl) * 6)" onClick={onOpen}>
-        <Stack gap="md" w="100%" h="100%" justify="space-between">
+      <PressRow w="100%" h="100%" p="xl" onClick={onOpen}>
+        <Stack gap="md" w="100%" mih="calc(var(--mantine-spacing-xl) * 7)" justify="space-between">
           <Group gap="md" wrap="nowrap" align="center">
             <PersonAvatar name={person.name} color="gray" size="xl" />
             <Stack gap={0} style={{ minWidth: 0 }}>
