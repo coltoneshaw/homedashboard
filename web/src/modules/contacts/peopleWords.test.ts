@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { peopleDate, peopleNextDate } from '@/test/wireFixtures';
 import {
   agoWords,
+  allergyWords,
   comingWords,
   rhythmWords,
   ageWords,
@@ -99,5 +100,14 @@ describe('peopleWords', () => {
     [4, 'Every 4 weeks.'],
   ])('writes a rhythm of %s weeks as %s', (weeks, words) => {
     expect(rhythmWords(weeks)).toBe(words);
+  });
+
+  it.each([
+    ['nuts', 'No nuts'],
+    ['No nuts', 'No nuts'],
+    ['no shellfish', 'no shellfish'],
+    ['Nutmeg', 'No Nutmeg'],
+  ])('writes the allergy %s as %s', (allergy, words) => {
+    expect(allergyWords(allergy)).toBe(words);
   });
 });

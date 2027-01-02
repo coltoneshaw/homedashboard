@@ -2,7 +2,7 @@ import { IconChevronRight, IconGift, IconPhone, IconSalad, IconUsers } from '@ta
 import { Box, Divider, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { monthName, shortDay } from '@/lib/dates';
 import { Page, useNow, useShouldShowParentButtons } from '@/shared/board';
 import {
@@ -17,19 +17,21 @@ import {
   Title,
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import type { PeopleContact, PeopleTouch } from '@/lib/wire';
+import type { PeopleContact, PeopleProject, PeopleTouch } from '@/lib/wire';
 import { AddGiftDialog, GiftIdeas } from './GiftIdeas';
 import { DetailsDialog } from './DetailsDialog';
 import { KIND_ICONS } from './kindIcons';
 import { PersonForm } from './PersonForm';
 import {
   agoWords,
+  allergyWords,
   ageWords,
   comingOf,
   comingWords,
   dayWords,
   glanceWords,
   kindWords,
+  projectWords,
   rhythmWords,
 } from './peopleWords';
 import { useLogTouch, usePerson } from './usePeople';
@@ -147,6 +149,7 @@ function PersonView({ person }: { person: PeopleContact }) {
           <GiftIdeas listId={person.giftListId} />
         </SimpleGrid>
       )}
+      <ComingTo projects={person.projects ?? []} isBig={isBig} />
       {isGifting ? (
         <AddGiftDialog
           id={person.id}
@@ -301,7 +304,7 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
               </Text>
               {person.allergies === undefined ? null : (
                 <Text size="lg" kind="strong" {...fz(isBig, 1.33)}>
-                  No {person.allergies}
+                  {allergyWords(person.allergies)}
                 </Text>
               )}
             </Stack>
@@ -309,7 +312,7 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
         )}
         {person.likes === undefined && person.allergies !== undefined ? (
           <Text size="lg" kind="strong" {...fz(isBig, 1.33)}>
-            No {person.allergies}
+            {allergyWords(person.allergies)}
           </Text>
         ) : null}
         {dates.map(({ date, coming }) => (
@@ -356,5 +359,38 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
         />
       ) : null}
     </Panel>
+  );
+}
+
+/**
+The most rows of projects shown; the rest are "+N more".
+*/
+const MOST_PROJECTS = 3;
+
+/**
+The projects they are coming to, as one slim line of outlined chips under the
+parts, each a touch-size button opening the project; nothing at all when there are none. Going
+ones first, over ones last and quieter.
+*/
+function ComingTo({ projects, isBig }: { projects: PeopleProject[]; isBig: boolean }) {
+  if (projects.length === 0) return null;
+  const shown = projects.slice(0, MOST_PROJECTS);
+  const more = projects.length - shown.length;
+  return (
+    <Group gap="sm" align="center" wrap="wrap" px="md">
+      <Text size="md" tone="quiet" {...fz(isBig, 1.1)}>
+        Coming to
+      </Text>
+      {shown.map((project) => (
+        <Button key={project.projectId} kind="quiet" component={Link} to={project.page} size="lg">
+          {projectWords(project)}
+        </Button>
+      ))}
+      {more > 0 ? (
+        <Text size="md" tone="quiet" {...fz(isBig, 1.1)}>
+          +{more} more
+        </Text>
+      ) : null}
+    </Group>
   );
 }
