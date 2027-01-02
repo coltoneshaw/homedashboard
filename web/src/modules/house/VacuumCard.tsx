@@ -33,16 +33,15 @@ For each state, which buttons can do something now and which one is the
 main thing to do. The server takes any of the three in any state; this is
 only what fits.
 */
-const fits: Record<VacuumState, { main: VacuumAction | undefined; ok: readonly VacuumAction[] }> =
-  {
-    docked: { main: 'start', ok: ['start'] },
-    idle: { main: 'start', ok: ['start', 'home'] },
-    cleaning: { main: 'pause', ok: ['pause', 'home'] },
-    paused: { main: 'start', ok: ['start', 'home'] },
-    returning: { main: undefined, ok: ['start'] },
-    error: { main: 'home', ok: ['start', 'home'] },
-    unreachable: { main: undefined, ok: [] },
-  };
+const fits: Record<VacuumState, { main: VacuumAction | undefined; ok: readonly VacuumAction[] }> = {
+  docked: { main: 'start', ok: ['start'] },
+  idle: { main: 'start', ok: ['start', 'home'] },
+  cleaning: { main: 'pause', ok: ['pause', 'home'] },
+  paused: { main: 'start', ok: ['start', 'home'] },
+  returning: { main: undefined, ok: ['start'] },
+  error: { main: 'home', ok: ['start', 'home'] },
+  unreachable: { main: undefined, ok: [] },
+};
 
 const buttons: readonly { action: VacuumAction; label: string; icon: typeof IconHome }[] = [
   { action: 'start', label: 'Start', icon: IconPlayerPlay },
