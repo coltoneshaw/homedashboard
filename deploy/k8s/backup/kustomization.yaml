@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+# The nightly backup: a dump of the database to a volume that is not the
+# database's own. An overlay adds it with `components: [../../backup]`, and
+# its namespace applies here too. docs/backups.md has the steps and the
+# restore.
+resources:
+  - backup.yaml

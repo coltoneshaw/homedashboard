@@ -393,7 +393,7 @@ Everything is in the `pgdata` volume. The seal key is not: it is in `app.env`, s
 docker compose exec -T db pg_dump -U homedashboard -d homedashboard -Fc > homedashboard-$(date +%F).dump
 ```
 
-Restoring is in `docs/ship.md` section 5, and it says to try it on a scratch copy first. A restore with `pg_restore --clean` drops every object in the database it is pointed at, so on the household's own database it replaces the data with the dump: never run it from memory. Copy the dump off the host.
+Restoring is in `docs/ship.md` section 5, and it says to try it on a scratch copy first. A restore with `pg_restore --clean` drops every object in the database it is pointed at, so on the household's own database it replaces the data with the dump: never run it from memory. Copy the dump off the host. `docs/backups.md` runs it every night, copies it off the machine and proves a restore opens with the saved seal key, for Compose and for Kubernetes.
 
 ### Behind a reverse proxy
 
