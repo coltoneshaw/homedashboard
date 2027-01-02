@@ -10,6 +10,6 @@ this is the screen that lists them, and where a parent adds and edits.
 export const contactsModule = defineModule({
   id: 'contacts',
   name: 'People',
-  nav: { to: '/people', label: 'People', icon: IconAddressBook },
+  nav: { to: '/people', label: 'People', icon: IconAddressBook, isMore: true },
   routes: [{ path: '/people', Component: PeoplePage }],
 });
