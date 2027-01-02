@@ -16,7 +16,7 @@ interface PersonAvatarProperties {
   The person's color, as stored. Left out, the face is neutral (someone outside the house).
   */
   color?: string;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'huge';
   /**
   How many things are left for them; shown as a badge when above zero.
   */
@@ -28,7 +28,14 @@ A person's face: their initial on their color, or neutral without one.
 */
 export function PersonAvatar({ name, color, size = 'md', left }: PersonAvatarProperties) {
   const face = (
-    <Avatar {...(color !== undefined && { color })} size={size} alt={name}>
+    <Avatar
+      {...(color !== undefined && { color })}
+      size={size === 'huge' ? 'xl' : size}
+      {...(size === 'huge' && {
+        style: { '--avatar-size': 'calc(var(--avatar-size-xl) * 1.5)', borderRadius: '50%' },
+      })}
+      alt={name}
+    >
       {initial(name)}
     </Avatar>
   );

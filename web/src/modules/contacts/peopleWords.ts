@@ -120,3 +120,29 @@ export function comingOf(date: PeopleDate, today: Day): { daysAway: number; year
     ...(date.year !== undefined && { years: year - date.year }),
   };
 }
+
+/**
+How far off one date is and what it makes, in small words: "in 3 days, turns 77".
+*/
+export function comingWords(daysAway: number, age: string | undefined): string {
+  const away = awayWords(daysAway).toLowerCase();
+  return age === undefined ? away : `${away}, ${age.toLowerCase()}`;
+}
+
+/**
+How long ago a day was: "today", "yesterday", "3 days ago", "5 weeks ago".
+*/
+export function agoWords(day: Day, today: Day): string {
+  const days = daysBetween(day, today);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 14) return `${String(days)} days ago`;
+  return `${String(Math.floor(days / 7))} weeks ago`;
+}
+
+/**
+How often they mean to keep in touch: "Every week." or "Every 4 weeks.".
+*/
+export function rhythmWords(everyWeeks: number): string {
+  return everyWeeks === 1 ? 'Every week.' : `Every ${String(everyWeeks)} weeks.`;
+}

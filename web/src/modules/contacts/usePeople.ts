@@ -2,7 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { PeopleContactChange, PeopleContactInput, PeopleDateInput } from '@/lib/wire';
+import type {
+  PeopleContactChange,
+  PeopleDetailsInput,
+  PeopleTouchInput,
+  PeopleContactInput,
+  PeopleDateInput,
+} from '@/lib/wire';
 
 const keys = keysFor('contacts');
 
@@ -44,6 +50,43 @@ export function useSaveDates() {
     (given: { id: number; dates: PeopleDateInput[] }) => ({
       path: { id: given.id },
       body: { dates: given.dates },
+    }),
+  );
+}
+
+/**
+One person with everything this reader may see: a parent signed in as a person
+also gets their details.
+*/
+export function usePerson(id: number) {
+  return useQuery({
+    queryKey: keys.detail(id),
+    queryFn: () => api('GET /contacts/{id}', { path: { id } }),
+  });
+}
+
+/**
+Saves a person's private part (phone, email, address, notes) in one go.
+*/
+export function useSaveDetails() {
+  return useChange(
+    'PUT /contacts/{id}/details',
+    (given: { id: number; body: PeopleDetailsInput }) => ({
+      path: { id: given.id },
+      body: given.body,
+    }),
+  );
+}
+
+/**
+Logs a call or a visit, today unless a day is given.
+*/
+export function useLogTouch() {
+  return useChange(
+    'POST /contacts/{id}/touches',
+    (given: { id: number; body: PeopleTouchInput }) => ({
+      path: { id: given.id },
+      body: given.body,
     }),
   );
 }

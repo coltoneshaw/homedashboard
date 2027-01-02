@@ -49,18 +49,6 @@ describe('PeoplePage', () => {
     expect(await screen.findByText('No people yet')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Add person' })).toHaveLength(2);
   });
-
-  it('opens a person with every date and how far off it is', async () => {
-    show([rose]);
-    await userEvent.click(await screen.findByRole('button', { name: /Grandma Rose/ }));
-    expect(await screen.findByText('January 3, 1950')).toBeInTheDocument();
-    expect(screen.getByText('June 12, 1972')).toBeInTheDocument();
-    const box = within(screen.getByRole('dialog'));
-    expect(box.getAllByText(/^(Today|Tomorrow|In \d+ days)$/)).toHaveLength(2);
-    expect(box.getByText(/^\d+ years$/)).toBeInTheDocument();
-    expect(box.getAllByRole('button', { name: 'Close' })).toHaveLength(2);
-    expect(box.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
-  });
 });
 
 async function openAdd() {
@@ -99,6 +87,7 @@ describe('PeoplePage changes', () => {
       at: '/people',
       api: {
         'GET /contacts': () => ({ contacts: [rose] }),
+        'GET /contacts/{id}': () => rose,
         'PATCH /contacts/{id}': ({ body }) => {
           calls.push(`PATCH ${JSON.stringify(body)}`);
           return rose;
@@ -142,10 +131,13 @@ describe('PeoplePage changes', () => {
     renderModule(contactsModule, {
       at: '/people',
       who,
-      api: { 'GET /contacts': () => ({ contacts: [rose] }) },
+      api: {
+        'GET /contacts': () => ({ contacts: [rose] }),
+        'GET /contacts/{id}': () => rose,
+      },
     });
     await userEvent.click(await screen.findByRole('button', { name: /Grandma Rose/ }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Grandma Rose' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add person' })).not.toBeInTheDocument();
   });

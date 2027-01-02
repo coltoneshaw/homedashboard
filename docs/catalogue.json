@@ -2376,7 +2376,8 @@
       "name": "People",
       "dock": "/people",
       "pages": [
-        "/people"
+        "/people",
+        "/people/:id"
       ],
       "widgets": [],
       "sheets": [],
