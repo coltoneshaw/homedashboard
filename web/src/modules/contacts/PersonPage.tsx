@@ -382,14 +382,7 @@ function ComingTo({ projects, isBig }: { projects: PeopleProject[]; isBig: boole
         Coming to
       </Text>
       {shown.map((project) => (
-        <Button
-          key={project.projectId}
-          kind="quiet"
-          component={Link}
-          to={project.page}
-          size="lg"
-          {...(project.isOver && { c: 'dimmed' })}
-        >
+        <Button key={project.projectId} kind="quiet" component={Link} to={project.page} size="lg">
           {projectWords(project)}
         </Button>
       ))}
