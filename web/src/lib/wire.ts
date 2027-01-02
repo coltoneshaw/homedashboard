@@ -1126,10 +1126,29 @@ export interface PeopleContact {
   id: number /* int64 */;
   name: string;
   /**
-   * Who is one line about them, such as "Jo's mother"; left out when
-   * there is none.
+   * Who is one line about them. The server writes it as "Jo's mother"
+   * when relatedTo and asTheir are both set, and else sends the typed
+   * line; left out when there is neither.
    */
   who?: string;
+  /**
+   * Group is what kind of contact they are; left out when not set.
+   */
+  group?: 'family' | 'friend' | 'neighbor' | 'school' | 'work' | 'other';
+  /**
+   * RelatedTo is the household person they are related to, by id; left
+   * out when not set or when that person is no longer active.
+   */
+  relatedTo?: number /* int64 */;
+  /**
+   * AsTheir is what they are to that person, such as "mother".
+   */
+  asTheir?: string;
+  /**
+   * Likes and Allergies show to everyone who may see the contact.
+   */
+  likes?: string;
+  allergies?: string;
   /**
    * IsParentsOnly is the "Only parents see" mark. A reader who is not a
    * parent is never sent such a contact.
@@ -1141,6 +1160,33 @@ export interface PeopleContact {
    * contact has no dates.
    */
   next?: PeopleNextDate;
+  /**
+   * Details is the private part. It is sent only to a parent, only by
+   * GET /contacts/{id} and the answers of a parent's writes; for anyone
+   * else the key is absent, never empty. Never in GET /contacts.
+   */
+  details?: PeopleDetails;
+}
+/**
+ * PeopleDetails is a contact's private part, for the parents alone. A
+ * field is left out when it is empty.
+ */
+export interface PeopleDetails {
+  phone?: string;
+  email?: string;
+  address?: string;
+  notes?: string;
+}
+/**
+ * PeopleDetailsInput is the body of PUT /api/v1/contacts/{id}/details:
+ * the whole private part in one save. A field left out or empty is
+ * cleared, so an empty body clears it all.
+ */
+export interface PeopleDetailsInput {
+  phone?: string;
+  email?: string;
+  address?: string;
+  notes?: string;
 }
 /**
  * PeopleDate is a date that comes round every year.
@@ -1210,6 +1256,14 @@ export interface PeopleContactInput {
   name: string;
   who?: string;
   isParentsOnly?: boolean;
+  group?: 'family' | 'friend' | 'neighbor' | 'school' | 'work' | 'other';
+  /**
+   * RelatedTo is an active household person, by id.
+   */
+  relatedTo?: number /* int64 */;
+  asTheir?: string;
+  likes?: string;
+  allergies?: string;
   dates?: PeopleDateInput[];
 }
 /**
@@ -1224,6 +1278,19 @@ export interface PeopleContactChange {
    */
   clearWho?: boolean;
   isParentsOnly?: boolean;
+  /**
+   * Each field below has a clear flag, refused beside the field.
+   */
+  group?: 'family' | 'friend' | 'neighbor' | 'school' | 'work' | 'other';
+  clearGroup?: boolean;
+  relatedTo?: number /* int64 */;
+  clearRelatedTo?: boolean;
+  asTheir?: string;
+  clearAsTheir?: boolean;
+  likes?: string;
+  clearLikes?: boolean;
+  allergies?: string;
+  clearAllergies?: boolean;
 }
 /**
  * PeopleDatesInput is the body of PUT /api/v1/contacts/{id}/dates:

@@ -235,6 +235,9 @@ func forbiddenInHandler(operationID string, p auth.Principal) bool {
 		// A camera's picture, and a vacuum's map, is for a screen: a token
 		// lives outside the house.
 		(operationID == "get-house-camera-picture" || operationID == "get-house-vacuum-map") && p.Kind == auth.KindService ||
+		// A contact's private part is for a parent signed in as a person: a
+		// token of any scope never reads or writes it (docs/people.md).
+		operationID == "set-people-contact-details" && p.Kind == auth.KindService ||
 		// Notices on a phone are stopped by a person signed in on it.
 		operationID == "unsubscribe-push" && p.Kind != auth.KindPIN
 }

@@ -11829,6 +11829,12 @@
       "PeopleContact": {
         "additionalProperties": false,
         "properties": {
+          "allergies": {
+            "type": "string"
+          },
+          "asTheir": {
+            "type": "string"
+          },
           "dates": {
             "items": {
               "$ref": "#/components/schemas/PeopleDate"
@@ -11838,6 +11844,20 @@
               "null"
             ]
           },
+          "details": {
+            "$ref": "#/components/schemas/PeopleDetails"
+          },
+          "group": {
+            "enum": [
+              "family",
+              "friend",
+              "neighbor",
+              "school",
+              "work",
+              "other"
+            ],
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -11845,11 +11865,18 @@
           "isParentsOnly": {
             "type": "boolean"
           },
+          "likes": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
           "next": {
             "$ref": "#/components/schemas/PeopleNextDate"
+          },
+          "relatedTo": {
+            "format": "int64",
+            "type": "integer"
           },
           "who": {
             "type": "string"
@@ -11866,16 +11893,62 @@
       "PeopleContactChange": {
         "additionalProperties": false,
         "properties": {
+          "allergies": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "asTheir": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "clearAllergies": {
+            "type": "boolean"
+          },
+          "clearAsTheir": {
+            "type": "boolean"
+          },
+          "clearGroup": {
+            "type": "boolean"
+          },
+          "clearLikes": {
+            "type": "boolean"
+          },
+          "clearRelatedTo": {
+            "type": "boolean"
+          },
           "clearWho": {
             "type": "boolean"
           },
+          "group": {
+            "enum": [
+              "family",
+              "friend",
+              "neighbor",
+              "school",
+              "work",
+              "other"
+            ],
+            "type": "string"
+          },
           "isParentsOnly": {
             "type": "boolean"
+          },
+          "likes": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
             "type": "string"
+          },
+          "relatedTo": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "who": {
             "maxLength": 80,
@@ -11888,6 +11961,16 @@
       "PeopleContactInput": {
         "additionalProperties": false,
         "properties": {
+          "allergies": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "asTheir": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
           "dates": {
             "items": {
               "$ref": "#/components/schemas/PeopleDateInput"
@@ -11898,13 +11981,34 @@
               "null"
             ]
           },
+          "group": {
+            "enum": [
+              "family",
+              "friend",
+              "neighbor",
+              "school",
+              "work",
+              "other"
+            ],
+            "type": "string"
+          },
           "isParentsOnly": {
             "type": "boolean"
+          },
+          "likes": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
             "type": "string"
+          },
+          "relatedTo": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "who": {
             "maxLength": 80,
@@ -12037,6 +12141,47 @@
         "required": [
           "dates"
         ],
+        "type": "object"
+      },
+      "PeopleDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PeopleDetailsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 200,
+            "pattern": "^([^@\\s]+@[^@\\s]+\\.[^@\\s]+)?$",
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "PeopleNextDate": {
@@ -18139,7 +18284,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\n404 when the reader may not see it.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\n404 when the reader may not see it. details is sent to a parent signed in as a person only, and is absent for anyone else.",
         "operationId": "get-people-contact",
         "parameters": [
           {
@@ -18195,7 +18340,7 @@
         "x-module": "contacts"
       },
       "patch": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. 422 for clearWho beside who.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. 422 for a clear flag beside its field, or relatedTo that is not an active person of the household.",
         "operationId": "change-people-contact",
         "parameters": [
           {
@@ -18338,6 +18483,78 @@
           "contacts",
           "calendar",
           "today"
+        ]
+      }
+    },
+    "/contacts/{id}/details": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA parent signed in as a person only; a service token is refused (403). The part sent replaces the one kept, in one save, and a field left out or empty is cleared. The values are never logged or told.",
+        "operationId": "set-people-contact-details",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleDetailsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleContact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Save a contact's whole private part",
+        "tags": [
+          "People"
+        ],
+        "x-event": "contacts.changed",
+        "x-module": "contacts",
+        "x-topics": [
+          "contacts"
         ]
       }
     },

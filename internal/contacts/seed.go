@@ -28,32 +28,49 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		return row
 	}
 	text := func(v string) *string { return &v }
+	jo := env.P("Jo")
+	// Rose's private part is made up: a 555 number, an example.com address.
+	rose := detailsRow{
+		phone: text("555-0142"), email: text("rose.sample@example.com"),
+		address: text("12 Sample Lane, Exampletown"), notes: text("Calls on Sunday afternoons."),
+	}
 	contacts := []newContact{
 		{
 			name: "Grandma Rose", who: text("Jo's mother"), addedBy: env.P("Jo"),
-			dates: []dateRow{dayFrom(3, "birthday", nil, 77), dayFrom(40, "anniversary", nil, 52)},
+			group: text("family"), relatedTo: &jo, asTheir: text("mother"),
+			likes: text("Lemon cake, black tea"), allergies: text("No nuts"),
+			dates: []dateRow{
+				dayFrom(3, "birthday", nil, 77), dayFrom(40, "anniversary", nil, 52),
+				dayFrom(120, "other", text("Retired"), 12),
+			},
 		},
 		{
-			name: "Uncle Ray", who: text("Alex's brother"), addedBy: env.P("Alex"),
+			name: "Uncle Ray", who: text("Alex's brother"), addedBy: env.P("Alex"), group: text("family"),
 			dates: []dateRow{dayFrom(18, "birthday", nil, 0)},
 		},
 		{
-			name: "Maya", who: text("Fi's school friend"), addedBy: env.P("Jo"),
+			name: "Maya", who: text("Fi's school friend"), addedBy: env.P("Jo"), group: text("school"),
 			dates: []dateRow{dayFrom(9, "birthday", nil, 9)},
 		},
 		{
-			name: "Mr. Patel", who: text("Next door"), addedBy: env.P("Alex"),
+			name: "Mr. Patel", who: text("Next door"), addedBy: env.P("Alex"), group: text("neighbor"),
 			dates: []dateRow{dayFrom(65, "other", text("Moved in"), 6)},
 		},
 		{
-			name: "Dana", who: text("Jo's old friend"), isParentsOnly: true, addedBy: env.P("Jo"),
+			name: "Dana", who: text("Jo's old friend"), isParentsOnly: true, addedBy: env.P("Jo"), group: text("friend"),
 			dates: []dateRow{dayFrom(12, "birthday", nil, 41)},
 		},
 	}
 	err := env.DB.InTx(ctx, func(tx store.Tx) error {
 		for i := range contacts {
-			if _, err := insertContact(ctx, tx, &contacts[i], env.Clock.Now()); err != nil {
+			id, err := insertContact(ctx, tx, &contacts[i], env.Clock.Now())
+			if err != nil {
 				return err
+			}
+			if i == 0 {
+				if err := saveDetails(ctx, tx, id, &rose, env.Clock.Now()); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
