@@ -3191,6 +3191,26 @@ export interface HouseCamera {
   name: string;
 }
 /**
+ * HouseVacuum is a robot vacuum. State is what Home Assistant last said:
+ * idle is neither docked nor working.
+ */
+export interface HouseVacuum {
+  id: string;
+  name: string;
+  state: 'docked' | 'cleaning' | 'paused' | 'returning' | 'idle' | 'error' | 'unreachable';
+  /**
+   * BatteryPercent is left out when Home Assistant gives none.
+   */
+  batteryPercent?: number /* int */;
+  needsPin: boolean;
+}
+/**
+ * HouseVacuumRun starts a vacuum, pauses it or sends it home.
+ */
+export interface HouseVacuumRun {
+  action: 'start' | 'pause' | 'home';
+}
+/**
  * HouseDoor is a door lock.
  */
 export interface HouseDoor {
@@ -3272,6 +3292,11 @@ export interface House {
   cameras: HouseCamera[];
   signals: HouseSignals;
   /**
+   * Vacuums is empty when there is none, or when the reader may not see
+   * them.
+   */
+  vacuums: HouseVacuum[];
+  /**
    * Laundry and Bins are read from Home Assistant's sensors and never
    * changed here.
    * Each is left out when the house has no such sensor, or when the reader
@@ -3332,7 +3357,7 @@ export interface HouseThing {
   /**
    * Kind is what it is.
    */
-  kind: 'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate';
+  kind: 'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate' | 'vacuum';
   /**
    * Room is the room's name, for a light or a speaker that has one.
    */

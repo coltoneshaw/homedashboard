@@ -57,6 +57,7 @@ type Entity struct {
 		Title       string   `json:"media_title"`
 		Artist      string   `json:"media_artist"`
 		DeviceClass string   `json:"device_class"`
+		Battery     *float64 `json:"battery_level"`
 	} `json:"attributes"`
 }
 
@@ -95,26 +96,46 @@ func (h hub) states(ctx context.Context) ([]Entity, error) {
 	return all, nil
 }
 
-// areaTemplate is the one template that names the area of each light and
-// speaker.
-const areaTemplate = `{% set ns = namespace(m={}) %}` +
-	`{% for s in states.light | list + states.media_player | list %}{% set ns.m = dict(ns.m, **{s.entity_id: area_name(s.entity_id)}) %}{% endfor %}` +
-	`{{ ns.m | tojson }}`
+// namesTemplate is the one template that names the area of each light and
+// speaker, and the battery of each vacuum that keeps it on a sensor of its
+// device (a sensor whose device_class is battery), as newer vacuums do.
+const namesTemplate = `{% set ns = namespace(a={}, b={}) %}` +
+	`{% for s in states.light | list + states.media_player | list %}{% set ns.a = dict(ns.a, **{s.entity_id: area_name(s.entity_id)}) %}{% endfor %}` +
+	`{% for v in states.vacuum %}{% set d = device_id(v.entity_id) %}{% if d %}{% for e in device_entities(d) %}` +
+	`{% if e.startswith('sensor.') and is_state_attr(e, 'device_class', 'battery') and v.entity_id not in ns.b %}` +
+	`{% set ns.b = dict(ns.b, **{v.entity_id: states(e)}) %}{% endif %}{% endfor %}{% endif %}{% endfor %}` +
+	`{{ {'areas': ns.a, 'batteries': ns.b} | tojson }}`
 
-// areas is the area of each light and speaker that has one, by Entity id.
-func (h hub) areas(ctx context.Context) (map[string]string, error) {
-	var named map[string]*string
-	call := h.call(http.MethodPost, "/template", map[string]string{"template": areaTemplate})
-	if err := h.conn.JSON(ctx, call, &named); err != nil {
-		return nil, fmt.Errorf("house: read areas: %w", refused(err))
+// names is what the one template says: the area of each light and speaker
+// that has one, and the battery sensor's state of each vacuum that has one,
+// both by Entity id.
+type names struct {
+	areas     map[string]string
+	batteries map[string]string
+}
+
+// names asks Home Assistant's template for the areas and the batteries.
+func (h hub) names(ctx context.Context) (names, error) {
+	var said struct {
+		Areas     map[string]*string `json:"areas"`
+		Batteries map[string]*string `json:"batteries"`
 	}
-	out := make(map[string]string, len(named))
-	for id, area := range named {
-		if area != nil && strings.TrimSpace(*area) != "" {
-			out[id] = *area
+	call := h.call(http.MethodPost, "/template", map[string]string{"template": namesTemplate})
+	if err := h.conn.JSON(ctx, call, &said); err != nil {
+		return names{}, fmt.Errorf("house: read areas: %w", refused(err))
+	}
+	return names{areas: filled(said.Areas), batteries: filled(said.Batteries)}, nil
+}
+
+// filled drops what is empty or null.
+func filled(in map[string]*string) map[string]string {
+	out := make(map[string]string, len(in))
+	for id, v := range in {
+		if v != nil && strings.TrimSpace(*v) != "" {
+			out[id] = *v
 		}
 	}
-	return out, nil
+	return out
 }
 
 // do runs one service: light.turn_on, lock.unlock, climate.set_temperature.

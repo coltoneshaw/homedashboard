@@ -81,7 +81,7 @@ func TestWhatHomeAssistantSaysIsCleanedAndKept(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := devicesOf([]Entity{tc.in}, tc.areas, at)
+			got := devicesOf([]Entity{tc.in}, names{areas: tc.areas}, at)
 			if (len(got) == 1) != tc.want {
 				t.Fatalf("kept %d devices", len(got))
 			}
@@ -99,10 +99,59 @@ func TestWhatHomeAssistantSaysIsCleanedAndKept(t *testing.T) {
 	t.Run("one entity twice is one device", func(t *testing.T) {
 		t.Parallel()
 		e := named("light.m", "on", "Lamp")
-		if got := devicesOf([]Entity{e, e}, nil, at); len(got) != 1 {
+		if got := devicesOf([]Entity{e, e}, names{}, at); len(got) != 1 {
 			t.Errorf("%d devices", len(got))
 		}
 	})
+}
+
+func TestAVacuumIsItsStateAndBattery(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	level := func(f float64) *float64 { return &f }
+	for _, tc := range []struct {
+		name      string
+		state     string
+		attr      *float64
+		sensor    string
+		wantState string
+		wantLevel int // -1 is none
+	}{
+		{"docked with its battery as an attribute", "docked", level(64), "", "docked", 64},
+		{"cleaning with its battery on a sensor", "cleaning", nil, "87", "cleaning", 87},
+		{"the attribute wins over the sensor", "paused", level(50), "90", "paused", 50},
+		{"a sensor with a fraction is rounded", "returning", nil, "41.6", "returning", 42},
+		{"a battery over 100 is held to 100", "idle", level(130), "", "idle", 100},
+		{"an unavailable sensor is no battery", "error", nil, "unavailable", "error", -1},
+		{"no battery at all is none", "docked", nil, "", "docked", -1},
+		{"an unavailable vacuum is unreachable", "unavailable", nil, "", "unreachable", -1},
+		{"an unknown vacuum is unreachable", "unknown", nil, "", "unreachable", -1},
+		{"another word is idle", "mopping", nil, "", "idle", -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			e := Entity{ID: "vacuum.robot_vacuum", State: tc.state}
+			e.Attrs.Name, e.Attrs.Battery = "Robot vacuum", tc.attr
+			said := names{batteries: map[string]string{}}
+			if tc.sensor != "" {
+				said.batteries[e.ID] = tc.sensor
+			}
+			got := devicesOf([]Entity{e}, said, at)
+			if len(got) != 1 {
+				t.Fatalf("kept %d devices", len(got))
+			}
+			d := got[0]
+			if d.Kind != kindVacuum || d.State == nil || *d.State != tc.wantState || d.IsOn != (tc.wantState == "cleaning") || d.NeedsPin {
+				t.Errorf("device %+v", d)
+			}
+			switch {
+			case tc.wantLevel < 0 && d.Level != nil:
+				t.Errorf("battery %d, want none", *d.Level)
+			case tc.wantLevel >= 0 && (d.Level == nil || *d.Level != tc.wantLevel):
+				t.Errorf("battery %v, want %d", d.Level, tc.wantLevel)
+			}
+		})
+	}
 }
 
 func TestARoomsAddress(t *testing.T) {

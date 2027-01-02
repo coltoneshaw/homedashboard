@@ -43,6 +43,22 @@ type HouseCamera struct {
 	Name string `json:"name"`
 }
 
+// HouseVacuum is a robot vacuum. State is what Home Assistant last said:
+// idle is neither docked nor working.
+type HouseVacuum struct {
+	ID    string `json:"id" minLength:"3" maxLength:"120"`
+	Name  string `json:"name"`
+	State string `json:"state" enum:"docked,cleaning,paused,returning,idle,error,unreachable" tstype:"'docked' | 'cleaning' | 'paused' | 'returning' | 'idle' | 'error' | 'unreachable'"`
+	// BatteryPercent is left out when Home Assistant gives none.
+	BatteryPercent *int `json:"batteryPercent,omitempty" minimum:"0" maximum:"100"`
+	NeedsPin       bool `json:"needsPin"`
+}
+
+// HouseVacuumRun starts a vacuum, pauses it or sends it home.
+type HouseVacuumRun struct {
+	Action string `json:"action" enum:"start,pause,home" tstype:"'start' | 'pause' | 'home'"`
+}
+
 // HouseDoor is a door lock.
 type HouseDoor struct {
 	ID       string `json:"id" minLength:"3" maxLength:"120"`
@@ -106,6 +122,9 @@ type House struct {
 	Speakers    []HouseSpeaker `json:"speakers"`
 	Cameras     []HouseCamera  `json:"cameras"`
 	Signals     HouseSignals   `json:"signals"`
+	// Vacuums is empty when there is none, or when the reader may not see
+	// them.
+	Vacuums []HouseVacuum `json:"vacuums"`
 	// Laundry and Bins are read from Home Assistant's sensors and never
 	// changed here.
 	// Each is left out when the house has no such sensor, or when the reader
@@ -154,7 +173,7 @@ type HouseThing struct {
 	ID   string `json:"id" minLength:"3" maxLength:"120"`
 	Name string `json:"name"`
 	// Kind is what it is.
-	Kind string `json:"kind" enum:"light,scene,speaker,lock,garage,climate" tstype:"'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate'"`
+	Kind string `json:"kind" enum:"light,scene,speaker,lock,garage,climate,vacuum" tstype:"'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate' | 'vacuum'"`
 	// Room is the room's name, for a light or a speaker that has one.
 	Room     string `json:"room,omitempty"`
 	NeedsPin bool   `json:"needsPin"`

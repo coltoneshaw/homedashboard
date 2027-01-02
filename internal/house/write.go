@@ -54,10 +54,12 @@ func (s *Service) Routes(api huma.API) {
 		tells, kit.Describe(toldBack+" 404 when the house has no garage.")), s.garage)
 	huma.Register(api, kit.Op("set-house-thermostat", http.MethodPut, "/house/thermostat", "Set the heating", "House", auth.CapWall,
 		tells, kit.Describe(toldBack+" 404 when the house has no thermostat.")), s.thermostat)
+	huma.Register(api, kit.Op("run-house-vacuum", http.MethodPost, "/house/vacuums/{id}/run", "Start, pause or send home a vacuum", "House",
+		auth.CapWall, tells, kit.Describe(toldBack+" Any action is sent in any state, and its state is read from Home Assistant right after.")), s.vacuum)
 	huma.Register(api, kit.Op("set-house-thing-pin", http.MethodPut, "/house/things/{id}", "Choose whether a thing asks for the PIN", "House",
-		auth.CapParent, tells, kit.Describe("Sets `needsPin` on a light, scene, speaker, door, the garage or the thermostat. "+
+		auth.CapParent, tells, kit.Describe("Sets `needsPin` on a light, scene, speaker, door, the garage, the thermostat or a vacuum. "+
 			"A parent only. 404 for a thing that is not in the house, and for a camera or a sensor. Clearing it on a door, the garage or the thermostat takes a parent's PIN on the write itself every time, a parent signed in or not (403 `parent_needed`). A thing a sync finds new starts as its kind "+
-			"usually is (scenes, doors, the garage and the heating ask; lights and speakers do not), and a sync never changes it.")), s.thingPin)
+			"usually is (scenes, doors, the garage and the heating ask; lights, speakers and vacuums do not), and a sync never changes it.")), s.thingPin)
 }
 
 // ThingPath is the address of one thing in the house.
@@ -100,6 +102,19 @@ type pinInput struct {
 }
 
 type sceneInput struct{ ThingPath }
+
+type vacuumInput struct {
+	ThingPath
+	Body wire.HouseVacuumRun
+}
+
+// vacuumActions is what each action calls, the state it leaves and what the
+// log says it did.
+var vacuumActions = map[string]struct{ service, state, title string }{
+	"start": {"start", "cleaning", "Started %s"},
+	"pause": {"pause", "paused", "Paused %s"},
+	"home":  {"return_to_base", "returning", "Sent %s home"},
+}
 
 func (s *Service) light(ctx context.Context, in *lightInput) (*houseOutput, error) {
 	return s.change(ctx, in.ID, kindLight, func(d device) (step, error) {
@@ -147,6 +162,23 @@ func (s *Service) scene(ctx context.Context, in *sceneInput) (*houseOutput, erro
 		}, nil
 	})
 	return out, err
+}
+
+func (s *Service) vacuum(ctx context.Context, in *vacuumInput) (*houseOutput, error) {
+	a, ok := vacuumActions[in.Body.Action]
+	if !ok {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("Say start, pause or home."))
+	}
+	return s.change(ctx, in.ID, kindVacuum, func(d device) (step, error) {
+		cleaning := a.state == "cleaning"
+		return step{
+			calls:  []call{{"vacuum", a.service, map[string]any{"entity_id": d.Key}}},
+			set:    map[string]change{d.Key: {State: &a.state, IsOn: &cleaning}},
+			title:  fmt.Sprintf(a.title, d.Name),
+			own:    true,
+			reread: true,
+		}, nil
+	})
 }
 
 func (s *Service) speaker(ctx context.Context, in *speakerInput) (*houseOutput, error) {
@@ -340,7 +372,7 @@ func (s *Service) apply(ctx context.Context, things []device, st step) (*houseOu
 	s.record(ctx, "change", st.title, st.detail, nil)
 	if st.reread && s.mayReread() {
 		if err := kit.Sync(ctx, s.deps, Key, kit.CauseManual); err != nil {
-			kit.Log(ctx, s.deps.Log).WarnContext(ctx, "house: read after a scene failed", "why", why(err))
+			kit.Log(ctx, s.deps.Log).WarnContext(ctx, "house: read after a change failed", "why", why(err))
 		}
 	}
 	if st.own {
@@ -354,11 +386,11 @@ func (s *Service) apply(ctx context.Context, things []device, st step) (*houseOu
 }
 
 // rereadEvery is the least time between two reads of the house that a scene
-// forces, so a screen that runs scenes in a loop does not make the server
+// or a vacuum forces, so a screen that runs them in a loop does not make the server
 // read Home Assistant in a loop.
 const rereadEvery = 5 * time.Second
 
-// mayReread says a scene may read the house again now, and notes that it did.
+// mayReread says a change may read the house again now, and notes that it did.
 func (s *Service) mayReread() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
