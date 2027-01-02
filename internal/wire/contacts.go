@@ -27,8 +27,12 @@ type PeopleContact struct {
 	Allergies *string `json:"allergies,omitempty"`
 	// IsParentsOnly is the "Only parents see" mark. A reader who is not a
 	// parent is never sent such a contact.
-	IsParentsOnly bool         `json:"isParentsOnly"`
-	Dates         []PeopleDate `json:"dates"`
+	IsParentsOnly bool `json:"isParentsOnly"`
+	// GiftListID is the contact's gift ideas, a list read at
+	// /lists/{id} by whoever may see the contact; left out until the
+	// first idea (POST /contacts/{id}/gifts).
+	GiftListID *int64       `json:"giftListId,omitempty"`
+	Dates      []PeopleDate `json:"dates"`
 	// Next is the soonest coming date, today counting; left out when the
 	// contact has no dates.
 	Next *PeopleNextDate `json:"next,omitempty"`
@@ -188,4 +192,9 @@ type PeopleContactChange struct {
 // the contact's whole list of dates, which replaces the one kept.
 type PeopleDatesInput struct {
 	Dates []PeopleDateInput `json:"dates" maxItems:"20"`
+}
+
+// PeopleGiftInput is one gift idea for a contact.
+type PeopleGiftInput struct {
+	Name string `json:"name" minLength:"1" maxLength:"120"`
 }

@@ -136,6 +136,12 @@ func ListArchive(ctx context.Context, q Querier, id int64, at time.Time) error {
 		`UPDATE lists SET archived_at = COALESCE(archived_at, $2) WHERE id = $1`, id, at)
 }
 
+// ListDeleteTx removes a list for good, its rows with it (they cascade).
+// Only kit.ListsKit.RemoveTx calls it. ErrNotFound when there is none.
+func ListDeleteTx(ctx context.Context, tx Tx, id int64) error {
+	return ExecOne(ctx, tx, fmt.Sprintf("delete list %d", id), `DELETE FROM lists WHERE id = $1`, id)
+}
+
 // ListRestore brings back an archived list. Bringing back one that is not
 // archived changes nothing. ErrNotFound when there is none; ErrConflict when
 // its kind allows one open list and another is open.

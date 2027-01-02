@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -80,6 +81,55 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	})
 	if err != nil {
 		return fmt.Errorf("contacts: seed: %w", err)
+	}
+	return s.seedGifts(ctx, env)
+}
+
+// seedGifts gives Grandma Rose six gift ideas and one given, ticked by Jo on
+// the last Christmas Day. Nothing is added when she has a list already, so
+// a second seed changes nothing.
+func (s *Service) seedGifts(ctx context.Context, env *seed.Env) error {
+	rows, err := listContacts(ctx, s.deps.DB)
+	if err != nil {
+		return fmt.Errorf("contacts: seed gifts: %w", err)
+	}
+	var rose *contactRow
+	for i := range rows {
+		if rows[i].name == "Grandma Rose" {
+			rose = &rows[i]
+		}
+	}
+	if rose == nil || rose.giftListID != nil {
+		return nil
+	}
+	given := "Warm slippers"
+	var ideas []kit.ListRow
+	for _, n := range []string{
+		given, "Bird feeder for the garden", "Photo book of the kids", "Lemon cake cookbook",
+		"Seed packets for spring", "Large print crossword book", "Tea sampler",
+	} {
+		ideas = append(ideas, kit.ListRow{Name: n})
+	}
+	christmas := dates.New(env.Today.Year, 12, 25)
+	if christmas.Compare(env.Today) >= 0 {
+		christmas = dates.New(env.Today.Year-1, 12, 25)
+	}
+	lists := kit.Lists(s.deps)
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		l, err := lists.MakeAtStartTx(ctx, tx, &kit.MakeList{
+			Name: giftListName, Kind: GiftsKind, Under: contactThing(rose.id), WhoAdds: store.ListAddParents, Ticks: true,
+			Rows: ideas,
+		})
+		if err != nil {
+			return err
+		}
+		if err := lists.TickAtStartTx(ctx, tx, l.ID, given, christmas.At(env.Loc, 15, 0), env.P("Jo")); err != nil {
+			return err
+		}
+		return setGiftList(ctx, tx, rose.id, l.ID)
+	})
+	if err != nil {
+		return fmt.Errorf("contacts: seed gifts: %w", err)
 	}
 	return nil
 }

@@ -249,3 +249,64 @@ func TestAHeldListsWriteIsToldNoWiderThanItsHolder(t *testing.T) {
 func listTile(id int64) home.Tile {
 	return home.Tile{Widget: "lists.list", Settings: []byte(`{"listId":` + strconv.FormatInt(id, 10) + `}`)}
 }
+
+// RemoveTx deletes only a list held under the calling module's own thing,
+// of a kind that module declared, in a parent's write: another module's
+// list, a household list and a project's list are refused and stay, rows
+// and all.
+func TestRemoveTxTakesOnlyTheModulesOwnHeldList(t *testing.T) {
+	t.Parallel()
+	pond := home.ListKind{Key: "pond.kept", Module: "pond", Label: "Pond", Cap: 10, Ticks: true, ModuleManaged: true, StaysHeld: true}
+	tasks := home.ListKind{Key: "projects.tasks", Module: "projects", Label: "Tasks", Cap: 10, Ticks: true, ModuleManaged: true}
+	held := func(w *listWorld, module string, kind home.ListKind, under string) store.List {
+		own := w.in(t, parent, module)
+		var l store.List
+		if err := w.db.InTx(own, func(tx store.Tx) error {
+			var err error
+			l, err = kit.Lists(w.d).MakeTx(own, tx, &kit.MakeList{
+				Name: "Held", Kind: kind.Key, Under: under, WhoAdds: store.ListAddParents, Ticks: true,
+				Rows: []kit.ListRow{{Name: "One"}},
+			})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return l
+	}
+	cases := []struct {
+		name string
+		by   reader
+		make func(w *listWorld) store.List
+		ok   bool
+	}{
+		{"its own", parent, func(w *listWorld) store.List { return held(w, "garden", kept, "garden.1") }, true},
+		{"its own, by a kid", kid, func(w *listWorld) store.List { return held(w, "garden", kept, "garden.1") }, false},
+		{"another module's", parent, func(w *listWorld) store.List { return held(w, "pond", pond, "pond.1") }, false},
+		{"a household list", parent, func(w *listWorld) store.List { return w.make(t, &kit.MakeList{}) }, false},
+		{"a project's", parent, func(w *listWorld) store.List { return held(w, "projects", tasks, "projects.1") }, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := heldWorld(t, &holder{})
+			w.d.Src.ListKinds = append(w.d.Src.ListKinds, pond, tasks)
+			l := c.make(w)
+			ctx := w.in(t, c.by, "garden")
+			err := w.db.InTx(ctx, func(tx store.Tx) error { return kit.Lists(w.d).RemoveTx(ctx, tx, l.ID) })
+			if (err == nil) != c.ok {
+				t.Fatalf("RemoveTx: %v, want ok %v", err, c.ok)
+			}
+			lists, err := store.QueryOne(t.Context(), w.db, "count lists", store.Value[int64], `SELECT count(*) FROM lists WHERE id = $1`, l.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rows, err := store.QueryOne(t.Context(), w.db, "count rows", store.Value[int64], `SELECT count(*) FROM list_items WHERE list_id = $1`, l.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if gone := lists == 0 && rows == 0; gone != c.ok {
+				t.Errorf("list %d and %d rows left, want gone %v", lists, rows, c.ok)
+			}
+		})
+	}
+}
