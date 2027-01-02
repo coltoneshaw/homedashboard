@@ -1,29 +1,29 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { peopleContact, peopleDate, peopleNextDate } from '@/test/wireFixtures';
 import { renderModule } from '@/test/renderModule';
 import { contactsModule } from './module';
 
-const rose = {
+const rose = peopleContact({
   id: 1,
   name: 'Grandma Rose',
   who: 'Grandma',
-  isParentsOnly: false,
   dates: [
-    { id: 1, kind: 'birthday', month: 1, day: 3, year: 1950 },
-    { id: 2, kind: 'anniversary', month: 6, day: 12, year: 1972 },
+    peopleDate({ id: 1, kind: 'birthday', month: 1, day: 3, year: 1950 }),
+    peopleDate({ id: 2, kind: 'anniversary', month: 6, day: 12, year: 1972 }),
   ],
-  next: { dateId: 1, kind: 'birthday', date: '2027-01-03', daysAway: 1, years: 77 },
-} as const;
+  next: peopleNextDate({ dateId: 1, date: '2027-01-03', daysAway: 1, years: 77 }),
+});
 
-const sam = {
+const sam = peopleContact({
   id: 2,
   name: 'Uncle Sam',
   who: 'Uncle',
   isParentsOnly: true,
-  dates: [{ id: 3, kind: 'birthday', month: 1, day: 2 }],
-  next: { dateId: 3, kind: 'birthday', date: '2027-01-02', daysAway: 0 },
-} as const;
+  dates: [peopleDate({ id: 3, month: 1, day: 2 })],
+  next: peopleNextDate({ dateId: 3, date: '2027-01-02', daysAway: 0 }),
+});
 
 const show = (contacts: readonly unknown[]) =>
   renderModule(contactsModule, {

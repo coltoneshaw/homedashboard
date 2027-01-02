@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { peopleDate, peopleNextDate } from '@/test/wireFixtures';
 import { ageWords, awayWords, comingOf, dayWords, nextLine } from './peopleWords';
 
 describe('peopleWords', () => {
@@ -21,11 +22,11 @@ describe('peopleWords', () => {
 
   it('writes the card line from the next date', () => {
     expect(
-      nextLine({ dateId: 1, kind: 'birthday', date: '2027-01-03', daysAway: 1, years: 77 }),
+      nextLine(peopleNextDate({ date: '2027-01-03', daysAway: 1, years: 77 })),
     ).toBe('Birthday · Jan 3 · Turns 77');
-    expect(nextLine({ dateId: 1, kind: 'other', label: 'Moved house', date: '2027-08-15', daysAway: 9 })).toBe(
-      'Moved house · Aug 15',
-    );
+    expect(
+      nextLine(peopleNextDate({ kind: 'other', label: 'Moved house', date: '2027-08-15', daysAway: 9 })),
+    ).toBe('Moved house · Aug 15');
   });
 
   it('writes a long day with its year only when known', () => {
@@ -39,7 +40,7 @@ describe('peopleWords', () => {
     [{ month: 6, day: 12 }, '2027-01-02', 161, undefined],
     [{ month: 2, day: 29 }, '2027-02-01', 27, undefined],
   ])('finds %j from %s', (date, today, daysAway, years) => {
-    const got = comingOf({ id: 1, kind: 'birthday', ...date }, today);
+    const got = comingOf(peopleDate(date), today);
     expect(got.daysAway).toBe(daysAway);
     expect(got.years).toBe(years);
   });

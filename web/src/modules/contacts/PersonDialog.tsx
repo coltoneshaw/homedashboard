@@ -1,11 +1,9 @@
-import { IconCake, IconHeart, IconStar } from '@tabler/icons-react';
 import { Group, Stack } from '@mantine/core';
 import { useNow } from '@/shared/board';
 import { Badge, Button, Dialog, Icon, Text, Title } from '@/shared/ds';
 import type { PeopleContact } from '@/lib/wire';
+import { KIND_ICONS } from './kindIcons';
 import { ageWords, awayWords, comingOf, dayWords, kindWords } from './peopleWords';
-
-export const KIND_ICONS = { birthday: IconCake, anniversary: IconHeart, other: IconStar } as const;
 
 interface PersonDialogProperties {
   person: PeopleContact;

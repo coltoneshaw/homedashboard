@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
-import type { PeopleContact, PeopleDateInput } from '@/lib/wire';
+import type { PeopleContact } from '@/lib/wire';
+import { datesOf, type DateRow } from './formDates';
 import { MONTH_NAMES } from './peopleWords';
 import { useAddPerson, useChangePerson, useSaveDates } from './usePeople';
-
-type DateRow = Record<'kind' | 'label' | 'month' | 'day' | 'year', string>;
 
 interface Draft {
   name: string;
@@ -79,25 +78,6 @@ const draftOf = (person: PeopleContact | undefined): Draft =>
         })),
       };
 
-const kinds = new Set<string>(['birthday', 'anniversary', 'other']);
-
-/**
-The dates a form holds as the server takes them. A year left empty is left out.
-*/
-export function datesOf(rows: readonly DateRow[]): PeopleDateInput[] {
-  return rows.map((row) => {
-    const kind = kinds.has(row.kind) ? (row.kind as PeopleDateInput['kind']) : 'birthday';
-    const label = row.label.trim();
-    return {
-      kind,
-      ...(kind === 'other' && label !== '' ? { label } : {}),
-      month: Number(row.month),
-      day: Number(row.day),
-      ...(row.year.trim() === '' ? {} : { year: Number(row.year) }),
-    };
-  });
-}
-
 interface PersonFormProperties {
   /**
   Who is being changed; left out to add someone.
@@ -136,7 +116,7 @@ export function PersonForm({ person, opened, onClose }: PersonFormProperties) {
             add.mutate(
               {
                 name: draft.name.trim(),
-                ...(who === '' ? {} : { who }),
+                ...(who !== '' && { who }),
                 isParentsOnly: draft.isParentsOnly,
                 dates,
               },

@@ -5,7 +5,8 @@ import { Page, useShouldShowParentButtons } from '@/shared/board';
 import { Button, Icon, Panel, PressRow, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { PeopleContact } from '@/lib/wire';
-import { KIND_ICONS, PersonDialog } from './PersonDialog';
+import { KIND_ICONS } from './kindIcons';
+import { PersonDialog } from './PersonDialog';
 import { PersonForm } from './PersonForm';
 import { awayWords, nextLine } from './peopleWords';
 import { usePeople } from './usePeople';
@@ -73,7 +74,7 @@ export function PeoplePage() {
               ) : null}
               {mode === undefined ? null : (
                 <PersonForm
-                  {...(mode === 'edit' && opened !== undefined ? { person: opened } : {})}
+                  {...(mode === 'edit' && opened !== undefined && { person: opened })}
                   opened
                   onClose={() => {
                     setMode(undefined);

@@ -29,13 +29,10 @@ export function useAddPerson() {
 Changes a person's name, line or who sees them.
 */
 export function useChangePerson() {
-  return useChange(
-    'PATCH /contacts/{id}',
-    (given: { id: number; body: PeopleContactChange }) => ({
-      path: { id: given.id },
-      body: given.body,
-    }),
-  );
+  return useChange('PATCH /contacts/{id}', (given: { id: number; body: PeopleContactChange }) => ({
+    path: { id: given.id },
+    body: given.body,
+  }));
 }
 
 /**

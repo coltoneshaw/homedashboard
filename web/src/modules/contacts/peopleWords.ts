@@ -64,7 +64,7 @@ export function dayWords(
 The line under a person's name on a card: "Birthday · Jan 2 · Turns 77".
 */
 export function nextLine(next: PeopleNextDate): string {
-  const [, month = '1', day = '1'] = next.date.split('-');
+  const [, month = '1', day = '1'] = next.date.split('-', 3);
   return [
     kindWords(next),
     dayWords({ month: Number(month), day: Number(day) }),
@@ -91,6 +91,6 @@ export function comingOf(date: PeopleDate, today: Day): { daysAway: number; year
   if (daysBetween(today, on(year)) < 0) year += 1;
   return {
     daysAway: daysBetween(today, on(year)),
-    ...(date.year === undefined ? {} : { years: year - date.year }),
+    ...(date.year !== undefined && { years: year - date.year }),
   };
 }
