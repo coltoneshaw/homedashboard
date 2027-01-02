@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, refuse, stubApi } from '@/test/renderUi';
@@ -117,5 +117,28 @@ describe('VacuumTile', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: 'Clean 1 room' }));
       expect(await screen.findByText('Home Assistant did not answer.')).toBeInTheDocument();
     });
+
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])(
+      'with hasMap %s the pop-out draws %i map pictures above the chips',
+      async (hasMap, count) => {
+        URL.createObjectURL = () => 'blob:map';
+        URL.revokeObjectURL = () => undefined;
+        draw({
+          'GET /house': () => house({ vacuums: [houseVacuum({ rooms, hasMap })] }),
+          'GET /house/vacuums/{id}/map': () => new Blob([new Uint8Array(3)], { type: 'image/png' }),
+        });
+        await userEvent.click(await screen.findByRole('button', { name: 'Rooms' }));
+        const dialog = await screen.findByRole('dialog');
+        expect(await within(dialog).findByRole('button', { name: 'Kitchen' })).toBeVisible();
+        await waitFor(() => {
+          expect(within(dialog).queryAllByRole('img', { name: 'Map: Robot vacuum' })).toHaveLength(
+            count,
+          );
+        });
+      },
+    );
   });
 });

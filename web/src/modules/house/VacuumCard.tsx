@@ -11,6 +11,7 @@ import {
 import type { HouseVacuum, HouseVacuumRoom, HouseVacuumRun } from '@/lib/wire';
 import { Button, FailCallout, Icon, Panel, PopOut, Text } from '@/shared/ds';
 import { NeedsPin } from './NeedsPin';
+import { VacuumMap } from './VacuumMap';
 import classes from './VacuumCard.module.css';
 
 /**
@@ -83,12 +84,14 @@ The Rooms pop-out: the house's own areas as big chips to tap, and one button
 that says how many will be cleaned.
 */
 function RoomsPopOut({
+  vacuum,
   rooms,
   isBusy,
   isOpen,
   onClose,
   onClean,
 }: {
+  vacuum: HouseVacuum;
   rooms: readonly HouseVacuumRoom[];
   isBusy: boolean;
   isOpen: boolean;
@@ -100,6 +103,7 @@ function RoomsPopOut({
   return (
     <PopOut isOpen={isOpen} onClose={onClose} title="Rooms">
       <Stack gap="md">
+        {isOpen && vacuum.hasMap ? <VacuumMap id={vacuum.id} name={vacuum.name} /> : null}
         <Group gap="xs">
           {rooms.map((room) => {
             const isPicked = picked.includes(room.id);
@@ -223,6 +227,7 @@ export function VacuumCard({ vacuum, isBusy, refusal, onRun, onClean }: VacuumCa
       </SimpleGrid>
       {rooms.length > 0 ? (
         <RoomsPopOut
+          vacuum={vacuum}
           rooms={rooms}
           isBusy={isBusy}
           isOpen={isPicking}
