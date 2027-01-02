@@ -93,7 +93,7 @@ describe('the Guests dialog', () => {
         projects: [project({ id: 4, name: 'Game night', boardKey: 'game', state: 'over' })],
       }),
       'GET /contacts': () => ({ contacts: people }),
-      'POST /projects/{id}/guests': () => refuse(409, 'This project is over.'),
+      'POST /projects/{id}/guests': () => refuse(409, 'The project is over. Bring it back first.'),
     });
     renderUi(
       <Routes>
@@ -103,7 +103,9 @@ describe('the Guests dialog', () => {
     );
     const dialog = await openGuests(user);
     await user.click(await within(dialog).findByRole('button', { name: /Uncle Sam/ }));
-    expect(await within(dialog).findByText('This project is over.')).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText('The project is over. Bring it back first.'),
+    ).toBeInTheDocument();
   });
 
   it('searches when there are many people', async () => {
