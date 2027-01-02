@@ -113,6 +113,7 @@ import type {
   HouseThingInput,
   HouseThingList,
   HouseVacuumClean,
+  HouseVacuumMapInput,
   HouseVacuumRooms,
   HouseVacuumRoomsInput,
   HouseVacuumRun,
@@ -378,6 +379,9 @@ export interface Routes {
   'GET /house/things': { response: HouseThingList };
   'PUT /house/things/{id}': { path: { id: string }; body: HouseThingInput; response: House };
   'POST /house/vacuums/{id}/clean': { path: { id: string }; body: HouseVacuumClean; response: House };
+  'DELETE /house/vacuums/{id}/map': { path: { id: string }; response: HouseVacuumRooms };
+  'GET /house/vacuums/{id}/map': { path: { id: string }; response: Blob };
+  'PUT /house/vacuums/{id}/map': { path: { id: string }; body: HouseVacuumMapInput; response: HouseVacuumRooms };
   'GET /house/vacuums/{id}/rooms': { path: { id: string }; response: HouseVacuumRooms };
   'PUT /house/vacuums/{id}/rooms': { path: { id: string }; body: HouseVacuumRoomsInput; response: HouseVacuumRooms };
   'POST /house/vacuums/{id}/run': { path: { id: string }; body: HouseVacuumRun; response: House };
@@ -569,6 +573,7 @@ export interface Routes {
 // the rest.
 export type BytesRoute =
   | 'GET /house/cameras/{id}/snapshot'
+  | 'GET /house/vacuums/{id}/map'
   | 'GET /idle/photos/{id}/image'
   | 'GET /integrations/immich/albums/{id}/preview/photos/{photoId}/image'
   | 'GET /logs/export'
@@ -647,6 +652,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /house/thermostat': ['house'],
   'PUT /house/things/{id}': ['house'],
   'POST /house/vacuums/{id}/clean': ['house'],
+  'DELETE /house/vacuums/{id}/map': ['house'],
+  'PUT /house/vacuums/{id}/map': ['house'],
   'PUT /house/vacuums/{id}/rooms': ['house'],
   'POST /house/vacuums/{id}/run': ['house'],
   'PUT /idle/settings': ['idle'],

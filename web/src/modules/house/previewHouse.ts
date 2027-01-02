@@ -43,6 +43,7 @@ export const previewHouse: House = {
         { id: 'kitchen', name: 'Kitchen' },
         { id: 'hall', name: 'Hall' },
       ],
+      hasMap: false,
     },
   ],
   signals: {

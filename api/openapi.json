@@ -7530,6 +7530,9 @@
               "null"
             ]
           },
+          "hasMap": {
+            "type": "boolean"
+          },
           "id": {
             "maxLength": 120,
             "minLength": 3,
@@ -7567,7 +7570,8 @@
           "id",
           "name",
           "state",
-          "needsPin"
+          "needsPin",
+          "hasMap"
         ],
         "type": "object"
       },
@@ -7590,6 +7594,42 @@
         },
         "required": [
           "roomIds"
+        ],
+        "type": "object"
+      },
+      "HouseVacuumMapChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          },
+          "isMap": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isMap"
+        ],
+        "type": "object"
+      },
+      "HouseVacuumMapInput": {
+        "additionalProperties": false,
+        "properties": {
+          "cameraId": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "cameraId"
         ],
         "type": "object"
       },
@@ -7636,6 +7676,15 @@
       "HouseVacuumRooms": {
         "additionalProperties": false,
         "properties": {
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/HouseVacuumMapChoice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "canCleanRooms": {
             "type": "boolean"
           },
@@ -7651,7 +7700,8 @@
         },
         "required": [
           "canCleanRooms",
-          "rooms"
+          "rooms",
+          "cameras"
         ],
         "type": "object"
       },
@@ -22624,7 +22674,7 @@
     },
     "/house/cameras/{id}/snapshot": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe camera's picture now, as a JPEG or PNG, fetched from Home Assistant by the server and kept for 10 seconds, never stored. `Cache-Control: no-store`. Never answered to a service token of any scope: 403. A wall, a kid and a parent may read it, a kid locked wall too. 404 for a camera that is not in the house or in a part the reader may not see (`house.cameras`). 409 when Home Assistant is not set up, did not answer, turned the token away, or sent something that is not a picture.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe camera's picture now, as a JPEG or PNG, fetched from Home Assistant by the server and kept for 10 seconds, never stored. `Cache-Control: no-store`. Never answered to a service token of any scope: 403. A wall, a kid and a parent may read it, a kid locked wall too. 404 for a camera that is not in the house or in a part the reader may not see (`house.cameras`), and for a camera a parent picked as a vacuum's map, whoever asks: that picture is only the vacuum's map. 409 when Home Assistant is not set up, did not answer, turned the token away, or sent something that is not a picture.",
         "operationId": "get-house-camera-picture",
         "parameters": [
           {
@@ -23390,6 +23440,260 @@
           }
         ],
         "summary": "Clean some rooms with a vacuum",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/vacuums/{id}/map": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe vacuum has no map, and its camera is a camera again. Answers as GET /house/vacuums/{id}/rooms does. A parent only. 404 for a thing that is not a vacuum.",
+        "operationId": "clear-house-vacuum-map",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseVacuumRooms"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Take away a vacuum's map",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      },
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe picture of the camera a parent picked as the vacuum's map, served as a camera's picture is: a JPEG or PNG, kept for 10 seconds, never stored, `Cache-Control: no-store`, never to a service token (403). Who may see it is the vacuum's rule (`house.vacuum`), not the cameras'. 404 for a vacuum that is not in the house, in a part the reader may not see, with no map picked, or whose map camera Home Assistant no longer has. 409 as for a camera's picture.",
+        "operationId": "get-house-vacuum-map",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A vacuum's map",
+        "tags": [
+          "House"
+        ],
+        "x-module": "house"
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nPicks one of the house's cameras as the vacuum's map, and answers as GET /house/vacuums/{id}/rooms does. The camera then leaves `cameras` for everyone and is served only as the map, under the vacuum's rule. A Home Assistant read never changes the pick. A parent only. 409 for a camera that is not in the house or is another vacuum's map. 404 for a thing that is not a vacuum.",
+        "operationId": "set-house-vacuum-map",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseVacuumMapInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseVacuumRooms"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Pick the camera that is a vacuum's map",
         "tags": [
           "House"
         ],

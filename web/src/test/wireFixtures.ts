@@ -2805,6 +2805,7 @@ export function houseVacuum(overrides: Partial<HouseVacuum> = {}): HouseVacuum {
     state: 'docked',
     batteryPercent: 80,
     needsPin: false,
+    hasMap: false,
     ...overrides,
   };
 }
@@ -2816,7 +2817,7 @@ export function houseVacuumRoomChoice(
 }
 
 export function houseVacuumRooms(overrides: Partial<HouseVacuumRooms> = {}): HouseVacuumRooms {
-  return { canCleanRooms: true, rooms: [], ...overrides };
+  return { canCleanRooms: true, rooms: [], cameras: [], ...overrides };
 }
 
 export function houseThermostat(overrides: Partial<HouseThermostat> = {}): HouseThermostat {

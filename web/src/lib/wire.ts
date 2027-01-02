@@ -3338,6 +3338,11 @@ export interface HouseVacuum {
    * cleans or is paused. It is what was asked, not what it did.
    */
   cleaningRooms?: string[];
+  /**
+   * HasMap says a parent picked a camera as its map and Home Assistant
+   * has that camera now: GET /house/vacuums/{id}/map serves it.
+   */
+  hasMap: boolean;
 }
 /**
  * HouseVacuumRoom is an area of the house a vacuum offers to clean.
@@ -3368,6 +3373,25 @@ export interface HouseVacuumRooms {
    */
   canCleanRooms: boolean;
   rooms: HouseVacuumRoomChoice[];
+  /**
+   * Cameras is every camera of the house a parent may pick as the
+   * vacuum's map: those no other vacuum has, its own pick among them.
+   */
+  cameras: HouseVacuumMapChoice[];
+}
+/**
+ * HouseVacuumMapChoice is a camera and whether it is the vacuum's map.
+ */
+export interface HouseVacuumMapChoice {
+  id: string;
+  name: string;
+  isMap: boolean;
+}
+/**
+ * HouseVacuumMapInput is the camera a parent picks as a vacuum's map.
+ */
+export interface HouseVacuumMapInput {
+  cameraId: string;
 }
 /**
  * HouseVacuumRoomChoice is one area and whether the vacuum cleans it.

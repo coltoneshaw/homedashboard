@@ -52,19 +52,22 @@ type device struct {
 	// while it cleans or is paused.
 	CanCleanRooms bool
 	AskedRooms    []string
+	// MapCamera is the camera a parent picked as a vacuum's map. It is kept
+	// whatever Home Assistant says, the camera gone or not.
+	MapCamera *string
 	// IsGone says Home Assistant stopped saying it.
 	IsGone    bool
 	IsSample  bool
 	UpdatedAt time.Time
 }
 
-const deviceColumns = `entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, changed_gen, range_low, range_high, state, is_gone, is_sample, updated_at, can_clean_rooms, asked_rooms`
+const deviceColumns = `entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, changed_gen, range_low, range_high, state, is_gone, is_sample, updated_at, can_clean_rooms, asked_rooms, map_camera`
 
 func scanDevice(row store.Row) (device, error) {
 	var d device
 	err := row.Scan(&d.Key, &d.Kind, &d.Name, &d.RoomKey, &d.RoomName, &d.IsOn, &d.Level, &d.Inside,
 		&d.Track, &d.Artist, &d.NeedsPin, &d.ChangedGen, &d.Low, &d.High, &d.State, &d.IsGone, &d.IsSample, &d.UpdatedAt,
-		&d.CanCleanRooms, &d.AskedRooms)
+		&d.CanCleanRooms, &d.AskedRooms, &d.MapCamera)
 	return d, err
 }
 
@@ -196,7 +199,7 @@ func holdsDevices(ctx context.Context, q store.Querier) (bool, error) {
 func insertSample(ctx context.Context, q store.Querier, d *device) error {
 	return store.Exec(ctx, q, "keep a seeded house device", `
 INSERT INTO house_devices (`+deviceColumns+`)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, FALSE, TRUE, $15, $17, NULL)`,
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, FALSE, TRUE, $15, $17, NULL, NULL)`,
 		d.Key, d.Kind, d.Name, d.RoomKey, d.RoomName, d.IsOn, d.Level, d.Inside, d.Track, d.Artist, d.NeedsPin, d.ChangedGen,
 		d.Low, d.High, d.UpdatedAt, d.State, d.CanCleanRooms)
 }
@@ -290,4 +293,31 @@ WHERE t.vacuum_key = $1 AND a.area_key = t.area_key AND NOT a.is_gone AND t.area
 INSERT INTO house_vacuum_rooms (vacuum_key, area_key)
 SELECT $1, a.area_key FROM house_areas a WHERE NOT a.is_gone AND a.area_key = ANY($2::text[])
 ON CONFLICT (vacuum_key, area_key) DO NOTHING`, vacuum, keys)
+}
+
+// setMap keeps the camera a parent picked as a vacuum's map, or takes the
+// pick away with nil. The unique index refuses a camera another vacuum has.
+func setMap(ctx context.Context, q store.Querier, key string, camera *string, at time.Time) (device, error) {
+	return store.QueryOne(ctx, q, "set a vacuum's map", scanDevice, `
+UPDATE house_devices SET map_camera = $2, updated_at = $3 WHERE entity_key = $1 AND kind = 'vacuum' AND NOT is_gone RETURNING `+deviceColumns,
+		key, camera, at)
+}
+
+// listMaps is every camera some vacuum has as its map, the vacuum gone or
+// not, by the vacuum's key.
+func listMaps(ctx context.Context, q store.Querier) (map[string]string, error) {
+	type pick struct{ Vacuum, Camera string }
+	picks, err := store.QueryAll(ctx, q, "list the vacuums' maps", func(row store.Row) (pick, error) {
+		var p pick
+		err := row.Scan(&p.Vacuum, &p.Camera)
+		return p, err
+	}, `SELECT entity_key, map_camera FROM house_devices WHERE map_camera IS NOT NULL ORDER BY entity_key`)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(picks))
+	for _, p := range picks {
+		out[p.Camera] = p.Vacuum
+	}
+	return out, nil
 }

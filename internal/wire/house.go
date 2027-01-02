@@ -58,6 +58,9 @@ type HouseVacuum struct {
 	// CleaningRooms is the names of the rooms last asked of it, while it
 	// cleans or is paused. It is what was asked, not what it did.
 	CleaningRooms []string `json:"cleaningRooms,omitempty"`
+	// HasMap says a parent picked a camera as its map and Home Assistant
+	// has that camera now: GET /house/vacuums/{id}/map serves it.
+	HasMap bool `json:"hasMap"`
 }
 
 // HouseVacuumRoom is an area of the house a vacuum offers to clean.
@@ -82,6 +85,21 @@ type HouseVacuumRooms struct {
 	// CanCleanRooms says the vacuum tells Home Assistant it cleans areas.
 	CanCleanRooms bool                    `json:"canCleanRooms"`
 	Rooms         []HouseVacuumRoomChoice `json:"rooms"`
+	// Cameras is every camera of the house a parent may pick as the
+	// vacuum's map: those no other vacuum has, its own pick among them.
+	Cameras []HouseVacuumMapChoice `json:"cameras"`
+}
+
+// HouseVacuumMapChoice is a camera and whether it is the vacuum's map.
+type HouseVacuumMapChoice struct {
+	ID    string `json:"id" minLength:"3" maxLength:"120"`
+	Name  string `json:"name"`
+	IsMap bool   `json:"isMap"`
+}
+
+// HouseVacuumMapInput is the camera a parent picks as a vacuum's map.
+type HouseVacuumMapInput struct {
+	CameraID string `json:"cameraId" minLength:"3" maxLength:"120"`
 }
 
 // HouseVacuumRoomChoice is one area and whether the vacuum cleans it.

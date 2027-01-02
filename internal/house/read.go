@@ -46,7 +46,11 @@ func (s *Service) house(ctx context.Context) (*houseOutput, error) {
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	h := houseOf(shown, ticks)
+	picked, err := listMaps(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	h := houseOf(shown, ticks, mapsOf(things, picked))
 	states, err := kit.IntegrationStates(ctx, s.deps)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -59,8 +63,9 @@ func (s *Service) house(ctx context.Context) (*houseOutput, error) {
 }
 
 // houseOf is the house the screens draw, from its devices and the rooms a
-// parent ticked for each vacuum.
-func houseOf(things []device, ticks []tick) wire.House {
+// parent ticked for each vacuum. A camera picked as a map is left out of the
+// cameras for every reader: it is served only as its vacuum's map.
+func houseOf(things []device, ticks []tick, m mapPicks) wire.House {
 	h := wire.House{
 		Lights: []wire.HouseLight{}, Scenes: []wire.HouseScene{}, Speakers: []wire.HouseSpeaker{}, Cameras: []wire.HouseCamera{}, Vacuums: []wire.HouseVacuum{},
 		Signals: wire.HouseSignals{Doors: []wire.HouseDoor{}},
@@ -83,9 +88,12 @@ func houseOf(things []device, ticks []tick) wire.House {
 				Volume: derefInt(d.Level), NeedsPin: d.NeedsPin,
 			})
 		case kindCamera:
+			if m.isMap(d.Key) {
+				continue
+			}
 			h.Cameras = append(h.Cameras, wire.HouseCamera{ID: d.Key, Name: d.Name})
 		case kindVacuum:
-			h.Vacuums = append(h.Vacuums, vacuumOf(d, ticks))
+			h.Vacuums = append(h.Vacuums, vacuumOf(d, ticks, m))
 		case kindLock:
 			h.Signals.Doors = append(h.Signals.Doors, wire.HouseDoor{ID: d.Key, Name: d.Name, IsLocked: d.IsOn, NeedsPin: d.NeedsPin})
 		case kindGarage:
@@ -135,8 +143,8 @@ func derefInt(n *int) int {
 
 // vacuumOf is a vacuum as the screens draw it: its rooms only when it cleans
 // rooms, and the rooms last asked only while it cleans or is paused.
-func vacuumOf(d *device, ticks []tick) wire.HouseVacuum {
-	v := wire.HouseVacuum{ID: d.Key, Name: d.Name, State: deref(d.State), BatteryPercent: d.Level, NeedsPin: d.NeedsPin}
+func vacuumOf(d *device, ticks []tick, m mapPicks) wire.HouseVacuum {
+	v := wire.HouseVacuum{ID: d.Key, Name: d.Name, State: deref(d.State), BatteryPercent: d.Level, NeedsPin: d.NeedsPin, HasMap: m.hasMap(d)}
 	if d.CanCleanRooms {
 		for _, t := range ticks {
 			if t.VacuumKey == d.Key {
@@ -148,4 +156,36 @@ func vacuumOf(d *device, ticks []tick) wire.HouseVacuum {
 		v.CleaningRooms = d.AskedRooms
 	}
 	return v
+}
+
+// mapPicks is which cameras are vacuums' maps, and which cameras Home Assistant
+// has now.
+type mapPicks struct {
+	// picked is the vacuum's key by the camera it picked, the vacuum gone or
+	// not.
+	picked map[string]string
+	// cameras is every camera the house has now, whoever may see it.
+	cameras map[string]bool
+}
+
+// mapsOf is the maps of the house's devices, those not gone.
+func mapsOf(things []device, picked map[string]string) mapPicks {
+	m := mapPicks{picked: picked, cameras: map[string]bool{}}
+	for i := range things {
+		if things[i].Kind == kindCamera {
+			m.cameras[things[i].Key] = true
+		}
+	}
+	return m
+}
+
+// isMap says a camera is some vacuum's map.
+func (m mapPicks) isMap(camera string) bool {
+	_, ok := m.picked[camera]
+	return ok
+}
+
+// hasMap says a vacuum has a map picked and Home Assistant has its camera.
+func (m mapPicks) hasMap(d *device) bool {
+	return d.MapCamera != nil && m.cameras[*d.MapCamera]
 }
