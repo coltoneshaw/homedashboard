@@ -1,0 +1,20 @@
+# Example, not applied by default: with Cilium, the database pods reach the
+# Kubernetes API only by this rule, beside database-egress.yaml without its
+# address entry. Cilium knows the API server as an entity, not an address.
+# Change homedashboard to the namespace the overlay sets, and 6443 to the
+# API's port (kubectl get endpoints kubernetes -n default).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: homedashboard-db-api
+  namespace: homedashboard
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: homedashboard-db
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

@@ -1,0 +1,53 @@
+# WHAT THE APP MAY REACH. The one list: besides its database and DNS, the app
+# reaches nothing that is not an entry here. Add one entry per service.
+# Home Assistant needs no entry: its integration connects in to the app.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: homedashboard-reach
+spec:
+  podSelector:
+    matchLabels:
+      app: homedashboard
+  policyTypes: [Egress]
+  egress:
+    # A service in the cluster: its namespace, its pod labels and its POD port
+    # (kubectl get pod -n recipes --show-labels, and the container's port).
+    # A rule on the Service port silently fails when the two differ: here the
+    # Service port is 80 and the pod port is 9000. In Admin the address is
+    # http://mealie.recipes.svc. The service's namespace must let us in too:
+    # ../../examples/allow-from-homedashboard.yaml.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: recipes
+          podSelector:
+            matchLabels:
+              app: mealie
+      ports:
+        - port: 9000
+          protocol: TCP
+    # An address at home and its port. Plain http works: the rule names a
+    # port, not a protocol.
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.10/32
+      ports:
+        - port: 8123
+          protocol: TCP
+    # Outside systems on the internet (YNAB, Google sign-in, phone push) over
+    # https, never the cluster or the home network. Remove it if none is used.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              # Tailnet and carrier-grade NAT.
+              - 100.64.0.0/10
+              # Link-local, including the cloud metadata address.
+              - 169.254.0.0/16
+      ports:
+        - port: 443
+          protocol: TCP

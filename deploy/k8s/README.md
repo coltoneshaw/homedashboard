@@ -3,9 +3,11 @@
 Reference manifests for one household's cluster, built with kustomize.
 
 - `base/`: the namespace, a ConfigMap, a CloudNativePG database, the Deployment and Service, two NetworkPolicies and a Traefik IngressRoute. Every host, namespace, storage class and digest in it is a placeholder.
-- `overlays/example/`: what a cluster supplies. Reference only: nothing here is deployed from this repository. Copy it and replace each value.
+- `overlays/example/`: what a cluster supplies. Reference only: nothing here is deployed from this repository. Copy it and replace each value. The namespace is set once, in its `kustomization.yaml`. The storage class is required: the base names none that exists.
+- `overlays/example/reach.yaml`: what the app may reach. The base lets it reach only its database and DNS; every other service, in the cluster, at home or on the internet, is an entry here. A service in the cluster is named by its namespace, its pod labels and its pod port, never the Service port. Home Assistant needs no entry: its integration connects in.
+- `examples/`: files an owner applies by hand, not part of the overlay. `allow-from-homedashboard.yaml` is the other side of a reach entry, added in the service's own namespace. `database-egress.yaml` and, with Cilium, `database-egress-cilium.yaml` are for a namespace that denies outgoing traffic: the database pods then need DNS and the Kubernetes API.
 
-`make k8s-check` builds both and checks every object against the Kubernetes schema and the CloudNativePG and Traefik CRD schemas, which are in `deploy/k8s/schemas` (the check never downloads; `schemas/README.md` says how to refresh them). It is part of `make check`.
+`make k8s-check` builds both, reads the files in `examples/`, and checks every object against the Kubernetes schema and the CloudNativePG, Traefik and Cilium CRD schemas, which are in `deploy/k8s/schemas` (the check never downloads; `schemas/README.md` says how to refresh them). It is part of `make check`.
 
 The database address in the Deployment is the CloudNativePG read-write service, a direct connection. Keep it that way: a transaction-mode pooler between the app and Postgres breaks the locks and the listening connection the server holds, which more than one copy of it depends on.
 

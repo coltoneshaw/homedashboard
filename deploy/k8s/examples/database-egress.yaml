@@ -1,0 +1,45 @@
+# Example, not applied by default: for a namespace that denies outgoing
+# traffic. The database pods then need DNS, each other, and the Kubernetes
+# API. Change homedashboard to the namespace the overlay sets.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: homedashboard-db-egress
+  namespace: homedashboard
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: homedashboard-db
+  policyTypes: [Egress]
+  egress:
+    # DNS.
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # The other instances: replication and status.
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: homedashboard-db
+      ports:
+        - port: 5432
+          protocol: TCP
+        - port: 8000
+          protocol: TCP
+    # The Kubernetes API by its address and port (kubectl get endpoints
+    # kubernetes -n default shows both; the port is usually 6443, not the
+    # Service's 443). With Cilium an address rule does not match the API
+    # server: delete this entry and apply database-egress-cilium.yaml.
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.1/32
+      ports:
+        - port: 6443
+          protocol: TCP
