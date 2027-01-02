@@ -94,7 +94,7 @@ function PersonCard({ person, onOpen }: { person: PeopleContact; onOpen: () => v
   return (
     <Panel kind="outlined" p={0}>
       <PressRow w="100%" p="lg" onClick={onOpen}>
-        <Stack gap={6} w="100%">
+        <Stack gap="xs" w="100%">
           <Group justify="space-between" wrap="nowrap" align="baseline">
             <Text kind="strong" size="xl">
               {person.name}
@@ -110,7 +110,7 @@ function PersonCard({ person, onOpen }: { person: PeopleContact; onOpen: () => v
               {person.who ?? ''}
             </Text>
             {person.isParentsOnly ? (
-              <Group gap={4} wrap="nowrap">
+              <Group gap="xs" wrap="nowrap">
                 <Icon of={IconLock} size="sm" tone="quiet" />
                 <Text size="md" tone="quiet">
                   Parents
