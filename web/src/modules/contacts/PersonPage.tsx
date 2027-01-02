@@ -65,7 +65,7 @@ function PersonView({ person }: { person: PeopleContact }) {
       <Group gap="xl" wrap="nowrap">
         <PersonAvatar name={person.name} size="xl" />
         <Stack gap="xs">
-          <Title order={1}>{person.name}</Title>
+          <Title order={2}>{person.name}</Title>
           {person.who === undefined ? null : (
             <Text size="xl" tone="quiet">
               {person.who}
@@ -122,19 +122,21 @@ function PersonView({ person }: { person: PeopleContact }) {
           </Stack>
         </Panel>
         {person.details === undefined ? null : (
-          <Panel kind="outlined" p="xl">
-            <PressRow
-              w="100%"
-              onClick={() => {
-                setIsOpen(true);
-              }}
-            >
-              <Group justify="space-between" wrap="nowrap">
-                <Title order={4}>Details</Title>
-                <Icon of={IconChevronRight} />
-              </Group>
-            </PressRow>
-          </Panel>
+          <Stack>
+            <Panel kind="outlined" p="xl">
+              <PressRow
+                w="100%"
+                onClick={() => {
+                  setIsOpen(true);
+                }}
+              >
+                <Group justify="space-between" wrap="nowrap">
+                  <Title order={4}>Details</Title>
+                  <Icon of={IconChevronRight} />
+                </Group>
+              </PressRow>
+            </Panel>
+          </Stack>
         )}
       </SimpleGrid>
       {isOpen && person.details !== undefined ? (
