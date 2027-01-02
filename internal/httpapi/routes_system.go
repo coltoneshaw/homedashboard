@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -155,6 +156,9 @@ func (s *Server) streamEvents(ctx context.Context, in *streamInput, send sse.Sen
 // sendEvent sends an event to a stream that may hear it, and is whether the
 // stream goes on. A wall whose away state cannot be read hears nothing more.
 func (s *Server) sendEvent(ctx context.Context, opened auth.Identity, isWall bool, e *events.Event, send sse.Sender) bool {
+	if s.tokenRevoked(ctx, opened, e) {
+		return false
+	}
 	if !isWall {
 		change := s.hears(ctx, opened, e)
 		return change == nil || send.Data(*change) == nil
@@ -168,4 +172,23 @@ func (s *Server) sendEvent(ctx context.Context, opened auth.Identity, isWall boo
 		return false
 	}
 	return !last
+}
+
+// tokenRevoked is whether a stream a service token opened must end at this
+// event: a token was revoked, on this copy or another, and it is this
+// stream's. The event carries no token, so the stream asks the database
+// whether its own is still live. Not knowing, it ends: the caller connects
+// again and is asked for its token again.
+func (s *Server) tokenRevoked(ctx context.Context, opened auth.Identity, e *events.Event) bool {
+	if e.Type != tokenRevokedEvent || opened.Principal.Kind != auth.KindService {
+		return false
+	}
+	_, err := s.db.APITokenByID(ctx, opened.Principal.TokenID)
+	if err == nil {
+		return false
+	}
+	if !errors.Is(err, store.ErrNotFound) {
+		s.log.Warn("stream: could not tell whether its token is live", "error", err)
+	}
+	return true
 }

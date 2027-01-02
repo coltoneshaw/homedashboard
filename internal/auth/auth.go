@@ -82,6 +82,9 @@ type Principal struct {
 	Role string
 	// Scope is a service token's: "read", "write" or "admin".
 	Scope string
+	// TokenID is a service token's row id, so a stream it opened can tell
+	// when it is revoked. It is not secret.
+	TokenID int64
 }
 
 // Authenticated reports whether the request proved anything about itself.

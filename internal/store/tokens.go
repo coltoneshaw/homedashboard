@@ -47,6 +47,13 @@ func (db *DB) APITokenByHash(ctx context.Context, tokenHash string) (APIToken, e
 		SELECT `+apiTokenColumns+` FROM api_tokens WHERE token_hash = $1 AND revoked_at IS NULL`, tokenHash)
 }
 
+// APITokenByID returns the live service token with this id: ErrNotFound once
+// it is revoked.
+func (db *DB) APITokenByID(ctx context.Context, id int64) (APIToken, error) {
+	return QueryOne(ctx, db, fmt.Sprintf("get api token %d", id), scanAPIToken, `
+		SELECT `+apiTokenColumns+` FROM api_tokens WHERE id = $1 AND revoked_at IS NULL`, id)
+}
+
 // APITokenCreate adds a service token. ErrConflict when a live token has the
 // name.
 func (db *DB) APITokenCreate(ctx context.Context, p APITokenParams) (APIToken, error) {

@@ -139,11 +139,11 @@ func TestResolveEachCredential(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, readSecret, err := f.svc.APITokenAdd(ctx, "Reader", auth.ScopeRead)
+	reader, readSecret, err := f.svc.APITokenAdd(ctx, "Reader", auth.ScopeRead)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, adminSecret, err := f.svc.APITokenAdd(ctx, "Backup", auth.ScopeAdmin)
+	backup, adminSecret, err := f.svc.APITokenAdd(ctx, "Backup", auth.ScopeAdmin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,12 +180,12 @@ func TestResolveEachCredential(t *testing.T) {
 		{
 			"a read token",
 			auth.Request{Authorization: "Bearer " + readSecret},
-			auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead},
+			auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead, TokenID: reader.ID},
 		},
 		{
 			"an admin token, any case of the scheme",
 			auth.Request{Authorization: "bearer " + adminSecret},
-			auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin},
+			auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin, TokenID: backup.ID},
 		},
 		{
 			"a proxy sign-in linked to a parent",
@@ -220,7 +220,7 @@ func TestResolveEachCredential(t *testing.T) {
 				Authorization: "Bearer " + readSecret, RemoteAddr: proxyAddr, Header: sso(subject, "parents"),
 				DeviceToken: f.deviceToken, PinToken: pinToken,
 			},
-			auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead},
+			auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead, TokenID: reader.ID},
 		},
 		{
 			"the proxy beats the cookies",
