@@ -58,6 +58,8 @@ type Entity struct {
 		Artist      string   `json:"media_artist"`
 		DeviceClass string   `json:"device_class"`
 		Battery     *float64 `json:"battery_level"`
+		// Features is the entity's supported_features, a sum of flags.
+		Features int64 `json:"supported_features"`
 	} `json:"attributes"`
 }
 
@@ -97,21 +99,24 @@ func (h hub) states(ctx context.Context) ([]Entity, error) {
 }
 
 // namesTemplate is the one template that names the area of each light and
-// speaker, and the battery of each vacuum that keeps it on a sensor of its
-// device (a sensor whose device_class is battery), as newer vacuums do.
-const namesTemplate = `{% set ns = namespace(a={}, b={}) %}` +
+// speaker, the battery of each vacuum that keeps it on a sensor of its
+// device (a sensor whose device_class is battery), as newer vacuums do, and
+// every area of the house by its id, lights or none.
+const namesTemplate = `{% set ns = namespace(a={}, b={}, r={}) %}` +
 	`{% for s in states.light | list + states.media_player | list %}{% set ns.a = dict(ns.a, **{s.entity_id: area_name(s.entity_id)}) %}{% endfor %}` +
 	`{% for v in states.vacuum %}{% set d = device_id(v.entity_id) %}{% if d %}{% for e in device_entities(d) %}` +
 	`{% if e.startswith('sensor.') and is_state_attr(e, 'device_class', 'battery') and v.entity_id not in ns.b %}` +
 	`{% set ns.b = dict(ns.b, **{v.entity_id: states(e)}) %}{% endif %}{% endfor %}{% endif %}{% endfor %}` +
-	`{{ {'areas': ns.a, 'batteries': ns.b} | tojson }}`
+	`{% for r in areas() %}{% set ns.r = dict(ns.r, **{r: area_name(r)}) %}{% endfor %}` +
+	`{{ {'areas': ns.a, 'batteries': ns.b, 'rooms': ns.r} | tojson }}`
 
 // names is what the one template says: the area of each light and speaker
 // that has one, and the battery sensor's state of each vacuum that has one,
-// both by Entity id.
+// both by Entity id, and the name of every area by its id.
 type names struct {
 	areas     map[string]string
 	batteries map[string]string
+	rooms     map[string]string
 }
 
 // names asks Home Assistant's template for the areas and the batteries.
@@ -119,12 +124,13 @@ func (h hub) names(ctx context.Context) (names, error) {
 	var said struct {
 		Areas     map[string]*string `json:"areas"`
 		Batteries map[string]*string `json:"batteries"`
+		Rooms     map[string]*string `json:"rooms"`
 	}
 	call := h.call(http.MethodPost, "/template", map[string]string{"template": namesTemplate})
 	if err := h.conn.JSON(ctx, call, &said); err != nil {
 		return names{}, fmt.Errorf("house: read areas: %w", refused(err))
 	}
-	return names{areas: filled(said.Areas), batteries: filled(said.Batteries)}, nil
+	return names{areas: filled(said.Areas), batteries: filled(said.Batteries), rooms: filled(said.Rooms)}, nil
 }
 
 // filled drops what is empty or null.

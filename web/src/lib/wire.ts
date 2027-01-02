@@ -3203,12 +3203,61 @@ export interface HouseVacuum {
    */
   batteryPercent?: number /* int */;
   needsPin: boolean;
+  /**
+   * Rooms is what it offers to clean: the areas a parent ticked, by name.
+   * Left out when it cannot clean rooms or none is ticked.
+   */
+  rooms?: HouseVacuumRoom[];
+  /**
+   * CleaningRooms is the names of the rooms last asked of it, while it
+   * cleans or is paused. It is what was asked, not what it did.
+   */
+  cleaningRooms?: string[];
+}
+/**
+ * HouseVacuumRoom is an area of the house a vacuum offers to clean.
+ */
+export interface HouseVacuumRoom {
+  id: string;
+  name: string;
 }
 /**
  * HouseVacuumRun starts a vacuum, pauses it or sends it home.
  */
 export interface HouseVacuumRun {
   action: 'start' | 'pause' | 'home';
+}
+/**
+ * HouseVacuumClean sends a vacuum to clean some of its rooms.
+ */
+export interface HouseVacuumClean {
+  roomIds: string[];
+}
+/**
+ * HouseVacuumRooms is every area of the house, with whether a vacuum offers
+ * to clean it, for Admin.
+ */
+export interface HouseVacuumRooms {
+  /**
+   * CanCleanRooms says the vacuum tells Home Assistant it cleans areas.
+   */
+  canCleanRooms: boolean;
+  rooms: HouseVacuumRoomChoice[];
+}
+/**
+ * HouseVacuumRoomChoice is one area and whether the vacuum cleans it.
+ */
+export interface HouseVacuumRoomChoice {
+  id: string;
+  name: string;
+  isCleaned: boolean;
+}
+/**
+ * HouseVacuumRoomsInput is the areas a vacuum offers to clean: every one
+ * Home Assistant names now that is not listed stops being offered.
+ */
+export interface HouseVacuumRoomsInput {
+  roomIds: string[];
 }
 /**
  * HouseDoor is a door lock.

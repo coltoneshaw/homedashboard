@@ -56,6 +56,10 @@ type stand struct {
 	pictures atomic.Int32
 	picture  atomic.Pointer[pictureAnswer]
 	gate     atomic.Pointer[chan struct{}]
+	// hiddenRoom is an area the names template no longer says; asked is
+	// the areas of each vacuum.clean_area call.
+	hiddenRoom atomic.Value
+	asked      [][]string
 }
 
 type pictureAnswer struct {
@@ -63,9 +67,9 @@ type pictureAnswer struct {
 	body []byte
 }
 
-func newStand(t *testing.T) *stand {
+func newStand(t *testing.T, opts ...homeassistant.Option) *stand {
 	t.Helper()
-	inner := homeassistant.New(func() time.Time { return apitest.Now })
+	inner := homeassistant.NewWith(func() time.Time { return apitest.Now }, opts...)
 	s := &stand{}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.down.Load() {
@@ -76,6 +80,31 @@ func newStand(t *testing.T) *stand {
 			s.mu.Lock()
 			s.services = append(s.services, strings.TrimPrefix(r.URL.Path, "/api/services/"))
 			s.mu.Unlock()
+		}
+		if r.URL.Path == "/api/services/vacuum/clean_area" {
+			body, _ := io.ReadAll(r.Body)
+			var data struct {
+				Areas []string `json:"cleaning_area_id"`
+			}
+			if err := json.Unmarshal(body, &data); err != nil {
+				t.Errorf("a clean_area body: %v", err)
+			}
+			s.mu.Lock()
+			s.asked = append(s.asked, data.Areas)
+			s.mu.Unlock()
+			r.Body = io.NopCloser(bytes.NewReader(body))
+		}
+		if gone, _ := s.hiddenRoom.Load().(string); gone != "" && r.URL.Path == "/api/template" {
+			rec := httptest.NewRecorder()
+			inner.ServeHTTP(rec, r)
+			var names map[string]map[string]string
+			if err := json.Unmarshal(rec.Body.Bytes(), &names); err != nil {
+				t.Errorf("the stand-in's names: %v", err)
+			}
+			delete(names["rooms"], gone)
+			w.Header().Set("Content-Type", "text/plain")
+			_ = json.NewEncoder(w).Encode(names)
+			return
 		}
 		if r.URL.Path == "/api/states" && s.hold != nil {
 			rec := httptest.NewRecorder()
@@ -150,6 +179,13 @@ func (s *stand) sent() []string {
 	return append([]string(nil), s.services...)
 }
 
+// cleaned is the areas of each vacuum.clean_area call so far.
+func (s *stand) cleaned() [][]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.asked)
+}
+
 // houseEnv is a server set up for Home Assistant at the stand-in.
 func houseEnv(t *testing.T, address string, opts ...apitest.Option) *apitest.Env {
 	t.Helper()
@@ -170,9 +206,9 @@ func setAddress(t *testing.T, env *apitest.Env, address string) {
 }
 
 // syncedWorld is a server whose house has been read once from the stand-in.
-func syncedWorld(t *testing.T) (*apitest.Env, *stand) {
+func syncedWorld(t *testing.T, opts ...homeassistant.Option) (*apitest.Env, *stand) {
 	t.Helper()
-	ha := newStand(t)
+	ha := newStand(t, opts...)
 	env := houseEnv(t, ha.URL)
 	syncHouse(t, env)
 	return env, ha
@@ -222,6 +258,28 @@ func door(t *testing.T, h wire.House, id string) wire.HouseDoor {
 	}
 	t.Fatalf("no door %s", id)
 	return wire.HouseDoor{}
+}
+
+func vacuum(t *testing.T, h wire.House, id string) wire.HouseVacuum {
+	t.Helper()
+	for _, v := range h.Vacuums {
+		if v.ID == id {
+			return v
+		}
+	}
+	t.Fatalf("no vacuum %s", id)
+	return wire.HouseVacuum{}
+}
+
+// robot is the sample vacuum that cleans rooms.
+const robot = "vacuum.robot_vacuum"
+
+// chooseRooms is a parent choosing the rooms the robot vacuum cleans.
+func chooseRooms(t *testing.T, env *apitest.Env, ids ...string) wire.HouseVacuumRooms {
+	t.Helper()
+	resp := send(t, env.AsParent(t), http.MethodPut, "/vacuums/"+robot+"/rooms", wire.HouseVacuumRoomsInput{RoomIDs: append([]string{}, ids...)})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	return apitest.Decode[wire.HouseVacuumRooms](t, resp)
 }
 
 func send(t *testing.T, c *apitest.Client, method, path string, body any) *http.Response {
@@ -292,8 +350,8 @@ func TestTheSyncFillsTheHouse(t *testing.T) {
 	if len(got.Vacuums) != 1 {
 		t.Fatalf("vacuums %+v", got.Vacuums)
 	}
-	if v := got.Vacuums[0]; v.ID != "vacuum.robot_vacuum" || v.Name != "Robot vacuum" || v.State != "docked" ||
-		v.BatteryPercent == nil || *v.BatteryPercent != 87 || v.NeedsPin {
+	if v := vacuum(t, got, robot); v.Name != "Robot vacuum" || v.State != "docked" ||
+		v.BatteryPercent == nil || *v.BatteryPercent != 87 || v.NeedsPin || v.Rooms != nil || v.CleaningRooms != nil {
 		t.Errorf("the vacuum: %+v", v)
 	}
 	if got.Laundry == nil || !got.Laundry.IsWasherWaiting || got.Laundry.IsDryerRunning || got.Laundry.MinutesLeft != nil || got.Bins == nil || got.Bins.AreOut {
@@ -385,10 +443,12 @@ func TestWhoMayChangeWhat(t *testing.T) {
 			{"the thermostat", http.MethodPut, "/thermostat", wire.HouseThermostatInput{Target: 66}, true},
 			{"a scene", http.MethodPost, "/scenes/scene.movie_night/run", nil, true},
 			{"a vacuum", http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", wire.HouseVacuumRun{Action: "start"}, false},
+			{"a vacuum's rooms", http.MethodPost, "/vacuums/vacuum.robot_vacuum/clean", wire.HouseVacuumClean{RoomIDs: []string{"kitchen"}}, false},
 		} {
 			t.Run(w.name+" changes "+thing.name, func(t *testing.T) {
 				t.Parallel()
 				env, ha := syncedWorld(t)
+				chooseRooms(t, env, "kitchen")
 				resp := send(t, w.as(env), thing.method, thing.path, thing.body)
 				status := want[w.name].open
 				if thing.asked {
@@ -676,7 +736,7 @@ func TestAParentChoosesWhatAsksForThePIN(t *testing.T) {
 		run := wire.HouseVacuumRun{Action: "start"}
 		apitest.WantStatus(t, send(t, env.AsParent(t), http.MethodPut, "/things/vacuum.robot_vacuum", wire.HouseThingInput{NeedsPin: true}), http.StatusOK)
 		wantParentNeeded(t, send(t, fi, http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", run))
-		if v := readHouse(t, fi).Vacuums; len(v) != 1 || !v[0].NeedsPin {
+		if v := vacuum(t, readHouse(t, fi), robot); !v.NeedsPin {
 			t.Errorf("the vacuum: %+v", v)
 		}
 		apitest.WantStatus(t, send(t, env.AsParent(t), http.MethodPut, "/things/vacuum.robot_vacuum", wire.HouseThingInput{NeedsPin: false}), http.StatusOK)
@@ -906,6 +966,8 @@ func TestEveryChangeIsInTheLogByName(t *testing.T) {
 		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", wire.HouseVacuumRun{Action: "start"}, "Started Robot vacuum"},
 		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", wire.HouseVacuumRun{Action: "pause"}, "Paused Robot vacuum"},
 		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", wire.HouseVacuumRun{Action: "home"}, "Sent Robot vacuum home"},
+		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPut, "/vacuums/vacuum.robot_vacuum/rooms", wire.HouseVacuumRoomsInput{RoomIDs: []string{"kitchen", "hall", "living_room"}}, "Chose the rooms Robot vacuum cleans"},
+		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPost, "/vacuums/vacuum.robot_vacuum/clean", wire.HouseVacuumClean{RoomIDs: []string{"kitchen", "hall", "living_room"}}, "Sent Robot vacuum to clean Kitchen, Hall and Living room"},
 		{func() *apitest.Client { return env.AsParentWithPIN(t) }, http.MethodPut, "/things/lock.front_door", wire.HouseThingInput{NeedsPin: false}, "Cleared the PIN on Front door"},
 		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPut, "/things/light.kitchen_counter", wire.HouseThingInput{NeedsPin: true}, "Set Counter to ask for the PIN"},
 	} {
@@ -996,6 +1058,7 @@ func TestAPartOfTheHouseAParentHidesIsNotSent(t *testing.T) {
 				ha := newStand(t)
 				env := houseEnv(t, ha.URL, withHouseholdSignIn())
 				syncHouse(t, env)
+				chooseRooms(t, env, "kitchen")
 				for thing, audience := range tc.rules {
 					apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+thing,
 						wire.VisibilityInput{Audience: audience}), http.StatusOK)
@@ -1029,6 +1092,7 @@ func TestAPartOfTheHouseAParentHidesIsNotSent(t *testing.T) {
 					{http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}, "lights"},
 					{http.MethodPut, "/rooms/kitchen/lights", wire.HouseSwitch{IsOn: true}, "lights"},
 					{http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", wire.HouseVacuumRun{Action: "start"}, "vacuum"},
+					{http.MethodPost, "/vacuums/vacuum.robot_vacuum/clean", wire.HouseVacuumClean{RoomIDs: []string{"kitchen"}}, "vacuum"},
 				} {
 					status := http.StatusOK
 					switch {
@@ -1086,7 +1150,7 @@ func TestAVacuumStartsPausesAndGoesHome(t *testing.T) {
 			env, ha := syncedWorld(t)
 			resp := send(t, env.AsDevice(t), http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", wire.HouseVacuumRun{Action: tc.action})
 			apitest.WantStatus(t, resp, http.StatusOK)
-			if v := apitest.Decode[wire.House](t, resp).Vacuums; len(v) != 1 || v[0].State != tc.state || v[0].BatteryPercent == nil {
+			if v := vacuum(t, apitest.Decode[wire.House](t, resp), robot); v.State != tc.state || v.BatteryPercent == nil {
 				t.Errorf("the answer's vacuum: %+v", v)
 			}
 			if got := ha.sent(); !slices.Equal(got, []string{tc.service}) {
@@ -1094,7 +1158,7 @@ func TestAVacuumStartsPausesAndGoesHome(t *testing.T) {
 			}
 			// A later sync reads what Home Assistant now says: the same.
 			syncHouse(t, env)
-			if v := readHouse(t, env.AsDevice(t)).Vacuums; len(v) != 1 || v[0].State != tc.state {
+			if v := vacuum(t, readHouse(t, env.AsDevice(t)), robot); v.State != tc.state {
 				t.Errorf("after a sync: %+v", v)
 			}
 		})
@@ -1120,7 +1184,7 @@ func TestAVacuumStartsPausesAndGoesHome(t *testing.T) {
 		env, ha := syncedWorld(t)
 		ha.down.Store(true)
 		apitest.WantStatus(t, send(t, env.AsDevice(t), http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", wire.HouseVacuumRun{Action: "start"}), http.StatusConflict)
-		if v := readHouse(t, env.AsDevice(t)).Vacuums; len(v) != 1 || v[0].State != "docked" {
+		if v := vacuum(t, readHouse(t, env.AsDevice(t)), robot); v.State != "docked" {
 			t.Errorf("the vacuum: %+v", v)
 		}
 	})

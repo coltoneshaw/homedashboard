@@ -11,7 +11,10 @@
 // kept in memory, so a service call shows in the next read until the
 // stand-in restarts. A scene sets the lights, the speakers and the locks the
 // way its name says. The vacuum starts, pauses and goes home, and its battery
-// is a sensor of its device that stays where it is.
+// is a sensor of its device that stays where it is. The robot vacuum cleans
+// areas (vacuum.clean_area) and keeps the last ones asked; an area that has
+// no room on its own map is refused with a 400, as Home Assistant answers a
+// service it cannot carry out, and so is a vacuum that does not clean areas.
 package homeassistant
 
 import (
@@ -40,16 +43,41 @@ type server struct {
 	entities  []house.Entity
 	areas     map[string]string
 	batteries map[string]string
+	rooms     map[string]string
+	// cleaned is the areas each vacuum was last asked to clean.
+	cleaned map[string][]string
+}
+
+// Option changes the stand-in's house for a test.
+type Option func(*server)
+
+// WithSpareVacuum adds a second vacuum, "Spare vacuum", that cleans only the
+// whole house and keeps its battery as an attribute, as an older one does.
+// The default house has one vacuum.
+func WithSpareVacuum() Option {
+	return func(s *server) {
+		e := house.Entity{ID: "vacuum.spare_vacuum", State: "docked"}
+		battery := 40.0
+		e.Attrs.Name, e.Attrs.Features, e.Attrs.Battery = "Spare vacuum", house.WholeCleanFeatures, &battery
+		s.entities = append(s.entities, e)
+	}
 }
 
 // New is the stand-in. Every call is answered from one house kept in memory.
-func New(now func() time.Time) http.Handler {
+func New(now func() time.Time) http.Handler { return NewWith(now) }
+
+// NewWith is the stand-in with its house changed for a test.
+func NewWith(now func() time.Time, opts ...Option) http.Handler {
 	if now == nil {
 		now = time.Now
 	}
 	s := &server{
 		mux: http.NewServeMux(), now: now, entities: house.SampleStates(),
 		areas: house.SampleAreas(), batteries: house.SampleBatteries(),
+		rooms: house.SampleRooms(), cleaned: map[string][]string{},
+	}
+	for _, o := range opts {
+		o(s)
 	}
 	s.mux.HandleFunc("GET /api/config", s.config)
 	s.mux.HandleFunc("GET /api/states", s.states)
@@ -131,7 +159,7 @@ func (s *server) template(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	w.Header().Set("Content-Type", "text/plain")
-	_ = json.NewEncoder(w).Encode(map[string]map[string]string{"areas": s.areas, "batteries": s.batteries})
+	_ = json.NewEncoder(w).Encode(map[string]map[string]string{"areas": s.areas, "batteries": s.batteries, "rooms": s.rooms})
 }
 
 // service runs one service on the entity or entities named, and answers the
@@ -141,6 +169,7 @@ func (s *server) service(w http.ResponseWriter, r *http.Request) {
 		EntityID    json.RawMessage `json:"entity_id"`
 		Temperature *float64        `json:"temperature"`
 		Volume      *float64        `json:"volume_level"`
+		Areas       []string        `json:"cleaning_area_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
@@ -150,6 +179,14 @@ func (s *server) service(w http.ResponseWriter, r *http.Request) {
 	domain, service := r.PathValue("domain"), r.PathValue("service")
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if domain+"."+service == "vacuum.clean_area" {
+		if msg := s.unmatched(ids, data.Areas); msg != "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]string{"message": msg})
+			return
+		}
+	}
 	changed := []house.Entity{}
 	for i := range s.entities {
 		e := &s.entities[i]
@@ -183,6 +220,9 @@ func (s *server) service(w http.ResponseWriter, r *http.Request) {
 			e.State = "paused"
 		case "vacuum.return_to_base":
 			e.State = "returning"
+		case "vacuum.clean_area":
+			e.State = "cleaning"
+			s.cleaned[e.ID] = slices.Clone(data.Areas)
 		case "scene.turn_on":
 			s.run(e.ID)
 			e.State = s.now().UTC().Format(time.RFC3339)
@@ -193,6 +233,34 @@ func (s *server) service(w http.ResponseWriter, r *http.Request) {
 		changed = append(changed, *e)
 	}
 	reply(w, changed)
+}
+
+// unmatched is why a vacuum cannot clean the areas asked, as Home
+// Assistant's message says it, or "" when every vacuum named can.
+func (s *server) unmatched(ids, areas []string) string {
+	if len(areas) == 0 {
+		return "No areas given."
+	}
+	matched := house.SampleMatchedRooms()
+	for i := range s.entities {
+		e := &s.entities[i]
+		if !slices.Contains(ids, e.ID) || !strings.HasPrefix(e.ID, "vacuum.") {
+			continue
+		}
+		if e.Attrs.Features&house.CleanAreaFeature == 0 {
+			return "Entity " + e.ID + " does not support cleaning areas."
+		}
+		var missing []string
+		for _, a := range areas {
+			if !slices.Contains(matched, a) {
+				missing = append(missing, a)
+			}
+		}
+		if len(missing) > 0 {
+			return "The following areas are not mapped to any segments of targeted vacuums: " + strings.Join(missing, ", ")
+		}
+	}
+	return ""
 }
 
 // entityIDs is the entity_id of a service call: a name or a list of them.

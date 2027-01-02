@@ -9,7 +9,8 @@ import (
 )
 
 // Seed writes the sample house for make seed: the rooms, scenes, speakers,
-// cameras, doors, the garage and the heating, as a sync would write them. A
+// cameras, doors, the garage, the heating, the vacuums and the areas, and
+// the rooms the robot vacuum cleans, as a sync would write them. A
 // house Home Assistant has already told is left alone, and the first real
 // sync takes these rows away before it writes its own.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
@@ -24,7 +25,13 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 				return err
 			}
 		}
-		return nil
+		areas := sampleAreas(env.Clock.Now())
+		for i := range areas {
+			if err := insertSampleArea(ctx, tx, &areas[i]); err != nil {
+				return err
+			}
+		}
+		return setTicks(ctx, tx, sampleVacuum, sampleTicks)
 	})
 	if err != nil {
 		return fmt.Errorf("house: seed: %w", err)

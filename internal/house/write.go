@@ -60,6 +60,7 @@ func (s *Service) Routes(api huma.API) {
 		auth.CapParent, tells, kit.Describe("Sets `needsPin` on a light, scene, speaker, door, the garage, the thermostat or a vacuum. "+
 			"A parent only. 404 for a thing that is not in the house, and for a camera or a sensor. Clearing it on a door, the garage or the thermostat takes a parent's PIN on the write itself every time, a parent signed in or not (403 `parent_needed`). A thing a sync finds new starts as its kind "+
 			"usually is (scenes, doors, the garage and the heating ask; lights, speakers and vacuums do not), and a sync never changes it.")), s.thingPin)
+	s.registerRooms(api, toldBack, tells)
 }
 
 // ThingPath is the address of one thing in the house.
@@ -171,9 +172,12 @@ func (s *Service) vacuum(ctx context.Context, in *vacuumInput) (*houseOutput, er
 	}
 	return s.change(ctx, in.ID, kindVacuum, func(d device) (step, error) {
 		cleaning := a.state == "cleaning"
+		// A whole clean or the way home forgets the rooms last asked; a
+		// pause keeps them.
+		clears := in.Body.Action != "pause"
 		return step{
 			calls:  []call{{"vacuum", a.service, map[string]any{"entity_id": d.Key}}},
-			set:    map[string]change{d.Key: {State: &a.state, IsOn: &cleaning}},
+			set:    map[string]change{d.Key: {State: &a.state, IsOn: &cleaning, SetsAsked: clears}},
 			title:  fmt.Sprintf(a.title, d.Name),
 			own:    true,
 			reread: true,
@@ -283,14 +287,17 @@ type call struct {
 // step is what a change does: the calls to Home Assistant, what the screens
 // read once they took, what to call it in Admin's Logs (names only), whether
 // it is a line in the person's own log too, and whether the house is read
-// again because the change reaches more than it names.
+// again because the change reaches more than it names. unmatched, when set,
+// is the sentence for a call Home Assistant answers 400, which is how it
+// says a request it understood cannot be carried out.
 type step struct {
-	calls  []call
-	set    map[string]change
-	title  string
-	detail string
-	own    bool
-	reread bool
+	calls     []call
+	set       map[string]change
+	title     string
+	detail    string
+	own       bool
+	reread    bool
+	unmatched string
 }
 
 // change is a write to the one thing named by key, of a kind.
@@ -431,6 +438,9 @@ func (s *Service) record(ctx context.Context, kind, title, detail string, refuse
 // log that says the change did not happen.
 func (s *Service) refuse(ctx context.Context, st step, err error) error {
 	refusal := s.refusal(ctx, err)
+	if st.unmatched != "" && outside.StatusOf(err) == http.StatusBadRequest {
+		refusal = kit.Refuse(st.unmatched)
+	}
 	var said home.Refused
 	if !errors.As(refusal, &said) {
 		// What went wrong is the platform's to log: its text names where

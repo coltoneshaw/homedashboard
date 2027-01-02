@@ -44,6 +44,7 @@ var ids = map[string]map[string]pick{
 	"/goals/{id}":                              {"id": row(`SELECT id::text FROM goals ORDER BY id LIMIT 1`)},
 	"/goals/{id}/entries":                      {"id": row(`SELECT id::text FROM goals ORDER BY id LIMIT 1`)},
 	"/house/cameras/{id}/snapshot":             {"id": row(`SELECT entity_key FROM house_devices WHERE kind = 'camera' ORDER BY entity_key LIMIT 1`)},
+	"/house/vacuums/{id}/rooms":                {"id": row(`SELECT entity_key FROM house_devices WHERE kind = 'vacuum' ORDER BY entity_key LIMIT 1`)},
 	"/idle/photos/{id}/image":                  {"id": row(`SELECT asset_id FROM idle_immich_photos ORDER BY asset_id LIMIT 1`)},
 	"/integrations/immich/albums/{id}/preview": {"id": row(`SELECT album_id FROM idle_immich_albums ORDER BY id LIMIT 1`)},
 	"/integrations/immich/albums/{id}/preview/photos/{photoId}/image": {
