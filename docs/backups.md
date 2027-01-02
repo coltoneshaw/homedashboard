@@ -2,7 +2,7 @@
 
 A nightly dump, kept on storage that is not the database's own, a copy off the machine, and a restore into a second database that proves the app opens it with the saved seal key. Compose and Kubernetes each have their own half. Every step is a plain command; there is no backup or restore script.
 
-> **Not yet proven by a run.** Nothing on this page has been run end to end yet. Remove this note, or mark what was proven, after the first real run.
+> **Proven by a run:** the dump, the copy off the machine and the restore with `seal check`, on both paths, and the Kubernetes schedule firing by itself. **Not yet:** cron firing the Compose lines by itself, and dumps on network storage.
 
 Two things make a restore whole, and they are kept apart:
 

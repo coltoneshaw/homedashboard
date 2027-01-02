@@ -17,14 +17,16 @@ postgres:
     size: 20Gi
 networkPolicy:
   ingressNamespace: traefik
-  allow:
-    inCluster:
-      - namespace: recipes
-        podLabels: {app: mealie}
-        port: 9000
-    addresses:
-      - cidr: 192.0.2.10/32
-        port: 8123
+  # Your services, each by itself ("On either path", step 4, in docs/install.md):
+  # allow:
+  #   inCluster:
+  #     - namespace: recipes
+  #       podLabels: {app: mealie}
+  #       port: 9000
+  #   addresses:
+  #     - cidr: 192.0.2.10/32
+  #       port: 8123
+# Make the claim first, then turn it on (docs/install.md, Kubernetes step 6).
 backup:
-  enabled: true
+  enabled: false
   existingClaim: homedashboard-backup
