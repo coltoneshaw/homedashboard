@@ -10,7 +10,7 @@ import {
 import type { Day } from '@/lib/dates';
 import type { CalendarEvent } from '@/lib/wire';
 import type { FamilyPerson } from '@/shared/board';
-import type { DateKind, DayLine } from '@/shared/ds';
+import { type DateKind, dateKindOf, type DayLine } from '@/shared/ds';
 
 const DAY_MINUTES = 24 * 60;
 
@@ -46,10 +46,7 @@ What kind of date that matters an all-day event is, which picks its icon.
 Nothing for an event at a time.
 */
 function kindOf(event: CalendarEvent): DateKind | undefined {
-  if (!event.isAllDay) return undefined;
-  if (event.kind === 'special_date') return 'special';
-  if (event.kind === 'event') return 'allDay';
-  return event.kind;
+  return event.isAllDay ? dateKindOf(event.kind) : undefined;
 }
 
 function withKind(kind: DateKind | undefined) {

@@ -1,7 +1,17 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
 import { useNavigate } from 'react-router';
 import { useFamily, useNow, useOpenSheet, MoreForParentsLine, WidgetTile } from '@/shared/board';
-import { Badge, datePictures, FaceRow, FitList, Icon, pick, Text, Title } from '@/shared/ds';
+import {
+  Badge,
+  datePictures,
+  dateKindOf,
+  FaceRow,
+  FitList,
+  Icon,
+  pick,
+  Text,
+  Title,
+} from '@/shared/ds';
 import type { DayItem, PersonDay } from '@/lib/wire';
 import { usePersonDay } from './api/usePersonDay';
 import classes from './MyDay.module.css';
@@ -60,10 +70,7 @@ function Row({
             {item.title}
           </Text>
           {item.kind === 'event' || item.kind === 'dinner' ? null : (
-            <Icon
-              of={datePictures[item.kind === 'special_date' ? 'special' : item.kind]}
-              size="md"
-            />
+            <Icon of={datePictures[dateKindOf(item.kind)]} size="md" />
           )}
         </Group>
         <Text size={isBig ? 'lg' : 'md'}>{timeOf(slot)}</Text>
