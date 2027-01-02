@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { peopleContact, peopleDate, peopleNextDate } from '@/test/wireFixtures';
+import { peopleContact, peopleDate, peopleNextDate, peopleTouch } from '@/test/wireFixtures';
+import { refuse } from '@/test/renderUi';
 import { renderModule } from '@/test/renderModule';
 import { contactsModule } from './module';
 
@@ -28,8 +29,66 @@ describe('PersonPage', () => {
     expect(screen.getByText("Jo's mother")).toBeInTheDocument();
     expect(screen.getByText('Birthday tomorrow, turns 77')).toBeInTheDocument();
     expect(screen.getByText('Likes Lemon cake, black tea')).toBeInTheDocument();
-    expect(screen.getByText('Allergic to nuts')).toBeInTheDocument();
-    expect(screen.getByText('Anniversary')).toBeInTheDocument();
+    expect(screen.getByText('No nuts')).toBeInTheDocument();
+    expect(screen.getByText('Birthday Jan 3')).toBeInTheDocument();
+    expect(screen.getByText('Anniversary Jun 12')).toBeInTheDocument();
+  });
+
+  it('puts the next date first in About', async () => {
+    renderModule(contactsModule, {
+      at: '/people/1',
+      api: {
+        'GET /contacts/{id}': () => ({
+          ...rose,
+          dates: rose.dates.toReversed(),
+        }),
+      },
+    });
+    const first = await screen.findByText('Birthday Jan 3');
+    const second = screen.getByText('Anniversary Jun 12');
+    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says plainly when the person is not there', async () => {
+    renderModule(contactsModule, {
+      at: '/people/1',
+      api: { 'GET /contacts/{id}': () => refuse(404, 'No such contact') },
+    });
+    expect(await screen.findByText('Could not find this person')).toBeInTheDocument();
+  });
+
+  it('gives a parent Keep in touch and logs a call and a visit', async () => {
+    const sent: unknown[] = [];
+    renderModule(contactsModule, {
+      at: '/people/1',
+      who: 'parent',
+      api: {
+        'GET /contacts/{id}': () => ({ ...rose, touch: peopleTouch() }),
+        'POST /contacts/{id}/touches': ({ body }) => {
+          sent.push(body);
+          return { ...rose, touch: peopleTouch() };
+        },
+      },
+    });
+    expect(await screen.findByText('Keep in touch')).toBeInTheDocument();
+    expect(screen.getByText('Every 4 weeks.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Called' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Saw them' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ kind: 'call' }, { kind: 'visit' }]);
+    });
+  });
+
+  it('gives a kid no Keep in touch and no buttons', async () => {
+    renderModule(contactsModule, {
+      at: '/people/1',
+      who: 'kid',
+      api: { 'GET /contacts/{id}': () => rose },
+    });
+    await screen.findByRole('heading', { name: 'Grandma Rose' });
+    expect(screen.queryByText('Keep in touch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Called' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Saw them' })).not.toBeInTheDocument();
   });
 
   it('shows no Details row when the server sent none', async () => {

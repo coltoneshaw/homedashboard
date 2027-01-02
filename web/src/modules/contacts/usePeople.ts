@@ -5,6 +5,7 @@ import { useChange } from '@/lib/useChange';
 import type {
   PeopleContactChange,
   PeopleDetailsInput,
+  PeopleTouchInput,
   PeopleContactInput,
   PeopleDateInput,
 } from '@/lib/wire';
@@ -71,6 +72,19 @@ export function useSaveDetails() {
   return useChange(
     'PUT /contacts/{id}/details',
     (given: { id: number; body: PeopleDetailsInput }) => ({
+      path: { id: given.id },
+      body: given.body,
+    }),
+  );
+}
+
+/**
+Logs a call or a visit, today unless a day is given.
+*/
+export function useLogTouch() {
+  return useChange(
+    'POST /contacts/{id}/touches',
+    (given: { id: number; body: PeopleTouchInput }) => ({
       path: { id: given.id },
       body: given.body,
     }),

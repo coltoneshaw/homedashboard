@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { peopleDate, peopleNextDate } from '@/test/wireFixtures';
 import {
+  agoWords,
+  comingWords,
+  rhythmWords,
   ageWords,
   awayWords,
   comingOf,
@@ -73,5 +76,28 @@ describe('peopleWords', () => {
     const got = comingOf(peopleDate(date), today);
     expect(got.daysAway).toBe(daysAway);
     expect(got.years).toBe(years);
+  });
+
+  it.each([
+    [3, 'Turns 77', 'in 3 days, turns 77'],
+    [0, undefined, 'today'],
+  ])('writes the small coming line for %s days and %s', (days, age, words) => {
+    expect(comingWords(days, age)).toBe(words);
+  });
+
+  it.each([
+    ['2027-01-02', 'today'],
+    ['2027-01-01', 'yesterday'],
+    ['2026-12-30', '3 days ago'],
+    ['2026-11-28', '5 weeks ago'],
+  ])('says %s was %s', (day, words) => {
+    expect(agoWords(day, '2027-01-02')).toBe(words);
+  });
+
+  it.each([
+    [1, 'Every week.'],
+    [4, 'Every 4 weeks.'],
+  ])('writes a rhythm of %s weeks as %s', (weeks, words) => {
+    expect(rhythmWords(weeks)).toBe(words);
   });
 });

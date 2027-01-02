@@ -66,6 +66,7 @@ import type {
   FitnessWeek,
   Friday,
   PeopleContact,
+  PeopleTouch,
   PeopleDate,
   PeopleNextDate,
   Goal,
@@ -3522,4 +3523,23 @@ Grandma Rose, with no dates kept yet.
 */
 export function peopleContact(overrides: Partial<PeopleContact> = {}): PeopleContact {
   return { id: 1, name: 'Grandma Rose', isParentsOnly: false, dates: [], ...overrides };
+}
+
+/**
+Keeping in touch: called 5 weeks before the test day, every 4 weeks, so late.
+*/
+export function peopleTouch(overrides: Partial<PeopleTouch> = {}): PeopleTouch {
+  const weeks = Array.from({ length: 26 }, (_, index) => ({
+    start: `2026-${index < 13 ? '07' : '12'}-${String((index % 13) + 1).padStart(2, '0')}`,
+    isTouched: index % 3 === 0,
+  }));
+  return {
+    everyWeeks: 4,
+    lastCalled: '2026-11-28',
+    lastSaw: '2026-11-21',
+    isLate: true,
+    weeks,
+    log: [],
+    ...overrides,
+  };
 }
