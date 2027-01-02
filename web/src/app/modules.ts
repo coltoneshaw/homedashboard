@@ -12,6 +12,7 @@ import { meModule } from '@/modules/me/module';
 import { mealsModule } from '@/modules/meals/module';
 import { moneyModule } from '@/modules/money/module';
 import { moviesModule } from '@/modules/movies/module';
+import { peopleModule } from '@/modules/people/module';
 import { projectsModule } from '@/modules/projects/module';
 import { contactsModule } from '@/modules/contacts/module';
 import { speechModule } from '@/modules/speech/module';
@@ -40,6 +41,7 @@ export const modules: readonly Module[] = [
   idleModule,
   speechModule,
   voiceModule,
+  peopleModule,
   projectsModule,
   contactsModule,
   // A dev build only: a release build has no design gallery, route or code,
