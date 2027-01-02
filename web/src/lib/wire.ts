@@ -4005,6 +4005,11 @@ export interface ListItem {
    */
   priceCents?: number /* int64 */;
   isDone: boolean;
+  /**
+   * DoneOn is the day the row was ticked, in the household's zone; left
+   * out while it is open.
+   */
+  doneOn?: string;
   tickedBy?: number /* int64 */;
   addedBy?: number /* int64 */;
   /**

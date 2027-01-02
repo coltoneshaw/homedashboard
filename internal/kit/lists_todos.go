@@ -50,6 +50,7 @@ func (s ListTodos) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, er
 		return nil, err
 	}
 	k := Lists(s.d)
+	held := k.heldSeen(ctx, open)
 	shown := map[int64]*store.List{}
 	for i := range open {
 		l := &open[i]
@@ -57,7 +58,7 @@ func (s ListTodos) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, er
 		if err != nil {
 			return nil, err
 		}
-		if open, chain := listSight(l, &kind); on && sight.Can(open, chain...) {
+		if on && !kind.StaysHeld && listSees(sight, l, &kind, held) {
 			shown[l.ID] = l
 		}
 	}

@@ -147,6 +147,9 @@ type Sources struct {
 	// MoneySeer answers which budget categories the reader may see; nil
 	// when no module offers it.
 	MoneySeer MoneySeer
+	// HeldSeers answer whether the reader sees the thing a list is held
+	// under, by the holding module's id (HeldSeer).
+	HeldSeers map[string]HeldSeer
 	// TileSeers answer which tiles name a thing the reader may not see,
 	// one for each widget whose settings name one (TileSeer).
 	TileSeers map[string]TileSeer

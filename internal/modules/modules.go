@@ -686,7 +686,7 @@ func (r *Registry) WidgetsFor(sight kit.Sight, listed func(*Module) bool) []stri
 // connect reads what each service offers and puts it where the shared
 // screens and the bus look for it.
 func (r *Registry) connect() {
-	src := home.Sources{TodoModule: map[string]string{}, StartsOff: map[string]bool{}, TileSeers: map[string]home.TileSeer{}}
+	src := home.Sources{TodoModule: map[string]string{}, StartsOff: map[string]bool{}, TileSeers: map[string]home.TileSeer{}, HeldSeers: map[string]home.HeldSeer{}}
 	// owner is who holds each single slot. A second module offering the same
 	// source would replace the first in silence, so it is found at start.
 	owner := map[string]string{}
@@ -759,6 +759,9 @@ func (r *Registry) connect() {
 			if v, ok := svc.(home.MoneySeer); ok {
 				claim("money seer", m.ID)
 				src.MoneySeer = g.moneySeer(v)
+			}
+			if v, ok := svc.(home.HeldSeer); ok {
+				src.HeldSeers[m.ID] = g.heldSeer(v)
 			}
 			if v, ok := svc.(home.TileSeer); ok {
 				// One per widget; the board asks each seer once for all its tiles.

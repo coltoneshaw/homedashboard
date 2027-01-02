@@ -13,10 +13,12 @@ A list is of one kind (`home.ListKind`). A kind says which fields its rows may c
 - A list that merges has no price: two rows made one would have no one price. A module's kind that `Merges` may not offer `price` (`home.ValidListKind` refuses it), and a made list may use `amount` or `price` but not both (422).
 - A module brings its own by implementing `home.Lister`. Its kind's key starts with the module's id, and its lists are gone while the module is off.
 
-Two more switches on a kind:
+More switches on a kind:
 
 - `Open`: a list of the kind has no rule of its own when made. Whoever may see what it is in (`lists.everything`) sees it, until a parent closes it in Visibility. Other kinds are closed as made: the maker's audience is the rule.
 - `ModuleManaged`: a list of the kind is its module's to keep. It is made, put away and brought back only in a write of that module (below), and `Archive` refuses it for everyone, a parent included. The kit's view says `CanEdit` false.
+
+- `StaysHeld`: a list of the kind stays with the thing it is held under (below), so it is never among the household's lists: not in `GET /lists` (the lists index and the list tile's picker), not on a list tile and not on Today. It is read by id and changed on the list routes as any list is. Only a `ModuleManaged` kind may say it. A contact's gift list stays held; a project's lists do not, and show everywhere a list does.
 
 A list uses some of its kind's fields, chosen when it is made. A row with a field the list does not use is a 422.
 
@@ -31,6 +33,14 @@ Only a list that uses price carries `totals: {openCents, doneCents}`, on its rea
 A parent makes one with `POST /lists` (below). In code, a parent's request calls `kit.Lists(deps).Make(ctx, &kit.MakeList{...})`; a module that keeps a list of its own calls `MakeAtStart` from its seed or start, or `MakeAtStartTx` inside a transaction of its own beside its rows. `MakeList.Rows` are the first rows, added in the same transaction under the same rules as an add (fields, merge, cap).
 
 A module that keeps a list beside a row of its own uses `MakeTx`, `ArchiveTx`, `BringBackTx`, `RenameTx` and `ShiftDaysTx` inside its own transaction, so both change or neither. `RenameTx` renames only a list whose name is still the one the module names; `ShiftDaysTx` moves the open rows that have a day and answers how many. Each is a parent's, checked in the kit. For a `ModuleManaged` kind they work only in a write of the kind's own module: the module is the one the platform stamps on the request (as `kit.Show` reads it), never an argument. Another module's write and the platform's own `/lists` routes (which write as `lists`) are refused. All but `MakeTx` refuse a list of any other kind. None of them publishes: the operation tells, with `kit.ListsTopic` beside the module's own topic. The list is a thing (`lists.<id>`, under `lists.everything`) with the audience its maker gives it. `isOnPlus` and `hasPage` are kept and sent; `PATCH /lists/{id}` changes them.
+
+## Held lists
+
+A module keeps a list under one of its own things with `MakeList.Under` (`projects.7`), of a `ModuleManaged` kind. Its chain is then the thing's (`UnderChain`: the thing, then the module's `.everything`) and it has no rule of its own.
+
+The holding module also answers, live, whether the reader sees the thing: `home.HeldSeer`, `SeenHeld(ctx, unders)`. The kit asks it at the one place a list's sight is decided (`listSees` in `internal/kit/lists_held.go`), so every read and write of the list and its rows, `GET /lists`, list tiles and Today all go through it. It only narrows: a held list is seen when the rules on its chain say yes and the holder says yes, and a thing it names that was not asked is ignored. It fails closed: no holder, an error or a thing that is gone is not seen. The reader is the one in the context, never an argument. A module that is off answers none.
+
+`HeldForParents(ctx, under)` says a write to a list under the thing is told to the parents alone; so does no holder or an error. Projects answer every project that is there, and false.
 
 A module reads its own lists' names with `NamesOf`, one query for many ids, only after its own sight check on what holds them. It answers only ids of a `ModuleManaged` kind of the module on the read stamp, a second stamp the platform puts on every request, reads included, from the module that registered the operation (the platform's own operations carry `platform`); no write gate reads it, and a job, a start or a context a module builds carries none, so `NamesOf` answers nothing there.
 
@@ -53,6 +63,8 @@ All under `/api/v1`. A list the reader may not see is 404 on every one.
 | `DELETE /lists/{id}/done` | clear the ticked rows, `{removed}` |
 
 `POST /lists` takes `{name (1 to 60), fields, isForEveryone, whoAdds (anyone, signedIn, parents), personId?, isOnPlus, hasPage}`. There is no kind in the body: a made list is `lists.made`, and its label is Store. Its audience is everyone when `isForEveryone`, else its person and the parents when it has one, else the parents.
+
+A row carries `doneOn` (`YYYY-MM-DD`, the day it was ticked in the household's zone) while it is ticked, and leaves it out while it is open, on every list.
 
 `PATCH /lists/{id}` takes the same fields, each optional, and `clearPerson: true` (422 with `personId` as well). Adding a field is always fine; taking one away is a 422 naming the field while an open row uses it ("An open row still has a day."). A changed `isForEveryone`, or a changed person on a list not for everyone, rewrites the list's who-sees rule, as making it does. Bringing a put-away list back has no route.
 

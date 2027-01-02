@@ -97,8 +97,11 @@ type ListItem struct {
 	// none. 0 is a price.
 	PriceCents *int64 `json:"priceCents,omitempty"`
 	IsDone     bool   `json:"isDone"`
-	TickedBy   *int64 `json:"tickedBy,omitempty"`
-	AddedBy    *int64 `json:"addedBy,omitempty"`
+	// DoneOn is the day the row was ticked, in the household's zone; left
+	// out while it is open.
+	DoneOn   *string `json:"doneOn,omitempty" format:"date"`
+	TickedBy *int64  `json:"tickedBy,omitempty"`
+	AddedBy  *int64  `json:"addedBy,omitempty"`
 	// CanTick is whether the reader may tick or untick the row: whoever
 	// may add to the list, and on a row given to a person, that person or a
 	// parent. False on a list that does not tick.
