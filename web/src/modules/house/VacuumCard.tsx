@@ -106,7 +106,7 @@ function RoomsPopOut({
             return (
               <Button
                 key={room.id}
-                size="md"
+                size="lg"
                 kind={isPicked ? 'primary' : 'quiet'}
                 aria-pressed={isPicked}
                 mih="var(--wall-touch)"
@@ -123,7 +123,7 @@ function RoomsPopOut({
           })}
         </Group>
         <Button
-          size="md"
+          size="lg"
           w="100%"
           mih="var(--wall-touch)"
           disabled={count === 0 || isBusy}
