@@ -1,6 +1,7 @@
 import { IconHome } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { HouseAdmin } from './HouseAdmin';
+import { VacuumRoomsAdmin } from './VacuumRoomsAdmin';
 import { HousePage } from './HousePage';
 import {
   aroundWidget,
@@ -30,6 +31,13 @@ export const houseModule = defineModule({
       label: 'Needs a PIN',
       about: 'Which things in the house ask for a parent’s PIN.',
       Component: HouseAdmin,
+    },
+    {
+      path: 'vacuum-rooms',
+      group: 'wall',
+      label: 'Vacuum rooms',
+      about: 'Which rooms a vacuum offers on its Rooms button.',
+      Component: VacuumRoomsAdmin,
     },
   ],
 });

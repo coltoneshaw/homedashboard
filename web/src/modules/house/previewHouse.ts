@@ -33,7 +33,17 @@ export const previewHouse: House = {
     { id: 'c2', name: 'Back yard' },
   ],
   vacuums: [
-    { id: 'v', name: 'Robot vacuum', state: 'docked', batteryPercent: 80, needsPin: false },
+    {
+      id: 'v',
+      name: 'Robot vacuum',
+      state: 'docked',
+      batteryPercent: 80,
+      needsPin: false,
+      rooms: [
+        { id: 'kitchen', name: 'Kitchen' },
+        { id: 'hall', name: 'Hall' },
+      ],
+    },
   ],
   signals: {
     doors: [{ id: 'd', name: 'Front door', isLocked: true, needsPin: true }],
@@ -59,5 +69,6 @@ export const previewActions: HouseActions = {
   setDoor: () => undefined,
   setGarage: () => undefined,
   runVacuum: () => undefined,
+  cleanVacuumRooms: () => undefined,
   setHeat: () => undefined,
 };

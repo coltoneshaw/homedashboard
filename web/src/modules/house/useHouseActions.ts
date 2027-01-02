@@ -69,7 +69,15 @@ export function useHouseActions() {
     }),
     { after },
   );
-  const all = [vacuum, light, room, scene, speaker, door, garage, thermostat];
+  const clean = useChange(
+    'POST /house/vacuums/{id}/clean',
+    (given: { id: string; roomIds: string[] }) => ({
+      path: { id: given.id },
+      body: { roomIds: given.roomIds },
+    }),
+    { after },
+  );
+  const all = [vacuum, clean, light, room, scene, speaker, door, garage, thermostat];
   const resetOthers = (kept: (typeof all)[number]) => {
     for (const each of all) if (each !== kept) each.reset();
   };
@@ -103,6 +111,10 @@ export function useHouseActions() {
     runVacuum: (id: string, action: HouseVacuumRun['action']) => {
       resetOthers(vacuum);
       vacuum.mutate({ id, action });
+    },
+    cleanVacuumRooms: (id: string, roomIds: string[]) => {
+      resetOthers(clean);
+      clean.mutate({ id, roomIds });
     },
     setHeat: (target: number) => {
       resetOthers(thermostat);

@@ -26,3 +26,24 @@ export function useSetNeedsPin() {
     body: { needsPin: given.needsPin },
   }));
 }
+
+/**
+Every area of the house with whether one vacuum offers to clean it. Parents
+only.
+*/
+export function useVacuumRooms(id: string) {
+  return useQuery({
+    queryKey: houseKeys.sub(`vacuum-rooms-${id}`),
+    queryFn: () => api('GET /house/vacuums/{id}/rooms', { path: { id } }),
+  });
+}
+
+/**
+Sets which areas a vacuum offers to clean.
+*/
+export function useSetVacuumRooms() {
+  return useChange('PUT /house/vacuums/{id}/rooms', (given: { id: string; roomIds: string[] }) => ({
+    path: { id: given.id },
+    body: { roomIds: given.roomIds },
+  }));
+}

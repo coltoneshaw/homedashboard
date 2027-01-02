@@ -7,7 +7,14 @@ import { VacuumCard } from './VacuumCard';
 import type { VacuumAction, VacuumState } from './VacuumCard';
 
 function draw(state: VacuumState, onRun: (action: VacuumAction) => void = () => undefined) {
-  return renderUi(<VacuumCard vacuum={houseVacuum({ state })} isBusy={false} onRun={onRun} />);
+  return renderUi(
+    <VacuumCard
+      vacuum={houseVacuum({ state })}
+      isBusy={false}
+      onRun={onRun}
+      onClean={() => undefined}
+    />,
+  );
 }
 
 describe('VacuumCard', () => {
@@ -52,5 +59,54 @@ describe('VacuumCard', () => {
     draw(state, onRun);
     await userEvent.click(screen.getByRole('button', { name }));
     expect(onRun).toHaveBeenCalledWith(action);
+  });
+
+  describe('rooms', () => {
+    const rooms = [
+      { id: 'kitchen', name: 'Kitchen' },
+      { id: 'hall', name: 'Hall' },
+      { id: 'den', name: 'Den' },
+    ];
+
+    it('has no Rooms button when no rooms are offered', () => {
+      draw('docked');
+      expect(screen.queryByRole('button', { name: 'Rooms' })).not.toBeInTheDocument();
+    });
+
+    it('picks rooms in the pop-out and cleans them', async () => {
+      const onClean = vi.fn();
+      renderUi(
+        <VacuumCard
+          vacuum={houseVacuum({ rooms })}
+          isBusy={false}
+          onRun={() => undefined}
+          onClean={onClean}
+        />,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Rooms' }));
+      expect(await screen.findByRole('button', { name: 'Pick rooms' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Kitchen' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Hall' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Clean 2 rooms' }));
+      expect(onClean).toHaveBeenCalledWith(['kitchen', 'hall']);
+    });
+
+    it.each<[string[], string]>([
+      [['Kitchen'], 'Kitchen'],
+      [['Kitchen', 'Hall'], 'Kitchen and Hall'],
+      [['Kitchen', 'Hall', 'Den'], 'Kitchen, Hall and Den'],
+    ])('says what it is cleaning: %j', (cleaningRooms, words) => {
+      renderUi(
+        <VacuumCard
+          vacuum={houseVacuum({ state: 'cleaning', rooms, cleaningRooms })}
+          isBusy={false}
+          onRun={() => undefined}
+          onClean={() => undefined}
+        />,
+      );
+      expect(screen.getByText('Cleaning')).toBeInTheDocument();
+      expect(screen.getByText(words)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Rooms' })).toBeDisabled();
+    });
   });
 });

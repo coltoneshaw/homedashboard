@@ -125,6 +125,8 @@ import type {
   HouseSpeaker,
   HouseThermostat,
   HouseVacuum,
+  HouseVacuumRoomChoice,
+  HouseVacuumRooms,
   HouseThing,
   IdleAlbum,
   IdleAlbums,
@@ -2805,6 +2807,16 @@ export function houseVacuum(overrides: Partial<HouseVacuum> = {}): HouseVacuum {
     needsPin: false,
     ...overrides,
   };
+}
+
+export function houseVacuumRoomChoice(
+  overrides: Partial<HouseVacuumRoomChoice> = {},
+): HouseVacuumRoomChoice {
+  return { id: 'kitchen', name: 'Kitchen', isCleaned: false, ...overrides };
+}
+
+export function houseVacuumRooms(overrides: Partial<HouseVacuumRooms> = {}): HouseVacuumRooms {
+  return { canCleanRooms: true, rooms: [], ...overrides };
 }
 
 export function houseThermostat(overrides: Partial<HouseThermostat> = {}): HouseThermostat {

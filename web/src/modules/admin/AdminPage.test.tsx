@@ -57,10 +57,19 @@ describe('AdminPage', () => {
       Family: ['Household', 'People', 'Visibility'],
       'Every day': ['Calendar', 'Sounds', 'Chores', 'Rewards', 'Meals', 'Tasks', 'Projects'],
       Goals: ['Goals', 'Our year', 'Fitness', 'Money'],
-      Wall: ['Themes', 'Screens', 'Devices', 'Plus button', 'Modules', 'Needs a PIN', 'Talk'],
+      Wall: [
+        'Themes',
+        'Screens',
+        'Devices',
+        'Plus button',
+        'Modules',
+        'Needs a PIN',
+        'Talk',
+        'Vacuum rooms',
+      ],
       System: ['Integrations', 'Seerr users', 'Notices', 'Phones', 'Logs'],
     });
-    expect(within(menu).getAllByRole('link')).toHaveLength(27);
+    expect(within(menu).getAllByRole('link')).toHaveLength(28);
   });
 
   it('opens the fold of the page that is open, and goes to a section from the menu', async () => {

@@ -885,6 +885,9 @@ function VacuumBody({ house, which }: { house: House; which: number }) {
       onRun={(action) => {
         actions.runVacuum(vacuum.id, action);
       }}
+      onClean={(roomIds) => {
+        actions.cleanVacuumRooms(vacuum.id, roomIds);
+      }}
     />
   );
 }
