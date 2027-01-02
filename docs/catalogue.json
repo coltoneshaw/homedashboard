@@ -1187,6 +1187,28 @@
           "notices": [
             "house.garage"
           ]
+        },
+        {
+          "id": "house.vacuum",
+          "name": "Robot vacuum",
+          "sizes": [
+            "1x1"
+          ],
+          "isRepeatable": true,
+          "hasChoices": false,
+          "settings": [
+            {
+              "key": "which",
+              "label": "Which vacuum",
+              "kind": "number"
+            }
+          ],
+          "settingKeys": [
+            "which"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [

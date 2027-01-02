@@ -10,6 +10,7 @@ const defaults: readonly Placement[] = [
   { id: 'house.around', widget: 'house.around', size: '2x3' },
   { id: 'house.scenes', widget: 'house.scenes', size: '2x1' },
   { id: 'house.cameras', widget: 'house.cameras', size: '1x1' },
+  { id: 'house.vacuum', widget: 'house.vacuum', size: '1x1' },
 ];
 
 /**

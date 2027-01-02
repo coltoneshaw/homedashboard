@@ -1,0 +1,7 @@
+/* A button that does nothing now: the thin solid outline and readable dimmed words, no fill. */
+.button:disabled,
+.button[data-disabled] {
+  background: transparent;
+  border-color: var(--mantine-color-default-border);
+  color: var(--mantine-color-dimmed);
+}

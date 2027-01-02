@@ -98,6 +98,11 @@ describe('PlaygroundPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
     await user.click(screen.getByRole('button', { name: 'Add a tile' }));
     const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
+    // Only the first kinds start open: open the rest.
+    const folded = within(gallery).queryAllByRole('button', { expanded: false });
+    for (const fold of folded) {
+      await user.click(fold);
+    }
     // Each is drawn as it would look, with words a family might write.
     expect(within(gallery).getByText('Gran comes on Sunday.')).toBeVisible();
     await user.click(within(gallery).getByRole('button', { name: 'Put A note on this page' }));

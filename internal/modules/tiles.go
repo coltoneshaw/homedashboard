@@ -25,6 +25,7 @@ var ownNames = map[string]bool{
 	"basics.progress":   true,
 	"basics.daySquares": true,
 	"lists.list":        true,
+	"house.vacuum":      true,
 	"money.linked":      true,
 }
 

@@ -14,7 +14,7 @@ import {
 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { MoreForParentsLine, useOpenSheet, WidgetTile } from '@/shared/board';
-import type { SheetProperties } from '@/shared/board';
+import type { SheetProperties, WidgetProperties } from '@/shared/board';
 import {
   Button,
   FailCallout,
@@ -25,6 +25,7 @@ import {
   Panel,
   Sheet,
   Tile,
+  Text,
   Title,
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -39,6 +40,8 @@ import { useHouse } from './useHouse';
 import { useHouseActions } from './useHouseActions';
 import type { HouseActions } from './useHouseActions';
 import { roomsOf } from './rooms';
+import { VacuumCard } from './VacuumCard';
+import type { VacuumSettings } from './vacuumSettings';
 import classes from './HouseTiles.module.css';
 
 /**
@@ -75,6 +78,10 @@ const NOT_CONNECTED = {
 interface HouseTileProperties {
   label: string;
   /**
+  A heading the house itself gives, when it has one; else `label`.
+  */
+  nameOf?: (house: House) => string | undefined;
+  /**
   What the tile says about itself, worked out from the house. Left out, or
   undefined, nothing is said.
   */
@@ -95,8 +102,17 @@ A House tile: the one read of the house, drawn when Home Assistant is
 connected, and the notice that says it is not when it is not. What the tile
 says about itself comes only from a read that worked.
 */
-function HouseTile({ label, hint, onOpen, isEmpty, emptyTitle, children }: HouseTileProperties) {
+function HouseTile({
+  label: plainLabel,
+  nameOf,
+  hint,
+  onOpen,
+  isEmpty,
+  emptyTitle,
+  children,
+}: HouseTileProperties) {
   const query = useHouse();
+  const label = (query.data && nameOf?.(query.data)) ?? plainLabel;
   const frame = { label, ...(onOpen && { onOpen }) };
   if (query.data && !query.data.isConnected) {
     return <WidgetTile {...frame} notConnected={NOT_CONNECTED} />;
@@ -850,5 +866,51 @@ export function PartsSheet({ subject, onClose }: SheetProperties) {
         }
       </QueryState>
     </Sheet>
+  );
+}
+
+function vacuumHint(house: House) {
+  return house.vacuums.length > 1 ? `${String(house.vacuums.length)} vacuums` : undefined;
+}
+
+function VacuumBody({ house, which }: { house: House; which: number }) {
+  const actions = useHouseActions();
+  const vacuum = house.vacuums[which - 1];
+  if (!vacuum) return <Text tone="quiet">No vacuum</Text>;
+  return (
+    <VacuumCard
+      vacuum={vacuum}
+      isBusy={actions.isBusy}
+      refusal={actions.refusal}
+      onRun={(action) => {
+        actions.runVacuum(vacuum.id, action);
+      }}
+    />
+  );
+}
+
+/**
+One robot vacuum: what it is doing and its three buttons. The setting says
+which one, so two vacuums are two cards.
+*/
+export function VacuumTile({ settings }: WidgetProperties<VacuumSettings>) {
+  return (
+    <HouseTile
+      label="Robot vacuum"
+      nameOf={(house) => house.vacuums[settings.which - 1]?.name}
+      hint={vacuumHint}
+      isEmpty={(house) => house.vacuums[settings.which - 1] === undefined}
+      emptyTitle="No vacuum"
+    >
+      {(house) => <VacuumBody house={house} which={settings.which} />}
+    </HouseTile>
+  );
+}
+
+export function VacuumPreview() {
+  return (
+    <PreviewTile label="Robot vacuum" hint={() => undefined}>
+      {(house) => <VacuumBody house={house} which={1} />}
+    </PreviewTile>
   );
 }

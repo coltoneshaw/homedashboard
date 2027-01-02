@@ -124,6 +124,7 @@ import type {
   HouseSignals,
   HouseSpeaker,
   HouseThermostat,
+  HouseVacuum,
   HouseThing,
   IdleAlbum,
   IdleAlbums,
@@ -2793,6 +2794,17 @@ The front door shut and no light left on: no garage or thermostat unless the tes
 */
 export function houseSignals(overrides: Partial<HouseSignals> = {}): HouseSignals {
   return { doors: [houseDoor()], lightsLeftOn: 0, ...overrides };
+}
+
+export function houseVacuum(overrides: Partial<HouseVacuum> = {}): HouseVacuum {
+  return {
+    id: 'vacuum.robot',
+    name: 'Robot vacuum',
+    state: 'docked',
+    batteryPercent: 80,
+    needsPin: false,
+    ...overrides,
+  };
 }
 
 export function houseThermostat(overrides: Partial<HouseThermostat> = {}): HouseThermostat {

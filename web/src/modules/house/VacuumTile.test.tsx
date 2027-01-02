@@ -1,0 +1,81 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { renderUi, refuse, stubApi } from '@/test/renderUi';
+import { house, houseVacuum } from '@/test/wireFixtures';
+import { VacuumTile } from './HouseTiles';
+
+function draw(api: Parameters<typeof stubApi>[0], which = 1) {
+  stubApi(api);
+  return renderUi(<VacuumTile settings={{ which }} size="1x1" />, { route: '/house' });
+}
+
+describe('VacuumTile', () => {
+  it('shows the vacuum, and asks the server when Start is tapped', async () => {
+    let asked: unknown;
+    let now = houseVacuum();
+    draw({
+      'GET /house': () => house({ vacuums: [now] }),
+      'POST /house/vacuums/{id}/run': (call) => {
+        asked = { id: call.path['id'], body: call.body };
+        now = houseVacuum({ state: 'cleaning' });
+        return house({ vacuums: [now] });
+      },
+    });
+    expect(await screen.findByText('Docked')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(await screen.findByText('Cleaning')).toBeInTheDocument();
+    expect(asked).toEqual({ id: 'vacuum.robot', body: { action: 'start' } });
+  });
+
+  it.each([
+    [1, 'Docked'],
+    [2, 'Cleaning'],
+  ])('card %i shows that vacuum, so two vacuums are two cards', async (which, words) => {
+    draw(
+      {
+        'GET /house': () =>
+          house({
+            vacuums: [
+              houseVacuum(),
+              houseVacuum({ id: 'vacuum.second', name: 'Second', state: 'cleaning' }),
+            ],
+          }),
+      },
+      which,
+    );
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+
+  it("heads each card with that vacuum's own name", async () => {
+    draw(
+      {
+        'GET /house': () =>
+          house({
+            vacuums: [houseVacuum(), houseVacuum({ id: 'vacuum.second', name: 'Second' })],
+          }),
+      },
+      2,
+    );
+    expect(await screen.findByText('Second')).toBeInTheDocument();
+  });
+
+  it('says there is no vacuum when the house has none', async () => {
+    draw({ 'GET /house': () => house({ vacuums: [] }) });
+    expect(await screen.findByText('No vacuum')).toBeInTheDocument();
+  });
+
+  it('says Home Assistant is not connected', async () => {
+    draw({ 'GET /house': () => house({ isConnected: false, vacuums: [] }) });
+    expect(await screen.findByText('Not connected')).toBeInTheDocument();
+  });
+
+  it('says what the server said when a tap is refused', async () => {
+    draw({
+      'GET /house': () => house({ vacuums: [houseVacuum()] }),
+      'POST /house/vacuums/{id}/run': () => refuse(409, 'Home Assistant did not answer.'),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    expect(await screen.findByText('Home Assistant did not answer.')).toBeInTheDocument();
+  });
+});

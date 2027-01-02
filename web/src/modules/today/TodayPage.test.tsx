@@ -174,7 +174,9 @@ describe('TodayPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
     const house = await screen.findByRole('heading', { name: 'House' });
-    await userEvent.click(within(house).getByRole('button'));
+    // House starts open when it holds a tile a parent fills in; the heading folds it.
+    const fold = within(house).getByRole('button');
+    if (fold.getAttribute('aria-expanded') !== 'true') await userEvent.click(fold);
     expect(
       await screen.findByRole('button', { name: 'Put Lights on this page' }),
     ).toBeInTheDocument();
