@@ -311,7 +311,7 @@ func TestTheSyncFillsTheHouse(t *testing.T) {
 	syncHouse(t, env)
 	got := readHouse(t, wall)
 
-	if !got.IsConnected || len(got.Lights) != 16 || len(got.Scenes) != 4 || len(got.Speakers) != 3 || len(got.Cameras) != 4 || len(got.Signals.Doors) != 2 {
+	if !got.IsConnected || len(got.Lights) != 16 || len(got.Scenes) != 4 || len(got.Speakers) != 3 || len(got.Cameras) != 5 || len(got.Signals.Doors) != 2 {
 		t.Fatalf("counts: connected %v, %d lights, %d scenes, %d speakers, %d cameras, %d doors", got.IsConnected,
 			len(got.Lights), len(got.Scenes), len(got.Speakers), len(got.Cameras), len(got.Signals.Doors))
 	}
@@ -1037,7 +1037,7 @@ func TestAPartOfTheHouseAParentHidesIsNotSent(t *testing.T) {
 	all := func(v sent) map[string]sent {
 		return map[string]sent{"a kid": v, "a bare wall": v, "a kid locked wall": v, "a read token": v, "a write token": v}
 	}
-	everyone := sent{16, 4, 2, 1}
+	everyone := sent{16, 5, 2, 1}
 	notParents := map[string]bool{"a kid": true, "a bare wall": true, "a kid locked wall": true, "a read token": true, "a write token": true}
 	for _, tc := range []struct {
 		name  string
@@ -1047,8 +1047,8 @@ func TestAPartOfTheHouseAParentHidesIsNotSent(t *testing.T) {
 	}{
 		{"nothing hidden", nil, all(everyone), nil},
 		{"the cameras hidden", map[string]string{"house.cameras": "parents"}, all(sent{16, 0, 2, 1}), notParents},
-		{"the signals hidden", map[string]string{"house.signals": "parents"}, all(sent{16, 4, 0, 1}), notParents},
-		{"the vacuum hidden", map[string]string{"house.vacuum": "parents"}, all(sent{16, 4, 2, 0}), notParents},
+		{"the signals hidden", map[string]string{"house.signals": "parents"}, all(sent{16, 5, 0, 1}), notParents},
+		{"the vacuum hidden", map[string]string{"house.vacuum": "parents"}, all(sent{16, 5, 2, 0}), notParents},
 		{"the whole house hidden", map[string]string{"house.all": "parents"}, all(sent{0, 0, 0, 0}), notParents},
 	} {
 		tc.want["a parent"], tc.want["a parent by the household sign-in"] = everyone, everyone

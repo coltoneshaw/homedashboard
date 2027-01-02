@@ -2,6 +2,7 @@ package house
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -20,6 +21,8 @@ const (
 	noRoomClean   = "This vacuum cannot clean rooms."
 	unmatched     = "Match the vacuum's rooms to areas in Home Assistant first."
 	notAnArea     = "Choose from the house's areas."
+	notACamera    = "Choose from the house's cameras."
+	anotherMap    = "That camera is another vacuum's map."
 )
 
 // registerRooms is a vacuum's rooms: cleaning some of them, and a parent
@@ -37,6 +40,54 @@ func (s *Service) registerRooms(api huma.API, toldBack string, tells func(*huma.
 			"does. A room in an area Home Assistant has taken away stays chosen and is back when the area is. A parent only. 409 when the "+
 			"vacuum cannot clean rooms and some are sent, or a room is not an area of the house. 404 for a thing that is not a vacuum.")),
 		s.setRooms)
+	huma.Register(api, kit.Op("set-house-vacuum-map", http.MethodPut, "/house/vacuums/{id}/map", "Pick the camera that is a vacuum's map", "House",
+		auth.CapParent, tells, kit.Describe("Picks one of the house's cameras as the vacuum's map, and answers as GET /house/vacuums/{id}/rooms "+
+			"does. The camera then leaves `cameras` for everyone and is served only as the map, under the vacuum's rule. A Home Assistant "+
+			"read never changes the pick. A parent only. 409 for a camera that is not in the house or is another vacuum's map. 404 for a "+
+			"thing that is not a vacuum.")), s.setMap)
+	huma.Register(api, kit.Op("clear-house-vacuum-map", http.MethodDelete, "/house/vacuums/{id}/map", "Take away a vacuum's map", "House",
+		auth.CapParent, tells, kit.Describe("The vacuum has no map, and its camera is a camera again. Answers as GET /house/vacuums/{id}/rooms "+
+			"does. A parent only. 404 for a thing that is not a vacuum.")), s.clearMap)
+}
+
+type setMapInput struct {
+	ThingPath
+	Body wire.HouseVacuumMapInput
+}
+
+func (s *Service) setMap(ctx context.Context, in *setMapInput) (*roomsOutput, error) {
+	d, err := s.vacuumNamed(ctx, in.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	camera, err := getDevice(ctx, s.deps.DB, in.Body.CameraID)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && camera.Kind != kindCamera) {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse(notACamera))
+	}
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	d, err = setMap(ctx, s.deps.DB, d.Key, &camera.Key, s.deps.Clock.Now())
+	if errors.Is(err, store.ErrConflict) {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse(anotherMap))
+	}
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	s.record(ctx, "map", "Picked "+camera.Name+" as the map of "+d.Name, "", nil)
+	return s.roomsOf(ctx, d)
+}
+
+func (s *Service) clearMap(ctx context.Context, in *roomsInput) (*roomsOutput, error) {
+	d, err := s.vacuumNamed(ctx, in.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	if d, err = setMap(ctx, s.deps.DB, d.Key, nil, s.deps.Clock.Now()); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	s.record(ctx, "map", "Took away the map of "+d.Name, "", nil)
+	return s.roomsOf(ctx, d)
 }
 
 type cleanInput struct {
@@ -131,7 +182,8 @@ func (s *Service) vacuumNamed(ctx context.Context, key string) (device, error) {
 	return d, err
 }
 
-// roomsOf is every area of the house and whether the vacuum cleans it.
+// roomsOf is every area of the house and whether the vacuum cleans it, and
+// the cameras a parent may pick as its map.
 func (s *Service) roomsOf(ctx context.Context, d device) (*roomsOutput, error) {
 	areas, err := listAreas(ctx, s.deps.DB)
 	if err != nil {
@@ -145,6 +197,25 @@ func (s *Service) roomsOf(ctx context.Context, d device) (*roomsOutput, error) {
 	for _, a := range areas {
 		ticked := slices.ContainsFunc(ticks, func(t tick) bool { return t.VacuumKey == d.Key && t.AreaKey == a.Key })
 		out.Rooms = append(out.Rooms, wire.HouseVacuumRoomChoice{ID: a.Key, Name: a.Name, IsCleaned: ticked})
+	}
+	things, err := listDevices(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	picked, err := listMaps(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out.Cameras = []wire.HouseVacuumMapChoice{}
+	for i := range things {
+		c := &things[i]
+		if c.Kind != kindCamera {
+			continue
+		}
+		if whose, ok := picked[c.Key]; ok && whose != d.Key {
+			continue
+		}
+		out.Cameras = append(out.Cameras, wire.HouseVacuumMapChoice{ID: c.Key, Name: c.Name, IsMap: d.MapCamera != nil && *d.MapCamera == c.Key})
 	}
 	return &roomsOutput{Body: out}, nil
 }

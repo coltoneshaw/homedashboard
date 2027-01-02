@@ -61,7 +61,7 @@ The sync never deletes a thing, and never treats a short answer as a house with 
 
 ## Who sees what
 
-The house is a thing a parent can show or hide (Admin, Visibility): `house.all`, and in it `house.lights`, `house.scenes`, `house.speakers`, `house.cameras`, `house.signals` (the doors, the garage, the heat, the laundry and the bins) and `house.vacuum` (the vacuums). All start open. `GET /house` leaves out of its answer every part its reader may not see (and says only `isMoreForParents`), and a change to a thing in such a part answers 404, as for a thing that is not there. The House page itself is a thing too (`house.page`); hiding it does not hide the answer.
+The house is a thing a parent can show or hide (Admin, Visibility): `house.all`, and in it `house.lights`, `house.scenes`, `house.speakers`, `house.cameras`, `house.signals` (the doors, the garage, the heat, the laundry and the bins) and `house.vacuum` (the vacuums and their maps). All start open. `GET /house` leaves out of its answer every part its reader may not see (and says only `isMoreForParents`), and a change to a thing in such a part answers 404, as for a thing that is not there. The House page itself is a thing too (`house.page`); hiding it does not hide the answer.
 
 ## The heat's range
 
@@ -81,6 +81,16 @@ A scene or a vacuum's action is read back from Home Assistant straight after it 
 - **After the connection changes:** every kept picture is dropped the moment a parent changes Home Assistant in Admin (its address, a key typed or cleared, the connection taken away) and when House is switched off, whichever way the switch is. A picture being fetched at that moment is of the old house: nobody is given it (not the reader who asked, not one who joined it) and it is not kept; the next ask is made of the house as it is now. Before every read the connection is asked again, so nothing is served after a disconnect or a cleared token. **Known gap:** this is in one process. With several copies of the server (issue #266) a change saved on one does not clear the others, which keep their pictures and any fetch under way for up to 10 seconds. That is work for the several-copies goal, whose event bus can carry it.
 - **Passed on only if it is a picture:** the server looks at the bytes, not at what Home Assistant says they are, and passes on a JPEG or a PNG of at most 2 MB. Anything else (a page, an SVG, a GIF, nothing, too much) is 409 "Home Assistant sent no picture." and is not kept. 409 also when Home Assistant is not set up, did not answer or turned the token away.
 - The stand-in answers a gray square. No test fixture is a real camera's picture.
+
+### A vacuum's map
+
+A vacuum's map is a camera in Home Assistant. A parent picks which camera with `PUT /house/vacuums/{id}/map { cameraId }` and takes it away with `DELETE /house/vacuums/{id}/map`; both answer the Admin choice (`GET /house/vacuums/{id}/rooms`), which lists the house's cameras by name as `cameras`, the one picked marked `isMap`. Only a parent may pick, never a kid, a wall or a token. One camera is one vacuum's map: a camera another vacuum picked is not offered, and picking it is 409 "That camera is another vacuum's map." A camera that is not there is 409 "Choose from the house's cameras."
+
+- **The pick is the parent's.** A sync never changes or drops it. A camera Home Assistant drops leaves the vacuum's `hasMap` false and the pick kept, so the map comes back with the camera.
+- **One door.** A camera picked as a map leaves `House.cameras` for every reader, and `GET /house/cameras/{id}/snapshot` answers 404 for it, for every reader, a parent too. Its picture is served only by `GET /house/vacuums/{id}/map`.
+- **What decides:** `house.vacuum` (and `house.all`), not `house.cameras`. A reader it is hidden from gets 404, as for a vacuum that is not there, and so does a vacuum with no map or whose camera is gone.
+- **The rest is the camera picture's:** the same fetch, the same JPEG or PNG and 2 MB check, the same 10 second keep per camera, the same drop on a connection change, `no-store`, never a token (403). The check comes before the kept picture on every request.
+- The stand-in answers a gray square for its map camera, Vacuum map.
 
 ## The things that can ask for the PIN
 
@@ -102,4 +112,4 @@ Every change is a line in Admin's Logs (`kit.Record`), by name and never by addr
 
 ## Seed
 
-`make seed` writes the sample house (`sample.go`) as rows marked `is_sample`. They act like any other rows. The seeded scenes that only set lights and sound do not ask for a PIN, so a seeded house is usable by a kid; Bedtime, which locks up, does. The seeded vacuum is named Robot vacuum, docked, its battery on a sensor; it can clean rooms, and Kitchen, Hall and Living room are ticked. The first real sync deletes the seeded rows before it writes its own.
+`make seed` writes the sample house (`sample.go`) as rows marked `is_sample`. They act like any other rows. The seeded scenes that only set lights and sound do not ask for a PIN, so a seeded house is usable by a kid; Bedtime, which locks up, does. The seeded vacuum is named Robot vacuum, docked, its battery on a sensor; it can clean rooms, and Kitchen, Hall and Living room are ticked. Its map is the camera Vacuum map, which is not among the seeded cameras. The first real sync deletes the seeded rows before it writes its own.

@@ -24,6 +24,12 @@ func init() {
 		foundationExec(ctx, t, db, `INSERT INTO house_areas (area_key, name, updated_at) VALUES ('kitchen', 'Kitchen', $1)`, foundationAt)
 		foundationExec(ctx, t, db, `INSERT INTO house_vacuum_rooms (vacuum_key, area_key) VALUES ('vacuum.round_trip', 'kitchen')`)
 	})
+	registerRoundTrip("143_house_vacuum_map", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO house_devices (entity_key, kind, name, is_on, needs_pin, state, map_camera, updated_at)
+			VALUES ('vacuum.map_round_trip', 'vacuum', 'Robot vacuum', FALSE, FALSE, 'docked', 'camera.vacuum_map', $1)`, foundationAt)
+	})
 }
 
 func TestHouseSchemaRefusesBadRows(t *testing.T) {
@@ -63,6 +69,21 @@ func TestHouseSchemaRefusesBadRows(t *testing.T) {
 	t.Run("a range on a light", func(t *testing.T) {
 		if err := db.ExecForTest(ctx, `INSERT INTO house_devices (entity_key, kind, name, room_key, room_name, is_on, range_low, range_high, needs_pin, updated_at)
 			VALUES ('light.r', 'light', 'Lamp', 'kitchen', 'Kitchen', FALSE, 50, 90, FALSE, $1)`, foundationAt); err == nil {
+			t.Fatal("the schema should have refused this")
+		}
+	})
+	const vacuumMap = `INSERT INTO house_devices (entity_key, kind, name, is_on, needs_pin, state, map_camera, updated_at)
+		VALUES ($1, $2, 'Robot vacuum', FALSE, FALSE, $3, $4, $5)`
+	t.Run("a map on a camera", func(t *testing.T) {
+		if err := db.ExecForTest(ctx, vacuumMap, "camera.m", "camera", nil, "camera.vacuum_map", foundationAt); err == nil {
+			t.Fatal("the schema should have refused this")
+		}
+	})
+	t.Run("one camera the map of two vacuums", func(t *testing.T) {
+		if err := db.ExecForTest(ctx, vacuumMap, "vacuum.m1", "vacuum", "docked", "camera.shared_map", foundationAt); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.ExecForTest(ctx, vacuumMap, "vacuum.m2", "vacuum", "docked", "camera.shared_map", foundationAt); err == nil {
 			t.Fatal("the schema should have refused this")
 		}
 	})

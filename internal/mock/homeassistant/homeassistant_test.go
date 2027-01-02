@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"image/jpeg"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -146,6 +147,24 @@ func TestEachCameraShowsItsOwnDrawnScene(t *testing.T) {
 			t.Errorf("%s shows the same scene as %s", id, other)
 		}
 		seen[rec.Body.String()] = id
+	}
+}
+
+// The vacuum's map camera is a plain gray square, never a real map.
+func TestTheMapCameraIsAGraySquare(t *testing.T) {
+	t.Parallel()
+	h := homeassistant.New(time.Now)
+	rec := call(t, h, homeassistant.Token, http.MethodGet, "/api/camera_proxy/"+house.SampleMapCamera, "")
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	img, err := png.Decode(bytes.NewReader(rec.Body.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := img.Bounds()
+	if b.Dx() != b.Dy() || img.At(0, 0) != img.At(b.Dx()-1, b.Dy()-1) {
+		t.Errorf("a %dx%d picture that is not one gray", b.Dx(), b.Dy())
 	}
 }
 

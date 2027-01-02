@@ -64,6 +64,7 @@ var sampleCameras = []sampleThing{
 	{id: "camera.driveway", name: "Driveway"},
 	{id: "camera.back_yard", name: "Back yard"},
 	{id: "camera.playroom", name: "Playroom"},
+	{id: SampleMapCamera, name: "Vacuum map"},
 }
 
 var sampleLocks = []sampleThing{
@@ -147,6 +148,9 @@ func SampleAreas() map[string]string {
 // it has no battery_level attribute: its battery is a sensor of its device.
 const (
 	sampleVacuum = "vacuum.robot_vacuum"
+	// SampleMapCamera is the camera the seed picks as the sample vacuum's
+	// map; the stand-in draws it as a plain gray square.
+	SampleMapCamera = "camera.vacuum_map"
 	// sampleVacuumFeatures is what it says it does: start, pause, stop,
 	// return home, state and clean area.
 	sampleVacuumFeatures = WholeCleanFeatures + CleanAreaFeature

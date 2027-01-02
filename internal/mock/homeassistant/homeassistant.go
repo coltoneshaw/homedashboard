@@ -18,8 +18,11 @@
 package homeassistant
 
 import (
+	"bytes"
 	"encoding/json"
 	"hash/fnv"
+	"image"
+	"image/png"
 	"net/http"
 	"slices"
 	"strings"
@@ -111,6 +114,11 @@ func (s *server) picture(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if id == house.SampleMapCamera {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(graySquare())
+		return
+	}
 	b, err := idle.SampleImage(sceneFor(id), idle.Medium)
 	if err != nil {
 		http.Error(w, "no picture", http.StatusInternalServerError)
@@ -118,6 +126,18 @@ func (s *server) picture(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
 	_, _ = w.Write(b)
+}
+
+// graySquare is the vacuum map camera's picture: a plain gray square, never
+// a real map.
+func graySquare() []byte {
+	img := image.NewGray(image.Rect(0, 0, 240, 240))
+	for i := range img.Pix {
+		img.Pix[i] = 0x99
+	}
+	var b bytes.Buffer
+	_ = png.Encode(&b, img)
+	return b.Bytes()
 }
 
 // sceneFor picks a camera's sample scene from its id: the same camera always

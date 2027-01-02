@@ -47,11 +47,23 @@ type pictureOutput struct {
 }
 
 func (s *Service) registerPicture(api huma.API) {
-	op := kit.Op("get-house-camera-picture", http.MethodGet, "/house/cameras/{id}/snapshot", "A camera's picture", "House", auth.CapWall,
+	s.registerBytes(api, kit.Op("get-house-camera-picture", http.MethodGet, "/house/cameras/{id}/snapshot", "A camera's picture", "House", auth.CapWall,
 		kit.Describe("The camera's picture now, as a JPEG or PNG, fetched from Home Assistant by the server and kept for 10 seconds, "+
 			"never stored. `Cache-Control: no-store`. Never answered to a service token of any scope: 403. A wall, a kid and a parent may read it, "+
-			"a kid locked wall too. 404 for a camera that is not in the house or in a part the reader may not see (`house.cameras`). "+
-			"409 when Home Assistant is not set up, did not answer, turned the token away, or sent something that is not a picture."))
+			"a kid locked wall too. 404 for a camera that is not in the house or in a part the reader may not see (`house.cameras`), "+
+			"and for a camera a parent picked as a vacuum's map, whoever asks: that picture is only the vacuum's map. "+
+			"409 when Home Assistant is not set up, did not answer, turned the token away, or sent something that is not a picture.")),
+		s.picture)
+	s.registerBytes(api, kit.Op("get-house-vacuum-map", http.MethodGet, "/house/vacuums/{id}/map", "A vacuum's map", "House", auth.CapWall,
+		kit.Describe("The picture of the camera a parent picked as the vacuum's map, served as a camera's picture is: a JPEG or PNG, "+
+			"kept for 10 seconds, never stored, `Cache-Control: no-store`, never to a service token (403). Who may see it is the vacuum's "+
+			"rule (`house.vacuum`), not the cameras'. 404 for a vacuum that is not in the house, in a part the reader may not see, "+
+			"with no map picked, or whose map camera Home Assistant no longer has. 409 as for a camera's picture.")),
+		s.vacuumMap)
+}
+
+// registerBytes registers a route that answers a picture's bytes.
+func (s *Service) registerBytes(api huma.API, op huma.Operation, handler func(context.Context, *pictureInput) (*pictureOutput, error)) {
 	// Bytes, not a JSON answer: an <img> follows it as a link.
 	op.Responses = map[string]*huma.Response{
 		"200": {Description: "The picture", Content: map[string]*huma.MediaType{
@@ -60,24 +72,67 @@ func (s *Service) registerPicture(api huma.API) {
 		}},
 	}
 	op.Errors = []int{http.StatusForbidden, http.StatusNotFound, http.StatusConflict}
-	huma.Register(api, op, s.picture)
+	huma.Register(api, op, handler)
 }
 
 func (s *Service) picture(ctx context.Context, in *pictureInput) (*pictureOutput, error) {
+	return s.answerPicture(ctx, func(ctx context.Context) (string, error) {
+		d, err := getDevice(ctx, s.deps.DB, in.ID)
+		if err == nil && d.Kind != kindCamera {
+			err = store.ErrNotFound
+		}
+		if err == nil {
+			err = s.sees(ctx, &d)
+		}
+		if err != nil {
+			return "", err
+		}
+		picked, err := listMaps(ctx, s.deps.DB)
+		if err != nil {
+			return "", err
+		}
+		if _, isMap := picked[d.Key]; isMap {
+			return "", fmt.Errorf("house: %s is a vacuum's map: %w", d.Key, store.ErrNotFound)
+		}
+		return d.Key, nil
+	})
+}
+
+func (s *Service) vacuumMap(ctx context.Context, in *pictureInput) (*pictureOutput, error) {
+	return s.answerPicture(ctx, func(ctx context.Context) (string, error) {
+		d, err := s.vacuumNamed(ctx, in.ID)
+		if err == nil {
+			err = s.sees(ctx, &d)
+		}
+		if err != nil {
+			return "", err
+		}
+		if d.MapCamera == nil {
+			return "", fmt.Errorf("house: %s has no map: %w", d.Key, store.ErrNotFound)
+		}
+		camera, err := getDevice(ctx, s.deps.DB, *d.MapCamera)
+		if err == nil && camera.Kind != kindCamera {
+			err = store.ErrNotFound
+		}
+		if err != nil {
+			return "", err
+		}
+		return camera.Key, nil
+	})
+}
+
+// answerPicture is the one way a picture leaves the house: never to a token,
+// then whose picture it is and whether this reader may see it (find), and
+// only after both the picture, kept or fetched.
+func (s *Service) answerPicture(ctx context.Context, find func(context.Context) (string, error)) (*pictureOutput, error) {
 	if auth.From(ctx).Kind == auth.KindService {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.Forbidden(notForToken))
 	}
-	d, err := getDevice(ctx, s.deps.DB, in.ID)
-	if err == nil && d.Kind != kindCamera {
-		err = store.ErrNotFound
-	}
-	if err == nil {
-		err = s.sees(ctx, &d)
-	}
+	key, err := find(ctx)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	p, err := s.servePicture(ctx, d.Key, s.connect)
+	p, err := s.servePicture(ctx, key, s.connect)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
