@@ -7,26 +7,7 @@ One page from nothing to a wall in use, on either of two paths:
 
 Do the steps of your path, then "On either path": first setup, more screens, sign-in, your services.
 
-What has been walked for real, on throwaway machines, and what has not:
-
-| Step | Compose | Kubernetes |
-|---|---|---|
-| Install: files or values, seal key, start, health | yes | yes |
-| First setup | yes | yes |
-| A dump run by hand, read back | yes | yes |
-| The nightly schedule firing by itself | no (its lines, run by hand) | yes (the kustomize CronJob) |
-| A copy off the machine | yes | yes |
-| Dumps on network storage | no | no |
-| A restore proven with `seal check` | yes | yes |
-| A change of settings, applied | no | yes |
-| An upgrade to a new release, and the way back | no | no |
-| Uninstall, then install again with the data kept | | yes |
-| Your services | no | no |
-| A real certificate | no | no |
-| More than one copy of the app | | no |
-| Secrets kept in git, encrypted (GitOps) | | no |
-
-Where a step has not been walked, it says so.
+Every step here has been walked on throwaway machines except: your services, dumps on network storage, a real certificate, more than one copy of the app, secrets kept in git, and cron firing the Compose backup by itself. Those steps say so.
 
 ## Before you start
 
@@ -48,7 +29,14 @@ Kubernetes:
 - A cluster on Kubernetes 1.30 or later, `kubectl` and Helm 3.
 - An ingress controller, and a certificate for the name.
 - A storage class made for a database, not network file storage.
-- This repository checked out, for the chart.
+- The chart, from the release you deploy. It is in v0.25.0 and later, not in v0.24.0:
+
+  ```bash
+  git clone --depth 1 --branch v0.25.0 https://github.com/coltoneshaw/homedashboard.git
+  cd homedashboard
+  ```
+
+  The commands below run from there.
 
 ## Compose
 
@@ -167,7 +155,9 @@ secret/homedashboard-integrations created
 secret/homedashboard-tls created
 ```
 
-Keys for your services (`INTEGRATION_<KEY>_<NAME>`, README "Deploying", step 1) go in the same `homedashboard-integrations` Secret, one `--from-literal` each. The chart never makes a secret and never holds one. With GitOps, an encrypted secret (Sealed Secrets, SOPS) takes the place of these `kubectl create secret` commands (not walked). With Traefik, a certificate resolver can take the place of the TLS Secret (`ingress.ingressRoute.certResolver`).
+- Keys for your services (`INTEGRATION_<KEY>_<NAME>`, README "Deploying") go in the same Secret, one `--from-literal` each.
+- With GitOps, an encrypted secret (Sealed Secrets, SOPS) replaces `kubectl create secret` (not walked).
+- With Traefik, `ingress.ingressRoute.certResolver` can replace the TLS Secret.
 
 ### 3. Save the seal key
 
@@ -263,6 +253,8 @@ pod/homedashboard-db-1             1/1     Running   0          44s
 {"status":"ok","version":"vX.Y.Z","database":"ok"}
 ```
 
+A `404 page not found` in the first seconds is the ingress catching up: try again.
+
 If it fails: `kubectl -n homedashboard describe pod` and `kubectl -n homedashboard logs deploy/homedashboard -c app` say why.
 
 The setup code for "On either path", step 1:
@@ -318,7 +310,7 @@ If it fails: `kubectl -n homedashboard describe job backup-now`.
 
 The copy off the cluster and a restore that `homedashboard seal check` proves opens with the saved seal key: `docs/backups.md`, "Kubernetes", steps 3 to 6. `seal check` is in the release after v0.24.0.
 
-*Not walked yet:* the chart's schedule firing by itself (the kustomize CronJob's was), and dumps on network storage.
+*Not walked yet:* dumps on network storage.
 
 ### 7. Upgrade, and the way back
 
@@ -335,9 +327,8 @@ Release "homedashboard" has been upgraded. Happy Helming!
 deployment "homedashboard" successfully rolled out
 ```
 
-A changed Secret does not restart the app. After changing one: `kubectl -n homedashboard rollout restart deploy/homedashboard`.
-
-*Not walked yet:* an upgrade to a new release, and the way back. The server refuses to start on a database newer than its image, and says both versions. If the release did not migrate (its notes say), `helm rollback homedashboard -n homedashboard` to the revision before (`helm history homedashboard -n homedashboard`). If it did, restore the backup from before the upgrade. What was written since the backup is lost.
+- A changed Secret does not restart the app: `kubectl -n homedashboard rollout restart deploy/homedashboard`.
+- The way back, if the release did not migrate (its notes say): `helm rollback homedashboard -n homedashboard`. If it did: restore the backup from before the upgrade (not walked).
 
 ### 8. Uninstall
 
@@ -347,14 +338,14 @@ helm uninstall homedashboard -n homedashboard
 
 ```
 These resources were kept due to the resource policy:
+[NetworkPolicy] homedashboard-db
 [Cluster] homedashboard-db
 
 release "homedashboard" uninstalled
 ```
 
-The database, its volumes, its `homedashboard-db-app` Secret and its network policy stay. A later `helm install` with the same release name and namespace takes them back, data and all.
-
-To really remove the database, and every row in it: the chart's README, "Uninstall". **Deleting the cluster or the namespace deletes the database.** Deleting the namespace deletes the backup claim and the seal key's Secret too. Whether the data on disk goes with a volume is the storage class's reclaim policy.
+- The database, its data and its network policy stay. `helm install` again in the same namespace takes them back.
+- **Deleting the cluster or the namespace deletes the database**; the namespace takes the backup claim and the seal key's Secret with it. The chart's README, "Uninstall".
 
 ## On either path
 
