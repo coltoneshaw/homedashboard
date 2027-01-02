@@ -1,6 +1,6 @@
 # The Home Assistant link
 
-The design for a Home Assistant integration that links to the wall (issue 1736, pieces A1 to A3). Built so far: the link token's server side (section 19); the link and the facts routes it reaches are not yet. It is written so a builder in the integration's repo (Python) and a builder here (Go) can each build their half from it alone.
+The design for a Home Assistant integration that links to the wall (issue 1736, pieces A1 to A3). Built so far: the link token's server side (section 19) and Admin's status read (section 13); the link and the facts routes are not yet. It is written so a builder in the integration's repo (Python) and a builder here (Go) can each build their half from it alone.
 
 Instead of the wall holding a Home Assistant token and reading it on a timer (`docs/house.md`), a custom integration inside Home Assistant opens one connection to the wall. It sends what the household picked in Home Assistant, and the wall sends commands back on the same connection. The wall holds no Home Assistant token and never calls Home Assistant.
 
@@ -292,6 +292,8 @@ A stolen token lets its holder report false states and answer commands ok withou
 - both versions from `hello`: the integration's and Home Assistant's.
 
 The caller address is shown to a parent only (`CapParent`), never to a wall, a kid or a token. It is held in memory for the open link, and is never written to a log or a table beyond what the request log keeps today, which is not the address. An address that is not the household's Home Assistant is the sign to revoke the token (section 19).
+
+**Built (B10):** `GET /house/link/status`, a parent only, reads the token from the table and the link from the service that implements `home.LinkReporter` (`internal/home/linkstatus.go`; the link route, B3, brings it). With none, or on a copy that does not hold the link, it answers not linked.
 
 ## 14. Close codes
 

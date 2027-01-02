@@ -386,6 +386,8 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 		"PushLiner":   "a list of declared lines, which home.LivePushLines cuts to modules that are on",
 		"Lister":      "a list of declared kinds, which kit.Lists reads only for a module that is on",
 		"Integrator":  "a list of declared integrations, which Admin lists for every module",
+		"LinkReporter": "one service reports the Home Assistant link to Admin's status read, which is a parent's view " +
+			"of the wall's own link and answers whether House is on or off",
 		"IntegrationWatcher": "not gated on purpose: a change to an integration, a disconnect above all, must be heard " +
 			"whether the module is on or off, so what it holds can be let go",
 	}

@@ -7278,6 +7278,101 @@
         ],
         "type": "object"
       },
+      "HouseLinkRefusal": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "code": {
+            "enum": [
+              "already_linked",
+              "version",
+              "too_big",
+              "too_fast",
+              "not_protocol",
+              "revoked"
+            ],
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "sentence",
+          "at"
+        ],
+        "type": "object"
+      },
+      "HouseLinkStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connectedSince": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "downSince": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasToken": {
+            "type": "boolean"
+          },
+          "homeAssistantVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "integrationVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "refusal": {
+            "$ref": "#/components/schemas/HouseLinkRefusal"
+          },
+          "things": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "token": {
+            "$ref": "#/components/schemas/HouseLinkToken"
+          }
+        },
+        "required": [
+          "hasToken",
+          "token",
+          "linked",
+          "connectedSince",
+          "downSince",
+          "address",
+          "integrationVersion",
+          "homeAssistantVersion",
+          "things",
+          "refusal"
+        ],
+        "type": "object"
+      },
       "HouseLinkToken": {
         "additionalProperties": false,
         "properties": {
@@ -23833,6 +23928,49 @@
         "x-module": "house",
         "x-topics": [
           "house"
+        ]
+      }
+    },
+    "/house/link/status": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe token, whether the link is open and since when, its caller address and versions, how many things it sent and the last refusal, as this copy of the wall sees them.",
+        "operationId": "get-house-link-status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseLinkStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The Home Assistant link's status",
+        "tags": [
+          "Devices"
         ]
       }
     },

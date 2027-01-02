@@ -3879,6 +3879,54 @@ export interface HouseLinkTokenMade {
    */
   secret: string;
 }
+/**
+ * HouseLinkStatus is the answer from GET /api/v1/house/link/status, a parent
+ * only: the token and the link as this copy of the wall sees them. Every field
+ * is always sent, null when it does not apply.
+ */
+export interface HouseLinkStatus {
+  hasToken: boolean;
+  /**
+   * Token is the live token, null when there is none.
+   */
+  token?: HouseLinkToken;
+  linked: boolean;
+  /**
+   * ConnectedSince is when the open link began, null when not linked.
+   */
+  connectedSince?: string /* RFC3339 */;
+  /**
+   * DownSince is when the last link ended, null when linked or never linked.
+   */
+  downSince?: string /* RFC3339 */;
+  /**
+   * Address is the open link's caller address as the wall sees it, never
+   * stored; null when not linked.
+   */
+  address?: string;
+  /**
+   * IntegrationVersion and HomeAssistantVersion are from the open link's
+   * hello, null when not linked.
+   */
+  integrationVersion?: string;
+  homeAssistantVersion?: string;
+  /**
+   * Things is how many things the open link sent, 0 when not linked.
+   */
+  things: number /* int */;
+  /**
+   * Refusal is the last refusal, null when there has been none.
+   */
+  refusal?: HouseLinkRefusal;
+}
+/**
+ * HouseLinkRefusal is why the wall last refused or closed the link.
+ */
+export interface HouseLinkRefusal {
+  code: 'already_linked' | 'version' | 'too_big' | 'too_fast' | 'not_protocol' | 'revoked';
+  sentence: string;
+  at: string /* RFC3339 */;
+}
 
 //////////
 // source: idle.go

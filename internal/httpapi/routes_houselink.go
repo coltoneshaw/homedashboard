@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -31,6 +34,96 @@ func (s *Server) registerHouseLink(api huma.API) {
 		"Revoke the Home Assistant link token", "Devices", auth.CapParent,
 		kit.Describe("It stops working at once. 404 when there is none."),
 		kit.Tells(tokenRevokedEvent, "tokens")), s.revokeHouseLinkToken)
+	huma.Register(api, kit.Op("get-house-link-status", http.MethodGet, "/house/link/status",
+		"The Home Assistant link's status", "Devices", auth.CapParent,
+		kit.Describe("The token, whether the link is open and since when, its caller address and versions, "+
+			"how many things it sent and the last refusal, as this copy of the wall sees them.")), s.getHouseLinkStatus)
+}
+
+type houseLinkStatusOutput struct {
+	Body wire.HouseLinkStatus
+}
+
+// getHouseLinkStatus answers Admin's look at the link (docs/house-link.md
+// section 13): the token from the table and the link from the service that
+// holds it. Without one, or on a copy that does not hold the link, it answers
+// not linked.
+func (s *Server) getHouseLinkStatus(ctx context.Context, _ *struct{}) (*houseLinkStatusOutput, error) {
+	out := wire.HouseLinkStatus{}
+	t, err := s.db.HouseLinkTokenGet(ctx)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+	case err != nil:
+		return nil, kit.Fail(ctx, s.log, err)
+	default:
+		w, err := s.wireHouseLinkToken(ctx, t)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		out.HasToken, out.Token = true, &w
+	}
+	var link home.LinkStatus
+	if s.link != nil {
+		link = s.link.LinkStatus(ctx)
+	}
+	out.Linked = link.Linked
+	if link.Linked {
+		out.ConnectedSince = timeOrNil(link.Since)
+		out.Address = stringOrNil(link.Caller)
+		out.IntegrationVersion = stringOrNil(link.Integration)
+		out.HomeAssistantVersion = stringOrNil(link.HomeAssistant)
+		out.Things = link.Things
+	} else {
+		out.DownSince = timeOrNil(link.Since)
+	}
+	if sentence, ok := linkRefusals[link.Refusal]; ok {
+		out.Refusal = &wire.HouseLinkRefusal{Code: link.Refusal, Sentence: sentence, At: link.RefusedAt}
+	}
+	return &houseLinkStatusOutput{Body: out}, nil
+}
+
+// linkRefusals is each fixed word the link may last have refused with, and
+// the sentence a parent reads. A word not here is not sent.
+var linkRefusals = map[string]string{
+	"already_linked": "Another Home Assistant is already linked.",
+	"version":        "The wall and the integration share no version of the link. Update the integration or the wall.",
+	"too_big":        "Home Assistant sent more than the wall takes.",
+	"too_fast":       "Home Assistant sent too much too fast.",
+	"not_protocol":   "Home Assistant sent something that is not the link's protocol.",
+	"revoked":        "The token was revoked. Make a new one and put it into Home Assistant.",
+}
+
+// linkReporterOf finds the service holding the Home Assistant link, nil when
+// no module brings one.
+func linkReporterOf(mods *modules.Registry) home.LinkReporter {
+	if mods == nil {
+		return nil
+	}
+	all := mods.All()
+	for i := range all {
+		for _, svc := range all[i].Services {
+			if r, ok := svc.(home.LinkReporter); ok {
+				return r
+			}
+		}
+	}
+	return nil
+}
+
+// timeOrNil is nil for the zero time.
+func timeOrNil(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}
+
+// stringOrNil is nil for the empty string.
+func stringOrNil(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
 }
 
 type houseLinkTokenOutput struct {

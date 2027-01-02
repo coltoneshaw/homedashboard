@@ -74,7 +74,10 @@ type Deps struct {
 // are methods on it.
 type Server struct {
 	// home is what the aggregators in internal/home take.
-	home    home.Deps
+	home home.Deps
+	// link is the service holding the Home Assistant link, nil when no
+	// module brings one.
+	link    home.LinkReporter
 	db      *store.DB
 	clock   clock.Clock
 	bus     *events.Bus
@@ -135,6 +138,7 @@ func New(d Deps) *Server {
 		streamsEnd: make(chan struct{}),
 		shown:      newShownCache(d.Home.Clock),
 	}
+	s.link = linkReporterOf(d.Modules)
 	if s.bus != nil {
 		s.bus.AddSink(s.shown)
 	}
