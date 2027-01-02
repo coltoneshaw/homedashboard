@@ -11,9 +11,20 @@ type PeopleContactList struct {
 type PeopleContact struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Who is one line about them, such as "Jo's mother"; left out when
-	// there is none.
+	// Who is one line about them. The server writes it as "Jo's mother"
+	// when relatedTo and asTheir are both set, and else sends the typed
+	// line; left out when there is neither.
 	Who *string `json:"who,omitempty"`
+	// Group is what kind of contact they are; left out when not set.
+	Group *string `json:"group,omitempty" enum:"family,friend,neighbor,school,work,other" tstype:"'family' | 'friend' | 'neighbor' | 'school' | 'work' | 'other'"`
+	// RelatedTo is the household person they are related to, by id; left
+	// out when not set or when that person is no longer active.
+	RelatedTo *int64 `json:"relatedTo,omitempty"`
+	// AsTheir is what they are to that person, such as "mother".
+	AsTheir *string `json:"asTheir,omitempty"`
+	// Likes and Allergies show to everyone who may see the contact.
+	Likes     *string `json:"likes,omitempty"`
+	Allergies *string `json:"allergies,omitempty"`
 	// IsParentsOnly is the "Only parents see" mark. A reader who is not a
 	// parent is never sent such a contact.
 	IsParentsOnly bool         `json:"isParentsOnly"`
@@ -21,6 +32,29 @@ type PeopleContact struct {
 	// Next is the soonest coming date, today counting; left out when the
 	// contact has no dates.
 	Next *PeopleNextDate `json:"next,omitempty"`
+	// Details is the private part. It is sent only to a parent, only by
+	// GET /contacts/{id} and the answers of a parent's writes; for anyone
+	// else the key is absent, never empty. Never in GET /contacts.
+	Details *PeopleDetails `json:"details,omitempty"`
+}
+
+// PeopleDetails is a contact's private part, for the parents alone. A
+// field is left out when it is empty.
+type PeopleDetails struct {
+	Phone   *string `json:"phone,omitempty"`
+	Email   *string `json:"email,omitempty"`
+	Address *string `json:"address,omitempty"`
+	Notes   *string `json:"notes,omitempty"`
+}
+
+// PeopleDetailsInput is the body of PUT /api/v1/contacts/{id}/details:
+// the whole private part in one save. A field left out or empty is
+// cleared, so an empty body clears it all.
+type PeopleDetailsInput struct {
+	Phone   *string `json:"phone,omitempty" maxLength:"40"`
+	Email   *string `json:"email,omitempty" maxLength:"200" pattern:"^([^@\\s]+@[^@\\s]+\\.[^@\\s]+)?$"`
+	Address *string `json:"address,omitempty" maxLength:"300"`
+	Notes   *string `json:"notes,omitempty" maxLength:"2000"`
 }
 
 // PeopleDate is a date that comes round every year.
@@ -67,10 +101,16 @@ type PeopleDateInput struct {
 
 // PeopleContactInput is the body of POST /api/v1/contacts.
 type PeopleContactInput struct {
-	Name          string            `json:"name" minLength:"1" maxLength:"80"`
-	Who           *string           `json:"who,omitempty" minLength:"1" maxLength:"80"`
-	IsParentsOnly bool              `json:"isParentsOnly,omitempty"`
-	Dates         []PeopleDateInput `json:"dates,omitempty" maxItems:"20"`
+	Name          string  `json:"name" minLength:"1" maxLength:"80"`
+	Who           *string `json:"who,omitempty" minLength:"1" maxLength:"80"`
+	IsParentsOnly bool    `json:"isParentsOnly,omitempty"`
+	Group         *string `json:"group,omitempty" enum:"family,friend,neighbor,school,work,other" tstype:"'family' | 'friend' | 'neighbor' | 'school' | 'work' | 'other'"`
+	// RelatedTo is an active household person, by id.
+	RelatedTo *int64            `json:"relatedTo,omitempty" minimum:"1"`
+	AsTheir   *string           `json:"asTheir,omitempty" minLength:"1" maxLength:"40"`
+	Likes     *string           `json:"likes,omitempty" minLength:"1" maxLength:"200"`
+	Allergies *string           `json:"allergies,omitempty" minLength:"1" maxLength:"200"`
+	Dates     []PeopleDateInput `json:"dates,omitempty" maxItems:"20"`
 }
 
 // PeopleContactChange is the body of PATCH /api/v1/contacts/{id}:
@@ -81,6 +121,17 @@ type PeopleContactChange struct {
 	// ClearWho takes the line away; refused beside who.
 	ClearWho      bool  `json:"clearWho,omitempty"`
 	IsParentsOnly *bool `json:"isParentsOnly,omitempty"`
+	// Each field below has a clear flag, refused beside the field.
+	Group          *string `json:"group,omitempty" enum:"family,friend,neighbor,school,work,other" tstype:"'family' | 'friend' | 'neighbor' | 'school' | 'work' | 'other'"`
+	ClearGroup     bool    `json:"clearGroup,omitempty"`
+	RelatedTo      *int64  `json:"relatedTo,omitempty" minimum:"1"`
+	ClearRelatedTo bool    `json:"clearRelatedTo,omitempty"`
+	AsTheir        *string `json:"asTheir,omitempty" minLength:"1" maxLength:"40"`
+	ClearAsTheir   bool    `json:"clearAsTheir,omitempty"`
+	Likes          *string `json:"likes,omitempty" minLength:"1" maxLength:"200"`
+	ClearLikes     bool    `json:"clearLikes,omitempty"`
+	Allergies      *string `json:"allergies,omitempty" minLength:"1" maxLength:"200"`
+	ClearAllergies bool    `json:"clearAllergies,omitempty"`
 }
 
 // PeopleDatesInput is the body of PUT /api/v1/contacts/{id}/dates:

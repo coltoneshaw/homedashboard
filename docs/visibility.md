@@ -225,7 +225,7 @@ A template a parent saved from a project (`docs/projects.md`, "Saved templates")
 
 ## Contacts
 
-A contact marked `isParentsOnly` goes to parents alone: a kid, the bare wall and a read token do not get it in `GET /contacts`, get 404 by id, and get none of its dates on the calendar or Today. The rest follow one thing, `contacts.all`, open to start. There is no thing per contact: the stored flag is the one truth (`docs/people.md`).
+A contact marked `isParentsOnly` goes to parents alone: a kid, the bare wall and a read token do not get it in `GET /contacts`, get 404 by id, and get none of its dates on the calendar or Today. The rest follow one thing, `contacts.all`, open to start. There is no thing per contact: the stored flag is the one truth (`docs/people.md`). A contact's private part (phone, email, address, notes) goes only to a parent signed in as a person, only by id; for anyone else, a token of any scope included, the `details` key is absent (`docs/people.md`, "The private part").
 
 ## What it does not do yet
 
