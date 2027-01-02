@@ -7146,6 +7146,9 @@
           "isLocked": {
             "type": "boolean"
           },
+          "isUnreachable": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -7170,6 +7173,9 @@
             "type": "string"
           },
           "isOpen": {
+            "type": "boolean"
+          },
+          "isUnreachable": {
             "type": "boolean"
           },
           "needsPin": {
@@ -7224,6 +7230,9 @@
             "type": "string"
           },
           "isOn": {
+            "type": "boolean"
+          },
+          "isUnreachable": {
             "type": "boolean"
           },
           "name": {
@@ -7326,6 +7335,9 @@
           "isPlaying": {
             "type": "boolean"
           },
+          "isUnreachable": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -7394,6 +7406,9 @@
             "maxLength": 120,
             "minLength": 3,
             "type": "string"
+          },
+          "isUnreachable": {
+            "type": "boolean"
           },
           "max": {
             "description": "The highest it may be set to.",

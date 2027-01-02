@@ -60,6 +60,8 @@ type stand struct {
 	// the areas of each vacuum.clean_area call.
 	hiddenRoom atomic.Value
 	asked      [][]string
+	// states, when set, is the whole states answer, sent as it is.
+	states atomic.Pointer[[]byte]
 }
 
 type pictureAnswer struct {
@@ -74,6 +76,11 @@ func newStand(t *testing.T, opts ...homeassistant.Option) *stand {
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.down.Load() {
 			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		if b := s.states.Load(); b != nil && r.URL.Path == "/api/states" && r.Header.Get("Authorization") == "Bearer "+homeassistant.Token {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(*b)
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/services/") {
@@ -1591,5 +1598,138 @@ func TestIsConnectedIsTheConnectionNotTheRows(t *testing.T) {
 				t.Errorf("connected %v with %d lights, want connected %v, rows %v", got.IsConnected, len(got.Lights), tc.want, tc.rows)
 			}
 		})
+	}
+}
+
+// bigHouse is a states answer of n lights in Kitchen, Hall and Living room,
+// each carrying pad bytes of an attribute the module does not read, with
+// extra entities after them as they are.
+func bigHouse(t *testing.T, n, pad int, extra ...string) []byte {
+	t.Helper()
+	rooms := []string{"Kitchen", "Hall", "Living room"}
+	parts := make([]string, 0, n+len(extra))
+	for i := range n {
+		e := map[string]any{
+			"entity_id": fmt.Sprintf("light.lamp_%d", i), "state": "on",
+			"attributes": map[string]any{"friendly_name": fmt.Sprintf("%s lamp %d", rooms[i%3], i), "notes": strings.Repeat("x", pad)},
+		}
+		b, err := json.Marshal(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts = append(parts, string(b))
+	}
+	return []byte("[" + strings.Join(append(parts, extra...), ",") + "]")
+}
+
+func TestALargeOrOddAnswerFromHomeAssistantIsRead(t *testing.T) {
+	t.Parallel()
+	odd := []string{
+		// A word where a number goes and a number where a word goes: kept.
+		`{"entity_id":"media_player.kitchen","state":"playing","attributes":{"friendly_name":"Kitchen","volume_level":"loud","media_title":7,"supported_features":"many"}}`,
+		`{"entity_id":"vacuum.robot_vacuum","state":"docked","attributes":{"friendly_name":"Robot vacuum","battery_level":"87","supported_features":"x"}}`,
+		`{"entity_id":"climate.hall","state":"heat","attributes":{"friendly_name":"Hall","temperature":"70","current_temperature":68,"min_temp":"cold","max_temp":[90]}}`,
+		`{"entity_id":"lock.front_door","state":"locked","attributes":{"friendly_name":42,"device_class":{"a":1}}}`,
+		// What cannot be read at all: skipped.
+		`{"entity_id":12,"state":"on","attributes":{}}`,
+		`{"entity_id":"light.broken","state":"on","attributes":["not","an","object"]}`,
+		`{"entity_id":"light.odd_state","state":{"on":true},"attributes":{}}`,
+		`"a word"`,
+	}
+	for _, tc := range []struct {
+		name   string
+		body   []byte
+		lights int
+		check  func(t *testing.T, h wire.House)
+	}{
+		{"500 entities", bigHouse(t, 500, 0), 500, nil},
+		{"an answer over 4 MB", bigHouse(t, 500, 9000), 500, nil},
+		{"odd attributes and what cannot be read", bigHouse(t, 3, 0, odd...), 3, func(t *testing.T, h wire.House) {
+			t.Helper()
+			sp := speaker(t, h, "media_player.kitchen")
+			if sp.Volume != 0 || sp.Track != "" || !sp.IsPlaying {
+				t.Errorf("the speaker with odd attributes: %+v", sp)
+			}
+			if v := vacuum(t, h, robot); v.BatteryPercent == nil || *v.BatteryPercent != 87 || v.State != "docked" {
+				t.Errorf("the vacuum with a battery in words: %+v", v)
+			}
+			if th := h.Signals.Thermostat; th == nil || th.Target != 70 || th.Current != 68 || th.Min != 50 || th.Max != 90 {
+				t.Errorf("the heat with odd numbers: %+v", th)
+			}
+			if d := door(t, h, "lock.front_door"); d.Name != "lock.front_door" || !d.IsLocked {
+				t.Errorf("the door named by a number: %+v", d)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ha := newStand(t)
+			ha.states.Store(&tc.body)
+			env := houseEnv(t, ha.URL)
+			syncHouse(t, env)
+			h := readHouse(t, env.AsDevice(t))
+			if len(h.Lights) != tc.lights {
+				t.Errorf("%d lights, want %d", len(h.Lights), tc.lights)
+			}
+			if tc.check != nil {
+				tc.check(t, h)
+			}
+		})
+	}
+	if n := len(bigHouse(t, 500, 9000)); n <= 4<<20 {
+		t.Fatalf("the large answer is %d bytes, not over 4 MB", n)
+	}
+}
+
+func TestAThingHomeAssistantCannotReachIsUnreachable(t *testing.T) {
+	t.Parallel()
+	body := []byte(`[
+{"entity_id":"light.kitchen","state":"unavailable","attributes":{"friendly_name":"Kitchen"}},
+{"entity_id":"light.hall","state":"on","attributes":{"friendly_name":"Hall"}},
+{"entity_id":"media_player.living_room","state":"unknown","attributes":{"friendly_name":"Living room"}},
+{"entity_id":"lock.front_door","state":"unavailable","attributes":{"friendly_name":"Front door"}},
+{"entity_id":"cover.garage_door","state":"unavailable","attributes":{"friendly_name":"Garage","device_class":"garage"}},
+{"entity_id":"climate.house","state":"unavailable","attributes":{"friendly_name":"Heat"}},
+{"entity_id":"vacuum.robot_vacuum","state":"unavailable","attributes":{"friendly_name":"Robot vacuum"}}
+]`)
+	ha := newStand(t)
+	ha.states.Store(&body)
+	env := houseEnv(t, ha.URL)
+	syncHouse(t, env)
+	h := readHouse(t, env.AsDevice(t))
+	for _, tc := range []struct {
+		name string
+		got  bool
+		want bool
+	}{
+		{"an unavailable light", light(t, h, "light.kitchen").IsUnreachable, true},
+		{"a light that is on", light(t, h, "light.hall").IsUnreachable, false},
+		{"an unknown speaker", speaker(t, h, "media_player.living_room").IsUnreachable, true},
+		{"an unavailable door", door(t, h, "lock.front_door").IsUnreachable, true},
+		{"an unavailable garage", h.Signals.Garage != nil && h.Signals.Garage.IsUnreachable, true},
+		{"an unavailable heat with no numbers", h.Signals.Thermostat != nil && h.Signals.Thermostat.IsUnreachable, true},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("%s: unreachable %v, want %v", tc.name, tc.got, tc.want)
+		}
+	}
+	if light(t, h, "light.kitchen").IsOn || door(t, h, "lock.front_door").IsLocked || h.Signals.LightsLeftOn != 1 {
+		t.Errorf("an unreachable thing counted as on or locked: %+v", h.Signals)
+	}
+	if v := vacuum(t, h, robot); v.State != "unreachable" {
+		t.Errorf("the vacuum: %s", v.State)
+	}
+	// The heat set on an unreachable thermostat with no numbers is kept, and
+	// it stays unreachable until Home Assistant gives its reading.
+	apitest.WantStatus(t, send(t, env.AsParent(t), http.MethodPut, "/thermostat", wire.HouseThermostatInput{Target: 66}), http.StatusOK)
+	if th := readHouse(t, env.AsDevice(t)).Signals.Thermostat; th == nil || th.Target != 66 || !th.IsUnreachable {
+		t.Errorf("the heat set while unreachable: %+v", th)
+	}
+	// Reached again, it is not unreachable.
+	healed := bytes.ReplaceAll(body, []byte(`"unavailable"`), []byte(`"off"`))
+	ha.states.Store(&healed)
+	syncHouse(t, env)
+	if h := readHouse(t, env.AsDevice(t)); light(t, h, "light.kitchen").IsUnreachable || door(t, h, "lock.front_door").IsUnreachable {
+		t.Error("a thing reached again is still unreachable")
 	}
 }

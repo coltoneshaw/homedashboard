@@ -54,7 +54,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	if err != nil {
 		return home.SyncReport{}, fmt.Errorf("house: sync: %w", err)
 	}
-	states, err := h.states(ctx)
+	states, skipped, err := h.states(ctx)
 	if err != nil {
 		return home.SyncReport{}, err
 	}
@@ -119,7 +119,11 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		cameras[found[i].Key] = found[i].Kind == kindCamera
 	}
 	s.forgetPictures(cameras)
-	return home.SyncReport{Fetched: len(states), Changed: changed}, nil
+	report := home.SyncReport{Fetched: len(states) + skipped, Changed: changed}
+	if skipped > 0 {
+		report.Summary = fmt.Sprintf("%d of %d things could not be read and were skipped.", skipped, report.Fetched)
+	}
+	return report, nil
 }
 
 // onlySample is the integration's answer to whether the module holds only
@@ -155,12 +159,20 @@ func deviceOf(e *Entity, said names, at time.Time) (device, bool) {
 		name = plainText(e.ID, nameMax)
 	}
 	d := device{Key: e.ID, Name: name, UpdatedAt: at}
+	// A thing Home Assistant cannot reach is kept as unreachable, not as off
+	// or unlocked: a light, speaker, door, the garage and the heating. The
+	// vacuum says it in its own state.
+	lost := e.State == "unavailable" || e.State == "unknown"
+	if lost && domain != "vacuum" {
+		u := stateUnreachable
+		d.State = &u
+	}
 	switch domain {
 	case "light":
 		d.Kind, d.IsOn = kindLight, e.State == "on"
 		d.RoomName, d.RoomKey = roomOf(said.areas[e.ID])
 	case "scene":
-		d.Kind, d.NeedsPin = kindScene, true
+		d.Kind, d.NeedsPin, d.State = kindScene, true, nil
 	case "media_player":
 		d.Kind, d.IsOn = kindSpeaker, e.State == "playing"
 		d.RoomName, d.RoomKey = roomOf(said.areas[e.ID])
@@ -171,7 +183,7 @@ func deviceOf(e *Entity, said names, at time.Time) (device, bool) {
 		d.Level = &volume
 		d.Track, d.Artist = optional(e.Attrs.Title, trackMax), optional(e.Attrs.Artist, trackMax)
 	case "camera":
-		d.Kind = kindCamera
+		d.Kind, d.State = kindCamera, nil
 	case "lock":
 		d.Kind, d.IsOn, d.NeedsPin = kindLock, e.State == "locked", true
 	case "cover":
@@ -184,14 +196,21 @@ func deviceOf(e *Entity, said names, at time.Time) (device, bool) {
 		if !ok {
 			return device{}, false
 		}
-		d.Kind, d.IsOn = kind, e.State == "on"
+		d.Kind, d.IsOn, d.State = kind, e.State == "on", nil
 		if kind == kindDryer && d.IsOn && e.Attrs.MinutesLeft != nil {
 			left := clamp(int(math.Round(*e.Attrs.MinutesLeft)), 0, 1000)
 			d.Level = &left
 		}
 	case "climate":
 		if e.Attrs.Target == nil || e.Attrs.Current == nil {
-			return device{}, false
+			if !lost {
+				return device{}, false
+			}
+			// Home Assistant drops the numbers of a thermostat it cannot
+			// reach; it is kept with none.
+			low, high := defaultLow, defaultHigh
+			d.Kind, d.NeedsPin, d.Low, d.High = kindClimate, true, &low, &high
+			break
 		}
 		target, inside := clamp(int(math.Round(*e.Attrs.Target)), 0, 100), clamp(int(math.Round(*e.Attrs.Current)), -50, 150)
 		low, high := defaultLow, defaultHigh
@@ -217,6 +236,9 @@ func deviceOf(e *Entity, said names, at time.Time) (device, bool) {
 // cleans areas: VacuumEntityFeature.CLEAN_AREA in Home Assistant's
 // homeassistant/components/vacuum/const.py. Its service is vacuum.clean_area.
 const CleanAreaFeature = 16384
+
+// stateUnreachable is the state of a thing Home Assistant cannot reach.
+const stateUnreachable = "unreachable"
 
 // areasOf is the areas among what the template named, each with a name and
 // an id fit to keep, in the order of their ids. Never nil, so an empty read

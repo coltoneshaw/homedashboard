@@ -45,7 +45,8 @@ type device struct {
 	// Low and High are the range the heating may be set to.
 	Low, High *int
 	// State is a vacuum's: docked, cleaning, paused, returning, idle, error
-	// or unreachable. Nil for any other kind.
+	// or unreachable. A light, speaker, door, garage or heating Home
+	// Assistant cannot reach is unreachable; nil otherwise.
 	State *string
 	// CanCleanRooms says a vacuum advertises Home Assistant's clean-area
 	// feature; AskedRooms is the names of the rooms last asked of it, kept
@@ -105,10 +106,12 @@ type change struct {
 }
 
 // applyChange keeps a change that reached Home Assistant, and stamps the row
-// with gen so a sync that began reading earlier does not put it back.
+// with gen so a sync that began reading earlier does not put it back. A change
+// that took clears unreachable, except on a climate still without its reading,
+// which the schema lets lack numbers only while unreachable.
 func applyChange(ctx context.Context, q store.Querier, key string, c change, gen int64, at time.Time) (device, error) {
 	return store.QueryOne(ctx, q, "keep a house change", scanDevice, `
-UPDATE house_devices SET is_on = COALESCE($2, is_on), level = COALESCE($3, level), state = COALESCE($6, state),
+UPDATE house_devices SET is_on = COALESCE($2, is_on), level = COALESCE($3, level), state = CASE WHEN kind = 'vacuum' THEN COALESCE($6, state) WHEN kind = 'climate' AND inside IS NULL THEN state END,
     asked_rooms = CASE WHEN $7 THEN $8::text[] ELSE asked_rooms END, changed_gen = $4, updated_at = $5
 WHERE entity_key = $1 AND NOT is_gone RETURNING `+deviceColumns, key, c.IsOn, c.Level, gen, at, c.State, c.SetsAsked, c.Asked)
 }

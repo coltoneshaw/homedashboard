@@ -2,10 +2,13 @@ package house
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/outside"
@@ -46,21 +49,80 @@ func newHub(conn *outside.Conn) (hub, error) {
 type Entity struct {
 	ID    string `json:"entity_id"`
 	State string `json:"state"`
-	Attrs struct {
-		Name        string   `json:"friendly_name"`
-		Target      *float64 `json:"temperature"`
-		MinutesLeft *float64 `json:"minutes_left"`
-		MinTemp     *float64 `json:"min_temp"`
-		MaxTemp     *float64 `json:"max_temp"`
-		Current     *float64 `json:"current_temperature"`
-		Volume      *float64 `json:"volume_level"`
-		Title       string   `json:"media_title"`
-		Artist      string   `json:"media_artist"`
-		DeviceClass string   `json:"device_class"`
-		Battery     *float64 `json:"battery_level"`
-		// Features is the entity's supported_features, a sum of flags.
-		Features int64 `json:"supported_features"`
-	} `json:"attributes"`
+	Attrs Attrs  `json:"attributes"`
+}
+
+// Attrs is what the module reads of an Entity's attributes. Home Assistant
+// sends whatever its integrations put there, so each one is read on its own:
+// a number that comes as a word, or a text that comes as a number, is left
+// out rather than failing the whole Entity.
+type Attrs struct {
+	Name        string   `json:"friendly_name"`
+	Target      *float64 `json:"temperature"`
+	MinutesLeft *float64 `json:"minutes_left"`
+	MinTemp     *float64 `json:"min_temp"`
+	MaxTemp     *float64 `json:"max_temp"`
+	Current     *float64 `json:"current_temperature"`
+	Volume      *float64 `json:"volume_level"`
+	Title       string   `json:"media_title"`
+	Artist      string   `json:"media_artist"`
+	DeviceClass string   `json:"device_class"`
+	Battery     *float64 `json:"battery_level"`
+	// Features is the entity's supported_features, a sum of flags.
+	Features int64 `json:"supported_features"`
+}
+
+// UnmarshalJSON reads attributes one by one and keeps only those of the
+// type the module reads. Attributes that are not an object are an error, so
+// the Entity is skipped.
+func (a *Attrs) UnmarshalJSON(raw []byte) error {
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &all); err != nil {
+		return fmt.Errorf("house: attributes: %w", err)
+	}
+	*a = Attrs{
+		Name: text(all["friendly_name"]), Title: text(all["media_title"]), Artist: text(all["media_artist"]),
+		DeviceClass: text(all["device_class"]),
+		Target:      number(all["temperature"]), MinutesLeft: number(all["minutes_left"]),
+		MinTemp: number(all["min_temp"]), MaxTemp: number(all["max_temp"]), Current: number(all["current_temperature"]),
+		Volume: number(all["volume_level"]), Battery: number(all["battery_level"]),
+	}
+	if f := number(all["supported_features"]); f != nil && *f >= 0 && *f <= 1<<53 && *f == math.Trunc(*f) {
+		a.Features = int64(*f)
+	}
+	return nil
+}
+
+// text is a JSON string, or "" for anything else.
+func text(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) != nil {
+		return ""
+	}
+	return s
+}
+
+// number is a JSON number, or a string that holds one, as some integrations
+// send; nil for anything else or for a number that is not finite.
+func number(raw json.RawMessage) *float64 {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	var f float64
+	if json.Unmarshal(raw, &f) != nil {
+		s := text(raw)
+		if s == "" {
+			return nil
+		}
+		var err error
+		if f, err = strconv.ParseFloat(strings.TrimSpace(s), 64); err != nil {
+			return nil
+		}
+	}
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return nil
+	}
+	return &f
 }
 
 // call is a request to Home Assistant with the token. Redirects stay on the
@@ -89,13 +151,34 @@ func (h hub) ping(ctx context.Context) error {
 	return nil
 }
 
-// states is every Entity Home Assistant has.
-func (h hub) states(ctx context.Context) ([]Entity, error) {
-	var all []Entity
-	if err := h.conn.JSON(ctx, h.call(http.MethodGet, "/states", nil), &all); err != nil {
-		return nil, fmt.Errorf("house: read states: %w", refused(err))
+// states is every Entity Home Assistant has, and how many it sent that
+// could not be read. The answer may be many megabytes in a large house, so
+// it is asked for as a large one. Each Entity is read on its own: one that
+// cannot be read is skipped, never named.
+func (h hub) states(ctx context.Context) ([]Entity, int, error) {
+	var raw []json.RawMessage
+	call := h.call(http.MethodGet, "/states", nil)
+	call.Large = true
+	if err := h.conn.JSON(ctx, call, &raw); err != nil {
+		return nil, 0, fmt.Errorf("house: read states: %w", refused(err))
 	}
-	return all, nil
+	all, skipped := readStates(raw)
+	return all, skipped, nil
+}
+
+// readStates reads each Entity of a states answer on its own, and counts
+// the ones it could not read.
+func readStates(raw []json.RawMessage) (all []Entity, skipped int) {
+	all = make([]Entity, 0, len(raw))
+	for _, one := range raw {
+		var e Entity
+		if err := json.Unmarshal(one, &e); err != nil || e.ID == "" {
+			skipped++
+			continue
+		}
+		all = append(all, e)
+	}
+	return all, skipped
 }
 
 // namesTemplate is the one template that names the area of each light and
@@ -146,7 +229,9 @@ func filled(in map[string]*string) map[string]string {
 
 // do runs one service: light.turn_on, lock.unlock, climate.set_temperature.
 func (h hub) do(ctx context.Context, domain, service string, data map[string]any) error {
-	var changed []Entity
+	// What it says it changed is not read: one odd Entity in it must not
+	// turn a change that took into a failure.
+	var changed json.RawMessage
 	if err := h.conn.JSON(ctx, h.call(http.MethodPost, "/services/"+domain+"/"+service, data), &changed); err != nil {
 		return fmt.Errorf("house: %s.%s: %w", domain, service, refused(err))
 	}
