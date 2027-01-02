@@ -1166,6 +1166,74 @@ export interface PeopleContact {
    * else the key is absent, never empty. Never in GET /contacts.
    */
   details?: PeopleDetails;
+  /**
+   * Touch is keeping in touch: the rhythm, the marks and the log. It
+   * follows the rule of Details: a parent signed in as a person alone,
+   * only by GET /contacts/{id} and the answers of their writes.
+   */
+  touch?: PeopleTouch;
+}
+/**
+ * PeopleTouch is how the family keeps in touch with a contact, for the
+ * parents alone.
+ */
+export interface PeopleTouch {
+  /**
+   * EveryWeeks is how often they mean to call or visit, absent when no
+   * rhythm is set.
+   */
+  everyWeeks?: number /* int */;
+  /**
+   * LastCalled and LastSaw are the newest call and visit, YYYY-MM-DD.
+   */
+  lastCalled?: string;
+  lastSaw?: string;
+  /**
+   * IsLate is true when a rhythm is set and the newest call or visit,
+   * or none at all, is older than it.
+   */
+  isLate: boolean;
+  /**
+   * Weeks is always 26, oldest first, the last this week.
+   */
+  weeks: PeopleTouchWeek[];
+  /**
+   * Log is the calls and visits, newest first, the latest 50.
+   */
+  log: PeopleTouchEntry[];
+}
+/**
+ * PeopleTouchWeek is one week of the marks.
+ */
+export interface PeopleTouchWeek {
+  /**
+   * Start is the week's Monday in the household's zone.
+   */
+  start: string;
+  isTouched: boolean;
+}
+/**
+ * PeopleTouchEntry is one call or visit.
+ */
+export interface PeopleTouchEntry {
+  id: number /* int64 */;
+  kind: 'call' | 'visit';
+  day: string;
+  /**
+   * By is the parent who logged it, absent once they are removed.
+   */
+  by?: number /* int64 */;
+}
+/**
+ * PeopleTouchInput logs a call or a visit.
+ */
+export interface PeopleTouchInput {
+  kind: 'call' | 'visit';
+  /**
+   * Day is when, today when left out. Never in the future, and not more
+   * than five years back.
+   */
+  day?: string;
 }
 /**
  * PeopleDetails is a contact's private part, for the parents alone. A
@@ -1291,6 +1359,12 @@ export interface PeopleContactChange {
   clearLikes?: boolean;
   allergies?: string;
   clearAllergies?: boolean;
+  /**
+   * EveryWeeks sets the rhythm of keeping in touch; a parent signed in as
+   * a person only, as the private part.
+   */
+  everyWeeks?: number /* int */;
+  clearEveryWeeks?: boolean;
 }
 /**
  * PeopleDatesInput is the body of PUT /api/v1/contacts/{id}/dates:

@@ -11878,6 +11878,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "touch": {
+            "$ref": "#/components/schemas/PeopleTouch"
+          },
           "who": {
             "type": "string"
           }
@@ -11909,6 +11912,9 @@
           "clearAsTheir": {
             "type": "boolean"
           },
+          "clearEveryWeeks": {
+            "type": "boolean"
+          },
           "clearGroup": {
             "type": "boolean"
           },
@@ -11920,6 +11926,12 @@
           },
           "clearWho": {
             "type": "boolean"
+          },
+          "everyWeeks": {
+            "format": "int64",
+            "maximum": 52,
+            "minimum": 1,
+            "type": "integer"
           },
           "group": {
             "enum": [
@@ -12221,6 +12233,119 @@
           "kind",
           "date",
           "daysAway"
+        ],
+        "type": "object"
+      },
+      "PeopleTouch": {
+        "additionalProperties": false,
+        "properties": {
+          "everyWeeks": {
+            "format": "int64",
+            "maximum": 52,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "isLate": {
+            "type": "boolean"
+          },
+          "lastCalled": {
+            "format": "date",
+            "type": "string"
+          },
+          "lastSaw": {
+            "format": "date",
+            "type": "string"
+          },
+          "log": {
+            "items": {
+              "$ref": "#/components/schemas/PeopleTouchEntry"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/PeopleTouchWeek"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "isLate",
+          "weeks",
+          "log"
+        ],
+        "type": "object"
+      },
+      "PeopleTouchEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "call",
+              "visit"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "day"
+        ],
+        "type": "object"
+      },
+      "PeopleTouchInput": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "call",
+              "visit"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "PeopleTouchWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "isTouched": {
+            "type": "boolean"
+          },
+          "start": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "isTouched"
         ],
         "type": "object"
       },
@@ -18284,7 +18409,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\n404 when the reader may not see it. details is sent to a parent signed in as a person only, and is absent for anyone else.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\n404 when the reader may not see it. details and touch are sent to a parent signed in as a person only, and are absent for anyone else.",
         "operationId": "get-people-contact",
         "parameters": [
           {
@@ -18340,7 +18465,7 @@
         "x-module": "contacts"
       },
       "patch": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. 422 for a clear flag beside its field, or relatedTo that is not an active person of the household.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only; everyWeeks and clearEveryWeeks a parent signed in as a person only (403 for a service token). 422 for a clear flag beside its field, or relatedTo that is not an active person of the household.",
         "operationId": "change-people-contact",
         "parameters": [
           {
@@ -18548,6 +18673,152 @@
           }
         ],
         "summary": "Save a contact's whole private part",
+        "tags": [
+          "People"
+        ],
+        "x-event": "contacts.changed",
+        "x-module": "contacts",
+        "x-topics": [
+          "contacts"
+        ]
+      }
+    },
+    "/contacts/{id}/touches": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA parent signed in as a person only; a service token is refused (403). day is today when left out; 422 for a day in the future or more than five years back.",
+        "operationId": "add-people-contact-touch",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleTouchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleContact"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Log a call or a visit",
+        "tags": [
+          "People"
+        ],
+        "x-event": "contacts.changed",
+        "x-module": "contacts",
+        "x-topics": [
+          "contacts"
+        ]
+      }
+    },
+    "/contacts/{id}/touches/{touchId}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA parent signed in as a person only; a service token is refused (403). 404 for a call or a visit that is not this contact's.",
+        "operationId": "remove-people-contact-touch",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The call's or visit's id.",
+            "in": "path",
+            "name": "touchId",
+            "required": true,
+            "schema": {
+              "description": "The call's or visit's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleContact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Take back a call or a visit",
         "tags": [
           "People"
         ],
