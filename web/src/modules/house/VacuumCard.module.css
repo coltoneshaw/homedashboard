@@ -1,12 +1,7 @@
-/* A button that does nothing now: plain words, no outline, no fill. */
+/* A button that does nothing now: the thin solid outline and readable dimmed words, no fill. */
 .button:disabled,
 .button[data-disabled] {
   background: transparent;
-  border-color: transparent;
-  opacity: 0.55;
-}
-
-/* Send home has the longest words: it takes the whole row. */
-.wide {
-  grid-column: 1 / -1;
+  border-color: var(--mantine-color-default-border);
+  color: var(--mantine-color-dimmed);
 }

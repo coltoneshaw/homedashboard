@@ -1,7 +1,7 @@
-import { SimpleGrid, Stack } from '@mantine/core';
-import { IconHome, IconPlayerPause, IconPlayerPlay } from '@tabler/icons-react';
+import { Group, SimpleGrid, Stack } from '@mantine/core';
+import { IconHome, IconPlayerPause, IconPlayerPlay, IconVacuumCleaner } from '@tabler/icons-react';
 import type { HouseVacuum, HouseVacuumRun } from '@/lib/wire';
-import { Button, FailCallout, Icon, Text } from '@/shared/ds';
+import { Button, FailCallout, Icon, Panel, Text } from '@/shared/ds';
 import { NeedsPin } from './NeedsPin';
 import classes from './VacuumCard.module.css';
 
@@ -65,24 +65,41 @@ export function VacuumCard({ vacuum, isBusy, refusal, onRun }: VacuumCardPropert
   return (
     <Stack gap="sm" flex={1}>
       <FailCallout error={refusal} />
-      <Stack gap={0}>
-        <Text kind="strong" tone={vacuum.state === 'error' ? 'attention' : 'plain'}>
-          {stateWords[vacuum.state]}
-          {vacuum.needsPin ? <NeedsPin /> : null}
-        </Text>
-        {vacuum.state === 'error' ? <Text tone="attention">Needs a look</Text> : null}
-        {vacuum.batteryPercent === undefined || vacuum.state === 'unreachable' ? null : (
-          <Text tone="quiet">Battery {String(vacuum.batteryPercent)}%</Text>
-        )}
-      </Stack>
+      <Panel kind="lane" p="md">
+        <Group wrap="nowrap" gap="md" align="center">
+          <Icon
+            of={IconVacuumCleaner}
+            size="xl"
+            tone={vacuum.state === 'error' ? 'attention' : 'inherit'}
+          />
+          <Stack gap={0} flex={1} miw={0}>
+            <Text size="xl" kind="strong" tone={vacuum.state === 'error' ? 'attention' : 'plain'}>
+              {stateWords[vacuum.state]}
+              {vacuum.needsPin ? <NeedsPin /> : null}
+            </Text>
+            {vacuum.state === 'error' ? (
+              <Text size="md" tone="attention">
+                Needs a look
+              </Text>
+            ) : null}
+            {vacuum.batteryPercent === undefined || vacuum.state === 'unreachable' ? null : (
+              <Text size="md" tone="quiet">
+                Battery {String(vacuum.batteryPercent)}%
+              </Text>
+            )}
+          </Stack>
+        </Group>
+      </Panel>
       <SimpleGrid cols={2} spacing="xs">
         {buttons.map(({ action, label, icon }) => (
           <Button
             key={action}
+            size="md"
+            w="100%"
+            px="xs"
+            mih="var(--wall-touch)"
             kind={fit.main === action ? 'primary' : 'quiet'}
-            className={
-              action === 'home' ? `${classes['button']} ${classes['wide']}` : classes['button']
-            }
+            className={classes['button']}
             disabled={!fit.ok.includes(action) || isBusy}
             leftSection={<Icon of={icon} size="sm" />}
             onClick={() => {
