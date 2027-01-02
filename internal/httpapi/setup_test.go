@@ -22,7 +22,7 @@ import (
 
 // setupLine is the one line the server prints, with the code in it.
 var setupLine = regexp.MustCompile(
-	`^Setup code: ([2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4})\. Works once, until (\d{1,2}:\d\d [AP]M)\. Open (\S+) and choose "First time\?"\.\n$`)
+	`^Setup code: ([2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4})\. Works once, for the next hour\. Open (\S+) and choose "First time\?"\.\n$`)
 
 // setupWorld is a server over an empty household, the way a fresh install
 // is, trusting the loopback proxy so a test names the address of a browser.
@@ -120,8 +120,8 @@ func TestSetupCodeIsPrintedWhileNoDeviceExists(t *testing.T) {
 				t.Fatal("nothing printed at the first check")
 			}
 			m := setupLine.FindStringSubmatch(line)
-			if m[3] != testPublicURL {
-				t.Errorf("the line names %q, want the public URL %q", m[3], testPublicURL)
+			if m[2] != testPublicURL {
+				t.Errorf("the line names %q, want the public URL %q", m[2], testPublicURL)
 			}
 			tc.act(t, w)
 			second, _ := w.print(t)
