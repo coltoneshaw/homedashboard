@@ -120,6 +120,10 @@ interface ThingListProperties {
   Only the rows, every one, with no tile around them: for a pop-out, whose head carries the name.
   */
   isBare?: boolean;
+  /**
+  No count dot on the tile, for a list that is not a chore (gift ideas).
+  */
+  isCountless?: boolean;
 }
 
 const pillOf = (item: ThingItem): ReactNode =>
@@ -189,6 +193,7 @@ export function ThingList({
   isGrowing = false,
   isWhole = false,
   isBare = false,
+  isCountless = false,
 }: ThingListProperties) {
   const left = items.filter((item) => !item.isDone).length;
   const isNarrow = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
@@ -333,7 +338,7 @@ export function ThingList({
     <Tile
       label={words.label}
       hint={left === 0 ? words.none : words.left(left)}
-      count={left}
+      {...(isCountless ? {} : { count: left })}
       countLabel={words.countLabel}
       isGrowing={isGrowing}
       {...(onAdd || onClear || onSendToPhone ? { actions } : {})}

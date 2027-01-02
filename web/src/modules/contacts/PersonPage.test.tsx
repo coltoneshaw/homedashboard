@@ -109,6 +109,7 @@ describe('PersonPage', () => {
     });
     expect(await screen.findByText('Tea tin')).toBeInTheDocument();
     expect(screen.getByText('Given Dec 25')).toBeInTheDocument();
+    expect(screen.getByText('1 idea')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add gift idea' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Gift idea' }), 'Gloves');
     await userEvent.click(

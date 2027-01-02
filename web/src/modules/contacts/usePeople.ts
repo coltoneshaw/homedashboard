@@ -130,3 +130,12 @@ export function useUngiveGift(listId: number) {
     path: { id: listId, itemId },
   }));
 }
+
+/**
+Takes a gift idea off the list.
+*/
+export function useRemoveGift(listId: number) {
+  return useChange('DELETE /lists/{id}/items/{itemId}', (itemId: number) => ({
+    path: { id: listId, itemId },
+  }));
+}

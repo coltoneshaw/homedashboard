@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { Dialog, Form, ThingList } from '@/shared/ds';
+import { OffBoard } from '@/shared/board';
+import { Dialog, Form, PopOut, ThingList } from '@/shared/ds';
 import type { FormField, ThingItem } from '@/shared/ds';
 import { shortDay } from '@/lib/dates';
 import type { ListDetail } from '@/lib/wire';
-import { useAddGift, useGifts, useGiveGift, useUngiveGift } from './usePeople';
+import { useAddGift, useGifts, useGiveGift, useRemoveGift, useUngiveGift } from './usePeople';
 
 const WORDS = {
   label: 'Gift ideas',
   noun: 'gift ideas',
-  left: (count: number) => `${count} to give`,
+  left: (count: number) => `${count} ${count === 1 ? 'idea' : 'ideas'}`,
   none: 'All given',
   countLabel: 'gift ideas to give',
 };
@@ -18,6 +19,7 @@ function thingOf(item: ListDetail['items'][number]): ThingItem {
     id: String(item.id),
     name: item.name,
     isDone: item.isDone,
+    canRemove: item.canRemove,
     ...(item.doneOn !== undefined && { detail: `Given ${shortDay(item.doneOn)}` }),
   };
 }
@@ -39,15 +41,41 @@ const empty = { words: WORDS, items: [], onToggle: () => undefined };
 function GiftRows({ listId, list }: { listId: number; list: ListDetail }) {
   const give = useGiveGift(listId);
   const ungive = useUngiveGift(listId);
+  const remove = useRemoveGift(listId);
+  const [isOut, setOut] = useState(false);
+  const shared = {
+    words: WORDS,
+    items: list.items.map((item) => thingOf(item)),
+    onToggle: (id: string, isDone: boolean) => {
+      if (give.isPending || ungive.isPending || remove.isPending) return;
+      (isDone ? give : ungive).mutate(Number(id));
+    },
+    onRemove: (id: string) => {
+      if (give.isPending || ungive.isPending || remove.isPending) return;
+      remove.mutate(Number(id));
+    },
+  };
   return (
-    <ThingList
-      words={WORDS}
-      items={list.items.map((item) => thingOf(item))}
-      onToggle={(id, isDone) => {
-        if (give.isPending || ungive.isPending) return;
-        (isDone ? give : ungive).mutate(Number(id));
-      }}
-    />
+    <>
+      <ThingList
+        {...shared}
+        isCountless
+        onOpen={() => {
+          setOut(true);
+        }}
+      />
+      <OffBoard>
+        <PopOut
+          isOpen={isOut}
+          onClose={() => {
+            setOut(false);
+          }}
+          title="Gift ideas"
+        >
+          <ThingList {...shared} isBare />
+        </PopOut>
+      </OffBoard>
+    </>
   );
 }
 
