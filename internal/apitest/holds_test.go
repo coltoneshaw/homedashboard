@@ -45,3 +45,23 @@ func TestHoldsValue(t *testing.T) {
 		}
 	}
 }
+
+func TestHoldsStoredAmount(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, text string
+		want       bool
+	}{
+		{"milliunits", `{"spent":987650}`, true},
+		{"cents", `spent_cents=98765`, true},
+		{"decimal", `spent 987.65 on it`, true},
+		{"inside hex", `request_id=a987650b`, false},
+		{"inside a longer number", `duration=1987650123`, false},
+		{"nanoseconds", `time=2027-01-02T00:48:28.987650123Z`, false},
+	} {
+		got := HoldsAmount(tc.text, 987650) || HoldsValue(tc.text, "98765")
+		if got != tc.want {
+			t.Errorf("%s: %q = %v, want %v", tc.name, tc.text, got, tc.want)
+		}
+	}
+}

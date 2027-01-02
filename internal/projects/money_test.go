@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -107,7 +108,7 @@ func TestABudgetLinkIsAParentsAlone(t *testing.T) {
 			if !bytes.Equal(after, before[i]) {
 				t.Errorf("a link changed what they read:\n%s\n%s", after, before[i])
 			}
-			for _, leak := range []string{"kitchen", "Kitchen", "money", "9876", "1234"} {
+			for _, leak := range []string{"kitchen", "Kitchen", "money", "987650", "123450"} {
 				if leaks(string(after), leak) {
 					t.Errorf("their list holds %q: %s", leak, after)
 				}
@@ -119,7 +120,7 @@ func TestABudgetLinkIsAParentsAlone(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				for _, leak := range []string{"Kitchen", "9876", "1234"} {
+				for _, leak := range []string{"Kitchen", "987650", "123450"} {
 					if leaks(string(body), leak) {
 						t.Errorf("%s refusal holds %q: %s", method, leak, body)
 					}
@@ -186,7 +187,7 @@ func TestAGoneCategoryIsShownToBeCleared(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, statePath(q.ID), wire.ProjectState{State: "over"}), http.StatusOK)
 	apitest.WantStatus(t, moneyDo(t, w.parent, http.MethodPut, q.ID, "trip"), http.StatusConflict)
 	apitest.WantStatus(t, moneyDo(t, w.parent, http.MethodDelete, q.ID, "kitchen"), http.StatusConflict)
-	for _, leak := range []string{"Kitchen", "Trip fund", "9876", "1234"} {
+	for _, leak := range []string{"Kitchen", "Trip fund", "987650", "123450"} {
 		if s := logged.String(); leaks(s, leak) {
 			t.Errorf("a log line holds %q: %s", leak, s)
 		}
@@ -194,11 +195,14 @@ func TestAGoneCategoryIsShownToBeCleared(t *testing.T) {
 }
 
 // leaks reports whether text holds leak. The names are plain substring
-// checks; a number must stand on its own, because a log is full of hex ids
-// and nanosecond counts where four digits turn up by chance.
+// checks. A number is a stored amount in milliunits, and it leaks in any form
+// a log or an answer could carry it (987650, the cents 98765, 987.65), each
+// standing on its own: a log is full of hex ids and nanosecond counts where a
+// short run of digits turns up by chance.
 func leaks(text, leak string) bool {
-	if strings.Trim(leak, "0123456789") == "" {
-		return apitest.HoldsValue(text, leak)
+	n, err := strconv.ParseInt(leak, 10, 64)
+	if err != nil {
+		return strings.Contains(text, leak)
 	}
-	return strings.Contains(text, leak)
+	return apitest.HoldsAmount(text, n) || apitest.HoldsValue(text, strconv.FormatInt(n/10, 10))
 }
