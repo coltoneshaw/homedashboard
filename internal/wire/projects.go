@@ -78,6 +78,11 @@ type Project struct {
 	// Left out for anyone else, so a project with a link and one without
 	// are sent them the same.
 	Money *ProjectMoney `json:"money,omitempty"`
+	// Guests are the contacts coming to it that the reader may see, the
+	// first added first. Left out when there are none, so a project with
+	// no guest and one whose guests the reader may not see are sent the
+	// same. A guest is only coming: never one of the household.
+	Guests []ProjectGuest `json:"guests,omitempty"`
 }
 
 // ProjectMoney is the budget category a project links to: the budget app's
@@ -93,6 +98,18 @@ type ProjectMoney struct {
 // ProjectMoneyInput links a project to a budget category.
 type ProjectMoneyInput struct {
 	Ref string `json:"ref" minLength:"1" maxLength:"100" doc:"The budget app's own id for the category."`
+}
+
+// ProjectGuestInput is the body of POST /projects/{id}/guests.
+type ProjectGuestInput struct {
+	ContactID int64 `json:"contactId" minimum:"1" doc:"The contact's id, from People."`
+}
+
+// ProjectGuest is a contact coming to a project: a contact id, never a
+// household person's.
+type ProjectGuest struct {
+	ContactID int64  `json:"contactId" minimum:"1"`
+	Name      string `json:"name"`
 }
 
 // ProjectGoal is a goal a project links to. The screen shows it as the goal

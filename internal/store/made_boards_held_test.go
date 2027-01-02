@@ -44,6 +44,13 @@ func init() {
 		foundationExec(ctx, t, db, `INSERT INTO project_goals (project_id, series_id, added_at)
 			SELECT p.id, s.id, $1 FROM projects p, goal_series s LIMIT 1`, foundationAt)
 	})
+	// 00147_project_guests.sql: after 129_projects and the contacts, whose
+	// rows it needs.
+	registerRoundTrip("99_project_guests", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `INSERT INTO project_guests (project_id, contact_id, added_at)
+			SELECT p.id, c.id, $1 FROM projects p, contacts c LIMIT 1`, foundationAt)
+	})
 	// project_money: after 129_projects, whose rows it needs. The ref names a
 	// budget category by its outside id and is never a foreign key.
 	registerRoundTrip("99_project_money", func(ctx context.Context, t *testing.T, db *store.DB) {

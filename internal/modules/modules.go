@@ -395,13 +395,14 @@ func New(deps home.Deps) *Registry {
 			StartsOff: true, Services: []any{voice.New(deps.For("voice"))},
 		},
 		{
-			ID: "projects", Name: "Projects", About: "A day to get ready for, such as hosting, a move or a trip: a board and a list made together.",
-			Services: []any{projects.New(deps.For("projects"))},
-		},
-		{
+			// Before projects: a project's sample guests are its contacts.
 			ID: "contacts", Name: "People", About: "The people outside the house the family keeps birthdays and anniversaries for.",
 			Pages:    []Page{{Path: "/people"}},
 			Services: []any{contacts.New(deps.For("contacts"))},
+		},
+		{
+			ID: "projects", Name: "Projects", About: "A day to get ready for, such as hosting, a move or a trip: a board and a list made together.",
+			Services: []any{projects.New(deps.For("projects"))},
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",
@@ -760,6 +761,14 @@ func (r *Registry) connect() {
 			if v, ok := svc.(home.MoneySeer); ok {
 				claim("money seer", m.ID)
 				src.MoneySeer = g.moneySeer(v)
+			}
+			if v, ok := svc.(home.ContactSeer); ok {
+				claim("contact seer", m.ID)
+				src.ContactSeer = g.contactSeer(v)
+			}
+			if v, ok := svc.(home.GuestSeer); ok {
+				claim("guest seer", m.ID)
+				src.GuestSeer = g.guestSeer(v)
 			}
 			if v, ok := svc.(home.HeldSeer); ok {
 				// One per module: the kit asks a thing's module, by its id.

@@ -68,6 +68,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			if err != nil {
 				return err
 			}
+			env.Mark(seed.ContactMark(contacts[i].name), id)
 			if i == 0 {
 				if err := saveDetails(ctx, tx, id, &rose, env.Clock.Now()); err != nil {
 					return err

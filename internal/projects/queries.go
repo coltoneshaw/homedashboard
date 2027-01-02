@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -332,6 +333,10 @@ type projectRow struct {
 	// is what a parent is sent of it, set by named, and nil for anyone else.
 	linkedMoney *string
 	money       *moneyLink
+	// linkedGuests are the contacts coming, the first added first, whoever
+	// may see them; guests is those the reader may see, set by named.
+	linkedGuests []int64
+	guests       []home.SeenContact
 }
 
 // moneyLink is a project's budget category as a parent is sent it.
@@ -349,7 +354,8 @@ const projectColumns = `p.id, p.name, p.day, p.template_id, t.key, coalesce(t.da
 	p.state, p.is_for_everyone, p.start_time, p.end_time, p.dinner, p.dinner_day,
 	coalesce((SELECT array_agg(pp.person_id ORDER BY pp.person_id) FROM project_people pp WHERE pp.project_id = p.id), '{}'),
 	coalesce((SELECT array_agg(pg.series_id ORDER BY pg.added_at, pg.series_id) FROM project_goals pg WHERE pg.project_id = p.id), '{}'),
-	(SELECT pm.category_ref FROM project_money pm WHERE pm.project_id = p.id)`
+	(SELECT pm.category_ref FROM project_money pm WHERE pm.project_id = p.id),
+	coalesce((SELECT array_agg(pg.contact_id ORDER BY pg.added_at, pg.contact_id) FROM project_guests pg WHERE pg.project_id = p.id), '{}')`
 
 const projectFrom = ` FROM projects p LEFT JOIN project_templates t ON t.id = p.template_id`
 
@@ -358,7 +364,7 @@ func scanProject(row store.Row) (projectRow, error) {
 	var ids, away []int64
 	err := row.Scan(&p.id, &p.name, &p.day, &p.templateID, &p.templateKey, &p.dayMeans, &p.boardKey, &p.listID,
 		&ids, &away, &p.state, &p.isForEveryone, &p.startTime, &p.endTime, &p.dinner, &p.dinnerDay, &p.personIDs,
-		&p.linkedGoals, &p.linkedMoney)
+		&p.linkedGoals, &p.linkedMoney, &p.linkedGuests)
 	if err != nil {
 		return p, err
 	}
@@ -519,6 +525,30 @@ func linkGoal(ctx context.Context, q store.Querier, projectID, seriesID int64, a
 func unlinkGoal(ctx context.Context, q store.Querier, projectID, seriesID int64) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("unlink project %d from goal %d", projectID, seriesID), `
 		DELETE FROM project_goals WHERE project_id = $1 AND series_id = $2`, projectID, seriesID)
+}
+
+// linkGuest adds a contact coming to a project; adding it again changes
+// nothing.
+func linkGuest(ctx context.Context, q store.Querier, projectID, contactID int64, at time.Time) error {
+	return store.Exec(ctx, q, fmt.Sprintf("add guest %d to project %d", contactID, projectID), `
+		INSERT INTO project_guests (project_id, contact_id, added_at) VALUES ($1, $2, $3)
+		ON CONFLICT (project_id, contact_id) DO NOTHING`, projectID, contactID, at)
+}
+
+// unlinkGuest takes a contact off a project. store.ErrNotFound when it was
+// not coming.
+func unlinkGuest(ctx context.Context, q store.Querier, projectID, contactID int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("take guest %d off project %d", contactID, projectID), `
+		DELETE FROM project_guests WHERE project_id = $1 AND contact_id = $2`, projectID, contactID)
+}
+
+// projectsWithGuest is every project a contact is coming to, the going
+// first, by day.
+func projectsWithGuest(ctx context.Context, q store.Querier, contactID int64) ([]projectRow, error) {
+	return store.QueryAll(ctx, q, fmt.Sprintf("projects of guest %d", contactID), scanProject,
+		`SELECT `+projectColumns+projectFrom+`
+		WHERE EXISTS (SELECT 1 FROM project_guests g WHERE g.project_id = p.id AND g.contact_id = $1)
+		ORDER BY p.state = 'over', p.day NULLS LAST, p.id`, contactID)
 }
 
 // setProjectMoney links a project to a budget category, in place of any it

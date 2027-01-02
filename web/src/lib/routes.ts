@@ -193,6 +193,7 @@ import type {
   ProjectChange,
   ProjectChanged,
   ProjectGoal,
+  ProjectGuestInput,
   ProjectList,
   ProjectListChange,
   ProjectListNew,
@@ -500,6 +501,8 @@ export interface Routes {
   'PATCH /projects/{id}': { path: { id: number }; body: ProjectChange; response: ProjectChanged };
   'POST /projects/{id}/goals': { path: { id: number }; body: ProjectGoal; response: void };
   'DELETE /projects/{id}/goals/{seriesId}': { path: { id: number; seriesId: number }; response: void };
+  'POST /projects/{id}/guests': { path: { id: number }; body: ProjectGuestInput; response: void };
+  'DELETE /projects/{id}/guests/{contactId}': { path: { contactId: number; id: number }; response: void };
   'POST /projects/{id}/lists': { path: { id: number }; body: ProjectListNew; response: ProjectList };
   'DELETE /projects/{id}/lists/{listId}': { path: { id: number; listId: number }; response: void };
   'PATCH /projects/{id}/lists/{listId}': { path: { id: number; listId: number }; body: ProjectListChange; response: ProjectList };
@@ -612,7 +615,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /chores/trips/{id}': ['chores', 'todos', 'calendar', 'people'],
   'PUT /chores/trips/{id}': ['chores', 'todos', 'calendar', 'people'],
   'POST /contacts': ['contacts', 'calendar', 'today'],
-  'DELETE /contacts/{id}': ['contacts', 'calendar', 'today', 'lists'],
+  'DELETE /contacts/{id}': ['contacts', 'calendar', 'today', 'lists', 'projects'],
   'PATCH /contacts/{id}': ['contacts', 'calendar', 'today'],
   'PUT /contacts/{id}/dates': ['contacts', 'calendar', 'today'],
   'PUT /contacts/{id}/details': ['contacts'],
@@ -724,6 +727,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PATCH /projects/{id}': ['projects', 'lists', 'dashboard', 'visibility', 'modules', 'calendar', 'today'],
   'POST /projects/{id}/goals': ['projects', 'lists', 'dashboard', 'visibility', 'modules', 'calendar', 'today'],
   'DELETE /projects/{id}/goals/{seriesId}': ['projects', 'lists', 'dashboard', 'visibility', 'modules', 'calendar', 'today'],
+  'POST /projects/{id}/guests': ['projects', 'contacts'],
+  'DELETE /projects/{id}/guests/{contactId}': ['projects', 'contacts'],
   'POST /projects/{id}/lists': ['projects', 'lists', 'dashboard', 'today'],
   'DELETE /projects/{id}/lists/{listId}': ['projects', 'lists', 'dashboard', 'today'],
   'PATCH /projects/{id}/lists/{listId}': ['projects', 'lists', 'dashboard', 'today'],
@@ -764,8 +769,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals', 'lists'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'projects', 'contacts', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'projects', 'contacts', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'contacts', 'projects', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'contacts', 'projects', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
   'POST /voice/confirm': ['meals', 'today', 'me', 'todos', 'people'],
 };
 

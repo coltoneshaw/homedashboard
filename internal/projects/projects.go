@@ -132,6 +132,7 @@ func (s *Service) Routes(api huma.API) {
 	s.templateRoutes(api)
 	s.listRoutes(api)
 	s.goalRoutes(api)
+	s.guestRoutes(api)
 	s.moneyRoutes(api)
 }
 
@@ -641,6 +642,9 @@ func projectFor(p *projectRow, parent bool) wire.Project {
 	}
 	for _, id := range p.goals {
 		out.Goals = append(out.Goals, wire.ProjectGoal{SeriesID: id})
+	}
+	for _, c := range p.guests {
+		out.Guests = append(out.Guests, wire.ProjectGuest{ContactID: c.ID, Name: c.Name})
 	}
 	if parent {
 		if p.money != nil {

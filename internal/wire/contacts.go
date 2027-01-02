@@ -44,6 +44,23 @@ type PeopleContact struct {
 	// follows the rule of Details: a parent signed in as a person alone,
 	// only by GET /contacts/{id} and the answers of their writes.
 	Touch *PeopleTouch `json:"touch,omitempty"`
+	// Projects are the projects they are coming to that the reader may
+	// see, the going ones first, each by its day. Only by GET
+	// /contacts/{id} and the answers of writes that send one contact;
+	// left out when there are none.
+	Projects []PeopleProject `json:"projects,omitempty"`
+}
+
+// PeopleProject is a project a contact is coming to.
+type PeopleProject struct {
+	ProjectID int64  `json:"projectId"`
+	Name      string `json:"name"`
+	// Day is YYYY-MM-DD; left out when the project has none.
+	Day *string `json:"day,omitempty" format:"date"`
+	// IsOver is true for a project a parent has said is over.
+	IsOver bool `json:"isOver"`
+	// Page opens the project's board.
+	Page string `json:"page"`
 }
 
 // PeopleTouch is how the family keeps in touch with a contact, for the

@@ -114,6 +114,20 @@ func (g gate) moneySeer(v home.MoneySeer) home.MoneySeer {
 	return gatedMoneySeer{g, v}
 }
 
+func (g gate) contactSeer(v home.ContactSeer) home.ContactSeer {
+	if g.core {
+		return v
+	}
+	return gatedContactSeer{g, v}
+}
+
+func (g gate) guestSeer(v home.GuestSeer) home.GuestSeer {
+	if g.core {
+		return v
+	}
+	return gatedGuestSeer{g, v}
+}
+
 func (g gate) goalSeer(v home.GoalSeer) home.GoalSeer {
 	if g.core {
 		return v
@@ -357,6 +371,33 @@ func (g gatedMoneySeer) SeenCategories(ctx context.Context, refs []string) ([]st
 		return nil, err
 	}
 	return g.inner.SeenCategories(ctx, refs)
+}
+
+type gatedContactSeer struct {
+	gate
+	inner home.ContactSeer
+}
+
+// SeenContacts is none for a module that is off: its contacts are on no
+// screen.
+func (g gatedContactSeer) SeenContacts(ctx context.Context, ids []int64) ([]home.SeenContact, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.SeenContacts(ctx, ids)
+}
+
+type gatedGuestSeer struct {
+	gate
+	inner home.GuestSeer
+}
+
+// ComingTo is none for a module that is off: its projects are on no screen.
+func (g gatedGuestSeer) ComingTo(ctx context.Context, contactID int64) ([]home.GuestProject, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.ComingTo(ctx, contactID)
 }
 
 type gatedGoalSeer struct {

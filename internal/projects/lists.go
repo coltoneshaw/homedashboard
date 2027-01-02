@@ -196,6 +196,9 @@ func (s *Service) named(ctx context.Context, q store.Querier, rows ...*projectRo
 	if err := s.seenGoals(ctx, rows...); err != nil {
 		return err
 	}
+	if err := s.seenGuests(ctx, rows...); err != nil {
+		return err
+	}
 	return s.seenMoney(ctx, rows...)
 }
 

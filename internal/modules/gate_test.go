@@ -115,6 +115,20 @@ func (o *offerer) SeenGoals(_ context.Context, ids []int64) ([]int64, error) {
 	return ids, nil
 }
 
+func (o *offerer) SeenContacts(_ context.Context, ids []int64) ([]home.SeenContact, error) {
+	o.calls.Add(1)
+	out := make([]home.SeenContact, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, home.SeenContact{ID: id, Name: "A contact"})
+	}
+	return out, nil
+}
+
+func (o *offerer) ComingTo(_ context.Context, contactID int64) ([]home.GuestProject, error) {
+	o.calls.Add(1)
+	return []home.GuestProject{{ID: contactID, Name: "A project"}}, nil
+}
+
 func (o *offerer) NamingWidgets() []string { return []string{"pets.cat"} }
 
 func (o *offerer) HiddenTiles(_ context.Context, tiles []home.Tile) ([]bool, error) {
@@ -259,6 +273,14 @@ func TestASwitchedOffModuleOffersNothing(t *testing.T) {
 			got, err := src.GoalSeer.SeenGoals(ctx, []int64{1, 2})
 			return itoa(len(got)), err
 		}},
+		{name: "seen contacts", on: "2", off: "0", mod: "pets", of: petCalls, call: func() (string, error) {
+			got, err := src.ContactSeer.SeenContacts(ctx, []int64{1, 2})
+			return itoa(len(got)), err
+		}},
+		{name: "coming to", on: "1", off: "0", mod: "pets", of: petCalls, call: func() (string, error) {
+			got, err := src.GuestSeer.ComingTo(ctx, 1)
+			return itoa(len(got)), err
+		}},
 		{name: "hidden tiles", on: "0", off: "2", mod: "pets", of: petCalls, call: func() (string, error) {
 			got, err := src.TileSeers["pets.cat"].HiddenTiles(ctx, []home.Tile{{Widget: "pets.cat"}, {Widget: "pets.cat"}})
 			n := 0
@@ -354,7 +376,7 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 	t.Parallel()
 	gated := []string{
 		"TodoSource", "EventSource", "DaySource", "DateContributor", "WeatherSource",
-		"DinnerSource", "DinnerPlanner", "ChoreSource", "YearSource", "QuietHours", "Visibles", "GoalUser", "GoalSeer", "MoneySeer", "TileSeer", "HeldSeer",
+		"DinnerSource", "DinnerPlanner", "ChoreSource", "YearSource", "QuietHours", "Visibles", "GoalUser", "GoalSeer", "MoneySeer", "ContactSeer", "GuestSeer", "TileSeer", "HeldSeer",
 	}
 	declared := map[string]string{
 		"DayBound":    "names topics once; a topic of an off module refreshes nothing",

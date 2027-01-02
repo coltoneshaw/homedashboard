@@ -79,6 +79,9 @@ type Env struct {
 	ForceTheme string
 
 	people map[string]int64
+	// marks are rows one module's seed names for a later module's, by key
+	// (Mark).
+	marks map[string]int64
 	// logs are the people's log entries the steps made, written in time
 	// order once every step has run, so the log reads in the order things
 	// happened whichever module seeded them.
@@ -88,6 +91,26 @@ type Env struct {
 // Log keeps a person's log entry for the end of the seed. A module makes it
 // with kit.SeedEntry, from the same line its write logs.
 func (e *Env) Log(entry store.PersonLogEntry) { e.logs = append(e.logs, entry) }
+
+// Mark keeps the id of a row this module seeded under key, for a module
+// later in the list to link to without reading this module's tables.
+func (e *Env) Mark(key string, id int64) {
+	if e.marks == nil {
+		e.marks = map[string]int64{}
+	}
+	e.marks[key] = id
+}
+
+// ContactMark is the key a sample contact's id is marked under, by name,
+// for a later module's seed to link to it.
+func ContactMark(name string) string { return "contact:" + name }
+
+// Marked is the id an earlier module kept under key, and whether one did:
+// none when that module's seed made nothing this time.
+func (e *Env) Marked(key string) (int64, bool) {
+	id, ok := e.marks[key]
+	return id, ok
+}
 
 // P returns the id of a seeded person by name. It panics on a name the
 // family does not have: that is a mistake in a seed file, not something to
