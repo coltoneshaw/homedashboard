@@ -250,6 +250,11 @@ func TestWhatHomeAssistantCannotReachIsUnreachable(t *testing.T) {
 		{"scene.a", "unknown", "", ""},
 		{"camera.a", "unavailable", "", ""},
 		{"vacuum.a", "unavailable", "", stateUnreachable},
+		{"switch.a", "unavailable", "", stateUnreachable},
+		{"input_boolean.a", "unknown", "", stateUnreachable},
+		{"sensor.a", "unavailable", "temperature", stateUnreachable},
+		{"binary_sensor.a", "unknown", "door", stateUnreachable},
+		{"switch.a", "off", "", ""},
 	} {
 		t.Run(tc.id+" "+tc.state, func(t *testing.T) {
 			t.Parallel()
@@ -264,6 +269,82 @@ func TestWhatHomeAssistantCannotReachIsUnreachable(t *testing.T) {
 			}
 			if d.IsOn {
 				t.Error("an unreachable thing is on")
+			}
+		})
+	}
+}
+
+func TestSwitchesAndSensorsAreReadByTheirClass(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name, id, state, class, unit, area string
+		want                               bool
+		what, value, gotUnit, room         string
+		isOn                               bool
+	}{
+		{name: "a switch that is on", id: "switch.a", state: "on", area: "Kitchen", want: true, room: "Kitchen", isOn: true},
+		{name: "a switch that is off", id: "switch.a", state: "off", want: true},
+		{name: "a helper toggle", id: "input_boolean.a", state: "on", want: true, isOn: true},
+		{name: "temperature", id: "sensor.a", state: "68.44", class: "temperature", unit: "°F", want: true, what: "temperature", value: "68.4", gotUnit: "°F"},
+		{name: "humidity", id: "sensor.a", state: "41", class: "humidity", unit: "%", want: true, what: "humidity", value: "41", gotUnit: "%"},
+		{name: "battery", id: "sensor.a", state: "87.0", class: "battery", unit: "%", want: true, what: "battery", value: "87", gotUnit: "%"},
+		{name: "power", id: "sensor.a", state: "-0.04", class: "power", unit: "W", want: true, what: "power", value: "0", gotUnit: "W"},
+		{name: "illuminance is light level", id: "sensor.a", state: "310.25", class: "illuminance", unit: "lx", want: true, what: "light_level", value: "310.3", gotUnit: "lx"},
+		{name: "carbon dioxide is air", id: "sensor.a", state: "612", class: "carbon_dioxide", unit: "ppm", want: true, what: "air", value: "612", gotUnit: "ppm"},
+		{name: "fine dust is air", id: "sensor.a", state: "8", class: "pm25", want: true, what: "air", value: "8"},
+		{name: "air quality index is air", id: "sensor.a", state: "40", class: "aqi", want: true, what: "air", value: "40"},
+		{name: "volatile compounds are air", id: "sensor.a", state: "40", class: "volatile_organic_compounds", want: true, what: "air", value: "40"},
+		{name: "a long unit is clipped", id: "sensor.a", state: "1", class: "power", unit: strings.Repeat("w", 40), want: true, what: "power", value: "1", gotUnit: strings.Repeat("w", unitMax)},
+		{name: "a unit with a newline is cleaned", id: "sensor.a", state: "1", class: "power", unit: "k\nW", want: true, what: "power", value: "1", gotUnit: "kW"},
+		{name: "a word is left out", id: "sensor.a", state: "high", class: "temperature"},
+		{name: "not a number is left out", id: "sensor.a", state: "NaN", class: "temperature"},
+		{name: "a huge number is left out", id: "sensor.a", state: "1e12", class: "power"},
+		{name: "no class is left out", id: "sensor.a", state: "3"},
+		{name: "an unknown class is left out", id: "sensor.a", state: "3", class: "speed"},
+		{name: "a door", id: "binary_sensor.a", state: "on", class: "door", want: true, what: "door", isOn: true},
+		{name: "a garage door is a door", id: "binary_sensor.a", state: "off", class: "garage_door", want: true, what: "door"},
+		{name: "a window", id: "binary_sensor.a", state: "on", class: "window", want: true, what: "window", isOn: true},
+		{name: "motion", id: "binary_sensor.a", state: "on", class: "motion", area: "Hall", want: true, what: "motion", isOn: true, room: "Hall"},
+		{name: "occupancy is motion", id: "binary_sensor.a", state: "off", class: "occupancy", want: true, what: "motion"},
+		{name: "moisture is a leak", id: "binary_sensor.a", state: "on", class: "moisture", want: true, what: "leak", isOn: true},
+		{name: "smoke", id: "binary_sensor.a", state: "off", class: "smoke", want: true, what: "smoke"},
+		{name: "a yes or no of an unknown class is left out", id: "binary_sensor.a", state: "on", class: "plug"},
+		{name: "a yes or no of no class is left out", id: "binary_sensor.a", state: "on"},
+		{name: "a temperature class on a yes or no is left out", id: "binary_sensor.a", state: "on", class: "temperature"},
+		{name: "the washer stays the washer", id: "binary_sensor.washer_waiting", state: "on", class: "moisture", want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			e := Entity{ID: tc.id, State: tc.state}
+			e.Attrs.DeviceClass, e.Attrs.Unit = tc.class, tc.unit
+			said := names{areas: map[string]string{}}
+			if tc.area != "" {
+				said.areas[tc.id] = tc.area
+			}
+			d, ok := deviceOf(&e, said, at)
+			if ok != tc.want {
+				t.Fatalf("kept %v, want %v", ok, tc.want)
+			}
+			if !ok {
+				return
+			}
+			if tc.id == "binary_sensor.washer_waiting" {
+				if d.Kind != kindWasher {
+					t.Errorf("kind %q, want the washer", d.Kind)
+				}
+				return
+			}
+			if deref(d.What) != tc.what || deref(d.Reading) != tc.value || deref(d.Unit) != tc.gotUnit ||
+				deref(d.RoomName) != tc.room || d.IsOn != tc.isOn {
+				t.Errorf("got what %q value %q unit %q room %q on %v", deref(d.What), deref(d.Reading), deref(d.Unit), deref(d.RoomName), d.IsOn)
+			}
+			if tc.room == "" && d.RoomKey != nil {
+				t.Error("a thing in no area has a room")
+			}
+			switchy := strings.HasPrefix(tc.id, "switch.") || strings.HasPrefix(tc.id, "input_boolean.")
+			if switchy != (d.Kind == kindSwitch) || d.NeedsPin != switchy {
+				t.Errorf("kind %q needsPin %v", d.Kind, d.NeedsPin)
 			}
 		})
 	}

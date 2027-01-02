@@ -68,6 +68,7 @@ func (s *Service) house(ctx context.Context) (*houseOutput, error) {
 func houseOf(things []device, ticks []tick, m mapPicks) wire.House {
 	h := wire.House{
 		Lights: []wire.HouseLight{}, Scenes: []wire.HouseScene{}, Speakers: []wire.HouseSpeaker{}, Cameras: []wire.HouseCamera{}, Vacuums: []wire.HouseVacuum{},
+		Switches: []wire.HouseSwitch{}, Sensors: []wire.HouseSensor{},
 		Signals: wire.HouseSignals{Doors: []wire.HouseDoor{}},
 	}
 	for i := range things {
@@ -81,6 +82,13 @@ func houseOf(things []device, ticks []tick, m mapPicks) wire.House {
 			if d.IsOn {
 				h.Signals.LightsLeftOn++
 			}
+		case kindSwitch:
+			h.Switches = append(h.Switches, wire.HouseSwitch{
+				ID: d.Key, Name: d.Name, Room: deref(d.RoomName), RoomID: deref(d.RoomKey), IsOn: d.IsOn, NeedsPin: d.NeedsPin,
+				IsUnreachable: lost(d),
+			})
+		case kindSensor:
+			h.Sensors = append(h.Sensors, sensorOfRow(d))
 		case kindScene:
 			h.Scenes = append(h.Scenes, wire.HouseScene{ID: d.Key, Name: d.Name, NeedsPin: d.NeedsPin})
 		case kindSpeaker:
@@ -194,4 +202,18 @@ func (m mapPicks) isMap(camera string) bool {
 // hasMap says a vacuum has a map picked and Home Assistant has its camera.
 func (m mapPicks) hasMap(d *device) bool {
 	return d.MapCamera != nil && m.cameras[*d.MapCamera]
+}
+
+// sensorOfRow is a kept sensor as the wire says it: a reading with its
+// unit, or a yes or no answer, and neither when it is unreachable.
+func sensorOfRow(d *device) wire.HouseSensor {
+	out := wire.HouseSensor{
+		ID: d.Key, Name: d.Name, Room: deref(d.RoomName), RoomID: deref(d.RoomKey), What: deref(d.What),
+		Value: deref(d.Reading), Unit: deref(d.Unit), IsUnreachable: lost(d),
+	}
+	if !out.IsUnreachable && d.Reading == nil {
+		on := d.IsOn
+		out.IsOn = &on
+	}
+	return out
 }

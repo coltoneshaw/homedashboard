@@ -20,6 +20,8 @@ const (
 	kindDryer    = "dryer"
 	kindBins     = "bins"
 	kindVacuum   = "vacuum"
+	kindSwitch   = "switch"
+	kindSensor   = "sensor"
 	otherRoom    = "Other"
 	otherRoomKey = "other"
 )
@@ -31,7 +33,8 @@ type device struct {
 	Name     string
 	RoomKey  *string
 	RoomName *string
-	// IsOn is on, locked, open or playing, by kind.
+	// IsOn is on, locked, open, playing or a yes or no sensor's yes, by
+	// kind.
 	IsOn bool
 	// Level is a speaker's volume, a climate's target, the minutes a
 	// running dryer has left and a vacuum's battery.
@@ -56,19 +59,24 @@ type device struct {
 	// MapCamera is the camera a parent picked as a vacuum's map. It is kept
 	// whatever Home Assistant says, the camera gone or not.
 	MapCamera *string
+	// What is what a sensor measures; Reading is its number as text with
+	// at most one decimal and Unit its unit. Nil for anything else.
+	What    *string
+	Reading *string
+	Unit    *string
 	// IsGone says Home Assistant stopped saying it.
 	IsGone    bool
 	IsSample  bool
 	UpdatedAt time.Time
 }
 
-const deviceColumns = `entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, changed_gen, range_low, range_high, state, is_gone, is_sample, updated_at, can_clean_rooms, asked_rooms, map_camera`
+const deviceColumns = `entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, changed_gen, range_low, range_high, state, is_gone, is_sample, updated_at, can_clean_rooms, asked_rooms, map_camera, what, reading, unit`
 
 func scanDevice(row store.Row) (device, error) {
 	var d device
 	err := row.Scan(&d.Key, &d.Kind, &d.Name, &d.RoomKey, &d.RoomName, &d.IsOn, &d.Level, &d.Inside,
 		&d.Track, &d.Artist, &d.NeedsPin, &d.ChangedGen, &d.Low, &d.High, &d.State, &d.IsGone, &d.IsSample, &d.UpdatedAt,
-		&d.CanCleanRooms, &d.AskedRooms, &d.MapCamera)
+		&d.CanCleanRooms, &d.AskedRooms, &d.MapCamera, &d.What, &d.Reading, &d.Unit)
 	return d, err
 }
 
@@ -119,7 +127,7 @@ WHERE entity_key = $1 AND NOT is_gone RETURNING `+deviceColumns, key, c.IsOn, c.
 // setNeedsPin keeps a parent's choice of whether a thing asks for the PIN.
 func setNeedsPin(ctx context.Context, q store.Querier, key string, needs bool, at time.Time) (device, error) {
 	return store.QueryOne(ctx, q, "set whether a house thing needs a PIN", scanDevice, `
-UPDATE house_devices SET needs_pin = $2, updated_at = $3 WHERE entity_key = $1 AND NOT is_gone AND kind IN ('light', 'scene', 'speaker', 'lock', 'garage', 'climate', 'vacuum') RETURNING `+deviceColumns,
+UPDATE house_devices SET needs_pin = $2, updated_at = $3 WHERE entity_key = $1 AND NOT is_gone AND kind IN ('light', 'scene', 'speaker', 'lock', 'garage', 'climate', 'vacuum', 'switch') RETURNING `+deviceColumns,
 		key, needs, at)
 }
 
@@ -163,25 +171,26 @@ func deleteSample(ctx context.Context, q store.Querier) error {
 // It says whether the row changed.
 func putSynced(ctx context.Context, q store.Querier, d *device, gen int64) (bool, error) {
 	n, err := store.ExecCount(ctx, q, "keep a device from Home Assistant", `
-INSERT INTO house_devices (entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, range_low, range_high, state, can_clean_rooms, is_gone, is_sample, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $16, $17, FALSE, FALSE, $14)
+INSERT INTO house_devices (entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, range_low, range_high, state, can_clean_rooms, what, reading, unit, is_gone, is_sample, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $16, $17, $18, $19, $20, FALSE, FALSE, $14)
 ON CONFLICT (entity_key) DO UPDATE SET
     kind = EXCLUDED.kind, name = EXCLUDED.name, room_key = EXCLUDED.room_key, room_name = EXCLUDED.room_name,
     is_on = EXCLUDED.is_on, level = EXCLUDED.level, inside = EXCLUDED.inside, track = EXCLUDED.track,
     artist = EXCLUDED.artist, range_low = EXCLUDED.range_low, range_high = EXCLUDED.range_high, state = EXCLUDED.state,
-    can_clean_rooms = EXCLUDED.can_clean_rooms,
+    can_clean_rooms = EXCLUDED.can_clean_rooms, what = EXCLUDED.what, reading = EXCLUDED.reading, unit = EXCLUDED.unit,
     asked_rooms = CASE WHEN EXCLUDED.state IN ('cleaning', 'paused') THEN house_devices.asked_rooms END,
     is_gone = FALSE, is_sample = FALSE, updated_at = EXCLUDED.updated_at
 WHERE house_devices.changed_gen <= $15 AND (house_devices.kind, house_devices.name, house_devices.room_key, house_devices.room_name,
     house_devices.is_on, house_devices.level, house_devices.inside, house_devices.track, house_devices.artist,
     house_devices.range_low, house_devices.range_high, house_devices.state, house_devices.can_clean_rooms,
-    house_devices.asked_rooms, house_devices.is_gone)
+    house_devices.asked_rooms, house_devices.what, house_devices.reading, house_devices.unit, house_devices.is_gone)
     IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.name, EXCLUDED.room_key, EXCLUDED.room_name,
     EXCLUDED.is_on, EXCLUDED.level, EXCLUDED.inside, EXCLUDED.track, EXCLUDED.artist,
     EXCLUDED.range_low, EXCLUDED.range_high, EXCLUDED.state, EXCLUDED.can_clean_rooms,
-    CASE WHEN EXCLUDED.state IN ('cleaning', 'paused') THEN house_devices.asked_rooms END, FALSE)`,
+    CASE WHEN EXCLUDED.state IN ('cleaning', 'paused') THEN house_devices.asked_rooms END,
+    EXCLUDED.what, EXCLUDED.reading, EXCLUDED.unit, FALSE)`,
 		d.Key, d.Kind, d.Name, d.RoomKey, d.RoomName, d.IsOn, d.Level, d.Inside, d.Track, d.Artist, d.NeedsPin, d.Low, d.High,
-		d.UpdatedAt, gen, d.State, d.CanCleanRooms)
+		d.UpdatedAt, gen, d.State, d.CanCleanRooms, d.What, d.Reading, d.Unit)
 	return n > 0, err
 }
 
@@ -202,9 +211,9 @@ func holdsDevices(ctx context.Context, q store.Querier) (bool, error) {
 func insertSample(ctx context.Context, q store.Querier, d *device) error {
 	return store.Exec(ctx, q, "keep a seeded house device", `
 INSERT INTO house_devices (`+deviceColumns+`)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, FALSE, TRUE, $15, $17, NULL, NULL)`,
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, FALSE, TRUE, $15, $17, NULL, NULL, $18, $19, $20)`,
 		d.Key, d.Kind, d.Name, d.RoomKey, d.RoomName, d.IsOn, d.Level, d.Inside, d.Track, d.Artist, d.NeedsPin, d.ChangedGen,
-		d.Low, d.High, d.UpdatedAt, d.State, d.CanCleanRooms)
+		d.Low, d.High, d.UpdatedAt, d.State, d.CanCleanRooms, d.What, d.Reading, d.Unit)
 }
 
 // listSettable is every thing a parent chooses the PIN for, the ones Home
@@ -212,7 +221,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, FALSE,
 func listSettable(ctx context.Context, q store.Querier) ([]device, error) {
 	return store.QueryAll(ctx, q, "list the house things with a PIN choice", scanDevice,
 		`SELECT `+deviceColumns+` FROM house_devices WHERE kind = ANY($1) ORDER BY kind, name, entity_key`,
-		[]string{kindLight, kindScene, kindSpeaker, kindLock, kindGarage, kindClimate, kindVacuum})
+		[]string{kindLight, kindScene, kindSpeaker, kindLock, kindGarage, kindClimate, kindVacuum, kindSwitch})
 }
 
 // area is one of Home Assistant's areas, by its own id. Home Assistant

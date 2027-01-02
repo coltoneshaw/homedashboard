@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -44,6 +45,8 @@ func (s *Service) Routes(api huma.API) {
 		tells, kit.Describe(toldBack)), s.light)
 	huma.Register(api, kit.Op("set-house-room-lights", http.MethodPut, "/house/rooms/{id}/lights", "Turn a room's lights on or off", "House",
 		auth.CapWall, tells, kit.Describe(toldBack+" It asks for the PIN when any light in the room does.")), s.room)
+	huma.Register(api, kit.Op("set-house-switch", http.MethodPut, "/house/switches/{id}", "Turn a switch on or off", "House", auth.CapWall,
+		tells, kit.Describe(toldBack)), s.switchOne)
 	huma.Register(api, kit.Op("run-house-scene", http.MethodPost, "/house/scenes/{id}/run", "Run a scene", "House", auth.CapWall,
 		tells, kit.Describe(toldBack+" What a scene sets is read from Home Assistant right after, not guessed.")), s.scene)
 	huma.Register(api, kit.Op("set-house-speaker", http.MethodPut, "/house/speakers/{id}", "Play, pause or set a speaker's volume", "House",
@@ -57,9 +60,9 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("run-house-vacuum", http.MethodPost, "/house/vacuums/{id}/run", "Start, pause or send home a vacuum", "House",
 		auth.CapWall, tells, kit.Describe(toldBack+" Any action is sent in any state, and its state is read from Home Assistant right after.")), s.vacuum)
 	huma.Register(api, kit.Op("set-house-thing-pin", http.MethodPut, "/house/things/{id}", "Choose whether a thing asks for the PIN", "House",
-		auth.CapParent, tells, kit.Describe("Sets `needsPin` on a light, scene, speaker, door, the garage, the thermostat or a vacuum. "+
+		auth.CapParent, tells, kit.Describe("Sets `needsPin` on a light, scene, speaker, door, the garage, the thermostat, a vacuum or a switch. "+
 			"A parent only. 404 for a thing that is not in the house, and for a camera or a sensor. Clearing it on a door, the garage or the thermostat takes a parent's PIN on the write itself every time, a parent signed in or not (403 `parent_needed`). A thing a sync finds new starts as its kind "+
-			"usually is (scenes, doors, the garage and the heating ask; lights, speakers and vacuums do not), and a sync never changes it.")), s.thingPin)
+			"usually is (scenes, doors, the garage, the heating and switches ask; lights, speakers and vacuums do not), and a sync never changes it.")), s.thingPin)
 	s.registerRooms(api, toldBack, tells)
 }
 
@@ -75,12 +78,17 @@ type RoomPath struct {
 
 type lightInput struct {
 	ThingPath
-	Body wire.HouseSwitch
+	Body wire.HouseOnOff
+}
+
+type switchInput struct {
+	ThingPath
+	Body wire.HouseOnOff
 }
 
 type roomInput struct {
 	RoomPath
-	Body wire.HouseSwitch
+	Body wire.HouseOnOff
 }
 
 type speakerInput struct {
@@ -127,6 +135,27 @@ func (s *Service) light(ctx context.Context, in *lightInput) (*houseOutput, erro
 			calls: []call{{"light", service, map[string]any{"entity_id": d.Key}}},
 			set:   map[string]change{d.Key: {IsOn: &in.Body.IsOn}},
 			title: "Turned " + onOff(in.Body.IsOn) + " " + d.Name + " in " + deref(d.RoomName),
+		}, nil
+	})
+}
+
+// switchOne turns a switch or a helper toggle on or off, through the domain
+// it is in.
+func (s *Service) switchOne(ctx context.Context, in *switchInput) (*houseOutput, error) {
+	return s.change(ctx, in.ID, kindSwitch, func(d device) (step, error) {
+		service := "turn_off"
+		if in.Body.IsOn {
+			service = "turn_on"
+		}
+		domain, _, _ := strings.Cut(d.Key, ".")
+		title := "Turned " + onOff(in.Body.IsOn) + " " + d.Name
+		if d.RoomName != nil {
+			title += " in " + *d.RoomName
+		}
+		return step{
+			calls: []call{{domain, service, map[string]any{"entity_id": d.Key}}},
+			set:   map[string]change{d.Key: {IsOn: &in.Body.IsOn}},
+			title: title,
 		}, nil
 	})
 }

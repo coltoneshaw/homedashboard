@@ -15,7 +15,7 @@ type thingsOutput struct{ Body wire.HouseThingList }
 
 func (s *Service) registerThings(api huma.API) {
 	huma.Register(api, kit.Op("list-house-things", http.MethodGet, "/house/things", "The things that can ask for the PIN", "House",
-		auth.CapParent, kit.Describe("Every light, scene, speaker, door lock, vacuum, the garage and the thermostat with whether changing it asks for a "+
+		auth.CapParent, kit.Describe("Every light, scene, speaker, door lock, vacuum, switch, the garage and the thermostat with whether changing it asks for a "+
 			"parent's PIN, for Admin. Things Home Assistant has stopped saying are listed too (`isGone`): their choice is kept for when they return. "+
 			"A parent only. Choose with `PUT /house/things/{id}`. No address.")), s.things)
 }
