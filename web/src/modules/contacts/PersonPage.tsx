@@ -5,7 +5,17 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { monthName, shortDay } from '@/lib/dates';
 import { Page, useNow, useShouldShowParentButtons } from '@/shared/board';
-import { Button, Icon, MarkRow, Panel, PersonAvatar, PressRow, Text, Title } from '@/shared/ds';
+import {
+  Button,
+  Callout,
+  Icon,
+  MarkRow,
+  Panel,
+  PersonAvatar,
+  PressRow,
+  Text,
+  Title,
+} from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { PeopleContact, PeopleTouch } from '@/lib/wire';
 import { DetailsDialog } from './DetailsDialog';
@@ -126,32 +136,39 @@ function PersonView({ person }: { person: PeopleContact }) {
 function TouchButtons({ id, isBig }: { id: number; isBig: boolean }) {
   const log = useLogTouch();
   return (
-    <Group gap="md">
-      <Button
-        size="xl"
-        {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
-        kind="quiet"
-        leftSection={<Icon of={IconPhone} />}
-        loading={log.isPending}
-        onClick={() => {
-          log.mutate({ id, body: { kind: 'call' } });
-        }}
-      >
-        Called
-      </Button>
-      <Button
-        size="xl"
-        {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
-        kind="quiet"
-        leftSection={<Icon of={IconUsers} />}
-        loading={log.isPending}
-        onClick={() => {
-          log.mutate({ id, body: { kind: 'visit' } });
-        }}
-      >
-        Saw them
-      </Button>
-    </Group>
+    <Stack gap="sm" align="flex-end">
+      <Group gap="md">
+        <Button
+          size="xl"
+          {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
+          kind="quiet"
+          leftSection={<Icon of={IconPhone} />}
+          loading={log.isPending}
+          onClick={() => {
+            log.mutate({ id, body: { kind: 'call' } });
+          }}
+        >
+          Called
+        </Button>
+        <Button
+          size="xl"
+          {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
+          kind="quiet"
+          leftSection={<Icon of={IconUsers} />}
+          loading={log.isPending}
+          onClick={() => {
+            log.mutate({ id, body: { kind: 'visit' } });
+          }}
+        >
+          Saw them
+        </Button>
+      </Group>
+      {log.error === null ? null : (
+        <Callout kind="error" title="Not saved">
+          {log.error.message}
+        </Callout>
+      )}
+    </Stack>
   );
 }
 

@@ -13,10 +13,10 @@ interface Draft {
 }
 
 const fields: readonly FormField<Draft>[] = [
-  { kind: 'text', key: 'phone', label: 'Phone' },
-  { kind: 'text', key: 'email', label: 'Email' },
-  { kind: 'text', key: 'address', label: 'Address' },
-  { kind: 'textarea', key: 'notes', label: 'Notes' },
+  { kind: 'text', key: 'phone', label: 'Phone', maxLength: 40 },
+  { kind: 'text', key: 'email', label: 'Email', maxLength: 200 },
+  { kind: 'text', key: 'address', label: 'Address', maxLength: 300 },
+  { kind: 'textarea', key: 'notes', label: 'Notes', maxLength: 2000 },
 ];
 
 const LABELS: readonly { key: keyof Draft; label: string }[] = [

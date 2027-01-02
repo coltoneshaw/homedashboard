@@ -79,6 +79,19 @@ describe('PersonPage', () => {
     });
   });
 
+  it('shows why a call was not saved', async () => {
+    renderModule(contactsModule, {
+      at: '/people/1',
+      who: 'parent',
+      api: {
+        'GET /contacts/{id}': () => ({ ...rose, touch: peopleTouch() }),
+        'POST /contacts/{id}/touches': () => refuse(422, 'That day is in the future'),
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Called' }));
+    expect(await screen.findByText('That day is in the future')).toBeInTheDocument();
+  });
+
   it('gives a kid no Keep in touch and no buttons', async () => {
     renderModule(contactsModule, {
       at: '/people/1',
