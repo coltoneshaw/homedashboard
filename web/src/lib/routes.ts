@@ -170,6 +170,11 @@ import type {
   OutputList,
   OutputReadList,
   OutputReaders,
+  PeopleContact,
+  PeopleContactChange,
+  PeopleContactInput,
+  PeopleContactList,
+  PeopleDatesInput,
   PersonDay,
   PersonDetail,
   PersonDetailList,
@@ -291,6 +296,12 @@ export interface Routes {
   'GET /chores/trips/week': { query?: { from?: string }; response: ChoreTripWeek };
   'DELETE /chores/trips/{id}': { path: { id: number }; response: void };
   'PUT /chores/trips/{id}': { path: { id: number }; body: ChoreTripInput; response: ChoreTrip };
+  'GET /contacts': { response: PeopleContactList };
+  'POST /contacts': { body: PeopleContactInput; response: PeopleContact };
+  'DELETE /contacts/{id}': { path: { id: number }; response: void };
+  'GET /contacts/{id}': { path: { id: number }; response: PeopleContact };
+  'PATCH /contacts/{id}': { path: { id: number }; body: PeopleContactChange; response: PeopleContact };
+  'PUT /contacts/{id}/dates': { path: { id: number }; body: PeopleDatesInput; response: PeopleContact };
   'GET /devices': { response: DeviceList };
   'POST /devices': { body: DeviceInput; response: DeviceCreated };
   'POST /devices/claims': { body: DeviceClaimInput; response: Device };
@@ -588,6 +599,10 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /chores/trips': ['chores', 'todos', 'calendar', 'people'],
   'DELETE /chores/trips/{id}': ['chores', 'todos', 'calendar', 'people'],
   'PUT /chores/trips/{id}': ['chores', 'todos', 'calendar', 'people'],
+  'POST /contacts': ['contacts', 'calendar', 'today'],
+  'DELETE /contacts/{id}': ['contacts', 'calendar', 'today'],
+  'PATCH /contacts/{id}': ['contacts', 'calendar', 'today'],
+  'PUT /contacts/{id}/dates': ['contacts', 'calendar', 'today'],
   'POST /devices': ['devices'],
   'POST /devices/claims': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session', 'push'],
@@ -731,8 +746,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals', 'lists'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'projects', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'projects', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'projects', 'contacts', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'projects', 'contacts', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
   'POST /voice/confirm': ['meals', 'today', 'me', 'todos', 'people'],
 };
 

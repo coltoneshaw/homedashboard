@@ -33,6 +33,7 @@ describe('query keys', () => {
     // are the ones shared screens hold, and the modules a platform write tells.
     const shared = new Set([
       'todos',
+      'contacts',
       'stars',
       'goals',
       'calendar',

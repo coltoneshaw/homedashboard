@@ -884,6 +884,10 @@ A row given to a person on a list that ticks is also the to-do source `list` (id
 
 A project, its list and its board are made together by a parent: `GET /projects/templates`, `GET /projects`, `POST /projects` (the day is optional), `PATCH /projects/{id}` (name, day and hours; a moved day moves the list's open dated rows with it) `PUT /projects/{id}/state` (`going` or `over`, which puts the board and lists away and brings them back; nothing is deleted) and `POST`, `PATCH` and `DELETE /projects/{id}/lists` for up to 6 lists in all (putting one away has no way back). A parent saves a project as a template with `POST /projects/{id}/template` and reads, changes and removes their own with `GET`, `PATCH` and `DELETE /projects/templates/{id}` and `PUT /projects/templates/{id}/lists` (up to 6 lists, the first its tasks list); those are the parents' alone, and a kid and the bare wall list only the templates built in. The board starts empty; the screen sets its starting tiles with `PUT /boards/{key}`. Details are in `docs/projects.md`.
 
+## People (contacts)
+
+The people outside the house and their birthdays and anniversaries: `GET /contacts` and `GET /contacts/{id}` for anyone who may see them, and `POST`, `PATCH`, `PUT /contacts/{id}/dates` and `DELETE` for a parent. Details are in `docs/people.md`.
+
 ## Talk (voice)
 
 Talk turns a typed sentence into things to add, shown once and added when the person agrees. The module starts off.

@@ -33,10 +33,11 @@ const (
 )
 
 // shownKinds are the kinds of calendar entry Today draws, the one list: an
-// ordinary event and three dates other features put on the calendar (a
-// project's day, a trip, a goal's planned night). Who sees each is the
+// ordinary event and four dates other features put on the calendar (a
+// project's day, a trip, a goal's planned night, a contact's birthday or
+// other date). Who sees each is the
 // calendar's answer for the same reader; Today adds no rule of its own.
-var shownKinds = []string{eventKind, "project", "travel", "goal"}
+var shownKinds = []string{eventKind, "project", "travel", "goal", "special_date"}
 
 // shows says whether Today draws a calendar entry of kind.
 func shows(kind string) bool { return slices.Contains(shownKinds, kind) }

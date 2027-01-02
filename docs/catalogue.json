@@ -2384,6 +2384,17 @@
       "hasAttention": false
     },
     {
+      "id": "contacts",
+      "name": "People",
+      "pages": [],
+      "widgets": [],
+      "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
+      "admin": [],
+      "hasAttention": false
+    },
+    {
       "id": "design",
       "name": "Design system",
       "pages": [

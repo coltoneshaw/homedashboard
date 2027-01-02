@@ -60,7 +60,10 @@ function Row({
             {item.title}
           </Text>
           {item.kind === 'event' || item.kind === 'dinner' ? null : (
-            <Icon of={datePictures[item.kind]} size="md" />
+            <Icon
+              of={datePictures[item.kind === 'special_date' ? 'special' : item.kind]}
+              size="md"
+            />
           )}
         </Group>
         <Text size={isBig ? 'lg' : 'md'}>{timeOf(slot)}</Text>
