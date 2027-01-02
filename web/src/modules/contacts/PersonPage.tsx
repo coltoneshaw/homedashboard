@@ -141,7 +141,7 @@ function PersonView({ person }: { person: PeopleContact }) {
           <GiftIdeas listId={person.giftListId} />
         </SimpleGrid>
       ) : (
-        <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={1} mih={0}>
+        <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing="lg" flex={1} mih={0}>
           <KeepInTouch touch={touch} isBig={isBig} />
           <About person={person} isBig={isBig} />
           <GiftIdeas listId={person.giftListId} />

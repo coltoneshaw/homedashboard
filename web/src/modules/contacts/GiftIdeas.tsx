@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import { OffBoard } from '@/shared/board';
 import { Dialog, Form, PopOut, ThingList } from '@/shared/ds';
@@ -43,6 +44,7 @@ function GiftRows({ listId, list }: { listId: number; list: ListDetail }) {
   const ungive = useUngiveGift(listId);
   const remove = useRemoveGift(listId);
   const [isOut, setOut] = useState(false);
+  const isStacked = useMediaQuery('(max-width: 62em)');
   const shared = {
     words: WORDS,
     items: list.items.map((item) => thingOf(item)),
@@ -60,6 +62,7 @@ function GiftRows({ listId, list }: { listId: number; list: ListDetail }) {
       <ThingList
         {...shared}
         isCountless
+        {...(isStacked && { isGrowing: true, isWhole: true })}
         onOpen={() => {
           setOut(true);
         }}
