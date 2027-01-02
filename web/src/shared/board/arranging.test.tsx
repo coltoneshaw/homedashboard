@@ -46,7 +46,11 @@ const spare = defineWidget({
   name: 'A spare',
   sizes: ['1x1'],
   parse: noSettings,
-  Component: () => <WidgetTile label="Spare" />,
+  Component: () => (
+    <WidgetTile label="Spare">
+      <Text>Spare</Text>
+    </WidgetTile>
+  ),
 });
 
 const placed = defineWidget({
@@ -55,7 +59,11 @@ const placed = defineWidget({
   sizes: ['1x1'],
   isPlacedByModule: true,
   parse: noSettings,
-  Component: () => <WidgetTile label="Placed" />,
+  Component: () => (
+    <WidgetTile label="Placed">
+      <Text>Placed</Text>
+    </WidgetTile>
+  ),
 });
 
 const sample = defineModule({ id: 'test', name: 'Test', widgets: [clock, pet, spare, placed] });
