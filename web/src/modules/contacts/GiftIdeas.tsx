@@ -43,7 +43,6 @@ function GiftRows({ listId, list }: { listId: number; list: ListDetail }) {
     <ThingList
       words={WORDS}
       items={list.items.map((item) => thingOf(item))}
-      isScrolling
       onToggle={(id, isDone) => {
         if (give.isPending || ungive.isPending) return;
         (isDone ? give : ungive).mutate(Number(id));
