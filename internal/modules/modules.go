@@ -401,7 +401,7 @@ func New(deps home.Deps) *Registry {
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",
 			Pages:    []Page{{Path: "/house"}},
 			Services: []any{house.New(deps.For("house"))},
-			Widgets:  open("house.lights", "house.scenes", "house.speakers", "house.cameras", "house.around"),
+			Widgets:  open("house.lights", "house.scenes", "house.speakers", "house.cameras", "house.around", "house.vacuum"),
 		},
 		{
 			ID: "movies", Name: "Movies", About: "What to watch on family night.",

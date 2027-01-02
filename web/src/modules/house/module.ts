@@ -10,6 +10,7 @@ import {
   lightsWidget,
   scenesWidget,
   speakersWidget,
+  vacuumWidget,
 } from './widgets';
 
 /**
@@ -20,7 +21,7 @@ export const houseModule = defineModule({
   name: 'House',
   nav: { to: '/house', label: 'House', icon: IconHome },
   routes: [{ path: '/house', Component: HousePage }],
-  widgets: [lightsWidget, scenesWidget, speakersWidget, camerasWidget, aroundWidget],
+  widgets: [lightsWidget, scenesWidget, speakersWidget, camerasWidget, aroundWidget, vacuumWidget],
   sheets: [lightsSheet, partsSheet],
   admin: [
     {

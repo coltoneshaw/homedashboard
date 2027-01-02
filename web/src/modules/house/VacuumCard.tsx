@@ -1,5 +1,6 @@
 import { SimpleGrid, Stack } from '@mantine/core';
 import { IconHome, IconPlayerPause, IconPlayerPlay } from '@tabler/icons-react';
+import type { HouseVacuum, HouseVacuumRun } from '@/lib/wire';
 import { Button, FailCallout, Icon, Text } from '@/shared/ds';
 import { NeedsPin } from './NeedsPin';
 import classes from './VacuumCard.module.css';
@@ -7,30 +8,12 @@ import classes from './VacuumCard.module.css';
 /**
 What Home Assistant last said a vacuum is doing.
 */
-export type VacuumState =
-  | 'docked'
-  | 'cleaning'
-  | 'paused'
-  | 'returning'
-  | 'idle'
-  | 'error'
-  | 'unreachable';
-
-/**
-What the card draws of one vacuum.
-*/
-export interface VacuumView {
-  id: string;
-  name: string;
-  state: VacuumState;
-  batteryPercent?: number | undefined;
-  needsPin: boolean;
-}
+export type VacuumState = HouseVacuum['state'];
 
 /**
 What a vacuum can be asked to do.
 */
-export type VacuumAction = 'start' | 'pause' | 'home';
+export type VacuumAction = HouseVacuumRun['action'];
 
 /**
 The state in one or two words.
@@ -68,7 +51,7 @@ const buttons: readonly { action: VacuumAction; label: string; icon: typeof Icon
 ];
 
 interface VacuumCardProperties {
-  vacuum: VacuumView;
+  vacuum: HouseVacuum;
   isBusy: boolean;
   refusal?: string | undefined;
   onRun: (action: VacuumAction) => void;

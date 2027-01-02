@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useChange } from '@/lib/useChange';
-import type { House } from '@/lib/wire';
+import type { House, HouseVacuumRun } from '@/lib/wire';
 import { houseKeys } from './useHouse';
 
 /**
@@ -61,7 +61,15 @@ export function useHouseActions() {
     (target: number) => ({ body: { target } }),
     { after },
   );
-  const all = [light, room, scene, speaker, door, garage, thermostat];
+  const vacuum = useChange(
+    'POST /house/vacuums/{id}/run',
+    (given: { id: string; action: HouseVacuumRun['action'] }) => ({
+      path: { id: given.id },
+      body: { action: given.action },
+    }),
+    { after },
+  );
+  const all = [vacuum, light, room, scene, speaker, door, garage, thermostat];
   const resetOthers = (kept: (typeof all)[number]) => {
     for (const each of all) if (each !== kept) each.reset();
   };
@@ -91,6 +99,10 @@ export function useHouseActions() {
     setGarage: (isOpen: boolean) => {
       resetOthers(garage);
       garage.mutate(isOpen);
+    },
+    runVacuum: (id: string, action: HouseVacuumRun['action']) => {
+      resetOthers(vacuum);
+      vacuum.mutate({ id, action });
     },
     setHeat: (target: number) => {
       resetOthers(thermostat);

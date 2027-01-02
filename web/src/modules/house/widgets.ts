@@ -1,5 +1,6 @@
 import type { House } from '@/lib/wire';
-import { defineSheet, defineWidget, noSettings } from '@/shared/board';
+import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
+import type { VacuumSettings } from './vacuumSettings';
 import {
   AroundPreview,
   AroundTile,
@@ -13,6 +14,8 @@ import {
   ScenesTile,
   SpeakersPreview,
   SpeakersTile,
+  VacuumPreview,
+  VacuumTile,
 } from './HouseTiles';
 
 /**
@@ -82,6 +85,21 @@ export const aroundWidget = defineWidget({
   parse: noSettings,
   Component: AroundTile,
   Preview: AroundPreview,
+  emptyState,
+});
+
+export const vacuumWidget = defineWidget({
+  id: 'house.vacuum',
+  name: 'Robot vacuum',
+  sizes: ['1x1'],
+  isRepeatable: true,
+  ...fieldSettings<VacuumSettings>({
+    defaults: { which: 1 },
+    fields: [{ kind: 'number', key: 'which', label: 'Which vacuum', min: 1, max: 9 }],
+  }),
+  Component: VacuumTile,
+  Preview: VacuumPreview,
+  preview: { which: 1 },
   emptyState,
 });
 
