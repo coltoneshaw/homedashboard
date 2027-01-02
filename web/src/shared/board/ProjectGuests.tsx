@@ -24,16 +24,20 @@ export function ProjectComing({ project }: { project: Project }) {
   if (guests.length === 0) return null;
   const named = guests.slice(0, MOST_NAMED);
   return (
-    <Group gap="md" align="center" aria-label="Coming">
-      <Text tone="quiet">Coming</Text>
+    <Group gap="lg" align="center" aria-label="Coming" px="md" py="sm">
+      <Text tone="quiet" size="xl">
+        Coming
+      </Text>
       {named.map((guest) => (
         <Group key={guest.contactId} gap="xs" wrap="nowrap">
-          <PersonAvatar name={guest.name} size="sm" />
-          <Text>{guest.name}</Text>
+          <PersonAvatar name={guest.name} size="lg" />
+          <Text size="xl">{guest.name}</Text>
         </Group>
       ))}
       {guests.length > named.length && (
-        <Text tone="quiet">+{guests.length - named.length} more</Text>
+        <Text tone="quiet" size="xl">
+          +{guests.length - named.length} more
+        </Text>
       )}
     </Group>
   );
