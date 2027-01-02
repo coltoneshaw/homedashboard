@@ -33,6 +33,10 @@ interface MarkRowProperties {
   with an empty label gets no letter, for a row that must never read as a score.
   */
   variant?: 'boxes' | 'pills';
+  /**
+  How tall a pill stands, as a CSS length from the theme's tokens; for a row with room to be read from across the room.
+  */
+  pillHeight?: string;
 }
 
 /**
@@ -41,7 +45,7 @@ under" goals: filled when it happened, coral when it was missed, filled with a r
 was made up, dashed and struck through when it was skipped, and dotted and
 empty when it was left out.
 */
-export function MarkRow({ marks, label, color, variant = 'boxes' }: MarkRowProperties) {
+export function MarkRow({ marks, label, color, variant = 'boxes', pillHeight }: MarkRowProperties) {
   // A made-up mark counts with the done ones; a skipped or left-out one counts with neither.
   const done = marks.filter((mark) => mark.state === 'done' || mark.state === 'caughtUp').length;
   const skipped = marks.filter((mark) => mark.state === 'skipped').length;
@@ -61,6 +65,7 @@ export function MarkRow({ marks, label, color, variant = 'boxes' }: MarkRowPrope
       mod={{ chars: Math.min(16, Math.max(1, ...marks.map((mark) => mark.label.length))) }}
       __vars={{
         ...(color && { '--mark-fill': color }),
+        ...(pillHeight && { '--pill-height': pillHeight }),
         '--marks': String(Math.max(1, marks.length)),
         '--chars': String(Math.max(1, ...marks.map((mark) => mark.label.length))),
       }}

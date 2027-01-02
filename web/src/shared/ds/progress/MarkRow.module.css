@@ -185,7 +185,7 @@ any longer word): about 0.78em a letter.
 
 .pill {
   box-sizing: border-box;
-  height: var(--mantine-spacing-lg);
+  height: var(--pill-height, var(--mantine-spacing-lg));
   background: var(--wall-mark-empty, var(--wall-surface));
   border: var(--wall-bar-line) solid var(--wall-border);
   border-radius: var(--mantine-radius-xl);

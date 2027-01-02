@@ -67,13 +67,26 @@ export function PersonPage() {
   );
 }
 
+/**
+A size in steps of the largest text size, for the wall; nothing on a smaller screen.
+*/
+function wallSize(isBig: boolean, steps: number): string | undefined {
+  return isBig ? `calc(var(--mantine-font-size-xl) * ${String(steps)})` : undefined;
+}
+
+function fz(isBig: boolean, steps: number): object | { fz: string } {
+  const size = wallSize(isBig, steps);
+  return size === undefined ? {} : { fz: size };
+}
+
 function PersonView({ person }: { person: PeopleContact }) {
   const { next, touch } = person;
   const isWall = useMediaQuery('(min-width: 90em)');
   const isPhone = useMediaQuery('(max-width: 36em)');
+  const isBig = useMediaQuery('(min-width: 100em)');
   const isSoon = next !== undefined && next.daysAway <= 1;
   return (
-    <Stack gap="xl">
+    <Stack gap="xl" h="100%">
       <Group justify="space-between" align="center" gap="xl">
         <Group gap="xl" wrap="nowrap">
           <Box style={{ flexShrink: 0 }}>
@@ -96,26 +109,27 @@ function PersonView({ person }: { person: PeopleContact }) {
             )}
           </Stack>
         </Group>
-        {touch === undefined ? null : <TouchButtons id={person.id} />}
+        {touch === undefined ? null : <TouchButtons id={person.id} isBig={isBig} />}
       </Group>
       {touch === undefined ? (
-        <About person={person} />
+        <About person={person} isBig={isBig} />
       ) : (
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
-          <KeepInTouch touch={touch} />
-          <About person={person} />
+        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" flex={1} mih={0}>
+          <KeepInTouch touch={touch} isBig={isBig} />
+          <About person={person} isBig={isBig} />
         </SimpleGrid>
       )}
     </Stack>
   );
 }
 
-function TouchButtons({ id }: { id: number }) {
+function TouchButtons({ id, isBig }: { id: number; isBig: boolean }) {
   const log = useLogTouch();
   return (
     <Group gap="md">
       <Button
         size="xl"
+        {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
         kind="quiet"
         leftSection={<Icon of={IconPhone} />}
         loading={log.isPending}
@@ -127,6 +141,7 @@ function TouchButtons({ id }: { id: number }) {
       </Button>
       <Button
         size="xl"
+        {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
         kind="quiet"
         leftSection={<Icon of={IconUsers} />}
         loading={log.isPending}
@@ -140,25 +155,31 @@ function TouchButtons({ id }: { id: number }) {
   );
 }
 
-function KeepInTouch({ touch }: { touch: PeopleTouch }) {
+function KeepInTouch({ touch, isBig }: { touch: PeopleTouch; isBig: boolean }) {
   const { today } = useNow();
   const first = touch.weeks[0];
   return (
-    <Panel kind="outlined" p="xl">
+    <Panel kind="outlined" p="xl" h="100%">
       <Stack gap="md" h="100%" justify="space-between">
         <Stack gap="xs">
-          <Title order={4}>Keep in touch</Title>
-          <Text kind="strong" size="xl">
+          <Title order={4} {...fz(isBig, 1.33)}>
+            Keep in touch
+          </Title>
+          <Text kind="strong" size="xl" {...fz(isBig, 2.5)}>
             {touch.lastCalled === undefined
               ? 'No calls yet.'
               : `Last called ${agoWords(touch.lastCalled, today)}.`}
           </Text>
           {touch.everyWeeks === undefined ? null : (
-            <Text size="lg" {...(touch.isLate && { tone: 'attention' as const })}>
+            <Text
+              size="lg"
+              {...fz(isBig, 1.33)}
+              {...(touch.isLate && { tone: 'attention' as const })}
+            >
               {rhythmWords(touch.everyWeeks)}
             </Text>
           )}
-          <Text size="lg" tone="quiet">
+          <Text size="lg" tone="quiet" {...fz(isBig, 1.33)}>
             {touch.lastSaw === undefined
               ? 'No visits yet.'
               : `Last saw them ${shortDay(touch.lastSaw)}.`}
@@ -167,6 +188,7 @@ function KeepInTouch({ touch }: { touch: PeopleTouch }) {
         <Stack gap="xs">
           <MarkRow
             variant="pills"
+            {...(isBig && { pillHeight: wallSize(true, 5.8) ?? '' })}
             label="Weeks with a call or a visit"
             marks={touch.weeks.map((week) => ({
               label: '',
@@ -174,10 +196,10 @@ function KeepInTouch({ touch }: { touch: PeopleTouch }) {
             }))}
           />
           <Group justify="space-between">
-            <Text size="md" tone="quiet">
+            <Text size="md" tone="quiet" {...fz(isBig, 0.92)}>
               {first === undefined ? '' : monthName(first.start)}
             </Text>
-            <Text size="md" tone="quiet">
+            <Text size="md" tone="quiet" {...fz(isBig, 0.92)}>
               Now
             </Text>
           </Group>
@@ -187,7 +209,7 @@ function KeepInTouch({ touch }: { touch: PeopleTouch }) {
   );
 }
 
-function About({ person }: { person: PeopleContact }) {
+function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
   const { today } = useNow();
   const [isOpen, setIsOpen] = useState(false);
   const dates = person.dates
@@ -196,16 +218,20 @@ function About({ person }: { person: PeopleContact }) {
   const isEmpty =
     dates.length === 0 && person.likes === undefined && person.allergies === undefined;
   return (
-    <Panel kind="outlined" p="xl">
+    <Panel kind="outlined" p="xl" h="100%">
       <Stack gap="lg">
-        <Title order={4}>About</Title>
+        <Title order={4} {...fz(isBig, 1.33)}>
+          About
+        </Title>
         {person.likes === undefined ? null : (
           <Group gap="sm" wrap="nowrap" align="flex-start">
             <Icon of={IconSalad} />
             <Stack gap={0}>
-              <Text size="lg">Likes {person.likes}</Text>
+              <Text size="lg" {...fz(isBig, 1.33)}>
+                Likes {person.likes}
+              </Text>
               {person.allergies === undefined ? null : (
-                <Text size="lg" kind="strong">
+                <Text size="lg" kind="strong" {...fz(isBig, 1.33)}>
                   No {person.allergies}
                 </Text>
               )}
@@ -213,7 +239,7 @@ function About({ person }: { person: PeopleContact }) {
           </Group>
         )}
         {person.likes === undefined && person.allergies !== undefined ? (
-          <Text size="lg" kind="strong">
+          <Text size="lg" kind="strong" {...fz(isBig, 1.33)}>
             No {person.allergies}
           </Text>
         ) : null}
@@ -221,10 +247,10 @@ function About({ person }: { person: PeopleContact }) {
           <Group key={date.id} gap="sm" wrap="nowrap" align="flex-start">
             <Icon of={KIND_ICONS[date.kind]} />
             <Stack gap={0}>
-              <Text size="lg">
+              <Text size="lg" {...fz(isBig, 1.33)}>
                 {kindWords(date)} {dayWords(date)}
               </Text>
-              <Text size="md" tone="quiet">
+              <Text size="md" tone="quiet" {...fz(isBig, 0.92)}>
                 {comingWords(coming.daysAway, ageWords(date.kind, coming.years))}
               </Text>
             </Stack>
@@ -241,7 +267,9 @@ function About({ person }: { person: PeopleContact }) {
               }}
             >
               <Group justify="space-between" wrap="nowrap">
-                <Text size="lg">Details</Text>
+                <Text size="lg" {...fz(isBig, 1.33)}>
+                  Details
+                </Text>
                 <Icon of={IconChevronRight} />
               </Group>
             </PressRow>
