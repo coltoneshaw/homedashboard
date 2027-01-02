@@ -4,7 +4,7 @@ import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
 import type { PeopleContactChange, PeopleContactInput, PeopleDateInput } from '@/lib/wire';
 
-const keys = keysFor('people');
+const keys = keysFor('contacts');
 
 /**
 The people in the family's life beyond the house, soonest date first, as this

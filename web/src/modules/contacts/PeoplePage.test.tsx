@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
-import { peopleModule } from './module';
+import { contactsModule } from './module';
 
 const rose = {
   id: 1,
@@ -26,7 +26,7 @@ const sam = {
 } as const;
 
 const show = (contacts: readonly unknown[]) =>
-  renderModule(peopleModule, {
+  renderModule(contactsModule, {
     at: '/people',
     api: { 'GET /contacts': () => ({ contacts }) },
   });
