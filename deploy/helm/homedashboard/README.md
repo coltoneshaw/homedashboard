@@ -65,14 +65,17 @@ A changed Secret does not restart the pod, since the chart never holds secret va
 
 ## Uninstall
 
-`helm uninstall homedashboard -n homedashboard` keeps the database cluster, its volumes and its `homedashboard-db-app` Secret (the `helm.sh/resource-policy: keep` annotation). A later `helm install` with the same release name and namespace takes them back.
+`helm uninstall homedashboard -n homedashboard` keeps the database cluster, its volumes, its `homedashboard-db-app` Secret and its network policy (the `helm.sh/resource-policy: keep` annotation). A later `helm install` with the same release name and namespace takes them back. Turning `networkPolicy.enabled` off leaves the database's policy in place: delete it by hand.
 
-To really remove the database, and every row in it:
+To really remove the database, and every row in it, then its network policy last:
 
 ```
 kubectl -n homedashboard delete cluster.postgresql.cnpg.io homedashboard-db
-kubectl -n homedashboard get pvc
+kubectl -n homedashboard get pods,pvc
+kubectl -n homedashboard delete networkpolicy homedashboard-db
 ```
+
+Delete the policy only when the database's pods are gone.
 
 Deleting the namespace deletes the database and the backup claim too.
 

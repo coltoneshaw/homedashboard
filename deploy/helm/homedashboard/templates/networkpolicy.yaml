@@ -96,6 +96,10 @@ metadata:
   name: {{ include "hd.db" . }}
   labels:
     {{- include "hd.labels" . | nindent 4 }}
+  annotations:
+    # Stays with the kept database on helm uninstall, so it is never
+    # unguarded. README.md, "Uninstall", removes it after the database.
+    helm.sh/resource-policy: keep
 spec:
   podSelector:
     matchLabels:
