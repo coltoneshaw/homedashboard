@@ -14,7 +14,7 @@ import {
 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { MoreForParentsLine, useOpenSheet, WidgetTile } from '@/shared/board';
-import type { SheetProperties } from '@/shared/board';
+import type { SheetProperties, WidgetProperties } from '@/shared/board';
 import {
   Button,
   FailCallout,
@@ -30,7 +30,6 @@ import {
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { House } from '@/lib/wire';
-import type { WidgetProperties } from '@/shared/board';
 import { CameraFrame, CameraPlaceholder } from './CameraFrame';
 import { NeedsPin } from './NeedsPin';
 import { previewActions, previewHouse } from './previewHouse';

@@ -18,7 +18,7 @@ export type VacuumAction = HouseVacuumRun['action'];
 /**
 The state in one or two words.
 */
-export const stateWords: Record<VacuumState, string> = {
+const stateWords: Record<VacuumState, string> = {
   docked: 'Docked',
   cleaning: 'Cleaning',
   paused: 'Paused',

@@ -2,17 +2,12 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { houseVacuum } from '@/test/wireFixtures';
 import { VacuumCard } from './VacuumCard';
 import type { VacuumAction, VacuumState } from './VacuumCard';
 
 function draw(state: VacuumState, onRun: (action: VacuumAction) => void = () => undefined) {
-  return renderUi(
-    <VacuumCard
-      vacuum={{ id: 'v', name: 'Robot vacuum', state, batteryPercent: 80, needsPin: false }}
-      isBusy={false}
-      onRun={onRun}
-    />,
-  );
+  return renderUi(<VacuumCard vacuum={houseVacuum({ state })} isBusy={false} onRun={onRun} />);
 }
 
 describe('VacuumCard', () => {
