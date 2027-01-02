@@ -1,4 +1,5 @@
 import { defineModule } from '@/shared/board';
+import { comingWidget } from './widgets';
 import { ProjectsAdmin } from './ProjectsAdmin';
 
 /**
@@ -11,6 +12,7 @@ platform's (`shared/board`).
 export const projectsModule = defineModule({
   id: 'projects',
   name: 'Projects',
+  widgets: [comingWidget],
   admin: [
     {
       path: 'projects',

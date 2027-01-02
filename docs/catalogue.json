@@ -2390,7 +2390,24 @@
       "id": "projects",
       "name": "Projects",
       "pages": [],
-      "widgets": [],
+      "widgets": [
+        {
+          "id": "projects.coming",
+          "name": "Coming",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "hasChoices": false,
+          "settings": [],
+          "settingKeys": [
+            "boardKey"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],

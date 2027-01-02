@@ -1,8 +1,11 @@
 import { Group, Stack, TextInput } from '@mantine/core';
 import { IconCheck } from '@tabler/icons-react';
 import { useState } from 'react';
-import type { Project } from '@/lib/wire';
+import type { Project, ProjectGuest } from '@/lib/wire';
 import { Button, Callout, Dialog, Icon, PersonAvatar, Text } from '@/shared/ds';
+import { comingLink, withLinkedTile } from './projectTiles';
+import { useRegistry } from './registry';
+import { useBoardTiles } from './useBoardTiles';
 import { useAddGuest, useGuestChoices, useRemoveGuest } from './useProjectGuests';
 
 /**
@@ -11,35 +14,19 @@ More people than this and the dialog has a search field above the list.
 const MOST_WITHOUT_SEARCH = 8;
 
 /**
-The most guests the Coming row names; the rest are "+N more".
+Everyone coming, as neutral initials and names, for a reader who may not
+change it.
 */
-const MOST_NAMED = 6;
-
-/**
-Who is coming: a row of the guests as neutral initials and names, for anyone
-who may see the project. Nothing when there are none.
-*/
-export function ProjectComing({ project }: { project: Project }) {
-  const guests = project.guests ?? [];
-  if (guests.length === 0) return null;
-  const named = guests.slice(0, MOST_NAMED);
+export function GuestsList({ guests }: { guests: readonly ProjectGuest[] }) {
   return (
-    <Group gap="lg" align="center" aria-label="Coming" px="md" py="sm">
-      <Text tone="quiet" size="xl">
-        Coming
-      </Text>
-      {named.map((guest) => (
-        <Group key={guest.contactId} gap="xs" wrap="nowrap">
+    <Stack gap="sm">
+      {guests.map((guest) => (
+        <Group key={guest.contactId} gap="sm" wrap="nowrap">
           <PersonAvatar name={guest.name} size="lg" />
           <Text size="xl">{guest.name}</Text>
         </Group>
       ))}
-      {guests.length > named.length && (
-        <Text tone="quiet" size="xl">
-          +{guests.length - named.length} more
-        </Text>
-      )}
-    </Group>
+    </Stack>
   );
 }
 
@@ -60,6 +47,9 @@ export function GuestsDialog({
   const choices = useGuestChoices().data ?? [];
   const add = useAddGuest();
   const remove = useRemoveGuest();
+  const registry = useRegistry();
+  const tiles = useBoardTiles(project.boardKey);
+  const sizesOf = (widget: string) => registry.widget(widget)?.sizes ?? [];
   const [search, setSearch] = useState('');
   const [wasOpen, setWasOpen] = useState(opened);
   if (wasOpen !== opened) {
@@ -102,7 +92,18 @@ export function GuestsDialog({
                   leftSection={<PersonAvatar name={choice.name} size="sm" />}
                   onClick={() => {
                     if (isComing) remove.mutate({ id: project.id, contactId: choice.id });
-                    else add.mutate({ id: project.id, contactId: choice.id });
+                    else {
+                      add.mutate(
+                        { id: project.id, contactId: choice.id },
+                        {
+                          onSuccess: () => {
+                            tiles.change((items, grid) =>
+                              withLinkedTile(items, comingLink(project.boardKey), sizesOf, grid),
+                            );
+                          },
+                        },
+                      );
+                    }
                   }}
                 >
                   {choice.name}
@@ -112,6 +113,7 @@ export function GuestsDialog({
             })}
           </Stack>
         )}
+        {tiles.problem}
         {error && <Callout kind="error" title={error.message} />}
         <Group justify="flex-end">
           <Button kind="quiet" onClick={onClose}>

@@ -227,6 +227,16 @@ export const budgetLink = (reference: string): LinkedTile => ({
 });
 
 /**
+The tile that shows who is coming to a project (projects.coming), by the
+project's board key.
+*/
+export const comingLink = (boardKey: string): LinkedTile => ({
+  id: 'projects.coming',
+  widget: 'projects.coming',
+  settings: { boardKey },
+});
+
+/**
 The sizes each widget offers, by its name, from the registry.
 */
 type SizesOf = (widget: string) => readonly string[];
