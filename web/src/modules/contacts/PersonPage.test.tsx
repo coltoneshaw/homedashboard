@@ -26,6 +26,14 @@ const rose = peopleContact({
   next: peopleNextDate({ dateId: 1, date: '2027-01-03', daysAway: 1, years: 77 }),
 });
 
+const project = (id: number, name: string, isOver: boolean, day?: string) => ({
+  projectId: id,
+  name,
+  isOver,
+  page: `/projects/${String(id)}`,
+  ...(day !== undefined && { day }),
+});
+
 describe('PersonPage', () => {
   it('shows who they are, their next date, food and dates', async () => {
     renderModule(contactsModule, {
@@ -232,6 +240,47 @@ describe('PersonPage', () => {
       expect(sent).toEqual([
         { phone: '555-0100', email: 'rose@example.com', address: '', notes: 'Call after 10' },
       ]);
+    });
+  });
+
+  describe('Coming to', () => {
+    it.each([
+      [
+        'a going project with a day',
+        [project(1, 'Supper club', false, '2027-01-09')],
+        'Supper club · Sat, Jan 9 · Coming',
+      ],
+      ['a project with no day', [project(2, 'Picnic', false)], 'Picnic · Coming'],
+      [
+        'an over project',
+        [project(3, 'Reunion', true, '2026-12-20')],
+        'Reunion · Sun, Dec 20 · Came',
+      ],
+    ])('shows %s as a link to its page', async (_name, projects, words) => {
+      renderModule(contactsModule, {
+        at: '/people/1',
+        api: { 'GET /contacts/{id}': () => ({ ...rose, projects }) },
+      });
+      const link = await screen.findByRole('link', { name: words });
+      expect(link).toHaveAttribute('href', projects[0]?.page);
+    });
+
+    it('shows nothing when there are none', async () => {
+      renderModule(contactsModule, { at: '/people/1', api: { 'GET /contacts/{id}': () => rose } });
+      await screen.findByRole('heading', { name: 'Grandma Rose' });
+      expect(screen.queryByText('Coming to')).not.toBeInTheDocument();
+    });
+
+    it('keeps whole rows and says how many more', async () => {
+      const many = Array.from({ length: 6 }, (_, index) =>
+        project(index + 1, `Party ${String(index + 1)}`, false),
+      );
+      renderModule(contactsModule, {
+        at: '/people/1',
+        api: { 'GET /contacts/{id}': () => ({ ...rose, projects: many }) },
+      });
+      expect(await screen.findByText('+2 more')).toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: /Party/ })).toHaveLength(4);
     });
   });
 });

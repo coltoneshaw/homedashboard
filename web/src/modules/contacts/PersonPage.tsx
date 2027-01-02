@@ -2,7 +2,7 @@ import { IconChevronRight, IconGift, IconPhone, IconSalad, IconUsers } from '@ta
 import { Box, Divider, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { monthName, shortDay } from '@/lib/dates';
 import { Page, useNow, useShouldShowParentButtons } from '@/shared/board';
 import {
@@ -14,10 +14,11 @@ import {
   PersonAvatar,
   PressRow,
   Text,
+  TextLink,
   Title,
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import type { PeopleContact, PeopleTouch } from '@/lib/wire';
+import type { PeopleContact, PeopleProject, PeopleTouch } from '@/lib/wire';
 import { AddGiftDialog, GiftIdeas } from './GiftIdeas';
 import { DetailsDialog } from './DetailsDialog';
 import { KIND_ICONS } from './kindIcons';
@@ -30,6 +31,7 @@ import {
   dayWords,
   glanceWords,
   kindWords,
+  projectWords,
   rhythmWords,
 } from './peopleWords';
 import { useLogTouch, usePerson } from './usePeople';
@@ -285,7 +287,10 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
     .map((date) => ({ date, coming: comingOf(date, today) }))
     .toSorted((a, b) => a.coming.daysAway - b.coming.daysAway);
   const isEmpty =
-    dates.length === 0 && person.likes === undefined && person.allergies === undefined;
+    dates.length === 0 &&
+    person.likes === undefined &&
+    person.allergies === undefined &&
+    (person.projects ?? []).length === 0;
   return (
     <Panel kind="outlined" p="xl" h="100%">
       <Stack gap="lg">
@@ -325,6 +330,7 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
             </Stack>
           </Group>
         ))}
+        <ComingTo projects={person.projects ?? []} isBig={isBig} />
         {isEmpty ? <Text tone="quiet">Nothing yet</Text> : null}
         {person.details === undefined ? null : (
           <Box>
@@ -356,5 +362,47 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
         />
       ) : null}
     </Panel>
+  );
+}
+
+/**
+The most rows of projects shown; the rest are "+N more".
+*/
+const MOST_PROJECTS = 4;
+
+/**
+The projects they are coming to, as quiet rows that open the project; nothing
+at all when there are none. Over ones come last and quieter.
+*/
+function ComingTo({ projects, isBig }: { projects: PeopleProject[]; isBig: boolean }) {
+  if (projects.length === 0) return null;
+  const shown = projects.slice(0, MOST_PROJECTS);
+  const more = projects.length - shown.length;
+  return (
+    <Box>
+      <Divider mb="sm" />
+      <Stack gap="xs">
+        <Text size="md" tone="quiet" {...fz(isBig, 0.92)}>
+          Coming to
+        </Text>
+        {shown.map((project) => (
+          <Text
+            key={project.projectId}
+            size="lg"
+            {...fz(isBig, 1.33)}
+            {...(project.isOver && { tone: 'quiet' as const })}
+          >
+            <TextLink component={Link} to={project.page} kind="plain" isStandalone>
+              {projectWords(project)}
+            </TextLink>
+          </Text>
+        ))}
+        {more > 0 ? (
+          <Text size="md" tone="quiet" {...fz(isBig, 0.92)}>
+            +{more} more
+          </Text>
+        ) : null}
+      </Stack>
+    </Box>
   );
 }

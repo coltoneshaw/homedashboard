@@ -1,5 +1,5 @@
-import type { PeopleDate, PeopleNextDate } from '@/lib/wire';
-import { daysBetween } from '@/lib/dates';
+import type { PeopleDate, PeopleNextDate, PeopleProject } from '@/lib/wire';
+import { daysBetween, weekdayShortDay } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 
 /**
@@ -145,4 +145,17 @@ How often they mean to keep in touch: "Every week." or "Every 4 weeks.".
 */
 export function rhythmWords(everyWeeks: number): string {
   return everyWeeks === 1 ? 'Every week.' : `Every ${String(everyWeeks)} weeks.`;
+}
+
+/**
+A project row's words: "Supper club · Sat, Jan 9 · Coming", or "Came" once it is over.
+*/
+export function projectWords(project: PeopleProject): string {
+  return [
+    project.name,
+    project.day === undefined ? undefined : weekdayShortDay(project.day),
+    project.isOver ? 'Came' : 'Coming',
+  ]
+    .filter((part) => part !== undefined)
+    .join(' · ');
 }
