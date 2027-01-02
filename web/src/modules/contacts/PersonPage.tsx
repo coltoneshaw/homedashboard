@@ -18,6 +18,7 @@ import {
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { PeopleContact, PeopleTouch } from '@/lib/wire';
+import { AddGiftDialog, GiftIdeas } from './GiftIdeas';
 import { DetailsDialog } from './DetailsDialog';
 import { KIND_ICONS } from './kindIcons';
 import { PersonForm } from './PersonForm';
@@ -43,17 +44,28 @@ export function PersonPage() {
   const person = usePerson(id);
   const canChange = useShouldShowParentButtons();
   const [isEditing, setIsEditing] = useState(false);
+  const [isGifting, setIsGifting] = useState(false);
   return (
     <Page
       actions={
         canChange ? (
-          <Button
-            onClick={() => {
-              setIsEditing(true);
-            }}
-          >
-            Edit
-          </Button>
+          <Group gap="sm">
+            <Button
+              kind="quiet"
+              onClick={() => {
+                setIsGifting(true);
+              }}
+            >
+              Add gift idea
+            </Button>
+            <Button
+              onClick={() => {
+                setIsEditing(true);
+              }}
+            >
+              Edit
+            </Button>
+          </Group>
         ) : undefined
       }
     >
@@ -67,6 +79,15 @@ export function PersonPage() {
                 opened
                 onClose={() => {
                   setIsEditing(false);
+                }}
+              />
+            ) : null}
+            {isGifting ? (
+              <AddGiftDialog
+                id={contact.id}
+                name={contact.name}
+                onClose={() => {
+                  setIsGifting(false);
                 }}
               />
             ) : null}
@@ -122,11 +143,15 @@ function PersonView({ person }: { person: PeopleContact }) {
         {touch === undefined ? null : <TouchButtons id={person.id} isBig={isBig} />}
       </Group>
       {touch === undefined ? (
-        <About person={person} isBig={isBig} />
-      ) : (
         <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" flex={1} mih={0}>
+          <About person={person} isBig={isBig} />
+          <GiftIdeas listId={person.giftListId} />
+        </SimpleGrid>
+      ) : (
+        <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={1} mih={0}>
           <KeepInTouch touch={touch} isBig={isBig} />
           <About person={person} isBig={isBig} />
+          <GiftIdeas listId={person.giftListId} />
         </SimpleGrid>
       )}
     </Stack>
