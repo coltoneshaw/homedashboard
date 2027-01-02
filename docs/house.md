@@ -84,7 +84,7 @@ Two things a parent should know before clearing one:
 - A scene can lock or unlock doors and open the garage. Once its PIN is cleared, any kid, the bare wall and any write token can run it, and so can do all that it does.
 - A door, the garage or the heat with its PIN cleared can be changed by any write token, a kid and the bare wall, with no PIN at all.
 
-Clearing `needsPin` on a door, the garage or the heating takes the PIN on the write itself every time (`loosen.go`): a session a parent left open and a kid cannot loosen a lock's rule. A vacuum is not on that list: it opens nothing. Nor is a switch.
+Clearing `needsPin` on a door, the garage, the heating or a switch takes the PIN on the write itself every time (`loosen.go`): a session a parent left open and a kid cannot loosen a lock's rule. A switch is on the list because it may run a heater. A vacuum is not: it opens nothing.
 
 ## When Home Assistant stops saying a thing
 

@@ -17,9 +17,9 @@ func settable(kind string) bool {
 }
 
 // guarding says a thing is one whose PIN rule protects the house itself: a
-// lock, the garage, the heating.
+// lock, the garage, the heating, and a switch, which may run a heater.
 func guarding(kind string) bool {
-	return kind == kindLock || kind == kindGarage || kind == kindClimate
+	return kind == kindLock || kind == kindGarage || kind == kindClimate || kind == kindSwitch
 }
 
 // askEveryTime is the rule for clearing needsPin: on a thing that guards the

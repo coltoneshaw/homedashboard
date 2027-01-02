@@ -760,7 +760,8 @@ func TestAParentChoosesWhatAsksForThePIN(t *testing.T) {
 		{"clearing a scene with a write token", "scene.movie_night", false, func(e *apitest.Env) *apitest.Client { return e.AsService(t, "write") }, http.StatusForbidden},
 		{"marking a vacuum", "vacuum.robot_vacuum", true, func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, http.StatusOK},
 		{"marking a vacuum as a kid", "vacuum.robot_vacuum", true, func(e *apitest.Env) *apitest.Client { return kid(t, e) }, http.StatusForbidden},
-		{"clearing a switch", "switch.kitchen_coffee", false, func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, http.StatusOK},
+		{"clearing a switch from a session", "switch.kitchen_coffee", false, func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, http.StatusForbidden},
+		{"clearing a switch with the PIN", "switch.kitchen_coffee", false, func(e *apitest.Env) *apitest.Client { return e.AsParentWithPIN(t) }, http.StatusOK},
 		{"clearing a switch as a kid", "switch.kitchen_coffee", false, func(e *apitest.Env) *apitest.Client { return kid(t, e) }, http.StatusForbidden},
 		{"a reading", "sensor.kitchen_temperature", true, func(e *apitest.Env) *apitest.Client { return e.AsParentWithPIN(t) }, http.StatusNotFound},
 		{"a door contact", "binary_sensor.hall_front_door", false, func(e *apitest.Env) *apitest.Client { return e.AsParentWithPIN(t) }, http.StatusNotFound},
@@ -797,7 +798,7 @@ func TestAParentChoosesWhatAsksForThePIN(t *testing.T) {
 		fi := kid(t, env)
 		on := wire.HouseOnOff{IsOn: true}
 		wantParentNeeded(t, send(t, fi, http.MethodPut, "/switches/switch.kitchen_coffee", on))
-		apitest.WantStatus(t, send(t, env.AsParent(t), http.MethodPut, "/things/switch.kitchen_coffee", wire.HouseThingInput{NeedsPin: false}), http.StatusOK)
+		apitest.WantStatus(t, send(t, env.AsParentWithPIN(t), http.MethodPut, "/things/switch.kitchen_coffee", wire.HouseThingInput{NeedsPin: false}), http.StatusOK)
 		resp := send(t, fi, http.MethodPut, "/switches/switch.kitchen_coffee", on)
 		apitest.WantStatus(t, resp, http.StatusOK)
 		if sw := houseSwitch(t, apitest.Decode[wire.House](t, resp), "switch.kitchen_coffee"); !sw.IsOn || sw.NeedsPin {
