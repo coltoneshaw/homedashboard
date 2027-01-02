@@ -32,6 +32,7 @@ export const previewHouse: House = {
     { id: 'c1', name: 'Driveway' },
     { id: 'c2', name: 'Back yard' },
   ],
+  vacuums: [],
   signals: {
     doors: [{ id: 'd', name: 'Front door', isLocked: true, needsPin: true }],
     garage: { id: 'g', isOpen: false, needsPin: true },

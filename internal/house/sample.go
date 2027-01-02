@@ -73,7 +73,7 @@ var sampleLocks = []sampleThing{
 // SampleStates is the house as Home Assistant's /api/states says it. The seed
 // writes the same entities as rows and the stand-in serves them.
 func SampleStates() []Entity {
-	out := make([]Entity, 0, len(sampleLights)+len(sampleScenes)+len(sampleSpeakers)+len(sampleCameras)+len(sampleLocks)+5)
+	out := make([]Entity, 0, len(sampleLights)+len(sampleScenes)+len(sampleSpeakers)+len(sampleCameras)+len(sampleLocks)+6)
 	named := func(id, state, name string) Entity {
 		e := Entity{ID: id, State: state}
 		e.Attrs.Name = name
@@ -120,7 +120,8 @@ func SampleStates() []Entity {
 	out = append(out, garage, climate,
 		named("binary_sensor.washer_waiting", "on", "Washer waiting"),
 		named("binary_sensor.dryer_running", "off", "Dryer running"),
-		named("binary_sensor.bins_out", "off", "Bins out"))
+		named("binary_sensor.bins_out", "off", "Bins out"),
+		named(sampleVacuum, "docked", "Robot vacuum"))
 	return out
 }
 
@@ -139,9 +140,19 @@ func SampleAreas() map[string]string {
 	return areas
 }
 
+// sampleVacuum is the one sample vacuum. Like a newer vacuum it has no
+// battery_level attribute: its battery is a sensor of its device.
+const sampleVacuum = "vacuum.robot_vacuum"
+
+// SampleBatteries is the battery sensor's state of each sample vacuum, as
+// Home Assistant's template says it.
+func SampleBatteries() map[string]string {
+	return map[string]string{sampleVacuum: "87"}
+}
+
 // sampleDevices is the sample house as the rows a sync would write.
 func sampleDevices(at time.Time) []device {
-	out := devicesOf(SampleStates(), SampleAreas(), at)
+	out := devicesOf(SampleStates(), names{areas: SampleAreas(), batteries: SampleBatteries()}, at)
 	for i := range out {
 		out[i].IsSample = true
 		if out[i].Kind == kindScene {

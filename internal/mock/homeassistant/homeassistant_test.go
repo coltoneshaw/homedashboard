@@ -67,6 +67,9 @@ func TestServicesChangeTheHouse(t *testing.T) {
 		{"a door locked", "lock/lock", `{"entity_id":"lock.back_door"}`, "lock.back_door", "locked"},
 		{"the garage closed", "cover/close_cover", `{"entity_id":"cover.garage_door"}`, "cover.garage_door", "closed"},
 		{"a speaker paused", "media_player/media_pause", `{"entity_id":"media_player.kitchen"}`, "media_player.kitchen", "paused"},
+		{"the vacuum starts", "vacuum/start", `{"entity_id":"vacuum.robot_vacuum"}`, "vacuum.robot_vacuum", "cleaning"},
+		{"the vacuum pauses", "vacuum/pause", `{"entity_id":"vacuum.robot_vacuum"}`, "vacuum.robot_vacuum", "paused"},
+		{"the vacuum goes home", "vacuum/return_to_base", `{"entity_id":"vacuum.robot_vacuum"}`, "vacuum.robot_vacuum", "returning"},
 		{"bedtime locks up", "scene/turn_on", `{"entity_id":"scene.bedtime"}`, "lock.back_door", "locked"},
 		{"bedtime closes the garage", "scene/turn_on", `{"entity_id":"scene.bedtime"}`, "cover.garage_door", "closed"},
 		{"movie night turns the lights off", "scene/turn_on", `{"entity_id":"scene.movie_night"}`, "light.kitchen_ceiling", "off"},
@@ -95,11 +98,18 @@ func TestServicesChangeTheHouse(t *testing.T) {
 func TestTheAreasAreTheOnesTheSeedHolds(t *testing.T) {
 	t.Parallel()
 	h := homeassistant.New(time.Now)
-	rec := call(t, h, homeassistant.Token, http.MethodPost, "/api/template", `{"template":"{{ area_name('x') }}"}`)
-	var got map[string]string
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+	rec := call(t, h, homeassistant.Token, http.MethodPost, "/api/template", `{"template":"{{ area_name('x') }} {{ device_entities('y') }}"}`)
+	var said struct {
+		Areas     map[string]string `json:"areas"`
+		Batteries map[string]string `json:"batteries"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &said); err != nil {
 		t.Fatal(err)
 	}
+	if said.Batteries["vacuum.robot_vacuum"] != "87" {
+		t.Errorf("batteries %v", said.Batteries)
+	}
+	got := said.Areas
 	want := house.SampleAreas()
 	if len(got) != len(want) || got["light.kitchen_ceiling"] != "Kitchen" || got["media_player.kitchen"] != "Kitchen" {
 		t.Errorf("areas %v", got)

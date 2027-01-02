@@ -112,6 +112,7 @@ import type {
   HouseThermostatInput,
   HouseThingInput,
   HouseThingList,
+  HouseVacuumRun,
   IdleAlbums,
   IdlePhotos,
   IdlePreview,
@@ -362,6 +363,7 @@ export interface Routes {
   'PUT /house/thermostat': { body: HouseThermostatInput; response: House };
   'GET /house/things': { response: HouseThingList };
   'PUT /house/things/{id}': { path: { id: string }; body: HouseThingInput; response: House };
+  'POST /house/vacuums/{id}/run': { path: { id: string }; body: HouseVacuumRun; response: House };
   'GET /idle/photos': { response: IdlePhotos };
   'GET /idle/photos/{id}/image': { path: { id: string }; query?: { size?: 'small' | 'medium' | 'large' }; response: Blob };
   'GET /idle/settings': { response: IdleSettings };
@@ -623,6 +625,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /house/speakers/{id}': ['house'],
   'PUT /house/thermostat': ['house'],
   'PUT /house/things/{id}': ['house'],
+  'POST /house/vacuums/{id}/run': ['house'],
   'PUT /idle/settings': ['idle'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],

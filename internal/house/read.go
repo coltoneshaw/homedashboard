@@ -16,7 +16,7 @@ type houseOutput struct{ Body wire.House }
 
 func (s *Service) registerRead(api huma.API) {
 	huma.Register(api, kit.Op("get-house", http.MethodGet, "/house", "The house", "House", auth.CapWall,
-		kit.Describe("The lights with their rooms, the scenes, speakers and cameras, the doors, the garage, the heating, the laundry and the bins, "+
+		kit.Describe("The lights with their rooms, the scenes, speakers and cameras, the doors, the garage, the heating, the laundry, the bins and the vacuums, "+
 			"as Home Assistant last said them (read every 5 minutes, every minute while a House screen is open). `isConnected` says whether Home Assistant is connected now; when it is not, the lists are what an earlier read kept, "+
 			"and empty before the first: that is an answer, not a refusal. `needsPin` on a thing says "+
 			"changing it asks for a parent's PIN; a parent chooses. Nothing here is an address: no camera's, and not Home Assistant's.")),
@@ -57,7 +57,7 @@ func (s *Service) house(ctx context.Context) (*houseOutput, error) {
 // houseOf is the house the screens draw, from its devices.
 func houseOf(things []device) wire.House {
 	h := wire.House{
-		Lights: []wire.HouseLight{}, Scenes: []wire.HouseScene{}, Speakers: []wire.HouseSpeaker{}, Cameras: []wire.HouseCamera{},
+		Lights: []wire.HouseLight{}, Scenes: []wire.HouseScene{}, Speakers: []wire.HouseSpeaker{}, Cameras: []wire.HouseCamera{}, Vacuums: []wire.HouseVacuum{},
 		Signals: wire.HouseSignals{Doors: []wire.HouseDoor{}},
 	}
 	for i := range things {
@@ -79,6 +79,8 @@ func houseOf(things []device) wire.House {
 			})
 		case kindCamera:
 			h.Cameras = append(h.Cameras, wire.HouseCamera{ID: d.Key, Name: d.Name})
+		case kindVacuum:
+			h.Vacuums = append(h.Vacuums, wire.HouseVacuum{ID: d.Key, Name: d.Name, State: deref(d.State), BatteryPercent: d.Level, NeedsPin: d.NeedsPin})
 		case kindLock:
 			h.Signals.Doors = append(h.Signals.Doors, wire.HouseDoor{ID: d.Key, Name: d.Name, IsLocked: d.IsOn, NeedsPin: d.NeedsPin})
 		case kindGarage:

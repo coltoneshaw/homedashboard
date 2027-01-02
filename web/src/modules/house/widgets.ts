@@ -26,6 +26,7 @@ const emptyState = {
     speakers: [],
     cameras: [],
     signals: { doors: [], lightsLeftOn: 0 },
+    vacuums: [],
     isMoreForParents: false,
   }),
 };

@@ -7081,6 +7081,15 @@
               "array",
               "null"
             ]
+          },
+          "vacuums": {
+            "items": {
+              "$ref": "#/components/schemas/HouseVacuum"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -7090,6 +7099,7 @@
           "speakers",
           "cameras",
           "signals",
+          "vacuums",
           "isMoreForParents"
         ],
         "type": "object"
@@ -7447,7 +7457,8 @@
               "speaker",
               "lock",
               "garage",
-              "climate"
+              "climate",
+              "vacuum"
             ],
             "type": "string"
           },
@@ -7497,6 +7508,64 @@
         },
         "required": [
           "things"
+        ],
+        "type": "object"
+      },
+      "HouseVacuum": {
+        "additionalProperties": false,
+        "properties": {
+          "batteryPercent": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needsPin": {
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "docked",
+              "cleaning",
+              "paused",
+              "returning",
+              "idle",
+              "error",
+              "unreachable"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state",
+          "needsPin"
+        ],
+        "type": "object"
+      },
+      "HouseVacuumRun": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "start",
+              "pause",
+              "home"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
         ],
         "type": "object"
       },
@@ -21772,7 +21841,7 @@
     },
     "/house": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe lights with their rooms, the scenes, speakers and cameras, the doors, the garage, the heating, the laundry and the bins, as Home Assistant last said them (read every 5 minutes, every minute while a House screen is open). `isConnected` says whether Home Assistant is connected now; when it is not, the lists are what an earlier read kept, and empty before the first: that is an answer, not a refusal. `needsPin` on a thing says changing it asks for a parent's PIN; a parent chooses. Nothing here is an address: no camera's, and not Home Assistant's.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe lights with their rooms, the scenes, speakers and cameras, the doors, the garage, the heating, the laundry, the bins and the vacuums, as Home Assistant last said them (read every 5 minutes, every minute while a House screen is open). `isConnected` says whether Home Assistant is connected now; when it is not, the lists are what an earlier read kept, and empty before the first: that is an answer, not a refusal. `needsPin` on a thing says changing it asks for a parent's PIN; a parent chooses. Nothing here is an address: no camera's, and not Home Assistant's.",
         "operationId": "get-house",
         "responses": {
           "200": {
@@ -22406,7 +22475,7 @@
     },
     "/house/things": {
       "get": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery light, scene, speaker, door lock, the garage and the thermostat with whether changing it asks for a parent's PIN, for Admin. Things Home Assistant has stopped saying are listed too (`isGone`): their choice is kept for when they return. A parent only. Choose with `PUT /house/things/{id}`. No address.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery light, scene, speaker, door lock, vacuum, the garage and the thermostat with whether changing it asks for a parent's PIN, for Admin. Things Home Assistant has stopped saying are listed too (`isGone`): their choice is kept for when they return. A parent only. Choose with `PUT /house/things/{id}`. No address.",
         "operationId": "list-house-things",
         "responses": {
           "200": {
@@ -22450,7 +22519,7 @@
     },
     "/house/things/{id}": {
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSets `needsPin` on a light, scene, speaker, door, the garage or the thermostat. A parent only. 404 for a thing that is not in the house, and for a camera or a sensor. Clearing it on a door, the garage or the thermostat takes a parent's PIN on the write itself every time, a parent signed in or not (403 `parent_needed`). A thing a sync finds new starts as its kind usually is (scenes, doors, the garage and the heating ask; lights and speakers do not), and a sync never changes it.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSets `needsPin` on a light, scene, speaker, door, the garage, the thermostat or a vacuum. A parent only. 404 for a thing that is not in the house, and for a camera or a sensor. Clearing it on a door, the garage or the thermostat takes a parent's PIN on the write itself every time, a parent signed in or not (403 `parent_needed`). A thing a sync finds new starts as its kind usually is (scenes, doors, the garage and the heating ask; lights, speakers and vacuums do not), and a sync never changes it.",
         "operationId": "set-house-thing-pin",
         "parameters": [
           {
@@ -22510,6 +22579,78 @@
           }
         ],
         "summary": "Choose whether a thing asks for the PIN",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/vacuums/{id}/run": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house. Any action is sent in any state, and its state is read from Home Assistant right after.",
+        "operationId": "run-house-vacuum",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseVacuumRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Start, pause or send home a vacuum",
         "tags": [
           "House"
         ],

@@ -15,6 +15,7 @@ const (
 	thingSpeakers = ID + ".speakers"
 	thingCameras  = ID + ".cameras"
 	thingSignals  = ID + ".signals"
+	thingVacuum   = ID + ".vacuum"
 )
 
 // Things lists the house and its parts for Admin's Visibility page. The
@@ -27,6 +28,7 @@ func (s *Service) Things(context.Context) ([]home.Thing, error) {
 		{ID: thingSpeakers, Name: "Speakers", Parent: thingAll, Open: true},
 		{ID: thingCameras, Name: "Cameras", Parent: thingAll, Open: true},
 		{ID: thingSignals, Name: "Doors, garage, heat, laundry and bins", Parent: thingAll, Open: true},
+		{ID: thingVacuum, Name: "Vacuum", Parent: thingAll, Open: true},
 	}, nil
 }
 
@@ -41,6 +43,8 @@ func partOf(kind string) string {
 		return thingSpeakers
 	case kindCamera:
 		return thingCameras
+	case kindVacuum:
+		return thingVacuum
 	}
 	return thingSignals
 }

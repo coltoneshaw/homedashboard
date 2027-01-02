@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -55,12 +56,12 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	if err != nil {
 		return home.SyncReport{}, err
 	}
-	areas, err := h.areas(ctx)
+	said, err := h.names(ctx)
 	if err != nil {
 		return home.SyncReport{}, err
 	}
 	now := s.deps.Clock.Now()
-	found := devicesOf(states, areas, now)
+	found := devicesOf(states, said, now)
 	// An empty answer from a house that had things is Home Assistant starting
 	// up or its states unreadable, not a house with nothing in it: the last
 	// copy stays, and the run says it failed.
@@ -122,11 +123,11 @@ func (s *Service) onlySample(ctx context.Context) (bool, error) {
 // devicesOf is the devices among Home Assistant's entities: the kinds the
 // screens draw, each once. An Entity of any other kind, or one that has no
 // number a screen needs, is left out.
-func devicesOf(states []Entity, areas map[string]string, at time.Time) []device {
+func devicesOf(states []Entity, said names, at time.Time) []device {
 	out := make([]device, 0, len(states))
 	seen := map[string]bool{}
 	for i := range states {
-		d, ok := deviceOf(&states[i], areas, at)
+		d, ok := deviceOf(&states[i], said, at)
 		if !ok || seen[d.Key] {
 			continue
 		}
@@ -136,7 +137,7 @@ func devicesOf(states []Entity, areas map[string]string, at time.Time) []device 
 	return out
 }
 
-func deviceOf(e *Entity, areas map[string]string, at time.Time) (device, bool) {
+func deviceOf(e *Entity, said names, at time.Time) (device, bool) {
 	domain, _, found := strings.Cut(e.ID, ".")
 	name := plainText(e.Attrs.Name, nameMax)
 	if !found || !textOK(e.ID) || len(e.ID) < 3 || len(e.ID) > 120 {
@@ -149,12 +150,12 @@ func deviceOf(e *Entity, areas map[string]string, at time.Time) (device, bool) {
 	switch domain {
 	case "light":
 		d.Kind, d.IsOn = kindLight, e.State == "on"
-		d.RoomName, d.RoomKey = roomOf(areas[e.ID])
+		d.RoomName, d.RoomKey = roomOf(said.areas[e.ID])
 	case "scene":
 		d.Kind, d.NeedsPin = kindScene, true
 	case "media_player":
 		d.Kind, d.IsOn = kindSpeaker, e.State == "playing"
-		d.RoomName, d.RoomKey = roomOf(areas[e.ID])
+		d.RoomName, d.RoomKey = roomOf(said.areas[e.ID])
 		volume := 0
 		if e.Attrs.Volume != nil {
 			volume = clamp(int(math.Round(*e.Attrs.Volume*100)), 0, 100)
@@ -193,10 +194,43 @@ func deviceOf(e *Entity, areas map[string]string, at time.Time) (device, bool) {
 			low, high = defaultLow, defaultHigh
 		}
 		d.Kind, d.Level, d.Inside, d.NeedsPin, d.Low, d.High = kindClimate, &target, &inside, true, &low, &high
+	case "vacuum":
+		state := vacuumState(e.State)
+		d.Kind, d.State, d.IsOn = kindVacuum, &state, state == "cleaning"
+		d.Level = batteryOf(e, said.batteries[e.ID])
 	default:
 		return device{}, false
 	}
 	return d, true
+}
+
+// vacuumState is a vacuum's state in the module's words. Home Assistant's
+// own states pass as they are; one it cannot reach is unreachable, and any
+// other word is idle.
+func vacuumState(said string) string {
+	switch said {
+	case "docked", "cleaning", "paused", "returning", "idle", "error":
+		return said
+	case "unavailable", "unknown", "":
+		return "unreachable"
+	}
+	return "idle"
+}
+
+// batteryOf is a vacuum's battery: its battery_level attribute when it has
+// one, as older vacuums do, else what its device's battery sensor says. Nil
+// when neither is a number.
+func batteryOf(e *Entity, sensor string) *int {
+	level := e.Attrs.Battery
+	if level == nil {
+		f, err := strconv.ParseFloat(strings.TrimSpace(sensor), 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return nil
+		}
+		level = &f
+	}
+	n := clamp(int(math.Round(*level)), 0, 100)
+	return &n
 }
 
 // roomOf is a room's name and its address from an area's name; a light in no

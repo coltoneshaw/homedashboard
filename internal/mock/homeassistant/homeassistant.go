@@ -10,7 +10,8 @@
 // is a 401, as Home Assistant answers a missing or wrong one. The house is
 // kept in memory, so a service call shows in the next read until the
 // stand-in restarts. A scene sets the lights, the speakers and the locks the
-// way its name says.
+// way its name says. The vacuum starts, pauses and goes home, and its battery
+// is a sensor of its device that stays where it is.
 package homeassistant
 
 import (
@@ -35,9 +36,10 @@ type server struct {
 	mux *http.ServeMux
 	now func() time.Time
 
-	mu       sync.Mutex
-	entities []house.Entity
-	areas    map[string]string
+	mu        sync.Mutex
+	entities  []house.Entity
+	areas     map[string]string
+	batteries map[string]string
 }
 
 // New is the stand-in. Every call is answered from one house kept in memory.
@@ -45,7 +47,10 @@ func New(now func() time.Time) http.Handler {
 	if now == nil {
 		now = time.Now
 	}
-	s := &server{mux: http.NewServeMux(), now: now, entities: house.SampleStates(), areas: house.SampleAreas()}
+	s := &server{
+		mux: http.NewServeMux(), now: now, entities: house.SampleStates(),
+		areas: house.SampleAreas(), batteries: house.SampleBatteries(),
+	}
 	s.mux.HandleFunc("GET /api/config", s.config)
 	s.mux.HandleFunc("GET /api/states", s.states)
 	s.mux.HandleFunc("POST /api/template", s.template)
@@ -112,19 +117,21 @@ func (s *server) states(w http.ResponseWriter, _ *http.Request) {
 }
 
 // template answers the one template internal/house sends: the area of each
-// light and speaker, as the JSON text Home Assistant renders.
+// light and speaker and the battery of each vacuum, as the JSON text Home
+// Assistant renders.
 func (s *server) template(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Template string `json:"template"`
 	}
-	if json.NewDecoder(r.Body).Decode(&in) != nil || !strings.Contains(in.Template, "area_name") {
+	if json.NewDecoder(r.Body).Decode(&in) != nil || !strings.Contains(in.Template, "area_name") ||
+		!strings.Contains(in.Template, "device_entities") {
 		http.Error(w, "unsupported template", http.StatusBadRequest)
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	w.Header().Set("Content-Type", "text/plain")
-	_ = json.NewEncoder(w).Encode(s.areas)
+	_ = json.NewEncoder(w).Encode(map[string]map[string]string{"areas": s.areas, "batteries": s.batteries})
 }
 
 // service runs one service on the entity or entities named, and answers the
@@ -170,6 +177,12 @@ func (s *server) service(w http.ResponseWriter, r *http.Request) {
 			e.Attrs.Volume = data.Volume
 		case "climate.set_temperature":
 			e.Attrs.Target = data.Temperature
+		case "vacuum.start":
+			e.State = "cleaning"
+		case "vacuum.pause":
+			e.State = "paused"
+		case "vacuum.return_to_base":
+			e.State = "returning"
 		case "scene.turn_on":
 			s.run(e.ID)
 			e.State = s.now().UTC().Format(time.RFC3339)
