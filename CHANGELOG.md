@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.24.0](https://github.com/coltoneshaw/homedashboard/compare/v0.23.1...v0.24.0) (2027-01-02)
+
+
+### Features
+
+* a contact's dates open the person page ([#1730](https://github.com/coltoneshaw/homedashboard/issues/1730)) ([0a07d1c](https://github.com/coltoneshaw/homedashboard/commit/0a07d1c2dc34a2efd90022c00660131793c66232))
+* a contact's relation, likes and a private part for parents ([#1721](https://github.com/coltoneshaw/homedashboard/issues/1721)) ([12f4388](https://github.com/coltoneshaw/homedashboard/commit/12f4388b3797053b0141963acc504e50a65eaab1))
+* a robot vacuum on the House page, server side ([#1712](https://github.com/coltoneshaw/homedashboard/issues/1712)) ([217e9db](https://github.com/coltoneshaw/homedashboard/commit/217e9dbbaff057d1ea1ccfaca3f954d23c7c3470))
+* a vacuum cleans the rooms a parent ticks ([#1716](https://github.com/coltoneshaw/homedashboard/issues/1716)) ([c871bbe](https://github.com/coltoneshaw/homedashboard/commit/c871bbe02f518601b09f94b8bea6a73ac7a99848))
+* a vacuum's map is a camera a parent picks ([#1719](https://github.com/coltoneshaw/homedashboard/issues/1719)) ([594d3c6](https://github.com/coltoneshaw/homedashboard/commit/594d3c66909f9396f6f8fc206fa8591b540dd1e9))
+* gift ideas for a contact, a list held under it ([#1727](https://github.com/coltoneshaw/homedashboard/issues/1727)) ([8940c46](https://github.com/coltoneshaw/homedashboard/commit/8940c46642333c42ce3167d150b9c7fe74b63e53))
+* gift ideas on the person page ([#1728](https://github.com/coltoneshaw/homedashboard/issues/1728)) ([92a3147](https://github.com/coltoneshaw/homedashboard/commit/92a314777e82a6430b0600994f1cb4afc94afbb3))
+* guests on a project, and the projects a contact is coming to ([#1729](https://github.com/coltoneshaw/homedashboard/issues/1729)) ([1785524](https://github.com/coltoneshaw/homedashboard/commit/17855246d5a425706d53b86875b9c8461b27e77d))
+* keep in touch with a contact, server side ([#1724](https://github.com/coltoneshaw/homedashboard/issues/1724)) ([cfb277d](https://github.com/coltoneshaw/homedashboard/commit/cfb277dcfe3ab9c180245d3720626872ed9c93ac))
+* lists held under a module's thing ask their holder, and rows say doneOn ([#1726](https://github.com/coltoneshaw/homedashboard/issues/1726)) ([8af9804](https://github.com/coltoneshaw/homedashboard/commit/8af980463fbf6844c7b5b7873894e1a13f7533a2))
+* people outside the house and their dates, server side ([#1718](https://github.com/coltoneshaw/homedashboard/issues/1718)) ([421d8d1](https://github.com/coltoneshaw/homedashboard/commit/421d8d139800dd7f4ec5c20479d07f13a86a46c7))
+* projects a contact is coming to on the person page ([#1735](https://github.com/coltoneshaw/homedashboard/issues/1735)) ([fc4672d](https://github.com/coltoneshaw/homedashboard/commit/fc4672d84c2f304e4e889b2c9f273918d8c6e114))
+* robot vacuum card on the House page ([#1715](https://github.com/coltoneshaw/homedashboard/issues/1715)) ([195653f](https://github.com/coltoneshaw/homedashboard/commit/195653f5def23dc59fb0080ea9457257eb90a4c6))
+* the People page, add and edit a person ([#1722](https://github.com/coltoneshaw/homedashboard/issues/1722)) ([530c143](https://github.com/coltoneshaw/homedashboard/commit/530c143851300db64f160e9d085943de03346ee3))
+* the person page ([#1725](https://github.com/coltoneshaw/homedashboard/issues/1725)) ([ef94515](https://github.com/coltoneshaw/homedashboard/commit/ef94515e41faf7fea78d5e94b39e3cdfbe966e10))
+* vacuum map in the Rooms pop-out, and Admin rows like Needs a PIN ([#1723](https://github.com/coltoneshaw/homedashboard/issues/1723)) ([6bdb3d8](https://github.com/coltoneshaw/homedashboard/commit/6bdb3d8782b2793e40c77912d8d5d61a5eef544a))
+* vacuum rooms on the House card ([#1720](https://github.com/coltoneshaw/homedashboard/issues/1720)) ([f34a007](https://github.com/coltoneshaw/homedashboard/commit/f34a00761257cd241e6acd8f3fbc0f8cbe0c8e4d))
+* who is coming to a project (People step 5, project side) ([#1732](https://github.com/coltoneshaw/homedashboard/issues/1732)) ([445b105](https://github.com/coltoneshaw/homedashboard/commit/445b1054a91e452a7e529a670e363d1b8d485788))
+
+
+### Docs
+
+* goals design doc matches the glance tile and the one-screen form ([#1733](https://github.com/coltoneshaw/homedashboard/issues/1733)) ([b7ca191](https://github.com/coltoneshaw/homedashboard/commit/b7ca19108feae21959491713176dc4eb61aa8ce8))
+
 ## [0.23.1](https://github.com/coltoneshaw/homedashboard/compare/v0.23.0...v0.23.1) (2027-01-01)
 
 
