@@ -30,7 +30,10 @@ export function PersonAvatar({ name, color, size = 'md', left }: PersonAvatarPro
   const face = (
     <Avatar
       {...(color !== undefined && { color })}
-      size={size === 'huge' ? 'calc(var(--mantine-spacing-xl) * 4)' : size}
+      size={size === 'huge' ? 'xl' : size}
+      {...(size === 'huge' && {
+        style: { '--avatar-size': 'calc(var(--avatar-size-xl) * 1.5)', borderRadius: '50%' },
+      })}
       alt={name}
     >
       {initial(name)}

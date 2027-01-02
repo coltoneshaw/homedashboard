@@ -76,7 +76,9 @@ function PersonView({ person }: { person: PeopleContact }) {
     <Stack gap="xl">
       <Group justify="space-between" align="center" gap="xl">
         <Group gap="xl" wrap="nowrap">
-          <PersonAvatar name={person.name} size={isWall ? 'huge' : 'xl'} />
+          <Box style={{ flexShrink: 0 }}>
+            <PersonAvatar name={person.name} size={isWall ? 'huge' : 'xl'} />
+          </Box>
           <Stack gap="xs">
             <Title order={isPhone ? 2 : 1}>{person.name}</Title>
             {person.who === undefined ? null : (
