@@ -284,7 +284,7 @@ spec:
 EOF
 ```
 
-Add to `my-values.yaml`, then run the `helm upgrade` of step 7:
+In `my-values.yaml`, turn backup on, then run the `helm upgrade` of step 7:
 
 ```yaml
 backup:
