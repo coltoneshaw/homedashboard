@@ -13,7 +13,7 @@ reader may see them.
 export function usePeople() {
   return useQuery({
     queryKey: keys.list({ all: true }),
-    queryFn: () => api('GET /people/contacts'),
+    queryFn: () => api('GET /contacts'),
     select: (answer) => answer.contacts,
   });
 }
@@ -22,7 +22,7 @@ export function usePeople() {
 Adds a person with their dates.
 */
 export function useAddPerson() {
-  return useChange('POST /people/contacts', (body: PeopleContactInput) => ({ body }));
+  return useChange('POST /contacts', (body: PeopleContactInput) => ({ body }));
 }
 
 /**
@@ -30,8 +30,8 @@ Changes a person's name, line or who sees them.
 */
 export function useChangePerson() {
   return useChange(
-    'PATCH /people/contacts/{id}',
-    (given: { id: string; body: PeopleContactChange }) => ({
+    'PATCH /contacts/{id}',
+    (given: { id: number; body: PeopleContactChange }) => ({
       path: { id: given.id },
       body: given.body,
     }),
@@ -43,8 +43,8 @@ Saves a person's whole list of dates in one go.
 */
 export function useSaveDates() {
   return useChange(
-    'PUT /people/contacts/{id}/dates',
-    (given: { id: string; dates: PeopleDateInput[] }) => ({
+    'PUT /contacts/{id}/dates',
+    (given: { id: number; dates: PeopleDateInput[] }) => ({
       path: { id: given.id },
       body: { dates: given.dates },
     }),

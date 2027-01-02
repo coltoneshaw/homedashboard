@@ -18,7 +18,7 @@ everyone else.
 export function PeoplePage() {
   const people = usePeople();
   const canChange = useShouldShowParentButtons();
-  const [openedId, setOpenedId] = useState<string>();
+  const [openedId, setOpenedId] = useState<number>();
   const [mode, setMode] = useState<'add' | 'edit'>();
   return (
     <Page

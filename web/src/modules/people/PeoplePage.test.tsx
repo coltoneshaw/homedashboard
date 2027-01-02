@@ -5,30 +5,30 @@ import { renderModule } from '@/test/renderModule';
 import { peopleModule } from './module';
 
 const rose = {
-  id: 'p1',
+  id: 1,
   name: 'Grandma Rose',
   who: 'Grandma',
   isParentsOnly: false,
   dates: [
-    { id: 'd1', kind: 'birthday', month: 1, day: 3, year: 1950 },
-    { id: 'd2', kind: 'anniversary', month: 6, day: 12, year: 1972 },
+    { id: 1, kind: 'birthday', month: 1, day: 3, year: 1950 },
+    { id: 2, kind: 'anniversary', month: 6, day: 12, year: 1972 },
   ],
-  next: { dateId: 'd1', kind: 'birthday', date: '2027-01-03', daysAway: 1, years: 77 },
+  next: { dateId: 1, kind: 'birthday', date: '2027-01-03', daysAway: 1, years: 77 },
 } as const;
 
 const sam = {
-  id: 'p2',
+  id: 2,
   name: 'Uncle Sam',
   who: 'Uncle',
   isParentsOnly: true,
-  dates: [{ id: 'd3', kind: 'birthday', month: 1, day: 2 }],
-  next: { dateId: 'd3', kind: 'birthday', date: '2027-01-02', daysAway: 0 },
+  dates: [{ id: 3, kind: 'birthday', month: 1, day: 2 }],
+  next: { dateId: 3, kind: 'birthday', date: '2027-01-02', daysAway: 0 },
 } as const;
 
 const show = (contacts: readonly unknown[]) =>
   renderModule(peopleModule, {
     at: '/people',
-    api: { 'GET /people/contacts': () => ({ contacts }) },
+    api: { 'GET /contacts': () => ({ contacts }) },
   });
 
 describe('PeoplePage', () => {
