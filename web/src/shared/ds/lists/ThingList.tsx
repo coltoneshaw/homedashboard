@@ -70,7 +70,7 @@ export interface ThingListWords {
   */
   left: (count: number) => string;
   /**
-  The hint when none are: "All got".
+  The hint when none are: "All got". Empty says nothing.
   */
   none: string;
   /**
@@ -339,10 +339,11 @@ export function ThingList({
       list()
     );
   if (isBare) return body();
+  const hint = left === 0 ? words.none : words.left(left);
   return (
     <Tile
       label={words.label}
-      hint={left === 0 ? words.none : words.left(left)}
+      {...(hint ? { hint } : {})}
       {...(isCountless ? {} : { count: left })}
       countLabel={words.countLabel}
       isGrowing={isGrowing}

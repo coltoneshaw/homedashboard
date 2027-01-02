@@ -1,8 +1,9 @@
 import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import { OffBoard } from '@/shared/board';
-import { Dialog, Form, PopOut, ThingList } from '@/shared/ds';
+import { Dialog, FailCallout, Form, PopOut, ThingList } from '@/shared/ds';
 import type { FormField, ThingItem } from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
 import type { ListDetail } from '@/lib/wire';
 import { useAddGift, useGifts, useGiveGift, useRemoveGift, useUngiveGift } from './usePeople';
@@ -31,14 +32,16 @@ A person's gift ideas: the list held under them. A tick means given.
 */
 export function GiftIdeas({ listId }: { listId: number | undefined }) {
   const gifts = useGifts(listId);
-  return listId === undefined || gifts.data === undefined ? (
-    <ThingList {...empty} />
-  ) : (
-    <GiftRows listId={listId} list={gifts.data} />
+  if (listId === undefined) return <ThingList {...empty} />;
+  return (
+    <QueryState query={gifts} errorTitle="Could not load gift ideas">
+      {(list) => <GiftRows listId={listId} list={list} />}
+    </QueryState>
   );
 }
 
-const empty = { words: WORDS, items: [], onToggle: () => undefined };
+// An empty list says nothing in its hint; "All given" is for a list whose ideas are all given.
+const empty = { words: { ...WORDS, none: '' }, items: [], onToggle: () => undefined };
 
 function GiftRows({ listId, list }: { listId: number; list: ListDetail }) {
   const give = useGiveGift(listId);
@@ -47,7 +50,7 @@ function GiftRows({ listId, list }: { listId: number; list: ListDetail }) {
   const [isOut, setOut] = useState(false);
   const isStacked = useMediaQuery('(max-width: 62em)');
   const shared = {
-    words: WORDS,
+    words: list.items.length === 0 ? empty.words : WORDS,
     items: list.items.map((item) => thingOf(item)),
     onToggle: (id: string, isDone: boolean) => {
       if (give.isPending || ungive.isPending || remove.isPending) return;
@@ -60,6 +63,7 @@ function GiftRows({ listId, list }: { listId: number; list: ListDetail }) {
   };
   return (
     <>
+      <FailCallout error={give.error ?? ungive.error ?? remove.error} />
       <ThingList
         {...shared}
         isCountless

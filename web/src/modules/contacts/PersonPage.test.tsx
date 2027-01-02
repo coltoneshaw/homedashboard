@@ -141,6 +141,36 @@ describe('PersonPage', () => {
     );
   });
 
+  it('shows a refusal when a gift cannot be ticked, and no hint on an empty list', async () => {
+    renderModule(contactsModule, {
+      at: '/people/1',
+      who: 'parent',
+      api: {
+        'GET /contacts/{id}': () => ({ ...rose, giftListId: 9 }),
+        'GET /lists/{id}': () =>
+          listDetail({ id: 9, items: [listItem({ id: 1, name: 'Tea tin' })] }),
+        'PUT /lists/{id}/items/{itemId}/done': () => refuse(403, 'Not yours to tick'),
+      },
+    });
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Tea tin/ }));
+    expect(await screen.findByText('Not yours to tick')).toBeInTheDocument();
+  });
+
+  it('says nothing of ideas given when the list is empty', async () => {
+    renderModule(contactsModule, {
+      at: '/people/1',
+      who: 'parent',
+      api: {
+        'GET /contacts/{id}': () => ({ ...rose, giftListId: 9 }),
+        'GET /lists/{id}': () => listDetail({ id: 9, items: [] }),
+      },
+    });
+    await screen.findByText('Gift ideas');
+    await waitFor(() => {
+      expect(screen.queryByText('All given')).not.toBeInTheDocument();
+    });
+  });
+
   it('shows why a call was not saved', async () => {
     renderModule(contactsModule, {
       at: '/people/1',
