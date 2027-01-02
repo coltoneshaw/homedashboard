@@ -149,6 +149,7 @@ function PersonView({ person }: { person: PeopleContact }) {
           <GiftIdeas listId={person.giftListId} />
         </SimpleGrid>
       )}
+      <ComingTo projects={person.projects ?? []} isBig={isBig} />
       {isGifting ? (
         <AddGiftDialog
           id={person.id}
@@ -287,10 +288,7 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
     .map((date) => ({ date, coming: comingOf(date, today) }))
     .toSorted((a, b) => a.coming.daysAway - b.coming.daysAway);
   const isEmpty =
-    dates.length === 0 &&
-    person.likes === undefined &&
-    person.allergies === undefined &&
-    (person.projects ?? []).length === 0;
+    dates.length === 0 && person.likes === undefined && person.allergies === undefined;
   return (
     <Panel kind="outlined" p="xl" h="100%">
       <Stack gap="lg">
@@ -330,7 +328,6 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
             </Stack>
           </Group>
         ))}
-        <ComingTo projects={person.projects ?? []} isBig={isBig} />
         {isEmpty ? <Text tone="quiet">Nothing yet</Text> : null}
         {person.details === undefined ? null : (
           <Box>
@@ -368,41 +365,39 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
 /**
 The most rows of projects shown; the rest are "+N more".
 */
-const MOST_PROJECTS = 4;
+const MOST_PROJECTS = 3;
 
 /**
-The projects they are coming to, as quiet rows that open the project; nothing
-at all when there are none. Over ones come last and quieter.
+The projects they are coming to, as one slim line of quiet links under the
+parts, each opening the project; nothing at all when there are none. Going
+ones first, over ones last and quieter.
 */
 function ComingTo({ projects, isBig }: { projects: PeopleProject[]; isBig: boolean }) {
   if (projects.length === 0) return null;
   const shown = projects.slice(0, MOST_PROJECTS);
   const more = projects.length - shown.length;
   return (
-    <Box>
-      <Divider mb="sm" />
-      <Stack gap="xs">
-        <Text size="md" tone="quiet" {...fz(isBig, 0.92)}>
-          Coming to
+    <Group gap="xl" align="baseline" wrap="wrap" px="md">
+      <Text size="md" tone="quiet" {...fz(isBig, 1.1)}>
+        Coming to
+      </Text>
+      {shown.map((project) => (
+        <Text
+          key={project.projectId}
+          size="md"
+          {...fz(isBig, 1.1)}
+          {...(project.isOver && { tone: 'quiet' as const })}
+        >
+          <TextLink component={Link} to={project.page} kind="plain" isStandalone>
+            {projectWords(project)}
+          </TextLink>
         </Text>
-        {shown.map((project) => (
-          <Text
-            key={project.projectId}
-            size="lg"
-            {...fz(isBig, 1.33)}
-            {...(project.isOver && { tone: 'quiet' as const })}
-          >
-            <TextLink component={Link} to={project.page} kind="plain" isStandalone>
-              {projectWords(project)}
-            </TextLink>
-          </Text>
-        ))}
-        {more > 0 ? (
-          <Text size="md" tone="quiet" {...fz(isBig, 0.92)}>
-            +{more} more
-          </Text>
-        ) : null}
-      </Stack>
-    </Box>
+      ))}
+      {more > 0 ? (
+        <Text size="md" tone="quiet" {...fz(isBig, 1.1)}>
+          +{more} more
+        </Text>
+      ) : null}
+    </Group>
   );
 }

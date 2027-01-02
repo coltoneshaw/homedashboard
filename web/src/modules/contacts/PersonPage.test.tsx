@@ -279,8 +279,8 @@ describe('PersonPage', () => {
         at: '/people/1',
         api: { 'GET /contacts/{id}': () => ({ ...rose, projects: many }) },
       });
-      expect(await screen.findByText('+2 more')).toBeInTheDocument();
-      expect(screen.getAllByRole('link', { name: /Party/ })).toHaveLength(4);
+      expect(await screen.findByText('+3 more')).toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: /Party/ })).toHaveLength(3);
     });
   });
 });
