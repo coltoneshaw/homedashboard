@@ -111,7 +111,7 @@ function PersonCard({ person, onOpen }: { person: PeopleContact; onOpen: () => v
       <PressRow w="100%" h="100%" p="xl" onClick={onOpen}>
         <Stack gap="md" w="100%" mih="calc(var(--mantine-spacing-xl) * 7)" justify="space-between">
           <Group gap="md" wrap="nowrap" align="center">
-            <PersonAvatar name={person.name} color="gray" size="xl" />
+            <PersonAvatar name={person.name} size="xl" />
             <Stack gap={0} style={{ minWidth: 0 }}>
               <Text kind="strong" size="xl">
                 {person.name}

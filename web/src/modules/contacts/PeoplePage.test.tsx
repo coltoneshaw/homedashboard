@@ -1,9 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { peopleContact, peopleDate, peopleNextDate } from '@/test/wireFixtures';
 import type { PeopleContact } from '@/lib/wire';
 import { renderModule } from '@/test/renderModule';
+import { refuse } from '@/test/renderUi';
 import { contactsModule } from './module';
 
 const rose = peopleContact({
@@ -59,5 +60,93 @@ describe('PeoplePage', () => {
     expect(box.getByText(/^\d+ years$/)).toBeInTheDocument();
     expect(box.getAllByRole('button', { name: 'Close' })).toHaveLength(2);
     expect(box.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
+});
+
+async function openAdd() {
+  const buttons = await screen.findAllByRole('button', { name: 'Add person' });
+  const [first] = buttons;
+  if (first === undefined) throw new Error('no Add person button');
+  await userEvent.click(first);
+}
+
+describe('PeoplePage changes', () => {
+  it('adds a person with a date', async () => {
+    const sent: unknown[] = [];
+    renderModule(contactsModule, {
+      at: '/people',
+      api: {
+        'GET /contacts': () => ({ contacts: [] }),
+        'POST /contacts': ({ body }) => {
+          sent.push(body);
+          return peopleContact({ id: 9, name: body.name });
+        },
+      },
+    });
+    await openAdd();
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.type(form.getByLabelText(/Name/), 'Aunt Bea');
+    await userEvent.type(form.getByLabelText('Who they are'), 'Aunt');
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ name: 'Aunt Bea', who: 'Aunt', isParentsOnly: false, dates: [] }]);
+    });
+  });
+
+  it('saves an edit as the person, then their dates', async () => {
+    const calls: string[] = [];
+    renderModule(contactsModule, {
+      at: '/people',
+      api: {
+        'GET /contacts': () => ({ contacts: [rose] }),
+        'PATCH /contacts/{id}': ({ body }) => {
+          calls.push(`PATCH ${JSON.stringify(body)}`);
+          return rose;
+        },
+        'PUT /contacts/{id}/dates': ({ body }) => {
+          calls.push(`PUT ${String(body.dates.length)}`);
+          return rose;
+        },
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /Grandma Rose/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.clear(form.getByLabelText('Who they are'));
+    await userEvent.type(form.getByLabelText('Who they are'), 'Gran');
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(calls).toEqual([
+        'PATCH {"name":"Grandma Rose","who":"Gran","isParentsOnly":false}',
+        'PUT 2',
+      ]);
+    });
+  });
+
+  it('shows why a save was refused', async () => {
+    renderModule(contactsModule, {
+      at: '/people',
+      api: {
+        'GET /contacts': () => ({ contacts: [] }),
+        'POST /contacts': () => refuse(400, 'Give them a name.'),
+      },
+    });
+    await openAdd();
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.type(form.getByLabelText(/Name/), 'x');
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Give them a name.')).toBeInTheDocument();
+  });
+
+  it.each(['kid'] as const)('gives %s no Add person and no Edit', async (who) => {
+    renderModule(contactsModule, {
+      at: '/people',
+      who,
+      api: { 'GET /contacts': () => ({ contacts: [rose] }) },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /Grandma Rose/ }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add person' })).not.toBeInTheDocument();
   });
 });

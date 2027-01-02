@@ -108,6 +108,8 @@ export function PersonForm({ person, opened, onClose }: PersonFormProperties) {
         value={draft}
         onChange={setDraft}
         submitLabel="Save"
+        isBusy={add.isPending || change.isPending || saveDates.isPending}
+        error={(add.error ?? change.error ?? saveDates.error)?.message}
         onCancel={onClose}
         onSubmit={() => {
           const who = draft.who.trim();

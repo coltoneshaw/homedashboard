@@ -13,9 +13,9 @@ function initial(name: string): string {
 interface PersonAvatarProperties {
   name: string;
   /**
-  The person's color, as stored.
+  The person's color, as stored. Left out, the face is neutral (someone outside the house).
   */
-  color: string;
+  color?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   /**
   How many things are left for them; shown as a badge when above zero.
@@ -24,11 +24,11 @@ interface PersonAvatarProperties {
 }
 
 /**
-A person's face: their initial on their color.
+A person's face: their initial on their color, or neutral without one.
 */
 export function PersonAvatar({ name, color, size = 'md', left }: PersonAvatarProperties) {
   const face = (
-    <Avatar color={color} size={size} alt={name}>
+    <Avatar {...(color !== undefined && { color })} size={size} alt={name}>
       {initial(name)}
     </Avatar>
   );
