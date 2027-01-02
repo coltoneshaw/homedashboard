@@ -248,18 +248,19 @@ The `goals.money` replacement is a call made in this document; it is listed in s
 
 ### 5.1 Anatomy
 
-The mockup's goal tile reads, top to bottom: owner faces and the title; the status chip; one large figure with its window word ("6 of 10 mi", "this week"); the drawing; one line of words; the flame with the streak count and a short row of marks; and the log control ("+ 1" or "Tick") in the corner. The built tile keeps that order.
+The tile is a glance, read from across the room (pull request 1701, `GoalTile.tsx`, `parts/glance.ts`). It holds five things and nothing else: the faces and the title, one big figure with its words beside it, one thick bar in the owner's color, and one line. It is a direct reading of the goal, not a small copy of the opened goal.
 
 | Place | Content | Notes |
 |---|---|---|
-| Top left | Owner faces, then the title | A household goal shows the household mark. On a person's board a small line above the title names the container the goal sits in. |
-| Top right | The status chip; the coral count | The chip's word and tone are the server's. An open-ended goal has no on-track word. |
-| Middle | The drawing | Section 5.3. |
-| Line 1 | The standing sentence: how far | "31.4 of 50 mi". |
-| Line 2 | The ask, short, then last time, short | "2 more · 3d ago". With no open ask, last time alone. A tile two columns wide uses the full wording. |
-| Running rhythm | What this rhythm holds of what it must hold | "12 of 20 this month"; on `1x1` the short form. It never tones the chip. |
-| Streak | The flame and the count in the goal's own windows; the last marks on a tile two columns wide | For a goal that repeats. With no streak, the best one as the thing to beat. |
-| Corner | The log control | One per log kind (tick, amount, reading, step). It goes through the shell's `useAskWho` (P3): it runs at once when whoever is here may log this, and otherwise asks "Who is it?". After a log the screen shows a short confirmation with Undo. Absent on a paused goal and on a goal whose offer allows no hand entries. |
+| Top | The owner faces, then the title | A household goal shows the household mark and the hint "Family". A goal with one owner draws the bar in that person's color. |
+| Top right | A status word, only when needed | Shown when the goal asks for a push, is behind or over, or is paused. Otherwise the tile says no word. |
+| Figure | One big figure and its words | The amount so far ("3", "of 5 dinners"); for a countdown or a checklist the number its standing starts with ("21", "days to go"). Words alone when there is no number. A Money goal and a percent goal show a percent, never an amount on the wall. |
+| Bar | One thick bar of how far | The server's fraction; for a checklist the steps done; for a countdown the days gone. Left out when none can be said. |
+| Line | One line of what is next | The day a countdown lands, else what is asked next, else the streak, else the last entry, else where it stands in words. |
+
+A tile that is short drops the bar first, then the line, and never cuts a word. A tap opens the goal, except while a parent arranges the board.
+
+What the tile does not hold: the drawing, the flame and the row of marks, the running rhythm line and the log control. **Log and the week's day squares live in the opened goal** (section 7.4), and a log is also started from the dock's +. On the bare wall a log asks for the amount first, and then "Who is it?". The streak, the last entry and the rhythm are the one line, or are in the opened goal.
 
 ### 5.2 The three switches
 
@@ -486,26 +487,26 @@ Related behavior on boards:
 
 ## 11. The new-goal form
 
-`web/src/modules/goals/form/GoalForm.tsx` (new, in the module; the `GoalForm` in the design system is removed by R1). It is built from the `Form` base of `@/shared/ds` and is opened from "New goal" in the shell's controls, from "Add a goal" on a container's page (the container is then already chosen), and from the empty state of `goals.all`. Making a goal needs a parent.
+`web/src/modules/goals/forms/GoalFormDialog.tsx`, built from the `Form` base of `@/shared/ds`. One dialog, "Add goal", on one screen: there are no steps. It is opened from the shell's controls, from a person's page (the person is then chosen) and from the empty state. The same dialog, titled "Edit goal", changes a goal, with "Save" and, where the server says this reader manages the goal, "Delete". Making a goal needs a parent; at the bare wall the save asks for a parent's PIN.
 
-### 11.1 Steps
+### 11.1 The fields
 
-| Step | Asks | Source of the choices |
+Fields that do not apply are not shown, so a plain count is a name, a kind, a target and a button. Fields are drawn in this order (`forms/goalDraft.ts`, `forms/newGoal.ts`):
+
+| Field | Shown | Notes |
 |---|---|---|
-| 1. Where | The container it goes in | Containers that are not put away. From a container's page it is filled in. |
-| 2. What kind | A template or a type | Section 11.2. |
-| 3. Whose | One number each for the people picked, one shared number, or the household | `useFamily()`. Limited by the type (an offer may be household-only or people-only). |
-| 4. How it is stated | "How many", "Of what", "Every" (day, week, month, year) or "by" a date | The type's allowed frames, periods and units. |
-| 5. The type's own fields | What the offer needs picked: an account, some categories | Section 11.3. Absent for a built-in type. |
-| 6. Keep pace by | Section 11.4 | The server. |
-| 7. Who sees it | Section 11.5 | The platform's audiences. |
-| 8. Finish | "Show on the main Goals page" (a tick) | |
+| Start from | On a new goal, when templates exist | "A blank goal" or a template; a template fills the rest. |
+| Goal | Always | The title. |
+| Kind | On a new goal | The server's types ([04-plugin-seam.md](04-plugin-seam.md), section 5). |
+| The kind's own fields | On a new goal of an offered type | Section 11.3. |
+| Time frame, How often, By when | When the kind allows more than one frame; a repeating goal; a goal by a date | |
+| Check pace | A paced goal over a year or by a date | Section 11.4. |
+| Target, Starts at, Unit, Steps | As the kind needs | The label carries the unit: "Target (mi)". |
+| Whose, Helping | A goal for people | "Counted": "Together" or "Each on their own" once more than one is chosen. |
+| Pillar, Why it matters | Optional | |
+| Button, Show under +, By when, The streak | On an existing goal | "The streak" asks to keep it or start again from today when how often changes. |
 
-The mockup shows the short form for the common case: a name, "How many", "Of what", "Every" as pills, "Keep pace by" as pills when the answer is a year, and one sentence under them that changes with each answer. The built form keeps that feel: steps that do not apply are not shown, and a plain count is three inputs and a button.
-
-A second way in, **"A heading with one goal for each"**: the parent names the heading, picks the people or types the rows, fills one small copy of steps 4 to 7, and one save makes a container and a goal for each in it in one transaction.
-
-After a save the form closes and the new goal's sheet opens on its own board.
+After "Add goal" the form closes. The mockup's sentence under the answers and the second way in, a heading with one goal for each, are not built in the form.
 
 ### 11.2 Types and templates come from the registry
 

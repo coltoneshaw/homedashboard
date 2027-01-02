@@ -621,7 +621,7 @@ Handlers and the roll-up. Every wire type it answers with came from P3.3, `GoalR
 
 **Done.**
 
-- [ ] `make seed` on the worktree's own `DEV_DB` succeeds after `make migrate`. Never on the main checkout's database ([README.md](README.md), section 6.2).
+- [ ] `make seed` with `WORKER=N` (its own `homedashboard_w<N>`) succeeds after `make migrate`. Never on the main checkout's database ([README.md](README.md), section 6.2).
 - [ ] No real name and no real amount is in the file.
 - [ ] `make check` is green.
 
@@ -753,9 +753,8 @@ git diff --stat goals/phase-02...goals/phase-03   # no file outside section 5
 Then one read-only pass on seeded data, on the worktree's own database:
 
 ```bash
-export DEV_DB=homedashboard_goals_p3 LISTEN_ADDR=127.0.0.1:8093 VITE_PORT=5183
-make db-create migrate seed
-make dev-backend
+WORKER=N make db-create migrate seed   # N is your own number (CLAUDE.md, The gate)
+WORKER=N make dev-backend
 ```
 
 With the server up, the reviewer reads `GET /api/v1/goal-containers` and `GET /api/v1/goals` from the enrolled wall and once as a signed-in parent, and checks by eye: the tree is in order; "For the parents" is absent for the wall and `isMoreForParents` is true; no roll-up holds an amount; every goal has a worded status. Never `make db-down` or `make db-reset`, and never the main checkout's database.
