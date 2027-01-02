@@ -11,7 +11,7 @@ import (
 type APIToken struct {
 	ID   int64
 	Name string
-	// Scope is "read", "write" or "admin".
+	// Scope is "read", "write", "admin" or "homeassistant".
 	Scope      string
 	LastUsedAt *time.Time
 	CreatedAt  time.Time
@@ -35,10 +35,12 @@ func scanAPIToken(row Row) (APIToken, error) {
 	return t, err
 }
 
-// APITokenList returns the live service tokens by name.
+// APITokenList returns the live service tokens by name. The Home Assistant
+// link token is not one of them: it has its own place (HouseLinkToken).
 func (db *DB) APITokenList(ctx context.Context) ([]APIToken, error) {
 	return QueryAll(ctx, db, "list api tokens", scanAPIToken, `
-		SELECT `+apiTokenColumns+` FROM api_tokens WHERE revoked_at IS NULL ORDER BY name, id`)
+		SELECT `+apiTokenColumns+` FROM api_tokens
+		WHERE revoked_at IS NULL AND scope <> '`+ScopeHomeAssistant+`' ORDER BY name, id`)
 }
 
 // APITokenByHash returns the live service token with this hash.
@@ -63,10 +65,12 @@ func (db *DB) APITokenCreate(ctx context.Context, p APITokenParams) (APIToken, e
 		RETURNING `+apiTokenColumns, p.Name, p.TokenHash, p.Scope, db.timeOr(p.CreatedAt))
 }
 
-// APITokenRevoke retires a service token.
+// APITokenRevoke retires a service token. The Home Assistant link token is
+// not found here: HouseLinkTokenRevoke ends it.
 func (db *DB) APITokenRevoke(ctx context.Context, id int64) error {
-	return ExecOne(ctx, db, fmt.Sprintf("revoke api token %d", id),
-		`UPDATE api_tokens SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, id, db.Now())
+	return ExecOne(ctx, db, fmt.Sprintf("revoke api token %d", id), `
+		UPDATE api_tokens SET revoked_at = $2
+		WHERE id = $1 AND revoked_at IS NULL AND scope <> '`+ScopeHomeAssistant+`'`, id, db.Now())
 }
 
 // APITokenTouch records that a service token was just used.

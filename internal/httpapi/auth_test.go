@@ -60,7 +60,7 @@ func TestEveryOperationHasACapability(t *testing.T) {
 	for _, o := range operations(t, ts) {
 		id := o.op.OperationID
 		need, ok := kit.CapOf(o.op)
-		if !ok || (need != auth.CapPublic && need != auth.CapWall && need != auth.CapParent) {
+		if !ok || (need != auth.CapPublic && need != auth.CapWall && need != auth.CapParent && need != auth.CapHomeAssistant) {
 			t.Errorf("%s %s (%s) has no capability: build it with kit.Op()", o.method, o.path, id)
 			continue
 		}

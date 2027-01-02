@@ -7278,6 +7278,54 @@
         ],
         "type": "object"
       },
+      "HouseLinkToken": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "HouseLinkTokenMade": {
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "string"
+          },
+          "token": {
+            "$ref": "#/components/schemas/HouseLinkToken"
+          }
+        },
+        "required": [
+          "token",
+          "secret"
+        ],
+        "type": "object"
+      },
+      "HouseLinkTokenState": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "$ref": "#/components/schemas/HouseLinkToken"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
       "HouseLockInput": {
         "additionalProperties": false,
         "properties": {
@@ -23785,6 +23833,132 @@
         "x-module": "house",
         "x-topics": [
           "house"
+        ]
+      }
+    },
+    "/house/link/token": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nIt stops working at once. 404 when there is none.",
+        "operationId": "revoke-house-link-token",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Revoke the Home Assistant link token",
+        "tags": [
+          "Devices"
+        ],
+        "x-event": "token.revoked",
+        "x-topics": [
+          "tokens"
+        ]
+      },
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nWhen it was made, by whom and when it was last used. Never the token.",
+        "operationId": "get-house-link-token",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseLinkTokenState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The Home Assistant link token",
+        "tags": [
+          "Devices"
+        ]
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe secret is shown once. At most one exists: a live one stops working at once.",
+        "operationId": "make-house-link-token",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseLinkTokenMade"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make the Home Assistant link token",
+        "tags": [
+          "Devices"
+        ],
+        "x-event": "token.revoked",
+        "x-topics": [
+          "tokens"
         ]
       }
     },

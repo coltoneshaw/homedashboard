@@ -366,6 +366,12 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 		if audit := kit.AuditOf(ctx.Context()); audit != nil {
 			audit.Who = id.Principal
 		}
+		// The Home Assistant link token reaches its own routes and nothing
+		// else, before anything else about the request is weighed.
+		if id.Principal.HomeAssistant() && !homeAssistantAllows(ctx.Operation()) {
+			_ = huma.WriteErr(api, ctx, http.StatusForbidden, notForHomeAssistant)
+			return
+		}
 		// A parent's PIN sent with this write makes it theirs, before the
 		// capability and the lock are asked: a right one passes both.
 		if id, ok = s.asParent(api, ctx, id); !ok {
@@ -384,8 +390,12 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 				return
 			}
 			detail := "This needs a parent."
-			if need == auth.CapWall {
+			switch need {
+			case auth.CapWall:
 				detail = "This token can only read."
+			case auth.CapHomeAssistant:
+				detail = "This is for a Home Assistant token."
+			case auth.CapPublic, auth.CapParent:
 			}
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, detail)
 			return

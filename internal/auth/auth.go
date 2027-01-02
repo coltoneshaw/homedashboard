@@ -38,6 +38,10 @@ const (
 	ScopeRead  = "read"
 	ScopeWrite = "write"
 	ScopeAdmin = "admin"
+	// ScopeHomeAssistant is the Home Assistant link token's
+	// (docs/house-link.md section 19). It reaches only the link's routes,
+	// which are CapHomeAssistant; CapWall and CapParent never admit it.
+	ScopeHomeAssistant = store.ScopeHomeAssistant
 )
 
 // Cap is the capability an API operation requires.
@@ -53,6 +57,10 @@ const (
 	// CapParent needs a parent: a parent's PIN session, a parent signed in
 	// through the proxy, or a service token with the admin scope.
 	CapParent
+	// CapHomeAssistant needs the Home Assistant link token and admits
+	// nothing else. The platform also holds that token to a fixed list of
+	// routes by method and path.
+	CapHomeAssistant
 )
 
 // String names the capability for logs and the OpenAPI document.
@@ -64,6 +72,8 @@ func (c Cap) String() string {
 		return "wall"
 	case CapParent:
 		return "parent"
+	case CapHomeAssistant:
+		return "homeassistant"
 	default:
 		return "unknown"
 	}
@@ -80,7 +90,8 @@ type Principal struct {
 	// Role is "parent", "kid" or empty. For a proxy sign-in it is "parent"
 	// when the parent group is present.
 	Role string
-	// Scope is a service token's: "read", "write" or "admin".
+	// Scope is a service token's: "read", "write", "admin" or
+	// "homeassistant".
 	Scope string
 	// TokenID is a service token's row id, so a stream it opened can tell
 	// when it is revoked. It is not secret.
@@ -134,7 +145,7 @@ func (p Principal) Allows(need Cap, method string) bool {
 	case CapPublic:
 		return true
 	case CapWall:
-		if !p.Authenticated() {
+		if !p.Authenticated() || p.HomeAssistant() {
 			return false
 		}
 		if p.Kind == KindService && method != "GET" && method != "HEAD" {
@@ -143,9 +154,17 @@ func (p Principal) Allows(need Cap, method string) bool {
 		return true
 	case CapParent:
 		return p.Parent()
+	case CapHomeAssistant:
+		return p.HomeAssistant()
 	default:
 		return false
 	}
+}
+
+// HomeAssistant reports whether the principal is the Home Assistant link
+// token.
+func (p Principal) HomeAssistant() bool {
+	return p.Kind == KindService && p.Scope == ScopeHomeAssistant
 }
 
 type contextKey struct{}

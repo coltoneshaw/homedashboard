@@ -3845,6 +3845,42 @@ export interface HouseThingList {
 }
 
 //////////
+// source: houselink.go
+
+/**
+ * HouseLinkToken is the Home Assistant link token as Admin sees it: when it
+ * was made, by whom and when it was last used. Never the token.
+ */
+export interface HouseLinkToken {
+  createdAt: string /* RFC3339 */;
+  /**
+   * CreatedBy is the parent who made it, by name; absent when that person
+   * is gone or the household's sign-in named nobody.
+   */
+  createdBy?: string;
+  lastUsedAt?: string /* RFC3339 */;
+}
+/**
+ * HouseLinkTokenState is the answer from GET /api/v1/house/link/token.
+ */
+export interface HouseLinkTokenState {
+  /**
+   * Token is the live one, null when there is none.
+   */
+  token?: HouseLinkToken;
+}
+/**
+ * HouseLinkTokenMade is the answer from POST /api/v1/house/link/token.
+ */
+export interface HouseLinkTokenMade {
+  token: HouseLinkToken;
+  /**
+   * Secret is shown once; only its hash is stored.
+   */
+  secret: string;
+}
+
+//////////
 // source: idle.go
 
 /**

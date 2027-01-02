@@ -1,6 +1,6 @@
 # The Home Assistant link
 
-The design for a Home Assistant integration that links to the wall (issue 1736, pieces A1 to A3). Nothing here is built yet. It is written so a builder in the integration's repo (Python) and a builder here (Go) can each build their half from it alone.
+The design for a Home Assistant integration that links to the wall (issue 1736, pieces A1 to A3). Built so far: the link token's server side (section 19); the link and the facts routes it reaches are not yet. It is written so a builder in the integration's repo (Python) and a builder here (Go) can each build their half from it alone.
 
 Instead of the wall holding a Home Assistant token and reading it on a timer (`docs/house.md`), a custom integration inside Home Assistant opens one connection to the wall. It sends what the household picked in Home Assistant, and the wall sends commands back on the same connection. The wall holds no Home Assistant token and never calls Home Assistant.
 
@@ -389,6 +389,8 @@ A test walks every registered route with this token and holds each to 403 but th
 - Revoking it (`DELETE /house/link/token`, a parent) closes an open link at that moment with 4001. The revoke is told on the bus, and the link holder closes on it. Every thing goes unreachable, as any drop.
 - Admin shows when it was made, by whom, and when it was last used; never the token.
 - It does not expire on its own. Revoke it to end it.
+
+**Built (B2):** the scope, the allowlist (`homeAssistantRoutes` in `internal/httpapi/houselinkgate.go`, checked in `authenticate` before anything else answers), `auth.CapHomeAssistant` for the two routes when they come, and `GET`, `POST` and `DELETE /house/link/token`. The walk over every route is `TestHomeAssistantTokenReachesOnlyItsRoutes`, with stand-ins at the two paths until B3 and D register them. Closing an open link with 4001 comes with the link (B3): both writes already tell `token.revoked` on `tokens`, the event a stream a token opened ends on.
 
 ## 20. Facts that leave the wall (A3)
 
