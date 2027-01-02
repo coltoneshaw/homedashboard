@@ -5,7 +5,7 @@ import { useNow, WidgetTile } from '@/shared/board';
 import {
   Badge,
   datePictures,
-  type DateKind,
+  dateKindOf,
   FitList,
   Icon,
   PersonAvatar,
@@ -117,7 +117,7 @@ export function TomorrowsPlan() {
                   alignItems: 'center',
                 }}
               >
-                <Icon of={datePictures[pictureOf(item.kind)]} size="md" />
+                <Icon of={datePictures[dateKindOf(item.kind)]} size="md" />
                 <Text kind="strong">
                   {item.isAllDay ? 'All day' : clockText(minutesOf(item.start, timezone))}
                 </Text>
@@ -144,13 +144,4 @@ export function TomorrowsPlan() {
       )}
     </WidgetTile>
   );
-}
-
-/**
-The icon key of a Today line's kind.
-*/
-function pictureOf(kind: 'event' | 'project' | 'travel' | 'goal' | 'special_date'): DateKind {
-  if (kind === 'event') return 'allDay';
-  if (kind === 'special_date') return 'special';
-  return kind;
 }
