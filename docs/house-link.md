@@ -268,7 +268,7 @@ The wall sets the read limit before it reads each frame (the library's `SetReadL
 
 - **64 KiB** (`frameBytes`) for every frame by default.
 - **1 MiB** (`snapshotBytes`) only for the first frame after `welcome`, which must be the snapshot. Then it goes back to 64 KiB.
-- **About 2.8 MB** (`pictureFrameBytes`, 2 MB of picture as base64 plus the answer around it) only for the next frame while a `picture` command is waiting on this link. Then it goes back to 64 KiB. The wall sends at most one `picture` at a time down a link, so there is never more than one such frame to wait for.
+- **About 2.8 MB** (`pictureFrameBytes`, 2800300 bytes: 2 MB of picture as base64, 2796204 bytes, plus 4 KiB for the answer around it) only for the next frame while a `picture` command is waiting on this link. Then it goes back to 64 KiB. The wall sends at most one `picture` at a time down a link, so there is never more than one such frame to wait for.
 
 Websocket compression is off: the wall accepts with `CompressionMode: CompressionDisabled`, set explicitly, and the integration does not offer it. So a small compressed frame can never inflate past the limit. After a 4004 or 4005 the wall refuses a new link from that token for 60 seconds (answering 429 to the upgrade), so a broken integration cannot spin.
 
@@ -295,17 +295,17 @@ The caller address is shown to a parent only (`CapParent`), never to a wall, a k
 
 ## 14. Close codes
 
-| Code | Meaning | The integration |
-|---|---|---|
-| 1000 | normal close (the wall is stopping, House switched off) | retry with the growing wait |
-| 4001 | the token was revoked | stop; re-auth |
-| 4002 | no shared version | stop; repair issue; retry after an hour |
-| 4003 | another link is open | retry with the growing wait |
-| 4004 | too big (frame, picture, things or areas) | retry with the growing wait; diagnostics show which |
-| 4005 | too fast | retry with the growing wait |
-| 4006 | not the protocol (bad JSON, unknown type or field, wrong order, a kind changed, `hello` late) | retry with the growing wait; diagnostics show the sentence |
+| Code | `error` code | Meaning | The integration |
+|---|---|---|---|
+| 1000 | none | normal close (the wall is stopping, House switched off) | retry with the growing wait |
+| 4001 | `revoked` | the token was revoked | stop; re-auth |
+| 4002 | `version` | no shared version | stop; repair issue; retry after an hour |
+| 4003 | `already_linked` | another link is open | retry with the growing wait |
+| 4004 | `too_big` | too big (frame, picture, things or areas) | retry with the growing wait; diagnostics show which |
+| 4005 | `too_fast` | too fast | retry with the growing wait |
+| 4006 | `not_protocol` | not the protocol (bad JSON, unknown type or field, wrong order, a kind changed, `hello` late) | retry with the growing wait; diagnostics show the sentence |
 
-Before a 4xxx close the wall sends `error` with a `code` and a plain `message` of at most 200 characters, which the integration shows in its diagnostics. It never holds a secret or a household detail.
+Before a 4xxx close the wall sends `error` with the `code` in the table and a plain `message` of at most 200 characters, which the integration shows in its diagnostics. It never holds a secret or a household detail. An `error` with any other code is not the protocol.
 
 ## 15. What is never sent
 
